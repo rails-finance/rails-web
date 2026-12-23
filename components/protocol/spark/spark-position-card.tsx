@@ -815,11 +815,11 @@ export function useSparkCardSlots({
       tip: "How much more, in USD, the position can borrow before it reaches its Max LTV, from the Pool's account read.",
     });
   }
-  // The liquidation read, from the live health factor: one supplied reserve
+  // The liquidation read, from the live health factor: one collateral reserve
   // carrying ≥99.5% of the priced collateral anchors a liquidation price
   // (oracle price ÷ HF); otherwise the 1 − 1/HF drop of the whole collateral.
   if (!v.chainHfStale) {
-    const read = sparkLiquidationRead(v);
+    const read = sparkLiquidationRead(v, notCollateral ?? null);
     if (read.single) {
       right.push({
         id: "liquidates-at",

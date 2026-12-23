@@ -22,6 +22,7 @@ import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position"
 import { aaveLtvLines } from "@/lib/shared/aave-ltv-lines";
 import type { ChangeLogRead } from "@/lib/shared/change-log-read";
 import type { AaveConfigLogAnswer } from "@/lib/aave-v3/config-changes";
+import { notCollateralReserves } from "@/lib/aave-v3/collateral-split";
 import { debtLiquidationLine, protocolChangesSection } from "@/lib/aave-v3/markdown-sections";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import { sparkLiquidationRead, type SparkCardCaptions } from "./economics";
@@ -197,7 +198,14 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   if (hf != null) {
     lines.push(`- **Health factor:** ${hf >= 100 ? "effectively ∞" : num(hf, 2)} (SparkLend liquidates at 1.0)`);
   }
-  const read = sparkLiquidationRead(view);
+  const read = sparkLiquidationRead(
+    view,
+    chain &&
+      notCollateralReserves(
+        chain.reserves.filter((r) => r.supplyBalanceRaw !== "0"),
+        chain.emode?.lt,
+      ),
+  );
   if (read.single) {
     lines.push(
       `- **Liquidation price:** ${usd(read.single.liqPrice)} / ${read.single.symbol} ` +
