@@ -851,7 +851,7 @@ test("Moonwell: a closed account whose history read failed names no peak", () =>
 });
 
 test("Aave V4: with nothing to say whether it is open, the overview says neither", () => {
-  has("v4Unknown", "The page has not read whether this position on Aave V4 (Main) still holds anything.");
+  has("v4Unknown", "The page has not read whether this position on Aave V4 (Main spoke) still holds anything.");
   for (const k of ["v4Unknown", "v4UnknownReading"]) {
     assert.doesNotMatch(got[k].html, /data-first-view-outcome/);
     lacks(k, "was closed");
@@ -957,7 +957,7 @@ test("Aave V4: a price never decides whether the position is open or owes", () =
   has("v4AllFailed", "holds an unpriced amount of collateral and an unpriced amount of debt.");
   has("v4DebtUnpriced", "1,000 USDC of debt.");
   has("v4RepaidFailed", "Outcome Closed 11 Jan 2026");
-  has("v4Supplier", "This position on Aave V4 (Main) supplies 1.00 1 WETH and owes nothing.");
+  has("v4Supplier", "This position on Aave V4 (Main spoke) supplies 1.00 1 WETH and owes nothing.");
   lacks("v4Supplier", "At a glance");
   has("v4Survivor", "Its borrowing ended in a liquidation on 6 Jan 2026.");
   has("v4SurvivorRepaid", "It was last liquidated on 6 Jan 2026.");
