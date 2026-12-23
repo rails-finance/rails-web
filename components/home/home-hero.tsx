@@ -1,10 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Check } from "lucide-react";
 import { FrontDoorSearch } from "@/components/shared/front-door-search";
-import { RailsGlyphFull } from "@/components/nav/rails-glyph";
-import { glyphHasSettled, markGlyphSettled } from "@/lib/home/glyph-gather";
+import { RailsGlyph } from "@/components/nav/rails-glyph";
 
 // The inline blocking script in app/layout.tsx flips `data-hero-seen` on <html>
 // before paint on hard loads, but it can't run on App Router soft navigations.
@@ -37,40 +36,6 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
  * headline, so it heads the explorer directory (directory-heading.tsx).
  */
 export function HomeHero() {
-  const glyphRef = useRef<SVGSVGElement>(null);
-  // The gather plays once per page load: a soft navigation back to home
-  // settles the glyph before paint. Decided once per mount, so React's dev
-  // double-run of effects reads the same answer. When the last stroke's
-  // gather ends (at once under reduced motion, which runs none), or home is
-  // left before it does, the live sample may mount (lib/home/glyph-gather.ts).
-  const glyphSettles = useRef<boolean | null>(null);
-  useIsomorphicLayoutEffect(() => {
-    const svg = glyphRef.current;
-    if (glyphSettles.current === null) glyphSettles.current = glyphHasSettled();
-    if (glyphSettles.current) {
-      svg?.setAttribute("data-settled", "");
-      return;
-    }
-    const gather = svg?.lastElementChild?.getAnimations()[0];
-    if (!gather) {
-      markGlyphSettled();
-      return;
-    }
-    let live = true;
-    gather.finished.then(
-      () => live && markGlyphSettled(),
-      () => live && markGlyphSettled(),
-    );
-    return () => {
-      live = false;
-      // Leaving home mid-gather settles it, so a soft navigation back does
-      // not replay it. Read after the commit: React's dev double-run unmounts
-      // without removing the node, a real unmount removes it.
-      setTimeout(() => {
-        if (!svg?.isConnected) markGlyphSettled();
-      });
-    };
-  }, []);
   useIsomorphicLayoutEffect(() => {
     try {
       if (localStorage.getItem("rails-hero-seen")) {
@@ -89,11 +54,11 @@ export function HomeHero() {
     // overflow-x-clip: the glow is clipped at the sides.
     <section className="flex flex-col items-center text-center pt-32 pb-16 overflow-x-clip relative" data-anatomy="S1">
       <div className="absolute top-22 left-1/2 -translate-x-1/2 w-[500px] h-[220px] bg-[var(--marketing)]/[0.07] rounded-full blur-[80px] pointer-events-none" />
-      {/* Design round (Miles, 15 Dec 2026): the full glyph, centred, over one
-          line of one size: "Rails" (the h1, foreground, medium), then a middle
+      {/* Design round (Miles, 15 Dec 2026; glyph 23 Dec 2026): the glyph,
+          60px tall, centred, still, over one line of one size: "Rails" (the h1, foreground, medium), then a middle
           dot and the strapline, muted. Both inline, so they share the line's
           baseline and the spaces round the dot are real spaces. */}
-      <RailsGlyphFull ref={glyphRef} gather className="relative mb-8 h-auto w-[90px] overflow-visible sm:w-[120px]" />
+      <RailsGlyph className="relative mb-8 h-[60px] w-auto" />
       <div
         className="relative mb-10 px-4 text-center text-xl leading-tight sm:text-2xl animate-hero-fade-up"
         style={{ animationDelay: "0.05s" }}

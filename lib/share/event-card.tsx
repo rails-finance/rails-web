@@ -15,7 +15,7 @@
 // stale; a decoded on-chain event never does.
 
 import { ImageResponse } from "next/og";
-import { RailsGlyphFull } from "@/components/nav/rails-glyph";
+import { RailsGlyphImage } from "@/components/nav/rails-glyph";
 import { protocolForSession, POSITION_NOUN } from "@/lib/shared/protocols";
 import { CHAINS, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { SessionProtocol } from "@/lib/shared/sessions";
@@ -106,7 +106,7 @@ export async function renderEventCard(model: EventCardModel): Promise<ImageRespo
             card's (and the static fallback's), so every card the site emits
             carries one brand. */}
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <RailsGlyphFull width={46} height={34} />
+          <RailsGlyphImage height={30} />
           <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: "0.025em" }}>Rails</span>
         </div>
       </div>

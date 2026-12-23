@@ -39,6 +39,7 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 import { LAUNCHED_PRODUCTION_PROTOCOL_VERSION_COUNT } from "../lib/shared/protocols.ts";
+import { railsGlyphSvg } from "../components/nav/rails-glyph-markup.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OG_DIR = join(ROOT, "public/og");
@@ -385,18 +386,8 @@ function shellHtml(body) {
   <div class="content">
     <header>
       <div class="logo">
-        <!-- The Rails glyph, the geometry of RailsGlyphFull (components/nav/rails-glyph.tsx). -->
-        <svg width="46" height="34" viewBox="0 0 170.22 125" fill="none" stroke-width="8" stroke-linecap="round">
-          <line x1="4" y1="4" x2="58.52" y2="121" stroke="#F59A38" />
-          <line x1="19.45" y1="4" x2="73.97" y2="121" stroke="#CF6A2C" />
-          <line x1="34.89" y1="4" x2="89.41" y2="121" stroke="#A92D1E" />
-          <line x1="57.37" y1="12" x2="77.53" y2="55.25" stroke="#0A8CFF" />
-          <line x1="72.82" y1="12" x2="92.97" y2="55.25" stroke="#2F6BFF" />
-          <line x1="88.27" y1="12" x2="108.42" y2="55.25" stroke="#0A3CFF" />
-          <line x1="113.49" y1="66.13" x2="135.33" y2="113" stroke="#7CD453" />
-          <line x1="128.93" y1="66.13" x2="150.78" y2="113" stroke="#52A83A" />
-          <line x1="144.38" y1="66.13" x2="166.22" y2="113" stroke="#377A24" />
-        </svg>
+        <!-- The Rails glyph (components/nav/rails-glyph-markup.ts), 30px tall. -->
+        <img src="data:image/svg+xml;base64,${Buffer.from(railsGlyphSvg()).toString("base64")}" height="30" alt="" />
         <span>Rails</span>
       </div>
       <div class="domain">rails.finance</div>

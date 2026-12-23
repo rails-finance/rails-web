@@ -2,7 +2,7 @@
 
 import type { TimelineEvent } from "@/types/pulse";
 import { TimelineConnector } from "../timeline/TimelineConnector";
-import { RailsGlyphMini } from "@/components/nav/rails-glyph";
+import { RailsGlyph } from "@/components/nav/rails-glyph";
 
 const XIcon = ({ className = "size-6" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
@@ -29,7 +29,7 @@ function SpineGlyph({ event }: { event: TimelineEvent }) {
     case "github":
       return <GitHubIcon className="size-5 text-foreground" />;
     default:
-      return <RailsGlyphMini size={24} />;
+      return <RailsGlyph width={24} />;
   }
 }
 
