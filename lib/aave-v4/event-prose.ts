@@ -163,6 +163,13 @@ function pick(ctx: AaveV4Context): { id: string; variant: string } {
   }
 }
 
+/** The position's owner, where the row's page is another account's: a row the
+ *  wallet sent for that owner. */
+export function aaveV4OtherOwner(e: AaveV4Event): string | null {
+  const owner = e.context.data.owner?.toLowerCase();
+  return owner && e.wallet && owner !== e.wallet.toLowerCase() ? owner : null;
+}
+
 /** One event's explanation and modal. */
 export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
   const { ctx, siblings, self, hf, previousRate, debtLifeInterest } = input;
@@ -223,8 +230,18 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
     v.sibling_acts = joinWords(others);
     return true;
   };
+  // Whose position it was, on a row the page's wallet sent for another account:
+  // said in place of the lines on who sent it.
+  const forAccount = () => {
+    const other = self ? aaveV4OtherOwner(self) : null;
+    if (!other) return false;
+    v.position_owner = other;
+    sp.say("for_account");
+    return true;
+  };
   // Who sent it, with the transaction's other events for the owner.
   const whoLine = (withSiblings = true) => {
+    if (forAccount()) return;
     const also = withSiblings && othersSet();
     if (managed)
       sp.say(ownerSigned ? (also ? "by_manager_tx" : "by_manager") : also ? "by_manager_alone_tx" : "by_manager_alone");
@@ -232,6 +249,7 @@ export function aaveV4EventProse(input: AaveV4ProseInput): AaveV4EventProse {
   };
   // Who signed, where the first sentence named the manager.
   const signedLine = () => {
+    if (forAccount()) return;
     const also = othersSet();
     if (managed)
       sp.say(ownerSigned ? (also ? "signed.owner_tx" : "signed.owner") : also ? "signed.other_tx" : "signed.other");

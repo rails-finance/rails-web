@@ -23,7 +23,7 @@ import { aaveV4Label, aaveV4T1Kind } from "@/lib/aave-v4/event-label";
 import { useAaveV4Cells } from "./aave-v4-event-detail";
 import { AaveV4EventExplainer, AaveV4PageSentence, aaveV4LearnMoreContent } from "./aave-v4-event-explainer";
 import { LearnMore } from "@/components/shared/learn-more-modal";
-import { aaveV4EventProse, type AaveV4Event } from "@/lib/aave-v4/event-prose";
+import { aaveV4EventProse, aaveV4OtherOwner, type AaveV4Event } from "@/lib/aave-v4/event-prose";
 import { aaveV4CowView, aaveV4StatedRefund } from "@/lib/aave-v4/swaps";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { CowSurplusLines } from "@/components/protocol/cow/cow-surplus-lines";
@@ -193,6 +193,7 @@ export function AaveV4EventCard({
     blockNumber: event.blockNumber,
     txGroup,
     externalBy: extBy ?? undefined,
+    forOwner: aaveV4OtherOwner(event) ?? undefined,
   });
   // The health-factor read starts when the card first opens, or at mount for
   // a member of a group whose sheet is shown: the collector mounts members

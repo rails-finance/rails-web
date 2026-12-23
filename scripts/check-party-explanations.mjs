@@ -168,6 +168,8 @@ const PARTY_ROLES = [
     prefixes: ["by the lender", "by the note holder"],
     phrases: [/\bnote'?s holder\b/i, /\bholder of the LOAN note\b/i, /\bmoved the loan'?s deadline\b/i],
   },
+  // Aave V4: a row the page's wallet sent for another owner's position.
+  { role: "position owner", prefixes: ["for"], phrases: [/\bposition of another account\b/i] },
   { role: "depositor", prefixes: ["for this address by"], phrases: [/\bdeposited\b.*\bfor this address\b/i] },
   { role: "veto", prefixes: ["vetoed by"], phrases: [/\bveto\w*/i, /\bdenied\b/i] },
   { role: "delegate", prefixes: ["delegate"], phrases: [/\bbatch manager\b/i, /\bdelegat\w*/i] },

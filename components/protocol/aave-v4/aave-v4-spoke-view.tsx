@@ -33,7 +33,12 @@ import { useParams } from "next/navigation";
 import { aaveV4Explorer } from "@/lib/aave-v4/explorer";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import Link from "next/link";
-import { fetchAaveV4Timeline, fetchAaveV4Positions, type AaveV4Position } from "@/lib/api/fetch-aave-v4";
+import {
+  fetchAaveV4Timeline,
+  fetchAaveV4Positions,
+  type AaveV4Position,
+  type AaveV4ServedStatus,
+} from "@/lib/api/fetch-aave-v4";
 import { expandAaveV4Swaps } from "@/lib/aave-v4/swaps";
 import {
   fetchAaveV4SpokePosition,
@@ -151,6 +156,9 @@ export interface AaveV4SpokeViewProps {
    *  windowed read that seeded `initialEvents`. Null when the read answered
    *  the whole history (the events are the count) or did not answer at all. */
   initialSpokeTotalEvents?: number | null;
+  /** The index's status of the position, from the same read; null from an api
+   *  before the field. */
+  initialServedStatus?: AaveV4ServedStatus | null;
   /** The server's positions read (roster and chain state) failed beside a
    *  timeline that answered (`PositionTail.positionsFailed`): the timeline is
    *  seeded and the mount reads the positions leg alone. */
@@ -169,6 +177,7 @@ function AaveV4SpokePageInner({
   initialChain,
   initialEvents,
   initialSpokeTotalEvents = null,
+  initialServedStatus = null,
   initialPositionsFailed = false,
 }: AaveV4SpokeViewProps) {
   const isValidWallet = /^0x[a-f0-9]{40}$/.test(wallet);
@@ -218,6 +227,7 @@ function AaveV4SpokePageInner({
   // holds fewer of its own rows than the spoke has; this is what it counts
   // them up from. Null means the answer was the whole history.
   const [spokeTotalEvents, setSpokeTotalEvents] = useState<number | null>(initialSpokeTotalEvents);
+  const [servedStatus, setServedStatus] = useState<AaveV4ServedStatus | null>(initialServedStatus);
 
   // hasHydrated only — the timeline's own filter/sort/date/heatmap state now
   // lives in useTimelineEvents (below), keyed per spoke. This hook's flag
@@ -280,6 +290,7 @@ function AaveV4SpokePageInner({
       if (got.timeline) {
         setEvents(got.timeline.events ?? []);
         setSpokeTotalEvents(got.timeline.eventsBySpoke?.[spokeName] ?? null);
+        setServedStatus(got.timeline.statusBySpoke?.[spokeName] ?? null);
       }
       if (got.positions) {
         const [posResult, chainResult] = got.positions;
@@ -321,8 +332,24 @@ function AaveV4SpokePageInner({
     return out;
   }, [oraclePrices]);
   const prices = chainTruthPrices;
+  // The rows are a window of the wallet's; the spoke's are all here where they
+  // reach its own count.
+  const wholeSpoke = useMemo(
+    () =>
+      spokeTotalEvents == null ||
+      events.filter((e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === spokeName).length >=
+        spokeTotalEvents,
+    [spokeTotalEvents, events, spokeName],
+  );
   const spokeGroups = useMemo(() => groupBySpoke(sortedEvents, undefined, prices), [sortedEvents, prices]);
-  const spokeCards = useMemo(() => buildAaveV4SpokeCards(sortedEvents, undefined, prices), [sortedEvents, prices]);
+  const statusBySpoke = useMemo(
+    () => (servedStatus ? { [spokeName]: servedStatus } : undefined),
+    [servedStatus, spokeName],
+  );
+  const spokeCards = useMemo(
+    () => buildAaveV4SpokeCards(sortedEvents, undefined, prices, wholeSpoke, statusBySpoke),
+    [sortedEvents, prices, wholeSpoke, statusBySpoke],
+  );
   // The one card we render (single-spoke breadcrumb). If the URL spoke doesn't
   // exist for this wallet we fall back to "no activity on this spoke" below.
   // When chain-state data is available it overrides the event-derived headline
@@ -345,7 +372,7 @@ function AaveV4SpokePageInner({
           reserves: resolveFallbackCollateral(eventActiveGroup.result.reserves),
         },
       };
-      const built = buildSpokeCards([hardenedGroup], prices)[0] ?? eventActiveCard;
+      const built = buildSpokeCards([hardenedGroup], prices, wholeSpoke, statusBySpoke)[0] ?? eventActiveCard;
       return { ...built, oracleRead };
     }
     const patched = patchSpokeCardWithChain(eventActiveCard, chainPosition, chainTruthPrices);
@@ -361,7 +388,7 @@ function AaveV4SpokePageInner({
       // The interest inside today's balances, for the card's "incl." lines:
       // since each balance last started from zero, on this spoke's rows.
       interestSinceZero: computeAaveV4InterestSinceZero(
-        sortedEvents.filter((e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === spokeName),
+        sortedEvents.filter((e) => isAaveV4PositionEvent(e, wallet, spokeName)),
         patchedReserves,
         chainTruthPrices,
         oracleRead,
@@ -372,7 +399,18 @@ function AaveV4SpokePageInner({
       onchainUsd: computeOnchainUsd(chainPosition, oracleRead),
       oracleRead,
     };
-  }, [eventActiveCard, eventActiveGroup, chainPosition, prices, chainTruthPrices, oracleRead, sortedEvents, spokeName]);
+  }, [
+    eventActiveCard,
+    eventActiveGroup,
+    chainPosition,
+    prices,
+    chainTruthPrices,
+    oracleRead,
+    sortedEvents,
+    spokeName,
+    wholeSpoke,
+    statusBySpoke,
+  ]);
   const activeGroup = useMemo(() => {
     if (!eventActiveGroup) return undefined;
     if (!chainPosition || chainPosition.chainStale) {
@@ -414,7 +452,13 @@ function AaveV4SpokePageInner({
       return (e.context.data.spokeName ?? "Main") === spokeName;
     });
   }, [sortedEvents, spokeName]);
-  // The same, as the timeline draws it: a swap is one event.
+  // The position's: the rows the wallet owns. The timeline also lists the
+  // ones it sent for another owner's position, which the row names.
+  const positionEvents = useMemo(
+    () => spokeScopedEvents.filter((e) => isAaveV4PositionEvent(e, wallet, spokeName)),
+    [spokeScopedEvents, wallet, spokeName],
+  );
+  // The spoke's rows as the timeline draws them: a swap is one event.
   const spokeDisplayEvents = useMemo(
     () => sortedDisplayEvents.filter((e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === spokeName),
     [sortedDisplayEvents, spokeName],
@@ -424,7 +468,7 @@ function AaveV4SpokePageInner({
   // each collateral asset's state just before its last event on this spoke.
   const collateralEventRefs = useMemo<CollateralEventRef[]>(
     () =>
-      spokeScopedEvents.flatMap((e) => {
+      positionEvents.flatMap((e) => {
         if (!isAaveV4Event(e)) return [];
         const d = e.context.data;
         const symbol =
@@ -435,7 +479,7 @@ function AaveV4SpokePageInner({
               : undefined;
         return symbol ? [{ symbol, blockNumber: e.blockNumber }] : [];
       }),
-    [spokeScopedEvents],
+    [positionEvents],
   );
   const closedFactors = useClosedCollateralFactors(
     activeCard?.isClosed === true && deployment.key !== "base",
@@ -454,7 +498,7 @@ function AaveV4SpokePageInner({
   const externalActivity = useMemo(
     () =>
       summariseExternalActors(
-        spokeScopedEvents.flatMap((e) =>
+        positionEvents.flatMap((e) =>
           isAaveV4Event(e)
             ? [
                 // Keyed on the spoke's `caller` alone: on V4 a caller other
@@ -469,7 +513,7 @@ function AaveV4SpokePageInner({
             : [],
         ),
       ),
-    [spokeScopedEvents],
+    [positionEvents],
   );
 
   // Composite-tx grouping: when several spoke events share a txHash, each gets
@@ -531,7 +575,7 @@ function AaveV4SpokePageInner({
     const repaidAssets = new Map<string, string[]>();
     let last: AaveV4Event | undefined;
     const once = new Set<string>();
-    for (const e of spokeScopedEvents) {
+    for (const e of positionEvents) {
       if (!isAaveV4Event(e)) continue;
       const c = e.context.data;
       if (last) previousEvents.set(e.id, last);
@@ -544,7 +588,7 @@ function AaveV4SpokePageInner({
       if (c.allSupplies || c.allDebts) last = e as AaveV4Event;
     }
     return { previousEvents, repaidAssets };
-  }, [spokeScopedEvents]);
+  }, [positionEvents]);
 
   // For a repay that clears its reserve's debt: the interest that debt accrued
   // over its life, the repayments less the borrows since the debt was last
@@ -596,9 +640,7 @@ function AaveV4SpokePageInner({
     const res = await fetchAaveV4Timeline({ wallet, apiRoot });
     const served = res.events ?? [];
     return {
-      events: expandAaveV4Swaps(served).filter(
-        (e) => isAaveV4Event(e) && (e.context.data.spokeName ?? "Main") === spokeName,
-      ),
+      events: expandAaveV4Swaps(served).filter((e) => isAaveV4PositionEvent(e, wallet, spokeName)),
       // The route states no row ceiling of its own — its 5,000-row fetcher cap
       // is unreported, and reporting a short file as whole is what `missing` is
       // there to prevent. Nothing to pass through until the route says.
@@ -620,7 +662,7 @@ function AaveV4SpokePageInner({
   // The card's level per collateral, for the chart's today on an open
   // position: "Liquidates at" with one collateral, else `assetLiqPrices`.
   const liveLevels = useMemo(() => {
-    if (!activeCard || activeCard.isClosed) return null;
+    if (!activeCard || activeCard.isClosed || activeCard.openUnknown) return null;
     const single = liquidationBuffer(activeCard).single;
     if (single) return { [single.symbol.toLowerCase()]: single.liqPrice };
     const out: Record<string, number> = {};
@@ -628,11 +670,6 @@ function AaveV4SpokePageInner({
       if (a.liqPrice != null && a.liqPrice > 0) out[a.symbol.toLowerCase()] = a.liqPrice;
     return out;
   }, [activeCard]);
-  // The owner's rows on this spoke, for the chart's health view reads.
-  const positionEvents = useMemo(
-    () => spokeScopedEvents.filter((e) => isAaveV4PositionEvent(e, wallet, spokeName)),
-    [spokeScopedEvents, wallet, spokeName],
-  );
   // The chain's shares per reserve equal the last indexed event's: the index
   // holds every move (lib/aave-v4/against-holding.ts).
   const sharesMatch = useMemo(() => {
@@ -676,6 +713,7 @@ function AaveV4SpokePageInner({
   }
 
   const positionClosed = activeCard?.isClosed ?? false;
+  const openUnknown = activeCard?.openUnknown === true;
 
   // A REFUSED HISTORY, stated. Everything this page draws — the card, the
   // health factor, the flows — is replayed from the wallet's events, so a
@@ -728,8 +766,9 @@ function AaveV4SpokePageInner({
   }
 
   // If the URL points at a spoke that doesn't exist for this wallet (typo,
-  // stale link), bail with a path back to the wallet's other spokes.
-  if (!activeCard && !loading) {
+  // stale link), bail with a path back to the wallet's other spokes. Rows it
+  // sent for other accounts are still listed, with no card.
+  if (!activeCard && !loading && spokeScopedEvents.length === 0) {
     return (
       <>
         <div className="py-8 space-y-6">
@@ -757,7 +796,7 @@ function AaveV4SpokePageInner({
         card: activeCard,
         reserves: activeGroup?.result.reserves ?? [],
         prices: chainTruthPrices,
-        events: spokeScopedEvents,
+        events: positionEvents,
         csvFilename: `${session}-${rawSpoke}-${wallet.slice(0, 10)}-activity.csv`,
         fetchAllEvents: olderCount > 0 ? fetchAllHistory : undefined,
       })
@@ -809,6 +848,12 @@ function AaveV4SpokePageInner({
           />
         )}
 
+        {!onEventPage && !activeCard && !loading && (
+          <p className="text-sm text-rb-500" data-aave-v4-no-position="">
+            This wallet holds no position on the {spokeName} spoke. It sent the transactions below for other accounts.
+          </p>
+        )}
+
         {/* Lifetime flows sit directly above the timeline: the same flows the
             event list itemizes below, over time. */}
         {!onEventPage && activeGroup && hasUiHydrated ? (
@@ -827,7 +872,7 @@ function AaveV4SpokePageInner({
             historyComplete={olderCount === 0}
             onFlowTimeline={setFocusTimeline}
             events={positionEvents}
-            liveHf={activeCard && !activeCard.isClosed ? activeCard.healthFactor : null}
+            liveHf={activeCard && !positionClosed && !openUnknown ? activeCard.healthFactor : null}
             liveLevels={liveLevels}
           />
         ) : null}
@@ -843,7 +888,8 @@ function AaveV4SpokePageInner({
           // card's detail panel open on its first mount.
           persistKeyPrefix="aave-v4"
           eventPage={(slot) => aaveV4Explorer.eventPage({ ...slot, spokeName, wallet, deployment: deployment.key })}
-          closed={positionClosed}
+          // No live dot where nothing says the position is open.
+          closed={positionClosed || openUnknown}
           tl={tl}
           runs={AAVE_V4_TIMELINE_RUNS}
           displayItems={AAVE_V4_DISPLAY_ITEMS}
@@ -855,7 +901,7 @@ function AaveV4SpokePageInner({
             )
           }
           toolbarLeading={
-            spokeDisplayEvents.length > 0 ? (
+            spokeDisplayEvents.length > 0 && !openUnknown ? (
               <TimelineActivityHeader events={spokeDisplayEvents} closed={positionClosed} />
             ) : (
               <h2 className="text-sm font-semibold text-foreground">Activity</h2>

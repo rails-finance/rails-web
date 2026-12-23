@@ -269,5 +269,7 @@ export function patchSpokeCardWithChain(
       .filter((r) => r.collateral || r.debt),
     // The shared lifecycle rule (holdsNothingOnChain): the listing card reads it too.
     isClosed: holdsNothingOnChain(chain.reserves),
+    openUnknown: undefined,
+    owes: chain.reserves.some((r) => scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0),
   };
 }

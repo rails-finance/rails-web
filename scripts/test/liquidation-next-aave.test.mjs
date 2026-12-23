@@ -556,6 +556,7 @@ const v4Spoke = (hf, { bonus = true, interest = true, rate = false, history = 2 
   hub: "Core",
   totalSupplyUsd: 25.3,
   totalDebtUsd: 12,
+  owes: true,
   supplyingSymbols: ["WETH"],
   borrowingSymbols: ["USDC"],
   supplyBreakdown: { collateralSymbols: ["WETH"], collateralUsd: 25.3 },
