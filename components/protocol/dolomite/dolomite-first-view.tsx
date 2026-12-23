@@ -171,6 +171,7 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,
           priceAssets,
+          pricesPending: v.status === "open" && live === null,
           menu,
         })
       : null;

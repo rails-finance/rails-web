@@ -234,6 +234,7 @@ export function AaveV4FirstView({
     borrowedAtPeak: borrowedEver,
     liquidated: r.liquidated,
     priceAssets,
+    pricesPending: holds && prices === "pending",
     menu,
   });
   if (!slots) return null;

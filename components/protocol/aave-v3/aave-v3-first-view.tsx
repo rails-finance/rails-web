@@ -90,6 +90,7 @@ export function AaveV3FirstView({
       liquidated={card.v.status === "liquidated"}
       liquidationCount={card.v.liquidationCount}
       lastEventAt={card.v.lastActivityAt}
+      pricesPending={card.v.status === "open" && card.pricesPending}
       {...rest}
     />
   );

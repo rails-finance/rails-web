@@ -218,8 +218,10 @@ export interface FirstViewHistory {
  *  the left, the activity counters at the right. */
 export interface FirstViewFoot {
   readBlock: number | null;
-  /** `at`: a closed position's prices at its closing row, drawn muted. */
-  prices: { assets: LatestPriceAsset[]; reason?: string; subject: string; at?: PricesAt };
+  /** `at`: a closed position's prices at its closing row, drawn muted.
+   *  `pending`: the page is still reading them, on a family whose prices can
+   *  land after the first draw. */
+  prices: { assets: LatestPriceAsset[]; pending?: boolean; reason?: string; subject: string; at?: PricesAt };
   counters: PositionCardMetaProps | null;
 }
 

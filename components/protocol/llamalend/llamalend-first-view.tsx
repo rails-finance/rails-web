@@ -346,7 +346,7 @@ export function LlamalendFirstView({
     },
     foot: {
       readBlock: chain?.blockNumber ?? null,
-      prices: { assets: priceAssets, subject: POSITION_NOUN.llamalend },
+      prices: { assets: priceAssets, pending: open && chainPending, subject: POSITION_NOUN.llamalend },
     },
   });
   if (!slots) return null;

@@ -103,6 +103,8 @@ export interface LiquityFamilyFirstViewProps {
   /** An open Trove's amounts today, for the peak sentence. */
   now?: { coll: number; debt: number };
   priceAssets: LatestPriceAsset[];
+  /** `priceAssets` are still being read. */
+  pricesPending?: boolean;
   priceReason?: string;
   /** A closed Trove's prices are its closing row's. */
   pricesAt?: PricesAt;
@@ -151,6 +153,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
       readBlock: p.readBlock,
       prices: {
         assets: p.priceAssets,
+        pending: p.pricesPending,
         reason: p.priceReason,
         subject: p.noun,
         ...(p.pricesAt ? { at: p.pricesAt } : {}),

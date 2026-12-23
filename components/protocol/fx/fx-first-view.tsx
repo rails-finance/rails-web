@@ -344,7 +344,12 @@ export function FxOverview({
     },
     foot: {
       readBlock: closed ? null : v.settled.block,
-      prices: { assets: priceAssets, subject: POSITION_NOUN.fx, ...(pricesAt ? { at: pricesAt } : {}) },
+      prices: {
+        assets: priceAssets,
+        pending: !closed && !reads.prices.settled,
+        subject: POSITION_NOUN.fx,
+        ...(pricesAt ? { at: pricesAt } : {}),
+      },
     },
   });
   if (!slots) return null;

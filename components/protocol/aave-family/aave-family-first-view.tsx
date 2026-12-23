@@ -84,6 +84,8 @@ interface AccountProps {
   /** A line under the summary. */
   note?: ReactNode;
   priceAssets: LatestPriceAsset[];
+  /** `priceAssets` are still being read. */
+  pricesPending?: boolean;
   menu: ReactNode;
   /** The map row, on an overview that draws one. */
   map?: ReactNode;
@@ -247,7 +249,10 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
         "the Aave family overview's summary",
       );
     },
-    foot: { readBlock: chain?.blockNumber ?? null, prices: { assets: p.priceAssets, subject: p.noun } },
+    foot: {
+      readBlock: chain?.blockNumber ?? null,
+      prices: { assets: p.priceAssets, pending: p.pricesPending, subject: p.noun },
+    },
   });
   return slots && said
     ? { ...slots, headlines: slots.headlines.map((h) => (said[h.hook] ? { ...h, said: said[h.hook] } : h)) }
