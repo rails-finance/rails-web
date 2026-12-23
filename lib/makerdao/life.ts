@@ -34,6 +34,8 @@ export interface MakerLife {
   grabs: MakerGrab[];
   /** The liquidations of the lives before it. */
   earlier: MakerGrab[];
+  /** The vault held something before this life and was emptied. */
+  reopened: boolean;
   /** The most it held and owed at any of its rows. */
   peakInk: number;
   peakDebt: number;
@@ -92,6 +94,7 @@ export function makerLife(replayed: readonly MakerReplayed[], auctions?: Auction
     cleared: sum(life, MK.cleared),
     grabs: grabsOf(life),
     earlier: grabsOf(replayed.slice(0, span.start)),
+    reopened: replayed.slice(0, span.start).some(holds),
     peakInk: Math.max(...life.map((r) => Math.max(r.ev.inkAfter, r.ev.inkAfter - r.ev.dink))),
     peakDebt: Math.max(...life.map((r) => Math.max(r.ev.debtAfter, r.ev.debtAfter - r.ev.debtChange))),
     rows: life.length,
@@ -100,11 +103,11 @@ export function makerLife(replayed: readonly MakerReplayed[], auctions?: Auction
 
 /** The vault as its last life has it. The index calls a vault liquidated once
  *  any life was; one filled again and emptied by its owner is closed. An
- *  emptied vault liquidated in an earlier life has the last life's peaks. */
+ *  emptied vault that was filled again has the last life's peaks. */
 export function makerLifeView<
   V extends { status: "open" | "closed" | "liquidated"; peakInk: number; peakDebtDai?: number | null },
 >(v: V, life: MakerLife | null): V & { peaksOfLastLife?: boolean } {
-  if (v.status !== "liquidated" || !life || life.to == null || life.earlier.length === 0) return v;
+  if (v.status === "open" || !life || life.to == null || !life.reopened) return v;
   return {
     ...v,
     status: life.grabs.length > 0 ? "liquidated" : "closed",
