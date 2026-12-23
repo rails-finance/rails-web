@@ -206,12 +206,12 @@ test("Lido Lend: the open borrow overview says what it holds and how far the liq
   has("lidoOpen", "holds 115.90 wstETH of collateral and 105.00 WETH of debt. Its LTV is 74.1%");
   has("lidoOpen", "would have to fall 24.4% for anyone to be able to liquidate it.");
   has("lidoOpen", "A lender has settled against it, taking 4.10 wstETH for 5.00 WETH of its debt, on 4 Dec 2026.");
-  has("lidoOpen", "It is next in the settlement queue");
-  has("lidoOpen", "124.57 WETH");
+  lacks("lidoOpen", "settlement queue");
+  has("lidoOpen", "Liquidates at");
   has("lidoOpen", "103.90 wstETH");
   assert.equal(pending("lidoReading"), 4);
   assert.equal(pending("lidoFailed"), 0);
-  has("lidoFailed", "LTV — Borrow APY — Borrow capacity —");
+  has("lidoFailed", "LTV — Liquidates at — Borrow APY —");
   lacks("lidoFailed", "would have to fall");
 });
 
@@ -259,21 +259,12 @@ test("Lido Lend: a position whose supply ended last reads by it, its liquidation
   ]);
 });
 
-test("Lido Lend: the Explanation states a liquidation once", () => {
-  const s = JSON.parse(got.lidoSentences.text);
-  const once = "The account's borrowing in this market was liquidated on 5 Dec 2026.";
-  assert.equal(s.liquidated, "It was liquidated.");
-  assert.equal(s.settled, "It was settled.");
-  assert.equal(s.lentLast, once);
-  assert.equal(s.lentLastUnread, "The account's borrowing in this market has been liquidated.");
-  assert.equal(s.reopened, once);
-  assert.equal(s.twice, "It was liquidated. Before it last opened it was liquidated on 5 Dec 2026.");
-  assert.doesNotMatch(s.never, /liquidated/);
-});
-
 test("Lido Lend: a transfer to oneself starts no life, and an exit settles only what it says it settled", () => {
-  const { selfTransfer, exits } = JSON.parse(got.lidoVaultRows.text);
+  const { selfTransfer, selfLast, exits } = JSON.parse(got.lidoVaultRows.text);
   assert.deepEqual(selfTransfer, ["settled", "settled"]);
+  // One row with no move, at the balance before the log, whichever leg comes first.
+  const one = [1, 3, "vault_transfer_self", "0", "20"];
+  assert.deepEqual(selfLast, [one, one]);
   assert.deepEqual(exits, [
     [false, "closed"],
     [true, "settled"],

@@ -48,6 +48,7 @@ process.stdout.write(
     overrideSameLine: render(override(1 + chain.marginRatio)),
     lends: render(lends(plain), { ...view, borrows: [] }),
     status: render({ ...plain, accountStatus: 1, accountStatusLabel: "Liquid" }),
+    vapor: render({ ...plain, accountStatus: 2, accountStatusLabel: "Vapor" }),
     operated: render(plain, view, true),
     oneUnpriced: render(plain, unpriced(view.supplies[0].marketId)),
     closed: render("failed", { ...view, status: "liquidated" }),
