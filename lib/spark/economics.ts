@@ -15,6 +15,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { SparkPositionView } from "@/components/protocol/spark/spark-position-card";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { aprToApy } from "@/lib/aave-family/apy";
+import { liquidationRead, type LiquidationRead } from "@/lib/aave-family/liquidation-read";
 import {
   positionSupplyProv,
   positionDebtProv,
@@ -93,41 +94,11 @@ export function unpricedSparkFlowAddresses(
   return unpricedAaveV3FlowAddresses(view, events, lifetimeOf(events, precomputed) ?? []);
 }
 
-/** The liquidation read beneath the HF stat — shared by the card's footnote
- *  and the LLM export so the two agree number-for-number. One supplied reserve
- *  carrying ≥99.5% of the oracle-priced collateral anchors a single-asset
- *  liquidation price (oracle price ÷ HF — both legs on-chain; dust doesn't
- *  block the anchor); otherwise the 1 − 1/HF combined-collateral drop.
- *  All-null when there's no debt/HF, HF ≤ 1 (the HF value itself says
- *  liquidatable), or HF reads ∞. */
-export interface SparkLiquidationRead {
-  /** How far the whole collateral basket can fall before HF 1.0 (percent). */
-  dropPct: number | null;
-  /** The single-collateral anchor, when one reserve dominates. */
-  single: { symbol: string; price: number; liqPrice: number } | null;
-}
-
-export function sparkLiquidationRead(view: SparkPositionView): SparkLiquidationRead {
-  const hf = view.healthFactor;
-  if (hf == null || hf <= 1 || hf >= 100) return { dropPct: null, single: null };
-  const prices = view.priceByAddress;
-  const priced = view.supplies
-    .filter((r) => r.amount > 0)
-    .map((r) => {
-      const p = prices?.[r.address.toLowerCase()];
-      return { r, price: typeof p === "number" && p > 0 ? p : null };
-    });
-  let single: SparkLiquidationRead["single"] = null;
-  if (priced.length > 0 && priced.every((p) => p.price != null)) {
-    const valued = priced.map((p) => ({ ...p, usd: (p.price as number) * p.r.amount }));
-    const total = valued.reduce((s, p) => s + p.usd, 0);
-    const top = valued.reduce((a, b) => (b.usd > a.usd ? b : a));
-    if (total > 0 && top.usd / total >= 0.995) {
-      single = { symbol: top.r.symbol, price: top.price as number, liqPrice: (top.price as number) / hf };
-    }
-  }
-  return { dropPct: (1 - 1 / hf) * 100, single };
-}
+/** The family's liquidation read (lib/aave-family/liquidation-read.ts). */
+export const sparkLiquidationRead = (
+  view: SparkPositionView,
+  notCollateral: ReadonlySet<string> | null,
+): LiquidationRead => liquidationRead(view, notCollateral);
 
 /** Position-card stat captions: accrued interest per side, the borrow rate. */
 export type SparkCardCaptions = AaveV3CardCaptions;

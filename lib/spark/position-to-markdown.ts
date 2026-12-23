@@ -22,6 +22,7 @@ import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position"
 import { aaveLtvLines } from "@/lib/shared/aave-ltv-lines";
 import type { ChangeLogRead } from "@/lib/shared/change-log-read";
 import type { AaveConfigLogAnswer } from "@/lib/aave-v3/config-changes";
+import { notCollateralReserves } from "@/lib/aave-v3/collateral-split";
 import { debtLiquidationLine, protocolChangesSection } from "@/lib/aave-v3/markdown-sections";
 import { num, amt, usd, fmtUtc, txCell } from "@/lib/shared/position-markdown";
 import { sparkLiquidationRead, type SparkCardCaptions } from "./economics";
@@ -197,18 +198,33 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   if (hf != null) {
     lines.push(`- **Health factor:** ${hf >= 100 ? "effectively ∞" : num(hf, 2)} (SparkLend liquidates at 1.0)`);
   }
-  const read = sparkLiquidationRead(view);
+  const read = sparkLiquidationRead(
+    view,
+    chain && !chain.chainStale
+      ? notCollateralReserves(
+          chain.reserves.filter((r) => r.supplyBalanceRaw !== "0"),
+          chain.emode?.lt,
+        )
+      : null,
+  );
   if (read.single) {
     lines.push(
       `- **Liquidation price:** ${usd(read.single.liqPrice)} / ${read.single.symbol} ` +
         `(current oracle price ${usd(read.single.price)}${read.dropPct != null ? ` — a ${num(read.dropPct, 1)}% drop reaches liquidation` : ""})`,
+    );
+  } else if (read.sameAsset) {
+    lines.push(
+      `- **Liquidation price:** none — collateral and debt are both ${read.sameAsset.symbol}, so its price moves both sides alike; only interest moves the health factor`,
     );
   } else if (read.dropPct != null) {
     lines.push(
       `- **Liquidation buffer:** collateral can fall ${num(read.dropPct, 1)}% before the health factor reaches 1.0`,
     );
   }
-  const debtLine = debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress);
+  const debtLine =
+    read.borrowedCollateral === false
+      ? debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress)
+      : null;
   if (debtLine) lines.push(debtLine);
   lines.push(...sideLines(view, view.supplies, "Collateral"));
   if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {

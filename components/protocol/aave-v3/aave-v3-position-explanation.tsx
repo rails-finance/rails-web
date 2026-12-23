@@ -24,6 +24,7 @@ import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 import { AmountText } from "@/components/shared/amount-text";
+import { aaveV3NotCollateral } from "@/lib/aave-v3/collateral-split";
 import { aaveV3SameAsset } from "@/lib/aave-v3/same-asset";
 import type { AaveV3LastBorrowRate } from "@/lib/aave-v3/last-borrow-rate";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -156,7 +157,7 @@ export function AaveV3PositionExplanation({
     }
     // One asset on both sides has no price to fall: its sentence is the "?"'s.
     const same = aaveV3SameAsset(chain);
-    const liqRead = view ? aaveV3LiquidationRead(view) : null;
+    const liqRead = view ? aaveV3LiquidationRead(view, aaveV3NotCollateral(chain)) : null;
     const drop = hf != null && hf > 1 ? <H>{Math.round((1 - 1 / hf) * 100)}%</H> : null;
     if (!same && drop && liqRead?.single)
       add(
@@ -168,7 +169,7 @@ export function AaveV3PositionExplanation({
           drop,
         }),
       );
-    else if (!same && drop) add("risk", "liq", positionNodes("liq_basket", { drop }));
+    else if (!same && drop && liqRead?.dropPct != null) add("risk", "liq", positionNodes("liq_basket", { drop }));
     // Under a cent the room prints as "< $0.01" and says nothing.
     if (chain.availableBorrowsUsd >= 0.01)
       add(
