@@ -850,7 +850,7 @@ export function TimelineToolbar({
               <span className="w-6 shrink-0 sm:hidden" aria-hidden="true" />
             </div>
             <div
-              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent sm:hidden"
+              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--pill-fade,var(--background))] to-transparent sm:hidden"
               aria-hidden="true"
             />
           </div>

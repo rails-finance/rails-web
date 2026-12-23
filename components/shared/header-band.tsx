@@ -11,7 +11,7 @@
 // place in the page until it meets the group, and docks there on a line of
 // its own (`--header-title-gap` closes from `HEADER_SCROLL.titleGap` to 0).
 // Docked, the heading's root takes `data-header-compact`, which draws the
-// band's shadow, and every element keeps its size (Miles, 22 Dec 2026);
+// band's glass, and every element keeps its size (Miles, 22 Dec 2026);
 // coming back, the root lets it go `HEADER_SCROLL.slack` px before the
 // heading leaves the group.
 // The band's place and the flag are written to the DOM in one animation
@@ -173,7 +173,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
   return (
     <>
       <div ref={spacer} className="h-[var(--header-full-h)]" aria-hidden="true" data-header-spacer="" />
-      <div ref={band} className={`${HEADER_BAND.band} ${v.bottom} ${v.shadow}`} data-header-band="fixed">
+      <div ref={band} className={`${HEADER_BAND.band} ${v.bottom} ${v.ground}`} data-header-band="fixed">
         <div
           ref={inner}
           style={

@@ -161,8 +161,14 @@
   --background: rgb(250 250 250); /* off-white: the panels sit white on it */
   /* The fixed header's ground once stuck: the page's. */
   --header-stuck-bg: var(--background);
-  /* Its drop shadow's darkest ink, once the position's heading has docked. */
-  --header-shadow: rgb(0 0 0 / 0.07);
+  /* The ground of the header and the docked strip while the page passes under
+     them (`.header-glass`, `[data-pane-strip]`): its colour, how much of it
+     covers what is behind, and the blur and saturation of what shows. */
+  --glass-color: rgb(245 246 248);
+  --glass-opacity: 70%;
+  --glass-blur: 20px;
+  --glass-saturate: 180%;
+  --glass-edge: rgb(0 0 0 / 0.09);
 
   /* Tinted with the paper hue (at low chroma) rather than pure black, so
      hover/active fills on the panels read as deeper paper, not neutral grey —
@@ -421,7 +427,9 @@
 
   /* ── rails-explorer brand: dark mode ───────────────────────────────────── */
   --background: rgb(20 22 30); /* rb-800 */
-  --header-shadow: rgb(0 0 0 / 0.22);
+  --glass-color: rgb(28 33 44);
+  --glass-opacity: 66%;
+  --glass-edge: rgb(255 255 255 / 0.09);
   /* rb-500 at low alpha: a lift in the palette's blue-grey that shows on any
      dark ground, the near-black menus included. */
   --surface-hover: rgb(104 119 144 / 0.12);
@@ -3343,22 +3351,87 @@ html[data-header-fixed] {
 html[data-header-fixed]:has([data-profile-menu], [data-profile-frame] :focus) {
   scroll-padding-top: 0;
 }
-/* The docked band's shadow: half an ellipse under its bottom edge, fading
-   down and out to the sides. */
-.header-shadow::after {
+/* The header and the docked strip on glass. The ground is a layer of its own
+   behind the content, so a menu opened from either is not inside the filter,
+   and it stands only while the page passes under it. Under a docked strip one
+   layer, the strip's, covers both, so no seam shows where they meet. */
+:root {
+  --glass: color-mix(in srgb, var(--glass-color) var(--glass-opacity), transparent);
+  --glass-ease: 0.24s cubic-bezier(0.28, 0.11, 0.32, 1);
+}
+@property --strip-ground {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+.header-glass::before,
+[data-pane-strip]::before {
   content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 100%;
-  height: 22px;
+  z-index: -1;
+  border-bottom: 1px solid transparent;
   pointer-events: none;
-  background: radial-gradient(
-    50% 100% at 50% 0,
-    var(--header-shadow),
-    color-mix(in srgb, var(--header-shadow) 45%, transparent) 45%,
-    color-mix(in srgb, var(--header-shadow) 12%, transparent) 75%,
-    transparent
+}
+.header-glass::before {
+  position: absolute;
+  inset: 0;
+  background-color: var(--header-stuck-bg);
+  transition:
+    background-color var(--glass-ease),
+    border-color var(--glass-ease);
+}
+:is([data-header-compact] .header-glass, .header-glass-on)::before {
+  background-color: var(--glass);
+  border-color: var(--glass-edge);
+  backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+}
+[data-pane-docked] .header-glass::before {
+  visibility: hidden;
+}
+[data-pane-strip]::before {
+  position: fixed;
+  inset: 0 0 auto;
+  height: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
+  transition:
+    --strip-ground var(--glass-ease),
+    border-color var(--glass-ease);
+}
+[data-pane-docked] [data-pane-strip] {
+  --pill-fade: var(--glass-color);
+}
+[data-pane-docked] [data-pane-strip]::before {
+  --strip-ground: var(--glass);
+  background-image: linear-gradient(
+    var(--glass) var(--header-compact-h, 0px),
+    var(--strip-ground) var(--header-compact-h, 0px)
   );
+  border-color: var(--glass-edge);
+  backdrop-filter: saturate(var(--glass-saturate)) blur(var(--glass-blur));
+}
+@media (min-width: 768px) {
+  [data-pane-strip] {
+    padding-bottom: 0.5rem;
+  }
+  /* Beside the rail, as the header's band stands. */
+  [data-pane-strip]::before {
+    left: 3.5rem;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: var(--glass-color);
+    --glass-blur: 0px;
+  }
+}
+@supports not (backdrop-filter: blur(1px)) {
+  :root {
+    --glass: var(--glass-color);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-glass::before,
+  [data-pane-strip]::before {
+    transition: none;
+  }
 }
 html[data-header-fixed] [data-profile-frame] {
   position: sticky;
@@ -3377,7 +3450,6 @@ html[data-header-fixed] [data-profile-frame] {
   top: var(--header-compact-h, 0px);
   /* Under the fixed header (30), whose menu opens down over it. */
   z-index: 29;
-  background-color: var(--background);
 }
 [data-pane-slot="filters"] {
   padding-block: 0.5rem;
@@ -3490,29 +3562,19 @@ body:has([data-pane-sheet]) [data-feedback-button] {
     transition: none;
   }
 }
-/* The row before the place ducks under the docked strip: the line stands one
-   closed row down (pane-scroll.tsx reads the height of the fade), the list
-   fades out over that band, and where the browser has scroll timelines the
-   words of a row crossing it shrink about their centre. */
+/* The line stands one closed row under the docked strip, and the row before
+   the place stands whole between them. */
 :root {
   --pane-duck: 4.5rem;
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
 }
+/* That room, whose height pane-scroll.tsx reads. */
 [data-pane-list]::before {
   content: "";
   display: block;
-  position: sticky;
-  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
-  z-index: 25;
   height: var(--pane-duck);
   margin-bottom: calc(-1 * var(--pane-duck));
-  background: linear-gradient(var(--background) 10%, transparent);
-  opacity: 0;
-  transition: opacity 150ms;
   pointer-events: none;
-}
-[data-pane-docked] [data-pane-list]::before {
-  opacity: 1;
 }
 /* The list has that room over it. */
 [data-pane-list] [data-spine-list] {
@@ -3532,36 +3594,13 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 [data-pane-snap] [data-pane-dock] {
   scroll-snap-align: start;
 }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    /* Only the rows between the line and the strip are timed: a timeline on
-       every row costs frames. */
-    [data-pane-docked] :is([data-pane-at], [data-pane-above]) {
-      view-timeline: --pane-duck-row block;
-      view-timeline-inset: calc(var(--pane-line) - var(--pane-duck)) 0px;
-    }
-    [data-pane-docked] :is([data-pane-at], [data-pane-above]) :is(.pane-row-title > *, [data-head-kind]) {
-      animation: pane-duck linear both;
-      animation-timeline: --pane-duck-row;
-      animation-range: exit calc(0% - var(--pane-duck)) exit 100%;
-    }
-  }
-}
 /* A note's words are as wide as they are drawn, so they shrink in place. */
 [data-pane-list] [data-note-caption] > span > [data-head-kind] {
   flex: 0 1 auto;
 }
-@keyframes pane-duck {
-  to {
-    transform: scale(0.9);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   [data-pane-snap] {
     scroll-snap-type: none;
-  }
-  [data-pane-list]::before {
-    transition: none;
   }
 }
 [data-pane-list] {

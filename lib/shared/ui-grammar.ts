@@ -462,18 +462,13 @@ export const HEADER_STAGE_NAMES: readonly HeaderStage[] = ["scroll", "full", "1"
  *  read it through this group. */
 export const HEADER_GROUP = "group/header";
 
-/** The docked band's drop shadow on the page sliding under it, darkest at
- *  the middle and fading out to the sides (Miles, 22 Dec 2026;
- *  `.header-shadow`, app/globals.css): in `scroll` it fades in as the
- *  heading docks. */
-const HEADER_SHADOW = {
-  docked: "header-shadow",
-  scroll:
-    "header-shadow after:opacity-0 after:transition-opacity after:duration-300 after:ease-out motion-reduce:after:transition-none group-data-[header-compact]/header:after:opacity-100",
-} as const;
+/** The docked band's ground, translucent over the page sliding under it
+ *  (`.header-glass`, app/globals.css): in `scroll` it comes in as the heading
+ *  docks. */
+const HEADER_GLASS = { docked: "header-glass header-glass-on", scroll: "header-glass" } as const;
 
 export interface HeaderStageValues {
-  /** The band is fixed from md, its ground `--header-stuck-bg`. */
+  /** The band is fixed from md, over the page. */
   fixed: boolean;
   /** The drop that levels the facehash with the rail's toggle. */
   drop: boolean;
@@ -485,8 +480,8 @@ export interface HeaderStageValues {
   top: number;
   /** The fixed band's padding under its last line. */
   bottom: string;
-  /** The fixed band's drop shadow. */
-  shadow: string;
+  /** The fixed band's ground. */
+  ground: string;
 }
 
 const FULL: HeaderStageValues = {
@@ -496,13 +491,13 @@ const FULL: HeaderStageValues = {
   titleGap: HEADING_PROTOCOL.titleGap,
   top: STUCK_TOP,
   bottom: "pb-3",
-  shadow: "",
+  ground: "",
 };
 
-const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false };
+const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false, ground: HEADER_GLASS.scroll };
 
 /** `scroll`, the default: the full layout in flow, the band fixed over it
- *  from md and placed by the scroll, its shadow drawn under
+ *  from md and placed by the scroll, its glass drawn under
  *  `data-header-compact`. */
 const SCROLL: HeaderStageValues = {
   ...FULL,
@@ -510,7 +505,7 @@ const SCROLL: HeaderStageValues = {
   titleGap: HEADING_PROTOCOL.titleGapScroll,
   // header-band.tsx opens it with the scroll, to `HEADER_SCROLL.bottom`.
   bottom: "",
-  shadow: HEADER_SHADOW.scroll,
+  ground: HEADER_GLASS.scroll,
 };
 
 /** The band in `scroll`, px: the group stuck centred on the profile
@@ -531,14 +526,13 @@ export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
   scroll: SCROLL,
   full: FULL,
   "1": STAGE_ONE,
-  compact: { ...STAGE_ONE, titleGap: "", bottom: "pb-[18px]", shadow: HEADER_SHADOW.docked },
+  compact: { ...STAGE_ONE, titleGap: "", bottom: "pb-[18px]", ground: HEADER_GLASS.docked },
 };
 
-/** The fixed band (H13 from md) on its stuck ground (`--header-stuck-bg`,
- *  app/globals.css), under the profile control and the rail (z-40) and
+/** The fixed band (H13 from md), its ground each stage's, under the profile control and the rail (z-40) and
  *  every dropdown. */
 export const HEADER_BAND = {
-  band: "fixed inset-x-0 top-0 z-30 bg-[var(--header-stuck-bg)] md:left-14",
+  band: "fixed inset-x-0 top-0 z-30 md:left-14",
 } as const;
 
 export const FIRST_VIEW = {
