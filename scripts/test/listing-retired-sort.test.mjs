@@ -3,7 +3,9 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decodeListFilters } from "../../lib/shared/list-filter.ts";
+import { globSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { decodeListFilters, RETIRED_SORTS } from "../../lib/shared/list-filter.ts";
 
 const DEFAULTS = { q: "", sortBy: "lastActivity", sortOrder: "desc" };
 const decode = (search) => decodeListFilters([], new URLSearchParams(search), DEFAULTS);
@@ -18,4 +20,17 @@ test("an offered sort keeps its value and order, and an unreadable order takes t
   assert.deepEqual(decode("sortBy=debt&sortOrder=asc"), { ...DEFAULTS, sortBy: "debt", sortOrder: "asc" });
   assert.deepEqual(decode("sortBy=debt&sortOrder=up"), { ...DEFAULTS, sortBy: "debt" });
   assert.deepEqual(decode("sortOrder=asc"), { ...DEFAULTS, sortOrder: "asc" });
+});
+
+test("no listing offers a retired sort", () => {
+  const cwd = fileURLToPath(new URL("../../", import.meta.url));
+  const offered = globSync("{app,components,lib}/**/*.{ts,tsx}", { cwd })
+    .map((file) => ({ file, text: readFileSync(cwd + file, "utf8") }))
+    .filter(({ text }) => /\bSortOption\[\]/.test(text))
+    .flatMap(({ file, text }) => [...text.matchAll(/\bvalue:\s*"([^"]+)"/g)].map((m) => ({ file, value: m[1] })));
+  assert.ok(offered.some((o) => o.file.includes("liquity-v2/list-filter-dimensions") && o.value === "interestRate"));
+  assert.deepEqual(
+    offered.filter((o) => RETIRED_SORTS.has(o.value)),
+    [],
+  );
 });

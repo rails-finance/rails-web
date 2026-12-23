@@ -168,7 +168,7 @@ export function listKey<F extends BaseListFilters>(
  *  listing's default order. `ltv` was Liquity V2's: the index prices each
  *  Trove's collateral at that Trove's last event, so it ranked Troves at
  *  different prices. */
-const RETIRED_SORTS = new Set(["ltv"]);
+export const RETIRED_SORTS = new Set(["ltv"]);
 
 /** Read a filter selection out of URL params, falling back to `defaults`. */
 export function decodeListFilters<F extends BaseListFilters>(
