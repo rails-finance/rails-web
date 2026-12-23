@@ -51,7 +51,7 @@ export function LidoLendPositionPage({
   const timeline: PositionTimeline = {
     tl,
     closed: !open,
-    liveWindow: { off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" },
+    liveWindow: { off: "No live row is built for this family's head yet.", standard: "S106" },
     loadOlder: { off: "No read of the events past the cut is offered here yet.", standard: "S109" },
     // `LidoLendEventCard`'s persist prefix: a landed card opens on its first
     // mount.

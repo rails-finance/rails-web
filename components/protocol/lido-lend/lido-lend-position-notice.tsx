@@ -3,6 +3,7 @@
 // What an open Lido Lend position's page states above its strip. In the
 // caution tone, what another account can do to it now: a liquidation past the
 // LLTV and a lender's settlement that can reach its debt; and a guardian ban.
+// A market pause stops both and is not read, so each sentence allows for one.
 // Plain: a head read that failed, collateral that backs no borrowing yet,
 // guardian strikes, and the lender vault's supply standing for its depositors.
 
@@ -41,7 +42,7 @@ function risks(p: LidoLendPositionSummary, live: LidoLendHeadResponse | undefine
     if (pos.healthy === false)
       out.push({
         id: "past-lltv",
-        node: `It is past the market's ${MORPHO_TERMS.lltv}, so anyone can liquidate it now.`,
+        node: `It is past the market's ${MORPHO_TERMS.lltv}, so anyone can liquidate it now, unless the market is paused.`,
       });
     const root = pos.queueRootSlice;
     if (pos.isNextToSettle && root && root.n > 0)
@@ -59,7 +60,8 @@ function risks(p: LidoLendPositionSummary, live: LidoLendHeadResponse | undefine
                 root.raw,
               )}
             />{" "}
-            of its debt now and take {m.collateral.symbol} worth as much at the oracle price.
+            of its debt now and take {m.collateral.symbol} worth as much at the oracle price, unless the market is
+            paused.
           </>
         ),
       });
@@ -88,7 +90,8 @@ function risks(p: LidoLendPositionSummary, live: LidoLendHeadResponse | undefine
                 own.raw,
               )}
             />{" "}
-            of its debt now and take {m.collateral.symbol} worth as much at the oracle price.
+            of its debt now and take {m.collateral.symbol} worth as much at the oracle price, unless the market is
+            paused.
           </>
         ),
       });

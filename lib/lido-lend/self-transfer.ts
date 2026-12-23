@@ -3,8 +3,7 @@
 // out, with one transaction and log index, in either order, and one of them
 // can state a balance the account never held. The pair is one event that
 // changes nothing: `settleSelfTransfers` draws it as one row with no move and
-// the balance after the whole log. Relative imports only, so the unit tests
-// read it.
+// the balance before it. Relative imports only, so the unit tests read it.
 
 import type { LidoLendTimelineRow } from "../shared/types/event-shape";
 import { big } from "./view";

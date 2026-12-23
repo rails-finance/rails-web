@@ -124,10 +124,17 @@ const cautions = (html) => {
 test("the notice states in the caution tone what another account can do now", () => {
   const n = SAID();
   assert.deepEqual(cautions(n.sample), ["next-to-settle"]);
-  assert.match(text(n.sample), /a lender can cancel up to 4\.50 WETH of its debt now/);
+  assert.match(
+    text(n.sample),
+    /a lender can cancel up to 4\.50 WETH of its debt now and take wstETH worth as much at the oracle price, unless the market is paused\./,
+  );
   assert.deepEqual(cautions(n.past), ["past-lltv"]);
+  assert.match(text(n.past), /so anyone can liquidate it now, unless the market is paused\./);
   assert.deepEqual(cautions(n.own), ["over-settlement-ltv"]);
-  assert.match(text(n.own), /above the 70\.0% settlement LTV the borrower set: a lender can cancel up to 7\.00 WETH/);
+  assert.match(
+    text(n.own),
+    /above the 70\.0% settlement LTV the borrower set: a lender can cancel up to 7\.00 WETH .*, unless the market is paused\./,
+  );
   assert.deepEqual(cautions(n.banned), ["banned"]);
   // Next in the queue with nothing a settlement can reach, and an LTV under the line set.
   assert.equal(n.nextNothing, "");
