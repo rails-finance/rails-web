@@ -71,7 +71,7 @@
         "actionLabel": "Redemption",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xdededededededededededededededededededededededededededededededede",
@@ -215,7 +215,7 @@
         "actionLabel": "Redemption",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xdddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
@@ -359,7 +359,7 @@
         "actionLabel": "Redemption",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdc",
@@ -503,7 +503,7 @@
         "actionLabel": "Redemption",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdbdb",
@@ -647,7 +647,7 @@
         "actionLabel": "Redemption",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xdadadadadadadadadadadadadadadadadadadadadadadadadadadadadadadada",
@@ -791,7 +791,7 @@
         "actionLabel": "Redemption",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9d9",
@@ -935,7 +935,7 @@
         "actionLabel": "Redemption",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8d8",
@@ -1079,7 +1079,7 @@
         "actionLabel": "Adjust Batch Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7d7",
@@ -1214,7 +1214,7 @@
         "actionLabel": "Adjust Batch Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6d6",
@@ -1349,7 +1349,7 @@
         "actionLabel": "Adjust Batch Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5d5",
@@ -1484,7 +1484,7 @@
         "actionLabel": "Adjust Batch Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
@@ -1619,7 +1619,7 @@
         "actionLabel": "Adjust Batch Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3d3",
@@ -1754,7 +1754,7 @@
         "actionLabel": "Adjust Batch Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2",
@@ -1889,7 +1889,7 @@
         "actionLabel": "Adjust Batch Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1",
@@ -2024,7 +2024,7 @@
         "actionLabel": "Adjust Batch Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0",
@@ -2159,7 +2159,7 @@
         "actionLabel": "Set Batch Manager",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xb2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
@@ -2292,7 +2292,7 @@
         "actionLabel": "Adjust Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.596549181142e-05,
+          "gasCostEth": 2.596549181142e-5,
           "gasCostUsd": 0.03818774937086551
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd6c2d162a01f8af6f34d6beb175def125f43ac07a9dcb7e5761f6ad50c146161",
@@ -2469,7 +2469,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 4.04249001351e-05,
+          "gasCostEth": 4.04249001351e-5,
           "gasCostUsd": 0.059656626310747286
         },
         "etherscanUrl": "https://etherscan.io/tx/0xd65d3526c82f47614cdfecbeebcec65e81c542d570b4182795f41f519fa17cca",
@@ -2637,7 +2637,7 @@
         "actionLabel": "Adjust Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 5.5503626699574e-05,
+          "gasCostEth": 5.5503626699574e-5,
           "gasCostUsd": 0.0741424624830372
         },
         "etherscanUrl": "https://etherscan.io/tx/0xe2a0d3e6767a1f5509c54113482688792a67400b8c4bee6582579b3c4f9635f6",
@@ -3516,7 +3516,7 @@
         "actionLabel": "Adjust Interest Rate",
         "flows": [],
         "gas": {
-          "gasCostEth": 2.029496111706e-05,
+          "gasCostEth": 2.029496111706e-5,
           "gasCostUsd": 0.03335970923470913
         },
         "etherscanUrl": "https://etherscan.io/tx/0xb2202021d91306afe023ff3bb0a6c36ef154d5028ce8a90d46bec3d7342d9131",
@@ -4405,7 +4405,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.300735248919e-05,
+          "gasCostEth": 6.300735248919e-5,
           "gasCostUsd": 0.1142776953566937
         },
         "etherscanUrl": "https://etherscan.io/tx/0x233fe36ee1affaea062bc13714db783b8d7e2e94c1b3d72b37fcf79f036dfb5a",
@@ -4938,7 +4938,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.6419204435492e-05,
+          "gasCostEth": 6.6419204435492e-5,
           "gasCostUsd": 0.14299304553020556
         },
         "etherscanUrl": "https://etherscan.io/tx/0xa45074fa071fb2765d79d9495f7a95a0a4b7b820374bdca10df109f8a18ebcef",
@@ -5115,7 +5115,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 8.857609184216e-05,
+          "gasCostEth": 8.857609184216e-5,
           "gasCostUsd": 0.21318056888046896
         },
         "etherscanUrl": "https://etherscan.io/tx/0x8425f8d1311756dbe96765839f5b99facf874bbcccadc42403e537c98ec8f44d",
@@ -5292,7 +5292,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.5035716010875e-05,
+          "gasCostEth": 6.5035716010875e-5,
           "gasCostUsd": 0.12142685622312338
         },
         "etherscanUrl": "https://etherscan.io/tx/0x94d485ef27a5e62cdb841f73dd50642bcd03f0df42f49b2e9cf0c22ea90f7e3b",
@@ -5469,7 +5469,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.3415793286549e-05,
+          "gasCostEth": 6.3415793286549e-5,
           "gasCostUsd": 0.11765215049487003
         },
         "etherscanUrl": "https://etherscan.io/tx/0xa3f22dcd68b38747d28eb4ed1e8cd58e648766c843d4478c06e216d8bba7db19",
@@ -5646,7 +5646,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.2342480855746e-05,
+          "gasCostEth": 6.2342480855746e-5,
           "gasCostUsd": 0.1163204131725768
         },
         "etherscanUrl": "https://etherscan.io/tx/0xe627164fb419af7b07d25b879580411b3f4bbe3fc29af7c95b51a1e8f0047ee2",
@@ -5824,7 +5824,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.2655724740408e-05,
+          "gasCostEth": 6.2655724740408e-5,
           "gasCostUsd": 0.11255436367296762
         },
         "etherscanUrl": "https://etherscan.io/tx/0xfb57ddfc504c05204e70552c1f08e580472a0280b85f07dc9dbfa89bcf041af7",
@@ -6002,7 +6002,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 8.44314698766e-05,
+          "gasCostEth": 8.44314698766e-5,
           "gasCostUsd": 0.14635079466765633
         },
         "etherscanUrl": "https://etherscan.io/tx/0x837198344fcd2ff1fa9f68ef9f77a3c6f492ed2fef5136a5e33acf2fba66c3a7",
@@ -6180,7 +6180,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.5949705094882e-05,
+          "gasCostEth": 6.5949705094882e-5,
           "gasCostUsd": 0.11448144808608984
         },
         "etherscanUrl": "https://etherscan.io/tx/0xbb5dd4c0c46830e226319c19f0b6863199ca8d16beba933a6b242aea0bf2b80f",
@@ -6358,7 +6358,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 9.0309092742636e-05,
+          "gasCostEth": 9.0309092742636e-5,
           "gasCostUsd": 0.15325633656610815
         },
         "etherscanUrl": "https://etherscan.io/tx/0x9e19be47a7ba67c1b9e9216158cd2aa1f9b3416b1359f9d5ada72eea33d351d6",
@@ -6535,7 +6535,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.5943996060525e-05,
+          "gasCostEth": 6.5943996060525e-5,
           "gasCostUsd": 0.10845562911012593
         },
         "etherscanUrl": "https://etherscan.io/tx/0x70dbfad68e36d6de657c6b58c04ef494fb41f3e1b77ad53ce53cefdc3c91c2ec",
@@ -6889,7 +6889,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 2.8897023439625e-05,
+          "gasCostEth": 2.8897023439625e-5,
           "gasCostUsd": 0.04564129367086143
         },
         "etherscanUrl": "https://etherscan.io/tx/0x3f5383b43a80957351a7f275a21ff770bf843977b1db9e26850f5548d208cf81",
@@ -7243,7 +7243,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.0527445396264e-05,
+          "gasCostEth": 6.0527445396264e-5,
           "gasCostUsd": 0.09347397851825263
         },
         "etherscanUrl": "https://etherscan.io/tx/0x8620827b744d18d1d5017807d113de5246fd1af39d69096e0a1ec0302e550a68",
@@ -8840,7 +8840,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 8.0549871375272e-05,
+          "gasCostEth": 8.0549871375272e-5,
           "gasCostUsd": 0.18778286846636114
         },
         "etherscanUrl": "https://etherscan.io/tx/0xbab10c1d7668868f692b3a7535dbddef222f81057f1bc0534bc948ad750f30b1",
@@ -10438,7 +10438,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 9.5183653381758e-05,
+          "gasCostEth": 9.5183653381758e-5,
           "gasCostUsd": 0.2131589469004899
         },
         "etherscanUrl": "https://etherscan.io/tx/0x3f176e9909929c3220632b30edff8cdba374c9a68968ed2ede05af94f38ce211",
@@ -11318,7 +11318,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 4.9073528877204e-05,
+          "gasCostEth": 4.9073528877204e-5,
           "gasCostUsd": 0.1326953128192484
         },
         "etherscanUrl": "https://etherscan.io/tx/0x434d58384ed92af6162a91c872417150b81a585ce19984c810d67df3b506f3a5",
@@ -11496,7 +11496,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.7533322920924e-05,
+          "gasCostEth": 6.7533322920924e-5,
           "gasCostUsd": 0.18183689590405994
         },
         "etherscanUrl": "https://etherscan.io/tx/0x432496db00a737fc3f87d6d1c4adc0fe11b618822769ab87775692d5ea96bca0",
@@ -12030,7 +12030,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 4.9902877424724e-05,
+          "gasCostEth": 4.9902877424724e-5,
           "gasCostUsd": 0.1404572276535818
         },
         "etherscanUrl": "https://etherscan.io/tx/0x84c923b0e8167f0b807226f92e1a4d7b09a815a079fcde5202e3fea2ebbd916d",
@@ -12386,7 +12386,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 4.9718583731472e-05,
+          "gasCostEth": 4.9718583731472e-5,
           "gasCostUsd": 0.14919243483928318
         },
         "etherscanUrl": "https://etherscan.io/tx/0xaf364bd5b143dd6efed96e2384c7d77c179497cb8a3bf8724cad2f52f3da8c28",
@@ -12564,7 +12564,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.3956260471284e-05,
+          "gasCostEth": 6.3956260471284e-5,
           "gasCostUsd": 0.19176752385276813
         },
         "etherscanUrl": "https://etherscan.io/tx/0xba823e56a7ebc1caa3ecfa548cc0af2e7f666cc468db02858ca5d0789ccb70ed",
@@ -12741,7 +12741,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 2.5460949652034e-05,
+          "gasCostEth": 2.5460949652034e-5,
           "gasCostUsd": 0.07920302337216159
         },
         "etherscanUrl": "https://etherscan.io/tx/0xce45091be323e1be793b91a5c7d51954762310d444c53da61822ed1674d677a5",
@@ -12918,7 +12918,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 5.0437128382025e-05,
+          "gasCostEth": 5.0437128382025e-5,
           "gasCostUsd": 0.16881841548418033
         },
         "etherscanUrl": "https://etherscan.io/tx/0x028eed3936adb1127d40064ea7ed9c0e9d3a9ca98c06be652f7398b15e8f3a01",
@@ -13095,7 +13095,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 1.4592897013394e-05,
+          "gasCostEth": 1.4592897013394e-5,
           "gasCostUsd": 0.046039281606606655
         },
         "etherscanUrl": "https://etherscan.io/tx/0x7b5e5d6b161302e6e82509be5dc249dbddf17c62caf6889b93a98d59b652076e",
@@ -13272,7 +13272,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 3.5723898371623e-05,
+          "gasCostEth": 3.5723898371623e-5,
           "gasCostUsd": 0.11141189311145938
         },
         "etherscanUrl": "https://etherscan.io/tx/0x18fdac2041429bcfa132d0966213c2fb59e7f6a0a8cb04c268649b3bc3a1a3d1",
@@ -13450,7 +13450,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 1.4365932743766e-05,
+          "gasCostEth": 1.4365932743766e-5,
           "gasCostUsd": 0.042757009574750385
         },
         "etherscanUrl": "https://etherscan.io/tx/0x25325e7ea8120f9f30b9a2167f7fca1a69cca1e8433b8dadc8f39af371fa6e58",
@@ -13627,7 +13627,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 2.1588648451669e-05,
+          "gasCostEth": 2.1588648451669e-5,
           "gasCostUsd": 0.06408071538812525
         },
         "etherscanUrl": "https://etherscan.io/tx/0x3be58914f657e04b673f7b6a8aea78e12fa7acc9fe71439f84f65f76052130b6",
@@ -13804,7 +13804,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 1.3804562108372e-05,
+          "gasCostEth": 1.3804562108372e-5,
           "gasCostUsd": 0.0402785357048901
         },
         "etherscanUrl": "https://etherscan.io/tx/0x983fd3f1c045153cf07f0352d5163672baaada8755a28204ca2aad539dd0c079",
@@ -13982,7 +13982,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 1.9475750868882e-05,
+          "gasCostEth": 1.9475750868882e-5,
           "gasCostUsd": 0.05449194997843026
         },
         "etherscanUrl": "https://etherscan.io/tx/0x5085baef5780ff48d3933f3b5dde17e47111e1c0d02557d560460c0b2ab19d38",
@@ -14160,7 +14160,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 9.1054709559132e-05,
+          "gasCostEth": 9.1054709559132e-5,
           "gasCostUsd": 0.30280293211309556
         },
         "etherscanUrl": "https://etherscan.io/tx/0x6bfa0ce6f274bc16aff90b85621117d28b03316a1b3f34db93feb8049b774857",
@@ -14516,7 +14516,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 2.7108237223182e-05,
+          "gasCostEth": 2.7108237223182e-5,
           "gasCostUsd": 0.07660530311017613
         },
         "etherscanUrl": "https://etherscan.io/tx/0x905414e35e199daa1485b95035c7c35ff05dd7725ecab787f8b3b4a812b1deaa",
@@ -15049,7 +15049,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 2.2566351277428e-05,
+          "gasCostEth": 2.2566351277428e-5,
           "gasCostUsd": 0.06837587360425681
         },
         "etherscanUrl": "https://etherscan.io/tx/0x0d87b247e7fa66988bb950c60b851826ca2defad65462dfc9d5e1a1c9fb0235b",
@@ -15227,7 +15227,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 2.6702826142206e-05,
+          "gasCostEth": 2.6702826142206e-5,
           "gasCostUsd": 0.08090936114258791
         },
         "etherscanUrl": "https://etherscan.io/tx/0x6cc7ff337d2de43a1f800f772d6dba58a1f5c8d058e6b2f74cb00617fb433f17",
@@ -16472,7 +16472,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 8.6570722804967e-05,
+          "gasCostEth": 8.6570722804967e-5,
           "gasCostUsd": 0.3414531105945789
         },
         "etherscanUrl": "https://etherscan.io/tx/0xbd50f56e7346e5275e8b8b1d9a0989f9a05c4a524cf5801b5df4c5bd2843848b",
@@ -17538,7 +17538,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 6.4261868507796e-05,
+          "gasCostEth": 6.4261868507796e-5,
           "gasCostUsd": 0.2583255269244407
         },
         "etherscanUrl": "https://etherscan.io/tx/0xe5dee57aa64b33e51c81cbb574f986f54450836d19ae315ce2a69fbb2e795e37",
@@ -17715,7 +17715,7 @@
           }
         ],
         "gas": {
-          "gasCostEth": 8.9634822084639e-05,
+          "gasCostEth": 8.9634822084639e-5,
           "gasCostUsd": 0.39858723049775185
         },
         "etherscanUrl": "https://etherscan.io/tx/0xe02e8bf9c5acfdafaf7ddfeac5d59df7411e1e6ed26a2d99febbc8914279d9c8",
