@@ -23,15 +23,14 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { COMPOUND_FIRST_VIEW as W } from "@/lib/compound/first-view-words";
-import type { CompoundFlowReplay } from "@/lib/compound/flows";
-import type { FlowsRead } from "@/lib/shared/flows-read";
 import {
   CLEARED_PROV,
-  compoundLife,
+  compoundLifeOf,
   EARNED_PROV,
   PAID_PROV,
   SEIZED_PROV,
   type CompoundLife,
+  type CompoundLifeFlows,
 } from "@/lib/compound/life";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
@@ -125,17 +124,15 @@ export interface CompoundFirstViewProps {
   /** The live Comet read: null while it is out, "failed" where it ended
    *  with no answer. */
   live: CompoundLiveRead;
-  /** The page's Lifetime flows (`useCompoundFlows`'s result): its `replay`
-   *  is set only once the whole history is read. */
-  flows: { read: FlowsRead; replay: CompoundFlowReplay | null };
+  /** The page's Lifetime flows (`useCompoundFlows`'s result). */
+  flows: CompoundLifeFlows;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
 
 export function CompoundFirstView({ v, live, flows, priceAssets, menu }: CompoundFirstViewProps) {
   const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null });
-  const replay = flows.replay;
-  const life = useMemo(() => (replay ? compoundLife(replay) : null), [replay]);
+  const life = useMemo(() => compoundLifeOf(flows), [flows]);
   const reading = flows.read === "reading" && life == null;
   // A closed account whose last life no event emptied (its replay keeps more
   // than dust) tells its status and note from the index alone.

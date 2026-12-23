@@ -7,6 +7,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { CV3, holds, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
 import { lastLife } from "@/lib/shared/last-life";
+import type { FlowsRead } from "@/lib/shared/flows-read";
 
 export interface CompoundLife {
   /** Unix seconds of the row that left the account holding something. */
@@ -87,3 +88,14 @@ export const CLEARED_PROV = replayProv(
   "Debt cleared. The borrow balance the account's absorptions (AbsorbDebt) cleared, added up.",
   "Σ AbsorbDebt base moves up to zero",
 );
+
+/** The page's Lifetime flows as the overview takes them (`useCompoundFlows`'s
+ *  result): `replay` is set only once the whole history is read. */
+export interface CompoundLifeFlows {
+  read: FlowsRead;
+  replay: CompoundFlowReplay | null;
+}
+
+/** The last life, null until the whole history is read. */
+export const compoundLifeOf = (flows: CompoundLifeFlows): CompoundLife | null =>
+  flows.replay ? compoundLife(flows.replay) : null;
