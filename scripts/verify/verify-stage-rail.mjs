@@ -1,7 +1,8 @@
 // The home page's "What Rails does" rail (components/home/stage-rail.tsx): its
 // stations' words, icons and sizes, the lines and dots that join them, and the
-// fork side by side at 390 px. Three page loads of the home page: light and
-// dark at 1280, then the desktop dots at 1440.
+// fork side by side at 390 px. Every read starts from the rail's list, so
+// another list or line elsewhere on the page changes nothing here. Three page
+// loads: light and dark at 1280, then the desktop dots at 1440.
 //
 //   BASE=http://localhost:3000 node scripts/verify/verify-stage-rail.mjs
 //
@@ -32,8 +33,9 @@ const EXPECT_COPY = [
   "Every figure shows its source, so you can check it on a block explorer that isn’t ours.",
 ];
 // The first station names the launched production chains (roster order); the
-// pin moves when a chain launches — Arbitrum joined it on 20 Oct 2026.
-const EXPECT_EYEBROWS = ["Ethereum / Base / Arbitrum", "Historic events", "Live state", "Reconciled", "On the page"];
+// pin moves when a chain launches or is paused: Base and Arbitrum left it when
+// they were paused (PAUSED_CHAINS, lib/shared/chains.ts).
+const EXPECT_EYEBROWS = ["Ethereum", "Historic events", "Live state", "Reconciled", "On the page"];
 // lucide adds a `lucide-<kebab>` class to the rendered <svg>.
 const EXPECT_ICONS = ["lucide-box", "lucide-history", "lucide-radio", "lucide-circle-check", "lucide-layout-grid"];
 
@@ -86,8 +88,8 @@ async function check(theme) {
   // overlay box matches the <ol> box, then that every horizontal run's centre
   // lands on a card centre.
   const align = await page.evaluate(() => {
-    const ol = Array.from(document.querySelectorAll("ol")).find((o) => /Historic events/.test(o.textContent));
-    const ov = Array.from(document.querySelectorAll('[aria-hidden="true"]')).find(
+    const ol = document.querySelector("[data-station-eyebrow]").closest("ol");
+    const ov = Array.from(ol.parentElement.querySelectorAll('[aria-hidden="true"]')).find(
       (o) => typeof o.className === "string" && /lg:grid/.test(o.className),
     );
     const r = (el) => el.getBoundingClientRect();
@@ -154,7 +156,8 @@ async function check(theme) {
   // Grab the desktop overlay's straight-run line div and confirm it paints.
   const lineInfo = await page.evaluate(() => {
     // Find a desktop connector line: a thin div inside the aria-hidden lg overlay.
-    const overlays = Array.from(document.querySelectorAll('[aria-hidden="true"]'));
+    const rail = document.querySelector("[data-station-eyebrow]").closest("ol").parentElement;
+    const overlays = Array.from(rail.querySelectorAll('[aria-hidden="true"]'));
     let best = null;
     for (const ov of overlays) {
       if (!ov.className || typeof ov.className !== "string") continue;
@@ -197,7 +200,8 @@ async function check(theme) {
 
   // Node knockout halo present (boxShadow using the background var).
   const halo = await page.evaluate(() => {
-    const dots = Array.from(document.querySelectorAll("span:not(.rail-pulse)")).filter((s) =>
+    const rail = document.querySelector("[data-station-eyebrow]").closest("ol").parentElement;
+    const dots = Array.from(rail.querySelectorAll("span:not(.rail-pulse)")).filter((s) =>
       /rounded-full/.test(s.className || ""),
     );
     for (const d of dots) {
@@ -220,10 +224,11 @@ async function check(theme) {
   await h2.scrollIntoViewIfNeeded();
   await page.waitForTimeout(200);
   const mob = await page.evaluate(() => {
-    const dots = Array.from(document.querySelectorAll("ol span")).filter(
+    const rail = document.querySelector("[data-station-eyebrow]").closest("ol");
+    const dots = Array.from(rail.querySelectorAll("span")).filter(
       (s) => /rounded-full/.test(s.className || "") && s.getBoundingClientRect().width > 0,
     );
-    const cards = Array.from(document.querySelectorAll("ol > li")).filter((li) =>
+    const cards = Array.from(rail.querySelectorAll(":scope > li")).filter((li) =>
       li.querySelector("[data-station-eyebrow]"),
     );
     const byName = (n) =>
@@ -250,7 +255,7 @@ async function checkDots() {
   await page.goto(BASE, { waitUntil: "networkidle" });
 
   const geo = await page.evaluate(() => {
-    const rail = document.querySelector("ol");
+    const rail = document.querySelector("[data-station-eyebrow]").closest("ol");
     // Station <li>s only — skip the decorative mobile connector <li>s (no eyebrow).
     const cards = [...rail.querySelectorAll("li")]
       .filter((li) => li.querySelector("[data-station-eyebrow]"))
@@ -279,7 +284,7 @@ async function checkDots() {
   assert(dotOn(indexed.left, midY(indexed)), "dot on HISTORIC EVENTS left middle border");
   assert(dotOn(live.left, midY(live)), "dot on LIVE STATE left middle border");
   assert(!dotOn(chain.right, midY(chain)), "no dot on ETHEREUM right middle border");
-  await shoot(page.locator("ol"), "dots");
+  await shoot(page.locator("ol", { has: page.locator("[data-station-eyebrow]") }), "dots");
   await page.close();
 }
 
