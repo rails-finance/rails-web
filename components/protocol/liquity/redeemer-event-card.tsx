@@ -25,11 +25,12 @@ import { fmtRateNum } from "@/lib/liquity/figure-format";
 import { redemptionLogProv } from "@/lib/liquity-v2/redeemer-provenance";
 import { REDEMPTION_LABEL, redemptionId, redemptionTroveHref } from "@/lib/liquity-v2/redeemer-timeline";
 import type { LiquityV2RedemptionRow } from "@/lib/sources/api/liquity-v2-redeemer";
+import { numberText } from "@/lib/utils/format";
 
 /** Four significant digits below one, the compact form above it. */
 const amountText = (raw: bigint): string => {
   const n = units(raw);
-  return n >= 1 ? formatCompact(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  return n >= 1 ? formatCompact(n) : numberText(n, { maximumSignificantDigits: 4 });
 };
 
 function amountCell(

@@ -26,7 +26,7 @@ import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import type { LiquityForkCoords } from "@/lib/shared/liquity-fork-provenance";
 import { soleFlowAddress } from "@/lib/shared/format-event";
-import { exactAbs } from "@/lib/utils/format";
+import { exactAbs, numberText } from "@/lib/utils/format";
 import {
   FORK_DEBT_DUST_FLOAT,
   forkAmount,
@@ -148,7 +148,7 @@ const num = (s: string | undefined | null): number => {
 };
 const signed = (n: number, text: string) => (n < 0 ? `−${text}` : text);
 const pts = (a: number) => `${a.toFixed(2)} pts`;
-const usd2 = (n: number) => `$${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const usd2 = (n: number) => `$${numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (ratio: number) => `${+(ratio * 100).toFixed(1)}%`;
 
 function sinceProv(what: string, formula: string): Provenance {

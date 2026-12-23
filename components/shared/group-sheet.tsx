@@ -26,7 +26,7 @@ import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, groupMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { centsOf } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
-import { exactNumber } from "@/lib/utils/format";
+import { exactNumber, numberText } from "@/lib/utils/format";
 
 const WORDS = {
   before: "Before the group",
@@ -139,7 +139,7 @@ function summedRows(rows: SheetRow[], label: string, n: number): SheetRow[] | nu
       }
       if (usdKnown) usd = centsOf(usd + (r.usd!.cents as number));
     }
-    const amountText = `${amount < 0 ? "−" : ""}${Math.abs(amount).toLocaleString("en-US", {
+    const amountText = `${amount < 0 ? "−" : ""}${numberText(Math.abs(amount), {
       minimumFractionDigits: places,
       maximumFractionDigits: places,
     })}`;
@@ -183,7 +183,7 @@ function sumFigure(
   const first = present[0] as SheetRow["amount"];
   const text = usd
     ? sheetUsd(total, total > 0 && present.some((f) => String(f!.text).startsWith("+")))
-    : `${total < 0 ? "−" : ""}${Math.abs(total).toLocaleString("en-US", {
+    : `${total < 0 ? "−" : ""}${numberText(Math.abs(total), {
         minimumFractionDigits: places,
         maximumFractionDigits: places,
       })}`;

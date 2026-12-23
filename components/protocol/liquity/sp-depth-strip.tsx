@@ -35,10 +35,11 @@ import {
   spTotalShareProv,
   type SpDepth,
 } from "@/lib/liquity-v2/sp-depth";
+import { numberText } from "@/lib/utils/format";
 
 type Key = "deposits" | "debt" | "share";
 
-const pct = (v: number) => `${(v * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+const pct = (v: number) => `${numberText(v * 100, { maximumFractionDigits: 1 })}%`;
 const PIN = "max-sm:sticky max-sm:left-0";
 const DASH = <span className="text-rb-500">&ndash;</span>;
 

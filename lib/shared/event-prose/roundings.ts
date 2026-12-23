@@ -9,7 +9,7 @@ import { fmtMorphoAmount } from "@/lib/morpho/figure-format";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import { formatDate, formatMonthDay } from "@/lib/date";
 import { compoundAmount } from "@/lib/compound/row-facts";
-import { formatNumber, formatTinyNonZero, formatUsdValue } from "@/lib/utils/format";
+import { formatNumber, formatTinyNonZero, formatUsdValue, numberText } from "@/lib/utils/format";
 import { fmtV4Amount, hfLabelV4 } from "@/lib/aave-v4/format";
 import { collAmount } from "@/lib/makerdao/price-format";
 import { dateTimeText, fmtFcColl, fmtFcPrice, gapText } from "@/lib/frankencoin/figures";
@@ -29,16 +29,16 @@ export const num = (v: ProseValue): number => (typeof v === "number" ? v : Numbe
 function fmtAmount(n: number): string {
   if (!isFinite(n) || n === 0) return "0";
   const abs = Math.abs(n);
-  if (abs >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  if (abs >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  if (abs >= 1000) return numberText(n, { maximumFractionDigits: 0 });
+  if (abs >= 1) return numberText(n, { maximumFractionDigits: 4 });
   const decimals = Math.min(8, Math.ceil(-Math.log10(abs)) + 2);
-  return n.toLocaleString("en-US", { maximumFractionDigits: decimals });
+  return numberText(n, { maximumFractionDigits: decimals });
 }
 
 function fmtUsdCents(value: number): string {
   if (value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
-  return "$" + value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return "$" + numberText(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 function fmtDay(tsSeconds: number): string {
@@ -62,10 +62,10 @@ function fmtSpan(seconds: number): string {
 function fmtTokenPos(n: number): string {
   if (!isFinite(n) || n === 0) return "0";
   const abs = Math.abs(n);
-  if (abs >= 1_000) return n.toLocaleString("en-US", { maximumFractionDigits: 0 });
-  if (abs >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  if (abs >= 1_000) return numberText(n, { maximumFractionDigits: 0 });
+  if (abs >= 1) return numberText(n, { maximumFractionDigits: 4 });
   const decimals = Math.min(8, Math.ceil(-Math.log10(abs)) + 2);
-  const s = n.toLocaleString("en-US", { maximumFractionDigits: decimals });
+  const s = numberText(n, { maximumFractionDigits: decimals });
   return parseFloat(s) === 0 ? formatTinyNonZero(n) : s;
 }
 
@@ -117,26 +117,21 @@ export const ROUNDING: Record<Rounding, (v: ProseValue, name: string, env: FmtEn
   tx_hash: (v) => `${String(v).slice(0, 8)}…${String(v).slice(-4)}`,
   text: (v) => String(v ?? ""),
   units4: (v, _n, env) =>
-    ledgerFigure(
-      num(v),
-      env.collDecimals,
-      num(v).toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 }),
-    ),
-  units2: (v) => num(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-  ratio_frac: (v) =>
-    `${(num(v) * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
+    ledgerFigure(num(v), env.collDecimals, numberText(num(v), { minimumFractionDigits: 0, maximumFractionDigits: 4 })),
+  units2: (v) => numberText(num(v), { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  ratio_frac: (v) => `${numberText(num(v) * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`,
   morpho_amount: (v) => fmtMorphoAmount(num(v)),
   fall_pct: (v) => fallTextTenths(num(v)),
   token: (v) => formatNumber(Math.abs(num(v))),
   token_signed: (v) => `${num(v) < 0 ? "−" : "+"}${formatNumber(Math.abs(num(v)))}`,
   units4_signed: (v) => {
     const n = Math.abs(num(v));
-    const t = n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+    const t = numberText(n, { maximumFractionDigits: 4 });
     return `${num(v) < 0 ? "−" : "+"}${n !== 0 && parseFloat(t.replace(/,/g, "")) === 0 ? formatNumber(n) : t}`;
   },
   token_leg: (v) => {
     const n = Math.abs(num(v));
-    return n < 1 ? fmtTokenPos(n) : n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    return n < 1 ? fmtTokenPos(n) : numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   },
   token_pos: (v) => fmtTokenPos(Math.abs(num(v))),
   compound_amount: (v) => compoundAmount(num(v)),

@@ -3,7 +3,7 @@
 // and does the integer steps (a balance before an event, the earned figure
 // before it) in BigInt so they stay wei-exact.
 
-import { formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { SkySavingsContext } from "@/lib/shared/types/event-shape";
 import type { SkyAsOf, SkyPosition } from "@/lib/sky-savings/types";
 
@@ -125,4 +125,4 @@ export function skyYearlyEarnings(p: SkyPosition, asOf: SkyAsOf): number | null 
 /** A yearly estimate as the card states it: two decimals under 1,000, whole
  *  USDS above. */
 export const yearlyText = (v: number): string =>
-  v.toLocaleString("en-US", { maximumFractionDigits: v >= 1000 ? 0 : 2, minimumFractionDigits: v >= 1000 ? 0 : 2 });
+  numberText(v, { maximumFractionDigits: v >= 1000 ? 0 : 2, minimumFractionDigits: v >= 1000 ? 0 : 2 });

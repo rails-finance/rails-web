@@ -20,6 +20,7 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import { ARBITRUM_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
+import { numberText } from "@/lib/utils/format";
 
 type V3Event = BaseActivityEvent & { context: { protocol: "aave-v3"; data: AaveV3Context } };
 
@@ -87,5 +88,5 @@ export function liquidationBonus(
 /** A liquidation leg's amount at two decimals ("3,938.39"), four below 1. */
 export const fmt2 = (human?: string): string => {
   const n = Math.abs(Number(human ?? "0"));
-  return n.toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 4 : 2, minimumFractionDigits: n < 1 ? 0 : 2 });
+  return numberText(n, { maximumFractionDigits: n < 1 ? 4 : 2, minimumFractionDigits: n < 1 ? 0 : 2 });
 };

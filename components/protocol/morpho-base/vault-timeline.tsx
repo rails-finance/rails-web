@@ -104,6 +104,7 @@ import { NotLoaded } from "@/components/shared/not-loaded";
 import { vaultEventContent } from "@/lib/shared/learn-more-content";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SheetRow } from "@/components/shared/event-sheet";
+import { numberText } from "@/lib/utils/format";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -529,7 +530,7 @@ function morphoVaultTermsNotes(coords: VaultTimelineCoords, notes: MorphoVaultNo
         case "fee": {
           // The WAD is the contract's own unit; the percentage is the same
           // number read in the units the fee is quoted in everywhere else.
-          const pct = (Number(note.fields.newFee) / 1e16).toLocaleString("en-US", { maximumFractionDigits: 4 });
+          const pct = numberText(Number(note.fields.newFee) / 1e16, { maximumFractionDigits: 4 });
           return {
             headline: `${pct}%`,
             quantity: "performance fee",

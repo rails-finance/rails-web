@@ -12,7 +12,7 @@
 // is the fork analogue of lib/liquity/trove-ops.ts, over raw units.
 
 import type { DeltaOps } from "@/lib/shared/liquity-fork-provenance";
-import { decimalSub } from "@/lib/utils/format";
+import { decimalSub, numberText } from "@/lib/utils/format";
 
 const ZERO = BigInt(0);
 
@@ -209,12 +209,12 @@ export function forkRedistArrival(ctx: {
 export function forkAmount(n: number): string {
   if (!Number.isFinite(n)) return "—";
   const a = Math.abs(n);
-  if (a === 0 || a >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  if (a === 0 || a >= 1) return numberText(n, { maximumFractionDigits: 3 });
   const sign = n < 0 ? "-" : "";
   const four = parseFloat(a.toFixed(4));
   if (four !== 0 && a >= 0.001) return `${sign}${four.toString()}`;
   if (a < 1e-6) return `${sign}<0.000001`;
-  return `${sign}${a.toLocaleString("en-US", { maximumSignificantDigits: 3 })}`;
+  return `${sign}${numberText(a, { maximumSignificantDigits: 3 })}`;
 }
 
 /** The same rule for a collateral amount, which is worth far more per unit
@@ -223,9 +223,8 @@ export function forkAmount(n: number): string {
 export function forkCollAmount(n: number): string {
   if (!Number.isFinite(n)) return "—";
   const a = Math.abs(n);
-  if (a === 0 || a >= 1000) return n.toLocaleString("en-US", { maximumFractionDigits: 3 });
-  if (a >= 0.001)
-    return `${n < 0 ? "-" : ""}${parseFloat(a.toFixed(4)).toLocaleString("en-US", { maximumFractionDigits: 4 })}`;
+  if (a === 0 || a >= 1000) return numberText(n, { maximumFractionDigits: 3 });
+  if (a >= 0.001) return `${n < 0 ? "-" : ""}${numberText(parseFloat(a.toFixed(4)), { maximumFractionDigits: 4 })}`;
   return forkAmount(n);
 }
 
@@ -233,9 +232,9 @@ export function forkCollAmount(n: number): string {
  *  so the fee a redeemer left reads as the amount the sums need. */
 export function forkFeeAmount(n: number): string {
   if (!Number.isFinite(n)) return "—";
-  if (Math.abs(n) >= 1) return n.toLocaleString("en-US", { maximumFractionDigits: 3 });
+  if (Math.abs(n) >= 1) return numberText(n, { maximumFractionDigits: 3 });
   if (Math.abs(n) < 1e-9) return "0";
-  return n.toLocaleString("en-US", { maximumSignificantDigits: 3 });
+  return numberText(n, { maximumSignificantDigits: 3 });
 }
 
 /** The direction each axis of a trove adjustment moved, or null when it didn't.

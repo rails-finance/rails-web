@@ -3,6 +3,7 @@
 import type { GasCost } from "@/lib/shared/types/activity";
 import type { AssetFlow } from "@/lib/shared/types/event-shape";
 import { formatDayMonth } from "@/lib/date";
+import { numberText } from "@/lib/utils/format";
 
 /** The contract address for `symbol` among an event's own flows — but only
  *  when EXACTLY ONE flow carries that symbol.
@@ -78,14 +79,14 @@ export function shortDateYear(unix: number): string {
 export function formatNum(v: string | number, decimals = 2): string {
   const n = typeof v === "string" ? parseFloat(v) : v;
   if (isNaN(n)) return "0";
-  return n.toLocaleString("en-US", { maximumFractionDigits: decimals });
+  return numberText(n, { maximumFractionDigits: decimals });
 }
 
 /** Format a USD value: "< $0.01", "$0.50", "$1,234" */
 export function formatUsd(value: number | undefined | null): string {
   if (value == null || isNaN(value) || value < 0.01) return "< $0.01";
   if (value < 1) return `$${value.toFixed(2)}`;
-  return "$" + value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return "$" + numberText(value, { maximumFractionDigits: 0 });
 }
 
 /** Shorten an address: "0x1234…abcd" */

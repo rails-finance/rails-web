@@ -52,7 +52,7 @@ import type {
 import type { ReactNode } from "react";
 import { clause, cont, H, type ClauseInput } from "@/lib/shared/explainer-prose";
 import { shortAddr } from "@/lib/shared/format-event";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, numberText } from "@/lib/utils/format";
 import type { RedemptionNet } from "@/lib/alchemix/redemption-net";
 import { isLineRouter } from "@/lib/alchemix/lines";
 import type { AlchemixReading } from "@/lib/alchemix/readings-before";
@@ -675,8 +675,8 @@ export function alchemixEventClauses(
               clause(
                 <>
                   At this block&rsquo;s share price the shares taken were worth{" "}
-                  {(Number(net.takenValueRaw) / WAD).toLocaleString("en-US", { maximumSignificantDigits: 6 })} {under},
-                  so the net for this position, the debt cleared (one {under} per {sym}) less that value, is{" "}
+                  {numberText(Number(net.takenValueRaw) / WAD, { maximumSignificantDigits: 6 })} {under}, so the net for
+                  this position, the debt cleared (one {under} per {sym}) less that value, is{" "}
                   <H>
                     {signed(netN)} {under}
                   </H>
@@ -817,7 +817,7 @@ const LEAVES_SET_ASIDE = new Set(["deposit", "mint", "withdraw", "transfer", "bu
  *  three figures of a repay's sentence add up as printed. */
 const setAsideFigure = (wei: bigint): string => {
   const n = Number(wei) / WAD;
-  return n >= 1 ? n.toLocaleString("en-US", { maximumFractionDigits: 2 }) : formatCompactTitled(n).display;
+  return n >= 1 ? numberText(n, { maximumFractionDigits: 2 }) : formatCompactTitled(n).display;
 };
 
 /** The earmarked part of the debt a repay cleared, in the synthetic's wei. A
@@ -968,15 +968,14 @@ export function alchemixBetweenReadingsClauses(
     const points = (debt / (coll * p1) - debt / (coll * p0)) * 100;
     if (p0 > 0 && p1 > 0 && Math.abs(points) >= 0.005) {
       const digits = Math.min(dec, 6);
-      const price = (p: number) =>
-        p.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+      const price = (p: number) => numberText(p, { minimumFractionDigits: digits, maximumFractionDigits: digits });
       out.push(
         clause(
           <>
             {span ? <>Over the same {span}</> : <>Since the previous card</>} the vault&rsquo;s share price{" "}
             {p1 > p0 ? "rose" : "fell"} from {price(p0)} to {price(p1)} {unit.symbol ?? "in the asset underneath"},
             which moved the LTV {points > 0 ? "up" : "down"} by about{" "}
-            {Math.abs(points).toLocaleString("en-US", { maximumFractionDigits: 2 })} points.
+            {numberText(Math.abs(points), { maximumFractionDigits: 2 })} points.
           </>,
         ),
       );

@@ -59,6 +59,7 @@ import {
   formatNumber,
   formatUnitsExact,
   toPlainDecimal,
+  numberText,
 } from "@/lib/utils/format";
 import { amountsUsd, cellOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
@@ -128,10 +129,9 @@ const n = (raw: string | null | undefined, decimals: number): number | null =>
  *  exponent `formatExactDecimal` cannot read. */
 const exactOf = (x: number): string => formatExactDecimal(toPlainDecimal(x));
 const pct = (fraction: number) =>
-  `${(fraction * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+  `${numberText(fraction * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 const signedText = (v: number, text: string) => `${v < 0 ? "−" : "+"}${text}`;
-const healthPts = (a: number) =>
-  `${(a * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pts`;
+const healthPts = (a: number) => `${numberText(a * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pts`;
 const DUST = 1e-12;
 
 /** A figure in a market whose borrowed token is not crvUSD: stated in it. */

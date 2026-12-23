@@ -35,7 +35,7 @@ import {
   type PolarisCoords,
 } from "@/lib/polaris/event-provenance";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, numberText } from "@/lib/utils/format";
 
 /** The deployment's own liquidation constants, read on BOTH markets'
  *  cdpManagers at block 11,674,201 (2026-09-10) — identical on each:
@@ -69,7 +69,7 @@ export const POLARIS_LIQ_CONSTANTS = {
 export const polarisValueFormat =
   (market: PolarisMarket) =>
   (n: number): string =>
-    n.toLocaleString("en-US", {
+    numberText(n, {
       minimumFractionDigits: market === "goldp" ? 4 : 2,
       maximumFractionDigits: market === "goldp" ? 4 : 2,
     });

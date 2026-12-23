@@ -37,6 +37,7 @@ import { aaveFamilyTerms, type AaveFamilyTerms } from "@/lib/aave-family/terms";
 import { APY_FORMULA } from "@/lib/aave-family/apy";
 import { holderUsdReceipt, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { aaveV3PriceNote, AAVE_V3_FACE_NOTE } from "@/lib/aave-v3/price-notes";
+import { numberText } from "@/lib/utils/format";
 
 /** The identity of a market-overview receipt: the block, and the two live
  *  contracts the surface read from (threaded from the payload). Reserve-level
@@ -181,7 +182,7 @@ interface AaveMarketConfig {
   lane: string;
 }
 
-const tokens = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: n < 1 ? 6 : 2 });
+const tokens = (n: number) => numberText(n, { maximumFractionDigits: n < 1 ? 6 : 2 });
 const CAP_BITS = { supply: "116-151", borrow: "80-115" } as const;
 
 function makeVocab(cfg: AaveMarketConfig): (coords: AaveMarketCoords) => AaveMarketVocab {

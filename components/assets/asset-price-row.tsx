@@ -7,6 +7,7 @@ import type { RowFlag } from "@/lib/shared/asset-prices";
 import { fmtSpread } from "@/lib/shared/asset-spread";
 import { formatDate } from "@/lib/date";
 import { roundTime } from "@/components/assets/round-time";
+import { numberText } from "@/lib/utils/format";
 
 /** A rounds price's stamp: "10:41 UTC" on the checkpoint's day, else its date. */
 export function asOfMark(asOf: { ts: number }, now = Date.now()): string {
@@ -38,5 +39,5 @@ export function flagWords(f: RowFlag): { mark: string; text: string } {
 export function fmtRowPrice(v: number): string {
   if (v >= 1000) return Math.round(v).toLocaleString("en-US");
   if (v >= 1) return v.toFixed(2);
-  return v.toLocaleString("en-US", { maximumSignificantDigits: 4 });
+  return numberText(v, { maximumSignificantDigits: 4 });
 }

@@ -2,7 +2,7 @@
 
 import { SheetSkeleton, sheetFigureValue } from "@/components/shared/event-sheet";
 import { isDollarStable } from "@/lib/shared/usd-display";
-import { exactNumber, formatExact } from "@/lib/utils/format";
+import { exactNumber, formatExact, numberText } from "@/lib/utils/format";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 import { ExactTip } from "@/components/shared/amount-text";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
@@ -341,7 +341,7 @@ export function TimelineRunCard({
       ],
     };
   };
-  const fullNum = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  const fullNum = (n: number) => numberText(n, { maximumFractionDigits: 6 });
   // A leg in a token whose decimals did not load (the timeline provides the
   // run's members' tokens) states no sum.
   const unreadOf = useUnreadTokenOf();
@@ -882,7 +882,7 @@ function priceProv(
 /** A state figure as the card's grid states it: whole units from a thousand,
  *  two places below. */
 function stateAmount(v: number): string {
-  return v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 });
+  return numberText(v, { maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 });
 }
 
 /** "between 1 and 12 Oct '25", "on 1 Sep '25", "between 28 Sep '25 and

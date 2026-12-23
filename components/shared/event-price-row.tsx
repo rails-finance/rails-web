@@ -15,6 +15,7 @@ import { usePreferences } from "@/lib/shared/preferences-context";
 import { GAS_UNITS, type GasUnit } from "@/lib/shared/preferences";
 import type { GasCost } from "@/lib/shared/types/event-shape";
 import { priceText } from "@/lib/shared/shown-usd";
+import { numberText } from "@/lib/utils/format";
 
 /** The gas the owner paid for the event's transaction (or a run of them). */
 export interface EventGas {
@@ -158,7 +159,7 @@ export function hasPriceRow(p: EventCardPrice | null | undefined): p is EventCar
 }
 
 const usdWhole = (n: number): string =>
-  n < 0.01 ? "< $0.01" : n < 1 ? `$${n.toFixed(2)}` : `$${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+  n < 0.01 ? "< $0.01" : n < 1 ? `$${n.toFixed(2)}` : `$${numberText(n, { maximumFractionDigits: 0 })}`;
 
 const GAS_UNIT_WORD: Record<GasUnit, string> = { usd: "USD", eth: "ETH" };
 
@@ -177,7 +178,7 @@ export function EventGasButton({ gas }: { gas: EventGas }) {
     u === "usd"
       ? gas.usd < 0.01
         ? "< $0.01"
-        : `$${gas.usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : `$${numberText(gas.usd, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : `${gas.eth < 0.001 ? gas.eth.toFixed(6) : gas.eth.toFixed(4)} ETH`;
   const line = gas.run != null ? `Gas across ${gas.run} transactions ${figure(unit)}` : `Gas ${figure(unit)}`;
   const content = (

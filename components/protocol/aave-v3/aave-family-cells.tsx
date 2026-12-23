@@ -48,7 +48,7 @@ import type { EventPriceChip } from "@/components/shared/event-price-row";
 import type { AtBlockPricePill } from "@/components/shared/liquidation-forensics";
 import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-row";
 import { usdShown } from "@/lib/shared/usd-display";
-import { exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { exactNumber, formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import {
   assetTokenSum,
@@ -699,7 +699,7 @@ const usdChip = (value: number): string =>
     ? "< $0.01"
     : value < 1
       ? `$${value.toFixed(2)}`
-      : "$" + value.toLocaleString("en-US", { maximumFractionDigits: 0 });
+      : "$" + numberText(value, { maximumFractionDigits: 0 });
 
 /** A balance or an amount the event's row states, as a cell: a ledger cell on
  *  `side` (the side's balance), else a stat cell (a swap's bought amount, the
@@ -1047,8 +1047,7 @@ export function aaveV3RiskCells(
   return { cells, notes };
 }
 
-const usd2 = (p: number): string =>
-  `$${p.toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
+const usd2 = (p: number): string => `$${numberText(p, { maximumFractionDigits: 2, minimumFractionDigits: 2 })}`;
 
 /** The line under a liquidation's grid: its before figures, at the prices
  *  inside the call, and the account at the end of block N−1 beneath (one rule

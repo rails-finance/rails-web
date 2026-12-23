@@ -16,6 +16,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
+import { numberText } from "@/lib/utils/format";
 
 const WAD = 1e18;
 
@@ -108,7 +109,7 @@ export function fxInTxFunding(
  *  (0.00764, not 0.008), so the parts of a total add up on the page. */
 export function fxFundingText(n: number): string {
   const a = Math.abs(n);
-  if (a >= 1) return a.toLocaleString("en-US", { maximumFractionDigits: 3, minimumFractionDigits: 3 });
+  if (a >= 1) return numberText(a, { maximumFractionDigits: 3, minimumFractionDigits: 3 });
   if (a === 0) return "0";
   const places = Math.min(12, 2 - Math.floor(Math.log10(a)));
   return a.toFixed(places).replace(/\.?0+$/, "");

@@ -11,11 +11,12 @@ import { AERODROME, type SlipstreamSite } from "@/lib/aerodrome/sites";
 import type { AeroPositionRead } from "@/lib/aerodrome/types";
 import type { RowKey } from "@/lib/uniswap/words";
 import { priceDecimalsInputs } from "@/lib/uniswap/provenance";
+import { numberText } from "@/lib/utils/format";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const date = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
 const at = (b: { block: number; time: number }) => `block ${n(b.block)} (${date(b.time)})`;
-const fig = (x: number) => x.toLocaleString("en-US", { maximumSignificantDigits: 8 });
+const fig = (x: number) => numberText(x, { maximumSignificantDigits: 8 });
 
 /** The facts every receipt of a page shares. */
 export interface AeroReceiptContext {

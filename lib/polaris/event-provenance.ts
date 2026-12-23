@@ -23,7 +23,7 @@ import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/prov
 import { explorerUrl } from "@/lib/shared/chains";
 import { POLARIS_CHAIN_ID, POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
 import type { PolarisContext } from "@/lib/shared/types/event-shape";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, numberText } from "@/lib/utils/format";
 
 // Custody, not origin — the via line's leading segment only.
 const POLARIS_VIA = "captured cdpManager + cdpNft events (polaris_*)";
@@ -747,7 +747,7 @@ const priceFeedContract = (market: PolarisMarket) => ({
   address: POLARIS_MARKET_CONFIG[market].priceFeed,
 });
 
-const dp4 = (n: number): string => n.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const dp4 = (n: number): string => numberText(n, { minimumFractionDigits: 4, maximumFractionDigits: 4 });
 
 /** pETH priced in the market's stablecoin at this event's own block — the
  *  market's price feed `previewPrice()`, captured by the oracle-at-block lane

@@ -28,6 +28,7 @@
 import { logOrder } from "@/lib/shared/log-order";
 import { flowChange, type FlowChange } from "@/lib/shared/flows-changes";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
+import { numberText } from "@/lib/utils/format";
 
 export interface MakerSource {
   address: string;
@@ -89,7 +90,7 @@ const usable = (log: MakerFeedLog | null | undefined): log is MakerFeedLog =>
 const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** "$0.04", "$0.025", "$1". */
-export const usdWords = (v: number): string => `$${v.toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
+export const usdWords = (v: number): string => `$${numberText(v, { maximumFractionDigits: 6 })}`;
 
 /** "Chronicle ETH/USD", "Median ETHUSD", the chainlog key or the address. */
 export function sourceWords(s: MakerSource): string {

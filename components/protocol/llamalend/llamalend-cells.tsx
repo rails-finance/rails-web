@@ -66,7 +66,7 @@ import {
   type LlamaPriceSource,
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
-import { decimalSub, exactAbs, formatNumber, formatUnitsExact } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatNumber, formatUnitsExact, numberText } from "@/lib/utils/format";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useLlamalendLedgerCells } from "./llamalend-ledger";
 import { llamalendSheet } from "./llamalend-sheet";
@@ -591,5 +591,5 @@ function ConvertedNote({ c }: { c: LlamalendConverted }) {
 
 /** A health change in percentage points ("2.73 pts"). */
 function fmtHealthPts(fraction: number): string {
-  return `${(fraction * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pts`;
+  return `${numberText(fraction * 100, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} pts`;
 }

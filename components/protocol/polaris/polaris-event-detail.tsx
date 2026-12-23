@@ -56,7 +56,7 @@ import {
 } from "@/lib/polaris/event-provenance";
 import { crPct1, crPct2, polarisCrAtEvent, polarisCrReceipt, type PolarisCrAtEvent } from "@/lib/polaris/cr-at-event";
 import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
-import { formatNumber, formatExact } from "@/lib/utils/format";
+import { formatNumber, formatExact, numberText } from "@/lib/utils/format";
 import { TipLabel } from "@/components/shared/tip-label";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { polarisSheet } from "./polaris-sheet";
@@ -307,7 +307,7 @@ export function polarisEventBody(
     liq("debtRedistributed", "Debt redistributed", stable, stableAddr);
     if (ctx.flatComp != null && num(ctx.flatComp) !== 0) {
       // A round constant, stated whole so it reads as the open row's escrow.
-      const flat = num(ctx.flatComp).toLocaleString("en-US", { maximumFractionDigits: 6 });
+      const flat = numberText(num(ctx.flatComp), { maximumFractionDigits: 6 });
       stats.push({
         label: "Gas compensation, from the escrow sent at the open",
         value: flat,

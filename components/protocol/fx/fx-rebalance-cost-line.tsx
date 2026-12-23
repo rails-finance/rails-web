@@ -7,12 +7,12 @@ import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxRebalanceCostProv } from "@/lib/fx/event-provenance";
 import type { FxRebalanceCost } from "@/lib/fx/rebalance-cost";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, numberText } from "@/lib/utils/format";
 
 function Figure({ info, n }: { info: Provenance; n: number }) {
   return (
     <Prov info={info} value={formatExact(n)} symbol="fxUSD">
-      {n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} fxUSD
+      {numberText(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} fxUSD
     </Prov>
   );
 }

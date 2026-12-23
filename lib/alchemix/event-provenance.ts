@@ -33,7 +33,7 @@
 import type { RedemptionNet } from "@/lib/alchemix/redemption-net";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
-import { formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import { ltvExact, ltvOfCollateralization } from "@/lib/alchemix/ltv";
 
 /** Where the figures on this page were captured from, in custody terms. */
@@ -712,7 +712,7 @@ export function lineLiquidationsProv(count: number, throughBlock: number | null,
 
 const fmtUnits = (raw: string, places: number, max = 6) => {
   const n = Number(raw) / 10 ** places;
-  return n.toLocaleString("en-US", { maximumFractionDigits: max });
+  return numberText(n, { maximumFractionDigits: max });
 };
 
 /** One redemption's net for this position, in the underlying
@@ -869,7 +869,7 @@ export function liquidationDistanceProv(
       "Distance to liquidation — the fall in the vault's share price that would take this position's LTV to the liquidation threshold. Debt and collateral are counted in one underlying, so the LTV moves with the share price alone",
     contract: alchemistContract(coords),
     via: `totalValue(${coords.tokenId}), getCDP(${coords.tokenId}) and collateralizationLowerBound() at block ${asOfBlock}`,
-    formula: `1 − LTV ÷ liquidation threshold${ltv != null && threshold != null ? ` = 1 − ${ltvExact(ltv)} ÷ ${ltvExact(threshold)}` : ""} = ${(fall * 100).toLocaleString("en-US", { maximumFractionDigits: 4 })}%`,
+    formula: `1 − LTV ÷ liquidation threshold${ltv != null && threshold != null ? ` = 1 − ${ltvExact(ltv)} ÷ ${ltvExact(threshold)}` : ""} = ${numberText(fall * 100, { maximumFractionDigits: 4 })}%`,
     verify: { kind: "recompute", text: "Recompute it from the LTV and the liquidation threshold beside it" },
     source: { block: asOfBlock },
     inputs: coordInputs(coords, [

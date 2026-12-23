@@ -31,7 +31,7 @@ import { momentFaceUnits, momentHeldProv, type FlowMoment, type MomentAsset } fr
 import { unitOf, type FlowGrowth, type FlowModel, type FlowSegment, type FlowSide } from "@/lib/shared/flows-timeline";
 import { heldDayProv } from "@/lib/shared/flows-timeline-provenance";
 import { centsOf, roundAway } from "@/lib/shared/shown-usd";
-import { formatUsdValue } from "@/lib/utils/format";
+import { formatUsdValue, numberText } from "@/lib/utils/format";
 
 const DAY_S = 86_400;
 
@@ -108,8 +108,7 @@ const ACCRUAL: Partial<Record<FlowGrowth["basis"], { label: string; by: string; 
   "polaris-rows": { label: "Built up", by: "what built up", what: "built up" },
 };
 const accrualLabel = (g: FlowGrowth | null) => (g && ACCRUAL[g.basis]?.label) ?? "Interest";
-const fmtIndex = (v: number) =>
-  v.toLocaleString("en-US", { minimumSignificantDigits: 12, maximumSignificantDigits: 12 });
+const fmtIndex = (v: number) => numberText(v, { minimumSignificantDigits: 12, maximumSignificantDigits: 12 });
 const plural = (n: number, w: string) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
 
 export function FlowMomentCard({
@@ -148,7 +147,7 @@ export function FlowMomentCard({
           { label: "principal", value: `${fmtPositionAmount(sum.principal)} ${symbol}`, kind: "chain" as const },
           {
             label: "APR",
-            value: `${(sum.apr / 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`,
+            value: `${numberText(sum.apr / 100, { maximumFractionDigits: 2 })}%`,
             kind: "chain" as const,
             note: "the loan's terms",
           },
@@ -236,13 +235,13 @@ export function FlowMomentCard({
                 { label: "recorded debt", value: `${fmtPositionAmount(a.recorded)} ${a.symbol}`, kind: "chain" },
                 {
                   label: "annual rate",
-                  value: `${moment.accrual.rate.toLocaleString("en-US", { maximumFractionDigits: 4 })}%`,
+                  value: `${numberText(moment.accrual.rate, { maximumFractionDigits: 4 })}%`,
                   kind: "chain",
                   note: "in force after the last event, fees included",
                 },
                 {
                   label: "time",
-                  value: `${(moment.accrual.seconds / DAY_S).toLocaleString("en-US", { maximumFractionDigits: 2 })} days`,
+                  value: `${numberText(moment.accrual.seconds / DAY_S, { maximumFractionDigits: 2 })} days`,
                   kind: "chain-derived",
                   note: `from the last event to the end of ${date}`,
                 },
@@ -396,7 +395,7 @@ export function FlowMomentCard({
         ? [
             {
               label: "annual rate",
-              value: `${moment.accrual.rate.toLocaleString("en-US", { maximumFractionDigits: 4 })}%`,
+              value: `${numberText(moment.accrual.rate, { maximumFractionDigits: 4 })}%`,
               kind: "chain" as const,
               note: compound
                 ? `in force after the last event, ${a.row.priced?.factorNote ?? "compounded each second"}`
@@ -404,7 +403,7 @@ export function FlowMomentCard({
             },
             {
               label: "time",
-              value: `${(moment.accrual.seconds / DAY_S).toLocaleString("en-US", { maximumFractionDigits: 2 })} days`,
+              value: `${numberText(moment.accrual.seconds / DAY_S, { maximumFractionDigits: 2 })} days`,
               kind: "chain-derived" as const,
               note: `from the last event to the end of ${date}`,
             },
@@ -626,7 +625,7 @@ export function FlowMomentCard({
           ? `the debt the last event recorded, plus the interest the contract's sum built on the principal until the deadline on ${sumStop}, where it stopped: principal × APR × whole minutes from the start to the deadline ÷ 5,256,000,000.`
           : `the debt the last event recorded, plus the interest the contract's sum builds on the principal to the end of ${date}: principal × APR × whole minutes from the start ÷ 5,256,000,000.`
         : s.face && moment.accrual
-          ? `the debt the last event recorded, plus the interest at ${moment.accrual.rate.toLocaleString("en-US", { maximumFractionDigits: 2 })}% a year${compound ? ", compounded each second," : ""} built on it to the end of ${date}.`
+          ? `the debt the last event recorded, plus the interest at ${numberText(moment.accrual.rate, { maximumFractionDigits: 2 })}% a year${compound ? ", compounded each second," : ""} built on it to the end of ${date}.`
           : s.assets.some((a) => a.grown)
             ? `${grownWords(side)}${priced}`
             : `as the last event left it on ${lastStamp}; no event changed it by then.${priced}`;

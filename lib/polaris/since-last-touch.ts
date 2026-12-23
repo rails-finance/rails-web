@@ -39,6 +39,7 @@ import { flowsReconcile } from "@/lib/shared/chain-truth-economics";
 import type { MedianiserState } from "@/lib/polaris/medianiser-state";
 import { polarisEquityAtFeed, polarisPendingAtFeed } from "@/lib/polaris/economics";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { numberText } from "@/lib/utils/format";
 
 /** The overlay fields this needs — a structural subset of PolarisChainResponse
  *  so the markdown export and the verifier can pass a plain object. */
@@ -252,7 +253,7 @@ const formatPrice = (p: number): string => {
   if (p < 0.01) return "<0.01";
   if (p < 1) return p.toFixed(3);
   if (p < 100) return p.toFixed(2);
-  return p.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  return numberText(p, { maximumFractionDigits: 0 });
 };
 
 /** "+120.004 GOLDp" / "−0.229 GOLDp", the real minus sign. */

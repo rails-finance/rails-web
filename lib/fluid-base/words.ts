@@ -6,11 +6,12 @@ import type { FluidBasePosition } from "@/lib/fluid-base/position";
 import type { FluidBasePositionsRead } from "@/lib/fluid-base/types";
 import { positionName } from "@/lib/shared/position-name";
 import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
+import { numberText } from "@/lib/utils/format";
 
 export const LABEL = "Fluid";
 
 const num = (x: number) =>
-  x.toLocaleString("en-US", {
+  numberText(x, {
     maximumFractionDigits: x >= 1000 ? 0 : x >= 1 ? 4 : 8,
     maximumSignificantDigits: x < 1 ? 4 : undefined,
   });

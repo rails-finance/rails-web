@@ -8,11 +8,12 @@ import type { EulerPosition, EulerWalletRow } from "@/lib/euler/position";
 import { SPY_APY_FORMULA } from "@/lib/euler/apy";
 import type { BlockRef, EulerPositionRead, EulerWalletRead } from "@/lib/euler/types";
 import { growthText, healthText, rate } from "@/lib/euler/words";
+import { numberText } from "@/lib/utils/format";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const date = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
 const at = (b: BlockRef) => `block ${n(b.block)} (${date(b.time)})`;
-const fig = (x: number) => x.toLocaleString("en-US", { maximumSignificantDigits: 8 });
+const fig = (x: number) => numberText(x, { maximumSignificantDigits: 8 });
 
 export interface EulerReceiptContext {
   p: EulerPosition;

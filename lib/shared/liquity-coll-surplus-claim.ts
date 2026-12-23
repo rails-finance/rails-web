@@ -15,7 +15,7 @@
 import type { BaseActivityEvent, CollSurplusClaimContext } from "@/lib/shared/types/event-shape";
 import { chainMeta, type ChainId } from "@/lib/shared/chains";
 import type { CollSurplusClaim } from "@/lib/sources/chain/liquity-coll-surplus";
-import { shiftDecimal } from "@/lib/utils/format";
+import { shiftDecimal, numberText } from "@/lib/utils/format";
 
 /** The fields of a surplus read the row needs (the V2-family and V1 hooks'
  *  shapes both carry them). */
@@ -107,7 +107,7 @@ export function claimOthers(d: CollSurplusClaimContext): { value: number; raw: s
 
 /** The claim row's action cell in a Markdown export. */
 export function claimMarkdownLabel(d: CollSurplusClaimContext): string {
-  const amt = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  const amt = (n: number) => numberText(n, { maximumFractionDigits: 6 });
   const others = claimOthers(d);
   return (
     `Claim collateral: ${amt(d.amount)} ${d.symbol}` +

@@ -9,6 +9,7 @@
 // ancestor holding the bar and its legend; a legend row carrying
 // `data-seg="<slice key>"` then lights with its segment on hover or focus,
 // and every other segment and row dims (plain CSS `:has()`, no state).
+import { numberText } from "@/lib/utils/format";
 
 /** One slice: a part of a whole. */
 export interface SegmentSlice {
@@ -31,7 +32,7 @@ const pct = (x: number) =>
     ? "<0.1%"
     : x > 0.9995 && x < 1
       ? ">99.9%"
-      : `${(x * 100).toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+      : `${numberText(x * 100, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
 
 /** A key as a CSS string's content. */
 const cssString = (s: string) => s.replace(/["\\]/g, "\\$&");

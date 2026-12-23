@@ -31,6 +31,7 @@ import type { FlowChange } from "@/lib/shared/flows-changes";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { centsOf, faceAmount, shownPrice, shownUsd } from "@/lib/shared/shown-usd";
+import { numberText } from "@/lib/utils/format";
 
 export type FlowSide = "collateral" | "debt";
 
@@ -2130,7 +2131,7 @@ export function formatFlowToken(v: number, unit: FlowUnit, symbol = true): strin
   else if (a >= 9.995) body = a.toFixed(1);
   else if (a >= 0.9995) body = a.toFixed(2);
   else if (a === 0) body = "0";
-  else body = a.toLocaleString("en-US", { maximumSignificantDigits: 3 });
+  else body = numberText(a, { maximumSignificantDigits: 3 });
   return `${sign}${body}${symbol ? ` ${unit.symbol}` : ""}`;
 }
 

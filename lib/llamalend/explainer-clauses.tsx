@@ -59,7 +59,7 @@ import {
   liquidationProv,
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
-import { exactAbs, formatNumber } from "@/lib/utils/format";
+import { exactAbs, formatNumber, numberText } from "@/lib/utils/format";
 import {
   convertedTakenOf,
   fmtColl,
@@ -581,7 +581,7 @@ function liquidationSlots(
   };
 }
 
-const pct = (fraction: number): string => `${(fraction * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+const pct = (fraction: number): string => `${numberText(fraction * 100, { maximumFractionDigits: 2 })}%`;
 
 /** What a liquidation row states beyond its own reads. */
 export interface LlamalendLiquidationContext {

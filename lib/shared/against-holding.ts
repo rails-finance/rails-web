@@ -31,6 +31,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import { roundAway } from "@/lib/shared/shown-usd";
 import { monthShort } from "@/lib/date";
+import { numberText } from "@/lib/utils/format";
 
 /** A token that crossed the position's edge. */
 export interface HoldingFlow {
@@ -167,7 +168,7 @@ export function pricedAtText(ts: number): string {
 }
 
 const amountWords = (t: AgainstHoldingToken): string => {
-  const n = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 6 });
+  const n = (v: number) => numberText(v, { maximumFractionDigits: 6 });
   const parts = [
     t.outOf > 0 ? `${n(t.outOf)} out to the owner` : "",
     t.held > 0 ? `${n(t.held)} still held` : "",
@@ -229,7 +230,7 @@ export function againstHoldingReceipt(
 /** "−0.0312 WETH", "+1.2 WETH", "0 WETH": to four decimals. */
 export function signedUnits(v: number, symbol: string): string {
   const r = Math.round(v * 1e4) / 1e4;
-  const abs = `${Math.abs(r).toLocaleString("en-US", { maximumFractionDigits: 4 })} ${symbol}`;
+  const abs = `${numberText(Math.abs(r), { maximumFractionDigits: 4 })} ${symbol}`;
   return r < 0 ? `−${abs}` : r > 0 ? `+${abs}` : abs;
 }
 
