@@ -4,11 +4,18 @@
 // our own.
 
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
+import { fxEndedLiquidated, fxLastLoan, fxLoans } from "@/lib/fx/loans";
+import { isFxEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import type { PositionCardModel } from "@/lib/share/position-card";
 import { formatCompact } from "@/lib/shared/format-compact";
 
-export function fxShareCardModel(position: FxPositionSummary | null, subject: string): PositionCardModel | null {
+/** `events`: the position's rows, which say what its last loan held. */
+export function fxShareCardModel(
+  position: FxPositionSummary | null,
+  subject: string,
+  events: BaseActivityEvent[] = [],
+): PositionCardModel | null {
   // No summary row for this pool/id — `positionImage` degrades to the static
   // roster card rather than rendering an empty one.
   if (!position) return null;
@@ -51,7 +58,7 @@ export function fxShareCardModel(position: FxPositionSummary | null, subject: st
 
   const status =
     position.status === "closed"
-      ? position.everLiquidated
+      ? fxEndedLiquidated({ ...position, lastLoan: fxLastLoan(fxLoans(events.filter(isFxEvent)), "closed") })
         ? "Liquidated"
         : "Closed"
       : position.status === "open"

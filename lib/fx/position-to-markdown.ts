@@ -35,6 +35,7 @@ import { FX_NO_ANCHOR } from "@/lib/fx/price-notes";
 import { fxPositionCollUsd } from "@/lib/fx/usd-receipt";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
+import { fxEndedLiquidated } from "@/lib/fx/loans";
 import type { FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import { FX_POOLS } from "@/lib/fx/asset-catalog";
@@ -128,9 +129,15 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     view.status === "unknown"
       ? "Unsettled (the sweep has not landed)"
       : view.status[0].toUpperCase() + view.status.slice(1);
+  const liquidations = view.lastLoan?.liquidations ?? view.liquidationCount;
+  const earlier = view.lastLoan?.before;
   lines.push(
-    `- **Status:** ${statusWord}${view.everLiquidated ? ` · has been liquidated${view.liquidationCount > 1 ? ` (${view.liquidationCount}×)` : ""}` : ""}`,
+    `- **Status:** ${statusWord}${fxEndedLiquidated(view) ? ` · has been liquidated${liquidations > 1 ? ` (${liquidations}×)` : ""}` : ""}`,
   );
+  if (earlier)
+    lines.push(
+      `- **Earlier loans on this NFT:** liquidated ${earlier.liquidations > 1 ? `${earlier.liquidations}×` : "once"}${earlier.last != null ? `, ${earlier.liquidations > 1 ? "last " : ""}on ${fmtUtc(earlier.last)}` : ""}`,
+    );
   // The tick only means something while the position still holds shares.
   if (view.lastTick != null && view.status === "open")
     lines.push(
@@ -156,7 +163,7 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
       // Nothing left to value: pricing a zero balance would be noise, and the
       // reconciliation below is the whole story of how it emptied.
       lines.push(
-        `- Both legs settle to **zero** — the position is ${view.everLiquidated ? "empty after liquidation" : "closed on the pool's own books"}. Its history is below, and the reconciliation that follows is how it got here.`,
+        `- Both legs settle to **zero** — the position is ${fxEndedLiquidated(view) ? "empty after liquidation" : "closed on the pool's own books"}. Its history is below, and the reconciliation that follows is how it got here.`,
       );
       const collDrift = collateralDriftLine(drift, colSym);
       if (collDrift) lines.push(collDrift);

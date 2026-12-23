@@ -17,6 +17,7 @@ import {
 } from "@/components/shared/first-view/slots";
 import { FirstView } from "@/components/shared/first-view/first-view";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
 
 /** A figure the overview states: the card's head or panel row by its id,
@@ -236,4 +237,34 @@ export function liquidationNote(
   if (!life) return null;
   const earlier = dates.filter((at) => at < life.from).at(-1);
   return earlier != null ? words.liquidatedBefore(formatDate(earlier)) : null;
+}
+
+/** A closed overview's peaks and summary while the life they are told by is
+ *  still being read: bars in their places (the summary's two lines, as a
+ *  closed summary wraps), so whole-history peaks never stand in for a last
+ *  life's, and little moves when the life lands. */
+export function lifePending(slots: FirstViewSlots): Pick<FirstViewSlots, "headlines" | "summary"> {
+  return {
+    headlines: slots.headlines.map((h) => ({ ...h, value: null, pending: true })),
+    summary: (
+      <span className="block" data-first-view-pending="">
+        <SkeletonBar width="100%" height={28} className="flex" />
+        <SkeletonBar width="60%" height={28} className="flex" />
+      </span>
+    ),
+  };
+}
+
+/** A closed overview's peaks and summary where the read ended without its
+ *  history: whether the account emptied and started again is not known, so
+ *  each peak is "—" with `tip` and `summary` names none. */
+export function lifeUnread(
+  slots: FirstViewSlots,
+  summary: ReactNode,
+  tip: string,
+): Pick<FirstViewSlots, "headlines" | "summary"> {
+  return {
+    headlines: slots.headlines.map(({ hook, label }) => ({ hook, label, value: "—", tip, muted: true })),
+    summary,
+  };
 }

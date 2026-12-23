@@ -1,0 +1,154 @@
+"use client";
+
+// What a cToken-family account's overview (Compound V2, Moonwell) tells from
+// its last life (lib/shared/ctoken-life.ts), on the pooled lending account's
+// slots: the closed figures, the status, the summary and the note. One dust
+// line runs through all four: a closed account whose last life never emptied
+// by it tells its status and note from the index alone.
+
+import type { ReactNode } from "react";
+import { lifePending, lifeUnread, openForFigure } from "@/components/shared/first-view/card-extras";
+import { FirstViewSummary } from "@/components/shared/first-view/first-view";
+import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
+import { Prov, type Provenance } from "@/components/shared/provenance";
+import { formatDate } from "@/lib/date";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
+import { ctokenLifeProv, type CTokenLife, type CTokenTotal } from "@/lib/shared/ctoken-life";
+import type { FlowsRead } from "@/lib/shared/flows-read";
+import { formatCompactUsd } from "@/lib/shared/format-compact";
+import { formatUsdValue } from "@/lib/utils/format";
+
+/** The words a cToken-family overview's last life takes. */
+export type CTokenLifeWords = Record<
+  | "openFor"
+  | "openForTip"
+  | "dustLeft"
+  | "unread"
+  | "unpriced"
+  | "paid"
+  | "paidTip"
+  | "earned"
+  | "earnedTip"
+  | "seized"
+  | "seizedTip"
+  | "suppliedTerm",
+  string
+> & { ended: { closedLast?: string; liquidatedLast?: string; closedUnread?: string; liquidatedUnread?: string } };
+
+/** The last life the status and the note are told by, and the status. */
+export interface CTokenLifeRead {
+  /** The life as the page has it: null until the flows are read. */
+  life: CTokenLife | null;
+  /** The life the status and note lean on: null on a closed account whose
+   *  last life no event emptied, where the index's word stands. */
+  told: CTokenLife | null;
+  liquidated: boolean;
+  /** The flows are still being read. */
+  reading: boolean;
+  /** The read ended without the history (failed, or withheld). */
+  unread: boolean;
+}
+
+export function ctokenLifeRead(
+  status: "open" | "closed" | "liquidated" | "unread",
+  life: CTokenLife | null,
+  read: FlowsRead,
+): CTokenLifeRead {
+  const ended = status === "closed" || status === "liquidated";
+  const told = ended && life?.to == null ? null : life;
+  return {
+    life,
+    told,
+    // The status is the last life's: a liquidation before it is the note's.
+    liquidated: status === "liquidated" && (told == null || told.liquidations > 0),
+    reading: read === "reading",
+    unread: life == null && (read === "failed" || read === "withheld"),
+  };
+}
+
+/** A closed account's figures from its last life: how long it was open, the
+ *  interest it paid and earned, and what liquidations seized. A bar while
+ *  the flows are read; "—" with why where the history is not read or an
+ *  event behind a figure has no price. `brand` names the oracle. */
+export function ctokenClosedFigures(
+  r: CTokenLifeRead,
+  borrowedEver: boolean,
+  W: CTokenLifeWords,
+  brand: string,
+): FirstViewFigure[] {
+  const { life } = r;
+  const prov = ctokenLifeProv(brand);
+  const figure = (label: string, tip: string, usd: CTokenTotal, info: Provenance): FirstViewFigure =>
+    usd === "unpriced"
+      ? { label, value: "—", tip: W.unpriced }
+      : {
+          label,
+          tip,
+          value: (
+            <Prov info={info} value={formatUsdValue(usd)}>
+              {formatCompactUsd(usd)}
+            </Prov>
+          ),
+        };
+  if (!life) {
+    const cell = r.reading ? { value: null, pending: true } : { value: "—", tip: W.unread };
+    return [
+      { label: W.openFor, ...cell },
+      ...(borrowedEver ? [{ label: W.paid, ...cell }] : []),
+      { label: W.earned, ...cell },
+    ];
+  }
+  return [
+    // No event emptied the account: a market keeps a cent or more.
+    life.to == null
+      ? { label: W.openFor, value: "—", tip: W.dustLeft }
+      : openForFigure([{ from: life.from, to: life.to }], { label: W.openFor, tip: W.openForTip, unread: W.unread }),
+    ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid)] : []),
+    figure(W.earned, W.earnedTip, life.earned, prov.earned),
+    ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized)] : []),
+  ];
+}
+
+/** The overview's slots told by the last life: the open summary names the
+ *  supplies; a closed account that emptied and filled again names no
+ *  whole-history peak (bars while that is not known yet, "—" where the read
+ *  ended without the history); one the index
+ *  calls liquidated whose last life had none reads closed; `note` under the
+ *  summary. `name` labels the summary for `fillNodes`. */
+export function ctokenOverviewSlots(
+  slots: FirstViewSlots | null,
+  r: CTokenLifeRead,
+  status: "open" | "closed" | "liquidated" | "unread",
+  W: CTokenLifeWords,
+  note: string | null,
+  name: string,
+): FirstViewSlots | null {
+  if (!slots) return null;
+  const { told, liquidated } = r;
+  const notes: { note?: ReactNode } = note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {};
+  if (!slots.outcome) {
+    // The card heads its supplies "Supplied"; the summary says what they are.
+    const named = {
+      ...slots,
+      headlines: slots.headlines.map((h) => (h.hook === "collateral" ? { ...h, label: W.suppliedTerm } : h)),
+    };
+    return { ...slots, summary: <FirstViewSummary slots={named} />, ...notes };
+  }
+  const outcome =
+    status === "liquidated" && !liquidated && told?.to != null
+      ? { ...slots.outcome, word: "Closed", tone: "muted" as const, date: formatDate(told.to) }
+      : slots.outcome;
+  // The peaks are the whole history's (the index's).
+  const waits = r.reading && r.life == null;
+  const reopened = told != null && told.before.length > 0;
+  const last = liquidated ? W.ended.liquidatedLast : W.ended.closedLast;
+  const bare = liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread;
+  return {
+    ...slots,
+    outcome,
+    ...(waits ? lifePending(slots) : {}),
+    ...(r.unread && bare ? lifeUnread(slots, fillNodes(bare, { ended: outcome.date ?? "—" }, name), W.unread) : {}),
+    ...(reopened && last ? { headlines: [], summary: fillNodes(last, { ended: outcome.date ?? "—" }, name) } : {}),
+    ...notes,
+  };
+}

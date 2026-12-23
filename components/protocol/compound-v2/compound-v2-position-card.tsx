@@ -91,7 +91,12 @@ import type {
 import { ExactSpan } from "@/components/shared/amount-text";
 import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
 import { splitDust, useDustLines } from "@/components/shared/dust-reserves";
-import { compoundV2LineRows, compoundV2RiskHead } from "./compound-v2-risk-slot";
+import {
+  compoundV2LineRows,
+  compoundV2LiveAnswer,
+  compoundV2RiskHead,
+  type CompoundV2LiveRead,
+} from "./compound-v2-risk-slot";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { compoundV2DebtDollars, compoundV2UsdReceipt } from "@/lib/compound-v2/usd-receipt";
@@ -363,8 +368,9 @@ function CompoundV2MenuRows({ wallet }: { wallet: string }) {
 /** What a Compound V2 page or listing hands the card. */
 interface CompoundV2PositionCardBase {
   v: CompoundV2PositionView;
-  /** The detail page's live Comptroller read; null until it lands. */
-  chain?: CompoundV2ChainResponse | null;
+  /** The detail page's live Comptroller read: null while it is out,
+   *  "failed" where it ended with no answer. */
+  chain?: CompoundV2LiveRead;
   /** Detail-page captions (the borrow rate), computed from the per-market chain
    *  read (computeCompoundV2CardCaptions). Listing cards omit them. */
   captions?: CompoundV2CardCaptions;
@@ -388,13 +394,14 @@ export type CompoundV2PositionCardProps = CompoundV2PositionCardBase &
 export function useCompoundV2CardSlots({
   v,
   surface = "listing",
-  chain = null,
+  chain: live = null,
   captions,
   explanation,
   exports,
   flows,
 }: CompoundV2PositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
+  const chain = compoundV2LiveAnswer(live);
   const peakOf = useClosedPeaks(flows, v.status !== "open", {
     collateral: v.peakSupplies.map((r) => ({ symbol: r.symbol, key: r.market })),
     debt: v.peakBorrows.map((r) => ({ symbol: r.symbol, key: r.market })),
@@ -664,7 +671,7 @@ export function useCompoundV2CardSlots({
   }
   // The risk headline rides the detail page's live Comptroller read; the
   // listing snapshot carries none, so a listing card asserts no risk column.
-  const risk = detail ? compoundV2RiskHead(chain, v.borrows.length > 0) : null;
+  const risk = detail ? compoundV2RiskHead(live, v.borrows.length > 0) : null;
   if (risk) heads.push(risk);
 
   // A state the owner must act on stays in view.
@@ -687,7 +694,7 @@ export function useCompoundV2CardSlots({
 
   // Each side's market rows, and the panel: the liquidation line on the left;
   // the rate, the room to borrow and the drop on the right.
-  const lineRows = compoundV2LineRows(chain);
+  const lineRows = detail ? compoundV2LineRows(live, v.borrows.length > 0) : { collateral: [], debt: [] };
   const usdCell = (line: UsdLine, what: string, debt = false) => {
     const r = debt ? sideUsd(debtView, what, [line], "dollars", debtBy) : sideUsd(v, what, [line], "dollars", marketBy);
     return r ? <UsdFigure usd={r.usd} info={r.info} form="whole" /> : undefined;

@@ -69,6 +69,7 @@ import { useFxPoolTerms, useFxPricesAtRead, type FxPoolTerms } from "@/lib/fx/us
 import { fxBlocksChange } from "@/lib/fx/socialized-reads";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
 import type { FxInTxFunding } from "@/lib/fx/in-tx-funding";
+import { fxEndedLiquidated, type FxLastLoan } from "@/lib/fx/loans";
 import { FX_LIQUIDATION_RULE } from "@/lib/fx/row-figures";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import { formatDate } from "@/lib/date";
@@ -92,7 +93,11 @@ const DUST = 1e-9;
 
 /** The card view IS the listing summary: the settled lane, the implied lane
  *  and the activity meta all arrive on one row (no extra chain merge here). */
-export type FxPositionView = FxPositionSummary;
+export type FxPositionView = FxPositionSummary & {
+  /** What the NFT's last loan and the ones before it held (lib/fx/loans.ts);
+   *  absent on a listing and null where the page's rows do not know it. */
+  lastLoan?: FxLastLoan | null;
+};
 
 const short = (a: string | null): string => (a ? `${a.slice(0, 6)}…${a.slice(-4)}` : "—");
 
@@ -691,7 +696,7 @@ export function useFxCardSlots({
   // Pre-sweep rows: the settled read has not landed, so the lifecycle is not
   // asserted either way.
   const status: PositionCardStatus | null = closed
-    ? v.everLiquidated
+    ? fxEndedLiquidated(v)
       ? { word: "Liquidated", tone: "danger" }
       : { word: "Closed", tone: "muted" }
     : v.status === "unknown"
@@ -766,7 +771,7 @@ export function useFxCardSlots({
       },
     ];
     outcome = {
-      word: v.everLiquidated ? "Liquidated" : "Closed",
+      word: fxEndedLiquidated(v) ? "Liquidated" : "Closed",
       dates: v.activity.lastTs ? [{ at: v.activity.lastTs }] : undefined,
     };
   } else {
@@ -824,7 +829,7 @@ export function useFxCardSlots({
     surface: "detail" as const,
     explainer: { body: explanation ?? null },
     learnMore: closed
-      ? fxPositionContent({ status: v.everLiquidated ? "liquidated" : "closed", pool: poolMeta.tokenSymbol, terms })
+      ? fxPositionContent({ status: fxEndedLiquidated(v) ? "liquidated" : "closed", pool: poolMeta.tokenSymbol, terms })
       : fxPositionContent({
           status: "open",
           pool: poolMeta.tokenSymbol,

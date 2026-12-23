@@ -28,6 +28,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import Link from "next/link";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -79,6 +80,7 @@ import {
   viewFromSummary,
   type CompoundPositionView,
 } from "@/components/protocol/compound/compound-position-card";
+import type { CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import { CompoundEventCard } from "@/components/protocol/compound/compound-event-card";
 import {
   CompoundPositionExplanation,
@@ -112,6 +114,7 @@ function Position({
   view: indexView,
   events,
   chain,
+  live,
   folders,
   opening,
   flows,
@@ -125,6 +128,8 @@ function Position({
    *  and `events`. Null on a flat page. */
   folders: readonly ServedFolder[] | null;
   chain: CompoundMarketChainResponse | null;
+  /** The live read as the card takes it (`CompoundLiveRead`). */
+  live: CompoundLiveRead;
   /** A windowed page's opening balance: its actors join the Explanation's. */
   opening: TimelineOpeningBalance | null;
   /** The Lifetime flows panel. */
@@ -190,8 +195,9 @@ function Position({
         pagePath={pagePath}
         exports={exports}
         // The borrowing-limit headline and the panel's room and absorb rows
-        // come from the live Comet read; null while it is out.
-        live={chain}
+        // come from the live Comet read: a bar while it is out, a dash where
+        // it failed.
+        live={live}
         // The Explanation is layman prose about the same face figures; the
         // card's USD side figures ride along so the pane restates them.
         explanation={
@@ -303,6 +309,7 @@ export default function CompoundPositionView({
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
   const [chain, setChain] = useState<CompoundMarketChainResponse | null>(null);
+  const [chainSettled, setChainSettled] = useState(false);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
 
@@ -401,23 +408,19 @@ export default function CompoundPositionView({
   }, [cutoffBlock, opening, openingFailed]);
 
   // The live Comet read (health / capacity / rates) for this market, off the
-  // critical path; a failure returns chainStale and the risk surfaces stay
-  // unrendered while the index-derived layer still renders.
+  // critical path (lib/shared/live-read.ts): its wait ends on an answer, on a
+  // stale one and on a throw, and the figures it feeds then draw a dash while
+  // the index-derived layer still renders.
   useEffect(() => {
     if (!wallet || !market) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchCompoundPosition({ wallet, market });
-        if (!cancelled && !data.chainStale) setChain(data);
-      } catch {
-        // Index-derived surfaces already render; the risk layer just stays off.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    setChain(null);
+    setChainSettled(false);
+    return startLiveRead(() => fetchCompoundPosition({ wallet, market }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
   }, [wallet, market]);
+  const live: CompoundLiveRead = chain ?? (chainSettled ? "failed" : null);
 
   const compoundEvents = useMemo(() => events.filter(isCompoundEvent), [events]);
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
@@ -608,6 +611,7 @@ export default function CompoundPositionView({
                   view={view}
                   events={compoundEvents}
                   chain={chain}
+                  live={live}
                   opening={opening}
                   folders={servedFolders}
                   pagePath={`/ethereum/compound-v3/${market}/${wallet}`}

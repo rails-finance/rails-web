@@ -49,9 +49,9 @@ import {
   type MorphoCoords,
 } from "@/lib/morpho/event-provenance";
 import { PendingBar } from "@/components/shared/event-ledger";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowModelPending } from "@/components/shared/flow-focus-context";
+import { useMorphoAtBlock } from "@/hooks/useMorphoAtBlock";
 import {
-  useMorphoAtBlock,
   morphoHealthMove,
   morphoLiquidationPrice,
   fmtMorphoAmount,
@@ -190,8 +190,7 @@ export function useMorphoCells(
   const cells = useMorphoLedgerCells();
   // The page ties its timeline to the flows panel and the model has not landed:
   // the cells that will open into ledgers stand as placeholder rows meanwhile.
-  const focus = useFlowFocus();
-  const flowsPending = !!focus && !focus.model;
+  const flowsPending = useFlowModelPending();
   const lenderEv = ctx.eventType === "supply" || ctx.eventType === "withdraw";
   // The address for each axis, read off the event's own flows under the
   // single-match rule (soleFlowAddress): a symbol two flows share resolves to

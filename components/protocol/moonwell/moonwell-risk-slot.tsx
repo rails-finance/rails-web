@@ -75,32 +75,51 @@ function RemainingValue({ chain }: { chain: MoonwellChainResponse }) {
   );
 }
 
+/** The page's live Comptroller read as the card takes it: null while it is
+ *  out, "failed" once it ended with no answer (a stale one or a throw). */
+export type MoonwellLiveRead = MoonwellChainResponse | null | "failed";
+
+/** The read's answer, null while it is out or where it failed. */
+export const moonwellLiveAnswer = (live: MoonwellLiveRead | undefined): MoonwellChainResponse | null =>
+  live && live !== "failed" && !live.chainStale ? live : null;
+
+const LIMIT_TIP =
+  "The most the account can borrow: each entered market's supply in dollars times its collateral factor, added up.";
+const REMAINING_USD_TIP =
+  "How many more dollars the account can borrow: the credit limit less the debt, as the Comptroller's account liquidity states it. Below zero it is the shortfall, and the account can be liquidated.";
+
 /** The Credit remaining headline for an account with debt; null without debt.
- *  Pending while the read is out, a dash where the credit limit is zero. */
-export function moonwellCreditHead(chain: MoonwellChainResponse | null, hasDebt: boolean): PositionCardHead | null {
+ *  Pending while the read is out, a dash where it failed or the credit limit
+ *  is zero. */
+export function moonwellCreditHead(live: MoonwellLiveRead, hasDebt: boolean): PositionCardHead | null {
   if (!hasDebt) return null;
   const base = { id: "credit-remaining", label: "Credit remaining", labelTip: CREDIT_REMAINING_TIP };
-  if (!chain) return { ...base, value: null, pending: true };
+  if (live === null) return { ...base, value: null, pending: true };
+  const chain = moonwellLiveAnswer(live);
+  if (!chain) return { ...base, value: null };
   const share = chain.debtValueUsd > 0 ? creditRemainingShare(chain.collateralCapacityUsd, chain.debtValueUsd) : null;
   if (share == null) return { ...base, value: null };
   return { ...base, value: <CreditShareValue share={share} chain={chain} /> };
 }
 
 /** The panel rows the read adds on the debt side: the credit limit and the
- *  credit remaining in dollars. */
-export function moonwellRiskRows(chain: MoonwellChainResponse | null): PositionPanelRow[] {
-  if (!chain || !(chain.debtValueUsd > 0)) return [];
+ *  credit remaining in dollars. `held`: an account with debt on a page that
+ *  ends its read's wait holds them from first paint, a bar while the read is
+ *  out and a dash where it failed. */
+export function moonwellRiskRows(live: MoonwellLiveRead, held: boolean): PositionPanelRow[] {
+  const cells = (cell: { value: null; pending: true } | { value: string }): PositionPanelRow[] => [
+    { id: "credit-limit", label: "Credit limit", tip: LIMIT_TIP, ...cell },
+    { id: "credit-remaining-usd", label: "Credit remaining", tip: REMAINING_USD_TIP, ...cell },
+  ];
+  const chain = moonwellLiveAnswer(live);
+  if (!chain) return !held ? [] : live === null ? cells({ value: null, pending: true }) : cells({ value: "—" });
+  if (!(chain.debtValueUsd > 0)) return [];
   return [
-    {
-      id: "credit-limit",
-      label: "Credit limit",
-      tip: "The most the account can borrow: each entered market's supply in dollars times its collateral factor, added up.",
-      value: <LimitValue chain={chain} />,
-    },
+    { id: "credit-limit", label: "Credit limit", tip: LIMIT_TIP, value: <LimitValue chain={chain} /> },
     {
       id: "credit-remaining-usd",
       label: "Credit remaining",
-      tip: "How many more dollars the account can borrow: the credit limit less the debt, as the Comptroller's account liquidity states it. Below zero it is the shortfall, and the account can be liquidated.",
+      tip: REMAINING_USD_TIP,
       value: <RemainingValue chain={chain} />,
     },
   ];

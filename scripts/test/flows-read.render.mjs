@@ -27,6 +27,12 @@ const { FrankencoinLedgerProvider } = await import("@/components/protocol/franke
 const { FxLedgerProvider } = await import("@/components/protocol/fx/fx-ledger");
 const { LlamalendLedgerProvider } = await import("@/components/protocol/llamalend/llamalend-ledger");
 const { MapleFlowsPoolContext, MapleLedgerProvider } = await import("@/components/protocol/maple/maple-ledger");
+const { MakerLedgerProvider } = await import("@/components/protocol/makerdao/makerdao-ledger");
+const { useMakerCells } = await import("@/components/protocol/makerdao/makerdao-cells");
+const { useMakerFlows } = await import("@/hooks/useMakerFlows");
+const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
+const { useMorphoCells } = await import("@/components/protocol/morpho/morpho-cells");
+const { useMorphoFlows } = await import("@/hooks/useMorphoFlows");
 const { PolarisLedgerProvider } = await import("@/components/protocol/polaris/polaris-ledger");
 const { PwnLedgerProvider } = await import("@/components/protocol/pwn/pwn-ledger");
 
@@ -58,7 +64,9 @@ const FAMILIES = {
   frankencoin: [FrankencoinLedgerProvider, {}],
   fx: [FxLedgerProvider, {}],
   llamalend: [LlamalendLedgerProvider, {}],
+  makerdao: [MakerLedgerProvider, {}],
   maple: [MapleLedgerProvider, { pool: "pool" }],
+  morpho: [MorphoLedgerProvider, {}],
   polaris: [PolarisLedgerProvider, { flowRow: true }],
   pwn: [PwnLedgerProvider, { flowRow: true }],
 };
@@ -110,6 +118,61 @@ const liquityAnswered = family(
   },
   "open",
 );
+
+// ── MakerDAO's and Morpho's cells: how many hold a ledger's place, and the
+// read each family's hook hands its focus value on a page's first render ──
+const held = (useCells, read) => {
+  let n;
+  draw(
+    { read },
+    h(function Cells() {
+      n = useCells().filter((c) => c.kind === "ledger").length;
+      return null;
+    }),
+  );
+  return n;
+};
+const makerCells = () =>
+  useMakerCells(
+    {
+      eventType: "frob",
+      ilk: "ETH-A",
+      collateralSymbol: "ETH",
+      debtSymbol: "DAI",
+      inkAfter: "10",
+      dink: "10",
+      debtAfter: "5000",
+    },
+    { blockNumber: 100 },
+    "e",
+  );
+const morphoCells = () =>
+  useMorphoCells(
+    {
+      eventType: "supply_collateral",
+      side: "collateral",
+      collateralSymbol: "wstETH",
+      loanSymbol: "USDC",
+      collateralAfter: "2",
+      assetsDelta: "2",
+      debtAfter: "0",
+    },
+    { blockNumber: 100 },
+    undefined,
+  );
+const byRead = (useCells) =>
+  Object.fromEntries(["reading", "failed", "withheld", "done"].map((read) => [read, held(useCells, read)]));
+const hookRead = (useFlows) => {
+  let out;
+  renderToStaticMarkup(
+    h(function Page() {
+      const flows = useFlows({ wholeEvents: null });
+      out = [flows.read, flows.focus.read];
+      return null;
+    }),
+  );
+  return out;
+};
 
 // ── The cToken account cells and their sheet ──
 const { CTokenLedgerContext, useCTokenLedgerCells } = await import("@/components/shared/ctoken-event-ledger");
@@ -166,7 +229,7 @@ const ctoken = (focus, states, eventId = "mint") =>
   );
 
 // ── Compound V3: a borrow, which states the base and no collateral, and a
-// collateral supply, which states the asset it moved ──
+// collateral supply, which states the asset it moved, and a base supply ──
 const { CompoundFlowReplayContext } = await import("@/components/protocol/compound/compound-ledger");
 const { useCompoundCells } = await import("@/components/protocol/compound/compound-event-detail");
 const { compoundFlowReplay, compoundFlowTimeline, compoundFocusEvents } = await import("@/lib/compound/flows");
@@ -240,6 +303,9 @@ const SUPPLY = {
   baseAfter: "0",
   collateralAfter: "2",
 };
+/** The same supply on an account that lends base, and a supply of that base. */
+const SUPPLY_LENDER = { ...SUPPLY, baseAfter: "50" };
+const LEND = { ...BORROW, eventType: "supply", assetsDelta: "50", baseAfter: "50" };
 const compound = (focus, replay, ctx = BORROW, eventId = "borrow") =>
   drawCard(
     focus,
@@ -261,6 +327,8 @@ process.stdout.write(
   JSON.stringify({
     families,
     liquityAnswered,
+    cells: { makerdao: byRead(makerCells), morpho: byRead(morphoCells) },
+    hooks: { makerdao: hookRead(useMakerFlows), morpho: hookRead(useMorphoFlows) },
     ctoken: {
       reading: ctoken({ read: "reading" }, null),
       answered: ctoken(cAnswered, cStates),
@@ -274,6 +342,8 @@ process.stdout.write(
       failed: compound({ read: "failed" }, null),
       supplyAnswered: compound(cometAnswered, cometReplay, SUPPLY, "supply"),
       supplyFailed: compound({ read: "failed" }, null, SUPPLY, "supply"),
+      lenderFailed: compound({ read: "failed" }, null, SUPPLY_LENDER, "supply"),
+      lendFailed: compound({ read: "failed" }, null, LEND, "lend"),
     },
   }),
 );

@@ -23,7 +23,11 @@ import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
-import { AAVE_FAMILY_STATUS_WORD, type AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import {
+  AAVE_FAMILY_STATUS_WORD,
+  type AaveFamilyFirstViewWords,
+  type AaveFamilyLastLifeWords,
+} from "@/lib/aave-family/first-view-words";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -38,9 +42,8 @@ export interface AaveFamilyAccountRead {
   blockNumber: number;
 }
 
-export interface AaveFamilyFirstViewProps {
+interface AccountProps {
   card: PositionCardSlots;
-  words: AaveFamilyFirstViewWords;
   hook: string;
   noun: string;
   protocol: { icon: string; name: string };
@@ -48,8 +51,6 @@ export interface AaveFamilyFirstViewProps {
   chain: AaveFamilyAccountRead | null;
   /** The open account's figures, in order. */
   figures: CardFigure[];
-  /** A closed account's last life; null while the whole history is not read. */
-  life: AaveFamilyLife | null;
   /** The account's first event, where `life` is null and the page still knows
    *  its date (unix seconds). */
   openedAt?: number | null;
@@ -70,6 +71,29 @@ export interface AaveFamilyFirstViewProps {
   menu: ReactNode;
   /** The map row, on an overview that draws one. */
   map?: ReactNode;
+  /** The card's closed heads, where they are not `peak-supplied` and
+   *  `peak-debt` (Compound V2's `peak-collateral`). */
+  closedHeadlines?: readonly [string, string];
+  /** A closed account's figures, in place of how long it was open and how
+   *  many times (a family whose flows state its lifetime interest). */
+  closedFigures?: FirstViewFigure[];
+  /** False where the closed account never borrowed: its summary names no
+   *  debt (`words.ended.closedNoDebt`). */
+  borrowedAtPeak?: boolean;
+}
+
+/** An overview told by the account's last life. */
+export interface AaveFamilyFirstViewProps extends AccountProps {
+  words: AaveFamilyFirstViewWords & AaveFamilyLastLifeWords;
+  /** A closed account's last life; null while the whole history is not read. */
+  life: AaveFamilyLife | null;
+}
+
+/** An overview whose family words its last life after the slots are built
+ *  (`ctokenOverviewSlots`): the card's date and the plain ended words stand. */
+export interface AaveFamilySlotsProps extends AccountProps {
+  words: AaveFamilyFirstViewWords;
+  life?: undefined;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -111,7 +135,7 @@ function endedWords(p: AaveFamilyFirstViewProps): { text: string; ended?: number
   return { text, ended: lastEventAt, liquidated };
 }
 
-export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstViewSlots | null {
+export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamilySlotsProps): FirstViewSlots | null {
   const { words, chain } = p;
   const coll = chain?.totalCollateralUsd ?? null;
   const debt = chain?.totalDebtUsd ?? null;
@@ -133,22 +157,27 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
       share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
       mark: lt,
     },
-    headlines: { open: ["collateral", "debt"], closed: ["peak-supplied", "peak-debt"] },
+    headlines: { open: ["collateral", "debt"], closed: p.closedHeadlines ?? ["peak-supplied", "peak-debt"] },
     // The supplies that back no borrowing open under Collateral.
     besides: { collateral: ["not-collateral"] },
     figures: p.figures,
-    closedFigures: closedFigures(p),
-    endedAt: p.liquidated ? p.liquidations?.at(-1)?.at : p.life?.to,
+    closedFigures: p.closedFigures ?? (p.life === undefined ? [] : closedFigures(p)),
+    ...(p.life === undefined ? {} : { endedAt: p.liquidated ? p.liquidations?.at(-1)?.at : p.life?.to }),
     outcomeLabel: words.outcome,
     liquidated: p.liquidated,
-    endedSummary: ({ coll, debt }) => {
-      const how = endedWords(p);
+    endedSummary: ({ coll, debt, ended, liquidated }) => {
+      const how = p.life === undefined ? null : endedWords(p);
       const day = (at: number | undefined) => (at ? formatDate(at) : "—");
       return fillNodes(
-        how.text,
+        how?.text ??
+          (liquidated
+            ? words.ended.liquidated
+            : p.borrowedAtPeak === false && words.ended.closedNoDebt
+              ? words.ended.closedNoDebt
+              : words.ended.closed),
         {
-          ended: day(how.ended),
-          liquidated: day(how.liquidated),
+          ended: how ? day(how.ended) : (ended ?? "—"),
+          liquidated: day(how?.liquidated),
           opened: day(p.life?.from),
           supplied: coll,
           debt,

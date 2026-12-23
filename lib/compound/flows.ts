@@ -663,7 +663,7 @@ function compoundLeg(
 const grow = (rate: number, dt: number) => 1 + rate * (Math.max(0, dt) / ONE_YEAR_S);
 
 /** Whether the position still holds or owes anything after a row. */
-function holds(r: CompoundReplayed, dust: number): boolean {
+export function holds(r: CompoundReplayed, dust: number): boolean {
   if (Math.abs(r.base) > dust) return true;
   for (const v of r.coll.values()) if (v > DUST) return true;
   return false;

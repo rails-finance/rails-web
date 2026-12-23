@@ -47,7 +47,7 @@ import {
 import { formatExactDecimal, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { useMakerVaultHistory, type MakerOwnerRef, type MakerOwnershipStep } from "@/lib/makerdao/vault-history";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useMakerLedgerCells } from "./makerdao-ledger";
 import { useMakerFlowPrice } from "@/lib/makerdao/flow-prices";
 import { makerCollateralUsd, makerFlowUsd } from "@/lib/makerdao/usd-receipt";
@@ -173,7 +173,7 @@ function useMakerStats(
   // no ledger.
   const cells = useMakerLedgerCells();
   const focus = useFlowFocus();
-  const flowsPending = !!focus && !focus.model;
+  const flowsPending = useFlowModelPending();
   const flowRow = isFrob || isGrab || ctx.eventType === "fork-in" || ctx.eventType === "fork-out";
   const owes = (Number(ctx.debtAfter ?? "0") || 0) > 0 || debtMove !== 0;
   // The price the Lifetime flows replay took for this row, and its read.

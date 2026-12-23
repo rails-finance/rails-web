@@ -22,21 +22,22 @@ export interface AaveFamilyFirstViewWords {
   outcome: string;
   /** A closed account's summary, `{name}` standing for a value
    *  (`fillNodes`): how and when it ended, and its peaks. */
-  ended: { closed: string; liquidated: string };
-  /** Liquidated on `{liquidated}`, then emptied by its owner. */
-  liquidatedThenClosed: string;
-  /** Liquidated on a day the page does not know. */
-  liquidatedUndated: string;
-  /** An ended summary where the account had been emptied before: its peaks
-   *  are of the last time it was open. */
-  sinceReopened: (text: string) => string;
+  /** `closedLast` and `liquidatedLast`: an account that emptied and filled
+   *  again, whose sentence names no whole-history peak. */
+  ended: {
+    closed: string;
+    liquidated: string;
+    closedNoDebt?: string;
+    closedLast?: string;
+    liquidatedLast?: string;
+    closedUnread?: string;
+    liquidatedUnread?: string;
+  };
   openFor: string;
   openForTip: string;
   /** Where only the first and last events' dates are known. */
   firstToLast: string;
   firstToLastTip: string;
-  /** The tip where the account was opened `n` times. */
-  openForLastTip: (n: number) => string;
   /** The note's lines (`liquidationNote`). */
   endedBorrowing: (date: string) => string;
   liquidatedOn: (date: string) => string;
@@ -46,9 +47,26 @@ export interface AaveFamilyFirstViewWords {
   unread: string;
 }
 
+/** The words of an overview told by the account's last life (SparkLend's and
+ *  Aave V3's). */
+export interface AaveFamilyLastLifeWords {
+  /** Liquidated on `{liquidated}`, then emptied by its owner. */
+  liquidatedThenClosed: string;
+  /** Liquidated on a day the page does not know. */
+  liquidatedUndated: string;
+  /** An ended summary where the account had been emptied before: its peaks
+   *  are of the last time it was open. */
+  sinceReopened: (text: string) => string;
+  /** The tip where the account was opened `n` times. */
+  openForLastTip: (n: number) => string;
+}
+
 /** `protocol` names the deployment ("SparkLend"); `market` its market where
  *  it has several. */
-export function aaveFamilyFirstViewWords(protocol: string, market: string | null): AaveFamilyFirstViewWords {
+export function aaveFamilyFirstViewWords(
+  protocol: string,
+  market: string | null,
+): AaveFamilyFirstViewWords & AaveFamilyLastLifeWords {
   const peaks = "At its peak it supplied {supplied} and owed {debt}.";
   const glance = "The collateral's value in blue and the debt in green, on one scale.";
   return {
