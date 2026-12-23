@@ -111,6 +111,10 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
  *  members state theirs) and its ⋮ offers no "Show" (`EventCard`). */
 export const GroupHeadOpenContext = createContext(false);
 
+/** Beside a pane with "Group like events" on: a run is this one row, which
+ *  nothing opens. Its words are its count and what its events are. */
+export const WholeRunContext = createContext<{ words: string } | null>(null);
+
 /** The event numbers a client-grouped folder holds, lowest and highest, for
  *  its node (`renderRunFolders` provides it). */
 export const GroupNumbersContext = createContext<[number, number] | null>(null);
@@ -257,6 +261,7 @@ export function GroupFrame({
     frame.addEventListener("group-open", onOpen);
     return () => frame.removeEventListener("group-open", onOpen);
   }, []);
+  const whole = useContext(WholeRunContext);
   const ends: [number, number] | null = range ? (range[0] <= range[1] ? range : [range[1], range[0]]) : null;
   const words = groupMenuWords(count, groupRangeText(ends));
   const spoken = (w: { title: string }) => (ends ? `${w.title}, ${groupRangeText(ends)}` : w.title);
@@ -268,6 +273,12 @@ export function GroupFrame({
     pressed.current = false;
     frameRef.current?.querySelector<HTMLButtonElement>("[data-group-pill]")?.focus();
   }, [open]);
+  if (whole)
+    return (
+      <div ref={frameRef} data-group-frame="whole" className="group-frame relative rounded-xl">
+        {closed}
+      </div>
+    );
   const pill = (state: boolean) => (
     <GroupPill
       open={state}

@@ -44,6 +44,7 @@ export function RevealTip({
   label,
   focusable,
   align = "start",
+  side = "above",
   wrap,
   interactive = false,
   open: openProp,
@@ -60,6 +61,8 @@ export function RevealTip({
   /** Which edge of the content the bubble lines up with: "end" for content at
    *  the right of its row, so the bubble opens leftward. */
   align?: "start" | "end";
+  /** "below" where a docked strip would cover a bubble over the content. */
+  side?: "above" | "below";
   /** A sentence-length tip: the bubble wraps at 20rem instead of running on
    *  one line. */
   wrap?: boolean;
@@ -91,10 +94,10 @@ export function RevealTip({
   const [shift, setShift] = useState(0);
   // Opens under the value where above it would run past the viewport's top
   // (a tip in the page's first row).
-  const [below, setBelow] = useState(false);
+  const [below, setBelow] = useState(side === "below");
   useLayoutEffect(() => {
     if (!open) {
-      setBelow(false);
+      setBelow(side === "below");
       return setShift(0);
     }
     const b = bubbleRef.current;
@@ -108,7 +111,7 @@ export function RevealTip({
     const over = b.getBoundingClientRect().right - (document.documentElement.clientWidth - 8);
     const room = ref.current ? ref.current.getBoundingClientRect().left - 8 : 0;
     setShift(over > 0 ? Math.min(over, Math.max(room, 0)) : 0);
-  }, [open, align]);
+  }, [open, align, side]);
 
   // A press elsewhere or Escape closes it.
   useEffect(() => {

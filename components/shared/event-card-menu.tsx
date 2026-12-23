@@ -15,6 +15,8 @@
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
+import { useEventPane } from "@/components/shared/event-pane";
+import { RevealTip } from "@/components/shared/reveal-tip";
 import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, EyeOff } from "lucide-react";
 import { LifetimeFlowsIcon } from "@/components/shared/lifetime-flows-icon";
 import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -73,9 +75,42 @@ export const GroupHideContext = createContext<{ title: string; subtitle: string;
 /** A timeline row's type, for its ⋮ ("Hide “Redeemed” events"): the same
  *  as unticking the type in the Type filter (the timeline
  *  provides it per row; a group's row takes its members' type). */
-export const EventTypeHideContext = createContext<{ title: ReactNode; subtitle: string; hide: () => void } | null>(
-  null,
-);
+export const EventTypeHideContext = createContext<{
+  title: ReactNode;
+  subtitle: string;
+  hide: () => void;
+} | null>(null);
+
+/** Beside a pane a row's one control, in the ⋮'s seat: it hides the row's
+ *  type of event, which the Type filter brings back. The page keeps its row,
+ *  or goes to the nearest one left. */
+export function HideTypeButton() {
+  const pane = useEventPane();
+  const hideType = useContext(EventTypeHideContext);
+  const [tip, setTip] = useState(false);
+  if (!hideType) return null;
+  return (
+    // The tip answers a hover and the keyboard's focus; a press hides.
+    <RevealTip tip={hideType.title} align="end" side="below" open={tip} onOpenChange={(open) => !open && setTip(false)}>
+      <button
+        type="button"
+        onClick={() => {
+          pane?.keepRow();
+          hideType.hide();
+        }}
+        onPointerEnter={(e) => e.pointerType === "mouse" && setTip(true)}
+        onPointerLeave={() => setTip(false)}
+        onFocus={(e) => e.currentTarget.matches(":focus-visible") && setTip(true)}
+        onBlur={() => setTip(false)}
+        className="focus-ring relative inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-rb-500 transition-colors after:absolute after:-inset-2 after:content-[''] hover:text-foreground"
+        data-hide-type=""
+      >
+        <EyeOff size={16} aria-hidden />
+        <span className="sr-only">{hideType.title}</span>
+      </button>
+    </RevealTip>
+  );
+}
 
 /** The type row's words: the filter's own label for the type, and its mark
  *  where the filter draws one (Liquity V2's delegate-set "Interest rate"). */

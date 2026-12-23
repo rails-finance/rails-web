@@ -38,6 +38,7 @@ import { AssetPopover } from "@/components/shared/asset-popover";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { DelegateRatePillShell, GavelGlyph, RatePillShell, UserGlyph } from "@/components/shared/rate-pill";
 import { ArrowFromDot } from "@/components/shared/timeline-spine";
+import { useEventPane } from "@/components/shared/event-pane";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { useTimelineScale, SpineVal, fmtSpine, type SpineAmountLink } from "@/components/shared/activity-timeline";
 import { spokenAmount, useSpineRow } from "@/components/shared/mobile-spine";
@@ -410,6 +411,9 @@ export interface SpineColumnProps {
   /** The receipt the flank's rate traces: `echo` where another figure on the
    *  card registers it (the detail grid's rate). */
   rateProv?: { info: Provenance; value: string; echo?: boolean };
+  /** The receipt of `rateSpan`'s first rate, where a run's row beside a pane
+   *  states both (event-card.tsx). */
+  rateBeforeProv?: { info: Provenance; value: string };
   /** Direction for rate-change arrow (none drawn when unset) or delegate
    *  badge */
   iconDirection?: "up" | "down";
@@ -453,6 +457,9 @@ export interface SpineColumnProps {
   /** Draw only the pill's word, with the actor's badge and the warning's
    *  tip: the event card places it first on T1's line. */
   wordOnly?: boolean;
+  /** With `wordOnly`, whose word stands outside the row: the row's spine runs
+   *  dotted for a third party. */
+  rowDotted?: boolean;
 }
 
 export type SpineTip = "above";
@@ -1156,8 +1163,10 @@ export function SpineColumn({
   flankCaptions,
   pill,
   wordOnly,
+  rowDotted,
 }: SpineColumnProps) {
   const scale = useTimelineScale();
+  const pane = useEventPane();
   const contextTip = useContext(SpineTipContext);
   const effectiveTip: SpineTip | null = tip !== undefined ? tip : contextTip;
   const unreadOf = useUnreadTokenOf();
@@ -1493,7 +1502,10 @@ export function SpineColumn({
           role="img"
           aria-label={pill.markTip ?? pill.words}
           className="spine-mark"
-          style={{ width: MARK_DISC, height: MARK_DISC }}
+          style={{
+            width: MARK_DISC,
+            height: MARK_DISC,
+          }}
           data-spine-mark={mark}
         >
           <SettingGlyph mark={mark} />
@@ -1536,7 +1548,8 @@ export function SpineColumn({
       </div>
     );
     // The word, first on T1's line (event-card.tsx renders it there through
-    // `wordOnly`), the actor's badge before it.
+    // `wordOnly`), the actor's badge before it. Beside a pane the dotted
+    // spine alone says a third party acted.
     const word = (
       <span
         aria-hidden="true"
@@ -1550,7 +1563,7 @@ export function SpineColumn({
     if (wordOnly)
       return (
         <>
-          {shownActor !== "owner" && (
+          {shownActor !== "owner" && !(pane && (isDotted || rowDotted)) && (
             <span className="relative inline-block shrink-0" style={{ width: 10, height: 10 }}>
               <ActorBadge size={PILL_ICON} actor={shownActor} at={{ top: 0, left: 0 }} />
             </span>

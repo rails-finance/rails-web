@@ -34,6 +34,8 @@ import {
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
+import { createPortal } from "react-dom";
+import { PlaceCount, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -58,7 +60,7 @@ import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries }
 import { viewWord } from "@/lib/utils/format";
 import { bandAt, levelFormulaAt, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
-import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
   assetsAt,
   DAY_MS,
@@ -79,6 +81,7 @@ import {
   nearestStopAt,
   type FlowsLwApi,
   type FlowsLwAxis,
+  type FlowsLwDots,
   type FlowsLwLink,
 } from "@/components/shared/lifetime-flows-lw-axis";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
@@ -116,6 +119,8 @@ export const FLOW_TICK: Record<FlowTick, string> = {
 /** The price tip and the date under the row share one width, so the two
  *  read as one unit; event names are kept short enough to fit it. */
 const PAIR_W = 232;
+/** The least time between two renders of the figures while a list scrolls. */
+const COMMIT_MS = 90;
 /** The date tip's event list, opened by its chevron: one height whatever the
  *  day holds (about four lines, scrolling past that), so the tip keeps still
  *  while the cursor moves. */
@@ -467,6 +472,9 @@ export const FlowsCompactContext = createContext<{
 const EDGE_PX = 20;
 const dayStamp = (tsSec: number) => `${shortDate(tsSec)} ${shortDateYear(tsSec)}`;
 
+/** A day the events row marks, as the model's ticks with an absolute UTC day. */
+export type StripMark = FlowModel["ticks"][number];
+
 export interface CombinedFlowsProps {
   /** The whole life's model: the headlines and the line. */
   model: FlowModel;
@@ -488,6 +496,8 @@ export interface CombinedFlowsProps {
    *  (`FlowTimeline.chartAlone`, a Liquity V2 redeemer). The charts stay
    *  shown. */
   chartAlone?: boolean;
+  /** The days marked where the timeline's filters narrow them, beside a pane. */
+  marks?: readonly StripMark[] | null;
   /** The plain bars at a stop of `bars` (the scrubber's); `atLive` is the
    *  last stop, where no outline of today's length is drawn. */
   renderBars: (barStop: number, when: string, isLive: boolean, atLive: boolean) => ReactNode;
@@ -503,6 +513,7 @@ export function CombinedFlows({
   failed,
   priceOnly = false,
   chartAlone = false,
+  marks: shownMarks = null,
   renderBars,
 }: CombinedFlowsProps) {
   // A cut restored from the address bar puts the cursor on its day, which
@@ -530,13 +541,51 @@ export function CombinedFlows({
     const i = keep == null ? -1 : stopsRef.current.findIndex((x) => !x.live && x.stop === keep);
     setAt(i >= 0 ? i : lastRef.current);
   }, [model, series, from]);
-  const go = (i: number) => setAt(Math.max(0, Math.min(last, i)));
   // Collapsed, the events row and the steps stand alone and keep the cursor;
   // the figures, the bars and the charts hide.
   const { compact: compactView, toggle: viewToggle } = useContext(FlowsCompactContext);
   // Bars and the value line are drawn unless the chart stands alone.
   const noBars = priceOnly || chartAlone;
-  const compact = chartAlone ? false : compactView;
+  // On a page with a pane the strip stands alone here and the bars and charts
+  // are drawn in the pane's Chart tab (event-pane.tsx).
+  const pane = useEventPane();
+  const split = pane != null && !noBars;
+  /** The absolute day a stop stands for in the pane's glide; null today. */
+  const paneDay = (i: number) => {
+    const s = stops[Math.max(0, Math.min(last, i))];
+    return !s || s.live ? null : startDay + s.stop;
+  };
+  // Beside a pane every move goes through the list: a press or a drag puts it
+  // on the day at once, a step scrolls it there.
+  const go = (i: number) => {
+    if (split) pane.seek(paneDay(i), "drag");
+    else setAt(Math.max(0, Math.min(last, i)));
+  };
+  const step = (i: number) => (split ? pane.seek(paneDay(i), "scroll") : go(i));
+  const paneSlot = useEventPaneState((s) => s.slots.chart);
+  const flowsSlot = useEventPaneState((s) => s.slots.flows);
+  const activitySlot = useEventPaneState((s) => s.slots.activity);
+  // The protocol's activity has a tab of its own beside a pane, named by
+  // what it counts.
+  const activityWord = split && model.activity ? model.activity.noun[1] : null;
+  useEffect(() => {
+    if (!pane) return;
+    pane.set({ activity: activityWord && activityWord[0].toUpperCase() + activityWord.slice(1) });
+    return () => pane.set({ activity: null });
+  }, [pane, activityWord]);
+  // The days the events row marks: the timeline's filters narrow them beside
+  // a pane, and the steps go by them.
+  const ticks = useMemo(
+    () => (split && shownMarks ? shownMarks.map((t) => ({ ...t, day: t.day - startDay })) : model.ticks),
+    [split, shownMarks, model.ticks, startDay],
+  );
+  const stepStops = useMemo(() => {
+    if (!split || !shownMarks) return stops;
+    const days = new Set(ticks.map((t) => t.day));
+    return stops.map((s) => (s.event === days.has(s.stop) ? s : { ...s, event: days.has(s.stop) }));
+  }, [split, shownMarks, ticks, stops]);
+  const paneTab = useEventPaneState((s) => s.tab);
+  const compact = chartAlone || split ? false : compactView;
   const [lwAxis, setLwAxis] = useState<FlowsLwAxis | null>(null);
   const lwApi = useRef<FlowsLwApi | null>(null);
   const [lwLink, setLwLink] = useState<FlowsLwLink | null>(null);
@@ -585,8 +634,9 @@ export function CombinedFlows({
   };
   // The arrows step from event to event (a day's dot on the events row), on
   // every page; forward from the last event reaches today.
-  const stepBack = () => go(eventStep(stops, at, -1));
-  const stepOn = () => go(eventStep(stops, at, 1));
+  // Beside a pane they go by the list's rows, as its count does.
+  const stepBack = () => (split ? pane.step(-1) : step(eventStep(stepStops, at, -1)));
+  const stepOn = () => (split ? pane.step(1) : step(eventStep(stepStops, at, 1)));
   const committed = stops[Math.min(at, last)];
   const committedEnd = committed
     ? committed.live
@@ -698,8 +748,8 @@ export function CombinedFlows({
   // Outside the window the bars hold the window's first day, greyed.
   const barStop = cur.barStop ?? 0;
   const barAssets = useMemo(() => assetsAt(bars, barStop), [bars, barStop]);
-  const btn = `${CTRL_GHOST} ${CTRL_OFF} size-9 shrink-0 rounded-md sm:size-7 pointer-coarse:size-9`;
-  const tickHere = cur.event && !cur.live ? model.ticks.find((t) => t.day === cur.stop) : undefined;
+  const btn = `${CTRL_GHOST} ${CTRL_OFF} size-9 shrink-0 rounded-md sm:size-7 pointer-coarse:size-9${split ? " max-[359.98px]:w-7 pointer-coarse:max-[359.98px]:w-7" : ""}`;
+  const tickHere = !cur.live ? ticks.find((t) => t.day === cur.stop) : undefined;
   // What an open segment panel reads: the date in words and the cursor's
   // steps, so the panel restates its figures as the cursor moves.
   const cursor = useMemo(
@@ -711,13 +761,13 @@ export function CombinedFlows({
           : `at ${dateText}`,
       prev: stepBack,
       next: stepOn,
-      canPrev: eventStep(stops, at, -1) !== at,
+      canPrev: eventStep(stepStops, at, -1) !== at,
       canNext: at < last,
       live: !outside,
     }),
     // `go` closes over `last`, listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [atClose, closeDay, head.isLive, dateText, at, last, outside, byDays, stops],
+    [atClose, closeDay, head.isLive, dateText, at, last, outside, byDays, stops, stepStops],
   );
 
   const [stripRef, w] = useWidth();
@@ -728,11 +778,29 @@ export function CombinedFlows({
   const priceScales = useMemo(() => {
     return new Map(prices.map((p) => [p.key, priceLineOf(p, startDay, today)]));
   }, [prices, startDay, today]);
+  // Beside a pane the price chart's figures are labels on its scale: every
+  // text they can read, for the scale's width.
+  const [levelOn, setLevelOn] = useState(true);
+  const labelTexts = useMemo(() => {
+    if (!split || !priced) return [];
+    const { pieces, level } = priceScales.get(priced.key)!;
+    const longest = new Map<number, string>();
+    for (const v of [...pieces.solid.flat(), ...pieces.dotted.flat(), ...pieces.flat.flat(), ...level].map(
+      (p) => p[1],
+    )) {
+      const t = scaleText(priced, v);
+      longest.set(t.length, t);
+    }
+    return [...longest.values()];
+  }, [split, priced, priceScales]);
   // While the charts are shown, the HTML under and over the chart (the events
   // row, the tips, the stems) takes the chart's axis, which zooms and pans;
   // hidden, or before the chart is drawn, the whole life's.
   // A chart standing alone with no price to draw keeps its events row only.
-  const shown = (!compact || noBars) && !(chartAlone && prices.length === 0);
+  const shown =
+    (!compact || noBars) &&
+    !(chartAlone && prices.length === 0) &&
+    (!split || (paneSlot != null && (paneTab === "chart" || paneTab === "activity")));
   const chartAxis = shown ? lwAxis : null;
   const wholeAxis = useMemo(() => lifeAxis(w, startDay, span), [w, startDay, span]);
   const xClose = (day: number) => (chartAxis ? chartAxis.xClose(day) : wholeAxis(Math.min(day, today)));
@@ -743,6 +811,9 @@ export function CombinedFlows({
   const lineReady = lineScale.points.length > 0;
   const ready = lineReady || showPrice;
   const cx = ready && atStop ? xStop(atStop) : rowW;
+  // Split, the strip keeps the whole life's axis over its own width.
+  const stripX = split ? (day: number) => wholeAxis(Math.min(day, today)) : xClose;
+  const stripCx = !split ? cx : atStop ? stripX(atStop.live ? today : startDay + atStop.stop) : w;
   const dim = ready && atStop != null && !atStop.live;
   const cursorDay = cur.live ? today : startDay + cur.stop;
   const cursorPrice = priced ? (priceReadout(priced, cursorDay, model.gapDays)?.point[1] ?? null) : null;
@@ -751,10 +822,101 @@ export function CombinedFlows({
   // A cursor that leaves the chart's window brings the window to it (a step,
   // a drag at an edge, a card's "View on chart", a restored link).
   useEffect(() => {
-    if (chartAxis) lwApi.current?.reveal(cursorDay);
+    if (chartAxis && !split) lwApi.current?.reveal(cursorDay);
     // The axis changing (a zoom) moves no cursor, so reveals nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursorDay, chartAxis != null]);
+  // Beside a pane the cursor runs with the list's scroll (pane-scroll.tsx).
+  // Each frame writes the light parts to the page: the strip's line, ground
+  // and date, the chart's cursor, dots and labels. The figures, the bars and the
+  // words follow in a render, COMMIT_MS apart at most.
+  const stripBox = useRef<HTMLDivElement>(null);
+  const valuesAt = useMemo(() => {
+    const seen = new Map<number, FlowsLwDots>();
+    return (day: number): FlowsLwDots => {
+      let v = seen.get(day);
+      if (!v) {
+        const stop = day >= today ? model.liveStop : Math.max(0, day - startDay);
+        const h = combinedAt(model, bars, { stop, barStop: null }).head;
+        v = {
+          collateral: h.collateral.now,
+          debt: h.debt.now,
+          price: priced ? (priceReadout(priced, day, model.gapDays)?.point[1] ?? null) : null,
+          level: priced ? (levelAt(priced, day)?.[1] ?? null) : null,
+          warn: priced?.warn ? (levelAt(priced, day, "warn")?.[1] ?? null) : null,
+        };
+        seen.set(day, v);
+      }
+      return v;
+    };
+  }, [model, bars, priced, today, startDay]);
+  /** The last moment drawn, which a zoomed chart's window moves with. */
+  const drawnDay = useRef<number | null>(null);
+  const drawGlide = () => {
+    if (!split) return;
+    const { day: g, by } = pane.glide();
+    const day = g ?? today;
+    const x = stripX(day);
+    const strip = stripBox.current;
+    if (strip && w > 0) {
+      const line = strip.querySelector<HTMLElement>("[data-strip-cursor]");
+      if (line) line.style.left = `${x - 0.5}px`;
+      const ground = strip.querySelector<HTMLElement>("[data-flow-pips-elapsed]");
+      if (ground) ground.style.width = `${Math.max(0, Math.min(w, x))}px`;
+    }
+    const was = drawnDay.current;
+    drawnDay.current = day;
+    if (!chartAxis || !lwApi.current) return;
+    const { from, to } = lwApi.current.view();
+    const wide = chartAxis.bounds.t1 - chartAxis.bounds.t0;
+    if (to - from < wide - 86_400 && was != null && was !== day) {
+      if (by === "drag") lwApi.current.reveal(Math.round(day));
+      else {
+        // The window moves with the moment, and one off its middle (a drag, a
+        // pan by hand) eases back to it.
+        const off = (from + to) / 2 / 86_400 - 1 - was;
+        lwApi.current.showSpan((to - from) / 86_400, day + off * 0.85, true);
+      }
+    }
+    const lo = Math.floor(day);
+    const a = valuesAt(lo);
+    const b = day > lo ? valuesAt(lo + 1) : a;
+    const mix = (p: number | null, q: number | null) => (p == null || q == null ? p : p + (q - p) * (day - lo));
+    lwApi.current.glide(day, g != null, {
+      collateral: mix(a.collateral, b.collateral) ?? 0,
+      debt: mix(a.debt, b.debt) ?? 0,
+      price: mix(a.price, b.price),
+      level: mix(a.level, b.level),
+      warn: mix(a.warn, b.warn),
+    });
+  };
+  const drawGlideRef = useRef(drawGlide);
+  drawGlideRef.current = drawGlide;
+  // A render puts the committed day's places back; the moment is drawn again.
+  useLayoutEffect(() => drawGlideRef.current());
+  useEffect(() => drawGlideRef.current());
+  useEffect(() => {
+    if (!split) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let last = 0;
+    const commit = () => {
+      timer = null;
+      last = performance.now();
+      const g = pane.glide().day;
+      const s = stopsRef.current;
+      const i = g == null ? s.length - 1 : stopForDay(s, Math.floor(g) - startDay);
+      setAt(i ?? 0);
+    };
+    const off = pane.onGlide(() => {
+      drawGlideRef.current();
+      if (timer == null) timer = setTimeout(commit, Math.max(0, last + COMMIT_MS - performance.now()));
+    });
+    commit();
+    return () => {
+      off();
+      if (timer != null) clearTimeout(timer);
+    };
+  }, [split, pane, startDay, stops]);
   const sliderLabel = "Date, by day: moves the headlines and the bars";
   /** The stop under a pointer's x: on the chart, the day whose span holds
    *  the moment there, at any zoom; before the chart is drawn, the stop whose
@@ -781,7 +943,7 @@ export function CombinedFlows({
         type="button"
         className={btn}
         aria-label={`Jump to opening, ${dayStamp(dayStart(model, 0))}`}
-        onClick={() => go(0)}
+        onClick={() => (split ? pane.step("oldest") : step(0))}
         data-flow-jump="start"
       >
         <SkipBack size={14} aria-hidden />
@@ -797,7 +959,7 @@ export function CombinedFlows({
         className={btn}
         aria-label={closed ? `Jump to ${closeWord.toLowerCase()}, ${closeDay}` : "Jump to today"}
         onClick={() => {
-          go(last);
+          step(last);
           setFrozen(false);
         }}
         data-flow-jump="end"
@@ -869,7 +1031,7 @@ export function CombinedFlows({
       price: priceBrief,
       unit: lineUnitWords(model),
       line: valueLineWords(model),
-      ...(model.activity ? { activity: model.activity.help } : {}),
+      ...(model.activity && !split ? { activity: model.activity.help } : {}),
     },
   });
   const priceOnlyHelp = lifetimeFlowsStackContent({ events: null, charts: { value: false, price: priceBrief } });
@@ -918,6 +1080,122 @@ export function CombinedFlows({
     </div>
   );
 
+  const chartsNode = (
+    <div className={shown ? "relative" : "hidden"} data-flows-charts={noBars ? "price" : "value"}>
+      <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre={split} />
+      {!lineReady && !noBars && (
+        <p className="pointer-events-none absolute inset-x-0 top-10 text-center text-xs text-rb-500">
+          {failed ? "The line could not be read. Reload to try again." : "Reading the line…"}
+        </p>
+      )}
+      <StripSlider
+        stops={stops}
+        at={Math.min(at, last)}
+        valueText={valueText}
+        onPick={go}
+        freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
+        ariaLabel={priced ? `${sliderLabel}, over the ${priced.asset.symbol} price` : sliderLabel}
+        nearestAt={stopAtPx}
+        edge={chartAxis ? chartAxis.plotW : null}
+        priceOnly={noBars}
+      >
+        <LifetimeFlowsLw
+          model={model}
+          scale={lineScale}
+          hasDebt={hasDebt}
+          value={noBars ? null : model.sideUnits ? "split" : "one"}
+          priced={priced}
+          priceScale={priced ? priceScales.get(priced.key)! : null}
+          startDay={startDay}
+          today={today}
+          span={span}
+          cursorDay={cursorDay}
+          dim={dim}
+          at={{
+            collateral: head.collateral.now,
+            debt: head.debt.now,
+            price: cursorPrice,
+            level: cursorLevel,
+            warn: cursorWarn,
+          }}
+          windowFrom={from > 0 ? startDay + from : null}
+          shown={shown}
+          onAxis={setLwAxis}
+          apiRef={lwApi}
+          onLink={setLwLink}
+          scaleLabels={
+            split && priced
+              ? {
+                  price: (
+                    <PriceScaleLabel s={priced} day={cursorDay} gapDays={model.gapDays} isLive={cur.live && !closed} />
+                  ),
+                  level: <LevelScaleLabel s={priced} day={cursorDay} isLive={cur.live && !closed} />,
+                  texts: labelTexts,
+                  levelOn,
+                }
+              : null
+          }
+          tip={
+            split && priced ? (
+              <PriceLinesHeading
+                series={prices}
+                selected={priced}
+                onPick={setAssetKey}
+                day={cursorDay}
+                gapDays={model.gapDays}
+                levelOn={levelOn}
+                onLevel={() => setLevelOn((v) => !v)}
+              />
+            ) : priced ? (
+              <PriceHeading
+                help={priceOnly ? <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" /> : null}
+                series={prices}
+                selected={priced}
+                onPick={setAssetKey}
+                day={cursorDay}
+                gapDays={model.gapDays}
+                isLive={cur.live && !closed}
+                x={cx}
+                w={rowW}
+                placed={chartAxis != null}
+              />
+            ) : null
+          }
+        />
+      </StripSlider>
+    </div>
+  );
+  // Protocol activity: its own chart on the chart's time axis, while the
+  // charts are shown.
+  const activityNode = model.activity && shown && !priceOnly && (
+    <ProtocolActivityChart
+      activity={model.activity}
+      link={lwLink}
+      startDay={startDay}
+      today={today}
+      cursorDay={cursorDay}
+      dim={dim}
+      isLive={cur.live && !closed}
+      alone={split}
+      frame={(plot) => (
+        <StripSlider
+          stops={stops}
+          at={Math.min(at, last)}
+          valueText={valueText}
+          onPick={go}
+          freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
+          ariaLabel={sliderLabel}
+          nearestAt={stopAtPx}
+          edge={chartAxis ? chartAxis.plotW : null}
+          priceOnly={false}
+          mirror
+        >
+          {plot}
+        </StripSlider>
+      )}
+    />
+  );
+
   return (
     <FlowCursorContext.Provider value={cursor}>
       <SegmentTipContext.Provider value={byDays || null}>
@@ -942,7 +1220,7 @@ export function CombinedFlows({
               </span>
             </div>
           )}
-          {!noBars && (
+          {!noBars && !split && (
             <div className="flex items-start justify-between gap-3" data-flows-view-row="">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {/* As tall as the "?" beside it, so the two share a centre
@@ -977,101 +1255,83 @@ export function CombinedFlows({
           {/* The cursor's date, for a screen reader; the eye reads it
               under the events. */}
           {!noBars && (
-            <p className="sr-only" aria-live="polite" data-flow-date="" data-anatomy="F2.1">
+            <p className="sr-only" aria-live={split ? "off" : "polite"} data-flow-date="" data-anatomy="F2.1">
               {dateLine}
             </p>
           )}
-          {!noBars && !compact && (
+          {!noBars && !compact && !split && (
             <div className="mt-2">
               <Steady>{barsBlock}</Steady>
             </div>
           )}
+          {split &&
+            paneSlot &&
+            createPortal(
+              <div className="text-sm" data-pane-charts="">
+                <div className="mb-5 flex items-start justify-between gap-3">
+                  <div className="grid min-w-0 flex-1 grid-cols-2 gap-4">
+                    {bareHeadline("collateral")}
+                    {hasDebt && bareHeadline("debt")}
+                  </div>
+                  <SectionHelp content={stackHelp} name="the charts" anatomy="F7.1" />
+                </div>
+                {chartsNode}
+              </div>,
+              paneSlot,
+            )}
+          {split &&
+            flowsSlot &&
+            paneTab === "flows" &&
+            createPortal(
+              <div className="text-sm" data-pane-flows="">
+                <Steady>{barsBlock}</Steady>
+              </div>,
+              flowsSlot,
+            )}
+          {split &&
+            activitySlot &&
+            paneTab === "activity" &&
+            createPortal(
+              <div className="text-sm" data-pane-activity="">
+                <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre />
+                {activityNode}
+              </div>,
+              activitySlot,
+            )}
 
           <div>
             <div {...KEEP_PANEL}>
-              <div ref={stripRef} className={priceOnly ? undefined : noBars || compact ? "mt-3" : "mt-6"}>
+              <div ref={stripRef} className={priceOnly || split ? undefined : noBars || compact ? "mt-3" : "mt-6"}>
                 {/* The value line, then the price chart, then the events: one
                   time axis and one cursor, which either chart moves. The
                   charts stay mounted while collapsed, so they draw at once
                   on expanding. */}
-                <div className={shown ? "relative" : "hidden"} data-flows-charts={noBars ? "price" : "value"}>
-                  <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} />
-                  {!lineReady && !noBars && (
-                    <p className="pointer-events-none absolute inset-x-0 top-10 text-center text-xs text-rb-500">
-                      {failed ? "The line could not be read. Reload to try again." : "Reading the line…"}
-                    </p>
-                  )}
-                  <StripSlider
-                    stops={stops}
-                    at={Math.min(at, last)}
-                    valueText={valueText}
-                    onPick={go}
-                    freeze={byDays ? { frozen, onTap: tapStop } : null}
-                    ariaLabel={priced ? `${sliderLabel}, over the ${priced.asset.symbol} price` : sliderLabel}
-                    nearestAt={stopAtPx}
-                    edge={chartAxis ? chartAxis.plotW : null}
-                    priceOnly={noBars}
-                  >
-                    <LifetimeFlowsLw
-                      model={model}
-                      scale={lineScale}
-                      hasDebt={hasDebt}
-                      value={noBars ? null : model.sideUnits ? "split" : "one"}
-                      priced={priced}
-                      priceScale={priced ? priceScales.get(priced.key)! : null}
-                      startDay={startDay}
-                      today={today}
-                      span={span}
-                      cursorDay={cursorDay}
-                      dim={dim}
-                      at={{
-                        collateral: head.collateral.now,
-                        debt: head.debt.now,
-                        price: cursorPrice,
-                        level: cursorLevel,
-                        warn: cursorWarn,
-                      }}
-                      windowFrom={from > 0 ? startDay + from : null}
-                      shown={shown}
-                      onAxis={setLwAxis}
-                      apiRef={lwApi}
-                      onLink={setLwLink}
-                      tip={
-                        priced ? (
-                          <PriceHeading
-                            help={
-                              priceOnly ? (
-                                <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" />
-                              ) : null
-                            }
-                            series={prices}
-                            selected={priced}
-                            onPick={setAssetKey}
-                            day={cursorDay}
-                            gapDays={model.gapDays}
-                            isLive={cur.live && !closed}
-                            x={cx}
-                            w={rowW}
-                            placed={chartAxis != null}
-                          />
-                        ) : null
-                      }
-                    />
-                  </StripSlider>
-                </div>
+                {!split && chartsNode}
                 {/* The events: a row of pips on the time axis, the price
                     chart's cursor line running on down to the date over it. */}
-                <div className={priceOnly ? "hidden" : compact ? "mt-2" : undefined} data-flow-events-section="">
-                  {shown && <Stem x={cx} w={rowW} />}
+                <div
+                  className={priceOnly ? "hidden" : compact ? "mt-2" : undefined}
+                  data-flow-events-section=""
+                  ref={stripBox}
+                >
+                  {split ? (
+                    <StripMonths x={stripX} from={startDay} to={today} w={w} cx={stripCx} />
+                  ) : (
+                    shown && <Stem x={cx} w={rowW} />
+                  )}
                   <PipRow
                     model={model}
-                    xClose={xClose}
-                    clip={chartAxis != null}
-                    w={rowW}
+                    ticks={ticks}
+                    xClose={stripX}
+                    clip={!split && chartAxis != null}
+                    place={
+                      split ? <PlaceLine word={cursorWord} day={cur.live ? null : cursorDay} steps={steps} /> : null
+                    }
+                    w={split ? w : rowW}
                     today={today}
                     stops={stops}
                     at={Math.min(at, last)}
-                    cx={cx}
+                    cx={stripCx}
                     dim={dim}
                     onPick={go}
                     date={dateProps}
@@ -1084,35 +1344,7 @@ export function CombinedFlows({
                     </p>
                   )}
                 </div>
-                {/* Protocol activity: its own chart on the chart's time axis,
-                    under the events, while the charts are shown. */}
-                {model.activity && shown && !priceOnly && (
-                  <ProtocolActivityChart
-                    activity={model.activity}
-                    link={lwLink}
-                    startDay={startDay}
-                    today={today}
-                    cursorDay={cursorDay}
-                    dim={dim}
-                    isLive={cur.live && !closed}
-                    frame={(plot) => (
-                      <StripSlider
-                        stops={stops}
-                        at={Math.min(at, last)}
-                        valueText={valueText}
-                        onPick={go}
-                        freeze={byDays ? { frozen, onTap: tapStop } : null}
-                        ariaLabel={sliderLabel}
-                        nearestAt={stopAtPx}
-                        edge={chartAxis ? chartAxis.plotW : null}
-                        priceOnly={false}
-                        mirror
-                      >
-                        {plot}
-                      </StripSlider>
-                    )}
-                  />
-                )}
+                {!split && activityNode}
                 {/* With the events row hidden, the cursor's date stands alone. */}
                 {priceOnly && (
                   <>
@@ -1242,7 +1474,7 @@ function StripSlider({
     if (e.pointerType === "mouse" && e.button !== 0) return;
     // A press on the tip is the tip's (its asset list, its toggle, its
     // receipts), not the strip's.
-    if ((e.target as Element).closest?.("[data-flow-price-tip], [data-price-heading]")) return;
+    if ((e.target as Element).closest?.("[data-flow-price-tip], [data-price-heading], [data-flow-scale-label]")) return;
     if (e.pointerType === "touch") {
       fingers.current.add(e.pointerId);
       if (fingers.current.size > 1) {
@@ -1429,8 +1661,153 @@ function PriceHeading({
           aria-hidden
           className={`absolute top-full size-2 -translate-x-1/2 -translate-y-1 rotate-45 border-b border-r ${CURSOR_SKIN}`}
           style={{ left: caret }}
+          data-cursor-caret=""
         />
       </div>
+    </div>
+  );
+}
+
+/** The liquidation level's receipt at the cursor's day. */
+function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Provenance {
+  const here = s.level!.here;
+  return {
+    kind: "derived",
+    summary: `${s.level!.summary} ${
+      lv[2] == null
+        ? (here?.live ??
+          "Here at the Trove's debt and collateral as the TroveManager reports them now, the card's figure.")
+        : here
+          ? here.read.replace("{block}", lv[2].toLocaleString("en-US")).replace("{day}", dayWord)
+          : `Here at the debt and collateral the Trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
+    }`,
+    formula: levelFormulaAt(s.level!, lv[0]),
+    ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
+  };
+}
+
+/** What a price label prints: the figure without a token's name, which the
+ *  chart's heading carries. */
+const scaleText = (s: FlowPriceSeries, v: number) => {
+  const text = s.print ? s.print(v) : formatPrice(v, s.unitLabel, s.digits);
+  return s.unitLabel && s.unitLabel !== "USD" ? text.replace(` ${s.unitLabel}`, "") : text;
+};
+
+const SCALE_LABEL =
+  "rounded-sm px-1 text-[11px] font-semibold leading-[18px] tabular-nums whitespace-nowrap text-white";
+
+/** The cursor's price, a label on the price scale; its receipt opens from it. */
+function PriceScaleLabel({
+  s,
+  day,
+  gapDays,
+  isLive,
+}: {
+  s: FlowPriceSeries;
+  day: number;
+  gapDays: number;
+  isLive: boolean;
+}) {
+  const r = priceReadout(s, day, gapDays);
+  if (!r) return null;
+  const dayWord = isLive ? "today" : dayStamp(day * 86_400);
+  return (
+    <span
+      className={`${SCALE_LABEL} bg-blue-600`}
+      data-price-readout=""
+      data-price-day={r.point[0]}
+      data-price-block={r.point[2] ?? ""}
+      data-price-carried={r.carried ? r.ageDays : undefined}
+      data-anatomy="F19.2"
+    >
+      <Prov
+        info={s.health ? healthProv(s, r, dayWord) : readoutProv(s, r, dayWord, dayStamp(r.point[0] * 86_400), isLive)}
+        value={String(r.point[1])}
+      >
+        {scaleText(s, r.point[1])}
+      </Prov>
+    </span>
+  );
+}
+
+/** The liquidation level at the cursor's day, a label on the price scale. */
+function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; isLive: boolean }) {
+  const lv = s.level ? levelAt(s, day) : null;
+  if (!lv) return null;
+  return (
+    <span
+      className={`${SCALE_LABEL} bg-red-600`}
+      data-liq-readout=""
+      data-liq-day={lv[0]}
+      data-liq-block={lv[2] ?? ""}
+      data-liq-value={lv[1]}
+      data-anatomy="F19.3"
+    >
+      <Prov info={levelProvOf(s, lv, isLive ? "today" : dayStamp(day * 86_400))} value={String(lv[1])}>
+        {scaleText(s, lv[1])}
+      </Prov>
+    </span>
+  );
+}
+
+/** The price chart's heading beside a pane: its two lines by name, each with
+ *  a stroke in its colour. The liquidation line's name shows and hides it. A
+ *  day with no price to label says so here. */
+function PriceLinesHeading({
+  series,
+  selected,
+  onPick,
+  day,
+  gapDays,
+  levelOn,
+  onLevel,
+}: {
+  series: FlowPriceSeries[];
+  selected: FlowPriceSeries;
+  onPick: (key: string) => void;
+  day: number;
+  gapDays: number;
+  levelOn: boolean;
+  onLevel: () => void;
+}) {
+  const s = selected;
+  const word = s.level?.label ?? "Liquidation price";
+  const none = priceReadout(s, day, gapDays)
+    ? null
+    : s.unread && day <= s.unread.through
+      ? s.unread.text
+      : "No price recorded";
+  return (
+    <div
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-4 text-xs text-rb-500 [&>*]:bg-raised"
+      data-price-lines=""
+      data-anatomy="F19.1"
+    >
+      <span className="inline-flex min-h-6 items-center gap-1.5 pr-1" data-price-asset={s.asset.symbol}>
+        <i aria-hidden className="h-0.5 w-3 rounded-full bg-blue-500" />
+        {series.length > 1 && <AssetPicker series={series} selected={s} onPick={onPick} />}
+        {s.name ?? `${s.asset.symbol} price`}
+      </span>
+      {s.level && (
+        <button
+          type="button"
+          aria-pressed={levelOn}
+          aria-label={`${levelOn ? "Hide" : "Show"} ${word.toLowerCase()}`}
+          title={`${levelOn ? "Hide" : "Show"} ${word.toLowerCase()}`}
+          onClick={onLevel}
+          className="focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']"
+          data-flow-level-toggle={levelOn ? "on" : "off"}
+          data-anatomy="F19.8"
+        >
+          <i aria-hidden className={`h-0.5 w-3 rounded-full ${levelOn ? "bg-red-500" : "bg-rb-500 opacity-50"}`} />
+          <span className={levelOn ? undefined : "line-through"}>{word}</span>
+        </button>
+      )}
+      {none && (
+        <span data-price-readout="" data-price-none={s.unread && day <= s.unread.through ? "unread" : ""}>
+          {none}
+        </span>
+      )}
     </div>
   );
 }
@@ -1480,22 +1857,7 @@ function PriceFigures({
           ...(bv[3] != null ? { source: { block: bv[3] } } : {}),
         }
       : null;
-  const here = s.level?.here;
-  const levelProv: Provenance | null = lv
-    ? {
-        kind: "derived",
-        summary: `${s.level!.summary} ${
-          lv[2] == null
-            ? (here?.live ??
-              "Here at the trove's debt and collateral as the TroveManager reports them now, the card's figure.")
-            : here
-              ? here.read.replace("{block}", lv[2].toLocaleString("en-US")).replace("{day}", dayWord)
-              : `Here at the debt and collateral the trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
-        }`,
-        formula: levelFormulaAt(s.level!, lv[0]),
-        ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
-      }
-    : null;
+  const levelProv = lv ? levelProvOf(s, lv, dayWord) : null;
   const warnProv: Provenance | null =
     wv && s.warn
       ? {
@@ -1893,6 +2255,125 @@ function Stem({ x, w }: { x: number; w: number }) {
   );
 }
 
+/** The least room a month's name takes over the strip, less on a phone's, and
+ *  a month's before its fifteenth is named too. */
+const MONTH_ROOM = 80;
+const PHONE_MONTH_ROOM = 60;
+const FIFTEENTH_ROOM = 160;
+
+/** The months over the strip where it stands apart from the chart, the
+ *  cursor's line running down through them to the row. January reads as its
+ *  year; in a life with no January the first month carries the year. The
+ *  fifteenths show where a month is wide enough. */
+function StripMonths({
+  x,
+  from,
+  to,
+  w,
+  cx,
+}: {
+  x: (day: number) => number;
+  from: number;
+  to: number;
+  w: number;
+  cx: number;
+}) {
+  const marks: { day: number; x: number; word: string; year: string | null }[] = [];
+  const first = new Date(from * DAY_MS);
+  const perMonth = w > 0 && to > from ? ((x(to) - x(from)) / (to - from)) * 30 : 0;
+  // A long life names every second, third, sixth or twelfth month.
+  const step = [1, 2, 3, 6, 12].find((n) => n * perMonth >= (w < 480 ? PHONE_MONTH_ROOM : MONTH_ROOM)) ?? 12;
+  const add = (day: number, word: string, year: string | null) => {
+    const at = x(day - 1);
+    if (day > from && at >= 20 && at <= w - 20) marks.push({ day, x: at, word, year });
+  };
+  for (let y = first.getUTCFullYear(), m = first.getUTCMonth(); perMonth > 0; m++) {
+    const at = Date.UTC(y, m, 1);
+    if (at / DAY_MS > to) break;
+    const d = new Date(at);
+    const month = d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
+    const year = String(d.getUTCFullYear());
+    if (d.getUTCMonth() % step === 0) add(at / DAY_MS, d.getUTCMonth() === 0 ? year : month, year);
+    if (perMonth >= FIFTEENTH_ROOM) add(at / DAY_MS + 14, `15 ${month}`, null);
+  }
+  const months = marks.filter((k) => k.year != null);
+  if (months.length > 0 && !months.some((k) => k.word === k.year)) months[0].word += ` ${months[0].year}`;
+  return (
+    <div aria-hidden className="relative h-9 text-xs text-rb-500 tabular-nums" data-strip-months="" data-prov-exempt="">
+      {marks.map((k) => (
+        <span
+          key={k.day}
+          className={`absolute top-1 -translate-x-1/2 whitespace-nowrap ${k.year != null ? "font-semibold" : ""} ${k.word === k.year ? "text-foreground" : ""}`}
+          style={{ left: Math.max(k.word.length > 6 ? 30 : 0, k.x) }}
+        >
+          {k.word}
+        </span>
+      ))}
+      {w > 0 && (
+        <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: cx - 0.5 }} data-strip-cursor="" />
+      )}
+    </div>
+  );
+}
+
+/** The line under the strip beside a pane (event-pane.tsx), which stands
+ *  still while the cursor moves: the date and the time of the event at the
+ *  reading line, a run's first and last date, and the steps at the right. The
+ *  pane's foot states the rest; while the sheet is shut, its number stands
+ *  here. */
+function PlaceLine({ word, day, steps }: { word: string; day: number | null; steps: ReactNode }) {
+  const at = useEventPaneState((s) => s.at);
+  const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
+  // Between two rows the date is no event's.
+  const time = at?.ts != null && day === Math.floor(at.ts / 86_400) ? formatTimestamp(at.ts) : null;
+  const run = at != null && at.lo !== at.hi;
+  return (
+    <div
+      className="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9"
+      data-strip-place=""
+      data-prov-exempt=""
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 whitespace-nowrap">
+        <span className="min-w-[4.25rem] font-semibold text-foreground" data-flow-cursor-word="">
+          {run ? daySpan(at.from, at.to) : word}
+        </span>
+        {!run && (
+          <span className={`min-w-[2.25rem] text-rb-500 ${time ? "" : "invisible"}`} data-strip-time="">
+            {time ?? "00:00"}
+          </span>
+        )}
+        {shut && <PlaceCount />}
+      </div>
+      {steps}
+    </div>
+  );
+}
+
+/** "12 Sep – 12 Oct '25": a run's first and last day. */
+function daySpan(from: number, to: number): string {
+  const [a, b] = [dayStamp(from), dayStamp(to)];
+  if (a === b) return b;
+  const [year, other] = [a.slice(-4), b.slice(-4)];
+  return `${year === other ? a.slice(0, -4) : a} – ${b}`;
+}
+
+/** The stretch of the strip a run's events cover, while its row is at the
+ *  line. */
+function PlaceRange({ xClose }: { xClose: (day: number) => number }) {
+  const at = useEventPaneState((s) => s.at);
+  if (!at || at.lo === at.hi) return null;
+  const a = xClose(Math.floor(at.from / 86_400));
+  const b = xClose(Math.floor(at.to / 86_400));
+  return (
+    <span
+      aria-hidden
+      className="pointer-events-none absolute inset-y-1 rounded-sm border border-foreground/60 bg-foreground/15"
+      style={{ left: a - 5, width: b - a + 10 }}
+      data-strip-range={`${at.lo}-${at.hi}`}
+    />
+  );
+}
+
 interface CursorDateProps {
   word: string;
   byDays: boolean;
@@ -1906,8 +2387,10 @@ interface CursorDateProps {
  *  inside the tip, and they stay open while the cursor moves. */
 function PipRow({
   model,
+  ticks,
   xClose,
   clip,
+  place = null,
   w,
   today,
   stops,
@@ -1920,10 +2403,15 @@ function PipRow({
   changeDays,
 }: {
   model: FlowModel;
+  /** The days marked: the model's, or those the timeline's filters leave. */
+  ticks: FlowModel["ticks"];
   /** Where an absolute day's close sits on the charts' time axis. */
   xClose: (day: number) => number;
   /** The axis pans (Lightweight Charts): a day outside the row is not drawn. */
   clip: boolean;
+  /** The line under the row beside a pane, in place of the date that moves
+   *  with the cursor. */
+  place?: ReactNode;
   w: number;
   today: number;
   stops: CombinedStop[];
@@ -1962,7 +2450,7 @@ function PipRow({
     if (i != null) onPick(i);
   };
   const atDay = stops[at]?.stop;
-  const settledTick = model.ticks.find((k) => k.day === atDay);
+  const settledTick = ticks.find((k) => k.day === atDay);
   const [open, setOpen] = useState(false);
   const listId = useId();
 
@@ -1999,7 +2487,7 @@ function PipRow({
           {/* No cursor line here: the dots are pressed, and the line stands on
             the charts above. The stretch up to the cursor takes a second
             ground, so the row shows where the scrubber stands. */}
-          {dim && w > 0 && (
+          {(dim || place) && w > 0 && (
             <span
               aria-hidden
               // Following the chart, it takes the "Follows chart" button's ground.
@@ -2008,15 +2496,16 @@ function PipRow({
               data-flow-pips-elapsed=""
             />
           )}
+          {place && w > 0 && <PlaceRange xClose={xClose} />}
           <div aria-hidden>
             {w > 0 &&
               visiblePips(
                 clip
-                  ? model.ticks.filter((t) => {
+                  ? ticks.filter((t) => {
                       const x = xClose(startDay + t.day);
                       return x >= 0 && x <= w;
                     })
-                  : model.ticks,
+                  : ticks,
                 (d) => xClose(startDay + d),
               ).map((t) => (
                 <FlowPip
@@ -2049,13 +2538,15 @@ function PipRow({
           />
         </div>
         {/* The date's place in the layout, under the row; the frame draws it. */}
-        <div
-          className="mt-2 h-11 sm:h-9"
-          data-flow-cursor-date={date.follow ? "following" : date.byDays ? "cut" : "plain"}
-        />
+        {place ?? (
+          <div
+            className="mt-2 h-11 sm:h-9"
+            data-flow-cursor-date={date.follow ? "following" : date.byDays ? "cut" : "plain"}
+          />
+        )}
         {open && <div style={{ height: EVENTS_H + 1 }} />}
         {/* Over the pips, under the asset list that opens down over it. */}
-        {w > 0 && (
+        {!place && w > 0 && (
           <div
             className="pointer-events-none absolute inset-y-0 z-10"
             style={{ left, width: PAIR_W }}
@@ -2066,6 +2557,7 @@ function PipRow({
                 aria-hidden
                 className={`absolute bottom-full size-2 -translate-x-1/2 translate-y-1 rotate-45 border-l border-t ${CURSOR_SKIN}`}
                 style={{ left: caret }}
+                data-cursor-caret=""
               />
               <div className="flex min-h-[42px] items-center justify-between gap-0.5 p-0.5 sm:min-h-[34px]">
                 {/* The date and its chevron, one control: it opens the day's

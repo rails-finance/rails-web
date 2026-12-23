@@ -79,6 +79,8 @@ import {
   useRewindParam,
 } from "@/components/shared/flow-focus-context";
 import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
+import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { usePaneScroll } from "@/components/shared/pane-scroll";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
 import {
   DATES_WAIT_MS,
@@ -92,9 +94,10 @@ import { flowMoment } from "@/lib/shared/flow-moment";
 import { FlowMomentCard, type MomentNeighbour } from "@/components/shared/flow-moment-card";
 import { Link2, List, Lock, X } from "lucide-react";
 import { BlockTransactionsContext, blockTransactionsOf } from "@/components/shared/chain-truth-event";
-import { FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { CARD_INSET_START, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { unreadTokensIn } from "@/lib/shared/decimals-unread";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useParams, usePathname } from "next/navigation";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { SingleWalletProvider, useTimelineScale } from "@/components/shared/activity-timeline";
@@ -128,8 +131,8 @@ import {
 } from "@/lib/shared/market-note";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { folderTerminus } from "@/lib/shared/run-folders";
-import { settleRunRows } from "@/lib/shared/timeline-chunks";
-import { MemberRevealContext } from "@/components/shared/group-frame";
+import { GROUP_MIN_TRANSACTIONS, settleRunRows } from "@/lib/shared/timeline-chunks";
+import { MemberRevealContext, WholeRunContext } from "@/components/shared/group-frame";
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
 import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
@@ -284,6 +287,8 @@ const PINNED_SKELETON_HEIGHT = 96;
 /** The flash id of the cut's moment card (flow-moment-card.tsx). */
 const MOMENT_FLASH = "flow-moment";
 const WINDOW_CHUNK = TIMELINE_PAGE_ROWS;
+const NO_ROWS: never[] = [];
+const NO_IDS: string[] = [];
 
 /** Stable empties for the notes path, so a page that passes none re-renders
  *  no more than it did before notes existed. */
@@ -348,6 +353,8 @@ export interface TimelineRunSpec {
   /** A collapse spec's own floor in acts, under `GROUP_MIN_TRANSACTIONS`
    *  where a ruling sets one (Polaris's touches group from two, ui-jobs 404). */
   floor?: number;
+  /** What its events are, after the count on a run's one row ("6 redemptions"). */
+  plural?: string;
   /** Render the collapsed row. `children` holds the run's member cards
    *  (already rendered via renderCard, date-prefixed) for in-place expansion,
    *  one per member in run order; isLast is the run's spine-terminus flag. */
@@ -372,8 +379,28 @@ export interface TimelineRunSpec {
  *  until the reader opens it). */
 type TimelineRow =
   | { kind: "event"; event: BaseActivityEvent; flatIdx: number }
-  | { kind: "run"; spec: TimelineRunSpec; events: BaseActivityEvent[]; flatIdx: number }
+  | {
+      kind: "run";
+      spec: TimelineRunSpec;
+      events: BaseActivityEvent[];
+      flatIdx: number;
+      /** Beside a pane: the run is this row alone, which nothing opens. */
+      sealed?: true;
+    }
   | { kind: "folder"; folder: ServedFolder; flatIdx: number; matched: number | null };
+
+/** A pane's rows with "Group like events" on: a run is one row, and one a
+ *  filter left under the floor stands as its events, as does the run holding
+ *  `loose`, the event a link landed on. With it off every run does. */
+function sealRuns(rows: TimelineRow[], on: boolean, loose: string | null): TimelineRow[] {
+  return rows.flatMap((row): TimelineRow[] => {
+    if (row.kind !== "run" || row.spec.asOneEvent) return [row];
+    const { events, flatIdx } = row;
+    if (on && events.length >= GROUP_MIN_TRANSACTIONS && !events.some((e) => e.id === loose))
+      return [{ ...row, sealed: true }];
+    return events.map((event, i) => ({ kind: "event", event, flatIdx: flatIdx + i }));
+  });
+}
 
 export interface ChainTruthTimelineProps {
   /** The page's useTimelineEvents result. */
@@ -817,7 +844,7 @@ function ChainTruthTimelineBody({
 }: ChainTruthTimelineProps) {
   const liveWindow = featureOn(liveWindowFeature);
   const loadOlder = featureOn(loadOlderFeature);
-  const { showMarketNotes } = useTimelineDisplay();
+  const { showMarketNotes, showTxHash, groupEvents } = useTimelineDisplay();
   const activeRuns = runs;
   // The cut (lib/shared/flow-focus.ts): once the Lifetime flows chart's
   // "Sync to chart" is pressed, the list holds every event up to that
@@ -1013,6 +1040,14 @@ function ChainTruthTimelineBody({
   // (`landingId` on the spec's render), and the DOM step below retries until
   // the member's card has mounted.
   const [landingRunMember, setLandingRunMember] = useState<string | null>(null);
+  // Beside a pane, the event a link landed on inside a grouped run: that run
+  // stands as its events until the reader sets the grouping.
+  const [looseFor, setLooseFor] = useState<string | null>(null);
+  const wasGrouped = useRef(groupEvents);
+  useEffect(() => {
+    if (wasGrouped.current !== groupEvents) setLooseFor(null);
+    wasGrouped.current = groupEvents;
+  }, [groupEvents]);
   const [landingTries, setLandingTries] = useState(0);
   // Applied at most once per mount — a visitor toggling filters afterward
   // must not re-trigger the landing off a stale `at=` the hook already
@@ -1155,6 +1190,8 @@ function ChainTruthTimelineBody({
   // each group is then sliced to what the page shows. Without `activeRuns`
   // this is the identity mapping.
   const dateRange = tl.dateRange;
+  const pane = useEventPane();
+  const paneHere = pane != null;
   const rows = useMemo<TimelineRow[]>(() => {
     if (servedRows) return servedRows;
     if (!activeRuns || activeRuns.length === 0) {
@@ -1164,8 +1201,10 @@ function ChainTruthTimelineBody({
     const inRange = (e: BaseActivityEvent) =>
       (cut == null || e.timestamp <= cut) &&
       (dateRange == null || (e.timestamp >= dateRange[0] && e.timestamp <= dateRange[1]));
-    return settleRunRows(all, activeRuns, inRange);
-  }, [events, allEvents, activeRuns, servedRows, dateRange, tl.visibleEvents, cut]);
+    const settled = settleRunRows(all, activeRuns, inRange);
+    if (!paneHere) return settled;
+    return sealRuns(settled, groupEvents, looseFor);
+  }, [events, allEvents, activeRuns, servedRows, dateRange, tl.visibleEvents, cut, paneHere, groupEvents, looseFor]);
 
   // Market notes, attached by anchor event id — OUTSIDE the rows.
   //
@@ -1360,25 +1399,29 @@ function ChainTruthTimelineBody({
       // folder's member is looked for again the same way.
       const row = rows[idx];
       if (row.kind === "event" || landingTries > 50) return;
-      if (row.kind === "run") setLandingRunMember(pendingLandingId);
+      if (row.kind === "run") {
+        if (row.sealed) setLooseFor(pendingLandingId);
+        else setLandingRunMember(pendingLandingId);
+      }
       const t = setTimeout(() => setLandingTries((n) => n + 1), 100);
       return () => clearTimeout(t);
     }
-    clickToOpenIfClosed(pendingLandingId);
+    if (!pane) clickToOpenIfClosed(pendingLandingId);
     let reduced = false;
     try {
       reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     } catch {
       /* matchMedia unavailable — treat as no preference */
     }
-    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+    if (pane) pane.land(pendingLandingId);
+    else el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
     // The page above the timeline is still settling on a live landing — the
     // position card's chain-state reads and market tables land after this
     // scroll and grow it, pushing the target back under the fold (Aave V3
     // and Maple measured ~100px below a 900px viewport). Keep the target
     // centred while the document's height is still changing, for a short
     // window, and stop the moment the reader scrolls themselves.
-    keepCentred(el, reduced);
+    if (!pane) keepCentred(el, reduced);
     if (!reduced) {
       setHighlightId(pendingLandingId);
       restartTimer(highlightTimer, () => setHighlightId(null), 2000, TIMER_CLOCK);
@@ -1396,12 +1439,17 @@ function ChainTruthTimelineBody({
     }
     // `folders` is in the deps because a landing inside a served folder has
     // to re-run once the members mount: the row exists before the card does.
-  }, [pendingLandingId, rows, windowSize, landedFolderId, folders, landingTries]);
+    // `pane` is in them because its provider hands it over after the first
+    // commit.
+  }, [pendingLandingId, rows, windowSize, landedFolderId, folders, landingTries, pane]);
 
   // Any filter/sort/date change produces a fresh `displayedEvents` reference —
   // reset the window to the top so the user sees the head of the new list.
+  // Beside a pane the rows drawn stay, so the page can keep its date.
   useEffect(() => {
-    setWindowSize(WINDOW_CHUNK);
+    if (!paneHere) setWindowSize(WINDOW_CHUNK);
+    // The width crossing the pane's is no new list.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [events]);
 
   // The cut's other half. "Sync to chart" (and the chip's text) brings
@@ -1415,8 +1463,14 @@ function ChainTruthTimelineBody({
   // carries it (`useRewindParam`). Every other keeps the Date pill and
   // `?from=&to=`.
   const focusStore = useFlowFocus()?.store ?? null;
-  useRewindParam(chartTied ? focusStore : null);
-  useFollowPreference(chartTied ? focusStore : null);
+  // Beside a pane the list stays whole and follows by selection: no cut and
+  // no "Sync to chart" (event-pane.tsx).
+  const filtersSlot = useEventPaneState((s) => s.slots.filters);
+  useRewindParam(chartTied && !pane ? focusStore : null);
+  useFollowPreference(chartTied && !pane ? focusStore : null);
+  useEffect(() => {
+    if (pane && focusStore) focusStore.set({ follow: false, rewind: null });
+  }, [pane, focusStore]);
   const go = useFlowFocusState((st) => st.go);
   const [rewindNote, setRewindNote] = useState<string | null>(null);
   /** The month this code asked the page to read, and the cut it read for. */
@@ -1453,7 +1507,9 @@ function ChainTruthTimelineBody({
   // timeline at the cursor; a second press while that cut stands locks it to
   // the cursor ("Follows chart"); a press then unlocks, the cut kept.
   const inSync = useFlowFocusState(
-    (st) => st.cursor != null && (st.cursor.live ? st.rewind == null : st.rewind?.endTs === st.cursor.endTs),
+    // Beside a pane there is no such button, and the cursor moves with every
+    // row: read here it would redraw the list.
+    (st) => !pane && st.cursor != null && (st.cursor.live ? st.rewind == null : st.rewind?.endTs === st.cursor.endTs),
   );
   const [justSynced, setJustSynced] = useState(false);
   useEffect(() => {
@@ -1461,7 +1517,7 @@ function ChainTruthTimelineBody({
   }, [inSync]);
   const synced = justSynced && inSync;
   const followToggle =
-    focusStore && chartTied ? (
+    focusStore && chartTied && !pane ? (
       <SyncChartButton
         buttonRef={syncRef}
         state={following ? "follow" : synced ? "synced" : "off"}
@@ -1760,6 +1816,64 @@ function ChainTruthTimelineBody({
     return () => window.clearTimeout(off);
   }, [flash]);
 
+  const numberSpan = (list: readonly BaseActivityEvent[]) => {
+    const ns = list.map((e) => tl.eventNumberOf(e));
+    return { lo: Math.min(...ns), hi: Math.max(...ns) };
+  };
+  useEffect(() => {
+    pane?.set({ total: tl.totalCount, showTx: showTxHash });
+  }, [pane, tl.totalCount, showTxHash]);
+
+  // Beside a pane the list's scroll is the page's date (pane-scroll.tsx).
+  usePaneScroll({
+    rows: pane ? rows : NO_ROWS,
+    rowAnchor: (row) => {
+      const { top, bottom } = rowSpan(row);
+      const ids = row.kind === "event" ? [row.event.id] : row.kind === "run" ? row.events.map((e) => e.id) : NO_IDS;
+      const placeOf = (e: BaseActivityEvent) => {
+        const n = tl.eventNumberOf(e);
+        return {
+          lo: n,
+          hi: n,
+          tx: e.txHash || null,
+          ts: e.timestamp,
+          href: shareHrefFor(e.id),
+          from: e.timestamp,
+          to: e.timestamp,
+        };
+      };
+      const several = { tx: null, ts: null, href: null, from: bottom, to: top };
+      const place =
+        row.kind === "event"
+          ? placeOf(row.event)
+          : row.kind === "run"
+            ? { ...numberSpan(row.events), ...several }
+            : { lo: row.folder.ordinalFirst, hi: row.folder.ordinalFirst + row.folder.count - 1, ...several };
+      if (row.kind === "event")
+        return { top, bottom, ids, place, find: () => document.getElementById(`event-${row.event.id}`) };
+      const sel =
+        row.kind === "run"
+          ? `[data-flow-run="${CSS.escape(row.events[0].id)}"]`
+          : `[data-flow-folder="${CSS.escape(String(row.folder.responseId))}"]`;
+      const times = row.kind === "run" ? new Map(row.events.map((e) => [e.id, e.timestamp])) : undefined;
+      const members = row.kind === "run" ? row.events : [];
+      return {
+        top,
+        bottom,
+        ids,
+        place,
+        times,
+        placeOf: (id) => {
+          const e = members.find((m) => m.id === id);
+          return e ? placeOf(e) : place;
+        },
+        find: () => document.querySelector<HTMLElement>(sel),
+      };
+    },
+    drawn: windowSize,
+    draw: setWindowSize,
+  });
+
   const hasMore = windowSize < rows.length;
   const growWindow = () => setWindowSize((s) => Math.min(s + WINDOW_CHUNK, rows.length));
 
@@ -1998,7 +2112,17 @@ function ChainTruthTimelineBody({
           data-row-at={row.events[newestOf(row.events)].timestamp}
           {...(dayMarks ? { "data-flow-run": row.events[0].id } : {})}
         >
-          {node}
+          {row.sealed ? (
+            <WholeRunContext.Provider
+              value={{
+                words: `${row.events.length.toLocaleString("en-US")} ${row.spec.plural ?? "events"}`,
+              }}
+            >
+              {node}
+            </WholeRunContext.Provider>
+          ) : (
+            node
+          )}
         </div>
       );
       return <EventTypeHideContext.Provider value={hideTypeOf(row.events[0])}>{grouped}</EventTypeHideContext.Provider>;
@@ -2261,6 +2385,71 @@ function ChainTruthTimelineBody({
     return mergePsmGaps(row.events.flatMap((e) => anchored.get(e.id) ?? NO_NOTES));
   };
 
+  const toolbar = (
+    <div data-skel-section="detail-timeline-header" data-timeline-dates={still ? undefined : datesBy}>
+      <TimelineToolbar
+        tl={toolbarTl}
+        displayItems={items}
+        leading={pane ? undefined : toolbarLeading}
+        oneRow={pane != null}
+        beforeDisplay={followToggle}
+        datesHeld={datesBy === "waiting"}
+        cutPill={
+          rewind || following ? (
+            // The chart's cut in the Date pill's slot, as a set filter
+            // pill (ui-jobs 764): "Timeline to {day}" once "Sync to
+            // chart" or the followed cursor cuts the list, "Following
+            // the chart" while following with the cursor at today.
+            <FilterPillChip
+              icon={
+                <Link2
+                  size={14}
+                  aria-hidden
+                  className="shrink-0 text-teal-700 dark:text-teal-300"
+                  {...(following ? { "data-flow-rewind-chain": "" } : {})}
+                />
+              }
+              label={rewind ? "Timeline to" : undefined}
+              value={rewind ? rewind.word : "Following the chart"}
+              title={
+                rewind ? `Bring the last event of ${rewind.word} into view` : "The timeline follows the chart's cursor"
+              }
+              removeLabel={following ? "Stop following the chart" : `Clear the cut at ${rewind?.word ?? ""}`}
+              onPress={() => rewind && focusStore?.set({ go: focusStore.get().go + 1 })}
+              onRemove={() => {
+                releaseRewind();
+                // The pill goes with the cut: focus lands on the
+                // button that makes the next one.
+                syncRef.current?.focus();
+              }}
+              data={{ "data-flow-rewind-chip": "", "data-anatomy": "N1.10 L2.1" }}
+              pressData={{ "data-flow-rewind-go": "" }}
+              removeData={{ "data-flow-rewind-release": "" }}
+            />
+          ) : undefined
+        }
+        loadOlder={loadOlder}
+        countDraft={countDraft}
+        countTooltip={countTooltip}
+        countDetail={countDetail}
+        still={still}
+        // The Date pill's panel hangs from the toolbar; the second path a
+        // month click can take travels to it here. A tied timeline draws
+        // no pill (`chartTied`), and the cut reads its month instead.
+        monthReach={
+          segments
+            ? {
+                lifeDays: segments.lifeDays,
+                month: segments.month,
+                onReach: segments.onPick,
+                onReset: segments.onReset,
+              }
+            : undefined
+        }
+      />
+    </div>
+  );
+
   return (
     // How much of the loaded list is DRAWN, for anything reading this page
     // rather than scrolling it. The local paging draws `TIMELINE_PAGE_ROWS` at
@@ -2289,69 +2478,10 @@ function ChainTruthTimelineBody({
           data-protocol-change-stated={placedChanges.stated || undefined}
         >
           {/* data-skel-section feeds the skeleton memory layer (skeleton-size-recorder). */}
-          <div data-skel-section="detail-timeline-header" data-timeline-dates={still ? undefined : datesBy}>
-            <TimelineToolbar
-              tl={toolbarTl}
-              displayItems={items}
-              leading={toolbarLeading}
-              beforeDisplay={followToggle}
-              datesHeld={datesBy === "waiting"}
-              cutPill={
-                rewind || following ? (
-                  // The chart's cut in the Date pill's slot, as a set filter
-                  // pill (ui-jobs 764): "Timeline to {day}" once "Sync to
-                  // chart" or the followed cursor cuts the list, "Following
-                  // the chart" while following with the cursor at today.
-                  <FilterPillChip
-                    icon={
-                      <Link2
-                        size={14}
-                        aria-hidden
-                        className="shrink-0 text-teal-700 dark:text-teal-300"
-                        {...(following ? { "data-flow-rewind-chain": "" } : {})}
-                      />
-                    }
-                    label={rewind ? "Timeline to" : undefined}
-                    value={rewind ? rewind.word : "Following the chart"}
-                    title={
-                      rewind
-                        ? `Bring the last event of ${rewind.word} into view`
-                        : "The timeline follows the chart's cursor"
-                    }
-                    removeLabel={following ? "Stop following the chart" : `Clear the cut at ${rewind?.word ?? ""}`}
-                    onPress={() => rewind && focusStore?.set({ go: focusStore.get().go + 1 })}
-                    onRemove={() => {
-                      releaseRewind();
-                      // The pill goes with the cut: focus lands on the
-                      // button that makes the next one.
-                      syncRef.current?.focus();
-                    }}
-                    data={{ "data-flow-rewind-chip": "", "data-anatomy": "N1.10 L2.1" }}
-                    pressData={{ "data-flow-rewind-go": "" }}
-                    removeData={{ "data-flow-rewind-release": "" }}
-                  />
-                ) : undefined
-              }
-              loadOlder={loadOlder}
-              countDraft={countDraft}
-              countTooltip={countTooltip}
-              countDetail={countDetail}
-              still={still}
-              // The Date pill's panel hangs from the toolbar; the second path a
-              // month click can take travels to it here. A tied timeline draws
-              // no pill (`chartTied`), and the cut reads its month instead.
-              monthReach={
-                segments
-                  ? {
-                      lifeDays: segments.lifeDays,
-                      month: segments.month,
-                      onReach: segments.onPick,
-                      onReset: segments.onReset,
-                    }
-                  : undefined
-              }
-            />
-          </div>
+          {/* Beside a pane the filters stand over the strip, which they narrow
+              too, and dock with it; the strip's axis states the life the heading
+              would. */}
+          {pane ? <>{filtersSlot && createPortal(toolbar, filtersSlot)}</> : toolbar}
           {/* What the toolbar's filters narrow: an open filter panel sets this
               back, dimmed and inert (FilterSheet, `data-filters-results`). */}
           <div className="space-y-3 empty:hidden" data-filters-results="">
@@ -2512,7 +2642,7 @@ function ChainTruthTimelineBody({
                                   children: row.events.map((e, k) =>
                                     renderEventRow(e, row.flatIdx + k, {
                                       inRun: true,
-                                      mark: marked && !row.spec.asOneEvent && k === newestOf(row.events),
+                                      mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
                                     }),
                                   ),
                                   eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),

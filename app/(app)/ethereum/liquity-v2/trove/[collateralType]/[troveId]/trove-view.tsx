@@ -13,7 +13,7 @@
 // empty (a backend blip) `initialTrove` is null and this component fetches the
 // tail itself, exactly as it did before the route had a server half.
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { boldPriceChip } from "@/lib/liquity-v2/bold-event-price";
 import { boldPriceReason, boldStripAsset, closedAtBlock, useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import {
@@ -26,6 +26,7 @@ import { troveChangedHands } from "@/lib/liquity/event-page";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
+import { LiquityPaneMap } from "@/components/protocol/liquity/liquity-pane-map";
 import { TroveFirstView } from "@/components/trove/TroveFirstView";
 import { useTroveAgainstHolding } from "@/components/trove/use-trove-against-holding";
 import { fixtureTroveState } from "@/lib/liquity-v2/fixture-trove-state";
@@ -132,6 +133,10 @@ export interface TroveViewProps {
   readBlock?: number | null;
   /** The full map's address, for the first view's full-screen button. */
   mapHref?: string | null;
+  /** Whether the pane's Map tab stands. */
+  paneMaps?: boolean;
+  /** The map fixture a fixture page's Map tab reads. */
+  mapFixture?: string | null;
   /** The full page's address, for the first view's "every event" button. */
   detailHref?: string;
 }
@@ -157,6 +162,8 @@ export default function TroveView({
   line = null,
   readBlock = null,
   mapHref = null,
+  paneMaps = false,
+  mapFixture = null,
   detailHref = "",
 }: TroveViewProps) {
   const troveKey = `${collateralType}:${troveId}`;
@@ -746,79 +753,84 @@ export default function TroveView({
       closed={troveData.status !== "open"}
       closing={closing}
       tools={false}
-      {...(detail ? {} : { showPrices: false, showStamp: false })}
+      showPrices={false}
+      showStamp={false}
+    />
+  );
+
+  const trovePath = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}`;
+  const identityText = () =>
+    positionTitle(troveWords("protocol_name"), {
+      market: troveData.collateralType,
+      noun: POSITION_NOUN["liquity-v2"],
+      id: troveId,
+    });
+  const troveName = positionName({
+    market: troveData.collateralType,
+    noun: POSITION_NOUN["liquity-v2"],
+    id: troveId,
+  }).text;
+  // The ⋯ after the Trove's ID (Miles, 15 Dec 2026).
+  const menu = (
+    <DetailMenu
+      pill={{ noun: POSITION_NOUN["liquity-v2"] }}
+      menu={{
+        leading: () => (
+          <TroveHeadingMenuRows
+            wallet={effectiveOwner ?? null}
+            troveId={troveId}
+            status={troveData.status}
+            nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
+            pagePath={trovePath}
+            identityText={identityText}
+            name={troveName}
+          />
+        ),
+        exports: troveExports({
+          trove: troveData,
+          liveState,
+          prices,
+          debtInFront,
+          trovesAhead,
+          events: tl.sortedEvents,
+          csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
+        }),
+      }}
+      identityText={identityText}
+      name={troveName}
+    />
+  );
+  const overview = (map: ReactNode) => (
+    <TroveFirstView
+      trove={troveData}
+      liveState={liveState}
+      prices={prices}
+      // A closed Trove's strip: its closing row's prices, muted.
+      againstHolding={againstHolding}
+      priceAssets={closing?.assets ?? stripAssets}
+      {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
+      priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
+      menu={menu}
+      flowTimeline={flowTimeline}
+      readBlock={readBlock}
+      events={tl.sortedEvents}
+      whole={totalEvents == null}
+      map={map}
+      mapHref={mapHref}
     />
   );
 
   if (!detail) {
-    const trovePath = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}`;
-    const identityText = () =>
-      positionTitle(troveWords("protocol_name"), {
-        market: troveData.collateralType,
-        noun: POSITION_NOUN["liquity-v2"],
-        id: troveId,
-      });
-    const troveName = positionName({
-      market: troveData.collateralType,
-      noun: POSITION_NOUN["liquity-v2"],
-      id: troveId,
-    }).text;
-    // The ⋯ after the Trove's ID (Miles, 15 Dec 2026).
-    const menu = (
-      <DetailMenu
-        pill={{ noun: POSITION_NOUN["liquity-v2"] }}
-        menu={{
-          leading: () => (
-            <TroveHeadingMenuRows
-              wallet={effectiveOwner ?? null}
-              troveId={troveId}
-              status={troveData.status}
-              nftUrl={getTroveNftExplorerUrl(troveData.collateralType, troveData.id)}
-              pagePath={trovePath}
-              identityText={identityText}
-              name={troveName}
-            />
-          ),
-          exports: troveExports({
-            trove: troveData,
-            liveState,
-            prices,
-            debtInFront,
-            trovesAhead,
-            events: tl.sortedEvents,
-            csvFilename: `liquity-v2-${collateralType}-trove-${troveId.slice(0, 12)}-activity.csv`,
-          }),
-        }}
-        identityText={identityText}
-        name={troveName}
-      />
-    );
     return (
       // On a touch screen the ⋯ carries the address's copy and save.
       <WalletToolsInShare.Provider value={true}>
         <div className={FIRST_VIEW.page}>
           {topRow}
-          <TroveFirstView
-            trove={troveData}
-            liveState={liveState}
-            prices={prices}
-            // A closed Trove's strip: its closing row's prices, muted.
-            againstHolding={againstHolding}
-            priceAssets={closing?.assets ?? stripAssets}
-            {...(closing ? { pricesAt: { block: closing.block, timestamp: closing.timestamp } } : {})}
-            priceReason={boldPriceReason(troveData.status !== "open" ? boldAtClosing : boldPrice)}
-            menu={menu}
-            flowTimeline={flowTimeline}
-            readBlock={readBlock}
-            events={tl.sortedEvents}
-            whole={totalEvents == null}
-            map={
-              mapOne ? (
-                <LiquityTroveOneMap data={mapOne} events={lineEvents} runs={lineRuns} detailHref={detailHref} />
-              ) : null
-            }
-            mapHref={mapHref}
-          />
+          {overview(
+            mapOne ? (
+              <LiquityTroveOneMap data={mapOne} events={lineEvents} runs={lineRuns} detailHref={detailHref} />
+            ) : null,
+          )}
         </div>
         <ProvInspectorLayer />
       </WalletToolsInShare.Provider>
@@ -828,6 +840,19 @@ export default function TroveView({
   return (
     <>
       <TroveBody
+        // The overview draws no map row here: the pane has the map.
+        overview={overview(<></>)}
+        paneMap={
+          paneMaps && effectiveOwner ? (
+            <LiquityPaneMap
+              owner={effectiveOwner}
+              branch={collateralType.toLowerCase()}
+              troveId={troveId}
+              fixture={mapFixture}
+              events={lineEvents}
+            />
+          ) : undefined
+        }
         historyNotice={tailFailed ? <IndexNotice className="" onRetry={() => void loadData()} /> : undefined}
         timelineNotice={
           route.clear ? (
