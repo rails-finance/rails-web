@@ -7,7 +7,7 @@ import type { MorphoPositionView } from "@/components/protocol/morpho/morpho-pos
 import type { MorphoPositionStatus } from "@/lib/sources/api/morpho-positions";
 import { marketLabel } from "./asset-catalog";
 import type { MorphoLastLife } from "./flows";
-import { morphoHasDebt, morphoOpenRaw } from "./position-legs";
+import { morphoHasDebt, morphoHasSupply, morphoOpenRaw } from "./position-legs";
 
 /** `borrow`: collateral or a debt, with any supply in its note. `supply`: a
  *  supply alone. `closed`: nothing held. */
@@ -15,7 +15,7 @@ export type MorphoOverview = "borrow" | "supply" | "closed";
 
 type LiveHoldings = Pick<
   MorphoChainPositionResponse,
-  "blockNumber" | "collateralRaw" | "borrowSharesRaw" | "currentSupply" | "chainStale"
+  "blockNumber" | "collateralRaw" | "borrowSharesRaw" | "supplySharesRaw" | "chainStale"
 >;
 
 /** The overview for the index's status and the live read; null where neither
@@ -36,13 +36,12 @@ export function morphoOverviewOf(o: {
   if (o.newestBlock == null || live.blockNumber >= o.newestBlock) {
     if (morphoOpenRaw(live.collateralRaw, live.borrowSharesRaw)) return "borrow";
   } else if (indexed === "borrow" && !o.rowEmpty) return "borrow";
-  return live.currentSupply > 0 ? "supply" : indexed;
+  return morphoHasSupply(live.supplySharesRaw) ? "supply" : indexed;
 }
 
 /** Whether a live read finds no collateral, debt or supply. */
-export const morphoReadEmpty = (
-  live: Pick<LiveHoldings, "collateralRaw" | "borrowSharesRaw" | "currentSupply">,
-): boolean => !morphoOpenRaw(live.collateralRaw, live.borrowSharesRaw) && !(live.currentSupply > 0);
+const morphoReadEmpty = (live: Pick<LiveHoldings, "collateralRaw" | "borrowSharesRaw" | "supplySharesRaw">): boolean =>
+  !morphoOpenRaw(live.collateralRaw, live.borrowSharesRaw) && !morphoHasSupply(live.supplySharesRaw);
 
 /** Whether the live read finds nothing left where the index's row is open: the
  *  event that emptied the position is not listed yet, so its date is unknown. */

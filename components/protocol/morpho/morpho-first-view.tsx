@@ -31,7 +31,7 @@ import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-positio
 import { formatCompact } from "@/lib/shared/format-compact";
 import { formatExact } from "@/lib/utils/format";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
-import { morphoReadEmpty, morphoViewEmpty } from "@/lib/morpho/overview-state";
+import { morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
@@ -205,7 +205,8 @@ const marketHeading = (label: string, menu: ReactNode) => ({
   menu,
 });
 
-export interface MorphoFirstViewProps extends Pick<ComponentProps<typeof MorphoOverviewNote>, "externalActivity"> {
+export interface MorphoFirstViewProps
+  extends Pick<ComponentProps<typeof MorphoOverviewNote>, "externalActivity" | "liveEmpty"> {
   v: MorphoPositionView;
   /** The live market read; null while it is out, undefined once it ended
    *  with nothing fresh. */
@@ -225,6 +226,7 @@ export function MorphoFirstView({
   pricesAt,
   menu,
   externalActivity,
+  liveEmpty,
 }: MorphoFirstViewProps) {
   const card = useMorphoCardSlots({ v, surface: "detail", live, exports: null });
   const chain = live && !live.chainStale ? live : null;
@@ -315,7 +317,7 @@ export function MorphoFirstView({
           ...(empty
             ? {
                 summary: fillNodes(
-                  chain && morphoReadEmpty(chain) ? W.empty : W.noBorrowing,
+                  liveEmpty ? W.empty : W.noBorrowing,
                   { market: v.marketLabel },
                   "Morpho's overview summary",
                 ),
@@ -346,6 +348,7 @@ export function MorphoFirstView({
               v={v}
               chain={chain}
               liveFailed={live !== null && chain == null}
+              liveEmpty={liveEmpty}
               past={past}
               externalActivity={externalActivity}
               debtBasis={"foot" in card ? card.foot : undefined}

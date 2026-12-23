@@ -239,7 +239,13 @@ const nextConfig: NextConfig = {
             "./scripts/fixtures/liquity-v2-rail-map/**",
             "./scripts/fixtures/wallet-positions/**",
           ],
-          "/ethereum/spark/[wallet]": ["./scripts/fixtures/spark-rail-map/**"],
+          // Each key covers the page's event pages too.
+          "/ethereum/spark/[wallet]": [
+            "./scripts/fixtures/spark-rail-map/**",
+            "./scripts/fixtures/spark-position-page/**",
+          ],
+          "/ethereum/morpho/[positionId]": ["./scripts/fixtures/morpho-position-page/**"],
+          "/ethereum/makerdao/[vault]": ["./scripts/fixtures/makerdao-position-page/**"],
           "/ethereum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-rail-map/**"],
           "/base/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-base-rail-map/**"],
           "/arbitrum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-arbitrum-rail-map/**"],
