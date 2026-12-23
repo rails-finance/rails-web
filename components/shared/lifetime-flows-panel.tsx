@@ -294,7 +294,7 @@ export function LifetimeFlowsPanel({
           data-flows-life={scrubber != null ? life : undefined}
           hidden={none || undefined}
           aria-label={title}
-          className={paneSide ? "min-h-[4.75rem]" : "min-h-[8.5rem]"}
+          className={life === "price" ? undefined : paneSide ? "min-h-[4.75rem]" : "min-h-[8.5rem]"}
         >
           {scrubber != null ? (
             drawn

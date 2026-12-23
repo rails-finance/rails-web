@@ -12,6 +12,7 @@
 // market), so magnitudes are stated in base tokens. The mechanisms behind them
 // are the card's "?" (position_* in the same file).
 
+import { priceFallPct } from "@/lib/shared/price-fall";
 import type { ReactNode } from "react";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { scaleCompoundChainBalance } from "@/lib/api/fetch-compound-position";
@@ -168,7 +169,7 @@ export function CompoundPositionExplanation({
   const collateralSyms = chain.collateral.map((c) => c.symbol);
   const toBase = (n: number) => (chain.basePrice > 0 ? n / chain.basePrice : n);
   const hf = chain.healthFactor;
-  const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
+  const dropPct = priceFallPct(hf, 1);
   const deprecated = compoundDeprecated(chain);
   const base = (n: number) => (
     <H>

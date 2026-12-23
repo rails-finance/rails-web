@@ -10,6 +10,7 @@
 // Maker vaults are not redeemable, so there is no redemption row (unlike the
 // Liquity family).
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import { Prov } from "@/components/shared/provenance";
 import type { PositionPanelColumns, PositionPanelRow } from "@/components/shared/position-card";
 import {
@@ -71,15 +72,6 @@ function yearlyFee(v: MakerVaultView): number | null {
   return shownAmount(v.debtDai) * (Number((v.stabilityFeeApr * 100).toFixed(2)) / 100);
 }
 
-/** How far Maker's price can fall before the vault can be liquidated, as a
- *  whole percent; null at or under the line. A fall that rounds to 100 while
- *  the liquidation price is above zero reads "over 99%". */
-function fallText(price: number | null, liquidationPrice: number): string | null {
-  if (price == null || !(price > liquidationPrice)) return null;
-  const whole = Math.round((1 - liquidationPrice / price) * 100);
-  return whole >= 100 ? "over 99%" : whole < 1 ? "under 1%" : `${whole}%`;
-}
-
 /** The panel's rows for an open vault. The live overlay supplies every row;
  *  on the replay summary alone the panel is empty and draws nothing. */
 export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
@@ -126,7 +118,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
     v.liquidationPriceUsd != null && v.liquidationPriceUsd > 0 && v.debtDai != null && v.matRatio != null
       ? makerLiquidationPrice(v.debtDai, v.matRatio, v.ink)
       : null;
-  const fall = liq ? fallText(v.priceUsd, liq.price) : null;
+  const fall = liq ? priceFallText(v.priceUsd, liq.price) : null;
   // LockStake's price is the lower of the cap and the oracle's.
   const capped = v.priceCap?.oracleUsd != null && v.priceCap.oracleUsd > v.priceCap.capUsd;
   if (liq)

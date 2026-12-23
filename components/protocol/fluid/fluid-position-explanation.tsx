@@ -12,6 +12,7 @@
 // carries a twin. A closed position gets its pane too (the old pane rendered
 // nothing there).
 
+import { priceFallPct } from "@/lib/shared/price-fall";
 import { fluidPastLineWords } from "@/lib/fluid-base/words";
 import { formatNumber } from "@/lib/utils/format";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
@@ -356,10 +357,8 @@ export function FluidPositionExplanation({
     ) ?? [])
       list.push(<>{line}</>);
     const dropPct =
-      live.oraclePriceLiquidateDebtPerCol != null &&
-      live.liqPriceDebtPerCol != null &&
-      live.oraclePriceLiquidateDebtPerCol > live.liqPriceDebtPerCol
-        ? Math.round((1 - live.liqPriceDebtPerCol / live.oraclePriceLiquidateDebtPerCol) * 100)
+      live.liqPriceDebtPerCol != null
+        ? priceFallPct(live.oraclePriceLiquidateDebtPerCol, live.liqPriceDebtPerCol)
         : null;
     if (dropPct != null && dropPct > 0 && live.liqPriceDebtPerCol != null) {
       list.push(

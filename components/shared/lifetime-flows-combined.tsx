@@ -34,6 +34,7 @@ import {
   type ReactNode,
 } from "react";
 import dynamic from "next/dynamic";
+import { placeWords } from "@/lib/shared/place-line";
 import { createPortal } from "react-dom";
 import { PlaceCount, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
@@ -550,9 +551,10 @@ export function CombinedFlows({
   // Bars and the value line are drawn unless the chart stands alone.
   const noBars = priceOnly || chartAlone;
   // On a page with a pane the strip stands alone here and the bars and charts
-  // are drawn in the pane's Chart tab (event-pane.tsx).
+  // are drawn in the pane's Chart tab (event-pane.tsx). A one-day life has the
+  // price chart there and no strip.
   const pane = useEventPane();
-  const split = pane != null && !noBars;
+  const split = pane != null && !chartAlone;
   /** The absolute day a stop stands for in the pane's glide; null today. */
   const paneDay = (i: number) => {
     const s = stops[Math.max(0, Math.min(last, i))];
@@ -1264,18 +1266,25 @@ export function CombinedFlows({
             paneSlot &&
             createPortal(
               <div className="text-sm" data-pane-charts="">
-                <div className="mb-5 flex items-start justify-between gap-3">
-                  <div className="grid min-w-0 flex-1 grid-cols-2 gap-4">
-                    {bareHeadline("collateral")}
-                    {hasDebt && bareHeadline("debt")}
+                {priceOnly ? (
+                  <div className="flex justify-end">
+                    <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" />
                   </div>
-                  <SectionHelp content={stackHelp} name="the charts" anatomy="F7.1" />
-                </div>
+                ) : (
+                  <div className="mb-5 flex items-start justify-between gap-3">
+                    <div className="grid min-w-0 flex-1 grid-cols-2 gap-4">
+                      {bareHeadline("collateral")}
+                      {hasDebt && bareHeadline("debt")}
+                    </div>
+                    <SectionHelp content={stackHelp} name="the charts" anatomy="F7.1" />
+                  </div>
+                )}
                 {chartsNode}
               </div>,
               paneSlot,
             )}
           {split &&
+            !priceOnly &&
             flowsSlot &&
             paneTab === "flows" &&
             createPortal(
@@ -1343,7 +1352,7 @@ export function CombinedFlows({
                 </div>
                 {!split && activityNode}
                 {/* With the events row hidden, the cursor's date stands alone. */}
-                {priceOnly && (
+                {priceOnly && !split && (
                   <>
                     <Stem x={cx} w={rowW} />
                     <CursorDate x={cx} w={rowW} {...dateProps} />
@@ -2355,8 +2364,9 @@ function StripMonths({
   );
 }
 
-/** The place in words: the date and the time of the event at the reading
- *  line, a run's first and last date, and the steps at the right. Beside the
+/** The place in words (`placeWords`): the cursor's day on the Chart and Flows
+ *  tabs, the event at the reading line with its time on the others, a run's
+ *  first and last date, and the steps at the right. Beside the
  *  timeline it is the pane's first row, over its tabs; with a sheet it stands
  *  under the strip, and states the event's number while the sheet is shut.
  *  The pane's foot states the rest. */
@@ -2365,10 +2375,9 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
   const side = useEventPaneState((s) => s.place === "side");
   const seat = useEventPaneState((s) => s.slots.place);
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
-  // Between two rows the date is no event's.
-  const time = at?.ts != null && day === Math.floor(at.ts / 86_400) ? formatTimestamp(at.ts) : null;
-  // At today the newest row stands under the line and is not reached yet.
-  const run = day != null && at != null && at.lo !== at.hi;
+  const tab = useEventPaneState((s) => s.tab);
+  const said = placeWords(at, tab, day, word);
+  const time = said.time != null ? formatTimestamp(said.time) : null;
   const line = (
     <div
       className={`flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9 ${side ? "mt-4" : "mt-1"}`}
@@ -2379,11 +2388,11 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 whitespace-nowrap">
         <span className="min-w-[4.25rem] font-semibold text-foreground" data-flow-cursor-word="">
-          {run ? daySpan(at.from, at.to) : word}
+          {said.word}
         </span>
-        {!run && (
-          <span className={`min-w-[2.25rem] text-rb-500 ${time ? "" : "invisible"}`} data-strip-time="">
-            {time ?? "00:00"}
+        {time && (
+          <span className="min-w-[2.25rem] text-rb-500" data-strip-time="">
+            {time}
           </span>
         )}
         {shut && <PlaceCount />}
@@ -2392,14 +2401,6 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
     </div>
   );
   return side ? seat && createPortal(line, seat) : line;
-}
-
-/** "12 Sep – 12 Oct '25": a run's first and last day. */
-function daySpan(from: number, to: number): string {
-  const [a, b] = [dayStamp(from), dayStamp(to)];
-  if (a === b) return b;
-  const [year, other] = [a.slice(-4), b.slice(-4)];
-  return `${year === other ? a.slice(0, -4) : a} – ${b}`;
 }
 
 /** The stretch of the strip a run's events cover, while its row is at the

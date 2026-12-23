@@ -1,0 +1,32 @@
+// Run by scripts/test/place-line.test.mjs through tsx.
+const { placeWords } = await import("@/lib/shared/place-line");
+const { priceFallText } = await import("@/lib/shared/price-fall");
+
+const ts = Date.UTC(2026, 10, 20, 17, 6) / 1000;
+const day = Date.UTC(2026, 11, 3) / 86_400_000;
+const one = { lo: 5, hi: 5, ts, from: ts, to: ts };
+const run = { lo: 3, hi: 5, ts: null, from: ts - 10 * 86_400, to: ts };
+console.log(
+  JSON.stringify({
+    ts,
+    event: Object.fromEntries(
+      ["chart", "flows", "activity", "explanation", "figures", "map"].map((t) => [
+        t,
+        [placeWords(one, t, null, "Today"), placeWords(one, t, day, "3 Dec '26")],
+      ]),
+    ),
+    run: {
+      figures: placeWords(run, "figures", null, "Today"),
+      chartToday: placeWords(run, "chart", null, "Today"),
+      chart: placeWords(run, "chart", day, "3 Dec '26"),
+    },
+    falls: [
+      priceFallText(1000, 55),
+      priceFallText(1, 0.55),
+      priceFallText(100, 99.5),
+      priceFallText(100, 0),
+      priceFallText(100, 100),
+      priceFallText(null, 1),
+    ],
+  }),
+);

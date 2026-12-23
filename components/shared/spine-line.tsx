@@ -59,6 +59,7 @@ export function SpineLine() {
       const k = list.offsetWidth > 0 ? base.width / list.offsetWidth : 1;
       let tipBottom: number | null = null;
       let nodeX: number | null = null;
+      let fromEvent = false;
       const nodes: {
         cy: number;
         foot: number;
@@ -80,8 +81,11 @@ export function SpineLine() {
         }
         // The x is the glyph's centre: a glyph node's grid runs on past it
         // into its right flank (app/globals.css, `.spine-grid` from 640px);
-        // a pill's node is its 1px anchor.
-        if (nodeX == null) {
+        // a pill's node is its 1px anchor. A marker stands centred in the
+        // column on a narrow list, so an event's node gives the x.
+        const event = el.getAttribute("data-spine-node") !== "marker";
+        if (nodeX == null || (event && !fromEvent)) {
+          fromEvent = event;
           const g = el.querySelector<HTMLElement>(".spine-grid > :nth-child(3)")?.getBoundingClientRect() ?? r;
           nodeX = (g.left + g.width / 2 - base.left) / k;
         }

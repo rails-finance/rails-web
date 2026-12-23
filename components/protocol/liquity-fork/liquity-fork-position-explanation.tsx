@@ -15,6 +15,7 @@
 // plain words: a figure that includes pending interest, a price that didn't
 // refresh this load.
 
+import { priceFallPct } from "@/lib/shared/price-fall";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
 import { SurplusBullet } from "@/components/protocol/liquity-family/surplus-bullet";
@@ -203,10 +204,7 @@ export function LiquityForkPositionExplanation({
   const sym = chain.symbol;
   const rateProv = vocab.liveRateProv(sym, isBatched, forkLiveScaling(chain, sym, debtSymbol).rate);
   const hasDebt = chain.entireDebt > 0;
-  const dropPct =
-    chain.priceUsd != null && chain.liqPriceUsd != null && chain.priceUsd > chain.liqPriceUsd
-      ? Math.round((1 - chain.liqPriceUsd / chain.priceUsd) * 100)
-      : null;
+  const dropPct = chain.liqPriceUsd != null ? priceFallPct(chain.priceUsd, chain.liqPriceUsd) : null;
 
   // The status lead — composition, subject-first, one sentence, two figures,
   // ending in a period (charter §4); the live-vs-recorded caveat (the entire

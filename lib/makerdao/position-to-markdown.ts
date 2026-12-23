@@ -12,6 +12,7 @@
 // live overlay supplied them, with their derivations named. A PURE function
 // of the data already in scope on the detail page — no fetching.
 
+import { priceFallPct } from "@/lib/shared/price-fall";
 import { makerVaultCollateralUsd } from "@/lib/makerdao/usd-receipt";
 import { NOT_LOADED_CELL } from "@/lib/shared/decimals-unread";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -148,7 +149,7 @@ export function makerVaultToMarkdown(args: MakerVaultMarkdownArgs): string {
       view.priceUsd != null &&
       view.priceUsd > 0
     ) {
-      const dropPct = Math.round((1 - view.liquidationPriceUsd / view.priceUsd) * 100);
+      const dropPct = priceFallPct(view.priceUsd, view.liquidationPriceUsd) ?? 0;
       lines.push(
         `- **Liquidation price:** ${usd(view.liquidationPriceUsd)} / ${sym}` +
           (dropPct > 0 ? ` (about a ${dropPct}% fall from the OSM price)` : " (at or above the current OSM price)"),

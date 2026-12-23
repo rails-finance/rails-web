@@ -13,6 +13,7 @@
 //
 // The verdict in words is the account's notice (compound-v2-account-notice.tsx).
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { Prov } from "@/components/shared/provenance";
 import type { PositionCardHead, PositionPanelRow } from "@/components/shared/position-card";
@@ -96,7 +97,7 @@ export function compoundV2LineRows(
   const hf = chain.healthReplica;
   // Past the line is the Comptroller's word: the replica can sit a hair from it.
   const past = chain.shortfallUsd > 0;
-  const drop = past ? "Past the line" : hf == null ? null : `${Math.max(0, Math.round((1 - 1 / hf) * 100))}%`;
+  const drop = past ? "Past the line" : hf == null ? null : (priceFallText(hf, 1) ?? "0%");
   return {
     collateral: [
       {
