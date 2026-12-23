@@ -538,7 +538,7 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   lacks("compoundLive", "Supply APR");
   // The live read out: the figures wait, the glance draws no mark.
   // Every figure the overview names waits with a bar, and no dash.
-  assert.equal((got.compoundReading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
+  assert.equal((got.compoundReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
   lacks("compoundReading", "—");
   assert.match(got.compoundFailed.html, /data-first-view-figure="Borrow APR"/);
   has("compoundFailed", "more supplied lowers it. — Room to borrow");
@@ -654,8 +654,8 @@ test("Compound V2: the supplies and the debt lead, the glance marks the collater
   has("v2Live", "Account liquidity");
   has("v2Live", "$12.8K");
   has("v2Live", "52%");
-  // The read out: the risk figures wait with a bar; failed, a dash in place.
-  assert.equal((got.v2Reading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
+  // The read out: the glance and the risk figures wait with a bar; failed, a dash in place.
+  assert.equal((got.v2Reading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
   lacks("v2Reading", "The orange mark");
   assert.doesNotMatch(got.v2Failed.html, /data-first-view-pending/);
   has(
@@ -741,7 +741,7 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
   has("mwLive", "Its credit remaining is 9.7% and its average borrow APY is 6.20%");
   has("mwLive", "$4.6K");
   // The read out: the headline and the credit limit wait; failed, a dash in place.
-  assert.equal((got.mwReading.html.match(/data-first-view-pending=""/g) ?? []).length, 2);
+  assert.equal((got.mwReading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
   assert.doesNotMatch(got.mwFailed.html, /data-first-view-pending/);
   has("mwFailed", "added up. —");
   // eth-liquidated-closed: liquidated 24 Jul 2026; the cbBTC left is under a cent.
@@ -845,4 +845,33 @@ test("Compound V3: a closed account whose history read failed names no peak; the
 test("Moonwell: a closed account whose history read failed names no peak", () => {
   has("mwClosedUnread", "This account on Moonwell was closed on 21 Jan 2026.");
   lacks("mwClosedUnread", "At its peak");
+});
+
+test("the glance draws no filled bar while an asset it needs has no price", () => {
+  const glance = (name) => {
+    const { html } = got[name];
+    return {
+      held: /bg-blue-500" data-glance-track/.test(html),
+      owed: /bg-green-500[^"]*" style="width/.test(html),
+      waits: /<div class="mt-3[^>]*data-first-view-pending=""/.test(html),
+      says: html.match(/data-first-view-eyeball-unavailable="">([^<]*)</)?.[1] ?? null,
+    };
+  };
+  const drawn = { held: true, owed: true, waits: false, says: null };
+  for (const name of ["v2Live", "v2UnpricedApart", "mwLive", "compoundLive", "makerUnder", "morphoLive"])
+    assert.deepEqual(glance(name), drawn, name);
+  const unpriced = { held: false, owed: false, waits: false, says: "price unavailable" };
+  for (const name of [
+    "v2UnpricedSupply",
+    "v2UnpricedDebt",
+    "v2Failed",
+    "mwUnpriced",
+    "compoundUnpriced",
+    "compoundThrown",
+    "makerUnpriced",
+    "morphoUnpriced",
+  ])
+    assert.deepEqual(glance(name), unpriced, name);
+  for (const name of ["v2Reading", "compoundReading"])
+    assert.deepEqual(glance(name), { held: false, owed: false, waits: true, says: null }, name);
 });

@@ -66,6 +66,13 @@ export function ctokenLifeRead(
   };
 }
 
+/** An entered supply or a debt with no oracle price: the read's totals leave
+ *  it out. */
+export const ctokenUnpriced = (
+  markets: readonly { entered: boolean; supplyUnderlying: number; borrowUnderlying: number; priceUsd: number | null }[],
+): boolean =>
+  markets.some((m) => m.priceUsd == null && ((m.entered && m.supplyUnderlying > 0) || m.borrowUnderlying > 0));
+
 /** A closed account's figures from its last life: how long it was open, the
  *  interest it paid and earned, and what liquidations seized. A bar while
  *  the flows are read; "—" with why where the history is not read or an

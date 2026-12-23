@@ -73,12 +73,17 @@ test("a fork's figures hold a bar while its live read is out, and none once it h
   assert.equal(bars("asymmetryWaiting"), 1);
   has("asymmetryWaiting", "Its LTV is 54.5 % and its interest rate");
   lacks("asymmetryWaiting", "—");
-  // No price yet: the LTV waits too, and nothing says it is unavailable.
-  assert.equal(bars("asymmetryWaitingUnpriced"), 2);
+  // No price yet: the LTV and the glance wait too, and nothing says it is unavailable.
+  assert.equal(bars("asymmetryWaitingUnpriced"), 3);
   lacks("asymmetryWaitingUnpriced", "unavailable");
   // The read ended without an answer.
   assert.equal(bars("asymmetryFailedUnpriced"), 0);
   has("asymmetryFailedUnpriced", "price unavailable");
+  assert.match(got.asymmetryFailedUnpriced.html, /data-first-view-eyeball-unavailable=""/);
+  assert.doesNotMatch(got.asymmetryFailedUnpriced.html, /bg-blue-500/);
+  // Nothing owed: the collateral's bar stands whole with no price needed.
+  assert.match(got.asymmetryNoDebt.html, /bg-blue-500" data-glance-track/);
+  assert.doesNotMatch(got.asymmetryNoDebt.html, /data-first-view-eyeball-unavailable/);
   has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5 % .");
   has("asymmetryFailedUnpriced", "Costs per year —");
   // A shut-down branch has no costs to wait for.

@@ -121,7 +121,7 @@ export function LiquityForkFirstView({
       shortId={branch.shortId}
       glance={{
         collUsd,
-        debtUsd: debt > 0 ? debt : null,
+        debtUsd: debt,
         mark: mcrPct != null && mcrPct > 0 ? 100 / mcrPct : null,
         limit: mcrPct == null ? null : terms.ltv ? fmtLtv(10000 / mcrPct, 2) : `${mcrPct}%`,
       }}

@@ -54,11 +54,31 @@ export interface FirstViewHeading {
 export interface FirstViewGlance {
   label: string;
   tip?: string;
-  /** The second side as a share of the first, 0 to 1; `null` dims the
-   *  track and draws no bar. */
+  /** The second side as a share of the first, 0 to 1; `null` draws the track
+   *  with no bar on it, since a first side alone reads as no debt. */
   share: number | null;
+  /** The share waits on a read: a placeholder on each side's track.
+   *  `firstViewFromCard` sets it while the card has a figure still waiting. */
+  pending?: boolean;
+  /** Why there is no share, as `PositionCardHead.unavailable`: `true` reads
+   *  "price unavailable" under the empty track. */
+  unavailable?: true | string;
   /** The mark's place on the track, 0 to 1; `null` draws none. */
   mark: number | null;
+}
+
+/** The glance's share from its two sides' values. `unpriced`: an asset either
+ *  side counts has no price, so a total leaves it out. A side with no value
+ *  has no share, and neither has a debt against nothing. */
+export function glanceShare(
+  held: number | null,
+  owed: number | null,
+  unpriced = false,
+): Pick<FirstViewGlance, "share" | "unavailable"> {
+  if (unpriced) return { share: null, unavailable: true };
+  if (owed === 0) return { share: 0 };
+  if (held == null || owed == null) return { share: null, unavailable: true };
+  return { share: held > 0 ? Math.min(1, Math.max(0, owed / held)) : null };
 }
 
 /** A closed position's outcome, in the glance's place (Miles, 17 Dec 2026):
@@ -305,8 +325,10 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
     ? figureIds.flatMap((id) => pool.filter((p) => p.id === id).map((p) => p.figure))
     : pool.map((p) => p.figure);
   const { extra: _extra, ...counters } = card.counters ?? {};
+  const reading = card.heads.some((h) => h.pending) || (card.panel ?? []).flat().some((r) => r.pending);
   return {
     ...own,
+    ...(own.glance?.unavailable && reading ? { glance: { ...own.glance, unavailable: undefined, pending: true } } : {}),
     heading: { name: card.name, ...heading, status: card.status },
     headlines: lead.map((h) => ({
       hook: h.id,

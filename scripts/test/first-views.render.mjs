@@ -1024,6 +1024,37 @@ process.stdout.write(
       mwFlows("eth-liquidated-closed"),
     ),
     v2Live: v2(v2View(), v2Chain),
+    // Several assets, one with no oracle price: the read's totals leave it out.
+    v2UnpricedSupply: v2(v2View(), {
+      ...v2Chain,
+      markets: [...v2Chain.markets, v2Market("wbtc", "WBTC", 8, 1, 0, null, 0.7, true)],
+    }),
+    // One not entered counts for nothing here.
+    v2UnpricedApart: v2(v2View(), {
+      ...v2Chain,
+      markets: [...v2Chain.markets, v2Market("wbtc", "WBTC", 8, 1, 0, null, 0.7, false)],
+    }),
+    v2UnpricedDebt: v2(v2View(), {
+      ...v2Chain,
+      markets: v2Chain.markets.map((m) => (m.market === "dai" ? { ...m, priceUsd: null } : m)),
+      debtValueUsd: 0,
+    }),
+    mwUnpriced: mw(mwView(), {
+      ...mwChain,
+      markets: [{ entered: true, supplyUnderlying: 1, borrowUnderlying: 0, priceUsd: null }],
+    }),
+    compoundUnpriced: compound(
+      compoundView(),
+      compoundLive({
+        collateral: [
+          { units: 10, price: 3000 },
+          { units: 1, price: 0 },
+        ],
+      }),
+    ),
+    compoundReading: compound(compoundView(), null),
+    makerUnpriced: maker(makerView({ priceUsd: null, collateralUsd: null })),
+    morphoUnpriced: morpho(morphoView(), { ...morphoLive, ltv: null, healthFactor: null, collateralValue: 0 }),
     v2Reading: v2(v2View(), null),
     v2Failed: v2(v2View(), "failed"),
     v2Lender: v2(v2View({ borrows: [], peakBorrows: [] }), { ...v2Chain, debtValueUsd: 0, healthReplica: null }),

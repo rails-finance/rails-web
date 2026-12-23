@@ -33,7 +33,13 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
   const supply = BigInt(gate.totalSupply);
   const held = BigInt(p.shares.raw);
   if (supply <= BigInt(0) || gate.block !== asOf.block)
-    return { label: SKY_FIRST_VIEW.glance, tip: SKY_FIRST_VIEW.glanceTipUnread, share: null, mark: null };
+    return {
+      label: SKY_FIRST_VIEW.glance,
+      tip: SKY_FIRST_VIEW.glanceTipUnread,
+      share: null,
+      unavailable: "not read",
+      mark: null,
+    };
   const share = Math.min(1, Math.max(0, Number((held * BigInt(1_000_000)) / supply) / 1_000_000));
   const total = asOf.chi ? Number((supply * BigInt(asOf.chi)) / RAY) / 1e18 : null;
   const part = share > 0 && share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`;

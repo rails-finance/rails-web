@@ -11,6 +11,7 @@
 import type { ReactNode } from "react";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import {
+  glanceShare,
   firstViewFromCard,
   type FirstViewFigure,
   type FirstViewHistoryFact,
@@ -125,10 +126,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
       : {
           label: words.glance,
           tip: words.glanceTip(p.glance.mark != null ? p.glance.limit : null),
-          share:
-            p.glance.collUsd != null && p.glance.collUsd > 0 && p.glance.debtUsd != null
-              ? Math.min(1, Math.max(0, p.glance.debtUsd / p.glance.collUsd))
-              : null,
+          ...glanceShare(p.glance.collUsd, p.glance.debtUsd),
           mark: p.glance.mark,
         },
     // The outcome's day is the emptying event's where the history is read.

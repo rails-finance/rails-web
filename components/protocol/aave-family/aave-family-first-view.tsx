@@ -17,7 +17,7 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
-import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
+import { glanceShare, type FirstViewFigure, type FirstViewSlots } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
@@ -49,6 +49,9 @@ interface AccountProps {
   protocol: { icon: string; name: string };
   /** Null until the page's Pool read lands. */
   chain: AaveFamilyAccountRead | null;
+  /** An asset the read's totals count has no price, so they leave it out. The
+   *  Aave Pool's never do: its oracle reverts for an asset it cannot price. */
+  unpriced?: boolean;
   /** The open account's figures, in order. */
   figures: CardFigure[];
   /** The account's first event, where `life` is null and the page still knows
@@ -154,7 +157,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
     glance: {
       label: words.glance,
       tip: words.glanceTip(lt != null ? pct(lt) : null),
-      share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
+      ...glanceShare(coll, debt, p.unpriced),
       mark: lt,
     },
     headlines: { open: ["collateral", "debt"], closed: p.closedHeadlines ?? ["peak-supplied", "peak-debt"] },

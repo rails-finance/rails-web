@@ -17,6 +17,7 @@ import {
 import { compoundV2LiveAnswer, type CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
 import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
 import {
+  ctokenUnpriced,
   ctokenClosedFigures,
   ctokenLifeRead,
   ctokenOverviewSlots,
@@ -65,6 +66,7 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
     flows: { read: flows.read, timeline: flows.timeline },
   });
   const chain = compoundV2LiveAnswer(live);
+  const unpriced = chain != null && ctokenUnpriced(chain.markets);
   const life = useMemo(() => ctokenLife(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
   const note = liquidationNote(
@@ -89,15 +91,18 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           hook: "compound-v2-first-view",
           noun,
           protocol: { icon: "compound-v2", name: "Compound V2" },
-          chain:
-            chain && chain.collateralValueUsd > 0
-              ? {
-                  totalCollateralUsd: chain.collateralValueUsd,
-                  totalDebtUsd: chain.debtValueUsd,
-                  avgLiquidationThreshold: chain.collateralCapacityUsd / chain.collateralValueUsd,
-                  blockNumber: chain.blockNumber,
-                }
-              : null,
+          chain: chain
+            ? {
+                totalCollateralUsd: chain.collateralValueUsd,
+                totalDebtUsd: chain.debtValueUsd,
+                avgLiquidationThreshold:
+                  !unpriced && chain.collateralValueUsd > 0
+                    ? chain.collateralCapacityUsd / chain.collateralValueUsd
+                    : 0,
+                blockNumber: chain.blockNumber,
+              }
+            : null,
+          unpriced,
           figures: FIGURES,
           closedHeadlines: ["peak-collateral", "peak-debt"],
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, "Compound"),
