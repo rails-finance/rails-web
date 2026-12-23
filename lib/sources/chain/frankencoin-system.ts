@@ -123,7 +123,7 @@ function stub(): FrankencoinSystemChainResponse {
  */
 export async function loadFrankencoinSystemFromChain(): Promise<FrankencoinSystemChainResponse> {
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("frankencoin-system");
 
     // Phase 1 — the fixed addresses: the franc's slots and the hub's two
     // discovery reads.

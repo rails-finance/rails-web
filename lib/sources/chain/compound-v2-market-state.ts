@@ -100,7 +100,7 @@ const MARKET_STATE_SURFACE = "compound-v2:ethereum:market-state";
 export async function resolveCompoundV2MarketState(): Promise<CompoundV2MarketStateMap> {
   try {
     const { value, stored } = await withHeadSnapshot(
-      { surface: MARKET_STATE_SURFACE, chainId: MAINNET_CHAIN_ID },
+      { surface: MARKET_STATE_SURFACE, chainId: MAINNET_CHAIN_ID, reader: "compound-v2-market-state" },
       readMarketState,
       (map) => map.size > 0,
     );

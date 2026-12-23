@@ -131,7 +131,7 @@ export async function loadLlamalendPositionFromChain(
   if (!market) throw new UnknownLlamalendMarketError(controller);
 
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("llamalend-position");
     const amm = market.amm as `0x${string}`;
     const [blockNumber, reads] = await Promise.all([
       client.getBlockNumber().then(Number),

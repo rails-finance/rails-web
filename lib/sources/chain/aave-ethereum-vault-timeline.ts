@@ -403,7 +403,7 @@ export async function loadAaveEthereumVaultTimelineWithTail(
     const logs = chainLogsClient(MAINNET_CHAIN_ID);
     // `balanceOf`, the finalized block and the pinned block's time through
     // rails-server's vault routes, the chain where they cannot answer.
-    const state = vaultHeadClient(MAINNET_CHAIN_ID);
+    const state = vaultHeadClient("aave-vault-timeline", MAINNET_CHAIN_ID);
 
     // ── the sweeps: each one narrowly filtered, over the range this request
     //    still has to read. Without a tail that is the whole chain, as before;

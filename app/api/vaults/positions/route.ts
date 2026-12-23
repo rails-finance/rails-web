@@ -184,7 +184,7 @@ async function applyOverlay(
 ): Promise<{ blockNumber: number; finalized: number | null } | null> {
   if (rows.length === 0) return null;
   try {
-    const client = vaultHeadClient(chainId);
+    const client = vaultHeadClient("vault-listing", chainId);
     // The head this page is read at, and the lane's OWN `finalized` block (the
     // leg rails-server read the head on, or this deployment's node) —
     // asked together, in one round trip, because the second is what the

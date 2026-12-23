@@ -162,7 +162,7 @@ export async function loadMakerVaultStateFromChain(
   const isCdp = /^\d+$/.test(vaultId);
   const isUrnAddr = /^0x[0-9a-fA-F]{40}$/.test(vaultId);
   if (!isCdp && !isUrnAddr) return null;
-  const client = headReadsClient();
+  const client = headReadsClient("makerdao-position");
   // FIRST, and before any state read: the block everything below is pinned to,
   // with its own header timestamp. A caller's named block is resolved the same
   // way, so `blockTimestamp` is that block's header either way.

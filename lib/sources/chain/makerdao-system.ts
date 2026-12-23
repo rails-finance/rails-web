@@ -276,7 +276,7 @@ const GROUP_ORDER: MakerIlkGroup[] = ["vault", "psm", "allocator", "rwa", "d3m",
  */
 export async function loadMakerSystemFromChain(): Promise<MakerSystemChainResponse> {
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("makerdao-system");
 
     // Phase 1 — the block, the registry's roster, and the system scalars.
     const [blockNumber, listed, scalars] = await Promise.all([

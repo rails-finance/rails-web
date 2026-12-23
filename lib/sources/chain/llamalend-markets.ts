@@ -183,7 +183,7 @@ export function discoverLlamalendMarkets(): Promise<LlamalendMarketMap> {
 }
 
 async function sweepLlamalendMarkets(): Promise<LlamalendMarketMap> {
-  const client = headReadsClient();
+  const client = headReadsClient("llamalend-markets");
 
   const counts = (await client.multicall({
     allowFailure: true,
@@ -483,7 +483,7 @@ interface MarketsRead {
 const MARKETS_REVALIDATE_SECONDS = 600;
 
 async function readMarkets(): Promise<MarketsRead> {
-  const client = headReadsClient();
+  const client = headReadsClient("llamalend-markets");
   const [blockNumber, identity] = await Promise.all([client.getBlockNumber().then(Number), discoverLlamalendMarkets()]);
   const markets = [...identity.values()];
   const at = BigInt(blockNumber);
@@ -753,7 +753,7 @@ export async function readLlamalendAmmPrices(
   const state: LlamalendAmmPriceMap = new Map();
   try {
     const amms = [...new Map(markets.map((m) => [m.controller.toLowerCase(), m.amm.toLowerCase()]))];
-    const client = headReadsClient();
+    const client = headReadsClient("llamalend-listing");
     const [blockNumber, prices] = await Promise.all([
       client.getBlockNumber().then(Number),
       client.multicall({
@@ -782,7 +782,7 @@ export async function resolveLlamalendMarketState(): Promise<{
 }> {
   const state: LlamalendMarketStateMap = new Map();
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("llamalend-markets");
     const [blockNumber, identity] = await Promise.all([
       client.getBlockNumber().then(Number),
       discoverLlamalendMarkets(),

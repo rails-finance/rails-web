@@ -252,7 +252,7 @@ export async function buildLlamalendPositionRows(
   let liveHealth = new Map<string, bigint>();
   if (openRows.length > 0) {
     try {
-      const client = headReadsClient();
+      const client = headReadsClient("llamalend-listing");
       const results = (await client.multicall({
         allowFailure: true,
         contracts: openRows.flatMap(

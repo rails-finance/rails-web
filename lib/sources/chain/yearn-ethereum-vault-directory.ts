@@ -158,7 +158,7 @@ async function readDirectory(): Promise<YearnVaultDirectoryResponse> {
   const served = await loadYearnVaultRoster();
   const roster = served.vaults;
   try {
-    const client = vaultHeadClient(YEARN_CHAIN_ID);
+    const client = vaultHeadClient("yearn-vault-directory", YEARN_CHAIN_ID);
     // ONE block read; every call below is pinned to it.
     const blockNumber = await client.getBlockNumber();
 

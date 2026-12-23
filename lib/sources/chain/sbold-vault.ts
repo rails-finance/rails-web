@@ -147,7 +147,7 @@ export async function loadSboldVault(): Promise<SboldVaultResponse> {
   });
   const unread = { yieldPending: null, collGainRaw: null, stashedCollRaw: null, collHeldRaw: null };
   try {
-    const client = vaultHeadClient(MAINNET_CHAIN_ID);
+    const client = vaultHeadClient("sbold-vault", MAINNET_CHAIN_ID);
     const blockNumber = await client.getBlockNumber();
     const vault = SBOLD_VAULT as `0x${string}`;
     const contracts: ContractFunctionParameters[] = [

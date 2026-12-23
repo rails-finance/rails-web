@@ -81,7 +81,7 @@ export async function resolveMapleCustodyHoldings(holder: string): Promise<Maple
   const out: MapleCustodyHolding[] = [];
   let client: ReturnType<typeof alchemyClient>;
   try {
-    client = headReadsClient();
+    client = headReadsClient("maple-custody");
   } catch {
     return out; // ALCHEMY_URL unset — the identity card carries the page.
   }

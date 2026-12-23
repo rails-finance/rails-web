@@ -77,7 +77,7 @@ export async function resolveMoonwellRoster(
         ? await readRoster(reader ?? chainClient(deployment.chainId), deployment, !reader)
         : (
             await withHeadSnapshot(
-              { surface: ROSTER_SURFACE, chainId: BASE_CHAIN_ID },
+              { surface: ROSTER_SURFACE, chainId: BASE_CHAIN_ID, reader: "moonwell-roster" },
               (client) => readRoster(client, deployment, true),
               (r) => r != null,
             )

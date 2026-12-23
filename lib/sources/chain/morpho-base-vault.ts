@@ -543,7 +543,7 @@ export async function loadMorphoBaseVault(
   const roster = await loadMetaMorphoVaultRoster(chainId);
   const row = roster.byAddress.get(vaultAddress);
   try {
-    const client = vaultHeadClient(chainId);
+    const client = vaultHeadClient("morpho-vault", chainId);
     // ONE block read; everything after it is pinned to it. A caller reading
     // several vaults as one page pins the block itself and passes it in, so the
     // vaults it stacks are one reading rather than several.
@@ -895,7 +895,7 @@ export async function loadMorphoBaseHolderShape(
   blockNumber: bigint,
   chainId: MetaMorphoChainId = MORPHO_BASE_CHAIN_ID,
 ): Promise<MorphoBaseVaultHolderShape | null> {
-  const client = vaultHeadClient(chainId);
+  const client = vaultHeadClient("morpho-vault", chainId);
   // ZERO_ADDR for both vault operands: neither flag can be true against it, and
   // no MetaMorpho or ERC-4626 answers the zero address from `asset()`.
   const shape = await readHolderShape(client, holder.toLowerCase(), blockNumber, ZERO_ADDR, ZERO_ADDR, chainId);
@@ -926,7 +926,7 @@ export async function readMetaMorphoWithdrawQueues(
   chainId: MetaMorphoChainId,
   vaults: string[],
 ): Promise<MetaMorphoWithdrawQueues> {
-  const client = vaultHeadClient(chainId);
+  const client = vaultHeadClient("morpho-vault", chainId);
   const blockNumber = await client.getBlockNumber();
   const addrs = vaults.map((v) => v.toLowerCase() as `0x${string}`);
   const lengths = (await client.multicall({

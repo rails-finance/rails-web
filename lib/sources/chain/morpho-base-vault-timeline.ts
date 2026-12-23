@@ -465,7 +465,7 @@ export async function loadMorphoBaseVaultTimelineWithTail(
     };
 
   try {
-    const state = vaultHeadClient(chainId);
+    const state = vaultHeadClient("morpho-vault-timeline", chainId);
 
     /** One `eth_getLogs`, over an explicit range on the backfill lane. */
     const sweepRange = (topics: (string | null)[], from: number, to: bigint | number): Promise<RawLog[]> =>

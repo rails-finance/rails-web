@@ -96,7 +96,7 @@ export type MakerIlkRead = { state: "ok"; ilk: MakerIlkHead } | { state: "unknow
 
 export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> {
   try {
-    const client = headReadsClient();
+    const client = headReadsClient("makerdao-ilk");
     const b32 = stringToHex(ilk, { size: 32 });
     const [blockNumber, reads] = await Promise.all([
       client.getBlockNumber().then(Number),

@@ -292,7 +292,7 @@ async function censusSweep(address: string): Promise<AaveEthereumHolderSweepResp
   });
 
   const assets = [...new Set(held.map((c) => c.asset?.toLowerCase()).filter((a): a is string => Boolean(a)))];
-  const head = vaultHeadClient(MAINNET_CHAIN_ID);
+  const head = vaultHeadClient("aave-vault-holder", MAINNET_CHAIN_ID);
   const [tokens, names] = await Promise.all([
     resolveErc20Meta(assets, MAINNET_CHAIN_ID),
     held.length

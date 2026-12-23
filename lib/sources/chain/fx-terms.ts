@@ -66,7 +66,7 @@ const feeSchedule = (r: readonly [bigint, bigint, bigint, bigint]) => ({
 });
 
 async function read(pool: FxPoolKey): Promise<FxPoolTerms> {
-  const client = headReadsClient();
+  const client = headReadsClient("fx-terms");
   const address = getAddress(FX_POOLS[pool].address);
   const block = await client.getBlockNumber();
   const at = { blockNumber: block };

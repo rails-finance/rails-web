@@ -96,7 +96,7 @@ async function readDirectory(chainId: IporFusionChainId): Promise<IporFusionVaul
     catalogSize: roster.vaults.length,
   };
   try {
-    const client = vaultHeadClient(chainId);
+    const client = vaultHeadClient("ipor-vault-directory", chainId);
     const blockNumber = await client.getBlockNumber();
     const vaults = roster.vaults;
     const requests = DIRECTORY_REQUESTS[chainId];

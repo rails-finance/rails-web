@@ -195,7 +195,7 @@ export async function loadYearnEthereumVaultTimeline(
     const logs = chainLogsClient(YEARN_CHAIN_ID);
     // `balanceOf` at the page's block through rails-server's vault reads, the
     // chain where they cannot answer (head-reads-client.ts).
-    const state = vaultHeadClient(YEARN_CHAIN_ID);
+    const state = vaultHeadClient("yearn-vault-timeline", YEARN_CHAIN_ID);
 
     const sweep: LogSweep = (topics) =>
       logs.request({

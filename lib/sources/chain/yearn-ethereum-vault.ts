@@ -220,7 +220,7 @@ export async function loadYearnEthereumVault(address: string, holder?: string): 
   } satisfies YearnVaultResponse["vault"];
 
   try {
-    const client = vaultHeadClient(YEARN_CHAIN_ID);
+    const client = vaultHeadClient("yearn-vault", YEARN_CHAIN_ID);
     // ONE block read; every call below is pinned to it. Beside it, the share
     // token's symbol and decimals, and its name where that was read, through
     // resolveErc20Meta (the api's token_meta first, the chain for what it
