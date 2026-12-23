@@ -7,6 +7,7 @@ import FxPositionPage from "../../page";
 
 interface Props {
   params: Promise<{ position: string; eventId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Restated (not re-exported — see twitter-image.tsx's own header on why Next
@@ -41,6 +42,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // mode with the shared column (`ChainTruthTimeline`'s `eventPage`). `params`
 // carries an extra `eventId` key the parent's `Props` does not declare;
 // passing the same promise through is structurally valid.
-export default async function FxEventPage({ params }: Props) {
-  return FxPositionPage({ params });
+export default async function FxEventPage({ params, searchParams }: Props) {
+  return FxPositionPage({ params, searchParams });
 }

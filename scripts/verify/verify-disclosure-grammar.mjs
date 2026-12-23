@@ -1000,6 +1000,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "f(x)",
     path: "/ethereum/fx/wsteth-249",
+    pane: true,
     id: "0x8766352d623d50606f8a6929ee945523619b5e9c81a83d5dcf740f3c15a0f795:21",
     risk: ["LTV", "Price to tick"],
     limits: ["Pool drift"],

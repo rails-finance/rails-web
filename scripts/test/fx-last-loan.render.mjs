@@ -9,7 +9,7 @@ const { fxLoans, fxLastLoan } = await import("@/lib/fx/loans");
 const { fxShareCardModel } = await import("@/lib/fx/share-card");
 const { fxPositionToMarkdown } = await import("@/lib/fx/position-to-markdown");
 const { FxPositionCard } = await import("@/components/protocol/fx/fx-position-card");
-const { FxPositionExplanation } = await import("@/components/protocol/fx/fx-position-explanation");
+const { FxOverview } = await import("@/components/protocol/fx/fx-first-view");
 
 const draw = (el) =>
   renderToStaticMarkup(el)
@@ -54,6 +54,7 @@ const seize = (b, left = "0") =>
 /** A keeper's call that found nothing left to take. */
 const nothing = (b, more = {}) => row(b, "liquidate", "0", { liq_colls: "0", liq_fxusd_debts: "0", ...more });
 
+const UNREAD = { settled: true, value: null };
 const read = (events, { closed = true, liquidations = 1, ...more } = {}) => {
   const { position, events: built } = buildFxTimeline({
     position: {
@@ -80,8 +81,19 @@ const read = (events, { closed = true, liquidations = 1, ...more } = {}) => {
     lastLoan,
     image: fxShareCardModel(position, "wsteth-7", built).status,
     card: draw(React.createElement(FxPositionCard, { v: view, surface: "detail" })),
-    says: draw(React.createElement(FxPositionExplanation, { v: view })),
-    export: fxPositionToMarkdown({ view, events: built, drift: null, generatedAt: new Date(0) }),
+    says: draw(
+      React.createElement(FxOverview, {
+        v: position,
+        events: built,
+        historyComplete: !more.cutoffBlock,
+        flowRows: null,
+        flowsPending: false,
+        priceAssets: [],
+        menu: null,
+        reads: { terms: UNREAD, prices: UNREAD },
+      }),
+    ),
+    export: fxPositionToMarkdown({ view, events: built, moved: null, generatedAt: new Date(0) }),
   };
 };
 
