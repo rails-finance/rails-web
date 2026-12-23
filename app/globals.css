@@ -2259,13 +2259,22 @@ label[for] {
    into the surrounding whitespace. */
 .prov-locate-box {
   border-radius: 0.25rem; /* rounded-sm */
-  padding: 0.5px 4px;
-  margin: -0.5px -4px;
+  /* whole pixels: a half-pixel padding moved the figure's text a pixel
+     below the words beside it on a 1x screen */
+  padding: 1px 4px;
+  margin: -1px -4px;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone; /* a line-wrapped value pills per fragment */
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
+}
+/* a block or flex wrapper (a bar segment, a disc) fills its box: the vertical
+   pixel would shrink what it holds, so it keeps its edges where they are */
+.prov-locate-box.block,
+.prov-locate-box.flex {
+  padding-block: 0;
+  margin-block: 0;
 }
 /* a <Prov icon>-towed glyph rides inside the box, so the pill encloses
    value + icon as one unit */

@@ -6,6 +6,8 @@ export const MAKER_FIRST_VIEW = {
   ilkTip: (ilk: string, mat: string | null) =>
     `The vault's collateral type, ${ilk}: its price feed, stability fee, minimum ratio and debt ceiling are set for ${ilk} alone.${mat ? ` Its minimum ratio is ${mat}.` : ""}`,
   glance: "At a glance",
+  /** The minimum ratio's label, listed under the glance's tip with its receipt. */
+  glanceLimit: "Minimum ratio",
   glanceTip: "The collateral's value in blue and the debt in green, on one scale.",
   glanceTipMat: (mat: string) =>
     `The collateral's value in blue and the debt in green, on one scale. The orange mark is where the collateral ratio falls to the type's minimum, ${mat}: there the vault can be liquidated.`,
