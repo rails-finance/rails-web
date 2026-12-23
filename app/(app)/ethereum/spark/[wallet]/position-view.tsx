@@ -34,6 +34,9 @@ import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
 import { fetchSparkPositions } from "@/lib/api/fetch-spark-positions";
 import { fetchSparkTimeline } from "@/lib/api/fetch-spark-timeline";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import {
@@ -182,17 +185,17 @@ export default function SparkPositionDetail({
   const [view, setView] = useState<SparkPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  // A page fixture's Pool read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
   const fixture = usePageFixture() != null;
-  const [chain, setChain] = useState<SparkPositionChainResponse | null>(fixtureChain ?? null);
+  // The live Pool read (HF / LTV / rates) — off the critical path; a failure
+  // returns chainStale and the risk surfaces stay unrendered.
+  const { chain, settled: chainSettled } = useLivePosition<SparkPositionChainResponse>({
+    position: wallet || null,
+    fixture: fixtureChain,
+    read: () => fetchSparkPosition({ wallet }),
+  });
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // Whether the live Pool read has ANSWERED, separate from whether it gave us
-  // anything: a stale read leaves `chain` null, and the market notes have to
-  // tell "still waiting" from "asked, and there is nothing".
-  const [chainSettled, setChainSettled] = useState(fixtured);
 
   const { events, cutoffBlock, laneInterest, groupedTail, loading, positionsLeg, tailFailed, retryTail } =
     usePositionTail({
@@ -218,29 +221,6 @@ export default function SparkPositionDetail({
     path: "/api/spark/timeline/summary",
     params: { wallet },
   });
-
-  // The live Pool read (HF / LTV / rates) — off the critical path; a failure
-  // returns chainStale and the risk surfaces stay unrendered.
-  useEffect(() => {
-    if (!wallet || fixtured) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchSparkPosition({ wallet });
-        if (!cancelled) {
-          if (!data.chainStale) setChain(data);
-          setChainSettled(true);
-        }
-      } catch {
-        // Index-derived surfaces already render; the risk layer just stays off.
-        if (!cancelled) setChainSettled(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      setChainSettled(false);
-    };
-  }, [wallet, fixtured]);
 
   // Memoized: this feeds effect dependency arrays (the oracle-price merge
   // below) — a fresh array identity every render would cancel the in-flight
@@ -637,7 +617,7 @@ export default function SparkPositionDetail({
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
   // until the reader asks for the liquidation prices
   // (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
     market: "spark",
@@ -645,15 +625,9 @@ export default function SparkPositionDetail({
     events: sparkEvents,
     liveHf: liveView?.status === "open" ? (liveView.healthFactor ?? null) : null,
     emode: switches?.emode ?? null,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
   });
-  // The reads are in once the replay carries their view, or says they gave
-  // none. A fixture page makes none.
-  const levelsSettled = levelsAsked && (fixture || flowTimeline?.health != null || flowTimeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, fixture || levelsRead({ timeline: flowTimeline }));
   const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.

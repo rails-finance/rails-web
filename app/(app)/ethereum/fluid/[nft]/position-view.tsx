@@ -13,7 +13,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -23,6 +23,7 @@ import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import { fetchFluidTimeline } from "@/lib/api/fetch-fluid-timeline";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { fetchFluidChainPosition, type FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
+import { useLivePosition } from "@/hooks/useLivePosition";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
@@ -134,13 +135,20 @@ export default function FluidPositionView({
   const [served, setView] = useState<FluidPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [chain, setChain] = useState<FluidPositionChainResponse | null>(fixtureChain ?? null);
+  // The live resolver read (settled figures / risk lines / oracle price) —
+  // off the critical path; a failure returns chainStale and the page says the
+  // vault was not read while the index's figures keep rendering.
+  const { chain, settled: chainSettled } = useLivePosition<FluidPositionChainResponse>({
+    position: nftId || null,
+    fixture: fixtureChain,
+    read: async () => {
+      const got = await fetchFluidChainPosition(nftId);
+      // An NFT the resolver does not know is no answer.
+      return got.found ? got : { ...got, chainStale: true };
+    },
+  });
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // Whether the live read has answered (or failed): the Lifetime flows panel
-  // waits for it, since today's figures and price are its.
-  const fixtured = fixtureChain !== undefined;
-  const [chainSettled, setChainSettled] = useState(fixtured);
   const view = useMemo(() => served && fluidLiveView(served, chain), [served, chain]);
 
   const { events, cutoffBlock, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
@@ -152,32 +160,12 @@ export default function FluidPositionView({
     flat: () => fetchFluidTimeline(nftId, { recent: TIMELINE_WINDOW_ROWS }),
   });
 
-  const { opening, window: historyWindow } = useOpeningBalance({
+  const { window: historyWindow } = useOpeningBalance({
     cutoffBlock,
     initial: initialOpening,
     path: "/api/fluid/timeline/summary",
     params: { nft: nftId },
   });
-
-  // The live resolver read (settled figures / risk lines / oracle price) —
-  // off the critical path; a failure returns chainStale and the page says the
-  // vault was not read while the index's figures keep rendering.
-  useEffect(() => {
-    if (!nftId || fixtured) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchFluidChainPosition(nftId);
-        if (!cancelled && !data.chainStale && data.found) setChain(data);
-      } catch {
-        // The index's figures already render; the notice says the read failed.
-      }
-      if (!cancelled) setChainSettled(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [nftId, fixtured]);
 
   const rawFluidEvents = useMemo(() => events.filter(isFluidEvent), [events]);
   // Smart-vault legs carry no symbols in the indexed timeline rows, so every

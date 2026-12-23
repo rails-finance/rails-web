@@ -8,7 +8,7 @@
 // hooks/useAaveV4SpokeFlows.ts; Base's page is
 // components/protocol/aave-v4/aave-v4-base-spoke-view.tsx.
 
-import { useMemo, useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AaveV4FirstView, AaveV4HeadingMenuRows } from "@/components/protocol/aave-v4/aave-v4-first-view";
@@ -23,6 +23,8 @@ import { useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { useAaveV4SpokeFlows } from "@/hooks/useAaveV4SpokeFlows";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
 import { useAaveV4SpokePosition, type AaveV4SpokePositionInput } from "@/hooks/useAaveV4SpokePosition";
 import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { parseRiskPremiumFraction } from "@/lib/api/fetch-aave-v4-spoke-position";
@@ -56,7 +58,7 @@ export default function AaveV4PositionView({
 
   // The health view's reads wait until the reader asks for the liquidation
   // prices (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flows = useAaveV4SpokeFlows({
     wallet,
     spokeName,
@@ -72,15 +74,10 @@ export default function AaveV4PositionView({
     events: p.positionEvents,
     liveHf: activeCard && !closed && !openUnknown ? activeCard.healthFactor : null,
     liveLevels: p.liveLevels,
-    levelsAsked,
+    levelsAsked: asking.asked,
     fixtureSeries,
   });
-  const levelsSettled =
-    levelsAsked && (fixtureSeries != null || flows.timeline?.health != null || flows.timeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, fixtureSeries != null || levelsRead({ timeline: flows.timeline }));
   const focus = useFlowFocusValue(p.focusRoot, flows.timeline);
 
   const topRow = (

@@ -22,7 +22,6 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { startLiveRead } from "@/lib/shared/live-read";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import Link from "next/link";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -39,6 +38,9 @@ import {
   scaleCompoundChainBalance,
   type CompoundMarketChainResponse,
 } from "@/lib/api/fetch-compound-position";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import {
@@ -170,10 +172,15 @@ export default function CompoundPositionView({
   const [view, setView] = useState<CompoundPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [chain, setChain] = useState<CompoundMarketChainResponse | null>(fixtureChain ?? null);
-  // A page fixture's read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
-  const [chainSettled, setChainSettled] = useState(fixtured);
+  // The live Comet read (health / capacity / rates) for this market, off the
+  // critical path (lib/shared/live-read.ts): its wait ends on an answer, on a
+  // stale one and on a throw, and the figures it feeds then draw a dash while
+  // the index-derived layer still renders.
+  const { chain, settled: chainSettled } = useLivePosition<CompoundMarketChainResponse>({
+    position: wallet && market ? `${market}:${wallet}` : null,
+    fixture: fixtureChain,
+    read: () => fetchCompoundPosition({ wallet, market }),
+  });
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
 
@@ -209,19 +216,6 @@ export default function CompoundPositionView({
     params: { wallet, market },
   });
 
-  // The live Comet read (health / capacity / rates) for this market, off the
-  // critical path (lib/shared/live-read.ts): its wait ends on an answer, on a
-  // stale one and on a throw, and the figures it feeds then draw a dash while
-  // the index-derived layer still renders.
-  useEffect(() => {
-    if (!wallet || !market || fixtured) return;
-    setChain(null);
-    setChainSettled(false);
-    return startLiveRead(() => fetchCompoundPosition({ wallet, market }), {
-      answer: setChain,
-      settled: () => setChainSettled(true),
-    });
-  }, [wallet, market, fixtured]);
   const live: CompoundLiveRead = chain ?? (chainSettled ? "failed" : null);
 
   const compoundEvents = useMemo(() => events.filter(isCompoundEvent), [events]);
@@ -332,7 +326,7 @@ export default function CompoundPositionView({
     : null;
   // The health view's reads wait until the reader asks for the liquidation
   // prices (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flows = useCompoundFlows({
     wholeEvents: flowWhole ? compoundEvents : null,
     fetchAll: fetchAllHistory,
@@ -341,19 +335,10 @@ export default function CompoundPositionView({
     open: view?.status === "open",
     live: flowLive,
     chain,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
     fixturePrices,
   });
-  // The reads are in once the replay carries their view, or says they gave
-  // none; an account that never held collateral asks for none.
-  const levelsSettled =
-    levelsAsked &&
-    flows.read !== "reading" &&
-    (flows.noReader || flows.timeline?.health != null || flows.timeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, levelsRead(flows));
   const cardView = useMemo(() => (view ? withLiveBalance(view, chain) : null), [view, chain]);
   const neighbours = useMemo(
     () => ({ siblings: siblingsByTx, previous: previousById, previousTx: previousByTx, folders: servedFolders }),

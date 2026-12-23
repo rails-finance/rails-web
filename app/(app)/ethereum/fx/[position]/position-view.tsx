@@ -136,7 +136,7 @@ export default function FxPositionView({
     })();
   }, [parsed, seeded, tailTry]);
 
-  const { opening, window: historyWindow } = useOpeningBalance({
+  const { window: historyWindow } = useOpeningBalance({
     cutoffBlock,
     initial: initialOpening,
     path: parsed && `/api/fx/position/${parsed.pool}/${encodeURIComponent(parsed.positionId)}/timeline/summary`,

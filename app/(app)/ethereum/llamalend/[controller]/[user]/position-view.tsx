@@ -13,16 +13,17 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { startLiveRead } from "@/lib/shared/live-read";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import { fetchLlamalendPositions } from "@/lib/api/fetch-llamalend-positions";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import { fetchLlamalendTimeline } from "@/lib/api/fetch-llamalend-timeline";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
@@ -102,14 +103,16 @@ export default function LlamalendPositionView({
   const [view, setView] = useState<LlamalendView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [chain, setChain] = useState<LlamalendChainResponse | null>(fixtureChain ?? null);
+  // The live read (health, bands, what the AMM converted), off the critical
+  // path (lib/shared/live-read.ts): its wait ends on an answer, on a stale one
+  // and on a throw.
+  const { chain, settled: chainSettled } = useLivePosition<LlamalendChainResponse>({
+    position: `${controller}:${user}`,
+    fixture: fixtureChain,
+    read: () => fetchLlamalendChainPosition({ controller, user }),
+  });
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // Whether the live read has answered (or failed): the Lifetime flows panel
-  // waits for it, since today's figures and price are its.
-  // A page fixture's read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
-  const [chainSettled, setChainSettled] = useState(fixtured);
 
   const { events, cutoffBlock, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
     name: "llamalend",
@@ -126,19 +129,6 @@ export default function LlamalendPositionView({
     path: "/api/llamalend/timeline/summary",
     params: { controller, user },
   });
-
-  // The live read (health, bands, what the AMM converted), off the critical
-  // path (lib/shared/live-read.ts): its wait ends on an answer, on a stale one
-  // and on a throw.
-  useEffect(() => {
-    if (fixtured) return;
-    setChain(null);
-    setChainSettled(false);
-    return startLiveRead(() => fetchLlamalendChainPosition({ controller, user }), {
-      answer: setChain,
-      settled: () => setChainSettled(true),
-    });
-  }, [controller, user, fixtured]);
 
   // The card's view on the live read (lib/llamalend/live-view.ts).
   const liveView = useMemo<LlamalendView | null>(
@@ -221,7 +211,7 @@ export default function LlamalendPositionView({
   );
   // The band and health reads wait until the reader asks for the liquidation
   // prices (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flows = useLlamalendFlows({
     controller,
     user,
@@ -233,19 +223,10 @@ export default function LlamalendPositionView({
     live: flowLive,
     liveSettled: chainSettled,
     band: flowBand,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
     fixture: fixtureReads,
   });
-  const levelsSettled = levelsAsked && flows.read !== "reading" && flows.levelsRead;
-  const levels = useMemo(
-    () => ({
-      asked: levelsAsked,
-      ask: () => setLevelsAsked(true),
-      settled: levelsSettled,
-      word: "Soft-liquidation bands",
-    }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, flows.read !== "reading" && flows.levelsRead, "Soft-liquidation bands");
   const neighbours = useMemo(
     () => ({ previousStated, next: nextRows, loanMarks }),
     [previousStated, nextRows, loanMarks],

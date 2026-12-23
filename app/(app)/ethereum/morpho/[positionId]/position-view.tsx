@@ -13,9 +13,8 @@
 // from the live chain lane alone.
 
 import { useReportPositionRead } from "@/components/shared/position-read";
-import { startLiveRead } from "@/lib/shared/live-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { useParams } from "next/navigation";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
@@ -38,6 +37,7 @@ import {
   fetchMorphoGroupedTimeline,
   type MorphoGroupedTimelineResult,
 } from "@/lib/api/fetch-morpho-timeline";
+import { useLivePosition } from "@/hooks/useLivePosition";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import {
@@ -121,7 +121,15 @@ export default function MorphoPositionView({
   const [view, setView] = useState<MorphoPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [chain, setChain] = useState<MorphoChainPositionResponse | null>(fixture?.chain ?? null);
+  const { chain, settled: chainSettled } = useLivePosition<MorphoChainPositionResponse>({
+    position: positionId,
+    fixture: fixture ? (fixture.chain ?? null) : undefined,
+    read: async () => {
+      const { market, user } = splitMorphoPositionId(positionId);
+      if (!market || !user) throw new Error("not a market and a wallet");
+      return fetchMorphoPosition({ market, user });
+    },
+  });
 
   const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
     name: "morpho",
@@ -147,21 +155,6 @@ export default function MorphoPositionView({
     path: "/api/morpho/timeline/summary",
     params: { positionId },
   });
-
-  // Live chain lane — off the critical render path. Reads the singleton's own
-  // slots at head (+ the market's oracle and IRM) for the risk surfaces. A
-  // failed read, or a chainStale stub, ends the wait: the figures read "—".
-  const fixtured = fixture != null;
-  const [chainSettled, setChainSettled] = useState(fixtured);
-  useEffect(() => {
-    if (fixtured) return;
-    const { market: mkt, user: usr } = splitMorphoPositionId(positionId);
-    if (!mkt || !usr) return setChainSettled(true);
-    return startLiveRead(() => fetchMorphoPosition({ market: mkt, user: usr }), {
-      answer: setChain,
-      settled: () => setChainSettled(true),
-    });
-  }, [positionId, fixtured]);
 
   const morphoEvents = useMemo(() => events.filter(isMorphoEvent), [events]);
   // The served list as ROWS, from the same answer as `morphoEvents`.

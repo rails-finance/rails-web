@@ -37,6 +37,9 @@ import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import { fetchAaveV3Positions, type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
 import { fetchAaveV3Timeline } from "@/lib/api/fetch-aave-v3-timeline";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import {
@@ -200,11 +203,13 @@ export default function AaveV3PositionDetail({
   // A fixture page reads nothing live (components/shared/page-fixture.tsx):
   // the switches, the flows series, the reserve rates and the head below.
   const fixture = usePageFixture() != null;
-  const [chain, setChain] = useState<AaveV3PositionChainResponse | null>(fixtureChain ?? null);
-  // Whether the live Pool read has ANSWERED, separate from whether it gave us
-  // anything: a stale read leaves `chain` null, and the market notes have to
-  // tell "still waiting" from "asked, and there is nothing".
-  const [chainSettled, setChainSettled] = useState(fixtured);
+  // The live Pool read (HF / LTV / rates) — off the critical path; a failure
+  // returns chainStale and the risk surfaces stay unrendered.
+  const { chain, settled: chainSettled } = useLivePosition<AaveV3PositionChainResponse>({
+    position: wallet ? `${market}:${wallet}` : null,
+    fixture: fixtureChain,
+    read: () => fetchAaveV3Position({ wallet, market }),
+  });
   // Standing display framing (risk view + ratio) — a global preference, so the
   // reader's choice on one position carries to the next.
 
@@ -232,29 +237,6 @@ export default function AaveV3PositionDetail({
     path: "/api/aave-v3/timeline/summary",
     params: { wallet, market },
   });
-
-  // The live Pool read (HF / LTV / rates) — off the critical path; a failure
-  // returns chainStale and the risk surfaces stay unrendered.
-  useEffect(() => {
-    if (!wallet || fixtured) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchAaveV3Position({ wallet, market });
-        if (!cancelled) {
-          if (!data.chainStale) setChain(data);
-          setChainSettled(true);
-        }
-      } catch {
-        // Index-derived surfaces already render; the risk layer just stays off.
-        if (!cancelled) setChainSettled(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-      setChainSettled(false);
-    };
-  }, [wallet, market]);
 
   // Memoized: this feeds effect dependency arrays (the oracle-price merge
   // below) — a fresh array identity every render would cancel the in-flight
@@ -696,7 +678,7 @@ export default function AaveV3PositionDetail({
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
   // until the reader asks for the liquidation prices
   // (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
     market,
@@ -704,16 +686,9 @@ export default function AaveV3PositionDetail({
     events: aaveEvents,
     liveHf: liveView?.status === "open" ? (liveView.healthFactor ?? null) : null,
     emode: switches?.emode ?? null,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
   });
-  // The reads are in once the replay carries their view, or says they gave
-  // none. A fixture page makes none.
-  const levelsSettled =
-    levelsAsked && (Boolean(fixture) || flowTimeline?.health != null || flowTimeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, Boolean(fixture) || levelsRead({ timeline: flowTimeline }));
   const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.

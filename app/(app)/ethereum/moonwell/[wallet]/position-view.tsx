@@ -19,8 +19,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { startLiveRead } from "@/lib/shared/live-read";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
@@ -29,6 +28,9 @@ import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
 import { fetchMoonwellPositions } from "@/lib/api/fetch-moonwell-positions";
 import type { MoonwellPositionSummary } from "@/lib/sources/api/moonwell-positions";
 import { fetchMoonwellTimeline } from "@/lib/api/fetch-moonwell-timeline";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import {
@@ -107,10 +109,15 @@ export default function MoonwellPositionView({
   const [view, setView] = useState<MoonwellPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [chain, setChain] = useState<MoonwellChainResponse | null>(fixtureChain ?? null);
-  // A page fixture's read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
-  const [chainSettled, setChainSettled] = useState(fixtured);
+  // The live per-account read (Comptroller verdict / balances / rates), off
+  // the critical path (lib/shared/live-read.ts): its wait ends on an answer,
+  // on a stale one and on a throw, and the figures it feeds then draw a dash
+  // while the index-derived layer still renders.
+  const { chain, settled: chainSettled } = useLivePosition<MoonwellChainResponse>({
+    position: wallet || null,
+    fixture: fixtureChain,
+    read: () => fetchMoonwellChainPosition({ wallet }),
+  });
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
 
@@ -130,19 +137,6 @@ export default function MoonwellPositionView({
     params: { wallet },
   });
 
-  // The live per-account read (Comptroller verdict / balances / rates), off
-  // the critical path (lib/shared/live-read.ts): its wait ends on an answer,
-  // on a stale one and on a throw, and the figures it feeds then draw a dash
-  // while the index-derived layer still renders.
-  useEffect(() => {
-    if (!wallet || fixtured) return;
-    setChain(null);
-    setChainSettled(false);
-    return startLiveRead(() => fetchMoonwellChainPosition({ wallet }), {
-      answer: setChain,
-      settled: () => setChainSettled(true),
-    });
-  }, [wallet, fixtured]);
   const live: MoonwellLiveRead = chain ?? (chainSettled ? "failed" : null);
 
   // Upgrade the debt rows to the live borrowBalanceStored when the chain read
@@ -205,7 +199,7 @@ export default function MoonwellPositionView({
   // CSV's read); a read the row ceiling cut short is a failed read.
   // The health view's reads wait until the reader asks for the liquidation
   // prices (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flows = useMoonwellFlows({
     chainId: 1,
     wholeEvents: historyWindow.state === "whole" ? moonwellEvents : null,
@@ -213,18 +207,10 @@ export default function MoonwellPositionView({
     chain,
     mtokenOf,
     wallet,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
     fixturePrices,
   });
-  // The reads are in once the replay carries their view, or says they gave none.
-  const levelsSettled =
-    levelsAsked &&
-    flows.read !== "reading" &&
-    (flows.noReader || flows.timeline?.health != null || flows.timeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, levelsRead(flows));
 
   // What each liquidation did, and a closed card's peaks as each row's balance
   // before and after it (interest included), where the page holds every row.

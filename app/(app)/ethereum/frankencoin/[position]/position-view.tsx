@@ -22,6 +22,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
 import { fetchFrankencoinPositions } from "@/lib/api/fetch-frankencoin-positions";
 import { fetchFrankencoinTimeline } from "@/lib/api/fetch-frankencoin-timeline";
+import { useLivePosition } from "@/hooks/useLivePosition";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
@@ -107,34 +108,16 @@ export default function FrankencoinPositionView({
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
-  const [chain, setChain] = useState<FrankencoinChainResponse | null>(fixtureChain ?? null);
-  // The card's stamp follows the live read once it lands (ui-jobs 512).
-  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // A page fixture's read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
-  const [chainSettled, setChainSettled] = useState(fixtured);
-  const [summary, setSummary] = useState<FrankencoinPositionSummary | null>(initialSummary);
-
   // The chain lane — the position's own slots at head, the page's primary
   // truth. It draws the overview on its own; the index enriches it.
-  useEffect(() => {
-    if (!position || fixtured) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchFrankencoinChainPosition({ position });
-        if (!cancelled) {
-          if (!data.chainStale) setChain(data);
-          setChainSettled(true);
-        }
-      } catch {
-        if (!cancelled) setChainSettled(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [position, fixtured]);
+  const { chain, settled: chainSettled } = useLivePosition<FrankencoinChainResponse>({
+    position: position || null,
+    fixture: fixtureChain,
+    read: () => fetchFrankencoinChainPosition({ position }),
+  });
+  // The card's stamp follows the live read once it lands (ui-jobs 512).
+  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
+  const [summary, setSummary] = useState<FrankencoinPositionSummary | null>(initialSummary);
 
   const {
     events,
@@ -154,7 +137,7 @@ export default function FrankencoinPositionView({
   // Until the index has answered, and while it has failed to.
   const indexPending = historyLoading || tailFailed;
 
-  const { opening, window: historyWindow } = useOpeningBalance({
+  const { window: historyWindow } = useOpeningBalance({
     cutoffBlock,
     initial: initialOpening,
     path: "/api/frankencoin/timeline/summary",

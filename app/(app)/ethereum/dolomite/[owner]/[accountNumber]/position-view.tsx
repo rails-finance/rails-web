@@ -20,7 +20,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -29,6 +29,9 @@ import { isDolomiteEvent } from "@/lib/shared/types/event-shape";
 import { fetchDolomitePositions } from "@/lib/api/fetch-dolomite-positions";
 import type { DolomitePositionSummary } from "@/lib/sources/api/dolomite-positions";
 import { fetchDolomiteTimeline } from "@/lib/api/fetch-dolomite-timeline";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import {
@@ -61,7 +64,6 @@ import { dolomiteLatestLife } from "@/lib/dolomite/latest-life";
 import { dolomiteLiveView } from "@/lib/dolomite/live-view";
 import { dolomitePositionToMarkdown } from "@/lib/dolomite/position-to-markdown";
 import { computeDolomiteCardCaptions } from "@/lib/dolomite/economics";
-import { startLiveRead } from "@/lib/shared/live-read";
 import { useDolomiteFlows, type DolomiteFixturePrices } from "@/hooks/useDolomiteFlows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
@@ -113,12 +115,17 @@ export default function DolomitePositionView({
   const [view, setView] = useState<DolomitePositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [chain, setChain] = useState<DolomiteChainResponse | null>(fixtureChain ?? null);
-  // A page fixture's read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
+  // The live per-account read (balances at the accruing index, the core's own
+  // values, the account's margin line), off the critical path
+  // (lib/shared/live-read.ts): its wait ends on an answer, on a stale one and
+  // on a throw, and the figures it feeds then draw a dash.
+  const { chain, settled: chainSettled } = useLivePosition<DolomiteChainResponse>({
+    position: owner && accountNumber != null ? `${owner}:${accountNumber}` : null,
+    fixture: fixtureChain,
+    read: () => fetchDolomiteChainPosition({ owner, accountNumber }),
+  });
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  const [chainSettled, setChainSettled] = useState(fixtured);
 
   const { events, cutoffBlock, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
     name: "dolomite",
@@ -136,19 +143,6 @@ export default function DolomitePositionView({
     params: { owner, accountNumber },
   });
 
-  // The live per-account read (balances at the accruing index, the core's own
-  // values, the account's margin line), off the critical path
-  // (lib/shared/live-read.ts): its wait ends on an answer, on a stale one and
-  // on a throw, and the figures it feeds then draw a dash.
-  useEffect(() => {
-    if (!owner || accountNumber == null || fixtured) return;
-    setChain(null);
-    setChainSettled(false);
-    return startLiveRead(() => fetchDolomiteChainPosition({ owner, accountNumber }), {
-      answer: setChain,
-      settled: () => setChainSettled(true),
-    });
-  }, [owner, accountNumber, fixtured]);
   const live: DolomiteLiveRead = chain ?? (chainSettled ? "failed" : null);
 
   const dolomiteEvents = useMemo(() => events.filter(isDolomiteEvent), [events]);
@@ -253,7 +247,7 @@ export default function DolomitePositionView({
   // short is a failed read.
   // The margin ratio view's reads wait until the reader asks for them
   // (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flows = useDolomiteFlows({
     owner,
     accountNumber,
@@ -261,18 +255,10 @@ export default function DolomitePositionView({
     wholeEvents: historyWindow.state === "whole" ? dolomiteEvents : null,
     fetchAll: fetchAllHistory,
     chain,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
     fixturePrices,
   });
-  // The reads are in once the replay carries their view, or says they gave none.
-  const levelsSettled =
-    levelsAsked &&
-    flows.read !== "reading" &&
-    (flows.noReader || flows.timeline?.health != null || flows.timeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, levelsRead(flows));
 
   const captions = liveView ? computeDolomiteCardCaptions(liveView) : null;
 
