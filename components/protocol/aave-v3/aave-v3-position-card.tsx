@@ -21,6 +21,7 @@
 // find a position, and risk is read live on the position page — whose Pool
 // getUserAccountData read is the only HF this card ever shows.
 
+import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -100,9 +101,6 @@ export interface AaveV3ReserveAmount {
    *  is never shown (see AaveV3ReserveSummary.decimalsUnread). */
   decimalsUnread?: true;
 }
-
-/** The listing row's mark where its account has an event after the refresh. */
-const AAVE_V3_CHANGED_SINCE_REFRESH = "changed since the refresh";
 
 export interface AaveV3PositionView {
   wallet: string;

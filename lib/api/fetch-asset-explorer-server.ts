@@ -6,6 +6,7 @@
 // SERVER-ONLY.
 
 import "server-only";
+import { cache } from "react";
 import { buildAssetPrices } from "@/lib/api/fetch-asset-prices-server";
 import { assetChips } from "@/lib/api/asset-explorer-chips";
 import { assetCardFigures } from "@/lib/api/asset-card-figures";
@@ -28,7 +29,9 @@ export interface AssetExplorerData {
   rounds: boolean;
 }
 
-async function buildCards(readerIp?: string | null) {
+/** One build a page render: an asset page asks for the cards in its metadata, its body and its price header.
+ *  Outside a render (a route handler) each call builds. */
+const buildCards = cache(async (readerIp?: string | null) => {
   const { roster, pages, list } = await buildAssetPrices(readerIp);
   const [{ chips, listed, every }, figures] = await Promise.all([
     assetChips(roster.assets),
@@ -39,7 +42,7 @@ async function buildCards(readerIp?: string | null) {
   const cardsOf = (view: { chips: typeof chips; listed: typeof listed }) =>
     assetCards({ ...list, rows }, links, view.chips, view.listed, new Map(figures));
   return { list, cards: cardsOf({ chips, listed }), everyCard: cardsOf(every) };
-}
+});
 
 /** The Prices list and the cards from one build (the list route answers
  *  both, ui-jobs 786). */

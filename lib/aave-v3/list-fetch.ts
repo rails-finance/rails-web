@@ -5,11 +5,11 @@
 
 import { fetchAaveV3Positions, type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
 import { ownerSearchFetch } from "@/lib/shared/ens-owner-search";
-import { aaveV3FiltersToFetchParams, type AaveV3ListFilters } from "./list-filter-dimensions";
+import { aaveV3TableParams, type AaveV3ListFilters } from "./list-filter-dimensions";
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "wallet",
-  toParams: (filters: AaveV3ListFilters, page: number) => aaveV3FiltersToFetchParams(filters, page),
+  toParams: (filters: AaveV3ListFilters, page: number) => aaveV3TableParams(filters, page),
   fetch: fetchAaveV3Positions,
   read: (r): { data: AaveV3PositionRow[]; total: number } => ({ data: r.rows, total: r.total }),
 });

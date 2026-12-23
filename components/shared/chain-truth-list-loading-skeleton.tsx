@@ -11,6 +11,9 @@
 // a figure and its USD line, and the counters at the bottom right. Offsets
 // measured on settled Compound V3, Aave V3 and Liquity V2 listings, 24 Nov
 // 2026, at 1440 and 390. No filter row: the shell above draws that.
+// `table`: the rows of a listing drawn as one table (`renderRows`), a hairline
+// under each. Heights measured on the settled Aave V3 table, 22 Dec 2026: 48px
+// from sm, 88px on two lines below it.
 
 import { SkeletonBar, SkeletonBlock } from "@/components/shared/skeleton-card";
 import { LozengeRow } from "@/components/shared/detail-body-skeleton";
@@ -50,8 +53,53 @@ const ROW_BARS = (
   </div>
 );
 
-export function ChainTruthListLoadingSkeleton() {
+const TABLE_ROWS = 12;
+
+/** The columns of the Aave V3 listing's table at 1280. */
+const TABLE_COLUMNS = "sm:grid sm:grid-cols-[22%_26%_25%_1fr] sm:items-center sm:px-3";
+
+const TABLE_HEAD = (
+  <div className={`hidden h-9 ${TABLE_COLUMNS}`}>
+    {[52, 50, 32].map((w) => (
+      <SkeletonBar key={w} width={w} wait={false} />
+    ))}
+    <span className="flex justify-between">
+      <SkeletonBar width={38} wait={false} />
+      <SkeletonBar width={68} wait={false} />
+    </span>
+  </div>
+);
+
+const TABLE_ROW = (
+  <div className={`h-[88px] border-b border-[var(--edge-row-line)] sm:h-12 ${TABLE_COLUMNS}`}>
+    <span className="flex items-center justify-between max-sm:h-10">
+      <SkeletonBar width={150} wait={false} />
+      <span className="sm:hidden">
+        <SkeletonBar width={48} wait={false} />
+      </span>
+    </span>
+    <span className="grid grid-cols-2 items-center max-sm:h-10 sm:contents">
+      <SkeletonBar width={120} wait={false} />
+      <SkeletonBar width={90} wait={false} />
+    </span>
+    <span className="flex justify-between max-sm:hidden">
+      <SkeletonBar width={48} wait={false} />
+      <SkeletonBar width={72} wait={false} />
+    </span>
+  </div>
+);
+
+export function ChainTruthListLoadingSkeleton({ table = false }: { table?: boolean }) {
   const { sizes } = useSkeletonSizes();
+  if (table)
+    return (
+      <div aria-busy="true" data-skel-placeholder="">
+        {TABLE_HEAD}
+        {Array.from({ length: TABLE_ROWS }, (_, i) => (
+          <div key={i}>{TABLE_ROW}</div>
+        ))}
+      </div>
+    );
   return (
     <div className="flex flex-col gap-3" aria-busy="true">
       {Array.from({ length: ROWS }, (_, i) => (

@@ -76,7 +76,23 @@ export interface ChainTruthListingPagination {
   countNote?: string;
 }
 
-export interface ChainTruthListingProps<T, F extends BaseListFilters = BaseListFilters> {
+/** How a listing draws its rows: a column of cards, or one table. */
+export type ListingRowsAs<T> =
+  | {
+      /** One row's card body (wrapped in the row Link by the scaffold). */
+      renderCard: (item: T) => ReactNode;
+      renderRows?: never;
+    }
+  | {
+      /** The page's rows as one table. */
+      renderRows: (items: T[]) => ReactNode;
+      renderCard?: never;
+    };
+
+export type ChainTruthListingProps<T, F extends BaseListFilters = BaseListFilters> = ChainTruthListingBase<T, F> &
+  ListingRowsAs<T>;
+
+interface ChainTruthListingBase<T, F extends BaseListFilters = BaseListFilters> {
   /** Page heading, e.g. "Morpho Blue Positions". */
   title: string;
   /** The position rows to render. */
@@ -94,8 +110,6 @@ export interface ChainTruthListingProps<T, F extends BaseListFilters = BaseListF
   viewKey?: string;
   /** Server-side pagination. Omit for the in-memory tier (renders every item). */
   pagination?: ChainTruthListingPagination;
-  /** Render one row's card body (wrapped in the row Link by the scaffold). */
-  renderCard: (item: T) => ReactNode;
   /** Destination route for a row. */
   hrefFor: (item: T) => string;
   /** Stable React key for a row. */
@@ -167,6 +181,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
   viewKey,
   pagination,
   renderCard,
+  renderRows,
   hrefFor,
   keyFor,
   noun,
@@ -265,7 +280,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
           panel sets this back, dimmed and inert (FilterSheet). */}
       <div data-filters-results="">
         {loading ? (
-          <ChainTruthListLoadingSkeleton />
+          <ChainTruthListLoadingSkeleton table={renderRows != null} />
         ) : error ? (
           // A real fetch failure, surfaced by the driver only when the config
           // supplies a renderer. Owns its own styling; replaces the row column
@@ -282,7 +297,11 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
               {/* The band about the rows — inside the dimmed column with them,
                 outside the keyed div below so it does not replay the fade. */}
               {items.length > 0 && above}
-              {items.length > 0 ? (
+              {items.length > 0 && renderRows ? (
+                <div key={viewKey ?? "list"} className={animateEntrance ? "ct-row" : undefined}>
+                  {renderRows(items)}
+                </div>
+              ) : items.length > 0 ? (
                 // Keyed by `viewKey`: a facet/sort/page change swaps the key, React
                 // re-mounts the column, and the fresh mount replays the CSS entrance
                 // fade (`.ct-row`). Search text is excluded from the key upstream,
@@ -294,7 +313,7 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
                           navigation hover border off this group. Detail pages render
                           the same cards outside any row Link, so the hover state never
                           fires there. */}
-                      <ListingRowLink href={hrefFor(item)}>{renderCard(item)}</ListingRowLink>
+                      <ListingRowLink href={hrefFor(item)}>{renderCard?.(item)}</ListingRowLink>
                     </div>
                   ))}
                 </div>

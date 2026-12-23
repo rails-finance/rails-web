@@ -326,20 +326,23 @@ export function DataTableRow({
   );
 }
 
-/** The row's one focusable link, in foreground (the row's border is its cue). */
+/** The row's one focusable link, in foreground (the row's border is its cue).
+ *  `prefetch`: off unless a table asks; `null` is Next's default, as a listing
+ *  card's link takes (`ListingRowLink`). */
 export function DataTableRowLink({
   href,
   className = "",
+  prefetch = false,
   children,
   ...rest
-}: { href: string; className?: string; children: ReactNode } & Omit<
+}: { href: string; className?: string; prefetch?: false | null; children: ReactNode } & Omit<
   AnchorHTMLAttributes<HTMLAnchorElement>,
   "href" | "children"
 >) {
   return (
     <Link
       href={href}
-      prefetch={false}
+      prefetch={prefetch}
       data-row-link=""
       className={`text-foreground outline-none ${className}`}
       {...rest}
