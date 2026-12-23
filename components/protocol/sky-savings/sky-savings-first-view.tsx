@@ -12,7 +12,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
 import { firstViewFromCard, type FirstViewGlance } from "@/components/shared/first-view/slots";
 import { skySavingsCardSlots } from "@/components/protocol/sky-savings/sky-savings-position-card";
-import { fillNodes } from "@/lib/liquity/trove-nodes";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
