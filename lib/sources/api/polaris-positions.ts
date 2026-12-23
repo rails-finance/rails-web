@@ -32,6 +32,9 @@ export interface PolarisUsdPrice {
   /** USD per whole debt token (USDp, GOLDp) and per whole pETH. */
   debtUnitUsd: number;
   collUnitUsd: number;
+  /** Each medianiser's oracles flagged live at the block; 0 means its price is
+   *  the last accepted one, null that the index did not store the count. */
+  live: { eth: number | null; xau: number | null };
 }
 
 /** The listing's USD valuation, as the index states it: one price row per
@@ -60,6 +63,14 @@ export interface PolarisPositionSummary {
   collRaw: string;
   debt: number;
   debtRaw: string;
+  /** `coll` and `debt` at the market's last indexed oracle price; null with no
+   *  price indexed, absent unless `withUsd` or a USD bound or sort was asked. */
+  collUsd?: number | null;
+  debtUsd?: number | null;
+  /** The block that price was read at. */
+  priceBlock?: number | null;
+  /** That price's `live` counts. */
+  priceLive?: PolarisUsdPrice["live"];
   /** Lifetime maxima over the ledger — a terminal card's headline. */
   peakColl: number;
   peakDebt: number;
@@ -132,6 +143,8 @@ export interface RawPolarisPositionRow {
   liq_count: number | string;
   last_primary_rate: string | null;
   tx_count?: number | string;
+  coll_usd?: string | null;
+  debt_usd?: string | null;
   /** ?former=1 on a wallet filter: the wallet's latest transfer out. */
   former_moved_to?: string | null;
   former_moved_at?: string | null;
@@ -209,6 +222,8 @@ export function buildPolarisPositionRows(raw: RawPolarisPositionRow[]): PolarisP
       collRaw: collRaw.toString(),
       debt: scale18(r.debt_raw),
       debtRaw: debtRaw.toString(),
+      ...(r.coll_usd !== undefined ? { collUsd: r.coll_usd == null ? null : Number(r.coll_usd) } : {}),
+      ...(r.debt_usd !== undefined ? { debtUsd: r.debt_usd == null ? null : Number(r.debt_usd) } : {}),
       peakColl: scale18(r.peak_coll_raw),
       peakDebt: scale18(r.peak_debt_raw),
       sumAccruedInterest: scale18(r.sum_accrued_interest_raw),
@@ -246,6 +261,8 @@ export interface RawPolarisUsdValuation {
     price_source: string;
     debt_unit_usd: string;
     coll_unit_usd: string;
+    eth_usd_live?: number | null;
+    xau_usd_live?: number | null;
   }>;
   unpriced_markets?: string[];
 }
@@ -263,6 +280,7 @@ export function buildPolarisUsdValuation(raw: RawPolarisUsdValuation | undefined
       source: r.price_source,
       debtUnitUsd: Number(r.debt_unit_usd),
       collUnitUsd: Number(r.coll_unit_usd),
+      live: { eth: r.eth_usd_live ?? null, xau: r.xau_usd_live ?? null },
     });
   }
   const unpricedMarkets = (raw.unpriced_markets ?? [])

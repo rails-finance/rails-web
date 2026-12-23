@@ -129,7 +129,7 @@ const context = await browser.newContext({ viewport: { width: 1440, height: 1600
 async function openListing(url) {
   const page = await context.newPage();
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
-  await page.locator('[data-skel-section="listing-row"]').first().waitFor({ state: "visible", timeout: 120000 });
+  await page.locator("tr[data-position-row]").first().waitFor({ state: "visible", timeout: 120000 });
   await page.waitForTimeout(1500);
   return page;
 }
