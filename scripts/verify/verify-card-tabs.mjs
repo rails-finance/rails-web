@@ -55,11 +55,6 @@ const SUBJECTS = [
     path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
     id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
   },
-  {
-    name: "Spark 0x1601…347e",
-    path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
-    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
-  },
 ];
 /** The positions whose events open in the pane, each with its tabs: `map`
  *  where one more may follow, once the position's map is read. */
@@ -75,6 +70,12 @@ const PANE_SUBJECTS = [
     name: "Aave V3 0xc593…5948",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xfe55122b7ee1b28604cf49aff91b97e4e09c34168149c2227ef466bd02bafaff:4",
+    tabs: ["Chart", "Flows", "Explanation", "Figures"],
+  },
+  {
+    name: "SparkLend 0x1601…347e",
+    path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
+    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
     tabs: ["Chart", "Flows", "Explanation", "Figures"],
   },
 ];
