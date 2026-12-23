@@ -13,8 +13,10 @@ import { utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, type PanePlace } from "@/components/shared/event-pane";
 import { paneAt, paneMap, paneY, type PaneMap, type PaneRow } from "@/lib/shared/pane-scroll";
 
-/** The line's distance under the strip. */
-const LINE = 12;
+/** The line's distance under the strip where the pane is a sheet. Beside the
+ *  timeline the line is the strip's foot, so the row at it stands level with
+ *  the pane's first row. */
+const SHEET_LINE = 12;
 /** The scroll's rest before the pane draws the row's body. */
 const REST_MS = 120;
 /** How long a page laid out at a new width takes to settle. */
@@ -77,6 +79,7 @@ export function usePaneScroll<R>({
     let aim: number | null = null;
     let aimed = 0;
     let offset = 0;
+    let line = 0;
     let at: HTMLElement | null = null;
     let lead: "scroll" | "drag" = "scroll";
     let down = false;
@@ -106,7 +109,8 @@ export function usePaneScroll<R>({
       if (!strip || !dock) return;
       const y = window.scrollY;
       const stick = parseFloat(getComputedStyle(strip).top) || 0;
-      offset = stick + strip.offsetHeight + LINE;
+      line = pane.get().place === "side" ? 0 : SHEET_LINE;
+      offset = stick + strip.offsetHeight + line;
       const found: PaneRow[] = [];
       cards = [];
       events = [];
@@ -150,7 +154,7 @@ export function usePaneScroll<R>({
       const tall = (sel: string) => grid.querySelector<HTMLElement>(sel)?.offsetHeight ?? 0;
       const beside = side ? tall("[data-event-pane]") + tall("[data-pane-foot]") : 0;
       const reach = last - offset + window.innerHeight - below;
-      const want = Math.max(0, Math.ceil(Math.max(reach, last - LINE + beside) - ends));
+      const want = Math.max(0, Math.ceil(Math.max(reach, last - line + beside) - ends));
       if (Math.abs(want - had) >= 1) list.style.setProperty("--pane-tail", `${want}px`);
     };
 

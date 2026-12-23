@@ -3401,6 +3401,21 @@ html[data-header-fixed] [data-profile-frame] {
   overscroll-behavior: auto;
   scrollbar-width: thin;
 }
+/* The foot's run beside the timeline: from under the pane's tabs to the end of
+   the column, which keeps the foot's height free under the pane. */
+[data-event-pane]:has(+ [data-pane-foot-rail]) {
+  margin-bottom: var(--pane-foot-h);
+}
+[data-pane-foot-rail] {
+  position: absolute;
+  inset: 6rem 0 0;
+  display: flex;
+  flex-direction: column;
+  pointer-events: none;
+}
+[data-pane-foot-rail] > [data-pane-foot] {
+  pointer-events: auto;
+}
 /* The pane's foot stands at the bottom of the window, or of the open sheet. */
 [data-pane-foot] {
   position: sticky;
