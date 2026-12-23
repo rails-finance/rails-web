@@ -17,17 +17,15 @@ import { chromium } from "./lib/browser.mjs";
 import { firstPaneRow, openPaneTab, PANE, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 import { BASE, hostFetch } from "./lib/host.mjs";
+import { findSubjects, whyNone } from "./lib/llamalend-subjects.mjs";
 import { notChecked, passExit } from "./lib/shown-chains.mjs";
 // The chain-scoped explorer route (rails-ops decision 0016). `/llamalend` is a
 // 308 to this, and a cold `networkidle` navigation across that hop times out.
 const EXPLORER = "/ethereum/llamalend";
-// ⚠️ THE SOFT-LIQ SUBJECT IS DISCOVERED, NOT PINNED — see `findSoftLiq()`. The
-// position pinned here in July (0x4e59…5c67 / 0xa6fb…28f0, ~918,706 crvUSD
-// converted) has since repaid: the chain read answers `hasLoan:false` for it,
-// so the listing row and the whole soft-liq surface it was gating are gone. A
-// soft-liquidating position is a live chain STATE, not an identity — it is
-// exactly the kind of fixture the next price move invalidates — so the subject
-// is found at run time and NO EVIDENCE is reported when there is none.
+// The live lines are read on loans found at run time (lib/llamalend-subjects.mjs):
+// which loan is soft-liquidating or liquidatable is chain state, and the next
+// price move changes it. Where none is found, the parts that need one end the
+// run INCOMPLETE.
 // One position carrying BOTH a self-liquidation and a partial third-party
 // hard liquidation (found on the live wire).
 const LIQCASE = {
@@ -173,52 +171,33 @@ const compact = (n) => {
   return n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 };
 
-/**
- * Find a position that is soft-liquidating RIGHT NOW.
- *
- * Soft-liquidation is a live chain state — a price move puts a position into it
- * and another takes it out — and it lives in a state read, not in the indexed
- * history, so there is no such thing as a durable fixture for it. The subject
- * is found by paging the listing's own API, which layers the per-page
- * `user_state` overlay onto the open rows and is therefore the only place the
- * `inSoftLiq` flag exists at all.
- *
- * The subject is then confirmed against the PER-POSITION chain route, which is
- * a different code path reading the same contracts: the batched page overlay
- * and the single-position multicall must agree that this position has a loan,
- * is soft-liquidating, and has converted something. That agreement is the
- * positive control for everything asserted about it below, and the figures the
- * page is checked against come from the chain read, not from the listing lane
- * the page itself renders.
- */
-async function findSoftLiq(want = "soft", pages = 12, perPage = 100) {
-  for (let i = 0; i < pages; i++) {
-    const res = await hostFetch(`${BASE}/api/llamalend/positions?status=open&limit=${perPage}&offset=${i * perPage}`);
-    if (!res.ok) throw new Error(`listing API ${res.status} while discovering a soft-liq position`);
-    const j = await res.json();
-    const rows = j.data ?? [];
-    if (rows.length === 0) break;
-    for (const row of rows) {
-      // "soft": in the bands and not liquidatable (the listing row's "In
-      // soft-liquidation"); "liquidatable": health(user, true) below 0.
-      if (want === "soft" ? !row.inSoftLiq || row.liquidatable !== false : !row.liquidatable) continue;
-      const cRes = await hostFetch(
-        `${BASE}/api/chain/llamalend/position?controller=${row.controller}&user=${row.user}`,
-      );
-      if (!cRes.ok) continue;
-      const chain = await cRes.json();
-      if (chain.chainStale) continue;
-      const agrees =
-        want === "soft"
-          ? chain.inSoftLiq === true && chain.converted > 0 && chain.bands > 0 && chain.healthFull >= 0
-          : chain.healthFull != null && chain.healthFull < 0;
-      if (chain.hasLoan === true && agrees) {
-        return { controller: row.controller, user: row.user, chain, scanned: i * perPage + rows.length };
-      }
-    }
-  }
-  return null;
-}
+/** The house form of a price that marks a line (formatLiquidationPrice, without
+ *  its "$"), restated. */
+const linePrice = (p) => {
+  if (p < 0.01) return "< 0.01";
+  if (p < 1) return p.toFixed(3);
+  if (p < 100) return p.toFixed(2);
+  if (p < 1_000) return p.toFixed(0);
+  if (p < 1_000_000) return `${(p / 1000).toFixed(p < 10_000 ? 2 : 1)}K`;
+  return `${(p / 1_000_000).toFixed(2)}M`;
+};
+
+/** The reads this script makes itself, which the limits of lib/browser.mjs do
+ *  not see: `chain` answers from the chain, `listing` reads the live state of
+ *  every open loan on its page in one chain call, `backend` is rails-server. */
+const direct = { chain: 0, listing: 0, backend: 0 };
+/** One GET on the site: its JSON, or null where it failed. */
+const read = async (path, kind = "chain") => {
+  direct[kind]++;
+  const res = await hostFetch(`${BASE}${path}`).catch(() => null);
+  return res?.ok ? await res.json().catch(() => null) : null;
+};
+/** The same, for a read the run cannot go on without. */
+const need = async (path, kind) => {
+  const j = await read(path, kind);
+  if (j == null) throw new Error(`no answer from ${path}`);
+  return j;
+};
 
 // ── 0. RAW WIRE — exact values straight off the backend ─────────────────────
 // Resolved from THIS FILE's location up to the repo root, not from the cwd.
@@ -249,6 +228,7 @@ const H = TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {};
 // throwing on the first `.map` of an undefined array. Rate limiting now says
 // so in one line, in the one place that can tell the difference.
 const api = async (p) => {
+  direct.backend++;
   const res = await fetch(`${RAILS}${p}`, { headers: H });
   if (!res.ok) throw new Error(`upstream ${res.status} ${res.statusText} for ${p}`);
   const j = await res.json();
@@ -462,101 +442,132 @@ try {
     `${openOnClosed} open dots`,
   );
 
-  // The soft-liq subject, found at run time — see findSoftLiq(). Everything
-  // from here to the end of section 3 asserts against the chain read it
-  // confirmed the subject with, so a run that found no soft-liquidating
-  // position anywhere has not tested the overlay at all and says so.
-  const SOFTLIQ = await findSoftLiq();
-  if (!SOFTLIQ) {
-    console.log(
-      "\nNO EVIDENCE — no open position is soft-liquidating right now, so the converted-amount " +
-        "overlay and the band axis were never exercised. This is not a pass.",
-    );
-    await browser.close();
-    process.exit(1);
-  }
-  const sl = SOFTLIQ.chain;
-  const converted = compact(sl.converted);
-  console.log(
-    `INFO  soft-liq subject discovered after ${SOFTLIQ.scanned} open rows: ` +
-      `${SOFTLIQ.controller}/${SOFTLIQ.user} — ${sl.collateralSymbol}/${sl.borrowedSymbol}, ` +
-      `${sl.converted} ${sl.borrowedSymbol} converted across ${sl.bands} bands`,
-  );
+  // One search for every loan the run finds live. The two pinned loans have
+  // had health below 0 since their collateral fell under their debt.
+  const subjects = await findSubjects({
+    read,
+    pinned: {
+      liquidatable: [
+        {
+          controller: "0xad444663c6c92b497225c6ce65fee2e7f78bfb86",
+          user: "0xe08d97e151473a848c3d9ca3f323cb720472d015",
+        },
+        {
+          controller: "0xeda215b7666936ded834f76f3fbc6f323295110a",
+          user: "0xcbce52b5576771c7c8f5c21e29640d29e9636a8f",
+        },
+      ],
+    },
+  });
+  const SOFTLIQ = subjects.found.soft;
 
   // The listing is a table of stored figures (rails-ops decisions/0041), so
   // the soft-liquidation state is read on the position page alone.
 
   // ── 3. detail — index + chain, the full soft-liq surface ────────────────────
-  pageErrors.length = 0;
-  await page.goto(`${BASE}${EXPLORER}/${SOFTLIQ.controller}/${SOFTLIQ.user}`, {
-    waitUntil: "networkidle",
-    timeout: 180000,
-  });
-  // Gate on the overview's "Band state" figure: its label stands in every band
-  // state.
-  await page.waitForSelector('[data-first-view-figure="Band state"]', { timeout: 120000 });
-  await readOverview(page);
-  body = await page.textContent("body");
-  check(
-    `detail: overview renders (index + chain merged) — ${sl.collateralSymbol} / ${sl.borrowedSymbol}`,
-    body.includes(`${sl.collateralSymbol} / ${sl.borrowedSymbol}`),
-  );
-  // The figure's receipt states the cross-check to the wei; the overview owes
-  // the reader the figure and its soft-liquidation state.
-  const bandState = await figureText(page, "Band state");
-  const convertedNow = await figureText(page, "Converted");
-  check(
-    `detail: converted amount renders with its soft-liq state (${converted})`,
-    convertedNow.includes(converted) && /Fully converted|Converting now/.test(bandState),
-    `${convertedNow}; ${bandState}`,
-  );
-  // The count is the chain read's `bands`; the multiple is the Band state's tip.
-  const bandsNow = await figureText(page, "Bands");
-  check(
-    `detail: the overview's bands (${sl.bands} bands + onset multiple)`,
-    new RegExp(`^${sl.bands} bands?:`).test(bandsNow.trim()) && (await bandStateTip(page)),
-    bandsNow,
-  );
-  {
-    const said = await noticeOf(page);
-    check(
-      "detail: the notice says what the AMM's trades do to the position now",
-      ("inside" in said || "below" in said) &&
-        /each round trip loses some of it|less what the round trip loses/.test(said.inside ?? said.below) &&
-        (await page.locator("[data-notice-caution]").count()) === 1,
-      Object.keys(said).join(","),
+  if (!SOFTLIQ)
+    notChecked(
+      `3. a soft-liquidating loan's overview, notice and bands (${whyNone(subjects, "soft")})`,
+      "no loan fits now",
     );
-    check(
-      "detail: the Converted figure says what it came from",
-      convertedNow.includes(`from sold ${sl.collateralSymbol}`),
-      convertedNow,
+  else {
+    const sl = SOFTLIQ.chain;
+    const converted = compact(sl.converted);
+    console.log(
+      `INFO  soft-liquidating subject ${SOFTLIQ.controller}/${SOFTLIQ.user}, read ${subjects.tried.soft.reads}: ` +
+        `${sl.collateralSymbol}/${sl.borrowedSymbol}, ${sl.converted} ${sl.borrowedSymbol} converted across ` +
+        `${sl.bands} bands, health ${sl.healthFull}`,
     );
-    if (sl.healthFull < 0.05)
-      check("detail: health near 0 carries its plain line", /close to 0/.test(said["near-zero"] ?? ""));
-    else notChecked("detail: health near 0 carries its plain line", `the subject's health is ${sl.healthFull}`);
-    if (sl.fullyConverted)
-      check("detail: a fully converted position says so", /Fully converted/.test(bandState) && "below" in said);
-    else
+    pageErrors.length = 0;
+    await page.goto(`${BASE}${EXPLORER}/${SOFTLIQ.controller}/${SOFTLIQ.user}`, {
+      waitUntil: "networkidle",
+      timeout: 180000,
+    });
+    // Gate on the overview's "Band state" figure: its label stands in every band
+    // state.
+    await page.waitForSelector('[data-first-view-figure="Band state"]', { timeout: 120000 });
+    await readOverview(page);
+    body = await page.textContent("body");
+    check(
+      `detail: overview renders (index + chain merged) — ${sl.collateralSymbol} / ${sl.borrowedSymbol}`,
+      body.includes(`${sl.collateralSymbol} / ${sl.borrowedSymbol}`),
+    );
+    // The figure's receipt states the cross-check to the wei; the overview owes
+    // the reader the figure and its soft-liquidation state.
+    const bandState = await figureText(page, "Band state");
+    const convertedNow = await figureText(page, "Converted");
+    check(
+      `detail: converted amount renders with its soft-liq state (${converted})`,
+      convertedNow.includes(converted) && /Fully converted|Converting now/.test(bandState),
+      `${convertedNow}; ${bandState}`,
+    );
+    // The count is the chain read's `bands`; the multiple is the Band state's tip.
+    const bandsNow = await figureText(page, "Bands");
+    check(
+      `detail: the overview's bands (${sl.bands} bands + onset multiple)`,
+      new RegExp(`^${sl.bands} bands?:`).test(bandsNow.trim()) && (await bandStateTip(page)),
+      bandsNow,
+    );
+    {
+      const said = await noticeOf(page);
       check(
-        "detail: the net sold collateral is stated in the notice",
-        /the AMM has sold [<\d.,]+/i.test(said.sold ?? ""),
-        said.sold ?? "no sold line",
+        "detail: the notice says what the AMM's trades do to the position now",
+        ("inside" in said || "below" in said) &&
+          /each round trip loses some of it|less what the round trip loses/.test(said.inside ?? said.below) &&
+          (await page.locator("[data-notice-caution]").count()) === 1,
+        Object.keys(said).join(","),
       );
+      check(
+        "detail: the Converted figure says what it came from",
+        convertedNow.includes(`from sold ${sl.collateralSymbol}`),
+        convertedNow,
+      );
+      // HEALTH_NEAR_ZERO (llamalend-position-notice.tsx) is 5%.
+      check(
+        "detail: the notice says health is close to 0 where it is under 5%, and only there",
+        sl.healthFull < 0.05 ? /close to 0/.test(said["near-zero"] ?? "") : !("near-zero" in said),
+        `health ${sl.healthFull}, ${said["near-zero"] ?? "no near-0 line"}`,
+      );
+      if (sl.fullyConverted)
+        check("detail: a fully converted position says so", /Fully converted/.test(bandState) && "below" in said);
+      else
+        check(
+          "detail: the net sold collateral is stated in the notice",
+          /the AMM has sold [<\d.,]+/i.test(said.sold ?? "") && (said.sold ?? "").includes(` ${sl.collateralSymbol} `),
+          said.sold ?? "no sold line",
+        );
+    }
+    await firstPaneRow(page);
+    // Only the borrower's own transactions move a loan's bands, so the newest
+    // one's row states the price of the bands held now, as its block had it.
+    // Interest has raised that price since.
+    const newest = (await rowIds(page)).find((id) => /^(borrow|repay|remove_collateral):/.test(id));
+    const topThen = /Price to the first band(?:, explain)?\s*([\d,]*\.?\d+) /;
+    const then = Number(
+      (newest ? await readRow(page, newest, { ready: (x, tab) => tab !== "figures" || topThen.test(x) }) : "")
+        .match(topThen)?.[1]
+        .replace(/,/g, "") ?? NaN,
+    );
+    check(
+      "detail: the overview's first band is the chain's price now, at or above the newest row's",
+      // The row rounds to one decimal from 100 up and to four figures below.
+      bandsNow.includes(`: ${linePrice(sl.pUp)} →`) && then > 0 && then <= sl.pUp * 1.0005,
+      `row ${then}, chain ${sl.pUp}, overview ${bandsNow}`,
+    );
+    body = await page.textContent("body");
+    check(
+      "detail: REAL timeline events render (borrow rows)",
+      /Borrow/.test(body) && !/No transaction history/.test(body),
+    );
+    check("detail: no page errors", pageErrors.length === 0, pageErrors.join(" | "));
   }
-  await firstPaneRow(page);
-  body = await page.textContent("body");
-  check(
-    "detail: REAL timeline events render (borrow rows)",
-    /Borrow/.test(body) && !/No transaction history/.test(body),
-  );
-  check("detail: no page errors", pageErrors.length === 0, pageErrors.join(" | "));
 
   // ── 3b. liquidatable — health(user, true) below 0 ──────────────────────────
-  // Found at run time like the soft-liq subject. The page's notice says it
-  // first and the overview states the chain read's health.
-  const LIQNOW = await findSoftLiq("liquidatable");
+  // The page's notice says it first and the overview states the chain read's
+  // health.
+  const LIQNOW = subjects.found.liquidatable;
   if (!LIQNOW) {
-    notChecked("3b. the liquidatable notice and health", "no open position reads health below 0 now");
+    notChecked(`3b. the liquidatable notice and health (${whyNone(subjects, "liquidatable")})`, "no loan fits now");
   } else {
     const h = LIQNOW.chain.healthFull * 100;
     const a = Math.abs(h);
@@ -654,12 +665,8 @@ try {
     controller: "0xaade9230aa9161880e13a38c83400d3d1995267b",
     user: "0x8f1e003313650b3629a0d73b26a227574bad6c2d",
   };
-  const es = async (block) =>
-    (
-      await hostFetch(
-        `${BASE}/api/chain/llamalend/event-state?controller=${NR.controller}&user=${NR.user}&block=${block}`,
-      )
-    ).json();
+  const es = (block) =>
+    need(`/api/chain/llamalend/event-state?controller=${NR.controller}&user=${NR.user}&block=${block}`);
   const addColl = await es(25305369);
   check(
     "event-state: add-collateral row reads 1.0472 → 2.0480 WETH",
@@ -680,13 +687,11 @@ try {
   );
   // The position was liquidated on 29 Oct 2026, so the live read has no loan
   // and the overview is the ended one: how it ended, and the owner's outcome.
-  const live = await (
-    await hostFetch(`${BASE}/api/chain/llamalend/position?controller=${NR.controller}&user=${NR.user}`)
-  ).json();
+  const live = await need(`/api/chain/llamalend/position?controller=${NR.controller}&user=${NR.user}`);
   check(
     "position: the liquidated loan reads no loan on the live read",
-    live.hasLoan === false && live.healthFull == null,
-    `hasLoan ${live.hasLoan}, healthFull ${live.healthFull}`,
+    live.hasLoan === false && live.chainStale === false && live.healthFull == null,
+    `hasLoan ${live.hasLoan}, chainStale ${live.chainStale}, healthFull ${live.healthFull}`,
   );
   await page.goto(`${BASE}${EXPLORER}/${NR.controller}/${NR.user}`, { waitUntil: "networkidle", timeout: 180000 });
   await firstPaneRow(page);
@@ -722,9 +727,7 @@ try {
     user: "0xfd4b674df85d12f63efd4093dd0c30dd6de60645",
     open: "borrow:96ab9822058bad72ec9b1f7780b5fd38f33cbbc0dd1c5e2436c6469e1fe6fef1:785:self",
   };
-  const inbandLive = await (
-    await hostFetch(`${BASE}/api/chain/llamalend/position?controller=${INBAND.controller}&user=${INBAND.user}`)
-  ).json();
+  const inbandLive = await need(`/api/chain/llamalend/position?controller=${INBAND.controller}&user=${INBAND.user}`);
   const p2 = await browser.newPage();
   await ungroupBesidePane(p2);
   await p2.goto(`${BASE}${EXPLORER}/${INBAND.controller}/${INBAND.user}`, {
@@ -733,7 +736,7 @@ try {
   });
   // The opening row's Figures name the price to its first band, a closed
   // block's read (exact forever). Two liquidations (7 Oct and 15 Dec 2026)
-  // closed the loan, so its live lines are read on section 3's subject.
+  // closed the loan, so the live lines are read on section 3's.
   await firstPaneRow(p2);
   await readOverview(p2);
   const firstBand = /Price to the first band(, explain)?\s*83,966\.3 crvUSD/;
@@ -748,10 +751,6 @@ try {
     `hasLoan ${inbandLive.hasLoan}, chainStale ${inbandLive.chainStale}, outcome "${inbandOutcome}"`,
   );
   check("inband: opening row prices its first band at 83,966.3", firstBand.test(openText));
-  notChecked(
-    "inband: the overview prices the bands higher than the opening row did",
-    "the pinned loan was liquidated on 15 Dec 2026",
-  );
   check(
     "inband: the Flows explanation says band prices rise with interest",
     /Band prices rise with the market's interest/.test(flowsText),
@@ -846,7 +845,8 @@ try {
   );
   check(
     "spot N5: the borrow row states the distance to the bands",
-    /the price could fall \d+% before the bands/.test(body),
+    // Exact forever, as the read is at the borrow's block; rounded down.
+    /the price could fall 23% before the bands/.test(body),
   );
   check(
     "spot N6: the position's discount beside the market's",
@@ -890,11 +890,9 @@ try {
   };
   {
     // P1: the 2 Jan borrow lowers health; the chain says which side is which.
-    const es = await (
-      await hostFetch(
-        `${BASE}/api/chain/llamalend/event-state?controller=${R4.controller}&user=${R4.user}&block=18917707`,
-      )
-    ).json();
+    const es = await need(
+      `/api/chain/llamalend/event-state?controller=${R4.controller}&user=${R4.user}&block=18917707`,
+    );
     const hb = Number(es.before?.healthRaw) / 1e18;
     const ha = Number(es.after?.healthRaw) / 1e18;
     check(
@@ -947,9 +945,7 @@ try {
     // The listing's first page holds no V2 row since its order changed, so
     // the row is a V2 sDOLA market's holder, searched.
     const v2 = (
-      await (
-        await hostFetch(`${BASE}/api/llamalend/positions?controller=0xc77d97cf01737eb7ace46cab7cd9f60ec51a40c0&limit=1`)
-      ).json()
+      await need(`/api/llamalend/positions?controller=0xc77d97cf01737eb7ace46cab7cd9f60ec51a40c0&limit=1`, "listing")
     ).data?.[0];
     const p6 = await browser.newPage();
     await p6.goto(`${BASE}${EXPLORER}?q=${v2?.user ?? ""}`, { waitUntil: "networkidle", timeout: 180000 });
@@ -964,18 +960,7 @@ try {
 
     // P6: an open position above its bands: the overview states the fall left,
     // and the Flows explanation what lowers its health.
-    const list = await (await hostFetch(`${BASE}/api/llamalend/positions?status=open&limit=25`)).json();
-    let cushion = null;
-    for (const r of list.data ?? []) {
-      if (r.inSoftLiq) continue;
-      const c = await (
-        await hostFetch(`${BASE}/api/chain/llamalend/position?controller=${r.controller}&user=${r.user}`)
-      ).json();
-      if (c.hasLoan && c.healthFull != null && c.healthFull > 0 && c.health >= 1) {
-        cushion = r;
-        break;
-      }
-    }
+    const cushion = subjects.found.above;
     if (cushion) {
       const p7 = await browser.newPage();
       await p7.goto(`${BASE}${EXPLORER}/${cushion.controller}/${cushion.user}`, {
@@ -993,7 +978,7 @@ try {
       );
       await p7.close();
     } else {
-      notChecked("r4 P6: the fall left before the bands", "no open position above its bands among the first 25");
+      notChecked(`r4 P6: the fall left before the bands (${whyNone(subjects, "above")})`, "no loan fits now");
     }
   }
 
@@ -1010,7 +995,7 @@ try {
   );
   check("market page: no contract names on the surface", !/OneWayLendingFactory|monetary_policy|total_debt/.test(body));
   {
-    const m = await (await hostFetch(`${BASE}/api/chain/llamalend/markets`)).json();
+    const m = await need(`/api/chain/llamalend/markets`);
     const w = (m.markets ?? []).find((x) => x.controller === P8);
     const shown = await page.locator('[data-vital="borrow-rate"]').first().textContent();
     check(
@@ -1061,6 +1046,10 @@ try {
   await browser.close();
 }
 
+console.log(
+  `\nDirect reads by this script, apart from its pages' /api requests: ${direct.chain} of the chain routes, ` +
+    `${direct.listing} of the listing, ${direct.backend} of rails-server`,
+);
 const code = failures ? 1 : passExit(checked);
 if (code === 1) console.log(`\n${failures} CHECK(S) FAILED of ${checked}`);
 if (code === 0) console.log(`\nALL ${checked} CHECKS GREEN`);

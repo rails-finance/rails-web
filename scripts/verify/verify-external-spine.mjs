@@ -10,6 +10,7 @@
 //   3. the page also draws rows with no party ink, the owner's;
 //   4. the overview says another account ran the position;
 //   5. the overview names that account by its .eth name once that lands.
+//      A row's own address chip taking its .eth name is read by no check.
 // On the liquidated position:
 //   6. each liquidation's row keeps the critical ink, with no person glyph.
 // The spine's own cases, a warning's ink among them, are drawn without a
