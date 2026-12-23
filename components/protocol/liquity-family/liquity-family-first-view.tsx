@@ -147,7 +147,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   const told = p.life;
   // How much of the history the summary tells.
   const coverage = told
-    ? words.history.whole(told.events, told.total)
+    ? words.history.whole(told.events, told.total, told.reopened)
     : ended
       ? words.history.notReadClosed
       : words.history.notRead;
