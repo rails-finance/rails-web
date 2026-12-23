@@ -7,14 +7,14 @@
 // and for a price inside or below the bands. Where the price stands and the
 // converted amount are the overview's.
 
-import { Fragment, type ReactNode } from "react";
-import { AlertTriangle } from "lucide-react";
+import type { ReactNode } from "react";
 import type { LlamalendPositionView } from "@/components/protocol/llamalend/llamalend-position-card";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
 import type { LlamalendSoftLiq } from "@/lib/llamalend/economics";
 import { fmtColl } from "@/lib/llamalend/event-figures";
+import { PositionNotice, type NoticeSentence } from "@/components/shared/position-page/position-notice";
 import { AmountText } from "@/components/shared/amount-text";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance } from "@/components/shared/provenance";
 import { llamalendLostProv, llamalendSoldProv, positionStateProv } from "@/lib/llamalend/event-provenance";
 import { llamalendConvertedProv, llamalendSeizableProv } from "@/lib/llamalend/live-provenance";
 import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
@@ -25,11 +25,6 @@ import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 const HEALTH_NEAR_ZERO = 0.05;
 
 const BAD_DEBT_DOC_URL = "https://docs.curve.finance/user/llamalend/bad-debt/";
-
-interface Sentence {
-  id: string;
-  node: ReactNode;
-}
 
 /** A figure of the live read with its receipt. */
 function Figure({
@@ -63,12 +58,12 @@ const soldFigure = (chain: LlamalendChainResponse, n: number, over: LlamalendSof
   softFigure(chain, n, llamalendSoldProv(chain.collateralSymbol, over, chain.controller));
 
 /** Health below 0: who may act, on what, and what taking all of it returns. */
-function liquidatable(chain: LlamalendChainResponse, view: LlamalendPositionView): Sentence[] {
+function liquidatable(chain: LlamalendChainResponse, view: LlamalendPositionView): NoticeSentence[] {
   const coll = chain.collateralSymbol;
   const owed = chain.borrowedSymbol;
   const held = chain.collateral ?? 0;
   const converted = chain.converted ?? 0;
-  const out: Sentence[] = [
+  const out: NoticeSentence[] = [
     {
       id: "liquidatable",
       node: `Health is below 0, so anyone may liquidate this loan now: repay its debt, in full or in part, and take the ${coll} and ${owed} in its bands.`,
@@ -111,7 +106,7 @@ function liquidatable(chain: LlamalendChainResponse, view: LlamalendPositionView
 
 /** The price inside or below the bands: what the AMM's trades do to the
  *  position, and what they have sold so far. */
-function converting(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): Sentence[] {
+function converting(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): NoticeSentence[] {
   const { priceOracle: price, pUp, pDown } = chain;
   if (price == null || pUp == null || pDown == null || price > pUp) return [];
   const coll = chain.collateralSymbol;
@@ -145,7 +140,7 @@ function converting(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): Sent
 }
 
 /** Trades in the bands that are over, with the price above them. */
-function earlier(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): Sentence[] {
+function earlier(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): NoticeSentence[] {
   const { priceOracle: price, pUp } = chain;
   if (price == null || pUp == null || price <= pUp) return [];
   if ((chain.converted ?? 0) > 0)
@@ -208,13 +203,12 @@ export function LlamalendPositionNotice({
   settled: boolean;
   soft: LlamalendSoftLiq;
 }) {
-  const registry = useReceiptRegistry();
   if (view.status !== "open" || !settled) return null;
   // `chainStale` marks a read whose calls failed: it carries no figure.
   const read = chain && !chain.chainStale ? chain : null;
   const loan = read?.hasLoan ? read : null;
   const health = loan?.healthFull ?? null;
-  const near: Sentence[] =
+  const near: NoticeSentence[] =
     health != null && health >= 0 && health < HEALTH_NEAR_ZERO
       ? [{ id: "near-zero", node: "Health is close to 0; below 0 anyone may liquidate the loan." }]
       : [];
@@ -222,7 +216,7 @@ export function LlamalendPositionNotice({
   const now = loan && health != null && health < 0 ? liquidatable(loan, view) : [];
   // Health near 0 stands beside what lowers it, where the AMM is trading.
   const caution = now.length + trades.length > 0 ? [...now, ...near, ...trades] : [];
-  const lines: Sentence[] = !read
+  const lines: NoticeSentence[] = !read
     ? [
         {
           id: "unread",
@@ -243,36 +237,5 @@ export function LlamalendPositionNotice({
           ...(caution.length === 0 ? near : []),
           ...earlier(loan, soft),
         ];
-  if (caution.length === 0 && lines.length === 0) return null;
-  return (
-    <ProvReceiptsScope registry={registry} bounds={false}>
-      <div className="space-y-3">
-        {caution.length > 0 && (
-          <div
-            className="notice-caution flex items-start gap-2 p-3 text-caution-700 dark:text-caution-400"
-            data-llamalend-caution=""
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <div className="min-w-0 flex-1 space-y-1 text-sm leading-relaxed">
-              {caution.map((s) => (
-                <p key={s.id} data-llamalend-notice={s.id}>
-                  {s.node}
-                </p>
-              ))}
-            </div>
-          </div>
-        )}
-        {lines.length > 0 && (
-          <p className="text-sm text-rb-500" data-llamalend-position-notice="">
-            {lines.map((s, i) => (
-              <Fragment key={s.id}>
-                {i > 0 && " "}
-                <span data-llamalend-notice={s.id}>{s.node}</span>
-              </Fragment>
-            ))}
-          </p>
-        )}
-      </div>
-    </ProvReceiptsScope>
-  );
+  return <PositionNotice caution={caution} lines={lines} />;
 }

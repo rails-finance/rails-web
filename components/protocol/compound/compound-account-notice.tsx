@@ -9,7 +9,7 @@
 import type { ReactNode } from "react";
 import { AmountText } from "@/components/shared/amount-text";
 import { cardSideReceipts, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
-import { CompoundNoticeBody, type CompoundSentence } from "@/components/protocol/compound/compound-notice-body";
+import { PositionNotice, type NoticeSentence } from "@/components/shared/position-page/position-notice";
 import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol/compound/compound-risk-slot";
 import { COMPOUND_WORDS } from "@/lib/compound/event-templates";
 import { positionNodes } from "@/lib/compound/position-nodes";
@@ -23,7 +23,7 @@ export const joinCompoundSymbols = (syms: string[]): string =>
  *  liquidation point, that anyone may call absorb, what it takes (the penalty
  *  is 1 − liquidationFactor, a range where the collaterals' differ) and the
  *  pause Rails does not read; over the borrowing capacity alone, that. */
-export function compoundPastLine(chain: CompoundMarketChainResponse): CompoundSentence[] {
+export function compoundPastLine(chain: CompoundMarketChainResponse): NoticeSentence[] {
   if (!chain.isLiquidatable)
     return chain.isBorrowCollateralized ? [] : [{ id: "verdict", node: positionNodes("over_limit") }];
   const penalties = chain.collateral.map((c) => 1 - c.liquidationFactor);
@@ -52,7 +52,7 @@ export function compoundPastLine(chain: CompoundMarketChainResponse): CompoundSe
 }
 
 /** The sentences on collateral with nothing borrowed against it. */
-export function compoundIdle(chain: CompoundMarketChainResponse): CompoundSentence[] {
+export function compoundIdle(chain: CompoundMarketChainResponse): NoticeSentence[] {
   const room = chain.basePrice > 0 ? chain.borrowCapacity / chain.basePrice : chain.borrowCapacity;
   return [
     { id: "idle-risk", node: positionNodes("idle_safe") },
@@ -90,7 +90,7 @@ export function CompoundAccountNotice({ view, live }: { view: CompoundPositionVi
   const past = chain && owes ? compoundPastLine(chain) : [];
   const sides = cardSideReceipts(view);
   const unpriced = [...new Set([sides.supply, sides.borrow].flatMap((s) => (s && "missing" in s ? s.missing : [])))];
-  const lines: CompoundSentence[] = [
+  const lines: NoticeSentence[] = [
     ...(live !== null && !chain ? [{ id: "unread", node: positionNodes("unread") }] : []),
     ...(chain?.isLiquidatable ? [] : past),
     ...(chain && !owes && chain.collateral.length > 0 ? compoundIdle(chain) : []),
@@ -106,5 +106,5 @@ export function CompoundAccountNotice({ view, live }: { view: CompoundPositionVi
           : positionNodes("no_price_many", { syms: joinCompoundSymbols(unpriced) }),
     });
   const caution = chain?.isLiquidatable ? past : [];
-  return <CompoundNoticeBody caution={caution} lines={lines} />;
+  return <PositionNotice caution={caution} lines={lines} />;
 }
