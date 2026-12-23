@@ -1,8 +1,8 @@
 "use client";
 
 // What a SparkLend account's page states above its strip: a Pool read that is
-// out or disagrees with the index's balances, a borrow limit of 0, and what
-// happens next past the liquidation line. The words are
+// out or disagrees with the index's balances, what happens next past the
+// liquidation line, and the loan-to-value against the Max LTV. The words are
 // content/spark/event-prose.yaml's `position_words`.
 
 import type { ReactNode } from "react";
@@ -44,12 +44,9 @@ export function SparkAccountNotice({
       </Line>
     );
   if (!owes) return null;
-  const limitZero =
-    chain.ltv <= 0 && chain.totalCollateralUsd > 0
-      ? positionNodes("ltv_zero", { ltv: <H>{pct(chain.totalDebtUsd / chain.totalCollateralUsd)}</H> })
-      : null;
-  if (!pastLiquidationLine(chain.healthFactor)) return limitZero && <Line>{limitZero}</Line>;
-  const says: ReactNode[] = [...pastLine(chain, chain.healthFactor!), ...(limitZero ? [limitZero] : [])];
+  const limit = borrowLimit(chain);
+  if (!pastLiquidationLine(chain.healthFactor)) return limit && <Line>{limit}</Line>;
+  const says: ReactNode[] = [...pastLine(chain, chain.healthFactor!), ...(limit ? [limit] : [])];
   return (
     <div
       className="notice-caution flex items-start gap-2 p-3 text-caution-700 dark:text-caution-400"
@@ -70,6 +67,19 @@ const Line = ({ children }: { children: ReactNode }) => (
     {children}
   </p>
 );
+
+/** Where the borrowing stands against the most the account may borrow, naming
+ *  its E-mode category where it is in one. */
+function borrowLimit(chain: SparkPositionChainResponse): ReactNode {
+  if (!(chain.totalCollateralUsd > 0)) return null;
+  const ltv = <H>{pct(chain.totalDebtUsd / chain.totalCollateralUsd)}</H>;
+  if (chain.ltv <= 0) return positionNodes("ltv_zero", { ltv });
+  const max_ltv = <H>{pct(chain.ltv)}</H>;
+  const emode = chain.emode;
+  return emode && emode.id > 0
+    ? positionNodes("ltv_emode", { ltv, max_ltv, emode: emode.label ?? String(emode.id) })
+    : positionNodes("ltv", { ltv, max_ltv });
+}
 
 /** The sentences past the line, in order: SparkLend runs the V3.0 close rule
  *  and has no grace period (lib/aave-v3/liquidation-terms.ts). */

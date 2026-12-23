@@ -355,6 +355,10 @@ position_words:
     The account was not read from the Pool. Reload to try again.
   no_debt_read: |-
     The Pool reads no debt at block {block}; the balances shown predate the account's latest events.
+  ltv: |-
+    Borrowing stands at {ltv} of the collateral's value, against a {max_ltv} Max LTV.
+  ltv_emode: |-
+    Borrowing stands at {ltv} of the collateral's value, against the {emode} E-mode category's {max_ltv} Max LTV.
   ltv_zero: |-
     Borrowing stands at {ltv} of the collateral's value, and the Max LTV is 0%, so nothing more can be borrowed.
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
