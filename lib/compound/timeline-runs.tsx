@@ -58,6 +58,7 @@ export const COMPOUND_LIQUIDATION_RUNS: TimelineRunSpec[] = [
           <TimelineRunCard
             key={folder.key}
             count={count}
+            rows={events.length}
             memberNoun="liquidation"
             tone="critical"
             kindWord="Liquidations"

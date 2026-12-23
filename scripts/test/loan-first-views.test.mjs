@@ -310,7 +310,7 @@ test("the glance: whole with nothing owed, blank and named where a side has no p
   });
   assert.deepEqual(JSON.parse(got.glanceSky.text), {
     read: { drawn: true },
-    otherBlock: { drawn: false, unavailable: "not read" },
+    otherBlock: { drawn: true, names: true },
     noSupply: { drawn: false, unavailable: "not read" },
   });
   const glance = (name) => {

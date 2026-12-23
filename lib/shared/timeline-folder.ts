@@ -348,6 +348,9 @@ export interface FolderRegisterEntry {
    *  row draws the Σ glyph and the verbs beside each pair, never a word for
    *  the action. */
   memberNoun: string;
+  /** The kind (`ServedFolder.counts`) with one row per member, where a member
+   *  is several rows: the group counts those. Unset, every row is a member. */
+  countKey?: string;
   tone?: Tone | "neutral";
   spineIcon?: SpineIcon;
   kindWord?: string;

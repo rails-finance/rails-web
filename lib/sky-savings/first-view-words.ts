@@ -9,8 +9,11 @@ export const SKY_FIRST_VIEW = {
   marketTip:
     "sUSDS is the share token of Sky's savings module. Depositing USDS mints sUSDS at the share price of the moment; withdrawing burns it for what it is worth then.",
   glance: "Share of the vault",
-  glanceTip: (part: string, total: string) =>
-    `Everything the sUSDS vault holds in blue, ${total} USDS, and this position's part of it in green: ${part}.`,
+  /** `block`: the vault's shares were counted there, where it is not the page's. */
+  glanceTip: (part: string, total: string, block: string | null) =>
+    `Everything the sUSDS vault holds in blue, ${total} USDS, and this position's part of it in green: ${part}.${
+      block ? ` The vault's shares were counted at block ${block}.` : ""
+    }`,
   glanceTipUnread: "Everything the sUSDS vault holds in blue and this position's part of it in green.",
   statusOpen: "Open",
   statusClosed: "Closed",

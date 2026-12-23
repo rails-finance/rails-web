@@ -29,6 +29,7 @@
 import type { DayObs, PriceMarks, PriceSeries } from "@/lib/shared/price-series";
 import type { FlowChange } from "@/lib/shared/flows-changes";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
+import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { centsOf, faceAmount, shownPrice, shownUsd } from "@/lib/shared/shown-usd";
 
 export type FlowSide = "collateral" | "debt";
@@ -1994,7 +1995,8 @@ export function nextEventDay(m: FlowModel, stop: number): number {
 /** Unix seconds of the start of day `stop`. */
 export const dayStart = (m: FlowModel, stop: number): number => (m.start + stop * DAY_MS) / 1000;
 
-/** "$123K" · "$5.5K" · "$363" · "$1.2M" · "$1.89B" · "−$5K": whole dollars
+/** "$123K" · "$5.5K" · "$363" · "$1.2M" · "$1.89B" · "−$5K" · "$0.17": cents
+ *  under $1 as the overview prints them (`formatCompactUsd`), whole dollars
  *  under $1K, one decimal under $10K, whole thousands under $1M, one decimal
  *  of millions under $1B, then billions to two decimals with a trailing zero
  *  dropped ("$1.0B", "$1.5B", "$1.89B"). */
@@ -2003,8 +2005,9 @@ export function formatFlowUsd(v: number, unit?: FlowUnit): string {
   // A figure with no price (not a number) prints no figure (ui-jobs 743).
   if (!Number.isFinite(v)) return "—";
   const a = Math.abs(v);
-  const sign = v < 0 && a >= 0.5 ? "−" : "";
+  const sign = v < 0 && a >= 0.005 ? "−" : "";
   let body: string;
+  if (a < 0.995) return a < 1e-6 ? "$0" : sign + formatCompactUsd(a);
   if (a >= 999_950_000) body = `$${(a / 1e9).toFixed(2).replace(/(\.\d)0$/, "$1")}B`;
   else if (a >= 1_000_000) body = `$${(a / 1_000_000).toFixed(1)}M`;
   else if (a >= 9_999.5) body = `$${Math.round(a / 1_000)}K`;
@@ -2022,6 +2025,7 @@ export function spokenUsd(v: number, unit?: FlowUnit): string {
   if (a >= 999_950_000) return `${sign}${(a / 1e9).toFixed(2).replace(/(\.\d)0$/, "$1")} billion dollars`;
   if (a >= 1_000_000) return `${sign}${(a / 1_000_000).toFixed(1)} million dollars`;
   if (a >= 1_000) return `${sign}${Math.round(a / 1_000)} thousand dollars`;
+  if (a >= 1e-6 && a < 0.995) return a < 0.01 ? "under 1 cent" : `${sign}${Math.round(a * 100)} cents`;
   return `${sign}${Math.round(a)} dollars`;
 }
 
