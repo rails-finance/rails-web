@@ -133,6 +133,15 @@ test("the export of a repaid borrower that still supplies says it is open and wh
   assert.doesNotMatch(md({}), /Supplied/);
 });
 
+test("a row open for its supply alone draws the supply's overview from any live read that finds one", () => {
+  const { chain } = load("repaid");
+  const of = (blockNumber, rowEmpty) =>
+    morphoOverviewOf({ status: "open", newestBlock: 90, rowEmpty, live: { ...chain, blockNumber } });
+  assert.equal(of(100, true), "supply");
+  assert.equal(of(80, true), "supply");
+  assert.equal(of(80, false), "borrow");
+});
+
 test("a live read that finds nothing is ahead of an open row only from the newest event on", () => {
   const { chain } = load("repaid");
   const of = (o = {}, status = "open", newestBlock = 90) =>

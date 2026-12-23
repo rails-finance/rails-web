@@ -31,7 +31,7 @@ import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-positio
 import { formatCompact } from "@/lib/shared/format-compact";
 import { formatExact } from "@/lib/utils/format";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
-import { morphoViewEmpty } from "@/lib/morpho/overview-state";
+import { morphoReadEmpty, morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
@@ -233,8 +233,9 @@ export function MorphoFirstView({
   // A position liquidated in part can be closed by its owner later.
   const emptied = morphoEmptied(v, past);
   const { life } = past;
-  // Read as empty before the event that emptied it is listed.
-  const empty = chain != null && morphoViewEmpty(v);
+  // No collateral and no debt on an open position: the live read is ahead of
+  // the index, or it is open for a supply that read has not given.
+  const empty = morphoViewEmpty(v);
   const reopened = life?.reopened && life.to != null ? life : null;
   const collSym = v.collateralSymbol ?? "";
   // An amount whose token's decimals did not load is said as its headline is.
@@ -311,8 +312,14 @@ export function MorphoFirstView({
             said: told(h),
             ...(empty ? { value: "None" } : {}),
           })),
-          ...(empty && !(chain.currentSupply > 0)
-            ? { summary: fillNodes(W.empty, { market: v.marketLabel }, "Morpho's overview summary") }
+          ...(empty
+            ? {
+                summary: fillNodes(
+                  chain && morphoReadEmpty(chain) ? W.empty : W.noBorrowing,
+                  { market: v.marketLabel },
+                  "Morpho's overview summary",
+                ),
+              }
             : {}),
           outcome:
             slots.outcome && v.status === "liquidated" ? { ...slots.outcome, tip: W.liquidatedTip } : slots.outcome,

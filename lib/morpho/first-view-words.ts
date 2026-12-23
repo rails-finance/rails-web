@@ -37,6 +37,8 @@ export const MORPHO_FIRST_VIEW = {
   },
   /** The live read finds nothing where the index's row is open. */
   empty: "This position on Morpho Blue ({market}) holds nothing at the block this page is read at.",
+  /** Open for a supply the live read has not given. */
+  noBorrowing: "This position on Morpho Blue ({market}) has no collateral and no debt.",
   /** Closed with nothing ever borrowed. */
   endedNoDebt:
     "This position on Morpho Blue ({market}) was closed on {ended}, its collateral withdrawn. The most it held was {coll}, and it never borrowed.",

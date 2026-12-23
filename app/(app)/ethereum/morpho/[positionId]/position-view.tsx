@@ -26,7 +26,13 @@ import { summariseExternalActors, withOpeningActors } from "@/lib/shared/externa
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
-import { morphoLastLifeView, morphoLiveEmpty, morphoOverviewOf, morphoViewFromLive } from "@/lib/morpho/overview-state";
+import {
+  morphoLastLifeView,
+  morphoLiveEmpty,
+  morphoOverviewOf,
+  morphoViewEmpty,
+  morphoViewFromLive,
+} from "@/lib/morpho/overview-state";
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import {
   fetchMorphoTimeline,
@@ -367,7 +373,8 @@ export default function MorphoPositionView({
   }, [historyWindow, servedFolders, morphoEvents]);
 
   const indexView = useMemo(() => {
-    if (view && view.status !== "open") return peakDebtOwed != null ? { ...view, peakDebtOwed } : view;
+    if (view && (view.status !== "open" || morphoViewEmpty(view)))
+      return peakDebtOwed != null ? { ...view, peakDebtOwed } : view;
     if (!view || !chain || view.status !== "open") return view;
     if (chain.borrowSharesRaw !== view.borrowSharesRaw || chain.currentDebt <= 0) return view;
     return {
@@ -391,7 +398,12 @@ export default function MorphoPositionView({
   // answered that it holds none.
   const drawn =
     view || (positionsLeg === "ready" && !tailFailed)
-      ? morphoOverviewOf({ status: view?.status ?? null, live: chain, newestBlock })
+      ? morphoOverviewOf({
+          status: view?.status ?? null,
+          live: chain,
+          newestBlock,
+          rowEmpty: view != null && morphoViewEmpty(view),
+        })
       : null;
   const supplyOnly = drawn === "supply" ? chain : null;
   // The live read finds a borrower the index has closed or not listed, or

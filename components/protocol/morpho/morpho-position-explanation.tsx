@@ -26,7 +26,7 @@ import { morphoLtvProv } from "@/lib/morpho/position-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { MORPHO_WORDS, positionWords } from "@/lib/morpho/event-templates";
-import { morphoViewEmpty } from "@/lib/morpho/overview-state";
+import { morphoEndedBorrowing, morphoReadEmpty, morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { positionNodes } from "@/lib/morpho/position-nodes";
 import { isMorphoEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { formatDate } from "@/lib/date";
@@ -503,7 +503,7 @@ function OverviewNote({ said, debtBasis }: { said: NoteLine[]; debtBasis?: React
 /** The note where a supply is all that is left: how the borrowing ended, the
  *  most it held and owed, and that the supply's own events are not listed. */
 export function MorphoEndedBorrowingNote({
-  v,
+  v: held,
   past,
   externalActivity,
 }: {
@@ -512,7 +512,8 @@ export function MorphoEndedBorrowingNote({
   externalActivity?: ExternalActorSummary;
 }) {
   const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
-  // The index still files it open: the events that ended it are not listed yet.
+  const v = morphoEndedBorrowing(held, past.life);
+  // The index still has the borrowing open: the events that ended it are not listed yet.
   const listed = v.status === "closed" || v.status === "liquidated";
   const at = past.life?.to ?? v.lastTs;
   const peaks = listed ? peaksLine(v, "peaks_most") : null;
@@ -568,8 +569,8 @@ export function MorphoOverviewNote({
     said.push(...endedLines(v, past));
     if (v.peakDebtOwed != null && v.peakDebtOwed > 0) said.push(["peak", positionNodes("peak_owed")]);
     else if (v.peakBorrowed > 0 && !v.peaksPartial) said.push(["peak", positionNodes("peak_principal")]);
-  } else if (chain && morphoViewEmpty(v)) {
-    if (!supply) said.push(["live-empty", positionNodes("live_empty")]);
+  } else if (morphoViewEmpty(v)) {
+    if (chain && morphoReadEmpty(chain)) said.push(["live-empty", positionNodes("live_empty")]);
   } else if (chain && chain.currentDebt > 0) {
     if (pastLiquidationLine(chain.healthFactor)) {
       const { next, pause } = pastLine(chain);
@@ -595,7 +596,7 @@ export function MorphoOverviewNote({
       ["supply-events", positionNodes("supply_events")],
     );
   // A supply is on the live read alone.
-  if (ended && liveFailed) said.push(["live-unread", positionNodes("live_unread")]);
+  if ((ended || morphoViewEmpty(v)) && liveFailed) said.push(["live-unread", positionNodes("live_unread")]);
   return <OverviewNote said={said} debtBasis={debtBasis} />;
 }
 

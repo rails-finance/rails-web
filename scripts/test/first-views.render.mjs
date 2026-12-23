@@ -832,6 +832,9 @@ process.stdout.write(
       morphoLife({ seizures: 1 }),
       [morphoRow("liquidation", 0)],
     ),
+    // The index's row is open for the supply alone.
+    morphoSupplyRowOpen: morphoSupplies(morphoView({ ...morphoEnded, peakDebtOwed: 21.4 })),
+    morphoSupplyRowOpenUnread: morpho(morphoView(morphoEnded), undefined, morphoLife()),
     morphoSupplyUnlisted: morphoSupplies(morphoView(), morphoLife({ to: null })),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),

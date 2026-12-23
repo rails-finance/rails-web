@@ -172,6 +172,11 @@ test("Morpho: a live read that failed leaves no figure waiting", () => {
   );
   assert.match(got.morphoLiveEmpty.text, /on-chain authorization\. None This position/);
   assert.doesNotMatch(got.morphoLiveEmpty.text, /—|Outcome|closed on|21\.4|20\.00/);
+  // Open for its supply alone, and the live read did not give the supply.
+  has("morphoSupplyRowOpenUnread", "None This position on Morpho Blue (wstETH / WETH) has no collateral and no debt.");
+  has("morphoSupplyRowOpenUnread", "so a supply this account may hold is not shown.");
+  assert.doesNotMatch(got.morphoSupplyRowOpenUnread.text, /Outcome|losed/);
+  assert.equal(got.morphoSupplyRowOpen.text, got.morphoSupplyRepaid.text);
   has("morphoUnread", "Health factor — Borrow APY — Room to borrow — Liquidates on a drop of —");
   assert.doesNotMatch(got.morphoUnread.html, /data-skel-bar|data-card-pending|data-panel-pending/);
 });

@@ -25,6 +25,9 @@ export function morphoOverviewOf(o: {
   status: MorphoPositionStatus | null;
   live: LiveHoldings | null;
   newestBlock: number | null;
+  /** The index's row is open with no collateral and no debt: it is open for
+   *  its supply. */
+  rowEmpty?: boolean;
 }): MorphoOverview | null {
   const ended = o.status === "closed" || o.status === "liquidated";
   const indexed = o.status == null ? null : ended ? "closed" : "borrow";
@@ -32,9 +35,14 @@ export function morphoOverviewOf(o: {
   if (!live) return indexed;
   if (o.newestBlock == null || live.blockNumber >= o.newestBlock) {
     if (morphoOpenRaw(live.collateralRaw, live.borrowSharesRaw)) return "borrow";
-  } else if (indexed === "borrow") return "borrow";
+  } else if (indexed === "borrow" && !o.rowEmpty) return "borrow";
   return live.currentSupply > 0 ? "supply" : indexed;
 }
+
+/** Whether a live read finds no collateral, debt or supply. */
+export const morphoReadEmpty = (
+  live: Pick<LiveHoldings, "collateralRaw" | "borrowSharesRaw" | "currentSupply">,
+): boolean => !morphoOpenRaw(live.collateralRaw, live.borrowSharesRaw) && !(live.currentSupply > 0);
 
 /** Whether the live read finds nothing left where the index's row is open: the
  *  event that emptied the position is not listed yet, so its date is unknown. */
@@ -46,12 +54,12 @@ export function morphoLiveEmpty(o: Parameters<typeof morphoOverviewOf>[0]): bool
     !live.chainStale &&
     o.newestBlock != null &&
     live.blockNumber >= o.newestBlock &&
-    !morphoOpenRaw(live.collateralRaw, live.borrowSharesRaw) &&
-    !(live.currentSupply > 0)
+    morphoReadEmpty(live)
   );
 }
 
-/** Whether an open view holds nothing: only `morphoViewFromLive` draws one. */
+/** Whether an open view has no collateral and no debt: the index files it open
+ *  for its supply, or the live read found it so (`morphoViewFromLive`). */
 export const morphoViewEmpty = (v: MorphoPositionView): boolean =>
   v.status === "open" && v.collateral === 0 && !morphoHasDebt(v.borrowSharesRaw);
 
@@ -104,6 +112,11 @@ export function morphoViewFromLive(
       : null,
   };
 }
+
+/** The borrowing side of a position open for its supply alone, as an ended
+ *  position's view. */
+export const morphoEndedBorrowing = (v: MorphoPositionView, life: MorphoLastLife | null): MorphoPositionView =>
+  morphoViewEmpty(v) ? morphoLastLifeView({ ...v, status: v.everLiquidated ? "liquidated" : "closed" }, life) : v;
 
 /** An ended position's view where it had closed before and was opened again:
  *  its outcome and its peaks are the last life's. */
