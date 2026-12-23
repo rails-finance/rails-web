@@ -24,6 +24,11 @@ const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-
 const { positionText } = await import("@/lib/spark/event-templates");
 const { sparkClosedLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
+const { makerVaultNotice } = await import("@/components/protocol/makerdao/makerdao-vault-lines");
+const { MakerLedgerProvider } = await import("@/components/protocol/makerdao/makerdao-ledger");
+const { MakerFlowsSettledContext } = await import("@/lib/makerdao/flow-prices");
+const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
+const { LedgerCell } = await import("@/components/shared/event-ledger");
 const { replayMaker } = await import("@/lib/makerdao/flows");
 const { firstViewFromCard } = await import("@/components/shared/first-view/slots");
 const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
@@ -31,8 +36,6 @@ const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-fa
 const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
 const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
 const { MorphoFlowsSettledContext } = await import("@/lib/morpho/timeline-neighbours");
-const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
-const { LedgerCell } = await import("@/components/shared/event-ledger");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -277,14 +280,94 @@ const makerReplayed = replayMaker(MAKER_ROWS, {
   live: null,
   daily: null,
 });
+const GRAB_TX = `0x${"ab".repeat(32)}`;
+// Its auction: 9,100 DAI cleared at a 13% penalty, 2.5 ETH left over.
+const auction = (o = {}) =>
+  new Map([
+    [
+      GRAB_TX,
+      {
+        kind: "clipper",
+        txHash: GRAB_TX,
+        auctionId: "777",
+        block: 24_000_001,
+        penaltyDai: "1183",
+        shortfallDai: "0",
+        leftoverInk: "2.5",
+        settled: true,
+        ...o,
+      },
+    ],
+  ]);
 // Liquidated instead: a grab took the 10 ETH and cleared 9,100 DAI, 100 of
 // it the fee since the opening.
 const makerGrabbed = replayMaker(
-  [mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000), mrow(1, T0, -10, -9100, 0, 0, "grab")],
+  [mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000), { ...mrow(1, T0, -10, -9100, 0, 0, "grab"), tx: GRAB_TX }],
   { collSymbol: "ETH", debtSymbol: "DAI", now: T0 + 86400 * 20, live: null, daily: null },
 );
-const maker = (v, lifeRows = null) =>
-  draw(h(MakerdaoFirstView, { v, lifeRows, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
+const maker = (v, lifeRows = null, auctions = new Map()) =>
+  draw(h(MakerdaoFirstView, { v, lifeRows, auctions, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
+
+// A LockStake urn at 118% on a 125% minimum: its price capped under the
+// oracle's, 1,500 USDS of fee, its auctions off.
+const makerUrn = makerView({
+  cdpId: null,
+  ilk: "LSEV2-SKY-A",
+  collateralSymbol: "SKY",
+  lse: true,
+  priceCap: { capUsd: 0.05, oracleUsd: 0.0631 },
+  debtDai: 25400,
+  drawnDai: 23900,
+  matRatio: 1.25,
+  lockstake: {
+    exitFee: 0.05,
+    farm: "0x0000000000000000000000000000000000000007",
+    voteDelegate: "0x0000000000000000000000000000000000000008",
+  },
+  auction: { stopped: 3 },
+});
+const makerEnded = makerView({
+  status: "liquidated",
+  ink: 0,
+  art: 0,
+  debtDai: 0,
+  collateralUsd: 0,
+  everLiquidated: true,
+});
+// How a vault ended, each through the page's replay.
+const ended = (status, rows) =>
+  maker(
+    { ...makerEnded, status, everLiquidated: status === "liquidated", lastActivityAt: T0 + 86400 * 14 },
+    replayMaker(rows, { collSymbol: "ETH", debtSymbol: "DAI", now: T0 + 86400 * 20, live: null, daily: null }),
+  );
+const OPENED = mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000);
+const PART_GRAB = { ...mrow(1, T0 - 86400 * 30, -4, -9000, 6, 0, "grab"), tx: GRAB_TX };
+// A card's Collateral cell with no flows model, the read out or finished.
+const ledger = (settled) =>
+  draw(
+    h(
+      FlowFocusContext.Provider,
+      { value: { store: { subscribe: () => () => {}, get: () => null }, model: null, events: [] } },
+      h(
+        MakerFlowsSettledContext.Provider,
+        { value: settled },
+        h(
+          MakerLedgerProvider,
+          { eventId: "x", eventTs: T0 },
+          h(LedgerCell, { label: "Collateral", side: "collateral" }, "10 ETH"),
+        ),
+      ),
+    ),
+  );
+const NO_DEBT = { art: 0, debtDai: 0, liquidationPriceUsd: null };
+// The minimum leaves 10,100 DAI of room; the ilk's ceiling is `left` above
+// its debt.
+const makerCeiling = (left) =>
+  maker(makerView({ lineDai: 1_000_000 + left, ilkDebtDai: 1_000_000, systemLineDai: 1e10, systemDebtDai: 5e9 }));
+const notice = (v, matThen) => {
+  const el = makerVaultNotice(v, matThen);
+  return el ? draw(el) : null;
+};
 
 // A Morpho card's Collateral cell with no flows model, the read out or finished.
 const morphoLedger = (settled) =>
@@ -445,7 +528,49 @@ process.stdout.write(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
       makerReplayed,
     ),
-    makerNoDebt: maker(makerView({ art: 0, debtDai: 0, liquidationPriceUsd: null })),
+    makerUrn: maker(makerUrn),
+    makerUrnNotice: notice(makerUrn, 1.25),
+    makerMoved: notice(makerView(), 1.45),
+    makerCeilingBinds: makerCeiling(5_000),
+    makerCeilingFull: makerCeiling(0),
+    makerCeilingClear: makerCeiling(20_000),
+    makerSystemBinds: maker(
+      makerView({ lineDai: 2e6, ilkDebtDai: 1e6, systemLineDai: 5_000_004_000, systemDebtDai: 5e9 }),
+    ),
+    makerUnread: maker(makerView({ source: "api", matRatio: undefined, stabilityFeeApr: undefined })),
+    makerNoDebtUnread: maker(makerView({ ...NO_DEBT, source: "api" })),
+    makerAuctionsOff: notice(makerView({ auction: { stopped: 1 } }), 1.5),
+    makerNoDebtAuctionsOff: notice(makerView({ ...NO_DEBT, auction: { stopped: 3 } }), 1.45),
+    makerNoDebtQuiet: notice(makerView(NO_DEBT), 1.45),
+    makerReturned: maker(makerEnded, makerGrabbed, auction()),
+    makerShort: maker(makerEnded, makerGrabbed, auction({ leftoverInk: "0", shortfallDai: "640.5" })),
+    makerRunning: maker(makerEnded, makerGrabbed, auction({ settled: false })),
+    makerOldAuction: maker(makerEnded, makerGrabbed, new Map([[GRAB_TX, { kind: "not-read", txHash: GRAB_TX }]])),
+    makerMovedOut: ended("closed", [OPENED, mrow(1, T0, -10, -9000, 0, 0, "fork")]),
+    makerEmptiedAfter: ended("liquidated", [OPENED, PART_GRAB, mrow(2, T0, -6, 0, 0, 0)]),
+    makerMovedAfter: ended("liquidated", [OPENED, PART_GRAB, mrow(2, T0, -6, 0, 0, 0, "fork")]),
+    makerReturnedTaken: ended("liquidated", [
+      OPENED,
+      { ...mrow(1, T0 - 86400 * 30, -10, -9000, 0, 0, "grab"), tx: GRAB_TX },
+      { ...mrow(2, T0, 2.5, 0, 2.5, 0), returned: true },
+      mrow(3, T0, -2.5, 0, 0, 0),
+    ]),
+    // A second life its owner closed, after a liquidation ended the first.
+    makerReopened: ended("liquidated", [
+      OPENED,
+      { ...mrow(1, T0 - 86400 * 30, -10, -9000, 0, 0, "grab"), tx: GRAB_TX },
+      mrow(2, T0 - 86400 * 20, 5, 1000, 5, 1000),
+      mrow(3, T0, -5, -1000, 0, 0),
+    ]),
+    // A trace under the status's dust line is an emptied vault.
+    makerTrace: ended("closed", [OPENED, mrow(1, T0, -10, -9000, 1e-7, 0)]),
+    makerLiquidatedUnread: maker(makerEnded),
+    makerLedgerReading: ledger(false),
+    makerLedgerFailed: ledger(true),
+    makerQuiet: notice(makerView(), 1.5),
+    makerUnder: maker(makerView({ priceUsd: 1400, collateralUsd: 14000 })),
+    makerCapped: maker(makerView({ priceCap: { capUsd: 3000, oracleUsd: 3500 } })),
+    makerNoDebt: maker(makerView(NO_DEBT)),
     makerLiquidated: maker(
       makerView({ status: "liquidated", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, everLiquidated: true }),
       makerGrabbed,

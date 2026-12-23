@@ -1,14 +1,12 @@
 "use client";
 
-// MakerDAO vault detail — uplifted to reference depth: the 3-section anatomy
-// (position card with Explanation narration + CR strip + compact runway,
-// Economics tower, Activity timeline). Every rendered figure is a chain read
-// or Maker's own algebra over chain reads (chain-derived) — the liquidation
-// price is the Vat safety line rearranged for price, machine-verified in
-// scripts/verify-makerdao-chain.mjs. Provenance is provided in place: the
-// position card and the economics tower each carry a receipts pane.
+// A Maker vault's page: what it reads and works out, handed as parts to the
+// shared position page (components/protocol/makerdao/position-page.tsx). Every
+// rendered figure is a chain read or Maker's own algebra over chain reads
+// (chain-derived) — the liquidation price is the Vat safety line rearranged
+// for price, machine-verified in scripts/verify-makerdao-chain.mjs.
 //
-// The position card reads LIVE vault state via eth_call (Vat.urns slots +
+// The overview reads LIVE vault state via eth_call (Vat.urns slots +
 // Spotter/Jug ilk params) — the most literal chain read — and falls back to
 // the replay summary if the RPC read is unavailable; the risk surfaces then
 // decline rather than guess (the replay can't supply mat/duty/dust).
@@ -21,7 +19,6 @@ import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } fro
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { useParams } from "next/navigation";
-import { makerdaoExplorer } from "@/lib/makerdao/explorer";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMakerDAOEvent } from "@/lib/shared/types/event-shape";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
@@ -34,43 +31,35 @@ import {
 } from "@/lib/api/fetch-makerdao-timeline";
 import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
 import {
-  lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
   WHOLE_HISTORY,
   type TimelineOpeningBalance,
   type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { MAKERDAO_FOLDER_REGISTER, MAKERDAO_LIQUIDATION_RUNS } from "@/lib/makerdao/timeline-runs";
 import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
-import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { usdPrice } from "@/lib/makerdao/price-format";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { MakerDAOEventCard } from "@/components/protocol/makerdao/makerdao-event-card";
-import {
-  MakerVaultCard,
-  viewFromSummary,
-  type MakerVaultView,
-} from "@/components/protocol/makerdao/makerdao-vault-card";
+import { MakerdaoFirstView } from "@/components/protocol/makerdao/makerdao-first-view";
+import { makerVaultNotice } from "@/components/protocol/makerdao/makerdao-vault-lines";
+import { viewFromSummary, type MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
+import { MakerdaoPositionPage } from "@/components/protocol/makerdao/position-page";
+import { DetailMenu } from "@/components/shared/position-card";
+import { FirstViewMenuRows, type FirstViewMenuTone } from "@/components/shared/first-view/menu-rows";
+import { ToolsMenuItem } from "@/components/shared/tools-menu";
+import { Icon } from "@/components/icons/icon";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { positionName, positionTitle, shortPositionId } from "@/lib/shared/position-name";
+import { makerIlkHref } from "@/lib/makerdao/ilk-page";
+import { useMakerFixtureReads } from "@/lib/makerdao/fixture-reads";
 import { makerdaoExports } from "@/components/protocol/makerdao/makerdao-export-menu";
-import {
-  MakerdaoPositionExplanation,
-  MakerdaoClosedPositionExplanation,
-} from "@/components/protocol/makerdao/makerdao-position-explanation";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { MakerFlowPricesContext } from "@/lib/makerdao/flow-prices";
-import { MakerFlowsNote, makerdaoFlowsContent } from "@/components/protocol/makerdao/makerdao-flows-note";
 import { useMakerFlows, type MakerRisk } from "@/hooks/useMakerFlows";
 import type { MakerLive } from "@/lib/makerdao/flows";
-import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
-import { fetchMakerRateLog, type MakerRateLogResponse } from "@/lib/api/fetch-makerdao-rate-log";
+import { fetchMakerRateLog } from "@/lib/api/fetch-makerdao-rate-log";
+import { fetchMakerVaultState, makerLiveNotePending, type MakerRateLogRead } from "@/lib/makerdao/live-reads";
 import { liveMakerRateStepNote, makerRateStepNotesFor } from "@/lib/makerdao/market-notes";
 import type { MarketNote } from "@/lib/shared/market-note";
 import { makerTxHashOf } from "@/lib/makerdao/market-notes";
@@ -82,14 +71,12 @@ import {
   useMakerTxContexts,
 } from "@/lib/makerdao/use-chain-history";
 import {
-  MakerVaultHistoryProvider,
   makerDebtSplits,
   makerLeftoverLinks,
   makerMatSteps,
   makerOwnership,
   makerPreviousAt,
   makerTxRows,
-  openedForSigner,
   sortedMakerEvents,
   type MakerMatStep,
   type MakerVaultHistory,
@@ -98,12 +85,18 @@ import { searchedNameFor, type SearchedName } from "@/lib/wallet/searched-name";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MakerVaultCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes through MakerdaoPositionPage and MakerdaoFirstView, which hold the receipts scopes";
 
 /** How many of a vault's blocks the page reads the ilk at: the rows' price,
  *  minimum ratio and minimum debt, for the cards. Past it a row reads its own
  *  block when opened. */
 const ILK_AT_PAGE_LIMIT = 60;
+
+const STATUS: Record<MakerVaultView["status"], { key: string; word: string; tone: FirstViewMenuTone }> = {
+  open: { key: "open", word: "Open", tone: "live" },
+  closed: { key: "closed", word: "Closed", tone: "muted" },
+  liquidated: { key: "liquidated", word: "Liquidated", tone: "danger" },
+};
 
 /** Merge the live chain state (authoritative ink/art/debt) with the replay
  *  summary (status / liquidated flag, which the slot read can't infer). */
@@ -231,7 +224,10 @@ export default function MakerVaultDetailView({
   // the ilk. Nothing on this page depends on it: a null rate log simply means
   // no rate-step notes (fetchMakerRateLog fails open), never a page that
   // states a fee it could not confirm.
-  const [rateLog, setRateLog] = useState<MakerRateLogResponse | null>(null);
+  const [rateLogRead, setRateLog] = useState<MakerRateLogRead | null>(null);
+  // A fixture page's is its file's.
+  const fixture = useMakerFixtureReads();
+  const rateLog = fixture ? (fixture.rateLog ?? null) : (rateLogRead?.log ?? null);
   // The live chain read, kept beside `view` because the merged view drops the
   // fields the live note's later end needs (the head block's own timestamp)
   // and because a vault the index has never seen still has one.
@@ -264,18 +260,15 @@ export default function MakerVaultDetailView({
         // The row and the Vat together, as the server's positions leg reads
         // them. The Vat read is additive: its failure leaves `chain` null.
         positions: async () => {
-          const [chainRes, vData] = await Promise.all([
-            fetch(`/api/chain/makerdao/vault/${encodeURIComponent(vault)}`).catch(() => null),
+          const [read, vData] = await Promise.all([
+            fetchMakerVaultState(vault),
             fetchMakerVaults(isUrnAddr ? { urn: vault, limit: 1 } : { cdpId: vault, limit: 1 }),
           ]);
-          let chain: MakerVaultState | null = chainRes && chainRes.ok ? (await chainRes.json()).state : null;
+          let chain = read;
           const summary: MakerVaultSummary | null = vData.data[0] ?? null;
           // A direct-Vat urn: the Vat read needs the ilk the index row names.
           if (isUrnAddr && !chain && summary && summary.cdpId == null && !summary.lse) {
-            const directRes = await fetch(
-              `/api/chain/makerdao/vault/${encodeURIComponent(vault)}?ilk=${encodeURIComponent(summary.ilk)}`,
-            ).catch(() => null);
-            chain = directRes && directRes.ok ? (await directRes.json()).state : null;
+            chain = await fetchMakerVaultState(vault, summary.ilk);
           }
           return { summary, chain };
         },
@@ -359,13 +352,13 @@ export default function MakerVaultDetailView({
   const ilk = view?.ilk ?? makerEvents[0]?.context.data.ilk ?? null;
   useEffect(() => {
     setRateLog(null);
-    if (!ilk) return;
+    if (!ilk || fixture) return;
     const ac = new AbortController();
     fetchMakerRateLog(ilk, ac.signal).then((log) => {
-      if (!ac.signal.aborted) setRateLog(log);
+      if (!ac.signal.aborted) setRateLog({ ilk, log });
     });
     return () => ac.abort();
-  }, [vault, ilk]);
+  }, [vault, ilk, fixture]);
 
   const market = useMemo(
     () => (ilk && rateLog ? { ilk, collateralSymbol: view?.collateralSymbol ?? ilk, jug: rateLog.jug } : null),
@@ -383,17 +376,6 @@ export default function MakerVaultDetailView({
     () => (servedRows ? servedRows.flatMap((row) => (row.kind === "folder" ? [row.folder] : [])) : null),
     [servedRows],
   );
-  /** The oldest member any folder stands for, so a page whose oldest row is a
-   *  folder still dates the vault from inside it. */
-  const oldestFolderAt = useMemo(
-    () =>
-      servedFolders?.reduce<number | undefined>(
-        (min, f) => (min == null || f.firstAt < min ? f.firstAt : min),
-        undefined,
-      ),
-    [servedFolders],
-  );
-
   // The rows hold the vault's whole history from its first event: no window
   // cut and no folder standing for members the page does not hold.
   const wholeRows = historyWindow.state === "whole" && !(servedFolders?.length ?? 0);
@@ -592,39 +574,6 @@ export default function MakerVaultDetailView({
     capped: (cardView ?? view)?.priceCap != null,
   });
 
-  // Who executed this vault's events — the SAME two-fact verdict each event
-  // card renders on its spine (txTo plays the party-param role), reduced over
-  // the whole history so the Explanation can state it once. Judged against the
-  // owner IN FORCE at each event's block, exactly as the cards do: the current
-  // owner may postdate a give.
-  const externalActivity = useMemo(
-    () =>
-      summariseExternalActors(
-        makerEvents
-          // A vault created by a contract and handed to the signer in the same
-          // transaction was opened by that signer.
-          .filter((e) => !(isMakerDAOEvent(e) && openedForSigner(e, txRows)))
-          .map((e) => ({
-            txFrom: e.context.data.txFrom,
-            poolCaller: e.context.data.txTo,
-            wallet: e.context.data.ownerAt ?? e.wallet,
-          })),
-      ),
-    [makerEvents, txRows],
-  );
-
-  // On a windowed page the opening balance's own split is added: rails-server
-  // restates the same era-aware two-fact verdict over the base tables — the
-  // owner in force at each event, gated on a resolved EOA — so both halves
-  // judge on the same fact and never count one event twice.
-  //
-  // The folders add theirs the same way: rails-server judges a member by the
-  // route's own era-aware verdict.
-  const externalActivityWithOpening = useMemo(() => {
-    const withOpening = withOpeningActors(externalActivity, opening?.actors, opening?.totalEvents ?? 0);
-    return servedFolders && servedFolders.length > 0 ? withFolderActors(withOpening, servedFolders) : withOpening;
-  }, [externalActivity, opening, servedFolders]);
-
   // Market notes: the stretches between two of this vault's own touches where
   // the ilk's stability fee moved at least a percentage point. Both ends are
   // this vault's own rows, but the fee is NOT on them — it is the ilk's last
@@ -682,7 +631,12 @@ export default function MakerVaultDetailView({
   // in flight, the timeline holds the live slot rather than settling without
   // one — a live note that appears a beat late reads as a page still loading,
   // not as a fee that has only just started existing.
-  const liveNotesPending = vaultOpen && (!chainSettled || (ilk != null && rateLog == null));
+  const liveNotesPending = makerLiveNotePending({
+    open: vaultOpen,
+    chainSettled,
+    ilk: fixture ? null : ilk,
+    rateLog: rateLogRead,
+  });
 
   // A closed vault's prices: the ilk's OSM price at the closing block, which
   // the index carries on grab rows only. A vault its owner closed has no read
@@ -712,157 +666,123 @@ export default function MakerVaultDetailView({
       })
     : null;
 
-  return (
-    <FlowFocusContext.Provider value={flows.focus}>
-      <MakerFlowPricesContext.Provider value={flows.prices}>
-        <div className="py-8 space-y-6">
-          <DetailTopRow
-            session="makerdao"
-            owner={{
-              wallet: cardView?.owner ?? view?.owner,
-              pending: loading || !chainSettled,
-              searchedName: searchedNameFor(searched, cardView?.owner ?? view?.owner),
-            }}
-            assets={
-              view && view.priceUsd != null && view.priceUsd > 0
-                ? [
-                    {
-                      symbol: view.collateralSymbol,
-                      price: view.priceUsd,
-                      // LockStake's feed is capped: the figure is the lower of
-                      // the cap and the oracle, so "oracle price" would misname it.
-                      ...(view.priceCap
-                        ? {
-                            tip: `Maker's price for ${view.collateralSymbol} at the latest block: the oracle's, capped by governance at ${usdPrice(view.priceCap.capUsd)}${view.priceCap.oracleUsd != null ? ` (the oracle reads ${usdPrice(view.priceCap.oracleUsd)})` : ""}.`,
-                          }
-                        : {}),
-                    },
-                  ]
-                : []
-            }
-            closed={view != null && view.status !== "open"}
-            closing={closing}
-            // The card's ⋮ carries the menu; an event page draws no Tools.
-            tools={false}
-          />
-
-          {loading ? (
-            <DetailBodySkeleton />
-          ) : (
-            <MakerVaultHistoryProvider value={vaultHistory}>
-              {!onEventPage && !cardView && (
-                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-              )}
-              {!onEventPage && cardView && (
-                <MakerVaultCard
-                  v={cardView}
-                  surface="detail"
-                  exports={exports ?? undefined}
-                  // A terminal vault narrates from the replay + the timeline
-                  // already on the page (no chain overlay needed); the open pane
-                  // still needs the live overlay for the ilk parameters and
-                  // declines without it.
-                  explanation={
-                    cardView.status !== "open" ? (
-                      <MakerdaoClosedPositionExplanation v={cardView} events={makerEvents} folders={servedFolders} />
-                    ) : cardView.source === "chain" ? (
-                      <MakerdaoPositionExplanation v={cardView} externalActivity={externalActivityWithOpening} />
-                    ) : undefined
-                  }
-                />
-              )}
-              {/* Lifetime flows: the bars and the line over the vault's replay
-            (lib/makerdao/flows.ts), in place of the tower (TO-DO-ui-jobs 206). */}
-              {!onEventPage && view && flowColl && flowDebt && (
-                <LifetimeFlowsPanel
-                  againstHolding={{
-                    off: "No against-holding line is stated for this position yet.",
-                    standard: "S86",
-                  }}
-                  scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                  read={flows.read}
-                  explanation={
-                    <div className="space-y-2 text-sm text-rb-500">
-                      <MakerFlowsNote
-                        facts={flows.facts}
-                        collSymbol={flowColl}
-                        debtSymbol={flowDebt}
-                        ilk={view.ilk}
-                        capped={(cardView ?? view).priceCap != null}
-                      />
-                    </div>
-                  }
-                  learnMore={makerdaoFlowsContent({ debtSym: flowDebt, ilk: view.ilk })}
-                />
-              )}
-              <ChainTruthTimeline
-                liveWindow={{
-                  off: "No live row is built for this family's head yet.",
-                  standard: "S106",
-                }}
-                loadOlder={{
-                  off: "No read of the events past the cut is offered here yet.",
-                  standard: "S109",
-                }}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
-                csvExportCeiling={null}
-                // Matches `MakerdaoEventCard`'s own `persistKey={`makerdao:${event.id}`}` —
-                // lets pinned mode (the per-event share route) force a landed
-                // card's detail panel open on its first mount.
-                persistKeyPrefix="makerdao"
-                eventPage={(slot) =>
-                  makerdaoExplorer.eventPage({
-                    ...slot,
-                    vault,
-                    ilk: ilk ?? "",
-                    owner: cardView?.owner ?? view?.owner ?? null,
-                  })
-                }
-                closed={view?.status !== "open"}
-                countDetail={countDetail}
-                tl={tl}
-                notes={notes}
-                liveNotes={liveNotes}
-                liveNotesPending={liveNotesPending}
-                runs={MAKERDAO_LIQUIDATION_RUNS}
-                folderRegister={MAKERDAO_FOLDER_REGISTER}
-                readFolderMembers={readFolderMembers}
-                segments={segments}
-                notice={<MakerMarksKey />}
-                toolbarLeading={
-                  <TimelineActivityHeader
-                    events={tl.sortedEvents}
-                    folders={servedFolders}
-                    closed={view?.status !== "open"}
-                    // When the vault actually opened, not when the window does.
-                    firstAt={opening?.firstTimestamp ?? oldestFolderAt}
-                    tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                  />
-                }
-                renderCard={(event, meta) =>
-                  isMakerDAOEvent(event) ? (
-                    <MakerDAOEventCard event={event} eventNumber={meta.eventNumber} isLast={meta.isLast} />
-                  ) : null
-                }
-              />
-              <ProvInspectorLayer />
-            </MakerVaultHistoryProvider>
-          )}
-        </div>
-      </MakerFlowPricesContext.Provider>
-    </FlowFocusContext.Provider>
+  // The minimum ratio at the vault's newest event read; null where none was.
+  const matThen = useMemo(
+    () =>
+      [...vaultHistory.ilkAt.values()].reduce<{ block: number; mat: number | null } | null>(
+        (m, r) => (m == null || r.block > m.block ? { block: r.block, mat: r.mat } : m),
+        null,
+      )?.mat ?? null,
+    [vaultHistory.ilkAt],
   );
-}
 
-/** What the desktop timeline's governance and "now" marks mean, once, above
- *  the first row. The spine draws no direction key (rails-ops decision 0077). */
-function MakerMarksKey() {
+  const priceAssets: LatestPriceAsset[] =
+    view && view.priceUsd != null && view.priceUsd > 0
+      ? [
+          {
+            symbol: view.collateralSymbol,
+            price: view.priceUsd,
+            // LockStake's feed is capped: the figure is the lower of the cap
+            // and the oracle, so "oracle price" would misname it.
+            ...(view.priceCap
+              ? {
+                  tip: `Maker's price for ${view.collateralSymbol} at the latest block: the oracle's, capped by governance at ${usdPrice(view.priceCap.capUsd)}${view.priceCap.oracleUsd != null ? ` (the oracle reads ${usdPrice(view.priceCap.oracleUsd)})` : ""}.`,
+                }
+              : {}),
+          },
+        ]
+      : [];
+  const closed = view != null && view.status !== "open";
+  const owner = cardView?.owner ?? null;
+  const topRow = (
+    <DetailTopRow
+      session="makerdao"
+      owner={{ wallet: owner, pending: loading || !chainSettled, searchedName: searchedNameFor(searched, owner) }}
+      assets={priceAssets}
+      closed={closed}
+      closing={closing}
+      // The overview's menu holds the exports; an event page draws no Tools.
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  if (loading)
+    return (
+      <div className="py-8 space-y-6">
+        {topRow}
+        <DetailBodySkeleton />
+      </div>
+    );
+
+  const noun = POSITION_NOUN.makerdao;
+  const id = cardView ? (cardView.cdpId ?? cardView.urn) : vault;
+  const named = { market: cardView?.ilk, noun, id };
+  const identityText = () => positionTitle("MakerDAO", named);
+  const name = positionName(named).text;
+  const overview = cardView ? (
+    <MakerdaoFirstView
+      v={cardView}
+      lifeRows={flows.lifeRows}
+      auctions={vaultHistory.auctions}
+      priceAssets={closed ? (closing?.assets ?? []) : priceAssets}
+      pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
+      menu={
+        <DetailMenu
+          pill={{ noun }}
+          menu={{
+            leading: () => (
+              <FirstViewMenuRows
+                noun={noun}
+                status={STATUS[cardView.status]}
+                wallet={cardView.owner}
+                id={{ full: id, short: shortPositionId(id) }}
+                pagePath={`/ethereum/makerdao/${id}`}
+                identityText={identityText}
+                name={name}
+              >
+                <ToolsMenuItem
+                  icon={<Icon name="arrow-right" size={16} />}
+                  title={cardView.ilk}
+                  subtitle="The collateral type's page"
+                  href={makerIlkHref(cardView.ilk)}
+                  internal
+                  item="ilk"
+                />
+              </FirstViewMenuRows>
+            ),
+            exports: exports ?? undefined,
+          }}
+          identityText={identityText}
+          name={name}
+        />
+      }
+    />
+  ) : (
+    <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+  );
   return (
-    <p className="hidden px-1 text-xs text-rb-500 sm:block">
-      Key: <span aria-hidden>&#9671;</span> governance changed the stability fee (click for the note) ·{" "}
-      <span className="inline-block size-2 rounded-full bg-green-500 align-middle" aria-hidden /> now
-    </p>
+    <MakerdaoPositionPage
+      vault={vault}
+      ilk={ilk}
+      view={cardView}
+      heading={topRow}
+      overview={overview}
+      notice={cardView ? makerVaultNotice(cardView, matThen) : null}
+      onEventPage={onEventPage}
+      history={vaultHistory}
+      prices={flows.prices}
+      facts={flows.facts}
+      flows={{ read: flows.read, timeline: flows.timeline, over: flows.over }}
+      focus={flows.focus}
+      tl={tl}
+      closed={view?.status !== "open"}
+      countDetail={countDetail}
+      notes={notes}
+      liveNotes={liveNotes}
+      liveNotesPending={liveNotesPending}
+      segments={segments}
+      readFolderMembers={readFolderMembers}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+    />
   );
 }

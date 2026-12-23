@@ -24,7 +24,7 @@ import { makerIlkHref } from "@/lib/makerdao/ilk-page";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { listingTagId, positionName, type PositionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { type ReactNode, useContext, useState } from "react";
+import { useContext, useState } from "react";
 import { PositionCardEdgeContext } from "@/components/shared/position-card-edge";
 import { auctionsOffNext } from "@/lib/makerdao/auctions-off";
 import { Check, Copy, Link2 } from "lucide-react";
@@ -128,16 +128,16 @@ export interface MakerVaultView {
   lse?: boolean;
   /** DAI drawn, net of repayments, since the vault last owed nothing
    *  (lib/makerdao/vault-history.tsx); the debt less this is the stability fee
-   *  in it, which the Explanation states. Null where that start is not loaded.
+   *  in it, which the overview's note states. Null where that start is not loaded.
    *  Set by the detail page. */
   drawnDai?: number | null;
 }
 
-const URN_TIP =
+export const URN_TIP =
   "The vault's address in the Vat, Maker's core accounting contract. This vault has no vault number, so it is named by that address.";
-const LOCKSTAKE_TIP =
+export const LOCKSTAKE_TIP =
   "A vault in Sky's LockStake Engine: SKY locked as collateral against USDS. The engine opens it without the CDP manager, so it has no vault number.";
-const DIRECT_TIP =
+export const DIRECT_TIP =
   "Opened on the Vat, Maker's core accounting contract, without the CDP manager, so it has no vault number; its address is its owner.";
 
 /** The capped feed in one sentence (lib/sources/chain/makerdao-lse-oracle.ts). */
@@ -220,9 +220,6 @@ function MakerMenuRows({ v }: { v: MakerVaultView }) {
 /** What a Maker vault page or listing hands the card. */
 interface MakerVaultCardBase {
   v: MakerVaultView;
-  /** The card's Explanation section (the V4/trove "About this position" home):
-   *  narration bullets describing the vault NOW. */
-  explanation?: ReactNode;
   /** On the wallet: the head read found the ilk's auctions switched off. An
    *  at-risk vault's status then says what a sale would need (ui-jobs 894). */
   auctionsOff?: { capped: boolean };
@@ -238,12 +235,7 @@ export type MakerVaultCardProps = MakerVaultCardBase &
   );
 
 /** The Maker vault's slots for the shared position card. */
-export function makerVaultCardSlots({
-  v,
-  surface = "listing",
-  explanation,
-  exports,
-}: MakerVaultCardProps): PositionCardSlots {
+export function makerVaultCardSlots({ v, surface = "listing", exports }: MakerVaultCardProps): PositionCardSlots {
   const detail = surface === "detail";
   const artHuman = formatNumber(v.art);
   // DAI for CdpManager vaults, USDS for LockStake urns — same Vat accounting,
@@ -324,7 +316,7 @@ export function makerVaultCardSlots({
   };
   const detailCommon = {
     surface: "detail" as const,
-    explainer: { body: explanation ?? null },
+    explainer: { body: null },
     learnMore: makerPositionModal(v.status, !!v.lse),
     menu,
   };

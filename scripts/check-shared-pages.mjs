@@ -67,6 +67,11 @@ const MOVED = {
     fixture:
       "/ethereum/morpho/f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7f1c7-0x2222222222222222222222222222222222222222?fixture=sample",
   },
+  "ethereum/makerdao/[vault]": {
+    file: "components/protocol/makerdao/position-page.tsx",
+    component: "MakerdaoPositionPage",
+    fixture: "/ethereum/makerdao/99999999?fixture=sample",
+  },
   "ethereum/spark/[wallet]": {
     file: "components/protocol/spark/position-page.tsx",
     component: "SparkPositionPage",
@@ -101,7 +106,6 @@ const NOT_YET = [
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
   "ethereum/llamalend/[controller]/[user]",
-  "ethereum/makerdao/[vault]",
   "ethereum/maple/[wallet]",
   "ethereum/moonwell/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",

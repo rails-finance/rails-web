@@ -551,17 +551,11 @@ export function makerFeeRateFrom(replayed: MakerReplayed[], o: MakerFlowOptions)
   return out;
 }
 
-/** The vault's rows as the Lifetime flows panel's timeline, in USD. Null with
- *  no rows, or where no row has a collateral price at all. */
-export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions): FlowTimeline | null {
-  if (events.length === 0) return null;
-  const replayed = replayMaker(events, o);
-  if (!replayed.some((r) => r.price > 0)) return null;
-  const rates = makerFeeRates(replayed, o);
-  const coll = `coll:${o.collSymbol}`;
-  const debt = `debt:${o.debtSymbol}`;
-  const buckets = makerFlowBuckets(o.debtSymbol);
-  const flowEvents: FlowEvent[] = replayed.map((r) => {
+/** The replayed rows as the flow events their days are built from. */
+function makerDayEvents(replayed: MakerReplayed[], collSymbol: string, debtSymbol: string): FlowEvent[] {
+  const coll = `coll:${collSymbol}`;
+  const debt = `debt:${debtSymbol}`;
+  return replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (l.bucket === MK.fee) continue;
@@ -577,9 +571,9 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
     // stays incomplete and says which price it took (ui-jobs 743).
     const why =
       r.priceFrom === "store-near"
-        ? `${o.collSymbol} at ${at}: no price is stored for its day.`
+        ? `${collSymbol} at ${at}: no price is stored for its day.`
         : r.priceFrom === "nearest" || atLatestRead(r)
-          ? `${o.collSymbol} at ${at}: no daily price is stored for this ilk.`
+          ? `${collSymbol} at ${at}: no daily price is stored for this ilk.`
           : null;
     const unsure =
       why && (r.ev.inkAfter > DUST || r.legs.some((l) => COLL_KEYS.has(l.bucket)))
@@ -594,18 +588,58 @@ export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions)
         r.ev.kind === "grab" ? "liquidation" : moved.coll && moved.debt ? "both" : moved.debt ? "debt" : "collateral",
       // Each leg the shown product: the amount at six decimals × the price
       // as shown, to the cent; the debt at its $1 par (ui-jobs 743).
-      legs: r.legs.map((l) => makerLeg(r, l, o.collSymbol, o.debtSymbol)),
+      legs: r.legs.map((l) => makerLeg(r, l, collSymbol, debtSymbol)),
       tx: r.ev.tx,
       // The card counts the owner's transactions; a liquidation is a keeper's.
       countsTx: r.ev.kind !== "grab",
       ...(r.ev.byOther ? { byOther: true } : {}),
       balances: [
-        { asset: coll, symbol: o.collSymbol, side: "collateral", amount: Math.max(0, r.ev.inkAfter) },
-        { asset: debt, symbol: o.debtSymbol, side: "debt", amount: Math.max(0, r.ev.debtAfter) },
+        { asset: coll, symbol: collSymbol, side: "collateral", amount: Math.max(0, r.ev.inkAfter) },
+        { asset: debt, symbol: debtSymbol, side: "debt", amount: Math.max(0, r.ev.debtAfter) },
       ],
       prices: [...(r.price > 0 ? [{ asset: coll, usd: r.price }] : []), { asset: debt, usd: 1 }],
     };
   });
+}
+
+/** The day rows of the events in `only`: the chart's events strip over a
+ *  filtered timeline. The rows are `replayMaker`'s of the whole history, so a
+ *  subset never moves a balance or a fee. Null where none is in it. */
+export function makerFlowMarks(
+  replayed: MakerReplayed[],
+  only: ReadonlySet<string>,
+  collSymbol: string,
+  debtSymbol: string,
+): FlowTimeline | null {
+  const kept = makerDayEvents(
+    replayed.filter((r) => only.has(r.ev.id)),
+    collSymbol,
+    debtSymbol,
+  );
+  if (kept.length === 0) return null;
+  const buckets = makerFlowBuckets(debtSymbol);
+  return {
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      kept,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: kept.length,
+  };
+}
+
+/** The vault's rows as the Lifetime flows panel's timeline, in USD. Null with
+ *  no rows, or where no row has a collateral price at all. */
+export function makerFlowTimeline(events: MakerFlowEvent[], o: MakerFlowOptions): FlowTimeline | null {
+  if (events.length === 0) return null;
+  const replayed = replayMaker(events, o);
+  if (!replayed.some((r) => r.price > 0)) return null;
+  const rates = makerFeeRates(replayed, o);
+  const coll = `coll:${o.collSymbol}`;
+  const debt = `debt:${o.debtSymbol}`;
+  const buckets = makerFlowBuckets(o.debtSymbol);
+  const flowEvents = makerDayEvents(replayed, o.collSymbol, o.debtSymbol);
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,
