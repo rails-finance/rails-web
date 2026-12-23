@@ -46,6 +46,7 @@ import { chromium } from "playwright";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
+import { drawsPane, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 
 const EXPLORERS = {
@@ -202,6 +203,20 @@ async function openAllGroups(page, max = 60) {
   return max;
 }
 
+/** The event's figures, open: the pane's Figures tab where the page stands a
+ *  pane (Ethereum), else the row's opened card. */
+async function openFigures(page, n, id) {
+  if (drawsPane(page.url())) {
+    check(
+      `#${n}: the row's figures open in the pane`,
+      (await selectRow(page, id)) && (await openPaneTab(page, "figures")),
+    );
+    return paneBody(page, "figures", id);
+  }
+  await expandCard(page, n);
+  return cardFor(page, n);
+}
+
 async function expandCard(page, n) {
   const badge = page.locator(`[data-event-number="${n}"]`);
   await badge.waitFor({ state: "visible", timeout: 20000 });
@@ -288,6 +303,7 @@ const pageErrors = [];
 async function openWalletPage(w, evts) {
   const p = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
   p.on("pageerror", (e) => pageErrors.push(String(e)));
+  await ungroupBesidePane(p);
   // `?folders=0` PINNED. The badges below are read card by card, so the page must
   // be flat. The default page is answered in folders (leg C of 0019); the flat
   // answer groups in the browser, and its groups open from their ⋮ below.
@@ -313,9 +329,8 @@ async function openWalletPage(w, evts) {
 const { page, domN } = await openWalletPage(WALLET, events);
 
 if (pricedOrdinary) {
-  const { n, d } = pricedOrdinary;
-  await expandCard(page, domN(n));
-  const card = cardFor(page, domN(n));
+  const { n, e, d } = pricedOrdinary;
+  const card = await openFigures(page, domN(n), e.id);
   // Since ui-jobs 309 step 6 the price at the block is a then/today chip in
   // the card's price row, "<symbol> price at this event: Moonwell's oracle at
   // block N" its tip.
@@ -349,9 +364,8 @@ if (pricedOrdinary) {
 }
 
 if (pricedLiq) {
-  const { n, d } = pricedLiq;
-  await expandCard(page, domN(n));
-  const card = cardFor(page, domN(n));
+  const { n, e, d } = pricedLiq;
+  const card = await openFigures(page, domN(n), e.id);
   const seized = Number(d.seizedUnderlyingAtBlock) * d.collateralPriceAtBlock.usd;
   const cleared = Math.abs(Number(d.assetsDelta)) * d.priceAtBlock.usd;
   const premium = seized / cleared - 1;
@@ -412,10 +426,9 @@ if (X.complete) {
   );
 }
 if (unpriced) {
-  const { n } = unpriced;
+  const { n, e } = unpriced;
   const own = unpricedWallet === WALLET ? { page, domN } : await openWalletPage(unpricedWallet, unpricedEvents);
-  await expandCard(own.page, own.domN(n));
-  const card = cardFor(own.page, own.domN(n));
+  const card = await openFigures(own.page, own.domN(n), e.id);
   check(
     `unpriced #${n}: renders token-only (no "oracle at block" chip)`,
     (await card.locator('[data-price-row] [title*="oracle at block"]').count()) === 0,
