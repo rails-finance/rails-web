@@ -175,6 +175,10 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   const buf = liquidationBuffer(card);
   if (buf.liquidatable) {
     out.push(`- **Liquidation:** position is below a 1.0 health factor — liquidatable now.`);
+  } else if (buf.sameAsset) {
+    out.push(
+      `- **Liquidation price:** none — collateral and debt are both ${buf.sameAsset.symbol}, so its price moves both sides alike; only interest moves the health factor`,
+    );
   } else if (buf.single) {
     let line = `- **Liquidation price:** ${usd(buf.single.liqPrice)} / ${buf.single.symbol} (current ${usd(buf.single.currentPrice)}`;
     if (buf.dropPct != null) line += ` — a ${num(buf.dropPct, 1)}% drop reaches liquidation`;
