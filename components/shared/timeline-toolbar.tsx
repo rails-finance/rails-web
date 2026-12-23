@@ -41,6 +41,7 @@ import {
   FilterPillReserve,
   PANEL_OPEN_DIM,
   PILL_ICON_BUTTON,
+  STRIP_BUTTON,
   PILL_MUTED,
 } from "@/components/shared/filter-bar/filter-pill";
 import {
@@ -756,8 +757,12 @@ export function TimelineToolbar({
     // the effect honest without re-arming on every render.
   }, [dropdownOpen, tl.toggleHeatmap]);
 
+  // In the docked bar the pane counts the events; the bar does where a filter
+  // narrows them or the count needs a word.
+  const countHidden =
+    oneRow && !tl.isFiltered && !countTooltip && countLine === baseCountLine && tl.historyWindow.state === "whole";
   const displayControls = !still && (beforeDisplay != null || projection != null || displayItems.length > 0) && (
-    <div className="ml-auto flex shrink-0 items-center gap-2">
+    <div className={`flex shrink-0 items-center gap-2 ${oneRow ? "" : "ml-auto"}`}>
       {beforeDisplay}
       {/* The 30-day projection's switch (ui-jobs 733): outside Clear all and
           the URL, so it sits with the display controls. */}
@@ -783,7 +788,12 @@ export function TimelineToolbar({
   );
 
   return (
-    <div ref={stripRef} className="relative space-y-3" data-anatomy="L1" {...ctrlWaking(hydrated)}>
+    <div
+      ref={stripRef}
+      className={`relative ${oneRow ? "sm:-ml-3.5" : "space-y-3"}`}
+      data-anatomy="L1"
+      {...ctrlWaking(hydrated)}
+    >
       {/* The heading line (Miles, 18 Nov 2026): the leading words inset
           CARD_INSET_START at the left, the display controls at the right. */}
       {!oneRow && (leading != null || displayControls) && (
@@ -805,14 +815,15 @@ export function TimelineToolbar({
           className="group/toolbar flex flex-wrap items-center gap-x-2 gap-y-1"
           data-filters-open={panelOpen ? "" : undefined}
         >
+          {oneRow && displayControls}
           <div
             className={`relative max-sm:min-w-0 sm:contents ${
               // Docked, the row keeps to one line on a phone too.
-              oneRow ? "max-sm:-ml-4 max-sm:flex-1" : "max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)]"
+              oneRow ? "max-sm:-ml-3 max-sm:flex-1" : "max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)]"
             }`}
           >
             <div
-              className="flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
+              className={`flex items-center gap-2 overflow-x-auto ${oneRow ? "px-3" : "px-4"} [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden`}
               data-pill-row=""
               data-anatomy="N1.2"
             >
@@ -844,7 +855,7 @@ export function TimelineToolbar({
                   <button
                     type="button"
                     onClick={tl.toggleHeatmap}
-                    className={PILL_ICON_BUTTON}
+                    className={`${PILL_ICON_BUTTON} ${oneRow ? STRIP_BUTTON : ""}`}
                     aria-haspopup="dialog"
                     aria-expanded={datePanelOpen}
                     aria-label="Add Date filter"
@@ -880,10 +891,12 @@ export function TimelineToolbar({
               )}
               <span className="w-6 shrink-0 sm:hidden" aria-hidden="true" />
             </div>
-            <div
-              className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--pill-fade,var(--background))] to-transparent sm:hidden"
-              aria-hidden="true"
-            />
+            {(!oneRow || setCount > 0) && (
+              <div
+                className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-[var(--pill-fade,var(--background))] to-transparent sm:hidden"
+                aria-hidden="true"
+              />
+            )}
           </div>
           <div
             className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "shrink-0 sm:flex-1" : "flex-1"} ${PANEL_OPEN_DIM}`}
@@ -903,9 +916,8 @@ export function TimelineToolbar({
                 <span className="max-sm:hidden">Clear all</span>
               </button>
             )}
-            <span className="min-w-0 sm:ml-auto">{countNode}</span>
+            <span className={countHidden ? "sr-only" : "min-w-0 sm:ml-auto"}>{countNode}</span>
           </div>
-          {oneRow && displayControls}
           {!oneRow && <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />}
         </div>
       )}

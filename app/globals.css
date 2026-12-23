@@ -164,8 +164,8 @@
   /* The ground of the header and the docked strip while the page passes under
      them (`.header-glass`, `[data-pane-strip]`): its colour, how much of it
      covers what is behind, and the blur and saturation of what shows. */
-  --glass-color: rgb(245 246 248);
-  --glass-opacity: 70%;
+  --glass-color: rgb(233 235 239);
+  --glass-opacity: 72%;
   --glass-blur: 20px;
   --glass-saturate: 180%;
   --glass-edge: rgb(0 0 0 / 0.09);
@@ -427,8 +427,8 @@
 
   /* ── rails-explorer brand: dark mode ───────────────────────────────────── */
   --background: rgb(20 22 30); /* rb-800 */
-  --glass-color: rgb(28 33 44);
-  --glass-opacity: 66%;
+  --glass-color: rgb(11 13 19);
+  --glass-opacity: 72%;
   --glass-edge: rgb(255 255 255 / 0.09);
   /* rb-500 at low alpha: a lift in the palette's blue-grey that shows on any
      dark ground, the near-black menus included. */
@@ -3395,11 +3395,6 @@ html[data-header-fixed]:has([data-profile-menu], [data-profile-frame] :focus) {
 }
 :is([data-pane-docked] [data-pane-strip], [data-strip-open]) {
   --pill-fade: var(--glass-color);
-}
-@media (min-width: 768px) {
-  [data-strip-ground] {
-    padding-bottom: 0.5rem;
-  }
 }
 @media (prefers-reduced-transparency: reduce) {
   :root {

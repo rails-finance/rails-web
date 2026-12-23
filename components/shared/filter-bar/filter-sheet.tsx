@@ -62,7 +62,7 @@ import {
 import { createPortal } from "react-dom";
 import { Check, ChevronLeft, ChevronRight, ListFilter, Minus } from "lucide-react";
 import { CTRL_GHOST, CTRL_OFF, RESET_LINK } from "@/lib/shared/ui-grammar";
-import { PILL_ICON_BUTTON } from "@/components/shared/filter-bar/filter-pill";
+import { PILL_ICON_BUTTON, STRIP_BUTTON } from "@/components/shared/filter-bar/filter-pill";
 import { COUNT_DELAY_MS, PRIMARY_BUTTON, usePhone } from "@/components/shared/filter-bar/pill-editor";
 import { activeGroupCount, groupDimensions } from "@/components/shared/filter-bar/pill-model";
 import {
@@ -264,7 +264,7 @@ export function FilterSheet<F>({
           if (!inline) window.history.pushState({ [SHEET_STATE]: "list" }, "");
           setOpen(true);
         }}
-        className={`${PILL_ICON_BUTTON} relative ${open && inline ? "border-teal-600! dark:border-teal-400!" : ""}`}
+        className={`${PILL_ICON_BUTTON} relative ${inStrip ? STRIP_BUTTON : ""} ${open && inline ? "border-teal-600! dark:border-teal-400!" : ""}`}
         aria-haspopup={inline ? undefined : "dialog"}
         aria-controls={open && inline ? regionId : undefined}
         aria-expanded={open}
