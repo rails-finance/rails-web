@@ -3,9 +3,10 @@
 // `from`/`to`; see the file header of hooks/useTimelineEvents.ts).
 //
 // THE COPY-LINK CONTROL LEFT the position card's Explanation pane (ui-jobs
-// 807). The card's ⋮ "Link to this …" row copies the view on the position's
-// page (lib/shared/position-link.ts), so `copyLink` presses that row and reads
-// the clipboard; the phone check states that the pane draws no control.
+// 807). The "Link to this …" row of the menu beside the position's name copies
+// the view on the position's page (lib/shared/position-link.ts), so `copyLink`
+// presses that row and reads the clipboard; the phone check states that the
+// Explanation tab of the page's pane draws no control.
 //
 // What it holds:
 //   1. A clean load stays clean: no param is written before a toggle, and the
@@ -24,10 +25,13 @@
 //      era still opens the page, no param is written for the axis, and the
 //      dead one is swept out of the address bar on the first toggle rather
 //      than riding along claiming a view the page cannot be in.
+//   7. The menu's row takes a press wherever the page is scrolled: nothing
+//      stands over it.
 //
-// Subject: a Sky Savings holder. The Dates control is gone from every page tied
-// to its Lifetime flows chart (Moonwell Base among them; a `?to=` cut replaces
-// it), and Sky Savings is one that still draws it. It has no Assets or
+// Subject: a Sky Savings holder, whose page stands a pane beside its timeline.
+// The Dates control is gone from every page tied to its Lifetime flows chart
+// (Moonwell Base among them; a `?to=` cut replaces it), and Sky Savings is one
+// that still draws it. It has no Assets or
 // Addresses control, so those steps report SKIP. Nothing here pins a count —
 // the holder is live — only that the same view yields the same line on both
 // sides of the link.
@@ -37,6 +41,7 @@
 
 import { axisOptions, closeAxis, hideOption, openAxis } from "./lib/timeline-pills.mjs";
 import { chromium } from "playwright";
+import { drawsPane, openPaneTab, PANE } from "./lib/event-pane.mjs";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 
 const PAGE = process.env.PAGE ?? "/ethereum/sky-savings/0xef42cf85be6adf3081ada73af87e27996046fe63";
@@ -95,15 +100,17 @@ async function open(width, url) {
   return { ctx, page };
 }
 
-/** Open the Explanation pane. The position card's pane carries no copy-link
- *  control since ui-jobs 807 (the ⋮ carries Copy position); a surface with no
- *  explanation has no trigger. */
+/** Open the Explanation: the pane's tab where the page stands a pane, else the
+ *  card's own. The card's carries no copy-link control since ui-jobs 807 (the
+ *  ⋮ carries Copy position); a surface with no explanation has no trigger. */
 async function openExplanation(page) {
+  if (drawsPane(PAGE)) return openPaneTab(page, "explanation");
   const trigger = page.locator('button[aria-label^="Show"][aria-label$="explanation"]').first();
-  if ((await trigger.count()) === 0) return;
+  if ((await trigger.count()) === 0) return false;
   await trigger.scrollIntoViewIfNeeded();
   await trigger.click();
   await page.locator('button[aria-label^="Hide"][aria-label$="explanation"]').first().waitFor({ timeout: 30000 });
+  return true;
 }
 
 const search = (page) => page.evaluate(() => window.location.search);
@@ -136,10 +143,20 @@ async function copyLink(page) {
       .catch(() => {});
     await menu.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
   }
-  await menu
-    .locator('[role="menuitem"]', { hasText: /^Link to this/ })
-    .first()
-    .click();
+  const row = menu.locator('[role="menuitem"]', { hasText: /^Link to this/ }).first();
+  await row.waitFor({ timeout: 10000 });
+  const over = await row.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return top == null || el.contains(top) ? null : top.outerHTML.slice(0, 80);
+  });
+  check("the menu's link row takes a press: nothing stands over it", over === null, over ?? "");
+  // A covered row is pressed by the keyboard, so the checks after it still run.
+  if (over === null) await row.click();
+  else {
+    await row.focus();
+    await page.keyboard.press("Enter");
+  }
   await page.waitForTimeout(300);
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   await page.keyboard.press("Escape");
@@ -155,6 +172,7 @@ const hideFirstOption = (page, label) => hideOption(page, label, 0);
 // ── 1. Clean load, clean link ────────────────────────────────────────────
 {
   const { ctx, page } = await open(1280, `${BASE}${PAGE}`);
+  if (drawsPane(PAGE)) check("the page stands a pane beside its timeline", (await page.locator(PANE).count()) === 1);
   check("clean load writes nothing", (await search(page)) === "", await search(page));
   const link = await copyLink(page);
   check("untouched view copies the bare URL", link === `${BASE}${PAGE}`, link);
@@ -263,7 +281,8 @@ const hideFirstOption = (page, label) => hideOption(page, label, 0);
 // ── 5. Phone width ──────────────────────────────────────────────────────
 {
   const { ctx, page } = await open(390, `${BASE}${PAGE}?from=2025-01-01&to=2025-01-31`);
-  await openExplanation(page);
+  const shown = await openExplanation(page);
+  if (drawsPane(PAGE)) check("phone: the pane's Explanation tab opens", shown);
   const btn = page.locator('button[aria-label="Copy a link to this view"]');
   check("phone: the card's pane draws no copy-link control (ui-jobs 807)", (await btn.count()) === 0);
   const link = await copyLink(page);

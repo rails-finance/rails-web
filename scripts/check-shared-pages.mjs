@@ -39,6 +39,11 @@ const BY_THE_PAGE = [
 
 /** route → the family's page file, its component and its fixture address. */
 const MOVED = {
+  "ethereum/sky-savings/[holder]": {
+    file: "components/protocol/sky-savings/position-page.tsx",
+    component: "SkySavingsPositionPage",
+    fixture: "/ethereum/sky-savings/0x5a7e00000000000000000000000000000000c0de?fixture=sample",
+  },
   "ethereum/aave-v3/[wallet]": {
     file: "components/protocol/aave-v3/position-page.tsx",
     component: "AaveV3PositionPage",
@@ -81,7 +86,6 @@ const NOT_YET = [
   "ethereum/morpho/[positionId]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
-  "ethereum/sky-savings/[holder]",
   "ethereum/spark/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/[market]/[id]",

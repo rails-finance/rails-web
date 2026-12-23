@@ -15,12 +15,35 @@
 
 export const PANE = "[data-event-pane]";
 /** Whether an address opens on the shared page with a pane: a Liquity V2
- *  Trove or an Aave V3 account on Ethereum. An event's address (one card, no
- *  pane) and Aave's vaults do not. */
+ *  Trove, an Aave V3 account on Ethereum, a Sky Savings holder. An event's
+ *  address (one card, no pane) and Aave's vaults do not. */
 export const drawsPane = (path) => {
   const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
-  return /^\/ethereum\/(liquity-v2\/trove\/[^/]+\/\d+|aave-v3\/0x[0-9a-f]{40})$/i.test(at);
+  return /^\/ethereum\/(liquity-v2\/trove\/[^/]+\/\d+|(aave-v3|sky-savings)\/0x[0-9a-f]{40})$/i.test(at);
 };
+/** Beside a pane, draw each event as its own row: "Group like events" makes a
+ *  run one row there, which nothing opens and which holds no event's id. Any
+ *  other page keeps its own groups. A served folder is a row either way.
+ *  `target` is a context or a page, before it opens anything. */
+export const ungroupBesidePane = (target) =>
+  target.addInitScript(`try {
+    const drawsPane = ${drawsPane};
+    const key = "timeline-display-v3";
+    const kept = JSON.parse(localStorage.getItem(key) || "{}");
+    if (drawsPane(location.pathname)) kept.groupEvents = false;
+    else delete kept.groupEvents;
+    localStorage.setItem(key, JSON.stringify(kept));
+  } catch {}`);
+/** Whether the page stands one pane beside its timeline. The pane draws after
+ *  hydration, so its first draw is waited for. */
+export async function standsPane(page, timeout = 60_000) {
+  await page
+    .locator(PANE)
+    .first()
+    .waitFor({ state: "attached", timeout })
+    .catch(() => {});
+  return (await page.locator(PANE).count()) === 1;
+}
 /** The parts of Lifetime flows, wherever the page stands them: the panel
  *  holds them all on a page with no pane, the pane its charts and bars. */
 export const FLOWS = ":is([data-flows-combined], [data-event-pane])";

@@ -303,7 +303,8 @@ async function main() {
       // appears in a dozen places on a three-year position, and a body-wide
       // `includes` would pass on any of them while the tenure said 2026.
       // Beside a pane no eyebrow is drawn: the strip's first button names the
-      // opening's day ("Jump to opening, 4 Aug '26").
+      // day the life starts ("Jump to opening, 4 Aug '26"), the day of the
+      // position's first event.
       const eyebrow = pane
         ? ((await page
             .locator('[data-flow-jump="start"]')
@@ -317,6 +318,15 @@ async function main() {
         "the tenure names the year the position OPENED, not the year its window does",
         `eyebrow reads ${JSON.stringify(eyebrow)}, opening balance starts ${year}`,
       );
+      if (pane) {
+        const first = new Date(opening.firstTimestamp * 1000);
+        const day = `${first.getUTCDate()} ${first.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" })} ${year}`;
+        assert(
+          eyebrow.endsWith(`, ${day}`),
+          "the strip's first button names the day of the position's first event",
+          `${JSON.stringify(eyebrow)}, the first event is on ${day}`,
+        );
+      }
     }
 
     // The type-filter menu counts the POSITION, not the page. Two assertions

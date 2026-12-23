@@ -241,7 +241,7 @@ import { chromium } from "playwright";
 import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
-import { drawsPane, paneEndNumbers } from "./lib/event-pane.mjs";
+import { drawsPane, paneEndNumbers, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
 import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
@@ -574,19 +574,12 @@ const RETIRED = [
   "This list is capped",
 ];
 
-/** Light theme, and every event its own row beside a pane — set before any
- *  script of the page runs. */
+/** Light theme, set before any script of the page runs. Beside a pane each
+ *  event is its own row (`ungroupBesidePane`), so the rows can be counted;
+ *  every other page keeps its groups, whose numbers the reads below take off
+ *  their bracket ends. */
 const INIT = `
   try {
-    const k = "timeline-display-v3";
-    const cur = JSON.parse(localStorage.getItem(k) || "{}");
-    // No collapseRuns: 81662167 (12 Oct 2026) dropped the switch, and like
-    // events always settle into groups; the reads below take a group's
-    // numbers off its bracket ends.
-    // Beside a pane "Group like events" draws a run as one row with no members
-    // to count, so it is off here: each event the page holds is a row. A
-    // served folder is a row either way.
-    localStorage.setItem(k, JSON.stringify({ ...cur, groupEvents: false }));
     localStorage.setItem("theme", "light");
   } catch {}
 `;
@@ -1189,6 +1182,7 @@ const ctx = await browser.newContext({
   colorScheme: "light",
 });
 await ctx.addInitScript(INIT);
+await ungroupBesidePane(ctx);
 
 for (const f of FIXTURES) {
   if (ONLY && !ONLY.has(f.id)) continue;
@@ -1821,6 +1815,7 @@ for (const follow of ONLY && !ONLY.has("rewind") ? [] : [false, true]) {
     colorScheme: "light",
   });
   await rctx.addInitScript(INIT);
+  await ungroupBesidePane(rctx);
   await rctx.addInitScript(`
     try {
       const k = "timeline-display-v3";

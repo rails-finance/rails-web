@@ -16,11 +16,12 @@
 
 import { chromium } from "playwright";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { bypassHeaders } from "./lib/host.mjs";
 const BASE = process.env.BASE || "http://localhost:3000";
 // The event card is the row `[data-event-id]` and its spine is the `.spine-cell` (the shared spine row).
 // Beside a pane a run is one row that holds no event's id (`data-pane-card`,
-// Liquity V2's Trove): its spine is read with the rest.
+// drawsPane in lib/event-pane.mjs): its spine is read with the rest.
 const CARD = "[data-event-id], [data-pane-card]:not([data-event-id] *)";
 const SPINE = ".spine-cell";
 
@@ -148,6 +149,11 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   totalGlyph += r.glyph;
   totalTokens += r.tokens;
   totalStations += r.stations;
+  if (drawsPane(path) && (r.cards === 0 || !(await standsPane(page)))) {
+    fail++;
+    console.log(`FAIL  ${label}: no row beside a pane (${r.cards} cards)`);
+    continue;
+  }
   if (r.cards === 0) {
     console.log(`SKIP  ${label}: no cards`);
     continue;

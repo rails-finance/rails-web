@@ -13,18 +13,20 @@ import SkySavingsPositionPage from "../../page";
 
 interface Props {
   params: Promise<{ holder: string; eventId: string }>;
+  searchParams: Promise<{ fixture?: string | string[] }>;
 }
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { holder, eventId } = await params;
   const h = decodeURIComponent(holder).toLowerCase();
   const address = /^0x[0-9a-f]{40}$/.test(h);
   const decoded = decodeEventId(eventId);
   // The position page below reads the same `cache()` entry, so the request
   // makes one set of reads.
-  const data = address ? await loadSkyPosition(h).catch(() => null) : null;
+  // A fixture page reads nothing live, for its title either.
+  const data = address && !(await searchParams).fixture ? await loadSkyPosition(h).catch(() => null) : null;
   const event = data?.timeline.events.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "sky-savings",
@@ -36,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function SkySavingsEventPage({ params }: Props) {
+export default async function SkySavingsEventPage({ params, searchParams }: Props) {
   const { holder } = await params;
-  return SkySavingsPositionPage({ params: Promise.resolve({ holder }) });
+  return SkySavingsPositionPage({ params: Promise.resolve({ holder }), searchParams });
 }

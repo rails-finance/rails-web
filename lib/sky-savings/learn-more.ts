@@ -37,60 +37,6 @@ const SOURCE = {
 
 const LINKS = [link(SKY_DOCS.susds), link(SKY_DOCS.usds), link(SKY_DOCS.source)];
 
-export function skyPositionContent(): LearnMoreContent {
-  return {
-    title: "How Sky Savings works",
-    intro:
-      "A Sky Savings position is an address that holds sUSDS. Depositing USDS mints sUSDS at the share price of the moment, and the share price rises at the Savings Rate until the shares are withdrawn.",
-    detailsHeading: "Key concepts",
-    details: [
-      SHARE,
-      PRICE,
-      RATE,
-      RELY,
-      SOURCE,
-      {
-        bold: "Interest earned",
-        text: "Interest earned is what the position is worth now, plus every USDS amount that left it, less every USDS amount that came in. Shares received from another address count at their value on arrival, so what the sender earned before stays with the sender.",
-      },
-      {
-        bold: "The dollar figure",
-        text: "Sky runs no USDS price feed. The PSM (peg stability module) is Sky's contract that swaps USDS and USDC one for one, less a fee; one USDS is worth 1 ÷ (1 + exit fee) USDC. That fee has been zero for the whole life of sUSDS.",
-        sources: [link(SKY_DOCS.wrapper), link(SKY_DOCS.psm)],
-      },
-      {
-        bold: "Term: chi",
-        text: "The share price: the USDS one sUSDS redeems for, held as a number with 27 decimals. It starts at 1.",
-      },
-      {
-        bold: "Term: rho",
-        text: "The time of the last drip, as a Unix timestamp.",
-      },
-      {
-        bold: "Term: ssr",
-        text: "The Savings Rate as a per-second growth factor, with 27 decimals.",
-      },
-      {
-        bold: "Term: drip",
-        text: "The contract function that brings chi up to date and mints the interest as USDS.",
-      },
-      {
-        bold: "Term: Vow",
-        text: "Sky's surplus buffer, which the minted interest is booked against as debt.",
-      },
-      {
-        bold: "Term: suck",
-        text: "The Vat function drip calls to create the USDS against debt booked to the Vow.",
-      },
-      {
-        bold: "Term: wei",
-        text: "The smallest unit of a token: one 10⁻¹⁸ of it.",
-      },
-    ],
-    links: LINKS,
-  };
-}
-
 export function skyEventContent(kind: SkySavingsEventType): LearnMoreContent {
   switch (kind) {
     case "deposit":
@@ -199,6 +145,23 @@ export function skyFlowsContent(): LearnMoreContent {
         bold: "Dollars",
         text: "USDS is valued at the PSM rate of 1 ÷ (1 + exit fee) USDC; the PSM is Sky's contract that swaps USDS and USDC. The fee has been zero throughout, so one USDS counts as one dollar on the axis.",
         sources: [link(SKY_DOCS.wrapper)],
+      },
+      RELY,
+      {
+        bold: "Term: chi",
+        text: "The share price: the USDS one sUSDS redeems for, held as a number with 27 decimals. It starts at 1.",
+      },
+      {
+        bold: "Term: rho",
+        text: "The time of the last drip, as a Unix timestamp.",
+      },
+      {
+        bold: "Term: ssr",
+        text: "The Savings Rate as a per-second growth factor, with 27 decimals.",
+      },
+      {
+        bold: "Term: drip",
+        text: "The contract function that brings chi up to date and mints the interest as USDS.",
       },
     ],
     links: LINKS,

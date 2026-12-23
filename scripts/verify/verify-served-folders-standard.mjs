@@ -68,6 +68,7 @@
 //   ONLY=spark,client …   run a subset (fixture ids)
 
 import { chromium } from "playwright";
+import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { bypassHeaders } from "./lib/host.mjs";
 import {
   CLOSED_GROUP,
@@ -219,6 +220,7 @@ async function runServed(f) {
       await ctx.close();
       return;
     }
+    if (drawsPane(f.path)) check(id("S0 the page stands a pane beside its timeline"), await standsPane(page));
     // S5 — rule 6's retired naming: no header reads "including one …".
     const bodyText = await page.evaluate(() => document.body.innerText);
     check(
@@ -227,7 +229,7 @@ async function runServed(f) {
       bodyText.includes("including one") ? 'a header still reads "including one …"' : "clean",
     );
 
-    // S3 — one open from the folder's ⋮, one read, its members drawn.
+    // S3 — one open from the folder's ⋮ (its pill beside a pane), one read, its members drawn.
     await page.waitForTimeout(SETTLE_MS);
     const before = reads.length;
     const frame = page.locator(CLOSED_GROUP).first();

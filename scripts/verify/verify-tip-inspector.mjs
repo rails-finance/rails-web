@@ -7,6 +7,7 @@
 // Liquity V2 Trove, an Aave V3 position and a MetaMorpho vault page.
 
 import { chromium } from "playwright";
+import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { ARMED, armInspector } from "./lib/prov-inspector.mjs";
 
@@ -42,9 +43,9 @@ const stamp = (page) =>
     const free = tips
       .filter((t) => !t.closest("[data-prov-pickable]") && !t.querySelector("[data-prov-pickable]"))
       // A tip whose child is a named button names that control: a click there
-      // is the button's act. Beside a pane a row's "Hide …" button holds its
-      // name as text for a screen reader.
-      .filter((t) => !t.querySelector(":scope > button:is([aria-label], :has(> .sr-only))"));
+      // is the button's act. Beside a pane a row's "Hide …" eye
+      // (`data-hide-type`) holds its name as text, with no aria-label.
+      .filter((t) => !t.querySelector(":scope > button:is([aria-label], [data-hide-type])"));
     const out = { tips: tips.length, free: free.length };
     const a = free.find((t) => t.getAttribute("role") !== "button") ?? free[0];
     const k = free.find((t) => t.getAttribute("role") === "button");
@@ -79,19 +80,17 @@ for (const { tag, path } of PAGES) {
   await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page.waitForSelector("[data-reveal-tip]", { timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(2500);
+  if (drawsPane(path)) check(`${tag}: the page stands a pane beside its timeline`, await standsPane(page));
   const armed = await armInspector(page);
   check(`${tag}: the inspector arms`, armed && Boolean(await page.$(ARMED)));
   await page.waitForTimeout(500);
   const s = await stamp(page);
-  check(
-    `${tag}: a tip outside the pickable values and a pickable figure are on the page`,
-    s.free > 0 && s.figs > 0,
-    JSON.stringify(s),
-  );
+  check(`${tag}: a tip outside the pickable values is left to check`, s.free > 0, JSON.stringify(s));
+  check(`${tag}: a pickable figure is on the page`, s.figs > 0, JSON.stringify(s));
 
   // A label's tip opens on a click while armed, and no receipt opens.
   const free = '[data-v623="free"]';
-  if (await page.$(free)) {
+  if (s.free > 0) {
     await page
       .locator(free)
       .scrollIntoViewIfNeeded()
