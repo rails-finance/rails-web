@@ -26,6 +26,7 @@
 //   • Owner search (address → the `wallet` param; a bare integer → the `nft`
 //     param — positions are NFTs) and the four sort orders.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { sizeBounds, sizeDimensions } from "@/lib/shared/size-dimensions";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
@@ -36,7 +37,7 @@ import { defaultStatusChoice, fluidStatusBuckets, statusChoice } from "@/lib/flu
 import { setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
-export const FLUID_ITEMS_PER_PAGE = 20;
+export const FLUID_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest position.
  *  The MV stores events, not transactions, so its largest event count stands in

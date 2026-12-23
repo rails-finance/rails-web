@@ -410,27 +410,38 @@ check(
   /Rebalanced/.test(p243.text) && !/Pool cleared|Tick cleared/.test(p243.text),
 );
 
-// ── round 3: listing price, path, pools highlight ───────────────────────────
+// ── the listing: a table of stored values ───────────────────────────────────
 const pList = await openAndRead("/ethereum/fx");
 {
-  // The pool header names its anchor price and block; a row's USD is its
-  // collateral at that price.
-  const anchors = Object.fromEntries(
-    [...pList.text.matchAll(/(stETH|WBTC) \$([\d,]+(?:\.\d{2,6})?) anchor @ [\d,]+/g)].map((m) => [
+  // The pool header names its min price and block; a row's stored dollars are
+  // its collateral at that price, to the figures the cell prints.
+  const mins = Object.fromEntries(
+    [...pList.text.matchAll(/(stETH|WBTC) \$([\d,]+(?:\.\d{2,6})?) min @ [\d,]+/g)].map((m) => [
       m[1],
       Number(m[2].replace(/,/g, "")),
     ]),
   );
-  const rows = [...pList.text.matchAll(/\n([\d.]+) (WBTC|stETH)\n\$([\d,.]+)\n/g)].slice(0, 6);
-  const off = rows.filter((m) => {
-    const px = anchors[m[2]];
-    const usd = Number(m[3].replace(/,/g, ""));
-    return !(px > 0) || Math.abs(Number(m[1]) * px - usd) > Math.max(0.01, usd * 0.0005);
+  const probe = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await probe.goto(`${BASE}/ethereum/fx`, { waitUntil: "domcontentloaded" });
+  await probe.waitForSelector("tr[data-position-row]");
+  const rows = await probe.$$eval("tr[data-position-row]", (trs) =>
+    trs.slice(0, 6).map((tr) => ({
+      held: tr.querySelector('[data-col="collateral"] [title*=" "]')?.getAttribute("title") ?? "",
+      usd: Number(tr.querySelector("[data-stored-usd]")?.getAttribute("data-stored-usd")),
+    })),
+  );
+  await probe.close();
+  const scale = { K: 1e3, M: 1e6, B: 1e9 };
+  const off = rows.filter((r) => {
+    const m = r.held.match(/^([\d.,]+)([KMB]?) (WBTC|stETH)$/);
+    if (!m) return true;
+    const usd = Number(m[1].replace(/,/g, "")) * (scale[m[2]] ?? 1) * mins[m[3]];
+    return !(usd > 0) || Math.abs(usd - r.usd) > usd * 0.005;
   });
   check(
-    "listing r3: rows value collateral at the anchor price, block named",
-    anchors.stETH > 0 && anchors.WBTC > 0 && rows.length > 0 && off.length === 0,
-    `anchors ${JSON.stringify(anchors)}; ${rows.length} rows, off: ${off.map((m) => `${m[1]} ${m[2]} $${m[3]}`).join("; ")}`,
+    "listing: rows value collateral at the pool's stored min price, block named",
+    mins.stETH > 0 && mins.WBTC > 0 && rows.length > 0 && off.length === 0,
+    `mins ${JSON.stringify(mins)}; ${rows.length} rows, off: ${off.map((r) => `${r.held} $${r.usd}`).join("; ")}`,
   );
 }
 {

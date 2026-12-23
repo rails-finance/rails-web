@@ -43,6 +43,7 @@
 //     symbol reads as its short address), and the panel's trailing figure the
 //     token's open positions, the total the filter returns under the listing's resting Open status.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import type { FrankencoinCollateralRosterResponse } from "@/lib/api/fetch-frankencoin-collateral-roster";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
@@ -63,7 +64,7 @@ import {
 import { setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
-export const FRANKENCOIN_ITEMS_PER_PAGE = 20;
+export const FRANKENCOIN_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest position
  *  (64 transactions, 20 Oct 2026). */

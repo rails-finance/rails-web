@@ -1,0 +1,52 @@
+// What Fluid hands the shared positions table. A row is one position NFT. The
+// amounts are the vault's settled figures where the index holds them, else the
+// events' sum; a smart side is a count of its DEX pool's shares.
+
+import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
+import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+
+const held = (symbol: string | null, pool: [string, string] | null, exact: string): HeldAsset[] =>
+  Number(exact) > 0
+    ? [{ symbol: symbol ?? poolShareLabel(pool) ?? "DEX shares", address: null, amount: Number(exact) }]
+    : [];
+const supply = (r: FluidPositionSummary, exact: string) => held(r.supplySymbol, r.supplyPoolPair, exact);
+const borrow = (r: FluidPositionSummary, exact: string) => held(r.borrowSymbol, r.borrowPoolPair, exact);
+
+export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = {
+  caption: "Fluid positions",
+  owner: (r) => r.owner,
+  tags: (r) => [r.nftId, pairLabel(r.supplySymbol, r.borrowSymbol, r.supplyPoolPair, r.borrowPoolPair)],
+  sides: [
+    {
+      label: CARD_VOCAB.collateral,
+      word: "collateral",
+      empty: "No collateral",
+      held: (r) => supply(r, r.settled?.supply ?? r.colNet),
+      value: {
+        none: "The index stores no price for a Fluid position, and a listing reads none live.",
+        standard: "S41",
+      },
+      peak: { label: CARD_VOCAB.peakCollateral, held: (r) => supply(r, r.peakCol) },
+    },
+    {
+      label: CARD_VOCAB.debt,
+      word: "debt",
+      empty: "No debt",
+      held: (r) => borrow(r, r.settled?.borrow ?? r.debtNet),
+      value: {
+        none: "The index stores no price for a Fluid position, and a listing reads none live.",
+        standard: "S42",
+      },
+      peak: { label: CARD_VOCAB.peakDebt, held: (r) => borrow(r, r.peakDebt) },
+    },
+  ],
+  measure: NO_MEASURE,
+  status: (r) =>
+    r.status === "open" ? POSITION_STATUS.open : r.wasLiquidated ? POSITION_STATUS.liquidated : POSITION_STATUS.closed,
+  pastLiquidations: (r) => r.liquidationCount,
+  lastActivity: (r) => r.lastActivityAt,
+  changedSince: NO_LATER_EVENT,
+};

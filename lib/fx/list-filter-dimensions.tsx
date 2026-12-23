@@ -28,6 +28,7 @@
 //   • Sort   — settled collateral / debt / debt ratio, event count, recency,
 //     age (the FxPositionSort vocabulary).
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import type { SerializableDimension, BaseListFilters } from "@/lib/shared/list-filter";
@@ -55,7 +56,7 @@ import { sizeBounds, sizeDimensions } from "@/lib/shared/size-dimensions";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
-export const FX_ITEMS_PER_PAGE = 20;
+export const FX_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Size sliders' top: the round number above the larger of the biggest
  *  position's settled debt (35,271,292 fxUSD) and collateral ($43,344,381 at

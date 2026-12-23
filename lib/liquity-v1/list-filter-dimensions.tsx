@@ -28,6 +28,7 @@
 //   • Wallet search + sort by recency / ETH collateral / LUSD debt / ratio
 //     (all chain-direct).
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { sizeBounds, sizeDimensions } from "@/lib/shared/size-dimensions";
 import type { SerializableDimension, BaseListFilters } from "@/lib/shared/list-filter";
@@ -43,7 +44,7 @@ import {
 import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
-export const LIQUITY_V1_ITEMS_PER_PAGE = 20;
+export const LIQUITY_V1_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest Trove
  *  (1,019 transactions, 20 Oct 2026). */
@@ -183,6 +184,7 @@ export function liquityV1FiltersToFetchParams(
     hasRedemptions: filters.redemptions.includes("with") ? true : undefined,
     ...sizeBounds(filters, { debt: "unit", coll: "usd" }),
     ...transactionBounds(filters.tx),
+    withUsd: true,
     sortBy: filters.sortBy as LiquityV1PositionSort,
     sortOrder: filters.sortOrder,
     limit: LIQUITY_V1_ITEMS_PER_PAGE,
