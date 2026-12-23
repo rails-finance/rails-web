@@ -1,0 +1,360 @@
+"use client";
+
+// An f(x) position's overview (the shared first view), from the card's slots,
+// so each figure keeps the card's receipt. The NFT outlives its loans and can
+// be funded again: a closed position's figures, status and summary are its
+// latest loan's (lib/fx/life.ts), and an earlier loan's liquidations are the
+// note's.
+
+import { useMemo, type ReactNode } from "react";
+import {
+  fxCardPrices,
+  fxCardSlots,
+  useFxCardReads,
+  type FxCardReads,
+  type FxPositionView,
+} from "@/components/protocol/fx/fx-position-card";
+import { FxOwnerOutcomeLine } from "@/components/protocol/fx/fx-loans-line";
+import { AssetAmount } from "@/components/shared/asset-amount";
+import {
+  cardFirstViewSlots,
+  FirstViewWithReceipts,
+  lifeUnread,
+  openForFigure,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
+import { FirstViewSummary } from "@/components/shared/first-view/first-view";
+import type { FirstViewFigure, FirstViewGlance, FirstViewSlots } from "@/components/shared/first-view/slots";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { PositionCardSlots } from "@/components/shared/position-card";
+import { Prov, type Provenance } from "@/components/shared/provenance";
+import { formatDate } from "@/lib/date";
+import { FX_POOLS } from "@/lib/fx/asset-catalog";
+import { minTriggerPriceProv } from "@/lib/fx/event-provenance";
+import { FX_FIRST_VIEW as W } from "@/lib/fx/first-view-words";
+import type { FxReplayed } from "@/lib/fx/flows";
+import { fxLatestView } from "@/lib/fx/latest-view";
+import { FX_LIFE_PROV, fxLifeOf, fxLifeTaken, type FxLife, type FxLifeTaken } from "@/lib/fx/life";
+import { fxEndedLiquidated } from "@/lib/fx/loans";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
+import { formatHeadlineAmount } from "@/lib/shared/format-compact";
+import { earlierTimes } from "@/lib/shared/latest-life";
+import { shortPositionId } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { isFxEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { formatExact } from "@/lib/utils/format";
+import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
+
+// check:prov reads this.
+const PROV_EXEMPT =
+  "an overview entry: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope its figures draw in";
+
+const NAME = "the f(x) overview's summary";
+const DEBT = "fxUSD";
+/** Under this the position owes nothing: the card's line. */
+const DUST = 1e-9;
+const FIGURES: CardFigure[] = [
+  { id: "debt-ratio", label: "LTV", debt: true },
+  { id: "rebalance-at", label: "Rebalances at", debt: true },
+  { id: "liquidation-at", label: "Liquidates at", debt: true },
+];
+
+const said = (n: number, sym: string) => (n === 0 ? `0 ${sym}` : `${formatHeadlineAmount(n, sym)} ${sym}`);
+
+const amount = (n: number, sym: string, info: Provenance) => (
+  <Prov info={info} value={formatExact(n)} symbol={sym}>
+    {said(n, sym)}
+  </Prov>
+);
+
+/** The min price at each of the pool's lines, and its fall from the price now:
+ *  0 or under where the position is at or past the line. */
+function linesOf(v: FxPositionView, reads: FxCardReads) {
+  const { colls, debts } = v.settled;
+  const terms = reads.terms.value;
+  const px = fxCardPrices(v, reads.prices.value);
+  if (!terms || !px || colls == null || debts == null || !(colls > 0) || debts <= DUST || !(px.min > 0)) return null;
+  const at = (line: number) => ({ line, price: debts / (colls * line), fall: 1 - debts / (colls * line) / px.min });
+  return { px, rebalance: at(terms.rebalanceRatio), liquidate: at(terms.liquidateRatio) };
+}
+
+const lineProv = (v: FxPositionView, line: number) =>
+  minTriggerPriceProv(v.pool, `${(line * 100).toFixed(1).replace(/\.0$/, "")}%`, v.normalizedSymbol);
+
+/** The card as the overview reads it: a closed position's heads are its latest
+ *  loan's peaks; an open one's line prices are bars while a read is out, and
+ *  the liquidation price stands where the card gives it in a tip. */
+function overviewCard(
+  card: PositionCardSlots,
+  v: FxPositionView,
+  life: FxLife | null,
+  reads: FxCardReads,
+): PositionCardSlots {
+  if (card.surface !== "detail") return card;
+  if (card.outcome) {
+    const peak = (id: string, label: string, n: number | null | undefined, sym: string, info: Provenance) => ({
+      id,
+      label,
+      value:
+        n == null ? null : (
+          <Prov info={info}>
+            <AssetAmount value={n} symbol={sym} />
+          </Prov>
+        ),
+    });
+    const P = FX_LIFE_PROV;
+    return {
+      ...card,
+      heads: [
+        peak("peak-collateral", CARD_VOCAB.peakCollateral, life?.peakCollateral, v.normalizedSymbol, P.peakCollateral),
+        peak("peak-debt", CARD_VOCAB.peakDebt, life?.peakDebt, DEBT, P.peakDebt),
+      ],
+    };
+  }
+  if (v.status !== "open") return card;
+  const rows = (card.panel ?? []).flat();
+  const waiting = !reads.terms.settled || !reads.prices.settled;
+  const lines = linesOf(v, reads);
+  const held = (id: string) => rows.some((r) => r.id === id);
+  const extra = waiting
+    ? FIGURES.slice(1).map((f) => ({ id: String(f.id), label: f.label, value: null, pending: true }))
+    : lines && !held("liquidation-at")
+      ? [
+          {
+            id: "liquidation-at",
+            label: "Liquidates at",
+            value:
+              lines.liquidate.fall <= 0 ? (
+                W.pastLine
+              ) : (
+                <>
+                  <Prov info={lineProv(v, lines.liquidate.line)}>{formatLiquidationPrice(lines.liquidate.price)}</Prov>{" "}
+                  min price (−{(lines.liquidate.fall * 100).toFixed(1)}%)
+                </>
+              ),
+          },
+        ]
+      : [];
+  return { ...card, panel: [[...(waiting ? rows.filter((r) => r.id !== "rebalance-at") : rows), ...extra], []] };
+}
+
+/** Both sides at the anchor price, as the LTV is; the mark is the debt that
+ *  reaches the liquidation line, which the pool judges at the min price. */
+function glanceOf(v: FxPositionView, reads: FxCardReads): FirstViewGlance {
+  const share = v.settled.debtRatio;
+  if (share == null || !(share > 0)) return { label: W.glance, tip: W.glanceTip, share: null, mark: null };
+  const lines = linesOf(v, reads);
+  const mark = lines ? Math.min(1, (lines.liquidate.line * lines.px.min) / lines.px.anchor) : null;
+  return { label: W.glance, tip: mark != null ? W.glanceTipMark : W.glanceTip, share: Math.min(1, share), mark };
+}
+
+/** How far the pool's two lines are, in words. */
+function linesSentence(v: FxPositionView, reads: FxCardReads): ReactNode {
+  const lines = linesOf(v, reads);
+  if (!lines) return null;
+  if (lines.liquidate.fall <= 0) return W.pastLiquidate;
+  if (lines.rebalance.fall <= 0) return W.pastRebalance;
+  const fall = (l: { line: number; fall: number }) => (
+    <Prov info={lineProv(v, l.line)}>{(l.fall * 100).toFixed(1)}%</Prov>
+  );
+  return fillNodes(W.lines, { rebalance: fall(lines.rebalance), liquidate: fall(lines.liquidate) }, NAME);
+}
+
+/** A closed position's figures: its latest loan's. */
+function closedFigures(
+  v: FxPositionView,
+  life: FxLife | null,
+  taken: FxLifeTaken | null,
+  replayPending: boolean,
+  liquidated: boolean,
+  missing: string,
+): FirstViewFigure[] {
+  const dash = (label: string, tip = missing): FirstViewFigure => ({ label, value: "—", tip });
+  if (!life) return [dash(W.openFor), dash(W.funding), ...(liquidated ? [dash(W.seized), dash(W.cleared)] : [])];
+  const P = FX_LIFE_PROV;
+  const sym = v.normalizedSymbol;
+  const read = (label: string, tip: string, value: (t: FxLifeTaken) => ReactNode): FirstViewFigure =>
+    taken
+      ? { label, value: value(taken), tip }
+      : replayPending
+        ? { label, value: null, tip, pending: true }
+        : dash(label, W.failed);
+  return [
+    openForFigure([life], {
+      label: W.openFor,
+      tip: life.reopened ? W.openForLastTip : W.openForTip,
+      unread: W.unread,
+    }),
+    read(W.funding, W.fundingTip, (t) => amount(t.funding, sym, P.funding)),
+    ...(life.liquidations > 0
+      ? [
+          read(W.seized, W.seizedTip, (t) => amount(t.seized, sym, P.seized)),
+          read(W.cleared, W.clearedTip, (t) => amount(t.cleared, DEBT, P.cleared)),
+        ]
+      : []),
+  ];
+}
+
+export interface FxFirstViewProps {
+  /** The served position. */
+  v: FxPositionView;
+  /** The page's events, oldest first. */
+  events: readonly BaseActivityEvent[];
+  /** `events` are the position's whole history. */
+  historyComplete: boolean;
+  /** The Lifetime flows replay's rows (hooks/useFxFlows.ts `replayed`), null
+   *  while it is out and where it failed. */
+  replayed: readonly FxReplayed[] | null;
+  /** The replay is still out. */
+  replayPending: boolean;
+  priceAssets: LatestPriceAsset[];
+  menu: ReactNode;
+}
+
+export function FxFirstView(props: FxFirstViewProps) {
+  const { v: served, events } = props;
+  const v = useMemo(() => fxLatestView(served, events.filter(isFxEvent)), [served, events]);
+  return <FxOverview {...props} v={v} reads={useFxCardReads(v, true)} />;
+}
+
+/** The overview with the card's reads given. */
+export function FxOverview({
+  v: view,
+  events,
+  historyComplete,
+  replayed,
+  replayPending,
+  priceAssets,
+  menu,
+  reads,
+}: FxFirstViewProps & { reads: FxCardReads }) {
+  const rows = useMemo(() => events.filter(isFxEvent), [events]);
+  const { life, before } = useMemo(() => fxLifeOf(rows, view.status), [rows, view.status]);
+  const taken = useMemo(() => (replayed ? fxLifeTaken(rows, replayed) : null), [rows, replayed]);
+  const v = useMemo(
+    () => ({ ...view, lastLoan: life && { liquidations: life.liquidations, before } }),
+    [view, life, before],
+  );
+  const card = fxCardSlots({ v, surface: "detail", exports: null }, reads);
+  const market = FX_POOLS[v.pool].tokenSymbol;
+  const closed = v.status === "closed";
+  // A closed position whose rows do not end its loan tells its status and date
+  // from the index alone.
+  const told = !closed || life?.to != null ? life : null;
+  const liquidated = closed && fxEndedLiquidated(v);
+  const { colls, debts } = v.settled;
+  const noDebt = debts != null && debts <= DUST;
+  const missing = rows.length === 0 ? W.noEvents : historyComplete ? W.unended : W.unread;
+  const slots = cardFirstViewSlots({
+    card: overviewCard(card, v, told, reads),
+    hook: "fx-first-view",
+    noun: POSITION_NOUN.fx,
+    heading: {
+      protocol: { icon: "fx", text: "f(x)", label: "f(x)", tip: W.protocolTip },
+      market: { text: market, label: market, tip: W.marketTip(market) },
+      id: { text: shortPositionId(v.positionId), label: W.idLabel, tip: W.idTip },
+      menu,
+    },
+    glance: glanceOf(v, reads),
+    headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
+    noDebt,
+    figures: FIGURES,
+    closedFigures: closedFigures(v, told, taken, replayPending, liquidated, missing),
+    outcomeLabel: W.outcome,
+    liquidated,
+    endedAt: (liquidated ? told?.liquidatedAt : told?.to) ?? undefined,
+    endedSummary: ({ ended }) => {
+      if (!told)
+        return fillNodes(
+          ended == null ? W.ended.closedUndated : liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
+          { market, ended: ended ?? "—" },
+          NAME,
+        );
+      const text = told.endedByLiquidation
+        ? W.ended.liquidated
+        : liquidated
+          ? W.ended.liquidatedThenClosed
+          : W.ended.closed;
+      return fillNodes(
+        told.reopened ? W.sinceReopened(text) : text,
+        {
+          market,
+          ended: told.to != null ? formatDate(told.to) : "—",
+          liquidated: told.liquidatedAt != null ? formatDate(told.liquidatedAt) : "—",
+          opened: formatDate(told.from),
+          coll: told.peakCollateral != null ? said(told.peakCollateral, v.normalizedSymbol) : W.unstated,
+          debt: told.peakDebt != null ? said(told.peakDebt, DEBT) : W.unstated,
+        },
+        NAME,
+      );
+    },
+    foot: {
+      readBlock: closed ? null : v.settled.block,
+      prices: { assets: priceAssets, subject: POSITION_NOUN.fx },
+    },
+  });
+  if (!slots) return null;
+
+  const notes: string[] = [];
+  if (!closed && told && told.liquidations > 0 && told.liquidatedAt != null) {
+    const on = formatDate(told.liquidatedAt);
+    notes.push(
+      noDebt && told.borrowingEndedInLiquidation
+        ? W.endedBorrowing(on)
+        : told.liquidations === 1
+          ? W.liquidatedOnce(on)
+          : W.liquidatedOften(told.liquidations, on),
+    );
+  }
+  if (before) {
+    const { count, when } = earlierTimes({ last: before.last, liquidations: before.liquidations });
+    notes.push(W.before(before.loans, `${count ?? ""}${when}`));
+  }
+  // Which loan a liquidation belongs to is not known without the last loan.
+  if (!life && v.everLiquidated && !liquidated) notes.push(W.liquidatedTimes(Math.max(1, v.liquidationCount)));
+  const kept = told?.endedByLiquidation && told.kept > 0 ? told.kept : null;
+  const note =
+    notes.length > 0 || kept != null ? (
+      <div className="space-y-1">
+        {notes.length > 0 && <p className="text-sm text-rb-500">{notes.join(" ")}</p>}
+        {kept != null && <FxOwnerOutcomeLine kept={kept} on={told?.reopened ? "its last loan" : "it"} />}
+      </div>
+    ) : null;
+
+  const drawn: FirstViewSlots = closed
+    ? {
+        ...slots,
+        outcome: slots.outcome && { ...slots.outcome, ...(liquidated ? { tip: W.liquidatedTip } : {}) },
+        ...(told ? {} : lifeUnread(slots, slots.summary, missing)),
+      }
+    : {
+        ...slots,
+        headlines: slots.headlines.map((h) => {
+          const [n, sym] = h.hook === "debt" ? [debts, DEBT] : [colls, v.normalizedSymbol];
+          return n == null ? h : { ...h, said: said(n, sym) };
+        }),
+      };
+  const lines = closed ? null : linesSentence(v, reads);
+  return (
+    <FirstViewWithReceipts
+      slots={{
+        ...drawn,
+        ...(closed
+          ? {}
+          : {
+              summary:
+                v.status === "unknown" ? (
+                  fillNodes(W.unsettled, { market }, NAME)
+                ) : (
+                  <>
+                    <FirstViewSummary slots={{ ...drawn, figures: drawn.figures.slice(0, 1) }} />
+                    {lines && <> {lines}</>}
+                  </>
+                ),
+            }),
+        ...(note ? { note } : {}),
+      }}
+    />
+  );
+}

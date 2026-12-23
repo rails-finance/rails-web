@@ -234,6 +234,11 @@ function loadTerms(pool: string): Promise<FxPoolTerms | null> {
 /** The pool's rebalance and liquidation lines, funding and default fees; null
  *  while loading or after a miss. */
 export function useFxPoolTerms(pool: string | null): FxPoolTerms | null {
+  return useFxPoolTermsRead(pool).value;
+}
+
+/** The same read, with whether it has answered. */
+export function useFxPoolTermsRead(pool: string | null): { value: FxPoolTerms | null; settled: boolean } {
   const [state, setState] = useState<{ pool: string; value: FxPoolTerms | null } | null>(null);
   useEffect(() => {
     if (!pool) return;
@@ -245,6 +250,7 @@ export function useFxPoolTerms(pool: string | null): FxPoolTerms | null {
       live = false;
     };
   }, [pool]);
-  if (!pool || state?.pool !== pool) return null;
-  return state.value;
+  if (!pool) return { value: null, settled: true };
+  if (state?.pool !== pool) return { value: null, settled: false };
+  return { value: state.value, settled: true };
 }

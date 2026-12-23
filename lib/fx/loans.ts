@@ -103,7 +103,10 @@ export function fxLastLoan(loans: readonly FxLoan[], status: FxPositionStatus): 
   };
 }
 
-/** Whether a closed position reads Liquidated: by its last loan where that is
- *  known, else by whether it was ever liquidated. */
-export const fxEndedLiquidated = (v: { everLiquidated: boolean; lastLoan?: FxLastLoan | null }): boolean =>
-  v.lastLoan ? v.lastLoan.liquidations > 0 : v.everLiquidated;
+/** Whether a closed position reads Liquidated: by its last loan where the rows
+ *  know it, else by the served status, else by whether it was ever liquidated. */
+export const fxEndedLiquidated = (v: {
+  everLiquidated: boolean;
+  lastLoanLiquidated?: boolean;
+  lastLoan?: FxLastLoan | null;
+}): boolean => (v.lastLoan ? v.lastLoan.liquidations > 0 : (v.lastLoanLiquidated ?? v.everLiquidated));
