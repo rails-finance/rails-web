@@ -756,7 +756,11 @@ process.stdout.write(
       healthFactor: null,
     }),
     // The live read ended with nothing fresh.
-    morphoLiveEmpty: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing),
+    morphoLiveEmpty: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing, null, {
+      liveEmpty: true,
+    }),
+    // A row open for its supply alone, and an empty read from before its newest event.
+    morphoReadBehind: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing),
     morphoUnread: morpho(morphoView(), undefined),
     // Past the line, and liquidated twice before.
     morphoPast: morpho(
