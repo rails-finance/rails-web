@@ -51,6 +51,7 @@
 //                It narrows the rows only; the sort gate stays on the loan
 //                token alone. Combines with the loan token as AND.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { sizeBounds, sizeDimensions } from "@/lib/shared/size-dimensions";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
@@ -69,7 +70,7 @@ import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/
 import { MORPHO_BASE_POSITIONS_ROUTE } from "@/lib/morpho-base/routes";
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
-export const MORPHO_BASE_ITEMS_PER_PAGE = 20;
+export const MORPHO_BASE_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest position
  *  (8,207 transactions, 16 Oct 2026). */

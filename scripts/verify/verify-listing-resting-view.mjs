@@ -1076,7 +1076,7 @@ const ROSTER = [
     name: "Aave V3",
     route: "/ethereum/aave-v3",
     api: "/api/aave-v3/positions",
-    // One table (`renderRows`), each row holding two links to its position.
+    // One table (`table`), each row holding two links to its position.
     rows: "tr[data-position-row]",
     perPage: 50,
     open: "status=open",
@@ -1255,11 +1255,8 @@ const ROSTER = [
     name: "MakerDAO",
     route: "/ethereum/makerdao",
     api: "/api/makerdao/vaults",
-    // A row links by vault number or by owner depending on what the card leads
-    // with, so the row set is "everything under the route that is not one of
-    // the two page links".
-    rows: 'a[href^="/ethereum/makerdao/"]:not([href$="/system"]):not([href$="/info"]):not([href*="/assets"])',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
@@ -1317,9 +1314,8 @@ const ROSTER = [
     name: "Morpho Blue",
     route: "/ethereum/morpho",
     api: "/api/morpho/positions",
-    // The rail (on every page since 498) links "Vaults" under the same prefix, so it is excluded as well.
-    rows: 'a[href^="/ethereum/morpho/"]:not([href^="/ethereum/morpho/markets"]):not([href^="/ethereum/morpho/vaults"]):not([href$="/info"]):not([href*="/assets"])',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
@@ -1332,8 +1328,8 @@ const ROSTER = [
     name: "Morpho Base",
     route: "/base/morpho",
     api: "/api/morpho-base/positions",
-    rows: 'a[href^="/base/morpho/0x"]',
-    perPage: 20,
+    rows: "tr[data-position-row]",
+    perPage: 50,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],
