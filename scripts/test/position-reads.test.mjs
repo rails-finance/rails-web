@@ -79,6 +79,68 @@ test("BOLD's price is not asked for in a hidden tab, and is on the return to vie
   assert.equal(await asksAfter(0), 3);
 });
 
+const text = (page, id, want) =>
+  page.waitForFunction(([i, w]) => document.getElementById(i)?.textContent === w, [id, want]);
+
+test("a name whose call failed is asked for again while its pill waits, three calls at most", opts, async () => {
+  const addr = `0x${"ab".repeat(20)}`;
+  for (const failures of [1, 9]) {
+    const { page } = await open();
+    await page.clock.install();
+    let asks = 0;
+    await page.route("**/api/ens/reverse?**", (r) =>
+      ++asks <= failures
+        ? r.fulfill({ status: 502, json: {} })
+        : r.fulfill({ json: { names: { [addr]: "rails.eth" } } }),
+    );
+    await page.evaluate((a) => window.t.name(a), addr);
+    for (let i = 0; i < 6; i++) {
+      await page.clock.runFor(3_100);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    assert.equal(asks, failures === 1 ? 2 : 3);
+    await text(page, "name", failures === 1 ? "rails.eth" : "none");
+  }
+});
+
+test("a LlamaLend card joins the read the Lifetime flows made, and asks again where it failed", opts, async () => {
+  for (const failures of [0, 1]) {
+    const { page } = await open();
+    let asks = 0;
+    await page.route("**/api/chain/llamalend/event-state?**", (r) =>
+      ++asks <= failures ? r.fulfill({ status: 502, json: {} }) : r.fulfill({ json: { before: null, after: {} } }),
+    );
+    await page.evaluate(() => window.t.llamaFlowThenCard());
+    await text(page, "llama", "read");
+    assert.equal(asks, failures + 1);
+  }
+});
+
+test("MakerDAO's inner spans are cut from the whole-life read, and read alone where it failed", opts, async () => {
+  const at = (block) => ({ block, timestamp: 1, txHash: "0x", mat: 1.5 });
+  for (const wholeFails of [false, true]) {
+    const { page } = await open();
+    await page.clock.install();
+    const spans = [];
+    await page.route("**/api/chain/makerdao/mat-changes?**", (r) => {
+      const q = new URL(r.request().url()).searchParams;
+      const [from, to] = [Number(q.get("from")), Number(q.get("to"))];
+      spans.push(`${from}-${to}`);
+      if (wholeFails && to - from === 800) return r.fulfill({ status: 502, json: {} });
+      const changes = [100, 200, 250, 900].filter((b) => b >= from && b <= to).map(at);
+      return r.fulfill({ json: { ilk: "ETH-A", fromBlock: from, toBlock: to, changes } });
+    });
+    await page.evaluate(() => window.t.mat(false));
+    await page.evaluate(() => window.t.mat(true));
+    for (let i = 0; i < 6; i++) {
+      await page.clock.runFor(1_600);
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    await text(page, "mat", JSON.stringify({ whole: !wholeFails, blocks: [[100, 200], [900]] }));
+    assert.deepEqual([...new Set(spans)].sort(), wholeFails ? ["100-200", "100-900", "300-900"] : ["100-900"]);
+  }
+});
+
 async function open() {
   return openPage(browser, { html: shell(""), js });
 }
