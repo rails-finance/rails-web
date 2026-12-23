@@ -276,3 +276,21 @@ test("more than 20 redirects throw, as fetch does", async () => {
   const { send } = fakeFetch(hops);
   await assert.rejects(host.bypassFetch("https://dev.rails.finance/0", {}, undefined, send), /redirect count exceeded/);
 });
+
+test("a request that outlives its page ends quietly; any other failure to answer the page is thrown", async () => {
+  const ctx = fakeContext();
+  await host.routeBypass(ctx);
+  const answered = (message) => {
+    const route = new FakeRoute(ctx, OURS[0]);
+    route.fulfill = async () => {
+      throw new Error(message);
+    };
+    route.abort = async () => {
+      throw new Error("route.abort: Target page, context or browser has been closed");
+    };
+    return ctx.routes[0].handler(route);
+  };
+  await answered("route.fulfill: Fetch response has been disposed");
+  await answered("route.fulfill: Target page, context or browser has been closed");
+  await assert.rejects(answered("route.fulfill: Route is already handled!"), /already handled/);
+});

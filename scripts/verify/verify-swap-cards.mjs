@@ -280,9 +280,7 @@ for (const fx of FIXTURES) {
             // rails-ops TO-DO-ui-jobs §19: the node glyph's axis hues, the legs stacked beside it, and
             // no disc behind it.
             axis: node.getAttribute("data-swap-axis"),
-            legs: [...(node.parentElement?.querySelectorAll("[data-swap-legs] > span") ?? [])].map((l) =>
-              (l.textContent || "").trim(),
-            ),
+            legs: [...el.querySelectorAll("[data-swap-legs] > span")].map((l) => (l.textContent || "").trim()),
             filled: getComputedStyle(node).backgroundColor !== "rgba(0, 0, 0, 0)",
             text: (el.textContent || "").replace(/\s+/g, " ").trim(),
           };

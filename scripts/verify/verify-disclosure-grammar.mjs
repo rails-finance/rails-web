@@ -18,7 +18,7 @@
 // header, a press on it opening the menu and leaving the card closed, T6
 // holding the "?" alone, and the position card's price strip and no card
 // chevron. An Aave V4 position on the main spoke: its card's liquidation row.
-// Aave V3 on Ethereum, SparkLend, Ebisu and Asymmetry, whose
+// Aave V3 on Ethereum, SparkLend, Fluid, Ebisu and Asymmetry, whose
 // pages have the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
@@ -64,13 +64,15 @@ const EBISU = "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724
 const ASYMMETRY =
   "/ethereum/asymmetry/sUSDS/8309122898133156698498852897464396224593631760337811282458430493454418132410";
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
-const SPARK = "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e";
+/** The page's fixture, for its rows' words. It reads nothing at an event's block, so it draws no sheet. */
+const SPARK = "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample";
 /** Their cards open in place: sections 2, 4 and 5e are deleted with the last
  *  family whose do. Section 2 reads PWN, whose event sheet has a breakdown. */
 const PWN = "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20";
 const MAPLE = "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a";
-/** Three collaterals, whose overview states the drop to liquidation; read by 4i. */
-const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x756281ae56c3d51bcdb0f46518ba1d148282af18";
+/** The page's fixture, an open position whose overview states the drop to liquidation; read by 4i. */
+const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample";
+const FLUID = "/ethereum/fluid/19428";
 const STORE = "rails-open-cards-v1";
 
 let checked = 0;
@@ -141,9 +143,12 @@ const chevGap = (scope, textSel) =>
     .catch(() => null);
 
 /** The timeline's first card outside any group, with its number pill. */
-async function firstCard(page) {
+async function firstCard(page, word = /./) {
   const lone = '[data-event-id]:not([data-group-frame] *) [data-skel-section="detail-event"]';
-  const card = page.locator(`${lone}:has([data-event-number]):has([data-evt-head-chev])`).first();
+  const card = page
+    .locator(`${lone}:has([data-event-number]):has([data-evt-head-chev])`)
+    .filter({ has: page.locator("[data-t1-word]", { hasText: word }) })
+    .first();
   await card.waitFor({ timeout: 120000 }).catch(() => {});
   const id = await card.evaluate((c) => c.closest("[data-event-id]").getAttribute("data-event-id")).catch(() => "");
   // By id from here: a row above it may draw late.
@@ -292,7 +297,8 @@ const headerLayout = (card) =>
   );
   await page.keyboard.press("Escape");
 
-  const { pill, card } = await firstCard(page);
+  // A loan's claim draws cells: the repayment before it is the first card with a sheet.
+  const { pill, card } = await firstCard(page, /^Repaid$/);
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
   await card.scrollIntoViewIfNeeded();
   const layout = await headerLayout(card).catch(() => null);
@@ -678,10 +684,11 @@ if (shownRoute(BASEDOLLAR)) {
 // one it reads besides.
 for (const { of, path, last, also } of [
   { of: "Trove", path: TROVE, last: /^Opened trove/, also: /^Repaid$/ },
-  { of: "Ebisu Trove", path: EBISU, last: /^Opened trove/, also: /^Withdrew collateral$/ },
-  { of: "Asymmetry Trove", path: ASYMMETRY, last: /^Opened trove/, also: /^(Redeemed|[\d,]+ (events|redemptions))$/ },
-  { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: /^Borrowed$/ },
+  { of: "Ebisu Trove", path: EBISU, last: /^Opened trove/, also: /^Withdrew$/ },
+  { of: "Asymmetry Trove", path: ASYMMETRY, last: /^Opened trove/, also: /^(Redeemed|Redemptions)$/ },
+  { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: /^Withdrew$/ },
   { of: "SparkLend account", path: SPARK, last: /^Supplied/, also: /^Withdrew$/ },
+  { of: "Fluid position", path: FLUID, last: /^Opened position$/, also: /^Withdrew$/ },
 ]) {
   const { ctx, page, errors } = await open(1280, path);
   await page
@@ -780,11 +787,7 @@ for (const { of, path, last, also } of [
 // 5d. Chain-truth families at 1280, values on: no icon beside a hidden amount,
 // the chevron last. Maple's head is words since ui-jobs 367 (a transfer's
 // amount on the spine's flank), so it holds no icon either.
-const FLUID = "/ethereum/fluid/19428";
-for (const [name, path, strict] of [
-  ["Maple", MAPLE, true],
-  ["Fluid", FLUID, true],
-]) {
+for (const [name, path, strict] of [["Maple", MAPLE, true]]) {
   const { ctx, page, errors } = await open(1280, path);
   await waitHeads(page);
   const heads = await allHeads(page);
@@ -917,10 +920,11 @@ const SHEET_WORDS_SUBJECTS = [
   // layer stands on this event; `closes: false`, a carry layer with no Before
   // row (Frankencoin's).
   {
+    // Quiet since September 2023, so the row stays on the page.
     name: "Spark",
-    path: SPARK,
+    path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
     pane: true,
-    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
+    id: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
     params: ["Max LTV", "Liquidation threshold"],
@@ -1287,10 +1291,8 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
 }
 
 await browser.close();
-console.log(
-  failures
-    ? `\n${failures} CHECK(S) FAILED of ${checked}`
-    : `\nALL ${checked} CHECKS PASS — the disclosure grammar holds`,
-);
+const code = failures ? 1 : passExit(checked);
+if (code === 1) console.log(`\n${failures} CHECK(S) FAILED of ${checked}`);
+if (code === 0) console.log(`\nALL ${checked} CHECKS PASS — the disclosure grammar holds`);
 if (skipped) console.log(`${skipped} check(s) skipped, each named above with its reason`);
-process.exit(failures ? 1 : passExit(checked));
+process.exit(code);

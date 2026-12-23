@@ -23,6 +23,7 @@ import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { BASE } from "./lib/host.mjs";
 import { marketNoteCount } from "./lib/market-notes.mjs";
+import { notChecked, passExit } from "./lib/shown-chains.mjs";
 
 const VAULT_A = "28699";
 const URL_A = `${BASE}/ethereum/makerdao/${VAULT_A}`;
@@ -219,11 +220,11 @@ console.log(`Market notes — against ${BASE}\n`);
 }
 
 // ── Several live notes: one card ───────────────────────────────────────────
-// An Aave V3 Core wallet borrowing several reserves carries one live rate note
-// per borrowed reserve. They stand in the head slot as ONE card: one spine
-// node, one line per note, each line opening to that note's panel. The number
-// of lines is read off the page, never pinned.
-const URL_GROUP = `${BASE}/ethereum/aave-v3/0x0af11de52b8dc8bdafa9e10764d2b08202939a6a?market=core`;
+// An Aave V3 Core wallet with one supply and two debts, quiet since October
+// 2023, carries one live rate note per side. They stand in the head slot as ONE
+// card: one spine node, one line per note, each line opening to that note's
+// panel. The number of lines is read off the page, never pinned.
+const URL_GROUP = `${BASE}/ethereum/aave-v3/0xf2e7fd6c7ac39165a428245f15da6487ce04270a?market=core`;
 for (const width of [1280, 390]) {
   const { ctx, page } = await open(width, URL_GROUP);
   const card = page.locator("[data-live-note-group]");
@@ -235,6 +236,12 @@ for (const width of [1280, 390]) {
   const lines = card.locator('[data-market-note$="-head"]');
   const n = await lines.count();
   const headRows = await page.locator('[data-market-note$="-head"]').count();
+  if (!check(`8a. (${width}) the wallet's page draws its live notes`, headRows > 0, `${headRows}`) || headRows === 1) {
+    // One live note keeps its lone row, so there is no card to read.
+    if (headRows === 1) notChecked(`8–9c. (${width}) the live notes' card`, "the wallet has one live note now");
+    await ctx.close();
+    continue;
+  }
   check(
     `8. (${width}) the live notes stand as one card at rest, one line per note`,
     (await card.count()) === 1 &&
@@ -271,5 +278,7 @@ for (const width of [1280, 390]) {
 }
 
 await browser.close();
-console.log(failures ? `\n${failures} CHECK(S) FAILED of ${checked}` : `\nALL ${checked} CHECKS PASS`);
-process.exit(failures ? 1 : 0);
+const code = failures ? 1 : passExit(checked);
+if (code === 1) console.log(`\n${failures} CHECK(S) FAILED of ${checked}`);
+if (code === 0) console.log(`\nALL ${checked} CHECKS PASS`);
+process.exit(code);

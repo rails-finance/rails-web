@@ -540,11 +540,12 @@ const SHEET_SUBJECTS = {
   // 330's gaps in `why`; the run prints a SKIP line for each. ──
   spark: [
     {
-      label: "0x1601…347e",
-      path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
-      // 13 Oct 2026, a Withdraw with a Market move; Spark draws through aaveFamilySheet.
-      event: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
-      second: "supply:0x448f90f08cdb9b214c4db8774342f71f80eb76f0dee831405ebce2e57c666a3f:31",
+      label: "0x0298…ad71",
+      path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
+      // 17 Sep 2023, a DAI Borrow two days after the event before it, in an
+      // account quiet since. Spark draws through aaveFamilySheet.
+      event: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
+      second: "supply:0x59e73930f9aad7b50b590e26c90cbb675538f5b38d56c586136f884ff6a3974d:304",
       pane: true,
     },
   ],

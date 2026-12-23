@@ -352,7 +352,7 @@ const noDollar = (name, text) => {
   const peakDebt = await headline("peak-debt");
   check(
     "closed peaks render (2 WETH peak collateral, dash for never-minted)",
-    /Peak collateral.*\b2\b/.test(peakColl) && /Peak debt.*—/.test(peakDebt),
+    /Peak collateral2(\.0+)?\s*2 WETH$/.test(peakColl) && /Peak debt.*—/.test(peakDebt),
     `${peakColl} | ${peakDebt}`,
   );
   check("Owner set at creation initialization row renders", /Owner set at creation/.test(t));

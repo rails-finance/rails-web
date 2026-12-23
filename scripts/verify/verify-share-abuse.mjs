@@ -180,6 +180,9 @@ const STATIC_QS = [
 // which passes no `session` at all — that surface has no roster card of its
 // own, so `staticFallback(undefined)` answers the home card. Its event route
 // and both Base vault routes DO name one (`aave-v3`, `morpho-base`).
+const HOME_CARD = /HOME_SHARE_IMAGE = "\/og\/([^"]+)"/.exec(
+  readFileSync(path.join(REPO, "lib/shared/page-metadata.ts"), "utf8"),
+)[1];
 const STATIC_FILE = {
   polaris: "explore-polaris.png",
   "liquity-v2": "explore-liquity.png",
@@ -198,10 +201,12 @@ const STATIC_FILE = {
   compound: "explore-compound.png",
   "compound-base": "explore-compound-base.png",
   "compound-v2": "explore-compound-v2.png",
+  cow: "explore-cow.png",
   dolomite: "explore-dolomite.png",
   fluid: "explore-fluid.png",
   frankencoin: "explore-frankencoin.png",
   fx: "explore-fx.png",
+  "lido-lend": "explore-lido-lend.png",
   "liquity-v1": "explore-liquity-v1.png",
   llamalend: "explore-llamalend.png",
   makerdao: "explore-makerdao.png",
@@ -213,7 +218,7 @@ const STATIC_FILE = {
   pwn: "explore-pwn.png",
   seamless: "explore-seamless.png",
   spark: "explore-spark.png",
-  vaults: "home.png",
+  vaults: HOME_CARD,
 };
 
 // ── THE CENSUS ──────────────────────────────────────────────────────────────
@@ -224,11 +229,41 @@ const STATIC_FILE = {
 // hands the route's default export. Check 0b holds the file column to the
 // filesystem — add a route, and this table fails until it has a row.
 const ADDR_OK = "0x1111111111111111111111111111111111111111";
+const COW_TRADE_OK = "23000000-1-1";
 // A vault the Base roster serves (Steakhouse Prime USDC), so the "bad holder"
 // row is rejected by the HOLDER test and not by the roster one.
 const MORPHO_BASE_VAULT = "0xbeefe94c8ad530842bfe7d8b397938ffc1cb83b2";
 const F = (p) => `app/(app)/${p}/opengraph-image.tsx`;
 const CENSUS = [
+  // CoW Protocol's trade and Lido Lend's two routes.
+  {
+    id: "cow event · bad wallet",
+    file: F("ethereum/cow/[wallet]/event/[eventId]"),
+    session: "cow",
+    gate: "route ADDRESS on the wallet + isCowTradeId, before loadCowTrade",
+    params: { wallet: "hello", eventId: COW_TRADE_OK },
+  },
+  {
+    id: "cow event · bad trade",
+    file: F("ethereum/cow/[wallet]/event/[eventId]"),
+    session: "cow",
+    gate: "route ADDRESS on the wallet + isCowTradeId, before loadCowTrade",
+    params: { wallet: ADDR_OK, eventId: "e" },
+  },
+  {
+    id: "lido-lend",
+    file: F("ethereum/lido-lend/[positionId]"),
+    session: "lido-lend",
+    gate: "LIDO_LEND_POSITION_ID, before loadLidoLendPosition",
+    params: { positionId: "hello" },
+  },
+  {
+    id: "lido-lend event",
+    file: F("ethereum/lido-lend/[positionId]/event/[eventId]"),
+    session: "lido-lend",
+    gate: "LIDO_LEND_POSITION_ID, before loadLidoLendPosition",
+    params: { positionId: "hello", eventId: "e" },
+  },
   // wallet-keyed routes: ADDRESS in the route file
   {
     id: "aave-v3 base",
@@ -969,7 +1004,7 @@ const SELF = "http://share-probe.invalid";
 const BACKEND = process.env.RAILS_API_URL || null;
 const rec = { calls: [], fail: false, reset() { this.calls = []; } };
 const cls = (u) => (BACKEND && u.startsWith(BACKEND) ? "backend" : u.startsWith("/") || u.startsWith(SELF) ? "self" : "rpc");
-const rpcAnswer = (r) => {
+const rpcAnswer = (r, board) => {
   const id = r.id ?? 1;
   if (r.method === "eth_chainId") return { jsonrpc: "2.0", id, result: "0xaa36a7" };
   if (r.method === "eth_blockNumber") return { jsonrpc: "2.0", id, result: "0x1234" };
@@ -977,7 +1012,9 @@ const rpcAnswer = (r) => {
     try {
       const { functionName, args } = decodeFunctionData({ abi: multicall3Abi, data: r.params?.[0]?.data ?? "0x" });
       if (functionName === "aggregate3") {
-        const result = args[0].map(() => ({ success: false, returnData: "0x" }));
+        // On Sepolia every call answers, a 1 in each word: the Polaris board is stale where any of its reads fails.
+        // Elsewhere every call fails, so a name resolves to nobody.
+        const result = args[0].map(() => board ? { success: true, returnData: "0x" + ("0".repeat(63) + "1").repeat(12) } : { success: false, returnData: "0x" });
         return { jsonrpc: "2.0", id, result: encodeFunctionResult({ abi: multicall3Abi, functionName: "aggregate3", result }) };
       }
     } catch {}
@@ -1019,7 +1056,7 @@ globalThis.fetch = async (input, init) => {
   });
   if (rec.fail) throw new Error("recorder: refused");
   if (kind === "rpc") {
-    const out = reqs.map(rpcAnswer);
+    const out = reqs.map((r) => rpcAnswer(r, url.startsWith(process.env.SEPOLIA_RPC_URL)));
     return json(Array.isArray(body) ? out : (out[0] ?? {}));
   }
   const p = new URL(url, SELF).pathname;
@@ -1039,7 +1076,14 @@ function runChild(label, body, stubs = {}) {
     encoding: "utf8",
     timeout: 240000,
     maxBuffer: 64 * 1024 * 1024,
-    env: { ...process.env, PROBE_ROOT: ROOT, PROBE_HOOK: HOOK, PROBE_STUBS: JSON.stringify(stubs) },
+    // The recorder answers every request, so the Sepolia endpoint is a name alone.
+    env: {
+      ...process.env,
+      SEPOLIA_RPC_URL: "http://sepolia-probe.invalid",
+      PROBE_ROOT: ROOT,
+      PROBE_HOOK: HOOK,
+      PROBE_STUBS: JSON.stringify(stubs),
+    },
   });
   const line = /RESULT (\{.*\})/.exec(probe.stdout ?? "");
   if (!line) {
@@ -1145,26 +1189,24 @@ if (bc) {
     const k = kinds(calls);
     return `backend ${k.backend.length} (${k.backend.map((c) => c.path).join(", ") || "—"}), self ${k.self.length} (${k.self.map((c) => c.path).join(", ") || "—"}), rpc ${k.rpc.length}`;
   };
+  const reads = (calls, paths) => JSON.stringify(calls.map((c) => c.path).sort()) === JSON.stringify(paths);
   const asScraper = (calls) => calls.every((c) => c.bearer && c.reader === SCRAPER_IP);
 
   // B
   const pb = kinds(bc.share.polarisB.calls);
   check(
-    "B1. Polaris wallet route: the backend read goes straight to RAILS_API_URL, as the scraper — bearer token + X-Rails-Reader-IP, none to its own origin",
-    pb.backend.length >= 1 &&
+    "B1. Polaris wallet route: the CDPs, the Earn Pool deposits and the Floor Loans are read straight from RAILS_API_URL, once each, as the scraper — bearer token + X-Rails-Reader-IP, none to its own origin",
+    reads(pb.backend, ["/api/polaris/positions", "/api/polaris/reserve-loans", "/api/polaris/stability-pool"]) &&
       pb.self.length === 0 &&
-      asScraper(pb.backend) &&
-      pb.backend.every((c) => c.path.endsWith("/api/polaris/positions")),
+      asScraper(pb.backend),
     `${describe(bc.share.polarisB.calls)}; readers ${JSON.stringify(pb.backend.map((c) => c.reader))}; bearer ${JSON.stringify(pb.backend.map((c) => c.bearer))}`,
   );
   const vb = kinds(bc.share.v2B.calls);
   check(
-    "B2. Liquity V2 wallet route: troves + oracle both straight to RAILS_API_URL as the scraper, none to its own origin",
-    vb.backend.length === 2 &&
+    "B2. Liquity V2 wallet route: the troves, the branch prices and the Stability Pool deposits are read straight from RAILS_API_URL, once each, as the scraper, none to its own origin",
+    reads(vb.backend, ["/api/liquity-v2/stability-pool", "/api/oracle/liquity-v2", "/api/troves"]) &&
       vb.self.length === 0 &&
-      asScraper(vb.backend) &&
-      vb.backend.some((c) => c.path.endsWith("/api/troves")) &&
-      vb.backend.some((c) => c.path.endsWith("/api/oracle/liquity-v2")),
+      asScraper(vb.backend),
     `${describe(bc.share.v2B.calls)}; readers ${JSON.stringify(vb.backend.map((c) => c.reader))}; bearer ${JSON.stringify(vb.backend.map((c) => c.bearer))}`,
   );
 

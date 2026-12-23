@@ -17,8 +17,9 @@
 //   c. with `figuresFirst: true` stored, a freshly opened card opens on
 //      Figures, its sheet drawn;
 //   d. the event page draws no strip, and T3 stands in T2 ahead of the sheet;
-//   e. at 1280 the first tab's text starts on the head's action word's text
-//      (within 1px);
+//   e. at 1280 the first tab's text starts where the head does: its action
+//      word's text, or the badge before it where a third party acted (within
+//      1px);
 //   f. Learn more sits inside the Explanation region, and no part of the sheet
 //      (`[data-sheet]`) is in the DOM while Explanation is open; on Figures the
 //      sheet is drawn and the explanation is not;
@@ -80,9 +81,9 @@ const PANE_SUBJECTS = [
     tabs: ["Chart", "Flows", "Explanation", "Figures"],
   },
   {
-    name: "SparkLend 0x1601…347e",
-    path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
-    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
+    name: "SparkLend 0x0298…ad71",
+    path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
+    id: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
     tabs: ["Chart", "Flows", "Explanation", "Figures"],
   },
 ];
@@ -219,11 +220,20 @@ for (const s of SUBJECTS.filter(shown)) {
 
   const head = await textLeft(row.locator('[data-anatomy="T1"]').first());
   const tab = await textLeft(row.locator('[data-card-tab="explanation"]').first());
-  const gap = head && tab ? Math.abs(tab.left - head.left) : null;
+  // The head starts on the badge of an actor other than the owner, where it draws one before the word.
+  const badge = await row
+    .locator('[data-anatomy="T1"] [data-t1-badge]')
+    .first()
+    .evaluate((el) => el.getBoundingClientRect().left, null, { timeout: 1000 })
+    .catch(() => null);
+  const start = badge ?? head?.left;
+  const gap = head && tab ? Math.abs(tab.left - start) : null;
   check(
-    `e. ${s.name} @1280: the first tab's text starts on the head's action word's text (within 1px)`,
+    `e. ${s.name} @1280: the first tab's text starts where the head does, on its action word or the badge before it (within 1px)`,
     gap != null && gap <= 1,
-    head && tab ? `head "${head.text}" ${head.left.toFixed(1)}, tab ${tab.left.toFixed(1)}` : "not measured",
+    head && tab
+      ? `head "${head.text}" ${head.left.toFixed(1)}${badge == null ? "" : `, its badge ${badge.toFixed(1)}`}, tab ${tab.left.toFixed(1)}`
+      : "not measured",
   );
 
   check(
