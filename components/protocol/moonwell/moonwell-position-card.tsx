@@ -60,7 +60,7 @@ import { ExactSpan } from "@/components/shared/amount-text";
 import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
 import { splitDust, useDustLines } from "@/components/shared/dust-reserves";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
-import { moonwellCreditHead, moonwellRiskRows } from "./moonwell-risk-slot";
+import { moonwellCreditHead, moonwellLiveAnswer, moonwellRiskRows, type MoonwellLiveRead } from "./moonwell-risk-slot";
 import { moonwellCollateralFactorProv, type MoonwellLane } from "@/lib/moonwell/position-provenance";
 import { MoonwellMenuRows } from "./moonwell-menu-rows";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
@@ -281,6 +281,11 @@ export interface MoonwellPositionCardProps {
   /** The page's live Comptroller read: the Credit remaining headline and the
    *  panel's risk rows. Null while it is out; the listing passes none. */
   chain?: MoonwellChainResponse | null;
+  /** The read with its state, from a page that ends its wait (Ethereum's):
+   *  null while it is out, "failed" where it ended with no answer. Given, it
+   *  takes `chain`'s place, and a borrower's risk rows hold a bar while it is
+   *  out and a dash after it failed. */
+  live?: MoonwellLiveRead;
   /** Whether the row carries highest-recorded amounts (the index's replay,
    *  a whole sweep and the Base listing's peakMarkets do); `false` makes the
    *  closed cards say so instead of showing a dash as if nothing was ever
@@ -305,13 +310,16 @@ export interface MoonwellPositionCardProps {
 export function useMoonwellCardSlots({
   v,
   surface,
-  chain = null,
+  chain: given = null,
+  live,
   peaks = true,
   explanation,
   captions,
   exports,
   flows,
 }: MoonwellPositionCardProps): PositionCardSlots {
+  const read: MoonwellLiveRead = live !== undefined ? live : given;
+  const chain = moonwellLiveAnswer(read);
   const dep = useMoonwellDeployment();
   const session = dep.session;
   const marketBy = marketReadBy(v);
@@ -553,7 +561,7 @@ export function useMoonwellCardSlots({
     // Credit remaining rides the detail page's live Comptroller read; the
     // listing snapshot carries none, so a listing card asserts no risk
     // column (never dashed, never staled).
-    const credit = detail ? moonwellCreditHead(chain, v.borrows.length > 0) : null;
+    const credit = detail ? moonwellCreditHead(read, v.borrows.length > 0) : null;
     if (credit) heads.push(credit);
   }
 
@@ -730,7 +738,8 @@ export function useMoonwellCardSlots({
           },
         ]
       : []),
-    ...moonwellRiskRows(chain),
+    // A page that hands no read state draws the rows once the answer lands.
+    ...moonwellRiskRows(read, live !== undefined && v.borrows.length > 0),
   ];
   // The headlines' read-mores on a detail card.
   const HEAD_TIP = {

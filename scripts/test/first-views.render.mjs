@@ -18,6 +18,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 };
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
 const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
+const { FirstView } = await import("@/components/shared/first-view/first-view");
 const { positionSegments } = await import("@/lib/shared/position-name");
 const { MorphoFirstView, MorphoSupplyFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
@@ -33,8 +34,38 @@ const { firstViewFromCard } = await import("@/components/shared/first-view/slots
 const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
 const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
 const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
+const { CompoundFirstView } = await import("@/components/protocol/compound/compound-first-view");
+const { useCompoundCardSlots } = await import("@/components/protocol/compound/compound-position-card");
+const { rehydrateChainTimelineWire } = await import("@/lib/shared/timeline-wire");
+const { isCompoundEvent } = await import("@/lib/shared/types/event-shape");
+const { marketOf } = await import("@/lib/compound/asset-catalog");
+const { compoundFlowEvents, compoundFlowReplay } = await import("@/lib/compound/flows");
+const { COMPOUND_ARBITRUM_DEPLOYMENT } = await import("@/lib/compound-arbitrum/asset-catalog");
+const { compoundRiskSlots, compoundRateRow } = await import("@/components/protocol/compound/compound-risk-slot");
+const { compoundV2RiskHead, compoundV2LineRows } = await import(
+  "@/components/protocol/compound-v2/compound-v2-risk-slot"
+);
+const { CompoundV2FirstView } = await import("@/components/protocol/compound-v2/compound-v2-first-view");
+const { compoundV2FlowRows, compoundV2RowPrices } = await import("@/lib/compound-v2/flows");
+const { ctokenFlowReplay, ctokenFlowTimeline } = await import("@/lib/shared/ctoken-flows");
+const { MoonwellFirstView } = await import("@/components/protocol/moonwell/moonwell-first-view");
+const { moonwellFlowRows } = await import("@/lib/moonwell/flows");
+const { MOONWELL_MARKET_BY_KEY } = await import("@/lib/moonwell/asset-catalog");
+const { ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
 const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
 const h = React.createElement;
+
+// A cToken replay of hand-set rows: each [ts, block, kind, supply, debt].
+const ctRows = (rows) => ({
+  replayed: rows.map(([ts, block, kind, supply, debt], i) => ({
+    ev: { id: `r${i}`, ts, block, tx: `0x${block}${kind}`, kind, market: "usdc", debtAfter: debt > 0 ? debt : null },
+    price: 1,
+    supply,
+    debt,
+    legs: kind === "liquidation" ? [{ bucket: "seized", amount: 10 }] : [],
+  })),
+});
+const ctLife = (rows) => ctokenLife({ read: "done", replay: ctRows(rows) });
 
 const draw = (el) => {
   const html = renderToStaticMarkup(el);
@@ -436,6 +467,118 @@ const morphoLedger = (read) =>
 
 // A SparkLend account opened, emptied, then touched again two days on with
 // nothing in it (a collateral toggle on an empty reserve): one life.
+// Compound V3: an account in the Ethereum USDC Comet. The live read's factors
+// are WETH's as read on chain for the Arbitrum USDC Comet (its stated roster,
+// lib/compound-arbitrum/asset-catalog.ts), the only recorded factors there are;
+// the lifetime figures replay recorded histories
+// (scripts/verify/fixtures/compound-v3-flows.json).
+const CUSDC = marketOf("usdc");
+const ARB_WETH = COMPOUND_ARBITRUM_DEPLOYMENT.markets
+  .find((m) => m.key === "usdc")
+  .collateral.find((c) => c.symbol === "WETH");
+const cv3Weth = (amount) => ({
+  symbol: "WETH",
+  address: WETH,
+  decimals: 18,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(12),
+});
+const cv3Base = (amount) => ({
+  symbol: "USDC",
+  address: CUSDC.baseToken,
+  decimals: 6,
+  amount,
+  amountRaw: String(Math.round(amount * 1e6)),
+});
+function compoundView(o = {}) {
+  const base = o.baseAmount ?? -12000;
+  const side = base > 0 ? "lend" : base < 0 ? "borrow" : "flat";
+  return {
+    market: "usdc",
+    marketLabel: "USDC",
+    comet: CUSDC.comet,
+    account: "0x0000000000000000000000000000000000000007",
+    status: "open",
+    base: cv3Base(base),
+    side,
+    current: { amount: base, amountRaw: String(Math.round(base * 1e6)), side, block: 24_400_000 },
+    collateral: o.collateral ?? [cv3Weth(10)],
+    peak: { collateral: [cv3Weth(10)], lentBase: 0, borrowedBase: 12000 },
+    everLiquidated: false,
+    liquidationCount: 0,
+    txCount: 6,
+    lastActivityAt: T0,
+    atBlock: 24_400_000,
+    priceByAddress: { [WETH]: 3000, [CUSDC.baseToken]: 1 },
+    ...o,
+  };
+}
+const compoundLive = (o = {}) => {
+  const held = o.collateral ?? [{ units: 10, price: 3000 }];
+  const value = held.reduce((t, c) => t + c.units * c.price, 0);
+  const borrow = o.borrow ?? 12000;
+  return {
+    wallet: "0x0000000000000000000000000000000000000007",
+    market: "usdc",
+    comet: CUSDC.comet,
+    blockNumber: 24_400_000,
+    baseSymbol: "USDC",
+    baseDecimals: 6,
+    quoteUnit: "USD",
+    supplyBalanceRaw: String(Math.round((o.supply ?? 0) * 1e6)),
+    borrowBalanceRaw: String(Math.round(borrow * 1e6)),
+    basePrice: 1,
+    collateral: held.map((c) => ({
+      address: WETH,
+      symbol: "WETH",
+      decimals: 18,
+      balanceRaw: BigInt(Math.round(c.units * 1e6)).toString() + "0".repeat(12),
+      price: c.price,
+      borrowCollateralFactor: ARB_WETH.borrowCollateralFactor,
+      liquidateCollateralFactor: ARB_WETH.liquidateCollateralFactor,
+      liquidationFactor: ARB_WETH.liquidationFactor,
+    })),
+    borrowCapacity: value * ARB_WETH.borrowCollateralFactor,
+    liquidationCapacity: value * ARB_WETH.liquidateCollateralFactor,
+    debtValue: borrow,
+    healthFactor: borrow > 0 ? (value * ARB_WETH.liquidateCollateralFactor) / borrow : null,
+    isBorrowCollateralized: true,
+    isLiquidatable: false,
+    utilization: 0.9,
+    supplyApr: 0.04,
+    borrowApr: 0.05,
+    baseBorrowMin: 100,
+    chainStale: false,
+  };
+};
+const CV3_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/compound-v3-flows.json", "utf8")).fixtures;
+function cv3Replay(name) {
+  const f = CV3_FLOWS.find((x) => x.name === name);
+  const m = marketOf(f.market);
+  const events = rehydrateChainTimelineWire({ events: f.events, ...(f.wire ? { wire: f.wire } : {}) }).events.filter(
+    isCompoundEvent,
+  );
+  const prices = new Map(Object.entries(f.prices).map(([b, p]) => [Number(b), p]));
+  return compoundFlowReplay(compoundFlowEvents(events, m.baseToken, m.baseDecimals, prices), {
+    baseToken: m.baseToken,
+    baseSymbol: m.baseSymbol,
+    baseDecimals: m.baseDecimals,
+    now: 1_790_877_600,
+    live: null,
+  });
+}
+const cv3Ended = (o) => compoundView({ baseAmount: 0, collateral: [], current: null, status: "closed", ...o });
+const compound = (v, live, replay = null, read = replay ? "done" : "failed") =>
+  draw(
+    h(CompoundFirstView, {
+      v,
+      live,
+      flows: { read, replay },
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+    }),
+  );
+
 const sparkRow = (i, held, ts) => ({
   id: `spark-${i}`,
   timestamp: ts,
@@ -504,6 +647,267 @@ const assetsParts = partSlots.headlines.map((x) =>
     : { hook: x.hook, none: true },
 );
 
+// A figure still being read, one whose read failed and one answered, as a
+// headline, a head, a panel row and a row beside a headline's assets: the
+// read still out draws the card's bar, a failed one "—" or its words.
+const waitHead = (id, label, state, value) => ({
+  id,
+  label,
+  tier: "measure",
+  value: state === "answered" ? value : null,
+  ...(state === "pending" ? { pending: true } : {}),
+});
+const waitCard = {
+  surface: "detail",
+  heads: [
+    { ...waitHead("collateral", "Collateral", "pending", null), tier: "amount" },
+    {
+      id: "debt",
+      label: "Debt",
+      tier: "amount",
+      value: "12,000",
+      breakdown: { assets: [{ id: "c" }] },
+    },
+    waitHead("hf", "Health factor", "pending"),
+    waitHead("ltv", "LTV", "answered", "40.0%"),
+    { ...waitHead("rate", "Borrow rate", "failed"), unavailable: "rate unavailable" },
+  ],
+  panel: [
+    [
+      { id: "room", label: "Room to borrow", value: null, pending: true },
+      { id: "drop", label: "Liquidates on a drop of", value: null },
+    ],
+    [{ id: "fee", label: "Debt fee", value: null, pending: true }],
+  ],
+};
+const waitSlots = firstViewFromCard(waitCard, {
+  hook: "probe",
+  noun: "Account",
+  heading: { protocol: { icon: "spark", text: "S", label: "S" }, market: null, id: null, menu: null },
+  glance: null,
+  headlines: ["collateral", "debt"],
+  figures: ["hf", "ltv", "rate", "drop"],
+  besides: { debt: ["fee"] },
+  map: null,
+  foot: { readBlock: null, prices: { assets: [], subject: "Account" } },
+});
+const waits = {
+  ...draw(h(FirstView, { slots: waitSlots })),
+  besides: waitSlots.headlines[1].assetsPart?.besides.map((b) => [b.id, b.pending ?? false]) ?? null,
+};
+
+// The Compound live reads' three states as the cards take them: null while
+// the read is out, "failed" after a throw, a stale answer: a bar while out,
+// a dash after, never a bar that stays.
+const cell = (x) => (x == null ? null : { id: x.id, pending: x.pending ?? false, value: x.value ?? null });
+const liveStates = Object.fromEntries(
+  [
+    ["out", null, null],
+    ["thrown", "failed", "failed"],
+    ["stale", { chainStale: true, debtValue: 0, borrowCapacity: 0, liquidationCapacity: 0 }, { chainStale: true }],
+  ].map(([name, v3, v2]) => {
+    const risk = compoundRiskSlots(v3);
+    const lines = compoundV2LineRows(v2, true);
+    return [
+      name,
+      {
+        v3: { head: cell(risk.head), rows: risk.rows.map(cell), rate: cell(compoundRateRow("borrow", v3)) },
+        v2: {
+          head: cell(compoundV2RiskHead(v2, true)),
+          rows: [...lines.collateral, ...lines.debt].map(cell),
+          noDebt: compoundV2LineRows(v2, false).debt.length,
+        },
+      },
+    ];
+  }),
+);
+
+// Compound V2: an account across markets, its live Comptroller read, and a
+// closed account's flows replayed from the recorded pages.
+const v2Supply = (market, symbol, decimals, amount) => ({
+  market,
+  symbol,
+  cSymbol: `c${symbol}`,
+  decimals,
+  cTokens: amount * 50,
+  cTokensRaw: String(Math.round(amount * 50 * 1e8)),
+  principal: amount,
+  current: amount,
+});
+const v2Borrow = (market, symbol, decimals, amount) => ({
+  market,
+  symbol,
+  cSymbol: `c${symbol}`,
+  decimals,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(decimals - 6),
+  live: true,
+});
+const v2Peak = (market, symbol, decimals, amount) => ({
+  market,
+  symbol,
+  decimals,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(decimals - 6),
+});
+function v2View(o = {}) {
+  return {
+    wallet: "0x2222222222222222222222222222222222222222",
+    status: "open",
+    everLiquidated: false,
+    supplies: [v2Supply("eth", "ETH", 18, 10), v2Supply("usdc", "USDC", 6, 5000)],
+    borrows: [v2Borrow("dai", "DAI", 18, 12000)],
+    peakSupplies: [v2Peak("eth", "ETH", 18, 10), v2Peak("usdc", "USDC", 6, 5000)],
+    peakBorrows: [v2Peak("dai", "DAI", 18, 12000)],
+    liquidationCount: 0,
+    txCount: 5,
+    lastActivityAt: T0,
+    priceByMarket: { eth: 3000, usdc: 1, dai: 1 },
+    ...o,
+  };
+}
+const v2Market = (market, symbol, decimals, supply, borrow, price, cf, entered) => ({
+  market,
+  symbol,
+  decimals,
+  ctokenBalanceRaw: String(Math.round(supply * 50 * 1e8)),
+  exchangeRate: 0.02,
+  supplyUnderlying: supply,
+  borrowBalanceRaw: "0",
+  borrowUnderlying: borrow,
+  priceUsd: price,
+  priceHasFeed: true,
+  collateralFactor: cf,
+  collateralDisabled: false,
+  entered,
+  supplyApr: 0.02,
+  borrowApr: 0.05,
+  blocksPerYear: 2628000,
+});
+// 10 ETH at $3,000 entered at an 82.5% factor, 5,000 USDC not entered, 12,000
+// DAI borrowed: capacity 24,750, liquidity 12,750.
+const v2Chain = {
+  wallet: "0x2222222222222222222222222222222222222222",
+  blockNumber: 24_400_000,
+  oracle: null,
+  markets: [
+    v2Market("eth", "ETH", 18, 10, 0, 3000, 0.825, true),
+    v2Market("usdc", "USDC", 6, 5000, 0, 1, 0.855, false),
+    v2Market("dai", "DAI", 18, 0, 12000, 1, 0.835, false),
+  ],
+  liquidityUsd: 12750,
+  shortfallUsd: 0,
+  collateralValueUsd: 30000,
+  collateralCapacityUsd: 24750,
+  debtValueUsd: 12000,
+  healthReplica: 24750 / 12000,
+  closeFactor: 0.5,
+  liquidationIncentive: 1.08,
+  chainStale: false,
+};
+const V2_RATE = { supplyInterestUsd: null, debtInterestUsd: null, borrowRate: { pct: 4.1, avg: false, symbol: "DAI" } };
+const V2_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/compound-v2-flows.json", "utf8")).fixtures;
+function v2Flows(name) {
+  const f = V2_FLOWS.find((x) => x.name === name);
+  const rows = compoundV2FlowRows(f.events, new Map([...compoundV2RowPrices(f.events), ...Object.entries(f.prices)]));
+  const o = { vocab: { brand: "Compound", receipt: "cToken" }, now: 1_790_883_600, live: null };
+  return { read: "done", timeline: ctokenFlowTimeline(rows, o), replay: ctokenFlowReplay(rows, o) };
+}
+const V2_UNREAD = { read: "reading", timeline: null, replay: null };
+const v2Ended = (o) => v2View({ supplies: [], borrows: [], status: "closed", ...o });
+const v2 = (v, live, flows = V2_UNREAD, captions = V2_RATE) =>
+  draw(h(CompoundV2FirstView, { v, live, captions, flows, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
+
+// Moonwell on Ethereum: eth-open-interest's markets for the open account
+// (the credit totals are worked from its balances at an 80% factor), and
+// eth-liquidated-closed's recorded rows for the closed one.
+const mwAt = (key) => MOONWELL_MARKET_BY_KEY[key].underlying;
+const mwSupply = (key, symbol, decimals, amount) => ({
+  market: key,
+  symbol,
+  address: mwAt(key),
+  decimals,
+  mTokens: amount * 50,
+  mTokensRaw: String(Math.round(amount * 50 * 1e8)),
+  principal: amount,
+  current: amount,
+});
+const mwLine = (key, symbol, decimals, amount) => ({
+  market: key,
+  symbol,
+  address: mwAt(key),
+  decimals,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(Math.max(0, decimals - 6)),
+});
+function mwView(o = {}) {
+  return {
+    wallet: "0x33a7ec1055edd4cc35ef289156c7a7a078043474",
+    status: "open",
+    supplies: [mwSupply("weth", "WETH", 18, 1.1327692491659564), mwSupply("cbbtc", "cbBTC", 8, 0.032385076874509054)],
+    borrows: [
+      { ...mwLine("usdc", "USDC", 6, 1179.459222), live: true },
+      { ...mwLine("usdt", "USDT", 6, 3016.112004), live: true },
+    ],
+    peakSupplies: [mwLine("weth", "WETH", 18, 1.2), mwLine("cbbtc", "cbBTC", 8, 0.0324)],
+    peakBorrows: [mwLine("usdc", "USDC", 6, 1200), mwLine("usdt", "USDT", 6, 3100)],
+    liquidationCount: 0,
+    txCount: 32,
+    lastActivityAt: T0,
+    priceByAddress: {
+      [mwAt("weth")]: 2693.39,
+      [mwAt("cbbtc")]: 85020.99107764,
+      [mwAt("usdc")]: 1,
+      [mwAt("usdt")]: 0.99964,
+    },
+    ...o,
+  };
+}
+// 1.1328 WETH × $2,693.39 + 0.0324 cbBTC × $85,020.99 = $5,804.39 entered;
+// 1,179.46 USDC + 3,016.11 USDT × $0.99964 = $4,194.48 owed.
+const MW_COLL = 1.1327692491659564 * 2693.39 + 0.032385076874509054 * 85020.99107764;
+const MW_DEBT = 1179.459222 + 3016.112004 * 0.99964;
+const mwChain = {
+  wallet: "0x33a7ec1055edd4cc35ef289156c7a7a078043474",
+  blockNumber: 26_099_776,
+  blockTimestamp: T0,
+  markets: [],
+  liquidityUsd: MW_COLL * 0.8 - MW_DEBT,
+  shortfallUsd: 0,
+  collateralValueUsd: MW_COLL,
+  collateralCapacityUsd: MW_COLL * 0.8,
+  debtValueUsd: MW_DEBT,
+  healthFactor: (MW_COLL * 0.8) / MW_DEBT,
+  closeFactor: 0.5,
+  liquidationIncentive: 1.1,
+  entered: null,
+  chainStale: false,
+};
+const MW_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/moonwell-flows.json", "utf8")).fixtures;
+function mwFlows(name) {
+  const f = MW_FLOWS.find((x) => x.name === name);
+  const rows = moonwellFlowRows(
+    f.events,
+    (m) => MOONWELL_MARKET_BY_KEY[m]?.mtoken ?? m,
+    () => null,
+  );
+  const o = { vocab: { brand: "Moonwell", receipt: "mToken" }, now: 1_790_883_600, live: null };
+  return { read: "done", timeline: ctokenFlowTimeline(rows, o), replay: ctokenFlowReplay(rows, o) };
+}
+const MW_RATE = { supplyInterestUsd: null, debtInterestUsd: null, borrowRate: { pct: 6.2, avg: true } };
+const mw = (v, live, flows = V2_UNREAD) =>
+  draw(
+    h(MoonwellFirstView, {
+      v,
+      live,
+      captions: MW_RATE,
+      flows,
+      priceAssets: [{ symbol: "WETH", price: 2693.39 }],
+      menu: null,
+    }),
+  );
+const mwLiq = MW_FLOWS.find((x) => x.name === "eth-liquidated-closed");
+
 // The parts through the Aave family's slots, from each card's own rows: a
 // probe draws the card's hook and keeps the overview's headlines.
 function familyParts(useCard, props) {
@@ -565,10 +969,196 @@ const oneCollProps = (extra) => ({
 process.stdout.write(
   JSON.stringify({
     assetsParts,
+    waits,
+    liveStates,
+    compoundThrown: compound(compoundView(), "failed"),
+    mwLive: mw(mwView(), mwChain),
+    mwReading: mw(mwView(), null),
+    mwFailed: mw(mwView(), "failed"),
+    mwClosedUnread: mw(mwView({ status: "closed", supplies: [], borrows: [], peakBorrows: [] }), null, {
+      ...V2_UNREAD,
+      read: "failed",
+    }),
+    mwCount: { text: String(ctokenLife(mwFlows("eth-liquidated-closed")).liquidations), html: "" },
+    mwLiquidated: mw(
+      mwView({
+        wallet: mwLiq.wallet,
+        status: "liquidated",
+        supplies: [],
+        borrows: [],
+        peakSupplies: [mwLine("cbbtc", "cbBTC", 8, 0.49999999)],
+        peakBorrows: [mwLine("usdt", "USDT", 6, 29700)],
+        liquidationCount: 1,
+        liquidations: [
+          {
+            at: mwLiq.events.find((e) => e.context.data.eventType === "liquidation").timestamp,
+            symbol: "USDT",
+            repaid: 0,
+            debtBefore: null,
+          },
+        ],
+        lastActivityAt: mwLiq.events.at(-1).timestamp,
+      }),
+      null,
+      mwFlows("eth-liquidated-closed"),
+    ),
+    v2Live: v2(v2View(), v2Chain),
+    v2Reading: v2(v2View(), null),
+    v2Failed: v2(v2View(), "failed"),
+    v2Lender: v2(v2View({ borrows: [], peakBorrows: [] }), { ...v2Chain, debtValueUsd: 0, healthReplica: null }),
+    v2Closed: v2(
+      v2Ended({
+        peakSupplies: [v2Peak("eth", "ETH", 18, 714.07)],
+        peakBorrows: [v2Peak("dai", "DAI", 18, 100000)],
+        lastActivityAt: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events.at(-1).timestamp,
+      }),
+      null,
+      v2Flows("closed-repaid-transfers"),
+    ),
+    // The same account with a liquidation in its first life (Jun 2021): the
+    // note dates it, and the outcome is the last life's.
+    v2ClosedLiqBefore: v2(
+      v2Ended({
+        everLiquidated: true,
+        liquidationCount: 1,
+        liquidations: [{ at: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events[0].timestamp + 3600 }],
+        peakSupplies: [v2Peak("eth", "ETH", 18, 714.07)],
+        peakBorrows: [v2Peak("dai", "DAI", 18, 100000)],
+        lastActivityAt: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events.at(-1).timestamp,
+      }),
+      null,
+      v2Flows("closed-repaid-transfers"),
+    ),
+    // An account emptied and filled again an hour later: two lives. One
+    // seized empty and filled again in the same block: the seizure stays with
+    // the life it ended.
+    ctokenRestart: {
+      text: JSON.stringify({
+        hour: ctokenLives(
+          ctRows([
+            [T0, 1, "supply", 10, 0],
+            [T0 + 100, 2, "redeem", 0, 0],
+            [T0 + 3700, 3, "supply", 5, 0],
+          ]),
+        ).length,
+        block: (({ from, liquidations, before }) => ({ from: from - T0, liquidations, before: before.length }))(
+          ctLife([
+            [T0, 1, "supply", 10, 5],
+            [T0 + 600, 2, "liquidation", 0, 0],
+            [T0 + 600, 2, "supply", 3, 0],
+          ]),
+        ),
+      }),
+      html: "",
+    },
+    // eth-era-liquidated: two liquidations, in two transactions.
+    ctokenCount: {
+      text: String(ctokenLife({ read: "done", replay: v2Flows("eth-era-liquidated").replay }).liquidations),
+      html: "",
+    },
+    // liquidated-protocol-share: the liquidation left its USDT debt at dust
+    // and 29.77 DAI supplied, so it is open with no debt.
+    v2Survivor: v2(
+      v2View({
+        everLiquidated: true,
+        liquidationCount: 1,
+        supplies: [v2Supply("dai", "DAI", 18, 29.767412112123754)],
+        borrows: [],
+        peakSupplies: [v2Peak("dai", "DAI", 18, 1000)],
+        peakBorrows: [v2Peak("usdt", "USDT", 6, 600)],
+        liquidations: [{ at: 1_773_920_831, symbol: "USDT", repaid: 0, debtBefore: null }],
+        priceByMarket: { dai: 0.99990116, usdt: 0.99964 },
+      }),
+      {
+        ...v2Chain,
+        markets: [v2Market("dai", "DAI", 18, 29.767412112123754, 0, 0.99990116, 0.77, true)],
+        collateralValueUsd: 29.76,
+        collateralCapacityUsd: 22.92,
+        debtValueUsd: 0,
+        liquidityUsd: 22.92,
+        healthReplica: null,
+      },
+      v2Flows("liquidated-protocol-share"),
+    ),
+    v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null, {
+      ...V2_UNREAD,
+      read: "failed",
+    }),
+    v2ClosedReading: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
     sparkTrailing,
+    compoundLive: compound(compoundView(), compoundLive()),
+    compoundLender: compound(
+      compoundView({ baseAmount: 50000, collateral: [], peak: { collateral: [], lentBase: 50000, borrowedBase: 0 } }),
+      compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
+    ),
+    // An absorb left the account lending: open, no debt, the note says how
+    // its borrowing ended.
+    compoundSurvivor: compound(
+      compoundView({
+        baseAmount: 50000,
+        collateral: [],
+        everLiquidated: true,
+        liquidationCount: 1,
+        lastLiquidationAt: T0 - 86400 * 30,
+        peak: { collateral: [cv3Weth(20)], lentBase: 50000, borrowedBase: 40000 },
+      }),
+      compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
+    ),
+    compoundPastPoint: compound(compoundView({ baseAmount: -27000 }), compoundLive({ borrow: 27000 })),
+    compoundReading: compound(compoundView(), null),
+    compoundFailed: compound(compoundView(), {
+      ...compoundLive({ collateral: [], borrow: 0 }),
+      borrowCapacity: 0,
+      liquidationCapacity: 0,
+      chainStale: true,
+    }),
+    compoundClosed: compound(cv3Ended({}), null, cv3Replay("usdc-repaid")),
+    compoundLiquidated: compound(
+      cv3Ended({
+        status: "liquidated",
+        everLiquidated: true,
+        liquidationCount: 1,
+        peak: { collateral: [cv3Weth(27.5)], lentBase: 5000, borrowedBase: 40000 },
+      }),
+      null,
+      cv3Replay("usdc-absorbed"),
+    ),
+    compoundClosedUnread: compound(cv3Ended({}), null, null),
+    compoundClosedFailed: compound(cv3Ended({}), null, null, "failed"),
+    // The card's panel rows on each lane: Ethereum's page reads the rate and
+    // holds the risk rows; Base's draws as before.
+    cv3Lanes: {
+      text: JSON.stringify(
+        Object.fromEntries(
+          ["compound", "compound-base", "compound-v3-arbitrum"].map((session) => {
+            const panel = (live) => {
+              let card;
+              function Probe() {
+                card = useCompoundCardSlots({ v: compoundView(), surface: "detail", live, session, exports: null });
+                return null;
+              }
+              renderToStaticMarkup(h(Probe));
+              return card.panel[1].map((r) => r.id);
+            };
+            return [session, { out: panel(null), answered: panel(compoundLive()) }];
+          }),
+        ),
+      ),
+      html: "",
+    },
+    compoundClosedReading: compound(cv3Ended({}), null, null, "reading"),
+    // weth-repaid: emptied, then a second life opened and closed on 1 Oct 2026.
+    compoundReopened: compound(cv3Ended({}), null, cv3Replay("weth-repaid")),
+    // usdt-unlogged: the index says liquidated; the replay keeps 9.53 USDT
+    // after the absorb, so no event ends its life.
+    compoundUnended: compound(
+      cv3Ended({ status: "liquidated", everLiquidated: true, liquidationCount: 1, lastLiquidationAt: T0 - 86400 * 30 }),
+      null,
+      cv3Replay("usdt-unlogged"),
+    ),
     sparkHeading: sparkHeading(),
     makerLive: maker(makerView()),
     makerClosed: maker(

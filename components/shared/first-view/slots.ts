@@ -90,6 +90,9 @@ export interface FirstViewHeadline {
   said?: ReactNode;
   /** Drawn in the muted ink: a closed position's peak, a past amount. */
   muted?: boolean;
+  /** The amount waits on a read: a placeholder bar stands in its place
+   *  until the read ends (the card's `PositionCardHead.pending`). */
+  pending?: boolean;
   /** A small line under the amount: a closed side's other assets. */
   below?: ReactNode;
   /** The assets behind the amount, opened by a press on it. */
@@ -125,6 +128,8 @@ export interface FirstViewAssetsPart {
      *  breakdown of their own (the body). */
     total?: { usd: number; info: Provenance };
     body: ReactNode;
+    /** The row waits on a read: a placeholder bar in the body's place. */
+    pending?: boolean;
   }[];
 }
 
@@ -136,6 +141,9 @@ export interface FirstViewFigure {
   /** The value as the summary says it (an echo of its receipt); absent,
    *  `value`. */
   said?: ReactNode;
+  /** The value waits on a read: a placeholder bar until the read ends, and
+   *  the summary leaves it out. */
+  pending?: boolean;
 }
 
 /** One fact of a position's history, for the summary. */
@@ -222,6 +230,10 @@ const isAmount = (h: PositionCardHead) =>
 const shown = (v: ReactNode | null, unavailable?: true | string): ReactNode =>
   unavailable ? unavailableWords(unavailable) : (v ?? "—");
 
+/** A head or row still waiting on its read carries the wait over: the
+ *  shell draws the card's bar for it, and "—" only once the read ends. */
+const waits = (x: { pending?: boolean }): { pending?: true } => (x.pending ? { pending: true } : {});
+
 /** A headline's assets part, where the side holds two or more assets or
  *  rows of the card belong to it; none while its figure waits on a read or
  *  the read failed, as the card draws no button then. */
@@ -252,6 +264,7 @@ function partOf(
         label: r.label,
         ...(r.breakdown?.total ? { total: r.breakdown.total } : {}),
         body: r.breakdown ? r.breakdown.panel : shown(r.value, r.unavailable),
+        ...waits(r),
       })),
     },
   };
@@ -271,11 +284,11 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       .filter((h) => !lead.includes(h))
       .map((h) => ({
         id: h.id,
-        figure: { label: h.label, tip: tipText(h.labelTip), value: shown(h.value, h.unavailable) },
+        figure: { label: h.label, tip: tipText(h.labelTip), value: shown(h.value, h.unavailable), ...waits(h) },
       })),
     ...(card.panel ?? []).flat().map((r: PositionPanelRow) => ({
       id: r.id,
-      figure: { label: r.label, tip: tipText(r.tip), value: shown(r.value, r.unavailable) },
+      figure: { label: r.label, tip: tipText(r.tip), value: shown(r.value, r.unavailable), ...waits(r) },
     })),
   ];
   const figures = figureIds
@@ -293,6 +306,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       assets: h.assets,
       usd: h.usd,
       ...(h.below != null ? { below: h.below } : {}),
+      ...waits(h),
       ...partOf(card, h, besides?.[h.id] ?? []),
     })),
     figures: figures.slice(0, FIRST_VIEW_MAX_FIGURES),

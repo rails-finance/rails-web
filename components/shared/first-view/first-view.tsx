@@ -25,6 +25,7 @@ import { Prov, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
 import { formatUsdValue } from "@/lib/utils/format";
+import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type {
   FirstViewAssetsPart,
   FirstViewFigure,
@@ -132,7 +133,11 @@ function Headline({
   headline: FirstViewHeadline;
   toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
 }) {
-  const amount = (
+  const amount = h.pending ? (
+    <span className="flex h-9 items-center sm:h-10" data-first-view-pending="">
+      <SkeletonBar width={96} figure />
+    </span>
+  ) : (
     <span className="flex flex-col items-start">
       <span className="flex items-center gap-2.5">
         <span
@@ -185,7 +190,7 @@ function Headline({
       ) : (
         <div className="mt-1">{amount}</div>
       )}
-      {h.usd != null && (
+      {h.usd != null && !h.pending && (
         <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">{h.usd}</div>
       )}
     </div>
@@ -224,7 +229,13 @@ function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssetsPart })
               </Prov>
             )}
           </div>
-          {b.body}
+          {b.pending ? (
+            <span className="flex h-5 items-center" data-first-view-pending="">
+              <SkeletonBar width={72} />
+            </span>
+          ) : (
+            b.body
+          )}
         </div>
       ))}
     </div>
@@ -286,7 +297,13 @@ function Figure({ figure: f }: { figure: FirstViewFigure }) {
           {f.label}
         </Tipped>
       </div>
-      <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+      {f.pending ? (
+        <div className="mt-1.5 flex h-7 items-center" data-first-view-pending="">
+          <SkeletonBar width={64} figure />
+        </div>
+      ) : (
+        <div className="mt-1.5 text-lg font-semibold tabular-nums text-foreground">{f.value}</div>
+      )}
     </div>
   );
 }
@@ -312,13 +329,18 @@ function listed(parts: ReactNode[]): ReactNode {
 export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; following?: boolean }) {
   const { heading, headlines, figures, noun } = slots;
   const unit = FIRST_VIEW_NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
-  const held = headlines.map((h) => (
-    <Fragment key={h.hook}>
-      {h.said ?? h.value} of {inSentence(h.label)}
-    </Fragment>
-  ));
+  // An amount or figure still being read waits for its read; the summary
+  // says what has come.
+  const held = headlines
+    .filter((h) => !h.pending)
+    .map((h) => (
+      <Fragment key={h.hook}>
+        {h.said ?? h.value} of {inSentence(h.label)}
+      </Fragment>
+    ));
   // A figure not read is left out, and none is promoted into its place.
   const read = figures.slice(0, 2).filter((f) => {
+    if (f.pending) return false;
     const v = f.said ?? f.value;
     return v != null && v !== "" && v !== "—";
   });

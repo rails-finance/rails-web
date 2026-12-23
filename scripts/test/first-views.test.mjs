@@ -501,6 +501,248 @@ test("The cards' own rows reach the part: Spark's and Aave V3's supplies that ba
   }
 });
 
+test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a lender says what it supplies", () => {
+  // WETH's recorded factors, 0.83 and 0.88: 10 WETH at 3,000 against 12,000 USDC.
+  has("compoundLive", "The orange mark is WETH's Liquidation CF, 88%");
+  has("compoundLive", "Its borrowing capacity used is 48.2% and its borrow APR is 5.00%");
+  has("compoundLive", "price feeds and Borrow CFs. 12.9K USDC");
+  // Past the liquidation point there is no drop left: the point stands in.
+  has("compoundPastPoint", "Liquidation point");
+  has("compoundPastPoint", "26.4K of borrow balance");
+  lacks("compoundPastPoint", "Liquidates on a drop of");
+  has("compoundLive", "Liquidates on a drop of");
+  has("compoundLive", "55%");
+  // The market's rate on the account's side, with its read's receipt.
+  has("compoundLive", "Borrow APR");
+  has("compoundLive", "It moves with the market's use");
+  has("compoundLive", "5.00%");
+  lacks("compoundLive", "Supply APR");
+  // The live read out: the figures wait, the glance draws no mark.
+  // Every figure the overview names waits with a bar, and no dash.
+  assert.equal((got.compoundReading.html.match(/data-first-view-pending=""/g) ?? []).length, 4);
+  lacks("compoundReading", "—");
+  assert.match(got.compoundFailed.html, /data-first-view-figure="Borrow APR"/);
+  has("compoundFailed", "more supplied lowers it. — Room to borrow");
+  lacks("compoundReading", "Liquidation CF, 88%");
+  // A lender: one headline, no glance, no borrowing figures, a sentence of its kind.
+  has("compoundLender", "This account on Compound V3 (USDC) supplies 50.0K 50,000 USDC , which earns interest");
+  lacks("compoundLender", "of supplied");
+  lacks("compoundLender", "Borrowing capacity used");
+  has("compoundLender", "Supply APR");
+  has("compoundLender", "4.00%");
+  lacks("compoundLender", "At a glance");
+});
+
+test("Compound V3: a closed account's lifetime figures replay its recorded history", () => {
+  // usdc-repaid: borrowed, repaid, emptied 1 Oct 2026.
+  has("compoundClosed", "Outcome Closed 1 Oct 2026");
+  has("compoundClosed", "At its peak it held 10.00 10 WETH against 12.0K 12,000 USDC of debt.");
+  has("compoundClosed", "8 months");
+  has("compoundClosed", "457.80 USDC");
+  lacks("compoundClosed", "Interest earned");
+  lacks("compoundClosed", "Collateral seized");
+  // usdc-absorbed: lent, then borrowed against 27.5 WETH, absorbed.
+  has("compoundLiquidated", "was liquidated on 28 Sep 2026");
+  has("compoundLiquidated", "386.51 USDC");
+  has("compoundLiquidated", "113.42 USDC");
+  has("compoundLiquidated", "Collateral seized. The collateral the account's absorptions took. 27.50 WETH");
+  has("compoundLiquidated", "Debt cleared. The borrow balance the account's absorptions cleared. 40.4K USDC");
+  // The history not read: "—" with why, never a guess.
+  has("compoundClosedUnread", "The page has not read the account's whole history, so this figure is not shown. —");
+  lacks("compoundClosedUnread", "months");
+});
+
+test("The shared overview: a read still out draws the card's bar, a failed one its words or —", () => {
+  const { html } = got.waits;
+  // The collateral headline and the health factor wait: a bar each, no dash.
+  assert.match(html, /data-first-view-headline="collateral"[\s\S]*?data-first-view-pending=""[\s\S]*?data-skel-bar/);
+  assert.match(
+    html,
+    /data-first-view-figure="Health factor"><div[^>]*>[\s\S]*?<\/div><div[^>]*data-first-view-pending=""/,
+  );
+  assert.equal((html.match(/data-first-view-pending=""/g) ?? []).length, 2);
+  // Answered and failed draw as before.
+  has("waits", "LTV 40.0%");
+  has("waits", "Borrow rate rate unavailable");
+  has("waits", "Liquidates on a drop of —");
+  // The summary names what has come and leaves out what waits.
+  has("waits", "This account on S holds 12,000 of debt. Its LTV is 40.0%.");
+  lacks("waits", "— of collateral");
+  // A row beside a headline's assets carries its wait into the dropdown.
+  assert.deepEqual(got.waits.besides, [["fee", true]]);
+});
+
+test("Compound V3 and V2: a live read's wait ends on a stale answer and on a throw", () => {
+  const { out, thrown, stale } = got.liveStates;
+  // Out: the headline and the rows the overview names hold a bar.
+  assert.deepEqual(
+    [out.v3.head, ...out.v3.rows, out.v3.rate].map((c) => [c.id, c.pending]),
+    [
+      ["borrowing-limit-used", true],
+      ["room-to-borrow", true],
+      ["liquidates-on-drop", true],
+      ["borrow-apr", true],
+    ],
+  );
+  assert.deepEqual(
+    [out.v2.head, ...out.v2.rows].map((c) => [c.id, c.pending]),
+    [
+      ["liquidation-line-used", true],
+      ["room-to-borrow", true],
+      ["liquidation-drop", true],
+    ],
+  );
+  // A supply-only V2 account holds no risk rows while it waits.
+  assert.equal(out.v2.noDebt, 0);
+  // Thrown and stale end the same way: a dash where each bar stood, and the
+  // read's other rows absent.
+  for (const ended of [thrown, stale]) {
+    assert.deepEqual(ended.v3.head, { id: "borrowing-limit-used", pending: false, value: null });
+    assert.deepEqual(ended.v3.rows, [
+      { id: "room-to-borrow", pending: false, value: "—" },
+      { id: "liquidates-on-drop", pending: false, value: "—" },
+    ]);
+    assert.deepEqual(ended.v3.rate, { id: "borrow-apr", pending: false, value: "—" });
+    assert.deepEqual(ended.v2.head, { id: "liquidation-line-used", pending: false, value: null });
+    assert.deepEqual(ended.v2.rows, [
+      { id: "room-to-borrow", pending: false, value: "—" },
+      { id: "liquidation-drop", pending: false, value: "—" },
+    ]);
+    assert.equal(ended.v2.noDebt, 0);
+  }
+  // The overview after a throw: dashes where the bars stood.
+  assert.doesNotMatch(got.compoundThrown.html, /data-first-view-pending/);
+  has("compoundThrown", "Borrow CFs. — Liquidates on a drop of");
+  has("compoundThrown", "reaches the liquidation point. —");
+});
+
+test("Compound V2: the supplies and the debt lead, the glance marks the collateral factors, the risk figures follow", () => {
+  assert.match(got.v2Live.html, /data-compound-v2-first-view=""/);
+  assert.match(got.v2Live.html, /data-first-view-headline="collateral"[\s\S]*data-first-view-headline="debt"/);
+  // 10 ETH at $3,000 entered at 82.5% against 12,000 DAI.
+  has("v2Live", "The orange mark is the collateral factors weighted by value, 82.5%");
+  assert.match(got.v2Live.html, /data-first-view-eyeball-max=""/);
+  has("v2Live", "This position on Compound V2 holds $35.0K of supplied assets and 12.0K 12,000 DAI of debt.");
+  has("v2Live", "Its liquidation line used is 48.5% and its borrow APY is 4.10%");
+  has("v2Live", "Account liquidity");
+  has("v2Live", "$12.8K");
+  has("v2Live", "52%");
+  // The read out: the risk figures wait with a bar; failed, a dash in place.
+  assert.equal((got.v2Reading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
+  lacks("v2Reading", "The orange mark");
+  assert.doesNotMatch(got.v2Failed.html, /data-first-view-pending/);
+  has(
+    "v2Failed",
+    "Rails's name for the ratio; Compound's docs state the account liquidity and its shortfall in dollars. —",
+  );
+  has("v2Failed", "(a replica of its walk). —");
+  // A lender: one headline, no glance, no risk figures.
+  has("v2Lender", "This position on Compound V2 holds $35.0K of supplied assets.");
+  assert.doesNotMatch(got.v2Lender.html, /data-first-view-eyeball=/);
+  assert.doesNotMatch(got.v2Lender.html, /data-first-view-figure=/);
+});
+
+test("Compound V2: a closed account states its last life; one that reopened names no whole-history peak", () => {
+  // closed-repaid-transfers: 10 days in June 2021, then 17 Sep 2021 to 20 Mar
+  // 2022; the figures are the last life's (the whole history's interest is
+  // $4.9K paid and $866.40 earned).
+  // Two lives: the index's peaks are the whole history's, so neither the
+  // headlines nor the summary state them.
+  has("v2Closed", "This account on Compound V2 was closed on 20 Mar 2022, after it last started again from nothing.");
+  lacks("v2Closed", "At its peak");
+  lacks("v2Closed", "Peak supplied");
+  assert.doesNotMatch(got.v2Closed.html, /data-first-view-headline=/);
+  has("v2Closed", "to the event that emptied it. 6 months");
+  has("v2Closed", "$4.8K");
+  has("v2Closed", "$714.51");
+  lacks("v2Closed", "$866.40");
+  lacks("v2Closed", "Collateral seized");
+  // liquidated-protocol-share: the liquidation left dust debt and 29.77 DAI,
+  // so it reads open with no debt, and the note says how the borrowing ended.
+  assert.doesNotMatch(got.v2Survivor.html, /data-first-view-outcome/);
+  has("v2Survivor", "of supplied assets.");
+  lacks("v2Survivor", "of debt");
+  assert.match(
+    got.v2Survivor.html,
+    /data-first-view-note=""[^>]*><p[^>]*>Its borrowing ended in a liquidation on 19 Mar 2026\.<\/p>/,
+  );
+  // The history still being read: the peak, the summary and the figures wait,
+  // since a second life would take the peak away.
+  // Two peak headlines, the summary, Open for and Interest earned.
+  assert.equal((got.v2ClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
+  assert.match(got.v2ClosedReading.html, /data-first-view-summary=""><span class="block" data-first-view-pending="">/);
+  lacks("v2ClosedReading", "At its peak");
+  // The history not read: "—" with why; a never-borrowed account names no debt.
+  // The read ended without the history: the peaks are "—" (it may have
+  // reopened), the summary names none, and a never-borrowed account names no debt.
+  has("v2ClosedUnread", "This account on Compound V2 was closed on 21 Jan 2026.");
+  lacks("v2ClosedUnread", "At its peak");
+  lacks("v2ClosedUnread", "Interest paid");
+  // Two peaks, Open for and Interest earned.
+  assert.equal((got.v2ClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 4);
+});
+
+test("Compound V3: an account an absorb left lending reads open, its note says how the borrowing ended", () => {
+  assert.doesNotMatch(got.compoundSurvivor.html, /data-first-view-outcome/);
+  has("compoundSurvivor", "supplies 50.0K 50,000 USDC , which earns interest");
+  assert.match(
+    got.compoundSurvivor.html,
+    /data-first-view-note=""[^>]*><p[^>]*>Its borrowing ended in a liquidation on 22 Dec 2025\.<\/p>/,
+  );
+  assert.doesNotMatch(got.compoundLender.html, /data-first-view-note/);
+});
+
+test("Moonwell: the credit figures follow the sides; a liquidated account states its last life", () => {
+  assert.match(got.mwLive.html, /data-moonwell-first-view=""/);
+  // $5,804.39 entered at 80% against $4,194.48: 9.7% of the credit limit left.
+  has("mwLive", "The orange mark is the credit limit, the collateral factors weighted by value, 80%");
+  has("mwLive", "This position on Moonwell holds $5.8K of supplied assets and $4.2K of debt.");
+  has("mwLive", "Its credit remaining is 9.7% and its average borrow APY is 6.20%");
+  has("mwLive", "$4.6K");
+  // The read out: the headline and the credit limit wait; failed, a dash in place.
+  assert.equal((got.mwReading.html.match(/data-first-view-pending=""/g) ?? []).length, 2);
+  assert.doesNotMatch(got.mwFailed.html, /data-first-view-pending/);
+  has("mwFailed", "added up. —");
+  // eth-liquidated-closed: liquidated 24 Jul 2026; the cbBTC left is under a cent.
+  // Sixteen lives, each ended when the account emptied, the last from 3 Jul
+  // 2026: the index's peaks are the whole history's, so the summary names none.
+  has(
+    "mwLiquidated",
+    "This account on Moonwell was liquidated on 24 Jul 2026, after it last started again from nothing.",
+  );
+  lacks("mwLiquidated", "Peak supplied");
+  has("mwLiquidated", "to the event that emptied it. 21 days");
+  // Its liquidation's debt leg and seized supply are two rows of one transaction.
+  assert.equal(got.mwCount.text, "1");
+  has("mwLiquidated", "Collateral seized");
+  has("mwLiquidated", "$8.0K");
+  assert.doesNotMatch(got.mwLiquidated.html, /data-first-view-note/);
+});
+
+test("Compound V3: the history read tells whether a closed account reopened", () => {
+  // Still being read: the peaks, the summary and the figures wait.
+  assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
+  lacks("compoundClosedReading", "At its peak");
+  // weth-repaid emptied and started again: no whole-history peak.
+  has("compoundReopened", "was closed on 1 Oct 2026, after it last started again from nothing.");
+  lacks("compoundReopened", "Peak collateral");
+  lacks("compoundReopened", "At its peak");
+  // usdt-unlogged keeps a balance after its absorb: the index's word stands,
+  // with no note leaning on a life that never ended.
+  has("compoundUnended", "Liquidated 22 Dec 2025");
+  has("compoundUnended", "The account's events leave a balance behind, so no event emptied it. —");
+  assert.doesNotMatch(got.compoundUnended.html, /data-first-view-note/);
+});
+
+test("cToken lives: a liquidation before the last life is the note's; liquidations count by transaction", () => {
+  has("v2ClosedLiqBefore", "Outcome Closed 20 Mar 2022");
+  assert.match(
+    got.v2ClosedLiqBefore.html,
+    /data-first-view-note=""[^>]*><p[^>]*>It was liquidated on 18 Jun 2021, before it last started from nothing\.<\/p>/,
+  );
+  assert.equal(got.ctokenCount.text, "2");
+});
+
 const UNREAD_SUPPLY = "so a supply this account may hold is not shown";
 
 test("Morpho: a supply left after the borrowing ended is an open position, and its note says how it ended", () => {
@@ -542,4 +784,24 @@ test("Morpho: a card's ledger cells wait for the flows read and stop when it end
   assert.match(got.morphoLedgerReading.html, /data-ledger-pending/);
   assert.doesNotMatch(got.morphoLedgerFailed.html, /data-ledger-pending/);
   has("morphoLedgerFailed", "10 ETH");
+});
+
+test("cToken lives end when the account empties, however soon it starts again", () => {
+  assert.deepEqual(JSON.parse(got.ctokenRestart.text), { hour: 2, block: { from: 600, liquidations: 0, before: 1 } });
+});
+
+test("Compound V3: a closed account whose history read failed names no peak; the rate row is Ethereum's", () => {
+  has("compoundClosedFailed", "This USDC account on Compound V3 was closed on 21 Jan 2026.");
+  lacks("compoundClosedFailed", "At its peak");
+  const lanes = JSON.parse(got.cv3Lanes.text);
+  assert.deepEqual(lanes.compound.out, ["room-to-borrow", "liquidates-on-drop", "borrow-apr", "read-at-block"]);
+  for (const lane of ["compound-base", "compound-v3-arbitrum"]) {
+    assert.deepEqual(lanes[lane].out, ["read-at-block"], lane);
+    assert.ok(!lanes[lane].answered.includes("borrow-apr"), lane);
+  }
+});
+
+test("Moonwell: a closed account whose history read failed names no peak", () => {
+  has("mwClosedUnread", "This account on Moonwell was closed on 21 Jan 2026.");
+  lacks("mwClosedUnread", "At its peak");
 });

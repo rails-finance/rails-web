@@ -21,6 +21,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startLiveRead } from "@/lib/shared/live-read";
 import { useParams } from "next/navigation";
 import { moonwellExplorer } from "@/lib/moonwell/explorer";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
@@ -50,6 +51,7 @@ import {
   viewFromSummary,
   type MoonwellPositionView,
 } from "@/components/protocol/moonwell/moonwell-position-card";
+import type { MoonwellLiveRead } from "@/components/protocol/moonwell/moonwell-risk-slot";
 import {
   MoonwellPositionExplanation,
   MoonwellClosedPositionExplanation,
@@ -139,6 +141,7 @@ export default function MoonwellPositionView({
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
   const [chain, setChain] = useState<MoonwellChainResponse | null>(null);
+  const [chainSettled, setChainSettled] = useState(false);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   // Standing display framing (risk view) — a global preference, so the
@@ -218,24 +221,20 @@ export default function MoonwellPositionView({
     return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
   }, [cutoffBlock, opening, openingFailed]);
 
-  // The live per-account read (Comptroller verdict / balances / rates) — off
-  // the critical path; a failure returns chainStale and the risk surfaces
-  // simply stay unrendered.
+  // The live per-account read (Comptroller verdict / balances / rates), off
+  // the critical path (lib/shared/live-read.ts): its wait ends on an answer,
+  // on a stale one and on a throw, and the figures it feeds then draw a dash
+  // while the index-derived layer still renders.
   useEffect(() => {
     if (!wallet) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchMoonwellChainPosition({ wallet });
-        if (!cancelled && !data.chainStale) setChain(data);
-      } catch {
-        // Index-derived surfaces already render; the risk layer just stays off.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+    setChain(null);
+    setChainSettled(false);
+    return startLiveRead(() => fetchMoonwellChainPosition({ wallet }), {
+      answer: setChain,
+      settled: () => setChainSettled(true),
+    });
   }, [wallet]);
+  const live: MoonwellLiveRead = chain ?? (chainSettled ? "failed" : null);
 
   // Upgrade the debt rows to the live borrowBalanceStored when the chain read
   // landed — the `live` flag routes each row (and the interest split) onto the
@@ -449,8 +448,9 @@ export default function MoonwellPositionView({
                   surface="detail"
                   captions={captions ?? undefined}
                   // Credit remaining and the credit limit come from the live
-                  // Comptroller read, inside the card's receipts scope.
-                  chain={chain}
+                  // Comptroller read, inside the card's receipts scope: a bar
+                  // while it is out, a dash where it failed.
+                  live={live}
                   exports={exports}
                   // The Explanation is now pure layman prose about those same face
                   // figures — no secondary figure-strips. The borrow-capacity strip
