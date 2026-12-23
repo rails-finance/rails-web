@@ -70,6 +70,12 @@ test("both counts hold a transfer to oneself once, whether or not the api alread
   assert.equal(j.positions.length, 1);
   assert.deepEqual(read(legs, false), [n, n]);
   assert.deepEqual(read(n, true, true), [n, n]);
+  // Only a literal true says so.
+  for (const odd of ["false", 1, {}]) {
+    const positions = j.positions.map((r) => ({ ...r, action_count: String(legs) }));
+    const got = lidoLendPageParts(owner, positions, { ...j.timeline, totalActions: legs, selfTransfersOnce: odd }, odd);
+    assert.deepEqual([got.position.eventCount, got.timeline.totalEvents], [n, n]);
+  }
   // The flag on the timeline alone stands for the positions answer too.
   assert.deepEqual(read(n, true), [n, n]);
   // A log count holds both legs whatever the flag says.

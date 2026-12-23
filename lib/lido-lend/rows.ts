@@ -158,7 +158,7 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
     totalEvents: Math.max(
       events.length,
       resp.totalActions != null
-        ? resp.totalActions - (resp.selfTransfersOnce ? 0 : pairs)
+        ? resp.totalActions - (resp.selfTransfersOnce === true ? 0 : pairs)
         : resp.totalEvents - Object.keys(attached).length - pairs,
     ),
     selfTransfers: pairs,
@@ -266,7 +266,7 @@ export function lidoLendSummaryByAction(
   selfTransfersOnce = false,
 ): LidoLendPositionSummary | null {
   const steps = timeline && !summary?.eventCountByAction ? Object.keys(timeline.attached).length : 0;
-  const once = selfTransfersOnce && !!summary?.eventCountByAction;
+  const once = selfTransfersOnce === true && !!summary?.eventCountByAction;
   const less = steps + (once ? 0 : (timeline?.selfTransfers ?? 0));
   return summary && less ? { ...summary, eventCount: Math.max(0, summary.eventCount - less) } : summary;
 }
