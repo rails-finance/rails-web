@@ -24,4 +24,10 @@ test("Morpho's tenths keep one place under 10%, rounded down, and whole percents
   assert.equal(fallTextTenths(0.0999), "9.9%");
   assert.equal(fallTextTenths(0.506), "50%");
   assert.equal(fallTextTenths(0.996), "99%");
+  // hf 1.0007 is a 0.070% fall; hf 1.0004 a 0.040% one.
+  assert.equal(fallTextTenths(1 - 1 / 1.0007), "under 0.1%");
+  assert.equal(fallTextTenths(1 - 1 / 1.0004), "under 0.1%");
+  assert.equal(fallTextTenths(0.001), "0.1%");
+  assert.equal(fallTextTenths(0), "0%");
+  assert.equal(fallTextTenths(-0.2), "0%");
 });
