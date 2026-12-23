@@ -112,8 +112,8 @@ export function AaveV3InfoPage({ deployment }: { deployment: AaveV3InfoDeploymen
             body: (
               <ul className={UL}>
                 <li>
-                  Each card shows one account: the wallet, its market, what it supplied, what it owes and its health
-                  factor.
+                  Each row shows one account: the wallet, its market, what it supplied and what it owes. Dollar values
+                  are from the listing&apos;s last refresh. The health factor is on the account&apos;s page.
                 </li>
                 <li>
                   The listing shows open accounts by default. Searching for a wallet shows its accounts of every status.

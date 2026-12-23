@@ -190,7 +190,7 @@ export default function InfoPage() {
             <ul className={UL}>
               <li>A summary at the top gives each pool&apos;s number of open positions, collateral and fxUSD debt.</li>
               <li>
-                Each card shows one position: its holder, its collateral and the dollar value of that collateral, its
+                Each row shows one position: its holder, its collateral and the dollar value of that collateral, its
                 fxUSD debt, its LTV and its status.
               </li>
               <li>

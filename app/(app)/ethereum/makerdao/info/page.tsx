@@ -126,7 +126,7 @@ export default function InfoPage() {
               <li>
                 Each row is one vault or urn, and shows its collateral, its debt including accrued fees, and its status.
               </li>
-              <li>The collateral ratio beside each debt is calculated from the delayed price feeds.</li>
+              <li>The collateral ratio is on each vault&apos;s page, calculated from the delayed price feeds.</li>
               <li>Open positions show by default, and searching a wallet address shows positions of every status.</li>
             </ul>
           ),

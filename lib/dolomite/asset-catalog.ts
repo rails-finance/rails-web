@@ -99,6 +99,14 @@ export function accountLabel(accountNumber: string): string {
   return `Borrow Position #${shortAccountNumber(norm)}`;
 }
 
+/** The account's name on a table row's tag: short enough that the number shows
+ *  whole on a phone. */
+export function accountTag(accountNumber: string): string {
+  const norm = normalizeAccountNumber(accountNumber) ?? accountNumber;
+  if (norm === WLFI_FRONTEND_ACCOUNT_NUMBER) return "WLFI account";
+  return norm === "0" ? accountLabel(norm) : `#${shortAccountNumber(norm)}`;
+}
+
 /** The other side of a transfer, named as the listing and the card header name
  *  that account ("account 0 (Dolomite Balance)", "Borrow Position #0xd010…e722"). */
 export function otherAccountName(accountNumber: string): string {

@@ -86,7 +86,10 @@ const views: readonly [InfoView, ...InfoView[]] = [
     body: (
       <ul className={UL}>
         <li>Each row is one account, which is an owner address and an account number.</li>
-        <li>A row shows what the account holds, what it owes and the minimum collateralization it is held to.</li>
+        <li>
+          A row shows what the account holds and what it owes. Dollar values are from the listing&apos;s last refresh.
+        </li>
+        <li>The minimum collateralization the account is held to is on its account page.</li>
         <li>A row also shows whether the account is open, closed, or closed by a liquidation.</li>
       </ul>
     ),

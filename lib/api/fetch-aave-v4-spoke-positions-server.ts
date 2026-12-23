@@ -18,14 +18,14 @@ import {
   type FetchAaveV4SpokePositionsParams,
 } from "@/lib/api/fetch-aave-v4-spoke-positions";
 
-// Bound the SSR wait. This route renders live-priced USD/HF per request, so the
-// server render can run several seconds; without a ceiling a slow one hangs the
+// Bound the SSR wait. The listing asks for stored prices, so the read is short;
+// without a ceiling a slow answer from the index would hang the
 // Server Component until the platform kills it with a function-timeout 503, which
 // Next then turns into a hard-navigation reload. On abort the fetch throws, the
 // /aave-v4 page catches it and hands the client an empty initial set (it fetches
 // under the route's loading skeleton) — a fast degraded SSR beats a 503 + reload.
 // Sits under the route's pinned maxDuration (30 s, app/(app)/ethereum/aave-v4/(views)/page.tsx);
-// a normal 2–5s render still completes via SSR.
+// a normal render completes via SSR.
 const SSR_FETCH_TIMEOUT_MS = 8000;
 
 export async function fetchAaveV4SpokePositionsServer(

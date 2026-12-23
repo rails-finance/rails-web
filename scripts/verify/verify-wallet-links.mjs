@@ -75,16 +75,13 @@ const check = (name, cond, detail = "") => {
 // explorer and everything else is derived from it. `check:routes` is the
 // static gate that the roster, the route tree and the redirect table agree;
 // this is the runtime half.
-// `onListing: true` means the listing itself renders a clickable wallet pill
-// (the Aave V4 listing card) so we click there; the
-// rest render the pill only on the detail page (the receipts branch), reached
-// via the first row's href.
+// The wallet affordance is reached on a position page, via the first rows' hrefs.
 // `walletPage: true` means a wallet search on the listing redirects to the
 // wallet page (proxy.ts), so the run asserts that landing in place of a
 // filtered listing.
 const PROTOCOLS = [
   { slug: "liquity-v2", route: "/ethereum/liquity-v2", walletPage: true },
-  { slug: "aave-v4", route: "/ethereum/aave-v4", onListing: true },
+  { slug: "aave-v4", route: "/ethereum/aave-v4" },
   { slug: "morpho", route: "/ethereum/morpho" },
   { slug: "compound", route: "/ethereum/compound-v3" },
   { slug: "compound-v2", route: "/ethereum/compound-v2" },
@@ -256,7 +253,7 @@ async function waitForFilteredCount(full, timeoutMs = 45000) {
   return { count: last, settled: false };
 }
 
-for (const { slug, route, onListing, walletPage } of subjects) {
+for (const { slug, route, walletPage } of subjects) {
   console.log(`\n── ${slug} ${"─".repeat(Math.max(1, 40 - slug.length))}`);
   try {
     // 1) Unfiltered listing → full count. Navigate to the canonical route and
@@ -271,32 +268,24 @@ for (const { slug, route, onListing, walletPage } of subjects) {
     if (full === 0) continue;
 
     // 2) Reach a wallet pill and click its filter affordance.
-    let hasBtn;
-    if (onListing) {
-      // The listing itself renders the pill (loaded already with the rows).
-      hasBtn = (await page.locator(FILTER_BTN).count()) > 0;
-    } else {
-      // The affordance lives on a detail page: the owner's address menu (or a
-      // pill, where a page still draws one), but not every position renders
-      // one — e.g. spark's first listed position is wallet-less. So walk the
-      // first rows until a detail page shows the affordance, waiting for it
-      // (never a bare post-goto count) so a slow receipts/overlay render isn't
-      // misread as absent. Deterministic on live data — the same spirit as
-      // picking a subject that has the shape tested.
-      const hrefs = await page
-        .locator(ROW)
-        .evaluateAll((as, n) => as.slice(0, n).map((a) => a.getAttribute("href")), 8);
-      hasBtn = false;
-      for (const href of hrefs) {
-        await page.goto(`${BASE}${href}`, { waitUntil: "domcontentloaded", timeout: 120000 });
-        const found = await page
-          .waitForSelector(`${OWNER_LINK}, ${OWNER_MENU}, ${FILTER_BTN}`, { timeout: 4000 })
-          .then(() => true)
-          .catch(() => false);
-        if (found) {
-          hasBtn = true;
-          break;
-        }
+    // The affordance lives on a detail page: the owner's address menu (or a
+    // pill, where a page still draws one), but not every position renders
+    // one — e.g. spark's first listed position is wallet-less. So walk the
+    // first rows until a detail page shows the affordance, waiting for it
+    // (never a bare post-goto count) so a slow receipts/overlay render isn't
+    // misread as absent. Deterministic on live data — the same spirit as
+    // picking a subject that has the shape tested.
+    const hrefs = await page.locator(ROW).evaluateAll((as, n) => as.slice(0, n).map((a) => a.getAttribute("href")), 8);
+    let hasBtn = false;
+    for (const href of hrefs) {
+      await page.goto(`${BASE}${href}`, { waitUntil: "domcontentloaded", timeout: 120000 });
+      const found = await page
+        .waitForSelector(`${OWNER_LINK}, ${OWNER_MENU}, ${FILTER_BTN}`, { timeout: 4000 })
+        .then(() => true)
+        .catch(() => false);
+      if (found) {
+        hasBtn = true;
+        break;
       }
     }
     check(`${slug}: wallet pill filter affordance present`, hasBtn);

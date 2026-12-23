@@ -214,8 +214,8 @@ export function MorphoInfoPage({ deployment }: { deployment: MorphoInfoDeploymen
             section: "positions",
             body: (
               <p>
-                Each card shows one position: the wallet, its market, its collateral, what it borrowed and its status.
-                The listing opens on the open positions. Opening a card shows the position&apos;s collateral, debt and
+                Each row shows one position: the wallet, its market, its collateral, what it borrowed and its status.
+                The listing opens on the open positions. Opening a row shows the position&apos;s collateral, debt and
                 risk figures, its lifetime flows and its timeline of events.
               </p>
             ),
@@ -306,8 +306,8 @@ export function MorphoInfoPage({ deployment }: { deployment: MorphoInfoDeploymen
             body: (
               <>
                 <p>
-                  Each card shows one position: the wallet, its market, its collateral, its debt and its status. Opening
-                  a card shows the position&apos;s collateral, debt and history, with the wallet&apos;s other positions
+                  Each row shows one position: the wallet, its market, its collateral, its debt and its status. Opening
+                  a row shows the position&apos;s collateral, debt and history, with the wallet&apos;s other positions
                   one link away.
                 </p>
                 <BaseLendingCoverageNote

@@ -164,17 +164,26 @@ export function listKey<F extends BaseListFilters>(
   return `${encodeListFilters(dims, filters, defaults).toString()}|p${page}`;
 }
 
+/** Sorts no listing offers any more. A link that still carries one opens in the
+ *  listing's default order. `ltv` was Liquity V2's: the index prices each
+ *  Trove's collateral at that Trove's last event, so it ranked Troves at
+ *  different prices. */
+export const RETIRED_SORTS = new Set(["ltv"]);
+
 /** Read a filter selection out of URL params, falling back to `defaults`. */
 export function decodeListFilters<F extends BaseListFilters>(
   dims: SerializableDimension<F>[],
   sp: URLSearchParams,
   defaults: F,
 ): F {
+  const sortBy = sp.get("sortBy") ?? defaults.sortBy;
+  const retired = RETIRED_SORTS.has(sortBy);
+  const order = retired ? null : sp.get("sortOrder");
   let f: F = {
     ...defaults,
     q: readListQuery(sp),
-    sortBy: sp.get("sortBy") ?? defaults.sortBy,
-    sortOrder: sp.get("sortOrder") === "asc" ? "asc" : sp.get("sortOrder") === "desc" ? "desc" : defaults.sortOrder,
+    sortBy: retired ? defaults.sortBy : sortBy,
+    sortOrder: order === "asc" || order === "desc" ? order : defaults.sortOrder,
   };
   for (const dim of dims) {
     const raw = sp.get(dim.param) ?? dim.aliases?.map((a) => sp.get(a)).find((v) => v != null) ?? null;

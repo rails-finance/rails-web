@@ -35,6 +35,7 @@
 // 'liquidated' names only a CLOSED position), and `everLiquidated` is the
 // orthogonal flag on open survivors too (self-liquidations counted apart).
 
+import type { StoredValues } from "@/lib/shared/stored-listing";
 import { parseAbi } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { scaleRaw } from "@/lib/sources/chain/erc20-meta";
@@ -113,6 +114,13 @@ export interface LlamalendPositionSummary {
    *  didn't land — unknown, not 0. */
   converted: number | null;
   convertedRaw: string | null;
+  /** On a stored-values row: what the AMM had converted at the loan's last
+   *  event (borrowed-token units), where the event states more than a dust balance.
+   *  V2 markets' events state it, V1's never do. */
+  convertedAtEvent?: number;
+  /** The stored collateral dollars count the converted part: the row came with
+   *  the `convertedUsd` key, which an index before migration 559 leaves out. */
+  storedCountsConverted?: true;
   /** More than a dust balance converted on a live loan; null when unknown. */
   inSoftLiq: boolean | null;
   /** Controller.health(user, true) at head as a fraction, raw 1e18 beside it;
@@ -138,6 +146,8 @@ export interface LlamalendPositionSummary {
   lastActivityAt: number;
   lastBlockNumber: number;
   lastTxHash: string | null;
+  /** The dollars the index stored, where the listing asked for stored values. */
+  stored?: StoredValues;
 }
 
 /** One position's page-slice row exactly as the rails route returns it
@@ -160,8 +170,11 @@ export interface RawLlamalendPositionRow {
   /** ⚠️ null = the chain did not state it (2^256−1 sentinel, NULLed
    *  backend-side) — never zero. */
   collateralRaw: string | null;
-  /** V2 only. */
+  /** The converted amount at the last event. V2 only. */
   borrowedRaw: string | null;
+  /** The converted amount's stored dollars; null where it is not stated or has
+   *  no price. The key's presence says `supplyUsd` counts it. */
+  convertedUsd?: number | null;
   debtRaw: string;
   /** null on closed positions by design (ticks go stale there). */
   n1: number | null;
@@ -196,19 +209,21 @@ function statusOf(s: string): LlamalendPositionStatus {
  * Assemble the listing rows from the rails route's raw page slice. Filtering,
  * sorting and pagination already happened server-side — order is preserved.
  * `stateMap` is injectable for the proxy to share one resolution per request.
+ * "stored" is the listing's stored values: no market sweep, no overlay.
  * `priceBudgetMs` bounds the price resolution when no `stateMap` is given.
  */
 export async function buildLlamalendPositionRows(
   raw: RawLlamalendPositionRow[],
-  stateMap?: LlamalendMarketStateMap,
+  stateMap?: LlamalendMarketStateMap | "stored",
   priceBudgetMs: number = PRICE_BUDGET_MS,
 ): Promise<LlamalendPositionSummary[]> {
   // The AMM oracle prices (per controller) for the USD figures — identity
   // itself now rides on the rows.
   let state: LlamalendMarketStateMap = new Map();
   let priceBlock: number | null = null;
-  if (stateMap) state = stateMap;
-  else if (raw.length > 0) {
+  const stored = stateMap === "stored";
+  if (stateMap && stateMap !== "stored") state = stateMap;
+  else if (!stored && raw.length > 0) {
     try {
       const resolved = await withReadDeadline(priceBudgetMs, resolveLlamalendMarketState, () => null);
       if (resolved) {
@@ -222,7 +237,7 @@ export async function buildLlamalendPositionRows(
 
   // The per-position soft-liq overlay: ONE multicall of user_state and
   // health(user, true) over the open rows. O(page slice), zero-index.
-  const openRows = raw.filter((r) => statusOf(r.status) === "open");
+  const openRows = stored ? [] : raw.filter((r) => statusOf(r.status) === "open");
   let liveStates = new Map<string, readonly [bigint, bigint, bigint, bigint]>();
   let liveHealth = new Map<string, bigint>();
   if (openRows.length > 0) {
@@ -302,6 +317,9 @@ export async function buildLlamalendPositionRows(
     const debt = scaleRaw(debtRaw, borrowedDecimals);
     const converted = convertedRaw != null ? scaleRaw(convertedRaw, borrowedDecimals) : null;
 
+    const eventRaw = stored ? bigintOf(r.borrowedRaw) : null;
+    const eventConverted = llamalendConverted(eventRaw != null ? scaleRaw(eventRaw, borrowedDecimals) : null);
+
     const priceOracle = state.get(controller)?.priceOracle ?? null;
 
     return {
@@ -328,6 +346,8 @@ export async function buildLlamalendPositionRows(
       ...(live != null && status === "open" && live[2] === ZERO ? { liveDebtZero: true as const } : {}),
       converted,
       convertedRaw: convertedRaw != null ? convertedRaw.toString() : null,
+      ...(eventConverted > 0 ? { convertedAtEvent: eventConverted } : {}),
+      ...(stored && "convertedUsd" in r ? { storedCountsConverted: true as const } : {}),
       inSoftLiq: converted != null ? llamalendConverted(converted) > 0 && debt > 0 : null,
       healthFull: healthRaw != null ? Number(healthRaw) / 1e18 : null,
       healthFullRaw: healthRaw != null ? healthRaw.toString() : null,

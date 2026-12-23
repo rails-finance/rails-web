@@ -62,7 +62,10 @@ export default function InfoPage() {
           section: "positions",
           body: (
             <ul className={UL}>
-              <li>The listing shows one card per wallet, with its collateral, its debt and its status.</li>
+              <li>
+                Each row is one wallet, with what it supplied, its debt and its status. Dollar values are from the
+                listing&apos;s last refresh.
+              </li>
               <li>
                 Open accounts show by default, and searching a wallet shows its account in every status. A closed
                 account has been emptied, and a liquidated account ended in a liquidation.
