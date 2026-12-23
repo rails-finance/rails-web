@@ -9,7 +9,11 @@
 
 import type { ReactNode } from "react";
 import { useMemo } from "react";
-import { aaveFamilyFirstViewSlots } from "@/components/protocol/aave-family/aave-family-first-view";
+import {
+  AaveFamilyHeadingMenuRows,
+  aaveFamilyFirstViewSlots,
+} from "@/components/protocol/aave-family/aave-family-first-view";
+import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import {
   useCompoundV2CardSlots,
   type CompoundV2PositionView,
@@ -21,11 +25,13 @@ import {
   ctokenLifeRead,
   ctokenOverviewSlots,
 } from "@/components/shared/first-view/ctoken-overview";
+import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
 import { ctokenEndedInLiquidation, ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
+import { pickMainAsset } from "@/lib/shared/main-asset";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -55,13 +61,50 @@ export interface CompoundV2FirstViewProps {
   menu: ReactNode;
 }
 
+/** A side's amounts as the summary says them: one asset, or several with no
+ *  dollar total; a closed side's largest. A side with a total says its
+ *  dollars. */
+function saidSides(v: CompoundV2PositionView, card: PositionCardSlots): Record<string, ReactNode> {
+  const totalled = (id: string) => card.heads.some((h) => h.id === id && h.total);
+  const say = (id: string, legs: { amount: number; symbol: string }[]) =>
+    legs.length > 1 && totalled(id) ? null : saidAmounts(legs);
+  const peak = (lines: CompoundV2PositionView["peakSupplies"]) => {
+    const main = pickMainAsset(
+      lines.map((r) => ({ ...r, key: r.market })),
+      v.priceByMarket,
+    )?.main;
+    return main ? saidAmounts([main]) : null;
+  };
+  return {
+    collateral: say(
+      "collateral",
+      v.supplies.map((r) => ({ amount: r.current ?? r.principal, symbol: r.symbol })),
+    ),
+    debt: say("debt", v.borrows),
+    "peak-collateral": peak(v.peakSupplies),
+    "peak-debt": peak(v.peakBorrows),
+  };
+}
+
+/** The rows of the page's ⋯ menu, the status the overview's. */
+export function CompoundV2HeadingMenuRows({
+  v,
+  flows,
+  ...rest
+}: Pick<CompoundV2FirstViewProps, "v" | "flows"> & Omit<Parameters<typeof AaveFamilyHeadingMenuRows>[0], "status">) {
+  const life = useMemo(() => ctokenLife(flows), [flows]);
+  const { liquidated } = ctokenLifeRead(v.status, life, flows.read);
+  return (
+    <AaveFamilyHeadingMenuRows {...rest} status={v.status === "open" ? "open" : liquidated ? "liquidated" : "closed"} />
+  );
+}
+
 export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, menu }: CompoundV2FirstViewProps) {
   const card = useCompoundV2CardSlots({
     v,
     surface: "detail",
     chain: live,
     captions,
-    exports: null,
     flows: { read: flows.read, timeline: flows.timeline },
   });
   const chain = compoundV2LiveAnswer(live);
@@ -99,6 +142,9 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
                 }
               : null,
           figures: FIGURES,
+          // The debt at which the account can be liquidated, in dollars.
+          besides: { debt: ["liquidation-line"] },
+          said: saidSides(v, card),
           closedHeadlines: ["peak-collateral", "peak-debt"],
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Compound")),
           borrowedAtPeak: v.peakBorrows.length > 0,

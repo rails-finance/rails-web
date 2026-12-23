@@ -8,7 +8,7 @@
 // where nothing answers, the overview gives the peaks and says so.
 
 import type { ReactNode } from "react";
-import { aaveFamilyFirstViewSlots } from "@/components/protocol/aave-family/aave-family-first-view";
+import { aaveFamilyFirstViewSlots, headUnpriced } from "@/components/protocol/aave-family/aave-family-first-view";
 import { useAaveV4SpokeCardSlots } from "@/components/protocol/aave-v4/aave-v4-spoke-card";
 import {
   FirstViewWithReceipts,
@@ -42,6 +42,7 @@ const PROV_EXEMPT =
   "an overview entry: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope its figures draw in";
 
 const NAME = "the Aave V4 overview's summary";
+const PEAKS = ["peak-collateral", "peak-debt"] as const;
 /** The card's one liquidation read, by what the position holds. */
 const LIQUIDATION = ["liquidates-at", "liquidation-drop", "liquidation", "health-bucket"];
 const FIGURES: CardFigure[] = [
@@ -177,11 +178,13 @@ export function AaveV4FirstView({
     },
     figures: known ? FIGURES : [],
     openHeadlines: !known ? ["peak-collateral", "peak-debt"] : [owes ? "collateral" : "supplied", "debt"],
-    closedHeadlines: ["peak-collateral", "peak-debt"],
-    peakUnpriced: [
-      aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply, spoke.peakSupplyUnpriced),
-      aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt, spoke.peakDebtUnpriced),
-    ].some((s) => s != null && s.prov == null),
+    closedHeadlines: PEAKS,
+    peakUnpriced:
+      headUnpriced(card, PEAKS) ||
+      [
+        aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply, spoke.peakSupplyUnpriced),
+        aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt, spoke.peakDebtUnpriced),
+      ].some((s) => s != null && s.prov == null),
     closedFigures: ctokenClosedFigures(r, borrowedEver, W, AAVE_V4_LIFE_PROV),
     borrowedAtPeak: borrowedEver,
     liquidated: r.liquidated,

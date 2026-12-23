@@ -77,6 +77,12 @@ interface AccountProps {
   /** A closed account's figures, in place of how long it was open and how
    *  many times (a family whose flows state its lifetime interest). */
   closedFigures?: FirstViewFigure[];
+  /** Panel rows that open under a headline's press, by the head's id, beside
+   *  the supplies that back no borrowing. */
+  besides?: Partial<Record<string, readonly string[]>>;
+  /** Each headline's amount as the summary says it, by the head's id, where
+   *  the headline leaves its asset to an icon. */
+  said?: Readonly<Record<string, ReactNode>>;
   /** False where the closed account never borrowed: its summary names no
    *  debt (`words.ended.closedNoDebt`). */
   borrowedAtPeak?: boolean;
@@ -140,18 +146,19 @@ function endedWords(p: AaveFamilyFirstViewProps): { text: string; ended?: number
   return { text, ended: lastEventAt, liquidated };
 }
 
+/** Whether a closed side leads with its assets' icons and no amount, having no
+ *  price for them: a sentence cannot say it. */
+export const headUnpriced = (card: PositionCardSlots, heads: readonly string[]): boolean =>
+  card.heads.some((h) => heads.includes(h.id) && h.list != null && h.state == null);
+
 export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamilySlotsProps): FirstViewSlots | null {
-  const { words, chain } = p;
+  const { words, chain, said } = p;
   const coll = chain?.totalCollateralUsd ?? null;
   const debt = chain?.totalDebtUsd ?? null;
-  const closedHeads = p.closedHeadlines ?? (["peak-supplied", "peak-debt"] as const);
-  // A closed side whose assets have no price leads with their icons and no
-  // amount, which a sentence cannot say.
-  const unnamed =
-    p.peakUnpriced || p.card.heads.some((h) => closedHeads.includes(h.id) && h.list != null && h.state == null);
+  const [closedColl, closedDebt] = p.closedHeadlines ?? ["peak-supplied", "peak-debt"];
   const bare = p.liquidated ? words.ended.liquidatedUnread : words.ended.closedUnread;
   const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
-  return cardFirstViewSlots({
+  const slots = cardFirstViewSlots({
     card: p.card,
     hook: p.hook,
     noun: p.noun,
@@ -168,9 +175,9 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
       mark: lt,
     },
-    headlines: { open: p.openHeadlines ?? ["collateral", "debt"], closed: closedHeads },
+    headlines: { open: p.openHeadlines ?? ["collateral", "debt"], closed: [closedColl, closedDebt] },
     // The supplies that back no borrowing open under Collateral.
-    besides: { collateral: ["not-collateral"] },
+    besides: { collateral: ["not-collateral"], ...p.besides },
     figures: p.figures,
     closedFigures: p.closedFigures ?? (p.life === undefined ? [] : closedFigures(p)),
     ...(p.life === undefined ? {} : { endedAt: p.liquidated ? p.liquidations?.at(-1)?.at : p.life?.to }),
@@ -181,7 +188,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       const day = (at: number | undefined) => (at ? formatDate(at) : "—");
       return fillNodes(
         how?.text ??
-          (unnamed && bare
+          (p.peakUnpriced && bare
             ? bare
             : liquidated
               ? words.ended.liquidated
@@ -192,14 +199,17 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
           ended: how ? day(how.ended) : (ended ?? "—"),
           liquidated: day(how?.liquidated),
           opened: day(p.life?.from),
-          supplied: coll,
-          debt,
+          supplied: said?.[closedColl] ?? coll,
+          debt: said?.[closedDebt] ?? debt,
         },
         "the Aave family overview's summary",
       );
     },
     foot: { readBlock: chain?.blockNumber ?? null, prices: { assets: p.priceAssets, subject: p.noun } },
   });
+  return slots && said
+    ? { ...slots, headlines: slots.headlines.map((h) => (said[h.hook] ? { ...h, said: said[h.hook] } : h)) }
+    : slots;
 }
 
 export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {

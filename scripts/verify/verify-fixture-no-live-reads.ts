@@ -50,6 +50,7 @@ import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixt
 import { FX_FIXTURE_NAMES } from "../../lib/fx/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
 import { COMPOUND_PAGE_FIXTURE_NAMES } from "../../lib/compound/position-page-fixture";
+import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
 import { eventRowId } from "../../lib/lido/history";
@@ -187,6 +188,9 @@ const pages: FixturePage[] = [
   ),
   ...[...COMPOUND_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("compound-v3", "compound-v3-position-page", n, "/ethereum/compound-v3/usdc", "wallet"),
+  ),
+  ...[...COMPOUND_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("compound-v2", "compound-v2-position-page", n, "/ethereum/compound-v2", "wallet"),
   ),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   // The rail map shape page: every shape, then each opened.

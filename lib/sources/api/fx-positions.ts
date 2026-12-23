@@ -46,8 +46,11 @@ export interface FxPositionSummary {
     debtsRaw: string | null;
     /** getPositionDebtRatio scaled to 0–1 (null pre-sweep). */
     debtRatio: number | null;
-    /** Head block the sweep read at. */
+    /** Head block the sweep read at, or the event's. */
     block: number | null;
+    /** The figures are the newest event's getPosition, later than the sweep
+     *  (lib/fx/latest-view.ts); absent on the sweep's. */
+    basis?: "event";
     /** colls × the pool oracle price (null when either side is missing). */
     collUsd: number | null;
   };

@@ -1,9 +1,9 @@
-# Compound V2 prose: every string an event's explanation, the position card's
-# explanation and the "?" modals print on a Compound V2 page. The page reads
+# Compound V2 prose: every string an event's explanation, the account's notice
+# and the "?" modals print on a Compound V2 page. The page reads
 # this file and nothing else; the code chooses which strings to say and fills
 # their figures (lib/compound-v2/event-prose.ts for an event,
-# components/protocol/compound-v2/compound-v2-position-explanation.tsx for the
-# position card).
+# components/protocol/compound-v2/compound-v2-account-notice.tsx for the
+# notice).
 #
 # How to edit
 #   Each string sits on the line below its `|-`, indented. Write it as it should
@@ -278,44 +278,10 @@ words:
   t1_leg_repaid: |-
     repaid
 
-# ── The position card's explanation (zone Z1): an unheaded lead, then bullets
-# under Holdings, Risk, Rate and History when two of them hold two or more
-# bullets. Risk holds at most four: the account liquidity or shortfall, the debt
-# against the liquidation line, the fall to liquidation, and a deprecated
-# borrow. Read by positionWords / positionNodes
-# (lib/compound-v2/event-templates.ts). ──
+# ── The account notice above the strip: what the account's state means for its
+# holder now. The shortfall's and a deprecated borrow's sentences stand in the
+# caution box. Read by positionNodes (lib/compound-v2/position-nodes.tsx). ──
 position_words:
-  heading_holdings: |-
-    Holdings
-  heading_risk: |-
-    Risk
-  heading_rate: |-
-    Rate
-  heading_history: |-
-    History
-  # ── An open account ──
-  lead_liquidatable: |-
-    This position is liquidatable now: its borrowing has outgrown what its collateral covers.
-  lead_borrowing: |-
-    This position borrows against its Compound V2 collateral and is currently healthy.
-  lead_debt_free: |-
-    This position supplies collateral and is debt-free, so its collateral is safe from liquidation.
-  lead_supply_only: |-
-    This position only supplies; nothing is entered as collateral, so it backs no borrowing.
-  worth_both: |-
-    At Compound's oracle prices, the supplied markets are worth {supplied_usd} and the borrowed markets {borrowed_usd}.
-  worth_supplied: |-
-    At Compound's oracle prices, the supplied markets are worth {supplied_usd}.
-  worth_borrowed: |-
-    At Compound's oracle prices, the borrowed markets are worth {borrowed_usd}.
-  entered: |-
-    The {entered_syms} supply is entered as collateral and counts toward the borrow limit.
-  unentered: |-
-    The {unentered_syms} supply is not entered as collateral, so it backs no borrowing.
-  disabled: |-
-    The {disabled_syms} market is entered, but its collateral factor is zero, so it backs nothing.
-  liquidity: |-
-    Compound's risk check shows {liquidity} of account liquidity, the room left to borrow.
   shortfall: |-
     Compound's risk check shows a {shortfall} shortfall: the account is liquidatable now.
   # prose-limit: words 21 (the close factor and the bonus in one sentence)
@@ -330,53 +296,36 @@ position_words:
     Anyone but the borrower can repay {deprecated_syms} in full or up to {close_factor} of another borrow, for collateral worth the repayment plus {bonus}.
   pause_unread: |-
     Compound's pause guardian can halt liquidations, and Rails does not read whether it has.
-  idle_room: |-
-    At current prices, the entered collateral could back up to {liquidity} of borrowing.
-  liq_line: |-
-    The debt stands at {share} of the liquidation line, which sits at {line} of debt.
-  liq_line_beyond: |-
-    The debt is {share} the liquidation line, which sits at {line} of debt.
-  drop: |-
-    The collateral basket can fall about {drop} before the account is liquidatable.
   deprecated_one: |-
     The {deprecated_syms} borrow is in a deprecated market, so it can be liquidated in full at any time.
   deprecated_many: |-
     The {deprecated_syms} borrows are in deprecated markets, so they can be liquidated in full at any time.
-  earns_nothing: |-
-    The supply earns nothing now.
+  unread: |-
+    The account was not read from the Comptroller. Reload to try again.
+  unread_debt: |-
+    Each debt here is as of its market's last event, without the interest since.
+  idle_risk: |-
+    This position owes nothing, so its collateral cannot be liquidated.
+  idle_room: |-
+    At current prices, the entered collateral could back up to {liquidity} of borrowing.
+  supply_only: |-
+    This position only supplies; nothing is entered as collateral, so it backs no borrowing.
+  entered: |-
+    The {entered_syms} supply is entered as collateral and counts toward the borrow limit.
+  unentered: |-
+    The {unentered_syms} supply is not entered as collateral, so it backs no borrowing.
+  disabled: |-
+    The {disabled_syms} market is entered, but its collateral factor is zero, so it backs nothing.
   earns_rate: |-
     The supplied markets earn their supply APYs, up to {supply_apr}.
-  borrow_rate: |-
-    The debt accrues at a {rate} borrow APY.
-  borrow_rate_avg: |-
-    The debt accrues at an average {rate} borrow APY.
-  liquidated_open: |-
-    The account has been liquidated {count} {time_word} and is still open.
-  operators: |-
-    Of the {total} events here, {external} were executed by an address other than the owner's.
-  operators_one: |-
-    Of the {total} events here, {external} was executed by an address other than the owner's.
-  operators_one_named: |-
-    That one ran through {lead_name}.
-  operators_all_named: |-
-    All of them ran through {lead_name}.
-  operators_most_named: |-
-    Most of them ran through {lead_name}.
-  operators_single: |-
-    A single address ran all of them.
-  operators_spread: |-
-    The work is spread across {actors} addresses, the most active running {top_count} of them.
-  # ── A closed or liquidated account ──
-  closed_lead: |-
-    This account ran its course and closed; nothing remains supplied or borrowed.
-  closed_lead_liquidated: |-
-    This account closed with a liquidation in its record; nothing remains supplied or borrowed.
-  peak_supplied: |-
-    At its height it supplied as much as {peak_supplies}.
-  peak_owed: |-
-    It owed as much as {peak_borrows}.
-  liquidated_n: |-
-    The account was liquidated {count} {time_word}.
+  earns_nothing: |-
+    The supply earns nothing: no market it supplies pays a supply rate at this read.
+  earns_nothing_deprecated: |-
+    The supply earns nothing: each market it supplies has a 100% reserve factor, so all borrower interest goes to reserves.
+  no_price_one: |-
+    {syms} has no price at this read, so its side is stated in tokens with no dollar total.
+  no_price_many: |-
+    {syms} have no price at this read, so their sides are stated in tokens with no dollar total.
 
 # ── Sentences more than one template says ──
 shared_sentences:
@@ -1127,148 +1076,6 @@ L5:
       - label: |-
           cTokens
         doc: CTOKENS
-      - label: |-
-          Comptroller
-        doc: COMPTROLLER
-
-  # ── The position card's "?" (an open account with debt, an open account
-  # without, a closed one, a liquidated one) ──
-  position_borrowing:
-    title: |-
-      About this position
-    intro: |-
-      This panel explains the account in plain words. It covers what is supplied in each Compound V2 market, what is borrowed against it, and the account liquidity the Comptroller states.
-    detailsHeading: |-
-      Key concepts:
-    details:
-      - bold: |-
-          cTokens and the exchange rate
-        text: |-
-          a cToken balance times the market's exchange rate is the underlying claim, and the rate rises with interest.
-      - bold: |-
-          Entering a market
-        text: |-
-          supplying alone does not enter a market; only entered markets count toward the borrow limit.
-      - bold: |-
-          Account liquidity
-        text: |-
-          the Comptroller adds each entered market's value times its collateral factor, then subtracts the debt; a shortfall can be liquidated.
-      - bold: |-
-          Reserve factor 100%
-        text: |-
-          governance has set every market to keep all borrower interest as reserves, so supplying earns nothing now.
-      - bold: |-
-          Constant prices
-        text: |-
-          a few markets are priced by a constant stored in the oracle, which nothing updates.
-    links:
-      - label: |-
-          Comptroller
-        doc: COMPTROLLER
-      - label: |-
-          Account liquidity
-        doc: ACCOUNT_LIQUIDITY
-      - label: |-
-          Reserve factor
-        doc: RESERVE_FACTOR
-      - label: |-
-          Price feed
-        doc: PRICES
-
-  position_supply:
-    title: |-
-      About this position
-    intro: |-
-      This panel explains the account in plain words: what is supplied in each Compound V2 market, and whether any of it backs borrowing.
-    detailsHeading: |-
-      Key concepts:
-    details:
-      - bold: |-
-          cTokens and the exchange rate
-        text: |-
-          a cToken balance times the market's exchange rate is the underlying claim, and the rate rises with interest.
-      - bold: |-
-          Entering a market
-        text: |-
-          a supply is not collateral until its market is entered; with no debt there is nothing to liquidate.
-      - bold: |-
-          Reserve factor 100%
-        text: |-
-          governance has set every market to keep all borrower interest as reserves, so supplying earns nothing now.
-      - bold: |-
-          Constant prices
-        text: |-
-          a few markets are priced by a constant stored in the oracle, which nothing updates.
-    links:
-      - label: |-
-          Comptroller
-        doc: COMPTROLLER
-      - label: |-
-          Enter markets
-        doc: ENTER_MARKETS
-      - label: |-
-          Reserve factor
-        doc: RESERVE_FACTOR
-      - label: |-
-          Price feed
-        doc: PRICES
-
-  position_closed:
-    title: |-
-      About this position
-    intro: |-
-      This account has repaid all its debt and withdrawn its supply. The panel above lists the markets it held; a press on them opens each market's lifetime peak.
-    detailsHeading: |-
-      Key concepts:
-    details:
-      - bold: |-
-          Peak
-        text: |-
-          each market's peak is the highest of its running balance, replayed from the account's events.
-      - bold: |-
-          cTokens and the exchange rate
-        text: |-
-          a cToken balance times the market's exchange rate is the underlying claim, and the rate rises with interest.
-      - bold: |-
-          Coming back
-        text: |-
-          a new supply or borrow reopens this same account's timeline.
-    links:
-      - label: |-
-          Compound v2 documentation
-        doc: OVERVIEW
-      - label: |-
-          cTokens
-        doc: CTOKENS
-
-  position_liquidated:
-    title: |-
-      About this position
-    intro: |-
-      This account was liquidated and has since closed: nothing remains supplied or borrowed. The panel above lists the markets it held; a press on them opens the highest supply and debt each market reached.
-    detailsHeading: |-
-      Key concepts:
-    details:
-      - bold: |-
-          Partial by design
-        text: |-
-          each liquidation repays at most half the debt in one borrowed market, so a liquidated account often survives it.
-      - bold: |-
-          Account liquidity
-        text: |-
-          the Comptroller adds each entered market's value times its collateral factor, then subtracts the debt; a shortfall can be liquidated.
-      - bold: |-
-          Peak
-        text: |-
-          each market's peak is the highest of its running balance, replayed from the account's events.
-      - bold: |-
-          Coming back
-        text: |-
-          a new supply or borrow reopens this same account's timeline.
-    links:
-      - label: |-
-          Liquidate borrow
-        doc: LIQUIDATE_BORROW
       - label: |-
           Comptroller
         doc: COMPTROLLER

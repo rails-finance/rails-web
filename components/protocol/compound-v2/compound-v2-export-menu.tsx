@@ -1,7 +1,6 @@
-// The export shapes for a Compound V2 account on the position card's ⋮ (Copy
-// Position, View as Markdown, Download CSV): the shared card draws them with
-// `ExportMenu`; the Markdown is the Compound V2 serializer. The event route,
-// which draws no card, passes the same shapes to the wallet row's Tools.
+// The export shapes for a Compound V2 account on the page's ⋯ menu (Copy
+// position, View as Markdown, Download CSV), drawn by `ExportMenu`; the
+// Markdown is the Compound V2 serializer.
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";
 import type { PositionCardExports } from "@/components/shared/position-card";

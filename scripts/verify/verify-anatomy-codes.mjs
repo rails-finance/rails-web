@@ -152,6 +152,7 @@ const NA = {
   asymmetry: IN_PANE,
   "aave-v3": IN_PANE,
   spark: IN_PANE,
+  "compound-v2": IN_PANE,
   "compound-v3": IN_PANE,
   "sky-savings": IN_PANE,
   morpho: IN_PANE,

@@ -9,7 +9,7 @@
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
 //      menu's "Copy link to event page"; on Liquity V1 and V2, Ebisu,
-//      Asymmetry, Aave V3, SparkLend and Compound V3, whose rows have no menu, the pane's
+//      Asymmetry, Aave V3, SparkLend, Compound V2 and V3, whose rows have no menu, the pane's
 //      foot, "Open event page" for the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
@@ -23,7 +23,7 @@
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
 //      its detail open, and `at` gone from `location.search`. On Liquity V1
-//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend and Compound V3 the row is the one
+//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend, Compound V2 and V3 the row is the one
 //      selected and its explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
@@ -562,6 +562,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x1a6b…9910",
       path: "/ethereum/compound-v2/0x1a6bae20f70691ce1755a003c4560879b7798910",
+      pane: true,
       // 29 Dec 2021, a Repay with a Market move.
       event: "repay:6db9b0118adb0763a140babff113b07c206215d112d7b0365c6aca31f77b3105:0",
       second: "redeem:7096b7359ba8b7eb5fe17f18111d7dd58b8d8d850c2e62d205c6db840f3d9cd5:1",
@@ -2210,6 +2211,7 @@ await verifySheet("compound-v3");
 await verifyFamily("compound-v2", {
   listingPath: "/ethereum/compound-v2",
   rowHrefRe: /^\/ethereum\/compound-v2\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("compound-v2");
 await verifyFamily("moonwell", {

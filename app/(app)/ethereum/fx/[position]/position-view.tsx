@@ -35,7 +35,7 @@ import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-his
 import { IndexNotice } from "@/components/shared/index-notice";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { viewFromSummary, type FxPositionView } from "@/components/protocol/fx/fx-position-card";
-import { fxLatestView } from "@/lib/fx/latest-view";
+import { fxAtAnchor, fxLatestView } from "@/lib/fx/latest-view";
 import { fxEndedLiquidated, fxLastLoan, fxLoans } from "@/lib/fx/loans";
 import { fxLifeOf } from "@/lib/fx/life";
 import { fxPoolMoved } from "@/lib/fx/pool-moved";
@@ -343,7 +343,7 @@ export default function FxPositionView({
   const terms = useFxPoolTerms(view?.status === "open" ? (parsed?.pool ?? null) : null);
   const flowRisk = useMemo<FxRisk | null>(() => {
     if (!view || view.status !== "open" || !terms) return null;
-    const { debtRatio, debts, colls } = view.settled;
+    const { debtRatio, debts, colls } = fxAtAnchor(view, settledAnchor?.anchor).settled;
     return debtRatio != null && debtRatio > 0 && debts != null && debts > 0 && colls != null && colls > 0
       ? {
           debtRatio,
@@ -352,7 +352,7 @@ export default function FxPositionView({
           terms: { block: terms.block, liquidateRatio: terms.liquidateRatio, rebalanceRatio: terms.rebalanceRatio },
         }
       : null;
-  }, [view, terms]);
+  }, [view, terms, settledAnchor?.anchor]);
   const flows = useFxFlows({
     pool: parsed?.pool ?? null,
     positionId: parsed?.positionId ?? null,

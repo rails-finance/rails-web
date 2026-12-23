@@ -3,8 +3,8 @@
 // Compound V2 position card: a slot builder for the shared position card
 // (components/shared/position-card.tsx). `useCompoundV2CardSlots` turns the
 // account's view and the page's live Comptroller read into one
-// `PositionCardSlots`; the shell draws the frame, the tag, the ⋮, the
-// headlines, the panel, the (i) and the counters.
+// `PositionCardSlots`: the listing's row, drawn by the shell, and the
+// position page's figures, drawn by its overview (compound-v2-first-view.tsx).
 //
 // A Compound V2 account is cross-collateralised through the Comptroller: one
 // wallet supplies and borrows across the twenty listed markets. The two sides
@@ -31,24 +31,21 @@
 
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
+import { listWords } from "@/lib/shared/flows-sum";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { headReadOf, serverReadOf, stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { TitleTip } from "@/components/shared/reveal-tip";
-import { type ReactNode, useState } from "react";
-import { Check, Copy, Link2 } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   PositionCard,
-  type PositionCardExports,
   type PositionCardHead,
-  type PositionCardMenu,
   type PositionCardOutcome,
   type PositionCardSlots,
   type PositionCardStatus,
   type PositionPanelRow,
   assetsHead,
 } from "@/components/shared/position-card";
-import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import type { AssetBreakdown } from "@/components/shared/asset-donut";
@@ -58,11 +55,7 @@ import { formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { formatUsd } from "@/lib/shared/format-event";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { TipLabel } from "@/components/shared/tip-label";
-import {
-  DEPRECATED_CONDITIONS,
-  DEPRECATED_CONSEQUENCE,
-  isCompoundV2Deprecated,
-} from "@/lib/compound-v2/deprecated-markets";
+import { DEPRECATED_TIP, isCompoundV2Deprecated } from "@/lib/compound-v2/deprecated-markets";
 import {
   positionSupplyCurrentProv,
   positionSupplyPrincipalProv,
@@ -77,7 +70,6 @@ import { compoundV2LiveDebtProv } from "@/lib/compound-v2/position-provenance";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
-import { compoundV2PositionModal } from "@/lib/compound-v2/event-templates";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 
 /** The headline over every supplied market (ui-jobs 631, V4). */
@@ -101,7 +93,6 @@ import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { compoundV2DebtDollars, compoundV2UsdReceipt } from "@/lib/compound-v2/usd-receipt";
 import { compoundV2LastEventDebtNote, type CompoundV2Face } from "@/lib/compound-v2/price-notes";
-import { positionLink } from "@/lib/shared/position-link";
 
 export interface CompoundV2PositionView {
   wallet: string;
@@ -271,11 +262,8 @@ function DeprecatedBorrowNote({ v }: { v: CompoundV2PositionView }) {
   if (hit.length === 0) return null;
   return (
     <div className="text-xs mb-3 text-amber-700 dark:text-amber-400" data-compound-v2-deprecated-borrow="">
-      <TipLabel
-        text={`${hit.map((b) => b.symbol).join(" and ")} market deprecated`}
-        tip={`A deprecated market has ${DEPRECATED_CONDITIONS}: ${DEPRECATED_CONSEQUENCE}.`}
-      />
-      : this borrow can be liquidated in full at any time.
+      <TipLabel text={`${hit.map((b) => b.symbol).join(" and ")} market deprecated`} tip={DEPRECATED_TIP} />: this
+      borrow can be liquidated in full at any time.
     </div>
   );
 }
@@ -337,36 +325,10 @@ function peakValue(
   );
 }
 
-/** The account's ID and its page on the card's ⋮: the wallet address with a
- *  copy, and the link to this position. */
-function CompoundV2MenuRows({ wallet }: { wallet: string }) {
-  const [copied, setCopied] = useState<string | null>(null);
-  const copy = (key: string, value: string) => {
-    void navigator.clipboard.writeText(value).then(() => {
-      setCopied(key);
-      setTimeout(() => setCopied(null), 1500);
-    });
-  };
-  return (
-    <>
-      <ToolsMenuItem
-        icon={copied === "id" ? <Check size={16} /> : <Copy size={16} />}
-        title={`Wallet ${wallet.slice(0, 6)}…${wallet.slice(-4)}`}
-        subtitle={copied === "id" ? "Copied" : "Copy the wallet address"}
-        onClick={() => copy("id", wallet)}
-      />
-      <ToolsMenuItem
-        icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
-        title="Link to this position"
-        subtitle={copied === "link" ? "Copied" : "Copy the page's address"}
-        onClick={() => copy("link", positionLink(`/ethereum/compound-v2/${wallet}`))}
-      />
-    </>
-  );
-}
-
 /** What a Compound V2 page or listing hands the card. */
-interface CompoundV2PositionCardBase {
+export interface CompoundV2PositionCardProps {
+  /** The position page's figures or a listing row. */
+  surface?: "listing" | "detail";
   v: CompoundV2PositionView;
   /** The detail page's live Comptroller read: null while it is out,
    *  "failed" where it ended with no answer. */
@@ -374,21 +336,10 @@ interface CompoundV2PositionCardBase {
   /** Detail-page captions (the borrow rate), computed from the per-market chain
    *  read (computeCompoundV2CardCaptions). Listing cards omit them. */
   captions?: CompoundV2CardCaptions;
-  /** The (i) pane's prose (narration describing the position NOW). */
-  explanation?: ReactNode;
   /** The page's Lifetime flows timeline and its read: a closed card's peak
    *  value per side (components/shared/closed-peak.tsx). */
   flows?: ClosedPeakFlows;
 }
-
-/** The position page's card or a listing row. The page's card names its ⋮
- *  exports (S57): `null` or `undefined` while they are not built, so a page
- *  that forgets them fails tsc. */
-export type CompoundV2PositionCardProps = CompoundV2PositionCardBase &
-  (
-    | { surface?: "listing"; exports?: undefined }
-    | { surface: "detail"; exports: PositionCardExports | null | undefined }
-  );
 
 /** The Compound V2 slots for the shared position card. */
 export function useCompoundV2CardSlots({
@@ -396,8 +347,6 @@ export function useCompoundV2CardSlots({
   surface = "listing",
   chain: live = null,
   captions,
-  explanation,
-  exports,
   flows,
 }: CompoundV2PositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
@@ -477,15 +426,11 @@ export function useCompoundV2CardSlots({
   // The position's name: the wallet (lib/shared/position-name.ts).
   const name = positionName({ noun: POSITION_NOUN["compound-v2"], id: v.wallet });
   const common = { status, identity, counters, name };
-  const menu: PositionCardMenu = {
-    leading: () => <CompoundV2MenuRows wallet={v.wallet} />,
-    exports: exports ?? undefined,
-  };
   const detailCommon = {
     surface: "detail" as const,
-    explainer: { body: explanation ?? null },
-    learnMore: compoundV2PositionModal({ status: v.status, hasDebt: v.borrows.length > 0 }),
-    menu,
+    explainer: { body: null },
+    learnMore: undefined,
+    menu: null,
   };
 
   // Closed / liquidated: the wallet holds no open markets, so each side states
@@ -530,6 +475,11 @@ export function useCompoundV2CardSlots({
         id,
         label,
         value: null,
+        ...(detail
+          ? {
+              labelTip: `The most the account ${side === "supply" ? "supplied to" : "owed"} each market, replayed from the account's events.`,
+            }
+          : {}),
         ...(lines.length > 0
           ? assetsHead(
               peakLabel,
@@ -674,18 +624,30 @@ export function useCompoundV2CardSlots({
   const risk = detail ? compoundV2RiskHead(live, v.borrows.length > 0) : null;
   if (risk) heads.push(risk);
 
-  // A state the owner must act on stays in view.
-  const notice = <DeprecatedBorrowNote v={v} />;
-  const withNotice = {
-    ...common,
-    notice: v.borrows.some((b) => isCompoundV2Deprecated(b.market)) ? notice : undefined,
-  };
-  if (!detail) return { ...withNotice, heads, surface: "listing", menu: null };
-  // The headlines' read-mores on a detail card.
+  // A state the owner must act on stays in view; the position page's notice
+  // states it there (compound-v2-account-notice.tsx).
+  if (!detail)
+    return {
+      ...common,
+      notice: v.borrows.some((b) => isCompoundV2Deprecated(b.market)) ? <DeprecatedBorrowNote v={v} /> : undefined,
+      heads,
+      surface: "listing",
+      menu: null,
+    };
+  // The headlines' read-mores on a detail card. A supply the live read lacks
+  // stands at its deposits, so the tip names those.
+  const atDeposit = v.supplies.filter((r) => r.current == null);
   const HEAD_TIP = {
-    collateral:
-      "What the account supplies to Compound's markets, entered or not, in dollars at Compound's oracle prices, earning each market's supply APY. Only the markets entered as collateral back its borrowing.",
-    debt: "What the account owes Compound's markets, in dollars at Compound's oracle prices, including the interest accrued at each market's borrow rate.",
+    collateral: `What the account supplies to Compound's markets, entered or not, in dollars at Compound's oracle prices, ${
+      atDeposit.length === 0
+        ? "the interest earned included"
+        : atDeposit.length === v.supplies.length
+          ? "as deposited, without interest"
+          : `the interest earned included, except ${listWords(atDeposit.map((r) => r.symbol))} as deposited, without interest`
+    }. Only the markets entered as collateral back its borrowing.`,
+    debt: debtUnread
+      ? "What the account owes Compound's markets, as each stated it at the account's last borrow, repay or liquidation event. The interest since then is not included."
+      : "What the account owes Compound's markets, in dollars at Compound's oracle prices, including the interest accrued at each market's borrow rate.",
   };
   const tipped = (h: PositionCardHead): PositionCardHead =>
     h.labelTip || !(h.id === "collateral" || h.id === "debt")
@@ -777,7 +739,7 @@ export function useCompoundV2CardSlots({
     : [];
   return {
     readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
-    ...withNotice,
+    ...common,
     ...detailCommon,
     // Each side's markets open under its headline (the chevron by the icons);
     // the panel keeps the additive values.

@@ -42,8 +42,8 @@ const DROP_TIP =
 const LINE_TIP =
   "The margin ratio this account must keep, read from the Dolomite core for this account: the account's override where one is set, the global ratio otherwise. Below it the account can be liquidated.";
 
-/** The rows an account with debt holds before the read answers: a bar while
- *  it is out, a dash where it failed. */
+/** The rows the overview of an account with debt holds before the read
+ *  answers: a bar while it is out, a dash where it failed. */
 export function dolomiteHeldRows(pending: boolean): PositionPanelRow[] {
   const cell = pending ? { value: null, pending: true } : { value: "—" };
   return [

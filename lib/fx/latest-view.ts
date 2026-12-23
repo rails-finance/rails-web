@@ -26,10 +26,22 @@ export function fxLatestView<V extends FxPositionSummary>(v: V, events: readonly
   );
   if (!row || row.blockNumber <= (v.settled.block ?? 0)) return v;
   const d = row.context.data;
+  // The block's read sits on its last row, which can be a liquidation that
+  // found nothing to take.
+  const read =
+    d.collAfter != null
+      ? d
+      : events.findLast(
+          ({ blockNumber, context: { data: x } }) => blockNumber === row.blockNumber && x.collAfter != null,
+        )?.context.data;
   const at = (status: FxPositionStatus, coll: string | null, debt: string | null): V => ({
     ...v,
     status,
+    // The served status is the sweep's; a new one is told by the rows and the
+    // liquidation record.
+    ...(status === v.status ? {} : { lastLoanLiquidated: undefined }),
     settled: {
+      basis: "event",
       colls: coll == null ? null : Number(coll),
       collsRaw: coll == null ? null : wadString(coll),
       debts: debt == null ? null : Number(debt),
@@ -40,7 +52,15 @@ export function fxLatestView<V extends FxPositionSummary>(v: V, events: readonly
     },
     socializedDebt: debt == null ? null : v.impliedDebt.amount - Number(debt),
   });
-  if (d.emptiesPosition) return at("closed", d.collAfter ?? "0", d.debtAfter ?? "0");
-  if (d.collAfter != null && d.debtAfter != null) return at("open", d.collAfter, d.debtAfter);
+  if (d.emptiesPosition) return at("closed", read?.collAfter ?? "0", read?.debtAfter ?? "0");
+  if (read?.collAfter != null && read.debtAfter != null) return at("open", read.collAfter, read.debtAfter);
   return at("unknown", null, null);
+}
+
+/** The view with the LTV an event's figures come without: debt over the
+ *  collateral at the oracle's anchor price at that block, the pool's own sum. */
+export function fxAtAnchor<V extends FxPositionSummary>(v: V, anchor: number | null | undefined): V {
+  const { basis, colls, debts, debtRatio } = v.settled;
+  if (basis !== "event" || debtRatio != null || !anchor || colls == null || debts == null || colls <= 0) return v;
+  return { ...v, settled: { ...v.settled, debtRatio: debts / (colls * anchor) } };
 }

@@ -137,6 +137,9 @@ const { buildFxTimeline } = await import("@/lib/sources/api/fx-timeline");
 const { toFxSummary } = await import("@/lib/sources/api/fx-positions");
 const { fxFlowRows, replayFx } = await import("@/lib/fx/flows");
 const { fxLatestView } = await import("@/lib/fx/latest-view");
+const { FxPositionCard } = await import("@/components/protocol/fx/fx-position-card");
+const { fxEndedLiquidated } = await import("@/lib/fx/loans");
+const { settledCollateralProv, settledDebtProv, settledDebtRatioProv } = await import("@/lib/fx/event-provenance");
 const FX = JSON.parse(readFileSync("scripts/verify/fixtures/fx-flows.json", "utf8")).fixtures;
 const fxFixture = (name) => FX.find((x) => x.name === name);
 const fxEvents = (name) => buildFxTimeline(fxFixture(name).resp).events;
@@ -250,6 +253,17 @@ const states = {
   }),
   fxPartial: fxv("liquidated-closed", { v: fxHeld(1), events: fxPart }),
   fxEndedBorrowing: fxv("liquidated-closed", { v: fxHeld(0), events: fxPart }),
+  // The same, its price read at the event's block, and that read out.
+  ...Object.fromEntries(
+    [
+      ["fxFundedPriced", fxReads(2696.96, 2690)],
+      ["fxFundedReading", FX_OUT],
+    ].map(([k, reads]) => {
+      const v = fxView("open-funding");
+      const behind = { ...v, status: "closed", settled: { ...v.settled, colls: 0, debts: 0, debtRatio: 0, block: 1 } };
+      return [k, fxv("open-funding", { v: fxLatestView(behind, fxEvents("open-funding")), reads })];
+    }),
+  ),
   // The sweep still calls it closed; the rows list its next loan.
   fxFundedAgain: draw(
     h(FxFirstView, {
@@ -273,17 +287,63 @@ const states = {
       const r = fxLatestView({ ...v, settled: { ...v.settled, block, colls: 9 } }, rows);
       return { status: r.status, colls: r.settled.colls, raw: r.settled.collsRaw };
     };
+    // Served open; a liquidation after the sweep empties it on a page without the whole history.
+    const liq = fxEvents("liquidated-closed");
+    const served = { ...fxView("liquidated-closed", { status: "open" }), lastLoanLiquidated: false };
+    const ended = fxLatestView({ ...served, settled: { ...served.settled, block: 1 } }, liq);
+    // The block's read on a keeper's call that moved nothing, after the operate.
+    const op = events[0];
+    const with_ = (e, data) => ({ ...e, context: { ...e.context, data: { ...e.context.data, ...data } } });
+    const later = [
+      with_(op, { collAfter: undefined, debtAfter: undefined }),
+      with_(op, { eventType: "liquidation", liqColls: "0", collAfter: "0.05", debtAfter: "7" }),
+    ];
     const unread = events.at(-2);
     return say({
       swept: at(events.at(-1).blockNumber, events),
       emptied: at(events.at(-2).blockNumber, events),
       funded: at(1, events.slice(0, -1)),
+      laterRead: at(1, later),
+      ended: { status: ended.status, liquidated: fxEndedLiquidated(ended) },
+      basis: [ended.settled.basis ?? null, served.settled.basis ?? null],
       notStated: at(1, [
         ...events.slice(0, -2),
         { ...unread, context: { ...unread.context, data: { ...unread.context.data, collAfter: undefined } } },
       ]),
     });
   })(),
+  fxReceipts: say(
+    ["event", undefined].map((b) =>
+      [
+        settledCollateralProv("wsteth", "stETH", 5, b),
+        settledDebtProv("wsteth", 5, b),
+        settledDebtRatioProv("wsteth", 5, b),
+      ].map((p) => ({
+        kind: p.kind,
+        sweep: p.summary.includes("settled sweep"),
+        event: p.summary.includes("newest event"),
+      })),
+    ),
+  ),
+  // The rows' last loan, then the served word, then the whole record.
+  fxEndedOrder: say([
+    fxEndedLiquidated({ everLiquidated: true, lastLoanLiquidated: true, lastLoan: { liquidations: 0, before: null } }),
+    fxEndedLiquidated({
+      everLiquidated: false,
+      lastLoanLiquidated: false,
+      lastLoan: { liquidations: 1, before: null },
+    }),
+    fxEndedLiquidated({ everLiquidated: true, lastLoanLiquidated: false, lastLoan: null }),
+    fxEndedLiquidated({ everLiquidated: true, lastLoan: null }),
+    fxEndedLiquidated({ everLiquidated: false }),
+  ]),
+  // A server before the status word: the card reads the record.
+  fxNullStatus: draw(
+    h(FxPositionCard, {
+      v: { ...toFxSummary({ ...fxFixture("liquidated-closed").resp.position, status: null }), owner: null },
+      surface: "listing",
+    }),
+  ),
   fxStatus: say(
     ["open", "closed", "liquidated", null, undefined].map((status) => {
       const r = toFxSummary({ ...fxFixture("closed-withdrawn").resp.position, status });
@@ -336,7 +396,9 @@ const states = {
     const loan = llChain("open-in-bands");
     const status = (view, chain, newest) => llamalendLiveView(view, chain, newest)?.status ?? null;
     return say({
-      ahead: status(closed, loan, loan.blockNumber),
+      ahead: status(closed, loan, loan.blockNumber - 1),
+      sameBlock: status(closed, loan, loan.blockNumber),
+      liquidated: status({ ...closed, status: "liquidated" }, loan, loan.blockNumber),
       older: status(closed, loan, loan.blockNumber + 1),
       noLoan: status(closed, { ...loan, hasLoan: false }, 0),
       noRow: status(null, loan, 0),

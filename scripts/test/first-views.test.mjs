@@ -649,7 +649,7 @@ test("Compound V2: the supplies and the debt lead, the glance marks the collater
   // 10 ETH at $3,000 entered at 82.5% against 12,000 DAI.
   has("v2Live", "The orange mark is the collateral factors weighted by value, 82.5%");
   assert.match(got.v2Live.html, /data-first-view-eyeball-max=""/);
-  has("v2Live", "This position on Compound V2 holds $35.0K of supplied assets and 12.0K 12,000 DAI of debt.");
+  has("v2Live", "This position on Compound V2 holds $35.0K of supplied assets and 12.0K DAI of debt.");
   has("v2Live", "Its liquidation line used is 48.5% and its borrow APY is 4.10%");
   has("v2Live", "Account liquidity");
   has("v2Live", "$12.8K");
@@ -882,11 +882,16 @@ test("Dolomite: an account the index calls closed is open while the core holds i
     holds: "open",
     olderRead: "closed",
     empty: "closed",
+    noPar: "closed",
     failed: "closed",
   });
   assert.doesNotMatch(got.dlIndexBehind.html, /data-first-view-outcome/);
   has("dlIndexBehind", "a debt worth 90% of the supplies");
   lacks("dlIndexBehind", "was closed");
+  // Listed events that end in an emptying are the time before.
+  assert.doesNotMatch(got.dlRefilled.html, /data-first-view-outcome/);
+  has("dlRefilled", "a debt worth 90% of the supplies");
+  for (const w of ["was liquidated on", "At its peak", "Open for", "Collateral seized"]) lacks("dlRefilled", w);
 });
 
 test("Dolomite: a closed account states its last life", () => {

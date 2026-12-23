@@ -9,10 +9,11 @@
 
 import type { ReactNode } from "react";
 import { useMemo } from "react";
-import { aaveFamilyFirstViewSlots } from "@/components/protocol/aave-family/aave-family-first-view";
+import { aaveFamilyFirstViewSlots, headUnpriced } from "@/components/protocol/aave-family/aave-family-first-view";
 import { useDolomiteCardSlots, type DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
 import {
   dolomiteHasRisk,
+  dolomiteHeldRows,
   dolomiteLiveAnswer,
   type DolomiteLiveRead,
 } from "@/components/protocol/dolomite/dolomite-risk-slot";
@@ -24,6 +25,7 @@ import {
   ctokenOverviewSlots,
 } from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import type { PositionCardSlots } from "@/components/shared/position-card";
 import { accountLabelTip, accountNumberId } from "@/lib/dolomite/asset-catalog";
 import type { DolomiteCardCaptions } from "@/lib/dolomite/economics";
 import { DOLOMITE_FIRST_VIEW as W } from "@/lib/dolomite/first-view-words";
@@ -56,9 +58,19 @@ export interface DolomiteFirstViewProps {
   menu: ReactNode;
 }
 
+const PEAKS = ["peak-collateral", "peak-debt"] as const;
+
+/** The card as the overview reads it: an open account's liquidation figures
+ *  hold their places while the core read is out and where it failed. */
+function overviewCard(card: PositionCardSlots, v: DolomitePositionView, live: DolomiteLiveRead): PositionCardSlots {
+  if (card.surface !== "detail" || card.outcome || dolomiteLiveAnswer(live) || v.borrows.length === 0) return card;
+  const [left, right] = card.panel;
+  return { ...card, panel: [left, [...right, ...dolomiteHeldRows(live === null)]] };
+}
+
 export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu }: DolomiteFirstViewProps) {
   const chain = dolomiteLiveAnswer(live);
-  const card = useDolomiteCardSlots({
+  const slotsOfCard = useDolomiteCardSlots({
     v,
     surface: "detail",
     chain,
@@ -67,6 +79,7 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
     exports: null,
     flows: { read: flows.read, timeline: flows.timeline },
   });
+  const card = overviewCard(slotsOfCard, v, live);
   const { life, liquidations, endedDebt } = useMemo(() => dolomiteLifeOf(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
   const dated = liquidations ?? v.liquidations;
@@ -108,7 +121,8 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
                 }
               : null,
           figures: FIGURES,
-          closedHeadlines: ["peak-collateral", "peak-debt"],
+          closedHeadlines: PEAKS,
+          peakUnpriced: headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, DOLOMITE_LIFE_PROV),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,
