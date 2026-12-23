@@ -363,8 +363,10 @@ test("each figure the notice states carries its receipt", () => {
 });
 
 test("a sale's card says who left the stake unbought, and its last sale what became of the position", () => {
-  const { open, closed } = R().sales;
+  const { open, closed, expired } = R().sales;
   assert.deepEqual(open, [["won.unbought", "won.price", "won.excess", "won.owner_keeps", "won.open"]]);
+  // Past its expiry a position no longer reads as open.
+  assert.deepEqual(expired, [["won.unbought", "won.price", "won.excess", "won.owner_keeps"]]);
   assert.deepEqual(
     closed.map((says) => says.filter((id) => /unbought|open|closed/.test(id))),
     [["won.unbought"], ["won.unbought", "won.closed"]],

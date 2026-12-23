@@ -68,7 +68,7 @@ export interface FrankencoinPageFacts {
   slices: Record<string, FrankencoinSlice>;
   /** The transaction of the newest event that carries ledger figures. */
   latestLedgerTx: string | null;
-  /** Whether the contract is closed at the latest block; null where unread. */
+  /** Whether the contract is closed at the latest block (`frankencoinClosedNow`). */
   closedNow?: boolean | null;
   /** Collateral each transaction's sales sold (forced sale amounts and
    *  challenge slices), whole units, keyed by tx hash. */
@@ -99,6 +99,16 @@ export function useFrankencoinPageFacts(): FrankencoinPageFacts | null {
 
 export const challengeKey = (ctx: Pick<FrankencoinContext, "hub" | "challengeNumber">): string =>
   `${ctx.hub}|${ctx.challengeNumber ?? ""}`;
+
+/** Whether the contract is closed at the latest block; null where that is not
+ *  read, and past the expiry, when a position that never closed is not open
+ *  either. */
+export function frankencoinClosedNow(
+  chain: { isClosed: boolean; expired: boolean; chainStale?: boolean } | null,
+): boolean | null {
+  if (!chain || chain.chainStale) return null;
+  return chain.isClosed ? true : chain.expired ? null : false;
+}
 
 export function frankencoinPageFacts(
   events: (BaseActivityEvent & { context: { protocol: "frankencoin"; data: FrankencoinContext } })[],

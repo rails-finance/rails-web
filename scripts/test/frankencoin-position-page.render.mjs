@@ -26,7 +26,7 @@ const { frankencoinChallenges } = await import("../../lib/frankencoin/challenges
 const { frankencoinLifetimeDebt } = await import("../../lib/frankencoin/flows.ts");
 
 const { frankencoinEventProse } = await import("../../lib/frankencoin/event-prose.ts");
-const { frankencoinPageFacts } = await import("../../lib/frankencoin/page-facts.tsx");
+const { frankencoinClosedNow, frankencoinPageFacts } = await import("../../lib/frankencoin/page-facts.tsx");
 
 const load = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/frankencoin-position-page/${name}.json`, import.meta.url), "utf8"));
@@ -114,7 +114,7 @@ const sales = (f) => {
   const events = f.timeline.events;
   const facts = {
     ...frankencoinPageFacts(events, f.chain.challengePeriod, f.chain.original),
-    closedNow: f.chain.isClosed,
+    closedNow: frankencoinClosedNow(f.chain),
     terms: f.chain,
   };
   return events
@@ -188,7 +188,11 @@ process.stdout.write(
       ),
       closedWindowed: overview(closed, closed.chain, { whole: false, events: closed.timeline.events.slice(-1) }),
     },
-    sales: { open: sales(sample), closed: sales(closed) },
+    sales: {
+      open: sales(sample),
+      closed: sales(closed),
+      expired: sales({ ...sample, chain: { ...sample.chain, expired: true } }),
+    },
     note: {
       sample: note(sample.chain),
       v1: note({ ...sample.chain, hub: "v1" }),

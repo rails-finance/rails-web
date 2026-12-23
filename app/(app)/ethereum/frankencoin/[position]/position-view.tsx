@@ -59,7 +59,7 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { frankencoinExports } from "@/components/protocol/frankencoin/frankencoin-export-menu";
-import { frankencoinPageFacts } from "@/lib/frankencoin/page-facts";
+import { frankencoinClosedNow, frankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import {
   answerFrankencoinEventReads,
   applyFrankencoinOpening,
@@ -265,7 +265,7 @@ export default function FrankencoinPositionView({
       ...frankencoinPageFacts(frankEvents, chain?.challengePeriod ?? null, chain?.original ?? null),
       opening: openingRead?.opening ?? null,
       openingPending,
-      closedNow: chain && !chain.chainStale ? chain.isClosed : null,
+      closedNow: frankencoinClosedNow(chain),
       terms:
         chain && !chain.chainStale
           ? {

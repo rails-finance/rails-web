@@ -5,7 +5,7 @@
 // what was paid. What it switched is kept with the timeline's saved filters,
 // so a reload can still put them back.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FRANKENCOIN_FIRST_VIEW as W } from "@/lib/frankencoin/first-view-words";
 import { frankencoinChallengeFilter } from "@/lib/frankencoin/challenges";
 import type { TimelineEventsState } from "@/hooks/useTimelineEvents";
@@ -60,6 +60,18 @@ export function FrankencoinChallengeFilter({
   const [switched, setSwitched] = useState<Switched | null>(null);
   useEffect(() => setSwitched(saved(key)), [key]);
   const filter = frankencoinChallengeFilter(tl.eventOptions, tl.visibleActionKeys);
+  // A reader who changes the Type filter by hand has left what this control
+  // set, so there is nothing to put back. Only a change from on counts: a
+  // reload starts off, until the saved filters are read.
+  const on = filter?.on ?? false;
+  const wasOn = useRef(false);
+  useEffect(() => {
+    if (wasOn.current && !on) {
+      setSwitched(null);
+      save(key, null);
+    }
+    wasOn.current = on;
+  }, [on, key]);
   if (!filter) return null;
   const keep = (x: Switched | null) => {
     setSwitched(x);
