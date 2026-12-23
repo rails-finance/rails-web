@@ -1,20 +1,22 @@
 "use client";
 
-// f(x) position detail — chain-state-first, the 3-section anatomy (card →
-// economics → timeline). The [position] URL param is the `<pool>-<id>` slug
-// (e.g. wsteth-416), parsed with parseFxPositionSlug.
+// An f(x) position's page: what it reads and works out, handed as parts to the
+// shared position page (components/protocol/fx/position-page.tsx). The
+// [position] URL param is the `<pool>-<id>` slug (e.g. wsteth-416), parsed with
+// parseFxPositionSlug.
 //
 // One timeline fetch carries the whole page: the rails route returns the
-// position summary (with the SETTLED chain lane — the pool's own getPosition /
+// position summary (with the SETTLED chain lane, the pool's getPosition /
 // getPositionDebtRatio / ownerOf, swept at a named head block) alongside the
 // raw event rows. Because f(x) socializes funding, rebalances and write-offs
 // with no per-position event, the settled lane is the ONLY valid current
-// state; the timeline is history, and the card's reconciliation line
-// quantifies the gap between the two (the socialized lane), always surfaced.
+// state; the timeline is history, and the overview's note states what the pool
+// moved between the two (lib/fx/pool-moved.ts).
 
 import { fxAnchorOf } from "@/lib/fx/usd-receipt";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import { Image as ImageIcon } from "lucide-react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
@@ -24,51 +26,54 @@ import { FX_POOLS, parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
 import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
 import {
-  lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
   WHOLE_HISTORY,
   type TimelineOpeningBalance,
   type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
-import { withOpeningActors } from "@/lib/shared/external-actor";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { fxExplorer } from "@/lib/fx/explorer";
-import { FX_TICK_REBALANCE_RUNS } from "@/lib/fx/timeline-runs";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
-import { FxEventCard } from "@/components/protocol/fx/fx-event-card";
-import { FxPositionCard, viewFromSummary, type FxPositionView } from "@/components/protocol/fx/fx-position-card";
-import { FxPositionExplanation } from "@/components/protocol/fx/fx-position-explanation";
-import { FxLoansLine } from "@/components/protocol/fx/fx-loans-line";
+import { viewFromSummary, type FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import { fxAtAnchor, fxLatestView } from "@/lib/fx/latest-view";
-import { fxLastLoan, fxLoans } from "@/lib/fx/loans";
-import { summariseFxExternalActors } from "@/lib/fx/external-actor";
-import { FxDriftPanel } from "@/components/protocol/fx/fx-drift-panel";
-import { FxSocializedReadsContext } from "@/lib/fx/socialized-reads";
+import { fxEndedLiquidated, fxLastLoan, fxLoans } from "@/lib/fx/loans";
+import { fxLifeOf } from "@/lib/fx/life";
+import { fxPoolMoved } from "@/lib/fx/pool-moved";
+import { FX_FIRST_VIEW as W } from "@/lib/fx/first-view-words";
+import { FxFirstView } from "@/components/protocol/fx/fx-first-view";
+import {
+  FxFundingLine,
+  FxHolderLine,
+  FxPoolMovedLine,
+  type FxPoolMovedRead,
+} from "@/components/protocol/fx/fx-overview-lines";
+import { FxPositionPage } from "@/components/protocol/fx/position-page";
+import { FirstViewMenuRows, type FirstViewMenuTone } from "@/components/shared/first-view/menu-rows";
+import { ToolsMenuItem } from "@/components/shared/tools-menu";
+import { Icon } from "@/components/icons/icon";
+import { positionName, positionTitle, shortPositionId } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { useFxPoolTerms, useFxPositionReads, useFxPricesAtRead } from "@/lib/fx/use-event-state";
-import { fxInTxFunding, fxOperateBlocks } from "@/lib/fx/in-tx-funding";
 import { currentHolder, withHolderSpans } from "@/lib/fx/holders";
-import { FxHolderLine } from "@/components/protocol/fx/fx-holder-line";
-import { fetchFxDrift, FxDriftError, type FxDriftResult } from "@/lib/sources/api/fx-drift";
 import { fxNoTxParts } from "@/lib/fx/no-tx-parts";
-import { fxLiquidationMoved } from "@/lib/fx/row-figures";
-import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { FxFlowsNote, fxFlowsContent } from "@/components/protocol/fx/fx-flows-note";
 import { useFxFlows, type FxRisk } from "@/hooks/useFxFlows";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
-import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oracleLegAtProv, snapOraclePriceProv } from "@/lib/fx/event-provenance";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import type { PositionCardExports } from "@/components/shared/position-card";
+import { DetailMenu, type PositionCardExports } from "@/components/shared/position-card";
 import { fxPositionToMarkdown } from "@/lib/fx/position-to-markdown";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, FxPositionCard, LifetimeFlowsPanel, FxDriftPanel and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes through FxPositionPage and FxFirstView, which hold the receipts scopes";
+
+type FxOverviewStatus = "open" | "closed" | "liquidated" | "unknown";
+const STATUS_TONE: Record<FxOverviewStatus, FirstViewMenuTone> = {
+  open: "live",
+  closed: "muted",
+  liquidated: "danger",
+  unknown: "muted",
+};
 
 interface FxPositionViewProps {
   /** The `<pool>-<id>` slug. Already parsed by the server route, which answered
@@ -185,44 +190,6 @@ export default function FxPositionView({
     [fxEvents],
   );
 
-  // The socialized lane by interval — rails-server's per-position boundary
-  // reads (archive getPosition at the position's own event boundaries, cached
-  // server-side; the head end is the settled sweep). Fetched once the rows are
-  // in (the intervals are bounded by the position's own events), newest
-  // intervals first; `unread` older ones arrive on the panel's next request.
-  // Shared three ways: the card's collateral-side reconciliation line, the
-  // rebalance cards' own-position slice, and the panel's table.
-  const [drift, setDrift] = useState<FxDriftResult | null>(null);
-  const [driftState, setDriftState] = useState<"idle" | "loading" | "error">("idle");
-  const [driftReason, setDriftReason] = useState<string | null>(null);
-  const driftRequested = useRef(false);
-  const hasOwnEvents = useMemo(
-    () =>
-      fxEvents.some(
-        (e) =>
-          e.context.data.eventType === "operate" ||
-          (e.context.data.eventType === "liquidation" && !e.context.data.poolWide),
-      ),
-    [fxEvents],
-  );
-  const loadDrift = useCallback(async () => {
-    if (!parsed) return;
-    setDriftState("loading");
-    setDriftReason(null);
-    try {
-      setDrift(await fetchFxDrift(parsed.pool, parsed.positionId));
-      setDriftState("idle");
-    } catch (err) {
-      setDriftReason(err instanceof FxDriftError ? err.reason : null);
-      setDriftState("error");
-    }
-  }, [parsed]);
-  useEffect(() => {
-    if (loading || !hasOwnEvents || driftRequested.current) return;
-    driftRequested.current = true;
-    void loadDrift();
-  }, [loading, hasOwnEvents, loadDrift]);
-
   // Rebalance rows sharing a block: the row's getPosition read (block − 1 to
   // the block) covers them together, and the row says so.
   const blockPeers = useMemo(() => {
@@ -269,15 +236,6 @@ export default function FxPositionView({
     return { reads: socializedReadsMap, leads, peers };
   }, [socializedRows, socializedReadsMap]);
 
-  // Funding the pool books inside the position's own transactions: the position
-  // read at each operate row's block, once, for the card, the stretch table and
-  // each row's collateral tile (lib/fx/in-tx-funding.ts).
-  const operateBlocks = useMemo(() => fxOperateBlocks(fxEvents), [fxEvents]);
-  const operateReads = useFxPositionReads(parsed?.pool ?? "", parsed?.positionId ?? "", operateBlocks, 120);
-  const inTxFunding = useMemo(
-    () => (historyWindow.state === "whole" ? fxInTxFunding(fxEvents, operateReads) : null),
-    [fxEvents, operateReads, historyWindow.state],
-  );
   const ownPeers = useMemo(() => {
     const perBlock = new Map<number, number>();
     for (const e of fxEvents)
@@ -288,24 +246,8 @@ export default function FxPositionView({
     () => currentHolder(fxEvents, view?.owner, view?.openedBy),
     [fxEvents, view?.owner, view?.openedBy],
   );
-  const rowKinds = useMemo(() => {
-    let rebalances = 0;
-    let redemptions = 0;
-    let poolLiquidations = 0;
-    let transfers = 0;
-    for (const e of fxEvents) {
-      const d = e.context.data;
-      if (d.eventType === "transfer") transfers += 1;
-      else if (d.eventType === "tickRebalance") d.redemption ? (redemptions += 1) : (rebalances += 1);
-      else if (d.eventType === "liquidation" && d.poolWide) poolLiquidations += 1;
-    }
-    return { rebalances, redemptions, poolLiquidations, transfers };
-  }, [fxEvents]);
-
-  // The socialized rows, for the card's lines (what they took, read per
-  // block), and the loans this NFT has carried.
-  // What moved the debt without the owner's transaction, part by part: the
-  // card's line, its Explanation and the Lifetime flows segment share it.
+  // What moved the debt without the owner's transaction, part by part, for the
+  // Markdown export.
   const noTxParts = useMemo(
     () =>
       historyWindow.state === "whole" && view
@@ -317,54 +259,15 @@ export default function FxPositionView({
         : null,
     [fxEvents, socializedReadsMap, view, historyWindow.state],
   );
-  const rebalanceRows = useMemo(() => {
-    const reb = socializedRows;
-    if (reb.length === 0) return undefined;
-    return {
-      blocks: reb.map((e) => e.blockNumber),
-      firstTs: reb[0].timestamp,
-      lastTs: reb[reb.length - 1].timestamp,
-      liquidations: reb.filter((e) => e.context.data.eventType === "liquidation").length,
-      redemptions: reb.filter((e) => e.context.data.redemption === true).length,
-      parts: noTxParts,
-      ownEventBlocks: fxEvents
-        .filter(
-          (e) =>
-            e.context.data.eventType === "operate" ||
-            (e.context.data.eventType === "liquidation" && !e.context.data.poolWide),
-        )
-        .map((e) => e.blockNumber),
-      reads: socializedReadsMap,
-    };
-  }, [fxEvents, socializedRows, socializedReadsMap, noTxParts]);
   const loans = useMemo(() => fxLoans(fxEvents), [fxEvents]);
-  // The card, its Explanation and the export word a closed position by its last loan.
+  // The menu and the export word a closed position by its last loan.
   const cardView = useMemo(() => view && { ...view, lastLoan: fxLastLoan(loans, view.status) }, [view, loans]);
-  // A LiquidatePosition that took no collateral and repaid under 0.000001
-  // fxUSD (a keeper's call that found the position already emptied) stays a
-  // row and is out of the count (fxLiquidationMoved); the Explanation names
-  // those rows. The card's count is the server's `liquidation_count`, which
-  // adds the pool-wide liquidations and applies the same rule.
-  const emptyLiquidations = useMemo(
-    () =>
-      fxEvents.filter(
-        (e) =>
-          e.context.data.eventType === "liquidation" && !e.context.data.poolWide && !fxLiquidationMoved(e.context.data),
-      ).length,
-    [fxEvents],
-  );
-  const blockDates = useMemo(() => new Map(fxEvents.map((e) => [e.blockNumber, e.timestamp])), [fxEvents]);
-
   const tl = useTimelineEvents(fxEvents, {
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `fx-${slug}`,
     protocolKey: "fx",
     window: historyWindow,
   });
-
-  // On a windowed page the row count reads the MERGED history: unknown until
-  // the opening balance is.
-  const lifetimeKnown = lifetimeFiguresKnown(historyWindow);
 
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
   // fetches the whole history at click time rather than handing over the
@@ -375,24 +278,6 @@ export default function FxPositionView({
     const served = (res.events ?? []).filter(isFxEvent);
     return { events: served, missing: 0 };
   }, [parsed]);
-
-  // Who executed this position's events — the SAME verdict each event card
-  // renders on its spine, reduced over the whole history so the Explanation can
-  // state it once. Derived from the events already on the page; no new field on
-  // the timeline response.
-  const externalActivity = useMemo(
-    () =>
-      // On a windowed page the opening balance's own split is added:
-      // rails-server reconstructs the same owner-in-force-vs-actor verdict
-      // over the MV lane below the cut, so both halves judge on the same fact
-      // and never count one event twice.
-      withOpeningActors(
-        summariseFxExternalActors(fxEvents.map((e) => e.context.data)),
-        opening?.actors,
-        opening?.totalEvents ?? 0,
-      ),
-    [fxEvents, opening],
-  );
 
   // The top row's price dropdown: the pool's own oracle price per
   // NORMALIZED unit (the settled amounts' basis), while the position is open.
@@ -481,7 +366,19 @@ export default function FxPositionView({
     enabled: view != null,
     risk: flowRisk,
   });
-  const flowFocus = flows.read !== "failed" ? flows.focus : null;
+
+  // What the pool moved with no transaction of the owner's, over the latest
+  // loan: the same replay's rows, and what has moved since the last of them.
+  const { life } = useMemo(() => fxLifeOf(fxEvents, view?.status ?? "unknown"), [fxEvents, view?.status]);
+  const lastLoanFrom = life?.reopened ? life.from : undefined;
+  const poolMoved = useMemo<FxPoolMovedRead>(() => {
+    if (view?.status === "unknown") return "unsettled";
+    // The rows need no price, so they stand where the flows could not be drawn.
+    if (!flows.replayed)
+      return flows.stopped === "mismatch" ? "mismatch" : flows.read === "failed" ? "failed" : "reading";
+    const moved = fxPoolMoved(flows.replayed, view?.status === "open" ? view.settled : null, lastLoanFrom);
+    return moved ? { moved } : "unsettled";
+  }, [view, flows.read, flows.stopped, flows.replayed, lastLoanFrom]);
 
   // A closed position's price: the oracle read its closing row's snapshot
   // carries.
@@ -518,7 +415,10 @@ export default function FxPositionView({
             view: cardView,
             anchor: settledAnchor,
             events: fxEvents,
-            drift,
+            moved:
+              flows.replayed && cardView.status !== "unknown"
+                ? fxPoolMoved(flows.replayed, cardView.status === "open" ? cardView.settled : null)
+                : null,
             reads: historyWindow.state === "whole" ? socializedReadsMap : undefined,
             parts: noTxParts,
             history: markdownHistoryScope(historyWindow, fxEvents),
@@ -531,183 +431,136 @@ export default function FxPositionView({
       }
     : null;
 
-  return (
-    <FlowFocusContext.Provider value={flowFocus}>
+  const closed = view != null && view.status !== "open";
+  const topRow = (
+    <DetailTopRow
+      session="fx"
+      owner={{ wallet: view?.owner, pending: loading }}
+      assets={stripAssets}
+      closed={closed}
+      closing={closing}
+      // The overview's menu holds the exports; an event page draws no Tools.
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  // An unreadable slug never reaches here: the server route answers 404.
+  if (loading || !parsed)
+    return (
       <div className="py-8 space-y-6">
-        <DetailTopRow
-          session="fx"
-          owner={{ wallet: view?.owner, pending: loading }}
-          assets={stripAssets}
-          closed={view != null && view.status !== "open"}
-          closing={closing}
-          // The card's ⋮ carries the menu; an event page draws no Tools.
-          tools={false}
-        />
-
-        {/* An unreadable slug never reaches here: the server route answers 404
-          with the not-found body beside it. */}
-        {loading ? (
-          <DetailBodySkeleton />
-        ) : (
-          <>
-            {cardView && !onEventPage && (
-              // The Explanation pane: layman narration of the card's own face
-              // figures, in two moods — the pool's own figures present, or still
-              // pending (the card shows dashes and the pane says so plainly).
-              <FxPositionCard
-                v={cardView}
-                surface="detail"
-                exports={exports}
-                drift={drift}
-                rebalanceRows={historyWindow.state === "whole" ? rebalanceRows : undefined}
-                inTxFunding={inTxFunding}
-                bodyExtra={
-                  holder || loans.length > 1 || loans.at(-1)?.ending === "liquidated" ? (
-                    <>
-                      {holder ? <FxHolderLine holder={holder} /> : null}
-                      {loans.length > 1 || loans.at(-1)?.ending === "liquidated" ? <FxLoansLine loans={loans} /> : null}
-                    </>
-                  ) : undefined
-                }
-                explanation={
-                  <FxPositionExplanation
-                    v={fxAtAnchor(cardView, settledAnchor?.anchor)}
-                    parts={noTxParts}
-                    emptyLiquidations={historyWindow.state === "whole" ? emptyLiquidations : 0}
-                    externalActivity={externalActivity}
-                    // The full record's row count: the loaded rows plus the
-                    // MV-lane events the opening balance summarised (the raw
-                    // lanes always load whole, so they are already counted).
-                    // Unknown while the opening balance is in flight.
-                    timelineRows={lifetimeKnown ? fxEvents.length + (opening?.totalEvents ?? 0) : undefined}
-                    rowKinds={rowKinds}
-                  />
-                }
-              />
-            )}
-            {/* Lifetime flows: the bars and the line over the position's replay
-              (lib/fx/flows.ts), in fxUSD, in place of the tower (TO-DO-ui-jobs
-              206). */}
-            {view && !onEventPage && (
-              <LifetimeFlowsPanel
-                againstHolding={{
-                  off: "No against-holding line is stated for this position yet.",
-                  standard: "S86",
-                }}
-                scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                read={flows.read}
-                explanation={
-                  <div className="space-y-2 text-sm text-rb-500">
-                    <FxFlowsNote
-                      facts={flows.facts}
-                      collSymbol={view.normalizedSymbol}
-                      tokenSymbol={poolMeta?.tokenSymbol ?? view.poolSymbol}
-                    />
-                  </div>
-                }
-                learnMore={fxFlowsContent()}
-              />
-            )}
-            {/* Per-interval decomposition of the socialized lane — the same
-              intervals the card's collateral line and the rebalance cards'
-              own-position slices read from. Only meaningful once the position
-              has events to bound the intervals. */}
-            {view && !onEventPage && hasOwnEvents && (
-              <FxDriftPanel
-                drift={drift}
-                state={driftState}
-                reason={driftReason}
-                onLoad={() => void loadDrift()}
-                normalizedSymbol={view.normalizedSymbol}
-                blockDates={blockDates}
-                inTx={inTxFunding}
-                pool={view.pool}
-              />
-            )}
-            {/* Chain-only positions: the contract minted them via a path that
-              emits no Operate (roster verified against getNextPositionId), so
-              an empty timeline is the truthful record, not missing data. */}
-            {view && !onEventPage && fxEvents.length === 0 && (
-              <div className="text-sm text-rb-500">
-                This position has no recorded events: it was created by a path that logs nothing, so only the
-                pool&rsquo;s current figures above describe it.
-              </div>
-            )}
-            <FxSocializedReadsContext.Provider value={socializedReads}>
-              <ChainTruthTimeline
-                liveWindow={{
-                  off: "No live row is built for this family's head yet.",
-                  standard: "S106",
-                }}
-                loadOlder={{
-                  off: "No read of the events past the cut is offered here yet.",
-                  standard: "S109",
-                }}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
-                csvExportCeiling={null}
-                // Matches `FxEventCard`'s own `persistKey={`fx:${event.id}`}` —
-                // lets pinned mode (the per-event share route) force a landed
-                // card's detail panel open on its first mount.
-                persistKeyPrefix="fx"
-                eventPage={
-                  parsed
-                    ? (slot) =>
-                        fxExplorer.eventPage({
-                          ...slot,
-                          pool: parsed.pool,
-                          positionId: parsed.positionId,
-                          owner: view?.owner ?? null,
-                        })
-                    : undefined
-                }
-                closed={view ? view.status !== "open" : undefined}
-                tl={tl}
-                runs={FX_TICK_REBALANCE_RUNS}
-                // Tenure-first header: when the position started, how long it has
-                // run, how fresh the latest activity is.
-                toolbarLeading={
-                  view ? (
-                    <TimelineActivityHeader
-                      events={fxEvents}
-                      closed={view.status !== "open"}
-                      // When the position actually opened, not when the window
-                      // does.
-                      firstAt={opening?.firstTimestamp}
-                      tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                      reopenedAt={
-                        loans.length > 1 && loans[loans.length - 1].closedAt == null
-                          ? loans[loans.length - 1].openedAt
-                          : null
-                      }
-                    />
-                  ) : undefined
-                }
-                renderCard={(event, meta) =>
-                  isFxEvent(event) ? (
-                    <FxEventCard
-                      event={event}
-                      eventNumber={meta.eventNumber}
-                      isLast={meta.isLast}
-                      previousEvent={previousById.get(event.id)}
-                      blockPeers={
-                        event.context.data.eventType === "tickRebalance"
-                          ? blockPeers.get(event.blockNumber)
-                          : event.context.data.eventType === "operate"
-                            ? ownPeers.get(event.blockNumber)
-                            : undefined
-                      }
-                    />
-                  ) : null
-                }
-              />
-            </FxSocializedReadsContext.Provider>
-            {/* Ambient oracle-price pill, fixed bottom-right. */}
-            <ProvInspectorLayer />
-          </>
-        )}
+        {topRow}
+        <DetailBodySkeleton />
       </div>
-    </FlowFocusContext.Provider>
+    );
+
+  const noun = POSITION_NOUN.fx;
+  const { pool, positionId } = parsed;
+  const market = FX_POOLS[pool].tokenSymbol;
+  const named = { market, noun, id: positionId };
+  const identityText = () => positionTitle("f(x)", named);
+  const name = positionName(named).text;
+  const status: FxOverviewStatus = !cardView
+    ? "unknown"
+    : cardView.status === "closed" && fxEndedLiquidated(cardView)
+      ? "liquidated"
+      : cardView.status;
+  const tick = view?.status === "open" ? (settledPx?.tick ?? null) : null;
+  const poolPage = `/ethereum/fx/pools/${pool}`;
+  const overview = view ? (
+    <FxFirstView
+      v={view}
+      events={fxEvents}
+      historyComplete={historyWindow.state === "whole"}
+      flowRows={flows.replayed}
+      flowsPending={flows.read === "reading"}
+      priceAssets={view.status === "open" ? stripAssets : (closing?.assets ?? [])}
+      pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
+      moreNotes={
+        <>
+          {fxEvents.length > 0 && (
+            <FxPoolMovedLine
+              read={poolMoved}
+              symbol={view.normalizedSymbol}
+              since={lastLoanFrom != null ? "last-loan" : life ? "loan" : "whole"}
+            />
+          )}
+          {view.status === "open" && terms && (
+            <FxFundingLine
+              rate={terms.fundingRatio}
+              block={terms.block}
+              pool={view.pool}
+              colls={view.settled.colls ?? 0}
+              symbol={view.normalizedSymbol}
+            />
+          )}
+          {holder && <FxHolderLine holder={holder} />}
+        </>
+      }
+      menu={
+        <DetailMenu
+          pill={{ noun }}
+          menu={{
+            leading: () => (
+              <FirstViewMenuRows
+                noun={noun}
+                status={{ key: status, word: W.statusWord[status], tone: STATUS_TONE[status] }}
+                wallet={view.owner}
+                id={{ full: positionId, short: shortPositionId(positionId) }}
+                pagePath={`/ethereum/fx/${slug}`}
+                identityText={identityText}
+                name={name}
+              >
+                <ToolsMenuItem
+                  icon={<Icon name="arrow-right" size={16} />}
+                  title={tick != null ? `Tick #${tick}` : `${market} pool`}
+                  subtitle={tick != null ? W.menu.tick : W.menu.pool}
+                  href={tick != null ? `${poolPage}?tick=${tick}#tick-${pool}-${tick}` : poolPage}
+                  internal
+                  item="pool"
+                />
+                <ToolsMenuItem
+                  icon={<ImageIcon size={16} />}
+                  title={W.menu.nft}
+                  subtitle={W.menu.nftSub}
+                  href={`https://opensea.io/item/ethereum/${FX_POOLS[pool].address}/${positionId}`}
+                  offsite
+                  item="nft"
+                />
+              </FirstViewMenuRows>
+            ),
+            exports: exports ?? undefined,
+          }}
+          identityText={identityText}
+          name={name}
+        />
+      }
+    />
+  ) : null;
+
+  return (
+    <FxPositionPage
+      pool={pool}
+      positionId={positionId}
+      view={view}
+      heading={topRow}
+      overview={overview}
+      onEventPage={onEventPage}
+      socialized={socializedReads}
+      previousById={previousById}
+      rebalancesAt={blockPeers}
+      operatesAt={ownPeers}
+      facts={flows.facts}
+      flows={{ read: flows.read, timeline: flows.timeline, over: flows.over }}
+      focus={flows.focus}
+      tl={tl}
+      closed={view ? closed : undefined}
+      emptyLabel={
+        tailFailed ? (
+          <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} />
+        ) : view && fxEvents.length === 0 ? (
+          W.eventless
+        ) : undefined
+      }
+    />
   );
 }

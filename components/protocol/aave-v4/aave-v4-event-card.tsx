@@ -12,6 +12,7 @@ import { eventGas } from "@/components/shared/event-price-row";
 import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-context";
 import type { SpineColumnProps, SpineWarningLeg } from "@/components/shared/spine-column";
 import { EventPageContext } from "@/components/shared/event-page-aside";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { SheetCollectContext } from "@/components/shared/group-sheet";
 import { useCallback, useContext, useState } from "react";
 import { prefetchHealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
@@ -201,8 +202,9 @@ export function AaveV4EventCard({
   const collected = useContext(SheetCollectContext) != null;
   const [opened, setOpened] = useState(false);
   const onOpen = useCallback(() => setOpened(true), []);
+  const fixture = usePageFixture() != null;
   const prefetch = () => {
-    if (isCollateralToggle) return;
+    if (isCollateralToggle || fixture) return;
     prefetchHealthFactorAround(ctx.spokeAddress, ctx.owner ?? event.wallet, event.blockNumber, ctx.reserveSymbol);
   };
   // T2: the snapshot as a balance sheet (ui-jobs 330), a collateral toggle as

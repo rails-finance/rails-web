@@ -9,7 +9,7 @@
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
 //      menu's "Copy link to event page"; on Liquity V1 and V2, Ebisu,
-//      Asymmetry, Aave V3, SparkLend, Compound V2 and V3, LlamaLend and Dolomite, whose
+//      Asymmetry, Aave V3, SparkLend, Moonwell, Compound V2 and V3, LlamaLend and Dolomite, whose
 //      rows have no menu, the pane's foot, "Open event page" for the row selected); the
 //      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
@@ -23,7 +23,7 @@
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
 //      its detail open, and `at` gone from `location.search`. On Liquity V1
-//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend, Compound V2 and V3, LlamaLend and
+//      and V2, Ebisu, Asymmetry, Aave V3, SparkLend, Moonwell, Compound V2 and V3, LlamaLend and
 //      Dolomite the row is the one selected and its explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
@@ -551,6 +551,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x9781…5f05",
       path: "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05",
+      pane: true,
       // 10 Sep 2026, a Withdraw. The Ethereum and Base names share the builder.
       event: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
       second: "0x59fa943af178b6fc645f186cf9d04c34c6ffd9418ca1b606c0bedd8d6c86e27f-4",
@@ -669,6 +670,7 @@ const SHEET_SUBJECTS = {
     {
       label: "0x6377…a3f",
       path: "/ethereum/frankencoin/0x6377a63b2a8caa1db4190a5419d2dc9215d74a3f",
+      pane: true,
       // 15 Jul 2026, Close Position.
       event: "minting_update:807177d0a82fcc6d334f645792264052d59164a85f52f6c0d2db116a11afb93d:143",
       second: "minting_update:16f31cae70b1f9075899e79c312bc96675f7ee062331622f3dc8d8d908e7a801:101",
@@ -685,6 +687,7 @@ const SHEET_SUBJECTS = {
     {
       label: "wsteth-249",
       path: "/ethereum/fx/wsteth-249",
+      pane: true,
       // 28 Feb 2025, Withdraw and Repay.
       event: "0x8766352d623d50606f8a6929ee945523619b5e9c81a83d5dcf740f3c15a0f795:21",
       second: "0xe6dab53fd66f31cdea1bb1f7ec776bfb292e7b1adabc5063c5aba213bce9aea1:18",
@@ -2218,6 +2221,7 @@ await verifySheet("compound-v2");
 await verifyFamily("moonwell", {
   listingPath: "/ethereum/moonwell",
   rowHrefRe: /^\/ethereum\/moonwell\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("moonwell");
 await verifyFamily("maple", {
@@ -2239,6 +2243,7 @@ await verifySheet("fluid");
 await verifyFamily("frankencoin", {
   listingPath: "/ethereum/frankencoin",
   rowHrefRe: /^\/ethereum\/frankencoin\/0x[0-9a-fA-F]{40}/,
+  linkFrom: "pane",
 });
 await verifySheet("frankencoin");
 
@@ -2248,6 +2253,7 @@ await verifyFamily("fx", {
   // The slug is `<pool>-<id>` (parseFxPositionSlug) — anchored so it doesn't
   // also catch the listing's own `/ethereum/fx/pools` and `/info` links.
   rowHrefRe: /^\/ethereum\/fx\/(wsteth|wbtc)-\d+$/,
+  linkFrom: "pane",
 });
 await verifySheet("fx");
 await verifyFamily("dolomite", {
@@ -2314,6 +2320,7 @@ await verifyFamily("morpho", {
 await verifyFamily("aave-v4", {
   listingPath: "/ethereum/aave-v4",
   rowHrefRe: /^\/ethereum\/aave-v4\/spoke\//,
+  linkFrom: "pane",
 });
 await verifySheet("aave-v4");
 

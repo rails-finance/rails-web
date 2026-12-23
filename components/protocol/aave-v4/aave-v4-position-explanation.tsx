@@ -1,6 +1,7 @@
 "use client";
 
-// The Aave V4 position card's explanation (zone Z1): a lead, then bullets
+// The Explanation of Base's Aave V4 position card (zone Z1; Ethereum's page
+// says these in its overview, its notice and its flows Explanation): a lead, then bullets
 // under Holdings, Risk, Rate and History when two of them hold two or more
 // bullets, the lead then standing as the first group's first bullet (rails-ops
 // standards/prose-limits-and-zones.md 3.3). The words are
@@ -10,21 +11,15 @@
 // the figures (the collateral factor, the health factor, the risk premium,
 // the spoke) are the card's "?" (`L5.position` in the same file).
 
-import { aaveV4PeakReceipt, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
+import { type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
-import { aaveV4NoFigureLine, AAVE_V4_PEAK_WHAT } from "@/lib/aave-v4/price-notes";
+import { aaveV4NoFigureLine } from "@/lib/aave-v4/price-notes";
 import { v4Apy } from "@/lib/aave-v4/rates";
 import type { ReactNode } from "react";
-import {
-  type AaveSpokeCardInfo,
-  type AaveV4InterestPnl,
-  liquidationBuffer,
-  yearlyDebtCost,
-} from "@/lib/aave-v4/spoke-cards";
+import { type AaveSpokeCardInfo, liquidationBuffer, yearlyDebtCost } from "@/lib/aave-v4/spoke-cards";
 import { fmtUsd, hfProseV4, fmtLiqPrice } from "@/lib/aave-v4/format";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { useSpokeCollateralFactors } from "@/lib/aave-v4/use-spoke-collateral-factors";
-import type { ClosedCollateralFactors } from "@/lib/aave-v4/use-closed-collateral-factors";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
@@ -32,6 +27,7 @@ import { useEnsName } from "@/lib/ens/use-ens-names";
 import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 import { positionWords, V4_WORDS } from "@/lib/aave-v4/event-templates";
 import { positionNodes } from "@/lib/aave-v4/position-nodes";
+import { interestBullet, joinSymbols, peaksBullet } from "@/components/protocol/aave-v4/aave-v4-position-lines";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
 import { useAaveV4BaseReserves, type AaveV4BaseReserves } from "@/lib/aave-v4/use-base-reserves";
@@ -48,10 +44,6 @@ import {
   DEBT_USD_PROV,
   BORROW_RATE_PROV,
   YEARLY_COST_PROV,
-  PEAK_COLL_PROV,
-  PEAK_DEBT_PROV,
-  SUPPLY_INTEREST_PROV,
-  BORROW_INTEREST_PROV,
 } from "@/lib/aave-v4/position-provenance";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
@@ -70,13 +62,6 @@ const arrange = (bullets: Bullet[]) => {
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** Asset symbols joined for a sentence ("wstETH, WBTC and USDC"). */
-function joinSymbols(syms: string[]): string {
-  const names = syms.map(aaveV4DisplaySymbol);
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} ${V4_WORDS.and} ${names[names.length - 1]}`;
-}
-
 /** The given assets' collateral factors on this spoke ("sUSDe at 92% and USDe
  *  at 93%"), and the one factor when there is one asset. Null when none is known. */
 function cfList(symbols: string[], cfs: Map<string, number>): { text: string; single: number | null } | null {
@@ -93,108 +78,12 @@ function cfList(symbols: string[], cfs: Map<string, number>): { text: string; si
 const usd = (n: number) => fmtUsd(n).display;
 const pct = (f: number) => `${Math.round(f * 100)}%`;
 
-/** The interest bullet: the card's two interest aggregates (its stat
- *  footnotes, bold) where each is a cent or more, with the caveat when part
- *  of the position came through a swap aggregator. */
-function interestBullet(pnl: AaveV4InterestPnl | null | undefined): ReactNode | null {
-  if (!pnl) return null;
-  if (!pnl.hasData) return pnl.unattributed ? positionNodes("interest_unknown") : null;
-  const earned = pnl.assets.reduce((sum, a) => sum + a.supplyInterestUsd, 0);
-  const paid = pnl.assets.reduce((sum, a) => sum + a.borrowInterestUsd, 0);
-  const earned_usd = (
-    <H>
-      <Prov info={SUPPLY_INTEREST_PROV}>{usd(earned)}</Prov>
-    </H>
-  );
-  const paid_usd = (
-    <H>
-      <Prov info={BORROW_INTEREST_PROV}>{usd(paid)}</Prov>
-    </H>
-  );
-  const part = pnl.unattributed;
-  if (earned >= 0.01 && paid >= 0.01)
-    return positionNodes(part ? "interest_both_part" : "interest_both", { earned_usd, paid_usd });
-  if (paid >= 0.01) return positionNodes(part ? "interest_paid_part" : "interest_paid", { paid_usd });
-  if (earned >= 0.01) return positionNodes(part ? "interest_earned_part" : "interest_earned", { earned_usd });
-  return null;
-}
-
-/** The peaks, where a peak stands above today's figure. */
-function peaksBullet(spoke: AaveSpokeCardInfo, open: boolean): ReactNode | null {
-  const supplyAbove = spoke.peakSupplyUsd > 1 && (!open || spoke.peakSupplyUsd > spoke.totalSupplyUsd * 1.01);
-  const debtAbove = spoke.peakDebtUsd > 1 && (!open || spoke.peakDebtUsd > spoke.totalDebtUsd * 1.01);
-  const peak_supply = (
-    <H>
-      <Prov
-        info={
-          (spoke.peakSupply && aaveV4PeakReceipt(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply)?.prov) || PEAK_COLL_PROV
-        }
-      >
-        {usd(spoke.peakSupplyUsd)}
-      </Prov>
-    </H>
-  );
-  const peak_debt = (
-    <H>
-      <Prov
-        info={(spoke.peakDebt && aaveV4PeakReceipt(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt)?.prov) || PEAK_DEBT_PROV}
-      >
-        {usd(spoke.peakDebtUsd)}
-      </Prov>
-    </H>
-  );
-  if (supplyAbove && debtAbove) return positionNodes("peaks_both", { peak_supply, peak_debt });
-  if (supplyAbove) return positionNodes("peaks_supply", { peak_supply });
-  if (debtAbove) return positionNodes("peaks_debt", { peak_debt });
-  return null;
-}
-
-/** Past the line on Ethereum (ui-jobs 908, phase B): the position read
- *  carries each reserve's maximum bonus at the position's key where the
- *  at-block or chain read answered (the head route leaves it out), and no
- *  target health factor or pause flag, so the target goes unnamed and the
- *  pause is unread. `room` is what the pane has left (openBullets'
- *  pastRoom): the bonus steps aside first, then the pause. */
-function ethereumPastLine(spoke: AaveSpokeCardInfo, room: number): [string, ReactNode][] {
-  const terms0 = { who: "not_borrower", repay: "to_target", bonus: null, pause: null } as const;
-  const nextKey = `${liquidationNext(terms0).key}_unnamed`;
-  const out: [string, ReactNode][] = [
-    ["next", positionNodes(sayKey(nextKey, ["next_not_borrower_to_target_unnamed"]))],
-  ];
-  const coll = (spoke.heldReserves ?? []).filter((r) => r.collateral);
-  const bps = coll.map((r) => r.maxLiquidationBonusBps);
-  if (room < 1) return [];
-  if (coll.length > 0 && bps.every((b) => b != null && b > 10_000) && room >= 3) {
-    const fr = bps.map((b) => b! / 10_000 - 1);
-    const next = liquidationNext({ ...terms0, bonus: { kind: "range", min: Math.min(...fr), max: Math.max(...fr) } });
-    const range = next.vars.bonus === "";
-    out.push([
-      "bonus",
-      positionNodes(
-        sayKey(range ? "bonus_position_range" : "bonus_position_up_to", [
-          "bonus_position_up_to",
-          "bonus_position_range",
-        ]),
-        {
-          bonus: range ? "" : next.vars.bonus,
-          bonus_min: next.vars.bonus_min,
-          bonus_max: next.vars.bonus_max,
-        },
-      ),
-    ]);
-  }
-  const pause = liquidationNext({ ...terms0, pause: { state: "unread" } });
-  if (pause.pauseKey && room >= 2) out.push(["pause", positionNodes(sayKey(pause.pauseKey, ["pause_unread"]))]);
-  return out;
-}
-
 /** A read of the open position: a lead on what it holds and owes, then one
  *  bullet per fact under its heading. Every figure is read from the
  *  AaveSpokeCardInfo the card already computed. */
 function openBullets(
   spoke: AaveSpokeCardInfo,
   baseReserves: AaveV4BaseReserves | null,
-  ethereum = false,
 ): { lead: ReactNode; bullets: Bullet[] } {
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode | null) => {
@@ -440,7 +329,6 @@ function openBullets(
         ),
       );
   }
-  if (ethereum && buf.liquidatable) for (const [k, node] of ethereumPastLine(spoke, pastRoom())) add("risk", k, node);
   return { lead, bullets };
 }
 
@@ -486,13 +374,13 @@ export function AaveV4PositionExplanation({
   externalActivity?: ExternalActorSummary;
 }) {
   const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
-  // Base only, and only past the line: the reserve notice's read, shared.
+  // Only past the line: the reserve notice's read, shared.
   // The pane asks itself only where the store is empty or old (the notice
   // is not mounted over a stale chain read).
   const deployment = useAaveV4Deployment();
-  const wantsTerms = deployment.key === "base" && liquidationBuffer(spoke).liquidatable;
+  const wantsTerms = liquidationBuffer(spoke).liquidatable;
   const baseReserves = useAaveV4BaseReserves(wantsTerms ? deployment.apiRoot : null, { fetch: "stale" });
-  const { lead, bullets } = openBullets(spoke, baseReserves, deployment.key === "ethereum");
+  const { lead, bullets } = openBullets(spoke, baseReserves);
 
   // The position managers that sent events on this spoke: the spoke's `caller`
   // against the owner, reduced over the spoke's history by the page. The
@@ -532,27 +420,12 @@ export function AaveV4PositionExplanation({
 /** A closed spoke position, from its recorded history. The lead says how its
  *  latest life ended: by the seizure, by the owner after seizures, or by the
  *  owner alone; an earlier life's liquidations are a line of their own. */
-export function AaveV4ClosedExplanation({
-  spoke,
-  embedded = false,
-  factorsThen,
-}: {
-  spoke: AaveSpokeCardInfo;
-  embedded?: boolean;
-  /** The collateral factors that applied while the position was open, read
-   *  from the spoke (useClosedCollateralFactors). Without them the bullet
-   *  names today's factors and says so. */
-  factorsThen?: ClosedCollateralFactors;
-}) {
+export function AaveV4ClosedExplanation({ spoke, embedded = false }: { spoke: AaveSpokeCardInfo; embedded?: boolean }) {
   // Whether the position ever borrowed, in tokens (`debtReserveHistory`).
   const supplyOnly = spoke.debtReserveHistory.length === 0;
   const cfsNow = useSpokeCollateralFactors(spoke.name);
-  const then =
-    factorsThen?.status === "ok" ? new Map([...factorsThen.factors].map(([sym, f]) => [sym, f.factor] as const)) : null;
-  // While the read is in flight the bullet waits, so today's factors never
-  // stand in for a moment as the factors of the past.
-  const pending = factorsThen?.status === "loading";
-  const perAsset = supplyOnly || pending ? null : cfList(spoke.suppliedSymbolsEver, then ?? cfsNow);
+  // Today's factors: the page reads none at the blocks the position was open.
+  const perAsset = supplyOnly ? null : cfList(spoke.suppliedSymbolsEver, cfsNow);
   const { earlier, borrowed, liquidations: seizures } = spoke.ending;
   const lead = spoke.endedByLiquidation
     ? positionNodes("closed_lead_seized", { spoke: spoke.name })
@@ -593,13 +466,7 @@ export function AaveV4ClosedExplanation({
     add(
       "history",
       "collateral-factor",
-      then
-        ? cf
-          ? positionNodes("cf_then", { coll_symbol, cf })
-          : positionNodes("cf_then_many", { cf_list: perAsset.text })
-        : cf
-          ? positionNodes("cf_now", { coll_symbol, cf })
-          : positionNodes("cf_now_many", { cf_list: perAsset.text }),
+      cf ? positionNodes("cf_now", { coll_symbol, cf }) : positionNodes("cf_now_many", { cf_list: perAsset.text }),
     );
   }
 

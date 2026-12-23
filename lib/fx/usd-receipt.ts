@@ -62,42 +62,6 @@ export function fxCollateralUsd(o: {
   });
 }
 
-/** A sum of seized legs, each at the min leg of its own block: the figure is
- *  the sum of the shown products. Null where any leg has no price. */
-export function fxSeizedUsd(o: {
-  what: string;
-  pool: FxPoolKey;
-  /** `block` the event's; `priceBlock` the block its price was read at
-   *  (the one before a rebalance or redemption), else the event's. */
-  legs: readonly {
-    kind?: "rebalance" | "redemption" | "liquidation";
-    amount: number;
-    price: number | null;
-    block: number | null;
-    priceBlock?: number | null;
-  }[];
-}): FxUsd | null {
-  if (o.legs.length === 0 || o.legs.some((l) => l.price == null || !(l.price > 0))) return null;
-  const sym = FX_POOLS[o.pool].normalizedSymbol;
-  const legs: UsdLeg[] = o.legs.map((l, i) => ({
-    token: sym,
-    label: o.legs.length > 1 ? `${sym} taken (${i + 1})` : undefined,
-    amount: Math.abs(l.amount),
-    amountNote: `collateral the ${l.kind ?? "liquidation"} took${l.block != null ? ` at block ${l.block.toLocaleString("en-US")}` : ""}`,
-    price: l.price as number,
-    priceNote: fxPriceNote("min", l.priceBlock ?? l.block),
-    priceContract: oracleOf(o.pool),
-  }));
-  const blocks = [...new Set(o.legs.map((l) => l.priceBlock ?? l.block))];
-  return holderUsdReceipt({
-    what: o.what,
-    legs,
-    block: blocks.length === 1 ? blocks[0] : null,
-    blocksPerRow: blocks.length > 1,
-    via: `each seized ${sym} × the pool oracle's min leg at its block · summed`,
-  });
-}
-
 /** A position's collateral as the card, the listing, the Explanation and
  *  the export state it: the settled colls at the oracle's anchor leg, the
  *  price the LTV divides by (on the position page at the settled block, on

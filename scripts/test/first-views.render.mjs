@@ -1424,6 +1424,33 @@ process.stdout.write(
       ...V2_UNREAD,
       read: "failed",
     }),
+    mwPeaksUnpriced: mw(
+      mwView({ status: "closed", supplies: [], borrows: [], priceByAddress: {}, lastActivityAt: 1_768_953_600 }),
+      null,
+      { read: "done", timeline: null, replay: null },
+    ),
+    // The debt's market alone has no price.
+    mwDebtUnpriced: mw(
+      mwView({
+        status: "closed",
+        supplies: [],
+        borrows: [],
+        priceByAddress: { [mwAt("weth")]: 2693.39 },
+        lastActivityAt: 1_768_953_600,
+      }),
+      null,
+      { read: "done", timeline: null, replay: null },
+    ),
+    mwPriced: mw(mwView({ status: "closed", supplies: [], borrows: [], lastActivityAt: 1_768_953_600 }), null, {
+      read: "done",
+      timeline: null,
+      replay: null,
+    }),
+    v2Unpriced: v2(v2Ended({ priceByMarket: {}, lastActivityAt: 1_768_953_600 }), null, {
+      read: "done",
+      timeline: null,
+      replay: null,
+    }),
     mwCount: { text: String(ctokenLife(mwFlows("eth-liquidated-closed")).liquidations), html: "" },
     mwLiquidated: mw(
       mwView({

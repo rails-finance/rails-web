@@ -401,11 +401,17 @@ const FAMILIES = {
       "lib/aave-v4/event-templates.ts",
       "components/protocol/aave-v4/aave-v4-event-explainer.tsx",
       "components/protocol/aave-v4/aave-v4-position-explanation.tsx",
+      "components/protocol/aave-v4/aave-v4-position-lines.tsx",
+      "components/protocol/aave-v4/aave-v4-position-notice.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/aave-v4/aave-v4-position-explanation.tsx"],
+      readers: [
+        "components/protocol/aave-v4/aave-v4-position-explanation.tsx",
+        "components/protocol/aave-v4/aave-v4-position-lines.tsx",
+        "components/protocol/aave-v4/aave-v4-position-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -462,12 +468,16 @@ const FAMILIES = {
       "lib/moonwell/event-templates.ts",
       "components/protocol/moonwell/moonwell-event-explainer.tsx",
       "components/protocol/moonwell/moonwell-position-explanation.tsx",
+      "components/protocol/moonwell/moonwell-account-notice.tsx",
       "components/protocol/moonwell/moonwell-event-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/moonwell/moonwell-position-explanation.tsx"],
+      readers: [
+        "components/protocol/moonwell/moonwell-position-explanation.tsx",
+        "components/protocol/moonwell/moonwell-account-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -493,13 +503,16 @@ const FAMILIES = {
       "lib/frankencoin/event-prose.ts",
       "lib/frankencoin/event-templates.ts",
       "components/protocol/frankencoin/frankencoin-event-explainer.tsx",
-      "components/protocol/frankencoin/frankencoin-position-explanation.tsx",
       "components/protocol/frankencoin/frankencoin-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/frankencoin/frankencoin-position-explanation.tsx"],
+      readers: [
+        "components/protocol/frankencoin/frankencoin-overview-note.tsx",
+        "components/protocol/frankencoin/frankencoin-position-notice.tsx",
+        "components/protocol/frankencoin/frankencoin-terms.tsx",
+      ],
     },
     faq: null,
     noProse: [

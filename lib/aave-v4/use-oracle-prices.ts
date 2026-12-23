@@ -39,17 +39,18 @@ export interface OracleRead {
   failed?: true;
 }
 
+const FAILED_READ: OracleRead = { prices: {}, blockNumber: null, blockTimestamp: null, failed: true };
+
 /** The deployment's oracle map, once per mount. On Base the map is keyed by
  *  the Base token address as served AND by each symbol's price key
  *  (priceKeyFor), so `resolvePrice(symbol, …)` reaches it: Base USDC is priced
- *  under the key USDC's figures are looked up by. Null until loaded or on
- *  failure. */
-const FAILED_READ: OracleRead = { prices: {}, blockNumber: null, blockTimestamp: null, failed: true };
-
-export function useAaveV4OracleRead(): OracleRead | null {
+ *  under the key USDC's figures are looked up by. Null until loaded.
+ *  `fixture`: a page fixture's read, in place of the fetch. */
+export function useAaveV4OracleRead(fixture?: OracleRead): OracleRead | null {
   const { oracleRoute, key } = useAaveV4Deployment();
-  const [read, setRead] = useState<OracleRead | null>(null);
+  const [read, setRead] = useState<OracleRead | null>(fixture ?? null);
   useEffect(() => {
+    if (fixture) return;
     let cancelled = false;
     fetch(oracleRoute)
       .then((r) => (r.ok ? (r.json() as Promise<OracleResponse>) : null))
@@ -75,7 +76,7 @@ export function useAaveV4OracleRead(): OracleRead | null {
     return () => {
       cancelled = true;
     };
-  }, [oracleRoute, key]);
+  }, [oracleRoute, key, fixture]);
   return read;
 }
 

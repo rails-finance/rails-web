@@ -27,7 +27,6 @@ const { aaveV4LiquidationBonus, aaveV4LiquidationTerms, aaveV4PastLinePlan } = a
 );
 const baseReserves = await import("../../lib/aave-v4/use-base-reserves.ts");
 const { positionText: aaveV4Text } = await import("../../lib/aave-v4/event-templates.ts");
-const { fxPastLineWords } = await import("../../lib/fx/statement-words.ts");
 const { fluidPastLineWords } = await import("../../lib/fluid-base/words.ts");
 const { cardExplainer: eulerExplainer } = await import("../../lib/euler/words.ts");
 
@@ -44,13 +43,13 @@ try {
       contents: [
         'export { MorphoPositionExplanation } from "@/components/protocol/morpho/morpho-position-explanation";',
         'export { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";',
+        'export { MoonwellAccountNotice } from "@/components/protocol/moonwell/moonwell-account-notice";',
         'export { MoonwellPositionExplanation } from "@/components/protocol/moonwell/moonwell-position-explanation";',
         'export { CompoundPositionExplanation } from "@/components/protocol/compound/compound-position-explanation";',
         'export { LiquityV1PositionNotice } from "@/components/protocol/liquity-v1/liquity-v1-position-notice";',
         'export { DolomiteAccountNotice } from "@/components/protocol/dolomite/dolomite-account-notice";',
         'export { AaveV4PositionExplanation } from "@/components/protocol/aave-v4/aave-v4-position-explanation";',
         'export { AaveV4DeploymentProvider, BASE_AAVE_V4 } from "@/lib/aave-v4/deployment";',
-        'export { FxPositionExplanation } from "@/components/protocol/fx/fx-position-explanation";',
         'export { FluidPositionExplanation } from "@/components/protocol/fluid/fluid-position-explanation";',
         'export { AaveV3PositionCard, viewFromSummary } from "@/components/protocol/aave-v3/aave-v3-position-card";',
         'export { ComptrollerMarketPage } from "@/lib/comptroller/product";',
@@ -76,12 +75,8 @@ try {
           const STUBS = {
             "@/lib/aave-v4/use-base-reserves":
               "export function useAaveV4BaseReserves(apiRoot) { return apiRoot ? (globalThis.__seed?.aaveV4 ?? null) : null; }",
-            "@/lib/fx/use-event-state": [
-              "export function useFxPoolTerms(pool) { return pool ? (globalThis.__seed?.fxTerms ?? null) : null; }",
-              "export function useFxPricesAt() { return globalThis.__seed?.fxPrices ?? null; }",
-            ].join("\n"),
           };
-          b.onResolve({ filter: /^@\/lib\/(aave-v4\/use-base-reserves|fx\/use-event-state)$/ }, (a) => ({
+          b.onResolve({ filter: /^@\/lib\/aave-v4\/use-base-reserves$/ }, (a) => ({
             path: a.path,
             namespace: "seeded",
           }));
@@ -340,6 +335,39 @@ test("908 moonwell: in shortfall, the close-factor sentence and Moonwell's pause
     h(panes.MoonwellPositionExplanation, { chain: comptroller({ shortfall: true, closeFactor: 0, incentive: 0 }) }),
   );
   assert.doesNotMatch(stub, /Anyone but the borrower/);
+});
+
+/** Moonwell's notice on Ethereum over a comptroller read, as `v2Notice`. */
+const mwNotice = (chain) => {
+  const rows = chain.markets.map((m) => ({ ...m, address: m.market, collateralFactor: 0.8 }));
+  return h(panes.MoonwellAccountNotice, {
+    live: { ...chain, markets: rows },
+    view: {
+      status: "open",
+      supplies: rows.filter((m) => m.supplyUnderlying > 0),
+      borrows: rows.filter((m) => m.borrowUnderlying > 0),
+      priceByAddress: Object.fromEntries(rows.map((m) => [m.address, m.priceUsd])),
+    },
+  });
+};
+
+test("908 moonwell: the Ethereum page's notice says the same past the line, and nothing of it under it", () => {
+  const past = text(mwNotice(comptroller({ shortfall: true })));
+  assert.match(past, /reports a \$10(\.00)? shortfall, so the account can be liquidated now\./);
+  assert.match(
+    past,
+    /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
+  );
+  assert.match(past, /Moonwell's pause guardian can halt liquidations, and Rails does not read whether it has\./);
+  assert.doesNotMatch(
+    text(mwNotice(comptroller({ shortfall: false }))),
+    /shortfall|Anyone but the borrower|pause guardian/,
+  );
+  // The stub's zeros are not stated.
+  assert.doesNotMatch(
+    text(mwNotice(comptroller({ shortfall: true, closeFactor: 0, incentive: 0 }))),
+    /Anyone but the borrower|pause guardian/,
+  );
 });
 
 // ── Compound V3 ──────────────────────────────────────────────────────────────
@@ -648,73 +676,7 @@ test("908 aave-v4: the Base pane past the line, from the shared reserve read, wi
   }
 });
 
-// ── f(x), Fluid, Euler V2 ────────────────────────────────────────────────────
-
-test("908 fx: past the rebalance line anyone can rebalance; past the liquidation line, liquidate", () => {
-  const reb = fxPastLineWords("next_anyone_to_threshold_figure", { rebalance: 0.88, liquidate: 0.95, bonus: "2.5%" });
-  assert.deepEqual(reb, [
-    "The LTV at the min price is past the 88% rebalance line, so anyone can rebalance the position's tick.",
-    "A rebalance repays part of the tick's debt and takes collateral worth the repayment plus the 2.5% bounty.",
-    "Liquidation starts at 95%.",
-  ]);
-  const liq = fxPastLineWords("next_anyone_all_figure", { rebalance: 0.88, liquidate: 0.95, bonus: "5%" });
-  assert.equal(
-    liq[0],
-    "The LTV at the min price is past the 95% liquidation line, so anyone can liquidate the position.",
-  );
-  assert.doesNotMatch(liq.join(" "), /pause|stability pool/i);
-});
-
-/** An open f(x) position at LTV `ltv` at the min price, with the pool's terms seeded. */
-const fxView = () => ({
-  status: "open",
-  pool: "wsteth",
-  positionId: 1,
-  normalizedSymbol: "stETH",
-  settled: { block: 1, colls: 1, debts: 2000, debtRatio: 0.9 },
-  activity: { eventCount: 0 },
-  impliedDebt: { amount: 2000 },
-  everLiquidated: false,
-});
-const fxSeed = (ltv) => ({
-  fxTerms: {
-    maxBorrowRatio: 0.8,
-    rebalanceRatio: 0.88,
-    rebalanceBonus: 0.025,
-    liquidateRatio: 0.95,
-    liquidateBonus: 0.05,
-    expenseRatio: 0.1,
-    fundingRatio: 0,
-    fees: { supply: 0, withdraw: 0, borrow: 0, repay: 0 },
-    routers: [],
-    redeemAllowed: true,
-  },
-  // debts ÷ (colls × min) = ltv
-  fxPrices: {
-    anchorPrice: String(BigInt(Math.round((2000 / ltv) * 1e6)) * 10n ** 12n),
-    minPrice: String(BigInt(Math.round((2000 / ltv) * 1e6)) * 10n ** 12n),
-  },
-});
-
-test("908 fx: the pane past the rebalance line and past the liquidation line; under it the lines bullet", () => {
-  try {
-    globalThis.__seed = fxSeed(0.9);
-    const reb = text(h(panes.FxPositionExplanation, { v: fxView() }));
-    withinFour(h(panes.FxPositionExplanation, { v: fxView() }));
-    assert.match(reb, /past the 88% rebalance line, so anyone can rebalance the position's tick\./);
-    assert.match(reb, /Liquidation starts at 95%\./);
-    globalThis.__seed = fxSeed(0.96);
-    const liq = text(h(panes.FxPositionExplanation, { v: fxView() }));
-    assert.match(liq, /past the 95% liquidation line, so anyone can liquidate the position\./);
-    assert.match(liq, /plus the 5% bounty\./);
-    globalThis.__seed = fxSeed(0.7);
-    const under = text(h(panes.FxPositionExplanation, { v: fxView() }));
-    assert.doesNotMatch(under, /so anyone can/);
-    assert.match(under, /Rebalancing starts at/);
-  } finally {
-    delete globalThis.__seed;
-  }
-});
+// ── Fluid, Euler V2 ────────────────────────────────────────────────────
 
 test("908 fluid: past the threshold anyone can liquidate at the penalty; at or under it nothing is said", () => {
   const p = { ratio: 0.86, liquidationThreshold: 0.85, liquidationMaxLimit: 0.9, liquidationPenalty: 0.03 };
@@ -838,7 +800,7 @@ test("908 aave-v3: the card says 'liquidatable now' at a health factor of 0.99, 
   assert.match(v3Card(0.99), /Liquidates at\s*liquidatable now/);
   const atOne = v3Card(1);
   assert.doesNotMatch(atOne, /liquidatable now/);
-  assert.match(atOne, /Liquidates at\s*price unavailable/);
+  assert.match(atOne, /Liquidates at\s*at the liquidation line/);
 });
 
 const cmMarket = (priceUsd) => ({

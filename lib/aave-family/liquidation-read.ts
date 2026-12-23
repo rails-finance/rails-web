@@ -135,7 +135,7 @@ export function noFigureWords(
 ): true | string {
   if (hf == null) return "health factor unavailable";
   if (hf < 1) return "liquidatable now";
-  if (hf === 1) return true;
+  if (hf === 1) return "at the liquidation line";
   if (hf >= 100) return "no liquidation price";
   if (read?.borrowedCollateral) return "collateral also borrowed";
   return notCollateral ? true : "collateral not read";

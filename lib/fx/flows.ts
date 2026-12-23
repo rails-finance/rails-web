@@ -628,16 +628,13 @@ const COLL = "coll";
 const DEBT = "debt";
 const DEBT_SYMBOL = "fxUSD";
 
-/** The position's rows as the Lifetime flows panel's timeline, in fxUSD. Null
- *  with no rows, or where no row and no live read prices the collateral. */
-export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline | null {
-  const { replayed, grain: G, scale } = rp;
-  if (replayed.length === 0) return null;
-  if (!replayed.some((r) => r.price > 0)) return null;
+const filledBuckets = (replayed: readonly FxReplayed[]): FlowBucket[] =>
+  fxFlowBuckets(new Set(replayed.flatMap((r) => r.legs.map((l) => l.bucket))));
+
+/** The rows as the panel's events, in fxUSD at `G` to the unit. */
+function fxDayEvents(replayed: readonly FxReplayed[], collSymbol: string, G: number): FlowEvent[] {
   const cp = (r: FxReplayed) => r.price * G;
-  const filled = new Set(replayed.flatMap((r) => r.legs.map((l) => l.bucket)));
-  const buckets = fxFlowBuckets(filled);
-  const flowEvents: FlowEvent[] = replayed.map((r) => {
+  return replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (ACCRUAL_KEYS.has(l.bucket)) continue;
@@ -656,7 +653,7 @@ export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline
             unsure: [
               {
                 side: "collateral" as const,
-                why: `${o.collSymbol} priced at the ${r.priceFrom === "today" ? "latest block's price" : "nearest read"}: no price is recorded or read at this block.`,
+                why: `${collSymbol} priced at the ${r.priceFrom === "today" ? "latest block's price" : "nearest read"}: no price is recorded or read at this block.`,
                 held: true,
               },
             ],
@@ -679,14 +676,14 @@ export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline
                   : "collateral",
       legs: r.legs.map((l) =>
         FX_COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * cp(r), symbol: o.collSymbol }
+          ? { bucket: l.bucket, usd: l.amount * cp(r), symbol: collSymbol }
           : { bucket: l.bucket, usd: l.amount * G, symbol: DEBT_SYMBOL },
       ),
       tx: r.row.tx,
       countsTx: k === "operate",
       ...(r.row.byOther ? { byOther: true } : {}),
       balances: [
-        { asset: COLL, symbol: o.collSymbol, side: "collateral", amount: Math.max(0, r.coll) },
+        { asset: COLL, symbol: collSymbol, side: "collateral", amount: Math.max(0, r.coll) },
         { asset: DEBT, symbol: DEBT_SYMBOL, side: "debt", amount: Math.max(0, r.debt) },
       ],
       // Every row states the price its collateral flows were valued at, so a
@@ -697,6 +694,35 @@ export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline
       ],
     };
   });
+}
+
+/** The rows in `only` alone, by event id: the strip's marks under a filter. Null
+ *  where none of them moved the position. */
+export function fxFlowMarks(rp: FxFlowReplay, only: ReadonlySet<string>, collSymbol: string): FlowTimeline | null {
+  const kept = rp.replayed.filter((r) => only.has(r.row.id));
+  if (kept.length === 0) return null;
+  const buckets = filledBuckets(kept);
+  return {
+    unit: { symbol: DEBT_SYMBOL, scale: rp.scale },
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      fxDayEvents(kept, collSymbol, rp.grain),
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: kept.length,
+  };
+}
+
+/** The position's rows as the Lifetime flows panel's timeline, in fxUSD. Null
+ *  with no rows, or where no row and no live read prices the collateral. */
+export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline | null {
+  const { replayed, grain: G, scale } = rp;
+  if (replayed.length === 0) return null;
+  if (!replayed.some((r) => r.price > 0)) return null;
+  const cp = (r: FxReplayed) => r.price * G;
+  const buckets = filledBuckets(replayed);
+  const flowEvents = fxDayEvents(replayed, o.collSymbol, G);
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,
