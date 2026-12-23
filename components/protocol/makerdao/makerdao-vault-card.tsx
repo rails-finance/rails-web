@@ -59,6 +59,7 @@ import { makerPositionModal } from "@/lib/makerdao/event-templates";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { makerdaoPanelColumns } from "./makerdao-risk-slot";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import type { MakerDripRead } from "@/lib/makerdao/drip";
 
 export interface MakerVaultView {
   cdpId: string | null;
@@ -69,8 +70,13 @@ export interface MakerVaultView {
   status: "open" | "closed" | "liquidated";
   ink: number;
   art: number;
+  /** The rate the debt is taken at (ray): on a live read, the Vat's carried
+   *  to the read block as Jug.drip would set it (`drip`). */
   rate: string | null;
   debtDai: number | null;
+  /** The live read's drip operands; absent on a replay or summary view, whose
+   *  debt counts the fee up to the ilk's last drip. */
+  drip?: MakerDripRead | null;
   priceUsd: number | null;
   collateralUsd: number | null;
   /** Highest recorded collateral (ink) + DAI debt over the vault's life — shown on
@@ -403,10 +409,12 @@ export function makerVaultCardSlots({ v, surface = "listing", exports }: MakerVa
     {
       id: "debt",
       label: CARD_VOCAB.debt,
-      labelTip: `The ${debtSym} the vault owes: what it drew plus the stability fee up to the last update of ${v.ilk}'s rate (Jug.drip, which anyone can call).`,
+      labelTip: v.drip
+        ? `The ${debtSym} the vault owes: what it drew plus the stability fee up to the block it was read at.`
+        : `The ${debtSym} the vault owes: what it drew plus the stability fee up to the last update of ${v.ilk}'s rate (Jug.drip, which anyone can call).`,
       value:
         v.debtDai != null && v.rate ? (
-          <Prov info={stampServerRead(daiDebtProv(artHuman, v.rate, debtSym), v.readBy)}>
+          <Prov info={stampServerRead(daiDebtProv(artHuman, v.rate, debtSym, v.drip), v.readBy)}>
             <AssetAmount value={v.debtDai} symbol={debtSym} />
           </Prov>
         ) : (

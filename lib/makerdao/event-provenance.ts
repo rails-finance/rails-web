@@ -14,6 +14,7 @@ import { MAKER_ADDRESSES } from "./asset-catalog";
 import { MAKER_PRICE_FORMULA, makerPriceNote } from "./price-notes";
 import { priceText } from "@/lib/shared/shown-usd";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import type { MakerDripRead } from "./drip";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const CDP_MANAGER = { name: "CdpManager", address: MAKER_ADDRESSES.CDP_MANAGER };
@@ -189,21 +190,89 @@ export const interestSincePreviousProv = (symbol: string, coords: MakerCoords): 
 });
 
 /** Current debt = art × rate — the one §2 multiply, both operands chain reads.
- *  `symbol` names the token the Vat unit mints for THIS vault: DAI through the
- *  DaiJoin for CdpManager vaults, USDS through the UsdsJoin for LockStake urns
- *  (decision 0013). */
-export const daiDebtProv = (artHuman: string, rateRay: string, symbol: string = "DAI"): Provenance => ({
-  kind: "chain-derived",
-  pclass: "state",
-  summary: `Current ${symbol} debt of the vault — the normalized art multiplied by the ilk's rate accumulator. Both operands are chain reads (the §2 index resolution) and the product is Maker's own debt figure, so it's chain-derived. The rate accumulator holds the stability fee up to its last update (Jug.drip); the fee accrued since then is added at the next drip and is not counted here.`,
-  contract: VAT,
-  via: "urn.art (Σ dart replay) × Vat.ilks(ilk).rate (live)",
-  formula: "art × rate ÷ 10^27",
-  inputs: [
-    { label: "art", value: artHuman, kind: "chain", pclass: "indexed", note: "Σ dart (replay of the urn.art slot)" },
-    { label: "rate", value: rateRay, kind: "chain", pclass: "state", note: "Vat.ilks(ilk).rate, ray — live read" },
-  ],
-});
+ *  With `drip` (a live read with Jug's rho), the rate is the Vat's carried to
+ *  the read block as Jug.drip would set it (lib/makerdao/drip.ts), and the
+ *  receipt states every operand. `symbol` names the token the Vat unit mints
+ *  for THIS vault: DAI through the DaiJoin for CdpManager vaults, USDS through
+ *  the UsdsJoin for LockStake urns (decision 0013). */
+export const daiDebtProv = (
+  artHuman: string,
+  rateRay: string,
+  symbol: string = "DAI",
+  drip?: MakerDripRead | null,
+): Provenance =>
+  drip
+    ? {
+        kind: "chain-derived",
+        pclass: "state",
+        summary: `Current ${symbol} debt of the vault, the stability fee up to the read block included. The Vat's rate holds the fee up to the ilk's last Jug.drip (rho); the rate is carried from rho to the block's time with Jug's rpow, as the next drip would set it, and multiplied by the normalized art.`,
+        contract: VAT,
+        via: "urn.art × Jug.drip's rate at the block (Vat.ilks(ilk).rate, Jug.base, Jug.ilks(ilk).duty and rho)",
+        formula: "art × rmul(rpow(base + duty, now − rho), rate) ÷ 10^27",
+        inputs: [
+          { label: "art", value: artHuman, kind: "chain", pclass: "state", note: "Vat.urns(ilk, urn).art" },
+          {
+            label: "rate",
+            value: drip.rateStored,
+            kind: "chain",
+            pclass: "state",
+            note: "Vat.ilks(ilk).rate, ray, as of the last drip",
+          },
+          { label: "base", value: drip.base, kind: "chain", pclass: "state", note: "Jug.base, ray per second" },
+          {
+            label: "duty",
+            value: drip.duty,
+            kind: "chain",
+            pclass: "state",
+            note: "Jug.ilks(ilk).duty, ray per second",
+          },
+          {
+            label: "rho",
+            value: String(drip.rho),
+            kind: "chain",
+            pclass: "state",
+            note: "Jug.ilks(ilk).rho, the last drip's time",
+          },
+          {
+            label: "now",
+            value: String(drip.timestamp),
+            kind: "chain",
+            pclass: "state",
+            note: "the read block's timestamp",
+          },
+          {
+            label: "rmul(rpow(base + duty, now − rho), rate)",
+            value: rateRay,
+            kind: "derived",
+            step: true,
+            note: "the rate Jug.drip would set at the block, ray",
+          },
+        ],
+      }
+    : {
+        kind: "chain-derived",
+        pclass: "state",
+        summary: `Current ${symbol} debt of the vault — the normalized art multiplied by the ilk's rate accumulator. Both operands are chain reads (the §2 index resolution) and the product is Maker's own debt figure, so it's chain-derived. The rate accumulator holds the stability fee up to its last update (Jug.drip); the fee accrued since then is added at the next drip and is not counted here.`,
+        contract: VAT,
+        via: "urn.art (Σ dart replay) × Vat.ilks(ilk).rate (live)",
+        formula: "art × rate ÷ 10^27",
+        inputs: [
+          {
+            label: "art",
+            value: artHuman,
+            kind: "chain",
+            pclass: "indexed",
+            note: "Σ dart (replay of the urn.art slot)",
+          },
+          {
+            label: "rate",
+            value: rateRay,
+            kind: "chain",
+            pclass: "state",
+            note: "Vat.ilks(ilk).rate, ray — live read",
+          },
+        ],
+      };
 
 // ── Liquidation forensics (the valued grab legs) ─────────────────────────────
 //
@@ -440,7 +509,13 @@ export const stabilityFeeAprProv = (
   ...(onDebt
     ? {
         inputs: [
-          { label: "debt", value: onDebt.debt, kind: "chain-derived", pclass: "state", note: "art × rate" },
+          {
+            label: "debt",
+            value: onDebt.debt,
+            kind: "chain-derived",
+            pclass: "state",
+            note: "art × rate, the Debt figure",
+          },
           {
             label: "debt × fee",
             value: onDebt.yearly,
@@ -504,7 +579,13 @@ export const borrowHeadroomProv = (
           note: "ink × the OSM price, the card's figure",
         },
         { label: "mat", value: matPct, kind: "chain", pclass: "state", note: "Spotter.ilks(ilk).mat" },
-        { label: "debt", value: shown.debt, kind: "chain-derived", pclass: "state", note: "art × rate (Vat)" },
+        {
+          label: "debt",
+          value: shown.debt,
+          kind: "chain-derived",
+          pclass: "state",
+          note: "art × rate, the Debt figure",
+        },
       ]
     : [];
   if (!c)
@@ -585,7 +666,7 @@ export const borrowHeadroomProv = (
       value: c.ilkLine.ilkDebt,
       kind: "chain-derived",
       pclass: "state",
-      note: "Art × rate (Vat.ilks)",
+      note: "Art × rate, at the Debt figure's rate",
     });
     if (lifted)
       ilkRows.push({
@@ -666,7 +747,13 @@ export const collateralRatioProv = (collUsdHuman: string, daiDebtHuman: string):
       pclass: "oracle",
       note: "ink × Maker OSM price",
     },
-    { label: "DAI debt", value: daiDebtHuman, kind: "chain-derived", pclass: "state", note: "art × rate (Vat)" },
+    {
+      label: "DAI debt",
+      value: daiDebtHuman,
+      kind: "chain-derived",
+      pclass: "state",
+      note: "art × rate, the Debt figure",
+    },
   ],
 });
 

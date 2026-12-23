@@ -329,7 +329,16 @@ const morphoNothing = {
 };
 const morphoEnded = { collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null };
 
-// A Maker ETH-A vault read live at a 150% minimum.
+// A Maker ETH-A vault read live at a 150% minimum, with the ilk's Jug rho
+// read, so its debt is taken at the rate Jug.drip would set at the block.
+const MAKER_DRIP = {
+  rateStored: "1099000000000000000000000000",
+  base: "0",
+  duty: "1000000001547125957863212448",
+  rho: T0 - 86400 * 7,
+  timestamp: T0,
+  rate: "1100000000000000000000000000",
+};
 function makerView(o = {}) {
   return {
     cdpId: "31337",
@@ -340,8 +349,9 @@ function makerView(o = {}) {
     status: "open",
     ink: 10,
     art: 9000,
-    rate: "1.1",
+    rate: "1100000000000000000000000000",
     debtDai: 9900,
+    drip: MAKER_DRIP,
     priceUsd: 3000,
     collateralUsd: 30000,
     peakInk: 12,
@@ -1761,6 +1771,8 @@ process.stdout.write(
     ),
     sparkHeading: sparkHeading(),
     makerLive: maker(makerView()),
+    // A view with no rho read: the debt counts the fee up to the last drip.
+    makerNoRho: maker(makerView({ drip: null })),
     makerClosed: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
       makerReplayed,

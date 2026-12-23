@@ -114,6 +114,7 @@ function mergeView(chain: MakerVaultState | null, summary: MakerVaultSummary | n
       art: chain.art,
       rate: chain.rate,
       debtDai: chain.debtDai,
+      drip: chain.drip ?? null,
       priceUsd: chain.priceUsd,
       collateralUsd: chain.collateralUsd,
       // Peak is a whole-life aggregate the slot read can't infer — carry it from
