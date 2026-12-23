@@ -9,7 +9,12 @@ import { Fragment, type ReactNode } from "react";
 import { Prov } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { ppmToPct } from "@/lib/frankencoin/asset-catalog";
-import { liveChallengePeriodProv, liveInterestProv, liveReserveShareProv } from "@/lib/frankencoin/live-provenance";
+import {
+  liveChallengePeriodProv,
+  liveInterestProv,
+  liveMintFeeProv,
+  liveReserveShareProv,
+} from "@/lib/frankencoin/live-provenance";
 import { positionNodes } from "@/lib/frankencoin/position-nodes";
 import { frankencoinChargedTerm } from "@/lib/frankencoin/use-event-read";
 import { serverReadOf } from "@/lib/shared/server-head-read";
@@ -34,7 +39,11 @@ export function FrankencoinTerms({ chain }: { chain: FrankencoinChainResponse })
       chain.expiration != null && chain.expiration > from
         ? frankencoinChargedTerm(chain.hub, chain.expiration, from)
         : null;
-    const fee = term ? `${Math.min(100, yearly * (term.days / 365)).toFixed(2)}%` : null;
+    const fee = term ? (
+      <Prov info={liveMintFeeProv(chain.hub, yearly, term.days, chain.position, by)}>
+        {Math.min(100, yearly * (term.days / 365)).toFixed(2)}%
+      </Prov>
+    ) : null;
     out.push(
       fee == null
         ? positionNodes("rate_only", { rate })
@@ -60,6 +69,7 @@ export function FrankencoinTerms({ chain }: { chain: FrankencoinChainResponse })
       }),
       positionNodes("challenge_sale"),
       positionNodes("challenge_sale_two"),
+      ...(chain.hub === "v1" ? [positionNodes("challenge_phase_v1")] : []),
     );
   if (!chain.expired && chain.expiration != null && chain.expiration > now) {
     const expiry = formatDate(chain.expiration);

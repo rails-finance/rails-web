@@ -96,6 +96,7 @@ export const FRANKENCOIN_FIRST_VIEW = {
   },
   showChallenges: "Show the challenges",
   showAll: "Show every event",
+  showBefore: "Restore the earlier filters",
   copyHub: "Copy the Hub's address",
   copyOriginal: "Copy the original's address",
   original: (short: string) => `This position is a clone of ${short}`,

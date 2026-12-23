@@ -66,7 +66,7 @@ export function frankencoinNote({
             tally?.last ? formatDate(tally.last) : null,
             ended,
           )}{" "}
-          <FrankencoinChallengeFilter tl={tl} />
+          <FrankencoinChallengeFilter tl={tl} position={v.position} />
         </>
       ),
     });

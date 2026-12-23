@@ -2,8 +2,7 @@
 # position card's explanation and the "?" modals print (Minting Hub V1 and V2 on
 # Ethereum). The page reads this file and nothing else; the code chooses which
 # strings to say and fills their figures (lib/frankencoin/event-prose.ts for an
-# event, components/protocol/frankencoin/frankencoin-position-explanation.tsx
-# for the position card).
+# event, lib/frankencoin/position-nodes.tsx for the position page).
 #
 # How to edit
 #   Each string sits on the line below its `|-`, indented. Write it as it should
@@ -460,7 +459,7 @@ position_words:
   expired: |-
     It expired on {expiry}: it cannot mint, and anyone may buy its collateral in a forced sale.
   expired_first: |-
-    The price falls from 10 times the declared price to 1 time on {one}, and to zero on {zero}.
+    The price falls from 10 times the declared price to the declared price on {one}, then to zero on {zero}.
   expired_second: |-
     The price has been under the declared price since {one}, and reaches zero on {zero}.
   expired_zero: |-
@@ -502,6 +501,8 @@ position_words:
     In the first anyone can avert it by buying the challenger's stake at the declared price.
   challenge_sale_two: |-
     In the second the position's collateral sells at a price that falls to zero.
+  challenge_phase_v1: |-
+    The first phase ends at the position's expiry where that comes sooner.
   expires: |-
     It expires on {expiry}, in {days} days; then anyone may buy its collateral in a forced sale.
   expires_v1: |-
@@ -1154,8 +1155,10 @@ templates:
         the challenge period is known and above zero
       zero: |-
         the challenge period is zero
+      expired: |-
+        a Hub V1 challenge begun past the position's expiry
       untimed: |-
-        the challenge period is not known
+        the challenge period is not known, or on Hub V1 the expiry
     sentences:
       challenge.what:
         when: |-
@@ -1182,15 +1185,21 @@ templates:
           zero
         text: |-
           The challenge period is 0 seconds, so the position's collateral could be bid for at once.
+      challenge.expired:
+        when: |-
+          expired
+        text: |-
+          The position had expired, so its collateral went on sale at once, at a falling price.
     order:
       - challenge.what
       - challenge.what_anon
       - challenge.stake
       - challenge.phase_one
       - challenge.zero
+      - challenge.expired
     groups:
       happened: [challenge.what, challenge.what_anon, challenge.stake]
-      leaves: [challenge.phase_one, challenge.zero]
+      leaves: [challenge.phase_one, challenge.zero, challenge.expired]
     alternates:
       - [challenge.what, challenge.what_anon]
 
@@ -1279,9 +1288,19 @@ templates:
     sentences:
       won.what:
         when: |-
-          always
+          the page does not hold the challenge's start, or it had no first phase
         text: |-
           The falling-price auction sold {acquired} {coll_symbol} of the position's collateral for {bid} ZCHF.
+      won.unbought:
+        when: |-
+          the page holds the challenge's start and no purchase in its first phase
+        text: |-
+          Nobody bought the challenger's stake, so the falling-price auction sold {acquired} {coll_symbol} of the position's collateral for {bid} ZCHF.
+      won.rest:
+        when: |-
+          the page holds the challenge's start and a purchase of part of the stake in its first phase
+        text: |-
+          Part of the stake went unbought, so the auction sold {acquired} {coll_symbol} of the position's collateral for {bid} ZCHF.
       won.price:
         when: |-
           the bid paid more than zero
@@ -1317,8 +1336,25 @@ templates:
           read, where the sale cleared debt
         text: |-
           The owner keeps the ZCHF minted earlier and no longer owes the {cleared} ZCHF cleared.
+      won.open:
+        when: |-
+          the challenge's last sale, on a position open at the latest block
+        text: |-
+          The position survived this challenge and remains open.
+      won.closed:
+        when: |-
+          the challenge's last sale and the position's last change, on a position closed at the latest block
+        text: |-
+          The sale closed the position.
+      won.closed_later:
+        when: |-
+          the challenge's last sale, on a position that changed after it and is closed at the latest block
+        text: |-
+          The position survived this challenge and closed later.
     order:
       - won.what
+      - won.unbought
+      - won.rest
       - won.price
       - won.price_plain
       - won.zero
@@ -1326,13 +1362,18 @@ templates:
       - won.excess
       - won.no_debt
       - won.owner_keeps
+      - won.open
+      - won.closed
+      - won.closed_later
     groups:
-      happened: [won.what]
+      happened: [won.what, won.unbought, won.rest]
       adds_up: [won.price, won.price_plain, won.zero, won.shortfall, won.excess, won.no_debt]
-      leaves: [won.owner_keeps]
+      leaves: [won.owner_keeps, won.open, won.closed, won.closed_later]
     alternates:
       - [won.price, won.price_plain, won.zero]
       - [won.shortfall, won.excess, won.no_debt]
+      - [won.what, won.unbought, won.rest]
+      - [won.open, won.closed, won.closed_later]
 
   - id: frankencoin.forced_sale
     title: |-

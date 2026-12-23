@@ -265,6 +265,7 @@ export default function FrankencoinPositionView({
       ...frankencoinPageFacts(frankEvents, chain?.challengePeriod ?? null, chain?.original ?? null),
       opening: openingRead?.opening ?? null,
       openingPending,
+      closedNow: chain && !chain.chainStale ? chain.isClosed : null,
       terms:
         chain && !chain.chainStale
           ? {

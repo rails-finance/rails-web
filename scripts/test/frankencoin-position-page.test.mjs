@@ -22,8 +22,14 @@ const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { FRANKENCOIN_PAGE_FIXTURE_NAMES, frankencoinPageFixturePath, readFrankencoinPageFixture } = await import(
   ROOT + "lib/frankencoin/position-page-fixture.ts"
 );
-const { frankencoinChallenges, frankencoinChallengeTally, frankencoinRunning, frankencoinChallengeFilter } =
-  await import(ROOT + "lib/frankencoin/challenges.ts");
+const {
+  frankencoinChallenges,
+  frankencoinChallengeTally,
+  frankencoinRunning,
+  frankencoinChallengeFilter,
+  frankencoinPhases,
+  frankencoinSlices,
+} = await import(ROOT + "lib/frankencoin/challenges.ts");
 const { answerFrankencoinEventReads, frankencoinEventReadUrl, loadFrankencoinEventRead } = await import(
   ROOT + "lib/frankencoin/use-event-read.ts"
 );
@@ -184,6 +190,34 @@ test("the challenge filter leaves the challenges and their sales, and says when 
   assert.equal(frankencoinChallengeFilter([{ key: "challenge_started" }], new Set(["challenge_started"])), null);
 });
 
+test("a challenge's phases: V2 runs both in full, V1's first ends at the expiry", () => {
+  const D = 86400;
+  assert.deepEqual(frankencoinPhases("v2", 100 * D, 10 * D, 103 * D), { first: 110 * D, zero: 120 * D });
+  assert.deepEqual(frankencoinPhases("v1", 100 * D, 10 * D, 200 * D), { first: 110 * D, zero: 120 * D });
+  assert.deepEqual(frankencoinPhases("v1", 100 * D, 10 * D, 103 * D), { first: 103 * D, zero: 113 * D });
+  assert.deepEqual(frankencoinPhases("v1", 100 * D, 10 * D, 90 * D), { first: 100 * D, zero: 110 * D });
+  assert.equal(frankencoinPhases("v1", 100 * D, 10 * D, null), null);
+});
+
+test("each sale of a challenge has its place among them, where its start is in the rows", () => {
+  const row = (id, eventType, challengeSize, timestamp) => ({
+    id,
+    timestamp,
+    txHash: id,
+    context: { protocol: "frankencoin", data: { hub: "v2", challengeNumber: "7", eventType, challengeSize } },
+  });
+  const start = row("s", "challenge_started", "10", 1);
+  const a = row("a", "challenge_succeeded", "4", 3);
+  const b = row("b", "challenge_succeeded", "6", 4);
+  assert.deepEqual(frankencoinSlices([b, start, a]), {
+    a: { at: 1, of: 2, done: true, bought: false },
+    b: { at: 2, of: 2, done: true, bought: false },
+  });
+  assert.deepEqual(frankencoinSlices([start, a]).a, { at: 1, of: 1, done: false, bought: false });
+  assert.equal(frankencoinSlices([start, row("v", "challenge_averted", "6", 2), a]).a.bought, true);
+  assert.deepEqual(frankencoinSlices([a, b]), {});
+});
+
 let rendered = null;
 const R = () =>
   (rendered ??= JSON.parse(
@@ -226,11 +260,15 @@ test("a running challenge is a caution with the date of the phase it is in", () 
   assert.deepEqual(ids(n.two), ["challenged", "challenge-19", "challenge-20"]);
   assert.match(text(n.two), /avert challenge 20 by/);
   assert.deepEqual(ids(n.startUnread), ["challenged"]);
+  // Hub V1: the first phase ended at the expiry, or never ran.
+  assert.match(text(n.v1Capped), /fixed-price phase of the challenge ended on .* falls to zero by/);
+  assert.match(text(n.v1Past), /right now\. ?The position's collateral now sells at a price that falls to zero by/);
+  assert.deepEqual(ids(n.v1Unread), ["challenged"]);
 });
 
 test("past expiry the caution states where the forced sale's price is, and on Hub V1 that there is none", () => {
   const n = R().notice;
-  assert.match(text(n.expiredFirst), /falls from 10 times the declared price to 1 time on/);
+  assert.match(text(n.expiredFirst), /falls from 10 times the declared price to the declared price on/);
   assert.match(text(n.expiredSecond), /under the declared price since .* reaches zero on/);
   assert.match(text(n.expiredZero), /The price reached zero on/);
   assert.deepEqual(ids(n.expiredV1), ["expired"]);
@@ -311,4 +349,13 @@ test("the Explanation states the terms of a mint, a challenge and the expiry, an
 test("each figure the notice states carries its receipt", () => {
   const receipts = (html) => (html.match(/data-prov-covered=/g) ?? []).length;
   assert.equal(receipts(R().notice.phaseOne), 1);
+});
+
+test("a sale's card says who left the stake unbought, and its last sale what became of the position", () => {
+  const { open, closed } = R().sales;
+  assert.deepEqual(open, [["won.unbought", "won.price", "won.excess", "won.owner_keeps", "won.open"]]);
+  assert.deepEqual(
+    closed.map((says) => says.filter((id) => /unbought|open|closed/.test(id))),
+    [["won.unbought"], ["won.unbought", "won.closed"]],
+  );
 });

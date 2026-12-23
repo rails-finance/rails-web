@@ -66,6 +66,63 @@ export function frankencoinChallenges(events: readonly Row[]): FrankencoinChalle
     .sort((a, b) => (a.started ?? a.last) - (b.started ?? b.last));
 }
 
+/** When a challenge's fixed-price phase ends and when the sale price after it
+ *  reaches zero, unix seconds. Hub V1 ends the first phase at the position's
+ *  expiry where that comes sooner (PositionV1.challengeData), so there it is
+ *  null while the expiry is unread; V2 runs both in full. */
+export function frankencoinPhases(
+  hub: "v1" | "v2",
+  start: number,
+  period: number,
+  expiration: number | null | undefined,
+): { first: number; zero: number } | null {
+  if (hub === "v2") return { first: start + period, zero: start + 2 * period };
+  if (expiration == null) return null;
+  const first = Math.max(start, Math.min(start + period, expiration));
+  return { first, zero: first + period };
+}
+
+/** One of a challenge's phase-2 sales among the others. */
+export interface FrankencoinSlice {
+  /** Its place among the challenge's sales, from 1, and how many there are. */
+  at: number;
+  of: number;
+  /** Nothing of the challenge is left: no later sale can follow. */
+  done: boolean;
+  /** Part of the challenger's stake was bought before the sales. */
+  bought: boolean;
+}
+
+/** Each phase-2 sale's place, by event id. A challenge whose start is not in
+ *  the rows is left out: its earlier sales may be missing too. */
+export function frankencoinSlices(events: readonly (Row & { id: string })[]): Record<string, FrankencoinSlice> {
+  const by = new Map<string, { size: number | null; settled: number; bought: boolean; sales: string[] }>();
+  for (const e of [...events].sort((a, b) => a.timestamp - b.timestamp)) {
+    if (e.context?.protocol !== "frankencoin") continue;
+    const ctx = e.context.data as FrankencoinContext;
+    if (ctx.challengeNumber == null) continue;
+    const key = `${ctx.hub}|${ctx.challengeNumber}`;
+    const g = by.get(key) ?? { size: null, settled: 0, bought: false, sales: [] };
+    const size = Number(ctx.challengeSize ?? 0);
+    if (ctx.eventType === "challenge_started") g.size = size;
+    else if (ctx.eventType === "challenge_averted") {
+      g.settled += size;
+      g.bought = true;
+    } else if (ctx.eventType === "challenge_succeeded") {
+      g.settled += size;
+      g.sales.push(e.id);
+    } else continue;
+    by.set(key, g);
+  }
+  const out: Record<string, FrankencoinSlice> = {};
+  for (const { size, settled, bought, sales } of by.values()) {
+    if (size == null) continue;
+    const done = size - settled <= size * REST;
+    sales.forEach((id, i) => (out[id] = { at: i + 1, of: sales.length, done, bought }));
+  }
+  return out;
+}
+
 /** The challenges still running, oldest first. */
 export const frankencoinRunning = (list: readonly FrankencoinChallenge[]): FrankencoinChallenge[] =>
   list.filter((c) => c.left != null && c.left > 0);

@@ -9,6 +9,7 @@
 // the timeline and the chain read; a card rendered without the provider (the
 // per-event share route) falls back to the general wording.
 
+import { frankencoinSlices, type FrankencoinSlice } from "@/lib/frankencoin/challenges";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import { createContext, useContext } from "react";
 
@@ -63,6 +64,12 @@ export interface FrankencoinPageFacts {
   /** The kinds each transaction recorded, keyed by tx hash. */
   txKinds: Record<string, string[]>;
   forcedSales: FrankencoinForcedSaleFact[];
+  /** Each challenge sale's place among its challenge's sales, by event id. */
+  slices: Record<string, FrankencoinSlice>;
+  /** The transaction of the newest event that carries ledger figures. */
+  latestLedgerTx: string | null;
+  /** Whether the contract is closed at the latest block; null where unread. */
+  closedNow?: boolean | null;
   /** Collateral each transaction's sales sold (forced sale amounts and
    *  challenge slices), whole units, keyed by tx hash. */
   txSold: Record<string, number>;
@@ -108,11 +115,13 @@ export function frankencoinPageFacts(
   const withdrawals: number[] = [];
   let latestLedgerEventId: string | null = null;
   let latestLedgerBlock = -1;
+  let latestLedgerTx: string | null = null;
   for (const e of events) {
     const ctx = e.context.data;
     if ((ctx.collateral != null || ctx.minted != null) && e.blockNumber >= latestLedgerBlock) {
       latestLedgerBlock = e.blockNumber;
       latestLedgerEventId = e.id;
+      latestLedgerTx = e.txHash;
     }
     const priceBefore = Number(ctx.liqPriceBefore ?? NaN);
     const priceAfter = Number(ctx.liqPrice ?? NaN);
@@ -156,6 +165,8 @@ export function frankencoinPageFacts(
     priceRaises,
     withdrawals,
     latestLedgerEventId,
+    latestLedgerTx,
+    slices: frankencoinSlices(events),
     challengePeriod,
     familyOriginal,
     challenges,

@@ -25,6 +25,9 @@ const { mergeChainAndSummary, viewFromChain, viewFromSummary } = await import(
 const { frankencoinChallenges } = await import("../../lib/frankencoin/challenges.ts");
 const { frankencoinLifetimeDebt } = await import("../../lib/frankencoin/flows.ts");
 
+const { frankencoinEventProse } = await import("../../lib/frankencoin/event-prose.ts");
+const { frankencoinPageFacts } = await import("../../lib/frankencoin/page-facts.tsx");
+
 const load = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/frankencoin-position-page/${name}.json`, import.meta.url), "utf8"));
 const h = React.createElement;
@@ -106,6 +109,28 @@ const past = (ago) => ({ ...expired.chain, expiration: now - ago * DAY });
 const pause = { ...quiet, cooldownActive: true, cooldownUntil: now + 2 * DAY };
 const denied = { status: "denied" };
 
+/** What each challenge sale's card says, by sentence id. */
+const sales = (f) => {
+  const events = f.timeline.events;
+  const facts = {
+    ...frankencoinPageFacts(events, f.chain.challengePeriod, f.chain.original),
+    closedNow: f.chain.isClosed,
+    terms: f.chain,
+  };
+  return events
+    .filter((e) => e.context.data.eventType === "challenge_succeeded")
+    .map((e) =>
+      frankencoinEventProse({
+        ctx: e.context.data,
+        read: f.reads[e.id],
+        facts,
+        timestamp: e.timestamp,
+        txHash: e.txHash,
+        eventId: e.id,
+      }).L4.map((s) => s.sentence_id),
+    );
+};
+
 process.stdout.write(
   JSON.stringify({
     notice: {
@@ -114,6 +139,9 @@ process.stdout.write(
       zero: notice(sample, sample.chain, { events: running(23) }),
       two: notice(sample, { ...sample.chain, challengedAmount: 4 }, { events: two }),
       startUnread: notice(sample, sample.chain, { events: [] }),
+      v1Capped: notice(sample, { ...sample.chain, hub: "v1", expiration: now - DAY }, { events: running(3) }),
+      v1Past: notice(sample, { ...sample.chain, hub: "v1", expiration: now - 5 * DAY }, { events: running(3) }),
+      v1Unread: notice(sample, { ...sample.chain, hub: "v1", expiration: null }, { events: running(3) }),
       quiet: notice(sample, quiet),
       waiting: notice(sample, null, { settled: false }),
       failed: notice(sample, null),
@@ -149,6 +177,7 @@ process.stdout.write(
       }),
       closedWindowed: overview(closed, closed.chain, { whole: false, events: closed.timeline.events.slice(-1) }),
     },
+    sales: { open: sales(sample), closed: sales(closed) },
     note: {
       sample: note(sample.chain),
       v1: note({ ...sample.chain, hub: "v1" }),

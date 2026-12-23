@@ -4,7 +4,8 @@
 // position holds something: a running challenge with its two dates and an
 // expiry with the forced sale's (in the caution tone), then a contract that
 // was not read, a pause and minting that is over. The dates are the
-// challenge's start and the expiry plus the position's challenge period. The
+// challenge's phases (lib/frankencoin/challenges.ts) and the expiry plus the
+// position's challenge period. The
 // words are content/frankencoin/event-prose.yaml's `position_words`.
 
 import { Fragment, type ReactNode } from "react";
@@ -15,7 +16,7 @@ import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared
 import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import { formatDate } from "@/lib/date";
 import type { FrankencoinChallenge } from "@/lib/frankencoin/challenges";
-import { frankencoinRunning } from "@/lib/frankencoin/challenges";
+import { frankencoinPhases, frankencoinRunning } from "@/lib/frankencoin/challenges";
 import { positionWords } from "@/lib/frankencoin/event-templates";
 import { dateTimeText } from "@/lib/frankencoin/figures";
 import { liveChallengedProv } from "@/lib/frankencoin/live-provenance";
@@ -71,8 +72,9 @@ function challenged(
   const running = frankencoinRunning(challenges).filter((c) => c.started != null);
   if (period == null) return out;
   running.forEach((c, i) => {
-    const phaseEnd = c.started! + period;
-    const zero = phaseEnd + period;
+    const ends = frankencoinPhases(chain.hub, c.started!, period, chain.expiration);
+    if (!ends) return;
+    const { first: phaseEnd, zero } = ends;
     const which =
       running.length > 1 && c.number != null
         ? positionWords("challenge_number", { number: c.number })
@@ -88,10 +90,12 @@ function challenged(
               positionNodes("challenge_then", { zero: zeroText }),
             )
           : now < zero
-            ? two(
-                positionNodes("challenge_two", { which, phase_end }),
-                positionNodes("challenge_sells", { zero: zeroText }),
-              )
+            ? phaseEnd > c.started!
+              ? two(
+                  positionNodes("challenge_two", { which, phase_end }),
+                  positionNodes("challenge_sells", { zero: zeroText }),
+                )
+              : positionNodes("challenge_sells", { zero: zeroText })
             : positionNodes("challenge_zero", { which, zero: zeroText }),
     });
   });

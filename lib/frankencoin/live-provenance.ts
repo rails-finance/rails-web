@@ -98,6 +98,30 @@ export function liveInterestProv(hub: "v1" | "v2", position?: string, readBy?: S
   );
 }
 
+/** The share of a mint its fee would take today, over the term left. */
+export function liveMintFeeProv(
+  hub: "v1" | "v2",
+  yearly: number,
+  days: number,
+  position?: string,
+  readBy?: ServerRead | null,
+): Provenance {
+  return stampServerRead(
+    {
+      kind: "derived",
+      summary: `The fee on a mint made today, as a share of its amount. The yearly rate times the days left to expiry, over 365.${hub === "v1" ? " Hub V1 charges at least 28 days." : ""}`,
+      contract: positionContract(position),
+      via: `${LANE_VIA} · Position.annualInterestPPM() · expiration()`,
+      formula: "yearly rate × days ÷ 365",
+      inputs: [
+        { kind: "chain", label: "yearly rate", value: `${yearly.toFixed(2)}%`, note: "annualInterestPPM() ÷ 10,000" },
+        { kind: "chain", label: "days", value: days.toFixed(1), note: "to expiration() from now" },
+      ],
+    },
+    readBy,
+  );
+}
+
 /** A fixed term of the position (expiry, reserve requirement, challenge
  *  period) or the challenge in the auction now: one getter on the position at
  *  the latest block. */
