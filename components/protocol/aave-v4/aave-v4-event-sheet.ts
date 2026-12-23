@@ -14,6 +14,7 @@
 // collateral toggle moves no balance and keeps its cell.
 
 import { fallText } from "@/lib/shared/price-fall";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   SHEET_WORDS,
@@ -493,162 +494,169 @@ export function aaveV4Sheet({
   if (ctx.eventType === "collateral_toggle") return undefined;
   if (hf.status === "loading") return null;
 
-  const coll = sheetSide({ ctx, prev, prevBlock, side: "collateral", coord, label, address, hf });
-  const debt = sheetSide({ ctx, prev, prevBlock, side: "debt", coord, label, address, hf, repaid });
+  return sheetOnRead(() => {
+    const coll = sheetSide({ ctx, prev, prevBlock, side: "collateral", coord, label, address, hf });
+    const debt = sheetSide({ ctx, prev, prevBlock, side: "debt", coord, label, address, hf, repaid });
 
-  // Risk: the spoke's health factor at the end of the block, and the fall it
-  // leaves the collateral before it reaches 1.
-  const read = hf.status === "ok" ? hf.after : null;
-  const h = read ? hfOf(read.wad) : null;
-  const supplied = holdingsOf(ctx, "supply");
-  const owed = holdingsOf(ctx, "debt");
-  const sameAsset = supplied.length === 1 && owed.length === 1 && supplied[0].symbol === owed[0].symbol;
-  const drop = !sameAsset && h != null && h >= 1 && h < HF_CAP ? (1 - 1 / h) * 100 : null;
-  const hfText = hfLabelV4(h);
-  const risk: SheetStat[] = [
-    {
-      key: "health-factor",
-      label: WORDS.health,
-      tip: TIPS.health,
-      value: !read
-        ? { none: WORDS.no_read }
-        : read.wad == null
-          ? { none: WORDS.no_debt }
-          : { text: hfText, info: healthFactorAtBlockProv("after", coord, read), value: hfText },
-    },
-    {
-      key: "collateral-can-fall",
-      label: WORDS.fall,
-      tip: TIPS.fall,
-      value:
-        drop != null
-          ? {
-              text: fallText(drop / 100),
-              info: {
-                kind: "chain-derived",
-                summary:
-                  "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this event.",
-                formula: "1 − 1 ÷ health factor",
-                inputs: [{ label: "health factor", value: hfText, kind: "chain", pclass: "state" }],
+    // Risk: the spoke's health factor at the end of the block, and the fall it
+    // leaves the collateral before it reaches 1.
+    const read = hf.status === "ok" ? hf.after : null;
+    const h = read ? hfOf(read.wad) : null;
+    const supplied = holdingsOf(ctx, "supply");
+    const owed = holdingsOf(ctx, "debt");
+    const sameAsset = supplied.length === 1 && owed.length === 1 && supplied[0].symbol === owed[0].symbol;
+    const drop = !sameAsset && h != null && h >= 1 && h < HF_CAP ? (1 - 1 / h) * 100 : null;
+    const hfText = hfLabelV4(h);
+    const risk: SheetStat[] = [
+      {
+        key: "health-factor",
+        label: WORDS.health,
+        tip: TIPS.health,
+        value: !read
+          ? { none: WORDS.no_read }
+          : read.wad == null
+            ? { none: WORDS.no_debt }
+            : { text: hfText, info: healthFactorAtBlockProv("after", coord, read), value: hfText },
+      },
+      {
+        key: "collateral-can-fall",
+        label: WORDS.fall,
+        tip: TIPS.fall,
+        value:
+          drop != null
+            ? {
+                text: fallText(drop / 100),
+                info: {
+                  kind: "chain-derived",
+                  summary:
+                    "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this event.",
+                  formula: "1 − 1 ÷ health factor",
+                  inputs: [{ label: "health factor", value: hfText, kind: "chain", pclass: "state" }],
+                },
+              }
+            : {
+                none: !read
+                  ? WORDS.no_read
+                  : sameAsset
+                    ? WORDS.one_asset
+                    : h == null
+                      ? WORDS.no_debt
+                      : h < 1
+                        ? WORDS.liquidatable
+                        : "—",
               },
-            }
-          : {
-              none: !read
-                ? WORDS.no_read
-                : sameAsset
-                  ? WORDS.one_asset
-                  : h == null
-                    ? WORDS.no_debt
-                    : h < 1
-                      ? WORDS.liquidatable
-                      : "—",
-            },
-    },
-  ];
+      },
+    ];
 
-  // Limits: the loan to value from the snapshot's sums, and the room left
-  // before a health factor of 1.
-  const ltv = ltvOf(ctx);
-  const ltvPrev = prev ? ltvOf(prev) : null;
-  const cf = read?.collateralFactor ?? null;
-  const allCollateral = read?.collateralCount != null && read.collateralCount === supplied.length;
-  const room =
-    h != null && debt.usd != null && debt.usd > 0
-      ? { usd: Math.max(0, debt.usd * (h - 1)), how: "debt" as const }
-      : read && read.wad == null && cf != null && allCollateral && coll.usd != null
-        ? { usd: coll.usd * cf, how: "collateral" as const }
-        : null;
-  const limits: SheetStat[] = [
-    {
-      key: "ltv",
-      label: WORDS.ltv,
-      tip: TIPS.ltv,
-      value:
-        ltv != null
+    // Limits: the loan to value from the snapshot's sums, and the room left
+    // before a health factor of 1.
+    const ltv = ltvOf(ctx);
+    const ltvPrev = prev ? ltvOf(prev) : null;
+    const cf = read?.collateralFactor ?? null;
+    const allCollateral = read?.collateralCount != null && read.collateralCount === supplied.length;
+    const room =
+      h != null && debt.usd != null && debt.usd > 0
+        ? { usd: Math.max(0, debt.usd * (h - 1)), how: "debt" as const }
+        : read && read.wad == null && cf != null && allCollateral && coll.usd != null
+          ? { usd: coll.usd * cf, how: "collateral" as const }
+          : null;
+    const limits: SheetStat[] = [
+      {
+        key: "ltv",
+        label: WORDS.ltv,
+        tip: TIPS.ltv,
+        value:
+          ltv != null
+            ? {
+                text: `${ltv.toFixed(2)}%`,
+                value: `${ltv.toFixed(2)}%`,
+                info: {
+                  kind: "derived",
+                  summary:
+                    "Loan to value after this event. The debt's dollar value divided by the supplied assets' dollar value, each from the spoke's snapshot at the prices at this block.",
+                  via: "debt USD ÷ supplied USD",
+                  formula: "Σ(debt × price) ÷ Σ(supplied × price)",
+                },
+              }
+            : { none: "—" },
+        change:
+          ltv != null && ltvPrev != null
+            ? {
+                text: changeText(ltv - ltvPrev, (x) => `${x.toFixed(2)} pts`),
+                info: sinceProv("LTV change, in percentage points"),
+              }
+            : null,
+      },
+      {
+        key: "borrowable",
+        label: WORDS.borrowable,
+        tip: TIPS.borrowable,
+        value: room
           ? {
-              text: `${ltv.toFixed(2)}%`,
-              value: `${ltv.toFixed(2)}%`,
-              info: {
-                kind: "derived",
-                summary:
-                  "Loan to value after this event. The debt's dollar value divided by the supplied assets' dollar value, each from the spoke's snapshot at the prices at this block.",
-                via: "debt USD ÷ supplied USD",
-                formula: "Σ(debt × price) ÷ Σ(supplied × price)",
-              },
+              text: sheetUsd(room.usd),
+              value: room.usd.toFixed(2),
+              info:
+                room.how === "debt"
+                  ? {
+                      kind: "derived",
+                      summary:
+                        "Remaining borrowing power. What the position can borrow before its health factor reaches 1: the debt in dollars times the health factor less one, the health factor from the spoke at the end of this event's block.",
+                      formula: "debt USD × (health factor − 1)",
+                      inputs: [
+                        { label: "debt", value: sheetUsd(debt.usd ?? 0), kind: "chain-derived", pclass: "oracle" },
+                        { label: "health factor", value: hfText, kind: "chain", pclass: "state" },
+                      ],
+                    }
+                  : {
+                      kind: "derived",
+                      summary:
+                        "Remaining borrowing power. With no debt, the collateral in dollars times the collateral factor the spoke weighs it by, from getUserAccountData at the end of this event's block.",
+                      formula: "collateral USD × collateral factor",
+                      inputs: [
+                        {
+                          label: "collateral",
+                          value: sheetUsd(coll.usd ?? 0),
+                          kind: "chain-derived",
+                          pclass: "oracle",
+                        },
+                        {
+                          label: "collateral factor",
+                          value: `${((cf ?? 0) * 100).toFixed(2)}%`,
+                          kind: "chain",
+                          pclass: "state",
+                        },
+                      ],
+                    },
             }
-          : { none: "—" },
-      change:
-        ltv != null && ltvPrev != null
-          ? {
-              text: changeText(ltv - ltvPrev, (x) => `${x.toFixed(2)} pts`),
-              info: sinceProv("LTV change, in percentage points"),
-            }
-          : null,
-    },
-    {
-      key: "borrowable",
-      label: WORDS.borrowable,
-      tip: TIPS.borrowable,
-      value: room
-        ? {
-            text: sheetUsd(room.usd),
-            value: room.usd.toFixed(2),
-            info:
-              room.how === "debt"
-                ? {
-                    kind: "derived",
-                    summary:
-                      "Remaining borrowing power. What the position can borrow before its health factor reaches 1: the debt in dollars times the health factor less one, the health factor from the spoke at the end of this event's block.",
-                    formula: "debt USD × (health factor − 1)",
-                    inputs: [
-                      { label: "debt", value: sheetUsd(debt.usd ?? 0), kind: "chain-derived", pclass: "oracle" },
-                      { label: "health factor", value: hfText, kind: "chain", pclass: "state" },
-                    ],
-                  }
-                : {
-                    kind: "derived",
-                    summary:
-                      "Remaining borrowing power. With no debt, the collateral in dollars times the collateral factor the spoke weighs it by, from getUserAccountData at the end of this event's block.",
-                    formula: "collateral USD × collateral factor",
-                    inputs: [
-                      { label: "collateral", value: sheetUsd(coll.usd ?? 0), kind: "chain-derived", pclass: "oracle" },
-                      {
-                        label: "collateral factor",
-                        value: `${((cf ?? 0) * 100).toFixed(2)}%`,
-                        kind: "chain",
-                        pclass: "state",
-                      },
-                    ],
-                  },
-          }
-        : { none: read ? WORDS.unread : WORDS.no_read },
-    },
-  ];
-  const params: SheetStat[] = [
-    {
-      key: "liquidation-threshold",
-      label: WORDS.threshold,
-      tip: TIPS.threshold,
-      value:
-        cf != null && read
-          ? {
-              text: `${(cf * 100).toFixed(2)}%`,
-              info: {
-                kind: "chain",
-                pclass: "state",
-                summary: `Collateral factor. The collateral factor the spoke weighs this position's collateral by, each asset's weighted by its value: getUserAccountData's avgCollateralFactor at the end of block ${read.block.toLocaleString("en-US")}.`,
-                via: `GET /api/chain/aave-v4/health-factor · spoke getUserAccountData @ block ${read.block} · avgCollateralFactor`,
-              },
-            }
-          : { none: read ? "No collateral" : WORDS.no_read },
-    },
-  ];
+          : { none: read ? WORDS.unread : WORDS.no_read },
+      },
+    ];
+    const params: SheetStat[] = [
+      {
+        key: "liquidation-threshold",
+        label: WORDS.threshold,
+        tip: TIPS.threshold,
+        value:
+          cf != null && read
+            ? {
+                text: `${(cf * 100).toFixed(2)}%`,
+                info: {
+                  kind: "chain",
+                  pclass: "state",
+                  summary: `Collateral factor. The collateral factor the spoke weighs this position's collateral by, each asset's weighted by its value: getUserAccountData's avgCollateralFactor at the end of block ${read.block.toLocaleString("en-US")}.`,
+                  via: `GET /api/chain/aave-v4/health-factor · spoke getUserAccountData @ block ${read.block} · avgCollateralFactor`,
+                },
+              }
+            : { none: read ? "No collateral" : WORDS.no_read },
+      },
+    ];
 
-  return {
-    sides: [coll.side, debt.side],
-    panels: [
-      { panel: "risk", rows: risk, caption: drop != null ? WORDS.fall_caption : undefined },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+    return {
+      sides: [coll.side, debt.side],
+      panels: [
+        { panel: "risk", rows: risk, caption: drop != null ? WORDS.fall_caption : undefined },
+        { panel: "limits", rows: limits, breakdown: params },
+      ],
+    };
+  });
 }

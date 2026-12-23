@@ -56,7 +56,21 @@ const T0 = 1_700_000_000;
 const at = (i) => ({ ts: T0 + Math.floor(i / 11) * 86_400 + (i % 11) * 60, tx: `0x${i % 5 === 1 ? i - 1 : i}` });
 const NOW = T0 + (N / 11 + 2) * 86_400;
 
-const reads = { events: 0, rows: 0, copies: 0 };
+const reads = { events: 0, rows: 0, copies: 0, texts: 0 };
+// `texts`: numbers put into text, by a kept formatter or a call of its own.
+const formatOf = Object.getOwnPropertyDescriptor(Intl.NumberFormat.prototype, "format").get;
+Object.defineProperty(Intl.NumberFormat.prototype, "format", {
+  configurable: true,
+  get() {
+    reads.texts++;
+    return formatOf.call(this);
+  },
+});
+const localeText = Number.prototype.toLocaleString;
+Number.prototype.toLocaleString = function (...a) {
+  reads.texts++;
+  return localeText.apply(this, a);
+};
 /** The focus value of a page, its lists counting their reads. */
 function focusOf(timeline, events) {
   const model = buildFlowModel(timeline);
@@ -81,7 +95,7 @@ function focusOf(timeline, events) {
  *  drawn. */
 function drawn(focus, card, ids, wrap = (x) => x) {
   const draw = (some, open) => {
-    Object.assign(reads, { events: 0, rows: 0, copies: 0 });
+    Object.assign(reads, { events: 0, rows: 0, copies: 0, texts: 0 });
     const html = renderToStaticMarkup(
       h(
         FlowFocusContext.Provider,
@@ -309,7 +323,7 @@ const family = ([Provider, props]) =>
 const closedOnly = ([Provider, props]) => {
   const some = (count) => Array.from({ length: count }, (_, i) => `lq:${Math.floor(((i + 1) * N) / count) - 1}`);
   const draw = (ids) => {
-    Object.assign(reads, { events: 0, rows: 0, copies: 0 });
+    Object.assign(reads, { events: 0, rows: 0, copies: 0, texts: 0 });
     renderToStaticMarkup(
       h(
         FlowFocusContext.Provider,
@@ -438,9 +452,29 @@ const verdict = (xs) => ({
   differ: xs.filter((x) => !isDeepStrictEqual(x.got, x.want)).map((x) => x.id),
 });
 
+/** The texts and receipts a Compound V2 card's sheet and account cells make
+ *  before one is drawn, and that a drawn sheet does state its dollars. */
+function sheetTexts() {
+  const id = v2Ids.at(-1);
+  const e = v2By.get(id);
+  let out;
+  const Probe = () => {
+    useCTokenLedgerCells(id, e.timestamp); // The page's sums, built once.
+    reads.texts = 0;
+    const sheet = useCompoundV2Sheet({ ctx: e.context.data, eventId: id, label: e.actionLabel });
+    useCTokenLedgerCells(id, e.timestamp);
+    const closed = reads.texts;
+    out = { closed, sides: sheet.sides.length, dollars: sheet.sides.every((x) => /^\$[\d,.]+$/.test(x.total.text)) };
+    return null;
+  };
+  renderToStaticMarkup(h(FlowFocusContext.Provider, { value: v2Focus }, v2Wrap(h(Probe))));
+  return out;
+}
+
 process.stdout.write(
   JSON.stringify({
     n: N,
+    sheets: sheetTexts(),
     figures: {
       byAssetLong: verdict(compare(v2Rows)),
       byAssetShort: verdict(compare(v2Rows.slice(0, 30))),

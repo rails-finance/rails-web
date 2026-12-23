@@ -24,6 +24,15 @@ const got = JSON.parse(
   ),
 );
 
+/** Numbers one closed card may put into text: its row's and its change's. A
+ *  sheet's dollars and receipts are worked out when it is drawn. */
+const PER_CARD_TEXTS = 25;
+test("a closed card puts its row's numbers into text and no sheet's", () => {
+  for (const [name, r] of Object.entries(got.families))
+    assert.ok(r.four.texts <= 400 * PER_CARD_TEXTS, `${name}: ${r.four.texts} texts over 400 cards`);
+  assert.deepEqual(got.sheets, { closed: 0, sides: 2, dollars: true });
+});
+
 /** Reads of the event list one more card may make. */
 const PER_CARD = 60;
 

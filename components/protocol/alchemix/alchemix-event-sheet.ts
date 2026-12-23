@@ -22,6 +22,7 @@
 // amounts on deposit, withdraw, mint and burn make the event's rows.
 
 import { fallText } from "@/lib/shared/price-fall";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   SHEET_NO_USD,
@@ -263,448 +264,455 @@ export function alchemixSheet({
     return undefined;
   if (!before && !legs.every((l) => LOG_TYPES.has(l.context.data.eventType))) return undefined;
 
-  const atBlock = state.blockNumber;
-  const legCount = legs.length;
-  const beyond = state.positionEventsInBlock > legCount;
-  const collAfter = BigInt(state.collateralRaw);
-  const debtAfter = BigInt(state.debtRaw);
-  const under = unit?.symbol ?? "the asset underneath";
-  const dec = unit?.decimals ?? null;
-  const spOf = (raw: string | null | undefined) => (raw != null && dec != null ? Number(raw) / 10 ** dec : null);
-  const sp = spOf(state.sharePriceRaw);
-  // A dollar line's synthetic stands at its $1 face, its debt in dollars to
-  // the cent; the collateral states its worth in the underlying (no on-chain
-  // dollar price is read for it, ui-jobs 743).
-  const face = /^alusd/i.test(sym);
-  const isRedemption = legs.some((l) => l.context.data.eventType === "redemption");
-  const reading = (label: string, symbol: string, raw: string) =>
-    stateAtBlockFromReadingProv(label, symbol, raw, atBlock, state.positionEventsInBlock, coords, DECIMALS);
-  const spNote =
-    sp != null ? `1 ${mytSymbol} = ${sp.toLocaleString("en-US", { maximumFractionDigits: 6 })} ${under}` : undefined;
-  const faceUsd = (what: string, raw: bigint) => {
-    if (!face) return undefined;
-    const cents = shownUsd(units(raw), 1);
-    return { text: sheetUsd(cents), info: faceProv(what, sym, formatUnitsExact(raw.toString(), DECIMALS)), cents };
-  };
+  const { blockNumber: atBlock, collateralRaw, debtRaw } = state;
+  return sheetOnRead(() => {
+    const legCount = legs.length;
+    const beyond = state.positionEventsInBlock > legCount;
+    const collAfter = BigInt(collateralRaw);
+    const debtAfter = BigInt(debtRaw);
+    const under = unit?.symbol ?? "the asset underneath";
+    const dec = unit?.decimals ?? null;
+    const spOf = (raw: string | null | undefined) => (raw != null && dec != null ? Number(raw) / 10 ** dec : null);
+    const sp = spOf(state.sharePriceRaw);
+    // A dollar line's synthetic stands at its $1 face, its debt in dollars to
+    // the cent; the collateral states its worth in the underlying (no on-chain
+    // dollar price is read for it, ui-jobs 743).
+    const face = /^alusd/i.test(sym);
+    const isRedemption = legs.some((l) => l.context.data.eventType === "redemption");
+    const reading = (label: string, symbol: string, raw: string) =>
+      stateAtBlockFromReadingProv(label, symbol, raw, atBlock, state.positionEventsInBlock, coords, DECIMALS);
+    const spNote =
+      sp != null ? `1 ${mytSymbol} = ${sp.toLocaleString("en-US", { maximumFractionDigits: 6 })} ${under}` : undefined;
+    const faceUsd = (what: string, raw: bigint) => {
+      if (!face) return undefined;
+      const cents = shownUsd(units(raw), 1);
+      return { text: sheetUsd(cents), info: faceProv(what, sym, formatUnitsExact(raw.toString(), DECIMALS)), cents };
+    };
 
-  // ── The event's rows ──
-  const collRows: SheetRow[] = [];
-  const debtRows: SheetRow[] = [];
-  if (before && before.collateralRaw != null && before.debtRaw != null) {
-    const dColl = collAfter - BigInt(before.collateralRaw);
-    const dDebt = debtAfter - BigInt(before.debtRaw);
-    // One wei either way is getCDP's rounding.
-    if (abs(dColl) > ONE_WEI)
-      collRows.push({
-        key: "event",
-        label: sideWord(legs, COLL_TYPES),
-        note: spNote,
-        amount: {
-          text: signedAmount(dColl),
-          symbol: mytSymbol,
-          info: readingChangeProv("Collateral", mytSymbol, before.blockNumber, atBlock, coords),
-          value: signedExact(dColl),
-        },
-        tip: beyond ? TIPS.block(state.positionEventsInBlock) : isRedemption ? TIPS.coll_redemption : TIPS.coll_event,
-      });
-    if (abs(dDebt) > ONE_WEI)
-      debtRows.push({
-        key: "event",
-        label: sideWord(legs, DEBT_TYPES),
-        amount: {
-          text: signedAmount(dDebt),
-          symbol: sym,
-          address: syntheticAddress,
-          info: readingChangeProv("Debt", sym, before.blockNumber, atBlock, coords),
-          value: signedExact(dDebt),
-        },
-        usd: face
-          ? {
-              ...faceParts(units(dDebt)),
-              info: faceProv("The debt this event moved", sym, formatUnitsExact(abs(dDebt).toString(), DECIMALS)),
-            }
-          : undefined,
-        tip: beyond
-          ? TIPS.block(state.positionEventsInBlock)
-          : isRedemption
-            ? TIPS.debt_redemption
-            : TIPS.debt_event(sym, face),
-      });
-  } else {
-    // No reading before: the log's amounts.
-    for (const leg of legs) {
-      const ctx = leg.context.data;
-      const raw = ctx.raw.amount;
-      if (raw == null || !/^\d+$/.test(raw) || BigInt(raw) === ZERO) continue;
-      const v = BigInt(raw);
-      const legCoords = { ...coords, txHash: leg.txHash, blockNumber: leg.blockNumber };
-      if (ctx.eventType === "deposit" || ctx.eventType === "withdraw") {
-        const signed = ctx.eventType === "withdraw" ? -v : v;
+    // ── The event's rows ──
+    const collRows: SheetRow[] = [];
+    const debtRows: SheetRow[] = [];
+    if (before && before.collateralRaw != null && before.debtRaw != null) {
+      const dColl = collAfter - BigInt(before.collateralRaw);
+      const dDebt = debtAfter - BigInt(before.debtRaw);
+      // One wei either way is getCDP's rounding.
+      if (abs(dColl) > ONE_WEI)
         collRows.push({
-          key: `event-${collRows.length}`,
-          label: legWord(leg),
+          key: "event",
+          label: sideWord(legs, COLL_TYPES),
           note: spNote,
           amount: {
-            text: signedAmount(signed),
+            text: signedAmount(dColl),
             symbol: mytSymbol,
-            info: emittedAmountProv("amount", mytSymbol, raw, legCoords),
-            value: signedExact(signed),
+            info: readingChangeProv("Collateral", mytSymbol, before.blockNumber, atBlock, coords),
+            value: signedExact(dColl),
           },
-          tip: TIPS.coll_log,
+          tip: beyond ? TIPS.block(state.positionEventsInBlock) : isRedemption ? TIPS.coll_redemption : TIPS.coll_event,
         });
-      } else if (ctx.eventType === "mint" || ctx.eventType === "burn") {
-        const signed = ctx.eventType === "burn" ? -v : v;
+      if (abs(dDebt) > ONE_WEI)
         debtRows.push({
-          key: `event-${debtRows.length}`,
-          label: legWord(leg),
+          key: "event",
+          label: sideWord(legs, DEBT_TYPES),
           amount: {
-            text: signedAmount(signed),
+            text: signedAmount(dDebt),
             symbol: sym,
             address: syntheticAddress,
-            info: emittedAmountProv("amount", sym, raw, legCoords),
-            value: signedExact(signed),
+            info: readingChangeProv("Debt", sym, before.blockNumber, atBlock, coords),
+            value: signedExact(dDebt),
           },
           usd: face
             ? {
-                ...faceParts(units(signed)),
-                info: faceProv("The synthetic the log states", sym, formatUnitsExact(raw, DECIMALS)),
+                ...faceParts(units(dDebt)),
+                info: faceProv("The debt this event moved", sym, formatUnitsExact(abs(dDebt).toString(), DECIMALS)),
               }
             : undefined,
-          tip: TIPS.debt_log(sym),
+          tip: beyond
+            ? TIPS.block(state.positionEventsInBlock)
+            : isRedemption
+              ? TIPS.debt_redemption
+              : TIPS.debt_event(sym, face),
         });
-      }
-    }
-  }
-
-  // ── The carry layer, from the reading at the previous event ──
-  const collCarry: SheetSide["carry"] = [];
-  let collBefore: SheetRow | undefined;
-  const debtCarry: SheetSide["carry"] = [];
-  let debtBefore: SheetRow | undefined;
-  if (before && before.collateralRaw != null && before.debtRaw != null) {
-    const prevColl = BigInt(before.collateralRaw);
-    const prevDebt = BigInt(before.debtRaw);
-    const spThen = spOf(before.sharePriceRaw);
-    const prevShares = formatUnitsExact(prevColl.toString(), DECIMALS);
-    collCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: {
-        text: fmtPositionAmount(units(prevColl)),
-        symbol: mytSymbol,
-        info: stateAtBlockFromReadingProv("Collateral", mytSymbol, before.collateralRaw, before.blockNumber, 0, coords),
-        value: prevShares,
-      },
-      tip: TIPS.last_coll,
-    });
-    const earned = spThen != null && sp != null && prevColl > ZERO ? units(prevColl) * (sp - spThen) : null;
-    // Left out where the share price did not move between the two readings.
-    if (earned != null && spThen != null && sp != null && earned !== 0 && unit) {
-      collCarry.push({
-        key: "yield",
-        label: WORDS.yield(unit.symbol),
-        amount: {
-          text: fmtPositionAmount(earned),
-          symbol: unit.symbol,
-          info: yieldProv(
-            prevShares,
-            mytSymbol,
-            { block: before.blockNumber, price: spThen },
-            { block: atBlock, price: sp },
-            unit.symbol,
-            coords,
-          ),
-        },
-        tip: TIPS.yield(unit.symbol),
-      });
-    }
-    collBefore = {
-      key: "before",
-      label: SHEET_WORDS.before,
-      note: spNote,
-      amount: {
-        text: fmtPositionAmount(units(prevColl)),
-        symbol: mytSymbol,
-        info: stateAtBlockFromReadingProv("Collateral", mytSymbol, before.collateralRaw, before.blockNumber, 0, coords),
-        value: prevShares,
-      },
-      tip: TIPS.before_coll,
-    };
-    const prevDebtExact = formatUnitsExact(prevDebt.toString(), DECIMALS);
-    const prevDebtProv = stateAtBlockFromReadingProv("Debt", sym, before.debtRaw, before.blockNumber, 0, coords);
-    debtCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: {
-        text: fmtPositionAmount(units(prevDebt)),
-        symbol: sym,
-        address: syntheticAddress,
-        info: prevDebtProv,
-        value: prevDebtExact,
-      },
-      usd: faceUsd("Debt at the previous event", prevDebt),
-      tip: TIPS.last_debt,
-    });
-    debtBefore = {
-      key: "before",
-      label: SHEET_WORDS.before,
-      amount: {
-        text: fmtPositionAmount(units(prevDebt)),
-        symbol: sym,
-        address: syntheticAddress,
-        info: prevDebtProv,
-        value: prevDebtExact,
-      },
-      usd: faceUsd("Debt before this event", prevDebt),
-      tip: TIPS.before_debt,
-    };
-  }
-
-  // ── Totals ──
-  const collTotal: SheetSide["total"] =
-    collAfter === ZERO
-      ? SHEET_NO_USD
-      : sp == null
-        ? { none: WORDS.no_price }
-        : {
-            text: `${fmtPositionAmount(units(collAfter) * sp)} ${under}`,
-            info: readingCollateralValueProv(
-              state.collateralRaw,
-              state.sharePriceRaw!,
-              atBlock,
-              dec!,
-              mytSymbol,
-              under,
-              coords,
-            ),
-          };
-  const debtTotal: SheetSide["total"] = !face
-    ? SHEET_NO_USD
-    : debtAfter === ZERO
-      ? { text: "$0", cents: 0, info: reading("Debt", sym, state.debtRaw) }
-      : {
-          ...faceParts(units(debtAfter)),
-          info: faceProv("Debt after this event", sym, formatUnitsExact(state.debtRaw, DECIMALS)),
-        };
-
-  // Earmarked: part of the debt, stated at this block alone (decisions/0032).
-  const earmarked: SheetRow[] =
-    state.earmarkedRaw != null && BigInt(state.earmarkedRaw) > ZERO
-      ? [
-          {
-            key: "earmarked",
-            label: WORDS.earmarked,
+    } else {
+      // No reading before: the log's amounts.
+      for (const leg of legs) {
+        const ctx = leg.context.data;
+        const raw = ctx.raw.amount;
+        if (raw == null || !/^\d+$/.test(raw) || BigInt(raw) === ZERO) continue;
+        const v = BigInt(raw);
+        const legCoords = { ...coords, txHash: leg.txHash, blockNumber: leg.blockNumber };
+        if (ctx.eventType === "deposit" || ctx.eventType === "withdraw") {
+          const signed = ctx.eventType === "withdraw" ? -v : v;
+          collRows.push({
+            key: `event-${collRows.length}`,
+            label: legWord(leg),
+            note: spNote,
             amount: {
-              text: fmtPositionAmount(units(state.earmarkedRaw)),
+              text: signedAmount(signed),
+              symbol: mytSymbol,
+              info: emittedAmountProv("amount", mytSymbol, raw, legCoords),
+              value: signedExact(signed),
+            },
+            tip: TIPS.coll_log,
+          });
+        } else if (ctx.eventType === "mint" || ctx.eventType === "burn") {
+          const signed = ctx.eventType === "burn" ? -v : v;
+          debtRows.push({
+            key: `event-${debtRows.length}`,
+            label: legWord(leg),
+            amount: {
+              text: signedAmount(signed),
               symbol: sym,
               address: syntheticAddress,
-              info: reading("Earmarked debt", sym, state.earmarkedRaw),
-              value: formatUnitsExact(state.earmarkedRaw, DECIMALS),
+              info: emittedAmountProv("amount", sym, raw, legCoords),
+              value: signedExact(signed),
             },
-            usd: faceUsd("Earmarked debt", BigInt(state.earmarkedRaw)),
-            tip: TIPS.earmarked,
+            usd: face
+              ? {
+                  ...faceParts(units(signed)),
+                  info: faceProv("The synthetic the log states", sym, formatUnitsExact(raw, DECIMALS)),
+                }
+              : undefined,
+            tip: TIPS.debt_log(sym),
+          });
+        }
+      }
+    }
+
+    // ── The carry layer, from the reading at the previous event ──
+    const collCarry: SheetSide["carry"] = [];
+    let collBefore: SheetRow | undefined;
+    const debtCarry: SheetSide["carry"] = [];
+    let debtBefore: SheetRow | undefined;
+    if (before && before.collateralRaw != null && before.debtRaw != null) {
+      const prevColl = BigInt(before.collateralRaw);
+      const prevDebt = BigInt(before.debtRaw);
+      const spThen = spOf(before.sharePriceRaw);
+      const prevShares = formatUnitsExact(prevColl.toString(), DECIMALS);
+      collCarry.push({
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: {
+          text: fmtPositionAmount(units(prevColl)),
+          symbol: mytSymbol,
+          info: stateAtBlockFromReadingProv(
+            "Collateral",
+            mytSymbol,
+            before.collateralRaw,
+            before.blockNumber,
+            0,
+            coords,
+          ),
+          value: prevShares,
+        },
+        tip: TIPS.last_coll,
+      });
+      const earned = spThen != null && sp != null && prevColl > ZERO ? units(prevColl) * (sp - spThen) : null;
+      // Left out where the share price did not move between the two readings.
+      if (earned != null && spThen != null && sp != null && earned !== 0 && unit) {
+        collCarry.push({
+          key: "yield",
+          label: WORDS.yield(unit.symbol),
+          amount: {
+            text: fmtPositionAmount(earned),
+            symbol: unit.symbol,
+            info: yieldProv(
+              prevShares,
+              mytSymbol,
+              { block: before.blockNumber, price: spThen },
+              { block: atBlock, price: sp },
+              unit.symbol,
+              coords,
+            ),
           },
-        ]
-      : [];
+          tip: TIPS.yield(unit.symbol),
+        });
+      }
+      collBefore = {
+        key: "before",
+        label: SHEET_WORDS.before,
+        note: spNote,
+        amount: {
+          text: fmtPositionAmount(units(prevColl)),
+          symbol: mytSymbol,
+          info: stateAtBlockFromReadingProv(
+            "Collateral",
+            mytSymbol,
+            before.collateralRaw,
+            before.blockNumber,
+            0,
+            coords,
+          ),
+          value: prevShares,
+        },
+        tip: TIPS.before_coll,
+      };
+      const prevDebtExact = formatUnitsExact(prevDebt.toString(), DECIMALS);
+      const prevDebtProv = stateAtBlockFromReadingProv("Debt", sym, before.debtRaw, before.blockNumber, 0, coords);
+      debtCarry.push({
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: {
+          text: fmtPositionAmount(units(prevDebt)),
+          symbol: sym,
+          address: syntheticAddress,
+          info: prevDebtProv,
+          value: prevDebtExact,
+        },
+        usd: faceUsd("Debt at the previous event", prevDebt),
+        tip: TIPS.last_debt,
+      });
+      debtBefore = {
+        key: "before",
+        label: SHEET_WORDS.before,
+        amount: {
+          text: fmtPositionAmount(units(prevDebt)),
+          symbol: sym,
+          address: syntheticAddress,
+          info: prevDebtProv,
+          value: prevDebtExact,
+        },
+        usd: faceUsd("Debt before this event", prevDebt),
+        tip: TIPS.before_debt,
+      };
+    }
 
-  const sides: SheetSide[] = [
-    {
-      side: "collateral",
-      icons: collAfter > ZERO || collRows.length > 0 ? [mytSymbol] : [],
-      carry: collCarry,
-      before: collCarry.length > 0 ? collBefore : undefined,
-      rows: collRows,
-      total: collTotal,
-      totalAmount: {
-        text: fmtPositionAmount(units(collAfter)),
-        symbol: mytSymbol,
-        info: reading("Collateral", mytSymbol, state.collateralRaw),
-        value: formatUnitsExact(state.collateralRaw, DECIMALS),
+    // ── Totals ──
+    const collTotal: SheetSide["total"] =
+      collAfter === ZERO
+        ? SHEET_NO_USD
+        : sp == null
+          ? { none: WORDS.no_price }
+          : {
+              text: `${fmtPositionAmount(units(collAfter) * sp)} ${under}`,
+              info: readingCollateralValueProv(
+                collateralRaw,
+                state.sharePriceRaw!,
+                atBlock,
+                dec!,
+                mytSymbol,
+                under,
+                coords,
+              ),
+            };
+    const debtTotal: SheetSide["total"] = !face
+      ? SHEET_NO_USD
+      : debtAfter === ZERO
+        ? { text: "$0", cents: 0, info: reading("Debt", sym, debtRaw) }
+        : {
+            ...faceParts(units(debtAfter)),
+            info: faceProv("Debt after this event", sym, formatUnitsExact(debtRaw, DECIMALS)),
+          };
+
+    // Earmarked: part of the debt, stated at this block alone (decisions/0032).
+    const earmarked: SheetRow[] =
+      state.earmarkedRaw != null && BigInt(state.earmarkedRaw) > ZERO
+        ? [
+            {
+              key: "earmarked",
+              label: WORDS.earmarked,
+              amount: {
+                text: fmtPositionAmount(units(state.earmarkedRaw)),
+                symbol: sym,
+                address: syntheticAddress,
+                info: reading("Earmarked debt", sym, state.earmarkedRaw),
+                value: formatUnitsExact(state.earmarkedRaw, DECIMALS),
+              },
+              usd: faceUsd("Earmarked debt", BigInt(state.earmarkedRaw)),
+              tip: TIPS.earmarked,
+            },
+          ]
+        : [];
+
+    const sides: SheetSide[] = [
+      {
+        side: "collateral",
+        icons: collAfter > ZERO || collRows.length > 0 ? [mytSymbol] : [],
+        carry: collCarry,
+        before: collCarry.length > 0 ? collBefore : undefined,
+        rows: collRows,
+        total: collTotal,
+        totalAmount: {
+          text: fmtPositionAmount(units(collAfter)),
+          symbol: mytSymbol,
+          info: reading("Collateral", mytSymbol, collateralRaw),
+          value: formatUnitsExact(collateralRaw, DECIMALS),
+        },
+        totalTip: TIPS.coll_total(under),
       },
-      totalTip: TIPS.coll_total(under),
-    },
-    {
-      side: "debt",
-      icons: debtAfter > ZERO || debtRows.length > 0 ? [sym] : [],
-      carry: debtCarry,
-      before: debtCarry.length > 0 ? debtBefore : undefined,
-      rows: debtRows,
-      assets: earmarked,
-      total: debtTotal,
-      totalAmount: {
-        text: fmtPositionAmount(units(debtAfter)),
-        symbol: sym,
-        address: syntheticAddress,
-        info: reading("Debt", sym, state.debtRaw),
-        value: formatUnitsExact(state.debtRaw, DECIMALS),
+      {
+        side: "debt",
+        icons: debtAfter > ZERO || debtRows.length > 0 ? [sym] : [],
+        carry: debtCarry,
+        before: debtCarry.length > 0 ? debtBefore : undefined,
+        rows: debtRows,
+        assets: earmarked,
+        total: debtTotal,
+        totalAmount: {
+          text: fmtPositionAmount(units(debtAfter)),
+          symbol: sym,
+          address: syntheticAddress,
+          info: reading("Debt", sym, debtRaw),
+          value: formatUnitsExact(debtRaw, DECIMALS),
+        },
+        totalTip: TIPS.debt_total(sym, face),
       },
-      totalTip: TIPS.debt_total(sym, face),
-    },
-  ];
+    ];
 
-  // ── Risk and Limits ──
-  const ratioAfter = readingCollateralisationRaw(
-    { collateralRaw: state.collateralRaw, debtRaw: state.debtRaw, sharePriceRaw: state.sharePriceRaw ?? null },
-    dec,
-  );
-  const ratioBefore = before ? readingCollateralisationRaw(before, dec) : null;
-  const closed = collAfter === ZERO && debtAfter === ZERO;
-  const noDebt = debtAfter === ZERO;
-  const ltv = ltvOfCollateralization(ratioAfter);
-  const ltvPrev = ltvOfCollateralization(ratioBefore);
-  const ratioProv =
-    ltv != null && unit
-      ? readingLtvProv(
-          state.collateralRaw,
-          state.sharePriceRaw!,
-          state.debtRaw,
-          atBlock,
-          unit.decimals,
-          mytSymbol,
-          under,
-          coords,
-        )
-      : null;
-  const noneWhy = closed ? WORDS.closed : noDebt ? WORDS.no_debt : WORDS.no_price;
+    // ── Risk and Limits ──
+    const ratioAfter = readingCollateralisationRaw(
+      { collateralRaw, debtRaw, sharePriceRaw: state.sharePriceRaw ?? null },
+      dec,
+    );
+    const ratioBefore = before ? readingCollateralisationRaw(before, dec) : null;
+    const closed = collAfter === ZERO && debtAfter === ZERO;
+    const noDebt = debtAfter === ZERO;
+    const ltv = ltvOfCollateralization(ratioAfter);
+    const ltvPrev = ltvOfCollateralization(ratioBefore);
+    const ratioProv =
+      ltv != null && unit
+        ? readingLtvProv(collateralRaw, state.sharePriceRaw!, debtRaw, atBlock, unit.decimals, mytSymbol, under, coords)
+        : null;
+    const noneWhy = closed ? WORDS.closed : noDebt ? WORDS.no_debt : WORDS.no_price;
 
-  const threshold = ratios ? ltvOfCollateralization(ratios.lowerBoundRaw) : null;
-  const fallOf = (l: number | null) => (l != null && threshold != null ? (1 - l / threshold) * 100 : null);
-  const fall = fallOf(ltv);
-  const fallPrev = fallOf(ltvPrev);
+    const threshold = ratios ? ltvOfCollateralization(ratios.lowerBoundRaw) : null;
+    const fallOf = (l: number | null) => (l != null && threshold != null ? (1 - l / threshold) * 100 : null);
+    const fall = fallOf(ltv);
+    const fallPrev = fallOf(ltvPrev);
 
-  const risk: SheetStat[] = [
-    {
-      key: "ltv",
-      label: WORDS.ltv,
-      tip: TIPS.ltv(under),
-      value:
-        ltv != null && ratioProv ? { text: ltvPrint(ltv), value: ltvPrint(ltv), info: ratioProv } : { none: noneWhy },
-      change:
-        ltv != null && ltvPrev != null
-          ? { text: changeText((ltv - ltvPrev) * 100, pts), info: sinceProv("LTV change, in percentage points") }
-          : null,
-    },
-    {
-      key: "collateral-can-fall",
-      label: WORDS.fall,
-      tip: TIPS.fall,
-      value:
-        ltv == null
-          ? { none: noneWhy }
+    const risk: SheetStat[] = [
+      {
+        key: "ltv",
+        label: WORDS.ltv,
+        tip: TIPS.ltv(under),
+        value:
+          ltv != null && ratioProv ? { text: ltvPrint(ltv), value: ltvPrint(ltv), info: ratioProv } : { none: noneWhy },
+        change:
+          ltv != null && ltvPrev != null
+            ? { text: changeText((ltv - ltvPrev) * 100, pts), info: sinceProv("LTV change, in percentage points") }
+            : null,
+      },
+      {
+        key: "collateral-can-fall",
+        label: WORDS.fall,
+        tip: TIPS.fall,
+        value:
+          ltv == null
+            ? { none: noneWhy }
+            : !ratios
+              ? { none: WORDS.unread }
+              : fall != null && fall > 0
+                ? {
+                    text: fallShown(fall),
+                    info: thresholdDerivedProv(
+                      "Collateral can fall",
+                      "1 − LTV ÷ liquidation threshold",
+                      atBlock,
+                      ltv,
+                      ratios,
+                      coords,
+                    ),
+                  }
+                : { none: WORDS.liquidatable },
+        change:
+          fall != null && fall > 0 && fallPrev != null && fallPrev > 0
+            ? { text: changeText(fall - fallPrev, pts), info: sinceProv("The fall's change, in percentage points") }
+            : null,
+      },
+    ];
+
+    const roomOf = (collRaw: string | null, spRaw: string | null | undefined, debtRaw: string | null) => {
+      const price = spOf(spRaw);
+      if (!ratios || collRaw == null || debtRaw == null || price == null) return null;
+      const min = Number(ratios.minimumRaw) / 1e18;
+      return min > 0 ? Math.max(0, (units(collRaw) * price) / min - units(debtRaw)) : null;
+    };
+    const room = closed ? null : roomOf(collateralRaw, state.sharePriceRaw, debtRaw);
+    const roomPrev = before ? roomOf(before.collateralRaw, before.sharePriceRaw, before.debtRaw) : null;
+    const limits: SheetStat[] = [
+      {
+        key: "borrowable",
+        label: WORDS.borrowable,
+        tip: TIPS.borrowable,
+        value: closed
+          ? { none: WORDS.closed }
           : !ratios
             ? { none: WORDS.unread }
-            : fall != null && fall > 0
+            : room != null
               ? {
-                  text: fallShown(fall),
-                  info: thresholdDerivedProv(
-                    "Collateral can fall",
-                    "1 − LTV ÷ liquidation threshold",
-                    atBlock,
-                    ltv,
-                    ratios,
-                    coords,
-                  ),
+                  text: `${fmtPositionAmount(room)} ${sym}`,
+                  info: {
+                    kind: "chain-derived",
+                    pclass: "state",
+                    summary: `Still borrowable at block ${atBlock}. The ${mytSymbol} held valued in ${under} at the share price read with it, times the market's max LTV read at block ${ratios.asOfBlock}, less the debt, one debt unit counted as one ${under}.`,
+                    contract: { name: "Alchemist V3", address: coords.emitter },
+                    via: `getCDP(${coords.tokenId}) and the share price at block ${atBlock}; minimumCollateralization() at block ${ratios.asOfBlock}`,
+                    formula: "collateral × share price × max LTV − debt, max LTV = 1 ÷ minimumCollateralization",
+                    verify: { kind: "recompute", text: "Recompute it from the reading and the market's max LTV" },
+                    source: { block: atBlock },
+                    inputs: [
+                      {
+                        label: "collateral",
+                        value: collateralRaw,
+                        kind: "chain",
+                        note: `${mytSymbol} shares, 18 decimals`,
+                      },
+                      {
+                        label: "share price",
+                        value: state.sharePriceRaw ?? "",
+                        kind: "chain",
+                        note: `${under}, ${dec} decimals`,
+                      },
+                      { label: "debt", value: debtRaw, kind: "chain", note: `${sym}, 18 decimals` },
+                      {
+                        label: "minimumCollateralization",
+                        value: ratios.minimumRaw,
+                        kind: "chain",
+                        note: "1e18 is 100%",
+                      },
+                    ],
+                  },
                 }
-              : { none: WORDS.liquidatable },
-      change:
-        fall != null && fall > 0 && fallPrev != null && fallPrev > 0
-          ? { text: changeText(fall - fallPrev, pts), info: sinceProv("The fall's change, in percentage points") }
-          : null,
-    },
-  ];
-
-  const roomOf = (collRaw: string | null, spRaw: string | null | undefined, debtRaw: string | null) => {
-    const price = spOf(spRaw);
-    if (!ratios || collRaw == null || debtRaw == null || price == null) return null;
-    const min = Number(ratios.minimumRaw) / 1e18;
-    return min > 0 ? Math.max(0, (units(collRaw) * price) / min - units(debtRaw)) : null;
-  };
-  const room = closed ? null : roomOf(state.collateralRaw, state.sharePriceRaw, state.debtRaw);
-  const roomPrev = before ? roomOf(before.collateralRaw, before.sharePriceRaw, before.debtRaw) : null;
-  const limits: SheetStat[] = [
-    {
-      key: "borrowable",
-      label: WORDS.borrowable,
-      tip: TIPS.borrowable,
-      value: closed
-        ? { none: WORDS.closed }
-        : !ratios
-          ? { none: WORDS.unread }
-          : room != null
+              : { none: WORDS.no_price },
+        change:
+          room != null && roomPrev != null
             ? {
-                text: `${fmtPositionAmount(room)} ${sym}`,
-                info: {
-                  kind: "chain-derived",
-                  pclass: "state",
-                  summary: `Still borrowable at block ${atBlock}. The ${mytSymbol} held valued in ${under} at the share price read with it, times the market's max LTV read at block ${ratios.asOfBlock}, less the debt, one debt unit counted as one ${under}.`,
-                  contract: { name: "Alchemist V3", address: coords.emitter },
-                  via: `getCDP(${coords.tokenId}) and the share price at block ${atBlock}; minimumCollateralization() at block ${ratios.asOfBlock}`,
-                  formula: "collateral × share price × max LTV − debt, max LTV = 1 ÷ minimumCollateralization",
-                  verify: { kind: "recompute", text: "Recompute it from the reading and the market's max LTV" },
-                  source: { block: atBlock },
-                  inputs: [
-                    {
-                      label: "collateral",
-                      value: state.collateralRaw,
-                      kind: "chain",
-                      note: `${mytSymbol} shares, 18 decimals`,
-                    },
-                    {
-                      label: "share price",
-                      value: state.sharePriceRaw ?? "",
-                      kind: "chain",
-                      note: `${under}, ${dec} decimals`,
-                    },
-                    { label: "debt", value: state.debtRaw, kind: "chain", note: `${sym}, 18 decimals` },
-                    {
-                      label: "minimumCollateralization",
-                      value: ratios.minimumRaw,
-                      kind: "chain",
-                      note: "1e18 is 100%",
-                    },
-                  ],
-                },
+                text: changeText(room - roomPrev, (x) => `${fmtPositionAmount(x)} ${sym}`),
+                info: sinceProv("Still borrowable change"),
               }
-            : { none: WORDS.no_price },
-      change:
-        room != null && roomPrev != null
+            : null,
+      },
+    ];
+    const params: SheetStat[] = [
+      {
+        key: "max-ltv",
+        label: WORDS.max_ltv,
+        tip: TIPS.max_ltv,
+        value: ratios
           ? {
-              text: changeText(room - roomPrev, (x) => `${fmtPositionAmount(x)} ${sym}`),
-              info: sinceProv("Still borrowable change"),
+              text: ltvPct(ratios.minimumRaw),
+              info: lineRatioProv("minimumCollateralization", ratios.minimumRaw, ratios.asOfBlock, coords),
             }
-          : null,
-    },
-  ];
-  const params: SheetStat[] = [
-    {
-      key: "max-ltv",
-      label: WORDS.max_ltv,
-      tip: TIPS.max_ltv,
-      value: ratios
-        ? {
-            text: ltvPct(ratios.minimumRaw),
-            info: lineRatioProv("minimumCollateralization", ratios.minimumRaw, ratios.asOfBlock, coords),
-          }
-        : { none: WORDS.unread },
-    },
-    {
-      key: "liquidation-threshold",
-      label: WORDS.liq_threshold,
-      tip: TIPS.liq_threshold,
-      value: ratios
-        ? {
-            text: ltvPct(ratios.lowerBoundRaw),
-            info: lineRatioProv("collateralizationLowerBound", ratios.lowerBoundRaw, ratios.asOfBlock, coords),
-          }
-        : { none: WORDS.unread },
-    },
-  ];
+          : { none: WORDS.unread },
+      },
+      {
+        key: "liquidation-threshold",
+        label: WORDS.liq_threshold,
+        tip: TIPS.liq_threshold,
+        value: ratios
+          ? {
+              text: ltvPct(ratios.lowerBoundRaw),
+              info: lineRatioProv("collateralizationLowerBound", ratios.lowerBoundRaw, ratios.asOfBlock, coords),
+            }
+          : { none: WORDS.unread },
+      },
+    ];
 
-  return {
-    sides,
-    panels: [
-      { panel: "risk", rows: risk, caption: fall != null && fall > 0 ? WORDS.fall_caption : undefined },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+    return {
+      sides,
+      panels: [
+        { panel: "risk", rows: risk, caption: fall != null && fall > 0 ? WORDS.fall_caption : undefined },
+        { panel: "limits", rows: limits, breakdown: params },
+      ],
+    };
+  });
 }

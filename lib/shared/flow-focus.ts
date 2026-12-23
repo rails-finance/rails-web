@@ -360,7 +360,7 @@ function partsTo(model: FlowModel, sums: ModelSums, row: number, then: FlowLeg[]
 }
 
 /** `make`'s value as a property of `o`, made on the first read. */
-function onRead<K extends string, T>(o: object, key: K, make: () => T): void {
+export function onRead<K extends string, T>(o: object, key: K, make: () => T): void {
   let made: { v: T } | null = null;
   Object.defineProperty(o, key, { enumerable: true, configurable: true, get: () => (made ??= { v: make() }).v });
 }

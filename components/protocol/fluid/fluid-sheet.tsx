@@ -23,6 +23,7 @@
 // rows carry only the penalty read at their block.
 
 import { fallText } from "@/lib/shared/price-fall";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { createContext, useContext, type ReactNode } from "react";
 import type { FluidContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
@@ -240,6 +241,16 @@ const ratioProv = (
   ],
 });
 
+/** What a side held once the event had run. */
+const afterOn = (ctx: FluidContext, side: Side): string | undefined =>
+  isLiq(ctx)
+    ? side === "collateral"
+      ? ctx.liqSupplyAfter
+      : ctx.liqBorrowAfter
+    : side === "collateral"
+      ? ctx.colAfter
+      : ctx.debtAfter;
+
 /** One side's panel. */
 function sheetSide(args: {
   side: Side;
@@ -253,13 +264,7 @@ function sheetSide(args: {
   const { side, sym, address, ctx, coords, opening, prev } = args;
   const chain = ctx.balanceBasis === "chain";
   const liq = isLiq(ctx);
-  const afterStr = liq
-    ? side === "collateral"
-      ? ctx.liqSupplyAfter
-      : ctx.liqBorrowAfter
-    : side === "collateral"
-      ? ctx.colAfter
-      : ctx.debtAfter;
+  const afterStr = afterOn(ctx, side);
   const after = num(afterStr);
   if (after == null) return null;
   const fig = (n: number) => formatNumber(n);
@@ -418,221 +423,222 @@ export function fluidSheet({
   eventId: string;
   addresses: { collateral?: string; debt?: string };
 }): EventSheet | undefined {
-  if (isNftMove(ctx)) return undefined;
-  const colSym = ctx.supplySymbol ?? "DEX shares";
-  const debtSym = ctx.borrowSymbol ?? "DEX shares";
-  const prev = facts?.previous.get(eventId);
-  // Every operate of the opening transaction is marked opening; only the
-  // first, with no row before it, starts from zero.
-  const opens = opening && !prev;
-  const col = sheetSide({
-    side: "collateral",
-    sym: colSym,
-    address: addresses.collateral ?? facts?.addresses[colSym],
-    ctx,
-    coords,
-    opening: opens,
-    prev,
-  });
-  const debt = sheetSide({
-    side: "debt",
-    sym: debtSym,
-    address: addresses.debt ?? facts?.addresses[debtSym],
-    ctx,
-    coords,
-    opening: opens,
-    prev,
-  });
-  if (!col || !debt) return undefined;
+  if (isNftMove(ctx) || num(afterOn(ctx, "collateral")) == null || num(afterOn(ctx, "debt")) == null) return undefined;
+  return sheetOnRead(() => {
+    const colSym = ctx.supplySymbol ?? "DEX shares";
+    const debtSym = ctx.borrowSymbol ?? "DEX shares";
+    const prev = facts?.previous.get(eventId);
+    // Every operate of the opening transaction is marked opening; only the
+    // first, with no row before it, starts from zero.
+    const opens = opening && !prev;
+    const col = sheetSide({
+      side: "collateral",
+      sym: colSym,
+      address: addresses.collateral ?? facts?.addresses[colSym],
+      ctx,
+      coords,
+      opening: opens,
+      prev,
+    });
+    const debt = sheetSide({
+      side: "debt",
+      sym: debtSym,
+      address: addresses.debt ?? facts?.addresses[debtSym],
+      ctx,
+      coords,
+      opening: opens,
+      prev,
+    });
 
-  // Risk and Limits, at the vault oracle's price at this block and the
-  // vault's terms from the page's live read.
-  const terms = facts?.terms ?? null;
-  const a = afterOf(ctx);
-  const colAfter = num(a.col);
-  const debtAfter = num(a.debt);
-  const price = ctx.oraclePriceAtBlock?.debtPerCol ?? null;
-  const ratio = ratioOf(colAfter, debtAfter, price);
-  const pa = prev ? afterOf(prev.ctx) : null;
-  const prevPrice = prev?.ctx.oraclePriceAtBlock?.debtPerCol ?? null;
-  const prevRatio = pa ? ratioOf(num(pa.col), num(pa.debt), prevPrice) : null;
-  const noDebt = debtAfter != null && debtAfter <= 0;
-  const termProv = (what: string, field: string): Provenance => {
-    const p = vaultConfigProv(what, field, terms?.vault ?? ctx.vault, coords.pairLabel, terms?.readBy);
-    return terms ? { ...p, source: { block: terms.block } } : p;
-  };
+    // Risk and Limits, at the vault oracle's price at this block and the
+    // vault's terms from the page's live read.
+    const terms = facts?.terms ?? null;
+    const a = afterOf(ctx);
+    const colAfter = num(a.col);
+    const debtAfter = num(a.debt);
+    const price = ctx.oraclePriceAtBlock?.debtPerCol ?? null;
+    const ratio = ratioOf(colAfter, debtAfter, price);
+    const pa = prev ? afterOf(prev.ctx) : null;
+    const prevPrice = prev?.ctx.oraclePriceAtBlock?.debtPerCol ?? null;
+    const prevRatio = pa ? ratioOf(num(pa.col), num(pa.debt), prevPrice) : null;
+    const noDebt = debtAfter != null && debtAfter <= 0;
+    const termProv = (what: string, field: string): Provenance => {
+      const p = vaultConfigProv(what, field, terms?.vault ?? ctx.vault, coords.pairLabel, terms?.readBy);
+      return terms ? { ...p, source: { block: terms.block } } : p;
+    };
 
-  const ratioStat: SheetStat = {
-    key: "position-ratio",
-    label: WORDS.ratio,
-    tip: TIPS.ratio(colSym, debtSym),
-    value:
-      ratio != null && price != null
-        ? {
-            text: pct2(ratio),
-            info: ratioProv(colSym, debtSym, coords, { col: a.col!, debt: a.debt!, price }),
-            value: pct2(ratio),
-          }
-        : { none: noDebt ? WORDS.no_debt : WORDS.unread },
-    change:
-      ratio != null && prevRatio != null
-        ? {
-            text: changeText(ratio - prevRatio, pts),
-            info: sinceProv("The debt to collateral ratio's change, in percentage points"),
-          }
-        : null,
-  };
-
-  const lt = terms && terms.liquidationThreshold > 0 ? terms.liquidationThreshold : null;
-  const fallOf = (r: number | null) => (r != null && lt != null && r < lt ? 1 - r / lt : null);
-  const fall = fallOf(ratio);
-  const fallPrev = fallOf(prevRatio);
-  const fallProv: Provenance | undefined =
-    ratio != null && lt != null
-      ? {
-          kind: "chain-derived",
-          pclass: "state",
-          summary: `Collateral can fall. How far the ${colSym} price in ${debtSym} can fall before the debt to collateral ratio after this event reaches the vault's liquidation threshold; one less the ratio over the threshold. The threshold is the vault's configuration as the page reads it at the latest block.`,
-          formula: "1 − ratio ÷ liquidation threshold",
-          inputs: [
-            {
-              label: "debt to collateral ratio",
-              value: pct2(ratio),
-              kind: "chain-derived",
-              pclass: "state",
-              note: "after this event",
-            },
-            {
-              label: "liquidation threshold",
-              value: pct2(lt),
-              kind: "chain",
-              pclass: "state",
-              note: `configs.liquidationThreshold${terms ? ` at block ${terms.block}` : ""}`,
-            },
-          ],
-        }
-      : undefined;
-  const fallStat: SheetStat = {
-    key: "collateral-can-fall",
-    label: WORDS.fall,
-    tip: TIPS.fall(colSym, debtSym),
-    value:
-      fall != null && fallProv
-        ? { text: fall < 0.1 ? `${(fall * 100).toFixed(1)}%` : fallText(fall), info: fallProv }
-        : { none: noDebt ? WORDS.no_debt : ratio != null && lt != null ? WORDS.liquidatable : WORDS.unread },
-    change:
-      fall != null && fallPrev != null
-        ? {
-            text: changeText(fall - fallPrev, (x) => `${(x * 100).toFixed(0)} pts`),
-            info: sinceProv("The fall's change, in percentage points"),
-          }
-        : null,
-  };
-
-  const cf = terms && terms.collateralFactor > 0 ? terms.collateralFactor : null;
-  const roomOf = (c: number | null, d: number | null, p: number | null) =>
-    c != null && d != null && p != null && cf != null ? Math.max(0, c * p * cf - d) : null;
-  const room = roomOf(colAfter, debtAfter, price);
-  const roomPrev = pa ? roomOf(num(pa.col), num(pa.debt), prevPrice) : null;
-  const borrowStat: SheetStat = {
-    key: "borrowable",
-    label: WORDS.borrowable,
-    tip: TIPS.borrowable(debtSym),
-    value:
-      colAfter != null && colAfter <= 0
-        ? { none: WORDS.none }
-        : room != null && price != null && cf != null
+    const ratioStat: SheetStat = {
+      key: "position-ratio",
+      label: WORDS.ratio,
+      tip: TIPS.ratio(colSym, debtSym),
+      value:
+        ratio != null && price != null
           ? {
-              text: `${formatNumber(room)} ${debtSym}`,
-              info: {
+              text: pct2(ratio),
+              info: ratioProv(colSym, debtSym, coords, { col: a.col!, debt: a.debt!, price }),
+              value: pct2(ratio),
+            }
+          : { none: noDebt ? WORDS.no_debt : WORDS.unread },
+      change:
+        ratio != null && prevRatio != null
+          ? {
+              text: changeText(ratio - prevRatio, pts),
+              info: sinceProv("The debt to collateral ratio's change, in percentage points"),
+            }
+          : null,
+    };
+
+    const lt = terms && terms.liquidationThreshold > 0 ? terms.liquidationThreshold : null;
+    const fallOf = (r: number | null) => (r != null && lt != null && r < lt ? 1 - r / lt : null);
+    const fall = fallOf(ratio);
+    const fallPrev = fallOf(prevRatio);
+    const fallProv: Provenance | undefined =
+      ratio != null && lt != null
+        ? {
+            kind: "chain-derived",
+            pclass: "state",
+            summary: `Collateral can fall. How far the ${colSym} price in ${debtSym} can fall before the debt to collateral ratio after this event reaches the vault's liquidation threshold; one less the ratio over the threshold. The threshold is the vault's configuration as the page reads it at the latest block.`,
+            formula: "1 − ratio ÷ liquidation threshold",
+            inputs: [
+              {
+                label: "debt to collateral ratio",
+                value: pct2(ratio),
                 kind: "chain-derived",
                 pclass: "state",
-                summary: `Still borrowable. The ${colSym} collateral after this event times the vault oracle's price at this block and the vault's collateral factor, less the ${debtSym} debt: what an operation could borrow before the vault refuses it. The collateral factor is the vault's configuration as the page reads it at the latest block.`,
-                formula: "collateral × oracle price × collateral factor − debt",
-                inputs: [
-                  {
-                    label: "collateral",
-                    value: `${a.col} ${colSym}`,
-                    kind: "chain",
-                    pclass: "state",
-                    note: "after this event",
-                  },
-                  {
-                    label: "oracle price",
-                    value: `${price} ${debtSym}`,
-                    kind: "chain",
-                    pclass: "oracle",
-                    note: "at this block",
-                  },
-                  {
-                    label: "collateral factor",
-                    value: pct2(cf),
-                    kind: "chain",
-                    pclass: "state",
-                    note: `configs.collateralFactor${terms ? ` at block ${terms.block}` : ""}`,
-                  },
-                  {
-                    label: "debt",
-                    value: `${a.debt} ${debtSym}`,
-                    kind: "chain",
-                    pclass: "state",
-                    note: "after this event",
-                  },
-                ],
+                note: "after this event",
               },
-            }
-          : { none: WORDS.unread },
-    change:
-      room != null && roomPrev != null
-        ? {
-            text: changeText(room - roomPrev, (x) => `${formatNumber(x)} ${debtSym}`),
-            info: sinceProv("Still borrowable's change"),
+              {
+                label: "liquidation threshold",
+                value: pct2(lt),
+                kind: "chain",
+                pclass: "state",
+                note: `configs.liquidationThreshold${terms ? ` at block ${terms.block}` : ""}`,
+              },
+            ],
           }
-        : null,
-  };
-  const atBlockPenalty = ctx.oraclePriceAtBlock?.liquidationPenaltyPct;
-  const breakdown: SheetStat[] = [
-    {
-      key: "collateral-factor",
-      label: WORDS.factor,
-      tip: TIPS.factor,
+        : undefined;
+    const fallStat: SheetStat = {
+      key: "collateral-can-fall",
+      label: WORDS.fall,
+      tip: TIPS.fall(colSym, debtSym),
       value:
-        cf != null
-          ? { text: pct2(cf), info: termProv("Collateral factor (borrow gate)", "collateralFactor") }
-          : { none: WORDS.unread },
-    },
-    {
-      key: "liquidation-threshold",
-      label: WORDS.threshold,
-      tip: TIPS.threshold,
-      value:
-        lt != null
-          ? { text: pct2(lt), info: termProv("Liquidation threshold", "liquidationThreshold") }
-          : { none: WORDS.unread },
-    },
-    atBlockPenalty != null
-      ? {
-          key: "liquidation-penalty",
-          label: WORDS.penalty,
-          tip: TIPS.penaltyAtBlock,
-          value: { text: `${atBlockPenalty.toFixed(2)}%`, info: liqPenaltyAtBlockProv(coords, atBlockPenalty) },
-        }
-      : {
-          key: "liquidation-penalty",
-          label: WORDS.penalty,
-          tip: TIPS.penaltyHead,
-          value:
-            terms && terms.liquidationPenalty > 0
-              ? { text: pct2(terms.liquidationPenalty), info: termProv("Liquidation penalty", "liquidationPenalty") }
-              : { none: WORDS.unread },
-        },
-  ];
+        fall != null && fallProv
+          ? { text: fall < 0.1 ? `${(fall * 100).toFixed(1)}%` : fallText(fall), info: fallProv }
+          : { none: noDebt ? WORDS.no_debt : ratio != null && lt != null ? WORDS.liquidatable : WORDS.unread },
+      change:
+        fall != null && fallPrev != null
+          ? {
+              text: changeText(fall - fallPrev, (x) => `${(x * 100).toFixed(0)} pts`),
+              info: sinceProv("The fall's change, in percentage points"),
+            }
+          : null,
+    };
 
-  return {
-    sides: [col, debt],
-    panels: [
-      { panel: "risk", rows: [ratioStat, fallStat], caption: fall != null ? WORDS.fall_caption(debtSym) : undefined },
-      { panel: "limits", rows: [borrowStat], breakdown },
-    ],
-  };
+    const cf = terms && terms.collateralFactor > 0 ? terms.collateralFactor : null;
+    const roomOf = (c: number | null, d: number | null, p: number | null) =>
+      c != null && d != null && p != null && cf != null ? Math.max(0, c * p * cf - d) : null;
+    const room = roomOf(colAfter, debtAfter, price);
+    const roomPrev = pa ? roomOf(num(pa.col), num(pa.debt), prevPrice) : null;
+    const borrowStat: SheetStat = {
+      key: "borrowable",
+      label: WORDS.borrowable,
+      tip: TIPS.borrowable(debtSym),
+      value:
+        colAfter != null && colAfter <= 0
+          ? { none: WORDS.none }
+          : room != null && price != null && cf != null
+            ? {
+                text: `${formatNumber(room)} ${debtSym}`,
+                info: {
+                  kind: "chain-derived",
+                  pclass: "state",
+                  summary: `Still borrowable. The ${colSym} collateral after this event times the vault oracle's price at this block and the vault's collateral factor, less the ${debtSym} debt: what an operation could borrow before the vault refuses it. The collateral factor is the vault's configuration as the page reads it at the latest block.`,
+                  formula: "collateral × oracle price × collateral factor − debt",
+                  inputs: [
+                    {
+                      label: "collateral",
+                      value: `${a.col} ${colSym}`,
+                      kind: "chain",
+                      pclass: "state",
+                      note: "after this event",
+                    },
+                    {
+                      label: "oracle price",
+                      value: `${price} ${debtSym}`,
+                      kind: "chain",
+                      pclass: "oracle",
+                      note: "at this block",
+                    },
+                    {
+                      label: "collateral factor",
+                      value: pct2(cf),
+                      kind: "chain",
+                      pclass: "state",
+                      note: `configs.collateralFactor${terms ? ` at block ${terms.block}` : ""}`,
+                    },
+                    {
+                      label: "debt",
+                      value: `${a.debt} ${debtSym}`,
+                      kind: "chain",
+                      pclass: "state",
+                      note: "after this event",
+                    },
+                  ],
+                },
+              }
+            : { none: WORDS.unread },
+      change:
+        room != null && roomPrev != null
+          ? {
+              text: changeText(room - roomPrev, (x) => `${formatNumber(x)} ${debtSym}`),
+              info: sinceProv("Still borrowable's change"),
+            }
+          : null,
+    };
+    const atBlockPenalty = ctx.oraclePriceAtBlock?.liquidationPenaltyPct;
+    const breakdown: SheetStat[] = [
+      {
+        key: "collateral-factor",
+        label: WORDS.factor,
+        tip: TIPS.factor,
+        value:
+          cf != null
+            ? { text: pct2(cf), info: termProv("Collateral factor (borrow gate)", "collateralFactor") }
+            : { none: WORDS.unread },
+      },
+      {
+        key: "liquidation-threshold",
+        label: WORDS.threshold,
+        tip: TIPS.threshold,
+        value:
+          lt != null
+            ? { text: pct2(lt), info: termProv("Liquidation threshold", "liquidationThreshold") }
+            : { none: WORDS.unread },
+      },
+      atBlockPenalty != null
+        ? {
+            key: "liquidation-penalty",
+            label: WORDS.penalty,
+            tip: TIPS.penaltyAtBlock,
+            value: { text: `${atBlockPenalty.toFixed(2)}%`, info: liqPenaltyAtBlockProv(coords, atBlockPenalty) },
+          }
+        : {
+            key: "liquidation-penalty",
+            label: WORDS.penalty,
+            tip: TIPS.penaltyHead,
+            value:
+              terms && terms.liquidationPenalty > 0
+                ? { text: pct2(terms.liquidationPenalty), info: termProv("Liquidation penalty", "liquidationPenalty") }
+                : { none: WORDS.unread },
+          },
+    ];
+
+    return {
+      sides: [col, debt].filter((x) => x != null),
+      panels: [
+        { panel: "risk", rows: [ratioStat, fallStat], caption: fall != null ? WORDS.fall_caption(debtSym) : undefined },
+        { panel: "limits", rows: [borrowStat], breakdown },
+      ],
+    };
+  });
 }
