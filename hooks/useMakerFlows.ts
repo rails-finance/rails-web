@@ -320,7 +320,6 @@ export function useMakerFlows(p: MakerFlowsInput): {
         : [],
     [replayed, opts, timeline],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo<MakerFlowsFacts | null>(() => {
     if (!replayed || !rows) return null;
     const has = (k: string) => replayed.filter((r) => r.legs.some((l) => l.bucket === k)).length;
@@ -351,6 +350,7 @@ export function useMakerFlows(p: MakerFlowsInput): {
           : rows != null && rows.length > 0 && timeline == null
             ? "failed"
             : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   const prices = useMemo<MakerFlowPrices | null>(
     () => (replayed ? new Map(replayed.map((r) => [r.ev.id, { price: r.price, at: r.priceAt }])) : null),
     [replayed],

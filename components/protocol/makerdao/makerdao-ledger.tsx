@@ -9,8 +9,8 @@
 // rows from lib/shared/event-ledger.ts; the cells from
 // components/shared/event-ledger.tsx.
 
-import { useContext, useMemo, type ReactNode } from "react";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useMemo, type ReactNode } from "react";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { LEDGER_PENDING } from "@/components/shared/event-ledger-context";
 import {
   DayCloseNote,
@@ -21,7 +21,6 @@ import {
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
-import { MakerFlowsSettledContext } from "@/lib/makerdao/flow-prices";
 import { usdShown } from "@/lib/shared/usd-display";
 import { eventSideSum, eventTokenSum } from "@/lib/shared/flow-focus";
 import { tokenLedger } from "@/lib/shared/event-ledger";
@@ -106,8 +105,7 @@ export function MakerLedgerProvider({
   const has = !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
   // The flows model has not landed: the cells stand as placeholder rows. A
   // read that failed has none to wait for, and the cells draw without ledgers.
-  const settled = useContext(MakerFlowsSettledContext);
-  const pending = !!focus && !focus.model && !settled;
+  const pending = useFlowModelPending();
   const src: EventLedgerSource | null = useMemo(
     () =>
       pending

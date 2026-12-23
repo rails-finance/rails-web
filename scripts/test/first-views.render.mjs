@@ -26,7 +26,6 @@ const { sparkClosedLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
 const { makerVaultNotice } = await import("@/components/protocol/makerdao/makerdao-vault-lines");
 const { MakerLedgerProvider } = await import("@/components/protocol/makerdao/makerdao-ledger");
-const { MakerFlowsSettledContext } = await import("@/lib/makerdao/flow-prices");
 const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
 const { LedgerCell } = await import("@/components/shared/event-ledger");
 const { replayMaker } = await import("@/lib/makerdao/flows");
@@ -35,7 +34,6 @@ const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-
 const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
 const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
 const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
-const { MorphoFlowsSettledContext } = await import("@/lib/morpho/timeline-neighbours");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -389,20 +387,16 @@ const ended = (status, rows, auctions) =>
   );
 const OPENED = mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000);
 const PART_GRAB = { ...mrow(1, T0 - 86400 * 30, -4, -9000, 6, 0, "grab"), tx: GRAB_TX };
-// A card's Collateral cell with no flows model, the read out or finished.
-const ledger = (settled) =>
+// A card's Collateral cell with no flows model, by where its read stands.
+const ledger = (read) =>
   draw(
     h(
       FlowFocusContext.Provider,
-      { value: { store: { subscribe: () => () => {}, get: () => null }, model: null, events: [] } },
+      { value: { store: { subscribe: () => () => {}, get: () => null }, model: null, events: [], read } },
       h(
-        MakerFlowsSettledContext.Provider,
-        { value: settled },
-        h(
-          MakerLedgerProvider,
-          { eventId: "x", eventTs: T0 },
-          h(LedgerCell, { label: "Collateral", side: "collateral" }, "10 ETH"),
-        ),
+        MakerLedgerProvider,
+        { eventId: "x", eventTs: T0 },
+        h(LedgerCell, { label: "Collateral", side: "collateral" }, "10 ETH"),
       ),
     ),
   );
@@ -426,20 +420,16 @@ const notice = (v, matThen, waiting) => {
   return el ? draw(el) : null;
 };
 
-// A Morpho card's Collateral cell with no flows model, the read out or finished.
-const morphoLedger = (settled) =>
+// A Morpho card's Collateral cell with no flows model, by where its read stands.
+const morphoLedger = (read) =>
   draw(
     h(
       FlowFocusContext.Provider,
-      { value: { store: { subscribe: () => () => {}, get: () => null }, model: null, events: [] } },
+      { value: { store: { subscribe: () => () => {}, get: () => null }, model: null, events: [], read } },
       h(
-        MorphoFlowsSettledContext.Provider,
-        { value: settled },
-        h(
-          MorphoLedgerProvider,
-          { eventId: "x", eventTs: T0 },
-          h(LedgerCell, { label: "Collateral", side: "collateral" }, "10 ETH"),
-        ),
+        MorphoLedgerProvider,
+        { eventId: "x", eventTs: T0 },
+        h(LedgerCell, { label: "Collateral", side: "collateral" }, "10 ETH"),
       ),
     ),
   );
@@ -644,8 +634,8 @@ process.stdout.write(
     // A trace under the status's dust line is an emptied vault.
     makerTrace: ended("closed", [OPENED, mrow(1, T0, -10, -9000, 1e-7, 0)]),
     makerLiquidatedUnread: maker(makerEnded),
-    makerLedgerReading: ledger(false),
-    makerLedgerFailed: ledger(true),
+    makerLedgerReading: ledger("reading"),
+    makerLedgerFailed: ledger("failed"),
     makerQuiet: notice(makerView(), 1.5),
     makerUnder: maker(makerView({ priceUsd: 1400, collateralUsd: 14000 })),
     makerCapped: maker(makerView({ priceCap: { capUsd: 3000, oracleUsd: 3500 } })),
@@ -657,8 +647,8 @@ process.stdout.write(
     makerClosedUnread: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
     ),
-    morphoLedgerReading: morphoLedger(false),
-    morphoLedgerFailed: morphoLedger(true),
+    morphoLedgerReading: morphoLedger("reading"),
+    morphoLedgerFailed: morphoLedger("failed"),
     sparkLive: spark(sparkView(), sparkChain),
     // Two supplies back the debt and a third does not: the Collateral press
     // opens both and the one that is not collateral under its own label.
@@ -756,7 +746,11 @@ process.stdout.write(
       healthFactor: null,
     }),
     // The live read ended with nothing fresh.
-    morphoLiveEmpty: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing),
+    morphoLiveEmpty: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing, null, {
+      liveEmpty: true,
+    }),
+    // A row open for its supply alone, and an empty read from before its newest event.
+    morphoReadBehind: morpho(morphoViewFromLive(morphoNothing, "0xm", morphoView()), morphoNothing),
     morphoUnread: morpho(morphoView(), undefined),
     // Past the line, and liquidated twice before.
     morphoPast: morpho(

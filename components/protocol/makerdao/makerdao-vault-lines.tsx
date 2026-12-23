@@ -99,8 +99,8 @@ function termLines(v: MakerVaultView): ReactNode[] {
  *  (`matThen`, the ratio then; null where unread) and its collateral type's
  *  auctions switched off, on an open vault the chain read states; and
  *  collateral an auction returned that no row put back into the vault
- *  (`waiting`, an amount). Null where none holds. A vault that owes nothing has the last two
- *  alone. */
+ *  (`waiting`, an amount). Null where none holds. A vault that owes nothing has
+ *  the last two alone. */
 export function makerVaultNotice(v: MakerVaultView, matThen: number | null, waiting = 0): ReactNode | null {
   const lines: ReactNode[] = isLive(v) ? riskLines(v, matThen) : [];
   if (waiting > 0)

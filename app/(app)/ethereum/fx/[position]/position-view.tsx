@@ -41,7 +41,7 @@ import { FxEventCard } from "@/components/protocol/fx/fx-event-card";
 import { FxPositionCard, viewFromSummary, type FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import { FxPositionExplanation } from "@/components/protocol/fx/fx-position-explanation";
 import { FxLoansLine } from "@/components/protocol/fx/fx-loans-line";
-import { fxLoans } from "@/lib/fx/loans";
+import { fxLastLoan, fxLoans } from "@/lib/fx/loans";
 import { summariseFxExternalActors } from "@/lib/fx/external-actor";
 import { FxDriftPanel } from "@/components/protocol/fx/fx-drift-panel";
 import { FxSocializedReadsContext } from "@/lib/fx/socialized-reads";
@@ -335,6 +335,8 @@ export default function FxPositionView({
     };
   }, [fxEvents, socializedRows, socializedReadsMap, noTxParts]);
   const loans = useMemo(() => fxLoans(fxEvents), [fxEvents]);
+  // The card, its Explanation and the export word a closed position by its last loan.
+  const cardView = useMemo(() => view && { ...view, lastLoan: fxLastLoan(loans, view.status) }, [view, loans]);
   // A LiquidatePosition that took no collateral and repaid under 0.000001
   // fxUSD (a keeper's call that found the position already emptied) stays a
   // row and is out of the count (fxLiquidationMoved); the Explanation names
@@ -506,11 +508,11 @@ export default function FxPositionView({
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
 
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
-  const exports: PositionCardExports | null = view
+  const exports: PositionCardExports | null = cardView
     ? {
         buildMarkdown: () =>
           fxPositionToMarkdown({
-            view,
+            view: cardView,
             anchor: settledAnchor,
             events: fxEvents,
             drift,
@@ -545,12 +547,12 @@ export default function FxPositionView({
           <DetailBodySkeleton />
         ) : (
           <>
-            {view && !onEventPage && (
+            {cardView && !onEventPage && (
               // The Explanation pane: layman narration of the card's own face
               // figures, in two moods — the pool's own figures present, or still
               // pending (the card shows dashes and the pane says so plainly).
               <FxPositionCard
-                v={view}
+                v={cardView}
                 surface="detail"
                 exports={exports}
                 drift={drift}
@@ -566,7 +568,7 @@ export default function FxPositionView({
                 }
                 explanation={
                   <FxPositionExplanation
-                    v={view}
+                    v={cardView}
                     parts={noTxParts}
                     emptyLiquidations={historyWindow.state === "whole" ? emptyLiquidations : 0}
                     externalActivity={externalActivity}
