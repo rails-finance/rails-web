@@ -126,6 +126,7 @@ import { AgainstHoldingLine, AgainstHoldingWords } from "@/components/shared/aga
 import { computeOnchainUsd } from "@/lib/aave-v4/onchain-usd";
 import { priceKeyFor } from "@/lib/aave/prices";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
+import { aaveV4OpenState } from "@/lib/aave-v4/holds";
 import { AaveV4BaseReserveNotice } from "@/components/protocol/aave-v4/aave-v4-base-reserve-notice";
 import type { FlowsLife } from "@/lib/shared/flows-combined";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
@@ -662,7 +663,7 @@ function AaveV4SpokePageInner({
   // The card's level per collateral, for the chart's today on an open
   // position: "Liquidates at" with one collateral, else `assetLiqPrices`.
   const liveLevels = useMemo(() => {
-    if (!activeCard || activeCard.isClosed) return null;
+    if (!activeCard || activeCard.isClosed || activeCard.openUnknown) return null;
     const single = liquidationBuffer(activeCard).single;
     if (single) return { [single.symbol.toLowerCase()]: single.liqPrice };
     const out: Record<string, number> = {};
@@ -681,6 +682,17 @@ function AaveV4SpokePageInner({
       return false;
     }
   }, [chainPosition, positionEvents]);
+  const owes = useMemo(
+    () =>
+      activeCard &&
+      aaveV4OpenState(
+        activeCard,
+        chainPosition && !chainPosition.chainStale ? chainPosition : null,
+        positionEvents,
+        servedStatus,
+      )?.owes,
+    [activeCard, chainPosition, positionEvents, servedStatus],
+  );
   const [focusTimeline, setFocusTimeline] = useState<FlowTimeline | null>(null);
   const flowFocus = useFlowFocusValue(focusRoot, focusTimeline);
   const tl = useTimelineEvents(spokeDisplayEvents, {
@@ -713,6 +725,7 @@ function AaveV4SpokePageInner({
   }
 
   const positionClosed = activeCard?.isClosed ?? false;
+  const openUnknown = activeCard?.openUnknown === true;
 
   // A REFUSED HISTORY, stated. Everything this page draws — the card, the
   // health factor, the flows — is replayed from the wallet's events, so a
@@ -838,6 +851,7 @@ function AaveV4SpokePageInner({
             closedFactors={closedFactors}
             riskPremium={parseRiskPremiumFraction(chainPosition?.riskPremiumRaw ?? null)}
             exports={exports}
+            owes={owes}
             pagePath={`${deployment.basePath}/spoke/${rawSpoke}/${wallet}`}
             foot={
               deployment.key === "base" && chainPosition && !chainPosition.chainStale ? (
@@ -871,7 +885,7 @@ function AaveV4SpokePageInner({
             historyComplete={olderCount === 0}
             onFlowTimeline={setFocusTimeline}
             events={positionEvents}
-            liveHf={activeCard && !activeCard.isClosed ? activeCard.healthFactor : null}
+            liveHf={activeCard && !positionClosed && !openUnknown ? activeCard.healthFactor : null}
             liveLevels={liveLevels}
           />
         ) : null}
@@ -887,7 +901,8 @@ function AaveV4SpokePageInner({
           // card's detail panel open on its first mount.
           persistKeyPrefix="aave-v4"
           eventPage={(slot) => aaveV4Explorer.eventPage({ ...slot, spokeName, wallet, deployment: deployment.key })}
-          closed={positionClosed}
+          // No live dot where nothing says the position is open.
+          closed={positionClosed || openUnknown}
           tl={tl}
           runs={AAVE_V4_TIMELINE_RUNS}
           displayItems={AAVE_V4_DISPLAY_ITEMS}
@@ -899,7 +914,7 @@ function AaveV4SpokePageInner({
             )
           }
           toolbarLeading={
-            spokeDisplayEvents.length > 0 ? (
+            spokeDisplayEvents.length > 0 && !openUnknown ? (
               <TimelineActivityHeader events={spokeDisplayEvents} closed={positionClosed} />
             ) : (
               <h2 className="text-sm font-semibold text-foreground">Activity</h2>

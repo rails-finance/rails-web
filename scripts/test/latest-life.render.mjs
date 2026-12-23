@@ -21,6 +21,8 @@ const { useAaveV4SpokeCardSlots } = await import("@/components/protocol/aave-v4/
 const { AaveV4EventCard } = await import("@/components/protocol/aave-v4/aave-v4-event-card");
 const { aaveV4EventProse } = await import("@/lib/aave-v4/event-prose");
 const { AaveV4DeploymentProvider, ETHEREUM_AAVE_V4 } = await import("@/lib/aave-v4/deployment");
+const { patchSpokeCardWithChain } = await import("@/lib/aave-v4/apply-chain-truth");
+const { aaveV4OpenState } = await import("@/lib/aave-v4/holds");
 const { dolomiteLatestLife } = await import("@/lib/dolomite/latest-life");
 const { dolomiteLives } = await import("@/lib/dolomite/lives");
 const { dolomiteLiquidationStories } = await import("@/lib/dolomite/closed-record");
@@ -98,6 +100,7 @@ const v4State = (events, { total = null, served = null } = {}) => {
   const card = {
     ...buildAaveV4SpokeCards(events, undefined, {}, whole, served ? { Main: served } : undefined)[0],
     isClosed: true,
+    openUnknown: undefined,
   };
   let slots;
   const Card = () => {
@@ -125,6 +128,64 @@ const v4State = (events, { total = null, served = null } = {}) => {
     md: spokeToMarkdown({ spokeName: "Main", wallet: ME, card, reserves: [], events: [], generatedAt: new Date(0) }),
   };
 };
+/** The same surfaces with the card deciding open or closed. `read`: the
+ *  oracle read, null while it is out; `chain`: the spoke's read. */
+const v4Open = (events, { total = null, served = null, chain = null, read = null, prices = {} } = {}) => {
+  const whole = total == null || events.length >= total;
+  const built = buildAaveV4SpokeCards(events, undefined, prices, whole, served ? { Main: served } : undefined)[0];
+  const card = { ...(chain ? patchSpokeCardWithChain(built, chain, prices) : built), oracleRead: read };
+  const owes = aaveV4OpenState(card, chain, events, served)?.owes;
+  let slots;
+  const Card = () => {
+    slots = useAaveV4SpokeCardSlots({ spoke: card, showInfo: false, owes });
+    return null;
+  };
+  const on = (el) => h(AaveV4DeploymentProvider, { value: ETHEREUM_AAVE_V4 }, el);
+  renderToStaticMarkup(on(h(Card)));
+  const share = aaveV4SpokeShareCardModel({ chain, events, spokeTotalEvents: total, servedStatus: served }, ME, {
+    spokeName: "Main",
+    market: "Main",
+  });
+  return {
+    closed: card.isClosed,
+    unknown: card.openUnknown === true,
+    outcome: slots.outcome?.word ?? null,
+    lifecycle: slots.lifecycle !== false,
+    heads: slots.heads.map((x) => x.id),
+    pending: slots.heads.filter((x) => x.pending).map((x) => x.id),
+    share: share?.status ?? null,
+    shareStats: share?.stats.map((s) => s.label),
+    md:
+      spokeToMarkdown({
+        spokeName: "Main",
+        wallet: ME,
+        card,
+        reserves: [],
+        events: [],
+        generatedAt: new Date(0),
+      }).match(/\*\*Status:\*\* (\w+)/)?.[1] ?? null,
+  };
+};
+const FAILED = { prices: {}, blockNumber: null, blockTimestamp: null, failed: true };
+const reserve = (supplyBalanceRaw) => ({
+  reserveId: 0,
+  symbol: "WETH",
+  address: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+  decimals: 18,
+  supplyBalanceRaw,
+  debtBalanceRaw: "0",
+  isCollateral: true,
+  liquidationThreshold: 0.8,
+});
+const chainOf = (raw) => ({ chainStale: false, blockNumber: 1, healthFactor: null, reserves: [reserve(raw)] });
+const holding = [supply(0), debt(1, "borrow", "1000")];
+const bare = (e) => ({ ...e, context: { ...e.context, data: { ...e.context.data, raw: undefined } } });
+const snap = (e, allSupplies, allDebts) => ({
+  ...bare(e),
+  context: { ...e.context, data: { ...e.context.data, raw: undefined, allSupplies, allDebts } },
+});
+const WETH10 = [{ symbol: "WETH", amount: "10" }];
+const USDC1000 = [{ symbol: "USDC", amount: "1000" }];
 // Rows the wallet sent for another account's position.
 const forOther = (e) => ({
   ...e,
@@ -253,6 +314,21 @@ console.log(
       alone: v4State(repaid(0)),
       withSent: v4State([...repaid(0).slice(0, 2), ...sent, ...repaid(0).slice(2)]),
       onlySent: buildAaveV4SpokeCards(sent, undefined, {}, true).length,
+      open: {
+        pricesOut: v4Open(holding),
+        pricesFailed: v4Open(holding, { read: FAILED }),
+        emptied: v4Open(repaid(0)),
+        emptiedFailed: v4Open(repaid(0), { read: FAILED }),
+        chainHolds: v4Open(repaid(0), { chain: chainOf("5000000000000000000") }),
+        chainDust: v4Open(repaid(0), { chain: chainOf("1") }),
+        chainEmpty: v4Open(holding, { chain: chainOf("0") }),
+        sharesDust: v4Open([supply(0, "0.000000000000000001", "1")]),
+        servedOpen: v4Open(holding.map(bare), { served: "open" }),
+        servedClosed: v4Open(repaid(0).map(bare), { served: "closed" }),
+        snapshot: v4Open([bare(supply(0)), snap(debt(1, "borrow", "1000"), WETH10, USDC1000)]),
+        snapshotEmpty: v4Open([bare(supply(0)), snap(withdraw(1), [], [])]),
+        nothingSays: v4Open(holding.map(bare)),
+      },
       sentRow: eventRow(sent[0]),
       sentRepay: eventRow(sent[1]),
       ownRow: eventRow(supply(0)),

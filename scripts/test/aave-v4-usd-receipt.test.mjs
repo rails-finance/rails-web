@@ -431,7 +431,7 @@ test("the markdown export writes no figure while the read is pending, once it ha
   const weth = priceKeyFor("WETH");
   const usdc = priceKeyFor("USDC");
   const prices = { [weth]: 3100.5, [usdc]: 0.9999 };
-  const base = buildAaveV4SpokeCards(events, undefined, prices)[0];
+  const base = buildAaveV4SpokeCards(events, undefined, prices, true, { Main: "open" })[0];
   const md = (card, p = prices) =>
     spokeToMarkdown({
       spokeName: "Main",

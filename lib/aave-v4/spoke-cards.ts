@@ -8,6 +8,7 @@
 // plus the chain-read liquidation thresholds (lib/aave-v4/liquidation-thresholds.ts). Interest
 // carry (computeAaveV4InterestPnl) additionally consumes chain-state balances.
 
+import { aaveV4OpenState } from "@/lib/aave-v4/holds";
 import type { AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
 import type { OnchainUsdTotals } from "@/lib/aave-v4/onchain-usd";
 import type { OracleRead } from "@/lib/aave-v4/use-oracle-prices";
@@ -173,7 +174,6 @@ export interface SpokeGroup {
    *  name these (RULE: Rails never invents a price — lib/aave-v4/unpriced.ts). */
   unpricedSymbols: string[];
   collRatio: number | null;
-  isClosed: boolean;
   eventCount: number;
   txCount: number;
 }
@@ -211,7 +211,11 @@ export interface AaveSpokeCardInfo {
   peakSupplyUnpriced?: string[];
   peakDebtUnpriced?: string[];
   collRatio: number | null;
+  /** By the chain read, else its shares, else the index (lib/aave-v4/holds.ts). */
   isClosed: boolean;
+  /** Nothing the page holds says whether the position is open: every surface
+   *  says neither, and `isClosed` is false. */
+  openUnknown?: true;
   eventCount: number;
   /** Distinct non-liquidation transaction count — see AaveEconomicsResult.txCount.
    *  This is what the card's activity tally renders (the "transactions" metric),
@@ -977,16 +981,12 @@ export function groupBySpoke(
       totalDebtUsd,
       unpricedSymbols,
       collRatio: totalDebtUsd > 0 && totalSupplyUsd > 0 ? (totalSupplyUsd / totalDebtUsd) * 100 : null,
-      isClosed: totalSupplyUsd < 1 && totalDebtUsd < 1,
       eventCount: result.eventCount,
       txCount: result.txCount,
     });
   }
 
-  return groups.sort((a, b) => {
-    if (a.isClosed !== b.isClosed) return a.isClosed ? 1 : -1;
-    return b.totalSupplyUsd - a.totalSupplyUsd;
-  });
+  return groups.sort((a, b) => b.totalSupplyUsd - a.totalSupplyUsd);
 }
 
 // USD threshold for asset-icon dust filtering — keeps the open-card icons
@@ -1126,6 +1126,7 @@ export function buildSpokeCards(
     const liquidationCount = g.result.reserves.reduce((n, r) => n + r.liquidationCount, 0);
     const wasLiquidated = liquidationCount > 0;
     const lastLife = whole ? aaveV4LatestLife(g.events, g.name) : null;
+    const state = aaveV4OpenState({ lastLife, totalDebtUsd: g.totalDebtUsd }, null, g.events, statusBySpoke?.[g.name]);
 
     // Collateral-only blended LT on the chain-state basis:
     // Σ(collateralUsd × lt) / Σ(collateralUsd) over collateral-enabled reserves,
@@ -1164,7 +1165,8 @@ export function buildSpokeCards(
       peakSupplyUnpriced: g.result.peakSupplyUnpriced,
       peakDebtUnpriced: g.result.peakDebtUnpriced,
       collRatio: g.collRatio,
-      isClosed: g.isClosed,
+      isClosed: state?.holds === false,
+      ...(state ? {} : { openUnknown: true as const }),
       eventCount: g.eventCount,
       txCount: g.txCount,
       lastActivityAt: g.result.lastTimestamp,

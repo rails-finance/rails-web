@@ -16,6 +16,7 @@
 // for the token-unit fields.
 
 import { isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
+import { aaveV4OpenState } from "@/lib/aave-v4/holds";
 import { aaveV4Ending, aaveV4LatestLife, aaveV4LiquidationTimes } from "@/lib/aave-v4/latest-life";
 import { calculateAaveEconomics } from "@/lib/aave-v4/spoke-cards";
 import { scaleChainBalance, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
@@ -83,7 +84,6 @@ export function aaveV4SpokeShareCardModel(
 
   const chainSupplies = chain ? chainAmounts(chain, (r) => r.supplyBalanceRaw) : [];
   const chainBorrows = chain ? chainAmounts(chain, (r) => r.debtBalanceRaw) : [];
-  const chainOpen = chain != null && (chainSupplies.length > 0 || chainBorrows.length > 0);
 
   // The chain read is the authoritative "right now" (matches
   // `patchSpokeCardWithChain`'s own isClosed rule); without one — a failed or
@@ -102,7 +102,11 @@ export function aaveV4SpokeShareCardModel(
   }
   const supplies = chain ? chainSupplies : fallbackSupplies;
   const borrows = chain ? chainBorrows : fallbackBorrows;
-  const open = chain ? chainOpen : supplies.length > 0 || borrows.length > 0;
+  // Open or closed as the live card decides it; null where nothing says.
+  const whole = tail.spokeTotalEvents == null || held.length >= tail.spokeTotalEvents;
+  const life = whole ? aaveV4LatestLife(spokeEvents, opts.spokeName) : null;
+  const state = aaveV4OpenState({ lastLife: life, totalDebtUsd: 0 }, chain, spokeEvents, tail.servedStatus);
+  const open = state?.holds === true;
 
   const peakSupplies: Amount[] = economics
     ? economics.reserves.filter((r) => r.peakSupply > 0).map((r) => ({ symbol: r.symbol, amount: r.peakSupply }))
@@ -118,7 +122,7 @@ export function aaveV4SpokeShareCardModel(
   if (!open && !economics) return null;
 
   const stats: PositionCardModel["stats"] = [];
-  let status: string;
+  let status: string | undefined;
 
   if (open) {
     status = "Open";
@@ -132,10 +136,8 @@ export function aaveV4SpokeShareCardModel(
     }
   } else {
     // The live card's outcome word.
-    const whole = tail.spokeTotalEvents == null || held.length >= tail.spokeTotalEvents;
-    const life = whole ? aaveV4LatestLife(spokeEvents, opts.spokeName) : null;
     const { liquidated } = aaveV4Ending(life, tail.servedStatus, aaveV4LiquidationTimes(spokeEvents));
-    status = liquidated ? "Liquidated" : "Closed";
+    if (state) status = liquidated ? "Liquidated" : "Closed";
     const topSupply = largest(peakSupplies);
     if (topSupply)
       stats.push({ label: CARD_VOCAB.peakCollateral, value: `${formatCompact(topSupply.amount)} ${topSupply.symbol}` });

@@ -71,6 +71,45 @@ test("Aave V4: with the lives not known, the index's status decides, and the eve
   words(v4.eventsFirst, "Liquidated");
 });
 
+test("Aave V4: a position that holds money reads open with its prices out or failed", () => {
+  const { pricesOut, pricesFailed, emptied, emptiedFailed } = v4.open;
+  for (const s of [pricesOut, pricesFailed]) {
+    assert.deepEqual([s.closed, s.unknown, s.outcome, s.share, s.md], [false, false, null, "Open", "Open"]);
+  }
+  // The debt keeps its heads; a failed read is no longer waited for.
+  for (const s of [pricesOut, pricesFailed]) assert.deepEqual(s.heads, ["collateral", "debt", "health-factor"]);
+  assert.deepEqual(pricesOut.pending, ["collateral", "debt"]);
+  assert.deepEqual(pricesFailed.pending, []);
+  for (const s of [emptied, emptiedFailed])
+    assert.deepEqual([s.closed, s.outcome, s.share, s.md], [true, "Closed", "Closed", "Closed"]);
+});
+
+test("Aave V4: the chain read decides over the shares, and dust it states is held", () => {
+  const { chainHolds, chainDust, chainEmpty, sharesDust } = v4.open;
+  for (const s of [chainHolds, chainDust, sharesDust])
+    assert.deepEqual([s.closed, s.outcome, s.share, s.md], [false, null, "Open", "Open"]);
+  assert.deepEqual([chainEmpty.closed, chainEmpty.outcome, chainEmpty.share], [true, "Closed", "Closed"]);
+});
+
+test("Aave V4: with no chain read and no shares, the last snapshot or the index decides", () => {
+  const { servedOpen, servedClosed, snapshot, snapshotEmpty } = v4.open;
+  for (const s of [servedOpen, snapshot]) assert.deepEqual([s.closed, s.share, s.md], [false, "Open", "Open"]);
+  for (const s of [servedClosed, snapshotEmpty])
+    assert.deepEqual([s.closed, s.outcome, s.share], [true, "Closed", "Closed"]);
+  // A debt with no price keeps its heads.
+  assert.deepEqual(snapshot.heads, ["collateral", "debt", "health-factor"]);
+});
+
+test("Aave V4: where nothing says, no surface says open or closed", () => {
+  const s = v4.open.nothingSays;
+  assert.deepEqual(
+    [s.closed, s.unknown, s.outcome, s.lifecycle, s.share, s.md],
+    [false, true, null, false, null, null],
+  );
+  assert.deepEqual(s.heads, ["peak-collateral", "peak-debt"]);
+  assert.ok(s.shareStats.every((l) => /peak/i.test(l)));
+});
+
 test("Aave V4: rows the wallet sent for another account count nothing towards its position", () => {
   const { alone, withSent } = v4;
   for (const k of ["txCount", "supplied", "history", "word", "share", "shareStats", "life", "says"])

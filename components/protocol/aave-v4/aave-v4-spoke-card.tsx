@@ -324,6 +324,9 @@ export interface AaveV4SpokeCardProps {
    *  none yet, `{ none }` where the surface has none by design (row 3.80),
    *  each with why. */
   exports?: Feature<PositionCardExports | undefined> | null;
+  /** Whether the open position owes anything, where the page knows it apart
+   *  from a dollar figure: a debt whose price is not read keeps its heads. */
+  owes?: boolean;
   /** A foot line (Base: the oracle prices and the reserves' pause state). */
   foot?: ReactNode;
 }
@@ -340,15 +343,17 @@ export function useAaveV4SpokeCardSlots({
   riskPremium,
   pagePath,
   exports,
+  owes,
   foot,
 }: AaveV4SpokeCardProps): PositionCardSlots {
   const { session } = useAaveV4Deployment();
-  const { isClosed } = spoke;
+  const { isClosed, openUnknown } = spoke;
   // Supply-only draws one head, Supplied. A closed card asks whether the
   // position ever borrowed, in tokens (`debtReserveHistory`); an open card
   // counts any live debt, so a sub-dollar leftover borrow keeps its Debt and
   // Health factor heads.
-  const supplyOnly = isClosed ? spoke.debtReserveHistory.length === 0 : spoke.totalDebtUsd <= 0;
+  const supplyOnly =
+    isClosed || openUnknown ? spoke.debtReserveHistory.length === 0 : !(owes ?? spoke.totalDebtUsd > 0);
 
   const identity = (
     <span className="flex items-center gap-2">
@@ -371,13 +376,14 @@ export function useAaveV4SpokeCardSlots({
     order: "age-last" as const,
   };
   const explainer = {
-    body: showInfo ? (
-      isClosed ? (
-        <AaveV4ClosedExplanation spoke={spoke} embedded factorsThen={closedFactors} />
-      ) : (
-        <AaveV4PositionExplanation spoke={spoke} embedded externalActivity={externalActivity} />
-      )
-    ) : null,
+    body:
+      showInfo && !openUnknown ? (
+        isClosed ? (
+          <AaveV4ClosedExplanation spoke={spoke} embedded factorsThen={closedFactors} />
+        ) : (
+          <AaveV4PositionExplanation spoke={spoke} embedded externalActivity={externalActivity} />
+        )
+      ) : null,
   };
   // Past the line on Base, the "?" carries the liquidation rules the pane
   // leaves out (ui-jobs 908).
@@ -388,7 +394,7 @@ export function useAaveV4SpokeCardSlots({
     exports: exports ?? undefined,
   };
 
-  if (isClosed) {
+  if (isClosed || openUnknown) {
     // A liquidation in the position's latest life marks the outcome
     // Liquidated, whether or not a later owner transaction emptied it.
     const liquidated = spoke.ending.liquidated;
@@ -411,10 +417,9 @@ export function useAaveV4SpokeCardSlots({
             },
           ]),
     ];
-    return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
-      surface: "detail",
-      status,
+    const common = {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" } as const,
+      surface: "detail" as const,
       heads,
       identity,
       tag,
@@ -424,15 +429,16 @@ export function useAaveV4SpokeCardSlots({
       learnMore,
       menu,
       foot,
+    };
+    // Open or closed is not known: the peaks alone, with no word for either.
+    if (openUnknown) return { ...common, status: null, lifecycle: false as const, panel: [[], []] };
+    return {
+      ...common,
+      status,
       outcome: { word: liquidated ? "Liquidated" : "Closed" },
     };
   }
 
-  // Collateral USD lags while the supplied asset's price resolves: hold the
-  // figure's place until it lands rather than flash "< $0.01". A collateral
-  // position is never worth under a cent, so that reading means a price still
-  // loading.
-  const supplyUsdPending = spoke.supplyingSymbols.length > 0 && spoke.totalSupplyUsd < 0.01;
   // The spoke's rows name their reserves by symbol alone.
   const cluster = (symbols: string[]) =>
     symbols.length > 0 ? <InlineAssetCluster assets={symbols.map(symbolOnly)} /> : undefined;
@@ -485,7 +491,7 @@ export function useAaveV4SpokeCardSlots({
           ...(oneSupply
             ? oneAssetHead(oneSupply, "Currently supplied", chainBalances, supplyR)
             : {
-                pending: supplyUsdPending || isPending(supplyR),
+                pending: isPending(supplyR),
                 assets: cluster(spoke.supplyingSymbols),
                 value: <HeadlineUsd r={supplyR} />,
               }),
@@ -502,7 +508,7 @@ export function useAaveV4SpokeCardSlots({
           ...(oneColl
             ? oneAssetHead(oneColl, "Current collateral", chainBalances, collR)
             : {
-                pending: supplyUsdPending || isPending(collR),
+                pending: isPending(collR),
                 assets: cluster(spoke.supplyBreakdown.collateralSymbols),
                 value: <HeadlineUsd r={collR} />,
               }),
