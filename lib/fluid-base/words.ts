@@ -63,8 +63,13 @@ export const CARD_WORDS = {
 
 const pctOf = (f: number) => `${(f * 100).toFixed(1).replace(/\.0$/, "")}%`;
 
+/** Read from Fluid's contracts: a vault's `liquidate` pays its debt back
+ *  through the Liquidity contract's `operate`, which reverts while Liquidity is
+ *  paused (`changeStatus`) or, for a vault of user class 0, while its paybacks
+ *  are (`pauseUserBorrow`). Instadapp/fluid-contracts-public, liquidity and
+ *  protocols/vault/vaultT1. */
 export const FLUID_PAUSE_WORDS =
-  "Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.";
+  "Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.";
 
 /** A position past its liquidation threshold: who can act and at what penalty.
  *  Fluid's vault `liquidate` is open to any address and takes only what brings

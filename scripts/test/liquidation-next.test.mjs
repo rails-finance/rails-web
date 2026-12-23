@@ -720,7 +720,7 @@ test("908 fluid: past the threshold anyone can liquidate at the penalty; at or u
   const p = { ratio: 0.86, liquidationThreshold: 0.85, liquidationMaxLimit: 0.9, liquidationPenalty: 0.03 };
   assert.deepEqual(fluidPastLineWords(p), [
     "Anyone can liquidate the position now at a 3% penalty, back to the threshold or in full above 90%.",
-    "Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.",
+    "Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.",
   ]);
   assert.doesNotMatch(fluidPastLineWords(p).join(" "), /discount/);
   assert.equal(fluidPastLineWords({ ...p, ratio: 0.85 }), null);
@@ -757,7 +757,7 @@ const fluidNotice = (chain, o = {}) => text(h(panes.FluidPositionNotice, { owes:
 test("908 fluid: the Ethereum page's notice past the threshold and past the max, and nothing under it", () => {
   assert.equal(
     fluidNotice(fluidChain(0.86)),
-    "Anyone can liquidate the position now, at a 3% penalty, until its ratio is back at 85%. Past 90% the vault can take all of it.Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.",
+    "Anyone can liquidate the position now, at a 3% penalty, until its ratio is back at 85%. Past 90% the vault can take all of it.Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.",
   );
   assert.match(
     fluidNotice(fluidChain(0.95)),
