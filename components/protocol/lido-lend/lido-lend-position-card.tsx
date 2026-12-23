@@ -444,7 +444,7 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
     heads,
     counters,
     identity,
-    name: positionName({ noun: POSITION_NOUN["lido-lend"], id: p.positionId, market: m.label }),
+    name: positionName({ noun: POSITION_NOUN["lido-lend"], id: p.account, market: m.label }),
     explainer: { body: null },
     learnMore: undefined,
     menu: null,

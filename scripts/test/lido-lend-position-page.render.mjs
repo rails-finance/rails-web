@@ -8,6 +8,8 @@ import { renderToString } from "react-dom/server";
 globalThis.React = React;
 const { LidoLendPositionNotice } = await import("../../components/protocol/lido-lend/lido-lend-position-notice.tsx");
 const { LidoLendFirstView } = await import("../../components/protocol/lido-lend/lido-lend-first-view.tsx");
+const { lidoLendCardSlots } = await import("../../components/protocol/lido-lend/lido-lend-position-card.tsx");
+const { positionSegments } = await import("../../lib/shared/position-name.ts");
 const { lidoLendPageParts } = await import("../../lib/lido-lend/rows.ts");
 const { lidoLendLiveSummary } = await import("../../lib/lido-lend/live-view.ts");
 
@@ -46,6 +48,16 @@ const overview = (over) =>
       }),
     ),
   );
+// A component for the hooks the card's slots may call.
+const segments = (p) => {
+  let out;
+  const Read = () => {
+    out = positionSegments(lidoLendCardSlots({ p, surface: "detail" }).name, p.account);
+    return null;
+  };
+  renderToString(h(Read));
+  return out;
+};
 process.stdout.write(
   JSON.stringify({
     sample: draw(position, head),
@@ -64,6 +76,7 @@ process.stdout.write(
     under: at({ ...quiet, split: splitOf({}), belowActivation: true }),
     matured: at(quiet, matured),
     lenderVault: at({ ...quiet, split: splitOf({}) }, { ...position, isVault: true }),
+    heading: [position, vault.position, closed.position].map(segments),
     overviewSet: overview({ settlementLtv: 0.8 }),
     overviewUnset: overview({ settlementLtv: null }),
   }),
