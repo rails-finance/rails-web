@@ -27,6 +27,12 @@ const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-po
 const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
 const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
 const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
+const { CompoundFirstView } = await import("@/components/protocol/compound/compound-first-view");
+const { rehydrateChainTimelineWire } = await import("@/lib/shared/timeline-wire");
+const { isCompoundEvent } = await import("@/lib/shared/types/event-shape");
+const { marketOf } = await import("@/lib/compound/asset-catalog");
+const { compoundFlowEvents, compoundFlowReplay } = await import("@/lib/compound/flows");
+const { COMPOUND_ARBITRUM_DEPLOYMENT } = await import("@/lib/compound-arbitrum/asset-catalog");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -261,6 +267,110 @@ const maker = (v, lifeRows = null) =>
 
 // A SparkLend account opened, emptied, then touched again two days on with
 // nothing in it (a collateral toggle on an empty reserve): one life.
+// Compound V3: an account in the Ethereum USDC Comet. The live read's factors
+// are WETH's as read on chain for the Arbitrum USDC Comet (its stated roster,
+// lib/compound-arbitrum/asset-catalog.ts), the only recorded factors there are;
+// the lifetime figures replay recorded histories
+// (scripts/verify/fixtures/compound-v3-flows.json).
+const CUSDC = marketOf("usdc");
+const ARB_WETH = COMPOUND_ARBITRUM_DEPLOYMENT.markets
+  .find((m) => m.key === "usdc")
+  .collateral.find((c) => c.symbol === "WETH");
+const cv3Weth = (amount) => ({
+  symbol: "WETH",
+  address: WETH,
+  decimals: 18,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(12),
+});
+const cv3Base = (amount) => ({
+  symbol: "USDC",
+  address: CUSDC.baseToken,
+  decimals: 6,
+  amount,
+  amountRaw: String(Math.round(amount * 1e6)),
+});
+function compoundView(o = {}) {
+  const base = o.baseAmount ?? -12000;
+  const side = base > 0 ? "lend" : base < 0 ? "borrow" : "flat";
+  return {
+    market: "usdc",
+    marketLabel: "USDC",
+    comet: CUSDC.comet,
+    account: "0x0000000000000000000000000000000000000007",
+    status: "open",
+    base: cv3Base(base),
+    side,
+    current: { amount: base, amountRaw: String(Math.round(base * 1e6)), side, block: 24_400_000 },
+    collateral: o.collateral ?? [cv3Weth(10)],
+    peak: { collateral: [cv3Weth(10)], lentBase: 0, borrowedBase: 12000 },
+    everLiquidated: false,
+    liquidationCount: 0,
+    txCount: 6,
+    lastActivityAt: T0,
+    atBlock: 24_400_000,
+    priceByAddress: { [WETH]: 3000, [CUSDC.baseToken]: 1 },
+    ...o,
+  };
+}
+const compoundLive = (o = {}) => {
+  const held = o.collateral ?? [{ units: 10, price: 3000 }];
+  const value = held.reduce((t, c) => t + c.units * c.price, 0);
+  const borrow = o.borrow ?? 12000;
+  return {
+    wallet: "0x0000000000000000000000000000000000000007",
+    market: "usdc",
+    comet: CUSDC.comet,
+    blockNumber: 24_400_000,
+    baseSymbol: "USDC",
+    baseDecimals: 6,
+    quoteUnit: "USD",
+    supplyBalanceRaw: String(Math.round((o.supply ?? 0) * 1e6)),
+    borrowBalanceRaw: String(Math.round(borrow * 1e6)),
+    basePrice: 1,
+    collateral: held.map((c) => ({
+      address: WETH,
+      symbol: "WETH",
+      decimals: 18,
+      balanceRaw: BigInt(Math.round(c.units * 1e6)).toString() + "0".repeat(12),
+      price: c.price,
+      borrowCollateralFactor: ARB_WETH.borrowCollateralFactor,
+      liquidateCollateralFactor: ARB_WETH.liquidateCollateralFactor,
+      liquidationFactor: ARB_WETH.liquidationFactor,
+    })),
+    borrowCapacity: value * ARB_WETH.borrowCollateralFactor,
+    liquidationCapacity: value * ARB_WETH.liquidateCollateralFactor,
+    debtValue: borrow,
+    healthFactor: borrow > 0 ? (value * ARB_WETH.liquidateCollateralFactor) / borrow : null,
+    isBorrowCollateralized: true,
+    isLiquidatable: false,
+    utilization: 0.9,
+    supplyApr: 0.04,
+    borrowApr: 0.05,
+    baseBorrowMin: 100,
+    chainStale: false,
+  };
+};
+const CV3_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/compound-v3-flows.json", "utf8")).fixtures;
+function cv3Replay(name) {
+  const f = CV3_FLOWS.find((x) => x.name === name);
+  const m = marketOf(f.market);
+  const events = rehydrateChainTimelineWire({ events: f.events, ...(f.wire ? { wire: f.wire } : {}) }).events.filter(
+    isCompoundEvent,
+  );
+  const prices = new Map(Object.entries(f.prices).map(([b, p]) => [Number(b), p]));
+  return compoundFlowReplay(compoundFlowEvents(events, m.baseToken, m.baseDecimals, prices), {
+    baseToken: m.baseToken,
+    baseSymbol: m.baseSymbol,
+    baseDecimals: m.baseDecimals,
+    now: 1_790_877_600,
+    live: null,
+  });
+}
+const cv3Ended = (o) => compoundView({ baseAmount: 0, collateral: [], current: null, status: "closed", ...o });
+const compound = (v, live, flows = null) =>
+  draw(h(CompoundFirstView, { v, live, flows, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
+
 const sparkRow = (i, held, ts) => ({
   id: `spark-${i}`,
   timestamp: ts,
@@ -382,6 +492,24 @@ process.stdout.write(
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
     sparkTrailing,
+    compoundLive: compound(compoundView(), compoundLive()),
+    compoundLender: compound(
+      compoundView({ baseAmount: 50000, collateral: [], peak: { collateral: [], lentBase: 50000, borrowedBase: 0 } }),
+      compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
+    ),
+    compoundReading: compound(compoundView(), null),
+    compoundClosed: compound(cv3Ended({}), null, cv3Replay("usdc-repaid")),
+    compoundLiquidated: compound(
+      cv3Ended({
+        status: "liquidated",
+        everLiquidated: true,
+        liquidationCount: 1,
+        peak: { collateral: [cv3Weth(27.5)], lentBase: 5000, borrowedBase: 40000 },
+      }),
+      null,
+      cv3Replay("usdc-absorbed"),
+    ),
+    compoundClosedUnread: compound(cv3Ended({}), null, null),
     makerLive: maker(makerView()),
     makerClosed: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),

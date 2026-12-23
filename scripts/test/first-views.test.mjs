@@ -173,3 +173,39 @@ test("The cards' own rows reach the part: Spark's and Aave V3's supplies that ba
     assert.deepEqual(parts[1], { hook: "debt", none: true });
   }
 });
+
+test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a lender says what it supplies", () => {
+  // WETH's recorded factors, 0.83 and 0.88: 10 WETH at 3,000 against 12,000 USDC.
+  has("compoundLive", "The orange mark is WETH's Liquidation CF, 88%");
+  has("compoundLive", "Its borrowing capacity used is 48.2% and its room to borrow is 12.9K");
+  has("compoundLive", "26.4K of borrow balance");
+  has("compoundLive", "Liquidates on a drop of");
+  has("compoundLive", "55%");
+  // The live read out: the figures wait, the glance draws no mark.
+  has("compoundReading", "— Room to borrow — Liquidation point");
+  lacks("compoundReading", "Liquidation CF, 88%");
+  // A lender: one headline, no glance, no borrowing figures, its own sentence.
+  has("compoundLender", "This account on Compound V3 (USDC) supplies 50.0K 50,000 USDC , which earns interest");
+  lacks("compoundLender", "of supplied");
+  lacks("compoundLender", "Borrowing capacity used");
+  lacks("compoundLender", "At a glance");
+});
+
+test("Compound V3: a closed account's lifetime figures replay its recorded history", () => {
+  // usdc-repaid: borrowed, repaid, emptied 1 Oct 2026.
+  has("compoundClosed", "Outcome Closed 1 Oct 2026");
+  has("compoundClosed", "At its peak it held 10.00 10 WETH against 12.0K 12,000 USDC of debt.");
+  has("compoundClosed", "8 months");
+  has("compoundClosed", "457.80 USDC");
+  lacks("compoundClosed", "Interest earned");
+  lacks("compoundClosed", "Collateral seized");
+  // usdc-absorbed: lent, then borrowed against 27.5 WETH, absorbed.
+  has("compoundLiquidated", "was liquidated on 28 Sep 2026");
+  has("compoundLiquidated", "386.51 USDC");
+  has("compoundLiquidated", "113.42 USDC");
+  has("compoundLiquidated", "Collateral seized. The collateral the account's absorptions took. 27.50 WETH");
+  has("compoundLiquidated", "Debt cleared. The borrow balance the account's absorptions cleared. 40.4K USDC");
+  // The history not read: "—" with why, never a guess.
+  has("compoundClosedUnread", "The page has not read the account's whole history, so this figure is not shown. —");
+  lacks("compoundClosedUnread", "months");
+});
