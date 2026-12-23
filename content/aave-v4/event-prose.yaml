@@ -403,6 +403,9 @@ position_words:
   # Its prices are out or failed: the headlines say which.
   lead_unpriced: |-
     This position supplies {supply_assets} and owes {debt_assets}.
+  # Its events show no supply: collateral received as shares has no Supply event.
+  lead_debt_only: |-
+    This position owes {debt_assets}.
   lead_supply_unpriced: |-
     This position supplies {supply_assets} with no debt drawn.
   interest_both: |-
