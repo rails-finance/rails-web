@@ -36,6 +36,8 @@ try {
       contents: [
         'export { AaveV3PositionExplanation } from "@/components/protocol/aave-v3/aave-v3-position-explanation";',
         'export { SparkPositionExplanation } from "@/components/protocol/spark/spark-position-explanation";',
+        'export { AaveV3PositionCard } from "@/components/protocol/aave-v3/aave-v3-position-card";',
+        'export { SparkPositionCard } from "@/components/protocol/spark/spark-position-card";',
         'export { AaveV4PositionExplanation } from "@/components/protocol/aave-v4/aave-v4-position-explanation";',
         'export { AaveV4DeploymentProvider, ETHEREUM_AAVE_V4 } from "@/lib/aave-v4/deployment";',
       ].join("\n"),
@@ -425,6 +427,63 @@ test("aave-v3 and spark panes: a supply that is not collateral does not hide the
     assert.match(text(el), /WBTC\b[^.]*\$50\.6K/);
     assert.doesNotMatch(text(el), /USDT falls|fall of about \d+% in USDT/);
   }
+});
+
+test("aave-v3 and spark cards: the liquidation cell states the split's figure, or says why it has none", () => {
+  const USDT = "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9";
+  const side = (chain, key) =>
+    chain.reserves
+      .filter((r) => r[key] !== "0")
+      .map((r) => ({ ...r, amountRaw: r[key], amount: Number(r[key]) / 10 ** r.decimals }));
+  /** Derived: the recorded USDT supply at $1,000,000, and `edit`. */
+  const cell = (hf, notCollateral, edit = (r) => r) => {
+    const chain = named(ARB, hf, (r) => edit(r.symbol === "USDT" ? { ...r, supplyBalanceRaw: "1000000000000" } : r));
+    const v = {
+      ...viewOf(hf, ARB_PRICES),
+      wallet: ARB.wallet,
+      market: "arbitrum",
+      status: "open",
+      supplies: side(chain, "supplyBalanceRaw"),
+      borrows: side(chain, "debtBalanceRaw"),
+      peakSupplies: [],
+      peakBorrows: [],
+      liquidationCount: 0,
+      txCount: 1,
+      lastActivityAt: 0,
+      chainHfStale: false,
+    };
+    return [panes.AaveV3PositionCard, panes.SparkPositionCard].map((Card) =>
+      text(h(Card, { v, chain, notCollateral, surface: "detail", receipts: true, exports: null })),
+    );
+  };
+  const split = new Set([USDT]);
+  const owesWbtc = (r) => (r.symbol === "WBTC" ? { ...r, debtBalanceRaw: "500000" } : r);
+  const onlyWbtc = (r) =>
+    r.symbol === "WBTC" ? { ...r, debtBalanceRaw: "2000000" } : r.symbol === "USDC" ? { ...r, debtBalanceRaw: "0" } : r;
+  for (const s of cell(1.17, split)) assert.match(s, /Liquidates at[^%]*\$50\.\dK/);
+  for (const s of cell(1.17, null)) assert.match(s, /collateral not read/);
+  for (const s of cell(1.17, split, owesWbtc)) assert.match(s, /collateral also borrowed/);
+  for (const s of cell(1.17, split, onlyWbtc)) assert.match(s, /on both sides: only interest moves it/);
+  for (const s of cell(0.98, split)) assert.match(s, /liquidatable now/);
+  for (const s of cell(240, split)) assert.match(s, /no liquidation price/);
+});
+
+test("spark pane: one token on both sides says its price cannot move the account to liquidation", () => {
+  // Derived: the recorded WBTC collateral against a WBTC debt.
+  const chain = named(ARB, 1.17, (r) => ({
+    ...r,
+    supplyBalanceRaw: r.symbol === "WBTC" ? r.supplyBalanceRaw : "0",
+    debtBalanceRaw: r.symbol === "WBTC" ? "2000000" : "0",
+  }));
+  const wbtc = { symbol: "WBTC", address: "0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f" };
+  const view = {
+    ...viewOf(1.17, ARB_PRICES),
+    supplies: [{ ...wbtc, amount: 0.0298 }],
+    borrows: [{ ...wbtc, amount: 0.02 }],
+  };
+  const s = text(h(panes.SparkPositionExplanation, { chain, view }));
+  assert.match(s, /WBTC is both the collateral and the debt/);
+  assert.doesNotMatch(s, /fall of about/);
 });
 
 test("908b aave-v3 arbitrum: the e-mode category's bonus for the collateral it counts (derived e-mode)", () => {

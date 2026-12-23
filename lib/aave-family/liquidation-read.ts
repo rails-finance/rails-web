@@ -125,3 +125,17 @@ export function liquidationRead(
     : null;
   return { dropPct: (1 - 1 / hf) * 100, single, sameAsset: null, borrowedCollateral: false };
 }
+
+/** What a card's liquidation cell says where the read states no figure; true
+ *  leaves it to the panel's words. Liquidatable below a health factor of 1. */
+export function noFigureWords(
+  hf: number | null | undefined,
+  read: LiquidationRead | null,
+  notCollateral: ReadonlySet<string> | null,
+): true | string {
+  if (hf == null) return "health factor unavailable";
+  if (hf < 1) return "liquidatable now";
+  if (hf >= 100) return "no liquidation price";
+  if (read?.borrowedCollateral) return "collateral also borrowed";
+  return notCollateral ? true : "collateral not read";
+}

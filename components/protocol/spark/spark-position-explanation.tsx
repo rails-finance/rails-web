@@ -181,6 +181,8 @@ export function SparkPositionExplanation({
           liq_price: <H>{fmtLiqPrice(liqRead.single.liqPrice)}</H>,
         }),
       );
+    } else if (liqRead?.sameAsset) {
+      add("risk", "drop", positionNodes("same_asset", { symbol: liqRead.sameAsset.symbol }));
     } else if (liqRead?.dropPct != null) {
       add("risk", "drop", positionNodes("drop", { drop: <H>{dropPct}%</H> }));
     }

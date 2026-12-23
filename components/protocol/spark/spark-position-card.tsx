@@ -58,6 +58,8 @@ import {
 import { accountDataProv, borrowApyProv, avgBorrowApyProv } from "@/lib/spark/position-provenance";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
+import { noFigureWords } from "@/lib/aave-family/liquidation-read";
+import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/economics";
 import { sparkPositionModal } from "@/lib/spark/event-templates";
 import { formatUsd } from "@/lib/shared/format-event";
@@ -850,6 +852,13 @@ export function useSparkCardSlots({
         label: "Liquidates on a drop of",
         value: <Prov info={sparkLiqDropProv()}>{read.dropPct.toFixed(0)}%</Prov>,
         tip: "How far the collateral's value at SparkLend's oracle prices can fall before the health factor reaches 1.",
+      });
+    } else if (v.healthFactor != null && v.borrows.length > 0) {
+      const words = noFigureWords(v.healthFactor, read, notCollateral ?? null);
+      right.push({
+        id: "liquidation",
+        label: "Liquidation",
+        ...(pastLiquidationLine(v.healthFactor) ? { value: words } : { value: null, unavailable: words }),
       });
     }
   }

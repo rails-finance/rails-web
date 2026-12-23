@@ -422,6 +422,8 @@ position_words:
     A fall of about {drop} in the collateral's value against the debt would make the account liquidatable.
   drop_single: |-
     A fall of about {drop} in {symbol}, to {liq_price}, would make the account liquidatable.
+  same_asset: |-
+    {symbol} is both the collateral and the debt, so its price moves both sides alike and only interest moves the health factor.
   capacity: |-
     About {room} more could be borrowed at current prices.
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
