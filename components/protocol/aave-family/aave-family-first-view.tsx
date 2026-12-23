@@ -299,7 +299,13 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
         )
       : slots.summary;
   const headlines = bare
-    ? slots.headlines.map((h, i) => (i === 0 ? { hook: h.hook, label: h.label, tip: h.tip, value: "None" } : h))
+    ? slots.headlines.map(
+        (
+          h,
+          i, // The amounts are the index's, which can trail the read.
+        ) =>
+          i === 0 ? { ...h, value: "None", said: undefined, assets: undefined, usd: null, unavailable: undefined } : h,
+      )
     : // A side with no figure stays out of the summary.
       slots.headlines.map((h) => (open && h.value === "—" && !h.pending ? { ...h, unavailable: true as const } : h));
   return <FirstViewWithReceipts slots={{ ...slots, headlines, summary, note, map: map ?? null }} />;

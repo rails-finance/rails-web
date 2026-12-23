@@ -32,6 +32,7 @@ import {
 } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
+import { unavailableWords } from "@/components/shared/position-card-panel";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { pct } from "@/components/shared/ratio-bar";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
@@ -128,7 +129,9 @@ function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] 
     {
       label: W.room,
       tip: W.roomTip(limit(r.collateralFactor)),
-      value: room == null ? "—" : amount(room, debt, roomInfo),
+      ...(room == null
+        ? { value: unavailableWords(true), unavailable: true as const }
+        : { value: amount(room, debt, roomInfo) }),
     },
   ];
 }

@@ -290,7 +290,8 @@ export function liquidationRecord(
   events: BaseActivityEvent[],
   folders: readonly ServedFolder[] | null | undefined,
   liqCount: number | undefined,
-  /** The last seizure of the life told, where the replay has it. */
+  /** The last seizure of the life told. Absent while the lives are not read: a
+   *  loaded seizure may be an earlier life's. */
   lifeSeizedAt?: number | null,
 ): {
   endedBySeizure: boolean;
@@ -319,7 +320,7 @@ export function liquidationRecord(
     lastLiqIdx >= 0 &&
     !(folders ?? []).some((f) => f.kind === "liquidation" && f.lastBlock > morpho[lastLiqIdx].blockNumber);
   const after = lastLiqNewest ? morpho.slice(lastLiqIdx + 1).map((e) => e.context.data.eventType) : [];
-  const seizedAt = lifeSeizedAt ?? (lastLiqNewest ? morpho[lastLiqIdx].timestamp : null);
+  const seizedAt = lifeSeizedAt ?? null;
   const repaidAfter = after.includes("repay");
   const withdrawnAfter = after.includes("withdraw_collateral");
   // The split the timeline cannot show: the Liquidate log's cleared figure

@@ -325,7 +325,8 @@ export default function FluidPositionView({
     () =>
       chain && !chain.chainStale
         ? {
-            price: chain.oraclePriceDebtPerCol,
+            // The price the stored rows carry too (getExchangeRateLiquidate).
+            price: chain.oraclePriceLiquidateDebtPerCol,
             coll: Number(chain.supplyExact),
             debt: Number(chain.borrowExact),
             supplyApr: chain.supplyRatePct != null ? chain.supplyRatePct / 100 : null,

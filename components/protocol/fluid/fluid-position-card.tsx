@@ -381,37 +381,40 @@ export function fluidCardSlots({
         ),
       });
     }
-    if (headroom != null)
-      right.push({
-        id: "borrow-room",
-        label: "Room to borrow",
-        tip: "How much more debt the position can take before it reaches the vault's collateral factor, where Fluid stops lending. Read from the vault on chain at the latest block.",
-        value: (
-          <>
-            <TokenFigure symbol={debtSym} figure={`${formatExact(headroom)} ${debtSym}`}>
-              <Prov
-                value={formatExact(headroom)}
-                info={fluidRoomProv(colSym, debtSym, riskLive.vault, pairText, serverReadOf(riskLive))}
-              >
-                <AmountText value={headroom} format="compact" />
-              </Prov>
-            </TokenFigure>{" "}
-            to the{" "}
-            <Prov
-              info={vaultConfigProv(
-                "Collateral factor (borrow gate)",
-                "collateralFactor",
-                riskLive.vault,
-                pairText,
-                serverReadOf(riskLive),
-              )}
-            >
-              <PanelFigure>{pct(riskLive.collateralFactor)}</PanelFigure>
-            </Prov>{" "}
-            collateral factor
-          </>
-        ),
-      });
+    right.push({
+      id: "borrow-room",
+      label: "Room to borrow",
+      tip: "How much more debt the position can take before it reaches the vault's collateral factor, where Fluid stops lending. Read from the vault on chain at the latest block.",
+      ...(headroom == null
+        ? { value: null, unavailable: true as const }
+        : {
+            value: (
+              <>
+                <TokenFigure symbol={debtSym} figure={`${formatExact(headroom)} ${debtSym}`}>
+                  <Prov
+                    value={formatExact(headroom)}
+                    info={fluidRoomProv(colSym, debtSym, riskLive.vault, pairText, serverReadOf(riskLive))}
+                  >
+                    <AmountText value={headroom} format="compact" />
+                  </Prov>
+                </TokenFigure>{" "}
+                to the{" "}
+                <Prov
+                  info={vaultConfigProv(
+                    "Collateral factor (borrow gate)",
+                    "collateralFactor",
+                    riskLive.vault,
+                    pairText,
+                    serverReadOf(riskLive),
+                  )}
+                >
+                  <PanelFigure>{pct(riskLive.collateralFactor)}</PanelFigure>
+                </Prov>{" "}
+                collateral factor
+              </>
+            ),
+          }),
+    });
     right.push({
       id: "liquidates-above",
       label: "Liquidation threshold",

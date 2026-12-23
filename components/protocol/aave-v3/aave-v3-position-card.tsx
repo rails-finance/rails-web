@@ -746,7 +746,7 @@ export function useAaveV3CardSlots({
   // No Borrowing or Supply only tag (270): the figures say which it is. A
   // health factor below 1, with collateral to take, is the one live state the
   // tag names.
-  const bare = hfRead && noCollateralLeft(v, notCollateral ?? null);
+  const bare = hfRead && noCollateralLeft(chain);
   const status: PositionCardStatus | null =
     v.status === "unread"
       ? { word: "Not loaded", tone: "muted" }

@@ -86,7 +86,7 @@ export function AaveV3FirstView({
           }
         : {})}
       figures={FIGURES}
-      noCollateral={noCollateralLeft(card.v, card.notCollateral ?? null)}
+      noCollateral={!card.v.chainHfStale && noCollateralLeft(chain)}
       liquidated={card.v.status === "liquidated"}
       liquidationCount={card.v.liquidationCount}
       lastEventAt={card.v.lastActivityAt}

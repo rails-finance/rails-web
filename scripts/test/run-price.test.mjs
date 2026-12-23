@@ -43,10 +43,12 @@ test("one collateral asset against a dollar debt: the line reads the debt over t
 });
 
 test("the price keeps its cents under $1,000, and four figures under $1", () => {
-  assert.deepEqual([3120.4, 999.5, 1.2345, 1, 0.000421345].map(P.runPriceFigure), [
+  assert.deepEqual([3120.4, 999.997, 999.5, 1.2345, 1, 0.99996, 0.000421345].map(P.runPriceFigure), [
     "$3,120",
+    "$1,000",
     "$999.50",
     "$1.23",
+    "$1.00",
     "$1.00",
     "$0.0004213",
   ]);

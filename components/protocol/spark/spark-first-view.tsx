@@ -81,7 +81,7 @@ export function SparkFirstView({
       lastEventAt={card.v.lastActivityAt}
       openedAt={openedAt}
       liquidated={card.v.status === "liquidated"}
-      noCollateral={noCollateralLeft(card.v, card.notCollateral ?? null)}
+      noCollateral={!card.v.chainHfStale && noCollateralLeft(read)}
       suppliedOnly={sparkSuppliedOnly(card.v, card.notCollateral)}
       note={
         ended && card.v.status !== "open" ? (

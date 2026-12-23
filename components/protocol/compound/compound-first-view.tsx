@@ -239,7 +239,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   const closedAt = life?.to ?? null;
   const absorbedAt = liquidated && closedAt != null && life ? life.absorbedAt : null;
   const thenClosed = (text: string) =>
-    absorbedAt != null && closedAt != null && closedAt > absorbedAt
+    absorbedAt != null && closedAt != null && !life?.endedInAbsorb
       ? W.thenClosed(text, formatDate(absorbedAt) === formatDate(closedAt))
       : text;
   const note = liquidationNote(

@@ -50,17 +50,26 @@ const NONE: LiquidationRead = { dropPct: null, single: null, sameAsset: null, bo
 const collateralOf = <R extends LiquidationReserve>(view: LiquidationView<R>, notCollateral: ReadonlySet<string>) =>
   view.supplies.filter((r) => r.amount > 0 && !notCollateral.has(r.address.toLowerCase()));
 
-/** Debt with nothing behind it: the Pool's read found no supply that backs
- *  borrowing. False while the health factor is not read, or the split where
- *  the account supplies anything. */
+/** Debt with nothing behind it, by the live Pool read alone: its collateral
+ *  total is zero, its health factor under 1, and its reserves list a debt and no
+ *  supply that is collateral. The index's balances, which can trail it, are not
+ *  asked. False without a read, or with a stale one. */
 export function noCollateralLeft(
-  view: LiquidationView<LiquidationReserve & { amountRaw?: string }>,
-  notCollateral: ReadonlySet<string> | null,
+  chain:
+    | {
+        chainStale?: boolean;
+        healthFactor: number | null;
+        totalCollateralUsd: number;
+        reserves: readonly { isCollateral: boolean; supplyBalanceRaw: string; debtBalanceRaw: string }[];
+      }
+    | null
+    | undefined,
 ): boolean {
-  if (view.healthFactor == null || !view.borrows.some((r) => r.amount > 0)) return false;
-  // A balance whose decimals did not load has no amount, and is still held.
-  return !view.supplies.some(
-    (r) => !notCollateral?.has(r.address.toLowerCase()) && (r.amount > 0 || (r.amountRaw ?? "0") !== "0"),
+  if (!chain || chain.chainStale || chain.healthFactor == null || chain.healthFactor >= 1) return false;
+  return (
+    chain.totalCollateralUsd === 0 &&
+    chain.reserves.some((r) => r.debtBalanceRaw !== "0") &&
+    !chain.reserves.some((r) => r.isCollateral && r.supplyBalanceRaw !== "0")
   );
 }
 

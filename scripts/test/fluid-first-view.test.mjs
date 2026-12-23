@@ -79,7 +79,7 @@ test("the room to borrow is worked at the oracle's price for a borrow, the ratio
   assert.equal(ratio("twoPrices"), ratio("open"));
   has("open", "234.7K USDC");
   has("twoPrices", "146.6K USDC");
-  assert.match(got.noBorrowPrice.text, /Room to borrow[^—]* —/);
+  assert.match(got.noBorrowPrice.text, /Room to borrow Room to borrow\.[^—]* price unavailable/);
 });
 
 test("the market's tip puts no article before the pair", () => {

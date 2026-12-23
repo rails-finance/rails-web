@@ -30,6 +30,8 @@ export interface CompoundLife {
   absorbs: number;
   /** Unix seconds of the last of them; null with none. */
   absorbedAt: number | null;
+  /** An absorption is what emptied the account. */
+  endedInAbsorb: boolean;
   /** A row before the life left the account holding something: it emptied
    *  and filled again. */
   reopened: boolean;
@@ -66,6 +68,7 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
     cleared: sum(life, CV3.cleared),
     absorbs: absorbs.length,
     absorbedAt: absorbs.at(-1)?.ev.ts ?? null,
+    endedInAbsorb: span.emptied && /^absorb_/.test(life[life.length - 1].ev.kind),
     reopened: replayed.slice(0, span.start).some(held),
   };
 }

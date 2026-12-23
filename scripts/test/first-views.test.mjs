@@ -180,9 +180,8 @@ test("Morpho: each way a position ended is told apart", () => {
   };
   for (const [state, words] of Object.entries(after)) {
     has(state, "Outcome Outcome. Liquidators seized collateral");
-    // The rows are seconds apart.
-    has(state, "was liquidated and then closed on 21 Jan 2026.");
-    has(state, `Liquidators seized collateral once on 21 Jan 2026; ${words}`);
+    has(state, "was closed on 21 Jan 2026.");
+    has(state, `Liquidators seized collateral once; ${words}`);
   }
   for (const state of ["morphoNeverBorrowed", "morphoEmptied", ...Object.keys(after)]) lacks(state, REPAID);
 });
@@ -196,22 +195,25 @@ test("Morpho: the outcome is dated by the liquidation, the closing by its last e
   assert.doesNotMatch(got.morphoLiqUndated.text, /Liquidated 21 Jan 2026|was liquidated/);
 });
 
-test("Aave V3 and SparkLend: a debt with no collateral left says so, and an unread one does not", () => {
+test("Aave V3 and SparkLend: a debt with no collateral left says so, by the live read alone", () => {
   for (const [state, protocol] of [
-    ["sparkBare", "SparkLend"],
-    ["aaveBare", "Aave V3"],
+    ["spark", "SparkLend"],
+    ["aave", "Aave V3"],
   ]) {
-    assert.match(
-      got[state].text,
-      new RegExp(`This account on ${protocol}[^.]* has no collateral left, and [\\d. ]*6\\.86 DAI of debt remains\\.`),
-    );
-    has(state, "None");
-    has(state, "no collateral left");
-    lacks(state, "liquidatable now");
-    lacks(state, "of collateral");
-    has(`${state}Unread`, "not read");
-    assert.match(got[`${state}Unread`].text, / holds [\d. ]*6\.86 DAI of debt\./);
-    for (const s of [`${state}Unread`, `${state}Decimals`]) lacks(s, "no collateral left");
+    for (const s of [`${state}Bare`, `${state}BareBehind`]) {
+      assert.match(
+        got[s].text,
+        new RegExp(`This account on ${protocol} has no collateral left, and .* of debt remains\\.`),
+      );
+      has(s, "None");
+      has(s, "Liquidation no collateral left");
+      lacks(s, "liquidatable now");
+      lacks(s, "of collateral");
+    }
+    for (const s of ["BareUnread", "BareStale", "AheadSafe", "AheadPast"]) lacks(`${state}${s}`, "no collateral left");
+    has(`${state}BareUnread`, "not read");
+    assert.match(got[`${state}BareUnread`].text, / holds [\d. ]*6\.86 DAI of debt\./);
+    has(`${state}AheadPast`, "liquidatable now");
   }
 });
 
@@ -609,6 +611,7 @@ test("Compound V3: a closed account's lifetime figures replay its recorded histo
   has("compoundLiquidated", "Outcome Liquidated 6 Apr 2025");
   has("compoundLiquidated", "was liquidated on 6 Apr 2025 and closed on 28 Sep 2026.");
   has("compoundAbsorbedLast", "was liquidated on 6 Apr 2025.");
+  has("compoundAbsorbedSameBlock", "was liquidated and then closed on 6 Apr 2025.");
   has("compoundAbsorbedSameDay", "was liquidated and then closed on 6 Apr 2025.");
   has("compoundLiquidated", "386.51 USDC");
   has("compoundLiquidated", "113.42 USDC");

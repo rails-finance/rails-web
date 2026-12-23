@@ -753,7 +753,7 @@ export function useSparkCardSlots({
   }
   const borrowInterest = interestRow("debt", captions?.debtInterestUsd, captions?.debtInterestSince);
   if (borrowInterest) right.push(borrowInterest);
-  const bare = noCollateralLeft(v, notCollateral ?? null);
+  const bare = !v.chainHfStale && noCollateralLeft(chain);
   if (chain && chain.totalDebtUsd > 0 && (chain.totalCollateralUsd > 0 || bare)) {
     right.push({
       id: "room-to-borrow",

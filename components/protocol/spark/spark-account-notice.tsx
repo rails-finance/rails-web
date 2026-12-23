@@ -11,6 +11,7 @@ import { AlertTriangle } from "lucide-react";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import type { SparkPositionView } from "@/components/protocol/spark/spark-position-card";
 import { pct } from "@/components/shared/ratio-bar";
+import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { aaveV3LiquidationTerms, aaveV3PastLine, SPARKLEND_RULES } from "@/lib/aave-v3/liquidation-terms";
 import { H } from "@/lib/shared/explainer-prose";
 import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
@@ -45,8 +46,7 @@ export function SparkAccountNotice({
       </Line>
     );
   if (!owes) return chain.healthFactor == null ? <Line>{positionNodes("no_debt")}</Line> : null;
-  if (!chain.reserves.some((r) => r.isCollateral && r.supplyBalanceRaw !== "0"))
-    return <Line>{positionNodes("no_collateral")}</Line>;
+  if (noCollateralLeft(chain)) return <Line>{positionNodes("no_collateral")}</Line>;
   const limit = borrowLimit(chain);
   if (!pastLiquidationLine(chain.healthFactor)) return limit && <Line>{limit}</Line>;
   const says: ReactNode[] = [...pastLine(chain, chain.healthFactor!), ...(limit ? [limit] : [])];

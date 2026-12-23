@@ -163,6 +163,14 @@ const POOL_NO_COLLATERAL = {
   healthFactor: 0,
   avgLiquidationThreshold: 0,
   ltv: 0,
+  reserves: [{ symbol: "DAI", address: DAI, isCollateral: false, supplyBalanceRaw: "0", debtBalanceRaw: "6860000" }],
+};
+// The Pool holds collateral the index's rows do not list yet.
+const POOL_AHEAD = {
+  reserves: [
+    { symbol: "WETH", address: WETH, isCollateral: true, supplyBalanceRaw: "1", debtBalanceRaw: "0" },
+    { symbol: "DAI", address: DAI, isCollateral: false, supplyBalanceRaw: "0", debtBalanceRaw: "1" },
+  ],
 };
 const POOL_NO_DEBT = { totalDebtUsd: 0, healthFactor: null };
 const aaveOpen = (o, chain = sparkChain) =>
@@ -1736,24 +1744,26 @@ process.stdout.write(
       null,
       cv3Replay("usdc-absorbed"),
     ),
-    // The last row a day after the absorption, and the same day.
+    // Emptied by the absorption, by a later row of its block, and later that day.
     ...Object.fromEntries(
-      Object.entries({ compoundAbsorbedLast: 0, compoundAbsorbedSameDay: 60 }).map(([state, gap]) => {
-        const replay = cv3Replay("usdc-absorbed");
-        const at = replay.replayed.findLastIndex((r) => r.ev.kind === "absorb_debt");
-        const absorb = replay.replayed[at];
-        const empty = (r, o) => ({ ...r, base: 0, legs: [], ev: { ...r.ev, ...o } });
-        const held = { ...absorb, base: gap ? absorb.base || 5 : 0 };
-        const replayed = [...replay.replayed.slice(0, at), held];
-        if (gap) replayed.push(empty(absorb, { id: "later", ts: absorb.ev.ts + gap, kind: "withdraw" }));
-        return [
-          state,
-          compound(cv3Ended({ status: "liquidated", everLiquidated: true, liquidationCount: 1 }), null, {
-            ...replay,
-            replayed,
-          }),
-        ];
-      }),
+      Object.entries({ compoundAbsorbedLast: null, compoundAbsorbedSameBlock: 0, compoundAbsorbedSameDay: 60 }).map(
+        ([state, gap]) => {
+          const replay = cv3Replay("usdc-absorbed");
+          const at = replay.replayed.findLastIndex((r) => r.ev.kind === "absorb_debt");
+          const absorb = replay.replayed[at];
+          const empty = (r, o) => ({ ...r, base: 0, legs: [], ev: { ...r.ev, ...o } });
+          const held = { ...absorb, base: gap == null ? 0 : absorb.base || 5 };
+          const replayed = [...replay.replayed.slice(0, at), held];
+          if (gap != null) replayed.push(empty(absorb, { id: "later", ts: absorb.ev.ts + gap, kind: "withdraw" }));
+          return [
+            state,
+            compound(cv3Ended({ status: "liquidated", everLiquidated: true, liquidationCount: 1 }), null, {
+              ...replay,
+              replayed,
+            }),
+          ];
+        },
+      ),
     ),
     compoundClosedUnread: compound(cv3Ended({}), null, null),
     compoundClosedFailed: compound(cv3Ended({}), null, null, "failed"),
@@ -2075,15 +2085,18 @@ process.stdout.write(
     morphoSupplyRowOpenUnread: morpho(morphoView(morphoEnded), undefined, morphoLife()),
     morphoSupplyUnlisted: morphoSupplies(morphoView(), morphoLife({ to: null })),
     aaveLive: aaveLive(),
-    // Every supply seized, 6.86 DAI still owed.
+    // Every supply seized, 6.86 DAI still owed; and reads that say otherwise.
     ...Object.fromEntries(
       [
-        ["Bare", NO_COLLATERAL],
-        ["BareUnread", { ...NO_COLLATERAL, healthFactor: null, chainHfStale: true }],
-        // A supply whose decimals did not load is still held.
-        ["BareDecimals", { ...NO_COLLATERAL, supplies: [{ ...reserve("WETH", WETH, 18, 1), amount: 0 }] }],
-      ].flatMap(([name, o]) => {
-        const read = name === "BareUnread" ? null : { ...sparkChain, ...POOL_NO_COLLATERAL };
+        ["Bare", NO_COLLATERAL, POOL_NO_COLLATERAL],
+        ["BareUnread", { ...NO_COLLATERAL, healthFactor: null, chainHfStale: true }, null],
+        ["BareStale", { ...NO_COLLATERAL, chainHfStale: true }, { ...POOL_NO_COLLATERAL, chainStale: true }],
+        // The index's rows trail the Pool: a supply not accrued yet, and one it still lists.
+        ["AheadSafe", { ...NO_COLLATERAL, healthFactor: 1.5 }, { ...POOL_AHEAD, healthFactor: 1.5 }],
+        ["AheadPast", { ...NO_COLLATERAL, healthFactor: 0.9 }, { ...POOL_AHEAD, healthFactor: 0.9 }],
+        ["BareBehind", { healthFactor: 0 }, POOL_NO_COLLATERAL],
+      ].flatMap(([name, o, pool]) => {
+        const read = pool && { ...sparkChain, ...pool };
         return [
           [`spark${name}`, spark(sparkView(o), read)],
           [`aave${name}`, aaveOpen(o, read && { ...read, pool: "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2" })],

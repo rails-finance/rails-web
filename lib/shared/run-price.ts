@@ -40,10 +40,12 @@ export function runEffectivePrice<L extends RunPriceLeg>(
 /** The figure as the line prints it: "$3,120", "$1.23", "$0.0004213". Whole
  *  dollars from $1,000, cents from $1, four figures below. */
 export function runPriceFigure(price: number): string {
+  // The band is the rounded figure's, so none prints as the next one's.
+  const cents = Math.round(price * 100) / 100;
   const digits =
-    price >= 1000
+    cents >= 1000
       ? { maximumFractionDigits: 0 }
-      : price >= 1
+      : Number(price.toPrecision(4)) >= 1
         ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
         : { maximumSignificantDigits: 4 };
   return `$${price.toLocaleString("en-US", digits)}`;
