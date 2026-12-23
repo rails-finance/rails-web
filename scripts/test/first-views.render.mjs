@@ -933,6 +933,7 @@ const mwLiq = MW_FLOWS.find((x) => x.name === "eth-liquidated-closed");
 const { DolomiteFirstView } = await import("@/components/protocol/dolomite/dolomite-first-view");
 const { dolomiteFlowRows, dolomiteFlowReplay, dolomiteFlowTimeline } = await import("@/lib/dolomite/flows");
 const { dolomiteLifeOf } = await import("@/lib/dolomite/life");
+const { dolomiteLiveView } = await import("@/lib/dolomite/live-view");
 const { dolomiteLives } = await import("@/lib/dolomite/lives");
 const { dolomiteLiquidationStories, withTokenPeaks } = await import("@/lib/dolomite/closed-record");
 const { fromTimelineWire } = await import("@/lib/shared/timeline-wire");
@@ -1286,6 +1287,22 @@ process.stdout.write(
       dlFixture("open-liquidated").chain,
       dlFlowsOf(dlRows("open-liquidated")),
     ),
+    ...(() => {
+      // The index still calls the account closed; the core holds its balances.
+      const { chain } = dlFixture("crossings");
+      const behind = dlEnded("crossings");
+      const at = (newest, c = chain) => dolomiteLiveView(behind, c, newest);
+      const none = { ...chain, balances: chain.balances.map((b) => ({ ...b, parRaw: "0", weiRaw: "0", wei: 0 })) };
+      return {
+        dlIndexBehind: dl(at(chain.blockNumber), chain),
+        dlIndexBehindSays: dlSay({
+          holds: at(chain.blockNumber).status,
+          olderRead: at(chain.blockNumber + 1).status,
+          empty: at(0, none).status,
+          failed: at(0, { ...chain, chainStale: true }).status,
+        }),
+      };
+    })(),
     dlRepaid: dl(dlEnded("closed-repaid"), null, dlFlowsOf(dlRepaidRows)),
     dlRepaidNoPrices: dl(dlEnded("closed-repaid", { priceByMarket: {} }), null, dlFlowsOf(dlRepaidRows)),
     dlRepaidReading: dl(dlEnded("closed-repaid"), null),

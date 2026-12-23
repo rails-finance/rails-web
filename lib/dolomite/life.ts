@@ -8,6 +8,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { DL, isDolomiteLiquidation, type DolomiteFlowReplay, type DolomiteReplayed } from "@/lib/dolomite/flows";
 import { dolomiteLives } from "@/lib/dolomite/lives";
+import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 import { lifeTotals, type CTokenLife } from "@/lib/shared/ctoken-life";
 
@@ -43,8 +44,11 @@ export function dolomiteLifeOf({ read, replay }: DolomiteLifeFlows): DolomiteLif
   const lives = dolomiteLives(replayed.map((r) => r.ev));
   const last = lives.at(-1);
   const liquidations = liquidationsIn(replayed);
-  const debt = replayed.findLast((r) => r.ev.before < 0 || r.ev.after < 0);
-  const endedDebt = debt != null && isDolomiteLiquidation(debt.ev.kind);
+  const endedDebt = endedInLiquidation(
+    replayed,
+    (r) => r.ev.before < 0 || r.ev.after < 0,
+    (r) => isDolomiteLiquidation(r.ev.kind),
+  );
   if (!last) return { life: null, liquidations, endedDebt };
   const rows = replayed.slice(last.first, last.last + 1);
   return {

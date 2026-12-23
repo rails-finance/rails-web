@@ -10,6 +10,7 @@ import type { AaveV4LatestLife } from "@/lib/aave-v4/latest-life";
 import type { AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
 import { holdsNothingOnChain, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { lifeTotals, type CTokenLife, type LifeProv } from "@/lib/shared/ctoken-life";
+import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 import { isAaveV4Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 /** An event's price where it is an on-chain read, else 0 (`lifeTotals` reads
@@ -80,10 +81,9 @@ export function aaveV4Liquidations(events: readonly BaseActivityEvent[]): {
     (e) => isAaveV4Event(e) && ["borrow", "repay", "liquidation"].includes(e.context.data.eventType),
   );
   const seized = (e: BaseActivityEvent) => isAaveV4Event(e) && e.context.data.eventType === "liquidation";
-  const last = debt.at(-1);
   return {
     liquidations: debt.filter(seized).map((e) => ({ at: e.timestamp })),
-    endedDebt: last != null && seized(last),
+    endedDebt: endedInLiquidation(debt, () => true, seized),
   };
 }
 

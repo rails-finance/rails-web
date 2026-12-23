@@ -42,7 +42,6 @@ import {
   type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { serverReadOf } from "@/lib/shared/server-head-read";
 import { fetchDolomiteChainPosition, type DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
@@ -63,6 +62,7 @@ import {
 import { dolomiteLiquidationStories, withTokenPeaks } from "@/lib/dolomite/closed-record";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { dolomiteLatestLife } from "@/lib/dolomite/latest-life";
+import { dolomiteLiveView } from "@/lib/dolomite/live-view";
 import { dolomitePositionToMarkdown } from "@/lib/dolomite/position-to-markdown";
 import { computeDolomiteCardCaptions } from "@/lib/dolomite/economics";
 import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
@@ -259,28 +259,21 @@ export default function DolomitePositionView({
     };
   }, [owner, accountNumber]);
 
-  // Upgrade the balance legs to the live getAccountBalances wei when the
-  // chain read landed — same slots, one head, exact integers.
-  const liveView = useMemo<DolomitePositionView | null>(() => {
-    if (!view || !chain || view.status !== "open") return view;
-    const upgrade = (legs: DolomitePositionView["supplies"], side: 1 | -1) =>
-      legs.map((l) => {
-        const m = chain.balances.find((b) => b.marketId === l.marketId);
-        // Upgrade only when the live leg sits on the SAME side of zero — a
-        // sign flip since the index snapshot is a real state change the
-        // replayed row should keep narrating until the index catches up.
-        if (!m || Math.sign(m.wei) !== side) return l;
-        return {
-          ...l,
-          current: Math.abs(m.wei),
-          currentRaw: m.weiRaw.replace("-", ""),
-          readBy: serverReadOf(chain),
-        };
-      });
-    return { ...view, supplies: upgrade(view.supplies, 1), borrows: upgrade(view.borrows, -1) };
-  }, [view, chain]);
-
   const dolomiteEvents = useMemo(() => events.filter(isDolomiteEvent), [events]);
+
+  // The card's view on the live core read, once it lands: its balances, and
+  // open where the index is behind it (lib/dolomite/live-view.ts).
+  const liveView = useMemo<DolomitePositionView | null>(
+    () =>
+      view && chain
+        ? dolomiteLiveView(
+            view,
+            chain,
+            dolomiteEvents.reduce((newest, e) => Math.max(newest, e.blockNumber), 0),
+          )
+        : view,
+    [view, chain, dolomiteEvents],
+  );
 
   // The tx-sibling seam: each card reaches its same-tx legs so the liquidation
   // narrator (the debt leg) can name the collateral seized on a sibling leg.

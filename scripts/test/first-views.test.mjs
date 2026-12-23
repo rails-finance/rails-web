@@ -858,6 +858,18 @@ test("Dolomite: the open overview draws the core's adjusted values against the a
   has("dlSurvivor", "It was last liquidated on 8 Apr 2026.");
 });
 
+test("Dolomite: an account the index calls closed is open while the core holds its balances", () => {
+  assert.deepEqual(JSON.parse(got.dlIndexBehindSays.text), {
+    holds: "open",
+    olderRead: "closed",
+    empty: "closed",
+    failed: "closed",
+  });
+  assert.doesNotMatch(got.dlIndexBehind.html, /data-first-view-outcome/);
+  has("dlIndexBehind", "a debt worth 90% of the supplies");
+  lacks("dlIndexBehind", "was closed");
+});
+
 test("Dolomite: a closed account states its last life", () => {
   has("dlRepaid", "This account on Dolomite was closed on 11 Apr 2026. At its peak it supplied ");
   has("dlRepaid", "to the event that emptied it. 30 days");
