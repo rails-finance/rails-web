@@ -220,6 +220,7 @@ export function LifetimeFlowsPanel({
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
   const parts = scrubber == null ? READ_PARTS[read] : LIFE_PARTS[life];
+  const paneSide = useEventPaneState((s) => s.place === "side");
   useLayoutEffect(() => {
     pane?.set({ parts });
   }, [pane, parts]);
@@ -293,7 +294,7 @@ export function LifetimeFlowsPanel({
           data-flows-life={scrubber != null ? life : undefined}
           hidden={none || undefined}
           aria-label={title}
-          className="min-h-[8.5rem] md:min-h-[4.75rem]"
+          className={paneSide ? "min-h-[4.75rem]" : "min-h-[8.5rem]"}
         >
           {scrubber != null ? (
             drawn

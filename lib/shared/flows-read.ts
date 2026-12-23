@@ -29,12 +29,22 @@ export function unreadBalanceTip(read: FlowsRead | undefined): string {
   return "The flow history does not state this balance.";
 }
 
-/** The tip on a side's figure that is one asset's, the event's, where the read
- *  ended without the account's others. */
-export function oneAssetTip(symbol: string, read: FlowsRead | undefined): string {
-  const only = `This is the account's ${symbol} alone.`;
-  if (read === "failed")
-    return `${only} The flow history was not read, so its other collateral is not known. Reload to try again.`;
-  if (read === "withheld") return `${only} Part of the history is not loaded, so its other collateral is not known.`;
-  return `${only} The flow history does not state its other collateral at this event.`;
+/** The line and its tip under a Collateral figure that is one asset's, where
+ *  the read ended without the account's collateral: the collateral the event
+ *  moved, or the base the account lends (`lent`). */
+export function oneAssetNote(
+  symbol: string,
+  lent: boolean,
+  read: FlowsRead | undefined,
+): { line: string; tip: string } {
+  const line = lent ? `${symbol} lent, collateral not read` : `${symbol} only, other collateral not read`;
+  const only = lent ? `This is the account's lent ${symbol} alone.` : `This is the account's ${symbol} alone.`;
+  const rest = lent ? "the account's collateral" : "the account's other collateral";
+  const why =
+    read === "failed"
+      ? `The flow history was not read, so ${rest} is not known. Reload to try again.`
+      : read === "withheld"
+        ? `Part of the history is not loaded, so ${rest} is not known.`
+        : `The flow history does not state ${rest} at this event.`;
+  return { line, tip: `${only} ${why}` };
 }
