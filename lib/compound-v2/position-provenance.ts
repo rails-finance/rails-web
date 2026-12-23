@@ -28,7 +28,8 @@
 
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
-import { COMPOUND_V2_ADDRESSES } from "./asset-catalog";
+import { COMPOUND_V2_ADDRESSES, COMPOUND_V2_MARKET_BY_KEY } from "./asset-catalog";
+import { ctokenCollateralFactorProv } from "@/lib/shared/ctoken-collateral-factor-provenance";
 
 const LANE_VIA = "GET /api/chain/compound-v2/position";
 
@@ -79,6 +80,23 @@ export function comptrollerVerdictProv(what: string, readBy?: ServerRead | null)
       summary: `${what} — the Comptroller's own account verdict (getAccountLiquidity), computed by the risk engine itself over its oracle prices and collateral factors at the latest block. The contract exposes a tuple, not a boolean: the USD value still borrowable (liquidity), or — the moment shortfall > 0 — the amount past the liquidation line. Only markets the account has ENTERED count: supplying alone does not enter a market, so an un-entered supply backs nothing.`,
       contract: COMPTROLLER,
       via: `${LANE_VIA} · Comptroller.getAccountLiquidity @ head`,
+    },
+    readBy,
+  );
+}
+
+/** One entered market's collateral factor — Comptroller.markets(cToken) at
+ *  head, the market's cToken named beside it. */
+export function compoundV2CollateralFactorProv(sym: string, market: string, readBy?: ServerRead | null): Provenance {
+  const m = COMPOUND_V2_MARKET_BY_KEY[market];
+  return ctokenCollateralFactorProv(
+    sym,
+    {
+      comptroller: COMPTROLLER,
+      positionRoute: LANE_VIA.replace(/^GET /, ""),
+      token: "cToken",
+      verify: recompute("Comptroller", "markets"),
+      ...(m ? { market: { label: m.cSymbol, address: m.ctoken } } : {}),
     },
     readBy,
   );
