@@ -7,7 +7,8 @@
  * A position route without event pages is not found here.
  * - MOVED: the route draws its family's page file, which draws `PositionPage`,
  *   and neither imports the parts the shared page places (BY_THE_PAGE), nor
- *   draws a component whose file imports one.
+ *   draws a component whose file imports one. Read there: static `@/`
+ *   imports of `.tsx` files, not relative ones, `next/dynamic` or `index.ts`.
  * - NOT_YET: still on its earlier layout. A route leaves this list when it
  *   moves; none joins it. A position route on no list fails.
  * - A route on a paused chain (PAUSED_CHAINS) is not moved while it is paused.

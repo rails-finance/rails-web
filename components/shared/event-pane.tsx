@@ -15,6 +15,7 @@
 // pane (lifetime-flows-combined.tsx). On a page with no provider, and in the
 // server's render, `useEventPane` is null and each draws as before.
 
+import { otherLayerOpen } from "@/components/shared/use-escape-close";
 import {
   createContext,
   useCallback,
@@ -304,8 +305,8 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   useEffect(() => {
     if (!sheet || !open) return;
     const onKey = (e: KeyboardEvent) => {
-      // A dialog over the sheet takes the key.
-      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
+      // An open dialog or menu over the sheet takes the key.
+      if (e.key !== "Escape" || e.defaultPrevented || otherLayerOpen()) return;
       pane.set({ open: false });
     };
     document.addEventListener("keydown", onKey);

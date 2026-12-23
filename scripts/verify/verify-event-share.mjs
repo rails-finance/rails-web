@@ -1417,14 +1417,17 @@ async function verifyFamilyOnce(
   const posToolbar = await posPage.locator("[data-timeline-total]").count();
   check(`${name}: position page draws the toolbar's count line`, posToolbar > 0, `${posToolbar} found`);
   const idsOnPage = await eventIds(posPage);
-  const link =
-    linkFrom === "pill"
-      ? `${BASE}${await posPage.locator(PILL_LINK).first().getAttribute("href")}`
-      : linkFrom === "pane"
-        ? `${BASE}${await posPage.locator(PANE_LINK).first().getAttribute("href")}`
-        : await copyEventLink(posPage);
+  const drawnLink = linkFrom === "pill" ? PILL_LINK : linkFrom === "pane" ? PANE_LINK : null;
+  const href = drawnLink ? ((await posPage.locator(drawnLink).first().getAttribute("href")) ?? "") : null;
+  const link = drawnLink ? new URL(href, BASE).href : await copyEventLink(posPage);
   const linkUrl = new URL(link);
-  check(`${name}: clipboard holds an absolute URL`, link.startsWith(BASE), link);
+  if (drawnLink)
+    check(
+      `${name}: the drawn link is a path to the position's event page`,
+      href.startsWith(`${positionPath}/event/`),
+      href,
+    );
+  else check(`${name}: clipboard holds an absolute URL`, link.startsWith(BASE), link);
   const m = linkUrl.pathname.match(/^(.*)\/event\/([^/]+)$/);
   check(`${name}: URL shape is <position path>/event/<id>`, !!m && m[1] === positionPath, linkUrl.pathname);
   const decodedId = m ? decodeURIComponent(m[2]) : null;
