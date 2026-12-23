@@ -34,6 +34,8 @@ import {
   type MakerCoords,
 } from "@/lib/makerdao/event-provenance";
 import { useMakerVaultHistory } from "@/lib/makerdao/vault-history";
+import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import type { FlowChange } from "@/lib/shared/flows-changes";
 import {
   makerCollateralUsd,
   makerDebtUsd,
@@ -56,7 +58,6 @@ import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtDai, fmtMat, fmtRatio } from "./makerdao-cells";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 
-const UNREAD = "Not read on this page";
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
 
@@ -119,6 +120,7 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
   const pinned = useContext(EventPageContext) != null || (ownPage != null && pathname === ownPage);
   const reads = pinned || open;
   const block = coords.blockNumber;
+  const changes = useFlowFocus()?.model?.changes;
   const heldPage = block != null ? history.ilkAt.get(block) : undefined;
   const own = useMakerIlkAt(heldPage || block == null || !reads ? null : ctx.ilk, block != null ? [block] : []);
   const held = heldPage ?? (block != null ? own?.reads.get(block) : undefined);
@@ -129,6 +131,9 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
   if (!held && !(isGrab && price != null)) return reads && block != null && own == null ? null : undefined;
   const mat = held?.mat ?? null;
   const dust = held?.dustDai ?? null;
+  const feeSet = (changes ?? [])
+    .filter((c) => block != null && c.noted === "makerdao:stability-fee" && c.block <= block)
+    .reduce<FlowChange | undefined>((a, c) => (a && a.block >= c.block ? a : c), undefined);
 
   const collSym = ctx.collateralSymbol;
   const debtSym = ilkDebtSymbol(ctx.ilk);
@@ -157,7 +162,6 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
     drawable: fillText(MAKER_WORDS.tip_drawable, { debt_symbol: debtSym }),
     stabilityFee: MAKER_WORDS.tip_stability_fee,
     minimumRatio: fillText(MAKER_WORDS.tip_minimum_ratio, { ilk: ctx.ilk }),
-    debtCeiling: fillText(MAKER_WORDS.tip_debt_ceiling, { debt_symbol: debtSym }),
     minimumDebt: fillText(MAKER_WORDS.tip_minimum_debt, { debt_symbol: debtSym }),
   };
 
@@ -378,7 +382,7 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
   const limits: SheetStat[] = [
     {
       key: "drawable",
-      label: "Still drawable",
+      label: "Collateral allows",
       tip: TIP.drawable,
       value:
         roomAfter != null
@@ -395,13 +399,22 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
         roomAfter != null && roomBefore != null
           ? {
               text: changeText(roomAfter - roomBefore, (a) => `${fmtDai(a)} ${debtSym}`),
-              info: changeProv(`${debtSym} still drawable, change over this event`, "after − before"),
+              info: changeProv(`${debtSym} the collateral allows, change over this event`, "after − before"),
             }
           : null,
     },
-    // The ilk's yearly stability fee: the event's data carries the fee as the
-    // DAI accrued since the previous event.
-    { key: "stability-fee", label: "Stability fee", tip: TIP.stabilityFee, value: { none: UNREAD } },
+    // The fee in force at the event: the ilk's last fee set at or before its
+    // block, from the rate log the page holds. No log, no row.
+    ...(feeSet
+      ? [
+          {
+            key: "stability-fee",
+            label: "Stability fee",
+            tip: TIP.stabilityFee,
+            value: { text: feeSet.to, info: feeSet.prov },
+          },
+        ]
+      : []),
   ];
 
   const params: SheetStat[] = [
@@ -414,7 +427,6 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
           ? { text: fmtMat(mat), info: matAtBlockProv(ctx.ilk, coords), value: fmtMat(mat) }
           : { none: "Not read at this block" },
     },
-    { key: "debt-ceiling", label: "Debt ceiling", tip: TIP.debtCeiling, value: { none: UNREAD } },
     {
       key: "minimum-debt",
       label: "Minimum debt",

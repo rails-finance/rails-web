@@ -106,7 +106,13 @@ export function MoonwellExplainerTeaser({
 
 export function MoonwellEventExplainer({ ctx, txHash, blockNumber, wallet, externalBy }: MoonwellEventExplainerProps) {
   const coords = useMoonwellCoords({ market: ctx.market, symbol: ctx.marketSymbol, txHash, blockNumber, wallet });
-  const prose = moonwellEventProse({ ctx, externalBy, mtoken: coords.mtoken, marketLabel: coords.marketLabel });
+  const prose = moonwellEventProse({
+    ctx,
+    externalBy,
+    mtoken: coords.mtoken,
+    marketLabel: coords.marketLabel,
+    wallet,
+  });
   const echo = (key: MoonwellEchoKey) => echoFor(key, ctx, coords);
   const sentence = (s: MoonwellEventProse["L4"][number]) => <ProseSentenceText key={s.sentence_id} s={s} echo={echo} />;
   // Ungrouped, the card's teaser states the first sentence and the pane the

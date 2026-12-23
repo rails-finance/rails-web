@@ -32,7 +32,7 @@ roundings:
   morpho_amount: |-
     a token amount as the timeline row prints it: two places from 1, four below 1
   fall_pct: |-
-    a price fall as a percent: one place under 10%, whole above (4.5%, 33%)
+    a price fall as a percent, rounded down: one place under 10%, whole above (4.5%, 33%)
   ratio_frac: |-
     a fraction as a percent at two places (0.052 → 5.20%)
   units2: |-

@@ -1042,6 +1042,15 @@ export function liveRateStepNote(
 
 const formatBlock = (n: number): string => n.toLocaleString("en-US");
 
+/** The time a note's row states: a rate step's, the block of the log that set
+ *  its later rate, where that log is observed and dated (a fee changed weeks
+ *  before the vault's next event carries the change's date); every other
+ *  note's, its later end. */
+export function noteStatedTime(note: MarketNote): number {
+  const set = note.kind === "rate-step" ? note.observed.to : null;
+  return set && set.timestamp > 0 ? set.timestamp : note.to.timestamp;
+}
+
 /** Seconds between the two ends' block timestamps, or null where either end
  *  is undated. Both timestamps are the blocks'
  *  own headers, so this is the elapsed time, not an estimate from a block

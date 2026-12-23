@@ -418,8 +418,6 @@ words:
     The position's ZCHF debt after this event, from the MintingUpdate log, in ZCHF since Frankencoin prices nothing in dollars.
   tip_liq_price: |-
     The liquidation price the owner declared, in ZCHF per collateral token, after this event, from the MintingUpdate log. A challenge auction tests it.
-  tip_headroom: |-
-    How far the collateral's market price stands above the declared liquidation price. This page holds no market price for the collateral.
   tip_challenge: |-
     The collateral in a challenge auction now, from the position's challengedAmount at the latest block.
   tip_expiry: |-

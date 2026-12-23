@@ -486,7 +486,15 @@ export function useSparkEventBody({
         for (const l of e.legs) if (l.symbol && !l.accrual && debtLines.has(l.bucket)) once.add(l.symbol);
       repaid = [...once].filter((s) => !owes.has(s));
     }
-    sheet = aaveFamilySheet({ state: ready, prev: read.prevRaw, coords: v3Coords, label: word, eventTs, repaid });
+    sheet = aaveFamilySheet({
+      state: ready,
+      prev: read.prevRaw,
+      coords: v3Coords,
+      label: word,
+      eventType: ctx.eventType,
+      eventTs,
+      repaid,
+    });
   }
 
   // The row's balances for its group's sheet: each lane's before and after

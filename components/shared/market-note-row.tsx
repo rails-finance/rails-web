@@ -94,6 +94,7 @@ import {
   aaveFamilyRateNoun,
   makerRateEndLabel,
   noteElapsedSeconds,
+  noteStatedTime,
   polarisEndLabel,
   rateStepFigures,
   formatRatePercent,
@@ -344,6 +345,8 @@ function rateProvOf(note: MarketNote, end: "from" | "to"): Provenance {
 
 /** A note's day stamp inside a group, on the timeline's rule. */
 const dayStamp = (ts: number): string | null => (ts > 0 ? `${shortDate(ts)} ${shortDateYear(ts)}` : null);
+/** A note's day stamp on the timeline: the day of the time it states. */
+export const noteDayStamp = (note: MarketNote): string | null => dayStamp(noteStatedTime(note));
 
 /** A run of rate notes of one kind, no event between them, as one group row
  *  (ui-jobs 399; `noteRuns` in lib/shared/market-note.ts): the kind in words
@@ -426,11 +429,11 @@ function RunLineHead({ note, words }: { note: MarketNote; words: RateNoteWords }
           words (ui-jobs 403); the change's panel states the time. */}
       <span className="ml-auto shrink-0 whitespace-nowrap text-xs">
         <span className="max-sm:hidden">
-          <EventDateContext.Provider value={dayStamp(note.to.timestamp)}>
-            <EventTime ts={note.to.timestamp} />
+          <EventDateContext.Provider value={dayStamp(noteStatedTime(note))}>
+            <EventTime ts={noteStatedTime(note)} />
           </EventDateContext.Provider>
         </span>
-        <span className="sm:hidden">{dayStamp(note.to.timestamp)}</span>
+        <span className="sm:hidden">{dayStamp(noteStatedTime(note))}</span>
       </span>
     </>
   );
@@ -438,8 +441,8 @@ function RunLineHead({ note, words }: { note: MarketNote; words: RateNoteWords }
 
 /** A run's dates: "29 Jul '25 – 5 Jul '26", or the one day. */
 function noteRunDates(members: MarketNote[]): string {
-  const a = dayStamp(members[0].to.timestamp) ?? "";
-  const b = dayStamp(members[members.length - 1].to.timestamp) ?? "";
+  const a = dayStamp(noteStatedTime(members[0])) ?? "";
+  const b = dayStamp(noteStatedTime(members[members.length - 1])) ?? "";
   return a === b ? a : `${a} – ${b}`;
 }
 
@@ -691,9 +694,9 @@ function elapsedFigure(note: MarketNote, text: string, prov: Provenance): NoteFi
   return { text, prov, exact: `${noteElapsedSeconds(note) ?? ""} s` };
 }
 
-/** The row's time, where a card states its own: the date of the stretch's
- *  later end, on the timeline's day-stamp rule, or "Now" on a live note, whose
- *  later end is a read at the chain head. */
+/** The row's time, where a card states its own: `noteStatedTime`, on the
+ *  timeline's day-stamp rule, or "Now" on a live note, whose later end is a
+ *  read at the chain head. */
 function NoteTime({ note, datePrefix }: { note: MarketNote; datePrefix: string | null }) {
   if (note.live) {
     return (
@@ -702,12 +705,13 @@ function NoteTime({ note, datePrefix }: { note: MarketNote; datePrefix: string |
       </span>
     );
   }
-  if (!(note.to.timestamp > 0)) return null;
+  const ts = noteStatedTime(note);
+  if (!(ts > 0)) return null;
   return (
     <span className="evt-meta ml-auto inline-flex items-center gap-2">
       <span className="text-xs">
         <EventDateContext.Provider value={datePrefix}>
-          <EventTime ts={note.to.timestamp} />
+          <EventTime ts={ts} />
         </EventDateContext.Provider>
       </span>
     </span>
