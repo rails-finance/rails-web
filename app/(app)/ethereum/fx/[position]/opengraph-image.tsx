@@ -25,7 +25,7 @@ export default async function Image({ params }: Props) {
       const parsed = parseFxPositionSlug(slug ?? "");
       if (!parsed) return null;
       const tail = await loadFxPositionTail(parsed.pool, parsed.positionId);
-      return fxShareCardModel(tail.position, slug);
+      return fxShareCardModel(tail.position, slug, tail.events ?? []);
     },
   });
 }
