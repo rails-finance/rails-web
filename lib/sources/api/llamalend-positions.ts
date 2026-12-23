@@ -41,7 +41,7 @@ import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { scaleRaw } from "@/lib/sources/chain/erc20-meta";
 import { resolveLlamalendMarketState, type LlamalendMarketStateMap } from "@/lib/sources/chain/llamalend-markets";
 import { withReadDeadline } from "@/lib/sources/chain/read-scope";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { llamalendConverted, llamalendHeldUsd } from "@/lib/llamalend/held-usd";
 import {
   marketPairLabel,
   LLAMALEND_ADDRESSES,
@@ -115,13 +115,13 @@ export interface LlamalendPositionSummary {
   converted: number | null;
   convertedRaw: string | null;
   /** On a stored-values row: what the AMM had converted at the loan's last
-   *  event (borrowed-token units), where the event states an amount above 0.
+   *  event (borrowed-token units), where the event states more than a dust balance.
    *  V2 markets' events state it, V1's never do. */
   convertedAtEvent?: number;
   /** The stored collateral dollars count the converted part: the row came with
    *  the `convertedUsd` key, which an index before migration 559 leaves out. */
   storedCountsConverted?: true;
-  /** converted > 0 on a live loan; null when unknown. */
+  /** More than a dust balance converted on a live loan; null when unknown. */
   inSoftLiq: boolean | null;
   /** Controller.health(user, true) at head as a fraction, raw 1e18 beside it;
    *  null when the read did not land or there is no live loan. */
@@ -135,7 +135,8 @@ export interface LlamalendPositionSummary {
   priceOracle: number | null;
   /** The block the market state (and so priceOracle) was read at, where in hand. */
   priceBlock: number | null;
-  /** USD figures — ONLY on crvUSD-borrowed markets (~$1); null elsewhere. */
+  /** USD figures — ONLY on crvUSD-borrowed markets (~$1); null elsewhere.
+   *  The collateral's counts what the AMM converted from it too. */
   collateralUsd: number | null;
   debtUsd: number | null;
 
@@ -316,7 +317,8 @@ export async function buildLlamalendPositionRows(
     const debt = scaleRaw(debtRaw, borrowedDecimals);
     const converted = convertedRaw != null ? scaleRaw(convertedRaw, borrowedDecimals) : null;
 
-    const eventConverted = stored ? (bigintOf(r.borrowedRaw) ?? ZERO) : ZERO;
+    const eventRaw = stored ? bigintOf(r.borrowedRaw) : null;
+    const eventConverted = llamalendConverted(eventRaw != null ? scaleRaw(eventRaw, borrowedDecimals) : null);
 
     const priceOracle = state.get(controller)?.priceOracle ?? null;
 
@@ -344,9 +346,9 @@ export async function buildLlamalendPositionRows(
       ...(live != null && status === "open" && live[2] === ZERO ? { liveDebtZero: true as const } : {}),
       converted,
       convertedRaw: convertedRaw != null ? convertedRaw.toString() : null,
-      ...(eventConverted > ZERO ? { convertedAtEvent: scaleRaw(eventConverted, borrowedDecimals) } : {}),
+      ...(eventConverted > 0 ? { convertedAtEvent: eventConverted } : {}),
       ...(stored && "convertedUsd" in r ? { storedCountsConverted: true as const } : {}),
-      inSoftLiq: converted != null ? converted > 0 && debt > 0 : null,
+      inSoftLiq: converted != null ? llamalendConverted(converted) > 0 && debt > 0 : null,
       healthFull: healthRaw != null ? Number(healthRaw) / 1e18 : null,
       healthFullRaw: healthRaw != null ? healthRaw.toString() : null,
       liquidatable: healthRaw != null ? healthRaw < ZERO : null,
@@ -355,7 +357,7 @@ export async function buildLlamalendPositionRows(
       // ~$1: crvUSD debt IS the USD figure; collateral through the AMM's own
       // oracle. Null on the non-crvUSD-borrowed markets — their own token is
       // the unit, and no dollar is asserted.
-      collateralUsd: isCrvusd && priceOracle != null && collateral != null ? shownUsd(collateral, priceOracle) : null,
+      collateralUsd: isCrvusd ? llamalendHeldUsd(collateral, priceOracle, converted) : null,
       debtUsd: isCrvusd ? debt : null,
       eventCount: r.eventCount,
       txCount: r.txCount,

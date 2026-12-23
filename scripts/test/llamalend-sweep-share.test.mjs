@@ -283,6 +283,7 @@ test("a stored row carries what its last event says the AMM had converted", asyn
     (await buildLlamalendPositionRows([{ ...ROW, borrowedRaw }], stateMap))[0].convertedAtEvent;
   assert.equal(await at((WAD * 3n).toString()), 3);
   assert.equal(await at("0"), undefined);
+  assert.equal(await at("1"), undefined, "a dust balance is nothing converted");
   assert.equal(await at(null), undefined, "a V1 market's events state none");
   assert.equal(await at(WAD.toString(), new Map()), undefined, "a live row reads it at the head");
 });
