@@ -4,7 +4,14 @@
 // liquity-ledger.tsx), the Copy for LLM block and the test exports read the
 // same rows. Pure, for the export script.
 
-import { eventCum, eventSideSum, eventTokenSum, type FocusEvent } from "@/lib/shared/flow-focus";
+import {
+  eventCum,
+  eventSideSum,
+  eventTokenDecimals,
+  eventTokenSum,
+  focusEventOf,
+  type FocusEvent,
+} from "@/lib/shared/flow-focus";
 import { dayCloseNote, tokenLedger, type Ledger } from "@/lib/shared/event-ledger";
 import type { FlowModel, FlowSide } from "@/lib/shared/flows-timeline";
 import { usdShown } from "@/lib/shared/usd-display";
@@ -31,7 +38,7 @@ export function liquityEventLedger(
   side: FlowSide,
 ): LiquityEventLedger | null {
   const cum = eventCum(model, events, eventId);
-  const ev = events.find((e) => e.id === eventId) ?? null;
+  const ev = focusEventOf(events, eventId);
   if (!cum || !ev?.sides) return null;
   const sum = eventTokenSum(model, events, side, cum, eventId);
   if (!sum) return null;
@@ -67,7 +74,7 @@ export function liquityEventDecimals(
 ): number | null {
   const cum = eventCum(model, events, eventId);
   if (!cum) return null;
-  return eventTokenSum(model, events, side, cum, eventId)?.decimals ?? null;
+  return eventTokenDecimals(model, events, side, cum, eventId);
 }
 
 /** A ledger as a Markdown table: one row per line, the event's rows bold, the

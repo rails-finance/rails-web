@@ -841,7 +841,15 @@ export function ctokenEventStates(
   };
   // The price, and the words naming it with its block (ui-jobs 743).
   const oracle = (sym: string) => `${rp.brand}'s Comptroller oracle, getUnderlyingPrice for the ${sym} market`;
-  const n = (b: number) => b.toLocaleString("en-US");
+  // Each block's number printed once: every balance names the event's.
+  const printed = new Map<number, string>();
+  const n = (b: number): string => {
+    const was = printed.get(b);
+    if (was !== undefined) return was;
+    const text = b.toLocaleString("en-US");
+    printed.set(b, text);
+    return text;
+  };
   const priceOf = (
     m: string,
     day: number,

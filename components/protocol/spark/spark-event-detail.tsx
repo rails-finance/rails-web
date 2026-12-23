@@ -26,6 +26,7 @@
 // as the Aave family's balance sheet (aave-family-sheet.tsx; ui-jobs 330) and
 // the cells stand for the rows the sheet leaves out.
 
+import { assetsMovedTo, focusIndexOf } from "@/lib/shared/flow-focus";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
 import type { SparkContext, SparkSnapshotItem } from "@/lib/shared/types/event-shape";
 import type { ReactNode } from "react";
@@ -477,14 +478,10 @@ export function useSparkEventBody({
   let sheet: EventSheet | null | undefined = market ? null : undefined;
   if (market && ready && risk) {
     let repaid: string[] | undefined;
-    const at = focus && eventId ? focus.events.findIndex((e) => e.id === eventId) : -1;
+    const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
     if (focus?.model && at >= 0) {
-      const debtLines = new Set(focus.model.buckets.filter((b) => b.side === "debt").map((b) => b.key));
       const owes = new Set(ready.reserves.filter((r) => BigInt(r.debt.after || "0") > BigInt(0)).map(reserveSymbol));
-      const once = new Set<string>();
-      for (const e of focus.events.slice(0, at + 1))
-        for (const l of e.legs) if (l.symbol && !l.accrual && debtLines.has(l.bucket)) once.add(l.symbol);
-      repaid = [...once].filter((s) => !owes.has(s));
+      repaid = assetsMovedTo(focus.model, focus.events, "debt", at).filter((s) => !owes.has(s));
     }
     sheet = aaveFamilySheet({ state: ready, prev: read.prevRaw, coords: v3Coords, label: word, eventTs, repaid });
   }
