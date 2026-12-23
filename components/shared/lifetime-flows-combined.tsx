@@ -2536,7 +2536,7 @@ function PipRow({
               data-flow-pips-elapsed=""
             />
           )}
-          {place && w > 0 && <PlaceRange xClose={xClose} />}
+          {place && w > 0 && <PlaceRange xClose={(day) => pipX(xClose(day), w)} />}
           <div aria-hidden>
             {w > 0 &&
               visiblePips(

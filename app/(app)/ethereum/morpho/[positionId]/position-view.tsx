@@ -638,6 +638,7 @@ export default function MorphoPositionView({
           collateralSymbol: liveView.collateralSymbol,
         }
       }
+      supplyOnly={supplyOnly != null}
       heading={topRow}
       overview={overview}
       onEventPage={onEventPage}
