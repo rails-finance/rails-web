@@ -14,28 +14,44 @@ export interface AccountLife {
  *  its sUSDS loan within four minutes). */
 const SAME_LIFE_GAP = 24 * 60 * 60;
 
+/** A life, with the positions in `rows` of its first and last events. The last
+ *  is the newest row while the account is open. */
+export interface AccountLifeRows extends AccountLife {
+  first: number;
+  last: number;
+}
+
 /** Each life starts at the first event that leaves the account holding
  *  something and ends at the event that left every supply and debt empty. `rows` ascend;
- *  `holds`: the account has a supply or a debt after the row. */
-export function accountLives(rows: readonly { timestamp: number; holds: boolean }[]): AccountLife[] {
-  const lives: AccountLife[] = [];
-  let open: number | null = null;
-  for (const r of rows) {
+ *  `holds`: the account has a supply or a debt after the row. `gap`: the
+ *  seconds within which a restart continues the life before; at 0 every
+ *  restart is a new life, in the same second too. */
+export function accountLifeRows(
+  rows: readonly { timestamp: number; holds: boolean }[],
+  gap = SAME_LIFE_GAP,
+): AccountLifeRows[] {
+  const lives: AccountLifeRows[] = [];
+  let open: { from: number; first: number } | null = null;
+  for (const [i, r] of rows.entries()) {
     // A row that leaves an empty account empty starts no life and moves no end.
     if (open == null && !r.holds) continue;
     if (open == null) {
       const last = lives[lives.length - 1];
-      if (last?.to != null && r.timestamp - last.to < SAME_LIFE_GAP) open = lives.pop()!.from;
-      else open = r.timestamp;
+      if (last?.to != null && r.timestamp - last.to < gap) open = lives.pop()!;
+      else open = { from: r.timestamp, first: i };
     }
     if (!r.holds) {
-      lives.push({ from: open, to: r.timestamp });
+      lives.push({ from: open.from, to: r.timestamp, first: open.first, last: i });
       open = null;
     }
   }
-  if (open != null) lives.push({ from: open, to: null });
+  if (open != null) lives.push({ from: open.from, to: null, first: open.first, last: rows.length - 1 });
   return lives;
 }
+
+/** The lives' dates alone. */
+export const accountLives = (rows: readonly { timestamp: number; holds: boolean }[], gap?: number): AccountLife[] =>
+  accountLifeRows(rows, gap).map(({ from, to }) => ({ from, to }));
 
 /** When the account's first event was, where the page knows it: the opening
  *  balance's on a windowed page, else the oldest row or folder it holds. */

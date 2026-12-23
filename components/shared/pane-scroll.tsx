@@ -1,8 +1,11 @@
 "use client";
 
 // The timeline's scroll beside a pane (event-pane.tsx): the row at the line
-// just under the docked strip is the page's place, and its day the strip's
-// and the charts'. The reader's scroll is read and left where it stops.
+// is the page's place, and its day the strip's and the charts'. The line
+// stands one row under the docked strip, and the row before the place fades
+// under it (globals.css, `--pane-duck`). The reader's scroll is read, and by hand it settles on
+// a near row by the browser's own snapping; a scroll this module makes never
+// snaps.
 // One thing leads at a time. A drag on the strip moves the list, and the
 // scroll that makes is not read back; any wheel, touch or key hands the lead
 // to the scroll. The moment goes out once a frame (`setGlide`); the pane's
@@ -13,8 +16,6 @@ import { utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, type PanePlace } from "@/components/shared/event-pane";
 import { paneAt, paneMap, paneY, type PaneMap, type PaneRow } from "@/lib/shared/pane-scroll";
 
-/** The line's distance under the strip. */
-const LINE = 12;
 /** The scroll's rest before the pane draws the row's body. */
 const REST_MS = 120;
 /** How long a page laid out at a new width takes to settle. */
@@ -77,7 +78,9 @@ export function usePaneScroll<R>({
     let aim: number | null = null;
     let aimed = 0;
     let offset = 0;
+    let line = 0;
     let at: HTMLElement | null = null;
+    let above: HTMLElement | null = null;
     let lead: "scroll" | "drag" = "scroll";
     let down = false;
     let held = false;
@@ -106,7 +109,9 @@ export function usePaneScroll<R>({
       if (!strip || !dock) return;
       const y = window.scrollY;
       const stick = parseFloat(getComputedStyle(strip).top) || 0;
-      offset = stick + strip.offsetHeight + LINE;
+      const list = document.querySelector("[data-pane-list]");
+      line = (list && parseFloat(getComputedStyle(list, "::before").height)) || 0;
+      offset = stick + strip.offsetHeight + line;
       const found: PaneRow[] = [];
       cards = [];
       events = [];
@@ -150,12 +155,18 @@ export function usePaneScroll<R>({
       const tall = (sel: string) => grid.querySelector<HTMLElement>(sel)?.offsetHeight ?? 0;
       const beside = side ? tall("[data-event-pane]") + tall("[data-pane-foot]") : 0;
       const reach = last - offset + window.innerHeight - below;
-      const want = Math.max(0, Math.ceil(Math.max(reach, last - LINE + beside) - ends));
+      const want = Math.max(0, Math.ceil(Math.max(reach, last - line + beside) - ends));
       if (Math.abs(want - had) >= 1) list.style.setProperty("--pane-tail", `${want}px`);
     };
 
     const mark = (row: number) => {
       const next = cards[row] ?? null;
+      const over = cards[row - 1] ?? null;
+      if (over !== above) {
+        above?.removeAttribute("data-pane-above");
+        over?.setAttribute("data-pane-above", "");
+        above = over;
+      }
       if (next !== at || (next && !next.hasAttribute("data-pane-at"))) {
         at?.removeAttribute("data-pane-at");
         next?.setAttribute("data-pane-at", "");
@@ -170,8 +181,18 @@ export function usePaneScroll<R>({
         rest = window.setTimeout(() => pane.set({ card: id, events: events[row] ?? [] }), REST_MS);
     };
 
+    // Attributes on the page's root, written as they change: whether the strip
+    // is docked, and whether the reader's hand is what scrolls it.
+    let hand = false;
+    const flags = () => {
+      const root = document.documentElement;
+      const on = docked();
+      if (root.hasAttribute("data-pane-docked") !== on) root.toggleAttribute("data-pane-docked", on);
+      if (root.hasAttribute("data-pane-snap") !== (on && hand)) root.toggleAttribute("data-pane-snap", on && hand);
+    };
     const read = () => {
       frame = 0;
+      flags();
       if (!map || lead === "drag") return;
       const got = paneAt(map, window.scrollY + offset);
       pane.setGlide(got && got.day < map.today ? got.day : null, "scroll");
@@ -183,6 +204,8 @@ export function usePaneScroll<R>({
 
     const docked = () => map != null && window.scrollY + offset >= map.y0 - 1;
     const goTo = (y: number, smooth: boolean) => {
+      hand = false;
+      flags();
       const by = y - offset;
       const far = Math.abs(by - window.scrollY) > 4 * window.innerHeight;
       window.scrollTo({ top: by, behavior: smooth && !still.matches && !far ? "smooth" : "instant" });
@@ -214,6 +237,8 @@ export function usePaneScroll<R>({
         return;
       }
       lead = "drag";
+      hand = false;
+      flags();
       // A key on the slider holds nothing.
       held = down;
       pane.setGlide(day != null && day < map.today ? day : null, "drag");
@@ -349,6 +374,10 @@ export function usePaneScroll<R>({
       lead = "scroll";
       owed = null;
     };
+    const onHand = (e: Event) => {
+      take(e);
+      if (!held) hand = true;
+    };
     const onDown = () => {
       down = true;
     };
@@ -387,8 +416,8 @@ export function usePaneScroll<R>({
     };
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("wheel", take, { passive: true });
-    window.addEventListener("touchstart", take, { passive: true });
+    window.addEventListener("wheel", onHand, { passive: true });
+    window.addEventListener("touchstart", onHand, { passive: true });
     window.addEventListener("keydown", take, true);
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("pointerup", onUp, true);
@@ -401,13 +430,16 @@ export function usePaneScroll<R>({
       ro.disconnect();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("wheel", take);
-      window.removeEventListener("touchstart", take);
+      window.removeEventListener("wheel", onHand);
+      window.removeEventListener("touchstart", onHand);
       window.removeEventListener("keydown", take, true);
       window.removeEventListener("pointerdown", onDown, true);
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", onUp, true);
       at?.removeAttribute("data-pane-at");
+      above?.removeAttribute("data-pane-above");
+      document.documentElement.removeAttribute("data-pane-docked");
+      document.documentElement.removeAttribute("data-pane-snap");
       pane.seek = () => {};
       pane.seekCard = () => {};
       pane.step = () => {};

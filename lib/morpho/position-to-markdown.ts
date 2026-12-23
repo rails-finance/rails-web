@@ -35,6 +35,9 @@ export interface MorphoPositionMarkdownArgs {
   /** The live chain lane (slots at head, oracle, IRM); null while it streams
    *  in or when the read failed. */
   chain: MorphoChainPositionResponse | null;
+  /** The borrowing ended and the live read finds a supply: the position is
+   *  open. */
+  suppliesOnly?: boolean;
   /** Chronologically sorted (oldest → newest) event list. */
   events: BaseActivityEvent[];
   /** When the snapshot was taken (copy time) — passed in so the serializer
@@ -68,7 +71,11 @@ export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): stri
       `Everything drifts as the market and position change. Not financial advice.`,
   );
   lines.push("");
-  lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
+  const supplied = args.suppliesOnly ? chain : null;
+  const status = view.status[0].toUpperCase() + view.status.slice(1);
+  lines.push(`- **Status:** ${supplied ? "Open" : status}`);
+  // An index a few blocks behind can still file the borrowing open.
+  if (supplied) lines.push(`- **Borrowing:** ${view.status === "open" ? "Ended" : status}`);
   lines.push(`- **Market:** ${view.marketLabel} (id ${view.marketId})`);
   lines.push(`- **Borrower:** ${view.owner}`);
   lines.push(`- **LLTV (Liquidation Loan-To-Value):** ${num(view.lltv * 100, 1)}%`);
@@ -81,10 +88,16 @@ export function morphoPositionToMarkdown(args: MorphoPositionMarkdownArgs): stri
 
   // ── Headlines (agree with the on-page card number-for-number) ──
   lines.push("## Headlines");
-  if (view.status !== "open") {
+  if (supplied)
+    lines.push(
+      `- **Supplied:** ${amt(supplied.currentSupply)} ${loan} at a Supply APY of ` +
+        `${num(morphoApy(supplied.supplyApr) * 100, 2)}% (at block ${supplied.blockNumber})`,
+    );
+  if (supplied || view.status !== "open") {
     // Unwound: the headline is what the position held at its height.
     if (view.peakCollateral > 0) lines.push(`- **Peak collateral:** ${collFigure(view.peakCollateral)}`);
-    if (view.peakBorrowed > 0) lines.push(`- **Peak borrowed principal:** ${loanFigure(view.peakBorrowed)}`);
+    if (view.peakDebtOwed) lines.push(`- **Peak debt, interest included:** ${loanFigure(view.peakDebtOwed)}`);
+    else if (view.peakBorrowed > 0) lines.push(`- **Peak borrowed principal:** ${loanFigure(view.peakBorrowed)}`);
   } else {
     const collValue =
       scaled && chain && !chain.chainStale && chain.oraclePrice > 0 ? view.collateral * chain.oraclePrice : null;

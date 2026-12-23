@@ -117,6 +117,9 @@ export interface MorphoPositionView {
    *  debt the events show). Set on the detail page when its whole history is
    *  loaded; the card then states it in place of the principal peak. */
   peakDebtOwed?: number;
+  /** The peaks are of the time since the position last opened (unix seconds),
+   *  where it had closed before. */
+  peaksFrom?: number;
   /** Set where the lane replayed the position from a seed rather than from
    *  every row (a vault's history is sent as its newest rows plus the state
    *  behind them), so a running peak is not among the figures it recorded. The
@@ -383,7 +386,7 @@ export function useMorphoCardSlots({
         value: listed ? (
           <Prov info={listed.R.notRecorded(`The highest ${collSym} collateral this position ever held`)}>{dash}</Prov>
         ) : !unrecorded && v.peakCollateral > 0 ? (
-          <Prov info={morphoPeakCollateralProv(collSym, coords)}>{collFigure(v.peakCollateral)}</Prov>
+          <Prov info={morphoPeakCollateralProv(collSym, coords, v.peaksFrom)}>{collFigure(v.peakCollateral)}</Prov>
         ) : null,
         sub: unrecorded ? notRecordedNote("wallet") : undefined,
       },
@@ -393,7 +396,9 @@ export function useMorphoCardSlots({
         value: listed ? (
           <Prov info={listed.R.notRecorded(`The highest ${v.loanSymbol} debt this position ever owed`)}>{dash}</Prov>
         ) : owed ? (
-          <Prov info={morphoPeakOwedProv(v.loanSymbol, coords)}>{loanFigure(v.peakDebtOwed as number)}</Prov>
+          <Prov info={morphoPeakOwedProv(v.loanSymbol, coords, v.peaksFrom)}>
+            {loanFigure(v.peakDebtOwed as number)}
+          </Prov>
         ) : !unrecorded && v.peakBorrowed > 0 ? (
           <Prov info={morphoPeakBorrowedProv(v.loanSymbol, coords)}>{loanFigure(v.peakBorrowed)}</Prov>
         ) : null,
