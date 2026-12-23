@@ -751,7 +751,7 @@ function eventSlots(
       const happened = ctx.isBatched ? (
         <>
           Changed the Trove&rsquo;s annual interest rate to {rateNode}, set by its {t.delegate}
-          {manager ? <>, {manager},</> : null} rather than by the owner.
+          {manager ? <>, {manager}</> : null}.
         </>
       ) : (
         <>Set the Trove&rsquo;s annual interest rate to {rateNode}, the rate the borrower chooses.</>

@@ -45,7 +45,7 @@
 //     on the close day, and the price line draws no day after it (ruling 14);
 //   - at 390 a tap on a row selects it, raises the pane's sheet and moves the
 //     cursor to the event's day; Escape on the how-to-read leaves the sheet up.
-// On a Basedollar Trove, whose rows keep a ⋮: at 390 it holds "View on chart",
+// On a Compound V3 account, whose rows keep a ⋮: at 390 it holds "View on chart",
 // and a tap closes the drawer, moves the cursor to the event's day and brings
 // the panel into view. On an Ebisu and an Asymmetry Trove the row is tapped, as
 // on Liquity V2.
@@ -137,7 +137,7 @@
 
 import { chromium } from "playwright";
 import { BASE as HOST_BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
-import { shownRoute, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 import { drawsPane, FLOWS, openPaneTab, PANE } from "./lib/event-pane.mjs";
 
 const BASE = (process.env.BASE_URL ?? HOST_BASE).replace(/\/$/, "");
@@ -434,6 +434,8 @@ const PAGES = [
     id: "compound-v3 usdc 0x8279",
     noChanges: true,
     path: "/ethereum/compound-v3/usdc/0x8279b19fbd91a651d811d233c2de8562d6ed30a7",
+    // Its rows hold "View on chart" in their ⋮.
+    phoneMenu: true,
     lwOnly: true,
     health: true,
     healthView: COMET_HEALTH,
@@ -940,8 +942,6 @@ const PAGES = [
     ...forkPace("basedollar", "cbETH", "BD", "today"),
     path: "/base/basedollar/cbeth/68469010491365517650601323854262902343759121653681014133081846278487342428277",
     lwOnly: true,
-    // Its rows hold "View on chart" in their ⋮.
-    phoneMenu: true,
     level: {
       asset: "cbETH",
       card: "liquidates-at",
@@ -4694,7 +4694,6 @@ const selected = PAGES.filter((p) => !only || only.test(p.id));
 const paused = selected.filter((p) => !shownRoute(p.path));
 if (paused.length)
   console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((p) => p.id).join(", ")})`));
-if (paused.some((p) => p.phoneMenu)) notChecked('"View on chart" in a row\'s ⋮ at 390');
 if (selected.length && selected.length === paused.length) {
   console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
   process.exit(2);
@@ -5057,4 +5056,4 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
 
 await browser.close();
 console.log(`\n${checked - failures}/${checked} checks pass`);
-process.exit(failures === 0 && checked > 0 ? passExit(checked) : 1);
+process.exit(failures === 0 && checked > 0 ? 0 : 1);

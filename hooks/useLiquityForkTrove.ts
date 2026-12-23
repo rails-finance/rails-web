@@ -8,7 +8,7 @@
 // Identity is (branch, troveId): a V2 troveId is keccak(owner, index) with no
 // branch, so it is unique only within one.
 //
-// The live read (/api/chain/<fork>/position) is an effect of its own, so the
+// The live read (/api/chain/<fork>/position) is a separate effect, so the
 // first paint never waits on it; a stale answer leaves its figures off. A page
 // opened from a fixture is handed its live read and makes none.
 
@@ -152,7 +152,7 @@ export function useLiquityForkTrove(fork: LiquityForkTroveReads, seed: LiquityFo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tailTry]);
 
-  // The opening balance, a read of its own: the rows show while it is out,
+  // The opening balance is a separate read: the rows show while it is out,
   // and every whole-history figure waits for it.
   useEffect(() => {
     if (opening != null) return;
