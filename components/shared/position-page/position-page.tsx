@@ -21,7 +21,6 @@ import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -100,7 +99,7 @@ export function PositionPage({
     return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
   }, [isFiltered, drawn, over, displayedEvents]);
 
-  const list = <ChainTruthTimeline {...timeline} displayItems={CHAIN_TRUTH_DISPLAY_ITEMS} still={still} />;
+  const list = <ChainTruthTimeline {...timeline} still={still} />;
   return (
     <FlowFocusContext.Provider value={focus}>
       <EventPaneRoot still={still}>
@@ -148,7 +147,7 @@ export function PositionEventPage({
   around,
   focus,
 }: Pick<PositionParts, "heading" | "timeline" | "around" | "focus">) {
-  const card = <ChainTruthTimeline {...timeline} displayItems={CHAIN_TRUTH_DISPLAY_ITEMS} />;
+  const card = <ChainTruthTimeline {...timeline} />;
   return (
     <FlowFocusContext.Provider value={focus}>
       <div className="space-y-6 py-8">
