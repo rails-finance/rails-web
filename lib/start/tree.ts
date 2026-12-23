@@ -213,3 +213,21 @@ export function resolveStartPath(segments: string[]): Resolved | null {
   }
   return { levels, leaf: null, answers };
 }
+
+/** The paths `next build` renders ahead, `[]` for /start: every one the tree
+ *  holds but the coin lists. A coin list reads the vault index
+ *  (lib/vaults/index-read.ts), about fourteen rounds of chain reads, and a
+ *  round the api answers late fails the build. */
+export function builtPaths(): string[][] {
+  const out: string[][] = [[]];
+  const walk = (node: string, prefix: string[]) => {
+    for (const o of TREE.nodes[node].options) {
+      if (leavesStart(o)) continue;
+      const path = [...prefix, o.slug];
+      if (!("coins" in o.to)) out.push(path);
+      if ("node" in o.to) walk(o.to.node, path);
+    }
+  };
+  walk("start", []);
+  return out;
+}

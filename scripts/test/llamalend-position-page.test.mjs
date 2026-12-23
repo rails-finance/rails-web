@@ -175,13 +175,13 @@ const NOTICE = () =>
       { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
     ),
   ));
-const ids = (html) => [...html.matchAll(/data-llamalend-notice="([a-z-]+)"/g)].map((m) => m[1]);
+const ids = (html) => [...html.matchAll(/data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 const text = (html) =>
   html
     .replace(/<[^>]+>/g, "")
     .replace(/&#x27;/g, "'")
     .replace(/\s+/g, " ");
-const cautions = (html) => /data-llamalend-caution/.test(html);
+const cautions = (html) => /data-notice-caution/.test(html);
 
 test("the notice says nothing over a loan above its bands, a read still out or a closed position", () => {
   for (const name of ["above", "waiting", "closed"]) assert.equal(NOTICE()[name], "", name);

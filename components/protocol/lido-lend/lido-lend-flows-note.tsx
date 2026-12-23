@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { LidoLendFlowsNoteFacts } from "@/hooks/useLidoLendFlows";
 import { LIDO_LEND_FLOW_PRICE_DAYS } from "@/lib/lido-lend/flows";
+import { LIDO_LEND_POSITION_DETAILS } from "@/lib/lido-lend/learn-more";
 import { LIDO_LEND_DOCS } from "@/lib/lido-lend/deployment";
 
 export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | null }): ReactNode {
@@ -53,7 +54,7 @@ export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | n
           {n(facts.liquidations, "A liquidation", "liquidations")} seized collateral (Seized in liquidations) and repaid
           debt (Repaid by liquidators).
           {facts.badDebt > 0
-            ? ` ${n(facts.badDebt, "One", "of them")} left no collateral, and the debt it could not cover is Bad debt.`
+            ? ` ${n(facts.badDebt, "One", "of them")} left no collateral, and the debt it could not cover is Bad debt, which the market's lenders bore.`
             : ""}
         </p>
       )}
@@ -87,16 +88,13 @@ export function lidoLendFlowsContent(): LearnMoreContent {
     details: [
       {
         bold: "WETH units",
-        text: "the market's oracle prices wstETH in WETH, and Lido Lend has no USD price, so every figure is in WETH.",
-      },
-      {
-        bold: "Settlement",
-        text: "a lender can exit by cancelling a borrower's debt with its supply and taking collateral at the oracle's price, with no incentive.",
+        text: "The market's oracle prices wstETH in WETH, and Lido Lend has no USD price, so every figure is in WETH.",
       },
       {
         bold: "Shares",
-        text: "debt and supply are shares of the market's totals; the market's interest raises what each share is worth, so a balance grows between events with no event of its own.",
+        text: "Debt and supply are shares of the market's totals; the market's interest raises what each share is worth, so a balance grows between events with no event of its own.",
       },
+      ...LIDO_LEND_POSITION_DETAILS,
     ],
     links: [
       { label: LIDO_LEND_DOCS.architecture.label, url: LIDO_LEND_DOCS.architecture.href },

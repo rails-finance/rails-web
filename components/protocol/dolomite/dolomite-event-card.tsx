@@ -118,7 +118,7 @@ export function DolomiteEventCard({ event, isLast, eventNumber, siblings, accoun
     ? { icon: "warning", warningTone: "critical", warningLegs, isLast: !!isLast }
     : { tokens, externalParty: !!extBy, isLast: !!isLast };
 
-  const { cells, ledgers, notes, prices } = useDolomiteCells({
+  const cellsInput = {
     ctx,
     txHash: event.txHash,
     blockNumber: event.blockNumber,
@@ -126,7 +126,9 @@ export function DolomiteEventCard({ event, isLast, eventNumber, siblings, accoun
     event,
     siblings: sibs,
     accountNumber,
-  });
+  };
+  const { cells, ledgers, notes, prices } = useDolomiteCells({ ...cellsInput, opened: false });
+  const gas = ownerPaidGas(event, ctx.txFrom);
   const sheet = useDolomiteSheet({ event, siblings: sibs, coords });
 
   // The timeline's head is words (decision 0045); the event page's card keeps
@@ -176,7 +178,11 @@ export function DolomiteEventCard({ event, isLast, eventNumber, siblings, accoun
     sheet,
     ledgers,
     notes,
-    price: { gas: ownerPaidGas(event, ctx.txFrom), prices },
+    price: { gas, prices },
+    useOpened: () => {
+      const open = useDolomiteCells({ ...cellsInput, opened: true });
+      return { cells: open.cells, notes: open.notes, price: { gas, prices: open.prices } };
+    },
     explainer: {
       body: (
         <DolomiteEventExplainer

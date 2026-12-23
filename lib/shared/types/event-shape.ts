@@ -1029,6 +1029,9 @@ export type LidoLendEventType =
   | "vault_withdraw"
   | "vault_transfer_in"
   | "vault_transfer_out"
+  // the two legs of one transfer to oneself, drawn as one row
+  // (lib/lido-lend/self-transfer.ts); the server sends no such kind
+  | "vault_transfer_self"
   | "fallback_exit"
   | "vault_settle"
   // the market
