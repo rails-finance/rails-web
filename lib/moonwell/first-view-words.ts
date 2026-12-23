@@ -25,6 +25,8 @@ export const MOONWELL_FIRST_VIEW = {
       "This account on Moonwell was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.",
     closedLast: "This account on Moonwell was closed on {ended}, after it last started again from nothing.",
     liquidatedLast: "This account on Moonwell was liquidated on {ended}, after it last started again from nothing.",
+    closedUnread: "This account on Moonwell was closed on {ended}.",
+    liquidatedUnread: "This account on Moonwell was liquidated on {ended}.",
   },
   openFor: "Open for",
   openForTip: "From the event that last left the account holding something to the event that emptied it.",

@@ -985,6 +985,10 @@ process.stdout.write(
     mwLive: mw(mwView(), mwChain),
     mwReading: mw(mwView(), null),
     mwFailed: mw(mwView(), "failed"),
+    mwClosedUnread: mw(mwView({ status: "closed", supplies: [], borrows: [], peakBorrows: [] }), null, {
+      ...V2_UNREAD,
+      read: "failed",
+    }),
     mwCount: { text: String(ctokenLife(mwFlows("eth-liquidated-closed")).liquidations), html: "" },
     mwLiquidated: mw(
       mwView({

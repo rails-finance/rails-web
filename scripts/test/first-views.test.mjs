@@ -796,3 +796,8 @@ test("Compound V3: a closed account whose history read failed names no peak; the
     assert.ok(!lanes[lane].answered.includes("borrow-apr"), lane);
   }
 });
+
+test("Moonwell: a closed account whose history read failed names no peak", () => {
+  has("mwClosedUnread", "This account on Moonwell was closed on 21 Jan 2026.");
+  lacks("mwClosedUnread", "At its peak");
+});
