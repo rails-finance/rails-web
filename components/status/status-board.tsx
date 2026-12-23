@@ -11,7 +11,6 @@
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ProtocolIcon, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
-import { ChainGlyph } from "@/components/icons/chain-glyphs";
 import {
   DataTable,
   DataTableBody,
@@ -621,7 +620,6 @@ const laneWords = (lane: string, gateway?: string | null) =>
 function PipelineDetail({ e, now, asOf }: { e: StatusEntry; now: number; asOf: number }) {
   const b = e.backfill;
   const live = e.live;
-  const hb = b ? pipelineState(e, now) : visitState(live?.visitReads);
   return (
     <section>
       <p className="text-xs text-rb-500">

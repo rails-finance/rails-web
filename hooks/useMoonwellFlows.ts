@@ -58,6 +58,9 @@ export interface MoonwellFlowsInput {
   mtokenOf: (market: string) => string;
   /** The account, for the health view's factor reads. */
   wallet: string;
+  /** The Lifetime flows panel's charts are open: the health view's reads wait
+   *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
+  chartsShown?: boolean;
 }
 
 export interface MoonwellFlowsFacts {
@@ -253,6 +256,7 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
     liveLevels,
     todayRead,
     also,
+    chartsShown: p.chartsShown,
   });
   const timeline = useMemo(
     () => withChanges(healthTimeline, changes, changesUnavailable),

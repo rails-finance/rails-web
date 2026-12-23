@@ -167,10 +167,12 @@ function storedReadAt(s: V4Stored, what: string) {
 
 /** The deployment's price book (ui-jobs 743): the spoke oracle's prices
  *  (Ethereum: `/api/oracle/aave-v4`; Base: stored with each row), and for a
- *  line that map leaves out, its spoke's reserve read (getReservePrice at the
- *  head, its block named). No off-chain price enters. Null until the oracle
- *  read and those reserve reads settle, so no figure moves after it shows. */
-export function useV4PriceBook(s: V4Stored | null): V4PriceBook | null {
+ *  line that map leaves out, the reserve read of the first spoke that lists the
+ *  asset (getReservePrice at the head, its block named). No off-chain price enters. Null until the oracle
+ *  read and those reserve reads settle, so no figure moves after it shows.
+ *  `reads` false leaves out the reserve reads: a spoke's page prices each row
+ *  from the row's own reserve read, then from the oracle's map alone. */
+export function useV4PriceBook(s: V4Stored | null, reads = true): V4PriceBook | null {
   const eth = s?.d.chain === "ethereum";
   const [oracle, setOracle] = useState<
     { prices: Record<string, { usd: number; source?: string }>; block: number | null } | null | "failed"
@@ -202,14 +204,14 @@ export function useV4PriceBook(s: V4Stored | null): V4PriceBook | null {
   // A failed oracle read fans out no reserve reads: the book then has no
   // Ethereum prices, and every figure names its assets.
   const missing = useMemo(() => {
-    if (!s || !eth || !held) return [];
+    if (!reads || !s || !eth || !held) return [];
     const seen = new Set<string>();
     return s.lines.filter((l) => {
       if (held?.prices[l.underlying] || l.base || seen.has(l.underlying)) return false;
       seen.add(l.underlying);
       return true;
     });
-  }, [s, eth, held]);
+  }, [reads, s, eth, held]);
   // The reserve reads, keyed by the question they answered: an answer to an
   // older question is loading, so no figure shows before its own read lands.
   const [reserves, setReserves] = useState<{ key: string; prices: V4ReservePrices } | null>(null);
@@ -1041,7 +1043,7 @@ function SpokeBody({ d, slug }: { d: V4Deployment; slug: string }) {
   const stored = useV4Stored(d);
   const s = stored.state === "ok" ? stored.data : null;
   const sp = s?.spokes.find((x) => x.slug === slug) ?? null;
-  const book = useV4PriceBook(s);
+  const book = useV4PriceBook(s, false);
   const rows = useSpokeRows(sp, book);
   let market: Loadable<MarketModel>;
   if (stored.state === "error") market = stored;

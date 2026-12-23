@@ -33,7 +33,6 @@ import { COMPOUND_V2_ADDRESSES } from "./asset-catalog";
 const LANE_VIA = "GET /api/chain/compound-v2/position";
 
 const COMPTROLLER = { name: "Comptroller", address: COMPOUND_V2_ADDRESSES.COMPTROLLER };
-const ORACLE = { name: "Compound Open Price Feed (Comptroller oracle)", address: "" };
 
 const ctokenContract = (marketLabel?: string, ctoken?: string) => ({
   name: marketLabel ? `cToken (${marketLabel})` : "cToken",

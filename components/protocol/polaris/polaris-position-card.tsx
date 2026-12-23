@@ -78,7 +78,6 @@ import {
   liveOwnerProv,
   livePendingToSettleProv,
   liveRateProv,
-  liveRecordedDebtProv,
   polarisAnnualCostProv,
   againstHoldingProv,
 } from "@/lib/polaris/live-provenance";

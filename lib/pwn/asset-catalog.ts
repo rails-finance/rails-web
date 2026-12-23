@@ -39,9 +39,6 @@ export function simpleLoanFor(version: string | null | undefined): { name: strin
   }
 }
 
-/** The shared LOAN token (minted / burned events). */
-export const PWN_LOAN_TOKEN = { name: "PWN LOAN token", address: PWN_ADDRESSES.LOAN_TOKEN };
-
 /** The Token Bundler (bundle collateral provenance). */
 export const PWN_BUNDLER = { name: "PWN Token Bundler", address: PWN_ADDRESSES.TOKEN_BUNDLER };
 

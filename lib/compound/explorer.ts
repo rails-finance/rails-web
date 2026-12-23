@@ -17,8 +17,6 @@ import { compoundEventProse, type CompoundEvent } from "@/lib/compound/event-pro
 
 export type CompoundDeployment = CompoundDeploymentKey;
 
-const CHAIN_WORDS: Record<CompoundDeployment, string> = { ethereum: "", base: " on Base", arbitrum: " on Arbitrum" };
-
 /** The session whose listing an event page's account links to. */
 const SESSION = { ethereum: "compound", base: "compound-base", arbitrum: "compound-v3-arbitrum" } as const;
 

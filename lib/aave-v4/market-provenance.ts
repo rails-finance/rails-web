@@ -84,11 +84,6 @@ export const hubPositionsProv = (hub: string, c: StoredCoords): Provenance => ({
   via: `${storedLane(c)} · position table · counted per home hub`,
 });
 
-const list = (xs: string[]) =>
-  xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
-
-const usdText = (x: number) => `$${x.toLocaleString("en-US", { maximumFractionDigits: 6 })}`;
-
 /** The read a price comes from, as a via line names it. */
 const priceRead = (source: V4Price["source"]): string =>
   source === "chainlink"

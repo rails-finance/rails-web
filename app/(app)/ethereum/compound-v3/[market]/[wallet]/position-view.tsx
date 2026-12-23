@@ -84,6 +84,7 @@ import {
   CompoundPositionExplanation,
   CompoundClosedPositionExplanation,
 } from "@/components/protocol/compound/compound-position-explanation";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
@@ -535,6 +536,8 @@ export default function CompoundPositionView({
         ),
       })
     : null;
+  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
+  const [flowChartsShown, setFlowChartsShown] = useState(false);
   const flows = useCompoundFlows({
     wholeEvents: flowWhole ? compoundEvents : null,
     fetchAll: fetchAllHistory,
@@ -543,6 +546,7 @@ export default function CompoundPositionView({
     open: view?.status === "open",
     live: flowLive,
     chain,
+    chartsShown: flowChartsShown,
   });
 
   // The top row's price dropdown: the open market's base +
@@ -612,25 +616,27 @@ export default function CompoundPositionView({
                     // Lifetime flows: the bars and the line over the position's
                     // replay (lib/compound/flows.ts), in place of the tower
                     // (TO-DO-ui-jobs 206).
-                    <LifetimeFlowsPanel
-                      againstHolding={{
-                        off: "No against-holding line is stated for this position yet.",
-                        standard: "S86",
-                      }}
-                      scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                      read={flows.read}
-                      explanation={
-                        <div className="space-y-2 text-sm text-rb-500">
-                          <CompoundFlowsNote
-                            facts={flows.facts}
-                            baseSymbol={cometMarket.baseSymbol}
-                            ethQuoted={cometMarket.quoteUnit === "ETH"}
-                          />
-                        </div>
-                      }
-                      learnMore={compoundFlowsContent()}
-                      skeleton={{ sides: compoundFlowsSides(view) }}
-                    />
+                    <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
+                      <LifetimeFlowsPanel
+                        againstHolding={{
+                          off: "No against-holding line is stated for this position yet.",
+                          standard: "S86",
+                        }}
+                        scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
+                        read={flows.read}
+                        explanation={
+                          <div className="space-y-2 text-sm text-rb-500">
+                            <CompoundFlowsNote
+                              facts={flows.facts}
+                              baseSymbol={cometMarket.baseSymbol}
+                              ethQuoted={cometMarket.quoteUnit === "ETH"}
+                            />
+                          </div>
+                        }
+                        learnMore={compoundFlowsContent()}
+                        skeleton={{ sides: compoundFlowsSides(view) }}
+                      />
+                    </FlowsChartsShownContext.Provider>
                   }
                 />
               )}

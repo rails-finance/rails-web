@@ -40,7 +40,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { yearnVaultSharePriceProv } from "@/lib/yearn/vault-provenance";
-import { LatestPrices, type LatestPriceAsset } from "@/components/shared/latest-prices";
+import { type LatestPriceAsset } from "@/components/shared/latest-prices";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { VaultFlowsPanel } from "@/components/vaults/vault-flows-panel";
 import { vaultFlowTimeline } from "@/lib/vaults/vault-flows";
@@ -53,10 +53,9 @@ import { HOLDING_REWARDS, vaultPlainHoldingContent } from "@/lib/vaults/card-wor
 import { YearnVaultTimeline } from "@/components/vaults/yearn-vault-timeline";
 import { computeVaultPositionEconomics } from "@/lib/aave-vaults/position-economics";
 import { sectionPositionMetadata } from "@/lib/shared/page-metadata";
-import { explorerUrl } from "@/lib/shared/chains";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
-import { yearnVaultHref, yearnVaultRosterHref } from "@/lib/vaults/routes";
+import { yearnVaultHref } from "@/lib/vaults/routes";
 import { resolveYearnVaultHolder } from "@/lib/yearn/vault-holder";
 import { loadYearnEthereumVault } from "@/lib/sources/chain/yearn-ethereum-vault";
 import type { YearnVaultResponse } from "@/lib/sources/chain/yearn-ethereum-vault";
@@ -64,7 +63,6 @@ import { loadYearnEthereumVaultTimeline } from "@/lib/sources/chain/yearn-ethere
 import { YEARN_CHAIN_ID } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
 import { isYearnRosterVault, yearnRosterEntry } from "@/lib/yearn/vault-roster";
 import type { VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
-import { BlockRef } from "@/components/shared/block-ref";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { VaultHealthSection } from "@/components/vaults/vault-health-section";
 import { FocusSourceGate } from "@/components/shared/aim-gate";

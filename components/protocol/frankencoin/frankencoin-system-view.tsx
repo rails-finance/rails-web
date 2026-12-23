@@ -48,7 +48,7 @@ import { Stat } from "@/components/shared/stat";
 import { formatExact } from "@/lib/utils/format";
 import type { FrankencoinSystemChainResponse } from "@/lib/sources/chain/frankencoin-system";
 import type { FrankencoinBook } from "@/lib/sources/api/frankencoin-system-book";
-import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";

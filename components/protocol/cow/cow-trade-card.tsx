@@ -44,7 +44,6 @@ import {
   COW_ADAPTER_WORDS,
   COW_ETHFLOW_WORDS,
   COW_TERMS,
-  cowTradeCaption,
   cowFeeSentence,
   cowTradeHeadWords,
 } from "@/lib/cow/terms";

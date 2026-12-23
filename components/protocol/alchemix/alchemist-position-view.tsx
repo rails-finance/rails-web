@@ -67,10 +67,9 @@ import {
   type PositionPanelRow,
 } from "@/components/shared/position-card";
 import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
-import { ProvReceiptsScope, useReceiptRegistry, Prov, type Provenance } from "@/components/shared/provenance";
+import { ProvReceiptsScope, useReceiptRegistry, Prov } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
-import { OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { useWalletContext } from "@/components/nav/wallet-context";
@@ -96,7 +95,7 @@ import { AlchemixMenuRows } from "@/components/protocol/alchemix/alchemix-menu-r
 import { useAlchemixFlows } from "@/hooks/useAlchemixFlows";
 import { AlchemixFlowsNote } from "@/components/protocol/alchemix/alchemix-flows-note";
 import { splitRidingTransfers, withRiders } from "@/lib/alchemix/riding-transfers";
-import { isZeroEffectRedemption, useAlchemixTimelineRuns } from "@/lib/alchemix/timeline-runs";
+import { useAlchemixTimelineRuns } from "@/lib/alchemix/timeline-runs";
 import {
   AlchemixLineEventBlocksContext,
   AlchemixLineRatiosContext,
@@ -126,8 +125,6 @@ import { formatDate } from "@/lib/date";
 import { ALCHEMIX_LIFETIME_FLOWS, alchemixPositionContent } from "@/lib/alchemix/learn-more";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import {
-  clearedRunProv,
-  redemptionCountProv,
   eventsAloneDebtProv,
   lineLiquidationsProv,
   lineRatioProv,
@@ -148,7 +145,6 @@ import type {
   AlchemixLiveState,
   AlchemixPositionSummary,
 } from "@/types/api/alchemix";
-import { BlockRef } from "@/components/shared/block-ref";
 import { formatCompactTitled } from "@/lib/shared/format-compact";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 
@@ -424,15 +420,6 @@ export function AlchemistPositionView({
           ),
       ),
     [alchemistEvents, beforeByBlock, underlyingUnit, chainId, lineKey],
-  );
-  // The route's note on redemption rows earns its place only where one is
-  // drawn: redemptions that changed nothing are one sentence of their own.
-  const redemptionRowDrawn = useMemo(
-    () =>
-      alchemistEvents.some(
-        (e) => e.context.data.eventType === "redemption" && !isZeroEffectRedemption(e, beforeByBlock),
-      ),
-    [alchemistEvents, beforeByBlock],
   );
   const olderCount = totalEvents != null ? Math.max(0, totalEvents - alchemistEvents.length) : 0;
   // Rule 5. The V2 rows join the list the timeline draws and nothing else.

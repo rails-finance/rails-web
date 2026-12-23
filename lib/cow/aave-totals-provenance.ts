@@ -14,7 +14,6 @@ import { ORACLE_BY_MARKET } from "@/lib/aave-v3/asset-catalog";
 import {
   COW_AAVE_FAMILY_NAME,
   COW_SHAPE_LABEL,
-  bpText,
   countText,
   shiftRaw,
   swapKindText,
