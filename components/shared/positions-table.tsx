@@ -39,12 +39,11 @@ import { RevealTip } from "@/components/shared/reveal-tip";
 import { StatusDot, type DotTone } from "@/components/shared/status-dot";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { markNavStart } from "@/lib/perf/settle-marks";
-import { NOT_RECORDED } from "@/lib/shared/card-vocab";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { formatTinyNonZero, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
 
-/** One asset on a side. `amount` is null where the token's decimals did not
- *  load: the row then names the asset alone. */
+/** One asset on a side. `amount` is null where the figure did not load: the row
+ *  then reads "— USDC". */
 export interface HeldAsset {
   symbol: string;
   address: string | null;
@@ -70,6 +69,9 @@ export interface PositionsTableStatus {
   tone: DotTone;
   /** The position holds nothing now, so its sides are its peaks. */
   ended: boolean;
+  /** The position's figures did not load, so an empty side says nothing of
+   *  what it holds. */
+  unread?: boolean;
 }
 
 export interface PositionsTableParts<T> {
@@ -103,9 +105,9 @@ const usdCompact = new Intl.NumberFormat("en-US", {
   maximumSignificantDigits: 3,
 });
 
-/** "19.65K USDC", or the symbol alone where the amount did not load. */
+/** "19.65K USDC", or "— USDC" where the amount did not load. */
 function heldText({ amount, symbol }: HeldAsset): string {
-  if (amount == null) return symbol;
+  if (amount == null) return `— ${symbol}`;
   return `${amount > 0 && amount < TINY_AMOUNT_FLOOR ? formatTinyNonZero(amount) : compact.format(amount)} ${symbol}`;
 }
 
@@ -143,24 +145,26 @@ const heldOn = <T,>(side: PositionsTableSide<T>, row: T, ended: boolean): HeldAs
 /** One side of a position, in two cells under one header: its icons with the
  *  amount (a count where it is several assets), then its stored dollar value,
  *  or the peak's name on an ended position, which starts at the same place on
- *  every row. Below xl the second line of the first cell holds both. */
+ *  every row. Below xl the second line of the first cell holds both. "No debt"
+ *  is said only of an open position whose figures loaded; an empty side of any
+ *  other row is a dash. */
 function SideCells<T>({
   row,
   side,
   col,
-  ended,
-  unrecorded,
+  status,
 }: {
   row: T;
   side: PositionsTableSide<T>;
   col: string;
-  ended: boolean;
-  unrecorded: boolean;
+  status: PositionsTableStatus;
 }) {
+  const { ended } = status;
   const peak = featureOn(side.peak);
   const valued = featureOn(side.value);
   const held = heldOn(side, row, ended);
-  const label = peak?.label ?? side.label;
+  const label = (ended && peak?.label) || side.label;
+  const unstated = ended || status.unread;
   const usd = valued?.of(row);
 
   let value: ReactNode = null;
@@ -182,13 +186,15 @@ function SideCells<T>({
       >
         {held.length === 0 ? (
           <span className="text-rb-500">
-            <span aria-hidden className={unrecorded ? undefined : "max-lg:hidden"}>
+            <span aria-hidden className={unstated ? undefined : "max-lg:hidden"}>
               —
             </span>
-            <span aria-hidden className={unrecorded ? "block text-xs xl:hidden" : "lg:hidden"}>
-              {unrecorded ? label : side.empty}
+            <span aria-hidden className={unstated ? "block text-xs xl:hidden" : "lg:hidden"}>
+              {unstated ? label : side.empty}
             </span>
-            <span className="sr-only">{unrecorded ? `${label} ${NOT_RECORDED}` : "none"}</span>
+            <span className="sr-only">
+              {ended ? `${label}: none recorded` : status.unread ? `${label}: not loaded` : "none"}
+            </span>
           </span>
         ) : (
           <span className="block whitespace-nowrap tabular-nums" data-peak-side={ended ? held.length : undefined}>
@@ -247,6 +253,9 @@ function PastLiquidations({ n }: { n: number | boolean }) {
   return n ? <LiquidatedBadge count={n === true ? undefined : n} /> : null;
 }
 
+/** A tag this short shows whole ("LLTV 94.5%"); a longer one gives way. */
+const SHORT_TAG = 10;
+
 const shortAddress = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 function Name({
@@ -279,7 +288,11 @@ function Name({
         {name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0])}
       </DataTableRowLink>
       {pills.map((t) => (
-        <span key={t} title={t} className={`${DATA_TABLE_PILL} min-w-0 max-w-32 truncate px-1.5 py-0.5 text-[11px]`}>
+        <span
+          key={t}
+          title={t}
+          className={`${DATA_TABLE_PILL} ${t.length > SHORT_TAG ? "min-w-0 max-w-32 truncate" : "shrink-0"} px-1.5 py-0.5 text-[11px]`}
+        >
           {t}
         </span>
       ))}
@@ -336,8 +349,6 @@ export function PositionsTable<T>({
           const owner = parts.owner(row);
           const past = status.ended ? 0 : (pastOf?.(row) ?? 0);
           const at = activityOf?.(row) ?? null;
-          // No peak on either side: the index records none for the position.
-          const unrecorded = status.ended && parts.sides.every((s) => heldOn(s, row, true).length === 0);
           const movedAt = changed?.block(row) ?? null;
           return (
             <DataTableRow
@@ -361,14 +372,7 @@ export function PositionsTable<T>({
                 />
               </DataTableCell>
               {parts.sides.map((side, i) => (
-                <SideCells
-                  key={side.label}
-                  row={row}
-                  side={side}
-                  col={i === 0 ? "supplied" : "debt"}
-                  ended={status.ended}
-                  unrecorded={unrecorded}
-                />
+                <SideCells key={side.label} row={row} side={side} col={i === 0 ? "supplied" : "debt"} status={status} />
               ))}
               {measure && <MeasureCell label={measure.label} figure={measure.of(row)} />}
               <DataTableCell label="Status" valign="middle" data-col="status" data-dt-stack-hidden="">

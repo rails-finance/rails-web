@@ -1,4 +1,5 @@
-// What Morpho Blue hands the shared positions table, on Ethereum and on Base.
+// What Morpho Blue hands the shared positions table (Base adds to it
+// in components/protocol/morpho-base/positions-table.tsx).
 // A row is one account in one market. The debt is what the account owes with
 // interest, from the market totals the server stores; no dollars, since a
 // Morpho market prices its collateral in the loan token alone (rails-ops
@@ -6,7 +7,6 @@
 
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
-import { morphoBaseVaultOwnerNote } from "@/lib/morpho-base/vault-owner-note";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
@@ -23,12 +23,18 @@ const collateral = (r: MorphoPositionSummary, amount: number): HeldAsset[] =>
 const loan = (r: MorphoPositionSummary, amount: number): HeldAsset[] =>
   amount > 0 ? [{ symbol: r.loanSymbol, address: r.loanToken, amount: r.loanDecimalsUnread ? null : amount }] : [];
 
-const NO_DOLLARS = { none: "A Morpho market has no dollar price of its own.", standard: "S41" } as const;
+const NO_DOLLARS = { none: "A Morpho market has no dollar price.", standard: "S41" } as const;
+
+/** The pair and the liquidation LTV: two markets can share a pair. */
+export const morphoPositionTags = (r: MorphoPositionSummary) => [
+  r.marketLabel,
+  r.lltv > 0 ? `LLTV ${Number((r.lltv * 100).toFixed(1))}%` : null,
+];
 
 export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> = {
   caption: "Morpho Blue positions",
   owner: (r) => r.owner,
-  tags: (r) => [r.marketLabel],
+  tags: morphoPositionTags,
   sides: [
     {
       label: CARD_VOCAB.collateral,
@@ -52,10 +58,4 @@ export const MORPHO_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> 
   pastLiquidations: (r) => r.everLiquidated,
   lastActivity: (r) => r.activity.lastTs,
   changedSince: NO_LATER_EVENT,
-};
-
-/** Base: a holder that is a catalogued vault carries its name. */
-export const MORPHO_BASE_POSITIONS_TABLE: PositionsTableParts<MorphoPositionSummary> = {
-  ...MORPHO_POSITIONS_TABLE,
-  tags: (r) => [r.marketLabel, morphoBaseVaultOwnerNote(r.owner)?.name],
 };
