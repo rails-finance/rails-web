@@ -518,14 +518,9 @@ export function alchemixShareLine(points: PricePoint[], o: AlchemixFlowOptions):
   };
 }
 
-/** The position's rows as the Lifetime flows panel's timeline, in the
- *  underlying. Null with no row that moves anything. */
-export function alchemixFlowTimeline(rp: AlchemixFlowReplay, o: AlchemixFlowOptions): FlowTimeline | null {
-  const { replayed, grain: G, scale } = rp;
-  if (replayed.length === 0) return null;
-  const u = o.underlyingSymbol;
-  const buckets = alchemixFlowBuckets();
-  const flowEvents: FlowEvent[] = replayed.map((r) => {
+/** The replayed rows as the panel's events: each row's legs and what it left. */
+function flowRows({ replayed, grain: G }: AlchemixFlowReplay, o: AlchemixFlowOptions): FlowEvent[] {
+  return replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (COLL_KEYS.has(l.bucket)) moved.coll = true;
@@ -572,6 +567,36 @@ export function alchemixFlowTimeline(rp: AlchemixFlowReplay, o: AlchemixFlowOpti
       ...(unsure.length ? { unsure } : {}),
     };
   });
+}
+
+/** The days the events in `only` fall on and the side each moved: the strip's
+ *  marks under a filter. Its values are not read. */
+export function alchemixFlowMarks(
+  rp: AlchemixFlowReplay,
+  o: AlchemixFlowOptions,
+  only: ReadonlySet<string>,
+): FlowTimeline | null {
+  const left = flowRows(rp, o).filter((r) => only.has(r.id));
+  if (left.length === 0) return null;
+  const buckets = alchemixFlowBuckets();
+  return {
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      left,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+  };
+}
+
+/** The position's rows as the Lifetime flows panel's timeline, in the
+ *  underlying. Null with no row that moves anything. */
+export function alchemixFlowTimeline(rp: AlchemixFlowReplay, o: AlchemixFlowOptions): FlowTimeline | null {
+  const { replayed, grain: G, scale } = rp;
+  if (replayed.length === 0) return null;
+  const u = o.underlyingSymbol;
+  const buckets = alchemixFlowBuckets();
+  const flowEvents = flowRows(rp, o);
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,

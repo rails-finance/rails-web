@@ -375,6 +375,9 @@ export interface FolderRegisterEntry {
   /** A sentence a pair's Σ receipt adds (`RunAggregate.provNote`), where the
    *  family's sum has a rule the reader needs. */
   legNote?: (leg: ServedFolderLeg) => string | undefined;
+  /** The pairs summed over every row of the folder, where `countKey` counts one
+   *  kind of them (`RunAggregate.overRows`). */
+  legOverRows?: (leg: ServedFolderLeg) => boolean;
 }
 
 /** One family's whole folder register: served kind → how it draws. */
@@ -410,11 +413,14 @@ export function legAsAggregate(leg: ServedFolderLeg, note?: string): RunAggregat
  *  them — first-seen (verb, asset) order, which is the order `sumBySymbol`
  *  produces client-side, so a served header and a client-grouped one read the
  *  same way. */
-export function folderAggregates(folder: ServedFolder, legNote?: FolderRegisterEntry["legNote"]): RunAggregate[] {
+export function folderAggregates(
+  folder: ServedFolder,
+  { legNote, legOverRows }: Pick<FolderRegisterEntry, "legNote" | "legOverRows"> = {},
+): RunAggregate[] {
   const out: RunAggregate[] = [];
   for (const leg of folder.legs) {
     const agg = legAsAggregate(leg, legNote?.(leg));
-    if (agg) out.push(agg);
+    if (agg) out.push(legOverRows?.(leg) ? { ...agg, overRows: true } : agg);
   }
   return out;
 }

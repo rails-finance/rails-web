@@ -1,0 +1,698 @@
+{
+  "note": "Composed for the position page: made-up addresses and figures.",
+  "lineKey": "eth-alusd",
+  "tokenId": "99999901",
+  "owner": "0x2222222222222222222222222222222222222222",
+  "bound": 1.05263157895,
+  "position": {
+    "lineKey": "eth-alusd",
+    "chainId": 1,
+    "chainName": "ethereum",
+    "tokenId": "99999901",
+    "owner": "0x2222222222222222222222222222222222222222",
+    "syntheticSymbol": "alUSD",
+    "lineDisplayName": "alUSD",
+    "status": "open",
+    "refusedReason": null,
+    "positionUrl": null,
+    "figures": {
+      "grade": "read",
+      "gradeReason": "Read from the Alchemist at each block that could move it.",
+      "basis": "getCDP-at-block",
+      "exactness": null,
+      "debt": {
+        "raw": "10900000000000000000000",
+        "formatted": 10900.0,
+        "asOfBlock": 26660800
+      },
+      "collateral": {
+        "raw": "16145678034388422904774",
+        "formatted": 16145.678034388422,
+        "unit": "myt-shares",
+        "mytSymbol": "mixUSDC",
+        "underlying": {
+          "symbol": "USDC",
+          "decimals": 6,
+          "address": "0x5a7e00000000000000000000000000000000c0d2",
+          "raw": "16751189397",
+          "formatted": 16751.189397,
+          "sharePriceAsOfBlock": 26761600,
+          "sharePriceRaw": "1037503"
+        },
+        "usd": null,
+        "asOfBlock": 26660800
+      },
+      "earmarked": {
+        "raw": "612000000000000000000",
+        "formatted": 612.0,
+        "asOfBlock": 26660800
+      },
+      "derivedLowerBound": null
+    },
+    "activity": {
+      "firstEventBlock": 25300000,
+      "lastEventBlock": 26660800,
+      "reducedToBlock": 26761600
+    },
+    "chainReading": {
+      "blockNumber": 26660800,
+      "stale": false,
+      "isLive": false,
+      "refreshedAt": "2026-12-21T09:00:00.000Z",
+      "mytSharePriceRaw": "1037503"
+    }
+  },
+  "timeline": {
+    "events": [
+      {
+        "id": "0x0b82d650ecd5a07fc87005375eaea48e2e01218392dde4a26c751093a41e0ebd:100",
+        "txHash": "0x0b82d650ecd5a07fc87005375eaea48e2e01218392dde4a26c751093a41e0ebd",
+        "blockNumber": 26660800,
+        "timestamp": 1796634000,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0x0b82d650ecd5a07fc87005375eaea48e2e01218392dde4a26c751093a41e0ebd",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "54000000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "280000000000000000000",
+              "fromBlock": 26459200,
+              "atBlock": 26660800,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 26660800,
+              "debtRaw": "10900000000000000000000",
+              "collateralRaw": "16145678034388422904774",
+              "earmarkedRaw": "350000000000000000000",
+              "sharePriceRaw": "1035192",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0x53ddb5ef0d5c4ad999d45973c0fdb0b2f0064f0dc87b70b4b9b5f59b57d63361:100",
+        "txHash": "0x53ddb5ef0d5c4ad999d45973c0fdb0b2f0064f0dc87b70b4b9b5f59b57d63361",
+        "blockNumber": 26459200,
+        "timestamp": 1794214800,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0x53ddb5ef0d5c4ad999d45973c0fdb0b2f0064f0dc87b70b4b9b5f59b57d63361",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "99000000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "615000000000000000000",
+              "fromBlock": 26257600,
+              "atBlock": 26459200,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 26459200,
+              "debtRaw": "11180000000000000000000",
+              "collateralRaw": "16416835462189255986945",
+              "earmarkedRaw": "240000000000000000000",
+              "sharePriceRaw": "1030571",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0x12a4e4620c024588f67c3f41ef496c34a1fec41dfa12224f2baa968e242ec6ff:100",
+        "txHash": "0x12a4e4620c024588f67c3f41ef496c34a1fec41dfa12224f2baa968e242ec6ff",
+        "blockNumber": 26257600,
+        "timestamp": 1791795600,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "burn",
+        "actionLabel": "Burn Debt",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0d3",
+            "tokenSymbol": "alUSD",
+            "tokenDecimals": 18,
+            "amount": "1200000000000000000000",
+            "amountFormatted": 1200.0,
+            "direction": "out",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0x12a4e4620c024588f67c3f41ef496c34a1fec41dfa12224f2baa968e242ec6ff",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "burn",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": "99999901",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "1200000000000000000000",
+              "sender": "0x2222222222222222222222222222222222222222"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 26257600,
+              "debtRaw": "11795000000000000000000",
+              "collateralRaw": "17015083908924124326922",
+              "earmarkedRaw": "890000000000000000000",
+              "sharePriceRaw": "1025950",
+              "reason": null,
+              "positionEventsInBlock": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "0xf28b954b8fcb84ea171295d231f88e2616253df8e038e7b1c2cdcf654e2d535f:100",
+        "txHash": "0xf28b954b8fcb84ea171295d231f88e2616253df8e038e7b1c2cdcf654e2d535f",
+        "blockNumber": 26149600,
+        "timestamp": 1790499600,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0xf28b954b8fcb84ea171295d231f88e2616253df8e038e7b1c2cdcf654e2d535f",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "71000000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "430000000000000000000",
+              "fromBlock": 25948000,
+              "atBlock": 26149600,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 26149600,
+              "debtRaw": "12995000000000000000000",
+              "collateralRaw": "17015083908924124326922",
+              "earmarkedRaw": "890000000000000000000",
+              "sharePriceRaw": "1023474",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0xdea504954dd565148fd82e739c5e2461d8546b944da2651c062e2dc7e4d343fa:100",
+        "txHash": "0xdea504954dd565148fd82e739c5e2461d8546b944da2651c062e2dc7e4d343fa",
+        "blockNumber": 25948000,
+        "timestamp": 1788080400,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "withdraw",
+        "actionLabel": "Withdraw Collateral",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0df",
+            "tokenSymbol": "mixUSDC",
+            "tokenDecimals": 18,
+            "amount": "1500000000000000000000",
+            "amountFormatted": 1500.0,
+            "direction": "in",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0xdea504954dd565148fd82e739c5e2461d8546b944da2651c062e2dc7e4d343fa",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "withdraw",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": "99999901",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "1500000000000000000000",
+              "recipient": "0x2222222222222222222222222222222222222222"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25948000,
+              "debtRaw": "13425000000000000000000",
+              "collateralRaw": "17436271941057818001602",
+              "earmarkedRaw": "610000000000000000000",
+              "sharePriceRaw": "1018853",
+              "reason": null,
+              "positionEventsInBlock": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "0xb252f404e66468c438da4eb7125697795464c071e5eb6352b9a46398ac82f3a6:100",
+        "txHash": "0xb252f404e66468c438da4eb7125697795464c071e5eb6352b9a46398ac82f3a6",
+        "blockNumber": 25847200,
+        "timestamp": 1786870800,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0xb252f404e66468c438da4eb7125697795464c071e5eb6352b9a46398ac82f3a6",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "95000000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "520000000000000000000",
+              "fromBlock": 25638400,
+              "atBlock": 25847200,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25847200,
+              "debtRaw": "13425000000000000000000",
+              "collateralRaw": "18936271941057818001602",
+              "earmarkedRaw": "610000000000000000000",
+              "sharePriceRaw": "1016543",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0x8d2d2b128eb8bd94cbdc9210c409d626ebb5cf3e4fd5fa8ca98c43cdcd390eb1:100",
+        "txHash": "0x8d2d2b128eb8bd94cbdc9210c409d626ebb5cf3e4fd5fa8ca98c43cdcd390eb1",
+        "blockNumber": 25638400,
+        "timestamp": 1784365200,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0x8d2d2b128eb8bd94cbdc9210c409d626ebb5cf3e4fd5fa8ca98c43cdcd390eb1",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "82000000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "345000000000000000000",
+              "fromBlock": 25523200,
+              "atBlock": 25638400,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25638400,
+              "debtRaw": "13945000000000000000000",
+              "collateralRaw": "19449088418078465431174",
+              "earmarkedRaw": "700000000000000000000",
+              "sharePriceRaw": "1011756",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0x295651e77755e47f9a67435b500f1dad5495383b6159bdcfb526f093aea6d688:100",
+        "txHash": "0x295651e77755e47f9a67435b500f1dad5495383b6159bdcfb526f093aea6d688",
+        "blockNumber": 25523200,
+        "timestamp": 1782982800,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "mint",
+        "actionLabel": "Mint Debt",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0d3",
+            "tokenSymbol": "alUSD",
+            "tokenDecimals": 18,
+            "amount": "2500000000000000000000",
+            "amountFormatted": 2500.0,
+            "direction": "in",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0x295651e77755e47f9a67435b500f1dad5495383b6159bdcfb526f093aea6d688",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "mint",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": "99999901",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "2500000000000000000000",
+              "recipient": "0x2222222222222222222222222222222222222222"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25523200,
+              "debtRaw": "14290000000000000000000",
+              "collateralRaw": "19790932202548238775734",
+              "earmarkedRaw": "540000000000000000000",
+              "sharePriceRaw": "1009116",
+              "reason": null,
+              "positionEventsInBlock": 1
+            }
+          }
+        }
+      },
+      {
+        "id": "0x072860a13160b0b5ab0803d649e95f309a8ca8d64ef4144ae5a08458acb4cf62:100",
+        "txHash": "0x072860a13160b0b5ab0803d649e95f309a8ca8d64ef4144ae5a08458acb4cf62",
+        "blockNumber": 25429600,
+        "timestamp": 1781859600,
+        "wallet": "",
+        "actionType": "redemption",
+        "actionLabel": "Redemption",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0x072860a13160b0b5ab0803d649e95f309a8ca8d64ef4144ae5a08458acb4cf62",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "redemption",
+            "scope": "line",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": null,
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "swept": "true",
+              "amount": "60000000000000000000000"
+            },
+            "debtClearedFromReadings": {
+              "status": "stated",
+              "amountRaw": "210000000000000000000",
+              "fromBlock": 25300000,
+              "atBlock": 25429600,
+              "reason": null
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25429600,
+              "debtRaw": "11790000000000000000000",
+              "collateralRaw": "19790932202548238775734",
+              "earmarkedRaw": "540000000000000000000",
+              "sharePriceRaw": "1006970",
+              "reason": null,
+              "positionEventsInBlock": 0
+            }
+          }
+        }
+      },
+      {
+        "id": "0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4:102",
+        "txHash": "0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4",
+        "blockNumber": 25300000,
+        "timestamp": 1780304400,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "mint",
+        "actionLabel": "Mint Debt",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0d3",
+            "tokenSymbol": "alUSD",
+            "tokenDecimals": 18,
+            "amount": "12000000000000000000000",
+            "amountFormatted": 12000.0,
+            "direction": "in",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "mint",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": "99999901",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "12000000000000000000000",
+              "recipient": "0x2222222222222222222222222222222222222222"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25300000,
+              "debtRaw": "12000000000000000000000",
+              "collateralRaw": "20000000000000000000000",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1004000",
+              "reason": null,
+              "positionEventsInBlock": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4:101",
+        "txHash": "0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4",
+        "blockNumber": 25300000,
+        "timestamp": 1780304400,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "deposit",
+        "actionLabel": "Deposit Collateral",
+        "flows": [
+          {
+            "token": "0x5a7e00000000000000000000000000000000c0df",
+            "tokenSymbol": "mixUSDC",
+            "tokenDecimals": 18,
+            "amount": "20000000000000000000000",
+            "amountFormatted": 20000.0,
+            "direction": "out",
+            "counterparty": "0x5a7e00000000000000000000000000000000c0de"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "deposit",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": "99999901",
+            "emitter": "0x5a7e00000000000000000000000000000000c0de",
+            "raw": {
+              "amount": "20000000000000000000000"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25300000,
+              "debtRaw": "12000000000000000000000",
+              "collateralRaw": "20000000000000000000000",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1004000",
+              "reason": null,
+              "positionEventsInBlock": 3
+            }
+          }
+        }
+      },
+      {
+        "id": "0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4:100",
+        "txHash": "0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4",
+        "blockNumber": 25300000,
+        "timestamp": 1780304400,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "actionType": "transfer",
+        "actionLabel": "Transfer Position",
+        "flows": [],
+        "etherscanUrl": "https://etherscan.io/tx/0xd0474cb691123b0a4cb989533b9df27ad860303a183cbeb87b1d87917e6945f4",
+        "protocol": "alchemix-v3",
+        "context": {
+          "protocol": "alchemix-v3",
+          "data": {
+            "eventType": "transfer",
+            "scope": "position",
+            "positionKind": "alchemist",
+            "lineKey": "eth-alusd",
+            "chainId": 1,
+            "syntheticSymbol": "alUSD",
+            "tokenId": "99999901",
+            "emitter": "0x5a7e00000000000000000000000000000000c0d1",
+            "raw": {
+              "from_addr": "0x0000000000000000000000000000000000000000",
+              "to_addr": "0x2222222222222222222222222222222222222222"
+            },
+            "transfer": {
+              "transferType": "mint",
+              "fromAddress": "0x0000000000000000000000000000000000000000",
+              "toAddress": "0x2222222222222222222222222222222222222222"
+            },
+            "stateAtBlockFromReading": {
+              "status": "stated",
+              "blockNumber": 25300000,
+              "debtRaw": "12000000000000000000000",
+              "collateralRaw": "20000000000000000000000",
+              "earmarkedRaw": "0",
+              "sharePriceRaw": "1004000",
+              "reason": null,
+              "positionEventsInBlock": 3
+            }
+          }
+        }
+      }
+    ],
+    "totalEvents": 12,
+    "lineScopedNote": null,
+    "lineEventWindow": {
+      "fromBlock": 25300000,
+      "toBlock": 26761600,
+      "positionEnded": false,
+      "endedAtBlock": null,
+      "lineFrontierBlock": 26761600
+    }
+  },
+  "live": {
+    "lineKey": "eth-alusd",
+    "tokenId": "99999901",
+    "chainId": 1,
+    "asOfBlock": 26761600,
+    "source": "getCDP",
+    "cache": "fresh",
+    "readAt": "2026-12-21T09:00:00.000Z",
+    "debt": {
+      "raw": "10900000000000000000000",
+      "formatted": 10900.0
+    },
+    "collateral": {
+      "raw": "16145678034388422904774",
+      "formatted": 16145.678034388422,
+      "unit": "myt-shares",
+      "mytSymbol": "mixUSDC",
+      "underlying": {
+        "symbol": "USDC",
+        "decimals": 6,
+        "address": "0x5a7e00000000000000000000000000000000c0d2",
+        "raw": "16751189397",
+        "formatted": 16751.189397,
+        "sharePriceAsOfBlock": 26761600,
+        "sharePriceRaw": "1037503"
+      },
+      "usd": null,
+      "mytAddress": "0x5a7e00000000000000000000000000000000c0df"
+    },
+    "earmarked": {
+      "raw": "612000000000000000000",
+      "formatted": 612.0
+    },
+    "health": {
+      "asOfBlock": 26761600,
+      "collateralValueRaw": "16751189397000000000000",
+      "collateralizationRaw": "1536806366697247706",
+      "minimumCollateralizationRaw": "1111111111111111111",
+      "collateralizationLowerBoundRaw": "1052631578950000000",
+      "lineLiquidations": {
+        "count": 0,
+        "throughBlock": 26761600
+      }
+    }
+  },
+  "v2History": {
+    "links": [
+      {
+        "lineKey": "eth-alusd-v2",
+        "account": "0x2222222222222222222222222222222222222222",
+        "syntheticSymbol": "alUSD"
+      }
+    ],
+    "events": [],
+    "joined": false
+  }
+}

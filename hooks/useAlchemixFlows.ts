@@ -11,7 +11,7 @@
 // It also gives the page the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -23,10 +23,12 @@ import {
   ALCHEMIX_MYT_KEY,
   alchemixFlowEvents,
   alchemixFlowFacts,
+  alchemixFlowMarks,
   alchemixFlowReplay,
   alchemixFlowTimeline,
   alchemixFocusEvents,
   type AlchemixFlowFacts,
+  type AlchemixFlowReplay,
   type AlchemixLive,
 } from "@/lib/alchemix/flows";
 import {
@@ -60,6 +62,8 @@ export interface AlchemixFlowsInput {
    *  is null with no debt. */
   bound: number | null;
   collateralisation: number | null;
+  /** A page fixture's lower bound, in place of the read at each block. */
+  fixtureBound?: number;
 }
 
 export function useAlchemixFlows(p: AlchemixFlowsInput): {
@@ -67,11 +71,14 @@ export function useAlchemixFlows(p: AlchemixFlowsInput): {
   read: FlowsRead;
   focus: FlowFocusValue;
   facts: AlchemixFlowFacts | null;
+  replay: AlchemixFlowReplay | null;
+  /** The flow history over these events alone, for the strip's marks. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null;
 } {
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now() / 1000), []);
-  const { wholeEvents, underlyingDecimals } = p;
+  const { wholeEvents, underlyingDecimals, fixtureBound } = p;
   const rows = useMemo(
     () => (wholeEvents && underlyingDecimals != null ? alchemixFlowEvents(wholeEvents, underlyingDecimals) : null),
     [wholeEvents, underlyingDecimals],
@@ -127,12 +134,14 @@ export function useAlchemixFlows(p: AlchemixFlowsInput): {
     const qs = `chain=${p.chainId}&alchemist=${alchemist}`;
     return {
       key: `alchemix:${qs}`,
-      load: (e) =>
-        healthRead(`/api/chain/alchemix/bound-at-block?${qs}&block=${e.blockNumber}`, (b) =>
-          isAlchemixBoundAt(b) ? b : null,
-        ).then((a) => (a ? alchemixBoundRead(a, e.timestamp) : null)),
+      load: async (e) =>
+        fixtureBound != null
+          ? alchemixBoundRead({ block: e.blockNumber, lowerBound: fixtureBound }, e.timestamp)
+          : healthRead(`/api/chain/alchemix/bound-at-block?${qs}&block=${e.blockNumber}`, (b) =>
+              isAlchemixBoundAt(b) ? b : null,
+            ).then((a) => (a ? alchemixBoundRead(a, e.timestamp) : null)),
     };
-  }, [alchemist, p.chainId]);
+  }, [alchemist, p.chainId, fixtureBound]);
   const healthSource = useMemo(
     () => alchemixHealthSource(p.chainId, p.underlyingSymbol ?? "the underlying", p.mytSymbol),
     [p.chainId, p.underlyingSymbol, p.mytSymbol],
@@ -187,5 +196,9 @@ export function useAlchemixFlows(p: AlchemixFlowsInput): {
       : now == null
         ? "reading"
         : "done";
-  return { timeline, read, focus, facts };
+  const over = useCallback(
+    (only: ReadonlySet<string>) => (replay && opts ? alchemixFlowMarks(replay, opts, only) : null),
+    [replay, opts],
+  );
+  return { timeline, read, focus, facts, replay, over };
 }

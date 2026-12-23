@@ -16,7 +16,7 @@ import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { formatDate } from "@/lib/date";
 import { MORPHO_APY_FORMULA, morphoApy, morphoRatePerSecondRaw } from "./terms";
-import type { MorphoIndexRead } from "@/lib/sources/api/morpho-positions";
+import type { MorphoIndexRead, MorphoSupplyHeld } from "@/lib/sources/api/morpho-positions";
 
 const MORPHO = { name: "Morpho Blue", address: MORPHO_ADDRESSES.MORPHO_BLUE };
 /** The singleton on the receipt's chain (Arbitrum's is its own address). */
@@ -459,6 +459,55 @@ export const morphoCurrentDebtProv = (
       },
       { label: "totalBorrowAssets", value: totalBorrowAssets, kind: "chain", pclass: "state", note: slotNote },
       { label: "totalBorrowShares", value: totalBorrowShares, kind: "chain", pclass: "state", note: slotNote },
+    ],
+  };
+};
+
+/** What the position has lent to its market, on a listing or wallet row. */
+export const morphoSupplyHeldProv = (
+  sym: string,
+  supply: Pick<MorphoSupplyHeld, "sharesRaw" | "totalSupplyAssets" | "totalSupplyShares" | "index">,
+  coords?: MorphoCoords,
+): Provenance => {
+  const { index } = supply;
+  const at = index ? ` at block ${index.block.toLocaleString("en-US")}` : "";
+  const slotNote = `market slot${index ? ` at block ${index.block}` : ""}${index?.atHead ? ", accrued to that block (this visit's head read)" : ""}`;
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    summary:
+      `Supplied (${sym}), interest included. The position's supply shares converted to assets at the market's supply totals${at}, rounded down as Morpho rounds a lender's claim.` +
+      (index?.stale
+        ? ` Rails read those totals on ${formatDate(index.readAt)} and has not refreshed them since, so interest after that date is missing from this figure.`
+        : ""),
+    source: index ? { block: index.block } : undefined,
+    contract: blueOf(coords),
+    via: index?.atHead
+      ? "Rails · position(id, user).supplyShares × market(id) supply totals, read at the chain head on this visit"
+      : `${captureVia(coords)} · Supply − Withdraw shares → assets (toAssetsDown)`,
+    formula: "floor(shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6))",
+    inputs: [
+      {
+        label: "supply shares",
+        value: supply.sharesRaw,
+        kind: "chain",
+        pclass: "state",
+        note: index?.atHead ? "position slot" : "Σ Supply − Withdraw shares",
+      },
+      {
+        label: "totalSupplyAssets",
+        value: supply.totalSupplyAssets ?? "—",
+        kind: "chain",
+        pclass: "state",
+        note: slotNote,
+      },
+      {
+        label: "totalSupplyShares",
+        value: supply.totalSupplyShares ?? "—",
+        kind: "chain",
+        pclass: "state",
+        note: slotNote,
+      },
     ],
   };
 };
