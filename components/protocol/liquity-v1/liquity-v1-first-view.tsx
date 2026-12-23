@@ -18,9 +18,9 @@ import { COLLATERAL_SYMBOL, DEBT_SYMBOL, LIQUITY_V1_MCR } from "@/lib/liquity-v1
 import type { LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
-import { familyLife, v1LifeEvent } from "@/lib/liquity/family-life";
+import { familyLife } from "@/lib/liquity/family-life";
+import type { LiquityV1FlowEvents } from "@/lib/liquity-v1/flows";
 import { peakCollateralProv, peakDebtProv } from "@/lib/liquity-v1/event-provenance";
-import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -51,8 +51,10 @@ export interface LiquityV1FirstViewProps {
   pricesAt?: PricesAt;
   readBlock: number | null;
   menu: ReactNode;
-  /** This life's whole history (the flows' rows); null until it is read. */
-  history: readonly BaseActivityEvent[] | null;
+  /** The Trove's whole history in the Lifetime flows' shape
+   *  (`liquityV1FlowEvents`, with its unread fees), once the page holds
+   *  every row and their receipts; null until then. */
+  flow: Pick<LiquityV1FlowEvents, "events" | "feesUnread"> | null;
 }
 
 export function LiquityV1FirstView({
@@ -68,7 +70,7 @@ export function LiquityV1FirstView({
   pricesAt,
   readBlock,
   menu,
-  history,
+  flow,
 }: LiquityV1FirstViewProps) {
   // The card's menu is the overview's ⋯; its exports stay on the menu.
   const card = liquityV1CardSlots({
@@ -84,13 +86,7 @@ export function LiquityV1FirstView({
   });
   // The card states the collateral's USD from the live read's price alone.
   const price = live && priceUsd != null && priceUsd > 0 ? priceUsd : null;
-  const owed = v.status === "open" ? v.debt : 0;
-  const life = useMemo(() => {
-    if (!history) return null;
-    const events = history.filter(isLiquityV1Event).map(v1LifeEvent);
-    const told = familyLife(events, owed);
-    return told ? { life: told, events: events.length } : null;
-  }, [history, owed]);
+  const life = useMemo(() => (flow ? familyLife(flow.events, { feesUnread: flow.feesUnread }) : null), [flow]);
   return (
     <LiquityFamilyFirstView
       card={card}

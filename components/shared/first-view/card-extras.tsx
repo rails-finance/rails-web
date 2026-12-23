@@ -116,6 +116,8 @@ export interface CardFirstViewSpec {
   /** A closed position's figures, its lifetime facts. */
   closedFigures: FirstViewFigure[];
   outcomeLabel: string;
+  /** The position ended in a liquidation: the family's status says so. */
+  liquidated: boolean;
   /** A closed position's summary, from its peaks as the headlines state
    *  them and the day it ended. */
   endedSummary: (s: { coll: ReactNode; debt: ReactNode; ended: string | null; liquidated: boolean }) => ReactNode;
@@ -156,7 +158,7 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
       coll: coll?.said ?? coll?.value ?? "—",
       debt: debt?.said ?? debt?.value ?? "—",
       ended: at ? formatDate(at) : null,
-      liquidated: card.status?.tone === "danger",
+      liquidated: spec.liquidated,
     }),
   };
 }

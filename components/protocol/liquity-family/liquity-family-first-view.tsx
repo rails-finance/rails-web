@@ -21,6 +21,7 @@ import {
   cardFigures,
   FirstViewWithReceipts,
   outcomeFromCard,
+  spanWords,
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
@@ -29,15 +30,17 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import type { FamilyFirstViewWords } from "@/lib/liquity/family-first-view-words";
-import type { FamilyLife, LifeEvent } from "@/lib/liquity/family-life";
-import { fillNodes } from "@/lib/liquity/trove-nodes";
+import type { FamilyLife } from "@/lib/liquity/family-life";
+import type { LiquityFlowEvent } from "@/lib/shared/liquity-flows";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import {
+  collClaimableProv,
   troveBorrowingFeesProv,
   troveCollSeizedProv,
   troveDelegateJoinsProv,
   troveEndedProv,
-  troveInterestPaidProv,
-  troveInterestToDateProv,
+  troveInterestReplayedProv,
+  troveLiquidatedDebtProvFor,
   troveOpenedProv,
   troveOpenForProv,
   troveRateChangesProv,
@@ -83,10 +86,9 @@ export interface LiquityFamilyFirstViewProps {
   debtSymbol: string;
   /** Liquity V1 charges no interest: its charge is the borrowing fees. */
   interestFree?: boolean;
-  /** The Trove's life from its whole history (`familyLife`), with the
-   *  number of events it was told from; null while the page has not read
-   *  the whole history. */
-  life: { life: FamilyLife; events: number } | null;
+  /** The Trove's last life from its whole history (`familyLife`); null
+   *  while the page has not read the whole history. */
+  life: FamilyLife | null;
   /** An open Trove's amounts today, for the peak sentence. */
   now?: { coll: number; debt: number };
   priceAssets: LatestPriceAsset[];
@@ -155,11 +157,11 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
     const base = {
       ...slots,
       headlines: slots.headlines.map((h) => ({ ...h, muted: true })),
-      figures: lifeFigures(p, told?.life ?? null),
+      figures: lifeFigures(p, told),
       note: coverage,
     };
-    const ending = told ? endingNode(p, told.life) : null;
-    if (told && ending) return { ...base, history: { facts: historyFacts(p, told.life, false), close: ending } };
+    const ending = told ? endingNode(p, told) : null;
+    if (told && ending) return { ...base, history: { facts: historyFacts(p, told, false), close: ending } };
     return {
       ...base,
       summary: words.endedSummary({
@@ -189,21 +191,11 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   // The history, ending on today's values.
   return {
     ...open,
-    history: { facts: historyFacts(p, told.life, true), close: <FirstViewSummary slots={open} following /> },
+    history: { facts: historyFacts(p, told, true), close: <FirstViewSummary slots={open} following /> },
   };
 }
 
-const coordsOf = (e: LifeEvent) => ({ txHash: e.txHash, blockNumber: e.blockNumber });
-
-/** How long a Trove was open, on one scale: days to 90, months to two
- *  years, then years. */
-function openFor(from: number, to: number): string {
-  const days = Math.max(0, Math.round((to - from) / 86400));
-  if (days < 90) return `${days} ${days === 1 ? "day" : "days"}`;
-  const months = Math.round(days / 30.44);
-  if (months < 24) return `${months} months`;
-  return `${(days / 365.25).toFixed(1)} years`;
-}
+const coordsOf = (e: LiquityFlowEvent) => ({ txHash: e.tx, blockNumber: e.block });
 
 const amount = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 });
 
@@ -224,12 +216,14 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
       unread(w.charged),
     ];
   }
-  const opened = formatDate(life.opened.at);
-  const closed = formatDate(life.last.timestamp);
+  const from = life.opened.event.ts;
+  const to = (life.emptied ?? life.last).ts;
+  const opened = formatDate(from);
+  const closed = formatDate(to);
   const figures: FirstViewFigure[] = [
     {
       label: w.openFor,
-      value: <Prov info={troveOpenForProv(opened, closed)}>{openFor(life.opened.at, life.last.timestamp)}</Prov>,
+      value: <Prov info={troveOpenForProv(opened, closed)}>{spanWords(to - from)}</Prov>,
       tip: w.openForTip(opened, closed),
     },
   ];
@@ -264,6 +258,10 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
               <Prov info={troveRedemptionCountProv} value="0">
                 {w.redemptionsNone}
               </Prov>
+            ) : life.redeemed.debtCleared == null ? (
+              <Prov info={troveRedemptionCountProv} value={String(life.redeemed.count)}>
+                {life.redeemed.count}
+              </Prov>
             ) : (
               <Prov info={troveRedemptionsProvFor(debt)}>
                 {life.redeemed.count} · {amount(life.redeemed.debtCleared)} {debt}
@@ -272,13 +270,13 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
           tip: w.redemptionsTip,
         },
   );
-  const charged = p.interestFree ? life.fees : life.charged;
+  const charged = p.interestFree ? life.fees : life.interest;
   figures.push({
     label: w.charged,
     value:
       charged != null ? (
         <Prov
-          info={p.interestFree ? troveBorrowingFeesProv : troveInterestPaidProv}
+          info={p.interestFree ? troveBorrowingFeesProv : troveInterestReplayedProv(false)}
           value={formatExact(charged)}
           symbol={debt}
         >
@@ -293,12 +291,12 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
 }
 
 /** The rate an event set, read from it. */
-const troveRateProv = (e: LifeEvent): Provenance => ({
+const troveRateProv = (e: LiquityFlowEvent): Provenance => ({
   kind: "chain",
   pclass: "indexed",
   summary: "Last rate. The yearly interest rate the trove's last rate-carrying event recorded.",
-  ...(e.blockNumber != null ? { block: e.blockNumber } : {}),
-  ...(e.txHash ? { tx: e.txHash } : {}),
+  ...(e.block != null ? { block: e.block } : {}),
+  ...(e.tx ? { tx: e.tx } : {}),
 });
 
 /** The history's facts, each figure with its receipt. */
@@ -320,11 +318,11 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
   // The peaks say nothing new where they print as the opening's amounts or
   // as an open Trove's amounts today.
   const peakIsOpening = peakShown(peak.coll, opened.coll) && peakShown(peak.debt, opened.debt);
-  const charged = p.interestFree ? life.fees : life.charged;
+  const charged = p.interestFree ? life.fees : life.interest;
   const chargedNode =
     charged != null ? (
       <Prov
-        info={p.interestFree ? troveBorrowingFeesProv : open ? troveInterestToDateProv : troveInterestPaidProv}
+        info={p.interestFree ? troveBorrowingFeesProv : troveInterestReplayedProv(open)}
         value={formatExact(charged)}
         symbol={debt}
         echo={!open}
@@ -340,7 +338,7 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
       present: true,
       said: n(h.opened, {
         where: p.market ? ` (${p.words.marketLabel(coll)})` : "",
-        opened: <Prov info={troveOpenedProv(c.blockNumber, c.txHash)}>{formatDate(opened.at)}</Prov>,
+        opened: <Prov info={troveOpenedProv(c.blockNumber, c.txHash)}>{formatDate(opened.event.ts)}</Prov>,
         coll_open: sum(opened.coll, coll),
         debt_open: sum(opened.debt, debt),
       }),
@@ -365,14 +363,21 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
     {
       kind: "redeemed",
       present: life.redeemed.count > 0,
-      said: n(h.redeemed, {
-        times: times(life.redeemed.count, troveRedemptionCountProv),
-        debt_cleared: (
-          <Prov info={troveRedemptionDebtProvFor(debt)} value={formatExact(life.redeemed.debtCleared)} symbol={debt}>
-            {sum(life.redeemed.debtCleared, debt)}
-          </Prov>
-        ),
-      }),
+      said:
+        life.redeemed.debtCleared == null
+          ? n(h.redeemedCount, { times: times(life.redeemed.count, troveRedemptionCountProv) })
+          : n(h.redeemed, {
+              times: times(life.redeemed.count, troveRedemptionCountProv),
+              debt_cleared: (
+                <Prov
+                  info={troveRedemptionDebtProvFor(debt)}
+                  value={formatExact(life.redeemed.debtCleared)}
+                  symbol={debt}
+                >
+                  {sum(life.redeemed.debtCleared, debt)}
+                </Prov>
+              ),
+            }),
     },
     {
       kind: "interest",
@@ -399,11 +404,11 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
 function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode {
   const h = p.words.history;
   const n = (text: string, nodes: Record<string, ReactNode>) => fillNodes(text, nodes, "the family overview's ending");
-  const end = life.liquidated?.event ?? life.last;
+  const end = life.liquidated?.event ?? life.emptied ?? life.last;
   const c = coordsOf(end);
   const closed = (
     <Prov info={troveEndedProv(c.blockNumber, c.txHash)} echo>
-      {formatDate(end.timestamp)}
+      {formatDate(end.ts)}
     </Prov>
   );
   if (p.ending === "closed") return n(h.closed, { closed });
@@ -411,18 +416,32 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
   const liq = life.liquidated;
   if (!liq) return null;
   const coll = p.collSymbol;
+  const debt = p.debtSymbol;
   const nodes = {
     closed,
-    debt_cleared: `${formatHeadlineAmount(liq.debtCleared, p.debtSymbol)} ${p.debtSymbol}`,
     coll_seized: (
       <Prov info={troveCollSeizedProv} value={formatExact(liq.collSeized)} symbol={coll} echo>
         {formatHeadlineAmount(liq.collSeized, coll)} {coll}
       </Prov>
     ),
+    ...(liq.surplus > 0
+      ? {
+          surplus: (
+            <Prov info={collClaimableProv} value={formatExact(liq.surplus)} symbol={coll}>
+              {formatHeadlineAmount(liq.surplus, coll)} {coll}
+            </Prov>
+          ),
+        }
+      : {}),
   };
-  return liq.surplus > 0
-    ? n(h.liquidatedSurplus, { ...nodes, surplus: `${formatHeadlineAmount(liq.surplus, coll)} ${coll}` })
-    : n(h.liquidated, nodes);
+  // A liquidation with no operation row states what it seized alone.
+  if (liq.debtCleared == null) return n(liq.surplus > 0 ? h.liquidatedSeizedSurplus : h.liquidatedSeized, nodes);
+  const cleared = (
+    <Prov info={troveLiquidatedDebtProvFor(debt)} value={formatExact(liq.debtCleared)} symbol={debt} echo>
+      {formatHeadlineAmount(liq.debtCleared, debt)} {debt}
+    </Prov>
+  );
+  return n(liq.surplus > 0 ? h.liquidatedSurplus : h.liquidated, { ...nodes, debt_cleared: cleared });
 }
 
 export function LiquityFamilyFirstView(props: LiquityFamilyFirstViewProps) {

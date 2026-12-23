@@ -25,6 +25,10 @@ const { viewFromForkSummary, liveFromForkChain } = await import(
   "@/components/protocol/liquity-family/liquity-position-card"
 );
 const { liquityForkPanelColumns } = await import("@/components/protocol/liquity-fork/liquity-fork-risk-slot");
+const { liquityForkFlowEvents } = await import("@/lib/shared/liquity-flows");
+const { liquityV1FlowEvents } = await import("@/lib/liquity-v1/flows");
+const { isAsymmetryEvent, isBasedollarEvent, isEbisuEvent } = await import("@/lib/shared/types/event-shape");
+const IS = { asymmetry: isAsymmetryEvent, basedollar: isBasedollarEvent, ebisu: isEbisuEvent };
 const h = React.createElement;
 
 const TROVE = "21781166688714527500296530723073532367309289490170189364186000463222194334739";
@@ -123,7 +127,7 @@ function fe(protocol, i, eventType, o) {
               operation: {
                 debtFromOperation: String(o.op.debt),
                 debtUpfrontFee: String(o.op.fee ?? 0),
-                debtFromRedist: "0",
+                debtFromRedist: String(o.op.redist ?? 0),
                 collFromOperation: "0",
                 collFromRedist: "0",
               },
@@ -160,6 +164,14 @@ const EBISU_LIFE = [
   fe("ebisu", 0, "openTrove", { ca: 0.08, da: 4100, op: { debt: 4100 } }),
   fe("ebisu", 4, "liquidate", { cb: 0.08, db: 4150, surplus: 0.004 }),
 ];
+// The same Trove liquidated with its operation row: 60 ebUSD of
+// redistributed debt and 40 of interest since its opening, 4,200 cleared;
+// the surplus claimed a year later is not part of its life.
+const EBISU_REDIST = [
+  fe("ebisu", 0, "openTrove", { ca: 0.08, da: 4100, op: { debt: 4100 } }),
+  fe("ebisu", 4, "liquidate", { cb: 0.08, db: 4200, surplus: 0.004, op: { debt: -4200, redist: 60 } }),
+  fe("ebisu", 40, "claimCollateral", {}),
+];
 // Liquity V1: opened with 11,000 LUSD, 50 of it the borrowing fee, then
 // three redemptions to zero.
 const v1e = (i, eventType, o) => ({
@@ -181,6 +193,12 @@ const v1e = (i, eventType, o) => ({
     },
   },
 });
+// A wallet that closed a Trove and opened another: its life is the second.
+const V1_REOPENED = [
+  v1e(0, "openTrove", { ca: 14, da: 11000, fee: 50 }),
+  v1e(1, "closeTrove", { cb: 14, db: 11000 }),
+  v1e(3, "openTrove", { ca: 12.5, da: 9000, fee: 25 }),
+];
 const V1_LIFE = [
   v1e(0, "openTrove", { ca: 14, da: 11000, fee: 50 }),
   v1e(1, "redemption", { cb: 14, ca: 10, db: 11000, da: 6000 }),
@@ -209,10 +227,21 @@ function fork(protocol, s, live, history = null) {
     priceAssets: assets,
     readBlock: c?.blockNumber ?? null,
     menu: null,
-    history,
+    flowEvents: history ? liquityForkFlowEvents(history, IS[protocol]) : null,
   });
   return { text: text(el), html: markup(el) };
 }
+
+// Each draw's receipt read, with its borrowing fee.
+const v1Flow = (rows) =>
+  liquityV1FlowEvents({
+    events: rows,
+    reads: new Map(
+      rows.map((r) => [r.txHash.toLowerCase(), { priceUsd: 3000, borrowingFee: r.context.data.borrowingFee ?? null }]),
+    ),
+    daily: null,
+    surplus: null,
+  });
 
 function v1(o, endedBy, history = null) {
   const v = {
@@ -235,7 +264,7 @@ function v1(o, endedBy, history = null) {
     priceAssets: [{ symbol: "ETH", price: 3000 }],
     readBlock: null,
     menu: null,
-    history,
+    flow: history ? v1Flow(history) : null,
   });
   return { text: text(el), html: markup(el) };
 }
@@ -269,7 +298,14 @@ process.stdout.write(
       0,
       EBISU_LIFE,
     ),
+    ebisuLiquidatedRedist: fork(
+      "ebisu",
+      { status: "liquidated", collateral: 0, debt: 0, liquidationCount: 1, redemptionCount: 0 },
+      0,
+      EBISU_REDIST,
+    ),
     v1Open: v1({}),
+    v1Reopened: v1({}, null, V1_REOPENED),
     v1Redeemed: v1({ status: "closed", collateral: 0, debt: 0, redemptionCount: 3 }, "redemption", V1_LIFE),
   }),
 );

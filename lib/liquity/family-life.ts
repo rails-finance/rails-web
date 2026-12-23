@@ -1,227 +1,125 @@
 // A Liquity-family Trove's life as its overview tells it, on Liquity V1 and
 // the Liquity V2 forks: the opening, the redemptions and liquidation, the
 // interest and fees, the rate changes and delegate joins, the last rate and
-// the day it ended. Built from the Trove's events, each reduced to one
-// shape first (`forkLifeEvent`, `v1LifeEvent`), so one reducer serves both.
+// the event that emptied it. Read from the Lifetime flows replay
+// (`replayLiquity`), so the page states one interest figure: the interest
+// and delegate fees the replay finds between the Trove's recorded events.
+// A Liquity V1 wallet can open again after a close; the life is the last.
 
-/** What the life reads of one event. Amounts in display units; the rate in
- *  percent. */
-export interface LifeEvent {
-  timestamp: number;
-  txHash?: string;
-  blockNumber?: number;
-  kind: "open" | "adjust" | "close" | "rate" | "delegate" | "redeem" | "liquidate" | "other";
-  /** An opening inside a delegate's batch counts as a delegate join too. */
-  joinsBatch?: boolean;
-  collBefore: number;
-  collAfter: number;
-  debtBefore: number;
-  debtAfter: number;
-  /** The rate in force after the event, percent; absent where it carries none. */
-  rate?: number | null;
-  /** The principal the owner's act moved (TroveOperation), signed; null
-   *  where the event carries no operation row and its debt moved. */
-  debtOp: number | null;
-  /** Debt the event added that no one borrowed: an upfront fee, or Liquity
-   *  V1's borrowing fee. */
-  fee: number;
-  /** The event borrowed and carries no fee row (a Liquity V1 draw whose
-   *  borrowing fee the index does not hold). */
-  feeUnread?: boolean;
-  /** Debt a redistribution added. */
-  debtRedist: number;
-  /** Collateral a liquidation left for the owner to claim. */
-  collSurplus: number;
-}
+import { LQ, replayLiquity, type LiquityFlowEvent, type LiquityReplayed } from "@/lib/shared/liquity-flows";
 
 export interface FamilyLife {
-  opened: { event: LifeEvent; at: number; coll: number; debt: number };
-  /** The last event's time: a closed Trove's end. */
-  last: LifeEvent;
-  redeemed: { count: number; debtCleared: number };
-  /** Null where the Trove was not liquidated. */
-  liquidated: { event: LifeEvent; debtCleared: number; collSeized: number; surplus: number } | null;
-  /** Interest and fees charged, by difference; null where an event's debt
-   *  moved with no operation row to split principal from interest. */
-  charged: number | null;
-  /** Null where a borrowing event's fee is not read. */
+  opened: { event: LiquityFlowEvent; coll: number; debt: number };
+  /** The event that left the Trove holding nothing: a closed Trove's end;
+   *  null while it is open. */
+  emptied: LiquityFlowEvent | null;
+  /** The life's last event: the end while open. */
+  last: LiquityFlowEvent;
+  /** `debtCleared` is null where a redemption carries no operation row. */
+  redeemed: { count: number; debtCleared: number | null };
+  /** Null where the Trove was not liquidated; `debtCleared` null where the
+   *  liquidation carries no operation row. */
+  liquidated: { event: LiquityFlowEvent; debtCleared: number | null; collSeized: number; surplus: number } | null;
+  /** The interest and delegate fees the debt built between the life's
+   *  events; null where an event's debt moved with no operation row to split
+   *  the act from the interest. */
+  interest: number | null;
+  /** The upfront (Liquity V1: borrowing) fees; null where a draw's fee is
+   *  not read. */
   fees: number | null;
   rateChanges: number;
   delegateJoins: number;
-  /** The last rate above zero and the event that set it. */
-  lastRate: { rate: number; event: LifeEvent } | null;
+  /** The last rate above zero, percent, and the event that set it. */
+  lastRate: { rate: number; event: LiquityFlowEvent } | null;
+  /** How many events the life holds. */
+  events: number;
 }
 
 const DUST = 1e-9;
-const num = (s: string | number | null | undefined): number => {
-  const n = typeof s === "number" ? s : Number(s);
-  return Number.isFinite(n) ? n : 0;
-};
+const empty = (e: { collAfter: number; debtAfter: number }) => e.collAfter <= DUST && e.debtAfter <= DUST;
+const leg = (r: LiquityReplayed, bucket: string) => r.legs.find((l) => l.bucket === bucket)?.amount ?? 0;
 
-/** A Trove's life from its whole history, or null where the events hold no
- *  opening. `owed` is an open Trove's debt today, 0 once closed. */
-export function familyLife(events: readonly LifeEvent[], owed: number): FamilyLife | null {
-  const sorted = [...events].sort((a, b) => a.timestamp - b.timestamp);
-  const open = sorted.find((e) => e.kind === "open");
-  if (!open) return null;
-  let principal = 0;
-  let repaid = 0;
-  let redeemedDebt = 0;
-  let redeemedCount = 0;
+export interface FamilyLifeOptions {
+  /** Draws whose borrowing fee was not read (Liquity V1's flow events). */
+  feesUnread?: number;
+  /** The events' rate as a percent: the forks state a fraction. */
+  ratePct?: (rate: number) => number;
+}
+
+/** A Trove's last life from its whole history, in the flows' event shape;
+ *  null where the events hold no opening (a history that starts part-way). */
+export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOptions = {}): FamilyLife | null {
+  // The replay orders by time, block and log index, and replays the
+  // balances from the first event.
+  const replayed = replayLiquity([...events]);
+  if (replayed.length === 0) return null;
+  const first = replayed[0].ev;
+  if ((first.collBefore ?? 0) > DUST || (first.debtBefore ?? 0) > DUST) return null;
+  // The last life: from the event that filled an empty Trove to the one
+  // that emptied it, or to the last event while open. A row after the
+  // emptying (a surplus claim) is not part of it.
+  let start = -1;
+  let end = -1;
+  let held = false;
+  replayed.forEach((r, i) => {
+    const now = !empty(r.ev);
+    if (now && !held) {
+      start = i;
+      end = -1;
+    }
+    if (!now && held) end = i;
+    held = now;
+  });
+  if (start < 0) return null;
+  const life = replayed.slice(start, end >= 0 ? end + 1 : undefined);
+  const pct = o.ratePct ?? ((r: number) => r);
+  let interest = 0;
   let fees = 0;
-  let redist = 0;
   let unsplit = false;
-  let feesUnread = false;
+  let redeemedCount = 0;
+  let redeemedDebt: number | null = 0;
   let liquidated = null as FamilyLife["liquidated"];
   let lastRate = null as FamilyLife["lastRate"];
   let rateChanges = 0;
   let delegateJoins = 0;
-  for (const e of sorted) {
-    fees += e.fee;
-    if (e.feeUnread) feesUnread = true;
-    redist += e.debtRedist;
-    if (e.rate != null && e.rate > 0) lastRate = { rate: e.rate, event: e };
-    if (e.kind === "rate") rateChanges += 1;
-    if (e.kind === "delegate" || e.joinsBatch) delegateJoins += 1;
-    if (e.kind === "redeem") {
+  let prevDebt = start > 0 ? replayed[start - 1].ev.debtAfter : 0;
+  life.forEach((r, i) => {
+    const e = r.ev;
+    interest += leg(r, LQ.interest) + leg(r, LQ.batchFee);
+    fees += leg(r, LQ.upfront);
+    // The replay counts a debt move with no operation row as interest.
+    if (i > 0 && e.debtOp == null && Math.abs(e.debtAfter - prevDebt) > DUST) unsplit = true;
+    prevDebt = e.debtAfter;
+    if (e.rate > 0) lastRate = { rate: pct(e.rate), event: e };
+    if (e.rateBy === "owner") rateChanges += 1;
+    if (e.joinsBatch) delegateJoins += 1;
+    const cleared = e.debtOp != null ? Math.max(0, -e.debtOp) : null;
+    if (e.kind === "redemption") {
       redeemedCount += 1;
-      redeemedDebt += Math.max(0, e.debtOp != null ? -e.debtOp : e.debtBefore - e.debtAfter);
-      continue;
-    }
-    if (e.kind === "liquidate") {
-      const seized = Math.max(0, e.collBefore - e.collAfter - e.collSurplus);
+      redeemedDebt = redeemedDebt != null && cleared != null ? redeemedDebt + cleared : null;
+    } else if (e.kind === "liquidation") {
+      const was = liquidated;
       liquidated = {
         event: e,
-        debtCleared: (liquidated?.debtCleared ?? 0) + Math.max(0, e.debtBefore - e.debtAfter),
-        collSeized: (liquidated?.collSeized ?? 0) + seized,
-        surplus: (liquidated?.surplus ?? 0) + e.collSurplus,
+        debtCleared:
+          cleared != null && (was == null || was.debtCleared != null) ? (was?.debtCleared ?? 0) + cleared : null,
+        collSeized: (was?.collSeized ?? 0) + leg(r, LQ.collLiquidated),
+        surplus: (was?.surplus ?? 0) + leg(r, LQ.surplus),
       };
-      continue;
     }
-    const moved = e.debtAfter - e.debtBefore;
-    if (e.debtOp == null) {
-      if (Math.abs(moved) > DUST && e.kind !== "open") unsplit = true;
-      // An opening's debt is all principal and its fee.
-      if (e.kind === "open") principal += Math.max(0, e.debtAfter - e.fee - e.debtRedist);
-      continue;
-    }
-    if (e.debtOp > 0) principal += e.debtOp;
-    else repaid += -e.debtOp;
-  }
-  const charged = unsplit
-    ? null
-    : Math.max(0, repaid + redeemedDebt + (liquidated?.debtCleared ?? 0) + owed - principal - redist);
-  const after = { coll: open.collAfter, debt: open.debtAfter };
+  });
+  const opened = life[0].ev;
   return {
-    opened: { event: open, at: open.timestamp, ...after },
-    last: sorted[sorted.length - 1],
+    opened: { event: opened, coll: opened.collAfter, debt: opened.debtAfter },
+    emptied: end >= 0 ? replayed[end].ev : null,
+    last: life[life.length - 1].ev,
     redeemed: { count: redeemedCount, debtCleared: redeemedDebt },
     liquidated,
-    charged,
-    fees: feesUnread ? null : fees,
+    interest: unsplit ? null : Math.max(0, interest),
+    fees: (o.feesUnread ?? 0) > 0 ? null : fees,
     rateChanges,
     delegateJoins,
     lastRate,
-  };
-}
-
-/** A fork event's context, as far as the life reads it (EbisuContext and
- *  its Asymmetry and Base Dollar twins). */
-export interface ForkLifeContext {
-  eventType: string;
-  collBefore: string;
-  collAfter: string;
-  debtBefore: string;
-  debtAfter: string;
-  /** A fraction ("0.05"). */
-  interestRate?: string;
-  operation?: { debtFromOperation: string; debtUpfrontFee: string; debtFromRedist: string };
-  liquidation?: { collSurplus: string };
-}
-
-const FORK_KIND: Record<string, LifeEvent["kind"]> = {
-  openTrove: "open",
-  openTroveAndJoinBatch: "open",
-  adjustTrove: "adjust",
-  applyPendingDebt: "adjust",
-  closeTrove: "close",
-  adjustTroveInterestRate: "rate",
-  setInterestBatchManager: "delegate",
-  redeemCollateral: "redeem",
-  liquidate: "liquidate",
-};
-
-export function forkLifeEvent(e: {
-  timestamp: number;
-  txHash?: string;
-  blockNumber?: number;
-  context: { data: ForkLifeContext };
-}): LifeEvent {
-  const c = e.context.data;
-  const op = c.operation;
-  const opDebt = op && op.debtFromOperation !== "" ? Number(op.debtFromOperation) : NaN;
-  return {
-    timestamp: e.timestamp,
-    txHash: e.txHash,
-    blockNumber: e.blockNumber,
-    kind: FORK_KIND[c.eventType] ?? "other",
-    joinsBatch: c.eventType === "openTroveAndJoinBatch",
-    collBefore: num(c.collBefore),
-    collAfter: num(c.collAfter),
-    debtBefore: num(c.debtBefore),
-    debtAfter: num(c.debtAfter),
-    rate: c.interestRate != null ? num(c.interestRate) * 100 : null,
-    debtOp: Number.isFinite(opDebt) ? opDebt : null,
-    fee: num(op?.debtUpfrontFee),
-    debtRedist: num(op?.debtFromRedist),
-    collSurplus: num(c.liquidation?.collSurplus),
-  };
-}
-
-/** A Liquity V1 event's context, as far as the life reads it. V1 charges
- *  no interest: an act's principal is its debt change less the borrowing
- *  fee, and its debt never grows by itself. */
-export interface V1LifeContext {
-  eventType: string;
-  collBefore: string;
-  collAfter: string;
-  debtBefore: string;
-  debtAfter: string;
-  borrowingFee?: string;
-}
-
-const V1_KIND: Record<string, LifeEvent["kind"]> = {
-  openTrove: "open",
-  adjustTrove: "adjust",
-  closeTrove: "close",
-  redemption: "redeem",
-  liquidation: "liquidate",
-};
-
-export function v1LifeEvent(e: {
-  timestamp: number;
-  txHash?: string;
-  blockNumber?: number;
-  context: { data: V1LifeContext };
-}): LifeEvent {
-  const c = e.context.data;
-  const fee = num(c.borrowingFee);
-  const moved = num(c.debtAfter) - num(c.debtBefore);
-  const kind = V1_KIND[c.eventType] ?? "other";
-  const borrowed = (kind === "open" || kind === "adjust") && moved > DUST;
-  return {
-    timestamp: e.timestamp,
-    txHash: e.txHash,
-    blockNumber: e.blockNumber,
-    kind,
-    collBefore: num(c.collBefore),
-    collAfter: num(c.collAfter),
-    debtBefore: num(c.debtBefore),
-    debtAfter: num(c.debtAfter),
-    debtOp: kind === "redeem" || kind === "liquidate" ? null : moved - fee,
-    fee,
-    feeUnread: borrowed && c.borrowingFee == null,
-    debtRedist: 0,
-    collSurplus: 0,
+    events: life.length,
   };
 }

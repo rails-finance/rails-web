@@ -1,5 +1,5 @@
 // Run by scripts/test/first-views.test.mjs through tsx: the position
-// overviews built on the shared first view from each family's card (1124),
+// overviews built on the shared first view from each family's card,
 // drawn to static markup in their states with live reads blocked. The views
 // take the listing summary's shape (`SparkPositionView`) and the live read's
 // (`SparkPositionChainResponse`). Prints each state's text and markup.
@@ -18,6 +18,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 };
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
 const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
+const { sparkLives } = await import("@/lib/spark/lives");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -162,8 +163,26 @@ const morphoLive = {
 const morpho = (v, live, span = null) =>
   draw(h(MorphoFirstView, { v, live, span, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
 
+// A SparkLend account opened, emptied, then touched again two days on with
+// nothing in it (a collateral toggle on an empty reserve): one life.
+const sparkRow = (i, held, ts) => ({
+  id: `spark-${i}`,
+  timestamp: ts,
+  blockNumber: 24_000_000 + i,
+  context: {
+    protocol: "spark",
+    data: { eventType: "supply", allSupplies: held ? [{ symbol: "WETH" }] : [], allDebts: [] },
+  },
+});
+const sparkTrailing = sparkLives([
+  sparkRow(0, true, T0 - 86400 * 30),
+  sparkRow(1, false, T0),
+  sparkRow(2, false, T0 + 86400 * 2),
+]);
+
 process.stdout.write(
   JSON.stringify({
+    sparkTrailing,
     sparkLive: spark(sparkView(), sparkChain),
     // The Pool read is out: the health factor waits, the glance dims.
     sparkReading: spark(sparkView({ chainHfStale: true, hfRead: "reading", healthFactor: null }), null),
