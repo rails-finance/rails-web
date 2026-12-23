@@ -87,6 +87,12 @@ const MOVED = {
     component: "CompoundV3PositionPage",
     fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/llamalend/[controller]/[user]": {
+    file: "components/protocol/llamalend/position-page.tsx",
+    component: "LlamalendPositionPage",
+    fixture:
+      "/ethereum/llamalend/0x5a7e00000000000000000000000000000000c0de/0x2222222222222222222222222222222222222222?fixture=sample",
+  },
   "ethereum/spark/[wallet]": {
     file: "components/protocol/spark/position-page.tsx",
     component: "SparkPositionPage",
@@ -117,7 +123,6 @@ const NOT_YET = [
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
-  "ethereum/llamalend/[controller]/[user]",
   "ethereum/maple/[wallet]",
   "ethereum/moonwell/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",

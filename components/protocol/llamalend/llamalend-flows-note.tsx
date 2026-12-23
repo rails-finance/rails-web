@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { LlamalendFlowFacts } from "@/lib/llamalend/flows";
 import { formatNumber } from "@/lib/utils/format";
+import type { LlamalendFactoryKind } from "@/lib/llamalend/asset-catalog";
 import { ExplainBullet, ExplainGroup, ExplainMore } from "@/components/shared/explain-groups";
 
 const DOCS = "https://docs.curve.finance/user/llamalend/overview";
@@ -14,11 +15,13 @@ export interface LlamalendFlowsNoteProps {
   facts: LlamalendFlowFacts | null;
   collSymbol: string;
   debtSymbol: string;
+  /** The market's lineage: who its interest goes to. */
+  factory: LlamalendFactoryKind | null;
 }
 
 const count = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
 
-export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol }: LlamalendFlowsNoteProps): ReactNode {
+export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: LlamalendFlowsNoteProps): ReactNode {
   const p = facts?.pricing;
   const priced = p ? p.row + p.nearest + p.today : 0;
   const soft = facts ? facts.softSold + facts.boughtBack : 0;
@@ -26,6 +29,10 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol }: LlamalendF
     <div data-llamalend-flows-note="" data-anatomy="F14">
       <ExplainGroup title="Soft liquidation">
         <ExplainBullet>The AMM sells {collSymbol} as its price falls and buys it back as it rises</ExplainBullet>
+        <ExplainBullet>Each round trip loses: sales are below the oracle price, buy-backs above it</ExplainBullet>
+        <ExplainBullet>
+          Band prices rise with the market&apos;s interest, so the bands come nearer with no move in the price
+        </ExplainBullet>
         <ExplainBullet>
           No event records those trades; the collateral bar shows them as sold or bought back
         </ExplainBullet>
@@ -61,6 +68,18 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol }: LlamalendF
         </ExplainBullet>
         <ExplainBullet>No daily price is recorded; between events that price holds</ExplainBullet>
         <ExplainBullet>Debt grows at the market&apos;s rate since the last transaction</ExplainBullet>
+        {factory === "crvusd" && (
+          <ExplainBullet>The interest goes to Curve: scrvUSD savers and veCRV lockers</ExplainBullet>
+        )}
+        {factory === "oneway" && <ExplainBullet>All the interest goes to the market&apos;s lenders</ExplainBullet>}
+      </ExplainGroup>
+      <ExplainGroup title="Hard liquidation">
+        <ExplainBullet>
+          Below health 0 anyone may repay the debt, in full or in part, and take what the bands hold
+        </ExplainBullet>
+        <ExplainBullet>
+          Health falls as the price moves down through the bands, with interest, and with each round trip&apos;s loss
+        </ExplainBullet>
       </ExplainGroup>
       {facts && facts.liquidations + facts.selfLiquidations > 0 && (
         <ExplainGroup title="Liquidations">
@@ -92,6 +111,18 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol }: LlamalendF
           Market move since the last event, is the change in that price since each flow. Each event states the position
           after it, so the interest between two events is exact.
         </p>
+        {factory === "crvusd" && (
+          <p>
+            This is a mint market: the {debtSymbol} is minted against the loan, up to the market&apos;s debt ceiling.
+            The rate moves with crvUSD&apos;s price and the size of the Peg Stabilization Reserve.
+          </p>
+        )}
+        {factory === "oneway" && (
+          <p>
+            This is a lend market: the {debtSymbol} is lent from a vault of deposits. In most markets the rate rises
+            with the share of the vault that is lent; the markets page names those where it follows time alone.
+          </p>
+        )}
         {facts?.withConv && facts.convUnreadRows > 0 && (
           <p>
             At {count(facts.convUnreadRows, "one event", "events")} the {debtSymbol} from sales is not stored yet and

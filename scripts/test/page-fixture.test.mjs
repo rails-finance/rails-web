@@ -105,6 +105,15 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       );
       continue;
     }
+    // LlamaLend's event route draws the position's page, which mounts the context.
+    if (/return LlamalendPositionPage\(/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/llamalend/[controller]/[user]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
     // SparkLend's event route draws the account's page, which mounts the context.
     if (/return SparkPositionPage\(/.test(s)) continue;
     assert.match(s, /<PageFixtureProvider value=\{/, p);

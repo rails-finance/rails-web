@@ -33,6 +33,7 @@ export const LLAMALEND_FIRST_VIEW = {
     closedUnread: "This position on LlamaLend ({market}) was closed on {ended}.",
     liquidatedUnread: "This position on LlamaLend ({market}) ended on {ended} after a liquidation.",
     closedUndated: "This position on LlamaLend ({market}) is closed.",
+    liquidatedUndated: "This position on LlamaLend ({market}) was liquidated.",
   },
   /** An ended summary where the borrower had an earlier loan in the market. */
   sinceReopened: (text: string, dated: boolean) =>
