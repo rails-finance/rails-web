@@ -20,6 +20,7 @@ import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { useMorphoCardSlots, type MorphoPositionView } from "@/components/protocol/morpho/morpho-position-card";
 import {
   morphoEmptied,
+  morphoSeizedAt,
   MorphoEndedBorrowingNote,
   MorphoOverviewNote,
   type MorphoPast,
@@ -241,6 +242,8 @@ export function MorphoFirstView({
   const lltv = chain?.lltv ?? (v.lltv > 0 ? v.lltv : null);
   // A position liquidated in part can be closed by its owner later.
   const emptied = morphoEmptied(v, past);
+  const seizedAt = morphoSeizedAt(v, past);
+  const closedAt = past.life?.to ?? v.lastTs;
   const { life } = past;
   // No collateral and no debt on an open position: the live read is ahead of
   // the index, or it is open for a supply that read has not given.
@@ -304,21 +307,24 @@ export function MorphoFirstView({
     ],
     outcomeLabel: W.outcome,
     liquidated: v.status === "liquidated",
-    endedAt: life?.to ?? undefined,
-    endedSummary: ({ ended }) =>
+    endedAt: seizedAt ?? closedAt ?? undefined,
+    endedSummary: () =>
       fillNodes(
         (reopened ? W.sinceReopened : (text: string) => text)(
           emptied
             ? W.ended.liquidated
             : (life ? life.seizures > 0 : v.everLiquidated)
-              ? W.ended.closed
+              ? seizedAt != null && closedAt != null
+                ? W.thenClosed(W.ended.closed, formatDate(seizedAt) === formatDate(closedAt))
+                : W.ended.closed
               : v.peakBorrowed > 0
                 ? W.ended.repaid
                 : W.endedNoDebt,
         ),
         {
           market: v.marketLabel,
-          ended: ended ?? "—",
+          ended: closedAt ? formatDate(closedAt) : "—",
+          liquidated: seizedAt ? formatDate(seizedAt) : "—",
           coll: peakColl,
           debt: peakDebt,
           opened: reopened ? formatDate(reopened.from) : "—",
@@ -356,7 +362,14 @@ export function MorphoFirstView({
               }
             : {}),
           outcome:
-            slots.outcome && v.status === "liquidated" ? { ...slots.outcome, tip: W.liquidatedTip } : slots.outcome,
+            slots.outcome && v.status === "liquidated"
+              ? {
+                  ...slots.outcome,
+                  tip: W.liquidatedTip,
+                  // The summary has the closing's date.
+                  ...(seizedAt == null ? { date: null } : {}),
+                }
+              : slots.outcome,
           figures: (empty ? [] : slots.figures).map((f) => {
             // A figure not read has no tip.
             if (f.label === MORPHO_TERMS.healthFactor) return f.tip ? { ...f, tip: W.healthTip } : f;

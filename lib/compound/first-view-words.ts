@@ -48,6 +48,12 @@ export const COMPOUND_FIRST_VIEW = {
     closedUnread: "This {market} account on Compound V3 was closed on {ended}.",
     liquidatedUnread: "This {market} account on Compound V3 was liquidated on {ended}.",
   },
+  /** A liquidated account's summary where a later event emptied it. */
+  thenClosed: (text: string, sameDay: boolean) =>
+    text.replace(
+      "was liquidated on {ended}",
+      sameDay ? "was liquidated and then closed on {ended}" : "was liquidated on {liquidated} and closed on {ended}",
+    ),
   openFor: "Open for",
   openForTip: "From the event that last left the account holding something to the event that emptied it.",
   dustLeft: "The account's events leave a balance behind, so no event emptied it.",

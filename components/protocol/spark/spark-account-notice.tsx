@@ -2,7 +2,7 @@
 
 // What a SparkLend account's page states above its strip: a Pool read that is
 // out or disagrees with the index's balances, that an account with no debt cannot be
-// liquidated, what happens next past the
+// liquidated, a debt with no collateral left, what happens next past the
 // liquidation line, and the loan-to-value against the Max LTV. The words are
 // content/spark/event-prose.yaml's `position_words`.
 
@@ -11,6 +11,7 @@ import { AlertTriangle } from "lucide-react";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import type { SparkPositionView } from "@/components/protocol/spark/spark-position-card";
 import { pct } from "@/components/shared/ratio-bar";
+import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { aaveV3LiquidationTerms, aaveV3PastLine, SPARKLEND_RULES } from "@/lib/aave-v3/liquidation-terms";
 import { H } from "@/lib/shared/explainer-prose";
 import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
@@ -45,6 +46,7 @@ export function SparkAccountNotice({
       </Line>
     );
   if (!owes) return chain.healthFactor == null ? <Line>{positionNodes("no_debt")}</Line> : null;
+  if (noCollateralLeft(chain)) return <Line>{positionNodes("no_collateral")}</Line>;
   const limit = borrowLimit(chain);
   if (!pastLiquidationLine(chain.healthFactor)) return limit && <Line>{limit}</Line>;
   const says: ReactNode[] = [...pastLine(chain, chain.healthFactor!), ...(limit ? [limit] : [])];

@@ -54,6 +54,7 @@ test("each deployment states its ratio its docs' way", () => {
   // Ebisu: a collateralization ratio against its minimum.
   has("ebisuShut", "falls to the branch's Minimum Collateral Ratio (MCR), 135%");
   has("ebisuShut", "Its collateralization ratio is 183.3 %");
+  has("ebisuMcr115", "Minimum Collateral Ratio (MCR), 115%");
   // Liquity V1: one collateral, so no market, and its 110% minimum.
   has("v1Open", "falls to Liquity V1's Minimum Collateral Ratio (MCR), 110%");
   lacks("v1Open", "branch");

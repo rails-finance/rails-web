@@ -35,6 +35,7 @@ import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
 import { PROSE, positionWords, V3_WORDS } from "@/lib/aave-v3/event-templates";
 import { positionNodes } from "@/lib/aave-v3/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
+import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
 import { aaveV3LiquidationTerms, aaveV3PastLine, type AaveV3LiquidationRules } from "@/lib/aave-v3/liquidation-terms";
 import { aaveV3PriceOf } from "@/lib/aave-v3/usd-receipt";
@@ -230,7 +231,9 @@ export function AaveV3PositionExplanation({
   // gives up, and what can stop it, said first in Risk. Risk holds four and
   // the pane eight with its lead (prose-limits Z1): the sentences take what the other
   // groups leave, and the other Risk bullets the rest, e-mode first.
-  if (past) {
+  if (noCollateralLeft(chain)) {
+    add("risk", "no-collateral", positionNodes("no_collateral"));
+  } else if (past) {
     const others = bullets.filter((b) => b.group !== "risk");
     // The lead sits first in the first group where the pane is grouped.
     const cap = Math.min(4, 8 - 1 - others.length);
