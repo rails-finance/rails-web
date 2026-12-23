@@ -246,11 +246,18 @@ function activityAggregates(buckets: Map<MoonwellEventType, BaseActivityEvent[]>
   ];
 }
 
+/** What a mixed folder's sums add to its liquidations: a repayment or a
+ *  transfer a third party made outside them is in the same run. */
+const OUTSIDE_NOTE = "Any event here outside those liquidations counts too.";
+const outsideNote = ({ verb }: { verb: string }): string | undefined => (verb === "Seized" ? undefined : OUTSIDE_NOTE);
+
 /** One folder: the run, rendered as its own top-level timeline row, header
  *  scoped to its members. A folder of ONE
  *  kind takes that kind's register (member noun, tone, warning pill, folder
  *  mark);
- *  a mixed folder stays the quiet "Events" row wearing the shared two-way
+ *  a mixed folder that holds a liquidation counts its liquidations, since one
+ *  is several rows (its repayment, its seizure transfers); any other mixed
+ *  folder stays the quiet "Events" row wearing the shared two-way
  *  mark, its per-kind counts riding inline on the aggregate pairs (see
  *  `activityAggregates`/`withCount`) — the "other" bucket has no aggregate
  *  group to ride, so it alone still gets its own `extraHeader` pill in the
@@ -259,13 +266,19 @@ function folderCard(events: BaseActivityEvent[], folder: RunFolderMeta): ReactNo
   const { buckets, other } = bucketByKind(events);
   const present = KIND_SPECS.filter((spec) => (buckets.get(spec.eventType)?.length ?? 0) > 0);
   const solo = other === 0 && present.length === 1 ? present[0] : undefined;
-  const hasLiquidation = (buckets.get("liquidation")?.length ?? 0) > 0;
+  const liquidations = buckets.get("liquidation")?.length ?? 0;
+  const hasLiquidation = liquidations > 0;
   return (
     <TimelineRunCard
       key={folder.key}
-      count={events.length}
-      memberNoun={solo ? solo.memberNoun : "event"}
-      aggregates={solo ? solo.aggregatesOf(events) : activityAggregates(buckets)}
+      count={liquidations || events.length}
+      rows={events.length}
+      memberNoun={solo ? solo.memberNoun : hasLiquidation ? LIQUIDATION_SPEC.memberNoun : "event"}
+      aggregates={
+        solo
+          ? solo.aggregatesOf(events)
+          : activityAggregates(buckets).map((a) => (hasLiquidation ? { ...a, provNote: outsideNote(a) } : a))
+      }
       tone={solo ? solo.tone : hasLiquidation ? "critical" : "neutral"}
       spineIcon={solo ? solo.spineIcon : hasLiquidation ? "warning" : "custody"}
       kindWord={solo?.kindWord ?? (hasLiquidation ? "Liquidation" : undefined)}
@@ -320,6 +333,9 @@ export const MOONWELL_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFol
     return folder.counts.some((c) => c.key === "liquidation")
       ? {
           ...MIXED_FOLDER,
+          memberNoun: LIQUIDATION_SPEC.memberNoun,
+          countKey: LIQUIDATION_SPEC.eventType,
+          legNote: outsideNote,
           tone: "critical",
           spineIcon: "warning",
           kindWord: "Liquidation",

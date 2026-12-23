@@ -131,3 +131,34 @@ test("a served folder of liquidations, alone or mixed with repays, states no pri
   const solo = mod.MOONWELL_FOLDER_REGISTER({ kind: "activity", other: 0, counts: [{ key: "liquidation", count: 2 }] });
   assert.equal(solo.effectivePrice, false);
 });
+
+test("a folder holding liquidations counts them, and opens to every row", () => {
+  // One liquidation is its own row and the repayment row beside it.
+  const html = (events) => {
+    const [spec] = mod.MOONWELL_ACTIVITY_RUNS;
+    return renderToStaticMarkup(spec.render(events, { isLast: true, children: null }));
+  };
+  const two = html([
+    repay(3000, "0xa"),
+    liquidation(3000, 50, "0xa"),
+    repay(1000, "0xb"),
+    liquidation(1000, 20, "0xb"),
+  ]);
+  assert.match(two, /2 liquidations/);
+  assert.match(two, /4 (grouped )?events/);
+  assert.ok(!/4 liquidations/.test(two));
+  assert.match(html([repay(3000, "0xa"), repay(1000, "0xb")]), /2 repayments/);
+
+  const mixed = mod.MOONWELL_FOLDER_REGISTER({
+    kind: "activity",
+    other: 0,
+    counts: [
+      { key: "liquidation", count: 6 },
+      { key: "repay", count: 6 },
+    ],
+  });
+  assert.equal(mixed.countKey, "liquidation");
+  assert.equal(mixed.memberNoun, "liquidation");
+  assert.match(mixed.legNote({ verb: "Repaid" }), /outside those liquidations counts too/);
+  assert.equal(mixed.legNote({ verb: "Seized" }), undefined);
+});
