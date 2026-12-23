@@ -146,13 +146,16 @@ const FAMILIES = {
       "lib/liquity-v1/event-prose.ts",
       "lib/liquity-v1/event-templates.ts",
       "components/protocol/liquity-v1/liquity-v1-event-explainer.tsx",
-      "components/protocol/liquity-v1/liquity-v1-position-explanation.tsx",
+      "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
       "components/protocol/liquity-v1/liquity-v1-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/liquity-v1/liquity-v1-position-explanation.tsx"],
+      readers: [
+        "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
+        "components/protocol/liquity-v1/liquity-v1-owner-kept.tsx",
+      ],
     },
     faq: null,
     noProse: [
@@ -240,14 +243,14 @@ const FAMILIES = {
       "lib/spark/event-prose.ts",
       "lib/spark/event-templates.ts",
       "components/protocol/spark/spark-event-explainer.tsx",
-      "components/protocol/spark/spark-position-explanation.tsx",
+      "components/protocol/spark/spark-account-notice.tsx",
       "lib/spark/explorer.ts",
       "components/protocol/spark/spark-event-header.tsx",
     ],
     nodes: {
       section: "position_words",
-      calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/spark/spark-position-explanation.tsx"],
+      calls: ["positionWords", "positionNodes", "positionText"],
+      readers: ["components/protocol/spark/spark-account-notice.tsx", "lib/spark/ending.ts"],
     },
     faq: null,
     noProse: [

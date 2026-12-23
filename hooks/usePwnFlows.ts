@@ -115,7 +115,6 @@ export function usePwnFlows(p: PwnFlowsInput): {
   );
   const timeline = useMemo(() => (replay && now != null ? pwnFlowTimeline(replay, { now }) : null), [replay, now]);
   const focusEvents = useMemo(() => (replay && timeline ? pwnFocusEvents(replay) : []), [replay, timeline]);
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo(() => (replay && now != null ? pwnFlowFacts(replay, now) : null), [replay, now]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
@@ -123,5 +122,6 @@ export function usePwnFlows(p: PwnFlowsInput): {
       : now == null || p.view == null
         ? "reading"
         : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return { timeline, read, focus, facts, replay };
 }

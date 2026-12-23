@@ -145,10 +145,11 @@ export function useLiquityForkFlows(p: LiquityForkFlowsInput): {
     () => (p.collSymbol ? liquityFocusEvents(events, p.collSymbol, p.debtSymbol) : []),
     [events, p.collSymbol, p.debtSymbol],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
+  const read: FlowsRead = now == null ? "reading" : p.wholeEvents != null ? "done" : fetched.read;
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return {
     timeline,
-    read: now == null ? "reading" : p.wholeEvents != null ? "done" : fetched.read,
+    read,
     events,
     flowEvents: source ? events : null,
     over,

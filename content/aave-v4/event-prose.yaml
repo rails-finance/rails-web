@@ -447,6 +447,10 @@ position_words:
     At the liquidation line: a small fall in {liq_symbol} against {against_symbol} or added interest takes it below 1.
   at_line_basket: |-
     At the liquidation line: a small fall in the collateral's value or added interest takes it below 1.
+  at_line_same: |-
+    At the liquidation line: added interest alone can take it below 1.
+  at_line_borrowed: |-
+    At the liquidation line: a small move in the collateral's price or added interest can take it below 1.
   liq_single: |-
     If {liq_symbol} falls about {drop} to {liq_price}, the position can be liquidated.
   liq_against: |-

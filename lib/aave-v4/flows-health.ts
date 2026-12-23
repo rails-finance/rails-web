@@ -9,7 +9,8 @@
 //   head). A reserve not switched on as collateral counts 0; two reserves of
 //   one token (two hubs) take their factors weighted by the balance supplied.
 // - An asset's level is the card's: with one collateral, its price ÷ the
-//   health factor ("Liquidates at"); with more, its `assetLiqPrices` entry
+//   health factor ("Liquidates at"); with more, or where it is also
+//   borrowed, its `assetLiqPrices` entry
 //   (lib/aave-v4/utils/position-calculation.ts), the price at which the health
 //   factor reaches 1 with every other balance and price held. A collateral the
 //   rest already covers has no level; a debt asset has none.
@@ -53,7 +54,7 @@ export function aaveV4Levels(lines: readonly HealthLine[], hf: number): Map<stri
   const debts = lines.filter((l) => l.debt > 0).map((l) => ({ symbol: l.asset, amount: l.debt, price: l.price }));
   const out = new Map<string, number>();
   const coll = supplies.filter((s) => s.collateralEnabled);
-  if (coll.length === 1) {
+  if (coll.length === 1 && !debts.some((d) => d.symbol === coll[0].symbol)) {
     out.set(coll[0].symbol, coll[0].price / hf);
     return out;
   }

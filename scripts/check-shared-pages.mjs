@@ -39,6 +39,11 @@ const BY_THE_PAGE = [
 
 /** route → the family's page file, its component and its fixture address. */
 const MOVED = {
+  "ethereum/liquity-v1/[wallet]": {
+    file: "components/protocol/liquity-v1/position-page.tsx",
+    component: "LiquityV1PositionPage",
+    fixture: "/ethereum/liquity-v1/0x5a7e000000000000000000000000000000000001?fixture=sample",
+  },
   "ethereum/ebisu/[collateralType]/[troveId]": {
     file: "components/protocol/liquity-fork/position-page.tsx",
     component: "LiquityForkPositionPage",
@@ -60,6 +65,11 @@ const MOVED = {
     file: "components/protocol/aave-v3/position-page.tsx",
     component: "AaveV3PositionPage",
     fixture: "/ethereum/aave-v3/0x1111111111111111111111111111111111111111?market=prime&fixture=sample",
+  },
+  "ethereum/spark/[wallet]": {
+    file: "components/protocol/spark/position-page.tsx",
+    component: "SparkPositionPage",
+    fixture: "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample",
   },
   "ethereum/liquity-v2/trove/[collateralType]/[troveId]": {
     file: "components/protocol/liquity/position-page.tsx",
@@ -85,7 +95,6 @@ const NOT_YET = [
   "ethereum/fx/[position]",
   "ethereum/lido-lend/[positionId]",
   "ethereum/lido/[wallet]",
-  "ethereum/liquity-v1/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
@@ -96,7 +105,6 @@ const NOT_YET = [
   "ethereum/morpho/[positionId]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
-  "ethereum/spark/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",
   "sepolia/polaris/[market]/[id]",
   "sepolia/polaris/peth/[address]",

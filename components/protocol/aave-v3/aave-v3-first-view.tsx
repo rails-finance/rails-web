@@ -2,9 +2,8 @@
 
 // Aave V3's position overview: the Aave family's
 // (components/protocol/aave-family/aave-family-first-view.tsx) over Aave V3's
-// card slots, and the rows of the page's ⋯ menu.
+// card slots.
 
-import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import type { FirstViewMapWords } from "@/components/shared/first-view/map-row";
 import {
   AaveFamilyFirstView,
@@ -72,49 +71,6 @@ export function AaveV3FirstView({
       figures={FIGURES}
       liquidated={card.v.status === "liquidated"}
       {...rest}
-    />
-  );
-}
-
-/** The menu header's word for each status. */
-const statusWord = (status: "open" | "closed" | "liquidated" | "unread") =>
-  status === "open"
-    ? positionWords("first_view_status_open")
-    : status === "liquidated"
-      ? positionWords("first_view_status_liquidated")
-      : status === "unread"
-        ? positionWords("first_view_status_unread")
-        : positionWords("first_view_status_closed");
-
-/** The rows of the first view's ⋯ menu (`FirstViewMenuRows`): the
- *  position's status and save, and the page's link. An account has no ID:
- *  the wallet and the market name it. */
-export function AaveV3HeadingMenuRows({
-  wallet,
-  status,
-  pagePath,
-  identityText,
-  name,
-}: {
-  wallet: string;
-  status: "open" | "closed" | "liquidated" | "unread";
-  pagePath: string;
-  identityText: () => string;
-  name: string;
-}) {
-  return (
-    <FirstViewMenuRows
-      noun={NOUN}
-      status={{
-        key: status,
-        word: statusWord(status),
-        tone: status === "open" ? "live" : status === "liquidated" ? "danger" : "muted",
-      }}
-      wallet={wallet}
-      id={null}
-      pagePath={pagePath}
-      identityText={identityText}
-      name={name}
     />
   );
 }

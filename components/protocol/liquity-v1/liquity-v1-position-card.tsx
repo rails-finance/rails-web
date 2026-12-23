@@ -46,7 +46,7 @@ import {
   debtUsdProv,
 } from "@/lib/liquity-v1/position-provenance";
 import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
-import { liquityV1PositionModal, type LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
+import { liquityV1PositionModal, V1_WORDS, type LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
@@ -59,7 +59,6 @@ import {
   LiquityV1RiskHeadline,
   liquityV1HasRisk,
   liquityV1Panel,
-  liquityV1RecoveryNotice,
 } from "@/components/protocol/liquity-v1/liquity-v1-risk-slot";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { positionLink } from "@/lib/shared/position-link";
@@ -96,7 +95,7 @@ function Figure({ value, symbol, exact }: { value: number; symbol: string; exact
         {formatCompact(value)}
       </span>
       <span className="sr-only" data-prov-hidden="">
-        {exact} {symbol}
+        {exact}
       </span>
     </>
   );
@@ -119,7 +118,7 @@ const assetIcon = (symbol: string, exact: string, price?: string, priceSource?: 
 };
 
 /** The ⋮'s link to this Trove's page. */
-function TroveLinkRow({ pagePath }: { pagePath: string }) {
+export function LiquityV1TroveLinkRow({ pagePath }: { pagePath: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <ToolsMenuItem
@@ -148,8 +147,6 @@ interface LiquityV1PositionCardBase {
   chain?: LiquityV1PositionChainResponse | null;
   /** The chain read is still out: the collateral ratio waits. */
   riskPending?: boolean;
-  /** The card's Explanation section: narration bullets describing the Trove now. */
-  explanation?: ReactNode;
   /** A closed life's ETH left in the CollSurplusPool (a full redemption, or a
    *  capped Recovery Mode liquidation), read at the head. Unclaimed, it takes a
    *  line under Outcome. */
@@ -177,7 +174,6 @@ export function liquityV1CardSlots({
   live = false,
   chain,
   riskPending = false,
-  explanation,
   surplus,
   priceUsd,
   endedBy,
@@ -303,6 +299,7 @@ export function liquityV1CardSlots({
       {
         id: "debt",
         label: CARD_VOCAB.debt,
+        labelTip: detail ? V1_WORDS.tip_debt : undefined,
         value:
           v.debt > 0 ? (
             <Prov info={live ? entireDebtProv(v.atBlock, v.readBy) : positionDebtProv(v.atBlock)}>
@@ -342,10 +339,10 @@ export function liquityV1CardSlots({
   const detailCommon = {
     ...common,
     surface: "detail" as const,
-    explainer: { body: explanation ?? null },
+    explainer: { body: null },
     learnMore: liquityV1PositionModal(v.status, endedBy),
     menu: {
-      leading: () => <TroveLinkRow pagePath={pagePath} />,
+      leading: () => <LiquityV1TroveLinkRow pagePath={pagePath} />,
       exports: exports ?? undefined,
     },
   };
@@ -361,7 +358,6 @@ export function liquityV1CardSlots({
     ...detailCommon,
     readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     outcome: undefined,
-    notice: risk ? (liquityV1RecoveryNotice(risk) ?? undefined) : undefined,
     panel: risk ? liquityV1Panel(risk) : [[], []],
   };
 }

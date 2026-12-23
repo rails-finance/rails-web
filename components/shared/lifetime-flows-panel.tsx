@@ -60,14 +60,9 @@ import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { createPortal } from "react-dom";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import type { FlowsRead } from "@/lib/shared/flows-read";
 
-/** Where the scrubber's timeline read stands. `withheld`: the page made no
- *  read, because the history it holds is not whole (a capped sweep, a horizon,
- *  rows cut below the newest), and a replay of part of a history would state
- *  the wrong lifetime; the panel draws nothing, and the timeline's coverage
- *  line says the history is capped (rails-ops TO-DO-ui-jobs.md item 415).
- *  `failed` is a read that was made and failed. */
-export type FlowsRead = "reading" | "failed" | "withheld" | "done";
+export type { FlowsRead };
 
 export interface LifetimeFlowsPanelProps {
   /** `<LifetimeFlowsScrubber>`, or null while its timeline is not in hand. */

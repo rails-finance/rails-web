@@ -6,7 +6,8 @@
 // liquidation, the ETH it left in the CollSurplusPool with its claim status
 // (/api/chain/liquity-family/coll-surplus). A mined transaction never changes,
 // so each answer is kept per page load and shared by the card's grid, its
-// explanation and its header.
+// explanation and its header. A fixture page is handed its answers
+// (`seedLiquityV1Reads`) and asks the routes for none.
 
 import { useEffect, useState } from "react";
 import type { LiquityV1EventRead } from "@/lib/sources/chain/liquity-v1-event";
@@ -15,9 +16,12 @@ import type { CollSurplusRead, CollSurplusClaim } from "@/lib/sources/chain/liqu
 export type { LiquityV1EventRead };
 
 const cache = new Map<string, Promise<unknown>>();
+/** The fixtures' made-up wallets, lower-cased: nothing is fetched for one. */
+const seeded = new Set<string>();
 
 function load<T>(url: string, ok: (d: unknown) => d is T): Promise<T | null> {
   let p = cache.get(url) as Promise<T | null> | undefined;
+  if (!p && [...seeded].some((wallet) => url.includes(wallet))) return Promise.resolve(null);
   if (!p) {
     p = fetch(url)
       .then((r) => (r.ok ? r.json() : null))
@@ -123,6 +127,23 @@ export function collSurplusUrl(txHash?: string | null, owner?: string | null): s
   return txHash && owner
     ? `/api/chain/liquity-family/coll-surplus?protocol=liquity-v1&branch=ETH&owner=${owner.toLowerCase()}&tx=${txHash.toLowerCase()}`
     : null;
+}
+
+/** A fixture's answers to the reads above, by transaction. */
+export interface LiquityV1SeededReads {
+  events: Record<string, LiquityV1EventRead>;
+  surplus: Record<string, CollSurplusRead>;
+}
+
+/** Hands the page its answers, in the browser alone: the server keeps one
+ *  cache for every page. */
+export function seedLiquityV1Reads(wallet: string, reads: LiquityV1SeededReads): void {
+  if (typeof window === "undefined") return;
+  seeded.add(wallet.toLowerCase());
+  for (const [tx, read] of Object.entries(reads.events))
+    cache.set(eventReadUrl(tx, wallet) as string, Promise.resolve(read));
+  for (const [tx, read] of Object.entries(reads.surplus))
+    cache.set(collSurplusUrl(tx, wallet) as string, Promise.resolve(read));
 }
 
 /** The surplus a full redemption or a liquidation left the owner; null while
