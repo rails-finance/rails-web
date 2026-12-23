@@ -105,7 +105,7 @@ function check(name, ok, detail = "") {
 // A subject on a paused chain (PAUSED_CHAINS) serves the paused page, so it is skipped.
 const shown = (s) => shownRoute(s.path);
 for (const s of SUBJECTS.filter((s) => !shown(s)))
-  notChecked(`${s.name}: a fork's card opened in place (a, c, e, f, g, h) and its event page (d)`);
+  notChecked(`${s.name}: a fork's card opened in place (a, c, e, f, g) and its event page (d)`);
 
 const browser = await chromium.launch();
 
