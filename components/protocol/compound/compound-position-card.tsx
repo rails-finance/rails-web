@@ -61,7 +61,7 @@ import { compoundPositionModal, type CompoundPositionDeployment } from "@/lib/co
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { CARD_VOCAB, notRecordedNote } from "@/lib/shared/card-vocab";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
-import { compoundRiskSlots } from "@/components/protocol/compound/compound-risk-slot";
+import { compoundRateRow, compoundRiskSlots } from "@/components/protocol/compound/compound-risk-slot";
 import type {
   CompoundPositionSummary,
   CompoundAssetAmount,
@@ -711,9 +711,11 @@ export function useCompoundCardSlots({
       }),
       dust: dustControl ?? undefined,
     };
-    // Panel, right: the borrower's room and the liquidation point, then the block
+    // Panel, right: the borrower's room and the liquidation point, the rate, then the block
     // the live balance was read at (interest accrues every second).
     const right: PositionPanelRow[] = [...(risk?.rows ?? [])];
+    // The market's rate on the account's side, where the page has the read.
+    if (live !== undefined && eff.side !== "flat") right.push(compoundRateRow(borrowing ? "borrow" : "supply", live));
     if (eff.isChain && v.current?.block)
       right.push({
         id: "read-at-block",

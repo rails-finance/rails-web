@@ -177,17 +177,30 @@ test("The cards' own rows reach the part: Spark's and Aave V3's supplies that ba
 test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a lender says what it supplies", () => {
   // WETH's recorded factors, 0.83 and 0.88: 10 WETH at 3,000 against 12,000 USDC.
   has("compoundLive", "The orange mark is WETH's Liquidation CF, 88%");
-  has("compoundLive", "Its borrowing capacity used is 48.2% and its room to borrow is 12.9K USDC.");
-  has("compoundLive", "26.4K of borrow balance");
+  has("compoundLive", "Its borrowing capacity used is 48.2% and its borrow APR is 5.00%");
+  has("compoundLive", "price feeds and Borrow CFs. 12.9K USDC");
+  // Past the liquidation point there is no drop left: the point stands in.
+  has("compoundPastPoint", "Liquidation point");
+  has("compoundPastPoint", "26.4K of borrow balance");
+  lacks("compoundPastPoint", "Liquidates on a drop of");
   has("compoundLive", "Liquidates on a drop of");
   has("compoundLive", "55%");
+  // The market's rate on the account's side, with its read's receipt.
+  has("compoundLive", "Borrow APR");
+  has("compoundLive", "It moves with the market's use");
+  has("compoundLive", "5.00%");
+  lacks("compoundLive", "Supply APR");
   // The live read out: the figures wait, the glance draws no mark.
-  has("compoundReading", "— Room to borrow — Liquidation point");
+  has("compoundReading", "— Room to borrow — Liquidates on a drop of —");
+  assert.match(got.compoundFailed.html, /data-first-view-figure="Borrow APR"/);
+  has("compoundFailed", "more supplied lowers it. — Room to borrow");
   lacks("compoundReading", "Liquidation CF, 88%");
   // A lender: one headline, no glance, no borrowing figures, its own sentence.
   has("compoundLender", "This account on Compound V3 (USDC) supplies 50.0K 50,000 USDC , which earns interest");
   lacks("compoundLender", "of supplied");
   lacks("compoundLender", "Borrowing capacity used");
+  has("compoundLender", "Supply APR");
+  has("compoundLender", "4.00%");
   lacks("compoundLender", "At a glance");
 });
 

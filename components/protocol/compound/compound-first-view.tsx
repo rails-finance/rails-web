@@ -34,11 +34,14 @@ import { formatExact } from "@/lib/utils/format";
 const PROV_EXEMPT =
   "an overview entry: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope its figures draw in";
 
+// The rate is the card's row on the account's side, a lender's Supply APR or
+// a borrower's Borrow APR; the drop gives way to the liquidation point where
+// the account is at or past it.
 const FIGURES = [
   { id: "borrowing-limit-used", label: "Borrowing capacity used", debt: true },
+  { id: ["borrow-apr", "supply-apr"], label: "APR" },
   { id: "room-to-borrow", label: "Room to borrow", debt: true },
-  { id: "absorbed-at", label: "Liquidation point", debt: true },
-  { id: "liquidates-on-drop", label: "Liquidates on a drop of", debt: true },
+  { id: ["liquidates-on-drop", "absorbed-at"], label: "Liquidates on a drop of", debt: true },
 ];
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;

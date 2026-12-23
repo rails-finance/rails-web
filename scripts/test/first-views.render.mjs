@@ -497,7 +497,14 @@ process.stdout.write(
       compoundView({ baseAmount: 50000, collateral: [], peak: { collateral: [], lentBase: 50000, borrowedBase: 0 } }),
       compoundLive({ collateral: [], borrow: 0, supply: 50000 }),
     ),
+    compoundPastPoint: compound(compoundView({ baseAmount: -27000 }), compoundLive({ borrow: 27000 })),
     compoundReading: compound(compoundView(), null),
+    compoundFailed: compound(compoundView(), {
+      ...compoundLive({ collateral: [], borrow: 0 }),
+      borrowCapacity: 0,
+      liquidationCapacity: 0,
+      chainStale: true,
+    }),
     compoundClosed: compound(cv3Ended({}), null, cv3Replay("usdc-repaid")),
     compoundLiquidated: compound(
       cv3Ended({

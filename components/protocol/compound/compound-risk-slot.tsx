@@ -23,6 +23,7 @@ import { TokenFigure } from "@/components/shared/token-figure";
 import type { PositionCardHead, PositionPanelRow } from "@/components/shared/position-card";
 import { capacityShare } from "@/lib/shared/capacity-share";
 import { capacityProv, contractVerdictProv } from "@/lib/compound/position-provenance";
+import { cvRateProv } from "@/lib/compound/markets-provenance";
 import type { CompoundCoords } from "@/lib/compound/event-provenance";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { PanelFigure } from "@/components/shared/position-card-panel";
@@ -164,4 +165,37 @@ export function compoundRiskSlots(
     },
     rows,
   };
+}
+
+const RATE_TIP = {
+  supply:
+    "The yearly rate the market pays on supplied base now, from the Comet's per-second supply rate at its utilization. It moves with the market's use: more of the base borrowed raises it, more supplied lowers it.",
+  borrow:
+    "The yearly rate the market charges on the borrow balance now, from the Comet's per-second borrow rate at its utilization. It moves with the market's use: more of the base borrowed raises it, more supplied lowers it.",
+} as const;
+
+/** The market's rate on the account's side, a lender's Supply APR or a
+ *  borrower's Borrow APR, from the live read: per-second rate ÷ 1e18 ×
+ *  31,536,000, as lib/sources/chain/compound-position.ts annualizes it. A
+ *  bar while the read is out, "—" where it failed. */
+export function compoundRateRow(
+  side: "supply" | "borrow",
+  chain: CompoundMarketChainResponse | null,
+): PositionPanelRow {
+  const base = {
+    id: side === "supply" ? "supply-apr" : "borrow-apr",
+    label: side === "supply" ? "Supply APR" : "Borrow APR",
+    tip: RATE_TIP[side],
+  };
+  if (!chain) return { ...base, value: null, pending: true };
+  if (chain.chainStale) return { ...base, value: "—" };
+  const apr = side === "supply" ? chain.supplyApr : chain.borrowApr;
+  const coords = {
+    comet: chain.comet,
+    baseSymbol: chain.baseSymbol,
+    quoteUnit: chain.quoteUnit,
+    blockNumber: chain.blockNumber,
+    readBy: serverReadOf(chain),
+  };
+  return { ...base, value: <Prov info={cvRateProv(side, coords)}>{(apr * 100).toFixed(2)}%</Prov> };
 }
