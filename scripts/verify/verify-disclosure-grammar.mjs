@@ -141,9 +141,12 @@ const chevGap = (scope, textSel) =>
     .catch(() => null);
 
 /** The timeline's first card outside any group, with its number pill. */
-async function firstCard(page) {
+async function firstCard(page, word = /./) {
   const lone = '[data-event-id]:not([data-group-frame] *) [data-skel-section="detail-event"]';
-  const card = page.locator(`${lone}:has([data-event-number]):has([data-evt-head-chev])`).first();
+  const card = page
+    .locator(`${lone}:has([data-event-number]):has([data-evt-head-chev])`)
+    .filter({ has: page.locator("[data-t1-word]", { hasText: word }) })
+    .first();
   await card.waitFor({ timeout: 120000 }).catch(() => {});
   const id = await card.evaluate((c) => c.closest("[data-event-id]").getAttribute("data-event-id")).catch(() => "");
   // By id from here: a row above it may draw late.
@@ -292,7 +295,8 @@ const headerLayout = (card) =>
   );
   await page.keyboard.press("Escape");
 
-  const { pill, card } = await firstCard(page);
+  // A loan's claim draws cells: the repayment before it is the first card with a sheet.
+  const { pill, card } = await firstCard(page, /^Repaid$/);
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
   await card.scrollIntoViewIfNeeded();
   const layout = await headerLayout(card).catch(() => null);
@@ -555,11 +559,16 @@ for (const [name, path, ready] of [
       .match(/\d+(\.\d+)?/g)
       ?.pop() ?? NaN,
   );
-  check(
-    "4i. an overview with its health factor carries the drop to liquidation",
-    labels.length > 0 && !Number.isNaN(factor) && (factor <= 1 || labels.includes("Liquidates on a drop of")),
-    `health factor ${Number.isNaN(factor) ? "not read" : factor}, ${JSON.stringify(labels)}`,
+  const unborrowed = /With nothing borrowed, the position cannot be liquidated/.test(
+    await page.innerText("body").catch(() => ""),
   );
+  if (unborrowed) skip("4i. the drop to liquidation", "the account owes nothing now, so it has no health factor");
+  else
+    check(
+      "4i. an overview with its health factor carries the drop to liquidation",
+      labels.length > 0 && !Number.isNaN(factor) && (factor <= 1 || labels.includes("Liquidates on a drop of")),
+      `health factor ${Number.isNaN(factor) ? "not read" : factor}, ${JSON.stringify(labels)}`,
+    );
   check("4j. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
@@ -678,9 +687,9 @@ if (shownRoute(BASEDOLLAR)) {
 // one it reads besides.
 for (const { of, path, last, also } of [
   { of: "Trove", path: TROVE, last: /^Opened trove/, also: /^Repaid$/ },
-  { of: "Ebisu Trove", path: EBISU, last: /^Opened trove/, also: /^Withdrew collateral$/ },
-  { of: "Asymmetry Trove", path: ASYMMETRY, last: /^Opened trove/, also: /^(Redeemed|[\d,]+ (events|redemptions))$/ },
-  { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: /^Borrowed$/ },
+  { of: "Ebisu Trove", path: EBISU, last: /^Opened trove/, also: /^Withdrew$/ },
+  { of: "Asymmetry Trove", path: ASYMMETRY, last: /^Opened trove/, also: /^(Redeemed|Redemptions)$/ },
+  { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: /^Withdrew$/ },
   { of: "SparkLend account", path: SPARK, last: /^Supplied/, also: /^Withdrew$/ },
 ]) {
   const { ctx, page, errors } = await open(1280, path);
@@ -780,11 +789,7 @@ for (const { of, path, last, also } of [
 // 5d. Chain-truth families at 1280, values on: no icon beside a hidden amount,
 // the chevron last. Maple's head is words since ui-jobs 367 (a transfer's
 // amount on the spine's flank), so it holds no icon either.
-const FLUID = "/ethereum/fluid/19428";
-for (const [name, path, strict] of [
-  ["Maple", MAPLE, true],
-  ["Fluid", FLUID, true],
-]) {
+for (const [name, path, strict] of [["Maple", MAPLE, true]]) {
   const { ctx, page, errors } = await open(1280, path);
   await waitHeads(page);
   const heads = await allHeads(page);

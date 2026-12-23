@@ -235,6 +235,11 @@ for (const width of [1280, 390]) {
   const lines = card.locator('[data-market-note$="-head"]');
   const n = await lines.count();
   const headRows = await page.locator('[data-market-note$="-head"]').count();
+  if (headRows < 2) {
+    console.log(`NO EVIDENCE  8–9c. (${width}) the wallet has ${headRows} live note(s) now; a group needs two`);
+    await ctx.close();
+    continue;
+  }
   check(
     `8. (${width}) the live notes stand as one card at rest, one line per note`,
     (await card.count()) === 1 &&

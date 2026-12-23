@@ -122,6 +122,29 @@ async function pressRow(page, row, selected, tries) {
   return false;
 }
 
+/** The page's scroll at rest. A press on a row scrolls it to the reading line;
+ *  Playwright's click on a button that is still moving scrolls the page to it
+ *  first, and the pane follows the page to another row. */
+const scrollRests = (page, timeout = 5000) =>
+  page
+    .evaluate(
+      (timeout) =>
+        new Promise((done) => {
+          const until = performance.now() + timeout;
+          let y = scrollY;
+          let since = performance.now();
+          const look = () => {
+            const now = performance.now();
+            if (scrollY !== y) [y, since] = [scrollY, now];
+            if (now - since > 250 || now > until) done();
+            else setTimeout(look, 25);
+          };
+          look();
+        }),
+      timeout,
+    )
+    .catch(() => {});
+
 /** Press a pane tab until the pane shows it, raising the sheet where the pane
  *  is one. False where the page has no such tab, or it never showed. */
 export async function openPaneTab(page, tab, { tries = 6, timeout = 60_000 } = {}) {
@@ -146,6 +169,7 @@ export async function openPaneTab(page, tab, { tries = 6, timeout = 60_000 } = {
       .catch(() => false);
   for (let i = 0; i < tries; i++) {
     if (await shows()) return true;
+    await scrollRests(page);
     await button.click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(400);
   }
@@ -175,6 +199,10 @@ export async function firstPaneRow(page, timeout = 240_000) {
  *  read: `{ first, last }`, each `{ lo, hi, total }`, or null where the page
  *  draws no such row or states no number for it. */
 export async function paneEndNumbers(page) {
+  // The page draws more rows while it is idle, so its last row is read once their count rests.
+  const until = Date.now() + 30_000;
+  for (let was = -1, n; Date.now() < until && (n = await page.locator(PANE_ROW).count()) !== was; was = n)
+    await page.waitForTimeout(3500);
   const out = { first: null, last: null };
   for (const end of ["first", "last"]) {
     const card = page.locator(PANE_ROW)[end]();

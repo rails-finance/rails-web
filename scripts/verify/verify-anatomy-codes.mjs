@@ -168,11 +168,6 @@ const NA = {
     "T2.1":
       "the first card is loan #60's Claimed row (to the note holder), which moves no position flow; PwnLedgerProvider gives ledgers to created, repaid and seized rows only",
   },
-  "aave-v4": { "T2.1": NO_LEDGER },
-  frankencoin: {
-    "T2.1":
-      "the first card is a Challenge Started row, whose cells are stat cells (collateral challenged); the ledgers stand on mint, deposit, withdraw and sale rows",
-  },
   "alchemix-v3": IN_PANE,
   "alchemix-v2": { "T2.1": NO_LEDGER },
   "alchemix-transmuter": { "T2.1": NO_LEDGER },
@@ -204,6 +199,9 @@ const PANE_FAMILIES = new Set([
   "fx",
   "alchemix-v3",
 ]);
+/** A pinned position whose first row draws cells and no sheet, and the label
+ *  of one: Frankencoin's is a Challenge Started row. */
+const FIRST_ROW_CELL = { frankencoin: "Collateral challenged" };
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 
 // ── the walk ─────────────────────────────────────────────────────────────────
@@ -363,12 +361,13 @@ async function openCard(page, id, expectLedger, sheetFamily) {
 }
 
 /** Select the first row and read its event in the pane: null where the press
- *  never selected it. `sheet` is whether the Figures tab drew its sheet. */
-async function openInPane(page, id) {
+ *  never selected it. `sheet` is whether the Figures tab drew its sheet, or
+ *  the cell named `cell` on a row that has none. */
+async function openInPane(page, id, cell) {
   if (!(await selectRow(page, id, { tries: 20 }))) return null;
   const figures = await openPaneTab(page, "figures");
-  const sheet = await paneBody(page, "figures", id)
-    .locator("[data-sheet]")
+  const body = paneBody(page, "figures", id);
+  const sheet = await (cell ? body.getByText(cell) : body.locator("[data-sheet]"))
     .first()
     .waitFor({ timeout: 60_000 })
     .then(() => true)
@@ -417,7 +416,7 @@ async function positionOf(f) {
 }
 
 /** One family at one width: { closed, opened, page, firstId } or { error }. */
-async function walk(path, width, expectLedger, sheetFamily, pane) {
+async function walk(path, width, expectLedger, sheetFamily, pane, cell) {
   const ctx = await browser.newContext({
     viewport: { width, height: width < 640 ? 844 : 1100 },
   });
@@ -433,7 +432,9 @@ async function walk(path, width, expectLedger, sheetFamily, pane) {
     if (!firstId) return { error: "no event card drew" };
     await page.waitForTimeout(2000);
     const closed = await readCodes(page, firstId);
-    const opened = pane ? await openInPane(page, firstId) : await openCard(page, firstId, expectLedger, sheetFamily);
+    const opened = pane
+      ? await openInPane(page, firstId, cell)
+      : await openCard(page, firstId, expectLedger, sheetFamily);
     if (!opened) return { error: `the first card (${firstId}) never opened or was never selected`, closed };
     return { firstId, closed, opened };
   } catch (e) {
@@ -464,7 +465,14 @@ for (const f of FAMILIES) {
   }
   const byWidth = {};
   for (const w of WIDTHS) {
-    byWidth[w] = await walk(path, w, !NA[f.key]?.["T2.1"], SHEET_FAMILIES.has(f.key), PANE_FAMILIES.has(f.key));
+    byWidth[w] = await walk(
+      path,
+      w,
+      !NA[f.key]?.["T2.1"],
+      SHEET_FAMILIES.has(f.key),
+      PANE_FAMILIES.has(f.key),
+      FIRST_ROW_CELL[f.key],
+    );
     if (byWidth[w].error) check(`${f.key} @${w}: the walk read the page`, false, byWidth[w].error);
     else
       check(

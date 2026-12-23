@@ -209,6 +209,9 @@ async function walk(route, send, options) {
   }
 }
 
+/** What Playwright says of a request whose page, context or browser has closed. */
+const PAGE_GONE = /has been (disposed|closed)/;
+
 /** Wrap a Playwright Route prototype's continue and fetch: each asks the
  *  context's gate, and sends the header on a request to our host on a scoped
  *  context. A request `continue` sends with a header keeps it through every
@@ -233,8 +236,8 @@ export function scopeRoutePrototype(proto) {
       if (got.first !== got.last && got.ours) return await send.call(this, sent);
       return await this.fulfill({ response: got.first });
     } catch (e) {
-      // The host did not answer, or the page closed while it was asked.
-      if (got) throw e;
+      // The host did not answer, or the page closed: while it was asked, or before it took the answer.
+      if (got && !PAGE_GONE.test(String(e?.message))) throw e;
       return this.abort().catch(() => {});
     }
   };

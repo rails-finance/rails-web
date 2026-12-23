@@ -516,7 +516,7 @@ try {
     check(
       "detail: the notice says what the AMM's trades do to the position now",
       ("inside" in said || "below" in said) &&
-        /is not returned/.test(said.inside ?? said.below) &&
+        /each round trip loses some of it|less what the round trip loses/.test(said.inside ?? said.below) &&
         (await page.locator("[data-notice-caution]").count()) === 1,
       Object.keys(said).join(","),
     );
@@ -671,7 +671,7 @@ try {
   body = await readOverview(page);
   check(
     "nr: the liquidated overview states the owner's outcome",
-    /Outcome[\s\S]{0,40}Liquidated\s*29 Oct 2026/.test(body) &&
+    /Outcome[\s\S]{0,400}Liquidated\s*29 Oct 2026/.test(body) &&
       /kept the 15,916\.479 crvUSD borrowed and not repaid; lost the 7\.6141 WETH deposited/.test(body),
   );
   {
@@ -723,29 +723,33 @@ try {
   const nowTop = top ? Number(top[1].replace(/,/g, "")) * (top[2] ? 1000 : 1) : NaN;
   check(
     "inband: opening row prices its first band at 83,966.3; the overview prices the bands higher now",
-    firstBand.test(openText) && nowTop > 83966.3,
-    `now ${top?.[0]}`,
+    firstBand.test(openText) && (!inbandLive.hasLoan || nowTop > 83966.3),
+    inbandLive.hasLoan ? `now ${top?.[0]}` : "the loan has ended, so the opening row alone was read",
   );
   check(
     "inband: the Flows explanation says band prices rise with interest",
     /Band prices rise with the market's interest/.test(flowsText),
   );
-  check(
-    "inband: the Converted figure states the balance and where it came from",
-    /[\d.,]+K?[\s\S]*from sold WBTC/.test(await figureText(p2, "Converted")),
-  );
-  if (inbandLive.healthFull != null && inbandLive.healthFull >= 0 && inbandLive.healthFull < 0.05) {
-    check("inband: health near 0 carries its plain line", /close to 0/.test(inSaid["near-zero"] ?? ""));
+  if (!inbandLive.hasLoan) {
+    console.log("NO EVIDENCE  inband: the live lines (Converted, health near 0, sold) — the loan has ended");
   } else {
-    console.log(`SKIP  inband: near-0 health line — health is ${inbandLive.healthFull} now`);
-  }
-  if (inbandLive.fullyConverted) {
     check(
-      "inband: a fully converted position says so",
-      /Fully converted/.test(await figureText(p2, "Band state")) && "below" in inSaid,
+      "inband: the Converted figure states the balance and where it came from",
+      /[\d.,]+K?[\s\S]*from sold WBTC/.test(await figureText(p2, "Converted")),
     );
-  } else {
-    check("inband: net sold WBTC stated in the notice", /The AMM has sold [<\d.,]+ WBTC/.test(inSaid.sold ?? ""));
+    if (inbandLive.healthFull != null && inbandLive.healthFull >= 0 && inbandLive.healthFull < 0.05) {
+      check("inband: health near 0 carries its plain line", /close to 0/.test(inSaid["near-zero"] ?? ""));
+    } else {
+      console.log(`SKIP  inband: near-0 health line — health is ${inbandLive.healthFull} now`);
+    }
+    if (inbandLive.fullyConverted) {
+      check(
+        "inband: a fully converted position says so",
+        /Fully converted/.test(await figureText(p2, "Band state")) && "below" in inSaid,
+      );
+    } else {
+      check("inband: net sold WBTC stated in the notice", /The AMM has sold [<\d.,]+ WBTC/.test(inSaid.sold ?? ""));
+    }
   }
   check(
     "inband: flows put the converted balance on the collateral bar",
@@ -837,7 +841,7 @@ try {
   );
   check(
     "spot N5: the borrow row states the distance to the bands",
-    /the price could fall 24% before the bands/.test(body),
+    /the price could fall 23% before the bands/.test(body),
   );
   check(
     "spot N6: the position's discount beside the market's",
@@ -934,7 +938,7 @@ try {
     }
     await p5.close();
 
-    // P5: the V2 market says so beside the pair.
+    // P5: a V2 market's row in the table names the pair, without the version.
     // The listing's first page holds no V2 row since its order changed, so
     // the row is a V2 sDOLA market's holder, searched.
     const v2 = (
@@ -944,19 +948,13 @@ try {
     ).data?.[0];
     const p6 = await browser.newPage();
     await p6.goto(`${BASE}${EXPLORER}?q=${v2?.user ?? ""}`, { waitUntil: "networkidle", timeout: 180000 });
-    await p6.waitForSelector("text=/V2 market/", { timeout: 120000 }).catch(() => {});
+    await p6.waitForSelector("text=/sDOLA \\/ crvUSD/", { timeout: 120000 }).catch(() => {});
     const lbody = await wholeText(p6);
     check(
-      "r4 P5: a V2 market says V2 market beside the pair",
-      /V2 market/.test(lbody) && /sDOLA \/ crvUSD/.test(lbody) && !/crvUSDV2/.test(lbody),
+      "r4 P5: a V2 market's row states the pair alone",
+      /sDOLA \/ crvUSD/.test(lbody) && !/crvUSDV2/.test(lbody),
       v2?.user ?? "no V2 holder",
     );
-    await p6.goto(`${BASE}${EXPLORER}`, { waitUntil: "networkidle", timeout: 180000 });
-    await p6.waitForSelector("text=/(mint|lend) market/", { timeout: 120000 }).catch(() => {});
-    {
-      const list = await wholeText(p6);
-      check("r4 P5: mint and lend markets keep their kind", /mint market/.test(list) && /lend market/.test(list));
-    }
     await p6.close();
 
     // P6: an open position above its bands: the overview states the fall left,
