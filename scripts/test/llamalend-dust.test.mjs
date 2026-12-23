@@ -102,6 +102,12 @@ test("a repay with dust in the bands reads as one outside them", opts, async () 
   await real.ctx.close();
 });
 
+test("the sheet has no row for what the page does not read", opts, async () => {
+  const { ctx, page } = await open("0", "0");
+  assert.doesNotMatch(await drawn(page, REPAY), /Not read on this page|Borrow rate|Loan discount/);
+  await ctx.close();
+});
+
 test("a balance past dust and under a millionth draws the card", opts, async () => {
   const { ctx, page } = await open("5000000000", "5000000000");
   assert.match(await drawn(page, REPAY), /was in soft-liquidation: the AMM held <0\.000001 crvUSD/);

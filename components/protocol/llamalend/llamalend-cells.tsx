@@ -41,6 +41,7 @@ import {
   type LlamalendEventState,
 } from "@/lib/llamalend/use-event-state";
 import { scale1e18 } from "@/lib/llamalend/band-math";
+import { llamalendLoanDiscountAt } from "@/lib/llamalend/config-log";
 import {
   convertedTakenOf,
   fmtBandPrice,
@@ -66,7 +67,7 @@ import {
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
 import { decimalSub, exactAbs, formatNumber, formatUnitsExact } from "@/lib/utils/format";
-import { useFlowModelPending } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useLlamalendLedgerCells } from "./llamalend-ledger";
 import { llamalendSheet } from "./llamalend-sheet";
 
@@ -247,6 +248,8 @@ export function useLlamalendOpened({
   // this position's and opens nothing.
   const cells = useLlamalendLedgerCells();
   const flowsPending = useFlowModelPending();
+  // The market's setter logs, as the flows read them.
+  const changes = useFlowFocus()?.model?.changes;
   const own = ctx.role !== "liquidator";
   const collLedger = own && (cells != null || flowsPending) ? { ledger: "collateral" as const } : {};
   const debtLedger = own && (cells?.debt || flowsPending) ? { ledger: "debt" as const } : {};
@@ -476,7 +479,16 @@ export function useLlamalendOpened({
     read === undefined
       ? null
       : state && f
-        ? llamalendSheet({ ctx, state, f, coords, previousStated, collateralAddress, borrowedAddress })
+        ? llamalendSheet({
+            ctx,
+            state,
+            f,
+            coords,
+            previousStated,
+            loanDiscount: block != null ? llamalendLoanDiscountAt(changes, block) : null,
+            collateralAddress,
+            borrowedAddress,
+          })
         : undefined;
 
   const ledgered = cells != null || flowsPending;

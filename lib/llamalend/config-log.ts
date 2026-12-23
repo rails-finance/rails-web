@@ -361,3 +361,17 @@ export function llamalendConfigChanges(
  *  (UTC day numbers, inclusive). */
 export const llamalendLifeHasDiscountChange = (changes: readonly FlowChange[], first: number, last: number): boolean =>
   changes.some((c) => c.name === NAME.liquidation && c.day >= first && c.day <= last);
+
+/** The market's loan discount in force at the end of `block`: the last set's at
+ *  or before it, else what the first later set replaced. Null where no set
+ *  moved it, or none tells the value before. */
+export function llamalendLoanDiscountAt(
+  changes: readonly FlowChange[] | undefined,
+  block: number,
+): { text: string; info: Provenance } | null {
+  const sets = (changes ?? []).filter((c) => c.name === NAME.loan).sort((a, b) => a.block - b.block);
+  const last = sets.filter((c) => c.block <= block).at(-1);
+  if (last) return { text: last.to, info: last.prov };
+  const next = sets[0];
+  return next?.from != null ? { text: next.from, info: next.prov } : null;
+}

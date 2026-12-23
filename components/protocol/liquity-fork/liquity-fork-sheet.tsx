@@ -10,7 +10,7 @@
 // "Last event" row states its amount alone and "Market move" is left out; a
 // block with no price draws no collateral layer.
 // Risk is the Trove's ratio and the price that liquidates the Trove;
-// Limits the interest rate (and the delegate's fee in a batch), with the
+// Limits the interest rate (a batch's fee is on its manager's rows alone), with the
 // branch's limit and critical ratio as the parameters, each in the
 // deployment's documented terms (LiquityFamilyTerms, decision 0065). The debt ahead in
 // the redemption queue is a live read and is not on the sheet, as on Liquity V2.
@@ -105,7 +105,6 @@ const WORDS = {
   redistribution: "Redistribution",
   face: "$1.00 face",
   rate: "Interest rate",
-  delegateFee: "Delegate's fee",
   closed: "CLOSED",
   notApplicable: "N/A",
   unread: "Not read on this page",
@@ -135,7 +134,6 @@ function tips(coll: string, debt: string, noun: string, t: LiquityFamilyTerms) {
       ? `The ${coll} price at which the Trove's LTV reaches the branch's Max LTV: the debt divided by the collateral times the Max LTV.`
       : `The ${coll} price at which the Trove's ${t.ratioText} meets the branch's ${t.limitText}: the debt times the ${t.limitShort}, divided by the collateral.`,
     rate: `The annual interest rate on the Trove's debt after this event, from the TroveManager's log.`,
-    delegateFee: `The batch's annual management fee, set by its ${t.delegate} and charged on top of the interest rate.`,
     minimumRatio: t.ltv
       ? `The LTV above which a Trove on the ${coll} branch can be liquidated, 1 ÷ the minimum collateral ratio the branch's contracts were deployed with.`
       : `The ${t.ratioText} below which a Trove on the ${coll} branch can be liquidated, a constant of the branch's contracts.`,
@@ -631,15 +629,6 @@ export function liquityForkSheet({
         : null,
   };
   const limits: SheetStat[] = [rateRow];
-  // The batch's fee is on a batch manager's rate and fee rows alone; a batched Trove's
-  // other events do not carry it.
-  if (ctx.isBatched && !isClose)
-    limits.push({
-      key: "delegate-fee",
-      label: WORDS.delegateFee,
-      tip: TIP.delegateFee,
-      value: { none: WORDS.unread },
-    });
 
   const paramProv = (what: string, ratio: number): Provenance => ({
     kind: "chain",

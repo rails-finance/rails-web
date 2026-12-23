@@ -1070,7 +1070,7 @@ const SHEET_WORDS_SUBJECTS = [
     pane: true,
     id: "withdraw:09dc1e0d4e197230f505de564bd5e1d7ab3ff1299462a9bf36f08d72a512ffcc:355:11044",
     risk: ["Debt to collateral ratio", "Collateral can fall"],
-    limits: ["Still borrowable", "Borrow rate"],
+    limits: ["Still borrowable"],
     params: ["Collateral factor", "Liquidation threshold", "Liquidation penalty"],
     optional: [],
     carried: 2,
@@ -1092,9 +1092,10 @@ const SHEET_WORDS_SUBJECTS = [
     pane: true,
     id: "repay:8acd69cf7e9ec31a63b7a6f3c93f7642826a266dc60b578707d0d072a69697b4:732:self",
     risk: ["Health", "Price to the first band"],
-    limits: ["What the AMM holds", "Borrow rate"],
-    params: ["Bands", "Band prices", "Loan discount", "Liquidation discount"],
-    optional: [],
+    limits: ["What the AMM holds"],
+    params: ["Bands", "Band prices", "Liquidation discount"],
+    // Drawn where the market's setter logs tell it.
+    optional: ["Loan discount"],
     carried: 2,
   },
 ];
