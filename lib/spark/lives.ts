@@ -18,8 +18,9 @@ export interface SparkLife {
  *  within four minutes). */
 const SAME_LIFE_GAP = 24 * 60 * 60;
 
-/** Each life starts at the first event after the account held nothing and
- *  ends at the event that left every supply and debt empty. */
+/** Each life starts at the first event that leaves the account holding
+ *  something and ends at the event that left every supply and debt empty,
+ *  in block and log order. */
 export function sparkLives(events: readonly BaseActivityEvent[]): SparkLife[] {
   const rows = events
     .filter(isSparkEvent)
@@ -29,13 +30,16 @@ export function sparkLives(events: readonly BaseActivityEvent[]): SparkLife[] {
   let open: number | null = null;
   for (const e of rows) {
     const d = e.context.data;
+    // The basket leaves out dust already (lib/sources/api/spark-timeline.ts).
+    const held = (d.allSupplies?.length ?? 0) + (d.allDebts?.length ?? 0) > 0;
+    // A row that leaves an empty account empty starts no life and moves no
+    // end.
+    if (open == null && !held) continue;
     if (open == null) {
       const last = lives[lives.length - 1];
       if (last?.to != null && e.timestamp - last.to < SAME_LIFE_GAP) open = lives.pop()!.from;
       else open = e.timestamp;
     }
-    // The basket leaves out dust already (lib/sources/api/spark-timeline.ts).
-    const held = (d.allSupplies?.length ?? 0) + (d.allDebts?.length ?? 0) > 0;
     if (!held) {
       lives.push({ from: open, to: e.timestamp });
       open = null;

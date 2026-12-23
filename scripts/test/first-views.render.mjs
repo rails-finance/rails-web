@@ -1,0 +1,211 @@
+// Run by scripts/test/first-views.test.mjs through tsx: the position
+// overviews built on the shared first view from each family's card,
+// drawn to static markup in their states with live reads blocked. The views
+// take the listing summary's shape (`SparkPositionView`) and the live read's
+// (`SparkPositionChainResponse`). Prints each state's text and markup.
+import * as React from "react";
+import { readFileSync } from "node:fs";
+import Module, { createRequire } from "node:module";
+import { renderToStaticMarkup } from "react-dom/server";
+
+// The app's .tsx compiles to `React.createElement` under tsx.
+globalThis.React = React;
+// The strings files (content/<protocol>/*.yaml), parsed as the app's loader
+// parses them (scripts/yaml-loader.cjs).
+const { parseContent } = createRequire(import.meta.url)("../yaml-loader.cjs");
+Module._extensions[".yaml"] = (m, filename) => {
+  m.exports = parseContent(readFileSync(filename, "utf8"));
+};
+const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
+const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
+const { sparkLives } = await import("@/lib/spark/lives");
+const h = React.createElement;
+
+const draw = (el) => {
+  const html = renderToStaticMarkup(el);
+  const text = html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#x27;/g, "'")
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+  return { text, html };
+};
+
+const T0 = 1_769_000_000;
+const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+const DAI = "0x6b175474e89094c44da98b954eedeac495271d0f";
+const reserve = (symbol, address, decimals, amount) => ({
+  symbol,
+  address,
+  decimals,
+  amount,
+  amountRaw: BigInt(Math.round(amount * 1e6)).toString() + "0".repeat(decimals - 6),
+  balanceSource: "reduced",
+});
+
+function sparkView(o = {}) {
+  return {
+    wallet: "0x0000000000000000000000000000000000000003",
+    status: "open",
+    supplies: [reserve("WETH", WETH, 18, 10)],
+    borrows: [reserve("DAI", DAI, 18, 12000)],
+    peakSupplies: [reserve("WETH", WETH, 18, 12)],
+    peakBorrows: [reserve("DAI", DAI, 18, 15000)],
+    liquidationCount: 0,
+    txCount: 5,
+    lastActivityAt: T0,
+    priceByAddress: { [WETH]: 3000, [DAI]: 1 },
+    healthFactor: 2.06,
+    chainHfStale: false,
+    ...o,
+  };
+}
+
+const sparkChain = {
+  wallet: "0x0000000000000000000000000000000000000003",
+  pool: "0xc13e21b648a5ee794902342038ff3adab66be987",
+  blockNumber: 24_400_000,
+  healthFactor: 2.06,
+  avgLiquidationThreshold: 0.825,
+  ltv: 0.8,
+  totalCollateralUsd: 30000,
+  totalDebtUsd: 12000,
+  availableBorrowsUsd: 12000,
+  supplyAssetCount: 1,
+  debtAssetCount: 1,
+  chainStale: false,
+  reserves: [],
+};
+
+// The page's captions (lib/spark/economics.ts) carry the borrow APY.
+const RATE = { borrowRate: { pct: 5.2, avg: false, symbol: "DAI" } };
+const spark = (v, chain, lives = null, captions = RATE) =>
+  draw(
+    h(SparkFirstView, {
+      v,
+      chain,
+      lives,
+      captions,
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+    }),
+  );
+
+// Morpho's wstETH / WETH market at its 94.5% LLTV.
+const MARKET = "0xc54d7acf14de29e0e5527cabd7a576506870346a78a11a6762e2cca66322ec41";
+const WSTETH = "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0";
+function morphoView(o = {}) {
+  return {
+    positionId: `${MARKET}-0x0000000000000000000000000000000000000004`,
+    marketId: MARKET,
+    marketLabel: "wstETH / WETH",
+    loanSymbol: "WETH",
+    collateralSymbol: "wstETH",
+    loanToken: WETH,
+    collateralToken: WSTETH,
+    isIdle: false,
+    owner: "0x0000000000000000000000000000000000000004",
+    status: "open",
+    collateral: 20,
+    borrowed: 18,
+    peakCollateral: 25,
+    peakBorrowed: 21,
+    borrowSharesRaw: "18000000000000000000000000",
+    currentDebt: { amount: 18.2, accruedAmount: 0.2, totalBorrowAssets: "1", totalBorrowShares: "1" },
+    lltv: 0.945,
+    eventCount: 4,
+    txCount: 4,
+    lastTs: T0,
+    everLiquidated: false,
+    badDebt: 0,
+    ...o,
+  };
+}
+const morphoLive = {
+  positionId: `${MARKET}-0x0000000000000000000000000000000000000004`,
+  marketId: MARKET,
+  user: "0x0000000000000000000000000000000000000004",
+  blockNumber: 24_400_000,
+  timestamp: T0,
+  loanToken: WETH,
+  loanSymbol: "WETH",
+  loanDecimals: 18,
+  collateralToken: WSTETH,
+  collateralSymbol: "wstETH",
+  collateralDecimals: 18,
+  oracle: "0x2a01eb9496094da03c4e364def50f5ad1280ad72",
+  irm: "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+  lltv: 0.945,
+  collateralRaw: "20000000000000000000",
+  borrowSharesRaw: "18000000000000000000000000",
+  supplySharesRaw: "0",
+  totalBorrowAssetsRaw: "1",
+  totalBorrowSharesRaw: "1",
+  totalSupplyAssetsRaw: "1",
+  totalSupplySharesRaw: "1",
+  currentSupply: 0,
+  sinceUpdate: 0,
+  oraclePrice: 1.2,
+  oracleFeeds: null,
+  oraclePublishedAt: null,
+  collateral: 20,
+  collateralValue: 24,
+  currentDebt: 18.2,
+  maxBorrow: 22.68,
+  ltv: 18.2 / 24,
+  healthFactor: 22.68 / 18.2,
+  healthy: true,
+  utilization: 0.9,
+  borrowApr: 0.04,
+  chainStale: false,
+};
+const morpho = (v, live, span = null) =>
+  draw(h(MorphoFirstView, { v, live, span, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
+
+// A SparkLend account opened, emptied, then touched again two days on with
+// nothing in it (a collateral toggle on an empty reserve): one life.
+const sparkRow = (i, held, ts) => ({
+  id: `spark-${i}`,
+  timestamp: ts,
+  blockNumber: 24_000_000 + i,
+  context: {
+    protocol: "spark",
+    data: { eventType: "supply", allSupplies: held ? [{ symbol: "WETH" }] : [], allDebts: [] },
+  },
+});
+const sparkTrailing = sparkLives([
+  sparkRow(0, true, T0 - 86400 * 30),
+  sparkRow(1, false, T0),
+  sparkRow(2, false, T0 + 86400 * 2),
+]);
+
+process.stdout.write(
+  JSON.stringify({
+    sparkTrailing,
+    sparkLive: spark(sparkView(), sparkChain),
+    // The Pool read is out: the health factor waits, the glance dims.
+    sparkReading: spark(sparkView({ chainHfStale: true, hfRead: "reading", healthFactor: null }), null),
+    // No debt: the debt side and the debt's figures drop out.
+    sparkNoDebt: spark(sparkView({ borrows: [], healthFactor: null }), {
+      ...sparkChain,
+      totalDebtUsd: 0,
+      healthFactor: null,
+      debtAssetCount: 0,
+    }),
+    morphoLive: morpho(morphoView(), morphoLive),
+    morphoClosed: morpho(
+      morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),
+      null,
+      { from: T0 - 86400 * 45, to: T0 },
+    ),
+    sparkClosed: spark(
+      sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
+      null,
+      [
+        { from: T0 - 86400 * 400, to: T0 - 86400 * 300 },
+        { from: T0 - 86400 * 100, to: T0 },
+      ],
+    ),
+  }),
+);
