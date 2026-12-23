@@ -32,7 +32,6 @@ import { formatDate } from "@/lib/date";
 import { FX_POOLS } from "@/lib/fx/asset-catalog";
 import { minTriggerPriceProv } from "@/lib/fx/event-provenance";
 import { FX_FIRST_VIEW as W } from "@/lib/fx/first-view-words";
-import type { FxReplayed } from "@/lib/fx/flows";
 import { fxLatestView } from "@/lib/fx/latest-view";
 import { FX_LIFE_PROV, fxLifeOf, fxLifeTaken, type FxLife, type FxLifeTaken } from "@/lib/fx/life";
 import { fxEndedLiquidated } from "@/lib/fx/loans";
@@ -166,7 +165,7 @@ function closedFigures(
   v: FxPositionView,
   life: FxLife | null,
   taken: FxLifeTaken | null,
-  replayPending: boolean,
+  flowsPending: boolean,
   liquidated: boolean,
   missing: string,
 ): FirstViewFigure[] {
@@ -177,7 +176,7 @@ function closedFigures(
   const read = (label: string, tip: string, value: (t: FxLifeTaken) => ReactNode): FirstViewFigure =>
     taken
       ? { label, value: value(taken), tip }
-      : replayPending
+      : flowsPending
         ? { label, value: null, tip, pending: true }
         : dash(label, W.failed);
   return [
@@ -203,11 +202,11 @@ export interface FxFirstViewProps {
   events: readonly BaseActivityEvent[];
   /** `events` are the position's whole history. */
   historyComplete: boolean;
-  /** The Lifetime flows replay's rows (hooks/useFxFlows.ts `replayed`), null
+  /** The Lifetime flows read's rows (hooks/useFxFlows.ts), null
    *  while it is out and where it failed. */
-  replayed: readonly FxReplayed[] | null;
-  /** The replay is still out. */
-  replayPending: boolean;
+  flowRows: Parameters<typeof fxLifeTaken>[1] | null;
+  /** That read is still out. */
+  flowsPending: boolean;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
@@ -223,15 +222,15 @@ export function FxOverview({
   v: view,
   events,
   historyComplete,
-  replayed,
-  replayPending,
+  flowRows,
+  flowsPending,
   priceAssets,
   menu,
   reads,
 }: FxFirstViewProps & { reads: FxCardReads }) {
   const rows = useMemo(() => events.filter(isFxEvent), [events]);
   const { life, before } = useMemo(() => fxLifeOf(rows, view.status), [rows, view.status]);
-  const taken = useMemo(() => (replayed ? fxLifeTaken(rows, replayed) : null), [rows, replayed]);
+  const taken = useMemo(() => (flowRows ? fxLifeTaken(rows, flowRows) : null), [rows, flowRows]);
   const v = useMemo(
     () => ({ ...view, lastLoan: life && { liquidations: life.liquidations, before } }),
     [view, life, before],
@@ -260,7 +259,7 @@ export function FxOverview({
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     noDebt,
     figures: FIGURES,
-    closedFigures: closedFigures(v, told, taken, replayPending, liquidated, missing),
+    closedFigures: closedFigures(v, told, taken, flowsPending, liquidated, missing),
     outcomeLabel: W.outcome,
     liquidated,
     endedAt: (liquidated ? told?.liquidatedAt : told?.to) ?? undefined,
