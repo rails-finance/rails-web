@@ -98,7 +98,7 @@ test("Aave V4: a position that holds money reads open with its prices out or fai
   assert.deepEqual(pricesFailed.pending, []);
   for (const s of [pricesOut, pricesFailed]) {
     assert.doesNotMatch(s.card, /no debt drawn|nothing borrowed/i);
-    assert.match(s.card, /This position supplies WETH and owes USDC\./);
+    assert.match(s.card, /This position supplies WETH and owes USDC \./);
   }
   assert.match(v4.open.sharesDust.card, /no debt drawn/);
   for (const s of [emptied, emptiedFailed])
