@@ -998,3 +998,13 @@ test("Aave V4: a position closed with a trace of shares left ended at its last e
   assert.ok(text.includes("10 days"), text);
   assert.ok(!text.includes("not shown"), text);
 });
+
+test("Aave V4: a debt with no supply in the events states no collateral until the spoke is read", () => {
+  for (const id of ["v4Unsupplied", "v4UnsuppliedFailed"]) {
+    const { text } = got[id];
+    assert.ok(text.includes("This position on Aave V4 (Main spoke) owes 1.0K"), text);
+    assert.ok(!text.includes("of collateral"), text);
+  }
+  assert.equal(got.v4Unsupplied.html.split('data-first-view-pending=""').length - 1, 4);
+  assert.ok(got.v4UnsuppliedFailed.text.startsWith("Collateral — Debt"), got.v4UnsuppliedFailed.text);
+});

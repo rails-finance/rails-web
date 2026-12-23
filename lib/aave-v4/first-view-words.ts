@@ -22,6 +22,8 @@ export const aaveV4FirstViewWords = (spoke: string) =>
         ? `${GLANCE} The orange mark is the liquidation line, a debt worth ${line} of the collateral: a health factor of 1.`
         : GLANCE,
     suppliedOnly: `This position on Aave V4 (${spoke}) supplies {supplied} and owes nothing.`,
+    /** Its collateral is not known until the spoke is read. */
+    owesOnly: `This position on Aave V4 (${spoke}) owes {debt}.`,
     /** Nothing the page has read says whether the position is open. */
     openUnread: `The page has not read whether this position on Aave V4 (${spoke}) still holds anything.`,
     outcome: "Outcome",

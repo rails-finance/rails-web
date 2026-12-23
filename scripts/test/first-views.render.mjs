@@ -1258,6 +1258,9 @@ process.stdout.write(
       v4Chain(0.5, 0),
     ),
     v4Repaid: v4(v4Repaid(0), v4Chain(0, 0)),
+    // Its collateral came as shares from a liquidation: no event supplied it.
+    v4Unsupplied: v4([v4Debt(1, "borrow", 1000, [0, 1000])], null),
+    v4UnsuppliedFailed: v4([v4Debt(1, "borrow", 1000, [0, 1000])], "failed"),
     // Closed with a few shares left, worth nothing.
     v4Trace: v4(
       [
