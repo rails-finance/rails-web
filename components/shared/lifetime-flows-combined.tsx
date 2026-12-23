@@ -1774,7 +1774,7 @@ function PriceLinesHeading({
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-4 text-xs text-rb-500 [&>*]:bg-raised"
       data-price-lines=""
-      data-anatomy="F19.1"
+      data-anatomy="F19.12"
     >
       <span className="inline-flex min-h-6 items-center gap-1.5 pr-1" data-price-asset={s.asset.symbol}>
         <i aria-hidden className="h-0.5 w-3 rounded-full bg-blue-500" />
@@ -1790,7 +1790,7 @@ function PriceLinesHeading({
           onClick={onLevel}
           className="focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']"
           data-flow-level-toggle={levelOn ? "on" : "off"}
-          data-anatomy="F19.8"
+          data-anatomy="F19.12.1"
         >
           <i aria-hidden className={`h-0.5 w-3 rounded-full ${levelOn ? "bg-red-500" : "bg-rb-500 opacity-50"}`} />
           <span className={levelOn ? undefined : "line-through"}>{word}</span>
@@ -2292,7 +2292,13 @@ function StripMonths({
   const months = marks.filter((k) => k.year != null);
   if (months.length > 0 && !months.some((k) => k.word === k.year)) months[0].word += ` ${months[0].year}`;
   return (
-    <div aria-hidden className="relative h-9 text-xs text-rb-500 tabular-nums" data-strip-months="" data-prov-exempt="">
+    <div
+      aria-hidden
+      className="relative h-9 text-xs text-rb-500 tabular-nums"
+      data-strip-months=""
+      data-anatomy="Z2.1"
+      data-prov-exempt=""
+    >
       {marks.map((k) => (
         <span
           key={k.day}
@@ -2324,6 +2330,7 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
     <div
       className="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9"
       data-strip-place=""
+      data-anatomy="Z2.2"
       data-prov-exempt=""
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 whitespace-nowrap">
@@ -2362,6 +2369,7 @@ function PlaceRange({ xClose }: { xClose: (day: number) => number }) {
       aria-hidden
       className="pointer-events-none absolute inset-y-1 rounded-sm border border-foreground/60 bg-foreground/15"
       style={{ left: a - 5, width: b - a + 10 }}
+      data-anatomy="Z2.3"
       data-strip-range={`${at.lo}-${at.hi}`}
     />
   );

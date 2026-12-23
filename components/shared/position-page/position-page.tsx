@@ -102,7 +102,7 @@ export function PositionPage({
       <EventPaneRoot>
         {/* On a touch screen the heading's ⋯ carries the address's copy and save. */}
         <WalletToolsInShare.Provider value={true}>
-          <div className="space-y-6 py-8" data-position-page="">
+          <div className="space-y-6 py-8" data-position-page="" data-anatomy="Z1">
             {heading}
             {overview}
             {notice}

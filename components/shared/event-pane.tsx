@@ -201,7 +201,7 @@ export function PaneStrip({ children }: { children: ReactNode }) {
     <>
       {/* Where the strip stands before it docks (pane-scroll.tsx). */}
       {docks && <div data-pane-dock="" />}
-      <div ref={ref} {...(docks ? { "data-pane-strip": "" } : {})}>
+      <div ref={ref} {...(docks ? { "data-pane-strip": "", "data-anatomy": "Z2" } : {})}>
         {pane && <Slot name="filters" pane={pane} />}
         {children}
       </div>
@@ -306,9 +306,14 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
     <div
       ref={box}
       data-event-pane={tab}
+      data-anatomy="Z3"
       {...(sheet ? { "data-pane-sheet": open ? "open" : "shut", role: "region", "aria-label": "Event details" } : {})}
     >
-      <div className="sticky top-0 z-20 bg-[var(--pane-ground,var(--background))]" data-pane-head="">
+      <div
+        className="sticky top-0 z-20 bg-[var(--pane-ground,var(--background))]"
+        data-pane-head=""
+        data-anatomy="Z3.1"
+      >
         {sheet && <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />}
         <CardTabStrip
           className="pb-3 pt-1"
@@ -380,7 +385,7 @@ function PaneFoot({ inert }: { inert?: boolean }) {
   const at = useEventPaneState((s) => s.at);
   const showTx = useEventPaneState((s) => s.showTx);
   return (
-    <div data-pane-foot="" data-prov-exempt="" inert={inert}>
+    <div data-pane-foot="" data-anatomy="Z3.2" data-prov-exempt="" inert={inert}>
       {showTx && at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
       {at?.href && (
         <Link
@@ -432,6 +437,7 @@ function SheetHandle({
       aria-label={open ? "Hide event details" : "Show event details"}
       className="flex h-6 w-full cursor-pointer touch-none items-center justify-center rounded-t-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
       data-pane-handle=""
+      data-anatomy="Z3.3"
       onPointerDown={(e) => {
         const el = box.current;
         if (!el) return;

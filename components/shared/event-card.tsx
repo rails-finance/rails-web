@@ -1369,7 +1369,12 @@ function EventCardView(props: EventCardProps) {
             {pane && (
               // Beside a pane the row states its word next to its drawing; a
               // group's and a run's is the one its caption opens on.
-              <div className="pane-row-title" data-pane-title="" {...(whole ? {} : { "data-prov-exempt": "" })}>
+              <div
+                className="pane-row-title"
+                data-anatomy="Z4"
+                data-pane-title=""
+                {...(whole ? {} : { "data-prov-exempt": "" })}
+              >
                 {whole ? wholeTitle(whole.words, props.slots.spine) : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}

@@ -666,7 +666,7 @@ function Sheet<F>({
   const listItems = dims.flatMap((dim) => {
     if (dim === shownDim)
       return [
-        <li key={dim.id} className="pt-5">
+        <li key={dim.id} className="pt-5" data-anatomy="N1.8.11">
           {optionsInPlace}
         </li>,
       ];
