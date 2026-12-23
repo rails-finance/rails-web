@@ -355,7 +355,8 @@ const SKIPS = {
 
 // The verifiers whose every page or read is on one chain. While a chain is in PAUSED_CHAINS
 // (lib/shared/chains.ts) its pages serve the paused page, so these are skipped with that reason
-// and come back when the chain does. A verifier mixing chains drops its paused fixtures.
+// and come back when the chain does. A verifier mixing chains drops its paused fixtures, and an
+// offline one, which opens no page and reads no chain, never skips for a pause.
 const BASE_CHAIN = 8453;
 const CHAIN_OF = {
   "verify-at-block-prices-aave-base.mjs": BASE_CHAIN,
@@ -381,14 +382,6 @@ const CHAIN_OF = {
   "verify-moonwell-base-heavy-timeline.mjs": BASE_CHAIN,
   "verify-morpho-base-heavy-timeline.mjs": BASE_CHAIN,
   "verify-morpho-base-holder-basename.mjs": BASE_CHAIN,
-  // no read: the code under them serves Base, and Arbitrum with it
-  "verify-aave-base-flow-series.ts": BASE_CHAIN,
-  "verify-aave-v3-base-flows.ts": BASE_CHAIN,
-  "verify-aave-v3-lifetime-bigint.mjs": BASE_CHAIN,
-  "verify-base-sweep-peak-withheld.ts": BASE_CHAIN,
-  "verify-base-vault-cold-build.mjs": BASE_CHAIN,
-  "verify-comet-sweep-base-transfers.ts": BASE_CHAIN,
-  "verify-moonwell-lifetime-bigint.mjs": BASE_CHAIN,
 };
 for (const [file, chain] of Object.entries(CHAIN_OF))
   if (!shownChain(chain) && !SKIPS[file]) SKIPS[file] = pausedReason(`every page and read is on chain ${chain}`);

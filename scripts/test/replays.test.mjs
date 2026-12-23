@@ -19,7 +19,19 @@ process.env.SERVER_REPO = "none";
 
 const VERIFY = join(import.meta.dirname, "..", "verify");
 
-for (const file of IN_NPM_TEST.filter((f) => f.endsWith(".ts"))) await import(join(VERIFY, file));
+// Last, since it sets a global React that its render needs.
+const LAST = "verify-group-window.ts";
+const loaded = IN_NPM_TEST.filter((f) => f.endsWith(".ts") && f !== LAST);
+for (const file of [...loaded, LAST]) {
+  try {
+    await import(join(VERIFY, file));
+  } catch (err) {
+    // One that does not load fails under its name, and the rest still run.
+    test(`${file} loads`, () => {
+      throw err;
+    });
+  }
+}
 
 // The plain scripts end their process with the verdict, so each has its own.
 test("the plain scripts pass", { concurrency: true }, async (t) => {
