@@ -753,7 +753,7 @@ export const matAtBlockProv = (ilk: string, coords: MakerCoords): Provenance => 
 export const roomAtBlockProv = (coords: MakerCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  summary: `DAI the vault could still draw after this event — its collateral value at the block's OSM price divided by the minimum ratio, less the debt after the event.`,
+  summary: `DAI the collateral allows the vault to draw after this event — its collateral value at the block's OSM price divided by the minimum ratio, less the debt after the event. The ilk's debt ceiling at this block is not read, and it can allow less.`,
   contract: VAT,
   via: "ink after × price at block ÷ mat − debt after",
   formula: "ink × price ÷ mat − debt",

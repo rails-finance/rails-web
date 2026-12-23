@@ -263,7 +263,7 @@ words:
   tip_liquidates_at: |-
     The {coll_symbol} price at which the vault's collateral ratio meets the ilk's minimum: the debt times the minimum ratio, divided by the collateral.
   tip_drawable: |-
-    The {debt_symbol} the vault could still draw before it reaches the minimum ratio: its collateral's value divided by the minimum ratio, less the debt.
+    The {debt_symbol} the collateral allows the vault to draw before it reaches the minimum ratio: its collateral's value divided by the minimum ratio, less the debt. The ilk's debt ceiling at this block is not read, and it can allow less.
   tip_stability_fee: |-
     The yearly rate the ilk's debt accrues, set by Maker governance in the Jug.
   tip_minimum_ratio: |-

@@ -378,7 +378,7 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
   const limits: SheetStat[] = [
     {
       key: "drawable",
-      label: "Still drawable",
+      label: "Collateral allows",
       tip: TIP.drawable,
       value:
         roomAfter != null
@@ -395,7 +395,7 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
         roomAfter != null && roomBefore != null
           ? {
               text: changeText(roomAfter - roomBefore, (a) => `${fmtDai(a)} ${debtSym}`),
-              info: changeProv(`${debtSym} still drawable, change over this event`, "after − before"),
+              info: changeProv(`${debtSym} the collateral allows, change over this event`, "after − before"),
             }
           : null,
     },
