@@ -39,6 +39,7 @@ export function morphoShareCardModel(
   if (!position) return null;
 
   const stats: PositionCardModel["stats"] = [];
+  let asOf = new Date();
 
   if (position.status === "open") {
     // A token whose decimals did not load has no known amount to state.
@@ -49,6 +50,13 @@ export function morphoShareCardModel(
     const debtAmount = position.currentDebt?.amount ?? position.borrowed.amount;
     if (debtAmount > DUST && !position.loanDecimalsUnread) {
       stats.push({ label: CARD_VOCAB.debt, value: `${formatCompact(debtAmount)} ${position.loanSymbol}` });
+    }
+    // A supply is stated where it is all the position holds, as on the listing
+    // card, and the image is dated by the totals it is priced at.
+    const supplied = position.supply?.amount;
+    if (stats.length === 0 && supplied != null && !position.loanDecimalsUnread) {
+      stats.push({ label: "Supplied", value: `${formatCompact(supplied)} ${position.loanSymbol}` });
+      if (position.supply?.index) asOf = new Date(position.supply.index.readAt);
     }
   } else {
     // Closed/liquidated: collateral and borrowed have unwound to 0 — the
@@ -76,6 +84,6 @@ export function morphoShareCardModel(
     subject: shortSubject(user),
     status: STATUS_WORD[position.status],
     stats,
-    asOf: new Date(),
+    asOf,
   };
 }

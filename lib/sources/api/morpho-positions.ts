@@ -23,7 +23,7 @@
 
 import { resolveErc20Meta, scaleRaw, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { parseMarketParams, marketLabel } from "@/lib/morpho/asset-catalog";
-import { morphoHasCollateralRaw, morphoHasDebt } from "@/lib/morpho/position-legs";
+import { morphoHasCollateralRaw, morphoHasDebt, morphoHasSupply } from "@/lib/morpho/position-legs";
 import type { ChainId } from "@/lib/shared/chains";
 
 /** "unread" is a listed row whose account has not been read from the chain
@@ -69,6 +69,9 @@ export interface MorphoPositionSummary {
    *  interest above principal. null when the index wasn't supplied (so the
    *  interest layer stays gated rather than guessed). */
   currentDebt: MorphoCurrentDebt | null;
+  /** What the position has lent to the market it borrowed in, above the dust
+   *  line; absent with none, and on a payload that carries no supply. */
+  supply?: MorphoSupplyHeld;
   /** Market liquidation-LTV as a 0..1 fraction. */
   lltv: number;
   /** Whether this position was ever liquidated (a permanent history marker,
@@ -97,6 +100,18 @@ export interface MorphoCurrentDebt {
   totalBorrowShares: string;
   /** When the totals were read, where the source states it (the Ethereum
    *  listing). Absent on a head read made for the page. */
+  index?: MorphoIndexRead;
+}
+
+/** A position's supply, and the market totals its shares were converted with.
+ *  The shares are its Supply less Withdraw events, so a stored row's count can
+ *  be from another block than the totals. */
+export interface MorphoSupplyHeld {
+  /** Loan-token units, interest included; null where the totals were not read. */
+  amount: number | null;
+  sharesRaw: string;
+  totalSupplyAssets: string | null;
+  totalSupplyShares: string | null;
   index?: MorphoIndexRead;
 }
 
@@ -177,6 +192,40 @@ function sharesToAssetsUp(shares: bigint, totalAssets: bigint, totalShares: bigi
   return (num + den - BigInt(1)) / den; // ceil
 }
 
+/** shares → assets, rounded down, matching Morpho's `toAssetsDown`. */
+function sharesToAssetsDown(shares: bigint, totalAssets: bigint, totalShares: bigint): bigint {
+  return (shares * (totalAssets + VIRTUAL_ASSETS)) / (totalShares + VIRTUAL_SHARES);
+}
+
+/** The row's supply in the loan token; undefined where it holds none. */
+function supplyOf(r: RawMorphoPositionRow, loanDecimals: number): MorphoSupplyHeld | undefined {
+  if (r.supply_shares_raw == null || !morphoHasSupply(r.supply_shares_raw)) return undefined;
+  const totalSupplyAssets = r.total_supply_assets ?? null;
+  const totalSupplyShares = r.total_supply_shares ?? null;
+  const read = totalSupplyAssets != null && totalSupplyShares != null;
+  return {
+    amount: read
+      ? scaleRaw(
+          sharesToAssetsDown(bigintOf(r.supply_shares_raw), bigintOf(totalSupplyAssets), bigintOf(totalSupplyShares)),
+          loanDecimals,
+        )
+      : null,
+    sharesRaw: r.supply_shares_raw,
+    totalSupplyAssets,
+    totalSupplyShares,
+    ...(read && r.state_block != null && r.state_read_at != null
+      ? {
+          index: {
+            block: Number(r.state_block),
+            readAt: r.state_read_at,
+            stale: r.supply_state_stale === true,
+            ...(r.state_at_head === true ? { atHead: true as const } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
 /** One (market, borrower) page-slice row from the rails route (pre-presentation).
  *  Amounts are decimal strings (numeric → text); scale by token decimals here. */
 export interface RawMorphoPositionRow {
@@ -202,6 +251,14 @@ export interface RawMorphoPositionRow {
    *  through for the detail-page interpreted layer; not used by the listing. */
   total_borrow_assets: string | null;
   total_borrow_shares: string | null;
+  /** The position's supply shares and the market's supply totals; absent on a
+   *  payload older than rails-server mig 554, the totals null where the server
+   *  replays the borrow side alone. `supply_state_stale` is the horizon's word
+   *  on them. */
+  supply_shares_raw?: string | null;
+  total_supply_assets?: string | null;
+  total_supply_shares?: string | null;
+  supply_state_stale?: boolean | null;
   /** When the index above was read: its block, the time the row was written,
    *  and whether the market is outside the server's refresh set or the read is
    *  past its horizon. Null without an index; absent on older payloads. */
@@ -345,6 +402,7 @@ export async function buildMorphoPositionRows(
       };
     }
 
+    const supply = supplyOf(r, loan.decimals);
     out.push({
       positionId: `${r.market}-${r.borrower}`,
       marketId: p.marketId,
@@ -367,6 +425,7 @@ export async function buildMorphoPositionRows(
       },
       borrowSharesRaw: r.bsh_raw,
       currentDebt,
+      ...(supply ? { supply } : {}),
       lltv: p.lltvFraction,
       everLiquidated: r.liquidated,
       badDebt: Math.max(0, scaleRaw(bigintOf(r.bad_debt_raw ?? "0"), loan.decimals)),
