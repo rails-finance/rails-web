@@ -1064,7 +1064,9 @@ export function useAaveV3CardSlots({
             ? "health factor unavailable"
             : hfNow != null && hfNow >= 100
               ? "no liquidation price"
-              : true,
+              : liq?.borrowedCollateral
+                ? "collateral also borrowed"
+                : true,
         };
   const heldOf: [id: string, label: string, hold: boolean][] = [
     [

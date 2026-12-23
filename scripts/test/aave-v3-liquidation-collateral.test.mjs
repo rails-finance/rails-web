@@ -89,6 +89,11 @@ const CASES = [
   ["the same supply switched on as collateral", having({ USDT: { supply: 1_000, collateral: true } }), "drop"],
   ["one token on both sides", oneToken(0), "one token"],
   ["one token on both sides, a supply that is not collateral beside it", oneToken(1_000), "one token"],
+  // Its price moves both sides, so neither its price nor a fall is stated.
+  ["the collateral's token borrowed beside another", having({ WBTC: { debt: 0.005 } }), null],
+  ["one of two collaterals borrowed", having({ USDT: { supply: 1_000, collateral: true, debt: 100 } }), null],
+  ["dust of the borrowed token as collateral", having({ USDC: { supply: 1, collateral: true } }), "price"],
+  ["a supply that is not collateral, also borrowed", having({ USDT: { supply: 1_000, debt: 100 } }), "price"],
   ["no debt", { ...having({ USDC: { debt: 0 } }), healthFactor: null }, null],
   ["a health factor under 1", { ...answer(), healthFactor: 0.98 }, null],
   ["a health factor of 100 or over", { ...answer(), healthFactor: 240 }, null],
@@ -133,7 +138,7 @@ const export_ = (toMarkdown, chain, view = viewOf(chain)) =>
     generatedAt: new Date(0),
   });
 const EXPORTS = { "Aave V3": aaveV3PositionToMarkdown, SparkLend: sparkPositionToMarkdown };
-const FIGURE = /Liquidation (price|buffer)|if its price rises/;
+const FIGURE = /Liquidation (price|buffer)|Debt price at liquidation/;
 
 for (const [family, toMarkdown] of Object.entries(EXPORTS))
   test(`${family}'s Markdown export states the card's figure, and none where the Pool was not read`, () => {
@@ -142,6 +147,15 @@ for (const [family, toMarkdown] of Object.entries(EXPORTS))
     assert.match(export_(toMarkdown, oneToken(1_000)), /collateral and debt are both WBTC/);
     for (const chain of [null, { ...usdtOf(1_000_000), chainStale: true }])
       assert.doesNotMatch(export_(toMarkdown, chain, viewOf(usdtOf(1_000_000))), FIGURE);
+    // The debt is WBTC but for a cent of USDC, and WBTC is the collateral.
+    assert.doesNotMatch(export_(toMarkdown, having({ WBTC: { debt: 0.02 }, USDC: { debt: 0.01 } })), FIGURE);
+    // A WBTC debt against USDT alone (derived) keeps the debt's price.
+    const wbtcOwed = having({
+      WBTC: { supply: 0, debt: 0.02 },
+      USDC: { debt: 0 },
+      USDT: { supply: 2_000, collateral: true },
+    });
+    assert.match(export_(toMarkdown, wbtcOwed), /Debt price at liquidation:\*\* \S+ \/ WBTC /);
   });
 
 test("the chart's level is the card's price, with a supply that is not collateral beside it", () => {
@@ -152,4 +166,18 @@ test("the chart's level is the card's price, with a supply that is not collatera
   );
   near(levels.get(WBTC), WBTC_LIQ);
   assert.equal(levels.has(USDT), false);
+});
+
+test("the chart leaves its price-over-health-factor level where the card does: the collateral also borrowed", () => {
+  const price = PRICES[WBTC];
+  const lines = [
+    { asset: WBTC, coll: 0.02987096, lt: 0.82, debt: 0.005, price },
+    { asset: USDC, coll: 0, lt: 0, debt: 900, price: 1 },
+  ];
+  const hf = (0.02987096 * 0.82 * price) / (0.005 * price + 900);
+  // At the level itself the health factor is 1, with WBTC on both sides.
+  const level = aaveV3Levels(lines, hf).get(WBTC);
+  near((0.02987096 * 0.82 * level) / (0.005 * level + 900), 1);
+  // Price over health factor stops short of it.
+  assert.ok(price / hf > level * 1.01);
 });

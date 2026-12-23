@@ -32,13 +32,17 @@ export interface LiquidationRead {
    *  price stands on both sides of the health factor and cancels, so no price
    *  can liquidate the account and the two figures above are null. */
   sameAsset: { symbol: string } | null;
+  /** More than dust of the collateral is also borrowed. Its price moves both
+   *  sides, so no figure that holds the debt still is true, nor one that holds
+   *  the collateral still. Null: not established. */
+  borrowedCollateral: boolean | null;
 }
 
 /** The share of the oracle-priced collateral one reserve must carry to anchor
  *  a single-asset liquidation price; what is left is dust. */
 export const SINGLE_COLLATERAL_SHARE = 0.995;
 
-const NONE: LiquidationRead = { dropPct: null, single: null, sameAsset: null };
+const NONE: LiquidationRead = { dropPct: null, single: null, sameAsset: null, borrowedCollateral: null };
 
 /** The account's supplies that back its debt. `notCollateral`: the lowercased
  *  supplies that back none (lib/aave-v3/collateral-split.ts); the health
@@ -69,6 +73,18 @@ function pricedCollateral<R extends LiquidationReserve>(view: LiquidationView<R>
   return out.length > 0 ? out : undefined;
 }
 
+/** Whether more than dust of the collateral is also borrowed; any of it while
+ *  a collateral reserve has no price. */
+function collateralBorrowed(view: LiquidationView, notCollateral: ReadonlySet<string>): boolean {
+  const owed = new Set(view.borrows.filter((r) => r.amount > 0).map((r) => r.address.toLowerCase()));
+  const isOwed = (r: LiquidationReserve) => owed.has(r.address.toLowerCase());
+  const priced = pricedCollateral(view, notCollateral);
+  if (!priced) return collateralOf(view, notCollateral).some(isOwed);
+  const total = priced.reduce((s, p) => s + p.usd, 0);
+  const both = priced.reduce((s, p) => (isOwed(p.reserve) ? s + p.usd : s), 0);
+  return both > total * (1 - SINGLE_COLLATERAL_SHARE);
+}
+
 /** The collateral reserve that anchors a single-asset liquidation price.
  *  `undefined` while a collateral reserve has no oracle price (the rule cannot
  *  run), null where no reserve carries the share. */
@@ -95,8 +111,9 @@ export function liquidationRead(
   const hf = view.healthFactor;
   if (hf == null || hf <= 1 || hf >= 100) return NONE;
   const same = sameAssetOf(view, notCollateral ?? new Set());
-  if (same) return { ...NONE, sameAsset: { symbol: same.symbol } };
+  if (same) return { ...NONE, sameAsset: { symbol: same.symbol }, borrowedCollateral: true };
   if (!notCollateral) return NONE;
+  if (collateralBorrowed(view, notCollateral)) return { ...NONE, borrowedCollateral: true };
   const top = singleCollateral(view, notCollateral);
   const single = top
     ? {
@@ -106,5 +123,5 @@ export function liquidationRead(
         liqPrice: liqPriceOf(top.price, hf),
       }
     : null;
-  return { dropPct: (1 - 1 / hf) * 100, single, sameAsset: null };
+  return { dropPct: (1 - 1 / hf) * 100, single, sameAsset: null, borrowedCollateral: false };
 }

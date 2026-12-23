@@ -221,7 +221,10 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
       `- **Liquidation buffer:** collateral can fall ${num(read.dropPct, 1)}% before the health factor reaches 1.0`,
     );
   }
-  const debtLine = read.sameAsset ? null : debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress);
+  const debtLine =
+    read.borrowedCollateral === false
+      ? debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress)
+      : null;
   if (debtLine) lines.push(debtLine);
   lines.push(...sideLines(view, view.supplies, "Collateral"));
   if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {
