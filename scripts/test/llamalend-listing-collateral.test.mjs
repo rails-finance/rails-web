@@ -1,6 +1,6 @@
 /* LlamaLend's listing: a part-converted loan shows the converted amount beside
- * its collateral, and that side then has no dollars, since the stored value
- * prices the unconverted part alone. */
+ * its collateral. Its dollars show only where the stored value counts that
+ * amount too. */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -30,6 +30,11 @@ test("a part-converted loan shows both amounts and no dollars", () => {
   assert.equal(got.part.usd, null);
   assert.match(got.part.missing, /part of the collateral is converted/);
   assert.deepEqual(got.all.held, [["crvUSD", 500]]);
+});
+
+test("dollars that count the converted part show", () => {
+  assert.equal(got.counted.held.length, 2);
+  assert.equal(got.counted.usd, 9000);
 });
 
 test("the collateral's tip says what the last event leaves out", () => {

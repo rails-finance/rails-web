@@ -118,6 +118,9 @@ export interface LlamalendPositionSummary {
    *  event (borrowed-token units), where the event states an amount above 0.
    *  V2 markets' events state it, V1's never do. */
   convertedAtEvent?: number;
+  /** The stored collateral dollars count the converted part: the row came with
+   *  the `convertedUsd` key, which an index before migration 559 leaves out. */
+  storedCountsConverted?: true;
   /** converted > 0 on a live loan; null when unknown. */
   inSoftLiq: boolean | null;
   /** Controller.health(user, true) at head as a fraction, raw 1e18 beside it;
@@ -168,6 +171,9 @@ export interface RawLlamalendPositionRow {
   collateralRaw: string | null;
   /** The converted amount at the last event. V2 only. */
   borrowedRaw: string | null;
+  /** The converted amount's stored dollars; null where it is not stated or has
+   *  no price. The key's presence says `supplyUsd` counts it. */
+  convertedUsd?: number | null;
   debtRaw: string;
   /** null on closed positions by design (ticks go stale there). */
   n1: number | null;
@@ -339,6 +345,7 @@ export async function buildLlamalendPositionRows(
       converted,
       convertedRaw: convertedRaw != null ? convertedRaw.toString() : null,
       ...(eventConverted > ZERO ? { convertedAtEvent: scaleRaw(eventConverted, borrowedDecimals) } : {}),
+      ...(stored && "convertedUsd" in r ? { storedCountsConverted: true as const } : {}),
       inSoftLiq: converted != null ? converted > 0 && debt > 0 : null,
       healthFull: healthRaw != null ? Number(healthRaw) / 1e18 : null,
       healthFullRaw: healthRaw != null ? healthRaw.toString() : null,

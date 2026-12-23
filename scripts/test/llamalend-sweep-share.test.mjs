@@ -287,6 +287,13 @@ test("a stored row carries what its last event says the AMM had converted", asyn
   assert.equal(await at(WAD.toString(), new Map()), undefined, "a live row reads it at the head");
 });
 
+test("a stored row says whether its dollars count the converted part, by the key", async () => {
+  const of = async (more) => (await buildLlamalendPositionRows([{ ...ROW, ...more }], "stored"))[0];
+  assert.equal((await of({})).storedCountsConverted, undefined);
+  assert.equal((await of({ convertedUsd: null })).storedCountsConverted, true);
+  assert.equal((await of({ convertedUsd: 12 })).storedCountsConverted, true);
+});
+
 test("prices that outlast the budget stay null and the rows return near the deadline", async () => {
   let release;
   const gate = new Promise((_, reject) => (release = reject));

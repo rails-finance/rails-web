@@ -11,6 +11,7 @@ import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS, storedValue } from "@/lib/
 const AT_LAST_EVENT = "As of the loan's last event.";
 const COLLATERAL_NOTE = `${AT_LAST_EVENT} Collateral the AMM has converted since then shows on the loan's page.`;
 const STORED_COLLATERAL = storedValue("supplyUsd");
+const leavesConvertedOut = (r: LlamalendPositionSummary) => r.convertedAtEvent != null && !r.storedCountsConverted;
 const NO_PEAK = { none: "The listing's route returns no peaks.", standard: "S3" } as const;
 
 export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSummary> = {
@@ -31,12 +32,13 @@ export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSum
           ? [{ symbol: r.borrowedSymbol, address: null, amount: r.convertedAtEvent, note: COLLATERAL_NOTE }]
           : []),
       ],
-      // The stored value prices the unconverted part alone.
+      // From an index that leaves the converted part out of the stored value,
+      // a part-converted loan has no dollars.
       value: {
         ...STORED_COLLATERAL,
-        of: (r) => (r.convertedAtEvent != null ? null : STORED_COLLATERAL.of(r)),
+        of: (r) => (leavesConvertedOut(r) ? null : STORED_COLLATERAL.of(r)),
         missing: (r) =>
-          r.convertedAtEvent != null
+          leavesConvertedOut(r)
             ? "No dollar value while part of the collateral is converted."
             : STORED_COLLATERAL.missing,
       },

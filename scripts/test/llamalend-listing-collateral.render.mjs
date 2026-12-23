@@ -14,6 +14,7 @@ process.stdout.write(
   JSON.stringify({
     whole: of(row),
     part: of({ ...row, convertedAtEvent: 500 }),
+    counted: of({ ...row, convertedAtEvent: 500, storedCountsConverted: true }),
     all: of({ ...row, collateral: 0, convertedAtEvent: 500 }),
     unstated: of({ ...row, collateral: null }),
   }),
