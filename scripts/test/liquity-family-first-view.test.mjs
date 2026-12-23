@@ -144,3 +144,11 @@ test("the history is told from the events, with how much of it the page holds", 
   has("basedollarClosedUnread", "was closed on 17 Nov 2026. At its peak it held 0.08 WETH against 4.1K BD of debt.");
   has("basedollarClosedUnread", "Its history is not read yet, so the figures that need it wait for it.");
 });
+
+test("a fork Trove's notice says what the reader is warned of, and is off with nothing to say", () => {
+  assert.equal(got.noticeNone.text, "");
+  has("noticeWarned", "so the next redemption on the branch takes it first");
+  has("noticeWarned", "below its 150% Critical Collateral Ratio (CCR)");
+  has("noticeWarned", "didn’t refresh on this load");
+  has("noticeSurplus", "0.004 LBTC left over in the surplus pool, claimable by the owner's wallet");
+});

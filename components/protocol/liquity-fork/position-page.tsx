@@ -275,7 +275,11 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
           />
         )
       }
-      notice={view && <LiquityForkPositionNotice protocol={protocol} v={view} chain={chain} shutdown={shutdown} />}
+      notice={
+        view && (
+          <LiquityForkPositionNotice protocol={protocol} v={view} chain={chain} shutdown={shutdown} surplus={surplus} />
+        )
+      }
       focus={flows.focus}
       map={{ off: "The Trove's map is not drawn on this page yet.", standard: "S280" }}
       activity={t.redemptions && { label: troveWords("tab_redemptions"), ...t.redemptions }}

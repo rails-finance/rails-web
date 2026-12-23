@@ -1,9 +1,9 @@
 "use client";
 
-// What a reader of an open fork Trove is warned of, from the branch's record
-// and its live read: the branch shut down, the Trove dormant after a
+// What a reader of a fork Trove is warned of, from the branch's record and the
+// page's live reads: the branch shut down, the Trove dormant after a
 // redemption, the branch under its critical ratio, a price that did not
-// refresh. Each statement is a function, so the position page's notice and
+// refresh, and a liquidation's collateral still waiting for its owner. Each statement is a function, so the position page's notice and
 // the card's Explanation (Basedollar) say it once.
 
 import type { ReactNode } from "react";
@@ -11,7 +11,8 @@ import { AlertTriangle } from "lucide-react";
 import { AmountText } from "@/components/shared/amount-text";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { ShutdownBullet } from "@/components/protocol/liquity-family/shutdown-bullet";
-import type { LiquityTroveView } from "@/components/protocol/liquity-family/types";
+import { SurplusBullet } from "@/components/protocol/liquity-family/surplus-bullet";
+import type { LiquityTroveSurplus, LiquityTroveView } from "@/components/protocol/liquity-family/types";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
@@ -108,36 +109,42 @@ export function LiquityForkPositionNotice({
   v,
   chain,
   shutdown,
+  surplus,
 }: {
   protocol: Chain["protocol"];
   v: LiquityTroveView;
   /** The live read, on an open Trove. */
   chain: Chain | null;
   shutdown: BranchShutdownState | null;
+  /** What a liquidation left in the surplus pool, on a liquidated Trove. */
+  surplus: LiquityTroveSurplus | null;
 }) {
   const registry = useReceiptRegistry();
   const live = chain && !chain.chainStale ? chain : null;
   // A shut-down branch takes no borrowing and no queued redemption, so its
   // record stands alone.
-  const said = shutdown
-    ? [
-        <ShutdownBullet
-          key="shutdown"
-          protocol={protocol}
-          state={shutdown}
-          symbol={v.collateralType}
-          debtSymbol={FORK_DEBT_SYMBOL[protocol] ?? ""}
-          coll={live?.entireColl ?? v.collateral}
-          debt={live?.entireDebt ?? v.debt}
-        />,
-      ]
-    : live
+  const waiting = surplus != null && surplus.claimable > 0;
+  const said = waiting
+    ? [<SurplusBullet key="surplus" surplus={surplus} symbol={v.collateralType} />]
+    : shutdown
       ? [
-          forkDormantStatement(live),
-          forkBranchUnderCritical(live) ? forkBranchRatioStatement(live) : null,
-          forkStalePriceStatement(live),
-        ].filter(Boolean)
-      : [];
+          <ShutdownBullet
+            key="shutdown"
+            protocol={protocol}
+            state={shutdown}
+            symbol={v.collateralType}
+            debtSymbol={FORK_DEBT_SYMBOL[protocol] ?? ""}
+            coll={live?.entireColl ?? v.collateral}
+            debt={live?.entireDebt ?? v.debt}
+          />,
+        ]
+      : live
+        ? [
+            forkDormantStatement(live),
+            forkBranchUnderCritical(live) ? forkBranchRatioStatement(live) : null,
+            forkStalePriceStatement(live),
+          ].filter(Boolean)
+        : [];
   if (said.length === 0) return null;
   return (
     <ProvReceiptsScope registry={registry} bounds={false}>
