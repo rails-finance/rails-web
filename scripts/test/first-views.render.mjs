@@ -48,10 +48,22 @@ const { compoundV2RiskHead, compoundV2LineRows } = await import(
 const { CompoundV2FirstView } = await import("@/components/protocol/compound-v2/compound-v2-first-view");
 const { compoundV2FlowRows, compoundV2RowPrices } = await import("@/lib/compound-v2/flows");
 const { ctokenFlowReplay, ctokenFlowTimeline } = await import("@/lib/shared/ctoken-flows");
-const { ctokenLife } = await import("@/lib/shared/ctoken-life");
+const { ctokenLife, ctokenLives } = await import("@/lib/shared/ctoken-life");
 const { MorphoLedgerProvider } = await import("@/components/protocol/morpho/morpho-ledger");
 const { MorphoFlowsSettledContext } = await import("@/lib/morpho/timeline-neighbours");
 const h = React.createElement;
+
+// A cToken replay of hand-set rows: each [ts, block, kind, supply, debt].
+const ctRows = (rows) => ({
+  replayed: rows.map(([ts, block, kind, supply, debt], i) => ({
+    ev: { id: `r${i}`, ts, block, tx: `0x${block}${kind}`, kind, market: "usdc", debtAfter: debt > 0 ? debt : null },
+    price: 1,
+    supply,
+    debt,
+    legs: kind === "liquidation" ? [{ bucket: "seized", amount: 10 }] : [],
+  })),
+});
+const ctLife = (rows) => ctokenLife({ read: "done", replay: ctRows(rows) });
 
 const draw = (el) => {
   const html = renderToStaticMarkup(el);
@@ -903,6 +915,28 @@ process.stdout.write(
       null,
       v2Flows("closed-repaid-transfers"),
     ),
+    // An account emptied and filled again an hour later: two lives. One
+    // seized empty and filled again in the same block: the seizure stays with
+    // the life it ended.
+    ctokenRestart: {
+      text: JSON.stringify({
+        hour: ctokenLives(
+          ctRows([
+            [T0, 1, "supply", 10, 0],
+            [T0 + 100, 2, "redeem", 0, 0],
+            [T0 + 3700, 3, "supply", 5, 0],
+          ]),
+        ).length,
+        block: (({ from, liquidations, before }) => ({ from: from - T0, liquidations, before: before.length }))(
+          ctLife([
+            [T0, 1, "supply", 10, 5],
+            [T0 + 600, 2, "liquidation", 0, 0],
+            [T0 + 600, 2, "supply", 3, 0],
+          ]),
+        ),
+      }),
+      html: "",
+    },
     // eth-era-liquidated: two liquidations, in two transactions.
     ctokenCount: {
       text: String(ctokenLife({ read: "done", replay: v2Flows("eth-era-liquidated").replay }).liquidations),

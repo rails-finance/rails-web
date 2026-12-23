@@ -754,3 +754,7 @@ test("Morpho: a card's ledger cells wait for the flows read and stop when it end
   assert.doesNotMatch(got.morphoLedgerFailed.html, /data-ledger-pending/);
   has("morphoLedgerFailed", "10 ETH");
 });
+
+test("cToken lives end when the account empties, however soon it starts again", () => {
+  assert.deepEqual(JSON.parse(got.ctokenRestart.text), { hour: 2, block: { from: 600, liquidations: 0, before: 1 } });
+});

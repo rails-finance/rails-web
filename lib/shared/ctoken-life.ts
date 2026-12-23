@@ -10,7 +10,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
-import { accountLives, type AccountLife } from "@/lib/aave-family/account-lives";
+import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
 import { CT, type CTokenFlowReplay, type CTokenReplayed } from "@/lib/shared/ctoken-flows";
 
 /** Under a cent, a balance is dust. */
@@ -39,10 +39,13 @@ export interface CTokenLife extends AccountLife {
   liquidations: number;
 }
 
-/** Each life, from every market's balances after each row. */
-export function ctokenLives(replay: CTokenFlowReplay): AccountLife[] {
+/** Each life, from every market's balances after each row, with its rows'
+ *  positions in `replay.replayed`. A life ends when the account empties,
+ *  however soon it starts again (rails-ops
+ *  reference/events-and-liquidations-across-protocols.md). */
+export function ctokenLives(replay: CTokenFlowReplay): AccountLifeRows[] {
   const held = new Map<string, { supply: number; debt: number; price: number }>();
-  return accountLives(
+  return accountLifeRows(
     replay.replayed.map((r) => {
       const m = r.ev.market;
       const last = held.get(m);
@@ -52,6 +55,7 @@ export function ctokenLives(replay: CTokenFlowReplay): AccountLife[] {
       );
       return { timestamp: r.ev.ts, holds };
     }),
+    0,
   );
 }
 
@@ -63,15 +67,17 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
   const lives = ctokenLives(replay);
   const last = lives.at(-1);
   if (!last) return null;
-  const rows = replay.replayed.filter((r) => r.ev.ts >= last.from && (last.to == null || r.ev.ts <= last.to));
+  // By row: a seizure in the block a restart shares stays with the life it ended.
+  const rows = replay.replayed.slice(last.first, last.last + 1);
   const total = (bucket: string): CTokenTotal => {
     const legs = (r: CTokenReplayed) => r.legs.filter((l) => l.bucket === bucket);
     if (rows.some((r) => !(r.price > 0) && legs(r).length > 0)) return "unpriced";
     return rows.reduce((t, r) => t + legs(r).reduce((a, l) => a + l.amount * r.price, 0), 0);
   };
   return {
-    ...last,
-    before: lives.slice(0, -1),
+    from: last.from,
+    to: last.to,
+    before: lives.slice(0, -1).map(({ from, to }) => ({ from, to })),
     borrowed: rows.some((r) => r.ev.debtAfter != null),
     paid: total(CT.accrued),
     earned: total(CT.earned),
