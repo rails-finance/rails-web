@@ -103,7 +103,7 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
     if (view.converted != null) {
       lines.push(
         `- **Converted by the AMM (soft-liquidation):** ${amt(view.converted)} ${view.borrowedSymbol} — ` +
-          (view.converted > 0
+          (llamalendConverted(view.converted) > 0
             ? `the position IS in soft-liquidation: this much collateral has already been converted (read live from user_state.stablecoin; it appears in no event)`
             : `nothing converted`),
       );

@@ -60,10 +60,10 @@ export function llamalendShareCardModel(
     // liquidate it, else the amount the AMM has converted while that is live.
     if (position.liquidatable && position.healthFull != null) {
       stats.push({ label: "Liquidatable", value: `health ${fmtHealth(position.healthFull)}` });
-    } else if (position.inSoftLiq && position.converted != null && position.converted > 0) {
+    } else if (position.inSoftLiq && converted > 0) {
       stats.push({
         label: "In soft-liquidation",
-        value: `${formatCompact(position.converted)} ${position.borrowedSymbol}`,
+        value: `${formatCompact(converted)} ${position.borrowedSymbol}`,
       });
     }
   } else {

@@ -237,6 +237,7 @@ test("trades that are over are stated plainly: what is still converted, or what 
     /for 4\.5 WETH it sold over this position’s loans and has not bought back\./,
   );
   assert.deepEqual(ids(n.lost), ["lost"]);
+  assert.deepEqual(ids(n.lostDust), ["lost"]);
   assert.match(text(n.lost), /This loan has lost 0\.8 WETH/);
   assert.match(text(n.lostWindowed), /This position has lost 0\.8 WETH/);
   for (const name of ["stillConverted", "lost"]) assert.equal(cautions(n[name]), false, name);

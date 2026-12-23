@@ -40,7 +40,7 @@ import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { scaleRaw } from "@/lib/sources/chain/erc20-meta";
 import { resolveLlamalendMarketState, type LlamalendMarketStateMap } from "@/lib/sources/chain/llamalend-markets";
 import { withReadDeadline } from "@/lib/sources/chain/read-scope";
-import { llamalendHeldUsd } from "@/lib/llamalend/held-usd";
+import { llamalendConverted, llamalendHeldUsd } from "@/lib/llamalend/held-usd";
 import {
   marketPairLabel,
   LLAMALEND_ADDRESSES,
@@ -113,7 +113,7 @@ export interface LlamalendPositionSummary {
    *  didn't land — unknown, not 0. */
   converted: number | null;
   convertedRaw: string | null;
-  /** converted > 0 on a live loan; null when unknown. */
+  /** More than a dust balance converted on a live loan; null when unknown. */
   inSoftLiq: boolean | null;
   /** Controller.health(user, true) at head as a fraction, raw 1e18 beside it;
    *  null when the read did not land or there is no live loan. */
@@ -328,7 +328,7 @@ export async function buildLlamalendPositionRows(
       ...(live != null && status === "open" && live[2] === ZERO ? { liveDebtZero: true as const } : {}),
       converted,
       convertedRaw: convertedRaw != null ? convertedRaw.toString() : null,
-      inSoftLiq: converted != null ? converted > 0 && debt > 0 : null,
+      inSoftLiq: converted != null ? llamalendConverted(converted) > 0 && debt > 0 : null,
       healthFull: healthRaw != null ? Number(healthRaw) / 1e18 : null,
       healthFullRaw: healthRaw != null ? healthRaw.toString() : null,
       liquidatable: healthRaw != null ? healthRaw < ZERO : null,

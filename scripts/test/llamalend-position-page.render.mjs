@@ -96,6 +96,7 @@ process.stdout.write(
     short: render(short, sold),
     shortLend: render(short, sold, { view: { ...position, factory: "oneway" } }),
     stillConverted: render({ ...above, converted: 10_600, collateral: 17.5 }, sold),
+    lostDust: render({ ...above, converted: 1e-15 }, { ...none, lost: 0.8 }),
     lost: render(above, { ...none, lost: 0.8 }),
     lostWindowed: render(above, { lost: 0.8, sold: null, over: "position" }),
     stillConvertedWindowed: render({ ...above, converted: 10_600, collateral: 17.5 }, { ...sold, over: "position" }),
