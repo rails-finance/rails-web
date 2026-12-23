@@ -27,6 +27,10 @@ export const COMPOUND_V2_FIRST_VIEW = {
      *  history's, so the sentence names none. */
     closedLast: "This account on Compound V2 was closed on {ended}, after it last started again from nothing.",
     liquidatedLast: "This account on Compound V2 was liquidated on {ended}, after it last started again from nothing.",
+    /** The history not read: whether the peaks are the last life's is not
+     *  known, so the sentence names none. */
+    closedUnread: "This account on Compound V2 was closed on {ended}.",
+    liquidatedUnread: "This account on Compound V2 was liquidated on {ended}.",
   },
   openFor: "Open for",
   openForTip: "From the event that last left the account holding something to the event that emptied it.",

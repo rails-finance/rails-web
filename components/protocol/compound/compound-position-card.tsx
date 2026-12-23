@@ -682,7 +682,7 @@ export function useCompoundCardSlots({
     // The risk headline and its rows from the live read: a borrower only.
     // Ethereum's server read alone ends its wait and names the rate's receipt;
     // the swept lanes draw as before.
-    const ethereum = lane.chainId == null || lane.chainId === 1;
+    const ethereum = deployment === "compound";
     const risk = borrowing && live !== undefined ? compoundRiskSlots(live, v.base.address, ethereum) : null;
     heads = [supplyHead, debtHead, ...(risk ? [risk.head] : [])];
 

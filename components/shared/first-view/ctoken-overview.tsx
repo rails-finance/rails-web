@@ -7,7 +7,7 @@
 // by it tells its status and note from the index alone.
 
 import type { ReactNode } from "react";
-import { lifePending, openForFigure } from "@/components/shared/first-view/card-extras";
+import { lifePending, lifeUnread, openForFigure } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -33,7 +33,7 @@ export type CTokenLifeWords = Record<
   | "seizedTip"
   | "suppliedTerm",
   string
-> & { ended: { closedLast?: string; liquidatedLast?: string } };
+> & { ended: { closedLast?: string; liquidatedLast?: string; closedUnread?: string; liquidatedUnread?: string } };
 
 /** The last life the status and the note are told by, and the status. */
 export interface CTokenLifeRead {
@@ -45,6 +45,8 @@ export interface CTokenLifeRead {
   liquidated: boolean;
   /** The flows are still being read. */
   reading: boolean;
+  /** The read ended without the history (failed, or withheld). */
+  unread: boolean;
 }
 
 export function ctokenLifeRead(
@@ -60,6 +62,7 @@ export function ctokenLifeRead(
     // The status is the last life's: a liquidation before it is the note's.
     liquidated: status === "liquidated" && (told == null || told.liquidations > 0),
     reading: read === "reading",
+    unread: life == null && (read === "failed" || read === "withheld"),
   };
 }
 
@@ -108,7 +111,8 @@ export function ctokenClosedFigures(
 
 /** The overview's slots told by the last life: the open summary names the
  *  supplies; a closed account that emptied and filled again names no
- *  whole-history peak (bars while that is not known yet); one the index
+ *  whole-history peak (bars while that is not known yet, "—" where the read
+ *  ended without the history); one the index
  *  calls liquidated whose last life had none reads closed; `note` under the
  *  summary. `name` labels the summary for `fillNodes`. */
 export function ctokenOverviewSlots(
@@ -138,10 +142,12 @@ export function ctokenOverviewSlots(
   const waits = r.reading && r.life == null;
   const reopened = told != null && told.before.length > 0;
   const last = liquidated ? W.ended.liquidatedLast : W.ended.closedLast;
+  const bare = liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread;
   return {
     ...slots,
     outcome,
     ...(waits ? lifePending(slots) : {}),
+    ...(r.unread && bare ? lifeUnread(slots, fillNodes(bare, { ended: outcome.date ?? "—" }, name), W.unread) : {}),
     ...(reopened && last ? { headlines: [], summary: fillNodes(last, { ended: outcome.date ?? "—" }, name) } : {}),
     ...notes,
   };

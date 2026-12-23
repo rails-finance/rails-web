@@ -15,6 +15,7 @@ import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
   lifePending,
+  lifeUnread,
   liquidationNote,
   openForFigure,
 } from "@/components/shared/first-view/card-extras";
@@ -134,6 +135,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null });
   const life = useMemo(() => compoundLifeOf(flows), [flows]);
   const reading = flows.read === "reading" && life == null;
+  const unread = life == null && (flows.read === "failed" || flows.read === "withheld");
   // A closed account whose last life no event emptied (its replay keeps more
   // than dust) tells its status and note from the index alone.
   const told = v.status !== "open" && life?.to == null ? null : life;
@@ -205,8 +207,20 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
           // The peaks are the whole history's (the index's): an account that
           // emptied and filled again names none.
           ...(slots.outcome && told?.reopened ? { headlines: [] } : {}),
-          // Until the history is read, whether it reopened is not known.
+          // Until the history is read, whether it reopened is not known; where
+          // the read ended without it, the peaks are "—" and the summary names none.
           ...(slots.outcome && reading ? lifePending(slots) : {}),
+          ...(slots.outcome && unread
+            ? lifeUnread(
+                slots,
+                fillNodes(
+                  liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
+                  { market: v.marketLabel, ended: slots.outcome.date ?? "—" },
+                  "the Compound V3 overview's summary",
+                ),
+                W.unread,
+              )
+            : {}),
           ...(lending
             ? {
                 summary: fillNodes(
