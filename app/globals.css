@@ -3386,7 +3386,8 @@ html[data-header-fixed] [data-profile-frame] {
 [data-pane-strip] {
   position: sticky;
   top: var(--header-compact-h, 0px);
-  z-index: 30;
+  /* Under the fixed header (30), whose menu opens down over it. */
+  z-index: 29;
   background-color: var(--background);
 }
 [data-pane-slot="filters"] {

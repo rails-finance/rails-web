@@ -22,7 +22,6 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { withRealMinus } from "@/lib/utils/format";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { skyPositionContent } from "@/lib/sky-savings/learn-more";
 import { SUSDS, USDS } from "@/lib/sky-savings/constants";
 import { exact, pctString, rayExact, rayNumber, skyYearlyEarnings, units, yearlyText } from "@/lib/sky-savings/math";
 import { chiProv, earnedProv, rateProv, sharesHeldProv, valueProv, yearlyProv } from "@/lib/sky-savings/provenance";
@@ -222,7 +221,7 @@ export function skySavingsCardSlots({
     ],
     foot,
     explainer: { body: explanation ?? null },
-    learnMore: skyPositionContent(),
+    learnMore: undefined,
     menu: {
       leading: () => <SkyMenuRows holder={p.holder} />,
       exports: { off: "No exports on this card yet.", standard: "S57" },
