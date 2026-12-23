@@ -54,7 +54,8 @@ import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { noFigureWords } from "@/lib/aave-family/liquidation-read";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/economics";
-import { positionText, sparkPositionModal } from "@/lib/spark/event-templates";
+import { sparkPeakTip } from "@/lib/spark/ending";
+import { sparkPositionModal } from "@/lib/spark/event-templates";
 import { formatUsd } from "@/lib/shared/format-event";
 import { fmtLiqPrice, hfLabelV4 } from "@/lib/aave-v4/format";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
@@ -489,7 +490,7 @@ export function useSparkCardSlots({
           </span>
         );
       return {
-        labelTip: detail ? positionText(reserves.length > 1 ? "peak_several" : "peak_one") : undefined,
+        labelTip: detail ? sparkPeakTip(reserves.length) : undefined,
         ...assetsHead(
           side === "debt" ? CARD_VOCAB.peakDebt : CARD_VOCAB.peakSupplied,
           reserves.map((r) => ({ symbol: r.symbol, address: r.address })),

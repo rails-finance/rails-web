@@ -238,6 +238,8 @@ test("a closed account states nothing here", async () => {
 });
 
 test("a closed account says its balances left as spToken transfers, and only then", () => {
+  const MOVED = "Its last supplied balance moved to another account as an spToken transfer.";
+  const NO_POOL = "Its balances arrived and left as spToken transfers, with no Pool transaction.";
   let t = 0;
   const row = (eventType, over = {}, txHash = `0x${++t}`) => ({
     id: `${txHash}-${eventType}`,
@@ -248,10 +250,10 @@ test("a closed account says its balances left as spToken transfers, and only the
   const supply = row("supply");
   const sent = row("transfer_out", { counterparty: "0x0000000000000000000000000000000000000009" });
   const ended = (events, folders = null, whole = true) => P.sparkEndedByTransfer(events, folders, whole);
-  assert.equal(ended([supply, sent]), "ended_transfer_out");
-  assert.equal(ended([row("transfer_in"), row("transfer_out")]), "ended_transfers");
+  assert.equal(ended([supply, sent]), MOVED);
+  assert.equal(ended([row("transfer_in"), row("transfer_out")]), NO_POOL);
   // The page holds part of the history: it cannot say no Pool transaction stands in it.
-  assert.equal(ended([row("transfer_in"), row("transfer_out")], null, false), "ended_transfer_out");
+  assert.equal(ended([row("transfer_in"), row("transfer_out")], null, false), MOVED);
   assert.equal(ended([sent, row("withdraw")]), null);
   assert.equal(ended([supply, row("liquidation")]), null);
   assert.equal(ended([]), null);
@@ -262,7 +264,7 @@ test("a closed account says its balances left as spToken transfers, and only the
   assert.equal(ended([supply, liq, row("transfer_out", { counterparty: P.SPARK_TREASURY }, liq.txHash)]), null);
   // The newest activity sits in a folder.
   const folder = (kind, verbs) => [{ kind, lastAt: 1e6, legs: verbs.map((verb) => ({ verb })) }];
-  assert.equal(ended([supply], folder("transfer", [P.SPARK_WORDS.verb_sent])), "ended_transfer_out");
+  assert.equal(ended([supply], folder("transfer", [P.SPARK_WORDS.verb_sent])), MOVED);
   assert.equal(ended([supply], folder("transfer", [P.SPARK_WORDS.verb_sent, "Received"])), null);
   assert.equal(ended([supply], folder("liquidation", ["Seized"])), null);
 });

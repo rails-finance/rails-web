@@ -246,8 +246,8 @@ const FAMILIES = {
     ],
     nodes: {
       section: "position_words",
-      calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/spark/spark-account-notice.tsx"],
+      calls: ["positionWords", "positionNodes", "positionText"],
+      readers: ["components/protocol/spark/spark-account-notice.tsx", "lib/spark/ending.ts"],
     },
     faq: null,
     noProse: [

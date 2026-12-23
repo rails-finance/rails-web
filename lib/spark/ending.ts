@@ -1,5 +1,6 @@
-// How a closed SparkLend account's balances left, where no withdrawal or
-// liquidation took them.
+// What a closed SparkLend account's page says of its peaks, and of how its
+// balances left where no withdrawal or liquidation took them. The words are
+// content/spark/event-prose.yaml's `position_words`.
 //
 // Client-safe.
 
@@ -7,10 +8,14 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
-import { SPARK_WORDS } from "@/lib/spark/event-templates";
+import { positionText, SPARK_WORDS } from "@/lib/spark/event-templates";
 import { isGatewayWithdrawal, sparkFeeLiquidation } from "@/lib/spark/liquidation-fee";
 
-/** A closed account whose balances no withdrawal took: its last row sent
+/** The tip on "Peak supplied" and "Peak debt" over a side of `count` reserves. */
+export const sparkPeakTip = (count: number): string =>
+  count > 1 ? positionText("peak_several") : positionText("peak_one");
+
+/** The line for a closed account whose balances no withdrawal took: its last row sent
  *  spTokens to another account, or no Pool transaction stands in its whole
  *  history. A transfer to the WETH gateway is the owner's withdrawal as ETH,
  *  and a liquidation's fee transfer is the liquidation's. */
@@ -20,7 +25,7 @@ export function sparkEndedByTransfer(
   folders: readonly ServedFolder[] | null,
   /** `events` and `folders` are the whole history. */
   whole: boolean,
-): "ended_transfers" | "ended_transfer_out" | null {
+): string | null {
   const rows = events.filter(isSparkEvent);
   const sent = (e: (typeof rows)[number]) =>
     e.context.data.eventType === "transfer_out" &&
@@ -37,6 +42,6 @@ export function sparkEndedByTransfer(
     : last != null && sent(last);
   if (!out) return null;
   return whole && rows.every(moved) && (folders ?? []).every((f) => f.kind === "transfer")
-    ? "ended_transfers"
-    : "ended_transfer_out";
+    ? positionText("ended_transfers")
+    : positionText("ended_transfer_out");
 }

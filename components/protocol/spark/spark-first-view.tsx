@@ -18,7 +18,6 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
-import { positionText } from "@/lib/spark/event-templates";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -41,8 +40,8 @@ export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surfa
   lives: readonly AccountLife[] | null;
   /** The account's first event, where the page knows it (unix seconds). */
   openedAt?: number | null;
-  /** The words for a closed account whose balances left as spToken transfers. */
-  ended?: "ended_transfers" | "ended_transfer_out" | null;
+  /** The line for a closed account whose balances left as spToken transfers. */
+  ended?: string | null;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
@@ -67,7 +66,7 @@ export function SparkFirstView({ chain, lives, openedAt, ended, priceAssets, men
       suppliedOnly={sparkSuppliedOnly(card.v, card.notCollateral)}
       note={
         ended && card.v.status !== "open" ? (
-          <p className="text-sm text-rb-500">{positionText(ended)}</p>
+          <p className="text-sm text-rb-500">{ended}</p>
         ) : (
           apart && (
             <div className="flex flex-wrap items-baseline gap-x-2 text-sm">

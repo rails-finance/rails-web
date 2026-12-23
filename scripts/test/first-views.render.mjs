@@ -21,6 +21,7 @@ const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-po
 const { positionSegments } = await import("@/lib/shared/position-name");
 const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
+const { positionText } = await import("@/lib/spark/event-templates");
 const { sparkClosedLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
 const { replayMaker } = await import("@/lib/makerdao/flows");
@@ -325,7 +326,7 @@ process.stdout.write(
       sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
       null,
       null,
-      { ended: "ended_transfer_out" },
+      { ended: positionText("ended_transfer_out") },
     ),
     // No debt: the debt side and the debt's figures drop out.
     sparkNoDebt: spark(sparkView({ borrows: [], healthFactor: null }), {
