@@ -26,14 +26,14 @@ import { MAKER_FIRST_VIEW as W } from "@/lib/makerdao/first-view-words";
 import type { MakerAuctionRead, MakerIlkAt } from "@/lib/makerdao/chain-history-types";
 import {
   clearedProv,
-  FEE_PROV,
+  feeProv,
   makerEnding,
   makerLife,
   makerLifeAuctions,
   makerLifeView,
   makerReturned,
   returnedProv,
-  SEIZED_PROV,
+  seizedProv,
   shortfallProv,
   type MakerEnding,
   type MakerGrab,
@@ -89,7 +89,9 @@ function closedFigures(
   if (v.status !== "liquidated")
     return [
       openFor(life),
-      life ? { label: W.fee, value: amount(life.fee, debtSym, FEE_PROV), tip: W.feeTip(debtSym) } : unread(W.fee),
+      life
+        ? { label: W.fee, value: amount(life.fee, debtSym, feeProv(life.reopened)), tip: W.feeTip(debtSym) }
+        : unread(W.fee),
     ];
   if (!life) return [unread(W.seized), unread(W.cleared), unread(W.returned)];
   const said = (n: number, sym: string) => `${formatHeadlineAmount(n, sym)} ${sym}`;
@@ -105,20 +107,24 @@ function closedFigures(
   return [
     {
       label: W.seized,
-      value: amount(life.seized, coll, SEIZED_PROV),
-      tip: life.grabs.length > 1 ? `${W.seizedTip} ${W.seizedTimes(life.grabs.length)}` : W.seizedTip,
+      value: amount(life.seized, coll, seizedProv(life.reopened)),
+      tip: `${W.seizedTip(life.reopened)}${life.grabs.length > 1 ? ` ${W.seizedTimes(life.grabs.length)}` : ""}`,
     },
     {
       label: W.cleared,
-      value: amount(life.cleared, debtSym, clearedProv(read?.auctions ?? [], life.fee, { coll, debt: debtSym })),
-      tip: `${W.clearedTip} ${sale} ${W.clearedFee(said(life.fee, debtSym))}`,
+      value: amount(
+        life.cleared,
+        debtSym,
+        clearedProv(read?.auctions ?? [], life.fee, { coll, debt: debtSym }, life.reopened),
+      ),
+      tip: `${W.clearedTip(life.reopened)} ${sale} ${W.clearedFee(said(life.fee, debtSym))}`,
     },
     ...(sold === "unread" ? [unread(W.returned, W.auctionUnread)] : []),
     ...(read?.returned
       ? [
           {
             label: W.returned,
-            value: amount(read.returned, coll, returnedProv(read.auctions, coll)),
+            value: amount(read.returned, coll, returnedProv(read.auctions, coll, life.reopened)),
             tip: takenAt ? `${W.returnedTip} ${W.returnedTaken(formatDate(Math.max(...takenAt)))}` : W.returnedTip,
           },
         ]
@@ -127,7 +133,7 @@ function closedFigures(
       ? [
           {
             label: W.shortfall,
-            value: amount(read.shortfall, debtSym, shortfallProv(read.auctions, debtSym)),
+            value: amount(read.shortfall, debtSym, shortfallProv(read.auctions, debtSym, life.reopened)),
             tip: W.shortfallTip,
           },
         ]
