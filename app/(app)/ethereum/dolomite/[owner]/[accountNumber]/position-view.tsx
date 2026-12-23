@@ -62,6 +62,7 @@ import {
 } from "@/components/protocol/dolomite/dolomite-position-explanation";
 import { dolomiteLiquidationStories, withTokenPeaks } from "@/lib/dolomite/closed-record";
 import type { PositionCardExports } from "@/components/shared/position-card";
+import { dolomiteLatestLife } from "@/lib/dolomite/latest-life";
 import { dolomitePositionToMarkdown } from "@/lib/dolomite/position-to-markdown";
 import { computeDolomiteCardCaptions } from "@/lib/dolomite/economics";
 import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
@@ -317,6 +318,14 @@ export default function DolomitePositionView({
     window: historyWindow,
   });
 
+  const lastLife = useMemo(
+    () =>
+      historyWindow.state === "whole" && liveView
+        ? dolomiteLatestLife(dolomiteEvents, liveView.status === "open")
+        : null,
+    [historyWindow.state, liveView, dolomiteEvents],
+  );
+
   // A closed card's peaks as each row's token balance before and after it,
   // and what each liquidation did, where the page holds every row. The card's
   // count gives the timeline's rows beside the owner's transactions once the
@@ -398,6 +407,7 @@ export default function DolomitePositionView({
             view: cardView ?? liveView,
             chain,
             events: dolomiteEvents,
+            lastLife,
             history: markdownHistoryScope(historyWindow, dolomiteEvents),
             generatedAt: new Date(),
           }),
@@ -480,9 +490,10 @@ export default function DolomitePositionView({
                         txCount={liveView.txCount}
                         eventTotal={eventTotal}
                         externalActivity={externalActivityWithOpening}
+                        lastLife={lastLife}
                       />
                     ) : (
-                      <DolomiteClosedPositionExplanation v={cardView} />
+                      <DolomiteClosedPositionExplanation v={cardView} lastLife={lastLife} />
                     )
                   }
                 />

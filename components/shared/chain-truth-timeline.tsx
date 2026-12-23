@@ -2507,7 +2507,7 @@ function ChainTruthTimelineBody({
             ) : rows.length > 0 ? (
               <>
                 {segmentNotice && <div className="pb-2">{segmentNotice}</div>}
-                <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`}>
+                <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`} data-spine-list="">
                   <SpineLine />
                   {/* The top is the NEWEST end, so the only omission that can stand
                 here is the TIP's — drawn when the newest events the page holds

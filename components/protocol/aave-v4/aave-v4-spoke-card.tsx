@@ -389,10 +389,9 @@ export function useAaveV4SpokeCardSlots({
   };
 
   if (isClosed) {
-    // Any liquidation in the record marks the outcome Liquidated, whether or
-    // not a later owner transaction emptied the position (Aave V3's
-    // `everLiquidated` rule; rails-ops TO-DO-ui-jobs 97).
-    const liquidated = spoke.wasLiquidated;
+    // A liquidation in the position's latest life marks the outcome
+    // Liquidated, whether or not a later owner transaction emptied it.
+    const liquidated = spoke.endedLiquidated;
     const status: PositionCardStatus = liquidated
       ? { word: "Liquidated", tone: "danger" }
       : { word: "Closed", tone: "muted" };

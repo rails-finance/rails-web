@@ -39,7 +39,16 @@ const PANE_QUERY = "(min-width: 768px)";
 
 export type PaneTab = "chart" | "flows" | "activity" | "explanation" | "figures" | "map";
 /** Where a part of the pane is drawn, by portal. */
-export type PaneSlot = "filters" | "chart" | "flows" | "activity" | "explanation" | "figures" | "switch" | "foot";
+export type PaneSlot =
+  | "filters"
+  | "place"
+  | "chart"
+  | "flows"
+  | "activity"
+  | "explanation"
+  | "figures"
+  | "switch"
+  | "foot";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment and page. */
@@ -267,19 +276,24 @@ export function PaneSplit({
           : undefined
       }
     >
+      {/* The pane stands before the list for the Tab key, which reaches the
+          steps from the strip, and is drawn after it. */}
+      {pane && side && (
+        // The foot sticks to the bottom of the window, under every tab, and
+        // never over the pane's place line and tabs.
+        <div className="relative order-last min-w-0 self-stretch">
+          <Pane pane={pane} map={map} activity={activity} />
+          {!pane.still && (
+            <div data-pane-foot-rail="">
+              <PaneFoot />
+            </div>
+          )}
+        </div>
+      )}
       <div className="min-w-0" {...(pane ? { "data-pane-list": "" } : {})}>
         {children}
       </div>
-      {pane &&
-        (side ? (
-          // The foot sticks to the bottom of the window, under every tab.
-          <div className="flex min-w-0 flex-col self-stretch">
-            <Pane pane={pane} map={map} activity={activity} />
-            {!pane.still && <PaneFoot />}
-          </div>
-        ) : (
-          <Pane pane={pane} map={map} activity={activity} />
-        ))}
+      {pane && !side && <Pane pane={pane} map={map} activity={activity} />}
     </div>
   );
 }
@@ -308,6 +322,16 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
     [hasMap, activityWord],
   );
   const box = useRef<HTMLDivElement>(null);
+  const head = useRef<HTMLDivElement>(null);
+  // The foot's run starts under the head (globals.css, `data-pane-foot-rail`).
+  useLayoutEffect(() => {
+    const el = head.current;
+    const column = box.current?.parentElement;
+    if (sheet || !el || !column) return;
+    const ro = new ResizeObserver(() => column.style.setProperty("--pane-head-h", `${el.offsetHeight}px`));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [sheet]);
   // A new place or tab opens at its top.
   useEffect(() => {
     if (box.current) box.current.scrollTop = 0;
@@ -330,20 +354,24 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
       data-anatomy="Z3"
       {...(sheet ? { "data-pane-sheet": open ? "open" : "shut", role: "region", "aria-label": "Event details" } : {})}
     >
-      <div
-        className="sticky top-0 z-20 bg-[var(--pane-ground,var(--background))]"
-        data-pane-head=""
-        data-anatomy="Z3.1"
-      >
-        {sheet && <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />}
-        <CardTabStrip
-          className="pb-3 pt-1"
-          idBase="event-pane"
-          tabs={tabs}
-          openTab={tab}
-          onOpenTabChange={(k) => pane.set({ tab: k as PaneTab, open: true })}
-          end={sheet ? undefined : <Slot name="switch" pane={pane} hidden={show("figures")} />}
-        />
+      <div ref={head} className="sticky top-0 flow-root z-20 bg-[var(--pane-ground,var(--background))]">
+        {!sheet && <Slot name="place" pane={pane} />}
+        {/* Beside the timeline the tabs stand level with the row at the line. */}
+        <div
+          className={sheet ? undefined : "pt-[calc(var(--pane-duck)-2.25rem)]"}
+          data-pane-head=""
+          data-anatomy="Z3.1"
+        >
+          {sheet && <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />}
+          <CardTabStrip
+            className="pb-3 pt-1"
+            idBase="event-pane"
+            tabs={tabs}
+            openTab={tab}
+            onOpenTabChange={(k) => pane.set({ tab: k as PaneTab, open: true })}
+            end={sheet ? undefined : <Slot name="switch" pane={pane} hidden={show("figures")} />}
+          />
+        </div>
       </div>
       <div
         id="event-pane-panel"

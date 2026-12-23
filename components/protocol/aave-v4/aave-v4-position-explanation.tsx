@@ -36,6 +36,7 @@ import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
 import { useAaveV4BaseReserves, type AaveV4BaseReserves } from "@/lib/aave-v4/use-base-reserves";
 import { aaveV4LiquidationTerms, aaveV4PastLinePlan } from "@/lib/aave-v4/liquidation-terms";
+import { earlierTimes } from "@/lib/shared/latest-life";
 import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidation-next";
 import {
   healthFactorProv,
@@ -513,11 +514,9 @@ export function AaveV4PositionExplanation({
   );
 }
 
-/** A closed spoke position, from its recorded history. Outcome is a history
- *  fact: any liquidation on the record marks it liquidated (rails-ops
- *  TO-DO-ui-jobs.md item 97), so this never credits the owner with repaying a
- *  debt a seizure cleared. The lead says how it ended: by the seizure, by
- *  the owner after seizures, or by the owner alone. */
+/** A closed spoke position, from its recorded history. The lead says how its
+ *  latest life ended: by the seizure, by the owner after seizures, or by the
+ *  owner alone; an earlier life's liquidations are a line of their own. */
 export function AaveV4ClosedExplanation({
   spoke,
   embedded = false,
@@ -541,24 +540,29 @@ export function AaveV4ClosedExplanation({
   const perAsset = supplyOnly || pending ? null : cfList(spoke.suppliedSymbolsEver, then ?? cfsNow);
   const lead = spoke.endedByLiquidation
     ? positionNodes("closed_lead_seized", { spoke: spoke.name })
-    : spoke.wasLiquidated
+    : spoke.endedLiquidated
       ? positionNodes("closed_lead_after_liq", { spoke: spoke.name })
       : supplyOnly
         ? positionNodes("closed_lead_owner_supply", { spoke: spoke.name })
-        : positionNodes("closed_lead_owner", { spoke: spoke.name });
+        : spoke.lastLife?.borrowed === false
+          ? positionNodes("closed_lead_owner_last_supply", { spoke: spoke.name })
+          : positionNodes("closed_lead_owner", { spoke: spoke.name });
+  const earlier = spoke.lastLife?.earlier ?? null;
+  const seizures = spoke.lastLife?.liquidations ?? spoke.liquidationCount;
 
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode | null) => {
     if (node) bullets.push({ group, node: <span key={key}>{node}</span> });
   };
-  if (spoke.wasLiquidated && spoke.liquidationCount > 0)
+  if (seizures > 0)
     add(
       "history",
       "seizures",
-      spoke.liquidationCount === 1
-        ? positionNodes("seizure_one")
-        : positionNodes("seizures", { liq_count: <H>{spoke.liquidationCount}</H> }),
+      seizures === 1
+        ? positionNodes(earlier ? "seizure_one_last" : "seizure_one")
+        : positionNodes(earlier ? "seizures_last" : "seizures", { liq_count: <H>{seizures}</H> }),
     );
+  if (earlier) add("history", "earlier", positionNodes("liquidated_before", { liq_times: earlierTimes(earlier) }));
   add("history", "peaks", peaksBullet(spoke, false));
   if (perAsset) {
     const coll_symbol = aaveV4DisplaySymbol(spoke.suppliedSymbolsEver[0]);

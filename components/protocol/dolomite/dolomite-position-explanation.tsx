@@ -19,6 +19,7 @@ import { useEnsName } from "@/lib/ens/use-ens-names";
 import { operatorLead, type ExternalActorSummary } from "@/lib/shared/external-actor";
 import { AmountText } from "@/components/shared/amount-text";
 import { formatDate } from "@/lib/date";
+import { earlierTimes, type LatestLife } from "@/lib/shared/latest-life";
 import { liquidationSentences } from "@/lib/shared/ctoken-liquidation-story";
 import type { DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
 import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
@@ -37,6 +38,7 @@ export function DolomitePositionExplanation({
   txCount,
   eventTotal,
   externalActivity,
+  lastLife,
 }: {
   /** The live chain read. Null until it lands (or for a closed account):
    *  nothing is narrated, and the pane still mounts so its foot controls draw. */
@@ -52,6 +54,8 @@ export function DolomitePositionExplanation({
    *  page derives it from the events already on the page; omit to skip the
    *  operator bullet. */
   externalActivity?: ExternalActorSummary;
+  /** The account's latest life; null where the page lacks the whole history. */
+  lastLife?: LatestLife | null;
 }) {
   const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
   const secondName = useEnsName(externalActivity?.actors[1]?.address ?? null);
@@ -258,14 +262,17 @@ export function DolomitePositionExplanation({
     );
   }
 
-  if (liquidationCount != null && liquidationCount > 0) {
+  const taken = lastLife ? lastLife.liquidations : (liquidationCount ?? 0);
+  if (taken > 0) {
     bullets.push(
       <span key="survivor">
-        The account has been liquidated <H>{liquidationCount}</H> time{liquidationCount === 1 ? "" : "s"} and remains
-        open: a liquidation repays half or all of the debt, and the collateral left over stays in the account.
+        The account has been liquidated <H>{taken}</H> time{taken === 1 ? "" : "s"}
+        {lastLife?.earlier ? " since it last started from nothing" : ""} and remains open: a liquidation repays half or
+        all of the debt, and the collateral left over stays in the account.
       </span>,
     );
   }
+  if (lastLife?.earlier) bullets.push(<EarlierLine key="earlier" earlier={lastLife.earlier} />);
 
   if (txCount != null && txCount > 0) {
     bullets.push(
@@ -323,11 +330,28 @@ export function DolomitePositionExplanation({
   return <ProseExplainer paragraph={lead} items={bullets} />;
 }
 
+/** The liquidations before the account last started from nothing. */
+function EarlierLine({ earlier }: { earlier: NonNullable<LatestLife["earlier"]> }) {
+  return (
+    <span data-dolomite-earlier="">
+      The account was liquidated {earlierTimes(earlier)}, before it last started from nothing.
+    </span>
+  );
+}
+
 /** Closed/liquidated mood: narration from the index and the rows alone (a
  *  terminal account has no live state to read): the peaks, the liquidation
  *  record, the closure. Figures bold only where the card shows the same
  *  figure (the peaks, the closure date, the counts). */
-export function DolomiteClosedPositionExplanation({ v }: { v: DolomitePositionView }) {
+export function DolomiteClosedPositionExplanation({
+  v,
+  lastLife,
+}: {
+  v: DolomitePositionView;
+  /** As on the open explanation. The status is the index's word, which can
+   *  still count every life; each line here holds either way. */
+  lastLife?: LatestLife | null;
+}) {
   const liquidated = v.status === "liquidated";
   const peakText = (rs: { amount: number; symbol: string }[]) =>
     rs.map((r, i) => (
@@ -362,16 +386,21 @@ export function DolomiteClosedPositionExplanation({ v }: { v: DolomitePositionVi
       </>,
     );
   }
-  if (v.liquidationCount > 0) {
+  const earlier = lastLife?.earlier ?? null;
+  const taken = lastLife ? lastLife.liquidations : v.liquidationCount;
+  const stories = v.liquidations?.slice(earlier?.liquidations ?? 0) ?? [];
+  if (taken > 0) {
     list.push(
       <>
-        The account was liquidated <H>{v.liquidationCount}</H> time{v.liquidationCount === 1 ? "" : "s"}.{" "}
-        {v.liquidations && v.liquidations.length > 0
-          ? liquidationSentences(v.liquidations).join(" ")
+        The account was liquidated <H>{taken}</H> time{taken === 1 ? "" : "s"}
+        {earlier ? " since it last started from nothing" : ""}.{" "}
+        {stories.length > 0
+          ? liquidationSentences(stories).join(" ")
           : "Each time a liquidator repaid half or all of the debt and took collateral worth that repayment plus the liquidation spread."}
       </>,
     );
   }
+  if (earlier) list.push(<EarlierLine earlier={earlier} />);
   list.push(
     <>
       Its last activity landed on <H>{formatDate(v.lastActivityAt)}</H>, after <H>{v.txCount}</H> transaction

@@ -22,6 +22,8 @@ import {
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
 
+import type { LatestLife } from "@/lib/shared/latest-life";
+
 export interface DolomitePositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
    *  Absent means `events` IS the whole history and answers for itself. */
@@ -36,6 +38,8 @@ export interface DolomitePositionMarkdownArgs {
   chain: DolomiteChainResponse | null;
   /** Chronologically sorted (oldest → newest) event list, all markets. */
   events: BaseActivityEvent[];
+  /** The account's latest life; null where the page lacks the whole history. */
+  lastLife?: LatestLife | null;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
@@ -88,9 +92,13 @@ export function dolomitePositionToMarkdown(args: DolomitePositionMarkdownArgs): 
   lines.push(`- **Account number:** ${accountNumber} (${view.accountLabel})`);
   lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
   if (view.liquidationCount > 0) {
+    const earlier = args.lastLife?.earlier;
     lines.push(
       `- **Liquidations:** ${view.liquidationCount}` +
-        (view.status === "open"
+        (earlier
+          ? ` (${earlier.liquidations} before the account last started from nothing${earlier.last != null ? `, last on ${fmtUtc(earlier.last)}` : ""})`
+          : "") +
+        (view.status === "open" && (!args.lastLife || args.lastLife.liquidations > 0)
           ? " — the account remains open: a liquidation repays half or all of the debt, and the collateral left over stays in the account"
           : ""),
     );

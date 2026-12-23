@@ -211,6 +211,10 @@ placeholders:
     rounding: count
     means: |-
       The liquidations in the record.
+  liq_times:
+    rounding: text
+    means: |-
+      How many times it was liquidated before its latest life, and the last date.
   external:
     rounding: count
     means: |-
@@ -494,12 +498,20 @@ position_words:
     This position on the {spoke} spoke closed after liquidations, its last balances withdrawn.
   closed_lead_owner: |-
     The owner closed this position on the {spoke} spoke, repaying the debt and withdrawing the collateral.
+  closed_lead_owner_last_supply: |-
+    The owner closed this position on the {spoke} spoke, withdrawing its last supply.
   closed_lead_owner_supply: |-
     The owner closed this supply-only position on the {spoke} spoke.
   seizures: |-
     Liquidators seized its collateral {liq_count} times.
   seizure_one: |-
     Liquidators seized its collateral once.
+  seizures_last: |-
+    Liquidators seized its collateral {liq_count} times since it last started from nothing.
+  seizure_one_last: |-
+    Liquidators seized its collateral once since it last started from nothing.
+  liquidated_before: |-
+    It was liquidated {liq_times}, before it last started from nothing.
   cf_then: |-
     While it was open, {coll_symbol} counted at {cf} of its value here.
   cf_then_many: |-
