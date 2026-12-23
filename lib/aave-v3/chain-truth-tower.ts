@@ -658,18 +658,18 @@ export function aaveV3SingleCollateral(
   return total > 0 && top.usd / total >= AAVE_V3_SINGLE_COLLATERAL_SHARE ? { reserve: top.r, price: top.price } : null;
 }
 
-/** `notCollateral` null: the split was not read, so no price is stated. The
- *  drop is the health factor's alone and needs no split. */
+/** `notCollateral` null: the split was not read, so neither a price nor a drop
+ *  is stated. The one-token rule needs no split: where every supply is the one
+ *  borrowed token, so is the collateral. */
 export function aaveV3LiquidationRead(
   view: AaveV3PositionView,
   notCollateral: ReadonlySet<string> | null,
 ): AaveV3LiquidationRead {
   const hf = view.healthFactor;
   if (hf == null || hf <= 1 || hf >= 100) return { dropPct: null, single: null, sameAsset: null };
-  const dropPct = (1 - 1 / hf) * 100;
-  if (!notCollateral) return { dropPct, single: null, sameAsset: null };
-  const same = aaveV3SameAssetOfView(view, notCollateral);
+  const same = aaveV3SameAssetOfView(view, notCollateral ?? new Set());
   if (same) return { dropPct: null, single: null, sameAsset: { symbol: same.symbol } };
+  if (!notCollateral) return { dropPct: null, single: null, sameAsset: null };
   const top = aaveV3SingleCollateral(view, notCollateral);
   // The price and the factor as the receipt shows them, so its rows rebuild it.
   const single: AaveV3LiquidationRead["single"] = top
@@ -680,7 +680,7 @@ export function aaveV3LiquidationRead(
         liqPrice: shownPrice(top.price) / shownHf(hf),
       }
     : null;
-  return { dropPct, single, sameAsset: null };
+  return { dropPct: (1 - 1 / hf) * 100, single, sameAsset: null };
 }
 
 /** Position-card stat captions (the V4 spoke-card grammar, computed with this

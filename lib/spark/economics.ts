@@ -94,7 +94,7 @@ export function unpricedSparkFlowAddresses(
 }
 
 /** The liquidation read beneath the HF stat — shared by the card's footnote
- *  and the LLM export so the two agree number-for-number. One supplied reserve
+ *  and the LLM export so the two agree number-for-number. One collateral reserve
  *  carrying ≥99.5% of the oracle-priced collateral anchors a single-asset
  *  liquidation price (oracle price ÷ HF — both legs on-chain; dust doesn't
  *  block the anchor); otherwise the 1 − 1/HF combined-collateral drop.
@@ -110,13 +110,13 @@ export interface SparkLiquidationRead {
 export function sparkLiquidationRead(
   view: SparkPositionView,
   /** Lowercased supplies that back no borrowing: the health factor counts none
-   *  of them, so none anchors the price. Null: the split was not read, so no
-   *  price is stated. */
+   *  of them, so none anchors the price. Null: the split was not read, so
+   *  neither a price nor a drop is stated. */
   notCollateral: ReadonlySet<string> | null,
 ): SparkLiquidationRead {
   const hf = view.healthFactor;
   if (hf == null || hf <= 1 || hf >= 100) return { dropPct: null, single: null };
-  if (!notCollateral) return { dropPct: (1 - 1 / hf) * 100, single: null };
+  if (!notCollateral) return { dropPct: null, single: null };
   const prices = view.priceByAddress;
   const priced = view.supplies
     .filter((r) => r.amount > 0 && !notCollateral.has(r.address.toLowerCase()))

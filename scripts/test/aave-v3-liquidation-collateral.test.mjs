@@ -100,7 +100,7 @@ test("the same supply switched on as collateral: the fall of the whole collatera
   near(r.dropPct, (1 - 1 / RAW.healthFactor) * 100);
 });
 
-test("the split not read: no price is stated, one supply or several", () => {
+test("the split not read: neither a price nor a drop is stated, one supply or several", () => {
   for (const chain of [
     answer(),
     usdtOf(1_000_000),
@@ -109,8 +109,19 @@ test("the split not read: no price is stated, one supply or several", () => {
     const r = aaveV3LiquidationRead(viewOf(chain), null);
     assert.equal(r.single, null);
     assert.equal(r.sameAsset, null);
-    near(r.dropPct, (1 - 1 / RAW.healthFactor) * 100);
+    assert.equal(r.dropPct, null);
   }
+});
+
+test("the split not read, one token supplied and borrowed: the one-token rule still holds", () => {
+  const chain = answer((r) => ({
+    ...r,
+    supplyBalanceRaw: r.symbol === "WBTC" ? r.supplyBalanceRaw : "0",
+    debtBalanceRaw: r.symbol === "WBTC" ? "2000000" : "0",
+  }));
+  const r = aaveV3LiquidationRead(viewOf(chain), null);
+  assert.equal(r.sameAsset?.symbol, "WBTC");
+  assert.equal(r.dropPct, null);
 });
 
 test("one token as collateral and debt, beside a supply that is not collateral: no price can liquidate it", () => {
@@ -149,14 +160,14 @@ test("the Markdown export states the card's price, and none where the Pool was n
   for (const chain of [null, { ...usdtOf(1_000_000), chainStale: true }]) {
     const out = md(chain, viewOf(usdtOf(1_000_000)));
     assert.doesNotMatch(out, /Liquidation price/);
-    assert.match(out, /Liquidation buffer:\*\* collateral can fall/);
+    assert.doesNotMatch(out, /Liquidation buffer/);
   }
 });
 
 test("SparkLend's read keeps the same rule", () => {
   for (const chain of [answer(), usdtOf(1_000), usdtOf(1_000_000)]) {
     isWbtc(sparkLiquidationRead(viewOf(chain), aaveV3NotCollateral(chain)));
-    assert.equal(sparkLiquidationRead(viewOf(chain), null).single, null);
+    assert.deepEqual(sparkLiquidationRead(viewOf(chain), null), { dropPct: null, single: null });
   }
 });
 
