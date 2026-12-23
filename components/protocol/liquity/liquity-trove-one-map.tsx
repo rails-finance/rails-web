@@ -167,7 +167,7 @@ function Drawn({
 
 /** The owner's CDP shape map, every branch drawn (the map is set in
  *  stone): the Trove's window is cut from it. */
-function useTroveLayout(one: LiquityTroveOne) {
+export function useTroveLayout(one: Pick<LiquityTroveOne, "model" | "unserved" | "notCounted">) {
   return useMemo(
     () =>
       railShapeLayout(

@@ -7,11 +7,19 @@
 import type { TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { UserGlyph } from "@/components/shared/rate-pill";
 
+/** The glyph, and its words for a screen reader. */
+const DELEGATE_MARK = (
+  <>
+    <UserGlyph />
+    <span className="sr-only">, set by the delegate</span>
+  </>
+);
+
 export function withDelegateRateGlyph(tl: TimelineEventsState): TimelineEventsState {
   return {
     ...tl,
     eventOptions: tl.eventOptions.map((o) =>
-      o.key === "setBatchManagerAnnualInterestRate" ? { ...o, suffix: <UserGlyph /> } : o,
+      o.key === "setBatchManagerAnnualInterestRate" ? { ...o, suffix: DELEGATE_MARK } : o,
     ),
   };
 }

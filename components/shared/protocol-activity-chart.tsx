@@ -55,10 +55,13 @@ import {
   type ProtocolActivity,
 } from "@/lib/shared/flows-pace";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { useEventPane } from "@/components/shared/event-pane";
 import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
 
 /** The bars' plot over the time axis. */
 const PLOT_H = 80;
+/** The same in a tab of its own. */
+const ALONE_H = 200;
 const COLORS = {
   bar: ["var(--rb-500)", 0.6],
   fg: ["var(--foreground)"],
@@ -187,6 +190,8 @@ export interface ProtocolActivityChartProps {
   cursorDay: number;
   dim: boolean;
   isLive: boolean;
+  /** In a tab of its own: always shown, with no button and no rule over it. */
+  alone?: boolean;
   /** Wraps the plot: the panel's slider, so a press or a drag here moves the
    *  cursor as on the chart above. */
   frame?: (plot: ReactNode) => ReactNode;
@@ -200,10 +205,12 @@ export function ProtocolActivityChart({
   cursorDay,
   dim,
   isLive,
+  alone = false,
   frame = (p) => p,
 }: ProtocolActivityChartProps) {
   const title = activityTitle(activity);
-  const [shown, setShown] = useState(false);
+  const [opened, setShown] = useState(false);
+  const shown = alone || opened;
   const bodyId = `protocol-activity-${activity.unit}-${activity.from}`;
 
   const wrap = useRef<HTMLDivElement>(null);
@@ -456,6 +463,31 @@ export function ProtocolActivityChart({
     mark.current?.update();
   }, [cursorDay, today, dim, ready]);
 
+  // Beside a pane the cursor runs with the list between renders, its readout
+  // with it (event-pane.tsx).
+  const pane = useEventPane();
+  useLayoutEffect(() => {
+    if (!pane || !shown) return;
+    const run = () => {
+      const l = linkRef.current;
+      if (!l) return;
+      const day = Math.min(pane.glide().day ?? today, today);
+      markState.current.ts = closeTs(day);
+      markState.current.dim = pane.glide().day != null;
+      mark.current?.update();
+      const el = tipRef.current;
+      const x = xOf(l.chart, l.grid, closeTs(day));
+      if (!el || x == null) return;
+      const w = el.offsetWidth;
+      const left = Math.max(0, Math.min(l.chart.timeScale().width() - w, x - w / 2));
+      el.style.left = `${left}px`;
+      const caret = el.querySelector<HTMLElement>("[data-pace-caret]");
+      if (caret) caret.style.left = `${Math.max(8, Math.min(w - 8, x - left))}px`;
+    };
+    run();
+    return pane.onGlide(run);
+  });
+
   // The readout at the cursor's x, on the chart above's axis.
   void axisN;
   const at = paceAt(activity, Math.min(cursorDay, today));
@@ -494,7 +526,7 @@ export function ProtocolActivityChart({
     <section
       ref={wrap}
       aria-label="Protocol activity"
-      className="mt-5 border-t border-rb-200 pt-3 dark:border-rb-800"
+      className={alone ? undefined : "mt-5 border-t border-rb-200 pt-3 dark:border-rb-800"}
       data-protocol-activity={title}
       data-protocol-activity-shown={shown ? "" : undefined}
       data-anatomy="F19.11"
@@ -506,17 +538,19 @@ export function ProtocolActivityChart({
         >
           {title}
         </h3>
-        <button
-          type="button"
-          onClick={() => setShown(!shown)}
-          aria-expanded={shown}
-          aria-controls={bodyId}
-          className={`${CTRL_GHOST} ${CTRL_OFF} h-8 shrink-0 gap-1.5 rounded-lg bg-sunken px-2.5 text-xs font-medium pointer-coarse:h-11`}
-          data-protocol-activity-toggle={shown ? "shown" : "hidden"}
-        >
-          {shown ? <X size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
-          {shown ? "Hide" : "Show"}
-        </button>
+        {!alone && (
+          <button
+            type="button"
+            onClick={() => setShown(!shown)}
+            aria-expanded={shown}
+            aria-controls={bodyId}
+            className={`${CTRL_GHOST} ${CTRL_OFF} h-8 shrink-0 gap-1.5 rounded-lg bg-sunken px-2.5 text-xs font-medium pointer-coarse:h-11`}
+            data-protocol-activity-toggle={shown ? "shown" : "hidden"}
+          >
+            {shown ? <X size={14} aria-hidden /> : <Plus size={14} aria-hidden />}
+            {shown ? "Hide" : "Show"}
+          </button>
+        )}
       </div>
       <div id={bodyId} className={shown ? "relative mt-1" : "hidden"}>
         {/* The cursor's day over the bars. */}
@@ -540,6 +574,7 @@ export function ProtocolActivityChart({
                 aria-hidden
                 className="absolute top-full size-2 -translate-x-1/2 -translate-y-1 rotate-45 border-b border-r border-[var(--color-rb-200)] bg-[var(--surface-overlay)] dark:border-[var(--color-rb-800)] dark:bg-[var(--color-rb-900)]"
                 style={{ left: caret }}
+                data-pace-caret=""
               />
             </div>
           )}
@@ -548,7 +583,7 @@ export function ProtocolActivityChart({
           <div
             ref={box}
             className="relative isolate w-full"
-            style={{ height: PLOT_H + 26 }}
+            style={{ height: (alone ? ALONE_H : PLOT_H) + 26 }}
             data-protocol-activity-box=""
           >
             {!lib && <p className="flex h-full items-center justify-center text-xs text-rb-500">Drawing the chart…</p>}

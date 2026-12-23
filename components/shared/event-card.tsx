@@ -16,13 +16,13 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
-import { GroupHeadOpenContext } from "@/components/shared/group-frame";
+import { GroupHeadOpenContext, WholeRunContext } from "@/components/shared/group-frame";
 import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
-import { EventCardMenu } from "@/components/shared/event-card-menu";
+import { EventCardMenu, EventTypeHideContext, HideTypeButton } from "@/components/shared/event-card-menu";
 import {
   EventPageAside,
   EventPageContext,
@@ -39,7 +39,7 @@ import { eventIdFromShareHref, useEventShareHref } from "@/components/shared/eve
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { isCardOpen, setCardOpen } from "@/lib/shared/card-open-store";
-import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } from "@/components/shared/mobile-spine";
@@ -48,6 +48,7 @@ import { usePositionCardIdentity } from "@/components/shared/position-card-edge"
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
+import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import {
@@ -410,7 +411,9 @@ function drawnOf(
   return {
     iconColumn: <SpineColumn {...slots.spine} pill={pill} isLast={slots.spine.isLast && !endBar && !endDisc} />,
     // The word, first on T1's line from 640px.
-    wordEl: pill ? <SpineColumn {...slots.spine} pill={pill} wordOnly /> : null,
+    wordEl: pill ? (
+      <SpineColumn {...slots.spine} pill={pill} wordOnly rowDotted={slots.actor?.byOwner === false} />
+    ) : null,
     pillWord: pill?.words,
     endBar,
     endDisc,
@@ -586,6 +589,9 @@ function EventCardView(props: EventCardProps) {
     inTimeline && identity && identity.hue != null && hasProtocolGlyph(identity.protocol.id)
       ? identity.protocol.id
       : null;
+  // A run that is one row, which nothing opens: its words, and the rate it
+  // began and ended at.
+  const whole = useContext(WholeRunContext);
   const drawn = drawnOf(props.slots, pageMode, breakdown, inTimeline, discOf, captionCtx?.kind, props.groupPill);
   const {
     iconColumn,
@@ -639,10 +645,23 @@ function EventCardView(props: EventCardProps) {
   const cardId = persistKey ?? domId;
   const hasPanel = detail != null;
   const localOpen = pageMode || (isControlled ? !!detailOpenProp : detailOpenInternal);
-  const showDetail = localOpen || (inTimeline && phoneOpen?.openId === cardId);
+  // On a page with a pane the row opens nothing: it is selected, and its body
+  // stands in the pane (event-pane.tsx).
+  const paneCtx = useEventPane();
+  const pane = inTimeline ? paneCtx : null;
+  // Read as this card's answer, so a change of row redraws two cards
+  // and not the list.
+  const selected = useEventPaneState((s) => pane != null && s.card === cardId);
+  const paneSlots = useEventPaneState((s) => (selected ? s.slots : null));
+  const paneTab = useEventPaneState((s) => (selected ? s.tab : null));
+  const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
   useEffect(() => {
-    if (showDetail) onOpen?.();
-  }, [showDetail, onOpen]);
+    if (showDetail || selected) onOpen?.();
+  }, [showDetail, selected, onOpen]);
+  const paneTx = props.groupPill ? null : (txHash ?? null);
+  useEffect(() => {
+    if (selected) pane?.set({ tx: paneTx });
+  }, [selected, pane, paneTx]);
 
   // ── Receipts scope — the inspector's per-card roster ──────────────────
   // Every <Prov> value inside this card reports into a per-card registry; the
@@ -659,7 +678,9 @@ function EventCardView(props: EventCardProps) {
   // The opened timeline card's tab (ui-jobs 370): each card keeps its own,
   // opening on the Display preference's default and reset to it when the
   // preference changes.
-  const { figuresFirst, rowStamp } = useTimelineDisplay();
+  const { figuresFirst, rowStamp: chosenStamp } = useTimelineDisplay();
+  // Beside a pane a row states its number; the strip's line has the rest.
+  const rowStamp = pane ? "number" : chosenStamp;
   const [openTab, setOpenTab] = useState<CardTab>(figuresFirst ? "figures" : "explanation");
   useEffect(() => {
     setOpenTab(figuresFirst ? "figures" : "explanation");
@@ -730,6 +751,12 @@ function EventCardView(props: EventCardProps) {
   // segment holds its place on screen.
   const toggleDetail = useCallback(
     (anchor?: HTMLElement | null) => {
+      if (pane) {
+        pane.seekCard(cardId);
+        // Where the pane is a sheet, the row raises it.
+        pane.set({ open: true });
+        return;
+      }
       const el = anchor ?? rowRef.current;
       if (!showDetail && inTimeline && focusStore && chartTs != null) cursorToEvent(focusStore, chartTs);
       if (inTimeline && phoneOpen && isPhoneViewport()) {
@@ -745,7 +772,7 @@ function EventCardView(props: EventCardProps) {
       if (!next && phoneOpen?.openId === cardId && el) phoneOpen.toggle(cardId, el);
       if (next || localOpen) setLocal(next);
     },
-    [inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
+    [pane, inTimeline, phoneOpen, showDetail, cardId, localOpen, setLocal, focusStore, chartTs],
   );
 
   // An event naming a token whose decimals did not load (the timeline provides
@@ -885,6 +912,11 @@ function EventCardView(props: EventCardProps) {
       ? {
           day: dayStamp(chartTs),
           view: () => {
+            if (pane) {
+              toggleDetail();
+              pane.set({ tab: "chart" });
+              return;
+            }
             const go = () => viewOnChart(focus.store, chartTs);
             // On a phone the ⋮ stands in the event drawer, which closes first.
             if (phoneOpen) phoneOpen.close(go);
@@ -898,10 +930,13 @@ function EventCardView(props: EventCardProps) {
   // still reaches the menu's document listener). On the event page the ⋮
   // stands at the card's top right (`EventPageControls`).
   // An open group's head offers the members' "Group 48 events"
-  // (`GroupHideContext`) in place of "Show".
+  // (`GroupHideContext`) in place of "Show". Beside a pane the seat holds the
+  // button that hides the row's type.
   const headOpen = useContext(GroupHeadOpenContext);
+  const hideType = useContext(EventTypeHideContext);
+  const rowMenu = whole ? undefined : groupMenu;
   const headMenu =
-    !pageMode && (groupMenu || props.slots.event) ? (
+    !pageMode && (rowMenu || (pane && inTimeline ? hideType : props.slots.event)) ? (
       <span
         className="inline-flex items-center"
         data-event-head-menu=""
@@ -910,12 +945,16 @@ function EventCardView(props: EventCardProps) {
           if (e.key === "Enter" || e.key === " ") e.stopPropagation();
         }}
       >
-        <EventCardMenu
-          chart={chart}
-          shareHref={groupMenu ? null : shareHref}
-          groupShow={headOpen ? undefined : groupMenu}
-          txHash={groupMenu ? null : txHash}
-        />
+        {pane && inTimeline && !rowMenu ? (
+          <HideTypeButton />
+        ) : (
+          <EventCardMenu
+            chart={chart}
+            shareHref={rowMenu ? null : shareHref}
+            groupShow={headOpen ? undefined : rowMenu}
+            txHash={rowMenu ? null : txHash}
+          />
+        )}
       </span>
     ) : null;
 
@@ -1005,6 +1044,14 @@ function EventCardView(props: EventCardProps) {
     ? { "aria-label": label }
     : { "aria-labelledby": legsDrawn ? `${labelId} ${legsId}` : labelId };
   const panelId = `${domId}-card`;
+  // Beside a pane the control says whether its row is the page's place.
+  const paneProps = pane
+    ? {
+        "aria-expanded": undefined,
+        "aria-controls": "event-pane-panel",
+        "aria-current": selected ? ("true" as const) : undefined,
+      }
+    : {};
 
   /* ── Content tiers ──────────────────────────────────────────────── */
   // A timeline row's T1 surface is the desktop header's; under 640px it is the
@@ -1036,6 +1083,7 @@ function EventCardView(props: EventCardProps) {
           {...(showChevron
             ? {
                 ...disclosureProps<HTMLDivElement>(showDetail, panelId, () => toggleDetail(), "role"),
+                ...paneProps,
                 ...(inTimeline ? nameProps : {}),
               }
             : {})}
@@ -1053,7 +1101,7 @@ function EventCardView(props: EventCardProps) {
                 // with the actor's badge; a group's or run's header states
                 // its own.
                 <span className="flex h-6 shrink-0 items-center gap-1.5 pl-5 mt-4 max-sm:hidden" data-t1-head="">
-                  {wordEl}
+                  {!pane && wordEl}
                 </span>
               )}
               <EventHeadContext.Provider
@@ -1218,6 +1266,32 @@ function EventCardView(props: EventCardProps) {
         <div className="spine-body max-sm:mt-2">{panel}</div>
       ));
 
+  // The selected row's explanation and figures, drawn in the pane. The
+  // figures mount with their tab, so a card read on open asks once wanted.
+  const inPane = (slot: HTMLElement | null | undefined, node: ReactNode, none: string) =>
+    slot &&
+    createPortal(
+      <div data-prov-scope={scopeId} data-pane-body={cardId}>
+        {node ?? <p className="py-6 text-sm text-rb-500">{none}</p>}
+      </div>,
+      slot,
+    );
+  const paneBody = selected && paneSlots && (
+    <>
+      {inPane(paneSlots.explanation, explanationRegion, "This row has no explanation.")}
+      {paneTab === "figures" &&
+        inPane(
+          paneSlots.figures,
+          figuresNode && (
+            <SheetSwitchSlotContext.Provider value={paneSlots.switch ?? null}>
+              {figuresNode}
+            </SheetSwitchSlotContext.Provider>
+          ),
+          "This row has no figures.",
+        )}
+    </>
+  );
+
   const card = (
     <SpineLegsContext.Provider value={spineLegs}>
       <PriceBasisProvider>
@@ -1240,6 +1314,7 @@ function EventCardView(props: EventCardProps) {
               muted && !showDetail ? " opacity-60 transition-opacity hover:opacity-100 focus-within:opacity-100" : ""
             }`}
             style={stamp === "number" ? undefined : ({ "--col-stamp-w": stampW } as CSSProperties)}
+            {...(pane ? { "data-pane-card": cardId, ...(selected ? { "data-pane-selected": "" } : {}) } : {})}
             {...(rowTarget ? rowClick : {})}
             onPointerEnter={onIntent}
             onFocus={onIntent}
@@ -1284,10 +1359,18 @@ function EventCardView(props: EventCardProps) {
                   <button
                     data-spine-toggle=""
                     {...disclosureProps<HTMLButtonElement>(showDetail, panelId, () => toggleDetail())}
+                    {...paneProps}
                     {...nameProps}
                     className="absolute inset-0 z-20 min-h-11 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] sm:hidden"
                   />
                 )}
+              </div>
+            )}
+            {pane && (
+              // Beside a pane the row states its word next to its drawing; a
+              // group's and a run's is the one its caption opens on.
+              <div data-pane-title="" {...(whole ? {} : { "data-prov-exempt": "" })}>
+                {whole ? wholeTitle(whole.words, props.slots.spine) : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}
             <div className={page ? "flex min-w-0 grow flex-col gap-3" : "spine-content"}>
@@ -1312,6 +1395,7 @@ function EventCardView(props: EventCardProps) {
                   <>
                     {t1}
                     {body}
+                    {paneBody}
                   </>
                 )}
               </EventPageContext.Provider>
@@ -1342,11 +1426,11 @@ function EventCardView(props: EventCardProps) {
             {/* The row's stamp, before the ⋮: the event's number (or the
                 boundary's count), its date and time, or its transaction.
                 After the card in the DOM, so the keyboard reaches the header
-                first. Below 640px it stands at the row's right edge,
+                first. Beside a pane the strip's line states them. Below 640px it stands at the row's right edge,
                 level with the first node, above a node with a linked amount
                 (spine-column.tsx, max-sm:z-30), and passes taps through, so a
                 tap on that amount opens its link. */}
-            {!pageMode && (
+            {!pageMode && !(pane && inTimeline) && (
               <div
                 className={`spine-num absolute z-20 max-sm:z-40 max-sm:pointer-events-none ${inTimeline ? "flex" : "hidden sm:flex"}`}
                 data-number-column=""
@@ -1369,6 +1453,27 @@ function EventCardView(props: EventCardProps) {
     </SpineLegsContext.Provider>
   );
   return ledgers && "provider" in ledgers ? ledgers.provider(card) : card;
+}
+
+/** A run's words on its one row, with the rates it began and ended at under
+ *  them, where both have a receipt. */
+function wholeTitle(words: string, { rateSpan, rateBeforeProv, rateProv }: SpineColumnProps): ReactNode {
+  const said = <span data-prov-exempt="">{words}</span>;
+  if (!rateSpan || rateSpan[0] <= 0 || !rateBeforeProv || !rateProv) return said;
+  return (
+    <span>
+      {said}
+      <span className="block text-xs text-rb-500 tabular-nums" data-run-rates="">
+        <Prov info={rateBeforeProv.info} value={rateBeforeProv.value}>
+          {rateSpan[0].toFixed(2)}%
+        </Prov>{" "}
+        →{" "}
+        <Prov echo info={rateProv.info} value={rateProv.value}>
+          {rateSpan[1].toFixed(2)}%
+        </Prov>
+      </span>
+    </span>
+  );
 }
 
 /** The text a sentence node holds, where it is strings and elements' children (a card's teaser); components that

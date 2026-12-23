@@ -17,6 +17,7 @@
 // (`lib/shared/position-link.ts`).
 
 import { RevealTip } from "@/components/shared/reveal-tip";
+import { useEventPane } from "@/components/shared/event-pane";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { FilterDropdown, DisplaySettingsIcon, type FilterOption } from "@/components/shared/filter-dropdown";
 import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
@@ -311,15 +312,28 @@ export const PETH_ACCOUNT_LINKS_ITEM: TimelineDisplayItem = {
   label: "Mark pETH account links",
 };
 
+/** Runs of like events as one row, beside a pane. */
+const GROUP_EVENTS_ITEM: TimelineDisplayItem = { key: "groupEvents", label: "Group like events" };
+/** The transaction on the strip's line, beside a pane. */
+const PLACE_TX_ITEM: TimelineDisplayItem = { key: "showTxHash", label: "Transaction hash" };
+
 /** The shared display "eye" menu — one FilterDropdown: the row's stamp, then a
  *  chosen subset of the timeline-display flags. Replaces the per-protocol TimelineDisplayToggle
  *  copies; callers pass only the flags that have a render path on their cards. */
-export function TimelineDisplayMenu({ items }: { items: TimelineDisplayItem[] }) {
+export function TimelineDisplayMenu({ items: given }: { items: TimelineDisplayItem[] }) {
   const display = useTimelineDisplay();
+  // Beside a pane the strip's line states the row's number, date and hash
+  // (lifetime-flows-combined.tsx).
+  const pane = useEventPane() != null;
+  const items = pane ? [GROUP_EVENTS_ITEM, PLACE_TX_ITEM, ...given] : given;
   const selected = new Set<string>([display.rowStamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);
   const options: FilterOption[] = [
-    ...ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" })),
-    ...items.map((it, i) => ({ key: it.key, label: it.label, separatorBefore: i === 0 || it.separatorBefore })),
+    ...(pane ? [] : ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" }))),
+    ...items.map((it, i) => ({
+      key: it.key,
+      label: it.label,
+      separatorBefore: (i === 0 && !pane) || it.separatorBefore,
+    })),
   ];
   return (
     <FilterDropdown
@@ -331,7 +345,7 @@ export function TimelineDisplayMenu({ items }: { items: TimelineDisplayItem[] })
       multi
       minimal
       showLabel
-      triggerTitle="Choose what each timeline row shows"
+      triggerTitle={pane ? "Choose what the timeline shows" : "Choose what each timeline row shows"}
       align="right"
       variant="pill"
       triggerIcon={<DisplaySettingsIcon size={16} />}
@@ -354,6 +368,9 @@ export interface TimelineToolbarProps {
   displayItems: TimelineDisplayItem[];
   /** Optional left-side eyebrow (e.g. "replayed from chain"). */
   leading?: React.ReactNode;
+  /** One line for a docked bar (event-pane.tsx): the display controls close
+   *  the pill row, and the filters open over what stands under it. */
+  oneRow?: boolean;
   /** A control beside Display, before it (the "Sync to chart" button). */
   beforeDisplay?: React.ReactNode;
   /** The 30-day projection's switch (ui-jobs 733), between beforeDisplay and
@@ -572,6 +589,7 @@ export function TimelineToolbar({
   tl,
   displayItems,
   leading,
+  oneRow = false,
   beforeDisplay,
   projection,
   countDraft,
@@ -740,7 +758,7 @@ export function TimelineToolbar({
     <div ref={stripRef} className="relative space-y-3" data-anatomy="L1" {...ctrlWaking(hydrated)}>
       {/* The heading line (Miles, 18 Nov 2026): the leading words inset
           CARD_INSET_START at the left, the display controls at the right. */}
-      {(leading != null || displayControls) && (
+      {!oneRow && (leading != null || displayControls) && (
         <div className="flex items-center gap-2">
           <div className={`min-w-0 ${CARD_INSET_START}`} data-anatomy="L1.1">
             {leading}
@@ -759,7 +777,12 @@ export function TimelineToolbar({
           className="group/toolbar flex flex-wrap items-center gap-x-2 gap-y-1"
           data-filters-open={panelOpen ? "" : undefined}
         >
-          <div className="relative max-sm:-mx-4 max-sm:min-w-0 max-sm:basis-[calc(100%+2rem)] sm:contents">
+          <div
+            className={`relative max-sm:min-w-0 sm:contents ${
+              // Docked, the row keeps to one line on a phone too.
+              oneRow ? "max-sm:-ml-4 max-sm:flex-1" : "max-sm:-mx-4 max-sm:basis-[calc(100%+2rem)]"
+            }`}
+          >
             <div
               className="flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:contents [&::-webkit-scrollbar]:hidden"
               data-pill-row=""
@@ -832,7 +855,7 @@ export function TimelineToolbar({
             />
           </div>
           <div
-            className={`flex min-h-11 min-w-0 flex-1 items-center gap-3 sm:min-h-10 ${PANEL_OPEN_DIM}`}
+            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "shrink-0 sm:flex-1" : "flex-1"} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
             {/* As the listings draw it (N1.13): from sm "Clear all" once two
@@ -851,7 +874,16 @@ export function TimelineToolbar({
             )}
             <span className="min-w-0 sm:ml-auto">{countNode}</span>
           </div>
-          <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />
+          {oneRow && displayControls}
+          <div
+            ref={setSheetSlot}
+            className={
+              oneRow
+                ? "absolute inset-x-0 top-full z-40 max-h-[calc(100vh-var(--header-compact-h,0px)-4rem)] overflow-y-auto rounded-xl bg-background shadow-lg empty:hidden"
+                : "basis-full empty:hidden"
+            }
+            data-filter-sheet-slot=""
+          />
         </div>
       )}
 
