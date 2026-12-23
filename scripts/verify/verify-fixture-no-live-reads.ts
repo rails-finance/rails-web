@@ -49,6 +49,7 @@ import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
 import { COMPOUND_PAGE_FIXTURE_NAMES } from "../../lib/compound/position-page-fixture";
+import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-fixture";
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
@@ -190,6 +191,11 @@ const pages: FixturePage[] = [
   ...[...COMPOUND_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("compound-v2", "compound-v2-position-page", n, "/ethereum/compound-v2", "wallet"),
   ),
+  ...[...LLAMALEND_PAGE_FIXTURE_NAMES].flatMap((n) => {
+    const file = path.join(ROOT, "scripts/fixtures/llamalend-position-page", `${n}.json`);
+    const { controller } = JSON.parse(readFileSync(file, "utf8"));
+    return positionPages("llamalend", "llamalend-position-page", n, `/ethereum/llamalend/${controller}`, "user");
+  }),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
   // The rail map shape page: every shape, then each opened.
   { family: "map-shapes", url: "/dev/map-shapes" },

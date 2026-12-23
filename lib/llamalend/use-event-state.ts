@@ -8,6 +8,7 @@
 // when it is opened.
 
 import { useEffect, useState } from "react";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import type { LlamalendEventState } from "@/lib/sources/chain/llamalend-event-state";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 
@@ -79,7 +80,9 @@ export function useLlamalendEventStateRead(
   blockNumber?: number,
   wallet?: string,
 ): LlamalendEventState | null | undefined {
-  const url = llamalendEventStateUrl(ctx, blockNumber, wallet);
+  // A page fixture's cards read nothing: each takes the miss.
+  const fixture = usePageFixture() != null;
+  const url = fixture ? null : llamalendEventStateUrl(ctx, blockNumber, wallet);
   const [state, setState] = useState<{ url: string; value: LlamalendEventState | null } | null>(null);
   useEffect(() => {
     if (!url) return;

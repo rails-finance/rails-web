@@ -421,36 +421,3 @@ export const liquidationConvertedProv = (sym: string, coords: LlamalendCoords, r
   via: `${LLAMALEND_VIA} · Liquidate log · ${fieldSeg("stablecoin_received", raw)}`,
   inputs: eventInputs(coords),
 });
-
-/** Collateral lost to soft-liquidation over the position's life: deposited −
- *  withdrawn − held now, with nothing converted at head and no liquidation. */
-export const llamalendLostProv = (sym: string, controller?: string): Provenance => ({
-  kind: "chain-derived",
-  pclass: "state",
-  summary: `${sym} the AMM sold while the price sat in this position's bands and did not buy back. Everything deposited, less everything withdrawn, less what the position holds now. Nothing is converted at head and nothing was liquidated, so no other way out remains.`,
-  formula: "deposited − withdrawn − held now",
-  contract: { name: "LlamaLend Controller", address: controller ?? "" },
-  via: `${LLAMALEND_VIA} · Σ emitted collateral amounts · user_state @ head`,
-  inputs: [
-    { label: "deposited", kind: "chain", pclass: "emitted", note: "Σ collateral added in the position's events" },
-    { label: "withdrawn", kind: "chain", pclass: "emitted", note: "Σ collateral removed in the position's events" },
-    { label: "held now", kind: "chain", pclass: "state", note: "user_state(user)[0] @ head" },
-  ],
-});
-
-/** Collateral the AMM has sold net of buy-backs on a position in its bands
- *  now: deposited − withdrawn − held, the converted balance being what it
- *  holds for it. */
-export const llamalendSoldProv = (sym: string, controller?: string): Provenance => ({
-  kind: "chain-derived",
-  pclass: "state",
-  summary: `${sym} the AMM has sold from this position and not bought back. Everything deposited, less everything withdrawn, less what the position holds now. The converted balance is what the AMM holds for it; nothing was liquidated.`,
-  formula: "deposited − withdrawn − held now",
-  contract: { name: "LlamaLend Controller", address: controller ?? "" },
-  via: `${LLAMALEND_VIA} · Σ emitted collateral amounts · user_state @ head`,
-  inputs: [
-    { label: "deposited", kind: "chain", pclass: "emitted", note: "Σ collateral added in the position's events" },
-    { label: "withdrawn", kind: "chain", pclass: "emitted", note: "Σ collateral removed in the position's events" },
-    { label: "held now", kind: "chain", pclass: "state", note: "user_state(user)[0] @ head" },
-  ],
-});
