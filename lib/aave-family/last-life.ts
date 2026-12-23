@@ -61,7 +61,21 @@ function statedAfter(e: BaseActivityEvent): [string, string][] {
   return out;
 }
 
-/** Null where the lives are not known. `events` is the whole history. */
+/** Whether the account's latest life holds a liquidation; null where its lives
+ *  are not known. `events` is the whole history. */
+export function lastLifeLiquidated(
+  lives: readonly AccountLife[] | null,
+  events: readonly BaseActivityEvent[],
+): boolean | null {
+  const life = lives?.[lives.length - 1];
+  if (!life) return null;
+  return events.some(
+    (e) => isLiquidation(e) && e.timestamp >= life.from && (life.to == null || e.timestamp <= life.to),
+  );
+}
+
+/** Null where the lives are not known, or the last has not ended. `events` is
+ *  the whole history. */
 export function aaveFamilyLastLife(
   lives: readonly AccountLife[] | null,
   events: readonly BaseActivityEvent[],
@@ -129,13 +143,18 @@ function peaksWithin<R extends PeakReserve>(
   });
 }
 
-/** A closed account's view with its last life's peaks, where it had been
- *  emptied and opened again. */
-export function lastLifePeaks<
+/** A closed account's view as its last life has it: Liquidated only where that
+ *  life holds a liquidation (rails-ops
+ *  reference/events-and-liquidations-across-protocols.md), and that life's
+ *  peaks where it had been emptied and opened again. `liquidated` is null
+ *  where the page does not know its lives, and the served status stands. */
+export function lastLifeView<
   R extends PeakReserve,
   V extends { status: string; peakSupplies: R[]; peakBorrows: R[]; peaksFrom?: number },
->(v: V, life: AaveFamilyLife | null): V {
-  if (!life || life.opened < 2 || !life.peaks || (v.status !== "closed" && v.status !== "liquidated")) return v;
+>(view: V, life: AaveFamilyLife | null, liquidated: boolean | null): V {
+  if (view.status !== "closed" && view.status !== "liquidated") return view;
+  const v = liquidated == null ? view : { ...view, status: liquidated ? "liquidated" : "closed" };
+  if (!life || life.opened < 2 || !life.peaks) return v;
   return {
     ...v,
     peakSupplies: peaksWithin(v.peakSupplies, "supply", life.peaks),

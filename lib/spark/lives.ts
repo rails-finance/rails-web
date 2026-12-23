@@ -8,10 +8,9 @@ import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import { logOf } from "@/lib/aave-v3/account-switches";
 import { accountLives, type AccountLife } from "@/lib/aave-family/account-lives";
 
-/** A closed account's lives; null where they do not end empty. `events` must
- *  be the whole history. */
-export function sparkClosedLives(events: readonly BaseActivityEvent[]): AccountLife[] | null {
-  const lives = accountLives(
+/** The account's lives. `events` must be the whole history. */
+export function sparkLives(events: readonly BaseActivityEvent[]): AccountLife[] {
+  return accountLives(
     events
       .filter(isSparkEvent)
       .filter((e) => e.context.data.eventType !== "emode")
@@ -22,5 +21,4 @@ export function sparkClosedLives(events: readonly BaseActivityEvent[]): AccountL
         return { timestamp: e.timestamp, holds: (d.allSupplies?.length ?? 0) + (d.allDebts?.length ?? 0) > 0 };
       }),
   );
-  return lives.length > 0 && lives[lives.length - 1].to != null ? lives : null;
 }

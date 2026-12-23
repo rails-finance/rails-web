@@ -32,10 +32,10 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { accountLives } = await import(ROOT + "lib/aave-family/account-lives.ts");
-const { aaveV3ClosedLives, aaveV3FlowMarks } = await import(ROOT + "lib/aave-v3/flows-timeline.ts");
+const { aaveV3Lives, aaveV3FlowMarks } = await import(ROOT + "lib/aave-v3/flows-timeline.ts");
 
 const { sparkFlowMarks, sparkFlowEvents } = await import(ROOT + "lib/spark/flows-timeline.ts");
-const { sparkClosedLives } = await import(ROOT + "lib/spark/lives.ts");
+const { sparkLives } = await import(ROOT + "lib/spark/lives.ts");
 const { daysFromEvents } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { AAVE_V3_FLOW_BUCKETS } = await import(ROOT + "lib/aave-v3/flows-timeline.ts");
 
@@ -80,8 +80,8 @@ test("a row that leaves an empty account empty starts no life", () => {
   assert.deepEqual(accountLives(rows), [{ from: DAY, to: 4 * DAY }]);
 });
 
-test("an account that still holds has no closed lives", () => {
-  assert.equal(aaveV3ClosedLives(sample), null);
+test("an account that still holds has a last life with no end", () => {
+  assert.equal(aaveV3Lives(sample).at(-1).to, null);
 });
 
 test("an account whose last row empties it closes there", () => {
@@ -93,7 +93,7 @@ test("an account whose last row empties it closes there", () => {
     supplyBefore: supply.context.data.supplyAfter,
     supplyAfter: "0",
   });
-  assert.deepEqual(aaveV3ClosedLives([supply, out]), [{ from: supply.timestamp, to: out.timestamp }]);
+  assert.deepEqual(aaveV3Lives([supply, out]), [{ from: supply.timestamp, to: out.timestamp }]);
 });
 
 test("the strip marks only the days of the rows left", () => {
@@ -117,11 +117,11 @@ test("SparkLend: the strip marks only the days of the rows left, priced or not",
   );
 });
 
-test("SparkLend: the first of two lives closes; an account that holds again has no closed lives", () => {
+test("SparkLend: the first of two lives closes; an account that holds again has an open one after it", () => {
   const events = spark.timeline.events;
-  assert.equal(sparkClosedLives(events), null);
+  assert.equal(sparkLives(events).at(-1).to, null);
   const first = events.slice(0, 5);
-  assert.deepEqual(sparkClosedLives(first), [{ from: first[0].timestamp, to: first[4].timestamp }]);
+  assert.deepEqual(sparkLives(first), [{ from: first[0].timestamp, to: first[4].timestamp }]);
 });
 
 test("the SparkLend page fixture's day rows are its events replayed", () => {
@@ -135,3 +135,64 @@ test("the SparkLend page fixture's day rows are its events replayed", () => {
     rows.map((d) => [d.day, d.events, spark.flows.buckets.map((k) => Math.round(d.cum[k] * 100) / 100)]),
   );
 });
+
+// Each family's reads of one fixture, as its page makes them.
+const { aaveFamilyLastLife, lastLifeLiquidated, lastLifeView, liquidationDates } = await import(
+  ROOT + "lib/aave-family/last-life.ts"
+);
+for (const [family, livesOf] of [
+  ["aave-v3", aaveV3Lives],
+  ["spark", sparkLives],
+]) {
+  const page = (name) => {
+    const f = JSON.parse(
+      fs.readFileSync(new URL(`../fixtures/${family}-position-page/${name}.json`, import.meta.url), "utf8"),
+    );
+    const { events } = f.timeline;
+    const row = (f.positions.rows ?? f.positions.data)[0];
+    const peak = (address, amount) => ({
+      address,
+      symbol: "x",
+      decimals: 18,
+      amount,
+      amountRaw: `${amount}000000000000000000`,
+    });
+    const lives = livesOf(events);
+    const life = aaveFamilyLastLife(lives, events);
+    const served = {
+      status: row.status,
+      peakSupplies: [peak("0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2", 10)],
+      peakBorrows: [peak("0x6b175474e89094c44da98b954eedeac495271d0f", 18000)],
+    };
+    return { events, lives, life, served, view: lastLifeView(served, life, lastLifeLiquidated(lives, events)) };
+  };
+
+  test(`${family}: liquidated, opened again and closed by its owner reads closed, with that life's peaks`, () => {
+    const p = page("reopened-closed");
+    assert.equal(p.served.status, "liquidated");
+    assert.equal(p.view.status, "closed");
+    assert.equal(p.life.to, p.events.at(-1).timestamp);
+    assert.deepEqual([p.life.opened, p.life.liquidatedAt, p.life.endedByLiquidation], [2, null, false]);
+    assert.deepEqual([p.view.peakSupplies[0].amount, p.view.peakBorrows[0].amount], [5, 4000]);
+    assert.equal(p.view.peakBorrows[0].amountRaw, "4000000000000000000000");
+    assert.equal(p.view.peaksFrom, p.life.from);
+    assert.equal(liquidationDates(p.events, null).length, 1);
+  });
+
+  test(`${family}: a last life a liquidation emptied reads liquidated on that date`, () => {
+    const p = page("liquidated-last");
+    assert.equal(p.view.status, "liquidated");
+    assert.deepEqual([p.life.endedByLiquidation, p.life.liquidatedAt], [true, p.events.at(-1).timestamp]);
+    assert.deepEqual([p.view.peakSupplies[0].amount, p.view.peakBorrows[0].amount], [5, 9000]);
+  });
+
+  test(`${family}: open again after a liquidation stays open; once the live read empties it, its life decides`, () => {
+    const p = page("reopened-open");
+    assert.equal(p.life, null);
+    assert.equal(p.view, p.served);
+    const emptied = { ...p.served, status: "liquidated" };
+    assert.equal(lastLifeView(emptied, null, lastLifeLiquidated(p.lives, p.events)).status, "closed");
+    // Lives the page does not know leave the served word.
+    assert.equal(lastLifeView(emptied, null, null).status, "liquidated");
+  });
+}

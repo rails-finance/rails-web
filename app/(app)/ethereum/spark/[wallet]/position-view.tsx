@@ -60,10 +60,10 @@ import {
   withEmodeServedRows,
   type AaveFamilyAccountSwitches,
 } from "@/lib/aave-v3/account-switches";
-import { sparkClosedLives } from "@/lib/spark/lives";
+import { sparkLives } from "@/lib/spark/lives";
 import { sparkEndedByTransfer } from "@/lib/spark/ending";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
-import { aaveFamilyLastLife, lastLifePeaks, liquidationDates } from "@/lib/aave-family/last-life";
+import { aaveFamilyLastLife, lastLifeLiquidated, lastLifeView, liquidationDates } from "@/lib/aave-family/last-life";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { readChainHead } from "@/hooks/useChainHead";
 import { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
@@ -674,10 +674,8 @@ export default function SparkPositionDetail({
   const wholeHistory = historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0;
   // How a closed account's last life went, where the page holds its every
   // event, else its first event's date where the page knows it.
-  const life = useMemo(
-    () => (wholeHistory ? aaveFamilyLastLife(sparkClosedLives(sparkEvents), sparkEvents) : null),
-    [wholeHistory, sparkEvents],
-  );
+  const lives = useMemo(() => (wholeHistory ? sparkLives(sparkEvents) : null), [wholeHistory, sparkEvents]);
+  const life = useMemo(() => aaveFamilyLastLife(lives, sparkEvents), [lives, sparkEvents]);
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, sparkEvents, servedFolders),
     [historyWindow, sparkEvents, servedFolders],
@@ -788,10 +786,17 @@ export default function SparkPositionDetail({
     );
   }, [view, chain, switches]);
 
-  // The card's count counts transactions; its tip gives the events too.
+  // The account as its last life has it, for the overview, the menu's status
+  // and the exports. The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
-    () => liveView && lastLifePeaks(flowSeries ? { ...liveView, eventTotal: flowSeries.totalEvents } : liveView, life),
-    [liveView, flowSeries, life],
+    () =>
+      liveView &&
+      lastLifeView(
+        flowSeries ? { ...liveView, eventTotal: flowSeries.totalEvents } : liveView,
+        life,
+        lastLifeLiquidated(lives, sparkEvents),
+      ),
+    [liveView, flowSeries, life, lives, sparkEvents],
   );
 
   // The top row's price dropdown: the on-chain oracle
@@ -820,7 +825,7 @@ export default function SparkPositionDetail({
     ? sparkExports({
         configLog,
         wallet,
-        view,
+        view: cardView ?? view,
         chain,
         captions,
         events: sparkEvents,

@@ -82,10 +82,25 @@ test("SparkLend: no debt drops the debt side, the glance and the debt's figures"
 test("SparkLend: a closed account's outcome, peaks, summary and time open", () => {
   has("sparkClosed", "Outcome Closed 21 Jan 2026");
   has("sparkClosed", "This account on SparkLend was closed on 21 Jan 2026. At its peak it supplied");
-  // Two lives: 100 days and 100 days.
   has("sparkClosed", "Open for");
-  has("sparkClosed", "7 months");
-  has("sparkClosed", "Times opened");
+  has("sparkClosed", "3 months");
+  lacks("sparkClosed", "last opened");
+});
+
+test("SparkLend: an account opened again tells its last life, an earlier liquidation in the note", () => {
+  has("sparkReopened", "Outcome Closed 21 Jan 2026");
+  has(
+    "sparkReopened",
+    "This account on SparkLend was closed on 21 Jan 2026. Since it was last opened, on 13 Oct 2025,",
+  );
+  has("sparkReopened", "3 months");
+  has("sparkReopened", "It has been opened 2 times.");
+  assert.match(got.sparkReopened.html, /data-aave-liquidation-note=""/);
+  has("sparkReopened", "It was liquidated on 27 Mar 2025, before it last started from nothing.");
+  has("sparkLiquidatedThenClosed", "Outcome Liquidated 16 Jan 2026");
+  has("sparkLiquidatedThenClosed", "was liquidated on 16 Jan 2026 and closed on 21 Jan 2026.");
+  assert.doesNotMatch(got.sparkLiquidatedThenClosed.html, /data-aave-liquidation-note/);
+  has("sparkReopenedOpen", "It was last liquidated on 27 Mar 2025.");
 });
 
 test("Morpho: the market's LTV against its LLTV on the glance, the card's figures beside it", () => {
@@ -134,7 +149,6 @@ test("Aave V3: a closed account with grouped events counts from its first event'
   lacks("aaveClosed", "Open for");
   has("aaveClosed", "7 months");
   has("aaveClosed", "Any time it stood empty in between is included.");
-  lacks("aaveClosed", "Times opened");
   has("aaveClosedUnread", "The page has not read the account's whole history");
   lacks("aaveClosedUnread", "7 months");
 });
