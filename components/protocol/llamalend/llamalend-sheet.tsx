@@ -29,6 +29,7 @@ import {
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
 import {
+  convertedTakenOf,
   fmtBandPrice,
   fmtColl,
   fmtHealth,
@@ -48,7 +49,14 @@ import {
   type LlamalendCoords,
 } from "@/lib/llamalend/event-provenance";
 import { formatDayMonth } from "@/lib/date";
-import { decimalSub, exactAbs, formatExactDecimal, formatNumber, formatUnitsExact } from "@/lib/utils/format";
+import {
+  decimalSub,
+  exactAbs,
+  formatExactDecimal,
+  formatNumber,
+  formatUnitsExact,
+  toPlainDecimal,
+} from "@/lib/utils/format";
 import { amountsUsd, cellOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 
@@ -115,6 +123,9 @@ const TIPS = {
 
 const n = (raw: string | null | undefined, decimals: number): number | null =>
   raw == null ? null : Number(raw) / 10 ** decimals;
+/** A number's own digits, grouped: under 1e-6 too, where `String` gives an
+ *  exponent `formatExactDecimal` cannot read. */
+const exactOf = (x: number): string => formatExactDecimal(toPlainDecimal(x));
 const pct = (fraction: number) =>
   `${(fraction * 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
 const signedText = (v: number, text: string) => `${v < 0 ? "−" : "+"}${text}`;
@@ -255,7 +266,7 @@ export function llamalendSheet({
     });
   }
   // The borrowed token the AMM held, where the transaction moved it.
-  const convTaken = isLiq && ctx.convertedTaken != null ? Math.abs(Number(ctx.convertedTaken)) : 0;
+  const convTaken = isLiq ? convertedTakenOf(ctx) : 0;
   const convMove = convTaken > 0 ? -convTaken : convAfter - convBefore;
   if (Math.abs(convMove) > Math.max(convBefore, convAfter, 1) * DUST) {
     collRows.push({
@@ -266,7 +277,7 @@ export function llamalendSheet({
         convTaken > 0
           ? liquidationConvertedProv(b, coords, ctx.raw?.convertedTaken)
           : stateChangeProv(`${b} converted`, coords),
-        `${convMove < 0 ? "−" : "+"}${formatExactDecimal(String(Math.abs(convMove)))}`,
+        `${convMove < 0 ? "−" : "+"}${exactOf(Math.abs(convMove))}`,
       ),
       usd: usdMarket ? cellOf(usdOf(`The converted ${b} this transaction moved`, [crv(convMove)])) : undefined,
       tip: TIPS.convEvent(b),
@@ -302,8 +313,8 @@ export function llamalendSheet({
   }
   const collBeforeValue = pBefore != null ? collBefore * pBefore + convBefore : null;
   const beforeParts = [
-    { label: "collateral", value: `${formatExactDecimal(String(collBefore))} ${c}` },
-    { label: "converted", value: `${formatExactDecimal(String(convBefore))} ${b}` },
+    { label: "collateral", value: `${exactOf(collBefore)} ${c}` },
+    { label: "converted", value: `${exactOf(convBefore)} ${b}` },
     ...(pBefore != null
       ? [
           {
@@ -350,8 +361,8 @@ export function llamalendSheet({
     : undefined;
 
   const afterParts = [
-    { label: "collateral", value: `${formatExactDecimal(String(collAfter))} ${c}` },
-    { label: "converted", value: `${formatExactDecimal(String(convAfter))} ${b}` },
+    { label: "collateral", value: `${exactOf(collAfter)} ${c}` },
+    { label: "converted", value: `${exactOf(convAfter)} ${b}` },
     ...(p != null ? [{ label: `${c} price`, value: `${p} ${b}` }] : []),
   ];
   const collValue = p != null ? collAfter * p + convAfter : null;
@@ -432,7 +443,7 @@ export function llamalendSheet({
           summary: `${b} owed at the last event. The previous row's UserState after-image on ${formatDayMonth(lastDebt.timestamp)}, the position's debt once that transaction had run.`,
           via: "the previous row's UserState after-image",
         },
-        formatExactDecimal(String(lastDebt.amount)),
+        exactOf(lastDebt.amount),
       ),
       usd: usdMarket ? cellOf(usdOf("The debt at the last event", [crv(lastDebt.amount)])) : undefined,
       tip: TIPS.debtLast(b),
@@ -450,7 +461,7 @@ export function llamalendSheet({
             summary: `Interest on the ${b} debt since the ${formatDayMonth(lastDebt.timestamp)} event. Controller.user_state(user)[2] at ${before != null ? `block ${before}` : "the block before"}, less the debt that row stated.`,
             formula: "debt at block − 1 − debt at the last event",
           },
-          formatExactDecimal(String(interest)),
+          exactOf(interest),
         ),
         usd: usdMarket ? cellOf(usdOf("The interest since the last event", [crv(interest)])) : undefined,
         tip: TIPS.debtInterest(b),
@@ -591,7 +602,7 @@ export function llamalendSheet({
                   coords,
                   state.after.convertedRaw,
                 )}
-                value={formatExactDecimal(String(convAfter))}
+                value={exactOf(convAfter)}
               >
                 {formatNumber(convAfter)}
               </Prov>{" "}

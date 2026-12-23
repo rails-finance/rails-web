@@ -42,6 +42,7 @@ import {
 } from "@/lib/llamalend/use-event-state";
 import { scale1e18 } from "@/lib/llamalend/band-math";
 import {
+  convertedTakenOf,
   fmtBandPrice,
   fmtColl,
   fmtHealth,
@@ -120,7 +121,7 @@ function buildLlamalendLiqForensics(
   if (!Number.isFinite(cleared) || cleared <= 0) return undefined;
 
   const collSeized = ctx.collateralDelta != null ? Math.abs(Number(ctx.collateralDelta)) : 0;
-  const converted = ctx.convertedTaken != null ? Math.abs(Number(ctx.convertedTaken)) : 0;
+  const converted = convertedTakenOf(ctx);
   if (collSeized <= 0 && converted <= 0) return undefined;
   // The collateral leg can only be valued with the block's own price.
   if (collSeized > 0 && atBlock == null) return undefined;
@@ -532,7 +533,7 @@ export function useLlamalendConverted(ctx: LlamalendContext, coords: LlamalendCo
   return {
     symbol: bSym,
     after: formatNumber(a),
-    afterExact: formatUnitsExact(state.after.convertedRaw ?? "0", ctx.borrowedDecimals),
+    afterExact: a > 0 ? formatUnitsExact(state.after.convertedRaw ?? "0", ctx.borrowedDecimals) : "0",
     afterProv: stateAtBlockProv(figure, getter, block, coords, state.after.convertedRaw),
     ...(moved && b != null
       ? {

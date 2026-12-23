@@ -61,6 +61,7 @@ import {
 } from "@/lib/llamalend/event-provenance";
 import { exactAbs, formatNumber } from "@/lib/utils/format";
 import {
+  convertedTakenOf,
   fmtColl,
   fmtHealth,
   fmtPrice,
@@ -334,7 +335,8 @@ function liquidationSlots(
   const isSelf = ctx.role === "self" || !!ctx.selfLiquidation;
   const collMoved = present(ctx.collateralDelta);
   const debtMoved = present(ctx.debtDelta);
-  const conv = present(ctx.convertedTaken) ? fmtAbs(ctx.convertedTaken) : null;
+  const taken = convertedTakenOf(ctx);
+  const conv = taken > 0 ? formatNumber(taken) : null;
 
   // The liquidation figures re-key onto liquidationProv (the header's primary
   // for a Liquidate row), not the operate delta provs.
@@ -379,7 +381,11 @@ function liquidationSlots(
   }
 
   if (isSelf) {
-    const happened = <>The borrower closed the position from soft-liquidation, settling the debt themselves.</>;
+    // The AMM held converted tokens: what the log took of them, or the read before.
+    const soft = taken > 0 || (f?.convBefore ?? 0) > 0;
+    const happened = (
+      <>The borrower closed the position{soft ? " from soft-liquidation" : ""}, settling the debt themselves.</>
+    );
     // convertedTaken is muted — no on-card twin, so no Fig, no bold.
     const changed: ClauseInput = conv
       ? clause(
@@ -387,15 +393,20 @@ function liquidationSlots(
             The settlement drew on the {conv} {debtSym} the AMM had already converted, topped up to clear the rest.
           </>,
         )
-      : clause(<>The debt settled partly from the {debtSym} the AMM had already converted.</>);
+      : null;
     return {
       happened: [clause(happened)],
       changed: [changed],
       meansNow: [
         clause(
-          <>
-            Whatever collateral remained came back — a normal close from soft-liquidation, not a loss to a third party.
-          </>,
+          soft ? (
+            <>
+              Whatever collateral remained came back — a normal close from soft-liquidation, not a loss to a third
+              party.
+            </>
+          ) : (
+            <>Whatever collateral remained came back to the borrower. No third party took any.</>
+          ),
         ),
       ],
     };
@@ -483,7 +494,7 @@ function liquidationSlots(
   // Controller _liquidate: the converted token goes toward the debt, the
   // liquidator pays any rest and receives the collateral, and converted token
   // above the debt; nothing goes back to the owner.
-  const convN = Math.abs(Number(ctx.convertedTaken ?? 0));
+  const convN = taken;
   const debtN = Math.abs(Number(ctx.debtDelta ?? 0));
   const collN = Math.abs(Number(ctx.collateralDelta ?? 0));
   const split: ReactNode =
