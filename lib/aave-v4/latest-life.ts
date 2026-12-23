@@ -12,7 +12,8 @@ export interface AaveV4LatestLife extends LatestLife {
   /** It owed something at some point. */
   borrowed: boolean;
   /** What stands after its last event, a trace left out: shares whose event
-   *  amounts add up to nothing and that are worth `TRACE_TOKENS` or less. Its
+   *  amounts add up to nothing and that are worth `TRACE_TOKENS` or less, or a
+   *  debt with nothing supplied. Its
    *  `to` still goes by the shares, as the index's lives do, so a position with
    *  only a trace left has ended while its life has not. */
   holds: boolean;
@@ -89,7 +90,12 @@ export function aaveV4LatestLife(events: readonly BaseActivityEvent[], spokeName
   const life = latestLife(rows, false);
   if (!life) return null;
   const last = rows.slice(life.first);
-  const left = [...held].filter((k) => !traces.has(k));
+  // A liquidation that takes the last collateral writes the rest of the debt
+  // off (Aave V4's Spoke.liquidationCall: _evaluateDeficit, then
+  // notifyReportDeficit), and no row states it. Debt shares with nothing
+  // supplied stand for no debt.
+  const supplied = [...held].some((k) => k.startsWith("supply:"));
+  const left = [...held].filter((k) => !traces.has(k) && (supplied || k.startsWith("supply:")));
   return {
     ...life,
     borrowed: last.some((r) => r.owes),
