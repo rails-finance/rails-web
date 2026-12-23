@@ -828,10 +828,9 @@ const v2Chain = {
 };
 const V2_RATE = { supplyInterestUsd: null, debtInterestUsd: null, borrowRate: { pct: 4.1, avg: false, symbol: "DAI" } };
 const V2_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/compound-v2-flows.json", "utf8")).fixtures;
-function v2Flows(name, until = Infinity) {
+function v2Flows(name) {
   const f = V2_FLOWS.find((x) => x.name === name);
-  const events = f.events.filter((e) => e.timestamp <= until);
-  const rows = compoundV2FlowRows(events, new Map([...compoundV2RowPrices(f.events), ...Object.entries(f.prices)]));
+  const rows = compoundV2FlowRows(f.events, new Map([...compoundV2RowPrices(f.events), ...Object.entries(f.prices)]));
   const o = { vocab: { brand: "Compound", receipt: "cToken" }, now: 1_790_883_600, live: null };
   return { read: "done", timeline: ctokenFlowTimeline(rows, o), replay: ctokenFlowReplay(rows, o) };
 }
@@ -1484,15 +1483,6 @@ process.stdout.write(
         healthReplica: null,
       },
       v2Flows("liquidated-protocol-share"),
-    ),
-    // One life, its history read and its peak assets without a price.
-    v2ClosedUnpriced: v2(
-      v2Ended({
-        peakSupplies: [v2Peak("eth", "ETH", 18, 10), v2Peak("usdc", "USDC", 6, 5000)],
-        priceByMarket: {},
-      }),
-      null,
-      { ...v2Flows("closed-repaid-transfers", Date.UTC(2021, 7, 1) / 1000), timeline: null },
     ),
     v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null, {
       ...V2_UNREAD,

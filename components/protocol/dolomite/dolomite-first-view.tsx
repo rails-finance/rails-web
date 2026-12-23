@@ -9,7 +9,7 @@
 
 import type { ReactNode } from "react";
 import { useMemo } from "react";
-import { aaveFamilyFirstViewSlots } from "@/components/protocol/aave-family/aave-family-first-view";
+import { aaveFamilyFirstViewSlots, headUnpriced } from "@/components/protocol/aave-family/aave-family-first-view";
 import { useDolomiteCardSlots, type DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
 import {
   dolomiteHasRisk,
@@ -57,6 +57,8 @@ export interface DolomiteFirstViewProps {
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
+
+const PEAKS = ["peak-collateral", "peak-debt"] as const;
 
 /** The card as the overview reads it: an open account's liquidation figures
  *  hold their places while the core read is out and where it failed. */
@@ -119,7 +121,8 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
                 }
               : null,
           figures: FIGURES,
-          closedHeadlines: ["peak-collateral", "peak-debt"],
+          closedHeadlines: PEAKS,
+          peakUnpriced: headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, DOLOMITE_LIFE_PROV),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,
