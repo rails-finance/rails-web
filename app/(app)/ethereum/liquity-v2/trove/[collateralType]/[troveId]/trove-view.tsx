@@ -845,7 +845,7 @@ export default function TroveView({
       }
       redemptions={
         paceSource && !fixture && flowReplayed
-          ? { label: "Redemptions", read: flowPace.read, onOpen: askPace }
+          ? { label: troveWords("tab_redemptions"), read: flowPace.read, onOpen: askPace }
           : undefined
       }
       liquityEvents={liquityEvents}

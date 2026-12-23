@@ -837,6 +837,8 @@ trove_words:
     Liquity V2
   trove_not_found: |-
     Trove not found
+  tab_redemptions: |-
+    Redemptions
   history_unreadable: |-
     This Trove’s history could not be read.
   history_empty: |-

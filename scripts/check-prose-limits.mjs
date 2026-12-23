@@ -25,8 +25,8 @@
 //   Z2 event sentences, shared sentences, payout legs: content/*/event-prose.yaml
 //       `templates`, `shared_sentences`. The pane's worst case is computed from
 //       each template's `order`, `list` and `groups`.
-//   Z1 position card explanation: the family's Z1 strings (Z1_STRINGS below:
-//       Liquity V2's listed `trove_words`, Liquity V1's `position_words`).
+//   Z1 position card explanation: the family's Z1 strings (Z1_FAMILIES below:
+//       its `position_words`).
 //   Z4 modals: the `L5` section. Links also from `info`, `claim_links` and a
 //       concept's `sources`; a `doc` id resolves through the file's `doc_urls`.
 //   Z3 Lifetime flows: skipped, the pane is TSX (lib/liquity/economics-explanation.tsx).
@@ -109,71 +109,22 @@ const Z1_HEADINGS = ["Holdings", "Risk", "Rate", "History"];
 const Z1_LEAD_KEY =
   /^(lead[a-z_0-9]*|liq_lead[a-z_0-9]*|closed_lead[a-z_0-9]*|open_lead[a-z_0-9]*|superseded_[a-z_0-9]*)$/;
 
-/** Liquity V2's position card explanation strings in trove_words (Z1). A lead ends in a period, and `Z1_LEAD_KEY` names it by key. */
-const Z1_IDS = [
-  "liq_lead",
-  "liq_lifecycle",
-  "liq_nft",
-  "closed_lead_redeemed",
-  "closed_lead_repaid",
-  "closed_peak_debt",
-  "closed_peak_coll",
-  "closed_lifecycle",
-  "open_lead",
-  "debt_breakdown",
-  "debt_breakdown_fee",
-  "coll_worth",
-  "coll_secures",
-  "ltv_ratio",
-  "liq_runway",
-  "liq_runway_now",
-  "rate_cost_delegate",
-  "rate_cost_owner",
-  "debt_in_front",
-  "queue_share",
-  "nft_held",
-  "counts_both",
-  "counts_owner",
-  "counts_redeemed",
-];
-/** Liquity V2's Z1 placeholders that are names or links. Every other one ({coll}, {debt}, {range}, ...) is a figure. */
-const Z1_NAME_PLACEHOLDERS = new Set([
-  "id",
-  "owner",
-  "nft",
-  "coll_type",
-  "delegate",
-  "name",
-  "time_word",
-  "tx_word",
-  "manager",
-  "by",
+/** The families whose file holds Z1 strings: every id of `position_words` but its headings. */
+const Z1_FAMILIES = new Set([
+  "liquity-v1",
+  "morpho",
+  "aave-v3",
+  "aave-v4",
+  "compound",
+  "compound-v2",
+  "polaris",
+  "spark",
+  "frankencoin",
+  "makerdao",
+  "moonwell",
 ]);
-/**
- * Each family's Z1 strings: the section, the ids (null: every id of the section
- * but its headings) and how a placeholder is told to be a figure ("names": every
- * placeholder but Z1_NAME_PLACEHOLDERS; "placeholders": the file's placeholders
- * table, as Z2 reads it). A family missing here has no Z1 strings in its file.
- */
-const Z1_STRINGS = {
-  "liquity-v2": { section: "trove_words", ids: Z1_IDS, figures: "names" },
-  "liquity-v1": { section: "position_words", ids: null, figures: "placeholders" },
-  morpho: { section: "position_words", ids: null, figures: "placeholders" },
-  "aave-v3": { section: "position_words", ids: null, figures: "placeholders" },
-  "aave-v4": { section: "position_words", ids: null, figures: "placeholders" },
-  compound: { section: "position_words", ids: null, figures: "placeholders" },
-  "compound-v2": { section: "position_words", ids: null, figures: "placeholders" },
-  polaris: { section: "position_words", ids: null, figures: "placeholders" },
-  spark: { section: "position_words", ids: null, figures: "placeholders" },
-  frankencoin: { section: "position_words", ids: null, figures: "placeholders" },
-  makerdao: { section: "position_words", ids: null, figures: "placeholders" },
-  moonwell: { section: "position_words", ids: null, figures: "placeholders" },
-};
-const z1Ids = (family, d) => {
-  const z = Z1_STRINGS[family];
-  if (!z) return [];
-  return z.ids ?? Object.keys(d[z.section] ?? {}).filter((k) => !/^(group|heading)_/.test(k));
-};
+const z1Ids = (family, d) =>
+  Z1_FAMILIES.has(family) ? Object.keys(d.position_words ?? {}).filter((k) => !/^(group|heading)_/.test(k)) : [];
 
 /** Modal placeholders that are branch or mode constants (modal grammar 1). Any other placeholder is an instance figure. */
 const MODAL_CONSTANT_PLACEHOLDERS = new Set(["min_cr", "max_ltv", "coll_type", "delegate", "delegate_name"]);
@@ -745,9 +696,9 @@ const cardLabelWords = (family, d) => {
   const set = new Set();
   const add = (s) => typeof s === "string" && set.add(s.toLowerCase());
   for (const sec of ["L1_words", "page_words", "group_words", "words"]) Object.values(d[sec] ?? {}).forEach(add);
-  const z = Z1_STRINGS[family];
   const ids = z1Ids(family, d);
-  for (const [k, v] of Object.entries(z ? (d[z.section] ?? {}) : {}))
+  const words = family === "liquity-v2" ? d.trove_words : Z1_FAMILIES.has(family) ? d.position_words : null;
+  for (const [k, v] of Object.entries(words ?? {}))
     if (!ids.includes(k) && typeof v === "string" && v.split(/\s+/).length <= 4) add(v);
   return set;
 };
@@ -756,18 +707,16 @@ function checkStringsFile({ family, rel }) {
   const src = new Source(rel, read(rel));
   const d = parseContent(read(rel));
   const out = { sentences: 0, pane: [], z1: 0 };
-  const figNameZ2 = (name) => {
+  const figName = (name) => {
     const r = d.placeholders?.[name]?.rounding;
     return r != null && !NAME_ROUNDINGS.has(r);
   };
-  const z1 = Z1_STRINGS[family];
-  const figNameZ1 = z1?.figures === "placeholders" ? figNameZ2 : (name) => !Z1_NAME_PLACEHOLDERS.has(name);
 
   // Z2: shared sentences, then each template's own sentences and payout legs.
   for (const [id, s] of Object.entries(d.shared_sentences ?? {})) {
     out.sentences++;
     const w = { src, file: rel, id: `shared_sentences.${id}`, zone: "Z2", path: ["shared_sentences", id, "text"] };
-    checkBullet(w, s.text, "Z2", { isFig: figNameZ2 });
+    checkBullet(w, s.text, "Z2", { isFig: figName });
     checkBanned(w, s.text, "Z2");
   }
   const headingWords = Object.fromEntries(
@@ -777,7 +726,7 @@ function checkStringsFile({ family, rel }) {
     for (const [id, s] of Object.entries(t.sentences ?? {})) {
       out.sentences++;
       const w = { src, file: rel, id: `${t.id}/${id}`, zone: "Z2", path: ["templates", i, "sentences", id, "text"] };
-      checkBullet(w, s.text, "Z2", { isFig: figNameZ2 });
+      checkBullet(w, s.text, "Z2", { isFig: figName });
       checkBanned(w, s.text, "Z2");
     }
     const wc = worstCase(t, d.shared_sentences ?? {}, headingWords);
@@ -787,23 +736,12 @@ function checkStringsFile({ family, rel }) {
   checkHeadingSet(rel, d.group_words, d.templates ?? []);
 
   // Z1: the position card's strings.
-  const sec = z1?.section;
+  const sec = Z1_FAMILIES.has(family) ? "position_words" : null;
   for (const id of z1Ids(family, d)) {
     const text = d[sec]?.[id];
-    if (typeof text !== "string") {
-      fail({
-        file: rel,
-        id: `${sec}.${id}`,
-        zone: "Z1",
-        rule: "Z1 string listed in the check is gone (update Z1_STRINGS)",
-        count: 0,
-        limit: 0,
-      });
-      continue;
-    }
     out.z1++;
     const w = { src, file: rel, id: `${sec}.${id}`, zone: "Z1", path: [sec, id] };
-    checkBullet(w, text, "Z1", { lead: Z1_LEAD_KEY.test(id), isFig: figNameZ1 });
+    checkBullet(w, text, "Z1", { lead: Z1_LEAD_KEY.test(id), isFig: figName });
     checkBanned(w, text, "Z1");
   }
   for (const k of Object.keys((sec && d[sec]) ?? {}))
@@ -838,7 +776,7 @@ function termListing(family, rel, d) {
     ...(d.templates ?? []).flatMap((t) =>
       Object.entries(t.sentences ?? {}).map(([id, s]) => [`${t.id}/${id}`, s.text]),
     ),
-    ...z1Ids(family, d).map((id) => [`${Z1_STRINGS[family].section}.${id}`, d[Z1_STRINGS[family].section]?.[id] ?? ""]),
+    ...z1Ids(family, d).map((id) => [`position_words.${id}`, d.position_words[id] ?? ""]),
   ];
   for (const [id, text] of strings)
     for (const [term, modal] of glossary) {
