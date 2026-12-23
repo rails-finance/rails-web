@@ -346,7 +346,8 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
     >
       <div className="sticky top-0 z-20 bg-[var(--pane-ground,var(--background))]">
         {!sheet && <Slot name="place" pane={pane} />}
-        <div data-pane-head="" data-anatomy="Z3.1">
+        {/* Beside the timeline the tabs stand level with the row at the line. */}
+        <div className={sheet ? undefined : "pt-9"} data-pane-head="" data-anatomy="Z3.1">
           {sheet && <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />}
           <CardTabStrip
             className="pb-3 pt-1"

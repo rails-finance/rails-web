@@ -3408,7 +3408,7 @@ html[data-header-fixed] [data-profile-frame] {
 }
 [data-pane-foot-rail] {
   position: absolute;
-  inset: 6rem 0 0;
+  inset: 8.25rem 0 0;
   display: flex;
   flex-direction: column;
   pointer-events: none;
@@ -3499,6 +3499,69 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 @media (prefers-reduced-motion: reduce) {
   [data-event-pane][data-pane-sheet] {
     transition: none;
+  }
+}
+/* The row before the place ducks under the docked strip: the line stands one
+   closed row down (pane-scroll.tsx reads the height of the fade), the list
+   fades out over that band, and where the browser has scroll timelines a row
+   crossing it shrinks towards the spine. */
+:root {
+  --pane-duck: 4.5rem;
+  --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
+}
+[data-pane-list]::before {
+  content: "";
+  display: block;
+  position: sticky;
+  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
+  z-index: 25;
+  height: var(--pane-duck);
+  margin-bottom: calc(-1 * var(--pane-duck));
+  background: linear-gradient(var(--background) 10%, transparent);
+  opacity: 0;
+  transition: opacity 150ms;
+  pointer-events: none;
+}
+[data-pane-docked] [data-pane-list]::before {
+  opacity: 1;
+}
+/* A list that opens on an event has that room over it. */
+[data-pane-list] [data-spine-list-line] + [data-row-at] {
+  margin-top: var(--pane-duck);
+}
+html[data-pane-docked] {
+  scroll-padding-top: var(--pane-line);
+}
+[data-pane-snap] {
+  scroll-snap-type: y proximity;
+}
+[data-pane-snap] .pane-row {
+  scroll-snap-align: start;
+}
+/* The list at today, over its first row. */
+[data-pane-snap] [data-pane-dock] {
+  scroll-snap-align: start;
+  scroll-margin-top: calc(-1 * (var(--pane-strip-h, 9rem) + var(--pane-duck)));
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* From the row's top, which is where the line finds it. */
+    .pane-row {
+      transform-origin: calc(var(--card-pad) + var(--spine-node-x)) 0;
+      animation: pane-duck linear both;
+      animation-timeline: view(block calc(var(--pane-line) - var(--pane-duck)) 0px);
+      animation-range: exit calc(0% - var(--pane-duck)) exit 100%;
+    }
+  }
+}
+@keyframes pane-duck {
+  to {
+    transform: scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pane-snap] {
+    scroll-snap-type: none;
   }
 }
 [data-pane-list] {
