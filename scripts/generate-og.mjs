@@ -39,6 +39,7 @@ import { fileURLToPath } from "node:url";
 
 import { chromium } from "playwright";
 import { LAUNCHED_PRODUCTION_PROTOCOL_VERSION_COUNT } from "../lib/shared/protocols.ts";
+import { railsGlyphSvg } from "../components/nav/rails-glyph-markup.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OG_DIR = join(ROOT, "public/og");
@@ -121,22 +122,6 @@ const iconPath = (id) => {
   throw new Error(`no colour icon for roster id "${id}" at public/icons/protocols/`);
 };
 const iconDataUri = (id) => `data:image/png;base64,${readFileSync(iconPath(id)).toString("base64")}`;
-
-// ── The Rails glyph ─────────────────────────────────────────────────────────
-// Read as text from components/nav/rails-glyph.tsx, as GLYPHS is below, so the
-// cards draw the paths the site draws.
-function railsGlyphSvg() {
-  const src = readFileSync(join(ROOT, "components/nav/rails-glyph.tsx"), "utf8");
-  const viewBox = src.match(/RAILS_GLYPH_VIEWBOX = "([^"]+)"/)?.[1];
-  const paths = [...src.matchAll(/d: "([^"]+)",\s*fill: "([^"]+)"/g)];
-  if (!viewBox || paths.length === 0) {
-    throw new Error(
-      "can't read the Rails glyph from components/nav/rails-glyph.tsx — has the module been restructured?",
-    );
-  }
-  const drawn = paths.map(([, d, fill]) => `<path d="${d}" fill="${fill}" />`).join("");
-  return `<svg width="46" height="34" viewBox="${viewBox}">${drawn}</svg>`;
-}
 
 // ── Monochrome glyphs ────────────────────────────────────────────────────────
 // The nav dropdown/sheet, home row and /coverage all render the monochrome
@@ -401,7 +386,8 @@ function shellHtml(body) {
   <div class="content">
     <header>
       <div class="logo">
-        ${railsGlyphSvg()}
+        <!-- The Rails glyph (components/nav/rails-glyph-markup.ts), 30px tall. -->
+        <img src="data:image/svg+xml;base64,${Buffer.from(railsGlyphSvg()).toString("base64")}" height="30" alt="" />
         <span>Rails</span>
       </div>
       <div class="domain">rails.finance</div>

@@ -78,7 +78,7 @@ export const TWITTER_HANDLE = RAILS_X_AT;
 // bytes — `public/og/home.png` itself stays at its unhashed path too (kept on
 // disk for scripts/verify/verify-share-abuse.mjs's static-file census), and is
 // regenerated in place alongside this hashed copy.
-export const HOME_SHARE_IMAGE = "/og/home-b2e0ef9e.png";
+export const HOME_SHARE_IMAGE = "/og/home-0c877b6c.png";
 
 /** The Twitter card for a page that sets its own `openGraph` without
  *  `shareMetadata`: the same title and description, on the home share image.
