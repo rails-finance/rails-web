@@ -1,13 +1,17 @@
 // A Maker vault's last life as its overview tells it, read from the
 // Lifetime flows replay (`replayMaker`): when it filled and emptied, the
 // stability fee its debt built, and what liquidations seized and cleared.
-// A vault that emptied can take a new deposit; the life is the last.
+// A vault that emptied can take a new deposit; the life is the last. Collateral
+// an auction handed back, put into the emptied vault and taken out again, is
+// the end of the life the liquidation closed.
 
 import { MK, type MakerReplayed } from "@/lib/makerdao/flows";
 import type { Provenance } from "@/components/shared/provenance";
 import { lastLife } from "@/lib/shared/last-life";
 
 const DUST = 1e-9;
+/** Collateral too small to be a balance left in the vault. */
+const TRACE = 1e-6;
 
 export interface MakerLife {
   /** Unix seconds of the row that filled the vault. */
@@ -26,10 +30,18 @@ export interface MakerLife {
 const sum = (rows: readonly MakerReplayed[], bucket: string) =>
   rows.reduce((t, r) => t + r.legs.filter((l) => l.bucket === bucket).reduce((a, l) => a + l.amount, 0), 0);
 
+/** The rows put in what an auction returned and took it out, a trace aside,
+ *  and nothing else. */
+const onlyReturned = (life: readonly MakerReplayed[]) =>
+  life[0].ev.returned &&
+  life[life.length - 1].ev.inkAfter < TRACE &&
+  life.every((r) => r.ev.debtAfter <= DUST && (r.ev.returned || r.ev.dink <= 0));
+
 export function makerLife(replayed: readonly MakerReplayed[]): MakerLife | null {
   const span = lastLife(replayed, (r) => r.ev.inkAfter > DUST || r.ev.debtAfter > DUST);
   if (!span) return null;
   const life = replayed.slice(span.start, span.end + 1);
+  if (span.start > 0 && onlyReturned(life)) return makerLife(replayed.slice(0, span.start));
   return {
     from: life[0].ev.ts,
     to: span.emptied ? life[life.length - 1].ev.ts : null,

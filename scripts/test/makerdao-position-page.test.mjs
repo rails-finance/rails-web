@@ -1,6 +1,6 @@
 // The Maker vault page's parts that read the flows replay and the fixture file:
-// the chart's strip over some of the events (`makerFlowMarks`) and the fixture
-// switch.
+// the chart's strip over some of the events (`makerFlowMarks`), the last life
+// (`makerLife`), and the fixture switch.
 //
 // The vaults are the ones scripts/verify/verify-makerdao-flows.ts holds the
 // replay to.
@@ -36,6 +36,7 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { makerFlowEvents, makerFlowMarks, replayMaker } = await import("@/lib/makerdao/flows");
+const { makerLife } = await import("@/lib/makerdao/life");
 const { MAKER_FIXTURE_NAMES, makerFixturePath, readMakerFixture } = await import(
   "@/lib/makerdao/position-page-fixture"
 );
@@ -56,6 +57,13 @@ function replayed(name, returned = new Set()) {
     daily: null,
   });
 }
+/** The first deposit after the vault's liquidation. */
+function firstBack(name) {
+  const events = vault(name).events;
+  const grab = events.findIndex((e) => e.context.data.eventType === "grab");
+  return events.slice(grab + 1).find((e) => Number(e.context.data.dink) > 0).id;
+}
+
 test("the strip marks only the days of the rows left", () => {
   const rows = replayed("open-fee");
   const some = rows.filter((_, i) => i % 2 === 0);
@@ -78,6 +86,25 @@ test("a day of the strip holds the whole history's figures", () => {
 
 test("no row left draws no strip", () => {
   assert.equal(makerFlowMarks(replayed("open-fee"), new Set(), "ETH", "DAI"), null);
+});
+
+test("a vault its liquidation ended closes there, its leftover put back and taken out", () => {
+  const name = "liquidated-returned";
+  const rows = replayed(name, new Set([firstBack(name)]));
+  const grab = rows.find((r) => r.ev.kind === "grab");
+  const life = makerLife(rows);
+  assert.equal(life.from, rows[0].ev.ts);
+  assert.equal(life.to, grab.ev.ts);
+  assert.equal(life.grabs, 1);
+  assert.equal(life.seized, 72.5);
+  assert.ok(life.fee > 0);
+});
+
+test("a vault used again after its liquidation is in a new life", () => {
+  const name = "liquidated-reopened";
+  const rows = replayed(name, new Set([firstBack(name)]));
+  const grab = rows.find((r) => r.ev.kind === "grab");
+  assert.ok(makerLife(rows).from > grab.ev.ts);
 });
 
 test("each fixture answers for its own vault alone, and on no production deployment", async () => {
