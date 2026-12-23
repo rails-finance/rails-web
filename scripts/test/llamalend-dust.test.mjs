@@ -102,6 +102,15 @@ test("a repay with dust in the bands reads as one outside them", opts, async () 
   await real.ctx.close();
 });
 
+test("the distance to the bands reads as a sentence, the fall a word of its own", opts, async () => {
+  const { ctx, page } = await open("0", "0");
+  assert.match(
+    await drawn(page, REPAY),
+    /the oracle price was 2,500(\.0+)? crvUSD, so the price could fall 20% before the bands\./,
+  );
+  await ctx.close();
+});
+
 test("the sheet has no row for what the page does not read", opts, async () => {
   const { ctx, page } = await open("0", "0");
   assert.doesNotMatch(await drawn(page, REPAY), /Not read on this page|Borrow rate|Loan discount/);

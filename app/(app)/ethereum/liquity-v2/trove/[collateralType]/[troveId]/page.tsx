@@ -16,7 +16,7 @@ import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { readTroveFixture, troveFixturePath, troveMapFixture } from "@/lib/liquity/trove-page-fixture";
 import { loadLiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip-load";
 import { liquityLineAlias } from "@/lib/liquity-v2/trove-event-lines";
-import { positionMapsShown } from "@/lib/shared/position-maps";
+import { fullMapShown, positionMapsShown } from "@/lib/shared/position-maps";
 import { liquityTroveMapHref } from "@/lib/liquity-v2/trove-map-strip";
 import { troveHolder } from "@/lib/liquity/trove-holder";
 
@@ -82,7 +82,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
   const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
   // The address opens on the position page and `?view=first` on the first
   // view, which is ignored where maps are held. Passing `true` swaps them.
-  const maps = positionMapsShown();
+  const maps = positionMapsShown("liquity-v2");
   const view = positionView(maps ? query?.view : undefined, false, { at: query?.at, box: query?.box });
   const detail = view.detail;
   const [tail, read, routeTxs] = await Promise.all([
@@ -104,7 +104,8 @@ export default async function TrovePage({ params, searchParams }: Props) {
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
   const mapOne =
     detail || !maps || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
-  const mapHref = holder ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;
+  const mapHref =
+    holder && fullMapShown("liquity-v2") ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;
   const detailHref = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}?${new URLSearchParams({
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
     view: "detail",
@@ -113,7 +114,10 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // the shape map's.
   const lineRaw = detail ? ((Array.isArray(query?.line) ? query.line[0] : query?.line) ?? null) : null;
   const line = lineRaw ? liquityLineAlias(lineRaw) : null;
-  const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
+  // A map line's filter names no route while the map that made it is held.
+  const box = fullMapShown("liquity-v2")
+    ? liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box)
+    : null;
   return (
     // Under a fixture the client reads nothing keyed on the page's address
     // (components/shared/page-fixture.tsx).

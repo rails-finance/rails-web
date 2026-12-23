@@ -7,8 +7,10 @@ import { Map as MapIcon } from "lucide-react";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { cowMapHref } from "@/lib/cow/map-routes";
 import { COW_MAP_WORDS } from "@/lib/cow/terms";
+import { fullMapShown } from "@/lib/shared/position-maps";
 
 export function CowMapMenuItem({ wallet, close }: { wallet: string; close?: () => void }) {
+  if (!fullMapShown("cow")) return null;
   return (
     <ToolsMenuItem
       item="cow-map"

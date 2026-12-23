@@ -20,7 +20,7 @@ import {
 } from "@/lib/aave-v3/position-page-fixture";
 import { loadAaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import AaveV3PositionDetail from "./position-view";
-import { positionMapsShown } from "@/lib/shared/position-maps";
+import { fullMapShown, positionMapsShown } from "@/lib/shared/position-maps";
 import { positionView } from "@/lib/shared/position-view";
 import { PositionViewScope } from "@/components/shared/first-view/default";
 
@@ -110,7 +110,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   // the default page stays the full one until Miles rules. It draws the
   // account's market on the map, streamed; where maps are held, `?view=first`
   // is ignored.
-  const maps = positionMapsShown();
+  const maps = positionMapsShown("aave-v3");
   const view = positionView(maps ? sp.view : undefined, false);
   const first = !view.detail;
   const mapFixture = fixture ? aaveV3PageMapFixture(fixtureName) : null;
@@ -181,8 +181,10 @@ async function aaveV3BoxFilter(sp: Query): Promise<AaveBoxFilter | null> {
 type Query = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-/** The query names a one map line's filter: a box and the map's address. */
+/** The query names a one map line's filter: a box and the map's address.
+ *  None while the map that made the link is held (FULL_MAPS_ON): the page
+ *  opens whole and reads no map. */
 function boxAsked(sp: Query): boolean {
   const by = one(sp.by);
-  return !!one(sp.box) && !!by && ADDRESS.test(by);
+  return fullMapShown("aave-v3") && !!one(sp.box) && !!by && ADDRESS.test(by);
 }

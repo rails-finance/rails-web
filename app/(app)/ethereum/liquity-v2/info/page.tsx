@@ -10,6 +10,7 @@ import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { fmtMaxLtv } from "@/lib/liquity/ltv";
 import { LIQUITY_V2_SP_PATH } from "@/lib/liquity-v2/sp-routes";
 import { LIQUITY_V2_MAP_PATH } from "@/lib/liquity-v2/map-routes";
+import { fullMapShown } from "@/lib/shared/position-maps";
 
 export const metadata = infoMetadata("liquity-v2");
 
@@ -138,21 +139,22 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
   },
 ];
 
-const views: readonly [InfoView, ...InfoView[]] = [
-  {
-    // The protocol map, drawn for no address.
-    heading: "Protocol map",
-    section: "intro",
-    body: (
-      <p>
-        The protocol map draws every branch and line Liquity V2 has on Ethereum: each branch&apos;s Troves and Stability
-        Pool, redemptions, liquidations, the interest split, and LQTY staking and votes.{" "}
-        <Link href={LIQUITY_V2_MAP_PATH} className={INLINE_LINK} data-liquity-protocol-map-link="">
-          View protocol map
-        </Link>
-      </p>
-    ),
-  },
+// The protocol map, drawn for no address, while the full-screen maps show.
+const protocolMap: InfoView = {
+  heading: "Protocol map",
+  section: "intro",
+  body: (
+    <p>
+      The protocol map draws every branch and line Liquity V2 has on Ethereum: each branch&apos;s Troves and Stability
+      Pool, redemptions, liquidations, the interest split, and LQTY staking and votes.{" "}
+      <Link href={LIQUITY_V2_MAP_PATH} className={INLINE_LINK} data-liquity-protocol-map-link="">
+        View protocol map
+      </Link>
+    </p>
+  ),
+};
+
+const pageViews: readonly [InfoView, ...InfoView[]] = [
   {
     heading: "Listing",
     section: "positions",
@@ -236,6 +238,8 @@ const views: readonly [InfoView, ...InfoView[]] = [
     ),
   },
 ];
+
+const views: readonly [InfoView, ...InfoView[]] = fullMapShown("liquity-v2") ? [protocolMap, ...pageViews] : pageViews;
 
 export default function InfoPage() {
   return (

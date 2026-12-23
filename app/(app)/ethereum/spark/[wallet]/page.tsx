@@ -13,6 +13,7 @@ import { loadSparkRail } from "@/lib/spark/rail-map-load";
 import { sparkBoxFilter } from "@/lib/spark/rail-map-page";
 import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import SparkPositionDetail from "./position-view";
+import { fullMapShown } from "@/lib/shared/position-maps";
 
 interface Props {
   params: Promise<{ wallet: string }>;
@@ -126,8 +127,10 @@ async function sparkLineFilter(sp: Query): Promise<AaveBoxFilter | null> {
 type Query = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-/** The query names a one map line's filter: a box and the map's address. */
+/** The query names a one map line's filter: a box and the map's address.
+ *  None while the map that made the link is held (FULL_MAPS_ON): the page
+ *  opens whole and reads no map. */
 function boxAsked(sp: Query): boolean {
   const by = one(sp.by);
-  return !!one(sp.box) && !!by && ADDRESS.test(by);
+  return fullMapShown("spark") && !!one(sp.box) && !!by && ADDRESS.test(by);
 }

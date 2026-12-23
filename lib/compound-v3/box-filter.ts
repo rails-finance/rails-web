@@ -9,15 +9,18 @@ import { loadCompoundV3Rail } from "@/lib/compound-v3/rail-map-load";
 import { compoundBoxFilter } from "@/lib/compound-v3/rail-map-page";
 import { compoundV3RailSetting, type CompoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";
 import type { CompoundBoxFilter } from "@/lib/compound-v3/rail-one-map";
+import { fullMapShown } from "@/lib/shared/position-maps";
 
 type Query = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
-/** The query names a one map line's filter: a box and the map's address. */
+/** The query names a one map line's filter: a box and the map's address.
+ *  None while the map that made the link is held (FULL_MAPS_ON): the page
+ *  opens whole and reads no map. */
 export function compoundBoxAsked(sp: Query): boolean {
   const by = one(sp.by);
-  return !!one(sp.box) && !!by && ADDRESS.test(by);
+  return fullMapShown("compound-v3") && !!one(sp.box) && !!by && ADDRESS.test(by);
 }
 
 /** The line's filter, or null where the query names no line or nothing

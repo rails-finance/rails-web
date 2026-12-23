@@ -31,6 +31,7 @@ import {
 } from "@/components/shared/first-view/events";
 import { TROVE_MAP_WORDS, TROVE_UNREAD_LINE_WORDS } from "@/components/trove/TroveFirstView";
 import { troveWords } from "@/lib/liquity/event-templates";
+import { fullMapShown } from "@/lib/shared/position-maps";
 
 /** One of the Trove's events for the side panel (`FirstViewLineEvent`):
  *  its lines on the map (`liquityEventLines`), its label, its spine column
@@ -114,7 +115,7 @@ function Drawn({
   return (
     <>
       <FirstViewMapRow
-        mapHref={one.href}
+        mapHref={fullMapShown("liquity-v2") ? one.href : null}
         words={TROVE_MAP_WORDS}
         expand={{ ref: button, onExpand: show }}
         chosenHeading={heading}

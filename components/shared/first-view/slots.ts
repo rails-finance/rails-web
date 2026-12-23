@@ -115,7 +115,8 @@ export interface FirstViewHeadline {
   /** `data-first-view-headline`, and the React key. */
   hook: string;
   label: string;
-  tip?: string;
+  /** Words, or the card's tip as the card draws it (a figure with its receipt in it). */
+  tip?: ReactNode;
   tipFigures?: FirstViewTipFigure[];
   value: ReactNode;
   assets?: ReactNode;
@@ -175,7 +176,8 @@ export interface FirstViewAssetsPart {
 /** One of the figures beside the summary. */
 export interface FirstViewFigure {
   label: string;
-  tip?: string;
+  /** Words, or the card's tip as the card draws it (a figure with its receipt in it). */
+  tip?: ReactNode;
   tipFigures?: FirstViewTipFigure[];
   value: ReactNode;
   /** The value as the summary says it (an echo of its receipt); absent,
@@ -267,7 +269,8 @@ export interface FirstViewFromCard extends Omit<FirstViewSlots, "headlines" | "f
   tipFigures?: Partial<Record<string, FirstViewTipFigure[]>>;
 }
 
-const tipText = (t: ReactNode): string | undefined => (typeof t === "string" ? t : undefined);
+/** A card's tip as the card draws it; `false`, `null` and "" draw none. */
+const tipOf = (t: ReactNode): ReactNode => (t == null || t === false || t === "" ? undefined : t);
 
 /** A head is an amount by its tier, or, unset, by carrying an asset, a USD
  *  line or a breakdown (`PositionCardHead.tier`). */
@@ -338,7 +341,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
         id: h.id,
         figure: {
           label: h.label,
-          tip: tipText(h.labelTip),
+          tip: tipOf(h.labelTip),
           ...tipped(h.id),
           value: shown(h.value, h.unavailable),
           ...waits(h),
@@ -348,7 +351,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       id: r.id,
       figure: {
         label: r.label,
-        tip: tipText(r.tip),
+        tip: tipOf(r.tip),
         ...tipped(r.id),
         value: shown(r.value, r.unavailable),
         ...waits(r),
@@ -367,7 +370,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
     headlines: lead.map((h) => ({
       hook: h.id,
       label: h.label,
-      tip: tipText(h.labelTip),
+      tip: tipOf(h.labelTip),
       ...tipped(h.id),
       value: shown(h.value, h.unavailable),
       assets: h.assets,

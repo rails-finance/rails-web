@@ -11,6 +11,7 @@ import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { CowAaveFigures } from "@/components/protocol/cow/cow-aave-figures";
 import { ethereumVaultRosterHref, ethereumVaultsListingHref } from "@/lib/vaults/routes";
 import { AAVE_V3_MAP_PATH } from "@/lib/aave-v3/map-routes";
+import { fullMapShown } from "@/lib/shared/position-maps";
 
 const UL = "list-disc space-y-1 pl-5";
 
@@ -123,20 +124,24 @@ export function AaveV3InfoPage({ deployment }: { deployment: AaveV3InfoDeploymen
           },
           POSITION_PAGE,
           marketView("/ethereum/aave-v3/markets", "Core"),
-          {
-            // The protocol map, drawn for no address (ui-jobs 1027).
-            heading: "Protocol map",
-            section: "intro",
-            body: (
-              <p>
-                The protocol map draws every market and line Aave V3 has on Ethereum: supply, debt, the interest between
-                borrowers and suppliers, liquidations, the Treasury and rewards.{" "}
-                <Link href={AAVE_V3_MAP_PATH} className={INLINE_LINK} data-aave-protocol-map-link="">
-                  View protocol map
-                </Link>
-              </p>
-            ),
-          },
+          ...(fullMapShown("aave-v3")
+            ? [
+                {
+                  // The protocol map, drawn for no address (ui-jobs 1027).
+                  heading: "Protocol map",
+                  section: "intro",
+                  body: (
+                    <p>
+                      The protocol map draws every market and line Aave V3 has on Ethereum: supply, debt, the interest
+                      between borrowers and suppliers, liquidations, the Treasury and rewards.{" "}
+                      <Link href={AAVE_V3_MAP_PATH} className={INLINE_LINK} data-aave-protocol-map-link="">
+                        View protocol map
+                      </Link>
+                    </p>
+                  ),
+                },
+              ]
+            : []),
           {
             heading: "Vaults",
             section: "vaults",

@@ -7,6 +7,7 @@
 // that file in place of the route (scripts/fixtures/liquity-v2-rail-map/).
 
 import { cache } from "react";
+import { fullMapShown } from "@/lib/shared/position-maps";
 import { boxHop, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
 import {
   LIQUITY_RAIL_UNSERVED,
@@ -74,12 +75,14 @@ const one = (v: string | string[] | undefined): string | undefined => (Array.isA
 /** A timeline's `?box=route:<id>&by=<address>` filter (ui-jobs 947) as the
  *  route's transactions, read from the map address's rail answer; with
  *  `troveId`, those on that Trove. Null where the query names no route or
- *  the read fails. */
+ *  the read fails, and none while the map that made the link is held
+ *  (FULL_MAPS_ON): the page opens whole and reads no map. */
 export async function loadLiquityRouteTxs(
   query: { box?: string | string[]; by?: string | string[] } | undefined,
   fallbackBy: string | null,
   troveId: string | null,
 ): Promise<string[] | null> {
+  if (!fullMapShown("liquity-v2")) return null;
   const routeId = liquityBoxFromParam(one(query?.box));
   const raw = one(query?.by) ?? fallbackBy ?? "";
   if (!routeId || !/^0x[0-9a-fA-F]{40}$/.test(raw)) return null;
