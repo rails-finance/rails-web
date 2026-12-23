@@ -80,10 +80,13 @@ const check = (cond, name, extra = "") => (cond ? ok(name, extra) : bad(name, ex
 
 const errors = [];
 
-/** Rows currently rendered in the listing column. */
-const rowCount = (page) => page.locator('a[class*="listing-row"]').count();
+/** The table's row link. */
+const ROW = "[data-positions-table] a[data-row-link]";
 
-/** The "Showing 1–20 of 31,750 vaults" line. Null on a single page of results,
+/** Rows currently rendered in the listing column. */
+const rowCount = (page) => page.locator(ROW).count();
+
+/** The "Showing 1–50 of 31,750 vaults" line. Null on a single page of results,
  *  which draws the count alone ("12 vaults") — then count the rows instead. */
 async function total(page) {
   const el = page.locator("text=/Showing [\\d,]+[-–][\\d,]+ of [\\d,]+ vaults/").first();
@@ -125,19 +128,18 @@ async function panelOptions(page) {
 async function settled(page, before) {
   await page
     .waitForFunction(
-      (prev) => {
-        const hrefs = [...document.querySelectorAll('a[class*="listing-row"]')].map((a) => a.getAttribute("href"));
+      ([prev, row]) => {
+        const hrefs = [...document.querySelectorAll(row)].map((a) => a.getAttribute("href"));
         const empty = document.body.innerText.includes("No vaults match these filters.");
         return empty || (hrefs.length > 0 && hrefs.join("|") !== prev);
       },
-      before,
+      [before, ROW],
       { timeout: 20000 },
     )
     .catch(() => {});
 }
 
-const hrefs = (page) =>
-  page.locator('a[class*="listing-row"]').evaluateAll((els) => els.map((a) => a.getAttribute("href")).join("|"));
+const hrefs = (page) => page.locator(ROW).evaluateAll((els) => els.map((a) => a.getAttribute("href")).join("|"));
 
 async function main() {
   const browser = await chromium.launch();
@@ -146,10 +148,10 @@ async function main() {
 
   // ---- 1. the page pages ---------------------------------------------------
   await page.goto(BASE + LIST_ALL, { waitUntil: "networkidle" });
-  await page.locator('a[class*="listing-row"]').first().waitFor({ timeout: 20000 });
+  await page.locator(ROW).first().waitFor({ timeout: 20000 });
 
   const n = await rowCount(page);
-  check(n === 20, "listing: one page of 20 rows, not a 500-row dump", `${n} rows`);
+  check(n === 50, "listing: one page of 50 rows, not a 500-row dump", `${n} rows`);
 
   const t = await total(page);
   check(t != null && t >= FLOOR, "listing: the whole index is counted", `${t} vaults, floor ${FLOOR}`);
@@ -203,7 +205,7 @@ async function main() {
 
   // ---- 4. paging ----------------------------------------------------------
   await page.goto(BASE + LIST, { waitUntil: "networkidle" });
-  await page.locator('a[class*="listing-row"]').first().waitFor({ timeout: 20000 });
+  await page.locator(ROW).first().waitFor({ timeout: 20000 });
   const page1 = await hrefs(page);
   await page.locator('button[aria-label="Go to next page"]').first().click();
   await settled(page, page1);
@@ -221,16 +223,16 @@ async function main() {
   // differently across ilks (a high-rate ETH-A vault outranks a larger-art
   // ETH-C one).
   await page.goto(`${BASE}${LIST}?sortBy=debt`, { waitUntil: "networkidle" });
-  await page.locator('a[class*="listing-row"]').first().waitFor({ timeout: 20000 });
+  await page.locator(ROW).first().waitFor({ timeout: 20000 });
   const sorted = (await hrefs(page)).split("|");
-  const api = await fetch(`${BASE}/api/makerdao/vaults?sortBy=debtDai&sortOrder=desc&limit=20`).then((r) => r.json());
+  const api = await fetch(`${BASE}/api/makerdao/vaults?sortBy=debtDai&sortOrder=desc&limit=50`).then((r) => r.json());
   const expected = api.data.map((v) => `${LIST}/${v.cdpId ?? v.urn}`);
   check(
     sorted.join("|") === expected.join("|"),
     "sort: Debt orders by the DAI owed, not the raw art",
     sorted[0] === expected[0] ? "row order matches" : `${sorted[0]} vs ${expected[0]}`,
   );
-  const byArt = await fetch(`${BASE}/api/makerdao/vaults?sortBy=debt&sortOrder=desc&limit=20`).then((r) => r.json());
+  const byArt = await fetch(`${BASE}/api/makerdao/vaults?sortBy=debt&sortOrder=desc&limit=50`).then((r) => r.json());
   check(
     byArt.data.map((v) => v.urn).join("|") !== api.data.map((v) => v.urn).join("|"),
     "sort: the two debt columns really do differ, so the check above bites",
@@ -238,20 +240,20 @@ async function main() {
 
   // ---- 6. search: owner, urn, name ----------------------------------------
   await page.goto(`${BASE}${LIST}?q=${BIG_OWNER}`, { waitUntil: "networkidle" });
-  await page.locator('a[class*="listing-row"]').first().waitFor({ timeout: 20000 });
-  const ownerTotal = await total(page);
-  check(ownerTotal != null && ownerTotal > 20, "search: a wallet resolves to its vaults", `${ownerTotal} vaults`);
+  await page.locator(ROW).first().waitFor({ timeout: 20000 });
+  const ownerTotal = (await total(page)) ?? (await rowCount(page));
+  check(ownerTotal > 20, "search: a wallet resolves to its vaults", `${ownerTotal} vaults`);
 
   // The owner→urn retry: this address owns nothing, but IS a vault.
   await page.goto(`${BASE}${LIST}?q=${GNO_URN}`, { waitUntil: "networkidle" });
-  await page.locator('a[class*="listing-row"]').first().waitFor({ timeout: 20000 });
+  await page.locator(ROW).first().waitFor({ timeout: 20000 });
   const urnRows = await rowCount(page);
   check(urnRows === 1, "search: a urn resolves through the owner→urn retry", `${urnRows} row`);
 
   // A typed name reaches every vault of every collateral type it names — both
   // wstETH ilks, not whichever one the old slice happened to carry.
   await page.goto(`${BASE}${LIST}?q=wsteth&${ALL_STATUS}`, { waitUntil: "networkidle" });
-  await page.locator('a[class*="listing-row"]').first().waitFor({ timeout: 20000 });
+  await page.locator(ROW).first().waitFor({ timeout: 20000 });
   const wstethTotal = await total(page);
   const wstethExpected =
     Number((opts.find((o) => o.label === "WSTETH-A")?.meta ?? "0").replace(/,/g, "")) +

@@ -9,7 +9,7 @@ import { fluidCountLine } from "@/lib/fluid/listing-visibility";
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import { fetchFluidPage, countFluid } from "@/lib/fluid/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { FluidPositionCard, viewFromSummary } from "@/components/protocol/fluid/fluid-position-card";
+import { FLUID_POSITIONS_TABLE } from "@/components/protocol/fluid/positions-table";
 import {
   fluidListDimensions,
   FLUID_LIST_DEFAULTS,
@@ -39,7 +39,7 @@ export function FluidListing({ initialItems, initialTotal, initialKey, initialSe
       defaults={FLUID_LIST_DEFAULTS}
       sortOptions={FLUID_SORT_OPTIONS}
       searchPlaceholder="Owner address, ENS or NFT id"
-      renderCard={(p) => <FluidPositionCard v={viewFromSummary(p)} surface="listing" />}
+      table={FLUID_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/fluid/${p.nftId}`}
       keyFor={(p) => p.nftId}
       strategy={serverStrategy<FluidPositionSummary, FluidListFilters>({

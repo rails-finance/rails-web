@@ -59,7 +59,11 @@ export interface PositionsTableSide<T> {
   empty: string;
   held: (row: T) => HeldAsset[];
   /** The side's stored dollar value; null where the holding has no price. */
-  value: Feature<{ of: (row: T) => number | null | undefined; title: string; missing: string }>;
+  value: Feature<{
+    of: (row: T) => number | null | undefined;
+    title: string | ((row: T) => string);
+    missing: string;
+  }>;
   /** What an ended position held at its height, under the side's peak name. */
   peak: Feature<{ label: string; held: (row: T) => HeldAsset[] }>;
 }
@@ -168,10 +172,11 @@ function SideCells<T>({
   const usd = valued?.of(row);
 
   let value: ReactNode = null;
+  const usdTitle = typeof valued?.title === "function" ? valued.title(row) : valued?.title;
   if (ended) value = <span title="The highest balance this position recorded in each asset.">{label}</span>;
   else if (valued)
     value = (
-      <span title={usd == null ? valued.missing : valued.title} data-stored-usd={usd ?? "none"}>
+      <span title={usd == null ? valued.missing : usdTitle} data-stored-usd={usd ?? "none"}>
         {usdText(usd)}
       </span>
     );
