@@ -80,8 +80,9 @@ test("Ebisu's MCR names the branch manager and the log that set it; a branch wit
   for (const sym of ["sUSDe", "LBTC", "stcUSD"]) assert.equal(got.mcr.ebisu[sym].prov, null, sym);
 });
 
-test("Lido Lend's LLTV names the core and the market's creation block", () => {
+test("Lido Lend's LLTV names the core and states no creation block", () => {
   assert.equal(got.lidoLend.contract.address, "0x026a770badc7126c7252ef8d407e5b9c56147491");
-  assert.equal(got.lidoLend.source.block, 26_406_479);
+  assert.equal(got.lidoLend.source, undefined);
+  assert.doesNotMatch(got.lidoLend.summary, /block/);
   assert.equal(got.lidoLend.inputs[1].value, "980000000000000000");
 });

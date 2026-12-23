@@ -123,8 +123,9 @@ export function branchMcr(family: LiquityFamilyTermsId, collateralType: string):
   if (family === "basedollar") return null;
   const b = ebisuBranch(collateralType);
   // The latest step's log set the value in force.
-  const set = b?.mcrBefore?.reduce((x, y) => (y.untilBlock > x.untilBlock ? y : x));
-  if (!b || !set?.setBy) return null;
+  if (!b?.mcrBefore?.length) return null;
+  const set = b.mcrBefore.reduce((x, y) => (y.untilBlock > x.untilBlock ? y : x));
+  if (!set.setBy) return null;
   return {
     protocol: "Ebisu",
     branch: b.symbol,

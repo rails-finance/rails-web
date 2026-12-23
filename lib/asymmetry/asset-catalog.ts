@@ -194,11 +194,11 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
   },
 };
 
-/** USDaf — the shared debt token across every branch (18 decimals). */
 /** The block of the recorded MCR() read on each branch's BorrowerOperations
  *  (rails-ops reference/official-docs/asymmetry.md, Docs and chain 1). */
 export const ASYMMETRY_MCR_READ_BLOCK = 26_399_084;
 
+/** USDaf — the shared debt token across every branch (18 decimals). */
 export const DEBT_SYMBOL = "USDaf";
 /** Minimum Trove debt (display units) — `MIN_DEBT = 2000e18` in the verified
  *  BorrowerOperations source (Etherscan, 2026-08-11). Owner operations enforce
