@@ -16,6 +16,7 @@ import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { readTroveFixture, troveFixturePath, troveMapFixture } from "@/lib/liquity/trove-page-fixture";
 import { loadLiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip-load";
 import { liquityLineAlias } from "@/lib/liquity-v2/trove-event-lines";
+import { positionMapsShown } from "@/lib/shared/position-maps";
 import { liquityTroveMapHref } from "@/lib/liquity-v2/trove-map-strip";
 import { troveHolder } from "@/lib/liquity/trove-holder";
 
@@ -101,7 +102,9 @@ export default async function TrovePage({ params, searchParams }: Props) {
 
   const holder = troveHolder(tail.trove).address;
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
-  const mapOne = detail || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
+  const maps = positionMapsShown();
+  const mapOne =
+    detail || !maps || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
   const mapHref = holder ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;
   const detailHref = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}?${new URLSearchParams({
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
@@ -142,8 +145,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
             detail={detail}
             line={line}
             mapHref={mapHref}
-            // Maps are held from production.
-            paneMaps={process.env.VERCEL_ENV !== "production"}
+            paneMaps={maps}
             mapFixture={mapFixture}
             detailHref={detailHref}
             mapOne={mapOne}
