@@ -1967,7 +1967,7 @@ export function SpineColumn({
           />
         )}
       </div>
-      {!bare && <div className={`relative flex-1 ${captionFoot}`}>{spineEl}</div>}
+      {!bare && <div className={`flex-1 relative ${captionFoot}`}>{spineEl}</div>}
       {legsEl}
     </div>
   );
