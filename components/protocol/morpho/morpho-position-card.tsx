@@ -78,7 +78,7 @@ import { PanelFigure } from "@/components/shared/position-card-panel";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { positionLink } from "@/lib/shared/position-link";
-import { fallText } from "./morpho-sheet";
+import { fallTextTenths } from "@/lib/shared/price-fall";
 
 const ORACLE_LINE_TIP =
   "The collateral valued in the loan asset at the market's oracle, the price Morpho's liquidation test uses.";
@@ -636,7 +636,7 @@ export function useMorphoCardSlots({
                   readBy,
                 )}
               >
-                {fallText(1 - 1 / hf)}
+                {fallTextTenths(1 - 1 / hf)}
               </Prov>
             ),
             tip: `How far the ${collSym} price at the market's oracle can fall before the LTV reaches the LLTV and the position can be liquidated.`,

@@ -120,7 +120,7 @@ test("Morpho: the market's LTV against its LLTV on the glance, the card's figure
   assert.match(got.morphoLive.text, /Borrow APY Borrow APY\.[^—]*\b4\.08%/);
   has("morphoLive", "a liquidator takes a 1.68% bonus in collateral");
   has("morphoLive", "Liquidates on a drop of");
-  has("morphoNearLine", "can be liquidated. 4.8%");
+  has("morphoNearLine", "can be liquidated. 4.7%");
   // At hf 1.0004 the fall would read "0.0%": the slot stays empty, as the Explanation does.
   assert.doesNotMatch(got.morphoAtLine.text, /0\.0%/);
   has("morphoAtLine", "Liquidates on a drop of —");

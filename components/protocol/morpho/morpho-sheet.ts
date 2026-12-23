@@ -60,6 +60,7 @@ import {
 } from "@/lib/morpho/use-market-at-block";
 import { MORPHO_WORDS, PROSE } from "@/lib/morpho/event-templates";
 import { morphoApy } from "@/lib/morpho/terms";
+import { fallTextTenths } from "@/lib/shared/price-fall";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import type { GroupLane } from "@/components/shared/group-sheet";
 
@@ -78,12 +79,6 @@ const exact = (s: string) => (s.startsWith("-") ? `−${s.slice(1)}` : `+${s}`);
  *  receipt keys on. */
 const headExact = (s: string) => chainTruthDeltaValue(Number(s) || 0, false, s);
 const pctText = (f: number) => `${(f * 100).toFixed(1)}%`;
-/** A fall as a percent: one place under 10%, whole above, ">99%" short of all. */
-export const fallText = (f: number) => {
-  const p = f * 100;
-  if (p >= 99.5) return ">99%";
-  return `${p < 10 ? p.toFixed(1) : Math.round(p).toString()}%`;
-};
 const pts = (a: number) => `${a.toFixed(2)} pts`;
 
 /** A figure's move across the event: after less before, both at one price. */
@@ -313,7 +308,7 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
           : fAfter <= 0
             ? { none: MORPHO_WORDS.sheet_past_line }
             : {
-                text: fallText(fAfter),
+                text: fallTextTenths(fAfter),
                 info: fallProv(collSym, loanSym, coords, move, move.hfAfter!),
                 value: String(fAfter),
               },

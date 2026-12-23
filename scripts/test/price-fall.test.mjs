@@ -2,7 +2,7 @@
 // surface (lib/shared/price-fall.ts).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { fallText, priceFallText } from "../../lib/shared/price-fall.ts";
+import { fallText, fallTextTenths, priceFallText } from "../../lib/shared/price-fall.ts";
 
 test("a fall is rounded down, never up", () => {
   assert.equal(fallText(0.376), "37%");
@@ -16,4 +16,12 @@ test("a fall is rounded down, never up", () => {
 test("a health factor's fall is measured against 1, and is null at the line", () => {
   assert.equal(priceFallText(1.6, 1), "37%");
   assert.equal(priceFallText(1, 1), null);
+});
+
+test("Morpho's tenths keep one place under 10%, rounded down, and whole percents above", () => {
+  assert.equal(fallTextTenths(1 - 1 / 1.05), "4.7%");
+  assert.equal(fallTextTenths(0.048), "4.8%");
+  assert.equal(fallTextTenths(0.0999), "9.9%");
+  assert.equal(fallTextTenths(0.506), "50%");
+  assert.equal(fallTextTenths(0.996), "99%");
 });
