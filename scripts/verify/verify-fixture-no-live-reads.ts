@@ -51,6 +51,7 @@ import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
 import { COMPOUND_PAGE_FIXTURE_NAMES } from "../../lib/compound/position-page-fixture";
 import { LLAMALEND_PAGE_FIXTURE_NAMES } from "../../lib/llamalend/position-page-fixture";
 import { COMPOUND_V2_PAGE_FIXTURE_NAMES } from "../../lib/compound-v2/position-page-fixture";
+import { ALCHEMIX_PAGE_FIXTURE_NAMES } from "../../lib/alchemix/position-page-fixture";
 import { DOLOMITE_PAGE_FIXTURE_NAMES } from "../../lib/dolomite/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
@@ -198,6 +199,9 @@ const pages: FixturePage[] = [
   ),
   ...[...COMPOUND_V2_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("compound-v2", "compound-v2-position-page", n, "/ethereum/compound-v2", "wallet"),
+  ),
+  ...[...ALCHEMIX_PAGE_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("alchemix", "alchemix-position-page", n, "/ethereum/alchemix", ["lineKey", "tokenId"]),
   ),
   ...[...DOLOMITE_PAGE_FIXTURE_NAMES].flatMap((n) =>
     positionPages("dolomite", "dolomite-position-page", n, "/ethereum/dolomite", ["owner", "accountNumber"]),

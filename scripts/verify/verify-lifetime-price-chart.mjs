@@ -2962,9 +2962,14 @@ async function checkShareLine(page, tag) {
 /** Alchemix V3 (step 6): the vault's share price stands in the list beside
  *  the LTV, one point per day with a reading at that reading's
  *  block, drawn dotted between, today the card's "Share price" row to six
- *  places at the card's reading block; it carries the level; the bound line's
+ *  places (Base's card alone states one) at the card's reading block; it carries the level; the bound line's
  *  receipt says it is today's, held across the life. */
 async function checkAlchemixShare(page, tag, pg) {
+  // Beside a pane the figures stand by the chart and the overview states no
+  // share price.
+  const pane = await inPane(page);
+  const box = pane ? PANE : "[data-price-heading]";
+  const settle = (ms) => (pane ? settledDate(page) : page.waitForTimeout(ms));
   const picker = page.locator("button[data-price-picker]");
   const pick = async (asset) => {
     await picker.click();
@@ -2984,8 +2989,8 @@ async function checkAlchemixShare(page, tag, pg) {
   const sl = page.locator(PRICE_STRIP).first();
   await sl.focus();
   await page.keyboard.press("End");
-  await page.waitForTimeout(250);
-  const liqText = await page.$eval("[data-price-heading]", (h) => {
+  await settle(250);
+  const liqText = await page.$eval(box, (h) => {
     const lv = h.querySelector("[data-liq-readout]");
     return lv?.closest("[data-prov]")?.getAttribute("data-prov-summary") ?? lv?.textContent ?? "";
   });
@@ -3015,8 +3020,8 @@ async function checkAlchemixShare(page, tag, pg) {
   );
   await sl.focus();
   await page.keyboard.press("End");
-  await page.waitForTimeout(300);
-  const end = await page.$eval("[data-price-heading]", (h) => {
+  await settle(300);
+  const end = await page.$eval(box, (h) => {
     const r = h.querySelector("[data-price-readout]");
     return {
       text: r?.textContent ?? "",
@@ -3029,20 +3034,25 @@ async function checkAlchemixShare(page, tag, pg) {
   const chartV = end.text.match(/(\d+\.\d{6})/)?.[1];
   if (!pg.alchemix.closed) {
     const reading = await page
-      .$eval("[data-card-notice] a, [data-position-card] a[href*='/block/']", (a) => a.textContent ?? "")
+      .$eval(
+        pane ? "[data-first-view-foot]" : "[data-card-notice] a, [data-position-card] a[href*='/block/']",
+        (a) => a.textContent ?? "",
+      )
       .catch(() => "");
-    check(
-      `${tag}: today's share price is the card's (${cardV})`,
-      chartV != null && chartV === cardV,
-      `chart ${end.text}, card ${card}`,
-    );
+    if (pane) check(`${tag}: the chart states today's share price`, chartV != null, `chart ${end.text}`);
+    else
+      check(
+        `${tag}: today's share price is the card's (${cardV})`,
+        chartV != null && chartV === cardV,
+        `chart ${end.text}, card ${card}`,
+      );
     check(
       `${tag}: today's share price rests on the card's reading block`,
       /^\d+$/.test(end.block) && (reading === "" || reading.replace(/,/g, "").includes(end.block)),
       `chart ${end.block}, card ${reading}`,
     );
     check(`${tag}: the share price carries the level`, end.toggle, JSON.stringify(end));
-  } else check(`${tag}: a closed position's card states no share price`, cardV == null, card);
+  } else if (!pane) check(`${tag}: a closed position's card states no share price`, cardV == null, card);
   const help = await howToRead(page);
   check(
     `${tag}: the how-to-read names the share price's source`,

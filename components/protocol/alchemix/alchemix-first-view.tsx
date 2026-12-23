@@ -18,7 +18,12 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
-import type { FirstViewFigure, FirstViewGlance } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewGlance,
+} from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardHead, PositionCardSlots, PositionPanelRow } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -74,12 +79,12 @@ export const alchemixEndedHow = (life: AlchemixLife | null): AlchemixEndedHow =>
  *  debt's share of the deposit, and the mark is the liquidation threshold. */
 function glanceOf(live: AlchemixLiveState | null, sym: string, under: string): FirstViewGlance {
   const h = live?.health;
-  const ltv = h ? ltvOfCollateralization(h.collateralizationRaw) : null;
+  const [held, owed] = [h?.collateralValueRaw, live?.debt?.raw];
   return {
     label: W.glance,
     tip: W.glanceTip(sym, under),
-    share: ltv != null ? Math.min(1, ltv) : null,
-    mark: h ? Math.min(1, ltvOfCollateralization(h.collateralizationLowerBoundRaw) ?? 1) : null,
+    ...(held == null || owed == null ? GLANCE_NOT_READ : glanceShare(Number(held), Number(owed))),
+    mark: h ? ltvOfCollateralization(h.collateralizationLowerBoundRaw) : null,
   };
 }
 
