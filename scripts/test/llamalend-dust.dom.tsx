@@ -12,6 +12,8 @@ import {
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { LlamalendEventCard } from "@/components/protocol/llamalend/llamalend-event-card";
 import { EventPageContext } from "@/components/shared/event-page-aside";
+import { FlowFocusContext } from "@/components/shared/flow-focus-context";
+import { createFlowFocusStore } from "@/lib/shared/flow-focus";
 import { WalletPositionCard } from "@/components/wallet/wallet-position-card";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import sample from "../fixtures/llamalend-position-page/sample.json";
@@ -70,8 +72,9 @@ function draw(node: ReactNode) {
       }),
     );
   },
-  /** An event's card on its event page. */
-  event(data: Record<string, unknown>) {
+  /** An event's card on its event page; `read` is where the page's flow
+   *  history stands, with no model. */
+  event(data: Record<string, unknown>, read?: "reading" | "failed") {
     const event = {
       id: `${TX}:44`,
       txHash: TX,
@@ -112,6 +115,8 @@ function draw(node: ReactNode) {
         description: "",
       },
     };
-    draw(h(EventPageContext.Provider, { value: shell as never }, h(LlamalendEventCard, { event } as never)));
+    const card = h(EventPageContext.Provider, { value: shell as never }, h(LlamalendEventCard, { event } as never));
+    const focus = read && { store: createFlowFocusStore(), model: null, events: [], read };
+    draw(focus ? h(FlowFocusContext.Provider, { value: focus }, card) : card);
   },
 };

@@ -556,7 +556,11 @@ const SHEET_SUBJECTS = {
       event: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
       second: "0x59fa943af178b6fc645f186cf9d04c34c6ffd9418ca1b606c0bedd8d6c86e27f-4",
       swaps: false,
-      why: { swaps: "Risk and Limits are unread (the page carries no per-event Comptroller state), so no value swaps" },
+      panels: false,
+      why: {
+        swaps: "no panel, so no value swaps",
+        panels: "Risk and Limits need the Comptroller at the event's block, which the page does not read",
+      },
     },
   ],
   "compound-v2": [
@@ -678,7 +682,7 @@ const SHEET_SUBJECTS = {
       usd: false,
       why: {
         swaps:
-          "on the close the liquidation price reads Closed and the rest read Not read on this page (no market price, no receipt rate); the page's other sheet row is the open, with no previous event",
+          "on the close the liquidation price reads Closed and the rows left read Not read on this page (no receipt rate); the page's other sheet row is the open, with no previous event",
         usd: "Frankencoin prices nothing in dollars: both totals state the unit figure",
       },
     },

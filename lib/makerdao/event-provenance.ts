@@ -195,7 +195,7 @@ export const interestSincePreviousProv = (symbol: string, coords: MakerCoords): 
 export const daiDebtProv = (artHuman: string, rateRay: string, symbol: string = "DAI"): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `Current ${symbol} debt of the vault — the normalized art multiplied by the ilk's rate accumulator. Both operands are chain reads (the §2 index resolution) and the product is Maker's own debt figure, so it's chain-derived.`,
+  summary: `Current ${symbol} debt of the vault — the normalized art multiplied by the ilk's rate accumulator. Both operands are chain reads (the §2 index resolution) and the product is Maker's own debt figure, so it's chain-derived. The rate accumulator holds the stability fee up to its last update (Jug.drip); the fee accrued since then is added at the next drip and is not counted here.`,
   contract: VAT,
   via: "urn.art (Σ dart replay) × Vat.ilks(ilk).rate (live)",
   formula: "art × rate ÷ 10^27",
@@ -753,7 +753,7 @@ export const matAtBlockProv = (ilk: string, coords: MakerCoords): Provenance => 
 export const roomAtBlockProv = (coords: MakerCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  summary: `DAI the vault could still draw after this event — its collateral value at the block's OSM price divided by the minimum ratio, less the debt after the event.`,
+  summary: `DAI the collateral allows the vault to draw after this event — its collateral value at the block's OSM price divided by the minimum ratio, less the debt after the event. The ilk's debt ceiling at this block is not read, and it can allow less.`,
   contract: VAT,
   via: "ink after × price at block ÷ mat − debt after",
   formula: "ink × price ÷ mat − debt",

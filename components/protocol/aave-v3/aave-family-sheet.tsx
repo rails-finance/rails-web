@@ -30,6 +30,7 @@ import { changeText } from "@/components/shared/change-swap-value";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { sheetRowWord } from "@/lib/shared/sheet-row-word";
 import {
   amountsUsd,
   cellOf,
@@ -84,6 +85,11 @@ const WORDS = {
   max_ltv: "Max LTV",
   threshold: "Liquidation threshold",
   unread: "Not available at this block",
+  /** A side's rows when the event's word names the other side. */
+  moved: {
+    collateral: { up: "Supply", down: "Withdraw" },
+    debt: { up: "Borrow", down: "Repay" },
+  },
 };
 
 /** Each row's read-more: what the figure is and where it is read. */
@@ -197,6 +203,7 @@ function sheetSide(
   prevCoords: V3Coords,
   side: FlowSide,
   label: string,
+  eventType: string | undefined,
   eventTs: number | undefined,
   repaid: string[] | undefined,
 ): SheetSide {
@@ -214,9 +221,10 @@ function sheetSide(
     const before = humanOf(l.before, r.decimals!);
     const after = humanOf(l.after, r.decimals!);
     const signed = `${c.sign < 0 ? "−" : ""}${fmtPositionAmount(c.magnitude)}`;
+    const word = sheetRowWord(label, eventType, side, c.sign, WORDS.moved);
     return {
       key: `event-${sym}`,
-      label: moved.length > 1 ? `${label} · ${sym}` : label,
+      label: moved.length > 1 ? `${word} · ${sym}` : word,
       amount: {
         text: signed,
         symbol: sym,
@@ -424,6 +432,7 @@ export function aaveFamilySheet({
   prev,
   coords,
   label,
+  eventType,
   eventTs,
   repaid,
   balancesOnly = false,
@@ -431,8 +440,10 @@ export function aaveFamilySheet({
   state: AaveV3PositionState;
   prev: AaveV3PositionState | undefined;
   coords: V3Coords;
-  /** The event's word ("Supply"), naming its rows. */
+  /** The event's word ("Supply"), naming its rows on the side it names. */
   label: string;
+  /** The event's type, which says the side its word names. */
+  eventType?: string;
   eventTs?: number;
   /** The assets the account once owed and owes none of after the event. */
   repaid?: string[];
@@ -443,7 +454,7 @@ export function aaveFamilySheet({
   const fresh = !!prev && prev.txHash.toLowerCase() !== state.txHash.toLowerCase();
   const prevCoords: V3Coords = { ...coords, txHash: prev?.txHash, blockNumber: prev?.block };
   const sides = (["collateral", "debt"] as const).map((side) =>
-    sheetSide(state, prev, coords, prevCoords, side, label, eventTs, side === "debt" ? repaid : undefined),
+    sheetSide(state, prev, coords, prevCoords, side, label, eventType, eventTs, side === "debt" ? repaid : undefined),
   );
 
   const acc = state.account;
@@ -647,11 +658,14 @@ export interface AaveRowBalance {
 export function aaveRowSheet({
   balances,
   label,
+  eventType,
   noTotal,
 }: {
   balances: AaveRowBalance[];
-  /** The event's word ("Supply"), naming its rows. */
+  /** The event's word ("Supply"), naming its rows on the side it names. */
   label: string;
+  /** The event's type, which says the side its word names. */
+  eventType?: string;
   /** Words in place of a side's total. */
   noTotal: string;
 }): EventSheet {
@@ -662,9 +676,10 @@ export function aaveRowSheet({
       const n = Number(b.change);
       // The magnitude as the decimal string the head keys on.
       const mag = b.change.trim().replace(/^[-+]/, "");
+      const word = sheetRowWord(label, eventType, side, n, WORDS.moved);
       return {
         key: `event-${b.symbol}`,
-        label: moved.length > 1 ? `${label} · ${b.symbol}` : label,
+        label: moved.length > 1 ? `${word} · ${b.symbol}` : word,
         amount: {
           text: `${n < 0 ? "−" : ""}${fmtPositionAmount(mag)}`,
           symbol: b.symbol,

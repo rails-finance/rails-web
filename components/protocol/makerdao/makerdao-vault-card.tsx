@@ -403,7 +403,7 @@ export function makerVaultCardSlots({ v, surface = "listing", exports }: MakerVa
     {
       id: "debt",
       label: CARD_VOCAB.debt,
-      labelTip: `The ${debtSym} the vault owes: what it drew plus the stability fee added since.`,
+      labelTip: `The ${debtSym} the vault owes: what it drew plus the stability fee up to the last update of ${v.ilk}'s rate (Jug.drip, which anyone can call).`,
       value:
         v.debtDai != null && v.rate ? (
           <Prov info={stampServerRead(daiDebtProv(artHuman, v.rate, debtSym), v.readBy)}>

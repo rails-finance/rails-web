@@ -11,9 +11,10 @@
 // borrowed token and draws no dollar column. The carry layer holds the
 // collateral the previous row stated and what the AMM sold since; the debt
 // side has its read at the block before. Risk: health and the price at the top
-// of the position's bands. Limits: what the AMM holds and the borrow rate; the
-// bands, their prices and the discounts as parameters. A row the page does not
-// read stands with its label and tip, "Not read on this page".
+// of the position's bands. Limits: what the AMM holds; the bands, their prices
+// and the discounts as parameters. The market's loan discount is the one in
+// force at the block, from the Controller's setter logs the page holds, and has
+// no row where they do not tell it.
 
 import type { ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -28,6 +29,7 @@ import {
 } from "@/components/shared/event-sheet";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendEventState } from "@/lib/llamalend/use-event-state";
+import type { LlamalendLoanDiscountRead } from "@/lib/llamalend/config-log";
 import {
   convertedTakenOf,
   fmtBandPrice,
@@ -60,8 +62,6 @@ import {
 import { amountsUsd, cellOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 
-const UNREAD = "Not read on this page";
-
 const WORDS = {
   deposit: "Deposit",
   withdraw: "Withdraw",
@@ -75,13 +75,14 @@ const WORDS = {
   health: "Health",
   firstBand: "Price to the first band",
   holdings: "What the AMM holds",
-  rate: "Borrow rate",
   bands: "Bands",
   bandPrices: "Band prices",
   loanDiscount: "Loan discount",
   liqDiscount: "Liquidation discount",
   noLoan: "No loan",
   unreadAtBlock: "Not read at this block",
+  unread: "Not read on this page",
+  reading: "Reading…",
   noPrice: "No price read at this block",
 };
 
@@ -111,7 +112,6 @@ const TIPS = {
     `The ${c} price in ${b} at which the AMM starts selling the position's collateral, the top of its highest band, from the Controller at this block.`,
   holdings: (c: string, b: string) =>
     `What the AMM holds for the position after this transaction: the ${c} still in its bands and the ${b} from collateral it sold, from the Controller at this block.`,
-  rate: "The yearly rate the market charged its borrowers at this block, set by the market's monetary policy.",
   bands: "The band ticks the position's collateral spreads over after this transaction, from the AMM at this block.",
   bandPrices: (c: string, b: string) =>
     `The ${c} price range of the position's bands in ${b}, top to bottom, from the Controller at this block.`,
@@ -149,6 +149,7 @@ export function llamalendSheet({
   f,
   coords,
   previousStated,
+  loanDiscount,
   collateralAddress,
   borrowedAddress,
 }: {
@@ -157,6 +158,8 @@ export function llamalendSheet({
   f: LlamalendEventFigures;
   coords: LlamalendCoords;
   previousStated?: LlamalendPreviousStated | null;
+  /** The market's loan discount at the event's block; null leaves its row out. */
+  loanDiscount: LlamalendLoanDiscountRead;
   collateralAddress?: string;
   borrowedAddress?: string;
 }): EventSheet {
@@ -612,10 +615,7 @@ export function llamalendSheet({
         }
       : { none: WORDS.noLoan },
   };
-  const limits: SheetStat[] = [
-    holdings,
-    { key: "borrow-rate", label: WORDS.rate, tip: TIPS.rate, value: { none: UNREAD } },
-  ];
+  const limits: SheetStat[] = [holdings];
 
   // ── Parameters ──
   const n1 = f.n1After ?? (ctx.n1 != null ? Number(ctx.n1) : null);
@@ -660,7 +660,6 @@ export function llamalendSheet({
             }
           : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
     },
-    { key: "loan-discount", label: WORDS.loanDiscount, tip: TIPS.loanDiscount, value: { none: UNREAD } },
     {
       key: "liquidation-discount",
       label: WORDS.liqDiscount,
@@ -687,6 +686,16 @@ export function llamalendSheet({
             }
           : null,
     },
+    ...(loanDiscount
+      ? [
+          {
+            key: "loan-discount",
+            label: WORDS.loanDiscount,
+            tip: TIPS.loanDiscount,
+            value: typeof loanDiscount === "string" ? { none: WORDS[loanDiscount] } : loanDiscount,
+          },
+        ]
+      : []),
   ];
 
   return {

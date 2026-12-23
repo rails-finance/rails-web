@@ -50,7 +50,6 @@ const WORDS = {
   soldForced: "Sold in the forced sale",
   cleared: "Cleared by the sale",
   liqPrice: "Liquidation price",
-  headroom: "Price headroom",
   challenge: "Challenge running",
   expiry: "Expiry",
   interest: "Interest",
@@ -235,12 +234,6 @@ export function frankencoinSheet({
               value: chainTruthDeltaValue(liq - liqBefore, false, movedExact(ctx.liqPrice, ctx.liqPriceBefore)),
             }
           : null,
-    },
-    {
-      key: "price-headroom",
-      label: WORDS.headroom,
-      tip: FRANKENCOIN_WORDS.tip_headroom,
-      value: { none: UNREAD },
     },
   ];
   const terms = facts?.terms ?? null;

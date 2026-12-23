@@ -168,6 +168,7 @@ export function MoonwellEventCard({ event, isLast, eventNumber }: MoonwellEventC
     externalBy: extBy ?? undefined,
     mtoken: coords.mtoken,
     marketLabel: coords.marketLabel,
+    wallet: event.wallet,
   });
 
   const slots: EventCardSlots = {
