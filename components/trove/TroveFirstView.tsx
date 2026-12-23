@@ -21,6 +21,7 @@ import { unavailableWords } from "@/components/shared/position-card-panel";
 import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
 import {
   GLANCE_NOT_READ,
+  NOT_READ,
   glanceShare,
   type FirstViewHistoryFact,
   type FirstViewSlots,
@@ -173,7 +174,7 @@ export function TroveFirstView({
   const collUsd = price != null ? coll * price : null;
   // Why an open Trove's figures that need the price have none: the read gave
   // no answer, or answered without the branch's price.
-  const priceless = open && price == null ? unavailableWords(prices ? true : "not read") : null;
+  const priceless = open && price == null ? unavailableWords(prices ? true : NOT_READ) : null;
   // The debt at BOLD's $1 face, as the full page's card states it.
   const debtUsd = debt > 0 ? debt : null;
   const ltv = collUsd && collUsd > 0 && debt > 0 ? (debt / collUsd) * 100 : null;

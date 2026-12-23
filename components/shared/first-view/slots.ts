@@ -77,8 +77,11 @@ export function glanceShare(held: number | null, owed: number | null): Pick<Firs
   return { share: Math.min(1, Math.max(0, owed / held)) };
 }
 
+/** What a figure says where the read it needs ended with no answer. */
+export const NOT_READ = "not read";
+
 /** The glance where the live read its sides come from ended with no answer. */
-export const GLANCE_NOT_READ: Pick<FirstViewGlance, "share" | "unavailable"> = { share: null, unavailable: "not read" };
+export const GLANCE_NOT_READ: Pick<FirstViewGlance, "share" | "unavailable"> = { share: null, unavailable: NOT_READ };
 
 /** A closed position's outcome, in the glance's place (Miles, 17 Dec 2026):
  *  how it ended, large, and the day under it. The tone is the position

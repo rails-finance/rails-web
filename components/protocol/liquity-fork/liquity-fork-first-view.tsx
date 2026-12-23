@@ -20,6 +20,7 @@ import type {
   LiquityTroveSurplus,
   LiquityTroveView,
 } from "@/components/protocol/liquity-family/types";
+import { NOT_READ } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionPanelColumns } from "@/components/shared/position-card";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
@@ -85,7 +86,7 @@ export function LiquityForkFirstView({
     v: {
       ...v,
       pricePending: unpriced && livePending,
-      priceUnavailable: !unpriced || livePending ? undefined : live ? true : "not read",
+      priceUnavailable: !unpriced || livePending ? undefined : live ? true : NOT_READ,
     },
     surface: "detail",
     live,

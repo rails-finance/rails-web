@@ -10,7 +10,7 @@
 import { type ReactNode } from "react";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
-import { firstViewFromCard, type FirstViewGlance } from "@/components/shared/first-view/slots";
+import { NOT_READ, firstViewFromCard, type FirstViewGlance } from "@/components/shared/first-view/slots";
 import { skySavingsCardSlots } from "@/components/protocol/sky-savings/sky-savings-position-card";
 import { Prov } from "@/components/shared/provenance";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -37,7 +37,7 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
       label: SKY_FIRST_VIEW.glance,
       tip: SKY_FIRST_VIEW.glanceTipUnread,
       share: null,
-      unavailable: "not read",
+      unavailable: NOT_READ,
       mark: null,
     };
   const share = Math.min(1, Math.max(0, Number((held * BigInt(1_000_000)) / supply) / 1_000_000));
