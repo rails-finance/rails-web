@@ -194,18 +194,6 @@ export function moonwellLifetimeWithOpening(
   return [...merged.values()];
 }
 
-/** Chain-faithful interest on one leg (the Spark legInterest gates):
- *  - no current figure / no gross inflow → can't attribute, bail;
- *  - interest < dust → zero (or negative: missed principal, bail);
- *  - interest > grossIn → >100% cumulative yield, physically implausible → bail. */
-function legInterest(current: number | undefined, netPrincipal: number, grossIn: number): number {
-  if (current == null || grossIn <= 0) return 0;
-  const interest = current - netPrincipal;
-  if (interest < DUST) return 0;
-  if (interest > grossIn) return 0;
-  return interest;
-}
-
 /** Position-card stat captions (the V4 spoke-card grammar, computed with this
  *  tier's gates). null = the gate failed and the caption simply doesn't render. */
 export interface MoonwellCardCaptions {

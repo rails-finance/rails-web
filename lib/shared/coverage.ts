@@ -22,7 +22,7 @@
 
 import { EULER_DOLLARS, EULER_INDEXED } from "@/lib/euler/types";
 import { LAUNCHED_PROTOCOLS, PROTOCOLS, isLaunchedChain, type ProtocolEntry } from "@/lib/shared/protocols";
-import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, isShownChain, type ChainId } from "@/lib/shared/chains";
+import { MAINNET_CHAIN_ID, isShownChain, type ChainId } from "@/lib/shared/chains";
 // The `oracleUsd: { why }` text below is shared with the position views' price
 // dropdown, which states the same reason where the reader is, so it lives in
 // its own small module rather than in this one (which no position route should

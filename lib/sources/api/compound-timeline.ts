@@ -17,7 +17,7 @@
 
 import { decimalsUnreadField, unreadTokensOf } from "@/lib/shared/decimals-unread";
 import type { BaseActivityEvent, AssetFlow, CompoundContext, CompoundEventType } from "@/lib/shared/types/event-shape";
-import { resolveErc20Meta, scaleRaw, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
+import { resolveErc20Meta, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { COMPOUND_DEPLOYMENT, marketOf } from "@/lib/compound/asset-catalog";
 import { cometEthUsdAtBlocks } from "@/lib/sources/chain/compound-prices";
 

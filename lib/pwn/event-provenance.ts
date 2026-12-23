@@ -22,7 +22,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import type { PwnAccrual } from "./economics";
-import { simpleLoanFor, PWN_LOAN_TOKEN, PWN_BUNDLER } from "./asset-catalog";
+import { simpleLoanFor, PWN_BUNDLER } from "./asset-catalog";
 
 // Custody, not origin — the via line's leading segment only (the embedded
 // receipt renderer drops it; provenance-receipts-grammar §3). Summaries state

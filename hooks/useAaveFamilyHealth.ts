@@ -34,7 +34,6 @@ import type { AaveFamilyEmodeSwitch } from "@/lib/aave-v3/account-switches";
 import { fetchChangeLog, type ChangeLogRead } from "@/lib/shared/change-log-read";
 import { withChanges } from "@/lib/shared/flows-changes";
 import { usePageFixture } from "@/components/shared/page-fixture";
-import { healthReadsWanted } from "@/lib/shared/health-read-gate";
 
 /** The markets whose PoolConfigurator logs rails-server serves. */
 const CONFIG_MARKETS = new Set(["core", "prime", "etherfi", "spark", "base", "seamless"]);
@@ -147,12 +146,6 @@ export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthI
         }).then((r) => (r.status === "ready" && r.data.complete ? aaveV3ThresholdRead(r.data) : null)),
     };
   }, [v4, wallet, market, fixture]);
-  // Held until the price chart can be seen; once started, kept for this
-  // reader.
-  const wanted = healthReadsWanted({ chartsShown, eventTimes: picks.map((e) => e.timestamp), timeline: t });
-  const [startedFor, setStartedFor] = useState<string | null>(null);
-  if (reader && wanted && startedFor !== reader.key) setStartedFor(reader.key);
-  const activeReader = reader && (wanted || startedFor === reader.key) ? reader : null;
   const configMarket = !v4 && market && CONFIG_MARKETS.has(market) && emode ? market : null;
   const { log, unavailable: changesUnavailable } = useConfigLog(configMarket);
   const held = useMemo(() => heldCollateral(t), [t]);
@@ -173,12 +166,13 @@ export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthI
     return stepped ? { ...s, readAt: "at each day's last event and at each governance change that moved one" } : s;
   }, [source, stepped]);
   const health = useFlowsHealth(t, {
-    reader: activeReader,
+    reader,
     source: withLevels,
     events: picks,
     liveHf,
     liveLevels,
     also,
+    chartsShown,
   });
   return useMemo(() => withChanges(health, changes, changesUnavailable), [health, changes, changesUnavailable]);
 }

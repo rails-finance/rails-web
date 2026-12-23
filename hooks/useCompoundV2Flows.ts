@@ -67,6 +67,9 @@ export interface CompoundV2FlowsInput {
   fixedPrices: Record<string, boolean> | undefined;
   /** The account, for the health view's factor reads. */
   wallet: string;
+  /** The Lifetime flows panel's charts are open: the health view's reads wait
+   *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
+  chartsShown?: boolean;
 }
 
 export interface CompoundV2FlowsFacts {
@@ -293,6 +296,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     liveLevels,
     todayRead,
     also,
+    chartsShown: p.chartsShown,
   });
   const timeline = useMemo(
     () => withChanges(healthTimeline, changes, changesUnavailable),

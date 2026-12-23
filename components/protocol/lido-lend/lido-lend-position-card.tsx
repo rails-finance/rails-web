@@ -45,11 +45,10 @@ import { lidoLendPositionContent } from "@/lib/lido-lend/learn-more";
 import type { Amount, LidoLendPositionSummary } from "@/lib/lido-lend/rows";
 import { lidoLendMatured, type HeadAmount, type LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import type { VaultLedger } from "@/lib/lido-lend/vault";
-import { LIDO_MATURED_LINE, LIDO_MATURING_RULE, lidoLendUnlockWords, timeWords } from "@/lib/lido-lend/words";
+import { LIDO_MATURED_LINE, LIDO_MATURING_RULE, lidoLendUnlockWords } from "@/lib/lido-lend/words";
 import { units } from "@/lib/lido-lend/view";
 import {
   headFigureProv,
-  headOraclePriceProv,
   headRateProv,
   collateralAfterProv,
   debtProv,

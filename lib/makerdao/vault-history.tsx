@@ -72,7 +72,8 @@ export interface MakerVaultHistory {
   ownership: Map<string, MakerOwnershipStep>;
   /** Every loaded row of each transaction, in chain order, by hash. */
   txRows: Map<string, MakerEvent[]>;
-  /** What each ownership transaction did (tx-context read), by hash. */
+  /** What each ownership transaction did (tx-context read), by hash. Any other
+   *  transaction's is read by its opened card. */
   txContext: Map<string, MakerTxContext>;
   /** By event id: the ilk's minimum ratio moved since the previous row. */
   matSteps: Map<string, MakerMatStep>;
@@ -141,6 +142,15 @@ export function MakerVaultHistoryProvider({ value, children }: { value: MakerVau
 
 export function useMakerVaultHistory(): MakerVaultHistory {
   return useContext(Ctx);
+}
+
+/** The transaction an opened card reads for itself: one with a deposit,
+ *  withdrawal, draw or repayment and no ownership change, whose transactions
+ *  the page reads. */
+export function ownContextTx(tx: string | undefined, rows: readonly MakerEvent[] | undefined): string | null {
+  if (!tx || !rows) return null;
+  const has = (type: MakerDAOContext["eventType"]) => rows.some((r) => r.context.data.eventType === type);
+  return has("frob") && !has("give") ? tx : null;
 }
 
 export type MakerEvent = BaseActivityEvent & { context: { protocol: "makerdao"; data: MakerDAOContext } };

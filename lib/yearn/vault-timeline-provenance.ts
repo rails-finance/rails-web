@@ -59,7 +59,6 @@ const vaultContract = (c: VaultTimelineCoords): Provenance["contract"] => ({
 const atBlock = (c: VaultTimelineCoords): string =>
   c.blockNumber != null ? ` at block ${c.blockNumber.toLocaleString("en-US")}` : "";
 const asset = (c: VaultTimelineCoords) => c.assetSymbol ?? "the vault's asset";
-const shares = (c: VaultTimelineCoords) => c.shareSymbol ?? "shares";
 
 /** What each `Transfer` classification means, said as the chain decides it. */
 const KIND_CLAUSE: Record<VaultHolderEvent["kind"], string> = {

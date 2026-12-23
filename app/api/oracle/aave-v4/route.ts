@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { HEAD_READ_CACHE_CONTROL } from "@/lib/api/proxy-cache";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 
 const RAILS_API_URL = process.env.RAILS_API_URL;
@@ -12,7 +13,7 @@ const RAILS_API_URL = process.env.RAILS_API_URL;
 // `?block=N` asks for the same read PINNED to a past block — the feeds' own
 // state then, which the market note's earlier end is read from. That answer
 // cannot change, so the backend's immutable Cache-Control is passed straight
-// through rather than being replaced by this route's default.
+// through. The head map is the same for every reader and kept 30 s at the edge.
 export async function GET(request: NextRequest) {
   const readerIp = readerIpFromRequest(request);
   if (!RAILS_API_URL) {
@@ -40,7 +41,11 @@ export async function GET(request: NextRequest) {
     const data = await response.json();
     const cacheControl = response.headers.get("cache-control");
     return NextResponse.json(data, {
-      ...(data?.pinned === true && cacheControl ? { headers: { "Cache-Control": cacheControl } } : {}),
+      ...(data?.pinned === true && cacheControl
+        ? { headers: { "Cache-Control": cacheControl } }
+        : block === null && data?.success === true
+          ? { headers: { "Cache-Control": HEAD_READ_CACHE_CONTROL } }
+          : {}),
     });
   } catch (error) {
     console.error("Error fetching aave-v4 oracle prices from backend:", error);

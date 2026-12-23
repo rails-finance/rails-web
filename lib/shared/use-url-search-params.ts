@@ -26,6 +26,10 @@ export function notifyUrlChanged(): void {
   window.dispatchEvent(new Event(URL_CHANGE_EVENT));
 }
 
+/** The two query strings name the same params in the same order. */
+export const sameParams = (a: string, b: string): boolean =>
+  a === b || new URLSearchParams(a).toString() === new URLSearchParams(b).toString();
+
 /** URL query params as a reactive URLSearchParams, without next/navigation's
  *  Suspense-forcing useSearchParams.
  *
@@ -46,7 +50,13 @@ export function notifyUrlChanged(): void {
 export function useUrlSearchParams(initialSearch: string): URLSearchParams {
   const [search, setSearch] = useState(initialSearch);
   useEffect(() => {
-    const sync = () => setSearch(window.location.search.replace(/^\?/, ""));
+    // The server writes a list's commas as %2C where the address bar keeps them:
+    // the same params in another spelling keep the string held, so a listing
+    // does not read its first page again.
+    const sync = () => {
+      const live = window.location.search.replace(/^\?/, "");
+      setSearch((held) => (sameParams(held, live) ? held : live));
+    };
     sync(); // reconcile the first-paint value with the real URL after mount
     window.addEventListener("popstate", sync);
     window.addEventListener(URL_CHANGE_EVENT, sync);
