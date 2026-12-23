@@ -12,7 +12,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
 import { MORPHO_TERMS } from "@/lib/morpho/terms";
-import { fillNodes } from "@/lib/liquity/trove-nodes";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -32,7 +32,8 @@ export interface MorphoFirstViewProps {
   v: MorphoPositionView;
   /** The live market read; null while it is out. */
   live: MorphoChainPositionResponse | null;
-  /** The position's first and last events, where the page holds its whole
+  /** The position's opening and the event that emptied it (its last event
+   *  while open), in block and log order, where the page holds its whole
    *  history; null otherwise. */
   span: { from: number; to: number } | null;
   priceAssets: LatestPriceAsset[];
@@ -67,6 +68,7 @@ export function MorphoFirstView({ v, live, span, priceAssets, menu }: MorphoFirs
         figures: FIGURES,
         closedFigures: [openForFigure(span ? [span] : null, { label: W.openFor, tip: W.openForTip, unread: W.unread })],
         outcomeLabel: W.outcome,
+        liquidated: v.status === "liquidated",
         endedSummary: ({ coll, debt, ended, liquidated }) =>
           fillNodes(
             liquidated ? W.ended.liquidated : W.ended.closed,

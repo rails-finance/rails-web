@@ -61,6 +61,16 @@ test("an account that starts again within a day is in the same life", () => {
   assert.deepEqual(accountLives(rows), [{ from: 0, to: 3 * DAY }]);
 });
 
+test("a row that leaves an empty account empty starts no life", () => {
+  const rows = [
+    { timestamp: 0, holds: false },
+    { timestamp: DAY, holds: true },
+    { timestamp: 4 * DAY, holds: false },
+    { timestamp: 9 * DAY, holds: false },
+  ];
+  assert.deepEqual(accountLives(rows), [{ from: DAY, to: 4 * DAY }]);
+});
+
 test("an account that still holds has no closed lives", () => {
   assert.equal(aaveV3ClosedLives(sample), null);
 });

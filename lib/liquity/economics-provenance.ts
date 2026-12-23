@@ -212,6 +212,23 @@ export const troveInterestToDateProv: Provenance = flow({
   formula: "(repaid + redeemed + liquidated + debt now) − borrowed",
 });
 
+/** The overview's interest on the Liquity V2 forks: the Lifetime flows
+ *  replay's interest and delegate fees, event by event. */
+export const troveInterestReplayedProv = (open: boolean): Provenance =>
+  flow({
+    summary: open
+      ? "Interest to the last event — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and delegate fees up to the trove's last recorded event."
+      : "Interest paid — what the debt grew by between the trove's events beyond what the owner borrowed or repaid, redistributions and upfront fees, as the Lifetime flows replay finds it. It covers the interest and delegate fees over the trove's life.",
+    formula: "Σ (debt after − debt before − operation − upfront fee − redistributed debt)",
+  });
+
+/** A liquidation's cleared debt, from its operation row. */
+export const troveLiquidatedDebtProvFor = (debtSymbol: string): Provenance =>
+  flow({
+    summary: `Debt cleared — the ${debtSymbol} debt the liquidation cancelled, from its operation row.`,
+    formula: "−(liquidation debt change from operation)",
+  });
+
 export const troveRateChangesProv: Provenance = flow({
   summary: "Rate changes — how many times the owner set a new interest rate, counted across the trove's events.",
   formula: "count(adjustTroveInterestRate events)",

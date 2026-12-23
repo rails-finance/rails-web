@@ -75,15 +75,16 @@ test("a closed Trove: outcome in the glance's place and its peaks", () => {
 });
 
 test("a closed Trove's four lifetime figures come from its whole history", () => {
-  // Open for, last rate, redemptions, and interest by difference: 4,180
-  // repaid less 4,080 borrowed, the 20 BD fee included.
+  // Open for, last rate, redemptions, and the replay's interest: the debt
+  // grew 80 BD between its events; the 20 BD fee is counted apart.
   has("basedollarClosed", "Open for");
   has("basedollarClosed", "10 months");
   has("basedollarClosed", "Last rate");
   has("basedollarClosed", "5.0%");
   has("basedollarClosed", "None");
   has("basedollarClosed", "Interest paid");
-  has("basedollarClosed", "100 BD");
+  has("basedollarClosed", "80 BD");
+  has("basedollarClosed", "It also paid 20 BD of upfront fees when it borrowed.");
   // A liquidation: the collateral seized, its surplus in the tip.
   has("ebisuLiquidated", "Collateral seized");
   has("ebisuLiquidated", "0.004 LBTC over the debt's value was left for the owner to claim");
@@ -97,22 +98,41 @@ test("a closed Trove's four lifetime figures come from its whole history", () =>
   assert.equal((unread.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 4);
 });
 
+test("a liquidation with redistribution: cleared debt from its operation row, the replay's interest", () => {
+  has("ebisuLiquidatedRedist", "It paid 40.00 ebUSD of interest.");
+  has("ebisuLiquidatedRedist", "which cleared 4.2K ebUSD of debt and seized 0.08 LBTC of collateral");
+  // Cleared debt and surplus carry receipts.
+  assert.match(got.ebisuLiquidatedRedist.html, /data-prov[^>]*>4\.2K ebUSD/);
+  // The surplus claim a year on does not lengthen the life.
+  has("ebisuLiquidatedRedist", "40 days");
+  has("ebisuLiquidatedRedist", "to the event that emptied it on 2 Mar 2026");
+});
+
 test("the history is told from the events, with how much of it the page holds", () => {
   has("asymmetryLive", "This Trove on Asymmetry (tBTC borrow market) opened on 21 Jan 2026 with 0.08 tBTC");
   has("asymmetryLive", "It was redeemed once");
   has("asymmetryLive", "clearing 100.00 USDaf of its debt");
-  // 100 redeemed + 3,201 owed − 3,000 borrowed.
-  has("asymmetryLive", "It has been charged 301.00 USDaf of interest and changed its interest rate once");
+  // The replay to the last event: 280 before the rate change, 10 before the
+  // redemption. The debt read live today is not counted.
+  has(
+    "asymmetryLive",
+    "By its last event it had been charged 290.00 USDaf of interest and changed its interest rate once",
+  );
   has("asymmetryLive", "Today it holds 0.059886 tBTC of collateral");
   has("asymmetryLive", "Told from all 3 of its events.");
   has("basedollarClosed", "It closed on 17 Nov 2026");
-  has("ebisuLiquidated", "It was liquidated on 2 Mar 2026");
-  has("ebisuLiquidated", "leaving 0.004 LBTC for the owner to claim");
+  // A liquidation with no operation row: what it seized alone, no interest.
+  has("ebisuLiquidated", "It was liquidated on 2 Mar 2026 , which seized 0.08 LBTC of collateral, leaving 0.004 LBTC");
+  lacks("ebisuLiquidated", "of interest");
+  assert.match(got.ebisuLiquidated.text, /Interest paid Interest paid\.[^—]*—/);
   has("v1Redeemed", "It was redeemed 3 times");
   has("v1Redeemed", "It paid 50.00 LUSD of borrowing fees");
   has("v1Redeemed", "It closed on 21 Jan 2026");
   has("v1Redeemed", "when redemptions cleared the last of its debt");
   // Before the history is read, the summary says so.
+  has("v1Reopened", "This Trove on Liquity V1 opened on 22 Dec 2025 with 12.50 ETH");
+  has("v1Reopened", "it had paid 25.00 LUSD of borrowing fees");
+  has("v1Reopened", "Told from its one event.");
   has("basedollarUnread", "Its history is not read yet, so this tells today's figures alone.");
   has("basedollarClosedUnread", "was closed on 17 Nov 2026. At its peak it held 0.08 WETH against 4.1K BD of debt.");
   has("basedollarClosedUnread", "Its history is not read yet, so the figures that need it wait for it.");

@@ -18,7 +18,7 @@ import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { fillNodes } from "@/lib/liquity/trove-nodes";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import type { AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
 
 // check:prov reads this.
@@ -47,6 +47,8 @@ export interface AaveFamilyFirstViewProps {
   /** The account's lives, oldest first (`to` null while open); null while
    *  the whole history is not read. */
   lives: readonly { from: number; to: number | null }[] | null;
+  /** The account ended in a liquidation. */
+  liquidated: boolean;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
   /** The map row, on an overview that draws one. */
@@ -110,6 +112,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
     figures: p.figures,
     closedFigures: closedFigures(p),
     outcomeLabel: words.outcome,
+    liquidated: p.liquidated,
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
         liquidated ? words.ended.liquidated : words.ended.closed,

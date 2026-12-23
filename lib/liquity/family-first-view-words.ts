@@ -64,6 +64,8 @@ export interface FamilyFirstViewWords {
     opened: string;
     peak: string;
     redeemed: string;
+    /** Where a redemption's cleared debt is not recorded. */
+    redeemedCount: string;
     chargedOpen: string;
     chargedClosed: string;
     rateChanges: string;
@@ -75,6 +77,9 @@ export interface FamilyFirstViewWords {
     redeemedOut: string;
     liquidated: string;
     liquidatedSurplus: string;
+    /** Where the liquidation's cleared debt is not recorded. */
+    liquidatedSeized: string;
+    liquidatedSeizedSurplus: string;
     /** How much of the history the summary tells. */
     whole: (events: number) => string;
     notRead: string;
@@ -120,7 +125,7 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
     },
     life: {
       openFor: "Open for",
-      openForTip: (opened, closed) => `From its opening on ${opened} to its last activity on ${closed}.`,
+      openForTip: (opened, closed) => `From its opening on ${opened} to the event that emptied it on ${closed}.`,
       lastRate: "Last rate",
       lastRateTip: "The yearly interest rate the Trove paid before it closed.",
       redemptions: "Redemptions",
@@ -134,18 +139,18 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
       chargedTip: (fees) =>
         n.interestFree
           ? `The borrowing fees added to the debt when the Trove borrowed. ${n.protocol} charges no interest.`
-          : fees
-            ? `The interest added to the debt over the Trove's life, including ${fees} ${n.debtSymbol} of upfront fees charged when it borrowed.`
-            : "The interest added to the debt over the Trove's life.",
+          : "The interest and delegate fees the debt built between the Trove's events, as its Lifetime flows replay them." +
+            (fees ? ` It also paid ${fees} ${n.debtSymbol} of upfront fees when it borrowed.` : ""),
       unread: "The page has not read the Trove's whole history, so this figure is not shown.",
     },
     history: {
       opened: `This Trove on ${n.protocol}{where} opened on {opened} with {coll_open} of collateral and {debt_open} of debt`,
       peak: "Its collateral peaked at {coll_peak} and its debt at {debt_peak}",
       redeemed: "It was redeemed {times}, clearing {debt_cleared} of its debt",
+      redeemedCount: "It was redeemed {times}",
       chargedOpen: n.interestFree
-        ? "It has paid {charged} of borrowing fees"
-        : "It has been charged {charged} of interest",
+        ? "By its last event it had paid {charged} of borrowing fees"
+        : "By its last event it had been charged {charged} of interest",
       chargedClosed: n.interestFree ? "It paid {charged} of borrowing fees" : "It paid {charged} of interest",
       rateChanges: "It changed its interest rate {times}",
       rateChangesJoined: "changed its interest rate {times}",
@@ -158,7 +163,10 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
         "It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral.",
       liquidatedSurplus:
         "It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.",
-      whole: (k) => `Told from all ${k} of its events.`,
+      liquidatedSeized: "It was liquidated on {closed}, which seized {coll_seized} of collateral.",
+      liquidatedSeizedSurplus:
+        "It was liquidated on {closed}, which seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.",
+      whole: (k) => (k === 1 ? "Told from its one event." : `Told from all ${k} of its events.`),
       notRead: "Its history is not read yet, so this tells today's figures alone.",
       notReadClosed: "Its history is not read yet, so the figures that need it wait for it.",
     },

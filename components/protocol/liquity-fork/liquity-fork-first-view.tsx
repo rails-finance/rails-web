@@ -24,13 +24,8 @@ import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-pric
 import type { PositionPanelColumns } from "@/components/shared/position-card";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
-import { familyLife, forkLifeEvent } from "@/lib/liquity/family-life";
-import {
-  isAsymmetryEvent,
-  isBasedollarEvent,
-  isEbisuEvent,
-  type BaseActivityEvent,
-} from "@/lib/shared/types/event-shape";
+import { familyLife } from "@/lib/liquity/family-life";
+import type { LiquityFlowEvent } from "@/lib/shared/liquity-flows";
 import { fmtLtv, liquityFamilyTerms, LTV_LABEL } from "@/lib/liquity/ltv";
 import { LIQUITY_FORK_CARD_CONFIGS } from "@/lib/shared/liquity-fork-card-config";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -54,12 +49,14 @@ export interface LiquityForkFirstViewProps {
   pricesAt?: PricesAt;
   readBlock: number | null;
   menu: ReactNode;
-  /** The Trove's whole history (the flows' read, `useLiquityForkFlows`'s
-   *  `history`); null until it is read. */
-  history: readonly BaseActivityEvent[] | null;
+  /** The Trove's whole history in the Lifetime flows' shape
+   *  (`useLiquityForkFlows`'s `events`, once its read is done); null until
+   *  it is read. */
+  flowEvents: readonly LiquityFlowEvent[] | null;
 }
 
-const IS_FORK_EVENT = { ebisu: isEbisuEvent, asymmetry: isAsymmetryEvent, basedollar: isBasedollarEvent };
+// A fork event states its rate as a fraction.
+const RATE_PCT = { ratePct: (r: number) => r * 100 };
 
 export function LiquityForkFirstView({
   protocol,
@@ -73,7 +70,7 @@ export function LiquityForkFirstView({
   pricesAt,
   readBlock,
   menu,
-  history,
+  flowEvents,
 }: LiquityForkFirstViewProps) {
   // The card's menu is the overview's ⋯; its exports stay on the menu.
   const card = useLiquityCardSlots({ protocol, v, surface: "detail", live, surplus, panel, shutdown, exports: null });
@@ -88,16 +85,7 @@ export function LiquityForkFirstView({
   const price = lv ? lv.priceUsd : (v.priceUsd ?? null);
   const collUsd = price != null ? coll * price : lv ? null : (v.collateralUsd ?? null);
   const mcrPct = branch.mcrPct;
-  const open = v.status === "open";
-  const life = useMemo(() => {
-    if (!history) return null;
-    // The guard has passed: a fork event's context carries what the life reads.
-    const events = history
-      .filter((e) => IS_FORK_EVENT[protocol](e))
-      .map((e) => forkLifeEvent(e as Parameters<typeof forkLifeEvent>[0]));
-    const told = familyLife(events, open ? debt : 0);
-    return told ? { life: told, events: events.length } : null;
-  }, [history, protocol, open, debt]);
+  const life = useMemo(() => (flowEvents ? familyLife(flowEvents, RATE_PCT) : null), [flowEvents]);
   return (
     <LiquityFamilyFirstView
       card={card}
