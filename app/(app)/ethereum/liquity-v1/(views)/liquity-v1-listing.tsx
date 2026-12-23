@@ -14,6 +14,7 @@ import { readListQuery } from "@/lib/shared/list-filter";
 import { parseListingSearch } from "@/lib/shared/listing-search";
 import { fetchLiquityV1Page, countLiquityV1 } from "@/lib/liquity-v1/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
+import { LIQUITY_V1_POSITIONS_TABLE } from "@/components/protocol/liquity-v1/positions-table";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { HolderKinds, useHolderKinds, type HolderKindPage } from "@/components/shared/holder-kinds";
 import type { LiquityV1DepositRow } from "@/lib/sources/api/liquity-v1-sp";
@@ -22,7 +23,6 @@ import { liquityV1HolderStrip } from "@/lib/liquity-v1/holder-strip";
 import {
   LIQUITY_V1_DEPOSITS,
   LIQUITY_V1_STAKES,
-  liquityV1TroveCard,
   liquityV1TroveHref,
   liquityV1TroveKey,
 } from "@/lib/liquity-v1/holder-kinds";
@@ -92,7 +92,7 @@ export function LiquityV1Listing({ initialItems, initialTotal, initialKey, initi
       defaults={LIQUITY_V1_LIST_DEFAULTS}
       sortOptions={LIQUITY_V1_SORT_OPTIONS}
       searchPlaceholder="Wallet address or ENS"
-      renderCard={liquityV1TroveCard}
+      table={LIQUITY_V1_POSITIONS_TABLE}
       hrefFor={liquityV1TroveHref}
       keyFor={liquityV1TroveKey}
       strategy={serverStrategy<LiquityV1PositionSummary, LiquityV1ListFilters>({

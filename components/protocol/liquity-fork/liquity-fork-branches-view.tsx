@@ -48,7 +48,6 @@ import { liquityForkRedemptionContent, type LiquityForkLearnMoreParams } from "@
 import { forkLiveVocab, forkReadBy } from "@/lib/shared/liquity-fork-live-provenance";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
 import { useChainId } from "@/lib/shared/chain-context";
-import { explorerUrl } from "@/lib/shared/chains";
 import type { LiquityForkBranchesResponse, LiquityForkBranchState } from "@/lib/api/fetch-liquity-fork-branches";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";

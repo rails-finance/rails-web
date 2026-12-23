@@ -50,7 +50,6 @@
 //    caution: the spine then draws the warning and no token flank, and every
 //    delta stays in the header, which is what those two flags already mean.
 
-import type { AlchemixV3Context } from "@/lib/shared/types/event-shape";
 import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
 import type { SpineWarningLeg } from "@/components/shared/spine-column";
 import { alchemixLegsLabel } from "@/lib/alchemix/event-label";

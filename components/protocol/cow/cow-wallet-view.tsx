@@ -45,7 +45,6 @@ import {
   COW_LANDING_WORDS,
   COW_TERMS,
   cowLoadedFilterLine,
-  cowTradeCaption,
 } from "@/lib/cow/terms";
 import {
   cowFilterLoaded,

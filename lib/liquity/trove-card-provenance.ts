@@ -209,19 +209,3 @@ export function troveYearlyCostProv(debt: number, ratePct: number, feePct: numbe
     ],
   };
 }
-
-/** The yearly interest cost the card's panel and the (i) state: the debt at
- *  the trove's last change times its annual rate. One receipt for both. */
-export function troveAnnualCostProv(recordedDebt: number, ratePct: number, live: boolean): Provenance {
-  const legNote = live ? "TroveManager.getLatestTroveData()" : "as of the trove's last change";
-  return {
-    kind: "derived",
-    summary:
-      "Estimated interest cost per year — the debt at the trove's last change multiplied by its annual interest rate. It is a year's interest at today's rate; the rate can change.",
-    formula: "recorded debt × rate ÷ 100",
-    inputs: [
-      { label: "recorded debt", value: `${formatExact(recordedDebt)} BOLD`, kind: "chain", note: legNote },
-      { label: "rate", value: `${formatExact(ratePct)}%`, kind: "chain", note: legNote },
-    ],
-  };
-}

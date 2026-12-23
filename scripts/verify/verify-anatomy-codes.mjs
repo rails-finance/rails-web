@@ -19,6 +19,12 @@
 // passes its "?" into the footer). A shared code counts for the family when
 // the first card carries it at that width.
 //
+// On a page with a pane beside its timeline (PANE_FAMILIES) a row opens nothing:
+// the first row is pressed and must be the one selected, the Figures tab must
+// draw that event's sheet and the Explanation tab its explanation, and the
+// card's codes are read from the row and the pane. The pane's own codes
+// (PANE_CODES) are asserted there too.
+//
 // A code the family does not draw is listed in NA below with the reason, and a
 // reason is required: an n/a with no reason fails, and so does an n/a for a
 // code the walk found (the table must say what the page does). The run prints a
@@ -31,6 +37,7 @@
 import { chromium } from "playwright";
 import { bypassHeaders } from "./lib/host.mjs";
 import { showCardTab } from "./lib/card-tabs.mjs";
+import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -48,7 +55,7 @@ const T4_SELECTOR = '[data-anatomy~="T4"], [data-anatomy~="T6"] button[aria-labe
 const FAMILIES = [
   {
     key: "liquity-v2",
-    path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154?view=detail",
+    path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
   },
   { key: "compound-v2", path: "/ethereum/compound-v2/0x7e23c6ab8e21213f4a470df979d8e7348d30f756" },
   { key: "moonwell", path: "/base/moonwell/0x2d7a6b617f11b6755bfd3ab79f1d7cb963ff9e9c" },
@@ -133,9 +140,16 @@ const SHEET_FAMILIES = new Set([
   "fluid",
   "alchemix-v3",
 ]);
+/** A family whose page has a pane beside its timeline (PANE_FAMILIES). */
+const IN_PANE = {
+  T2: "a row opens no card in place: its figures are the pane's Figures tab (Z3.1)",
+  "T2.1": NO_LEDGER_SHEET,
+  T5: "a row opens no card in place, so it has no chevron: a press selects it",
+};
 const NA = {
-  "liquity-v2": { "T2.1": NO_LEDGER_SHEET },
-  "aave-v3": { "T2.1": NO_LEDGER_SHEET },
+  "liquity-v2": IN_PANE,
+  "aave-v3": IN_PANE,
+  "sky-savings": IN_PANE,
   // The pinned positions' first (newest) cards are rows that move no position
   // flow; the family draws ledgers on its flow rows.
   pwn: {
@@ -153,11 +167,16 @@ const NA = {
   },
   "alchemix-v2": { "T2.1": NO_LEDGER },
   "alchemix-transmuter": { "T2.1": NO_LEDGER },
-  "sky-savings": { "T2.1": NO_LEDGER },
   "morpho-base-vaults": { "T2.1": NO_LEDGER },
   "yearn-vaults": { "T2.1": NO_LEDGER },
   "aave-vaults": { "T2.1": NO_LEDGER },
 };
+
+/** The families whose page has a pane beside its timeline, and the codes it
+ *  draws there: Z1 page, Z2 docked strip, Z3 pane, Z3.1 its tabs, Z3.2 its
+ *  foot, Z4 a row's title, and under 768px Z3.3, the sheet's handle. */
+const PANE_FAMILIES = new Set(["liquity-v2", "aave-v3", "sky-savings"]);
+const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 
 // ── the walk ─────────────────────────────────────────────────────────────────
 
@@ -207,6 +226,11 @@ async function readCodes(page, id) {
       // its row (mobile-spine.tsx): its codes are the card's.
       const drawer = document.querySelector("[data-event-drawer]");
       const own = codesIn(card);
+      // Beside a pane the selected event's explanation and figures stand in
+      // the pane, under its id.
+      for (const body of document.querySelectorAll("[data-event-pane] [data-pane-body]"))
+        if (body.getAttribute("data-prov-scope") === card?.getAttribute("data-event-id"))
+          for (const c of codesIn(body.closest("[data-pane-slot]"))) own.add(c);
       for (const c of codesIn(drawer)) own.add(c);
       return { page: [...codesIn(document.body)], card: [...own] };
     },
@@ -310,6 +334,35 @@ async function openCard(page, id, expectLedger, sheetFamily) {
   };
 }
 
+/** Select the first row and read its event in the pane: null where the press
+ *  never selected it. `sheet` is whether the Figures tab drew its sheet. */
+async function openInPane(page, id) {
+  if (!(await selectRow(page, id, { tries: 20 }))) return null;
+  const figures = await openPaneTab(page, "figures");
+  const sheet = await paneBody(page, "figures", id)
+    .locator("[data-sheet]")
+    .first()
+    .waitFor({ timeout: 60_000 })
+    .then(() => true)
+    .catch(() => false);
+  const withFigures = await readCodes(page, id);
+  const explanation = await openPaneTab(page, "explanation");
+  const prose = await paneBody(page, "explanation", id)
+    .locator("[data-explanation-body]")
+    .first()
+    .waitFor({ timeout: 30_000 })
+    .then(() => true)
+    .catch(() => false);
+  const withExplanation = await readCodes(page, id);
+  return {
+    page: [...new Set([...withFigures.page, ...withExplanation.page])],
+    card: [...new Set([...withFigures.card, ...withExplanation.card])],
+    sheet,
+    prose,
+    tabs: figures && explanation ? "explanation" : "stuck",
+  };
+}
+
 /** The family's position path: pinned, or the first row its listing links to. */
 async function positionOf(f) {
   if (f.path) return f.path;
@@ -336,7 +389,7 @@ async function positionOf(f) {
 }
 
 /** One family at one width: { closed, opened, page, firstId } or { error }. */
-async function walk(path, width, expectLedger, sheetFamily) {
+async function walk(path, width, expectLedger, sheetFamily, pane) {
   const ctx = await browser.newContext({
     viewport: { width, height: width < 640 ? 844 : 1100 },
     extraHTTPHeaders: bypassHeaders(),
@@ -353,8 +406,8 @@ async function walk(path, width, expectLedger, sheetFamily) {
     if (!firstId) return { error: "no event card drew" };
     await page.waitForTimeout(2000);
     const closed = await readCodes(page, firstId);
-    const opened = await openCard(page, firstId, expectLedger, sheetFamily);
-    if (!opened) return { error: `the first card (${firstId}) never opened`, closed };
+    const opened = pane ? await openInPane(page, firstId) : await openCard(page, firstId, expectLedger, sheetFamily);
+    if (!opened) return { error: `the first card (${firstId}) never opened or was never selected`, closed };
     return { firstId, closed, opened };
   } catch (e) {
     return { error: String(e?.message ?? e).split("\n")[0] };
@@ -384,7 +437,7 @@ for (const f of FAMILIES) {
   }
   const byWidth = {};
   for (const w of WIDTHS) {
-    byWidth[w] = await walk(path, w, !NA[f.key]?.["T2.1"], SHEET_FAMILIES.has(f.key));
+    byWidth[w] = await walk(path, w, !NA[f.key]?.["T2.1"], SHEET_FAMILIES.has(f.key), PANE_FAMILIES.has(f.key));
     if (byWidth[w].error) check(`${f.key} @${w}: the walk read the page`, false, byWidth[w].error);
     else
       check(
@@ -392,6 +445,13 @@ for (const f of FAMILIES) {
         byWidth[w].opened.tabs !== "stuck",
         byWidth[w].opened.tabs === "stuck" ? "the strip never showed the pressed tab" : "",
       );
+    if (PANE_FAMILIES.has(f.key) && !byWidth[w].error) {
+      const { sheet, prose, page: drawn } = byWidth[w].opened;
+      check(`${f.key} @${w}: the pane's Figures tab draws the selected event's sheet`, sheet);
+      check(`${f.key} @${w}: the pane's Explanation tab draws the selected event's explanation`, prose);
+      const lost = paneCodes(w).filter((c) => !drawn.includes(c));
+      check(`${f.key} @${w}: the page draws ${paneCodes(w).join(", ")}`, lost.length === 0, lost.join(", "));
+    }
   }
   const na = { ...(NA[f.key] ?? {}) };
   // The first card's T2 drew the sheet at a width: no cell, so no ledger.

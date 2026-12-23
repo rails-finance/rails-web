@@ -8,14 +8,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
-import {
-  PENDLE_CHAIN_ID,
-  PENDLE_ORACLE,
-  PENDLE_ROUTER_STATIC,
-  ROUTER_NAME,
-  exact,
-  symbolOf,
-} from "@/lib/pendle/format";
+import { PENDLE_CHAIN_ID, PENDLE_ORACLE, PENDLE_ROUTER_STATIC, ROUTER_NAME, symbolOf } from "@/lib/pendle/format";
 import type { PendleMarkSource, PendleMarketTokens, PendleTimelineRow, PendleToken } from "@/lib/pendle/types";
 
 const ROUTER_STATIC = { name: "Pendle RouterStatic", address: PENDLE_ROUTER_STATIC };

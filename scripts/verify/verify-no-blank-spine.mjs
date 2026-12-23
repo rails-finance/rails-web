@@ -16,10 +16,13 @@
 
 import { chromium } from "playwright";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { drawsPane, standsPane } from "./lib/event-pane.mjs";
 import { bypassHeaders } from "./lib/host.mjs";
 const BASE = process.env.BASE || "http://localhost:3000";
 // The event card is the row `[data-event-id]` and its spine is the `.spine-cell` (the shared spine row).
-const CARD = "[data-event-id]";
+// Beside a pane a run is one row that holds no event's id (`data-pane-card`,
+// drawsPane in lib/event-pane.mjs): its spine is read with the rest.
+const CARD = "[data-event-id], [data-pane-card]:not([data-event-id] *)";
 const SPINE = ".spine-cell";
 
 const ROUTES = [
@@ -33,7 +36,7 @@ const ROUTES = [
   ["fluid", "/ethereum/fluid/11044"],
   [
     "liquity-v2",
-    "/ethereum/liquity-v2/trove/WETH/22412517865912344610666591322850826630726594253808037974356128721405243892759?view=detail",
+    "/ethereum/liquity-v2/trove/WETH/22412517865912344610666591322850826630726594253808037974356128721405243892759",
   ],
   ["aave-v4", "/ethereum/aave-v4/spoke/main/0x0e2ac680f55ee9bde7c778617c9c22ed2257e726"],
   ["compound-v2", "/ethereum/compound-v2/0x1a6bae20f70691ce1755a003c4560879b7798910"],
@@ -146,6 +149,11 @@ for (const [label, path] of selected.filter(([, path]) => shownRoute(path))) {
   totalGlyph += r.glyph;
   totalTokens += r.tokens;
   totalStations += r.stations;
+  if (drawsPane(path) && (r.cards === 0 || !(await standsPane(page)))) {
+    fail++;
+    console.log(`FAIL  ${label}: no row beside a pane (${r.cards} cards)`);
+    continue;
+  }
   if (r.cards === 0) {
     console.log(`SKIP  ${label}: no cards`);
     continue;
@@ -175,5 +183,9 @@ console.log(
 );
 console.log(`\n=== SUMMARY ===\nPASS=${pass} FAIL=${fail}`);
 await browser.close();
+if (pass + fail === 0) {
+  console.log("CRASH — no route drew a card, so nothing was checked");
+  process.exit(2);
+}
 console.log(fail === 0 ? "ALL CHECKS: PASS" : "ALL CHECKS: FAIL");
 process.exit(fail === 0 ? 0 : 1);

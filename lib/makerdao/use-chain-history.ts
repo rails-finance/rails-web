@@ -252,7 +252,35 @@ export function useMakerTxContexts(
 
 const EMPTY_TX = new Map<string, MakerTxContext>();
 
-/** Changes to an ilk's minimum ratio inside each (from, to] block span, keyed
+/** The changes in one block span, both ends included. A span inside one this
+ *  page already asked for is cut from that answer; it is read alone only where
+ *  that read failed. */
+function loadMatChanges(ilk: string, span: string): Promise<MakerMatChangesResponse | null> {
+  const [from, to] = span.split("-").map(Number);
+  const read = () =>
+    fetchJson(
+      `/api/chain/makerdao/mat-changes?${new URLSearchParams({ ilk, from: String(from), to: String(to) }).toString()}`,
+      isMatChanges,
+    );
+  return cached(matCache, `${ilk}:${span}`, () => {
+    for (const [key, wide] of matCache) {
+      if (!key.startsWith(`${ilk}:`)) continue;
+      const [f, t] = key
+        .slice(ilk.length + 1)
+        .split("-")
+        .map(Number);
+      if (f > from || t < to) continue;
+      return wide.then((w) =>
+        w
+          ? { ...w, fromBlock: from, toBlock: to, changes: w.changes.filter((c) => c.block >= from && c.block <= to) }
+          : read(),
+      );
+    }
+    return read();
+  });
+}
+
+/** Changes to an ilk's minimum ratio inside each [from, to] block span, keyed
  *  by `${from}-${to}`. */
 export function useMakerMatChanges(
   ilk: string | null | undefined,
@@ -267,17 +295,7 @@ export function useMakerMatChanges(
     if (!ilk || !key) return;
     let live = true;
     const items = key.split(",");
-    Promise.all(
-      items.map((span) => {
-        const [from, to] = span.split("-");
-        return cached(matCache, `${ilk}:${span}`, () =>
-          fetchJson(
-            `/api/chain/makerdao/mat-changes?${new URLSearchParams({ ilk, from, to }).toString()}`,
-            isMatChanges,
-          ),
-        );
-      }),
-    ).then((got) => {
+    Promise.all(items.map((span) => loadMatChanges(ilk, span))).then((got) => {
       if (!live) return;
       const map = new Map<string, MakerMatChangesResponse>();
       got.forEach((g, i) => {
@@ -293,35 +311,3 @@ export function useMakerMatChanges(
 }
 
 const EMPTY_MAT = new Map<string, MakerMatChangesResponse>();
-
-/** One ilk's price cap and auction breaker at head
- *  (`/api/chain/makerdao/ilk-terms`, lib/sources/chain/makerdao-lse-oracle.ts). */
-export interface MakerIlkTerms {
-  ilk: string;
-  atBlock: number;
-  priceCap: { capUsd: number; oracleUsd: number | null } | null;
-  auction: { stopped: number; chop: number } | null;
-}
-
-const ilkTermsCache = new Map<string, Promise<MakerIlkTerms | null>>();
-const isIlkTerms = (d: unknown): d is MakerIlkTerms => d != null && typeof d === "object" && "atBlock" in d;
-
-/** The ilk's cap and breaker, shared by every card on the page that asks for
- *  the same ilk — one head read per ilk per page life. Null while loading,
- *  after a failed read, or with no ilk. */
-export function useMakerIlkTerms(ilk: string | null | undefined): MakerIlkTerms | null {
-  const [state, setState] = useState<MakerIlkTerms | null>(null);
-  useEffect(() => {
-    if (!ilk) return;
-    let live = true;
-    cached(ilkTermsCache, ilk, () =>
-      fetchJson(`/api/chain/makerdao/ilk-terms?${new URLSearchParams({ ilk }).toString()}`, isIlkTerms),
-    ).then((got) => {
-      if (live) setState(got);
-    });
-    return () => {
-      live = false;
-    };
-  }, [ilk]);
-  return ilk && state?.ilk === ilk ? state : null;
-}

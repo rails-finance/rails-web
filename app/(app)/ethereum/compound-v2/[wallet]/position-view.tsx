@@ -64,6 +64,7 @@ import {
 import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2-export-menu";
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
@@ -420,6 +421,8 @@ export default function CompoundV2PositionView({
   // (lib/shared/ctoken-flows.ts): the page's rows where they are all of it,
   // else the flat history read once (the CSV's read); a read the row ceiling
   // cut short is a failed read.
+  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
+  const [flowChartsShown, setFlowChartsShown] = useState(false);
   const flows = useCompoundV2Flows({
     wholeEvents: wholeRows ? v2Events : null,
     fetchAll: fetchAllHistory,
@@ -427,6 +430,7 @@ export default function CompoundV2PositionView({
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
     wallet,
+    chartsShown: flowChartsShown,
   });
   const ledgerData = useMemo(
     () => ({ states: flows.states, brand: "Compound", pricesAt: flows.prices }),
@@ -599,20 +603,22 @@ export default function CompoundV2PositionView({
             (lib/shared/ctoken-flows.ts), in place of the tower (TO-DO-ui-jobs
             206). */}
               {!onEventPage && liveView && (
-                <LifetimeFlowsPanel
-                  againstHolding={{
-                    off: "No against-holding line is stated for this position yet.",
-                    standard: "S86",
-                  }}
-                  scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-                  read={flows.read}
-                  explanation={
-                    <div className="space-y-2 text-sm text-rb-500">
-                      <CompoundV2FlowsNote facts={flows.facts} />
-                    </div>
-                  }
-                  learnMore={compoundV2FlowsContent()}
-                />
+                <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
+                  <LifetimeFlowsPanel
+                    againstHolding={{
+                      off: "No against-holding line is stated for this position yet.",
+                      standard: "S86",
+                    }}
+                    scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
+                    read={flows.read}
+                    explanation={
+                      <div className="space-y-2 text-sm text-rb-500">
+                        <CompoundV2FlowsNote facts={flows.facts} />
+                      </div>
+                    }
+                    learnMore={compoundV2FlowsContent()}
+                  />
+                </FlowsChartsShownContext.Provider>
               )}
               <ChainTruthTimeline
                 liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}

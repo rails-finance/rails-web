@@ -209,7 +209,7 @@ const context = await browser.newContext({
     waitUntil: "domcontentloaded",
     timeout: 180000,
   });
-  const row = page.locator('[data-skel-section="listing-row"]').first();
+  const row = page.locator("tr[data-position-row]").first();
   await row.waitFor({ state: "visible", timeout: 60000 }).catch(() => {});
   // WAIT FOR HYDRATION BEFORE CLICKING. The whole point of this check is that
   // React's handler calls preventDefault on a click inside the row's <Link>;
@@ -217,13 +217,10 @@ const context = await browser.newContext({
   // fails the check for a reason that has nothing to do with the card.
   await page.waitForLoadState("load").catch(() => {});
   await page.waitForTimeout(3000);
-  // A listing card carries its market and position number as a tag at the right
-  // end of the heading row (986e39a1) and no menu, so no copy or NFT button
-  // sits in the row's <Link>.
   const rowText = (await row.innerText().catch(() => "")).replace(/\s+/g, " ");
   check(
-    "a6. the listing card names its market and position number, and carries no copy or NFT button",
-    /\b(USDp|GOLDp) ID \d+/.test(rowText) &&
+    "a6. the listing row names its market and position number, and carries no copy or NFT button",
+    /\b(USDp|GOLDp)\b.*\bID \d+/.test(rowText) &&
       (await row.getByRole("button", { name: "Copy position number" }).count()) === 0 &&
       (await row.getByRole("button", { name: "View the position NFT on Etherscan" }).count()) === 0,
     rowText.slice(0, 120),

@@ -29,7 +29,6 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { MetaMorphoChainId } from "@/lib/metamorpho/vault-roster";
 import { byAmountDesc, type SuppliedByRead, type SuppliedByRow } from "@/lib/vaults/supplied-by";
 
-const ZERO = BigInt(0);
 const BLUE_ABI = parseAbi([
   "function market(bytes32) view returns (uint128 totalSupplyAssets, uint128 totalSupplyShares, uint128 totalBorrowAssets, uint128 totalBorrowShares, uint128 lastUpdate, uint128 fee)",
   "function position(bytes32, address) view returns (uint256 supplyShares, uint128 borrowShares, uint128 collateral)",

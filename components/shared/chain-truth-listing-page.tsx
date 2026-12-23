@@ -256,7 +256,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   search,
   walletSearch: walletSearchFeature,
   renderCard,
-  renderRows,
+  table,
   hrefFor,
   keyFor,
   strategy,
@@ -664,7 +664,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
         viewKey={viewKey}
         pagination={pagination}
         error={error != null ? errorNode : undefined}
-        {...(renderRows ? { renderRows } : { renderCard })}
+        {...(table ? { table } : { renderCard })}
         hrefFor={hrefFor}
         keyFor={keyFor}
         noun={noun}

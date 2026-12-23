@@ -346,7 +346,6 @@ function liquityLeg(
       face: true,
       ...(l.bucket === LQ.interest || l.bucket === LQ.batchFee ? { accrual: true } : {}),
     });
-  const n = (b: number) => b.toLocaleString("en-US");
   const at = r.ev.block;
   const note = liquityPriceNote(r, family, priceNote);
   return flowLeg({

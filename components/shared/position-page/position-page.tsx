@@ -1,0 +1,160 @@
+"use client";
+
+// The position page every protocol's position is drawn on (rails-ops
+// architecture/position-page.md): the overview, the Events strip that docks
+// under the header with the timeline's filters over it, and the timeline
+// beside a tabbed pane, or over a sheet of the same tabs below 768px. This
+// file owns their order, the docking, the selection, the tabs and the
+// Display menu's place. A protocol hands it one `PositionParts`, built in its
+// components/protocol/<family>/, and draws nothing around it.
+//
+// A part a protocol may lack is a `Feature`: the part, or the reason it has
+// none. It is required, so a part added here stops every protocol's page
+// compiling until it is answered. A tab with no part does not show. Nothing
+// here asks which protocol it is drawing.
+
+import { useMemo, type ReactNode } from "react";
+import { ChainTruthTimeline, type ChainTruthTimelineProps } from "@/components/shared/chain-truth-timeline";
+import { EventPaneRoot, PaneSplit, PaneStrip, type PaneActivity } from "@/components/shared/event-pane";
+import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
+import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
+import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
+import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
+import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import { WalletToolsInShare } from "@/components/shared/wallet-menu";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
+
+/** What the strip and the Chart and Flows tabs draw. */
+export interface PositionFlows
+  extends Pick<
+    LifetimeFlowsPanelProps,
+    "read" | "building" | "explanation" | "learnMore" | "outcome" | "againstHolding"
+  > {
+  /** The flow history, or null while it is not in hand. */
+  timeline: FlowTimeline | null;
+  /** The same history over these events alone, by event id: the strip marks
+   *  what the timeline's filters leave. Memoised by the page. */
+  over: (events: ReadonlySet<string>) => FlowTimeline | null;
+  /** The route a day's legs are read from, where the history holds sums. */
+  series?: FlowSeriesSource;
+  /** The liquidation prices, where the page reads them once asked. */
+  levels?: FlowsLevelsAsk;
+}
+
+/** The timeline, less what this page decides. */
+export type PositionTimeline = Omit<
+  ChainTruthTimelineProps,
+  "toolbarLeading" | "displayItems" | "still" | "landAt" | "footerWhileMore"
+>;
+
+export interface PositionParts {
+  /** The row above the overview (`DetailTopRow`). */
+  heading: ReactNode;
+  /** Today's figures: the family's first view over `FirstViewSlots`, its map
+   *  slot empty. */
+  overview: ReactNode;
+  /** A statement about the position or its market, under the overview; null
+   *  where there is nothing to state. */
+  notice: ReactNode;
+  /** Undefined while the page has no event to replay. */
+  flows: Feature<PositionFlows | undefined>;
+  /** The Map tab: the position's map, lit where the selected events
+   *  moved (`useEventPaneState`). Undefined while it is held back. */
+  map: Feature<ReactNode | undefined>;
+  /** The tab for something the whole market does, on the strip's axis
+   *  (Liquity V2's redemptions). Undefined where this position has none. */
+  activity: Feature<PaneActivity | undefined>;
+  timeline: PositionTimeline;
+  /** The contexts the family's cards read, worn around the timeline; null
+   *  where they read none. */
+  around: ((timeline: ReactNode) => ReactNode) | null;
+  /** The day and the events the strip, the charts and the cards share. */
+  focus: FlowFocusValue | null;
+  /** A picture of the page (the home page's example): nothing docks, scrolls
+   *  or presses, and the newest row is the place. */
+  still?: boolean;
+}
+
+export function PositionPage({
+  heading,
+  overview,
+  notice,
+  flows: flowsPart,
+  map,
+  activity,
+  timeline,
+  around,
+  focus,
+  still = false,
+}: PositionParts) {
+  const flows = featureOn(flowsPart);
+  const { isFiltered, displayedEvents } = timeline.tl;
+  const over = flows?.over;
+  const drawn = flows?.timeline != null;
+  const marks = useMemo(() => {
+    if (!isFiltered || !drawn || !over) return null;
+    const left = over(new Set(displayedEvents.map((e) => e.id)));
+    const m = left && left.days.length > 0 ? buildFlowModel(left) : null;
+    return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
+  }, [isFiltered, drawn, over, displayedEvents]);
+
+  const list = <ChainTruthTimeline {...timeline} still={still} />;
+  return (
+    <FlowFocusContext.Provider value={focus}>
+      <EventPaneRoot still={still}>
+        {/* On a touch screen the heading's ⋯ carries the address's copy and save. */}
+        <WalletToolsInShare.Provider value={true}>
+          <div className="space-y-6 py-8" data-position-page="" data-anatomy="Z1">
+            {heading}
+            {overview}
+            {notice}
+            <PaneStrip>
+              {flows && (
+                <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
+                  <LifetimeFlowsPanel
+                    read={flows.read}
+                    building={flows.building}
+                    explanation={flows.explanation}
+                    learnMore={flows.learnMore}
+                    outcome={flows.outcome}
+                    againstHolding={flows.againstHolding}
+                    scrubber={
+                      flows.timeline ? (
+                        <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} marks={marks} />
+                      ) : null
+                    }
+                  />
+                </FlowsLevelsAskContext.Provider>
+              )}
+            </PaneStrip>
+            <PaneSplit map={featureOn(map)} activity={featureOn(activity)}>
+              {around ? around(list) : list}
+            </PaneSplit>
+          </div>
+          {!still && <ProvInspectorLayer />}
+        </WalletToolsInShare.Provider>
+      </EventPaneRoot>
+    </FlowFocusContext.Provider>
+  );
+}
+
+/** One event of the position at its address: its card, opened, under the
+ *  position's heading. */
+export function PositionEventPage({
+  heading,
+  timeline,
+  around,
+  focus,
+}: Pick<PositionParts, "heading" | "timeline" | "around" | "focus">) {
+  const card = <ChainTruthTimeline {...timeline} />;
+  return (
+    <FlowFocusContext.Provider value={focus}>
+      <div className="space-y-6 py-8">
+        {heading}
+        {around ? around(card) : card}
+        <ProvInspectorLayer />
+      </div>
+    </FlowFocusContext.Provider>
+  );
+}

@@ -7,7 +7,7 @@
 // `data-card-tab-open`. Each card keeps its own tab; the Display preference
 // "Figures first" (`figuresFirst` in localStorage `timeline-display-v3`) is the
 // tab a card opens on. The event page draws no strip: the explanation (T3)
-// stands open above the sheet. This script proves, on a Polaris, a Liquity V2
+// stands open above the sheet. This script proves, on a Polaris, an Ebisu
 // and an Aave V3 card:
 //
 //   a. an opened card draws the strip with exactly the two tabs, Explanation
@@ -27,11 +27,22 @@
 //      the sheet; on Explanation the card holds no switch;
 //   h. at 390 the strip holds the switch on Figures too.
 //
+// On Liquity V2's Trove the tabs are the pane's beside the timeline (P), at 1280
+// and 390:
+//
+//   p. they read Chart, Flows, Redemptions, Explanation, Figures (then Map,
+//      where maps are drawn), each a tab controlling the one panel; the event
+//      selected draws its explanation with Learn more inside it, no part of its
+//      sheet in the DOM; on Figures its sheet alone shows, with one breakdown
+//      switch, on the strip at 1280 and under it in the sheet at 390;
+//   q. selecting another event keeps the tab and shows that event's sheet.
+//
 // Run:  BASE=http://localhost:3011 node scripts/verify/verify-card-tabs.mjs
 
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
+import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 
 const SUBJECTS = [
   {
@@ -40,24 +51,38 @@ const SUBJECTS = [
     id: "cdp_updated:0x4a7513ae28ac742b88cc9a88e4a6ddce7ab815da3dc7f4893582824252e37233:307",
   },
   {
+    name: "Ebisu WBTC …647638",
+    path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
+    id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
+  },
+  {
+    name: "Spark 0x1601…347e",
+    path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
+    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
+  },
+];
+/** The positions whose events open in the pane, each with its tabs: `map`
+ *  where one more may follow, once the position's map is read. */
+const PANE_SUBJECTS = [
+  {
     name: "Liquity V2 Trove …870154",
     path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
-    // The timeline is on the Trove's full page; the default page is the first
-    // view.
-    query: "view=detail",
     id: "0x6b124d875bcd9a5ba55e9cc18a91268b8239444d057192d65b7e8f97cb1cf506_157",
+    tabs: ["Chart", "Flows", "Redemptions", "Explanation", "Figures"],
+    map: true,
   },
   {
     name: "Aave V3 0xc593…5948",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xfe55122b7ee1b28604cf49aff91b97e4e09c34168149c2227ef466bd02bafaff:4",
+    tabs: ["Chart", "Flows", "Explanation", "Figures"],
   },
 ];
 /** Learn more: T4, or the "?" a family passes into the footer
  *  (verify-anatomy-codes.mjs reads it the same way). */
 const LEARN_MORE = '[data-anatomy~="T4"], button[aria-label^="Learn more"]';
 const SHEET = "[data-sheet]";
-const landing = (s) => `${s.path}?${s.query ? `${s.query}&` : ""}at=${encodeURIComponent(s.id)}`;
+const landing = (s) => `${s.path}?at=${encodeURIComponent(s.id)}`;
 const eventPage = (s) => `${s.path}/event/${encodeURIComponent(s.id)}`;
 const rowSel = (id) => `[data-event-id="${id}"]`;
 
@@ -380,8 +405,107 @@ for (const s of SUBJECTS.slice(0, 2)) {
   await ctx.close();
 }
 
+// ── p, q: the pane's tabs beside the timeline ────────────────────────────
+for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s, w]))) {
+  const { ctx, page, errors } = await open(width, landing(s), { touch: width < 640 });
+  const selected = await selectRow(page, s.id, { timeout: 120000 });
+  if (!check(`p. ${s.name} @${width}: a press on the row selects it in the pane`, selected)) {
+    await ctx.close();
+    continue;
+  }
+  /** What the pane shows for the event `id`. */
+  const readPane = (id) =>
+    page.evaluate(
+      ([id, learnMore, sheet]) => {
+        const pane = document.querySelector("[data-event-pane]");
+        const list = pane.querySelector('[role="tablist"]');
+        const panel = pane.querySelector('[role="tabpanel"]');
+        const shown = (e) => {
+          const r = e.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        };
+        const body = (tab) => pane.querySelector(`[data-pane-slot="${tab}"] [data-pane-body][data-prov-scope="${id}"]`);
+        const why = body("explanation");
+        return {
+          open: pane.getAttribute("data-event-pane"),
+          tabs: [...list.querySelectorAll('[role="tab"]')].map((b) => ({
+            text: b.textContent.trim(),
+            key: b.getAttribute("data-card-tab"),
+            selected: b.getAttribute("aria-selected"),
+            controls: b.getAttribute("aria-controls") === panel?.id,
+          })),
+          named: panel?.getAttribute("aria-labelledby") ?? null,
+          why: !!why && shown(why),
+          learnMore: why ? why.querySelectorAll(learnMore).length : 0,
+          sheets: [...pane.querySelectorAll(sheet)].length,
+          sheet: !!body("figures")?.querySelector(sheet),
+          switches: [...pane.querySelectorAll("[data-sheet-switch]")].filter(shown).length,
+          switchInStrip: list.querySelectorAll("[data-sheet-switch]").length,
+        };
+      },
+      [id, LEARN_MORE, SHEET],
+    );
+  const TABS = s.tabs;
+  const tabsOk = (r, open) => {
+    const words = r.tabs.map((t) => t.text);
+    return (
+      (words.join() === TABS.join() || (s.map === true && words.join() === [...TABS, "Map"].join())) &&
+      r.open === open &&
+      r.tabs.every((t) => t.controls && t.selected === String(t.key === open)) &&
+      r.named === `event-pane-tab-${open}`
+    );
+  };
+  await openPaneTab(page, "explanation");
+  const why = await readPane(s.id).catch(() => null);
+  check(
+    `p. ${s.name} @${width}: the pane's tabs read ${TABS.join(", ")}, Explanation chosen`,
+    !!why && tabsOk(why, "explanation"),
+    JSON.stringify(why && { tabs: why.tabs.map((t) => t.text), open: why.open, named: why.named }),
+  );
+  check(
+    `p. ${s.name} @${width}: on Explanation the event's explanation shows, Learn more inside it, no sheet in the DOM`,
+    !!why && why.why && why.learnMore > 0 && why.sheets === 0 && why.switches === 0,
+    JSON.stringify(why && { why: why.why, learnMore: why.learnMore, sheets: why.sheets, switches: why.switches }),
+  );
+  await openPaneTab(page, "figures");
+  await paneBody(page, "figures", s.id)
+    .locator(SHEET)
+    .first()
+    .waitFor({ timeout: 60000 })
+    .catch(() => {});
+  const fig = await readPane(s.id).catch(() => null);
+  check(
+    `p. ${s.name} @${width}: on Figures the event's sheet shows, the explanation does not, with one breakdown switch`,
+    !!fig &&
+      tabsOk(fig, "figures") &&
+      fig.sheet &&
+      fig.sheets === 1 &&
+      !fig.why &&
+      fig.switches === 1 &&
+      fig.switchInStrip === (width < 768 ? 0 : 1),
+    JSON.stringify(fig && { ...fig, tabs: fig.tabs.length }),
+  );
+  const other = await page
+    .locator("[data-event-id]:has([data-pane-card])")
+    .evaluateAll((els, id) => els.map((e) => e.getAttribute("data-event-id")).find((x) => x !== id) ?? null, s.id);
+  const moved = other != null && (await selectRow(page, other));
+  await paneBody(page, "figures", other ?? "")
+    .locator(SHEET)
+    .first()
+    .waitFor({ state: "attached", timeout: 60000 })
+    .catch(() => {});
+  const next = await readPane(other ?? "").catch(() => null);
+  check(
+    `q. ${s.name} @${width}: another event selected keeps the tab and shows its own sheet`,
+    moved && !!next && next.open === "figures" && next.sheet && next.sheets === 1,
+    JSON.stringify(next && { open: next.open, sheet: next.sheet, sheets: next.sheets }),
+  );
+  check(`p. ${s.name} @${width}: no page error`, errors.length === 0, errors.join("; "));
+  await ctx.close();
+}
+
 // ── d: the event page stands the explanation above the sheet, no strip ───
-for (const s of SUBJECTS.slice(0, 2)) {
+for (const s of [...SUBJECTS.slice(0, 2), PANE_SUBJECTS[0]]) {
   const { ctx, page, errors } = await open(1280, eventPage(s));
   await page
     .locator(`[data-anatomy~="T2"] ${SHEET}`)

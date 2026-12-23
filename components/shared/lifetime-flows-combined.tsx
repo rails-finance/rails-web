@@ -55,6 +55,7 @@ import {
   useFlowHues,
 } from "@/components/shared/lifetime-flows-tip";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
+import { FlowsLevelsAskContext } from "@/components/shared/flows-charts-shown";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries } from "@/lib/shared/flows-price";
 import { viewWord } from "@/lib/utils/format";
@@ -565,14 +566,6 @@ export function CombinedFlows({
   const paneSlot = useEventPaneState((s) => s.slots.chart);
   const flowsSlot = useEventPaneState((s) => s.slots.flows);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
-  // The protocol's activity has a tab of its own beside a pane, named by
-  // what it counts.
-  const activityWord = split && model.activity ? model.activity.noun[1] : null;
-  useEffect(() => {
-    if (!pane) return;
-    pane.set({ activity: activityWord && activityWord[0].toUpperCase() + activityWord.slice(1) });
-    return () => pane.set({ activity: null });
-  }, [pane, activityWord]);
   // The days the events row marks: the timeline's filters narrow them beside
   // a pane, and the steps go by them.
   const ticks = useMemo(
@@ -873,9 +866,10 @@ export function CombinedFlows({
       if (by === "drag") lwApi.current.reveal(Math.round(day));
       else {
         // The window moves with the moment, and one off its middle (a drag, a
-        // pan by hand) eases back to it.
-        const off = (from + to) / 2 / 86_400 - 1 - was;
-        lwApi.current.showSpan((to - from) / 86_400, day + off * 0.85, true);
+        // pan by hand) eases back to it, never leaving the moment outside.
+        const span = (to - from) / 86_400;
+        const off = ((from + to) / 2 / 86_400 - 1 - was) * 0.85;
+        lwApi.current.showSpan(span, day + Math.max(-span * 0.4, Math.min(span * 0.4, off)), true);
       }
     }
     const lo = Math.floor(day);
@@ -1290,6 +1284,7 @@ export function CombinedFlows({
             )}
           {split &&
             activitySlot &&
+            activityNode &&
             paneTab === "activity" &&
             createPortal(
               <div className="text-sm" data-pane-activity="">
@@ -1676,10 +1671,10 @@ function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Prove
     summary: `${s.level!.summary} ${
       lv[2] == null
         ? (here?.live ??
-          "Here at the trove's debt and collateral as the TroveManager reports them now, the card's figure.")
+          "Here at the Trove's debt and collateral as the TroveManager reports them now, the card's figure.")
         : here
           ? here.read.replace("{block}", lv[2].toLocaleString("en-US")).replace("{day}", dayWord)
-          : `Here at the debt and collateral the trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
+          : `Here at the debt and collateral the Trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
     }`,
     formula: levelFormulaAt(s.level!, lv[0]),
     ...(lv[2] != null ? { source: { block: lv[2] } } : {}),
@@ -1750,6 +1745,9 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
   );
 }
 
+const LEVEL_BUTTON =
+  "focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']";
+
 /** The price chart's heading beside a pane: its two lines by name, each with
  *  a stroke in its colour. The liquidation line's name shows and hides it. A
  *  day with no price to label says so here. */
@@ -1771,22 +1769,28 @@ function PriceLinesHeading({
   onLevel: () => void;
 }) {
   const s = selected;
-  const word = s.level?.label ?? "Liquidation price";
+  // The line at a health factor of 1 is no price.
+  const word = s.level?.label ?? (s.health ? "Liquidation line" : "Liquidation price");
+  const levels = useContext(FlowsLevelsAskContext);
+  const levelless = levels != null && !s.level && s.side === "collateral";
+  const unasked = levelless && !levels.settled;
   const none = priceReadout(s, day, gapDays)
     ? null
-    : s.unread && day <= s.unread.through
-      ? s.unread.text
-      : "No price recorded";
+    : s.health
+      ? `No ${viewWord(s.asset.symbol)}`
+      : s.unread && day <= s.unread.through
+        ? s.unread.text
+        : "No price recorded";
   return (
     <div
       className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-4 text-xs text-rb-500 [&>*]:bg-raised"
       data-price-lines=""
-      data-anatomy="F19.1"
+      data-anatomy="F19.12"
     >
       <span className="inline-flex min-h-6 items-center gap-1.5 pr-1" data-price-asset={s.asset.symbol}>
         <i aria-hidden className="h-0.5 w-3 rounded-full bg-blue-500" />
         {series.length > 1 && <AssetPicker series={series} selected={s} onPick={onPick} />}
-        {s.name ?? `${s.asset.symbol} price`}
+        {s.name ?? (s.health ? s.asset.symbol : `${s.asset.symbol} price`)}
       </span>
       {s.level && (
         <button
@@ -1795,14 +1799,35 @@ function PriceLinesHeading({
           aria-label={`${levelOn ? "Hide" : "Show"} ${word.toLowerCase()}`}
           title={`${levelOn ? "Hide" : "Show"} ${word.toLowerCase()}`}
           onClick={onLevel}
-          className="focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']"
+          className={LEVEL_BUTTON}
           data-flow-level-toggle={levelOn ? "on" : "off"}
-          data-anatomy="F19.8"
+          data-anatomy="F19.12.1"
         >
           <i aria-hidden className={`h-0.5 w-3 rounded-full ${levelOn ? "bg-red-500" : "bg-rb-500 opacity-50"}`} />
           <span className={levelOn ? undefined : "line-through"}>{word}</span>
         </button>
       )}
+      {unasked && (
+        <button
+          type="button"
+          aria-pressed={levels.asked}
+          aria-busy={levels.asked}
+          aria-label={`Show ${word.toLowerCase()}`}
+          title={`Show ${word.toLowerCase()}`}
+          onClick={() => {
+            // The asset stays: the health factor's line would lead the list.
+            onPick(s.key);
+            levels.ask();
+          }}
+          className={LEVEL_BUTTON}
+          data-flow-level-toggle={levels.asked ? "reading" : "ask"}
+          data-anatomy="F19.12.1"
+        >
+          <i aria-hidden className="h-0.5 w-3 rounded-full bg-rb-500 opacity-50" />
+          <span className={levels.asked ? "animate-pulse" : "line-through"}>{word}</span>
+        </button>
+      )}
+      {levelless && levels.settled && <span data-flow-level-none="">No {word.toLowerCase()} to show</span>}
       {none && (
         <span data-price-readout="" data-price-none={s.unread && day <= s.unread.through ? "unread" : ""}>
           {none}
@@ -2299,7 +2324,13 @@ function StripMonths({
   const months = marks.filter((k) => k.year != null);
   if (months.length > 0 && !months.some((k) => k.word === k.year)) months[0].word += ` ${months[0].year}`;
   return (
-    <div aria-hidden className="relative h-9 text-xs text-rb-500 tabular-nums" data-strip-months="" data-prov-exempt="">
+    <div
+      aria-hidden
+      className="relative h-9 text-xs text-rb-500 tabular-nums"
+      data-strip-months=""
+      data-anatomy="Z2.1"
+      data-prov-exempt=""
+    >
       {marks.map((k) => (
         <span
           key={k.day}
@@ -2331,6 +2362,7 @@ function PlaceLine({ word, day, steps }: { word: string; day: number | null; ste
     <div
       className="mt-1 flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9"
       data-strip-place=""
+      data-anatomy="Z2.2"
       data-prov-exempt=""
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 whitespace-nowrap">
@@ -2369,6 +2401,7 @@ function PlaceRange({ xClose }: { xClose: (day: number) => number }) {
       aria-hidden
       className="pointer-events-none absolute inset-y-1 rounded-sm border border-foreground/60 bg-foreground/15"
       style={{ left: a - 5, width: b - a + 10 }}
+      data-anatomy="Z2.3"
       data-strip-range={`${at.lo}-${at.hi}`}
     />
   );

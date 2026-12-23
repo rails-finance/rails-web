@@ -15,24 +15,17 @@
 // and a holder search dispatches the wallet view — the header pill + recents —
 // through the driver's onFilters seam, as Liquity V2 does.
 //
-// The one interpretation this listing adds is the market board: a SINGLE
-// side-fetch of /api/chain/polaris/markets on mount (hooks/usePolarisMarkets.ts),
-// which carries both markets' price legs, MCRs,
-// mode and rate at one head block. Every row's approximate ratio, floor,
-// liquidation price and rate is computed from that one read; nothing is read
-// per CDP, so the roster's size is irrelevant and decision 0018 (no scheduled
-// per-wallet sweep, risk lives on the position page) is untouched. It sits
-// outside the driver's fetch lifecycle, so a page/sort/filter change never
-// refetches it — the config simply re-renders when it lands. A `chainStale`
-// answer is kept as null: the cards stay dashes rather than state a ratio at
-// a price that failed to read.
+// Dollars are the route's, at each market's last indexed oracle price. The
+// market board is read at head only for a holder search, whose strip prices
+// the wallet with it.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { POLARIS_POSITIONS_TABLE } from "@/components/protocol/polaris/positions-table";
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { HolderStrip } from "@/components/shared/holder-strip";
 import { countPolarisListing, fetchPolarisListingPage } from "@/lib/polaris/listing-fetch";
@@ -40,7 +33,7 @@ import { polarisHolderStrip } from "@/lib/polaris/holder-strip";
 import { namesHolder, parsePolarisSearch } from "@/lib/polaris/search";
 import { polarisCountLine, statusChoice } from "@/lib/polaris/listing-visibility";
 import type { PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
-import { polarisUsdSourceNote, type PolarisXauAtHead } from "@/lib/polaris/usd-source-note";
+import { polarisUsdSourceNote } from "@/lib/polaris/usd-source-note";
 import {
   polarisListDimensions,
   polarisSortOptions,
@@ -50,30 +43,18 @@ import {
 } from "@/lib/polaris/list-filter-dimensions";
 import { POLARIS_BASE_PATH } from "@/lib/polaris/routes";
 import { HolderKinds, useHolderKinds, type HolderKindPage } from "@/components/shared/holder-kinds";
-import {
-  POLARIS_DEPOSITS,
-  POLARIS_LOANS,
-  polarisCdpCard,
-  polarisCdpHref,
-  polarisCdpKey,
-} from "@/lib/polaris/holder-kinds";
+import { POLARIS_DEPOSITS, POLARIS_LOANS, polarisCdpHref, polarisCdpKey } from "@/lib/polaris/holder-kinds";
 import type { PolarisDepositRow, PolarisLoanRow } from "@/lib/sources/api/polaris-sp-loans";
 import { readListQuery } from "@/lib/shared/list-filter";
 import { useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import { usePolarisMarkets } from "@/hooks/usePolarisMarkets";
-
-/** The Size panel's source line's inputs: the valuation and the board's gold
- *  price. */
-interface PolarisSizeSource {
-  usd: PolarisUsdValuation | null;
-  xau: PolarisXauAtHead;
-}
 
 export interface PolarisListingProps {
   initialItems?: PolarisPositionSummary[];
   initialTotal?: number;
   /** Of `initialTotal`, the CDPs the searched wallet passed on (ui-jobs 715). */
   initialPassedOn?: number;
+  initialUsd?: PolarisUsdValuation;
   initialKey?: string;
   initialSearch?: string;
 }
@@ -84,50 +65,25 @@ export function PolarisListing({
   initialItems,
   initialTotal,
   initialPassedOn = 0,
+  initialUsd,
   initialKey,
   initialSearch,
 }: PolarisListingProps) {
   // The last answer's count of CDPs the searched wallet passed on: the holder
   // strip leaves them out of the wallet's total.
   const passedOn = useRef(initialPassedOn);
-  const { markets, settled: marketsSettled } = usePolarisMarkets();
+  const query = readListQuery(useUrlSearchParams(initialSearch ?? ""));
+  const { markets } = usePolarisMarkets(namesHolder(query));
 
   // The wallet's Earn Pool deposits and Floor Loans, under the rows and
   // counted in the strip (rails-ops TO-DO-stability-pool-deposits §1b).
-  const { wallet, reads } = useHolderKinds(OTHER_KINDS, readListQuery(useUrlSearchParams(initialSearch ?? "")));
+  const { wallet, reads } = useHolderKinds(OTHER_KINDS, query);
   const deposits = reads[POLARIS_DEPOSITS.id];
   const loans = reads[POLARIS_LOANS.id];
 
   // The oracle-at-block row each market's USD figures are valued at, for the
-  // Size panel's source line. One read on mount; the server values every
-  // USD-filtered page at the same latest indexed row.
-  const [usd, setUsd] = useState<PolarisUsdValuation | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch("/api/polaris/positions?withUsd=1&limit=1");
-        if (!res.ok) return;
-        const json = (await res.json()) as { usd?: PolarisUsdValuation };
-        if (!cancelled && json.usd) setUsd(json.usd);
-      } catch {
-        /* the line is an aid — the listing still lists */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // The board's gold price and whether it is the XAU/USD medianiser's
-  // fallback, for the same line (ui-jobs 921).
-  const goldBoard = markets?.markets.find((m) => m.market === "goldp")?.price;
-  const xauUsd = goldBoard?.xauUsd ?? null;
-  const xauFallback = goldBoard?.xauState === "fallback";
-  const sizeSource = useMemo<PolarisSizeSource>(
-    () => ({ usd, xau: { usd: xauUsd, fallback: xauFallback } }),
-    [usd, xauUsd, xauFallback],
-  );
+  // Size panel's source line; every page carries it.
+  const [usd, setUsd] = useState<PolarisUsdValuation | null>(initialUsd ?? null);
 
   // Market facet options carry the stable's token glyph (matches the card's own
   // chip); the SSR half decodes with the bare options and derives the same key.
@@ -178,7 +134,7 @@ export function PolarisListing({
   );
 
   return (
-    <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisSizeSource>
+    <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>
       walletSearch={{
         off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
@@ -190,19 +146,20 @@ export function PolarisListing({
       defaults={POLARIS_LIST_DEFAULTS}
       sortOptions={polarisSortOptions}
       searchPlaceholder="Address, ENS, or position number (usdp:34)"
-      renderCard={(p) => polarisCdpCard(p, markets, !marketsSettled)}
+      table={POLARIS_POSITIONS_TABLE}
       hrefFor={polarisCdpHref}
       keyFor={polarisCdpKey}
-      strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisSizeSource>({
+      strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>({
         // The valuation is external state, so the Size panel's source line
         // re-renders when the read lands. `u` is undefined when the driver
         // builds the codec dims (server render included): no note then.
-        dimensions: (_f, u) => polarisListDimensions(marketOptions, u ? polarisUsdSourceNote(u.usd, u.xau) : null),
-        useExternalState: () => sizeSource,
+        dimensions: (_f, u) => polarisListDimensions(marketOptions, polarisUsdSourceNote(u ?? null)),
+        useExternalState: () => usd,
         itemsPerPage: POLARIS_ITEMS_PER_PAGE,
         fetchPage: (filters, page) =>
           fetchPolarisListingPage(filters, page).then((r) => {
             passedOn.current = r.passedOn;
+            if (r.usd) setUsd(r.usd);
             return r;
           }),
         // A draft's total, one row asked, leaving `passedOn` to the applied page.

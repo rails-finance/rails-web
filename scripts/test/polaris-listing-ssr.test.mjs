@@ -129,7 +129,7 @@ test("the listing's dimensions with no external state: no throw and no Size sour
   for (const d of dims) assert.equal(d.panelNote ?? null, null, `${d.id} carries no note`);
   // With a valuation read, the same builder gives the Size panel its line.
   const usd = { prices: [{ market: "usdp", block: 9_000_000, debtUnitUsd: 1 }], unpricedMarkets: [] };
-  const read = strategy.dimensions(mod.POLARIS_LIST_DEFAULTS, { usd, xau: { usd: null, fallback: null } });
+  const read = strategy.dimensions(mod.POLARIS_LIST_DEFAULTS, usd);
   assert.ok(read.some((d) => d.panelNote === "At the Polaris oracle, block 9,000,000."));
 });
 

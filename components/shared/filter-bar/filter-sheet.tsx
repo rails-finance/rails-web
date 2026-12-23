@@ -666,7 +666,7 @@ function Sheet<F>({
   const listItems = dims.flatMap((dim) => {
     if (dim === shownDim)
       return [
-        <li key={dim.id} className="pt-5">
+        <li key={dim.id} className="pt-5" data-anatomy="N1.8.11">
           {optionsInPlace}
         </li>,
       ];
@@ -723,29 +723,28 @@ function Sheet<F>({
         </h2>
         <div className={`grid gap-y-4 ${columns} lg:divide-x lg:divide-rb-200 dark:lg:divide-rb-800`}>
           <div className={`min-w-0 lg:pr-8 ${wideOptions ? "lg:col-span-2" : ""}`}>
-            {optionsInPlace ??
-              (openDim ? (
-                <>
-                  <div className="flex h-12 items-center gap-1 border-b border-rb-200 dark:border-rb-800">
-                    <button
-                      type="button"
-                      onClick={leaveSub}
-                      className={`${CTRL_GHOST} ${CTRL_OFF} size-10 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500`}
-                      aria-label="Back to filters"
-                      data-filter-sheet-back=""
-                    >
-                      <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-                    </button>
-                    <h3 className="flex-1 truncate text-sm font-semibold">{openDim.label}</h3>
-                    {resetOpenDim}
-                  </div>
-                  <div className="-mx-4 max-h-80 overflow-y-auto overscroll-contain">
-                    <DimensionView dim={openDim} filters={filters} onChange={onChange} onPicked={leaveSub} />
-                  </div>
-                </>
-              ) : (
-                <ul className={LAST_ROW_OPEN}>{plain.map(dimRow)}</ul>
-              ))}
+            {openDim ? (
+              <>
+                <div className="flex h-12 items-center gap-1 border-b border-rb-200 dark:border-rb-800">
+                  <button
+                    type="button"
+                    onClick={leaveSub}
+                    className={`${CTRL_GHOST} ${CTRL_OFF} size-10 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500`}
+                    aria-label="Back to filters"
+                    data-filter-sheet-back=""
+                  >
+                    <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+                  </button>
+                  <h3 className="flex-1 truncate text-sm font-semibold">{openDim.label}</h3>
+                  {resetOpenDim}
+                </div>
+                <div className="-mx-4 max-h-80 overflow-y-auto overscroll-contain">
+                  <DimensionView dim={openDim} filters={filters} onChange={onChange} onPicked={leaveSub} />
+                </div>
+              </>
+            ) : (
+              optionsInPlace || <ul className={LAST_ROW_OPEN}>{plain.map(dimRow)}</ul>
+            )}
           </div>
           {section.length > 0 && !wideOptions && (
             <div className="min-w-0 lg:px-8" data-filter-sheet-section="" data-anatomy="N1.8.10">

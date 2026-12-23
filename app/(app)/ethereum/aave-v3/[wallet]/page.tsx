@@ -19,6 +19,7 @@ import {
 } from "@/lib/aave-v3/position-page-fixture";
 import { loadAaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import AaveV3PositionDetail from "./position-view";
+import { positionMapsShown } from "@/lib/shared/position-maps";
 import { positionView } from "@/lib/shared/position-view";
 import { PositionViewScope } from "@/components/shared/first-view/default";
 
@@ -115,7 +116,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const owes = tail.position
     ? { [market]: tail.position.status === "open" && tail.position.debtAssetCount > 0 }
     : undefined;
-  const firstMap = first ? loadAaveAccountStrip(wallet, mapFixture, market, owes) : undefined;
+  const firstMap = first && positionMapsShown() ? loadAaveAccountStrip(wallet, mapFixture, market, owes) : undefined;
   const fullHref = `/ethereum/aave-v3/${wallet}?${new URLSearchParams({
     market,
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
@@ -150,6 +151,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
             boxFilter={boxFilter}
             boxAsked={boxAsked(sp)}
             fixtureChain={fixture ? fixture.chain : undefined}
+            fixtureFlows={fixture?.flows ?? undefined}
             first={first ? { map: firstMap, fullHref } : undefined}
           />
         </PositionViewScope>

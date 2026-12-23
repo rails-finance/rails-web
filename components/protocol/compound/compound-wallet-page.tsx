@@ -61,6 +61,7 @@ import {
 import { compoundExplorer } from "@/lib/compound/explorer";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { COMPOUND_FOLDER_REGISTER, COMPOUND_LIQUIDATION_RUNS } from "@/lib/compound/timeline-runs";
+import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
@@ -351,6 +352,8 @@ function MarketSection({
       borrowApr: chain.borrowApr,
     };
   }, [chain, view]);
+  // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
+  const [flowChartsShown, setFlowChartsShown] = useState(false);
   const flows = useCompoundFlows({
     wholeEvents: flowWhole ? compoundEvents : null,
     fetchAll: marketWhole && omitted === 0 ? fetchMarketHistory : null,
@@ -359,6 +362,7 @@ function MarketSection({
     open: view.status === "open",
     live: flowLive,
     chain,
+    chartsShown: flowChartsShown,
   });
 
   const live = chain && !chain.chainStale ? chain : null;
@@ -418,25 +422,27 @@ function MarketSection({
           A store whose confirmation is pending holds the panel back; the
           footer's confirmation line says the flows wait for it. */}
           {!onEventPage && timelineState === "ready" && (!d.askUntilWhole || sweptClean) && (
-            <LifetimeFlowsPanel
-              againstHolding={{
-                off: "No against-holding line is stated for this position yet.",
-                standard: "S86",
-              }}
-              scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
-              read={flows.read}
-              explanation={
-                <div className="space-y-2 text-sm text-rb-500">
-                  <CompoundFlowsNote
-                    facts={flows.facts}
-                    baseSymbol={market.baseSymbol}
-                    ethQuoted={market.quoteUnit === "ETH"}
-                  />
-                </div>
-              }
-              learnMore={compoundFlowsContent()}
-              skeleton={{ sides: compoundFlowsSides(view) }}
-            />
+            <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
+              <LifetimeFlowsPanel
+                againstHolding={{
+                  off: "No against-holding line is stated for this position yet.",
+                  standard: "S86",
+                }}
+                scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
+                read={flows.read}
+                explanation={
+                  <div className="space-y-2 text-sm text-rb-500">
+                    <CompoundFlowsNote
+                      facts={flows.facts}
+                      baseSymbol={market.baseSymbol}
+                      ethQuoted={market.quoteUnit === "ETH"}
+                    />
+                  </div>
+                }
+                learnMore={compoundFlowsContent()}
+                skeleton={{ sides: compoundFlowsSides(view) }}
+              />
+            </FlowsChartsShownContext.Provider>
           )}
 
           {timelineState === "ready" && timeline ? (

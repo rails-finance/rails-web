@@ -66,16 +66,19 @@
 
 import { chromium } from "playwright";
 import { openPositionCards } from "./lib/position-card.mjs";
+import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
 
 // Seeded 2026-07-27, re-measured 2026-09-01. `listing` is the explorer's
 // chain-scoped roster, walked only when the seed renders no operator bullet.
 const FIXTURES = [
+  // Aave V3's Ethereum page draws no position explanation and so no operator
+  // bullet; its Base page draws the family's.
   {
-    proto: "aave-v3",
-    listing: "/ethereum/aave-v3",
-    path: "/ethereum/aave-v3/0x572372831a9d6b2e3ee8fa284505599e6125fea9?market=core",
+    proto: "aave-v3-base",
+    listing: "/base/aave-v3",
+    path: "/base/aave-v3/0x7ac2887e026e4239416aac6483c15df05a04a92e",
   },
   // Re-seeded 2026-09-12. The previous seed, `0xf20b…0704`, still has 466
   // third-party-acted events but has CLOSED, and a terminal position carries no
@@ -366,7 +369,20 @@ function judge(proto, subject, { bullets, idx }) {
 // red alone, which this repo's verify sweeps require before a failure is
 // believed. With none named the whole roster runs.
 const only = new Set(process.argv.slice(2));
-const subjects = only.size ? FIXTURES.filter((f) => only.has(f.proto)) : FIXTURES;
+const selected = only.size ? FIXTURES.filter((f) => only.has(f.proto)) : FIXTURES;
+// A page on a paused chain (PAUSED_CHAINS) serves the paused page, so it is
+// skipped. The run exits 2, incomplete, only when every selected fixture is
+// paused; one that skipped some takes its verdict from the rest, and its last
+// line names those it did not check.
+const paused = selected.filter((f) => !shownRoute(f.path));
+const subjects = selected.filter((f) => shownRoute(f.path));
+if (paused.length)
+  console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((f) => f.proto).join(", ")})`));
+if (selected.length && subjects.length === 0) {
+  console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
+  await browser.close();
+  process.exit(2);
+}
 
 for (const { proto, path, listing } of subjects) {
   console.log(`\n── ${proto} ${path}`);
@@ -429,19 +445,27 @@ for (const { proto, path, listing } of subjects) {
 
 await browser.close();
 
+/** The run's last line, where paused fixtures were left out. */
+const nameUnchecked = () => {
+  if (paused.length)
+    console.log(`NOT CHECKED: ${paused.map((f) => f.proto).join(", ")} (on a paused chain, PAUSED_CHAINS)`);
+};
+
 // The run-level control. Every denominator assertion above is conditional on
 // finding a bullet, so a run that found none asserted nothing about a
 // denominator — that must not read as a pass.
 if (withBullet === 0) {
   console.log(
-    `\nNO EVIDENCE — not one of the ${FIXTURES.length} explorers rendered an operator bullet, ` +
+    `\nNO EVIDENCE — not one of the ${subjects.length} explorers rendered an operator bullet, ` +
       `so no denominator was ever judged.`,
   );
+  nameUnchecked();
   process.exit(1);
 }
 
 console.log(
-  `\n=== SUMMARY ===\nPASS=${pass} FAIL=${fail} across ${FIXTURES.length} fixtures` +
+  `\n=== SUMMARY ===\nPASS=${pass} FAIL=${fail} across ${subjects.length} fixtures` +
     ` · ${withBullet} rendered an operator bullet (the control)`,
 );
+nameUnchecked();
 process.exit(fail === 0 ? 0 : 1);

@@ -22,19 +22,9 @@ import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import { fetchMorphoBasePage, countMorphoBase, morphoBaseMarketFetch } from "@/lib/morpho-base/list-fetch";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { MorphoPositionCard, viewFromSummary } from "@/components/protocol/morpho/morpho-position-card";
+import { MORPHO_BASE_POSITIONS_TABLE } from "@/components/protocol/morpho-base/positions-table";
 import { MorphoMarketPageLine } from "@/components/protocol/morpho/morpho-market-link";
-import { makeListedMorphoReceipts } from "@/lib/morpho/listed-card-provenance";
-import { MORPHO_BASE_CHAIN_ID } from "@/lib/morpho-base/asset-catalog";
-import { MORPHO_BASE_POSITIONS_ROUTE, morphoBasePositionHref } from "@/lib/morpho-base/routes";
-// A row's owner is any address the singleton has ever named, and a handful of
-// them are catalogued MetaMorpho vaults, not people — 505 rows, ~26 KB
-// gzipped. This is the one client component on the explorer that imports the
-// catalog directly: the listing's rows are paged through a client fetch, so
-// there is no server render to resolve it in first (contrast the wallet and
-// position pages, which read it on the server and pass down only a name and
-// an href). Base-only file, so nothing here reaches the Ethereum listing.
-import { morphoBaseVaultOwnerNote } from "@/lib/morpho-base/vault-owner-note";
+import { morphoBasePositionHref } from "@/lib/morpho-base/routes";
 import {
   morphoBaseListDimensions,
   morphoBaseMarketDefaults,
@@ -55,13 +45,6 @@ export interface MorphoBaseListingProps {
    *  the market page it is drawn on. */
   market?: { id: string; loanToken: string; path: string };
 }
-
-/** The receipts every card on this page cites: Rails' Base sweep, this route.
- *  Module-level, so the reference is stable across renders. */
-const RECEIPTS = makeListedMorphoReceipts({
-  chainId: MORPHO_BASE_CHAIN_ID,
-  positionsRoute: MORPHO_BASE_POSITIONS_ROUTE,
-});
 
 export function MorphoBaseListing({
   initialItems,
@@ -104,13 +87,7 @@ export function MorphoBaseListing({
       defaults={market ? morphoBaseMarketDefaults(market.loanToken) : MORPHO_BASE_LIST_DEFAULTS}
       sortOptions={morphoBaseSortOptions}
       searchPlaceholder={market ? "Wallet address or ENS" : "Wallet address, ENS or market id"}
-      renderCard={(p) => (
-        <MorphoPositionCard
-          v={{ ...viewFromSummary(p), vaultOwner: morphoBaseVaultOwnerNote(p.owner) }}
-          session="morpho-base"
-          listedReceipts={RECEIPTS}
-        />
-      )}
+      table={MORPHO_BASE_POSITIONS_TABLE}
       hrefFor={(p) => morphoBasePositionHref(p.owner, p.marketId)}
       keyFor={(p) => p.positionId}
       strategy={serverStrategy<MorphoPositionSummary, MorphoBaseListFilters>({

@@ -71,10 +71,10 @@ import { Stat } from "@/components/shared/stat";
 import { DEBT_SYMBOL, COLLATERAL_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import { formatExact, formatUsdValue, formatTinyNonZero } from "@/lib/utils/format";
 import type { LiquityV1SystemChainResponse } from "@/lib/api/fetch-liquity-v1-system";
-import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
-import { INLINE_LINK, FOOT_LINK } from "@/lib/shared/ui-grammar";
+import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 
 const ratio = (x: number) => `${(x * 100).toFixed(1)}%`;
 

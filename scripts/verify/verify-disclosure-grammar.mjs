@@ -6,17 +6,19 @@
 // chevron is hidden until its row is hovered or focused; on a touch screen it
 // always shows, muted.
 //
-// Liquity V2 (the story Trove), on its full page (`?view=detail`; the default
-// page is the first view): no position card, the
-// card menu opened from the position heading's ⋯; the Lifetime flows
-// header's chevron after its heading, no ⋮; the Repaid #148 card's chevron
-// after "Repaid", the number in the number column; the opened card's
+// Liquity V2 (the story Trove), whose page stands a pane beside its timeline:
+// no position card, the card menu opened from the position heading's ⋯; a row
+// states its word alone, with no chevron and nothing to expand; at 390 px no
+// overflow on the page or its older first view (`?view=first`) and no row
+// chevron. Ebisu's Trove, whose cards open in place: the Lifetime flows
+// header's chevron after its heading, no ⋮; the first card's chevron in the
+// row's tools, the number in the number column; the opened card's
 // Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
-// row's right end on the Figures tab; at 390 px no overflow on either view
-// and no row chevron. Aave V3: the event ⋮ in the header, a press on it
-// opening the menu and leaving the card closed, T6 holding the "?" alone,
-// and the position card's price strip, no card chevron and its liquidation
-// stat.
+// row's right end on the Figures tab. SparkLend: the event ⋮ in the header, a
+// press on it opening the menu and leaving the card closed, T6 holding the "?"
+// alone, and the position card's price strip, no card chevron and its
+// liquidation stat. Aave V3 on Ethereum, whose page has the pane too: a row's
+// word alone, as the Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
 // cluster, after the verb, the amounts and icons that show and any rate pill;
@@ -32,12 +34,12 @@
 // family's sheet builder names (components/protocol/liquity/liquity-cells.tsx
 // and content/liquity-v2/event-prose.yaml; components/protocol/aave-v3/
 // aave-family-sheet.tsx). The sheet stands under the opened card's Figures
-// tab; the tabs' own checks are verify-card-tabs.mjs.
+// tab, or the pane's; the tabs' own checks are verify-card-tabs.mjs.
 //
 // Repointed for ui-jobs 432: the card rows' toggles left with 322/330, so 1d,
 // 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1h reads the Liquidates at stat
 // and 1g and 4f read the menu and the strip alone. Repointed again:
-// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i, 5j reads that no
+// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now SparkLend's), 5j reads that no
 // phone row draws a chevron.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-disclosure-grammar.mjs
@@ -46,14 +48,20 @@ import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
+import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
-// The Trove's full page: its default page is the first view,
-// which draws no timeline, Lifetime flows or position card.
-const TROVE_FULL = `${TROVE}?view=detail`;
+/** The older page, kept behind the parameter: no timeline and no pane. */
+const TROVE_FIRST = `${TROVE}?view=first`;
+/** Cards that open in place, on a fork of Liquity V2 with its words. */
+const EBISU = "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638";
+/** A Trove with folders of redemptions, on the same head. */
+const ASYMMETRY =
+  "/ethereum/asymmetry/sUSDS/8309122898133156698498852897464396224593631760337811282458430493454418132410";
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
+const SPARK = "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e";
 const STORE = "rails-open-cards-v1";
 
 let checked = 0;
@@ -115,10 +123,18 @@ const chevGap = (scope, textSel) =>
     }, textSel)
     .catch(() => null);
 
-/** The event card holding the number pill `n`. */
-function cardWith(page, n) {
-  const pill = page.locator(`[data-event-number="${n}"]`).first();
-  return { pill, card: page.locator('[data-skel-section="detail-event"]').filter({ has: pill }).first() };
+/** The timeline's first card outside any group, with its number pill. */
+async function firstCard(page) {
+  const lone = '[data-event-id]:not([data-group-frame] *) [data-skel-section="detail-event"]';
+  const card = page.locator(`${lone}:has([data-event-number]):has([data-evt-head-chev])`).first();
+  await card.waitFor({ timeout: 120000 }).catch(() => {});
+  const id = await card.evaluate((c) => c.closest("[data-event-id]").getAttribute("data-event-id")).catch(() => "");
+  // By id from here: a row above it may draw late.
+  const row = page.locator(`[data-event-id="${id}"]`).first();
+  return {
+    pill: row.locator("[data-event-number]").first(),
+    card: row.locator('[data-skel-section="detail-event"]').first(),
+  };
 }
 
 /** The header's layout: whether the pill is the last thing on its line, and
@@ -148,17 +164,17 @@ const headerLayout = (card) =>
     };
   });
 
-// ── 1. Liquity V2's full page at 1280, a pointer that hovers ───────────
-// The full page draws no position card; the card's ⋮ (C17)
+// ── 1. Liquity V2's page at 1280, a pointer that hovers ───────────
+// The page draws no position card; the card's ⋮ (C17)
 // opens from the position heading's ⋯. The card's parts are read on Aave V3
 // in section 4: 1a by 4f, 1c and 1h as 4h and 4i.
 {
-  const { ctx, page, errors } = await open(1280, TROVE_FULL);
+  const { ctx, page, errors } = await open(1280, TROVE);
   check("1280 reports a pointer that hovers", await page.evaluate(() => matchMedia("(hover: hover)").matches));
   const headingMenu = page.locator("[data-position-heading-menu] [data-card-menu]").first();
   await headingMenu.waitFor({ state: "attached", timeout: 120000 }).catch(() => {});
   const cards = await page.locator("[data-position-card-shell]").count();
-  check("1a2. the full page draws no position card", cards === 0, `${cards} found`);
+  check("1a2. the Trove page draws no position card", cards === 0, `${cards} found`);
   const menuPlace = await headingMenu
     .evaluate((menu) => ({
       button: !!menu.querySelector(":scope > button[aria-haspopup]"),
@@ -195,11 +211,12 @@ const headerLayout = (card) =>
     .locator('[role="menuitem"]')
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-menu-item") ?? e.textContent.trim().split("\n")[0]))
     .catch(() => []);
-  const saveAt = c17Rows.indexOf("save-position");
-  const exportAt = c17Rows.findIndex((t) => /^Copy (Position|Account)/.test(t));
+  // The Trove's menu names its rows by their words, "Save this Trove".
+  const saveAt = c17Rows.findIndex((t) => t === "save-position" || /^Saved?( this Trove)?(?=[A-Z]|$)/.test(t));
+  const exportAt = c17Rows.findIndex((t) => /^Copy (position|account)/i.test(t));
   check(
     "1g2. the card ⋮ carries Save position before the exports",
-    saveAt > 0 && (exportAt < 0 || saveAt < exportAt),
+    saveAt > 0 && saveAt < exportAt,
     JSON.stringify(c17Rows),
   );
   await page.keyboard.press("Escape");
@@ -209,9 +226,9 @@ const headerLayout = (card) =>
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. Liquity V2: Lifetime flows and the Repay #148 card, 1280 ──────────
+// ── 2. Ebisu: Lifetime flows and the first card, 1280 ──────────
 {
-  const { ctx, page, errors } = await open(1280, TROVE_FULL);
+  const { ctx, page, errors } = await open(1280, EBISU);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
   const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
@@ -258,15 +275,15 @@ const headerLayout = (card) =>
   );
   await page.keyboard.press("Escape");
 
-  const { pill, card } = cardWith(page, 148);
+  const { pill, card } = await firstCard(page);
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
   await card.scrollIntoViewIfNeeded();
   const layout = await headerLayout(card).catch(() => null);
   // Repointed (ui-jobs 309 step 11): since ui-jobs 250 the number stands in
   // the row's number column, and every timeline card's ⋮
-  // carries "View event page" (the number is plain text), Liquity V2's too.
+  // carries "View event page" (the number is plain text).
   check(
-    "2d. #148: the chevron stands in the header, the number in the number column",
+    "2d. the first card: the chevron stands in the header, the number in the number column",
     !!layout &&
       layout.chev &&
       !layout.pillInHead &&
@@ -287,7 +304,7 @@ const headerLayout = (card) =>
     })
     .catch(() => null);
   check(
-    "2e. #148: the chevron stands in the row's tools, after the ⋮",
+    "2e. the first card: the chevron stands in the row's tools, after the ⋮",
     toolsPlace != null && toolsPlace >= 0 && toolsPlace <= 12,
     `${toolsPlace}px`,
   );
@@ -299,7 +316,7 @@ const headerLayout = (card) =>
   await page.waitForTimeout(400);
   const hoverOp = await toolsOpacity(card);
   check(
-    "2f. #148: the row's ⋮ and chevron are hidden until the row is hovered",
+    "2f. the first card: the row's ⋮ and chevron are hidden until the row is hovered",
     restOp === 0 && hoverOp === 1,
     `${restOp} → ${hoverOp}`,
   );
@@ -327,7 +344,7 @@ const headerLayout = (card) =>
     }))
     .catch(() => null);
   check(
-    "2h. #148: the opened card draws the Explanation | Figures strip, open on Explanation",
+    "2h. the first card: the opened card draws the Explanation | Figures strip, open on Explanation",
     JSON.stringify(strip?.tabs) ===
       JSON.stringify([
         ["explanation", "Explanation"],
@@ -352,7 +369,7 @@ const headerLayout = (card) =>
     })
     .catch(() => null);
   check(
-    "2g. #148: the sheet's breakdown switch stands at the right end of the tab strip",
+    "2g. the first card: the sheet's breakdown switch stands at the right end of the tab strip",
     !!switchPlace && switchPlace.rightGap >= 0 && switchPlace.rightGap <= 2,
     JSON.stringify(switchPlace),
   );
@@ -363,10 +380,10 @@ const headerLayout = (card) =>
   await ctx.close();
 }
 
-// ── 3. Liquity V2 at 390, a touch screen: the first view and the full page ──
+// ── 3. Liquity V2 at 390, a touch screen: the page and its older first view ──
 for (const [name, path, ready] of [
-  ["first view", TROVE, "[data-first-view-headline], [data-first-view-outcome]"],
-  ["full page", TROVE_FULL, "[data-event-id]"],
+  ["first view", TROVE_FIRST, "[data-first-view-headline], [data-first-view-outcome]"],
+  ["Trove page", TROVE, "[data-event-id]"],
 ]) {
   const { ctx, page, errors } = await open(390, path, { touch: true });
   check(`390 ${name} reports no hover`, await page.evaluate(() => !matchMedia("(hover: hover)").matches));
@@ -383,9 +400,9 @@ for (const [name, path, ready] of [
   await ctx.close();
 }
 
-// ── 4. Aave V3: the event ⋮ in the header ────────────────────────────────
+// ── 4. SparkLend: the event ⋮ in the header ────────────────────────────────
 {
-  const { ctx, page, errors } = await open(1280, AAVE);
+  const { ctx, page, errors } = await open(1280, SPARK);
   const pill = page.locator("[data-event-id] [data-event-number]").first();
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -478,7 +495,7 @@ for (const [name, path, ready] of [
   check("4h. no card chevron", oldChevron === 0, `${oldChevron} found`);
   // 1h moved here from Liquity V2: a card that reads a health
   // factor carries a liquidation row, under the name the card gives it
-  // (aave-v3-position-card.tsx: liquidates-at, liquidation-drop, or
+  // (spark-position-card.tsx: liquidates-at, liquidation-drop, or
   // liquidation when one token is supplied and borrowed).
   await page
     .locator('[data-anatomy~="P1"] [data-position-panel] [data-panel-row]')
@@ -559,25 +576,44 @@ async function waitHeads(page) {
   await page.waitForTimeout(3000);
 }
 
-// 5a. Liquity V2 at 1280. Values is retired (0045): the head reads words, a
-// past participle and at most one clause, with the chevron after the last.
-// A timeline row's word is drawn twice in T1, as the
+/** An adjust of one leg, in the head's words. */
+const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"];
+
+// 5a. The Liquity V2 forks at 1280. Values is retired (0045): the head reads
+// words, a past participle and at most one clause, with the chevron after the
+// last. A timeline row's word is drawn twice in T1, as the
 // spine's node and first on T1's line.
 {
-  const { ctx, page, errors } = await open(1280, TROVE_FULL);
+  const { ctx, page, errors } = await open(1280, EBISU);
+  await waitHeads(page);
+  const heads = await allHeads(page);
+  const leg = heads.find((h) => ONE_LEG.includes(h.items[0]));
+  check(
+    "5a. 1280: a card of one leg holds the word and the chevron, no icon",
+    !!leg && !leg.items.includes("IMG") && leg.last && leg.items.every((t) => t === "CHEV" || t === leg.items[0]),
+    JSON.stringify(leg?.items ?? heads.map((h) => h.items[0])),
+  );
+  const opening = page.locator('[data-anatomy="T1"]').filter({ hasText: "Opened trove" }).last();
+  await opening.scrollIntoViewIfNeeded().catch(() => {});
+  const open1 = await headItems(opening).catch(() => null);
+  check(
+    '5c. 1280: the open card\'s chevron follows "Opened trove" (or its delegate clause)',
+    !!open1 &&
+      open1.items[0] === "Opened trove" &&
+      open1.last &&
+      !open1.items.includes("IMG") &&
+      !open1.items.some((t) => /%$/.test(t)),
+    JSON.stringify(open1?.items),
+  );
+  const strays = heads.filter((h) => !h.last);
+  check("5d. 1280: every head ends on its chevron", heads.length > 0 && strays.length === 0, JSON.stringify(strays));
+  check("5e. no page error", errors.length === 0, errors.join("; "));
+  await ctx.close();
+}
+{
+  const { ctx, page, errors } = await open(1280, ASYMMETRY);
   await waitHeads(page);
   await openFolder(page);
-  const { card } = cardWith(page, 148);
-  const repay = await headItems(card.locator('[data-anatomy="T1"]')).catch(() => null);
-  check(
-    "5a. 1280: Repaid #148 holds the word and the chevron, no icon",
-    !!repay &&
-      !repay.items.includes("IMG") &&
-      repay.last &&
-      repay.items[0] === "Repaid" &&
-      repay.items.filter((t) => t !== "CHEV").every((t) => t === "Repaid"),
-    JSON.stringify(repay?.items),
-  );
   const heads = await allHeads(page);
   const redemption = heads.find((h) => h.items[0] === "Redeemed");
   check(
@@ -591,21 +627,68 @@ async function waitHeads(page) {
       redemption.items.indexOf("CHEV") === redemption.items.length - 1,
     JSON.stringify(redemption?.items),
   );
-  const first = cardWith(page, 1);
-  await first.card.scrollIntoViewIfNeeded().catch(() => {});
-  const open1 = await headItems(first.card.locator('[data-anatomy="T1"]')).catch(() => null);
-  check(
-    '5c. 1280: the open card\'s chevron follows "Opened trove" (or its delegate clause)',
-    !!open1 &&
-      open1.items[0] === "Opened trove" &&
-      open1.last &&
-      !open1.items.includes("IMG") &&
-      !open1.items.some((t) => /%$/.test(t)),
-    JSON.stringify(open1?.items),
+  check("5b2. no page error", errors.length === 0, errors.join("; "));
+  await ctx.close();
+}
+
+// 5s. Liquity V2 and Aave V3 at 1280: beside a pane a row states its word
+// alone. A press selects it, so it has no chevron and expands nothing. `last`
+// is the word of the row the timeline ends on, `also` one it reads besides.
+for (const { of, path, last, also } of [
+  { of: "Trove", path: TROVE, last: /^Opened trove/, also: "Repaid" },
+  { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: "Borrowed" },
+]) {
+  const { ctx, page, errors } = await open(1280, path);
+  await page
+    .locator("[data-event-id] [data-pane-title]")
+    .filter({ hasText: last })
+    .first()
+    .waitFor({ state: "attached", timeout: 180000 })
+    .catch(() => {});
+  const rows = await page.locator("[data-event-id] [data-pane-card]").evaluateAll((els) =>
+    els.map((el) => {
+      const title = el.querySelector("[data-pane-title]");
+      return {
+        word: title?.textContent.trim() ?? "",
+        icons: title?.querySelectorAll("img").length ?? 0,
+        chev: el.querySelectorAll("[data-evt-head-chev], [data-disc-chev], [aria-expanded]").length,
+      };
+    }),
   );
-  const strays = heads.filter((h) => !h.last);
-  check("5d. 1280: every Liquity head ends on its chevron", strays.length === 0, JSON.stringify(strays));
-  check("5e. no page error", errors.length === 0, errors.join("; "));
+  const words = new Set(rows.map((r) => r.word));
+  check(
+    `5s. 1280: the ${of}'s rows read their words, ${also} and ${last.source.slice(1)} among them, none blank and no icon`,
+    words.has(also) && [...words].some((w) => last.test(w)) && rows.every((r) => r.word !== "" && r.icons === 0),
+    `${rows.length} rows: ${[...words].join(", ")}`,
+  );
+  const chevs = rows.filter((r) => r.chev > 0);
+  check(`5t. 1280: no ${of} row draws a chevron or expands`, rows.length > 0 && chevs.length === 0, `${chevs.length}`);
+  // Its one tool, the eye that hides its type, shows while the row is hovered.
+  const row = page.locator("[data-event-id] [data-pane-card]").first();
+  const op = () =>
+    row
+      .locator("[data-row-tools]")
+      .first()
+      .evaluate((el) => Number(getComputedStyle(el).opacity))
+      .catch(() => null);
+  await row.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" })).catch(() => {});
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(600);
+  const rest = await op();
+  const box = await row.locator("[data-pane-title]").boundingBox();
+  if (box) await page.mouse.move(box.x + 5, box.y + box.height / 2);
+  await page.waitForTimeout(400);
+  const shown = await op();
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(400);
+  const left = await op();
+  const eye = await row.locator("[data-row-tools] [data-hide-type]").count();
+  check(
+    `5u. 1280: the ${of}'s row eye is hidden at rest, shown while the row is hovered, hidden on leaving`,
+    eye === 1 && rest === 0 && shown === 1 && left === 0,
+    `${eye} eye: ${rest} · ${shown} · ${left}`,
+  );
+  check(`5v. ${of}: no page error`, errors.length === 0, errors.join("; "));
   await ctx.close();
 }
 
@@ -614,7 +697,7 @@ async function waitHeads(page) {
 
 // 5c. Liquity V2 at 390: a phone row's caption carries no chevron.
 {
-  const { ctx, page, errors } = await open(390, TROVE_FULL);
+  const { ctx, page, errors } = await open(390, TROVE);
   await page
     .locator("[data-event-id]")
     .first()
@@ -649,7 +732,7 @@ async function waitHeads(page) {
 // amount on the spine's flank), so it holds no icon either.
 const FLUID = "/ethereum/fluid/19428";
 for (const [name, path, strict] of [
-  ["Aave V3", AAVE, true],
+  ["SparkLend", SPARK, true],
   ["Maple", MAPLE, true],
   ["Fluid", FLUID, true],
 ]) {
@@ -679,9 +762,9 @@ for (const [name, path, strict] of [
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
 {
-  const { ctx, page, errors } = await open(1280, TROVE_FULL);
+  const { ctx, page, errors } = await open(1280, EBISU);
   await waitHeads(page);
-  const { card } = cardWith(page, 148);
+  const { card } = await firstCard(page);
   await card.scrollIntoViewIfNeeded();
   const head = card.locator('[data-anatomy="T1"] > div').first();
   const op = () => toolsOpacity(card);
@@ -748,7 +831,9 @@ for (const [name, path, strict] of [
 const SHEET_WORDS_SUBJECTS = [
   {
     name: "Liquity V2 Trove …545773770 #3",
-    path: "/ethereum/liquity-v2/trove/WETH/29779854367542649123526514384205099621162281315544372345570836626121545773770?view=detail",
+    path: "/ethereum/liquity-v2/trove/WETH/29779854367542649123526514384205099621162281315544372345570836626121545773770",
+    // The sheet stands in the pane's Figures tab.
+    pane: true,
     id: "0xe5509980170a44f3f5878afd1b13d3e797cba9789b1509de475fcb9fb97ad930_1",
     risk: ["LTV", "Liquidates at"],
     limits: ["Interest Rate"],
@@ -760,6 +845,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Aave V3 0x9ff6…0de5 Borrow",
     path: "/ethereum/aave-v3/0x9ff679ef5e663a223c5ef07fd191e9e7eda90de5",
+    pane: true,
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x2b82089ec595c4609440e634572811db526179653f67dea0bb4c324b0511f417:4",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
@@ -769,6 +855,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Aave V3 0xc593…5948 Repay with collateral",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
+    pane: true,
     id: "transfer_out:0x4d5f47fa6a74757f35c14fd3a6ef8e3c9bc514e8:0x7e796baa18541a2018cb7c06f7079bcea2b9591f0ffd00232bad7cc847c4da2e:28",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
@@ -968,9 +1055,11 @@ const sheetWords = (sheet) =>
       return c.textContent.replace(/\s+/g, " ").trim();
     };
     const label = (r) => seen(r.firstElementChild);
-    // The switch stands on the card's tab strip (decision 0044), in the sheet
-    // where the card draws no strip.
-    const sw = (s.closest("[data-event-id]") ?? s).querySelector("[data-sheet-switch]");
+    // The switch stands on the card's tab strip (decision 0044) or the pane's,
+    // in the sheet where the card draws no strip.
+    const sw = (s.closest("[data-event-id]") ?? s.closest("[data-event-pane]") ?? s).querySelector(
+      "[data-sheet-switch]",
+    );
     return {
       switch: sw ? { label: sw.getAttribute("aria-label"), title: sw.getAttribute("title") } : null,
       sides: [...s.querySelectorAll("[data-sheet-side]")].map((e) => ({
@@ -1015,16 +1104,30 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
     1280,
     `${s.path}${s.path.includes("?") ? "&" : "?"}at=${encodeURIComponent(s.id)}`,
   );
-  // The sheet stands under the opened card's Figures tab (ui-jobs 370).
-  const row = page.locator(`[data-event-id="${s.id}"]`).first();
-  const sheet = row.locator('[data-anatomy~="T2"] [data-sheet]').first();
-  await row
-    .locator('[data-anatomy~="T2"]')
-    .first()
-    .waitFor({ state: "attached", timeout: 120000 })
-    .catch(() => {});
-  const drawn = await waitOnFigures(row, '[data-anatomy~="T2"] [data-sheet]', 120000);
-  if (!check(`6. ${s.name}: the opened card draws the sheet`, drawn)) {
+  // The sheet stands under the opened card's Figures tab (ui-jobs 370), or the
+  // pane's for the event selected.
+  const row = s.pane ? page.locator("[data-event-pane]").first() : page.locator(`[data-event-id="${s.id}"]`).first();
+  const sheet = s.pane
+    ? paneBody(page, "figures", s.id).locator("[data-sheet]").first()
+    : row.locator('[data-anatomy~="T2"] [data-sheet]').first();
+  let drawn;
+  if (s.pane) {
+    drawn =
+      (await selectRow(page, s.id, { timeout: 120000 })) &&
+      (await openPaneTab(page, "figures")) &&
+      (await sheet
+        .waitFor({ timeout: 60000 })
+        .then(() => true)
+        .catch(() => false));
+  } else {
+    await row
+      .locator('[data-anatomy~="T2"]')
+      .first()
+      .waitFor({ state: "attached", timeout: 120000 })
+      .catch(() => {});
+    drawn = await waitOnFigures(row, '[data-anatomy~="T2"] [data-sheet]', 120000);
+  }
+  if (!check(`6. ${s.name}: the ${s.pane ? "pane's Figures tab" : "opened card"} draws the sheet`, drawn)) {
     await ctx.close();
     continue;
   }

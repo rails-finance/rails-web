@@ -40,7 +40,7 @@
 
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { useServerScript } from "@/lib/shared/use-server-script";
-import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";

@@ -28,7 +28,7 @@ import {
 } from "@/lib/ipor-fusion/vault-provenance";
 import type { MarketKind } from "@/lib/ipor-fusion/markets";
 import type { RawAmount } from "@/lib/sources/chain/morpho-base-vault";
-import type { IporFusionMarketRow, IporFusionVaultResponse } from "@/lib/sources/chain/ipor-fusion-vault";
+import type { IporFusionVaultResponse } from "@/lib/sources/chain/ipor-fusion-vault";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const ZERO = BigInt(0);

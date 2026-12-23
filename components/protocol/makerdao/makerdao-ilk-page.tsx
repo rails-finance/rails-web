@@ -13,21 +13,18 @@ import { MarketPage } from "@/components/shared/product/market-page";
 import { readStampProv } from "@/components/shared/read-stamp";
 import { Prov } from "@/components/shared/provenance";
 import { ProvSection, SectionHeading, SectionMenu, type SectionMenuLink } from "@/components/shared/section-menu";
-import { PositionCard, type PositionCardHead } from "@/components/shared/position-card";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { AmountText } from "@/components/shared/amount-text";
-import { makerVaultCardSlots, viewFromSummary } from "@/components/protocol/makerdao/makerdao-vault-card";
-import { useMakerIlkTerms } from "@/lib/makerdao/use-chain-history";
+import { makerIlkPositionsTable } from "@/components/protocol/makerdao/positions-table";
 import { fetchMakerVaultPage, countMakerVaults } from "@/lib/makerdao/list-fetch";
 import { makerCountLine } from "@/lib/makerdao/listing-visibility";
 import { MAKER_ITEMS_PER_PAGE, MAKER_SORT_OPTIONS, type MakerListFilters } from "@/lib/makerdao/list-filter-dimensions";
 import { makerIlkDimensions, MAKER_ILK_LIST_DEFAULTS } from "@/lib/makerdao/ilk-listing";
-import { ilkVaultShare, makerIlkHref, shareText } from "@/lib/makerdao/ilk-page";
+import { makerIlkHref } from "@/lib/makerdao/ilk-page";
 import {
   ilkDrawableProv,
   ilkHeadVia,
   ilkLineProv,
-  ilkVaultShareProv,
   stusdsRateProv,
   stusdsStripVia,
   stusdsTotalAssetsProv,
@@ -357,51 +354,6 @@ function stusdsSection(d: MakerIlkHeadData, readBy: ServerRead | undefined): Pro
   };
 }
 
-const OVER_TIP =
-  "The index's record of this vault is older than the read of its collateral type, so the card gives no share.";
-
-/** One listing card with its share of the collateral type's debt as a fourth headline. */
-function IlkVaultCard({ s, d }: { s: MakerVaultSummary; d: MakerIlkHeadData }) {
-  const terms = useMakerIlkTerms(s.lse ? s.ilk : null);
-  const v = viewFromSummary(s);
-  const slots = makerVaultCardSlots({
-    v: terms ? { ...v, priceCap: terms.priceCap, auction: terms.auction } : v,
-    surface: "listing",
-  });
-  const share = s.status === "open" ? ilkVaultShare(s.debt.artRaw, d.artRaw) : null;
-  if (share == null) return <PositionCard slots={slots} />;
-  const head: PositionCardHead = {
-    id: "ilk-share",
-    label: "Share of collateral type debt",
-    tier: "measure",
-    // Over 100%: the vault's art (its last indexed event) and Art (the head) disagree.
-    value:
-      share > 1 ? (
-        <RevealTip tip={OVER_TIP} label={`Share of collateral type debt: ${OVER_TIP}`} focusable>
-          <span className="text-rb-500" data-maker-ilk-share="over">
-            —
-          </span>
-        </RevealTip>
-      ) : (
-        <span data-maker-ilk-share={share.toFixed(6)}>
-          <Prov
-            info={ilkVaultShareProv({
-              ilk: d.ilk,
-              block: d.blockNumber,
-              artRaw: s.debt.artRaw,
-              ilkArt: d.artRaw,
-              rate: d.rate,
-            })}
-            value={formatExact(share * 100)}
-          >
-            {shareText(share)}
-          </Prov>
-        </span>
-      ),
-  };
-  return <PositionCard slots={{ ...slots, heads: [...slots.heads, head] }} />;
-}
-
 export interface MakerIlkListingProps {
   ilk: string;
   d: MakerIlkHeadData;
@@ -436,7 +388,7 @@ export function MakerIlkListing({
       defaults={MAKER_ILK_LIST_DEFAULTS}
       sortOptions={MAKER_SORT_OPTIONS}
       searchPlaceholder="Wallet address, ENS or vault #"
-      renderCard={(s) => <IlkVaultCard s={s} d={d} />}
+      table={makerIlkPositionsTable(d.artRaw)}
       hrefFor={(s) => `${ROOT}/${s.cdpId ?? s.urn}`}
       keyFor={(s) => s.urn}
       strategy={serverStrategy<MakerVaultSummary, MakerListFilters, undefined>({

@@ -120,10 +120,6 @@ const FOUNDATION: { title: string; detail: string }[] = [
 const COUNT_WORDS = ["zero", "one", "two", "three", "four", "five", "six"];
 const countWord = (n: number): string => COUNT_WORDS[n] ?? String(n);
 
-/** "MetaMorpho V1.0 and MetaMorpho V1.1" — the registry's family names joined
- *  for prose; three or more take an Oxford comma. */
-const joinFamilies = (families: readonly string[]): string =>
-  families.length <= 2 ? families.join(" and ") : `${families.slice(0, -1).join(", ")}, and ${families.at(-1)}`;
 
 /** Explorer names for the caveat, each linked to its listing; the last joined
  *  by a conjunction, since a comma-only join reads as an unfinished list. */

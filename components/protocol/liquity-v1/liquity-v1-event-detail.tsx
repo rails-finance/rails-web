@@ -71,7 +71,7 @@ import {
   useLiquityV1Surplus,
   type LiquityV1EventRead,
 } from "@/lib/liquity-v1/use-event-read";
-import { exactAbs, formatExact, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
+import { exactAbs, formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 
 const P = ({ info, value, children }: { info?: Provenance; value?: string; children: ReactNode }) =>

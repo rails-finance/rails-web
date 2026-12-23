@@ -242,6 +242,7 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
     return href ? (
       <Link
         href={href}
+        prefetch={false}
         className={INLINE_LINK}
         title={`Positions ${side === "supply" ? "supplying" : "borrowing"} ${m.symbol}`}
       >
@@ -322,6 +323,7 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
     return href ? (
       <Link
         href={href}
+        prefetch={false}
         className={INLINE_LINK}
         title={`Positions ${side === "supply" ? "supplying" : "borrowing"} ${m.symbol}`}
       >

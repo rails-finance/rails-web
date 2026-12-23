@@ -185,6 +185,9 @@ export const EventCaptionContext = createContext<EventCaption | null>(null);
 export interface SpineRowSlot {
   legsId?: string;
   target: boolean;
+  /** The row states its word beside its drawing (a pane's row), so it draws
+   *  no caption under it. */
+  titled?: boolean;
   /** False where the event was not actioned by the owner: its line runs
    *  dotted to the next node. */
   byOwner: boolean;

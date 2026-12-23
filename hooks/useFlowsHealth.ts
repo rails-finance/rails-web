@@ -6,7 +6,9 @@
 // days with events, read through the family's reader, and the timeline with
 // its health series and each asset's level added (lib/shared/flows-health.ts).
 // Where the page has the card's read, its factors stand for today. A family
-// may hand its reads whole (`given`) in place of a reader. Until every
+// may hand its reads whole (`given`) in place of a reader. A page that says
+// whether the panel's charts are open (`chartsShown`) starts the reads when the
+// price chart can be seen (lib/shared/health-read-gate.ts). Until every
 // read has settled, and where no read lands or the view has no point, the
 // timeline comes back as given.
 
@@ -19,6 +21,7 @@ import {
   type FactorRead,
   type HealthSource,
 } from "@/lib/shared/flows-health";
+import { healthReadsWanted } from "@/lib/shared/health-read-gate";
 
 /** One event whose factors the view reads. */
 export interface HealthPick {
@@ -59,6 +62,10 @@ export interface FlowsHealthInput {
    *  One is read only after the first pick and where no pick on its day
    *  stands at or after it, so the line steps on its day. */
   also?: readonly HealthPick[] | null;
+  /** The Lifetime flows panel's charts are open (FlowsChartsShownContext): a
+   *  page that passes it defers the reader's reads until the price chart can
+   *  be seen. Undefined reads at once. */
+  chartsShown?: boolean;
 }
 
 /** The blocks of `also` the picks do not cover: after the first pick, and
@@ -75,7 +82,13 @@ export function alsoPicks(picks: readonly HealthPick[], also: readonly HealthPic
 }
 
 export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): FlowTimeline | null {
-  const { events, reader, source, liveHf, liveLevels, todayRead, liveLine, given, also } = p;
+  const { events, source, liveHf, liveLevels, todayRead, liveLine, given, also, chartsShown } = p;
+  // Held until the price chart can be seen; once started, kept for this
+  // reader.
+  const wanted = healthReadsWanted({ chartsShown, eventTimes: events.map((e) => e.timestamp), timeline: t });
+  const [startedFor, setStartedFor] = useState<string | null>(null);
+  if (p.reader && wanted && startedFor !== p.reader.key) setStartedFor(p.reader.key);
+  const reader = p.reader && (wanted || startedFor === p.reader.key) ? p.reader : null;
   const picks = useMemo(() => (reader ? healthReadPicks(events, HEALTH_READS_MAX) : []), [events, reader]);
   const joined = reader ? `${reader.key}|${picks.map((e) => e.blockNumber).join(",")}` : "";
   const [result, setResult] = useState<{ joined: string; reads: FactorRead[] } | null>(null);
@@ -114,9 +127,11 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
     const more = extraResult && extraResult.joined === extraJoined ? extraResult.reads : [];
     return more.length ? [...base, ...more].sort((a, b) => a.block - b.block) : base;
   }, [result, joined, extraResult, extraJoined]);
-  const reads = reader ? read : (given ?? null);
+  const reads = p.reader ? read : (given ?? null);
   return useMemo(() => {
-    if (!t || !reads || reads.length === 0) return t;
+    if (!t || !reads) return t;
+    const none: FlowTimeline = reader ? { ...t, noLevels: true } : t;
+    if (reads.length === 0) return none;
     let all: readonly FactorRead[] = reads;
     const last = reads[reads.length - 1];
     if (todayRead && todayRead.day >= last.day)
@@ -131,7 +146,7 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
         },
       ];
     const hv = healthView(t, all, { liveHf, liveLevels, liveLine, source });
-    if (!hv) return t;
+    if (!hv) return none;
     // A family's how-to-read sentence for an asset stands beside the view's
     // levels.
     const priceMarks = { ...t.priceMarks };
@@ -140,5 +155,5 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
       priceMarks[k] = help ? { ...m, help } : m;
     }
     return { ...t, health: hv.health, priceMarks };
-  }, [t, reads, todayRead, liveHf, liveLevels, liveLine, source]);
+  }, [t, reads, reader, todayRead, liveHf, liveLevels, liveLine, source]);
 }

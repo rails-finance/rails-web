@@ -9,23 +9,26 @@
 //   B. The ledger: interest earned = worth + USDS out − USDS in; where the page
 //      holds the whole history, the signed shares of every row add up to the
 //      balance and each row's balance-after follows from the one before.
-//   C. The pages: the card's balance and interest earned carry the api's exact
-//      figures, the rate is the api's, the scrubber draws one bar, every
-//      referral code is on its row, the listing opens on the largest holder,
-//      and the rate history lists every change. The words: the balance names
-//      sUSDS; the panel draws no Full breakdown; the Explanation's figures
-//      each name USDS, carry the api's in, out, worth and interest, and add
-//      up (worth + out − in = interest; the bar's length = worth + out); every
-//      figure in the bar's panel sum is in dollars; the scrubber's
-//      balancing item reads "Interest earned" at every stop, its last stop
-//      states the header's block, and at 390px consecutive Savings Rate
-//      changes draw as one row that counts them.
+//   C. The pages: a pane stands beside the timeline; the overview's balance
+//      and interest earned carry the api's exact figures, the rate is the
+//      api's, the pane's Flows tab draws one bar, every referral code is on its
+//      row, the listing opens on the largest holder, and the rate history lists
+//      every change. The words: the summary says what the position holds and
+//      earned, or what rounding left, that Sky governance can change the rate
+//      at any block, and the block the contract was checked at; the Flows tab
+//      draws no Full breakdown; its explanation's figures each name USDS, carry
+//      the api's in, out, worth and interest, and add up (worth + out − in =
+//      interest; the bar's length = worth + out); every figure in the bar's
+//      panel sum is in dollars; the balancing item reads "Interest earned" at
+//      every stop, the last stop states the overview's block, and at 390px
+//      consecutive Savings Rate changes draw as one row that counts them.
 //   D. The receipts (newcomer round 3): the share price's receipt carries
 //      every operand its formula names (chi and rho read at the sealed block,
 //      rpow over them reproduces convertToAssets(1e27) to the wei), no Sky
 //      receipt shows the "Untraced input" caution, a scaling line writes its
-//      power of ten as 10¹⁸, and the Sent and Received explanations say who
-//      keeps the interest earned before the transfer.
+//      power of ten as 10¹⁸, the summary's block opens the receipt "Block
+//      checked", and the Sent and Received explanations say who keeps the
+//      interest earned before the transfer.
 //
 // Repointed 2026-10-23 (ui-jobs 432): a rate run row's spoken name opens with
 // "Market note, " since 403.
@@ -40,6 +43,7 @@ import { fileURLToPath } from "node:url";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import { chromium } from "playwright";
+import { FLOWS, PANE, PANE_ROW, openPaneTab, paneBody, paneSlot, selectRow, settledDate } from "./lib/event-pane.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 
@@ -98,6 +102,7 @@ const check = (name, ok, detail = "") => {
   if (ok) pass++;
   else fail++;
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok || !detail ? "" : ` — ${detail}`}`);
+  return ok;
 };
 
 const api = async (p) => {
@@ -116,6 +121,23 @@ const exact = (raw, places = 18) => {
   const out = `${s.slice(0, -places)}.${s.slice(-places)}`.replace(/\.?0+$/, "");
   return (neg ? "-" : "") + out;
 };
+
+/** A figure in the page's compact form, "151.2M" (one decimal with K, M, B
+ *  since ec1c6496, two below), and half a unit of its last shown place. */
+const FIG = "([\\d.,]+[KMBT]?)";
+const num = (t) => {
+  const m = /^([\d.,]+)([KMBT]?)$/.exec(t ?? "");
+  if (!m) return NaN;
+  return Number(m[1].replace(/,/g, "")) * { "": 1, K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[m[2]];
+};
+const halfUnit = (shown) => {
+  const place = /[KMBT]$/.test(shown) ? { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[shown.slice(-1)] : 1;
+  const decimals = (/\.(\d+)/.exec(shown)?.[1] ?? "").length;
+  return 0.5 * 10 ** -decimals * place;
+};
+const near = (shown, v) => Math.abs(num(shown) - v) <= halfUnit(shown) + 1e-9;
+const units = (raw) => Number(BigInt(raw)) / 1e18;
+const grouped = (n) => Number(n).toLocaleString("en-US");
 
 const positions = {};
 for (const [name, holder] of Object.entries(HOLDERS)) {
@@ -196,30 +218,41 @@ await page.addInitScript(() => {
 for (const [name, holder] of Object.entries(HOLDERS)) {
   const pos = positions[name];
   await page.goto(`${BASE}/ethereum/sky-savings/${holder}`, { waitUntil: "networkidle", timeout: 120000 });
-  const got = await page.evaluate(() => ({
-    shares: document.querySelector('[data-prov-symbol="sUSDS"]')?.getAttribute("data-prov-exact"),
-    usds: [...document.querySelectorAll('[data-prov-symbol="USDS"]')].map((e) => e.getAttribute("data-prov-exact")),
-    text: document.body.innerText,
-    gate: document.querySelector("[data-sky-gate]") != null,
-    asof: document.querySelector("[data-sky-asof]")?.getAttribute("data-sky-asof"),
-    bars: [...document.querySelectorAll('[role="img"][aria-label]')]
-      .map((b) => b.getAttribute("aria-label"))
-      .filter((l) => /, of .* (that came in|owed in all);/.test(l)),
-    saved: [...document.querySelectorAll("[aria-label]")].some((e) =>
-      /^Balance: .* still saved, of /.test(e.getAttribute("aria-label") ?? ""),
-    ),
-    // A lone change is one row; a run's row counts its changes (ui-jobs 399).
-    rateMarkers:
-      [...document.querySelectorAll('[data-market-note^="vault-terms:savings-rate:"]')].filter(
-        (e) => !e.closest("[data-market-note-run]"),
-      ).length +
-      [...document.querySelectorAll("[data-market-note-run] [data-group-count]")].reduce(
-        (n, e) => n + Number(e.getAttribute("data-group-count")),
-        0,
+  // Every check below reads the page with a pane: one without it fails here.
+  if (!check(`${name} page: a pane stands beside the timeline`, (await page.locator(`${PANE}:visible`).count()) === 1))
+    continue;
+  const got = await page.evaluate(
+    (FLOWS) => ({
+      shares: document
+        .querySelector('[data-first-view-figure="Balance"] [data-prov-symbol="sUSDS"]')
+        ?.getAttribute("data-prov-exact"),
+      usds: [...document.querySelectorAll('[data-first-view-headline="earned"] [data-prov-symbol="USDS"]')].map((e) =>
+        e.getAttribute("data-prov-exact"),
       ),
-  }));
+      text: document.body.innerText,
+      head: document.querySelector("[data-position-heading]")?.innerText ?? "",
+      summary: (document.querySelector("[data-first-view-summary]")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+      foot: document.querySelector("[data-first-view-foot]")?.innerText ?? "",
+      last: document.querySelector(`${FLOWS} [data-flow-strip]`)?.getAttribute("aria-valuetext") ?? "",
+      gate: document.querySelector("[data-sky-gate]") != null,
+      // A lone change is one row; a run's row counts its changes (ui-jobs 399).
+      rateMarkers:
+        [...document.querySelectorAll('[data-market-note^="vault-terms:savings-rate:"]')].filter(
+          (e) => !e.closest("[data-market-note-run]"),
+        ).length +
+        [...document.querySelectorAll("[data-market-note-run] [data-group-count]")].reduce(
+          (n, e) => n + Number(e.getAttribute("data-group-count")),
+          0,
+        ),
+    }),
+    FLOWS,
+  );
   check(`${name} page: no refusal while the gate passes`, !got.gate);
-  check(`${name} page: states the sealed block`, got.asof === String(pos.asOf.block), `${got.asof}`);
+  check(
+    `${name} page: states the sealed block`,
+    got.foot.split("\n")[0].trim() === grouped(pos.asOf.block),
+    got.foot.split("\n")[0],
+  );
   check(`${name} page: balance is the api's exact shares`, got.shares === exact(pos.data.shares.raw), `${got.shares}`);
   check(
     `${name} page: interest earned is the api's exact figure`,
@@ -228,9 +261,21 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   );
   const rate = `${(Number(pos.asOf.ssrAnnual) * 100).toFixed(2)}%`;
   check(`${name} page: Savings Rate ${rate}`, got.text.includes(rate));
-  check(`${name} page: Lifetime flows draw one bar`, got.bars.length === 1, `${got.bars.length} bars`);
-  check(`${name} page: the bar reads Balance`, got.bars[0]?.startsWith("Balance:"), `${got.bars[0]}`);
-  check(`${name} page: the solid segment reads still saved`, got.saved);
+  // The bars stand in the pane's Flows tab, drawn while it is chosen.
+  check(`${name} page: the pane's Flows tab opens`, await openPaneTab(page, "flows"));
+  const flows = await page.evaluate((FLOWS) => {
+    const labels = [...document.querySelectorAll(`${FLOWS} [aria-label]`)];
+    return {
+      bars: labels
+        .filter((b) => b.getAttribute("role") === "img")
+        .map((b) => b.getAttribute("aria-label"))
+        .filter((l) => /, of .* (that came in|owed in all);/.test(l)),
+      saved: labels.some((e) => /^Balance: .* still saved, of /.test(e.getAttribute("aria-label"))),
+    };
+  }, FLOWS);
+  check(`${name} page: Lifetime flows draw one bar`, flows.bars.length === 1, `${flows.bars.length} bars`);
+  check(`${name} page: the bar reads Balance`, flows.bars[0]?.startsWith("Balance:"), `${flows.bars[0]}`);
+  check(`${name} page: the solid segment reads still saved`, flows.saved);
   // Every Savings Rate change from the first event to the page's block is
   // drawn, the ones after the last event in the timeline's head.
   const changes = rates.data.ssr.filter(
@@ -246,63 +291,63 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     for (const code of mixedCodes)
       check(`mixed page: referral ${code} on its row`, got.text.includes(`Referral ${code}`));
 
-  // The words (newcomer round 2).
-  // Final pass: the card's check line states the block only; the population
-  // counts are the listing's, at its own block. The header says when figures
-  // are read; a gap in holding shows the days held, computed here from the api.
+  // The words (newcomer round 2). The summary states the block the gate
+  // checked; the population counts are the listing's, at its own block.
+  const open = pos.data.status === "open";
+  const below = BigInt(pos.data.earned.raw) < 0n;
+  const said = new RegExp(
+    "^" +
+      [
+        open ? `This position holds ${FIG} sUSDS, worth ${FIG} USDS\\.` : "This position holds no sUSDS now\\.",
+        below
+          ? "Rounding leaves its interest just below 0 USDS\\."
+          : open
+            ? `It has earned (<?[\\d.,]+[KMBT]?) USDS of interest, at a Savings Rate of ${rate} a year now\\.`
+            : "It earned (<?[\\d.,]+[KMBT]?) USDS of interest\\.",
+        ...(open
+          ? [
+              below
+                ? `The Savings Rate is ${rate} a year now, and Sky governance can change it at any block\\.`
+                : "Sky governance can change the rate at any block\\.",
+            ]
+          : []),
+        "Checked against the contract at block ([\\d,]+)\\.",
+      ].join(" ") +
+      "$",
+  ).exec(got.summary);
+  check(`${name} page: the summary says what it holds, earned and can change`, said != null, got.summary);
   check(
-    `${name} page: the check line names the block and no population count`,
-    /Checked against the contract at block [\d,]+/.test(got.text) && !/addresses that ever held/.test(got.text),
+    `${name} page: the summary's block is the one the gate checked`,
+    said?.at(-1) === grouped(pos.gate.block),
+    `${said?.at(-1)} vs ${grouped(pos.gate.block)}`,
   );
-  // The head is a pattern, "Sky Savings · sUSDS on Ethereum · block N"; the
-  // sentence is in the block's receipt (ui-jobs 660).
-  check(`${name} page: the head names the block`, /Sky Savings · sUSDS on Ethereum · block\s*[\d,]+/.test(got.text));
-  check(`${name} page: no "exactly" in the copy`, !/\bexactly\b/.test(got.text));
-  if (positions[name].events.length === pos.data.activity.events) {
-    const ev = positions[name].events;
-    const endTs = pos.data.status === "open" ? Math.floor(Date.now() / 1000) : ev[ev.length - 1].timestamp;
-    let sec = 0;
-    ev.forEach((e, i) => {
-      if (BigInt(e.context.data.sharesAfter) > 0n) sec += (ev[i + 1]?.timestamp ?? endTs) - e.timestamp;
-    });
-    const held = Math.floor(sec / 86400);
-    const span = Math.floor((endTs - ev[0].timestamp) / 86400);
-    const m = got.text.match(/held on ([\d,]+) of ([\d,]+) days/);
-    if (held < span)
-      check(
-        `${name} page: days held ${held} of ${span}`,
-        !!m &&
-          Math.abs(Number(m[1].replace(/,/g, "")) - held) <= 1 &&
-          Math.abs(Number(m[2].replace(/,/g, "")) - span) <= 1,
-        m ? m[0] : "no pill",
-      );
-    else check(`${name} page: no held-days pill without a gap`, !m, m?.[0]);
-  }
-  const words = await page.evaluate(() => {
-    // The balance names its token by the icon's label (the panel draws no ticker text).
-    const row = document.querySelector('[data-panel-row="balance"]');
-    const bal = [
-      row?.innerText ?? "",
-      ...[...(row?.querySelectorAll("[aria-label]") ?? [])].map((e) => e.getAttribute("aria-label")),
-    ].join(" ");
-    const live = document.querySelector("p[aria-live=polite]")?.innerText ?? "";
-    return { bal, live };
-  });
-  check(`${name} page: the balance names sUSDS`, /sUSDS/.test(words.bal), words.bal);
-  if (pos.data.status === "open")
+  if (said && open)
     check(
-      `${name} page: the scrubber's last stop is the header's block`,
-      words.live === `At block ${Number(pos.asOf.block).toLocaleString("en-US")}`,
-      words.live,
+      `${name} page: the summary's balance and worth are the api's`,
+      near(said[1], units(pos.data.shares.raw)) && near(said[2], units(pos.data.value.raw)),
+      `${said[1]}, ${said[2]}`,
+    );
+  check(`${name} page: no population count`, !/addresses that ever held/.test(got.text));
+  check(
+    `${name} page: the overview's heading names Sky and sUSDS`,
+    /\bSky\b/.test(got.head) && /\bsUSDS\b/.test(got.head),
+    got.head,
+  );
+  check(`${name} page: no "exactly" in the copy`, !/\bexactly\b/.test(got.text));
+  if (open)
+    check(
+      `${name} page: the last stop is the overview's block`,
+      got.last === `At block ${grouped(pos.asOf.block)}`,
+      got.last,
     );
   check(
-    `${name} page: the panel draws no Full breakdown`,
+    `${name} page: the Flows tab draws no Full breakdown`,
     (await page.getByRole("button", { name: /Full breakdown/ }).count()) === 0,
   );
   // The bar's sum closes each segment's panel: click the first segment, read
   // it, and close the panel with Escape.
   const lineAt = async () => {
-    await page.locator('[data-flow-side="collateral"] [data-flow-seg]').first().click();
+    await page.locator(`${PANE} [data-flow-side="collateral"] [data-flow-seg]`).first().click();
     const sum = page.locator('[data-flow-tip-sum="collateral"]');
     await sum.waitFor({ timeout: 5000 });
     const text = await sum.innerText();
@@ -310,17 +355,11 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     await sum.waitFor({ state: "detached", timeout: 5000 });
     return text;
   };
-  // The Explanation's bullets (lib/sky-savings/flows-explanation.tsx), read
-  // from the panel whether or not its pane is open.
-  const prose = await page.evaluate(() =>
-    (document.querySelector('section[data-skel-section="detail-economics"]')?.textContent ?? "").replace(/\s+/g, " "),
-  );
-  const FIG = "([\\d.,]+[KMBT]?)";
-  const num = (t) => {
-    const m = /^([\d.,]+)([KMBT]?)$/.exec(t ?? "");
-    if (!m) return NaN;
-    return Number(m[1].replace(/,/g, "")) * { "": 1, K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[m[2]];
-  };
+  // The flows explanation's bullets (lib/sky-savings/flows-explanation.tsx),
+  // at the foot of the Flows tab once shown.
+  await page.locator(`${PANE} button[aria-label="Show Lifetime flows explanation"]`).click({ timeout: 5000 });
+  await page.waitForTimeout(300);
+  const prose = ((await paneSlot(page, "foot").textContent()) ?? "").replace(/\s+/g, " ");
   const inOut = prose.match(new RegExp(`${FIG} USDS came in.*? and ${FIG} USDS left\\.`));
   const held = prose.match(new RegExp(`${FIG} USDS is still held\\.`));
   const earnedM = prose.match(new RegExp(`The difference, ${FIG} USDS, is the interest earned`));
@@ -337,16 +376,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     unitless.length === 0 && inOut != null,
     unitless.map(([r]) => String(r)).join("; ") || prose.slice(0, 160),
   );
-  // The api's figures, at the decimals the compact form shows (one with K, M,
-  // B since ec1c6496, two below): a figure shown as 151.2M is within half a
-  // unit of its last shown place.
-  const units = (raw) => Number(BigInt(raw)) / 1e18;
-  const halfUnit = (shown) => {
-    const place = /[KMBT]$/.test(shown) ? { K: 1e3, M: 1e6, B: 1e9, T: 1e12 }[shown.slice(-1)] : 1;
-    const decimals = (/\.(\d+)/.exec(shown)?.[1] ?? "").length;
-    return 0.5 * 10 ** -decimals * place;
-  };
-  const near = (shown, v) => Math.abs(num(shown) - v) <= halfUnit(shown) + 1e-9;
+  // The api's figures, within half a unit of the last place shown.
   if (inOut) {
     check(`${name} page: the Explanation's in is the api's`, near(inOut[1], units(pos.data.usdsIn.raw)), inOut[1]);
     check(`${name} page: the Explanation's out is the api's`, near(inOut[2], units(pos.data.usdsOut.raw)), inOut[2]);
@@ -382,7 +412,8 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   check(`${name} page: every figure in the bar's sum is in dollars`, /\$/.test(line) && bare.length === 0, line);
   const stops = [await lineAt()];
   await page.getByRole("button", { name: "Previous event", exact: true }).click();
-  await page.waitForTimeout(300);
+  // The list glides to the row, and the bars follow it.
+  await settledDate(page);
   stops.push(await lineAt());
   check(
     `${name} page: the balancing item reads Interest earned at the last stop and the event before`,
@@ -402,6 +433,10 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   });
   const pos = positions.small;
   await phone.goto(`${BASE}/ethereum/sky-savings/${HOLDERS.small}`, { waitUntil: "networkidle", timeout: 120000 });
+  check(
+    "small page at 390: the pane stands as a shut sheet",
+    (await phone.locator(`${PANE}[data-pane-sheet="shut"]`).count()) === 1,
+  );
   const got = await phone.evaluate(() => ({
     runs: [...document.querySelectorAll("[data-market-note-run]")].map((e) => ({
       n: Number(e.querySelector("[data-group-count]")?.getAttribute("data-group-count") ?? 0),
@@ -424,11 +459,12 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   );
   check(
     "small page at 390: each run row names its count",
-    got.runs.every(
-      (r) =>
-        r.n >= 2 &&
-        new RegExp(`^Market note, Savings rate (increased|decreased|adjusted), ${r.n} changes, `).test(r.text),
-    ),
+    got.runs.length > 0 &&
+      got.runs.every(
+        (r) =>
+          r.n >= 2 &&
+          new RegExp(`^Market note, Savings rate (increased|decreased|adjusted), ${r.n} changes, `).test(r.text),
+      ),
     JSON.stringify(got.runs),
   );
   check("small page at 390: no horizontal overflow", got.width <= 390, `${got.width}`);
@@ -462,22 +498,31 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     } catch {}
   });
   await p2.goto(`${BASE}/ethereum/sky-savings/${HOLDERS.mixed}`, { waitUntil: "networkidle", timeout: 120000 });
-  // The event cards' heads: a market note row's head (ui-jobs 399) opens a
-  // note, and a run's opens lines that would shift this list as it is walked.
-  const heads = p2.locator('[role="button"][class*="group/evt"]:not([data-note-item] *)');
-  const nh = await heads.count();
-  for (let i = 0; i < nh; i++) {
-    await heads.nth(i).scrollIntoViewIfNeeded();
-    await heads.nth(i).click();
-    await p2.waitForTimeout(150);
+  // Each event's explanation and figures, read in the pane as its row is
+  // selected. A rate change's row is no event of the holder's.
+  const ids = await p2.evaluate(
+    (ROW) =>
+      [...document.querySelectorAll("[data-event-id]")]
+        .filter((e) => e.querySelector(ROW))
+        .map((e) => e.dataset.eventId),
+    PANE_ROW,
+  );
+  const said = { explanation: [], figures: [] };
+  for (const tab of ["explanation", "figures"]) {
+    for (const id of ids) {
+      if (!(await openPaneTab(p2, tab, { timeout: 5000 })) || !(await selectRow(p2, id))) continue;
+      const body = paneBody(p2, tab, id);
+      await body.waitFor({ timeout: 5000 }).catch(() => {});
+      const t = ((await body.innerText().catch(() => "")) ?? "").trim();
+      if (t) said[tab].push(t);
+    }
+    check(
+      `mixed page: the pane draws every event's ${tab}`,
+      ids.length > 0 && said[tab].length === ids.length,
+      `${said[tab].length} of ${ids.length}`,
+    );
   }
-  const explain = p2.locator('button[aria-label^="Show"][aria-label$="explanation"]');
-  for (let i = (await explain.count()) - 1; i >= 0; i--) {
-    await explain.nth(i).scrollIntoViewIfNeeded();
-    await explain.nth(i).click();
-    await p2.waitForTimeout(100);
-  }
-  const text = await p2.evaluate(() => document.body.innerText);
+  const text = [...said.explanation, ...said.figures].join("\n");
   check(
     "mixed page: a Received row says the sender keeps what the shares earned",
     text.includes(
@@ -491,34 +536,66 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     ),
   );
   check(
-    'mixed page: the interest tile reads "since the first event"',
+    'mixed page: an explanation counts interest "since the first event"',
     /Interest earned since the first event/.test(text) && !/Interest earned to date/.test(text),
   );
-  const lm = p2.locator('button[aria-label="Learn more"]');
-  let modal = "";
-  for (let i = 0; i < (await lm.count()); i++) {
-    if (!(await lm.nth(i).isVisible())) continue;
-    await lm.nth(i).click();
-    await p2.waitForTimeout(300);
-    const t = await p2.evaluate(() => document.body.innerText);
-    if (t.includes("How Sky Savings works")) {
-      modal = t;
-      break;
-    }
+  // Learn more: the selected event's, in the Explanation tab, and the flows',
+  // at the foot of the Flows tab.
+  const learn = async (slot) => {
+    await paneSlot(p2, slot)
+      .locator('button[aria-label="Learn more"]')
+      .first()
+      .click({ timeout: 5000 })
+      .catch(() => {});
+    const dialog = p2.locator('[role="dialog"][aria-modal="true"]:not([inert])').first();
+    const t = await dialog.innerText({ timeout: 5000 }).catch(() => "");
     await p2.keyboard.press("Escape");
-  }
-  for (const t of ["chi", "rho", "ssr", "drip", "Vow", "suck", "wei"])
-    check(`learn more: defines ${t}`, modal.includes(`Term: ${t}`));
-  await p2.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+    return t;
+  };
+  await openPaneTab(p2, "explanation", { timeout: 5000 });
+  const eventModal = await learn("explanation");
+  check(
+    "learn more: the event's says how its kind works",
+    /How depositing into Savings USDS works|How withdrawing from Savings USDS works|Why a transfer carries value/.test(
+      eventModal,
+    ),
+    eventModal.slice(0, 120),
+  );
+  await openPaneTab(p2, "flows", { timeout: 5000 });
+  await p2
+    .locator(`${PANE} button[aria-label="Show Lifetime flows explanation"]`)
+    .click({ timeout: 5000 })
+    .catch(() => {});
+  await p2.waitForTimeout(300);
+  const flowsModal = await learn("foot");
+  check(
+    "learn more: the flows' says how to read them",
+    flowsModal.includes("Reading lifetime flows for Sky Savings"),
+    flowsModal.slice(0, 120),
+  );
+  // The contract's names the receipts use (lib/sky-savings/provenance.ts).
+  const TERMS = ["chi", "rho", "ssr", "drip"];
+  const undefinedTerms = TERMS.filter((t) => !flowsModal.includes(`Term: ${t}`));
+  check(
+    "learn more: the flows' defines the contract's names a receipt uses",
+    undefinedTerms.length === 0,
+    undefinedTerms.join(", "),
+  );
   // Armed from the profile menu's switch (ui-jobs 625), page-wide; the
-  // receipts are opened a section at a time: the position card, then
-  // Lifetime flows.
+  // receipts are opened a section at a time: the overview, then the pane's
+  // charts and bars, each with its tab chosen.
   check("mixed page: the inspector arms", await armInspector(p2));
   const opened = {};
   const untraced = [];
   let scaling = null;
   let share = null;
-  const SECTIONS = { card: '[data-prov-scope="position-card"]', flows: "[data-lifetime-flows-panel]" };
+  let checked = null;
+  const SECTIONS = {
+    overview: ":is([data-first-view-headlines], [data-first-view-summary], [data-first-view-figure])",
+    chart: `${PANE} [data-pane-charts]`,
+    flows: `${PANE} [data-pane-flows]`,
+  };
   const openIn = async (section) => {
     opened[section] = 0;
     const boxes = p2.locator(`${SECTIONS[section]} span.prov-locate-box`);
@@ -534,19 +611,31 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
       opened[section]++;
       if (/Untraced input/.test(t)) untraced.push(t.split("\n")[0]);
       if (!scaling && /dividing by/.test(t)) scaling = t.match(/dividing by (\S+)/)[1];
+      if (/^Block checked\n/.test(t)) checked = t;
       if (!share && /^Share price\n1 sUSDS = /.test(t)) share = t;
       await p2.keyboard.press("Escape");
       await p2.waitForTimeout(80);
     }
   };
-  await openIn("card");
+  await openIn("overview");
+  await openPaneTab(p2, "chart", { timeout: 5000 });
+  await openIn("chart");
+  await openPaneTab(p2, "flows", { timeout: 5000 });
   await openIn("flows");
   check(
     `mixed page: no receipt shows "Untraced input" (${JSON.stringify(opened)} opened)`,
-    opened.card > 0 && opened.flows > 0 && untraced.length === 0,
+    opened.overview > 0 && opened.chart > 0 && opened.flows > 0 && untraced.length === 0,
     [...new Set(untraced)].join("; "),
   );
   check("mixed page: the scaling line reads 10¹⁸", scaling === "10¹⁸", `${scaling}`);
+  check(
+    'mixed page: the summary\'s block opens the receipt "Block checked", naming balanceOf and totalSupply at it',
+    !!checked &&
+      checked.includes(`At block ${grouped(pos.gate.block)} Rails compared`) &&
+      checked.includes("balanceOf") &&
+      checked.includes("totalSupply"),
+    checked ? checked.replace(/\s+/g, " ").slice(0, 200) : "no receipt",
+  );
   const blockN = BigInt(pos.asOf.block);
   const [stored, rho] = await Promise.all([
     client.readContract({ address: SUSDS, abi, functionName: "chi", blockNumber: blockN }),

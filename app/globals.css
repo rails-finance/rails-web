@@ -3386,7 +3386,8 @@ html[data-header-fixed] [data-profile-frame] {
 [data-pane-strip] {
   position: sticky;
   top: var(--header-compact-h, 0px);
-  z-index: 30;
+  /* Under the fixed header (30), whose menu opens down over it. */
+  z-index: 29;
   background-color: var(--background);
 }
 [data-pane-slot="filters"] {
@@ -3510,7 +3511,7 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   [data-pane-list] {
     --row-tools-w: 2.5rem;
   }
-  [data-pane-list] [data-pane-card] [data-row-tools] {
+  .pane-row [data-row-tools] {
     top: calc(var(--card-pad) + var(--spine-cell-top) + 2px);
   }
 }
@@ -3520,7 +3521,7 @@ body:has([data-pane-sheet]) [data-feedback-button] {
     --spine-flank-r: 7.5rem;
   }
 }
-[data-pane-list] [data-pane-card] {
+.pane-row {
   cursor: pointer;
   border-radius: 1rem;
   outline: 2px solid transparent;
@@ -3529,36 +3530,36 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 [data-pane-list] [data-spine-toggle] {
   outline: none;
 }
-[data-pane-list] [data-pane-card]:has(:is(.disc-row, [data-spine-toggle]):focus-visible) {
+.pane-row:has(:is(.disc-row, [data-spine-toggle]):focus-visible) {
   outline-color: var(--focus-ring);
 }
-[data-pane-list] [data-pane-card].evt-row.spine-seg {
+.pane-row.evt-row.spine-seg {
   grid-template-columns: calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r)) minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   column-gap: 0.75rem;
 }
-[data-pane-list] [data-pane-card] > .spine-cell {
+.pane-row > .spine-cell {
   grid-row: 1 / span 2;
   grid-column: 1;
   min-width: 0;
   justify-content: flex-start;
   padding-right: 0;
 }
-[data-pane-list] [data-pane-card] .spine-pill-grid {
+.pane-row .spine-pill-grid {
   width: auto;
   padding-left: var(--spine-gutter);
   grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r);
 }
 /* The disc's slot is measured from the row's top. */
-[data-pane-list] [data-pane-card] > .spine-end-slot {
+.pane-row > .spine-end-slot {
   grid-row: 1;
 }
-[data-pane-list] [data-pane-card] > .spine-end > span,
+.pane-row > .spine-end > span,
 [data-pane-list] .group-pill-seat > .group-pill {
   left: var(--spine-node-x);
 }
 /* The word on the first flank's line. The place's row is the one in full ink. */
-[data-pane-title] {
+.pane-row-title {
   display: flex;
   align-items: flex-start;
   gap: 0.375rem;
@@ -3573,42 +3574,39 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   color: var(--pane-quiet);
 }
 /* The spine carries the tone; the word's ink says which row is the place. */
-[data-pane-title] [data-t1-word] {
+.pane-row-title [data-t1-word] {
   color: inherit;
 }
 /* An actor's badge, on the word's first line. */
-[data-pane-title] > span[style*="width: 10px"] {
+.pane-row-title > [data-t1-badge] {
   margin-top: 5px;
 }
-[data-pane-title] :is([data-caption-sep], [data-caption-tail]) {
+.pane-row-title :is([data-caption-sep], [data-caption-tail]) {
   display: none;
 }
-[data-pane-card][data-pane-at] > [data-pane-title] {
+.pane-row[data-pane-at] > .pane-row-title {
   color: var(--foreground);
 }
-[data-pane-card]:not([data-pane-at]):hover > [data-pane-title] {
+.pane-row:not([data-pane-at]):hover > .pane-row-title {
   color: color-mix(in oklab, var(--foreground) 60%, var(--pane-quiet));
 }
 /* A row off the place reads quietly, its figures too. */
-[data-pane-card]:not([data-pane-at]) > .spine-cell,
-[data-pane-card]:not([data-pane-at]) > .spine-cell .text-foreground {
+.pane-row:not([data-pane-at]) > .spine-cell,
+.pane-row:not([data-pane-at]) > .spine-cell .text-foreground {
   color: var(--pane-quiet);
-}
-[data-pane-list] [data-pane-card] .spine-cell .flex-1 {
-  min-height: 0;
 }
 /* A row that is no event (the cooldown, a market note) centres its drawing
    and its caption on the line's x. */
 @media (max-width: 639.98px) {
-  [data-pane-list] .spine-row.spine-seg:not([data-pane-card]) > .spine-cell,
-  [data-pane-list] .spine-row.spine-seg:not([data-pane-card]) > .spine-content > .spine-t1 {
+  [data-pane-list] .spine-row.spine-seg:not(.pane-row) > .spine-cell,
+  [data-pane-list] .spine-row.spine-seg:not(.pane-row) > .spine-content > .spine-t1 {
     width: calc(2 * var(--spine-node-x));
     justify-self: start;
     padding-right: 0;
   }
 }
 @media (min-width: 640px) {
-  [data-pane-list] .spine-row.spine-seg:not([data-pane-card]) > .spine-cell {
+  [data-pane-list] .spine-row.spine-seg:not(.pane-row) > .spine-cell {
     min-width: calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r));
   }
 }
@@ -3618,22 +3616,19 @@ body:has([data-pane-sheet]) [data-feedback-button] {
   [data-pane-list] {
     --row-tools-w: 1rem;
   }
-  [data-pane-list] [data-pane-card] [data-row-tools] {
+  .pane-row [data-row-tools] {
     right: -0.5rem;
   }
 }
-[data-pane-list] [data-pane-card].evt-row.spine-seg > .spine-content > .spine-t1 {
+.pane-row.evt-row.spine-seg > .spine-content > .spine-t1 {
   position: absolute;
   inset: 0;
   grid-row: auto;
   grid-column: auto;
   pointer-events: none;
 }
-[data-pane-list] [data-pane-card] .spine-head-pad {
+.pane-row .spine-head-pad {
   opacity: 0;
-}
-[data-pane-list] [data-pane-card] [data-evt-head-chev] {
-  display: none;
 }
 /* The rows' dividers, from the word's x. */
 [data-pane-list] [data-group-members] > [data-event-id],

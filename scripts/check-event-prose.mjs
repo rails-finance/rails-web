@@ -91,19 +91,18 @@ const FAMILIES = {
       "lib/shared/liquity-fork-head-words.ts",
       "components/protocol/liquity-fork/liquity-fork-event-card.tsx",
     ],
-    /** The listing, the Trove and event pages, the run card, the position
-     *  card's explanation and the Stability Pool deposit card's tips print trove_words. */
+    /** The listing, the Trove and event pages, the run card and
+     *  the Stability Pool deposit card's tips print trove_words. */
     nodes: {
       section: "trove_words",
       calls: ["troveWords", "troveNodes"],
       readers: [
         "app/(app)/ethereum/liquity-v2/(views)/liquity-v2-listing.tsx",
         "app/(app)/ethereum/liquity-v2/trove/[collateralType]/[troveId]/trove-view.tsx",
-        "components/trove/TroveBody.tsx",
+        "components/protocol/liquity/position-page.tsx",
         "app/(app)/ethereum/liquity-v2/trove/[collateralType]/[troveId]/event/[eventId]/event-view.tsx",
         "components/protocol/liquity/delegate-adjust-run-card.tsx",
         "components/protocol/liquity/delegate-run-sheet.tsx",
-        "components/trove/use-trove-explanation-items.tsx",
         "lib/liquity/trove-page-words.tsx",
         "lib/liquity/trove-card-tips.ts",
         "components/trove/TroveFirstView.tsx",

@@ -1190,7 +1190,8 @@ function ChainTruthTimelineBody({
   // each group is then sliced to what the page shows. Without `activeRuns`
   // this is the identity mapping.
   const dateRange = tl.dateRange;
-  const paneHere = useEventPane() != null;
+  const pane = useEventPane();
+  const paneHere = pane != null;
   const rows = useMemo<TimelineRow[]>(() => {
     if (servedRows) return servedRows;
     if (!activeRuns || activeRuns.length === 0) {
@@ -1438,7 +1439,9 @@ function ChainTruthTimelineBody({
     }
     // `folders` is in the deps because a landing inside a served folder has
     // to re-run once the members mount: the row exists before the card does.
-  }, [pendingLandingId, rows, windowSize, landedFolderId, folders, landingTries]);
+    // `pane` is in them because its provider hands it over after the first
+    // commit.
+  }, [pendingLandingId, rows, windowSize, landedFolderId, folders, landingTries, pane]);
 
   // Any filter/sort/date change produces a fresh `displayedEvents` reference —
   // reset the window to the top so the user sees the head of the new list.
@@ -1462,7 +1465,6 @@ function ChainTruthTimelineBody({
   const focusStore = useFlowFocus()?.store ?? null;
   // Beside a pane the list stays whole and follows by selection: no cut and
   // no "Sync to chart" (event-pane.tsx).
-  const pane = useEventPane();
   const filtersSlot = useEventPaneState((s) => s.slots.filters);
   useRewindParam(chartTied && !pane ? focusStore : null);
   useFollowPreference(chartTied && !pane ? focusStore : null);

@@ -39,6 +39,7 @@
 // carried in a shared URL. What it cannot do is OFFER those chips, or turn a
 // typed name into one.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import type { SerializableDimension, BaseListFilters } from "@/lib/shared/list-filter";
@@ -59,7 +60,7 @@ import { parseMakerSearch } from "@/lib/makerdao/search";
 import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
 /** The backend caps `limit` at 500; 20 is the page size the whole tier uses. */
-export const MAKER_ITEMS_PER_PAGE = 20;
+export const MAKER_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest listed
  *  vault (2,566 transactions, 20 Oct 2026). */

@@ -75,9 +75,9 @@ import {
 } from "@/lib/makerdao/system-provenance";
 import { Stat } from "@/components/shared/stat";
 import { ilkDebtMeta, type MakerIlkGroup } from "@/lib/makerdao/asset-catalog";
-import { formatExact, formatNumber, formatTinyNonZero, formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatTinyNonZero, formatUsdValue } from "@/lib/utils/format";
 import type { MakerIlkRow, MakerSystemChainResponse, MakerCeilingState } from "@/lib/sources/chain/makerdao-system";
-import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
 import { INLINE_LINK, INPLACE_TEXT } from "@/lib/shared/ui-grammar";

@@ -42,7 +42,6 @@ import {
   type PositionCardSlots,
   type PositionCardStatus,
 } from "@/components/shared/position-card";
-import { StatDash } from "@/components/shared/stat-value";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { formatUnitsExact, formatUsdValue } from "@/lib/utils/format";

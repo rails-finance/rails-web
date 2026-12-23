@@ -1,0 +1,59 @@
+// What f(x) hands the shared positions table. A row is one position in one
+// pool, its amounts and LTV the pool's settled figures. The collateral is in
+// the pool's rate-normalized unit, valued at the price the pool's last
+// position event logged.
+
+import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
+import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+
+const held = (symbol: string, amount: number | null): HeldAsset[] =>
+  amount === 0 ? [] : [{ symbol, address: null, amount }];
+
+export const FX_POSITIONS_TABLE: PositionsTableParts<FxPositionSummary> = {
+  caption: "f(x) positions",
+  owner: (r) => r.owner,
+  tags: (r) => [r.positionId, r.poolSymbol],
+  sides: [
+    {
+      label: CARD_VOCAB.collateral,
+      word: "collateral",
+      empty: "No collateral",
+      held: (r) => held(r.normalizedSymbol, r.settled.colls),
+      value: {
+        of: (r) => (r.oracle.priceBlock == null ? null : r.settled.collUsd),
+        title: (r) =>
+          `At the pool oracle's price at block ${r.oracle.priceBlock?.toLocaleString("en-US")}, as last stored.`,
+        missing: "No stored price for this pool.",
+      },
+      peak: { off: "The index keeps no peak for an f(x) position.", standard: "S23" },
+    },
+    {
+      label: CARD_VOCAB.debt,
+      word: "debt",
+      empty: "No debt",
+      held: (r) => held("fxUSD", r.settled.debts),
+      value: { none: "fxUSD is not pinned to a dollar, so the debt has no dollar value.", standard: "S42" },
+      peak: { off: "The index keeps no peak for an f(x) position.", standard: "S23" },
+    },
+  ],
+  measure: {
+    label: "LTV",
+    of: (r) =>
+      r.status !== "closed" && r.settled.debtRatio != null
+        ? { text: `${(r.settled.debtRatio * 100).toFixed(1)}%` }
+        : null,
+  },
+  status: (r) =>
+    r.status === "open"
+      ? POSITION_STATUS.open
+      : r.status === "unknown"
+        ? POSITION_STATUS.unsettled
+        : r.everLiquidated
+          ? POSITION_STATUS.liquidated
+          : POSITION_STATUS.closed,
+  pastLiquidations: (r) => r.liquidationCount,
+  lastActivity: (r) => r.activity.lastTs,
+  changedSince: NO_LATER_EVENT,
+};
