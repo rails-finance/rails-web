@@ -48,10 +48,10 @@ export function latestLife(rows: readonly LifeRow[], open: boolean): LatestLife 
   };
 }
 
-/** "on 14 Jun 2026", "3 times, last on 14 Jun 2026"; the date drops where
- *  it is not known. */
-export function earlierTimes(e: NonNullable<LatestLife["earlier"]>): string {
+/** "on 14 Jun 2026"; "3" and " times, last on 14 Jun 2026", the count apart
+ *  for a pane to bold. The date drops where it is not known. */
+export function earlierTimes(e: NonNullable<LatestLife["earlier"]>): { count: number | null; when: string } {
   const on = e.last != null ? formatDate(e.last) : null;
-  if (e.liquidations === 1) return on ? `on ${on}` : "once";
-  return `${e.liquidations} times${on ? `, last on ${on}` : ""}`;
+  if (e.liquidations === 1) return { count: null, when: on ? `on ${on}` : "once" };
+  return { count: e.liquidations, when: ` times${on ? `, last on ${on}` : ""}` };
 }
