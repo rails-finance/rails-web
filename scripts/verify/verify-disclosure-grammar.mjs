@@ -64,7 +64,8 @@ const EBISU = "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724
 const ASYMMETRY =
   "/ethereum/asymmetry/sUSDS/8309122898133156698498852897464396224593631760337811282458430493454418132410";
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
-const SPARK = "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e";
+/** The page's fixture, for its rows' words. It reads nothing at an event's block, so it draws no sheet. */
+const SPARK = "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixture=sample";
 /** Their cards open in place: sections 2, 4 and 5e are deleted with the last
  *  family whose do. Section 2 reads PWN, whose event sheet has a breakdown. */
 const PWN = "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20";
@@ -922,10 +923,11 @@ const SHEET_WORDS_SUBJECTS = [
   // layer stands on this event; `closes: false`, a carry layer with no Before
   // row (Frankencoin's).
   {
+    // Quiet since September 2023, so the row stays on the page.
     name: "Spark",
-    path: SPARK,
+    path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
     pane: true,
-    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
+    id: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
     params: ["Max LTV", "Liquidation threshold"],

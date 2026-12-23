@@ -81,9 +81,9 @@ const PANE_SUBJECTS = [
     tabs: ["Chart", "Flows", "Explanation", "Figures"],
   },
   {
-    name: "SparkLend 0x1601…347e",
-    path: "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e",
-    id: "withdraw:0x27bc2b480b5f8097cdd121baa615017d34190cf94afc4a3463ddc5a50b04af0d:4",
+    name: "SparkLend 0x0298…ad71",
+    path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
+    id: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
     tabs: ["Chart", "Flows", "Explanation", "Figures"],
   },
 ];
