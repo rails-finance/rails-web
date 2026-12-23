@@ -146,7 +146,7 @@ test("the notice says nothing over a read still out, a closed position or an unr
 test("a failed or stale read says what is not known, and only of a position that owes", () => {
   for (const k of ["failed", "stale"]) {
     assert.deepEqual(said(n[k]), ["unread"], k);
-    assert.match(n[k], /whether it can be liquidated is not stated/);
+    assert.match(n[k], /cannot say whether this position can be liquidated/);
   }
   assert.deepEqual(said(n.failedNoDebt), ["unread", "no-debt"]);
   assert.doesNotMatch(n.failedNoDebt, /whether it can be liquidated/);
