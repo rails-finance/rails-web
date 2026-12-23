@@ -26,7 +26,7 @@ import {
   type PositionPanelRow,
 } from "@/components/shared/position-card";
 import type { PositionCardMetaProps } from "@/components/shared/position-card-meta";
-import { BookmarkMark, BookmarkToggle } from "@/components/shared/bookmark-toggle";
+import { BookmarkMark } from "@/components/shared/bookmark-toggle";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { StatValue, StatFootnote } from "@/components/shared/stat-value";
 import { RevealTip } from "@/components/shared/reveal-tip";

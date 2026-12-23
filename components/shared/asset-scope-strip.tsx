@@ -56,7 +56,7 @@ import {
   withRecord,
   type AssetPick,
 } from "@/lib/shared/asset-scope";
-import { OVERLAY_HEADING, PAGE_LINK, PAGE_SCRIM, RESET_LINK } from "@/lib/shared/ui-grammar";
+import { OVERLAY_HEADING, PAGE_SCRIM, RESET_LINK } from "@/lib/shared/ui-grammar";
 
 export const chainName = (c: number) => SCOPE_CHAINS[c] ?? chainNameOf(c);
 const symbolOf = (p: Pick<AssetPick, "chain" | "token">) =>

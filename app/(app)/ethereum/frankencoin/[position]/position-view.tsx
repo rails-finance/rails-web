@@ -68,7 +68,7 @@ import {
 } from "@/components/protocol/frankencoin/frankencoin-flows-note";
 import { useFrankencoinFlows } from "@/hooks/useFrankencoinFlows";
 import { frankencoinLifetimeDebt } from "@/lib/frankencoin/flows";
-import { FRANKENCOIN_ADDRESSES, normalizePositionAddress } from "@/lib/frankencoin/asset-catalog";
+import { FRANKENCOIN_ADDRESSES } from "@/lib/frankencoin/asset-catalog";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";

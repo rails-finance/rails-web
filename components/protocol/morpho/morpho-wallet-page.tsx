@@ -395,7 +395,6 @@ function LiveMarketRows({
         // The same two legs the listing filtered on, so the card the row draws
         // cannot disagree with the status the builder gives it (§46).
         const borrowerSideLive = morphoHasCollateralRaw(p.collateralRaw) || morphoHasDebt(p.borrowSharesRaw);
-        const hf = p.healthFactor;
         return (
           <Link key={p.marketId} href={hrefFor(p)} prefetch={false} className="group/listing-row block">
             {borrowerSideLive ? (

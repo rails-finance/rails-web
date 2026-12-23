@@ -160,7 +160,6 @@ export function ReserveDeficitBody({
 }) {
   const [open, setOpen] = useState(false);
   const sym = head.symbol;
-  const asset: DeficitToken = { ...d.asset, symbol: d.asset.symbol ?? sym };
   const dec = d.asset.decimals;
   const writtenOff = tokensOf(d.totals.writtenOff, dec);
   // Covered = Σ written off − outstanding, in raw units where the head gave the raw.

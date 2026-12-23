@@ -12,7 +12,7 @@
 // SERVER-ONLY. Reads `RAILS_API_URL` + `API_BEARER_TOKEN`.
 
 import { sharedApiRead } from "@/lib/api/shared-read";
-import { dailyPricesFromAnswer, type DailyAnswer } from "@/lib/api/fetch-daily-prices";
+import { type DailyAnswer } from "@/lib/api/fetch-daily-prices";
 import type { RoundsAnswer } from "@/lib/api/fetch-price-rounds";
 import { dailyStorePriceSeries, joinRounds, roundsOf, type PriceSeries } from "@/lib/shared/price-series";
 import type { SpreadPoint } from "@/lib/shared/asset-spread";

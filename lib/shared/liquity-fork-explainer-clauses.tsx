@@ -240,7 +240,6 @@ function Fig({
 
 // One precision rule for every amount the row states (forkAmount), shared
 // with the header and the opened grid.
-const fmtAbs = (h?: string): string => forkAmount(Math.abs(Number(h)));
 const fmtNum = (h?: string): string => forkAmount(Number(h));
 /** Collateral at the card ledger's decimals where the build set them. */
 const forkCollAmount = (n: number): string => collFigure(n, forkCollAmountAt4(n));

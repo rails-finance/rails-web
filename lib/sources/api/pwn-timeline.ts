@@ -20,7 +20,7 @@ import type {
   PwnEventType,
   PwnTokenCategory,
 } from "@/lib/shared/types/event-shape";
-import { resolveErc20Meta, scaleRaw, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
+import { resolveErc20Meta, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { pwnAssetSymbolOverride } from "@/lib/pwn/asset-catalog";
 
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";

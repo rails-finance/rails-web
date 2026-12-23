@@ -1,7 +1,5 @@
 "use client";
 
-import { Eye, LineChart } from "lucide-react";
-import type { TimelineMetrics } from "@/types/pulse";
 import type { SVGProps } from "react";
 
 type TwitterIconProps = SVGProps<SVGSVGElement>;
@@ -32,10 +30,6 @@ const TwitterLikeIcon = ({ className = "size-4", ...props }: TwitterIconProps) =
     />
   </svg>
 );
-
-function formatNumberWithCommas(num: number): string {
-  return num.toLocaleString("en-US");
-}
 
 export const MetricIcons = {
   like: TwitterLikeIcon,
