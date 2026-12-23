@@ -413,6 +413,7 @@ export default function CompoundPositionView({
   // the index-derived layer still renders.
   useEffect(() => {
     if (!wallet || !market) return;
+    setChain(null);
     setChainSettled(false);
     return startLiveRead(() => fetchCompoundPosition({ wallet, market }), {
       answer: setChain,

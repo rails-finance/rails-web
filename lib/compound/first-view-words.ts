@@ -5,7 +5,7 @@ export const COMPOUND_FIRST_VIEW = {
   protocolTip:
     "Compound V3 lends one base asset in each market (a Comet). An account either lends the base and earns interest, or borrows it against collateral, which earns nothing.",
   marketTip: (market: string) =>
-    `Each Comet is separate, with its own collateral, collateral factors and rates. This account is in ${market}.`,
+    `Each Comet is separate, with its collateral, collateral factors and rates. This account is in ${market}.`,
   glance: "At a glance",
   glanceTip:
     "The collateral's value in blue and the borrow balance in green, on one scale, at the Comet's price feeds.",
@@ -30,8 +30,8 @@ export const COMPOUND_FIRST_VIEW = {
       "This {market} account on Compound V3 was liquidated on {ended}, after it last started again from nothing.",
   },
   openFor: "Open for",
-  openForTip: "From the event that left the account holding something to the event that emptied it.",
-  dustLeft: "The account still holds amounts worth under a cent, so no event emptied it.",
+  openForTip: "From the event that last left the account holding something to the event that emptied it.",
+  dustLeft: "The account's events leave a balance behind, so no event emptied it.",
   paid: "Interest paid",
   paidTip: (sym: string) =>
     `The interest the ${sym} borrow balance built between the account's events, from the Comet's borrow index at each event.`,

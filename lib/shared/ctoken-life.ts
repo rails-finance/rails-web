@@ -77,8 +77,9 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
     earned: total(CT.earned),
     seized: total(CT.seized),
     // A liquidation's debt leg and its seized supply are two rows of one
-    // transaction.
-    liquidations: new Set(rows.filter((r) => r.ev.kind === "liquidation").map((r, i) => r.ev.tx ?? i)).size,
+    // transaction. A row with no hash (a recorded fixture's) goes by its
+    // block, where two liquidations would count as one.
+    liquidations: new Set(rows.filter((r) => r.ev.kind === "liquidation").map((r) => r.ev.tx ?? r.ev.block)).size,
   };
 }
 

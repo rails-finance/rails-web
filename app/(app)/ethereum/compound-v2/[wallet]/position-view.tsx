@@ -253,6 +253,7 @@ export default function CompoundV2PositionView({
   // while the index-derived layer still renders.
   useEffect(() => {
     if (!wallet) return;
+    setChain(null);
     setChainSettled(false);
     return startLiveRead(() => fetchCompoundV2ChainPosition({ wallet }), {
       answer: setChain,

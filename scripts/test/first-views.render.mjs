@@ -43,6 +43,7 @@ const { compoundV2RiskHead, compoundV2LineRows } = await import(
 const { CompoundV2FirstView } = await import("@/components/protocol/compound-v2/compound-v2-first-view");
 const { compoundV2FlowRows, compoundV2RowPrices } = await import("@/lib/compound-v2/flows");
 const { ctokenFlowReplay, ctokenFlowTimeline } = await import("@/lib/shared/ctoken-flows");
+const { ctokenLife } = await import("@/lib/shared/ctoken-life");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -378,8 +379,16 @@ function cv3Replay(name) {
   });
 }
 const cv3Ended = (o) => compoundView({ baseAmount: 0, collateral: [], current: null, status: "closed", ...o });
-const compound = (v, live, flows = null) =>
-  draw(h(CompoundFirstView, { v, live, flows, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
+const compound = (v, live, replay = null, read = replay ? "done" : "failed") =>
+  draw(
+    h(CompoundFirstView, {
+      v,
+      live,
+      flows: { read, replay },
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+    }),
+  );
 
 const sparkRow = (i, held, ts) => ({
   id: `spark-${i}`,
@@ -697,6 +706,25 @@ process.stdout.write(
       null,
       v2Flows("closed-repaid-transfers"),
     ),
+    // The same account with a liquidation in its first life (Jun 2021): the
+    // note dates it, and the outcome is the last life's.
+    v2ClosedLiqBefore: v2(
+      v2Ended({
+        everLiquidated: true,
+        liquidationCount: 1,
+        liquidations: [{ at: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events[0].timestamp + 3600 }],
+        peakSupplies: [v2Peak("eth", "ETH", 18, 714.07)],
+        peakBorrows: [v2Peak("dai", "DAI", 18, 100000)],
+        lastActivityAt: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events.at(-1).timestamp,
+      }),
+      null,
+      v2Flows("closed-repaid-transfers"),
+    ),
+    // eth-era-liquidated: two liquidations, in two transactions.
+    ctokenCount: {
+      text: String(ctokenLife({ read: "done", replay: v2Flows("eth-era-liquidated").replay }).liquidations),
+      html: "",
+    },
     // liquidated-protocol-share: the liquidation left its USDT debt at dust
     // and 29.77 DAI supplied, so it is open with no debt.
     v2Survivor: v2(
@@ -721,7 +749,11 @@ process.stdout.write(
       },
       v2Flows("liquidated-protocol-share"),
     ),
-    v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
+    v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null, {
+      ...V2_UNREAD,
+      read: "failed",
+    }),
+    v2ClosedReading: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
@@ -764,6 +796,16 @@ process.stdout.write(
       cv3Replay("usdc-absorbed"),
     ),
     compoundClosedUnread: compound(cv3Ended({}), null, null),
+    compoundClosedReading: compound(cv3Ended({}), null, null, "reading"),
+    // weth-repaid: emptied, then a second life opened and closed on 1 Oct 2026.
+    compoundReopened: compound(cv3Ended({}), null, cv3Replay("weth-repaid")),
+    // usdt-unlogged: the index says liquidated; the replay keeps 9.53 USDT
+    // after the absorb, so no event ends its life.
+    compoundUnended: compound(
+      cv3Ended({ status: "liquidated", everLiquidated: true, liquidationCount: 1, lastLiquidationAt: T0 - 86400 * 30 }),
+      null,
+      cv3Replay("usdt-unlogged"),
+    ),
     sparkHeading: sparkHeading(),
     makerLive: maker(makerView()),
     makerClosed: maker(

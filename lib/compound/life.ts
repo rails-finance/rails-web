@@ -5,7 +5,7 @@
 // the last.
 
 import type { Provenance } from "@/components/shared/provenance";
-import { CV3, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
+import { CV3, holds, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
 import { lastLife } from "@/lib/shared/last-life";
 
 export interface CompoundLife {
@@ -36,8 +36,9 @@ const sum = (rows: readonly CompoundReplayed[], bucket: string) =>
 
 export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
   const { replayed, dust } = replay;
-  const holds = (r: CompoundReplayed) => Math.abs(r.base) > dust || [...r.coll.values()].some((c) => c > 0);
-  const span = lastLife(replayed, holds);
+  // The panel's test, so the overview's life ends where the panel says closed.
+  const held = (r: CompoundReplayed) => holds(r, dust);
+  const span = lastLife(replayed, held);
   if (!span) return null;
   const life = replayed.slice(span.start, span.end + 1);
   const stated = life.every((r) => !r.ev.baseUnsettled);
@@ -59,7 +60,7 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
     seized: [...seized.values()],
     cleared: sum(life, CV3.cleared),
     absorbs: life.filter((r) => r.ev.kind === "absorb_debt").length,
-    reopened: replayed.slice(0, span.start).some(holds),
+    reopened: replayed.slice(0, span.start).some(held),
   };
 }
 
