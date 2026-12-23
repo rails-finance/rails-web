@@ -79,10 +79,13 @@ const LIQUIDATION = { eventType: "liquidation", role: "borrower", collateralDelt
 const card = async (page) => (await page.locator("#root > section").innerText()).replace(/\s+/g, " ");
 /** The card once its reads at the block have landed. */
 async function drawn(page, data) {
+  const thrown = [];
+  page.on("pageerror", (e) => thrown.push(e.message));
   const read = page.waitForResponse("**/api/chain/llamalend/event-state**");
   await page.evaluate((d) => window.t.event(d), data);
   await read;
   await page.waitForTimeout(150);
+  assert.deepEqual(thrown, []);
   return card(page);
 }
 
@@ -99,16 +102,25 @@ test("a repay with dust in the bands reads as one outside them", opts, async () 
   await real.ctx.close();
 });
 
+test("a balance past dust and under a millionth draws the card", opts, async () => {
+  const { ctx, page } = await open("5000000000", "5000000000");
+  assert.match(await drawn(page, REPAY), /was in soft-liquidation: the AMM held <0\.000001 crvUSD/);
+  await ctx.close();
+});
+
 test("a liquidation that took dust says nothing of a converted part", opts, async () => {
   // The page keeps an event's read, so each amount has a page of its own.
   for (const [raw, taken, says] of [
-    [DUST, "0.000000000000000005", false],
-    [REAL, "1500", true],
+    [DUST, "0.000000000000000005", null],
+    [PAST, "0.000000000001000001", "<0.000001"],
+    ["1000000000", "0.000000001", "<0.000001"],
+    [REAL, "1500", "1,500"],
   ]) {
     const { ctx, page } = await open(raw, "0");
     const told = await drawn(page, { ...LIQUIDATION, convertedTaken: taken });
-    assert.equal(/converted/i.test(told), says, told);
-    assert.equal(/1,500(\.0+)? crvUSD/.test(told), says, told);
+    assert.match(told, /A liquidator settled this position/);
+    if (says) assert.ok(told.includes(`along with ${says} crvUSD the AMM had converted`), told);
+    else assert.doesNotMatch(told, /converted/i);
     await ctx.close();
   }
 });
