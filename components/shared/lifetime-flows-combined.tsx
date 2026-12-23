@@ -133,6 +133,8 @@ const CURSOR_SKIN =
 
 /** The triangle pip's size: large enough to read as a triangle. */
 const PIP_TRIANGLE = 7;
+/** A pip on the row's first or last day stands inside its ends. */
+const pipX = (x: number, w: number) => Math.max(PIP_TRIANGLE / 2 + 1, Math.min(w - PIP_TRIANGLE / 2 - 1, x));
 
 /** The external act's mark (rails-ops reference/lifetime-flows-scrubber.md):
  *  a filled diamond in the party pink, for an act on the position that the
@@ -2546,7 +2548,7 @@ function PipRow({
                   tick={t.tick}
                   flow={t.flow}
                   byOther={t.byOther}
-                  left={xClose(startDay + t.day)}
+                  left={pipX(xClose(startDay + t.day), w)}
                   opacity={dim && xClose(startDay + t.day) > cx + 0.5 ? 0.35 : 1}
                 />
               ))}
