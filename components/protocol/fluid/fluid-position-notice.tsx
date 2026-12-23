@@ -4,9 +4,9 @@
 // failed, and a position past its vault's liquidation threshold, what a
 // liquidation could take now and the pause Rails does not read.
 
-import { AlertTriangle } from "lucide-react";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
-import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { PositionNotice } from "@/components/shared/position-page/position-notice";
+import { Prov } from "@/components/shared/provenance";
 import { fluidPastLine, FLUID_PAUSE_WORDS } from "@/lib/fluid-base/words";
 import { vaultConfigProv } from "@/lib/fluid/live-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
@@ -42,48 +42,41 @@ export function FluidPositionNotice({
   /** The live read has answered or failed. */
   settled: boolean;
 }) {
-  const registry = useReceiptRegistry();
   if (!owes || !settled) return null;
   if (!chain)
     return (
-      <p className="text-sm text-rb-500" data-fluid-notice="unread">
-        The vault&rsquo;s figures were not read, so whether the position can be liquidated is not stated here. Reload to
-        try again.
-      </p>
+      <PositionNotice
+        caution={[]}
+        lines={[
+          {
+            id: "unread",
+            node: "The vault’s figures were not read, so whether the position can be liquidated is not stated here. Reload to try again.",
+          },
+        ]}
+      />
     );
   const past = fluidPastLine(chain);
   if (!past) return null;
   const penalty = <Setting chain={chain} what="Liquidation penalty" field="liquidationPenalty" text={past.penalty} />;
   const max = <Setting chain={chain} what="Liquidation max limit" field="liquidationMaxLimit" text={past.max} />;
+  const next = past.full ? (
+    <>
+      The ratio is past {max}, so the vault can take the whole position now, at a {penalty} penalty.
+    </>
+  ) : (
+    <>
+      Anyone can liquidate the position now, at a {penalty} penalty, until its ratio is back at{" "}
+      <Setting chain={chain} what="Liquidation threshold" field="liquidationThreshold" text={past.threshold} />. Past{" "}
+      {max} the vault can take all of it.
+    </>
+  );
   return (
-    <ProvReceiptsScope registry={registry} bounds={false}>
-      <div
-        className="notice-caution flex items-start gap-2 p-3 text-caution-700 dark:text-caution-400"
-        data-fluid-notice="past"
-      >
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <div className="min-w-0 flex-1 space-y-1 text-sm leading-relaxed">
-          <p>
-            {past.full ? (
-              <>
-                The ratio is past {max}, so the vault can take the whole position now, at a {penalty} penalty.
-              </>
-            ) : (
-              <>
-                Anyone can liquidate the position now, at a {penalty} penalty, until its ratio is back at{" "}
-                <Setting
-                  chain={chain}
-                  what="Liquidation threshold"
-                  field="liquidationThreshold"
-                  text={past.threshold}
-                />
-                . Past {max} the vault can take all of it.
-              </>
-            )}
-          </p>
-          <p>{FLUID_PAUSE_WORDS}</p>
-        </div>
-      </div>
-    </ProvReceiptsScope>
+    <PositionNotice
+      caution={[
+        { id: "next", node: next },
+        { id: "pause", node: FLUID_PAUSE_WORDS },
+      ]}
+      lines={[]}
+    />
   );
 }

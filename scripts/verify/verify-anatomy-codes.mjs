@@ -154,6 +154,7 @@ const NA = {
   spark: IN_PANE,
   "compound-v2": IN_PANE,
   "compound-v3": IN_PANE,
+  dolomite: IN_PANE,
   llamalend: IN_PANE,
   "sky-savings": IN_PANE,
   morpho: IN_PANE,
@@ -196,6 +197,9 @@ const PANE_FAMILIES = new Set([
   "makerdao",
   "llamalend",
   "fluid",
+  "compound-v2",
+  "compound-v3",
+  "dolomite",
 ]);
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 

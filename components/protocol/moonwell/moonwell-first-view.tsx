@@ -15,6 +15,7 @@ import { moonwellLiveAnswer, type MoonwellLiveRead } from "@/components/protocol
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
 import {
+  ctokenUnpriced,
   ctokenClosedFigures,
   ctokenLifeRead,
   ctokenOverviewSlots,
@@ -62,6 +63,7 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
     flows: { read: flows.read, timeline: flows.timeline },
   });
   const chain = moonwellLiveAnswer(live);
+  const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;
   const life = useMemo(() => ctokenLife(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
   const note = liquidationNote(
@@ -86,15 +88,18 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
           hook: "moonwell-first-view",
           noun,
           protocol: { icon: "moonwell", name: "Moonwell" },
-          chain:
-            chain && chain.collateralValueUsd > 0
-              ? {
-                  totalCollateralUsd: chain.collateralValueUsd,
-                  totalDebtUsd: chain.debtValueUsd,
-                  avgLiquidationThreshold: chain.collateralCapacityUsd / chain.collateralValueUsd,
-                  blockNumber: chain.blockNumber,
-                }
-              : null,
+          chain: chain
+            ? {
+                totalCollateralUsd: chain.collateralValueUsd,
+                totalDebtUsd: chain.debtValueUsd,
+                avgLiquidationThreshold:
+                  !unpriced?.held && chain.collateralValueUsd > 0
+                    ? chain.collateralCapacityUsd / chain.collateralValueUsd
+                    : 0,
+                blockNumber: chain.blockNumber,
+              }
+            : null,
+          unpriced,
           figures: FIGURES,
           closedHeadlines: ["peak-collateral", "peak-debt"],
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Moonwell")),

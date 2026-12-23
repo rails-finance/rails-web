@@ -23,7 +23,13 @@ import {
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
-import type { FirstViewFigure, FirstViewGlance, FirstViewSlots } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewFigure,
+  type FirstViewGlance,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -153,9 +159,17 @@ function overviewCard(
   return card;
 }
 
-/** Both sides at the price the oracle gives liquidations, as the ratio is. */
-function glanceOf(r: FluidRiskRead | null): FirstViewGlance {
-  if (!r) return { label: W.glance, tip: W.glanceTip, share: null, mark: null };
+/** Both sides at the price the oracle gives liquidations, as the ratio is.
+ *  `chain` is null while the vault's read is out, which the slots draw as a
+ *  wait, and where it failed. */
+function glanceOf(chain: FluidPositionChainResponse | null, r: FluidRiskRead | null): FirstViewGlance {
+  if (!r)
+    return {
+      label: W.glance,
+      tip: W.glanceTip,
+      ...(chain ? glanceShare(chain.supply > 0 ? null : 0, null) : GLANCE_NOT_READ),
+      mark: null,
+    };
   const mark = r.liquidationThreshold > 0 ? Math.min(1, r.liquidationThreshold) : null;
   return { label: W.glance, tip: mark != null ? W.glanceTipMark : W.glanceTip, share: Math.min(1, r.ratio), mark };
 }
@@ -282,7 +296,7 @@ export function FluidFirstView({
       id: { text: shortPositionId(v.nftId), label: W.idLabel, tip: W.idTip },
       menu,
     },
-    glance: glanceOf(risk),
+    glance: glanceOf(chain, risk),
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     noDebt,
     figures: v.borrowSymbol == null ? SHARES_FIGURES : FIGURES,

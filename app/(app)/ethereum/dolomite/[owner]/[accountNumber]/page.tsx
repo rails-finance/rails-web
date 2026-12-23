@@ -1,4 +1,6 @@
 import { indexReadAt } from "@/lib/shared/position-read-server";
+import { fixtureReadOf } from "@/lib/shared/fixture-read";
+import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { Metadata } from "next";
@@ -6,10 +8,12 @@ import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { accountNumberId, dolomiteNameParts, normalizeAccountNumber } from "@/lib/dolomite/asset-catalog";
 import { loadDolomitePositionTail } from "@/lib/dolomite/position-page-data";
+import { dolomitePageFixturePath, readDolomitePageFixture } from "@/lib/dolomite/position-page-fixture";
 import DolomitePositionView from "./position-view";
 
 interface Props {
   params: Promise<{ owner: string; accountNumber: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // The position's numbers are stated as current, so the route renders per request
@@ -38,7 +42,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function DolomitePositionPage({ params }: Props) {
+export default async function DolomitePositionPage({ params, searchParams }: Props) {
   const { owner: rawOwner, accountNumber: rawAccount } = await params;
   if (!ADDRESS.test(rawOwner)) notFound();
   // Canonical decimal form — the URL accepts decimal or 0x-hex; the API speaks
@@ -48,29 +52,47 @@ export default async function DolomitePositionPage({ params }: Props) {
   const owner = rawOwner.toLowerCase();
 
   // The index head beside the tail: the block the card states (ui-jobs 512).
+  //
+  // `?fixture=<name>`: on a preview or in local dev, the tail and the client's
+  // live reads from scripts/fixtures/dolomite-position-page. A fixture made
+  // for another account is a 404: a fixture page never falls through to live
+  // reads.
+  const sp = await searchParams;
+  const fixtureName = Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture;
+  const fixtureFile = dolomitePageFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readDolomitePageFixture(fixtureFile, owner, accountNumber) : null;
+  if (fixtureFile && !fixture) notFound();
   const [tail, read] = await Promise.all([
-    loadDolomitePositionTail(owner, accountNumber),
-    indexReadAt(MAINNET_CHAIN_ID),
+    fixture ? { ...fixture, opening: null, positionsFailed: false } : loadDolomitePositionTail(owner, accountNumber),
+    // A fixture page states its newest event's block in place of the index head.
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
   ]);
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
 
   return (
-    <PositionReadProvider
-      focus={{ source: tail.position }}
-      key={`${owner}:${accountNumber}`}
-      read={tail.position ? read : null}
-    >
-      <DolomitePositionView
-        // Keyed on the pair so a client-side navigation to another account
-        // remounts with that account's server tail as its initial state.
+    // Under a fixture the client reads nothing keyed on the page's address
+    // (components/shared/page-fixture.tsx).
+    <PageFixtureProvider value={fixture && fixtureName ? { name: fixtureName } : null}>
+      <PositionReadProvider
+        focus={{ source: tail.position }}
         key={`${owner}:${accountNumber}`}
-        owner={owner}
-        accountNumber={accountNumber}
-        initialPosition={tail.position}
-        initialEvents={tail.events}
-        initialCutoffBlock={tail.cutoffBlock}
-        initialOpening={tail.opening}
-        initialPositionsFailed={tail.positionsFailed}
-      />
-    </PositionReadProvider>
+        read={tail.position ? (fixture ? fixtureRead && { kind: "index", ...fixtureRead } : read) : null}
+      >
+        <DolomitePositionView
+          // Keyed on the pair so a client-side navigation to another account
+          // remounts with that account's server tail as its initial state.
+          key={`${owner}:${accountNumber}`}
+          owner={owner}
+          accountNumber={accountNumber}
+          initialPosition={tail.position}
+          initialEvents={tail.events}
+          initialCutoffBlock={tail.cutoffBlock}
+          initialOpening={tail.opening}
+          initialPositionsFailed={tail.positionsFailed}
+          fixtureChain={fixture ? fixture.chain : undefined}
+          fixturePrices={fixture?.prices}
+        />
+      </PositionReadProvider>
+    </PageFixtureProvider>
   );
 }

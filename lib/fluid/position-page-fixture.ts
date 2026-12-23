@@ -17,8 +17,15 @@ import type { FluidTimelineResponse } from "../api/fetch-fluid-timeline";
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` is open after four liquidations; `reopened` was
  *  repaid, funded again and absorbed; `past` is the sample at a price that
- *  puts it past its threshold; `supply-only` never borrowed. */
-export const FLUID_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "past", "reopened", "supply-only"]);
+ *  puts it past its threshold; `supply-only` never borrowed; `shares` owed DEX
+ *  pool shares, was liquidated 119 times and then absorbed. */
+export const FLUID_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "past",
+  "reopened",
+  "supply-only",
+  "shares",
+]);
 
 /** The fixture file `name` names, or null. */
 export function fluidPageFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {

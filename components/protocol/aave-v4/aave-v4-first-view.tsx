@@ -171,11 +171,16 @@ export function AaveV4FirstView({
     noun: POSITION_NOUN["aave-v4"],
     protocol: { icon: "aave-v4", name: "Aave V4" },
     chain: chain && {
-      totalCollateralUsd: weighed ? collateral.usd : 0,
-      totalDebtUsd: weighed ? debt.usd : 0,
+      totalCollateralUsd: collateral?.usd ?? 0,
+      totalDebtUsd: debt?.usd ?? 0,
       avgLiquidationThreshold: weighed ? (spoke.blendedLt ?? 0) : 0,
       blockNumber: chain.blockNumber,
     },
+    unpriced: {
+      held: collateral != null && collateral.prov == null,
+      owed: debt != null && debt.prov == null,
+    },
+    unread: debt != null && prices === "failed",
     figures: known ? FIGURES : [],
     openHeadlines: !known ? ["peak-collateral", "peak-debt"] : [owes ? "collateral" : "supplied", "debt"],
     closedHeadlines: PEAKS,

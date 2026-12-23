@@ -27,9 +27,6 @@ const { dolomiteLatestLife } = await import("@/lib/dolomite/latest-life");
 const { dolomiteLives } = await import("@/lib/dolomite/lives");
 const { dolomiteLiquidationStories } = await import("@/lib/dolomite/closed-record");
 const { dolomitePositionToMarkdown } = await import("@/lib/dolomite/position-to-markdown");
-const { DolomitePositionExplanation, DolomiteClosedPositionExplanation } = await import(
-  "@/components/protocol/dolomite/dolomite-position-explanation"
-);
 const h = React.createElement;
 const say = (el) =>
   renderToStaticMarkup(el)
@@ -248,14 +245,6 @@ const seizedAll = [...holding, liq(2, { supplyLeft: "0", debtLeft: "400" })];
 // ── Dolomite ──
 /** A row's id opens with its log's action, one for every leg. */
 const ACTION = { seize_out: "liquidation", trade_taker: "trade", trade_maker: "trade" };
-/** The live read of an account that lends only. */
-const dlChain = {
-  balances: [{ marketId: 0, symbol: "WETH", wei: 10, priceUsd: null, supplyAprPct: null, marginPremium: 0 }],
-  adjBorrowValueUsd: 0,
-  collateralization: null,
-  requiredCollateralization: 1.15,
-  override: { active: false },
-};
 const dl = (day, log, leg, eventType, marketId, par, more = {}) => ({
   id: `${ACTION[eventType] ?? eventType}:0x${day}:${log}:${leg}`,
   txHash: `0x${day}`,
@@ -311,12 +300,7 @@ const dlState = (events, status, { whole = true, count } = {}) => {
   };
   return {
     life: lastLife,
-    says: say(
-      status === "open"
-        ? h(DolomitePositionExplanation, { chain: dlChain, liquidationCount: v.liquidationCount, lastLife })
-        : h(DolomiteClosedPositionExplanation, { v, lastLife }),
-    ),
-    md: dolomitePositionToMarkdown({
+    says: dolomitePositionToMarkdown({
       owner: ME,
       accountNumber: "0",
       view: v,

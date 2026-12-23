@@ -42,11 +42,19 @@ test("an open position: what it holds, its ratio and how far the threshold is", 
   has("past", "past the line now");
 });
 
-test("the vault's figures are bars while its read is out and dashes where it failed", () => {
-  assert.equal(pending("reading"), 4);
+test("the vault's figures and the glance are bars while its read is out, and dashes where it failed", () => {
+  assert.equal(pending("reading"), 5);
   assert.equal(pending("failed"), 0);
   has("failed", "Debt to collateral ratio — Liquidates at — Room to borrow — Borrow rate —");
   lacks("failed", "would have to fall");
+});
+
+test("the glance waits with the read, says where it failed, and where the oracle gave no price", () => {
+  lacks("reading", "not read");
+  has("failed", "not read");
+  lacks("failed", "price unavailable");
+  has("noPrice", "price unavailable");
+  lacks("noPrice", "not read");
 });
 
 test("a position with no debt has no ratio, glance or bar", () => {

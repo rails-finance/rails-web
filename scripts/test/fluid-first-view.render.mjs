@@ -157,6 +157,11 @@ process.stdout.write(
     past: draw("open-interest", { c: { price: (liveOf("open-interest").debt / liveOf("open-interest").coll) * 1.05 } }),
     reading: draw("liquidated-open", { live: null, pending: true }),
     failed: draw("liquidated-open", { live: null }),
+    noPrice: draw("liquidated-open", {
+      c: {
+        chain: { oraclePriceDebtPerCol: null, oraclePriceLiquidateDebtPerCol: null, ratio: null, colValueInDebt: null },
+      },
+    }),
     supplyOnly: draw("supply-only"),
     supplyReading: draw("supply-only", { live: null, pending: true }),
     dust: draw("unrecorded-fall"),

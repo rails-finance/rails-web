@@ -35,6 +35,7 @@ import type {
   FirstViewHistory,
   FirstViewSlots,
 } from "@/components/shared/first-view/slots";
+import { unavailableWords } from "@/components/shared/position-card-panel";
 import { historySentences } from "@/components/shared/first-view/history";
 import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
 
@@ -74,17 +75,25 @@ export function Tipped({
 /** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
  *  scale, the first the whole track, and a mark on the second's row. */
 function Glance({ glance }: { glance: FirstViewGlance }) {
-  const { share, mark } = glance;
+  const { share, mark, pending, unavailable } = glance;
+  const track = "h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60";
   return (
-    <div data-first-view-eyeball="">
+    <div data-first-view-eyeball="" data-anatomy="Z1.2">
       <div className="text-sm text-rb-500">
         <Tipped tip={glance.tip} label={glance.label}>
           {glance.label}
         </Tipped>
       </div>
-      <div className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`} aria-hidden>
-        <div className="h-3 rounded-sm bg-blue-500" style={{ opacity: share == null ? 0.3 : 1 }} />
-        <div className="relative h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60">
+      <div
+        className={`mt-3 space-y-1.5 ${FIRST_VIEW.glanceBars}`}
+        aria-hidden
+        {...(pending ? { "data-first-view-pending": "" } : {})}
+      >
+        <div className={share != null ? "h-3 rounded-sm bg-blue-500" : track} data-glance-track="">
+          {pending && <SkeletonBar width="100%" className="block h-full" />}
+        </div>
+        <div className={`relative ${track}`} data-glance-track="">
+          {pending && <SkeletonBar width="100%" className="block h-full" />}
           {share != null && (
             <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
           )}
@@ -97,6 +106,11 @@ function Glance({ glance }: { glance: FirstViewGlance }) {
           )}
         </div>
       </div>
+      {unavailable && !pending && (
+        <div className="mt-1.5 text-sm text-rb-500" data-first-view-eyeball-unavailable="">
+          {unavailableWords(unavailable)}
+        </div>
+      )}
     </div>
   );
 }
@@ -332,15 +346,15 @@ export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; 
   // An amount or figure still being read waits for its read; the summary
   // says what has come.
   const held = headlines
-    .filter((h) => !h.pending)
+    .filter((h) => !h.pending && (!h.unavailable || h.said != null))
     .map((h) => (
       <Fragment key={h.hook}>
         {h.said ?? h.value} of {inSentence(h.label)}
       </Fragment>
     ));
-  // A figure not read is left out, and none is promoted into its place.
+  // A figure not read or unavailable is left out, and none is promoted into its place.
   const read = figures.slice(0, 2).filter((f) => {
-    if (f.pending) return false;
+    if (f.pending || (f.unavailable && f.said == null)) return false;
     const v = f.said ?? f.value;
     return v != null && v !== "" && v !== "—";
   });
