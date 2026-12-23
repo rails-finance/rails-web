@@ -19,6 +19,8 @@ Module._extensions[".yaml"] = (m, filename) => {
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
 const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { sparkLives } = await import("@/lib/spark/lives");
+const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
+const { replayMaker } = await import("@/lib/makerdao/flows");
 const h = React.createElement;
 
 const draw = (el) => {
@@ -163,6 +165,74 @@ const morphoLive = {
 const morpho = (v, live, span = null) =>
   draw(h(MorphoFirstView, { v, live, span, priceAssets: [{ symbol: "WETH", price: 3000 }], menu: null }));
 
+// A Maker ETH-A vault read live at a 150% minimum.
+function makerView(o = {}) {
+  return {
+    cdpId: "31337",
+    urn: "0x0000000000000000000000000000000000000005",
+    ilk: "ETH-A",
+    collateralSymbol: "ETH",
+    owner: "0x0000000000000000000000000000000000000006",
+    status: "open",
+    ink: 10,
+    art: 9000,
+    rate: "1.1",
+    debtDai: 9900,
+    priceUsd: 3000,
+    collateralUsd: 30000,
+    peakInk: 12,
+    peakDebtDai: 11000,
+    eventCount: 5,
+    txCount: 5,
+    lastActivityAt: T0,
+    everLiquidated: false,
+    source: "chain",
+    atBlock: 24_400_000,
+    matRatio: 1.5,
+    liquidationPriceUsd: 1485,
+    stabilityFeeApr: 0.0525,
+    dustDai: 7500,
+    ...o,
+  };
+}
+// Its closed life, through the page's replay: opened with 10 ETH and
+// 9,000 DAI, 120 DAI of fee by the repayment, emptied; a withdrawal of
+// nothing two weeks on is not part of the life.
+const mrow = (i, ts, dink, debtChange, inkAfter, debtAfter, kind = "frob") => ({
+  id: `mk-${i}`,
+  ts,
+  block: 24_000_000 + i,
+  kind,
+  dink,
+  debtChange,
+  inkAfter,
+  debtAfter,
+  rate: 1.1,
+  stated: null,
+  price: 3000,
+  returned: false,
+});
+const MAKER_ROWS = [
+  mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000),
+  mrow(1, T0, -10, -9120, 0, 0),
+  mrow(2, T0 + 86400 * 14, 0, 0, 0, 0),
+];
+const makerReplayed = replayMaker(MAKER_ROWS, {
+  collSymbol: "ETH",
+  debtSymbol: "DAI",
+  now: T0 + 86400 * 20,
+  live: null,
+  daily: null,
+});
+// Liquidated instead: a grab took the 10 ETH and cleared 9,100 DAI, 100 of
+// it the fee since the opening.
+const makerGrabbed = replayMaker(
+  [mrow(0, T0 - 86400 * 60, 10, 9000, 10, 9000), mrow(1, T0, -10, -9100, 0, 0, "grab")],
+  { collSymbol: "ETH", debtSymbol: "DAI", now: T0 + 86400 * 20, live: null, daily: null },
+);
+const maker = (v, lifeRows = null) =>
+  draw(h(MakerdaoFirstView, { v, lifeRows, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
+
 // A SparkLend account opened, emptied, then touched again two days on with
 // nothing in it (a collateral toggle on an empty reserve): one life.
 const sparkRow = (i, held, ts) => ({
@@ -183,6 +253,19 @@ const sparkTrailing = sparkLives([
 process.stdout.write(
   JSON.stringify({
     sparkTrailing,
+    makerLive: maker(makerView()),
+    makerClosed: maker(
+      makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
+      makerReplayed,
+    ),
+    makerNoDebt: maker(makerView({ art: 0, debtDai: 0, liquidationPriceUsd: null })),
+    makerLiquidated: maker(
+      makerView({ status: "liquidated", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, everLiquidated: true }),
+      makerGrabbed,
+    ),
+    makerClosedUnread: maker(
+      makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
+    ),
     sparkLive: spark(sparkView(), sparkChain),
     // The Pool read is out: the health factor waits, the glance dims.
     sparkReading: spark(sparkView({ chainHfStale: true, hfRead: "reading", healthFactor: null }), null),
