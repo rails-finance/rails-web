@@ -62,11 +62,20 @@ function stopRun({ failed, why }) {
 const DAY_MS = 86_400_000;
 const append = (log, line) => log && appendFileSync(log, `${JSON.stringify(line)}\n`);
 
+/** A log line, or nothing where a killed run left it half written. */
+const parsed = (line) => {
+  try {
+    return [JSON.parse(line)];
+  } catch {
+    return [];
+  }
+};
+
 /** The page views the log holds from the last 24 hours, by id, oldest first,
  *  less the ones that were refused. */
 function viewsIn(log) {
   if (!log || !existsSync(log)) return [];
-  const lines = readFileSync(log, "utf8").split("\n").filter(Boolean).map(JSON.parse);
+  const lines = readFileSync(log, "utf8").split("\n").flatMap(parsed);
   const refused = new Set(lines.map((l) => l.refused));
   return lines.filter((l) => l.view && Date.now() - Date.parse(l.at) < DAY_MS && !refused.has(l.id)).map((l) => l.id);
 }

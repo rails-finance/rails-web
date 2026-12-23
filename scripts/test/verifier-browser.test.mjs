@@ -146,8 +146,11 @@ test("page views are counted across runs through the log, and the view over the 
     const code = await new Promise((r) => child.on("close", r));
     return classifyRun({ code, out, timeoutMs: 60_000 });
   };
-  // A view from two days ago is not this pass's.
-  writeFileSync(log, `${JSON.stringify({ at: new Date(Date.now() - 2 * 86_400_000), id: "old", view: "/old" })}\n`);
+  // A view from two days ago is not this pass's, and a torn line is passed over.
+  writeFileSync(
+    log,
+    `${JSON.stringify({ at: new Date(Date.now() - 2 * 86_400_000), id: "old", view: "/old" })}\n{"at":"2026-\n`,
+  );
   assert.equal((await run()).outcome, "PASS");
   assert.equal((await run({ KILLED: "1" })).outcome, "CRASH");
   const before = site.seen.length;
@@ -155,7 +158,7 @@ test("page views are counted across runs through the log, and the view over the 
   assert.equal(third.outcome, "SKIP", third.detail);
   assert.match(third.detail, /^INCOMPLETE — the run's 2 page views are spent; \/view was not read/);
   assert.equal(site.seen.length, before, "the view over the total is not loaded");
-  const lines = readFileSync(log, "utf8").trim().split("\n").map(JSON.parse).slice(1);
+  const lines = readFileSync(log, "utf8").trim().split("\n").slice(2).map(JSON.parse);
   const refused = lines.find((l) => l.refused).refused;
   const views = lines.filter((l) => l.view && l.id !== refused);
   assert.equal(views.length, 2, "a killed run's view is in the log");

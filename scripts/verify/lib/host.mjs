@@ -178,8 +178,6 @@ export function scopeBrowserPrototype(proto) {
   proto.newContext = scoped;
 }
 
-/** How long a request to our host may take before a route gives up on it. */
-const SEND_MS = 180_000;
 const hasBypass = (options) => !!options?.headers && HEADER in options.headers;
 
 /** Send `route`'s request with `send` (its fetch), a hop at a time from
@@ -189,7 +187,8 @@ const hasBypass = (options) => !!options?.headers && HEADER in options.headers;
 async function walk(route, send, options) {
   const { maxRedirects = 20, ...sent } = options;
   let at = new URL(options.url ?? route.request().url());
-  let next = { timeout: SEND_MS, ...sent, maxRedirects: 0 };
+  // No timeout of its own: the page's `goto` or wait sets how long is too long.
+  let next = { timeout: 0, ...sent, maxRedirects: 0 };
   let method = options.method ?? route.request().method();
   let first = null;
   let ours = true;

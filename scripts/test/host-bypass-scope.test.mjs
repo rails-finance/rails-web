@@ -114,6 +114,7 @@ test("a script's own continue or fetch on a scoped context sends the header to o
     assert.equal(ours.sent[0][0], "fetch", name);
     assert.deepEqual(ours.sent[0][1].headers, WITH_HEADER, name);
     assert.equal(ours.sent[0][1].maxRedirects, 0, name);
+    assert.equal(ours.sent[0][1].timeout, 0, `${name} waits as long as the page does`);
     const set = new FakeRoute(ctx, OURS[0]);
     await set[name]({ headers: { x: "1" } });
     assert.deepEqual(set.sent[0][1].headers, { x: "1", [HEADER]: SECRET }, `${name} with headers`);
