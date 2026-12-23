@@ -582,7 +582,7 @@ export function SheetSkeleton({ sides = 2, panels = 2 }: { sides?: number; panel
       <div className="mb-2 flex justify-end">
         <span className="block size-7 rounded-md bg-sunken" />
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="@container flex flex-col gap-2.5">
         {Array.from({ length: sides }, (_, i) => (
           <div key={i} className="rounded-xl bg-[var(--event-cell,var(--background))] px-4 pb-2 pt-3 text-sm">
             <div className="mb-2 flex h-5 items-center">{bar("5rem")}</div>
@@ -599,7 +599,7 @@ export function SheetSkeleton({ sides = 2, panels = 2 }: { sides?: number; panel
           </div>
         ))}
         {panels > 0 && (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
             {Array.from({ length: panels }, (_, i) => (
               <div key={i} className="rounded-xl bg-[var(--event-cell,var(--background))] px-4 py-3 text-sm">
                 <div className="mb-1 flex h-5 items-center">{bar("3.5rem")}</div>
@@ -694,12 +694,12 @@ export function EventSheetView({
         </div>
         {!switchOut && switchButton}
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="@container flex flex-col gap-2.5">
         {sheet.sides.map((s) => (
           <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} />
         ))}
         {sheet.panels.length > 0 && (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
             {sheet.panels.map((p) => (
               <StatPanel key={p.panel} p={p} breakdown={on} />
             ))}

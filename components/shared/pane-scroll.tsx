@@ -404,8 +404,9 @@ export function usePaneScroll<R>({
     // A row the Tab key reaches in the fade comes to the line.
     const onFocus = (e: FocusEvent) => {
       if (!map || !(e.target instanceof Element) || !e.target.matches("[data-pane-list] :focus-visible")) return;
-      const i = cards.findIndex((c) => c.contains(e.target as Element));
-      if (i >= 0 && docked() && map.rows[i].y < window.scrollY + offset - 1) goTo(map.rows[i].y, true);
+      const row = e.target.closest(".spine-row");
+      const y = row ? row.getBoundingClientRect().top + window.scrollY : Infinity;
+      if (docked() && y < window.scrollY + offset - 1) goTo(y, true);
     };
     const onDown = () => {
       down = true;

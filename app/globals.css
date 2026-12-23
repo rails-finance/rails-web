@@ -3551,7 +3551,7 @@ body:has([data-pane-sheet]) [data-feedback-button] {
       view-timeline: --pane-duck-row block;
       view-timeline-inset: calc(var(--pane-line) - var(--pane-duck)) 0px;
     }
-    [data-pane-docked] :is([data-pane-at], [data-pane-above]) :is(.pane-row-title, [data-note-caption] > span) > * {
+    [data-pane-docked] :is([data-pane-at], [data-pane-above]) :is(.pane-row-title > *, [data-head-kind]) {
       animation: pane-duck linear both;
       animation-timeline: --pane-duck-row;
       animation-range: exit calc(0% - var(--pane-duck)) exit 100%;
