@@ -4550,12 +4550,14 @@ const paneRow = (page) =>
  *  the row below; a press on the chart moves the cursor, freezing nothing. */
 async function checkPaneSteps(page, tag, touch) {
   const settled = async () => {
-    // The list glides to the row: read once two reads agree.
+    // The list glides to the row, and a busy machine leaves gaps of over
+    // 200 ms between its frames: read once the page has stood still for 600 ms.
     let last = "";
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0, same = 0; i < 40 && same < 3; i++) {
       await page.waitForTimeout(200);
-      const now = JSON.stringify([await lwState(page), await paneRow(page)]);
-      if (now === last) break;
+      const y = await page.evaluate(() => Math.round(window.scrollY));
+      const now = JSON.stringify([await lwState(page), await paneRow(page), y]);
+      same = now === last ? same + 1 : 0;
       last = now;
     }
     return { ...(await lwState(page)), row: await paneRow(page), y: await page.evaluate(() => window.scrollY) };
