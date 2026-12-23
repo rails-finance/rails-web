@@ -410,7 +410,18 @@ export function lidoLendCardSlots({
       labelTip: "The wstETH the position holds in the market: active, activating and dust together.",
       value:
         b.collateral.n > 0
-          ? amountNode(b.collateral, C, collateralAfterProv(C.symbol, { ...coords, blockNumber: p.lastBlock }))
+          ? amountNode(
+              b.collateral,
+              C,
+              b.headBlock != null
+                ? headFigureProv("The collateral the position holds", m, b.headBlock, {
+                    account: p.account,
+                    source: "core",
+                    body: "The core's position(id, user).collateral: active, activating and dust together. Its newest events are not listed here yet.",
+                    raw: b.collateral.raw,
+                  })
+                : collateralAfterProv(C.symbol, { ...coords, blockNumber: p.lastBlock }),
+            )
           : null,
       ...(head && b.collateral.n > 0
         ? {
@@ -513,11 +524,19 @@ export function lidoLendCardSlots({
           ? amountNode(
               l.supplied,
               L,
-              suppliedProv(L.symbol, coords, {
-                raw: l.supplied.raw,
-                shares: l.supplyShares,
-                totals: p.totals ?? undefined,
-              }),
+              l.headBlock != null
+                ? headFigureProv("The WETH the position has lent", m, l.headBlock, {
+                    account: p.account,
+                    source: "core",
+                    formula: "shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6)",
+                    body: "Its supply shares at the market's totals, with interest accrued to the block. Its newest events are not listed here yet.",
+                    raw: l.supplied.raw,
+                  })
+                : suppliedProv(L.symbol, coords, {
+                    raw: l.supplied.raw,
+                    shares: l.supplyShares,
+                    totals: p.totals ?? undefined,
+                  }),
             )
           : null,
       // An account that lends directly and holds vault shares states the

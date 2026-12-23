@@ -174,8 +174,10 @@ export interface LidoLendPositionSummary {
   marketId: string;
   account: string;
   sides: LidoLendPositionSide[];
-  /** Open where any side is open, else the first side's ending. */
+  /** Open where any side is open, else how the side that ended last ended. */
   status: LidoLendStatus;
+  /** The side with the newest event; the first in `SIDE_ORDER` on a tie. */
+  lastSide: LidoLendPositionSide;
   borrow: {
     status: LidoLendStatus;
     /** The core's position(id, user).collateral: active, activating and dust together. */
@@ -183,6 +185,9 @@ export interface LidoLendPositionSummary {
     borrowShares: string;
     /** Borrow shares at the market's totals (toAssetsUp); null without totals. */
     debt: Amount | null;
+    /** The head read's block, where its balances stand in for the index's
+     *  (lib/lido-lend/live-view.ts). */
+    headBlock?: number;
     liquidated: boolean;
     settled: boolean;
     badDebt: Amount | null;
@@ -209,6 +214,8 @@ export interface LidoLendPositionSummary {
     supplyShares: string;
     /** Supply shares at the market's totals (toAssetsDown); null without totals. */
     supplied: Amount | null;
+    /** As the borrow side's. */
+    headBlock?: number;
     settled: boolean;
   } | null;
   vault: {
@@ -250,6 +257,9 @@ export function lidoLendSummaryByAction(
   return summary && steps ? { ...summary, eventCount: Math.max(0, summary.eventCount - steps) } : summary;
 }
 
+/** The side told first where two stand level. */
+const SIDE_ORDER = ["borrow", "lend", "vault"] as const;
+
 /** The owner's rows in one market as one summary; null where the rows are
  *  empty or name a market the deployment record does not hold. */
 const isoSeconds = (v: string | null | undefined): number | null => (v ? Math.floor(Date.parse(v) / 1000) : null);
@@ -274,14 +284,16 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
   const bsh = big(b?.bsh_raw) ?? ZERO;
   const ssh = big(l?.ssh_raw) ?? ZERO;
   const bad = big(b?.bad_debt_raw);
-  const last = [...rows].sort((x, y) => Number(y.last_block) - Number(x.last_block))[0];
+  const inOrder = SIDE_ORDER.flatMap((s) => rows.filter((r) => r.side === s));
+  const last = inOrder.reduce((a, r) => (Number(r.last_block) > Number(a.last_block) ? r : a));
   const txCounts = rows.map((r) => r.timeline_tx_count ?? r.tx_count).filter((n): n is number => n != null);
   return {
     positionId: lidoLendPositionId(m.id, account),
     marketId: m.id,
     account,
     sides: rows.map((r) => r.side),
-    status: rows.some((r) => r.status === "open") ? "open" : first.status,
+    status: rows.some((r) => r.status === "open") ? "open" : last.status,
+    lastSide: last.side,
     borrow: b
       ? {
           status: b.status,
