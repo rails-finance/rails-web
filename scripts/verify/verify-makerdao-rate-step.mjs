@@ -106,6 +106,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
 import { createPublicClient, http, parseAbi, stringToHex } from "viem";
 import { mainnet } from "viem/chains";
@@ -538,8 +539,10 @@ const vaultUrl = (id) => `${BASE}/ethereum/makerdao/${id}?folders=0`;
 async function open(context, url, wantNotes = 0) {
   const page = await context.newPage();
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 240000 });
+  // The toolbar's count line. An overview states the count too, in a tip.
   await page
-    .getByText(/^(?:Showing )?[\d,]+(?: of [\d,]+)? (?:events?|listed)/)
+    .locator('[data-anatomy~="L1.2"]')
+    .filter({ hasText: /^(?:Showing )?[\d,]+(?: of [\d,]+)? (?:events?|listed)/ })
     .first()
     .waitFor({ state: "visible", timeout: 180000 })
     .catch(() => {});
@@ -557,6 +560,8 @@ async function open(context, url, wantNotes = 0) {
     }
   }
   await page.waitForTimeout(2000);
+  if (drawsPane(url))
+    check(`${new URL(url).pathname.split("/").pop()}: a pane stands beside the timeline`, await standsPane(page));
   return page;
 }
 
@@ -871,6 +876,8 @@ const context = await browser.newContext({
 });
 // Every note draws its row, as at rest before the markers (lib/market-notes.mjs).
 await showNoteRows(context);
+// Beside a pane a grouped run is one row: a note stands by each event it ends at.
+await ungroupBesidePane(context);
 
 // ── 3. vault 28699 — the fixture with the flat live note ───────────────────
 
@@ -1080,10 +1087,10 @@ check('6b. the toolbar carries no "Market notes · N" pill', pillLeft === 0, `${
 
 let md = "";
 try {
-  await page
-    .getByRole("button", { name: /Export this (position|vault|loan|trove)|Copy for LLM/i })
-    .first()
-    .click();
+  // The vault's menu, by its heading: read from the page's top.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(400);
+  await page.locator("[data-export-menu] button").first().click();
   await page.getByRole("menuitem", { name: /Copy position/i }).click();
   await page.waitForTimeout(600);
   md = await page.evaluate(() => navigator.clipboard.readText());

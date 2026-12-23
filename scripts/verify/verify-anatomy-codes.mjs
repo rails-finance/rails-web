@@ -150,6 +150,7 @@ const NA = {
   "liquity-v2": IN_PANE,
   "aave-v3": IN_PANE,
   "sky-savings": IN_PANE,
+  makerdao: IN_PANE,
   // The pinned positions' first (newest) cards are rows that move no position
   // flow; the family draws ledgers on its flow rows.
   pwn: {
@@ -175,7 +176,7 @@ const NA = {
 /** The families whose page has a pane beside its timeline, and the codes it
  *  draws there: Z1 page, Z2 docked strip, Z3 pane, Z3.1 its tabs, Z3.2 its
  *  foot, Z4 a row's title, and under 768px Z3.3, the sheet's handle. */
-const PANE_FAMILIES = new Set(["liquity-v2", "aave-v3", "sky-savings"]);
+const PANE_FAMILIES = new Set(["liquity-v2", "aave-v3", "sky-savings", "makerdao"]);
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 
 // ── the walk ─────────────────────────────────────────────────────────────────

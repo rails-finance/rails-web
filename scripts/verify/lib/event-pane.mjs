@@ -15,11 +15,11 @@
 
 export const PANE = "[data-event-pane]";
 /** Whether an address opens on the shared page with a pane: a Liquity V2
- *  Trove, an Aave V3 account on Ethereum, a Sky Savings holder. An event's
- *  address (one card, no pane) and Aave's vaults do not. */
+ *  Trove, an Aave V3 account on Ethereum, a Sky Savings holder, a Maker
+ *  vault. An event's address (one card, no pane) and Aave's vaults do not. */
 export const drawsPane = (path) => {
   const at = new URL(path, "http://localhost").pathname.replace(/\/$/, "");
-  return /^\/ethereum\/(liquity-v2\/trove\/[^/]+\/\d+|(aave-v3|sky-savings)\/0x[0-9a-f]{40})$/i.test(at);
+  return /^\/ethereum\/(liquity-v2\/trove\/[^/]+\/\d+|(aave-v3|sky-savings)\/0x[0-9a-f]{40}|makerdao\/(\d+|0x[0-9a-f]{40}))$/i.test(at);
 };
 /** Beside a pane, draw each event as its own row: "Group like events" makes a
  *  run one row there, which nothing opens and which holds no event's id. Any

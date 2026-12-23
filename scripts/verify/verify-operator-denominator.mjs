@@ -73,8 +73,8 @@ const BASE = process.env.BASE || "http://localhost:3000";
 // Seeded 2026-07-27, re-measured 2026-09-01. `listing` is the explorer's
 // chain-scoped roster, walked only when the seed renders no operator bullet.
 const FIXTURES = [
-  // Aave V3's Ethereum page draws no position explanation and so no operator
-  // bullet; its Base page draws the family's.
+  // Aave V3's Ethereum page and Maker's draw no position explanation and so no
+  // operator bullet; Aave V3's Base page draws the family's.
   {
     proto: "aave-v3-base",
     listing: "/base/aave-v3",
@@ -109,11 +109,6 @@ const FIXTURES = [
   },
   { proto: "fluid", listing: "/ethereum/fluid", path: "/ethereum/fluid/4456" },
   { proto: "fx", listing: "/ethereum/fx", path: "/ethereum/fx/wsteth-780" },
-  {
-    proto: "makerdao",
-    listing: "/ethereum/makerdao",
-    path: "/ethereum/makerdao/0x226ede73e2efae6a1acf4f162b8e28caee3aaeb4",
-  },
   // ⚠️ A maple pane renders only while the position is OPEN, and only for a
   // lender. Re-seeded 2026-09-19: the previous seed, `0x0000…8a90`, is Uniswap
   // V4's PoolManager, which `0767b1d8` (2026-09-14) entered in
