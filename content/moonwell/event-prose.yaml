@@ -204,6 +204,16 @@ words:
     Not read on this page
   sheet_no_price: |-
     A market here has no price
+  # A side's rows when the event's word names the other side: a seizure's
+  # transaction also repays debt.
+  sheet_moved_supply: |-
+    Supply
+  sheet_moved_withdraw: |-
+    Withdraw
+  sheet_moved_borrow: |-
+    Borrow
+  sheet_moved_repay: |-
+    Repay
   # The sheet's read-more, one per row: what the figure is and where it is read.
   tip_coll_last: |-
     The collateral's total in dollars once the previous transaction on this timeline had run, from the market rows the page replays.

@@ -33,6 +33,7 @@ import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
+import { sheetRowWord, type SideVerbs } from "@/lib/shared/sheet-row-word";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 import type { MoonwellContext } from "@/lib/shared/types/event-shape";
@@ -134,6 +135,12 @@ function rowChange(
   return { info, value: chainTruthDeltaValue(n, false, exact) };
 }
 
+/** A side's rows when the event's word names the other side. */
+const MOVED: SideVerbs = {
+  collateral: { up: MOONWELL_WORDS.sheet_moved_supply, down: MOONWELL_WORDS.sheet_moved_withdraw },
+  debt: { up: MOONWELL_WORDS.sheet_moved_borrow, down: MOONWELL_WORDS.sheet_moved_repay },
+};
+
 /** One side's panel. */
 function sheetSide(
   side: FlowSide,
@@ -163,9 +170,10 @@ function sheetSide(
   const rows: SheetRow[] = moved.map((b) => {
     const c = b.amount - b.before;
     const exact = rowChange(ctx, side, b.symbol, c, coords);
+    const word = sheetRowWord(label, ctx.eventType, side, c, MOVED);
     return {
       key: `event-${b.symbol}`,
-      label: moved.length > 1 ? `${label} · ${b.symbol}` : label,
+      label: moved.length > 1 ? `${word} · ${b.symbol}` : word,
       amount: {
         text: `${c < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(c))}`,
         symbol: b.symbol,
