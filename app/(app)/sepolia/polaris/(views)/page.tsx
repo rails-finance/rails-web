@@ -10,6 +10,7 @@
 
 import { PolarisListing } from "./polaris-listing";
 import { fetchPolarisListingPage } from "@/lib/polaris/listing-fetch";
+import type { PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
 import { polarisListDimensions, POLARIS_LIST_DEFAULTS } from "@/lib/polaris/list-filter-dimensions";
 import { POLARIS_BASE_PATH } from "@/lib/polaris/routes";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
@@ -65,6 +66,7 @@ async function PolarisListingPage({ searchParams }: { searchParams: Promise<RawS
 
   // Of the answer's total, the CDPs the searched wallet passed on (ui-jobs 715).
   let passedOn = 0;
+  let usd: PolarisUsdValuation | undefined;
   const initial = await ssrInitial({
     dims,
     defaults: POLARIS_LIST_DEFAULTS,
@@ -74,11 +76,12 @@ async function PolarisListingPage({ searchParams }: { searchParams: Promise<RawS
     fetchPage: (baseUrl, signal, headers) =>
       fetchPolarisListingPage(filters, page, baseUrl, signal, headers).then((r) => {
         passedOn = r.passedOn;
+        usd = r.usd;
         return r;
       }),
   });
 
-  return <PolarisListing {...initial} initialPassedOn={passedOn} initialSearch={sp.toString()} />;
+  return <PolarisListing {...initial} initialPassedOn={passedOn} initialUsd={usd} initialSearch={sp.toString()} />;
 }
 
 export default PolarisListingPage;

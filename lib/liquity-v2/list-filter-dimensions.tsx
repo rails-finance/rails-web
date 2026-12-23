@@ -27,6 +27,7 @@
 // same parse decides the resting status default (listing-visibility.ts), which is
 // why it lives in its own module rather than here.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import { joinOptionLabels } from "@/components/shared/filter-bar/types";
 import { RECENT_ACTIVITY_LABEL, type SortOption } from "@/components/shared/filter-bar/sort-control";
@@ -62,8 +63,8 @@ const LIQUITY_V2_SIZE_TOP = 25_000_000;
 /** The Size panel's unit and price line. */
 const LIQUITY_V2_SIZE_NOTE = "Debt in BOLD; collateral at the Liquity oracle's latest read.";
 
-/** Backend caps `limit` at 1000; 20 keeps the page light and the grid familiar. */
-export const LIQUITY_V2_ITEMS_PER_PAGE = 20;
+/** The server caps `limit` at 1000. */
+export const LIQUITY_V2_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The collateral tokens the directory exposes as a facet. */
 export const LIQUITY_V2_COLLATERAL_TYPES = ["WETH", "wstETH", "rETH"];

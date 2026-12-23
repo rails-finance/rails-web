@@ -78,6 +78,9 @@ export interface PositionsTableStatus {
   unread?: boolean;
 }
 
+/** A tag beside the holder: its word, or a word with a tip of its own. */
+export type PositionsTableTag = string | { word: string; tip: string };
+
 export interface PositionsTableParts<T> {
   /** Read before the table ("Aave V3 positions"). */
   caption: string;
@@ -85,7 +88,7 @@ export interface PositionsTableParts<T> {
    *  then named by its first tag. */
   owner: (row: T) => string | null;
   /** What tells the holder's positions apart: a market, a vault's number. */
-  tags: Feature<(row: T) => (string | null | undefined)[]>;
+  tags: Feature<(row: T) => (PositionsTableTag | null | undefined | false)[]>;
   sides: readonly [PositionsTableSide<T>, PositionsTableSide<T>];
   /** One more figure a listing states in a column of its own, before the
    *  status (a vault's share of its type's debt); null draws "—". */
@@ -272,7 +275,7 @@ function Name({
   at,
 }: {
   owner: string | null;
-  tags: string[];
+  tags: { word: string; tip: string }[];
   href: string;
   status: PositionsTableStatus;
   past: number | boolean;
@@ -281,7 +284,8 @@ function Name({
   const name = useEnsName(owner);
   const pills = owner ? tags : tags.slice(1);
   return (
-    <span className="flex min-w-0 items-center gap-2">
+    // Three tags are wider than a phone's line, so they wrap there.
+    <span className={`flex min-w-0 items-center gap-2 ${pills.length > 2 ? "max-lg:flex-wrap" : ""}`}>
       {owner && <Facehash address={owner} size={20} />}
       <DataTableRowLink
         href={href}
@@ -290,15 +294,15 @@ function Name({
         className={name || !owner ? "min-w-0 truncate" : "shrink-0"}
         data-wallet-label={name ? "name" : owner ? "address" : undefined}
       >
-        {name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0])}
+        {name ?? (owner ? <span className="font-mono text-[13px]">{shortAddress(owner)}</span> : tags[0]?.word)}
       </DataTableRowLink>
       {pills.map((t) => (
         <span
-          key={t}
-          title={t}
-          className={`${DATA_TABLE_PILL} ${t.length > SHORT_TAG ? "min-w-0 max-w-32 truncate" : "shrink-0"} px-1.5 py-0.5 text-[11px]`}
+          key={t.word}
+          title={t.tip}
+          className={`${DATA_TABLE_PILL} ${t.word.length > SHORT_TAG ? "min-w-0 max-w-32 truncate" : "shrink-0"} px-1.5 py-0.5 text-[11px]`}
         >
-          {t}
+          {t.word}
         </span>
       ))}
       {/* On a phone the status and the age close the first line, in place of their cells. */}
@@ -369,7 +373,9 @@ export function PositionsTable<T>({
               >
                 <Name
                   owner={owner}
-                  tags={(tagsOf?.(row) ?? []).filter((t): t is string => !!t)}
+                  tags={(tagsOf?.(row) ?? []).flatMap((t) =>
+                    !t ? [] : typeof t === "string" ? { word: t, tip: t } : t,
+                  )}
                   href={href}
                   status={status}
                   past={past}

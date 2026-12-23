@@ -35,6 +35,8 @@ export interface FamilyLife {
   /** How many events the life holds, and the whole history. */
   events: number;
   total: number;
+  /** An earlier life came before this one. */
+  reopened: boolean;
 }
 
 const DUST = 1e-9;
@@ -113,5 +115,6 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     lastRate,
     events: life.length,
     total: replayed.length,
+    reopened: replayed.slice(0, start).some((r) => !empty(r.ev)),
   };
 }

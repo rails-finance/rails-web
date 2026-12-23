@@ -36,6 +36,7 @@ import {
   makerFocusEvents,
   makerPricing,
   replayMaker,
+  type MakerReplayed,
   type MakerFlowOptions,
   type MakerLive,
   type MakerPriceFrom,
@@ -124,6 +125,9 @@ export function useMakerFlows(p: MakerFlowsInput): {
   facts: MakerFlowsFacts | null;
   /** Each row's collateral price and its read, by event id. */
   prices: MakerFlowPrices | null;
+  /** The replayed rows once the whole history is read, null until then:
+   *  the overview's lifetime figures read them. */
+  lifeRows: MakerReplayed[] | null;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -337,5 +341,5 @@ export function useMakerFlows(p: MakerFlowsInput): {
     () => (replayed ? new Map(replayed.map((r) => [r.ev.id, { price: r.price, at: r.priceAt }])) : null),
     [replayed],
   );
-  return { timeline, read, focus, facts, prices };
+  return { timeline, read, focus, facts, prices, lifeRows: read === "done" ? replayed : null };
 }

@@ -107,7 +107,7 @@ test("a liquidation with redistribution: cleared debt from its operation row, th
   has("ebisuLiquidatedRedist", "40 days");
   has("ebisuLiquidatedRedist", "to the event that emptied it on 2 Mar 2026");
   // The claim row is in the history but not the life.
-  has("ebisuLiquidatedRedist", "Told from the 2 events of its last opening, of 3 in its history.");
+  has("ebisuLiquidatedRedist", "Told from its 2 events up to its end, of 3 in its history.");
 });
 
 test("an opening with no operation row leaves the interest unsaid, with why", () => {

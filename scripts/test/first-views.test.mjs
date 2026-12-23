@@ -93,3 +93,35 @@ test("Aave V3: a closed account with grouped events counts from its first event'
   has("aaveClosedUnread", "The page has not read the account's whole history");
   lacks("aaveClosedUnread", "7 months");
 });
+
+test("Maker: the type's minimum on the glance, the card's four figures", () => {
+  assert.match(got.makerLive.html, /data-makerdao-first-view=""/);
+  has("makerLive", "The orange mark is where the collateral ratio falls to the type's minimum, 150%");
+  has("makerLive", "This vault on Maker (ETH-A) holds");
+  has("makerLive", "Collateral ratio");
+  has("makerLive", "Stability fee");
+  has("makerLive", "Liquidates at");
+});
+
+test("Maker: no debt drops the debt side, the glance and the debt's figures", () => {
+  assert.doesNotMatch(got.makerNoDebt.html, /data-first-view-eyeball/);
+  lacks("makerNoDebt", "Collateral ratio");
+  lacks("makerNoDebt", "Liquidates at");
+});
+
+test("Maker: a closed vault's figures come from the flows replay and end at the emptying row", () => {
+  // The card's last activity is a row two weeks after the vault emptied.
+  has("makerClosed", "Closed 21 Jan 2026");
+  lacks("makerClosed", "4 Feb 2026 This");
+  has("makerClosed", "This ETH-A vault was closed on 21 Jan 2026.");
+  has("makerClosed", "60 days");
+  has("makerClosed", "Stability fee paid");
+  has("makerClosed", "120.00 DAI");
+  has("makerLiquidated", "This ETH-A vault was liquidated on 21 Jan 2026.");
+  has("makerLiquidated", "100.00 DAI");
+  has("makerLiquidated", "Collateral seized");
+  has("makerLiquidated", "10.00 ETH");
+  has("makerLiquidated", "9.1K DAI");
+  // Unread, each figure keeps its place with a dash and says why.
+  assert.equal((got.makerClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 2);
+});

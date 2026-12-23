@@ -170,7 +170,7 @@ async function openListing(context, url, { route } = {}) {
   if (route) await page.route(route.url, route.handler);
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page
-    .locator('[data-skel-section="listing-row"], [data-wallet-view]')
+    .locator("tr[data-position-row], [data-wallet-view]")
     .first()
     .waitFor({ state: "visible", timeout: 120000 })
     .catch(() => {});
@@ -356,16 +356,16 @@ info(
 // ── e. a wallet that does not fit one page ─────────────────────────────────
 {
   const page = await openListing(context, `${BASE}/sepolia/polaris`, {
-    route: inflateTotal("**/api/polaris/positions**", 21),
+    route: inflateTotal("**/api/polaris/positions**", 51),
   });
   await searchWallet(page, POLARIS_WALLET);
   const strip = await readStrip(page);
   check(
-    "P8. a wallet stated as holding 21 positions states the count only — no legs, and says why",
+    "P8. a wallet stated as holding 51 positions states the count only — no legs, and says why",
     strip != null &&
       Object.keys(strip.legs).length === 0 &&
-      /21/.test(strip.counts) &&
-      /up to 20 positions; this wallet holds 21 positions/.test(strip.note ?? ""),
+      /51/.test(strip.counts) &&
+      /up to 50 positions; this wallet holds 51 positions/.test(strip.note ?? ""),
     JSON.stringify(strip),
   );
   await page.close();
