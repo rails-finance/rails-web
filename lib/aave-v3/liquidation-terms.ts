@@ -54,8 +54,6 @@ export function aaveV3OriginRules(revision: number): AaveV3LiquidationRules {
  *  (ValidationLogic.sol validateLiquidationCall). */
 export const SPARKLEND_RULES: AaveV3LiquidationRules = { close: "v3_0", who: "anyone", grace: false };
 
-/** Core, Prime and EtherFi run revision 11. */
-export const AAVE_V3_ETHEREUM_RULES = aaveV3OriginRules(11);
 /** Seamless runs revision 2 of its V3.0 fork (rails-ops reference/official-docs/seamless.md). */
 export const SEAMLESS_RULES = aaveV3OriginRules(2);
 

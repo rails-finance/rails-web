@@ -19,11 +19,10 @@
 // data in an effect. Seeded or not, the mount path still works: on an SSR miss
 // `initialPosition` is null and this component fetches the tail itself.
 //
-// The chain read rides its own effect + state so the first paint (card + tower +
-// timeline from the index) never waits on RPC round-trips; the risk surfaces
+// The chain read rides its own effect + state so the first paint (overview,
+// strip and timeline from the index) never waits on RPC round-trips; the risk surfaces
 // stream in when the read lands, and a chainStale response simply leaves them
 // unrendered (the index-derived surfaces are already on screen).
-
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
 import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import { useReportPositionRead } from "@/components/shared/position-read";
@@ -54,23 +53,24 @@ import {
 import { MARKET_NAME, POOL_BY_MARKET, type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
 import { V3PoolProvider } from "@/lib/aave-v3/pool-context";
 import { useParams } from "next/navigation";
-import { aaveV3Explorer } from "@/lib/aave-v3/explorer";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
+
 import { IndexNotice } from "@/components/shared/index-notice";
-import { AAVE_V3_FOLDER_REGISTER, AAVE_V3_TIMELINE_RUNS } from "@/lib/aave-v3/timeline-runs";
 import { fetchAaveV3GroupedTimeline, type AaveV3GroupedTimelineResponse } from "@/lib/api/fetch-aave-v3-timeline";
 import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
-import { LifetimeFlowsPanel, type FlowsRead } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
-import { aaveV3FlowSeriesTimeline, aaveV3FocusEvents, lifetimeFromSeries } from "@/lib/aave-v3/flows-timeline";
+import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
+import {
+  aaveV3ClosedLives,
+  aaveV3FlowSeriesTimeline,
+  aaveV3FocusEvents,
+  lifetimeFromSeries,
+} from "@/lib/aave-v3/flows-timeline";
 import { AAVE_V3_HEALTH_SOURCE } from "@/lib/aave-v3/flows-health";
 import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHealth";
 import { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { fetchAaveV3FlowSeries, type AaveV3FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { usePageFixture } from "@/components/shared/page-fixture";
-import { AaveV3CtEventCard } from "@/components/protocol/aave-v3/aave-v3-ct-event-card";
-import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
+
 import {
   emodeSwitchEvents,
   fetchAccountSwitches,
@@ -79,40 +79,24 @@ import {
   withEmodeServedRows,
   type AaveFamilyAccountSwitches,
 } from "@/lib/aave-v3/account-switches";
-import { blocksSharedByTransactions, hfLabelV3 } from "@/lib/aave-v3/position-state";
+import { blocksSharedByTransactions } from "@/lib/aave-v3/position-state";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { readChainHead } from "@/hooks/useChainHead";
-import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
-import { aaveV3CountNote, aaveV3CountSplit, aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
-import {
-  AaveV3PositionCard,
-  viewFromSummary,
-  type AaveV3PositionView,
-} from "@/components/protocol/aave-v3/aave-v3-position-card";
-import {
-  AaveV3PositionExplanation,
-  AaveV3ClosedPositionExplanation,
-} from "@/components/protocol/aave-v3/aave-v3-position-explanation";
+import { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
+import { viewFromSummary, type AaveV3PositionView } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import { aaveV3Exports } from "@/components/protocol/aave-v3/aave-v3-export-menu";
 import {
   computeAaveV3Economics,
-  isWethGateway,
   computeAaveV3CardCaptions,
   unpricedAaveV3FlowAddresses,
   aaveV3LifetimeWithOpening,
 } from "@/lib/aave-v3/chain-truth-tower";
-import { aaveV3EconomicsExplanation, aaveV3EconomicsContent } from "@/lib/aave-v3/economics-explanation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { aaveV3Trail } from "@/components/protocol/aave-v3/aave-v3-trail";
-import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { AaveAccountMapStrip } from "@/components/protocol/aave-v3/aave-account-map-strip";
-import { PositionMapStripSlotAt } from "@/components/shared/rail-map/position-map-strip";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
-import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
-import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import {
   aaveFamilyHoldings,
@@ -125,7 +109,7 @@ import {
 import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fetch-aave-family-reserve-rates";
 import type { MarketNote } from "@/lib/shared/market-note";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
-import { AAVE_V3_ETHEREUM_RULES } from "@/lib/aave-v3/liquidation-terms";
+import { AaveV3PositionPage } from "@/components/protocol/aave-v3/position-page";
 import { AaveV3FirstView, AaveV3HeadingMenuRows } from "@/components/protocol/aave-v3/aave-v3-first-view";
 import { AaveV3FirstViewMap } from "@/components/protocol/aave-v3/aave-v3-first-view-map";
 import { DetailMenu } from "@/components/shared/position-card";
@@ -138,7 +122,7 @@ import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, AaveV3PositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes through AaveV3PositionPage and AaveV3FirstView, which hold the receipts scopes";
 
 type AaveV3Event = BaseActivityEvent & { context: { protocol: "aave-v3"; data: AaveV3Context } };
 
@@ -172,11 +156,11 @@ interface AaveV3PositionDetailProps {
   /** The query names a line's filter, whether or not it resolved: the
    *  server's test for reading the flat history. */
   boxAsked?: boolean;
-  /** The map strip's read (ui-jobs 987), streamed from the server. */
-  mapStrip?: Promise<AaveAccountStrip | null>;
   /** A page fixture's live Pool read (`?fixture=`), in place
    *  of the client's; absent, the page reads the Pool. */
   fixtureChain?: AaveV3PositionChainResponse | null;
+  /** The same fixture's day rows. */
+  fixtureFlows?: AaveV3FlowSeries;
   /** The first view in place of the full page (`?view=first`): its map's
    *  read, streamed, and the full page's address. */
   first?: { map?: Promise<AaveAccountStrip | null>; fullHref: string };
@@ -194,8 +178,8 @@ export default function AaveV3PositionDetail({
   initialLaneInterest,
   boxFilter = null,
   boxAsked = false,
-  mapStrip,
   fixtureChain,
+  fixtureFlows,
   first,
 }: AaveV3PositionDetailProps) {
   // Seeded by leg. The timeline is keyed on its events; the summary on the
@@ -451,20 +435,6 @@ export default function AaveV3PositionDetail({
     () => (servedRows ? servedRows.flatMap((row) => (row.kind === "folder" ? [row.folder] : [])) : null),
     [servedRows],
   );
-  /** The oldest member any folder stands for. The tenure eyebrow takes the
-   *  EARLIER of its `firstAt` and its own oldest row, so a page whose oldest
-   *  row is a FOLDER still dates the position from inside it rather than from
-   *  the oldest event that happened to arrive ungrouped. Below a cut the
-   *  opening balance is older still and answers first. */
-  const oldestFolderAt = useMemo(
-    () =>
-      servedFolders?.reduce<number | undefined>(
-        (min, f) => (min == null || f.firstAt < min ? f.firstAt : min),
-        undefined,
-      ),
-    [servedFolders],
-  );
-
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
   // fetches the whole history at click time rather than handing over the window
   // under a whole-history filename. The same narrowing the page applies to its
@@ -493,15 +463,6 @@ export default function AaveV3PositionDetail({
   // reducer below treats an absent event list as "no lifetime layer" rather
   // than as an empty one — so the surfaces state nothing while they cannot
   // state the whole, which is the only correct answer between the two requests.
-  // Why the timeline's event count and the card's transaction count differ;
-  // stated only where the page holds the whole history.
-  const countNote = useMemo(
-    () =>
-      view && historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0
-        ? aaveV3CountNote(aaveV3CountSplit(aaveEvents as AaveV3Event[], isWethGateway), view.txCount)
-        : null,
-    [view, historyWindow.state, servedFolders, aaveEvents],
-  );
   const lifetimeKnown = lifetimeFiguresKnown(historyWindow);
   const lifetimeEvents = lifetimeKnown ? aaveEvents : undefined;
   // Lifetime flows over time (rails-ops reference/lifetime-flows-scrubber.md):
@@ -509,12 +470,12 @@ export default function AaveV3PositionDetail({
   // the whole history, so a windowed or folder-served page draws it too. A
   // failed read says so in the panel.
   const [flowSeriesFailed, setFlowSeriesFailed] = useState(false);
-  const [flowSeries, setFlowSeries] = useState<AaveV3FlowSeries | null>(null);
+  const [flowSeries, setFlowSeries] = useState<AaveV3FlowSeries | null>(fixtureFlows ?? null);
   useEffect(() => {
     const ctl = new AbortController();
+    if (fixture) return;
     setFlowSeries(null);
     setFlowSeriesFailed(false);
-    if (fixture) return;
     fetchAaveV3FlowSeries({ wallet, market, signal: ctl.signal })
       .then(setFlowSeries)
       .catch((err) => {
@@ -728,40 +689,6 @@ export default function AaveV3PositionDetail({
   const liveNotesPending =
     view?.status === "open" && (!chainSettled || (chain != null && chain.reserves.length > 0 && ratesPending));
 
-  // Who executed this position's events — the SAME externalActor() verdict each
-  // event card renders on its spine, reduced over the whole history so the
-  // Explanation can state it once. Derived from the events already on the page;
-  // no new field on the position response.
-  //
-  // On a windowed page the opening balance's own split is added: rails-server
-  // reconstructs `pool_caller` from the base tables exactly as /timeline does,
-  // so both halves judge on the same fact. The two never count one event twice
-  // — they are the two sides of an exclusive cut.
-  //
-  // On a GROUPED page the folders are the third contributor to that same cut,
-  // and each carries the same verdict over its own members (the index's
-  // `actorOf` restates `externalActor` arm for arm). Adding them is what keeps
-  // "who executed this position" a statement about the position rather than
-  // about the rows that happened to arrive ungrouped.
-  const externalActivity = useMemo(
-    () =>
-      withFolderActors(
-        withOpeningActors(
-          summariseExternalActors(
-            aaveEvents.map((e) => ({
-              txFrom: e.context.data.txFrom,
-              poolCaller: e.context.data.poolCaller,
-              wallet: e.wallet,
-            })),
-          ),
-          opening?.actors,
-          opening?.totalEvents ?? 0,
-        ),
-        servedFolders,
-      ),
-    [aaveEvents, opening, servedFolders],
-  );
-
   // Once the live Pool read lands, the card renders ITS health factor — the
   // HF headline, the liquidation footnote (both pure functions of HF), the
   // risk slot, and the explanation then all read the same figure. Without
@@ -869,8 +796,9 @@ export default function AaveV3PositionDetail({
     [flowSeries, towerData, view],
   );
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
-  // until the chart can be seen (lib/shared/health-read-gate.ts).
-  const [flowChartsShown, setFlowChartsShown] = useState(false);
+  // until the reader asks for the liquidation prices
+  // (lib/shared/health-read-gate.ts).
+  const [levelsAsked, setLevelsAsked] = useState(false);
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
     market,
@@ -878,8 +806,12 @@ export default function AaveV3PositionDetail({
     events: aaveEvents,
     liveHf: liveView?.status === "open" ? (liveView.healthFactor ?? null) : null,
     emode: switches?.emode ?? null,
-    chartsShown: flowChartsShown,
+    chartsShown: levelsAsked,
   });
+  const levels = useMemo(
+    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), none: flowTimeline?.noLevels === true }),
+    [levelsAsked, flowTimeline?.noLevels],
+  );
   const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
@@ -890,6 +822,12 @@ export default function AaveV3PositionDetail({
       model: flowFocus.model,
     }),
     [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
+  );
+  // How long a closed account was open, where the page holds its every event.
+  const lives = useMemo(
+    () =>
+      historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 ? aaveV3ClosedLives(aaveEvents) : null,
+    [historyWindow.state, servedFolders, aaveEvents],
   );
   // The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
@@ -954,283 +892,143 @@ export default function AaveV3PositionDetail({
       })
     : null;
 
-  // The map strip (ui-jobs 987): the market's map cropped to the reserves
-  // the account holds now, once the position reads.
+  // The reserves the account holds now, once the position reads: the map's lit lines.
   const held = useMemo(
     () => (view ? [...view.supplies, ...view.borrows].map((r) => r.address.toLowerCase()) : null),
     [view],
   );
-  const strip =
-    mapStrip && !onEventPage ? (
-      <AaveAccountMapStrip data={mapStrip} wallet={wallet} market={market} held={held} />
-    ) : null;
 
-  // The first view (`?view=first`): the shared shell over the
-  // card's slots, the account's market on the map and its events beside it.
-  if (first && !onEventPage && cardView && !loading) {
-    const marketName = MARKET_NAME[market] ?? "Core";
-    const noun = POSITION_NOUN["aave-v3"];
-    const pagePath = `/ethereum/aave-v3/${wallet}?market=${market}`;
-    const identityText = () => positionTitle("Aave V3", { market: marketName, noun, id: wallet });
-    const name = positionName({ market: marketName, noun, id: wallet }).text;
-    const menu = (
-      <DetailMenu
-        pill={{ noun }}
-        menu={{
-          leading: () => (
-            <AaveV3HeadingMenuRows
-              wallet={wallet}
-              status={cardView.status}
-              pagePath={pagePath}
-              identityText={identityText}
-              name={name}
-            />
-          ),
-          exports: exports ?? undefined,
-        }}
-        identityText={identityText}
-        name={name}
-      />
+  const marketName = MARKET_NAME[market] ?? "Core";
+  const noun = POSITION_NOUN["aave-v3"];
+  const identityText = () => positionTitle("Aave V3", { market: marketName, noun, id: wallet });
+  const name = positionName({ market: marketName, noun, id: wallet }).text;
+  const closed = liveView ? liveView.status !== "open" : undefined;
+  const topRow = (
+    <DetailTopRow
+      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      session="aave-v3"
+      wallet={wallet}
+      owner={{ wallet, trail: aaveV3Trail(wallet) }}
+      assets={stripAssets}
+      closed={closed ?? false}
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
+  const overview = cardView && (
+    <AaveV3FirstView
+      card={{
+        v: cardView,
+        receipts: true,
+        captions: captions ?? undefined,
+        chain,
+        hfPending: !chainSettled,
+        pricesPending: heldKey == null ? !chainSettled : !cardPriced,
+        notCollateral,
+        exports,
+        flows: peakFlows,
+      }}
+      market={market}
+      chain={chain}
+      lives={lives}
+      priceAssets={stripAssets}
+      menu={
+        <DetailMenu
+          pill={{ noun }}
+          menu={{
+            leading: () => (
+              <AaveV3HeadingMenuRows
+                wallet={wallet}
+                status={cardView.status}
+                pagePath={`/ethereum/aave-v3/${wallet}?market=${market}`}
+                identityText={identityText}
+                name={name}
+              />
+            ),
+            exports: exports ?? undefined,
+          }}
+          identityText={identityText}
+          name={name}
+        />
+      }
+      map={
+        first?.map && (
+          <AaveV3FirstViewMap
+            data={first.map}
+            events={aaveEvents as AaveV3Event[]}
+            wallet={wallet}
+            market={market}
+            held={held}
+            detailHref={first.fullHref}
+          />
+        )
+      }
+    />
+  );
+
+  if (loading)
+    return (
+      <div className="py-8 space-y-6">
+        {topRow}
+        <DetailBodySkeleton />
+      </div>
     );
+  // `?view=first`: the overview alone, over the account's map.
+  if (first && !onEventPage && overview)
     return (
       <V3PoolProvider pool={poolIdentity}>
         <FlowFocusContext.Provider value={flowFocus}>
           {/* On a touch screen the ⋯ carries the address's copy and save. */}
           <WalletToolsInShare.Provider value={true}>
             <div className={FIRST_VIEW.page}>
-              <DetailTopRow
-                closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-                session="aave-v3"
-                wallet={wallet}
-                owner={{ wallet, trail: aaveV3Trail(wallet) }}
-                assets={stripAssets}
-                closed={liveView != null && liveView.status !== "open"}
-                tools={false}
-                showPrices={false}
-                showStamp={false}
-              />
-              <AaveV3FirstView
-                card={{
-                  v: cardView,
-                  receipts: true,
-                  captions: captions ?? undefined,
-                  chain,
-                  hfPending: !chainSettled,
-                  pricesPending: heldKey == null ? !chainSettled : !cardPriced,
-                  notCollateral,
-                  exports,
-                  flows: peakFlows,
-                }}
-                market={market}
-                chain={chain}
-                priceAssets={stripAssets}
-                menu={menu}
-                map={
-                  first.map ? (
-                    <AaveV3FirstViewMap
-                      data={first.map}
-                      events={aaveEvents as AaveV3Event[]}
-                      wallet={wallet}
-                      market={market}
-                      held={held}
-                      detailHref={first.fullHref}
-                    />
-                  ) : null
-                }
-                mapHref={null}
-              />
+              {topRow}
+              {overview}
             </div>
             <ProvInspectorLayer />
           </WalletToolsInShare.Provider>
         </FlowFocusContext.Provider>
       </V3PoolProvider>
     );
-  }
-
   return (
     <V3PoolProvider pool={poolIdentity}>
-      <FlowFocusContext.Provider value={flowFocus}>
-        <div className="py-8 space-y-6">
-          <DetailTopRow
-            closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-            session="aave-v3"
-            wallet={wallet}
-            owner={{ wallet, trail: aaveV3Trail(wallet) }}
-            assets={stripAssets}
-            closed={liveView != null && liveView.status !== "open"}
-            // The card's ⋮ carries the menu; an event page draws no Tools.
-            tools={false}
-          />
-          <PositionMapStripSlotAt at="above-card" strip={strip} />
-
-          {loading ? (
-            <DetailBodySkeleton />
-          ) : (
-            <>
-              {!onEventPage && !cardView && (
-                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-              )}
-              {!onEventPage && cardView && (
-                <AaveV3PositionCard
-                  v={cardView}
-                  receipts
-                  captions={captions ?? undefined}
-                  // The Pool read's room to borrow and eMode go in the panel,
-                  // inside the card's receipts scope; the health factor pulses
-                  // until the read answers.
-                  chain={chain}
-                  hfPending={!chainSettled}
-                  pricesPending={heldKey == null ? !chainSettled : !cardPriced}
-                  notCollateral={notCollateral}
-                  exports={exports}
-                  flows={peakFlows}
-                  // The Explanation is now pure layman prose about those same face
-                  // figures — no secondary figure-strips. The LTV strip is absorbed
-                  // into the risk slot above; the reserve rates live on the market
-                  // view (where pool-wide rate context belongs).
-                  explanation={
-                    cardView.status !== "open" ? (
-                      <AaveV3ClosedPositionExplanation v={cardView} events={aaveEvents} folders={servedFolders} />
-                    ) : (
-                      // Passed before the Pool read lands (the Fluid treatment):
-                      // the pane, and the copy-view link at its foot, mount with
-                      // the card rather than with the read.
-                      <AaveV3PositionExplanation
-                        chain={chain}
-                        captions={captions}
-                        view={statedView}
-                        externalActivity={externalActivity}
-                        liquidationRules={AAVE_V3_ETHEREUM_RULES}
-                      />
-                    )
-                  }
-                />
-              )}
-              <PositionMapStripSlotAt at="above-flows" strip={strip} />
-              {!onEventPage && towerData && (
-                <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
-                  <LifetimeFlowsPanel
-                    againstHolding={{
-                      off: "No against-holding line is stated for this position yet.",
-                      standard: "S86",
-                    }}
-                    read={flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading"}
-                    explanation={aaveV3EconomicsExplanation(towerData)}
-                    learnMore={aaveV3EconomicsContent({}, towerData)}
-                    scrubber={
-                      flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} series={flowSeriesSource} /> : null
-                    }
-                  />
-                </FlowsChartsShownContext.Provider>
-              )}
-              <PositionMapStripSlotAt at="above-timeline" strip={strip} />
-              <ChainTruthTimeline
-                notice={
-                  lineFilter.clear && boxFilter ? (
-                    <RailRouteFilterNotice
-                      shown={lineFilter.shown}
-                      total={lineFilter.total}
-                      route={boxFilter.route}
-                      onWords={boxFilter.onWords}
-                      mapName={boxFilter.mapName}
-                      anatomy="L13·aave-family"
-                      onClear={lineFilter.clear}
-                    />
-                  ) : undefined
-                }
-                liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
-                loadOlder={{
-                  off: "No read of the events past the cut is offered here yet.",
-                  standard: "S109",
-                }}
-                // The queued export (rails-ops decision 0029) has no row cap: the
-                // card offers the CSV whenever the total is known.
-                csvExportCeiling={null}
-                // Matches `AaveV3CtEventCard`'s own `persistKey={`aave-v3:${event.id}`}` —
-                // lets pinned mode (the per-event share route) force a landed
-                // card's detail panel open on its first mount.
-                persistKeyPrefix="aave-v3"
-                eventPage={(slot) =>
-                  aaveV3Explorer.eventPage({
-                    ...slot,
-                    market: MARKET_NAME[market] ?? "Core",
-                    wallet,
-                    deployment: "ethereum",
-                    siblings: neighbours.get(slot.event.id)?.siblings,
-                  })
-                }
-                closed={liveView ? liveView.status !== "open" : undefined}
-                notes={notes}
-                liveNotes={liveNotes}
-                liveNotesPending={liveNotesPending}
-                tl={tl}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
-                // Both grouping paths, side by side: the specs group the flat
-                // answer client-side, the register draws the folders the index
-                // served. Only one is ever in force on a given load — see the
-                // `?folders=1` block above.
-                runs={AAVE_V3_TIMELINE_RUNS}
-                folderRegister={AAVE_V3_FOLDER_REGISTER}
-                readFolderMembers={readMembers}
-                // The month picker above the rows, on a served page.
-                segments={segments}
-                // The USD-values toggle joins the chain-state items: the detail
-                // grid renders after-balance USD chips off the captured
-                // oracle-at-block prices (mig 092).
-                displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
-                // Tenure-first header (the V4 spoke treatment): when the account
-                // started, how long it has run, how fresh the latest activity is.
-                toolbarLeading={
-                  liveView ? (
-                    <TimelineActivityHeader
-                      events={aaveEvents}
-                      folders={servedFolders}
-                      closed={liveView.status !== "open"}
-                      // When the position actually opened, not when the window
-                      // does — otherwise a wallet with 104,000 events reads as
-                      // days old because its oldest loaded card is. Same reason
-                      // the folders answer when there is no cut: their members
-                      // are events this page holds without listing.
-                      firstAt={opening?.firstTimestamp ?? oldestFolderAt}
-                      tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                    />
-                  ) : undefined
-                }
-                renderCard={(event, meta) =>
-                  isAaveV3Event(event) && event.context.data.emodeSwitch ? (
-                    <AaveFamilyEmodeSwitchCard
-                      event={event}
-                      sw={event.context.data.emodeSwitch}
-                      pool={poolIdentity}
-                      persistPrefix="aave-v3"
-                      hfFormat={hfLabelV3}
-                      eventNumber={meta.eventNumber}
-                      isLast={meta.isLast}
-                      market={sharedBlocks.has(event.blockNumber) ? undefined : `chain:${market}`}
-                    />
-                  ) : isAaveV3Event(event) ? (
-                    <AaveV3CtEventCard
-                      event={event as AaveV3Event}
-                      eventNumber={meta.eventNumber}
-                      isLast={meta.isLast}
-                      market={market}
-                      siblings={neighbours.get(event.id)?.siblings}
-                      previous={neighbours.get(event.id)?.previous}
-                      sharedBlock={sharedBlocks.has(event.blockNumber)}
-                    />
-                  ) : null
-                }
-              />
-              {/* The inspector's layer: armed from the profile menu's switch, every
-              traced value on the page becomes a click target and its receipt
-              pins into a popover at the value (prototype: this page). */}
-              <ProvInspectorLayer />
-            </>
-          )}
-        </div>
-      </FlowFocusContext.Provider>
+      <AaveV3PositionPage
+        wallet={wallet}
+        market={market}
+        heading={topRow}
+        overview={overview ?? <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />}
+        onEventPage={onEventPage}
+        events={aaveEvents}
+        neighbours={neighbours}
+        sharedBlocks={sharedBlocks}
+        pool={poolIdentity}
+        tower={towerData}
+        flowTimeline={flowTimeline}
+        flowSeries={flowSeriesSource}
+        flowFocus={flowFocus}
+        flowsRead={peakFlows.read}
+        levels={levels}
+        tl={tl}
+        closed={closed}
+        notes={notes}
+        liveNotes={liveNotes}
+        liveNotesPending={liveNotesPending}
+        segments={segments}
+        readFolderMembers={readMembers}
+        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+        notice={
+          lineFilter.clear && boxFilter ? (
+            <RailRouteFilterNotice
+              shown={lineFilter.shown}
+              total={lineFilter.total}
+              route={boxFilter.route}
+              onWords={boxFilter.onWords}
+              mapName={boxFilter.mapName}
+              anatomy="L13·aave-family"
+              onClear={lineFilter.clear}
+            />
+          ) : undefined
+        }
+      />
     </V3PoolProvider>
   );
 }

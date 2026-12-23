@@ -558,18 +558,12 @@ position_words:
   # the tip each one opens ──
   first_view_protocol: |-
     Aave V3
-  first_view_tip_protocol: |-
-    Aave V3 lends from shared pools: an account supplies assets as collateral and borrows others against them.
-  first_view_market_label: |-
-    {market} market
-  first_view_tip_market: |-
-    Each Aave V3 market is a separate Pool with a separate health factor. This account is in {market}.
-  first_view_glance: |-
-    At a glance
-  first_view_tip_glance: |-
-    The collateral's value in blue and the debt in green, on one scale.
-  first_view_tip_glance_threshold: |-
-    Collateral value in blue, debt in green. The orange mark is the {liq_threshold} liquidation threshold: a health factor of 1.
+  first_view_borrow_rate: |-
+    Borrow rate
+  first_view_borrow_room: |-
+    Room to borrow
+  first_view_liquidates_at: |-
+    Liquidates at
   first_view_map_tip: |-
     A map of this account's activity: from the wallet into the {market} market's Pool and back.
   first_view_full_map: |-

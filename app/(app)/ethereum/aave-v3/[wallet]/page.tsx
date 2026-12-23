@@ -151,6 +151,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
             boxFilter={boxFilter}
             boxAsked={boxAsked(sp)}
             fixtureChain={fixture ? fixture.chain : undefined}
+            fixtureFlows={fixture?.flows ?? undefined}
             first={first ? { map: firstMap, fullHref } : undefined}
           />
         </PositionViewScope>

@@ -116,7 +116,9 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
   }, [result, joined, extraResult, extraJoined]);
   const reads = reader ? read : (given ?? null);
   return useMemo(() => {
-    if (!t || !reads || reads.length === 0) return t;
+    if (!t || !reads) return t;
+    const none: FlowTimeline = reader ? { ...t, noLevels: true } : t;
+    if (reads.length === 0) return none;
     let all: readonly FactorRead[] = reads;
     const last = reads[reads.length - 1];
     if (todayRead && todayRead.day >= last.day)
@@ -131,7 +133,7 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
         },
       ];
     const hv = healthView(t, all, { liveHf, liveLevels, liveLine, source });
-    if (!hv) return t;
+    if (!hv) return none;
     // A family's how-to-read sentence for an asset stands beside the view's
     // levels.
     const priceMarks = { ...t.priceMarks };
@@ -140,5 +142,5 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
       priceMarks[k] = help ? { ...m, help } : m;
     }
     return { ...t, health: hv.health, priceMarks };
-  }, [t, reads, todayRead, liveHf, liveLevels, liveLine, source]);
+  }, [t, reads, reader, todayRead, liveHf, liveLevels, liveLine, source]);
 }

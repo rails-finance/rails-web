@@ -51,6 +51,8 @@ export interface AaveFamilyFirstViewProps {
   lives: readonly { from: number; to: number | null }[] | null;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
+  /** The map row, on an overview that draws one. */
+  map?: ReactNode;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -138,7 +140,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
     outcome: ended ? outcomeFromCard(card, words.outcome) : null,
     headlines: ended ? ["peak-supplied", "peak-debt"] : noDebt ? ["collateral"] : ["collateral", "debt"],
     figures: ended ? [] : cardFigureIds(figures),
-    map: null,
+    map: p.map ?? null,
     foot: { readBlock: chain?.blockNumber ?? null, prices: { assets: p.priceAssets, subject: p.noun } },
   });
   if (ended) {
