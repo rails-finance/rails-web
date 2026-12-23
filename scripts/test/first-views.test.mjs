@@ -267,15 +267,24 @@ test("Compound V3 and V2: a live read's wait ends on a stale answer and on a thr
   );
   // A supply-only V2 account holds no risk rows while it waits.
   assert.equal(out.v2.noDebt, 0);
-  // Thrown and stale end the same way: a dash, no bar, no live rows.
+  // Thrown and stale end the same way: a dash where each bar stood, and the
+  // read's other rows absent.
   for (const ended of [thrown, stale]) {
     assert.deepEqual(ended.v3.head, { id: "borrowing-limit-used", pending: false, value: null });
-    assert.deepEqual(ended.v3.rows, []);
+    assert.deepEqual(ended.v3.rows, [
+      { id: "room-to-borrow", pending: false, value: "—" },
+      { id: "liquidates-on-drop", pending: false, value: "—" },
+    ]);
     assert.deepEqual(ended.v3.rate, { id: "borrow-apr", pending: false, value: "—" });
     assert.deepEqual(ended.v2.head, { id: "liquidation-line-used", pending: false, value: null });
-    assert.deepEqual(ended.v2.rows, []);
+    assert.deepEqual(ended.v2.rows, [
+      { id: "room-to-borrow", pending: false, value: "—" },
+      { id: "liquidation-drop", pending: false, value: "—" },
+    ]);
+    assert.equal(ended.v2.noDebt, 0);
   }
   // The overview after a throw: dashes where the bars stood.
   assert.doesNotMatch(got.compoundThrown.html, /data-first-view-pending/);
-  has("compoundThrown", "Room to borrow — Liquidates on a drop of —");
+  has("compoundThrown", "Borrow CFs. — Liquidates on a drop of");
+  has("compoundThrown", "reaches the liquidation point. —");
 });

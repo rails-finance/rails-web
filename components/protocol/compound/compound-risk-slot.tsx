@@ -60,8 +60,8 @@ export const compoundLiveAnswer = (live: CompoundLiveRead | undefined): Compound
 
 /** A borrower's risk figures: the "Borrowing limit used" headline and the
  *  panel rows on the debt side. While the read is out the headline and the
- *  rows the overview names wait with a bar; where it failed the headline is a
- *  dash and the rows are absent. `baseAddress` puts the base's icon after its
+ *  rows the overview names wait with a bar; where it failed they are a dash
+ *  and the read's other rows are absent. `baseAddress` puts the base's icon after its
  *  figures. */
 export function compoundRiskSlots(
   live: CompoundLiveRead,
@@ -71,16 +71,17 @@ export function compoundRiskSlots(
   rows: PositionPanelRow[];
 } {
   const base = { id: "borrowing-limit-used", label: "Borrowing capacity used", labelTip: LIMIT_TIP };
+  // The rows the overview names keep their place from first paint: a bar
+  // while the read is out, a dash where it failed.
+  const held = (cell: { value: null; pending?: true } | { value: string }): PositionPanelRow[] => [
+    { id: "room-to-borrow", label: "Room to borrow", tip: ROOM_TIP, ...cell },
+    { id: "liquidates-on-drop", label: "Liquidates on a drop of", tip: DROP_TIP, ...cell },
+  ];
   if (live === null)
-    return {
-      head: { ...base, value: null, pending: true },
-      rows: [
-        { id: "room-to-borrow", label: "Room to borrow", tip: ROOM_TIP, value: null, pending: true },
-        { id: "liquidates-on-drop", label: "Liquidates on a drop of", tip: DROP_TIP, value: null, pending: true },
-      ],
-    };
+    return { head: { ...base, value: null, pending: true }, rows: held({ value: null, pending: true }) };
   const chain = compoundLiveAnswer(live);
-  if (!chain || chain.debtValue <= 0 || chain.borrowCapacity <= 0 || chain.liquidationCapacity <= 0)
+  if (!chain) return { head: { ...base, value: null }, rows: held({ value: "—" }) };
+  if (chain.debtValue <= 0 || chain.borrowCapacity <= 0 || chain.liquidationCapacity <= 0)
     return { head: { ...base, value: null }, rows: [] };
   const coords = coordsOf(chain);
   const readBy = serverReadOf(chain);

@@ -70,8 +70,8 @@ export function compoundV2RiskHead(live: CompoundV2LiveRead, hasDebt: boolean): 
 
 /** The panel rows the Comptroller read adds: the liquidation line on the
  *  collateral side; the account liquidity and the drop to liquidation on the debt
- *  side. While the read is out, an account with debt holds the debt side's
- *  rows with a bar; empty where the read failed, and for an account with
+ *  side. An account with debt holds the debt side's rows with a bar while
+ *  the read is out and a dash where it failed; empty for an account with
  *  nothing counting toward the line. */
 export function compoundV2LineRows(
   live: CompoundV2LiveRead,
@@ -81,18 +81,18 @@ export function compoundV2LineRows(
   debt: PositionPanelRow[];
 } {
   const none = { collateral: [], debt: [] };
-  if (live === null)
-    return hasDebt
-      ? {
-          collateral: [],
-          debt: [
-            { id: "room-to-borrow", label: "Account liquidity", tip: ROOM_TIP, value: null, pending: true },
-            { id: "liquidation-drop", label: "Liquidates on a drop of", tip: DROP_TIP, value: null, pending: true },
-          ],
-        }
-      : none;
+  // The debt side's rows keep their place from first paint: a bar while the
+  // read is out, a dash where it failed.
+  const held = (cell: { value: null; pending?: true } | { value: string }) => ({
+    collateral: [],
+    debt: [
+      { id: "room-to-borrow", label: "Account liquidity", tip: ROOM_TIP, ...cell },
+      { id: "liquidation-drop", label: "Liquidates on a drop of", tip: DROP_TIP, ...cell },
+    ],
+  });
   const chain = compoundV2LiveAnswer(live);
-  if (!chain || chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return none;
+  if (!chain) return !hasDebt ? none : live === null ? held({ value: null, pending: true }) : held({ value: "—" });
+  if (chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return none;
   const hf = chain.healthReplica;
   const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
   return {
