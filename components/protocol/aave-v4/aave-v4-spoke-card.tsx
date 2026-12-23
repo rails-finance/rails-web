@@ -15,6 +15,7 @@
 // cost, the liquidation threshold, the risk premium and the liquidation read.
 // A closed spoke shows its highest recorded balances and the Outcome.
 
+import { fallText } from "@/lib/shared/price-fall";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { useState, type ReactNode } from "react";
@@ -259,7 +260,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
   if (buf.borrowedCollateral)
     return { id: "liquidation", label: "Liquidation", value: null, unavailable: "collateral also borrowed" };
   if (buf.dropPct == null) return null;
-  const fall = `From today's price that is a fall of about ${buf.dropPct.toFixed(0)}%.`;
+  const fall = `From today's price that is a fall of ${fallText(buf.dropPct / 100)}.`;
   if (buf.single?.against) {
     const a = buf.single.against;
     const coll = aaveV4DisplaySymbol(buf.single.symbol);
@@ -296,7 +297,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
     id: "liquidation-drop",
     label: "Liquidates on a drop of",
     tip: "How far the dollar value of all the collateral can fall, the debt standing still, before the health factor reaches 1, below which the position can be liquidated: 1 − 1 ÷ health factor.",
-    value: <Prov info={LIQ_DROP_PROV}>{buf.dropPct.toFixed(0)}%</Prov>,
+    value: <Prov info={LIQ_DROP_PROV}>{fallText(buf.dropPct / 100)}</Prov>,
   };
 }
 

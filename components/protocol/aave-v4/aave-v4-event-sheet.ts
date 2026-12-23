@@ -13,6 +13,7 @@
 // health factor weighs the collateral by as the liquidation threshold. A
 // collateral toggle moves no balance and keeps its cell.
 
+import { fallText } from "@/lib/shared/price-fall";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   SHEET_WORDS,
@@ -522,7 +523,7 @@ export function aaveV4Sheet({
       value:
         drop != null
           ? {
-              text: `${drop.toFixed(0)}%`,
+              text: fallText(drop / 100),
               info: {
                 kind: "chain-derived",
                 summary:

@@ -50,6 +50,8 @@ roundings:
     a rate change at two places, widened until before and after read apart (4.12% → 4.115%)
   pct_whole: |-
     whole percent of a fraction (0.665 → 66%), unsigned
+  fall_whole: |-
+    a fall to a liquidation line as a whole percentage, rounded down, "under 1%" below that
   pct3: |-
     three places (0.512%)
   count: |-
@@ -162,11 +164,11 @@ placeholders:
     means: |-
       the price at which the trove's LTV would reach the Max LTV, after
   liq_distance_before:
-    rounding: pct_whole
+    rounding: fall_whole
     means: |-
       how far the price would have to fall to liquidation, before
   liq_distance_after:
-    rounding: pct_whole
+    rounding: fall_whole
     means: |-
       how far the price would have to fall to liquidation, after
   added:

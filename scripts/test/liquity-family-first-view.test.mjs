@@ -241,7 +241,7 @@ test("a Liquity V1 or fork Trove whose live read failed leaves no figure waiting
 
 test("a Liquity V1 Trove's tips say what its debt holds and how far ETH can fall", () => {
   assert.match(got.v1Live.html, /including the 200 LUSD liquidation reserve and the one-time borrowing fees/);
-  has("v1Live", "ETH can fall 83% before liquidation.");
+  has("v1Live", "ETH can fall 82% before liquidation.");
   // Recovery Mode with the Trove under the total ratio: it can be liquidated now.
   lacks("v1LiveBand", "before liquidation");
 });

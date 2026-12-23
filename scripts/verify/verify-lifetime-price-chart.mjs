@@ -1282,9 +1282,9 @@ const dayOfWord = (w) => {
 };
 /** The slider the price chart is read through: the price strip, or the one chart. */
 /** The charts stand in a pane beside the timeline on the Trove's page
- *  (components/shared/event-pane.tsx): the steps, a key and a press there go
- *  through the list, which the cursor follows. A one-day life keeps its price
- *  chart in the panel. */
+ *  (components/shared/event-pane.tsx): the steps, a key and a press there
+ *  go through the list, which the cursor follows. A one-day life has the price
+ *  chart there and no strip. */
 const inPane = async (page) => (await page.locator(`${PANE} [data-pane-charts]`).count()) > 0;
 /** The options of the open picker; the asset's name where there is no picker.
  *  A pane's heading names its asset beside the picker as well. */

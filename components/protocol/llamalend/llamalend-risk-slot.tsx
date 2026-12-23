@@ -16,6 +16,7 @@
 // state is words: "Converting now" and "Fully converted" are the protocol's
 // state machine, on the house CAUTION → CRITICAL ladder (2026-07-27).
 
+import { priceFallText } from "@/lib/shared/price-fall";
 import { Prov } from "@/components/shared/provenance";
 import type { PositionPanelColumns, PositionPanelRow } from "@/components/shared/position-card";
 import {
@@ -129,7 +130,7 @@ export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelC
       ) : (
         <>
           <Prov info={stampServerRead(llamalendBandDistanceProv(chain.amm), serverReadOf(chain))}>
-            <PanelFigure>{Math.round(((price - pUp) / price) * 100)}%</PanelFigure>
+            <PanelFigure>{priceFallText(price, pUp)}</PanelFigure>
           </Prov>{" "}
           from soft-liquidation
         </>

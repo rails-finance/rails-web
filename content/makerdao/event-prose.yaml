@@ -35,6 +35,8 @@ roundings:
     dollars and cents ($4,490.12)
   pct_whole: |-
     whole percent of a fraction (0.32 → 32%), unsigned
+  fall_whole: |-
+    a fall to a liquidation line as a whole percentage, rounded down, "under 1%" below that
   pct_plain: |-
     a fraction as a percent at up to two places (1.725 → 172.5%)
   date: |-
@@ -83,7 +85,7 @@ placeholders:
     means: |-
       the stability fee a repayment cleared
   drop:
-    rounding: pct_whole
+    rounding: fall_whole
     means: |-
       how far the collateral price at the event's block could fall before the vault reached its minimum ratio
   mat:

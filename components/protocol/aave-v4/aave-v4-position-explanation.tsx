@@ -11,6 +11,7 @@
 // the figures (the collateral factor, the health factor, the risk premium,
 // the spoke) are the card's "?" (`L5.position` in the same file).
 
+import { fallText } from "@/lib/shared/price-fall";
 import { type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
 import { aaveV4NoFigureLine } from "@/lib/aave-v4/price-notes";
@@ -169,7 +170,7 @@ function openBullets(
   } else if (buf.dropPct != null && !buf.liquidatable) {
     const drop = (
       <H>
-        <Prov info={LIQ_DROP_PROV}>{buf.dropPct.toFixed(0)}%</Prov>
+        <Prov info={LIQ_DROP_PROV}>{fallText(buf.dropPct / 100)}</Prov>
       </H>
     );
     if (single?.against) {
