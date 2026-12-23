@@ -62,6 +62,16 @@ test("options out of range throw, as toLocaleString does", () => {
   }
 });
 
+test("options that differ in any field do not share a formatter", () => {
+  const base = { maximumFractionDigits: 1 };
+  assert.equal(numberText(12_345, base), "12,345");
+  for (const more of [{ notation: "compact" }, { signDisplay: "always" }, { minimumIntegerDigits: 7 }]) {
+    const o = { ...base, ...more };
+    assert.equal(numberText(12_345, o), (12_345).toLocaleString("en-US", o));
+    assert.notEqual(numberText(12_345, o), "12,345");
+  }
+});
+
 test("a set of options sets up one formatter", (t) => {
   const real = Intl.NumberFormat;
   let made = 0;

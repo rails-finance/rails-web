@@ -20,12 +20,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { eventScopedValue, receiptKeysAmong } from "../../lib/shared/receipt-key.ts";
-import { formatExact } from "../../lib/utils/format.ts";
 import { collectFamilyCard } from "./receipt-families.collect.mjs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 
+const { formatExact } = await import("../../lib/utils/format.ts");
 const { notationApplies } = await import("../../lib/shared/prov-notation.ts");
 
 /** `<family>:<label>` → why the label's values are one prov stating different figures. Empty: a label whose

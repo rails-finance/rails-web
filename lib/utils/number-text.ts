@@ -3,8 +3,7 @@
 // timeline prints about 120 figures a card. Dependency-free, so a module
 // node's type stripping loads can import it.
 
-/** The options the formatters are kept by. Adding one here means adding it to
- *  the key below. */
+/** The options the site's numbers are printed with. */
 export type NumberTextOptions = Pick<
   Intl.NumberFormatOptions,
   | "style"
@@ -22,9 +21,10 @@ const plain = new Intl.NumberFormat("en-US");
 /** `value.toLocaleString("en-US", options)`, the same text. */
 export function numberText(value: number | bigint, options?: NumberTextOptions): string {
   if (!options) return plain.format(value);
-  const o = options;
-  const key = `${o.minimumFractionDigits}|${o.maximumFractionDigits}|${o.minimumSignificantDigits}|${o.maximumSignificantDigits}|${o.useGrouping}|${o.style}|${o.currency}`;
+  // Every option it is given, a type's wider ones included.
+  let key = "";
+  for (const k of Object.keys(options)) key += `${k}:${(options as Record<string, unknown>)[k]}|`;
   let f = formatters.get(key);
-  if (!f) formatters.set(key, (f = new Intl.NumberFormat("en-US", o)));
+  if (!f) formatters.set(key, (f = new Intl.NumberFormat("en-US", options)));
   return f.format(value);
 }

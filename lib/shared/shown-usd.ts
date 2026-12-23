@@ -1,9 +1,8 @@
 // The shown-values arithmetic every dollar receipt rebuilds its figure with
 // (ui-jobs 740, 743): an amount to six decimal places, a price to six
 // decimals from $1 up and six significant figures below, each product of the
-// two as shown, to the cent. Dependency-free, so a module node's type
-// stripping loads can import it, and lib/shared/holder-usd-receipt.ts
-// re-exports it.
+// two as shown, to the cent. Its one import is the number
+// formatter, and lib/shared/holder-usd-receipt.ts re-exports it.
 import { numberText } from "../utils/number-text";
 
 /** Rounded half away from zero: −$1,150.50 and +$1,150.50 both come to
