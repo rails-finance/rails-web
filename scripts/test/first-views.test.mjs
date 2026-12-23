@@ -191,7 +191,12 @@ test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a
   has("compoundLive", "5.00%");
   lacks("compoundLive", "Supply APR");
   // The live read out: the figures wait, the glance draws no mark.
-  has("compoundReading", "— Room to borrow — Liquidates on a drop of —");
+  assert.match(
+    got.compoundReading.html,
+    /data-first-view-figure="Borrowing capacity used">[\s\S]*?data-first-view-pending=""/,
+  );
+  assert.match(got.compoundReading.html, /data-first-view-figure="Borrow APR">[\s\S]*?data-first-view-pending=""/);
+  has("compoundReading", "Room to borrow — Liquidates on a drop of —");
   assert.match(got.compoundFailed.html, /data-first-view-figure="Borrow APR"/);
   has("compoundFailed", "more supplied lowers it. — Room to borrow");
   lacks("compoundReading", "Liquidation CF, 88%");
@@ -221,4 +226,24 @@ test("Compound V3: a closed account's lifetime figures replay its recorded histo
   // The history not read: "—" with why, never a guess.
   has("compoundClosedUnread", "The page has not read the account's whole history, so this figure is not shown. —");
   lacks("compoundClosedUnread", "months");
+});
+
+test("The shared overview: a read still out draws the card's bar, a failed one its words or —", () => {
+  const { html } = got.waits;
+  // The collateral headline and the health factor wait: a bar each, no dash.
+  assert.match(html, /data-first-view-headline="collateral"[\s\S]*?data-first-view-pending=""[\s\S]*?data-skel-bar/);
+  assert.match(
+    html,
+    /data-first-view-figure="Health factor"><div[^>]*>[\s\S]*?<\/div><div[^>]*data-first-view-pending=""/,
+  );
+  assert.equal((html.match(/data-first-view-pending=""/g) ?? []).length, 2);
+  // Answered and failed draw as before.
+  has("waits", "LTV 40.0%");
+  has("waits", "Borrow rate rate unavailable");
+  has("waits", "Liquidates on a drop of —");
+  // The summary names what has come and leaves out what waits.
+  has("waits", "This account on S holds 12,000 of debt. Its LTV is 40.0%.");
+  lacks("waits", "— of collateral");
+  // A row beside a headline's assets carries its wait into the dropdown.
+  assert.deepEqual(got.waits.besides, [["fee", true]]);
 });

@@ -23,6 +23,7 @@ const { sparkLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
 const { replayMaker } = await import("@/lib/makerdao/flows");
 const { firstViewFromCard } = await import("@/components/shared/first-view/slots");
+const { FirstView } = await import("@/components/shared/first-view/first-view");
 const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
 const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
 const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
@@ -427,6 +428,55 @@ const assetsParts = partSlots.headlines.map((x) =>
     : { hook: x.hook, none: true },
 );
 
+// A figure still being read, one whose read failed and one answered, as a
+// headline, a head, a panel row and a row beside a headline's assets: the
+// read still out draws the card's bar, a failed one "—" or its words.
+const waitHead = (id, label, state, value) => ({
+  id,
+  label,
+  tier: "measure",
+  value: state === "answered" ? value : null,
+  ...(state === "pending" ? { pending: true } : {}),
+});
+const waitCard = {
+  surface: "detail",
+  heads: [
+    { ...waitHead("collateral", "Collateral", "pending", null), tier: "amount" },
+    {
+      id: "debt",
+      label: "Debt",
+      tier: "amount",
+      value: "12,000",
+      breakdown: { assets: [{ id: "c" }] },
+    },
+    waitHead("hf", "Health factor", "pending"),
+    waitHead("ltv", "LTV", "answered", "40.0%"),
+    { ...waitHead("rate", "Borrow rate", "failed"), unavailable: "rate unavailable" },
+  ],
+  panel: [
+    [
+      { id: "room", label: "Room to borrow", value: null, pending: true },
+      { id: "drop", label: "Liquidates on a drop of", value: null },
+    ],
+    [{ id: "fee", label: "Debt fee", value: null, pending: true }],
+  ],
+};
+const waitSlots = firstViewFromCard(waitCard, {
+  hook: "probe",
+  noun: "Account",
+  heading: { protocol: { icon: "spark", text: "S", label: "S" }, market: null, id: null, menu: null },
+  glance: null,
+  headlines: ["collateral", "debt"],
+  figures: ["hf", "ltv", "rate", "drop"],
+  besides: { debt: ["fee"] },
+  map: null,
+  foot: { readBlock: null, prices: { assets: [], subject: "Account" } },
+});
+const waits = {
+  ...draw(h(FirstView, { slots: waitSlots })),
+  besides: waitSlots.headlines[1].assetsPart?.besides.map((b) => [b.id, b.pending ?? false]) ?? null,
+};
+
 // The parts through the Aave family's slots, from each card's own rows: a
 // probe draws the card's hook and keeps the overview's headlines.
 function familyParts(useCard, props) {
@@ -488,6 +538,7 @@ const oneCollProps = (extra) => ({
 process.stdout.write(
   JSON.stringify({
     assetsParts,
+    waits,
     sparkParts: familyParts(useSparkCardSlots, severalProps),
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
