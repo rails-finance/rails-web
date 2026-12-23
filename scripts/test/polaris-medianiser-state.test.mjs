@@ -36,7 +36,7 @@ register("data:text/javascript," + encodeURIComponent(hook));
 const { decodeMedianiserState, positionStateOffsets, boardStateOffsets, MEDIANISER_STATE_CALLS } = await import(
   ROOT + "lib/polaris/medianiser-state.ts"
 );
-const { polarisXauNote, polarisPethUsdNote, polarisHeadFallbackNote } = await import(
+const { polarisXauNote, polarisPethUsdNote, polarisHeadFallbackNote, polarisStoredFallbackNote } = await import(
   ROOT + "lib/polaris/price-notes.ts"
 );
 const { liveMedianiserProv, livePethInDebtProv } = await import(ROOT + "lib/polaris/live-provenance.ts");
@@ -232,21 +232,29 @@ test("GOLDp debt in USD names the last accepted price in its price row", () => {
   assert.match(note("median"), /previewExternalPrice\(\), at block 9,123,456$/);
 });
 
-test("the listing's source line names the last accepted price when the GOLDp row carries it", () => {
-  const usd = {
-    prices: [
-      { market: "usdp", block: 100, timestamp: 1, source: "x", debtUnitUsd: 1, collUnitUsd: 3000 },
-      { market: "goldp", block: 100, timestamp: 1, source: "x", debtUnitUsd: 3820.14531916, collUnitUsd: 3000 },
-    ],
-    unpricedMarkets: [],
-  };
+test("the listing's source line names the last accepted price when the stored GOLDp row is on it", () => {
+  const at = (xau) =>
+    polarisUsdSourceNote({
+      prices: ["usdp", "goldp"].map((market) => ({
+        market,
+        block: 100,
+        timestamp: 1,
+        source: "x",
+        debtUnitUsd: 1,
+        collUnitUsd: 3000,
+        live: { eth: 3, xau },
+      })),
+      unpricedMarkets: [],
+    });
   const plain = "At the Polaris oracle, block 100.";
-  assert.equal(
-    polarisUsdSourceNote(usd, { usd: 3820.14531916, fallback: true }),
-    `${plain} GOLDp is valued at ${LAST}; ${NO_LIVE}.`,
-  );
-  assert.equal(polarisUsdSourceNote(usd, { usd: 3820.14531916, fallback: false }), plain);
-  assert.equal(polarisUsdSourceNote(usd, { usd: 3900, fallback: true }), plain);
-  assert.equal(polarisUsdSourceNote(usd, { usd: null, fallback: null }), plain);
-  assert.equal(polarisUsdSourceNote(usd), plain);
+  assert.equal(at(0), `${plain} GOLDp is valued at ${LAST}; ${NO_LIVE}.`);
+  assert.equal(at(null), `${plain} GOLDp may be valued at ${LAST}.`);
+  assert.equal(at(1), plain);
+  assert.equal(polarisUsdSourceNote(null), null);
+});
+
+test("a stored price's note says it is, or may be, the last accepted one", () => {
+  assert.equal(polarisStoredFallbackNote("xau", 0), ` It uses ${LAST}; ${NO_LIVE}.`);
+  assert.equal(polarisStoredFallbackNote("xau", null), ` It may use ${LAST}.`);
+  assert.equal(polarisStoredFallbackNote("xau", 2), "");
 });

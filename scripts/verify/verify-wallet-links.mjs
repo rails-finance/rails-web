@@ -45,16 +45,15 @@ const ROW = 'a[class~="group/listing-row"], [data-positions-table] a[data-row-li
 // (A second alternative, `Filter troves by owner`, was carried here long after
 // the last component emitting it was retired; a dead selector alternative
 // cannot fail, so it was only ever noise.)
-// A Liquity V2 family pill opens the wallet page and reads "Open wallet …"
-// (ui-jobs 738).
+// A Liquity V2 family card's pill opens the wallet page and reads "Open
+// wallet …" (ui-jobs 738).
 const FILTER_BTN = 'button[aria-label^="Filter positions by wallet"], button[aria-label^="Open wallet"]';
 // On a position page the owner's wallet is its address menu (ui-jobs 271,
 // `components/shared/wallet-menu.tsx`), whose "Wallet dashboard" row opens the
 // wallet view, `/wallet/<address>` (rails-ops decision 0051). For those
 // explorers the run asserts that landing, then loads `<route>?q=<address>`
-// itself to prove the listing filters. The listings that draw a pill of their
-// own (Liquity V2, Aave V4) keep the filter button: Aave V4's links `?q=`,
-// Liquity V2's the wallet page with Liquity V2 chosen (ui-jobs 738).
+// itself to prove the listing filters. Aave V4's listing draws a pill of its
+// own, which links `?q=`; a listing on the shared table draws none.
 const OWNER_MENU = '[data-wallet-menu] button[aria-haspopup="menu"]';
 const OWNER_MENU_WALLET = '[data-wallet-menu] [role="menuitem"]:has-text("Wallet dashboard")';
 // Since fb80809a the menu carries the page it opened from as `?from=`, so
@@ -74,13 +73,11 @@ const check = (name, cond, detail = "") => {
 // static gate that the roster, the route tree and the redirect table agree;
 // this is the runtime half.
 // `onListing: true` means the listing itself renders a clickable wallet pill
-// (Aave V4 listing card, Liquity V2 trove-identity row) so we click there; the
+// (the Aave V4 listing card) so we click there; the
 // rest render the pill only on the detail page (the receipts branch), reached
 // via the first row's href.
 const PROTOCOLS = [
-  // A Liquity V2 wallet pill opens the wallet page with Liquity V2 chosen
-  // (ui-jobs 738): the listing no longer filters by wallet.
-  { slug: "liquity-v2", route: "/ethereum/liquity-v2", onListing: true, walletPage: true },
+  { slug: "liquity-v2", route: "/ethereum/liquity-v2" },
   { slug: "aave-v4", route: "/ethereum/aave-v4", onListing: true },
   { slug: "morpho", route: "/ethereum/morpho" },
   { slug: "compound", route: "/ethereum/compound-v3" },
@@ -249,7 +246,7 @@ async function waitForFilteredCount(full, timeoutMs = 45000) {
   return { count: last, settled: false };
 }
 
-for (const { slug, route, onListing, walletPage } of subjects) {
+for (const { slug, route, onListing } of subjects) {
   console.log(`\n── ${slug} ${"─".repeat(Math.max(1, 40 - slug.length))}`);
   try {
     // 1) Unfiltered listing → full count. Navigate to the canonical route and
@@ -303,16 +300,6 @@ for (const { slug, route, onListing, walletPage } of subjects) {
     );
     if (!navigated) continue;
     withPill++;
-
-    if (walletPage) {
-      const path = navigated.url.replace(BASE, "");
-      check(
-        `${slug}: pill → /wallet/0x…?protocol=${slug} lowercased`,
-        new RegExp(`^/wallet/0x[0-9a-f]{40}\\?protocol=${slug}$`).test(path),
-        path,
-      );
-      continue;
-    }
 
     let url = navigated.url;
     // The address menu lands on the wallet view; the listing's `?q=` form for

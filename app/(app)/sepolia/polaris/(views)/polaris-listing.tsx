@@ -15,7 +15,7 @@
 // and a holder search dispatches the wallet view — the header pill + recents —
 // through the driver's onFilters seam, as Liquity V2 does.
 //
-// Dollars are the route's own, at each market's last indexed oracle price. The
+// Dollars are the route's, at each market's last indexed oracle price. The
 // market board is read at head only for a holder search, whose strip prices
 // the wallet with it.
 
@@ -33,7 +33,7 @@ import { polarisHolderStrip } from "@/lib/polaris/holder-strip";
 import { namesHolder, parsePolarisSearch } from "@/lib/polaris/search";
 import { polarisCountLine, statusChoice } from "@/lib/polaris/listing-visibility";
 import type { PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
-import { polarisUsdSourceNote, type PolarisXauAtHead } from "@/lib/polaris/usd-source-note";
+import { polarisUsdSourceNote } from "@/lib/polaris/usd-source-note";
 import {
   polarisListDimensions,
   polarisSortOptions,
@@ -48,13 +48,6 @@ import type { PolarisDepositRow, PolarisLoanRow } from "@/lib/sources/api/polari
 import { readListQuery } from "@/lib/shared/list-filter";
 import { useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import { usePolarisMarkets } from "@/hooks/usePolarisMarkets";
-
-/** The Size panel's source line's inputs: the valuation and the board's gold
- *  price. */
-interface PolarisSizeSource {
-  usd: PolarisUsdValuation | null;
-  xau: PolarisXauAtHead;
-}
 
 export interface PolarisListingProps {
   initialItems?: PolarisPositionSummary[];
@@ -91,16 +84,6 @@ export function PolarisListing({
   // The oracle-at-block row each market's USD figures are valued at, for the
   // Size panel's source line; every page carries it.
   const [usd, setUsd] = useState<PolarisUsdValuation | null>(initialUsd ?? null);
-
-  // The board's gold price and whether it is the XAU/USD medianiser's
-  // fallback, for the same line (ui-jobs 921).
-  const goldBoard = markets?.markets.find((m) => m.market === "goldp")?.price;
-  const xauUsd = goldBoard?.xauUsd ?? null;
-  const xauFallback = goldBoard?.xauState === "fallback";
-  const sizeSource = useMemo<PolarisSizeSource>(
-    () => ({ usd, xau: { usd: xauUsd, fallback: xauFallback } }),
-    [usd, xauUsd, xauFallback],
-  );
 
   // Market facet options carry the stable's token glyph (matches the card's own
   // chip); the SSR half decodes with the bare options and derives the same key.
@@ -151,7 +134,7 @@ export function PolarisListing({
   );
 
   return (
-    <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisSizeSource>
+    <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>
       walletSearch={{
         off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
@@ -166,12 +149,12 @@ export function PolarisListing({
       table={POLARIS_POSITIONS_TABLE}
       hrefFor={polarisCdpHref}
       keyFor={polarisCdpKey}
-      strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisSizeSource>({
+      strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>({
         // The valuation is external state, so the Size panel's source line
         // re-renders when the read lands. `u` is undefined when the driver
         // builds the codec dims (server render included): no note then.
-        dimensions: (_f, u) => polarisListDimensions(marketOptions, u ? polarisUsdSourceNote(u.usd, u.xau) : null),
-        useExternalState: () => sizeSource,
+        dimensions: (_f, u) => polarisListDimensions(marketOptions, polarisUsdSourceNote(u ?? null)),
+        useExternalState: () => usd,
         itemsPerPage: POLARIS_ITEMS_PER_PAGE,
         fetchPage: (filters, page) =>
           fetchPolarisListingPage(filters, page).then((r) => {

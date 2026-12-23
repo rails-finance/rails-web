@@ -2,6 +2,7 @@
 // the lifecycle statuses, and the tips on a dollar value the server stores.
 
 import type { DotTone } from "@/components/shared/status-dot";
+import { formatDate } from "@/lib/date";
 
 /** `ended`: the position holds nothing now, so its row shows its peaks. */
 export const POSITION_STATUS = {
@@ -33,6 +34,12 @@ export const STORED_VALUE_WORDS = {
   missing: "No price when this listing last refreshed.",
 } as const;
 
-/** The tag on a position the searched wallet held and sent to the owner
- *  shown. It takes the place of the asset tag, which the amounts name too. */
-export const MOVED_ON = "Moved on";
+/** The tag on a position the searched wallet held and sent on. The row names
+ *  the wallet it went to. */
+export const passedOn = (movedAt: number | null): { word: string; tip: string } => ({
+  word: "Passed on",
+  tip:
+    movedAt == null
+      ? "The searched wallet held this position, then sent it to the wallet shown."
+      : `The searched wallet held this position until ${formatDate(movedAt)}, then sent it to the wallet shown.`,
+});

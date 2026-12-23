@@ -147,12 +147,17 @@ export async function readPolarisPositionsFromBackend(
   if (!raw) return { ok: false, status: response.status, statusText: response.statusText };
   const usd = buildPolarisUsdValuation(raw.usd);
   const rows = buildPolarisPositionRows(raw.rows);
-  const blockOf = new Map(usd?.prices.map((p) => [p.market, p.block]));
+  const priceOf = new Map(usd?.prices.map((p) => [p.market, p]));
   return {
     ok: true,
     upstream: response,
     result: {
-      data: usd ? rows.map((r) => ({ ...r, priceBlock: blockOf.get(r.market) ?? null })) : rows,
+      data: usd
+        ? rows.map((r) => {
+            const price = priceOf.get(r.market);
+            return { ...r, priceBlock: price?.block ?? null, priceLive: price?.live };
+          })
+        : rows,
       pagination: {
         total: raw.total,
         limit: raw.limit,

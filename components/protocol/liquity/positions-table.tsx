@@ -1,19 +1,18 @@
 // What Liquity V2 hands the shared positions table. A row is one Trove, its
-// amounts as of its last event. The index stores no current price for a
-// branch, so the collateral has no dollars here.
+// amounts as of its last event.
 
 import type { TroveSummary } from "@/types/api/trove";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { listingTagId } from "@/lib/shared/position-name";
-import { MOVED_ON, NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
+import { NO_LATER_EVENT, passedOn, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
 const held = (symbol: string, amount: number): HeldAsset[] => (amount > 0 ? [{ symbol, address: null, amount }] : []);
 
 export const LIQUITY_V2_POSITIONS_TABLE: PositionsTableParts<TroveSummary> = {
   caption: "Liquity V2 Troves",
-  owner: (t) => t.owner ?? t.lastOwner,
-  tags: (t) => [t.formerHold ? MOVED_ON : t.collateralType, listingTagId(t.id)],
+  owner: (t) => t.formerHold?.movedTo ?? t.owner ?? t.lastOwner,
+  tags: (t) => [t.collateralType, listingTagId(t.id), t.formerHold && passedOn(t.formerHold.movedAt)],
   sides: [
     {
       label: CARD_VOCAB.collateral,

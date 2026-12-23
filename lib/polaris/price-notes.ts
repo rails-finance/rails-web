@@ -23,6 +23,15 @@ export function polarisHeadFallbackNote(which: "eth" | "xau", state: MedianiserS
   return `; at the head block it is ${which === "eth" ? POLARIS_ETH_FALLBACK : POLARIS_XAU_FALLBACK}; ${POLARIS_NO_LIVE}`;
 }
 
+/** What a figure at a stored price says of the medianiser behind it: nothing
+ *  while an oracle was flagged live at the price's block (`live` counts them),
+ *  that it may be the last accepted price where the count was not stored. */
+export function polarisStoredFallbackNote(which: "eth" | "xau", live: number | null | undefined): string {
+  if (live != null && live > 0) return "";
+  const words = which === "eth" ? POLARIS_ETH_FALLBACK : POLARIS_XAU_FALLBACK;
+  return live === 0 ? ` It uses ${words}; ${POLARIS_NO_LIVE}.` : ` It may use ${words}.`;
+}
+
 /** pETH in dollars: one composed row, the curve × the ETH/USD medianiser,
  *  each factor as shown. `ethState` is the head read's; an at-block note
  *  leaves it out. */
