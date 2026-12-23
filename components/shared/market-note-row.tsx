@@ -345,6 +345,8 @@ function rateProvOf(note: MarketNote, end: "from" | "to"): Provenance {
 
 /** A note's day stamp inside a group, on the timeline's rule. */
 const dayStamp = (ts: number): string | null => (ts > 0 ? `${shortDate(ts)} ${shortDateYear(ts)}` : null);
+/** A note's day stamp on the timeline: the day of the time it states. */
+export const noteDayStamp = (note: MarketNote): string | null => dayStamp(noteStatedTime(note));
 
 /** A run of rate notes of one kind, no event between them, as one group row
  *  (ui-jobs 399; `noteRuns` in lib/shared/market-note.ts): the kind in words

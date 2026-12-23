@@ -129,6 +129,7 @@ import {
   mergePsmGaps,
   type MarketNote,
 } from "@/lib/shared/market-note";
+import { noteDayStamp } from "@/components/shared/market-note-row";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { folderTerminus } from "@/lib/shared/run-folders";
 import { GROUP_MIN_TRANSACTIONS, settleRunRows } from "@/lib/shared/timeline-chunks";
@@ -2067,19 +2068,9 @@ function ChainTruthTimelineBody({
   const newestOf = (list: BaseActivityEvent[]): number =>
     list.reduce((best, e, i) => (e.timestamp > list[best].timestamp ? i : best), 0);
 
-  /** A market note's day stamp, on the same rule: dated by its stretch's
-   *  later end. */
-  const noteDatePrefixAfter = (note: MarketNote): string | null => {
-    const ts = note.to.timestamp;
-    if (!(ts > 0)) return null;
-    return `${shortDate(ts)} ${shortDateYear(ts)}`;
-  };
   /** The head slot's notes: a live note reads "Now" on its own; a historical
    *  one there has no row above it, so it always carries its date. */
-  const headDatePrefix = (note: MarketNote): string | null =>
-    note.live || !(note.to.timestamp > 0)
-      ? null
-      : `${shortDate(note.to.timestamp)} ${shortDateYear(note.to.timestamp)}`;
+  const headDatePrefix = (note: MarketNote): string | null => (note.live ? null : noteDayStamp(note));
 
   // Every event row's own share href — right on the position page and on the
   // event page itself, since `positionPath` above already strips the latter's
@@ -2674,7 +2665,7 @@ function ChainTruthTimelineBody({
                       // have happened before. The row itself is untouched — this only
                       // wraps it.
                       // Markers in the gap below, at both widths.
-                      const noteRows = <NoteGap notes={rowNotes} datePrefixFor={(note) => noteDatePrefixAfter(note)} />;
+                      const noteRows = <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} />;
                       return (
                         <Fragment key={rowKey}>
                           {gap}
