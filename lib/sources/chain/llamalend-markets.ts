@@ -193,9 +193,12 @@ async function sweepLlamalendMarkets(): Promise<LlamalendMarketMap> {
       { address: V2_FACTORY, abi: V2_FACTORY_ABI, functionName: "market_count" },
     ] as const,
   })) as Res[];
-  const nOneway = Number(ok<bigint>(counts[0]) ?? ZERO);
-  const nCrvusd = Number(ok<bigint>(counts[1]) ?? ZERO);
-  const nV2 = Number(ok<bigint>(counts[2]) ?? ZERO);
+  // A count that did not load would leave a factory's markets out for the TTL.
+  const [nOneway, nCrvusd, nV2] = counts.map((c) => {
+    const n = ok<bigint>(c);
+    if (n == null) throw new Error("a LlamaLend factory's market count could not be read");
+    return Number(n);
+  });
   if (nOneway === 0 && nCrvusd === 0) throw new Error("LlamaLend factory discovery returned no markets");
 
   // V1: both factories enumerate cleanly.
@@ -391,17 +394,18 @@ async function sweepLlamalendMarkets(): Promise<LlamalendMarketMap> {
 
 // ── The protocol view ─────────────────────────────────────────────────────────
 
+/** One market's figures. A call that failed is null, a zero is the contract's. */
 export interface LlamalendMarketRow extends LlamalendMarketIdentity {
   /** Controller.total_debt() — borrowed-token units. */
-  totalDebt: number;
-  totalDebtRaw: string;
-  nLoans: number;
+  totalDebt: number | null;
+  totalDebtRaw: string | null;
+  nLoans: number | null;
   /** Governance discounts (fractions): loan_discount sizes borrowing power,
    *  liquidation_discount arms hard liquidation. */
-  loanDiscount: number;
-  liquidationDiscount: number;
+  loanDiscount: number | null;
+  liquidationDiscount: number | null;
   /** The market's own monetary policy contract. */
-  monetaryPolicy: string;
+  monetaryPolicy: string | null;
   /** Borrow APR (%) — monetary_policy.rate(controller), per-second 1e18,
    *  annualized by simple multiplication. Null when the read failed. */
   borrowAprPct: number | null;
@@ -410,23 +414,25 @@ export interface LlamalendMarketRow extends LlamalendMarketIdentity {
   minRateRaw: string | null;
   maxRateRaw: string | null;
   /** AMM.price_oracle() — collateral priced in the BORROWED token (1e18). */
-  priceOracle: number;
-  priceOracleRaw: string;
+  priceOracle: number | null;
+  priceOracleRaw: string | null;
   /** AMM.get_base_price() — the band grid's anchor (1e18). */
-  basePriceRaw: string;
-  /** Debt as a share of its own denominator (below). Null when unreadable. */
+  basePriceRaw: string | null;
+  /** Debt as a share of its own denominator (below). Null when either was not
+   *  read, or the denominator is 0. */
   utilisation: number | null;
   /** What the utilisation is OF — lend markets: lender-funded liquidity;
    *  mint markets: the factory's crvUSD debt ceiling. */
   utilisationBasis: "lender deposits" | "crvUSD debt ceiling" | null;
-  /** Total debt in USD — ONLY when the borrowed token is crvUSD (~$1). */
+  /** Total debt in USD — ONLY when the borrowed token is crvUSD (~$1) and the
+   *  debt was read. */
   totalDebtUsd: number | null;
   /** The borrowed token on the Controller, free to borrow now: lenders'
    *  deposits not lent on a lend market, the minted room under the ceiling on a
    *  mint market. Null when the read failed. */
   available: number | null;
   /** A mint market's crvUSD debt ceiling (the factory's debt_ceiling); null on
-   *  a lend market. */
+   *  a lend market or a failed read. */
   debtCeiling: number | null;
 }
 
@@ -440,11 +446,12 @@ export interface LlamalendMarketsResponse {
     v1Lend: number;
     v1Mint: number;
     v2: number;
-    /** Markets with at least one open loan. */
-    live: number;
-    totalLoans: number;
+    /** Markets with at least one open loan; null, as the two sums are, when a
+     *  market it counts was not read. */
+    live: number | null;
+    totalLoans: number | null;
     /** Σ total_debt over the crvUSD-borrowed markets ONLY (~$1 each). */
-    totalDebtCrvusd: number;
+    totalDebtCrvusd: number | null;
     /** Markets whose borrowed token is NOT crvUSD — presented in their own
      *  token, never as USD. */
     nonCrvusdBorrow: number;
@@ -482,42 +489,62 @@ interface MarketsRead {
 /** How long one read of the markets serves the listing and every market's page. */
 const MARKETS_REVALIDATE_SECONDS = 300;
 
+/** The sum, or null when a part was not read. */
+const sumRead = (parts: (number | null)[]): number | null =>
+  parts.reduce<number | null>((s, p) => (s == null || p == null ? null : s + p), 0);
+
 async function readMarkets(): Promise<MarketsRead> {
   const client = headReadsClient("llamalend-markets");
   const [blockNumber, identity] = await Promise.all([client.getBlockNumber().then(Number), discoverLlamalendMarkets()]);
-  const markets = [...identity.values()];
+  const found = [...identity.values()];
   const at = BigInt(blockNumber);
 
-  // Per-market state, one multicall over the whole roster.
+  // Per-market state, one multicall over the whole roster, then each factory's
+  // count at the block.
   const PER = 8;
-  const state = (await client.multicall({
+  const first = (await client.multicall({
     allowFailure: true,
     blockNumber: at,
-    contracts: markets.flatMap(
-      (m) =>
-        [
-          { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "total_debt" },
-          { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "n_loans" },
-          { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "loan_discount" },
-          { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "liquidation_discount" },
-          { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "monetary_policy" },
-          { address: m.amm as `0x${string}`, abi: AMM_ABI, functionName: "price_oracle" },
-          { address: m.amm as `0x${string}`, abi: AMM_ABI, functionName: "get_base_price" },
-          // Lend/V2 markets: the borrowed token still sitting on the
-          // controller is the unborrowed lender liquidity.
-          {
-            address: m.borrowedToken as `0x${string}`,
-            abi: ERC20_BAL_ABI,
-            functionName: "balanceOf",
-            args: [m.controller as `0x${string}`],
-          },
-        ] as const,
-    ),
+    contracts: [
+      ...found.flatMap(
+        (m) =>
+          [
+            { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "total_debt" },
+            { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "n_loans" },
+            { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "loan_discount" },
+            { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "liquidation_discount" },
+            { address: m.controller as `0x${string}`, abi: CONTROLLER_ABI, functionName: "monetary_policy" },
+            { address: m.amm as `0x${string}`, abi: AMM_ABI, functionName: "price_oracle" },
+            { address: m.amm as `0x${string}`, abi: AMM_ABI, functionName: "get_base_price" },
+            // Lend/V2 markets: the borrowed token still sitting on the
+            // controller is the unborrowed lender liquidity.
+            {
+              address: m.borrowedToken as `0x${string}`,
+              abi: ERC20_BAL_ABI,
+              functionName: "balanceOf",
+              args: [m.controller as `0x${string}`],
+            },
+          ] as const,
+      ),
+      { address: ONEWAY, abi: ONEWAY_ABI, functionName: "market_count" },
+      { address: CRVUSD_FACTORY, abi: CRVUSD_FACTORY_ABI, functionName: "n_collaterals" },
+      { address: V2_FACTORY, abi: V2_FACTORY_ABI, functionName: "market_count" },
+    ],
   })) as Res[];
+
+  // The roster is found at its own head, so it can name a market created after
+  // this block: one past its factory's count here is left for the next read.
+  const [oneway, crvusd, v2] = first.slice(found.length * PER).map((r) => ok<bigint>(r));
+  const countAt: Record<LlamalendFactoryKind, bigint | null> = { oneway, crvusd, v2 };
+  const listed = found.flatMap((m, i) => {
+    const n = countAt[m.factory];
+    return n != null && m.index >= Number(n) ? [] : [{ m, state: first.slice(i * PER, (i + 1) * PER) }];
+  });
+  const markets = listed.map((l) => l.m);
 
   // Second pass: each market's own monetary-policy rate + the mint markets'
   // debt ceilings (both need the first pass's answers).
-  const policyOf = markets.map((_, i) => ok<string>(state[i * PER + 4]));
+  const policyOf = listed.map((l) => ok<string>(l.state[4]));
   const PER2 = 6;
   const second = (await client.multicall({
     allowFailure: true,
@@ -585,15 +612,14 @@ async function readMarkets(): Promise<MarketsRead> {
   });
 
   const rows: LlamalendMarketRow[] = markets.map((m, i) => {
-    const base = i * PER;
-    const totalDebtRaw = ok<bigint>(state[base]) ?? ZERO;
-    const nLoans = Number(ok<bigint>(state[base + 1]) ?? ZERO);
-    const loanDiscount = scale1e18(ok<bigint>(state[base + 2]) ?? ZERO);
-    const liquidationDiscount = scale1e18(ok<bigint>(state[base + 3]) ?? ZERO);
-    const monetaryPolicy = (policyOf[i] ?? "").toLowerCase();
-    const priceOracleRaw = ok<bigint>(state[base + 5]) ?? ZERO;
-    const basePriceRaw = ok<bigint>(state[base + 6]) ?? ZERO;
-    const controllerBalance = ok<bigint>(state[base + 7]);
+    const { state } = listed[i];
+    const totalDebtRaw = ok<bigint>(state[0]);
+    const nLoans = ok<bigint>(state[1]);
+    const loanDiscount = ok<bigint>(state[2]);
+    const liquidationDiscount = ok<bigint>(state[3]);
+    const priceOracleRaw = ok<bigint>(state[5]);
+    const basePriceRaw = ok<bigint>(state[6]);
+    const controllerBalance = ok<bigint>(state[7]);
 
     const rateWithArg = ok<bigint>(second[i * PER2]);
     const rateNoArg = ok<bigint>(second[i * PER2 + 1]);
@@ -602,14 +628,16 @@ async function readMarkets(): Promise<MarketsRead> {
     const minRate = ok<bigint>(second[i * PER2 + 3]);
     const maxRate = ok<bigint>(second[i * PER2 + 4]);
 
-    const totalDebt = scaleRaw(totalDebtRaw, m.borrowedDecimals);
+    const totalDebt = totalDebtRaw != null ? scaleRaw(totalDebtRaw, m.borrowedDecimals) : null;
 
     let utilisation: number | null = null;
     let utilisationBasis: LlamalendMarketRow["utilisationBasis"] = null;
     const ceiling = m.factory === "crvusd" ? ok<bigint>(second[i * PER2 + 2]) : null;
-    if (m.factory === "crvusd") {
+    if (totalDebt == null) {
+      // No debt read, so no share of anything.
+    } else if (m.factory === "crvusd") {
       if (ceiling != null && ceiling > ZERO) {
-        utilisation = scaleRaw(totalDebtRaw, m.borrowedDecimals) / scaleRaw(ceiling, m.borrowedDecimals);
+        utilisation = totalDebt / scaleRaw(ceiling, m.borrowedDecimals);
         utilisationBasis = "crvUSD debt ceiling";
       }
     } else if (controllerBalance != null) {
@@ -624,17 +652,17 @@ async function readMarkets(): Promise<MarketsRead> {
     return {
       ...m,
       totalDebt,
-      totalDebtRaw: totalDebtRaw.toString(),
-      nLoans,
-      loanDiscount,
-      liquidationDiscount,
-      monetaryPolicy,
+      totalDebtRaw: totalDebtRaw?.toString() ?? null,
+      nLoans: nLoans != null ? Number(nLoans) : null,
+      loanDiscount: loanDiscount != null ? scale1e18(loanDiscount) : null,
+      liquidationDiscount: liquidationDiscount != null ? scale1e18(liquidationDiscount) : null,
+      monetaryPolicy: policyOf[i]?.toLowerCase() ?? null,
       borrowAprPct,
       minRateRaw: minRate != null ? minRate.toString() : null,
       maxRateRaw: maxRate != null ? maxRate.toString() : null,
-      priceOracle: scale1e18(priceOracleRaw),
-      priceOracleRaw: priceOracleRaw.toString(),
-      basePriceRaw: basePriceRaw.toString(),
+      priceOracle: priceOracleRaw != null ? scale1e18(priceOracleRaw) : null,
+      priceOracleRaw: priceOracleRaw?.toString() ?? null,
+      basePriceRaw: basePriceRaw?.toString() ?? null,
       utilisation,
       utilisationBasis,
       totalDebtUsd: m.borrowedIsCrvusd ? totalDebt : null,
@@ -662,9 +690,9 @@ async function readMarkets(): Promise<MarketsRead> {
       v1Lend: rows.filter((r) => r.factory === "oneway").length,
       v1Mint: rows.filter((r) => r.factory === "crvusd").length,
       v2: rows.filter((r) => r.factory === "v2").length,
-      live: rows.filter((r) => r.nLoans > 0).length,
-      totalLoans: rows.reduce((s, r) => s + r.nLoans, 0),
-      totalDebtCrvusd: rows.reduce((s, r) => s + (r.totalDebtUsd ?? 0), 0),
+      live: sumRead(rows.map((r) => (r.nLoans == null ? null : r.nLoans > 0 ? 1 : 0))),
+      totalLoans: sumRead(rows.map((r) => r.nLoans)),
+      totalDebtCrvusd: sumRead(rows.filter((r) => r.borrowedIsCrvusd).map((r) => r.totalDebt)),
       nonCrvusdBorrow: rows.filter((r) => !r.borrowedIsCrvusd).length,
     },
     chainStale: false,
@@ -677,7 +705,7 @@ async function readMarkets(): Promise<MarketsRead> {
 // The key's version moves when a kept field changes.
 const cachedMarkets = unstable_cache(
   () => sharedFill("llamalend:market-rows", readMarkets),
-  ["llamalend-markets", "1"],
+  ["llamalend-markets", "2"],
   {
     revalidate: MARKETS_REVALIDATE_SECONDS,
   },
@@ -711,8 +739,9 @@ export interface LlamalendMarketDetail {
   lendAprPct: number | null;
   /** The rate borrowers are charged now, the AMM's rate() a year (%). */
   chargedAprPct: number | null;
-  /** Markets on the roster wired to the same monetary policy, this one included. */
-  policySharers: number;
+  /** Markets on the roster wired to the same monetary policy, this one
+   *  included; null when any market's policy was not read. */
+  policySharers: number | null;
 }
 
 export async function loadLlamalendMarket(controller: string): Promise<LlamalendMarketDetail | null> {
@@ -724,7 +753,9 @@ export async function loadLlamalendMarket(controller: string): Promise<Llamalend
     head: roster.head,
     market,
     ...now[market.controller],
-    policySharers: roster.markets.filter((m) => m.monetaryPolicy === market.monetaryPolicy).length,
+    policySharers: roster.markets.some((m) => m.monetaryPolicy == null)
+      ? null
+      : roster.markets.filter((m) => m.monetaryPolicy === market.monetaryPolicy).length,
   };
 }
 

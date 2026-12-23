@@ -333,8 +333,9 @@ export interface RateCurveModel {
    *  premium owed over the drawn owed on the hub). Suppliers earn it too. 0 when
    *  absent. */
   premium?: number;
-  /** Where the reserve sits now; utilisation null where nothing is supplied. */
-  now: { utilisation: number | null; borrow: number; supply: number };
+  /** Where the reserve sits now; utilisation null where nothing is supplied,
+   *  supply null where the rate was not read. */
+  now: { utilisation: number | null; borrow: number; supply: number | null };
   /** The rates' form on the chart where the protocol states another than its
    *  stored rate (SparkLend's APY): applied to every point and to `now`'s two
    *  rates, which stay the stored rates, with the legend's names. Absent: the

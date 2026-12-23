@@ -1,7 +1,9 @@
 // LlamaLend's listing and every market's page draw from one read of the
 // markets, kept five minutes (lib/sources/chain/llamalend-markets.ts): opening
 // all the pages asks the chain once, each page's figures are its own market's
-// at the read's block, and a read that fails is not kept.
+// at the read's block, and a read that fails is not kept. A call that fails
+// inside a read is null in the row and in everything worked out from it, where
+// the contract's own zero stays 0.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -66,9 +68,12 @@ const failed = { status: "failure" };
 
 /** A chain of 51 lend markets and 8 mint markets, counting what is asked. */
 function chain() {
-  const c = { down: false, rounds: 0, calls: 0, chars: 0, blocks: new Set() };
-  const answer = ({ address, functionName: f, args }) => {
+  const c = { down: false, rounds: 0, calls: 0, chars: 0, blocks: new Set(), counts: {}, over: () => undefined };
+  const answer = ({ address, functionName: f, args }, pinned) => {
     const a = address.toLowerCase();
+    const over = c.over(f, a, args);
+    if (over !== undefined) return over;
+    if (pinned && c.counts[a] != null && (f === "market_count" || f === "n_collaterals")) return ok(c.counts[a]);
     const i = Number(a.slice(3));
     const n = args ? Number(args[0]) + (a === MINT_FACTORY ? ONEWAY : 0) : 0;
     if (f === "market_count") return ok(BigInt(a === ONEWAY_FACTORY ? ONEWAY : 0));
@@ -95,7 +100,7 @@ function chain() {
       const data = encodeFunctionData({ abi: k.abi, functionName: k.functionName, args: k.args });
       // The call's share of a batch's calldata: five words and its own data.
       c.chars += 2 * 32 * (5 + Math.ceil((data.length / 2 - 1) / 32));
-      return answer(k);
+      return answer(k, blockNumber != null);
     });
   };
   c.readContract = async () => {
@@ -156,4 +161,80 @@ test("the figures are read at one block", async () => {
     [...c.blocks].filter((b) => b != null),
     [BigInt(24_000_000)],
   );
+});
+
+/** The markets read afresh from a chain whose calls `over` answers. */
+async function readWith(over, counts = {}) {
+  const c = (globalThis.__llamaClient = chain());
+  Object.assign(c, { over, counts });
+  globalThis.__llamaCache.drop();
+  return loadLlamalendMarkets();
+}
+const of = (roster, i) => roster.markets.find((m) => m.controller === addr("a", i));
+const LEND = 3;
+const MINTED = ONEWAY + 2;
+/** Market i owes i + 1. */
+const TOTAL = ((ONEWAY + MINT) * (ONEWAY + MINT + 1)) / 2;
+
+test("a call that fails is null in its figure and in all worked out from it", async () => {
+  const cases = {
+    total_debt: ["totalDebt", "totalDebtRaw", "totalDebtUsd", "utilisation"],
+    n_loans: ["nLoans"],
+    loan_discount: ["loanDiscount"],
+    liquidation_discount: ["liquidationDiscount"],
+    monetary_policy: ["monetaryPolicy"],
+    price_oracle: ["priceOracle", "priceOracleRaw"],
+    get_base_price: ["basePriceRaw"],
+    balanceOf: ["available"],
+    debt_ceiling: ["debtCeiling", "utilisation"],
+  };
+  for (const i of [LEND, MINTED])
+    for (const [f, keys] of Object.entries(cases)) {
+      if (f === "debt_ceiling" && i === LEND) continue;
+      const roster = await readWith((name, a, args) =>
+        name === f && [addr("a", i), addr("b", i)].includes(args ? args[0].toLowerCase() : a) ? failed : undefined,
+      );
+      for (const k of keys) assert.equal(of(roster, i)[k], null, `${f}: ${k}`);
+      const s = roster.summary;
+      assert.equal(s.totalDebtCrvusd, f === "total_debt" ? null : TOTAL, f);
+      assert.equal(s.totalLoans === null, f === "n_loans", f);
+      assert.equal(s.live === null, f === "n_loans", f);
+      // Its neighbour keeps every figure.
+      for (const k of keys.filter((k) => i === MINTED || k !== "debtCeiling"))
+        assert.notEqual(of(roster, i + 1)[k], null, `${f}: the next market's ${k}`);
+      if (f === "monetary_policy") assert.equal((await loadLlamalendMarket(addr("a", 0))).policySharers, null);
+    }
+  // A lend market's share needs what is on the Controller too.
+  const roster = await readWith((name, a, args) =>
+    name === "balanceOf" && args[0].toLowerCase() === addr("a", LEND) ? failed : undefined,
+  );
+  assert.equal(of(roster, LEND).utilisation, null);
+});
+
+test("a zero the contract states stays 0", async () => {
+  const zero = new Set(["total_debt", "n_loans", "loan_discount", "liquidation_discount", "price_oracle"]);
+  const roster = await readWith((name) => (zero.has(name) ? ok(BigInt(0)) : undefined));
+  for (const i of [LEND, MINTED]) {
+    const m = of(roster, i);
+    for (const k of ["totalDebt", "nLoans", "loanDiscount", "liquidationDiscount", "priceOracle", "utilisation"])
+      assert.equal(m[k], 0, k);
+    assert.equal(m.totalDebtRaw, "0");
+  }
+  const { live, totalLoans, totalDebtCrvusd } = roster.summary;
+  assert.deepEqual([live, totalLoans, totalDebtCrvusd], [0, 0, 0]);
+});
+
+test("a market created after the read's block is left for the next read", async () => {
+  const roster = await readWith(() => undefined, {
+    [ONEWAY_FACTORY]: BigInt(ONEWAY - 1),
+    [MINT_FACTORY]: BigInt(MINT - 2),
+  });
+  assert.equal(roster.markets.length, ONEWAY + MINT - 3);
+  assert.equal(of(roster, ONEWAY - 1), undefined);
+  // The mint markets behind the one left out keep their own figures.
+  const m = of(roster, ONEWAY);
+  assert.deepEqual([m.factory, m.totalDebt], ["crvusd", ONEWAY + 1]);
+  // A count that fails drops no market.
+  const all = await readWith((name) => (name === "n_collaterals" ? failed : undefined));
+  assert.equal(all.markets.length, ONEWAY + MINT);
 });
