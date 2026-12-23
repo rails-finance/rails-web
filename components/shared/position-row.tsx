@@ -13,8 +13,7 @@ import { DeltaToggle } from "@/components/shared/state-transition";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { usdShown } from "@/lib/shared/usd-display";
 import { ExactTip } from "@/components/shared/amount-text";
-import { formatTinyNonZero } from "@/lib/utils/format";
-import { numberText } from "@/lib/utils/number-text";
+import { formatTinyNonZero, numberText } from "@/lib/utils/format";
 
 /** A token amount on a position line: whole units from 1,000, four decimals from
  *  1, and below 1 up to eight decimals; an amount smaller than that reads

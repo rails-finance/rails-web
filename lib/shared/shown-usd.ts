@@ -3,7 +3,7 @@
 // decimals from $1 up and six significant figures below, each product of the
 // two as shown, to the cent. Its one import is the number
 // formatter, and lib/shared/holder-usd-receipt.ts re-exports it.
-import { numberText } from "@/lib/utils/number-text";
+import { numberText } from "../utils/format";
 
 /** Rounded half away from zero: −$1,150.50 and +$1,150.50 both come to
  *  $1,151, so a signed face and its receipt agree. */

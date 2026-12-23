@@ -10,7 +10,7 @@
 // the event card reads it (components/shared/usd-figure.tsx).
 
 import { isStableDenominated } from "@/lib/aave-v4/asset-class";
-import { numberText } from "@/lib/utils/number-text";
+import { numberText } from "@/lib/utils/format";
 
 /** How far from $1 a stablecoin's price at the event may sit before its USD
  *  figure takes the caution orange. */
