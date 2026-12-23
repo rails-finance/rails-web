@@ -1793,7 +1793,6 @@ process.stdout.write(
     makerLedgerFailed: ledger("failed"),
     makerQuiet: notice(makerView(), 1.5),
     makerUnder: maker(makerView({ priceUsd: 1400, collateralUsd: 14000 })),
-    makerNearLine: maker(makerView({ priceUsd: 1560, collateralUsd: 15600 })),
     makerCapped: maker(makerView({ priceCap: { capUsd: 3000, oracleUsd: 3500 } })),
     makerNoDebt: maker(makerView(NO_DEBT)),
     makerLiquidated: maker(

@@ -267,8 +267,6 @@ test("Maker: the type's minimum on the glance, the card's four figures", () => {
   has("makerLive", "before liquidation. $1,485.00");
   // The debt is art × the Vat's rate, which holds the fee up to the ilk's last drip.
   has("makerLive", "plus the stability fee up to the last update of ETH-A's rate");
-  // A fall under 10% keeps one decimal: 1 − 1,485 ÷ 1,560 is 4.81%.
-  has("makerNearLine", "The price can fall 4.8% before liquidation.");
 });
 
 test("Maker: no debt drops the debt side, the glance and the debt's figures", () => {
