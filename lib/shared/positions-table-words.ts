@@ -3,6 +3,8 @@
 
 import type { DotTone } from "@/components/shared/status-dot";
 import { formatDate } from "@/lib/date";
+import { readTimeText } from "@/lib/shared/position-read";
+import type { StoredValues } from "@/lib/shared/stored-listing";
 
 /** `ended`: the position holds nothing now, so its row shows its peaks. */
 export const POSITION_STATUS = {
@@ -18,6 +20,10 @@ export const POSITION_STATUS = {
 
 /** A page of the table: about the height of 20 cards. */
 export const POSITIONS_TABLE_ROWS = 50;
+export const tablePage = (page: number) => ({
+  limit: POSITIONS_TABLE_ROWS,
+  offset: (page - 1) * POSITIONS_TABLE_ROWS,
+});
 
 /** The opt-outs most families share, each read by `check:standard`. */
 export const NO_MEASURE = {
@@ -33,6 +39,25 @@ export const STORED_VALUE_WORDS = {
   title: "Valued when this listing last refreshed.",
   missing: "No price when this listing last refreshed.",
 } as const;
+
+/** A side's dollars on a row whose route sends stored values. */
+export const storedValue = (side: "supplyUsd" | "debtUsd") => ({
+  of: (r: { stored?: StoredValues }) => r.stored?.[side],
+  title: (r: { stored?: StoredValues }) => {
+    const { refreshedAt, asOfBlock } = r.stored ?? {};
+    if (refreshedAt) return `Valued when this listing last refreshed, ${readTimeText(Date.parse(refreshedAt) / 1000)}.`;
+    return asOfBlock == null
+      ? STORED_VALUE_WORDS.title
+      : `Valued when this listing last refreshed, with every event to block ${asOfBlock.toLocaleString("en-US")}.`;
+  },
+  missing: STORED_VALUE_WORDS.missing,
+});
+
+/** What an amount's tip adds: the block its interest runs to, or the event a
+ *  debt was last stated at. */
+export const interestTo = (block: number | null | undefined): string | undefined =>
+  block == null ? undefined : `With interest to block ${block.toLocaleString("en-US")}.`;
+export const AT_LAST_DEBT_EVENT = "As of its last debt event, before interest since.";
 
 /** The tag on a position the searched wallet held and sent on. The row names
  *  the wallet it went to. */

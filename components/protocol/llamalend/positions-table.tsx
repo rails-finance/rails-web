@@ -1,0 +1,45 @@
+// What LlamaLend hands the shared positions table. A row is one loan in one
+// market, its amounts as its last event stated them. The collateral converted
+// so far is in no event, so soft-liquidation shows on the position page.
+
+import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
+import type { PositionsTableParts } from "@/components/shared/positions-table";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS, storedValue } from "@/lib/shared/positions-table-words";
+
+const AT_LAST_EVENT = "As of the loan's last event.";
+const NO_PEAK = { none: "The listing's route returns no peaks.", standard: "S3" } as const;
+
+export const LLAMALEND_POSITIONS_TABLE: PositionsTableParts<LlamalendPositionSummary> = {
+  caption: "LlamaLend positions",
+  owner: (r) => r.user,
+  tags: (r) => [r.marketLabel],
+  sides: [
+    {
+      label: CARD_VOCAB.collateral,
+      word: "collateral",
+      empty: "No collateral",
+      // Null is a balance the event did not state, drawn "— wstETH".
+      held: (r) =>
+        r.collateral === 0
+          ? []
+          : [{ symbol: r.collateralSymbol, address: null, amount: r.collateral, note: AT_LAST_EVENT }],
+      value: storedValue("supplyUsd"),
+      peak: NO_PEAK,
+    },
+    {
+      label: CARD_VOCAB.debt,
+      word: "debt",
+      empty: "No debt",
+      held: (r) =>
+        r.debt > 0 ? [{ symbol: r.borrowedSymbol, address: null, amount: r.debt, note: AT_LAST_EVENT }] : [],
+      value: storedValue("debtUsd"),
+      peak: NO_PEAK,
+    },
+  ],
+  measure: NO_MEASURE,
+  status: (r) => POSITION_STATUS[r.status],
+  pastLiquidations: (r) => r.liquidationCount,
+  lastActivity: (r) => r.lastActivityAt,
+  changedSince: NO_LATER_EVENT,
+};

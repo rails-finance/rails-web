@@ -39,6 +39,7 @@ async function AsymmetryListingPage({ searchParams }: { searchParams: Promise<Ra
           sortOrder: "desc",
           limit: 500,
           former: true,
+          stored: true,
           baseUrl,
           signal,
           headers,

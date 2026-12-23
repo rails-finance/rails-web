@@ -11,13 +11,14 @@
 // state resolved in the proxy). Returns the { success, data, pagination }
 // envelope.
 
+import { askStored, type StoredListingParams } from "@/lib/shared/stored-listing";
 import type {
   DolomitePositionSummary,
   DolomitePositionStatus,
   DolomitePositionSort,
 } from "@/lib/sources/api/dolomite-positions";
 
-export interface FetchDolomitePositionsParams {
+export interface FetchDolomitePositionsParams extends StoredListingParams {
   /** Restrict to one owner (all its account numbers). */
   owner?: string;
   /** With `owner`: restrict to exactly one Account.Info. STRING — uint256. */
@@ -79,6 +80,7 @@ export async function fetchDolomitePositions(p: FetchDolomitePositionsParams): P
   if (p.sortOrder) qs.set("sortOrder", p.sortOrder);
   if (p.limit != null) qs.set("limit", String(p.limit));
   if (p.offset != null) qs.set("offset", String(p.offset));
+  askStored(qs, p);
 
   const url = `${p.baseUrl ?? ""}/api/dolomite/positions?${qs.toString()}`;
   const res = await fetch(url, { cache: "no-store", signal: p.signal, headers: p.headers });

@@ -1,0 +1,48 @@
+// What Compound V2 hands the shared positions table. A supply is the cToken
+// balance at the market's stored exchange rate; a debt is what the wallet's
+// last debt event stated.
+
+import type { CompoundV2PositionSummary } from "@/lib/sources/api/compound-v2-positions";
+import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import {
+  AT_LAST_DEBT_EVENT,
+  interestTo,
+  NO_LATER_EVENT,
+  NO_MEASURE,
+  POSITION_STATUS,
+  storedValue,
+} from "@/lib/shared/positions-table-words";
+
+const held = (lines: { market: string; symbol: string; amount: number | null; note?: string }[]): HeldAsset[] =>
+  lines.map(({ market, ...a }) => ({ ...a, address: COMPOUND_V2_MARKET_BY_KEY[market]?.underlying ?? null }));
+
+export const COMPOUND_V2_POSITIONS_TABLE: PositionsTableParts<CompoundV2PositionSummary> = {
+  caption: "Compound V2 positions",
+  owner: (r) => r.wallet,
+  tags: { none: "Compound V2 is one pool, so a wallet has one position.", standard: "S23" },
+  sides: [
+    {
+      label: "Supplied",
+      word: "supplied",
+      empty: "Nothing supplied",
+      held: (r) => held(r.supplies.map((s) => ({ ...s, amount: s.current, note: interestTo(s.rateBlock) }))),
+      value: storedValue("supplyUsd"),
+      peak: { label: CARD_VOCAB.peakSupplied, held: (r) => held(r.peakSupplies) },
+    },
+    {
+      label: CARD_VOCAB.debt,
+      word: "debt",
+      empty: "No debt",
+      held: (r) => held(r.borrows.map((b) => ({ ...b, note: AT_LAST_DEBT_EVENT }))),
+      value: storedValue("debtUsd"),
+      peak: { label: CARD_VOCAB.peakDebt, held: (r) => held(r.peakBorrows) },
+    },
+  ],
+  measure: NO_MEASURE,
+  status: (r) => POSITION_STATUS[r.status],
+  pastLiquidations: (r) => r.liquidationCount,
+  lastActivity: (r) => r.lastActivityAt,
+  changedSince: NO_LATER_EVENT,
+};

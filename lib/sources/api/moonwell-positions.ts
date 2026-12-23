@@ -23,6 +23,7 @@
 // markets keyed by mToken address, every rate and price read at the same
 // pinned block as the balances, so the proxy makes no chain call at all.
 
+import type { StoredValues } from "@/lib/shared/stored-listing";
 import { MOONWELL_MARKET_BY_KEY, MTOKEN_DECIMALS } from "@/lib/moonwell/asset-catalog";
 import { resolveMoonwellMarketState, type MoonwellMarketRead } from "@/lib/sources/chain/moonwell-market-state";
 
@@ -49,6 +50,8 @@ export interface MoonwellSupplyAmount {
   /** mTokens × exchangeRateStored — current underlying value INCLUDING accrued
    *  interest (chain-derived). Null when RPC is down. */
   current: number | null;
+  /** The block of the stored rate behind `current`, on a stored-values row. */
+  rateBlock?: number | null;
 }
 
 /** One market the wallet borrows (the emitted-accountBorrows lane). */
@@ -107,6 +110,8 @@ export interface MoonwellPositionSummary {
   /** The block the market state above (exchange rates, prices, rates) was
    *  read at and who answered; absent when it was not read (and on Base). */
   marketRead?: MoonwellMarketRead;
+  /** The dollars the index stored, where the listing asked for stored values. */
+  stored?: StoredValues;
 }
 
 /** One open (wallet, market) row as returned by the rails route. */
@@ -114,6 +119,9 @@ export interface RawMoonwellMarketRow {
   market: string;
   supplyPrincipalRaw: string;
   mtokenBalanceRaw: string;
+  /** The supply at the market's stored exchange rate, and that rate's block. */
+  supplyRaw?: string | null;
+  rateBlock?: number | null;
   debtBalanceRaw: string;
 }
 
@@ -194,9 +202,12 @@ function statusOf(s: string | null | undefined): MoonwellPositionStatus {
 
 /** Ethereum's roster: the fixed catalog, with the four markets' exchange
  *  rates + oracle prices + rates read at one block (empty state when no read
- *  and no snapshot answer — amounts-only degradation). */
-async function ethereumRoster(): Promise<MoonwellListingRoster> {
-  const state = await resolveMoonwellMarketState();
+ *  and no snapshot answer — amounts-only degradation). `read` off: the catalog
+ *  alone. */
+async function ethereumRoster(read = true): Promise<MoonwellListingRoster> {
+  const state: Awaited<ReturnType<typeof resolveMoonwellMarketState>> = read
+    ? await resolveMoonwellMarketState()
+    : new Map();
   const roster: MoonwellListingRoster = new Map();
   if (state.read) roster.read = state.read;
   for (const m of Object.values(MOONWELL_MARKET_BY_KEY)) {
@@ -219,12 +230,16 @@ async function ethereumRoster(): Promise<MoonwellListingRoster> {
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
  *  sorting and pagination already happened server-side — order is preserved.
  *  `roster` is the deployment's markets; Ethereum's is resolved here when none
- *  is passed. */
+ *  is passed; "stored" is Ethereum's catalog with no chain read, for the
+ *  listing's stored values. */
 export async function buildMoonwellPositionRows(
   raw: RawMoonwellWalletRow[],
-  roster?: MoonwellListingRoster,
+  roster?: MoonwellListingRoster | "stored",
 ): Promise<MoonwellPositionSummary[]> {
-  const markets: MoonwellListingRoster = roster ?? (raw.length > 0 ? await ethereumRoster() : new Map());
+  const stored = roster === "stored";
+  const markets: MoonwellListingRoster = stored
+    ? await ethereumRoster(false)
+    : (roster ?? (raw.length > 0 ? await ethereumRoster() : new Map()));
 
   const priceByAddress: Record<string, number> = {};
   const ratesByMarket: MoonwellPositionSummary["ratesByMarket"] = {};
@@ -254,7 +269,9 @@ export async function buildMoonwellPositionRows(
           // Σ(mint − redeem) on the Ethereum index; "0" on the Base lane, which
           // has no replay behind its rows and shows `current` instead.
           principal: scale(bigintOf(r.supplyPrincipalRaw), m.decimals),
-          current: m.exchangeRate != null ? mTokens * m.exchangeRate : null,
+          ...(stored
+            ? { current: r.supplyRaw ? scale(bigintOf(r.supplyRaw), m.decimals) : null, rateBlock: r.rateBlock }
+            : { current: m.exchangeRate != null ? mTokens * m.exchangeRate : null }),
         });
       }
       if (debtRaw > ZERO) {

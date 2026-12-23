@@ -9,7 +9,7 @@ import { sparkCountLine } from "@/lib/spark/listing-visibility";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
 import { fetchSparkPage, countSpark } from "@/lib/spark/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { SparkPositionCard, viewFromSummary } from "@/components/protocol/spark/spark-position-card";
+import { SPARK_POSITIONS_TABLE } from "@/components/protocol/spark/positions-table";
 import {
   sparkListDimensions,
   SPARK_LIST_DEFAULTS,
@@ -39,15 +39,7 @@ export function SparkListing({ initialItems, initialTotal, initialKey, initialSe
       defaults={SPARK_LIST_DEFAULTS}
       sortOptions={SPARK_SORT_OPTIONS}
       searchPlaceholder="Wallet address or ENS"
-      renderCard={(p) => (
-        // The row's Collateral leaves out the supplies that back no borrowing,
-        // as the position page's card does.
-        <SparkPositionCard
-          v={viewFromSummary(p)}
-          surface="listing"
-          notCollateral={p.notCollateral ? new Set(p.notCollateral) : null}
-        />
-      )}
+      table={SPARK_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/spark/${p.wallet}`}
       keyFor={(p) => p.wallet}
       strategy={serverStrategy<SparkPositionSummary, SparkListFilters>({

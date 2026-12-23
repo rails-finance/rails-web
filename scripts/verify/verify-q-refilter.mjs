@@ -7,7 +7,7 @@
 // only reconciled its `search` state on mount, on `popstate`, and on the driver's own
 // `notifyUrlChanged` event (fired by its own history.pushState calls). A genuine
 // Next.js client-side navigation to the SAME route with different search params
-// (e.g. clicking a WalletPill, which calls `router.push`) hands the persisting
+// (anything that calls `router.push`) hands the persisting
 // client component a fresh `initialSearch` prop without remounting it, without a
 // `popstate`, and without the custom event — so the old `search` state (and
 // therefore `filters.q`) never advanced, and the listing rendered unfiltered even
@@ -15,17 +15,12 @@
 //
 // TWO THINGS ROTTED HERE, and they failed in opposite directions.
 //
-// The selector. Every owner/wallet pill on a listing is the shared
-// `components/shared/wallet-pill.tsx`, whose button reads
-// `aria-label="Filter positions by wallet <label>"`. The Aave V4 arm still clicks
-// that button. Liquity V2's trove detail page stopped rendering it with ui-jobs
-// 271 (5 Oct): the owner there is the address menu in
-// `components/shared/wallet-menu.tsx`, a `[data-wallet-menu]` wrapper around a
-// `button[aria-haspopup="menu"]`, and since decision 0051 its last row opens the
-// wallet view rather than the listing. The Liquity V2 arm reads the owner from
-// that trigger and makes the same in-app transition with the App Router's
-// `window.next.router.push` to `/ethereum/liquity-v2?q=<owner>`, which since
-// ui-jobs 738 redirects to `/wallet/<owner>?protocol=liquity-v2`.
+// The selector. The listings draw tables, whose rows carry no wallet pill, so
+// the Aave V4 arm makes the in-app transition with the App Router's
+// `window.next.router.push`. The Liquity V2 arm does the same from a Trove
+// page, reading the owner off the heading's wallet link
+// (`a[data-wallet-dashboard-link]`, components/shared/wallet-menu.tsx); the
+// listing's `?q=` then redirects to `/wallet/<owner>?protocol=liquity-v2`.
 //
 // The counts. A listing selector that matches nothing reads as "zero wallets",
 // and "zero wallets, all of them the filtered one" is trivially true — the shape
@@ -38,8 +33,6 @@
 // to attach before reading, so a slow compile is a wait and an empty listing is
 // a failure — the two stop looking alike.
 //
-// Repointed (ui-jobs 432): the Liquity V2 arm reads the listing owner from `[data-wallet-label]` (339).
-//
 // Run against the worktree's own dev server:
 //   BASE=http://localhost:3021 node scripts/verify/verify-q-refilter.mjs
 
@@ -48,11 +41,9 @@ import { chromium } from "playwright";
 const BASE = process.env.BASE ?? "http://localhost:3000";
 let failures = 0;
 
-// The shared WalletPill's filter button, on listing rows and detail pages alike.
-const WALLET_FILTER_BTN = 'button[aria-label^="Filter positions by wallet"]';
-// The owner's address menu trigger on a position page (wallet-menu.tsx).
-const OWNER_MENU_TRIGGER = '[data-wallet-menu] button[aria-haspopup="menu"]';
-// Both listings page at 20 rows; anything at or above this is a populated
+// The owner's link in a position page's heading (wallet-menu.tsx).
+const OWNER_LINK = "[data-wallet-menu] a[data-wallet-dashboard-link]";
+// Both listings page at 50 rows; anything at or above this is a populated
 // listing rather than a half-painted one.
 const MIN_LISTING_ROWS = 5;
 
@@ -87,7 +78,7 @@ const browser = await chromium.launch();
 
 // ---------------------------------------------------------------------------
 // Aave V4: (1) fresh load with ?q= is filtered; (2) same-page in-app nav
-// (clicking a WalletPill on the unfiltered listing, router.push to ?q=) filters;
+// (router.push to ?q=) filters;
 // (4) in-app nav back to unfiltered shows all rows again.
 // ---------------------------------------------------------------------------
 const V4_ROW = "a[href*='/ethereum/aave-v4/spoke/']";
@@ -115,7 +106,7 @@ const V4_ROW = "a[href*='/ethereum/aave-v4/spoke/']";
     `[${[...freshWallets].join(",")}]`,
   );
 
-  // (2) Starting unfiltered, in-app nav (WalletPill click -> router.push) to ?q=<wallet>.
+  // (2) Starting unfiltered, in-app nav (router.push) to ?q=<wallet>.
   await page.goto(`${BASE}/ethereum/aave-v4`, { waitUntil: "networkidle", timeout: 240_000 });
   const walletsBeforeClick = addressesIn(
     await rows(page, "aave-v4 rows before click", V4_ROW, "href", MIN_LISTING_ROWS),
@@ -123,23 +114,7 @@ const V4_ROW = "a[href*='/ethereum/aave-v4/spoke/']";
   ok("aave-v4: back on unfiltered listing before click", walletsBeforeClick.size > 1);
 
   const documentIdBefore = await page.evaluate(() => window.__verifyMarker || (window.__verifyMarker = Math.random()));
-  // Click the first wallet-filter pill and read the resulting q back off the URL.
-  const pills = await rows(page, "aave-v4 wallet pills", WALLET_FILTER_BTN, "aria-label", MIN_LISTING_ROWS);
-  // Clicking a selector that matches nothing is a 30-second timeout and a stack
-  // trace, which reads as an infrastructure problem rather than the rename it
-  // usually is. Name it instead.
-  if (pills.length === 0) {
-    console.log(
-      `[NO EVIDENCE] aave-v4: no ${WALLET_FILTER_BTN} on the listing — the in-app click arm never ran.` +
-        " Re-read components/shared/wallet-pill.tsx for the current label.",
-    );
-    failures++;
-    await page.close();
-    await browser.close();
-    console.log(`\n${failures} ASSERTION(S) FAILED`);
-    process.exit(1);
-  }
-  await page.locator(WALLET_FILTER_BTN).first().click();
+  await page.evaluate((q) => window.next.router.push(`/ethereum/aave-v4?q=${q}`), wallet);
   await page.waitForTimeout(1500);
 
   const documentIdAfter = await page.evaluate(() => window.__verifyMarker);
@@ -178,7 +153,7 @@ const V4_ROW = "a[href*='/ethereum/aave-v4/spoke/']";
 
 // ---------------------------------------------------------------------------
 // Liquity V2: (3) fresh load + in-app nav FROM A DIFFERENT PAGE (a trove detail
-// page, its owner read off the address menu, via router.push) both filter correctly; (4) nav back clears.
+// page, its owner read off its heading, via router.push) both filter correctly; (4) nav back clears.
 // ---------------------------------------------------------------------------
 const V2_ROW = "a[href*='/ethereum/liquity-v2/trove/']";
 {
@@ -188,29 +163,29 @@ const V2_ROW = "a[href*='/ethereum/liquity-v2/trove/']";
   const troveHrefs = await rows(page, "liquity-v2 listing rows", V2_ROW, "href", MIN_LISTING_ROWS);
   const troveHref = troveHrefs[0];
 
-  // Visit a trove detail page and grab its owner address via the owner pill.
+  // Visit a trove detail page and grab its owner address off the heading's wallet link.
   await page.goto(`${BASE}${troveHref}`, { waitUntil: "networkidle", timeout: 240_000 });
-  const ownerTrigger = page.locator(OWNER_MENU_TRIGGER).first();
+  const ownerTrigger = page.locator(OWNER_LINK).first();
   const ownerBtnCount = await ownerTrigger
     .waitFor({ state: "attached", timeout: 60_000 })
-    .then(() => page.locator(OWNER_MENU_TRIGGER).count())
+    .then(() => page.locator(OWNER_LINK).count())
     .catch(() => 0);
-  ok("liquity-v2: trove detail page has the owner's address menu", ownerBtnCount > 0, `${ownerBtnCount} matched`);
+  ok("liquity-v2: trove detail page links its owner", ownerBtnCount > 0, `${ownerBtnCount} matched`);
 
-  // The five checks below all hang off that menu. Skipping them quietly when it
+  // The five checks below all hang off that link. Skipping them quietly when it
   // is missing is how this file could report "1 failure" for a rot that had
   // actually disabled most of its coverage, so the absence is stated as its own
   // finding and the arm ends.
   if (ownerBtnCount === 0) {
     console.log(
-      `[NO EVIDENCE] liquity-v2: no ${OWNER_MENU_TRIGGER} on ${troveHref} — the in-app nav arm never ran.` +
-        " Re-read components/shared/wallet-menu.tsx for the current trigger before trusting this run.",
+      `[NO EVIDENCE] liquity-v2: no ${OWNER_LINK} on ${troveHref} — the in-app nav arm never ran.` +
+        " Re-read components/shared/wallet-menu.tsx for the current link before trusting this run.",
     );
     failures++;
   } else {
     const markerBefore = await page.evaluate(() => window.__verifyMarker || (window.__verifyMarker = Math.random()));
     const ownerAddress = ((await ownerTrigger.getAttribute("title")) ?? "").match(/0x[0-9a-fA-F]{40}/)?.[0];
-    ok("liquity-v2: the address menu names the owner's address", !!ownerAddress, String(ownerAddress));
+    ok("liquity-v2: the link names the owner's address", !!ownerAddress, String(ownerAddress));
     await page.evaluate(
       (href) => window.next.router.push(href),
       `/ethereum/liquity-v2?q=${(ownerAddress ?? "").toLowerCase()}`,

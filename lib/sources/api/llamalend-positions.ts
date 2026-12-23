@@ -35,6 +35,7 @@
 // 'liquidated' names only a CLOSED position), and `everLiquidated` is the
 // orthogonal flag on open survivors too (self-liquidations counted apart).
 
+import type { StoredValues } from "@/lib/shared/stored-listing";
 import { parseAbi } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { scaleRaw } from "@/lib/sources/chain/erc20-meta";
@@ -137,6 +138,8 @@ export interface LlamalendPositionSummary {
   lastActivityAt: number;
   lastBlockNumber: number;
   lastTxHash: string | null;
+  /** The dollars the index stored, where the listing asked for stored values. */
+  stored?: StoredValues;
 }
 
 /** One position's page-slice row exactly as the rails route returns it
@@ -195,19 +198,21 @@ function statusOf(s: string): LlamalendPositionStatus {
  * Assemble the listing rows from the rails route's raw page slice. Filtering,
  * sorting and pagination already happened server-side — order is preserved.
  * `stateMap` is injectable for the proxy to share one resolution per request.
+ * "stored" is the listing's stored values: no market sweep, no overlay.
  * `priceBudgetMs` bounds the price resolution when no `stateMap` is given.
  */
 export async function buildLlamalendPositionRows(
   raw: RawLlamalendPositionRow[],
-  stateMap?: LlamalendMarketStateMap,
+  stateMap?: LlamalendMarketStateMap | "stored",
   priceBudgetMs: number = PRICE_BUDGET_MS,
 ): Promise<LlamalendPositionSummary[]> {
   // The AMM oracle prices (per controller) for the USD figures — identity
   // itself now rides on the rows.
   let state: LlamalendMarketStateMap = new Map();
   let priceBlock: number | null = null;
-  if (stateMap) state = stateMap;
-  else if (raw.length > 0) {
+  const stored = stateMap === "stored";
+  if (stateMap && stateMap !== "stored") state = stateMap;
+  else if (!stored && raw.length > 0) {
     try {
       const resolved = await withReadDeadline(priceBudgetMs, resolveLlamalendMarketState, () => null);
       if (resolved) {
@@ -221,7 +226,7 @@ export async function buildLlamalendPositionRows(
 
   // The per-position soft-liq overlay: ONE multicall of user_state and
   // health(user, true) over the open rows. O(page slice), zero-index.
-  const openRows = raw.filter((r) => statusOf(r.status) === "open");
+  const openRows = stored ? [] : raw.filter((r) => statusOf(r.status) === "open");
   let liveStates = new Map<string, readonly [bigint, bigint, bigint, bigint]>();
   let liveHealth = new Map<string, bigint>();
   if (openRows.length > 0) {

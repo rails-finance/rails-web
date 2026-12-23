@@ -36,6 +36,7 @@
 //     holding the market on that side now (`supplyOpen` / `borrowOpen`), the
 //     count the one-sided filter returns for an open account.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import type { DolomiteMarketRosterResponse } from "@/lib/api/fetch-dolomite-market-roster";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
@@ -61,7 +62,7 @@ const DOLOMITE_TX_TOP = 400;
 const DOLOMITE_SIZE_NOTE = "At the latest Dolomite oracle price per market, as of the listing's last refresh.";
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
-export const DOLOMITE_ITEMS_PER_PAGE = 20;
+export const DOLOMITE_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 export interface DolomiteListFilters extends BaseListFilters {
   /** One of open / closed / all, or [] for the resting choice (ui-jobs 805). */

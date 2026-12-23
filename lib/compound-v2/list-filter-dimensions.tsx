@@ -25,6 +25,7 @@
 //     catalog; chips carry underlying symbols (19 distinct — WBTC names TWO
 //     markets and its one chip reaches both), the proxy maps them to market keys.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { sizeDimensions, usdBounds } from "@/lib/shared/size-dimensions";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
@@ -49,7 +50,7 @@ const COMPOUND_V2_TX_TOP = 30000;
 const COMPOUND_V2_SIZE_NOTE = "At the latest indexed price per asset, as of the listing's last refresh.";
 
 /** Backend caps `limit` at 100; 20 keeps the page light and the grid familiar. */
-export const COMPOUND_V2_ITEMS_PER_PAGE = 20;
+export const COMPOUND_V2_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 export interface CompoundV2ListFilters extends BaseListFilters {
   /** One of open / closed / all, or [] for the resting choice (ui-jobs 805). */

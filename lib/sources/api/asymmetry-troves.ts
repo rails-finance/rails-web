@@ -56,6 +56,8 @@ export interface AsymmetryTroveSummary {
   priceStale: boolean;
   /** collateral × priceUsd. Null when unpriced. */
   collateralUsd: number | null;
+  /** The block of the stored price behind `collateralUsd`, on a stored-values row. */
+  priceBlock?: number | null;
   /** collateral × priceUsd ÷ debt — mirrors the contract's ICR formula
    *  (identity verified BigInt-exact). Null when no debt or unpriced. */
   collateralRatio: number | null;
@@ -86,7 +88,14 @@ export interface RawAsymmetryTroveRow {
   lastOwner: string | null;
   ownerEns: string | null;
   debt: { current: number; currentRaw: string; peak: number };
-  collateral: { amount: number; amountRaw: string; peakAmount: number };
+  /** `storedValueUsd` and `priceBlock` ride only where ?stored=1 asked. */
+  collateral: {
+    amount: number;
+    amountRaw: string;
+    peakAmount: number;
+    storedValueUsd?: number | null;
+    priceBlock?: number | null;
+  };
   metrics: { interestRate: number };
   activity: {
     lastActivityAt: number;
@@ -113,7 +122,8 @@ export function buildAsymmetryTroveRows(
     const p = branch ? prices?.get(branch.key) : undefined;
     const collateral = forkExactAmount(r.collateral.amountRaw, branch?.decimals ?? 18, r.collateral.amount);
     const debt = forkExactAmount(r.debt.currentRaw, 18, r.debt.current);
-    const collateralUsd = p != null && collateral > 0 ? collateral * p.priceUsd : null;
+    const collateralUsd =
+      collateral > 0 ? (p != null ? collateral * p.priceUsd : (r.collateral.storedValueUsd ?? null)) : null;
     return {
       id: r.id,
       status: r.status,
@@ -133,6 +143,7 @@ export function buildAsymmetryTroveRows(
       priceUsd: p?.priceUsd ?? null,
       priceStale: p?.stale ?? false,
       collateralUsd,
+      ...(r.collateral.priceBlock != null ? { priceBlock: r.collateral.priceBlock } : {}),
       collateralRatio: p != null && debt > 0 ? (collateral * p.priceUsd) / debt : null,
       owner: r.owner ?? null,
       lastOwner: r.lastOwner ?? null,

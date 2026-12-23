@@ -1,7 +1,6 @@
 // Aave V4 landing — server half. Decodes the URL, awaits the first page of
-// api-mode spoke positions on the server (direct box call, bearer auth — live
-// USD/HF are computed per-request server-side, so this route is force-dynamic and
-// never statically cached), and hands it to the client half as SSR first-paint
+// spoke positions on the server (direct box call, bearer auth, valued from
+// stored prices, rails-ops decisions/0041), and hands it to the client half as SSR first-paint
 // data. The client (AaveV4Listing) takes over for filters, sort and pagination; it
 // skips the redundant initial fetch when the mount URL matches the SSR'd key.
 //

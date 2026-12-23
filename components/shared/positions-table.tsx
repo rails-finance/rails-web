@@ -48,6 +48,8 @@ export interface HeldAsset {
   symbol: string;
   address: string | null;
   amount: number | null;
+  /** What the amount's tip adds: the block or the event the figure is from. */
+  note?: string;
 }
 
 export interface PositionsTableSide<T> {
@@ -179,7 +181,10 @@ function SideCells<T>({
   if (ended) value = <span title="The highest balance this position recorded in each asset.">{label}</span>;
   else if (valued)
     value = (
-      <span title={usd == null ? valued.missing : usdTitle} data-stored-usd={usd ?? "none"}>
+      <span
+        title={usd === undefined ? "Not loaded." : usd === null ? valued.missing : usdTitle}
+        data-stored-usd={usd ?? "none"}
+      >
         {usdText(usd)}
       </span>
     );
@@ -209,7 +214,10 @@ function SideCells<T>({
             <span className="flex items-center gap-2" title={ended ? undefined : held.map((a) => a.symbol).join(", ")}>
               <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
               {held.length === 1 ? (
-                <span className="min-w-0 truncate lg:max-w-[150px] xl:max-w-[200px]" title={heldText(held[0])}>
+                <span
+                  className="min-w-0 truncate lg:max-w-[150px] xl:max-w-[200px]"
+                  title={held[0].note ? `${heldText(held[0])}. ${held[0].note}` : heldText(held[0])}
+                >
                   {heldText(held[0])}
                 </span>
               ) : ended ? (

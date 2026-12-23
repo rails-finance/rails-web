@@ -28,6 +28,7 @@
 // facet either: it is a chain overlay figure (no event carries it), so the
 // backend cannot filter on it — the cards state it instead.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { COLLATERAL_PARAM, collateralOptions, collateralTokensOf } from "@/lib/shared/collateral-facet";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { sizeDimensions, usdBounds } from "@/lib/shared/size-dimensions";
@@ -46,7 +47,7 @@ import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/
 
 /** 20 keeps the page light — and the per-page soft-liq overlay is ONE
  *  multicall of 20 user_state reads. */
-export const LLAMALEND_ITEMS_PER_PAGE = 20;
+export const LLAMALEND_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** The Transactions slider's top: the round number above the busiest position
  *  (932 transactions, 16 Oct 2026). */
