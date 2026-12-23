@@ -49,8 +49,8 @@ interface AccountProps {
   protocol: { icon: string; name: string };
   /** Null until the page's Pool read lands. */
   chain: AaveFamilyAccountRead | null;
-  /** An asset the read's totals count has no price, so they leave it out. The
-   *  Aave Pool's never do: its oracle reverts for an asset it cannot price. */
+  /** An asset the read's totals count has no price, so they leave it out.
+   *  Absent, a side the card states in tokens with no dollars. */
   unpriced?: boolean;
   /** The open account's figures, in order. */
   figures: CardFigure[];
@@ -100,6 +100,13 @@ export interface AaveFamilySlotsProps extends AccountProps {
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
+
+/** The card gives a side no dollars where one of its assets has no price. */
+const sideUnpriced = (card: PositionCardSlots): boolean =>
+  card.heads.some(
+    (h) =>
+      (h.id === "collateral" || h.id === "debt") && h.value != null && !h.pending && h.total == null && h.usd == null,
+  );
 
 /** A closed account's figure: how long it was open the last time. */
 function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
@@ -157,7 +164,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
     glance: {
       label: words.glance,
       tip: words.glanceTip(lt != null ? pct(lt) : null),
-      ...glanceShare(coll, debt, p.unpriced),
+      ...glanceShare(coll, debt, p.unpriced ?? sideUnpriced(p.card)),
       mark: lt,
     },
     headlines: { open: ["collateral", "debt"], closed: p.closedHeadlines ?? ["peak-supplied", "peak-debt"] },

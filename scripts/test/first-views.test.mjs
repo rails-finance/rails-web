@@ -858,10 +858,21 @@ test("the glance draws no filled bar while an asset it needs has no price", () =
     };
   };
   const drawn = { held: true, owed: true, waits: false, says: null };
-  for (const name of ["v2Live", "v2UnpricedApart", "mwLive", "compoundLive", "makerUnder", "morphoLive"])
+  for (const name of [
+    "sparkLive",
+    "aavePriced",
+    "v2Live",
+    "v2UnpricedApart",
+    "mwLive",
+    "compoundLive",
+    "makerUnder",
+    "morphoLive",
+  ])
     assert.deepEqual(glance(name), drawn, name);
   const unpriced = { held: false, owed: false, waits: false, says: "price unavailable" };
   for (const name of [
+    "sparkUnpriced",
+    "aaveUnpriced",
     "v2UnpricedSupply",
     "v2UnpricedDebt",
     "v2Failed",

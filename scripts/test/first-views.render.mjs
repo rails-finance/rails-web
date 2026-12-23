@@ -150,6 +150,23 @@ const spark = (v, chain, last = null, more = {}) =>
     }),
   );
 
+// Two supplies, one with no price, while the Pool's total stands at the other's.
+const SEVERAL_UNPRICED = {
+  supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 5)],
+  priceByAddress: { [WETH]: 3000, [DAI]: 1 },
+};
+const aaveOpen = (o) =>
+  draw(
+    h(AaveV3FirstView, {
+      card: { receipts: true, v: sparkView({ market: "core", ...o }), surface: "detail", exports: null },
+      market: "core",
+      chain: sparkChain,
+      life: null,
+      priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+    }),
+  );
+
 // A closed Aave V3 account whose rows the index grouped: no lives, the first
 // event's date alone.
 const aaveClosed = (openedAt) =>
@@ -1322,6 +1339,9 @@ process.stdout.write(
     sparkLive: spark(sparkView(), sparkChain),
     // Two supplies back the debt and a third does not: the Collateral press
     // opens both and the one that is not collateral under its own label.
+    sparkUnpriced: spark(sparkView(SEVERAL_UNPRICED), sparkChain),
+    aaveUnpriced: aaveOpen(SEVERAL_UNPRICED),
+    aavePriced: aaveOpen({}),
     sparkSeveral: spark(
       sparkView({
         supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 2), reserve("USDC", USDC, 6, 5000)],
