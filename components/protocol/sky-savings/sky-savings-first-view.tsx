@@ -18,7 +18,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
 import { units } from "@/lib/sky-savings/math";
-import { checkedBlockProv } from "@/lib/sky-savings/provenance";
+import { checkedBlockProv, vaultTotalProv } from "@/lib/sky-savings/provenance";
 import type { SkyAsOf, SkyGate, SkyPosition } from "@/lib/sky-savings/types";
 
 // check:prov reads this.
@@ -44,6 +44,7 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
   const share = Math.min(1, Math.max(0, Number(held) / Number(supply)));
   const total = asOf.chi ? Number((supply * BigInt(asOf.chi)) / RAY) / 1e18 : null;
   const part = share > 0 && share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`;
+  const totalInfo = vaultTotalProv(gate, asOf);
   return {
     label: SKY_FIRST_VIEW.glance,
     tip:
@@ -54,6 +55,9 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
             gate.block !== asOf.block ? gate.block.toLocaleString("en-US") : null,
           )
         : SKY_FIRST_VIEW.glanceTipUnread,
+    ...(total != null && totalInfo
+      ? { tipFigures: [{ label: SKY_FIRST_VIEW.glanceTotal, value: `${formatCompact(total)} USDS`, info: totalInfo }] }
+      : {}),
     share,
     mark: null,
   };

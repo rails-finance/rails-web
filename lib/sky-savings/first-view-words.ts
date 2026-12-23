@@ -15,6 +15,7 @@ export const SKY_FIRST_VIEW = {
       block ? ` The vault's shares were counted at block ${block}.` : ""
     }`,
   glanceTipUnread: "Everything the sUSDS vault holds in blue and this position's part of it in green.",
+  glanceTotal: "Vault total",
   statusOpen: "Open",
   statusClosed: "Closed",
   summaryOpen:
