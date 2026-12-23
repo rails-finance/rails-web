@@ -56,10 +56,6 @@ const BORROW_FIGURES: CardFigure[] = [
   { id: "borrow-capacity", label: "Borrow capacity" },
   { id: "collateral-split", label: "Active collateral" },
 ];
-const SUPPLY_FIGURES: CardFigure[] = [
-  { id: "supply-apy", label: W.supplyApy },
-  { id: "interest-earned", label: W.earned },
-];
 const HEAD = { borrow: "collateral", lend: "supplied", vault: "vault" } as const;
 
 const said = (n: number, sym: string) => (n === 0 ? `0 ${sym}` : `${formatHeadlineAmount(n, sym)} ${sym}`);
@@ -82,15 +78,13 @@ function sideTold(p: LidoLendPositionSummary, lives: Lives): LidoLendPositionSid
 }
 
 /** The card as the overview reads it: a closed side's heads are its latest
- *  life's peaks; an open supply gains the market's rate and its interest; what
- *  the head read gives is a bar while it is out. */
+ *  life's peaks; what the head read gives an open borrow side is a bar while it is out. */
 function overviewCard(
   card: PositionCardSlots,
   side: LidoLendPositionSide,
   life: LidoLendSideLife | null,
   m: LidoLendMarket,
   live: LidoLendHeadResponse | null | undefined,
-  supplyNow: number | null,
 ): PositionCardSlots {
   if (card.surface !== "detail") return card;
   const P = LIDO_LIFE_PROV;
@@ -127,46 +121,49 @@ function overviewCard(
             : [peak(W.peakVault, life?.peakSupplied, L, P.peakVault, "peak-first")],
     };
   }
-  const waiting = live === null;
+  if (side !== "borrow" || live !== null) return card;
   const rows = (card.panel ?? []).flat();
-  if (side === "borrow") {
-    if (!waiting) return card;
-    const held = new Set([...card.heads.map((h) => h.id), ...rows.map((r) => r.id)]);
-    const bars = BORROW_FIGURES.filter((f) => !held.has(String(f.id))).map((f) => ({
-      id: String(f.id),
-      label: f.label,
-      value: null,
-      pending: true,
-    }));
-    return { ...card, panel: [[...rows, ...bars], []] };
-  }
+  const held = new Set([...card.heads.map((h) => h.id), ...rows.map((r) => r.id)]);
+  const bars = BORROW_FIGURES.filter((f) => !held.has(String(f.id))).map((f) => ({
+    id: String(f.id),
+    label: f.label,
+    value: null,
+    pending: true,
+  }));
+  return { ...card, panel: [[...rows, ...bars], []] };
+}
+
+/** An open supply's figures: the market's rate now and the interest so far. */
+function supplyFigures(
+  life: LidoLendSideLife | null,
+  m: LidoLendMarket,
+  live: LidoLendHeadResponse | null | undefined,
+  supplyNow: number | null,
+  missing: string,
+): FirstViewFigure[] {
   const mkt = live?.market;
   const earned = life?.netOut != null && supplyNow != null ? life.netOut + supplyNow : null;
-  return {
-    ...card,
-    panel: [
-      [
-        {
-          id: "supply-apy",
-          label: W.supplyApy,
-          tip: W.supplyApyTip,
-          value: mkt ? (
-            <Prov info={headRateProv("Supply APY", m, mkt.blockNumber, mkt.ratePerSecond, mkt.utilization, mkt.fee)}>
-              {(mkt.supplyApy * 100).toFixed(2)}%
-            </Prov>
-          ) : null,
-          ...(waiting ? { pending: true } : {}),
-        },
-        {
-          id: "interest-earned",
+  return [
+    {
+      label: W.supplyApy,
+      tip: W.supplyApyTip,
+      value: mkt ? (
+        <Prov info={headRateProv("Supply APY", m, mkt.blockNumber, mkt.ratePerSecond, mkt.utilization, mkt.fee)}>
+          {(mkt.supplyApy * 100).toFixed(2)}%
+        </Prov>
+      ) : (
+        "—"
+      ),
+      ...(live === null ? { pending: true } : {}),
+    },
+    earned == null
+      ? { label: W.earned, tip: missing, value: "—" }
+      : {
           label: W.earned,
-          tip: earned == null ? W.unread : W.earnedTip,
-          value: earned == null ? null : amount(Math.max(0, earned), L.symbol, P.interestEarned),
+          tip: W.earnedTip,
+          value: amount(Math.max(0, earned), m.loan.symbol, LIDO_LIFE_PROV.interestEarned),
         },
-      ],
-      [],
-    ],
-  };
+  ];
 }
 
 /** How far the oracle's price is from the liquidation line, in words. */
@@ -326,7 +323,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
   });
   const pos = live?.position;
   const slots = cardFirstViewSlots({
-    card: overviewCard(card, side, life, m, live, supplyNow),
+    card: overviewCard(card, side, life, m, live),
     hook: "lido-lend-first-view",
     noun: POSITION_NOUN["lido-lend"],
     heading: {
@@ -344,7 +341,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
     },
     headlines: { open: [HEAD[side], "debt"], closed: ["peak-first", "peak-debt"] },
     noDebt,
-    figures: side === "borrow" ? BORROW_FIGURES : SUPPLY_FIGURES,
+    figures: side === "borrow" ? BORROW_FIGURES : [],
     closedFigures: closedFigures(side, life, status, m, missing),
     outcomeLabel: W.outcome,
     liquidated: status === "liquidated",
@@ -413,7 +410,7 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
         ...slots,
         headlines: slots.headlines.map((h) => ({ ...h, said: amounts[h.hook] ?? h.said })),
         // The card states these two beside their token's icon.
-        figures: slots.figures.map((f) => {
+        figures: (side === "borrow" ? slots.figures : supplyFigures(life, m, live, supplyNow, missing)).map((f) => {
           const sym = f.label === "Borrow capacity" ? L : f.label === "Active collateral" ? C : null;
           return sym == null || f.pending || f.value === "—"
             ? f
