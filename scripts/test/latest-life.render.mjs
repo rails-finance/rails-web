@@ -403,6 +403,7 @@ console.log(
         ]),
         seizedTrace: v4Open(seizedTrace),
         writtenOff: v4Open(seizedAll),
+        neverLiquidated: v4Open([debt(1, "borrow", "1000")]),
         writtenOffChain: v4Open(seizedAll, { chain: chainOf("5000000000000000000") }),
         writtenOffSnapshot: v4Open([
           ...holding.map(bare),

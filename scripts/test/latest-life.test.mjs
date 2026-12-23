@@ -123,6 +123,11 @@ test("Aave V4: debt left when a liquidation takes the last collateral is written
     assert.deepEqual([s.closed, s.outcome, s.share, s.md], [true, "Liquidated", "Liquidated", "Liquidated"]);
   words(v4.writtenOff, "Liquidated");
   assert.equal(v4.writtenOff.earlierLine, null);
+  // Never liquidated, its supply came with no Supply event: the debt stands.
+  const { neverLiquidated } = v4.open;
+  assert.deepEqual([neverLiquidated.closed, neverLiquidated.share, neverLiquidated.md], [false, "Open", "Open"]);
+  assert.match(neverLiquidated.card, /This position owes USDC \./);
+  assert.doesNotMatch(neverLiquidated.card, /no debt drawn|nothing borrowed|of collateral/);
   // A chain read still decides, and with collateral left the debt stands.
   for (const s of [writtenOffChain, collateralLeft])
     assert.deepEqual([s.closed, s.share, s.md], [false, "Open", "Open"]);
