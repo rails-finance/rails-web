@@ -94,6 +94,11 @@ interface AccountProps {
   /** False where the closed account never borrowed: its summary names no
    *  debt (`words.ended.closedNoDebt`). */
   borrowedAtPeak?: boolean;
+  /** The open account's heads that lead, where they are not `collateral` and
+   *  `debt` (Aave V4's `supplied` on a position that owes nothing). */
+  openHeadlines?: readonly [string, string];
+  /** A closed side's peak has no figure: the summary names no peak. */
+  peakUnpriced?: boolean;
 }
 
 /** An overview told by the account's last life. */
@@ -170,11 +175,17 @@ function endedWords(p: AaveFamilyFirstViewProps): { text: string; ended?: number
   return { text, ended: lastEventAt, liquidated };
 }
 
+/** Whether a closed side leads with its assets' icons and no amount, having no
+ *  price for them: a sentence cannot say it. */
+export const headUnpriced = (card: PositionCardSlots, heads: readonly string[]): boolean =>
+  card.heads.some((h) => heads.includes(h.id) && h.list != null && h.state == null);
+
 export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamilySlotsProps): FirstViewSlots | null {
   const { words, chain, said } = p;
-  const [closedColl, closedDebt] = p.closedHeadlines ?? ["peak-supplied", "peak-debt"];
   const coll = chain?.totalCollateralUsd ?? null;
   const debt = chain?.totalDebtUsd ?? null;
+  const [closedColl, closedDebt] = p.closedHeadlines ?? ["peak-supplied", "peak-debt"];
+  const bare = p.liquidated ? words.ended.liquidatedUnread : words.ended.closedUnread;
   const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
   const slots = cardFirstViewSlots({
     card: p.card,
@@ -193,7 +204,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       ...(chain ? glanceShare(p.unpriced?.held ? null : coll, p.unpriced?.owed ? null : debt) : GLANCE_NOT_READ),
       mark: lt,
     },
-    headlines: { open: ["collateral", "debt"], closed: [closedColl, closedDebt] },
+    headlines: { open: p.openHeadlines ?? ["collateral", "debt"], closed: [closedColl, closedDebt] },
     // The supplies that back no borrowing open under Collateral.
     besides: { collateral: ["not-collateral"], ...p.besides },
     figures: p.figures,
@@ -206,11 +217,13 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       const day = (at: number | undefined) => (at ? formatDate(at) : "—");
       return fillNodes(
         how?.text ??
-          (liquidated
-            ? words.ended.liquidated
-            : p.borrowedAtPeak === false && words.ended.closedNoDebt
-              ? words.ended.closedNoDebt
-              : words.ended.closed),
+          (p.peakUnpriced && bare
+            ? bare
+            : liquidated
+              ? words.ended.liquidated
+              : p.borrowedAtPeak === false && words.ended.closedNoDebt
+                ? words.ended.closedNoDebt
+                : words.ended.closed),
         {
           ended: how ? day(how.ended) : (ended ?? "—"),
           liquidated: day(how?.liquidated),

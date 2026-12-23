@@ -35,6 +35,7 @@ import {
   dolomiteSeriesKey,
   type DolomiteEventState,
   type DolomiteFlowOptions,
+  type DolomiteFlowReplay,
   type DolomiteLiveMarket,
   type DolomitePriceBasis,
 } from "@/lib/dolomite/flows";
@@ -121,6 +122,9 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   focus: FlowFocusValue;
   facts: DolomiteFlowsFacts | null;
   states: Map<string, DolomiteEventState> | null;
+  /** The account's whole replay: the overview's last life
+   *  (lib/dolomite/life.ts). */
+  replay: DolomiteFlowReplay | null;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -309,5 +313,5 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
           ? "reading"
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
-  return { timeline, read: state, focus, facts, states };
+  return { timeline, read: state, focus, facts, states, replay };
 }

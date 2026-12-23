@@ -23,6 +23,7 @@
 // hidden: wsteth-285 shows implied 25,178 fxUSD against settled 0. They are
 // panel rows on an open card and on a closed one.
 
+import { fxAtAnchor } from "@/lib/fx/latest-view";
 import { FX_NO_ANCHOR } from "@/lib/fx/price-notes";
 import { fxAnchorOf, fxPositionCollUsd } from "@/lib/fx/usd-receipt";
 import { positionName } from "@/lib/shared/position-name";
@@ -65,7 +66,7 @@ import {
   leftUnpaidProv,
   badDebtAddedProv,
 } from "@/lib/fx/event-provenance";
-import { useFxPoolTerms, useFxPricesAtRead, type FxPoolTerms } from "@/lib/fx/use-event-state";
+import { useFxPoolTermsRead, useFxPricesAtRead, type FxPoolTerms } from "@/lib/fx/use-event-state";
 import { fxBlocksChange } from "@/lib/fx/socialized-reads";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
 import type { FxInTxFunding } from "@/lib/fx/in-tx-funding";
@@ -665,32 +666,47 @@ export interface FxPositionCardProps {
   exports?: PositionCardExports | null;
 }
 
-export function useFxCardSlots({
-  v,
-  surface,
-  explanation,
-  drift,
-  rebalanceRows,
-  inTxFunding,
-  bodyExtra,
-  exports,
-}: FxPositionCardProps): PositionCardSlots {
+/** The card's two reads, detail page only: the pool's terms, and the oracle's
+ *  legs with the position's tick at the settled block. `settled`: the read has
+ *  answered, a miss with no value. */
+export interface FxCardReads {
+  terms: { value: FxPoolTerms | null; settled: boolean };
+  prices: { value: FxStateAt | null; settled: boolean };
+}
+
+export function useFxCardReads(v: FxPositionView, detail: boolean): FxCardReads {
+  return {
+    terms: useFxPoolTermsRead(detail ? v.pool : null),
+    prices: useFxPricesAtRead(v.pool, v.positionId, detail && v.status === "open" ? v.settled.block : null, true),
+  };
+}
+
+/** The oracle's legs at the settled block, where both were read. */
+export function fxCardPrices(v: FxPositionView, pxRead: FxStateAt | null) {
+  return pxRead?.anchorPrice != null && pxRead.minPrice != null && v.settled.block != null
+    ? {
+        anchor: Number(pxRead.anchorPrice) / 1e18,
+        min: Number(pxRead.minPrice) / 1e18,
+        block: v.settled.block,
+        tick: pxRead.tick ?? null,
+        ticksAbove: pxRead.ticksAbove ?? null,
+      }
+    : null;
+}
+
+export function useFxCardSlots(props: FxPositionCardProps): PositionCardSlots {
+  return fxCardSlots(props, useFxCardReads(props.v, props.surface === "detail"));
+}
+
+export function fxCardSlots(
+  { v: given, surface, explanation, drift, rebalanceRows, inTxFunding, bodyExtra, exports }: FxPositionCardProps,
+  { terms: { value: terms }, prices: pxState }: FxCardReads,
+): PositionCardSlots {
   const detail = surface === "detail";
-  const poolMeta = FX_POOLS[v.pool];
-  const terms = useFxPoolTerms(detail ? v.pool : null);
-  // The oracle's anchor and min legs at the settled block (detail page only).
-  const pxState = useFxPricesAtRead(v.pool, v.positionId, detail && v.status === "open" ? v.settled.block : null, true);
+  const poolMeta = FX_POOLS[given.pool];
   const pxRead = pxState.value;
-  const px =
-    pxRead?.anchorPrice != null && pxRead.minPrice != null && v.settled.block != null
-      ? {
-          anchor: Number(pxRead.anchorPrice) / 1e18,
-          min: Number(pxRead.minPrice) / 1e18,
-          block: v.settled.block,
-          tick: pxRead.tick ?? null,
-          ticksAbove: pxRead.ticksAbove ?? null,
-        }
-      : null;
+  const px = fxCardPrices(given, pxRead);
+  const v = fxAtAnchor(given, px?.anchor);
 
   const closed = v.status === "closed";
   // Pre-sweep rows: the settled read has not landed, so the lifecycle is not
@@ -731,7 +747,7 @@ export function useFxCardSlots({
   // symbol (stETH-equivalent on the wstETH pool), never the deposit token's.
   const collateralValue =
     v.settled.colls != null ? (
-      <Prov info={settledCollateralProv(v.pool, v.normalizedSymbol, v.settled.block)}>
+      <Prov info={settledCollateralProv(v.pool, v.normalizedSymbol, v.settled.block, v.settled.basis)}>
         <AssetAmount
           value={v.settled.colls}
           symbol={v.normalizedSymbol}
@@ -741,7 +757,7 @@ export function useFxCardSlots({
     ) : null;
   const debtValue =
     v.settled.debts != null ? (
-      <Prov info={settledDebtProv(v.pool, v.settled.block)}>
+      <Prov info={settledDebtProv(v.pool, v.settled.block, v.settled.basis)}>
         <AssetAmount value={v.settled.debts} symbol="fxUSD" exact={formatUnitsExact(v.settled.debtsRaw, 18)} />
       </Prov>
     ) : null;
@@ -793,8 +809,10 @@ export function useFxCardSlots({
         label: "LTV",
         labelTip: (
           <>
-            The position&apos;s debt divided by its collateral&apos;s value at the oracle&apos;s anchor price, read from
-            the pool in the same settled sweep.
+            The position&apos;s debt divided by its collateral&apos;s value at the oracle&apos;s anchor price,{" "}
+            {v.settled.basis === "event"
+              ? "both at the position's newest event."
+              : "read from the pool in the same settled sweep."}
             {px && minRatio != null && (
               <>
                 {" "}
@@ -811,7 +829,9 @@ export function useFxCardSlots({
         // risk figure.
         value:
           v.settled.debtRatio != null ? (
-            <Prov info={settledDebtRatioProv(v.pool, v.settled.block)}>{(v.settled.debtRatio * 100).toFixed(1)}%</Prov>
+            <Prov info={settledDebtRatioProv(v.pool, v.settled.block, v.settled.basis)}>
+              {(v.settled.debtRatio * 100).toFixed(1)}%
+            </Prov>
           ) : null,
       },
     ];

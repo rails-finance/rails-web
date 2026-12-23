@@ -1,7 +1,8 @@
 "use client";
 
-// What a cToken-family account's overview (Compound V2, Moonwell) tells from
-// its last life (lib/shared/ctoken-life.ts), on the pooled lending account's
+// What a cross-margin account's overview (Compound V2, Moonwell, Dolomite,
+// Aave V4) tells from its last life (lib/shared/ctoken-life.ts,
+// lib/dolomite/life.ts, lib/aave-v4/life.ts), on the pooled lending account's
 // slots: the closed figures, the status, the summary and the note. One dust
 // line runs through all four: a closed account whose last life never emptied
 // by it tells its status and note from the index alone.
@@ -13,7 +14,7 @@ import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
-import { ctokenLifeProv, type CTokenLife, type CTokenTotal } from "@/lib/shared/ctoken-life";
+import type { CTokenLife, CTokenTotal, LifeProv } from "@/lib/shared/ctoken-life";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -81,15 +82,14 @@ export function ctokenUnpriced(
 /** A closed account's figures from its last life: how long it was open, the
  *  interest it paid and earned, and what liquidations seized. A bar while
  *  the flows are read; "—" with why where the history is not read or an
- *  event behind a figure has no price. `brand` names the oracle. */
+ *  event behind a figure has no price. `prov`: the family's receipts. */
 export function ctokenClosedFigures(
   r: CTokenLifeRead,
   borrowedEver: boolean,
   W: CTokenLifeWords,
-  brand: string,
+  prov: LifeProv,
 ): FirstViewFigure[] {
   const { life } = r;
-  const prov = ctokenLifeProv(brand);
   const figure = (label: string, tip: string, usd: CTokenTotal, info: Provenance): FirstViewFigure =>
     usd === "unpriced"
       ? { label, value: "—", tip: W.unpriced }
@@ -152,7 +152,7 @@ export function ctokenOverviewSlots(
       : slots.outcome;
   // The peaks are the whole history's (the index's).
   const waits = r.reading && r.life == null;
-  const reopened = told != null && told.before.length > 0;
+  const reopened = told?.reopened === true;
   const last = liquidated ? W.ended.liquidatedLast : W.ended.closedLast;
   const bare = liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread;
   return {

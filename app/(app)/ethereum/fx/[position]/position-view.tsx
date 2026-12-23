@@ -41,6 +41,7 @@ import { FxEventCard } from "@/components/protocol/fx/fx-event-card";
 import { FxPositionCard, viewFromSummary, type FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import { FxPositionExplanation } from "@/components/protocol/fx/fx-position-explanation";
 import { FxLoansLine } from "@/components/protocol/fx/fx-loans-line";
+import { fxAtAnchor, fxLatestView } from "@/lib/fx/latest-view";
 import { fxLastLoan, fxLoans } from "@/lib/fx/loans";
 import { summariseFxExternalActors } from "@/lib/fx/external-actor";
 import { FxDriftPanel } from "@/components/protocol/fx/fx-drift-panel";
@@ -93,10 +94,12 @@ export default function FxPositionView({
   // Keyed on the timeline, not the row: an id the pool has never opened is a
   // real answer the server can seed, and its `initialPosition` is null.
   const seeded = initialEvents != null;
-  const [view, setView] = useState<FxPositionView | null>(() =>
+  const [served, setView] = useState<FxPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
+  // An event listed since the server's sweep states what the position holds.
+  const view = useMemo(() => served && fxLatestView(served, events.filter(isFxEvent)), [served, events]);
   // The checkpoint model, with this page's one twist: the window cuts the
   // mv_fx_events lane ONLY. The ownership and socialized lanes always arrive
   // whole — their pre-cut cards are in `events` already and count themselves —
@@ -455,7 +458,7 @@ export default function FxPositionView({
   const terms = useFxPoolTerms(view?.status === "open" ? (parsed?.pool ?? null) : null);
   const flowRisk = useMemo<FxRisk | null>(() => {
     if (!view || view.status !== "open" || !terms) return null;
-    const { debtRatio, debts, colls } = view.settled;
+    const { debtRatio, debts, colls } = fxAtAnchor(view, settledAnchor?.anchor).settled;
     return debtRatio != null && debtRatio > 0 && debts != null && debts > 0 && colls != null && colls > 0
       ? {
           debtRatio,
@@ -464,7 +467,7 @@ export default function FxPositionView({
           terms: { block: terms.block, liquidateRatio: terms.liquidateRatio, rebalanceRatio: terms.rebalanceRatio },
         }
       : null;
-  }, [view, terms]);
+  }, [view, terms, settledAnchor?.anchor]);
   const flows = useFxFlows({
     pool: parsed?.pool ?? null,
     positionId: parsed?.positionId ?? null,
@@ -568,7 +571,7 @@ export default function FxPositionView({
                 }
                 explanation={
                   <FxPositionExplanation
-                    v={cardView}
+                    v={fxAtAnchor(cardView, settledAnchor?.anchor)}
                     parts={noTxParts}
                     emptyLiquidations={historyWindow.state === "whole" ? emptyLiquidations : 0}
                     externalActivity={externalActivity}

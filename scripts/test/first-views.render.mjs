@@ -947,6 +947,256 @@ const mw = (v, live, flows = V2_UNREAD) =>
   );
 const mwLiq = MW_FLOWS.find((x) => x.name === "eth-liquidated-closed");
 
+// Dolomite: the recorded accounts of scripts/verify/fixtures/dolomite-flows.json.
+const { DolomiteFirstView } = await import("@/components/protocol/dolomite/dolomite-first-view");
+const { dolomiteFlowRows, dolomiteFlowReplay, dolomiteFlowTimeline } = await import("@/lib/dolomite/flows");
+const { dolomiteLifeOf } = await import("@/lib/dolomite/life");
+const { dolomiteLiveView } = await import("@/lib/dolomite/live-view");
+const { dolomiteLives } = await import("@/lib/dolomite/lives");
+const { dolomiteLiquidationStories, withTokenPeaks } = await import("@/lib/dolomite/closed-record");
+const { fromTimelineWire } = await import("@/lib/shared/timeline-wire");
+const DL_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/dolomite-flows.json", "utf8"));
+const dlFixture = (name) => DL_FLOWS.fixtures.find((x) => x.name === name);
+const dlEvents = (name) => fromTimelineWire(dlFixture(name).timeline).events;
+const dlRows = (name) => dolomiteFlowRows(dlEvents(name), dlFixture(name).owner);
+function dlFlowsOf(rows, price = 1) {
+  const priced = rows.map((r) => ({ ...r, price }));
+  const o = { now: DL_FLOWS.capturedAt, live: null };
+  return { read: "done", timeline: dolomiteFlowTimeline(priced, o), replay: dolomiteFlowReplay(priced, o) };
+}
+/** The rows again, `days` after their last, as a second life. */
+const dlLater = (rows, days) => {
+  const by = rows.at(-1).ts - rows[0].ts + days * 86400;
+  return rows.map((r) => ({
+    ...r,
+    id: r.id.replace(/^(\w+:)/, "$1b"),
+    tx: `${r.tx}b`,
+    ts: r.ts + by,
+    block: r.block + 1e7,
+  }));
+};
+const dlLine = (marketId, symbol, decimals, amount) => ({
+  marketId,
+  symbol,
+  decimals,
+  token: undefined,
+  par: amount,
+  parRaw: String(Math.round(amount * 10 ** 6)).padEnd(1, "0"),
+  current: amount,
+  currentRaw: BigInt(Math.round(amount * 10 ** 6)).toString() + "0".repeat(decimals - 6),
+});
+function dlView(name, o = {}) {
+  const f = dlFixture(name);
+  return {
+    owner: f.owner,
+    accountNumber: f.accountNumber,
+    accountLabel: "Borrow Position #0x1234",
+    isDolomiteBalance: false,
+    status: "open",
+    everLiquidated: false,
+    supplies: [dlLine(17, "USDC", 6, 4331.991491)],
+    borrows: [dlLine(3, "USDT", 6, 2046.887458)],
+    peakSupplies: [],
+    peakBorrows: [],
+    liquidationCount: 0,
+    txCount: 9,
+    lastActivityAt: dlEvents(name).at(-1).timestamp,
+    priceByMarket: { 17: 1, 3: 1 },
+    ...o,
+  };
+}
+/** A closed account's view, its peaks from its rows as the page builds them. */
+function dlEnded(name, o = {}) {
+  const events = dlEvents(name);
+  const markets = new Map(events.map((e) => [e.context.data.marketId, e.context.data]));
+  const lines = [...markets.values()].map((d) => ({
+    marketId: d.marketId,
+    symbol: d.marketSymbol,
+    decimals: d.decimals,
+    amount: 0,
+    amountRaw: "0",
+    tokens: false,
+  }));
+  const liquidations = dolomiteLiquidationStories(events);
+  return dlView(name, {
+    status: "closed",
+    supplies: [],
+    borrows: [],
+    priceByMarket: Object.fromEntries([...markets.keys()].map((m) => [m, 1])),
+    peakSupplies: withTokenPeaks(lines, events, "supply").filter((l) => l.tokens),
+    peakBorrows: withTokenPeaks(lines, events, "debt").filter((l) => l.tokens),
+    everLiquidated: liquidations.length > 0,
+    liquidationCount: liquidations.length,
+    ...o,
+  });
+}
+const DL_UNREAD = { read: "reading", timeline: null, replay: null };
+const dl = (v, live, flows = DL_UNREAD) =>
+  draw(
+    h(DolomiteFirstView, {
+      v,
+      live,
+      captions: { borrowRate: { pct: 5.4, avg: false, symbol: "USDT" } },
+      flows,
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+const dlLiqRows = dlRows("liquidated-closed");
+const dlRepaidRows = dlRows("closed-repaid");
+const dlSay = (x) => ({ text: JSON.stringify(x), html: "" });
+// Two rows of one log, the sale before the purchase.
+const dlSwap = [
+  { id: "deposit:a:1:self", ts: 10, market: "1", after: 5 },
+  { id: "sell:b:2:taker", ts: 20, market: "1", after: 0 },
+  { id: "sell:b:2:maker", ts: 20, market: "2", after: 7 },
+  { id: "withdraw:c:3:self", ts: 30, market: "2", after: 1e-18 },
+  { id: "withdraw:d:3:self", ts: 40, market: "2", after: 0 },
+];
+
+// Aave V4: composed rows on one spoke, WETH supplied and USDC borrowed, the
+// card built and patched as the page does it.
+const { AaveV4FirstView } = await import("@/components/protocol/aave-v4/aave-v4-first-view");
+const { buildAaveV4SpokeCards } = await import("@/lib/aave-v4/spoke-cards");
+const { patchSpokeCardWithChain } = await import("@/lib/aave-v4/apply-chain-truth");
+const { computeOnchainUsd } = await import("@/lib/aave-v4/onchain-usd");
+const V4_ME = "0x00000000000000000000000000000000000000aa";
+const V4_DAY = 86_400;
+const V4_T0 = Date.UTC(2026, 0, 1) / 1000;
+const v4Ev = (day, eventType, data) => ({
+  id: `0x${day}-1`,
+  txHash: `0x${day}`,
+  blockNumber: 1000 + day,
+  timestamp: V4_T0 + day * V4_DAY,
+  wallet: V4_ME,
+  actionType: eventType,
+  actionLabel: eventType,
+  flows: [],
+  context: { protocol: "aave-v4", data: { eventType, spokeName: "Main", balanceBasis: "chain", ...data } },
+});
+const v4At = (usd) => ({ usd, source: "iaave-oracle", block: 1 });
+/** `after`: the reserve's balance, the snapshot's [WETH, USDC] beside it. */
+const v4Snap = (weth, usdc) => ({
+  allSupplies: weth > 0 ? [{ symbol: "WETH", amount: String(weth) }] : [],
+  allDebts: usdc > 0 ? [{ symbol: "USDC", amount: String(usdc) }] : [],
+});
+const v4Coll = (day, eventType, amount, [weth, usdc], more = {}) =>
+  v4Ev(day, eventType, {
+    reserveId: 0,
+    reserveSymbol: "WETH",
+    amount: String(amount),
+    supplyAfter: String(weth),
+    price: v4At(2000),
+    raw: { supplySharesAfter: String(weth * 1e18) },
+    ...v4Snap(weth, usdc),
+    ...more,
+  });
+const v4Debt = (day, eventType, amount, [weth, usdc], more = {}) =>
+  v4Ev(day, eventType, {
+    reserveId: 1,
+    reserveSymbol: "USDC",
+    amount: String(amount),
+    debtAfter: String(usdc),
+    price: v4At(1),
+    raw: { drawnSharesAfter: String(usdc * 1e6) },
+    ...v4Snap(weth, usdc),
+    ...more,
+  });
+const v4Liq = (day, [weth, usdc]) =>
+  v4Ev(day, "liquidation", {
+    reserveId: 1,
+    reserveSymbol: "USDC",
+    collateralReserveId: 0,
+    collateralSymbol: "WETH",
+    liquidator: "0x00000000000000000000000000000000000000bb",
+    liquidatedCollateralAmount: "0.5",
+    debtToCover: "900",
+    amount: "900",
+    collateralPrice: v4At(1900),
+    debtPrice: v4At(1),
+    debtInterestSincePrevious: "3",
+    raw: { supplySharesAfter: String(weth * 1e18), drawnSharesAfter: String(usdc * 1e6) },
+    ...v4Snap(weth, usdc),
+  });
+// Ten days: 1 WETH in, $1,000 borrowed and repaid with $7 of interest, and
+// 0.01 WETH earned.
+const v4Repaid = (d) => [
+  v4Coll(d, "supply", 1, [1, 0]),
+  v4Debt(d + 1, "borrow", 1000, [1, 1000]),
+  v4Debt(d + 8, "repay", 1007, [1, 0], { debtInterestSincePrevious: "7" }),
+  v4Coll(d + 10, "withdraw", 1.01, [0, 0], { supplyInterestSincePrevious: "0.01" }),
+];
+// Twenty days: liquidated on the fifth, the rest withdrawn on the last.
+const v4Taken = (d) => [
+  v4Coll(d, "supply", 1, [1, 0]),
+  v4Debt(d + 1, "borrow", 897, [1, 897]),
+  v4Liq(d + 5, [0.5, 0]),
+  v4Coll(d + 20, "withdraw", 0.5, [0, 0]),
+];
+const v4Open = [v4Coll(0, "supply", 1, [1, 0]), v4Debt(1, "borrow", 1000, [1, 1000], { borrowAPR: "0.05" })];
+const V4_PRICES = {
+  "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": { symbol: "WETH", usd: 2000, source: "iaave-oracle" },
+  "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": { symbol: "USDC", usd: 1, source: "iaave-oracle" },
+};
+const [V4_WETH, V4_USDC] = Object.keys(V4_PRICES);
+const v4Oracle = (prices = V4_PRICES) => ({ prices, blockNumber: 2000, blockTimestamp: null });
+const V4_NO_ORACLE = { prices: {}, blockNumber: null, blockTimestamp: null, failed: true };
+const v4Chain = (weth, usdc) => ({
+  wallet: V4_ME,
+  spoke: "main",
+  spokeName: "Main",
+  blockNumber: 2000,
+  healthFactor: usdc > 0 ? (weth * 2000 * 0.8) / usdc : null,
+  avgCollateralFactor: 0.8,
+  riskPremiumRaw: null,
+  supplyAssetCount: 1,
+  debtAssetCount: usdc > 0 ? 1 : 0,
+  chainStale: false,
+  reserves: [
+    {
+      reserveId: 0,
+      address: V4_WETH,
+      symbol: "WETH",
+      decimals: 18,
+      supplyBalanceRaw: String(weth * 1e18),
+      debtBalanceRaw: "0",
+      isCollateral: true,
+      hasBorrow: false,
+      lt: 0.8,
+    },
+    {
+      reserveId: 1,
+      address: V4_USDC,
+      symbol: "USDC",
+      decimals: 6,
+      supplyBalanceRaw: "0",
+      debtBalanceRaw: String(usdc * 1e6),
+      isCollateral: false,
+      hasBorrow: usdc > 0,
+      lt: 0.8,
+    },
+  ],
+});
+const v4 = (events, live, { oracleRead = v4Oracle(), whole = true, served } = {}) => {
+  const prices = Object.fromEntries(Object.entries(oracleRead?.prices ?? {}).map(([a, p]) => [a, p.usd]));
+  const card = buildAaveV4SpokeCards(events, undefined, prices, whole, served && { Main: served })[0];
+  const chain = live && live !== "failed" ? live : null;
+  const spoke = chain
+    ? { ...patchSpokeCardWithChain(card, chain, prices), onchainUsd: computeOnchainUsd(chain, oracleRead), oracleRead }
+    : { ...card, oracleRead };
+  return draw(
+    h(AaveV4FirstView, {
+      spoke,
+      live,
+      events,
+      historyComplete: whole,
+      owner: V4_ME,
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+};
+
 // The parts through the Aave family's slots, from each card's own rows: a
 // probe draws the card's hook and keeps the overview's headlines.
 function familyParts(useCard, props) {
@@ -1011,6 +1261,149 @@ process.stdout.write(
     waits,
     liveStates,
     compoundThrown: compound(compoundView(), "failed"),
+    v4Live: v4(v4Open, v4Chain(1, 1000)),
+    v4Reading: v4(v4Open, null),
+    v4Failed: v4(v4Open, "failed"),
+    v4PricesOut: v4(v4Open, v4Chain(1, 1000), { oracleRead: null }),
+    v4PricesFailed: v4(v4Open, v4Chain(1, 1000), { oracleRead: V4_NO_ORACLE }),
+    v4DebtUnpriced: v4(v4Open, v4Chain(1, 1000), { oracleRead: v4Oracle({ [V4_WETH]: V4_PRICES[V4_WETH] }) }),
+    v4AllFailed: v4(v4Open, "failed", { oracleRead: V4_NO_ORACLE }),
+    v4AllOut: v4(v4Open, null, { oracleRead: null }),
+    v4Supplier: v4(v4Open.slice(0, 1), v4Chain(1, 0)),
+    v4Survivor: v4(v4Taken(0).slice(0, 3), v4Chain(0.5, 0)),
+    v4SurvivorRepaid: v4(
+      [...v4Taken(0).slice(0, 3), v4Debt(10, "borrow", 100, [0.5, 100]), v4Debt(12, "repay", 100, [0.5, 0])],
+      v4Chain(0.5, 0),
+    ),
+    v4Repaid: v4(v4Repaid(0), v4Chain(0, 0)),
+    // Its collateral came as shares from a liquidation: no event supplied it.
+    v4Unsupplied: v4([v4Debt(1, "borrow", 1000, [0, 1000])], null),
+    v4UnsuppliedFailed: v4([v4Debt(1, "borrow", 1000, [0, 1000])], "failed"),
+    // Closed with a few shares left, worth nothing.
+    v4Trace: v4(
+      [
+        v4Coll(0, "supply", 1, [1, 0], {
+          raw: { supplySharesAfter: "1000000000000000000", amount: "1000000000000000000" },
+        }),
+        v4Coll(10, "withdraw", 1, [0, 0], { raw: { supplySharesAfter: "7", amount: "1000000000000000000" } }),
+      ],
+      null,
+    ),
+    v4RepaidFailed: v4(v4Repaid(0), "failed", { oracleRead: V4_NO_ORACLE }),
+    v4Lent: v4([v4Repaid(0)[0], v4Repaid(0)[3]], v4Chain(0, 0)),
+    v4Taken: v4(v4Taken(0), v4Chain(0, 0)),
+    v4Reopened: v4([...v4Taken(0), ...v4Repaid(100)], v4Chain(0, 0)),
+    v4Window: v4(v4Repaid(0).slice(1), v4Chain(0, 0), { whole: false }),
+    v4Unstated: v4(
+      v4Repaid(0).map((e, i) =>
+        i === 1 ? { ...e, context: { ...e.context, data: { ...e.context.data, raw: {} } } } : e,
+      ),
+      v4Chain(0, 0),
+    ),
+    v4Unpriced: v4(
+      v4Repaid(0).map((e) => ({ ...e, context: { ...e.context, data: { ...e.context.data, price: undefined } } })),
+      v4Chain(0, 0),
+    ),
+    // A window whose liquidation is in it, by the index's word: closed.
+    v4WindowClosed: v4(v4Taken(0).slice(1), v4Chain(0, 0), { whole: false, served: "closed" }),
+    v4WindowTaken: v4(v4Taken(0).slice(1), v4Chain(0, 0), { whole: false, served: "liquidated" }),
+    // The spoke holds nothing and the history's last withdrawal is not in yet.
+    v4Unended: v4(v4Taken(0).slice(0, 3), v4Chain(0, 0)),
+    // No read, no shares, no snapshot and no served status.
+    ...Object.fromEntries(
+      [
+        ["v4Unknown", "failed"],
+        ["v4UnknownReading", null],
+      ].map(([k, live]) => [
+        k,
+        v4(
+          v4Taken(0)
+            .slice(1)
+            .map((e) => {
+              const { allSupplies: _s, allDebts: _d, ...data } = e.context.data;
+              return { ...e, context: { ...e.context, data } };
+            }),
+          live,
+          { whole: false },
+        ),
+      ]),
+    ),
+    dlLive: dl(dlView("crossings"), dlFixture("crossings").chain),
+    ...Object.fromEntries(
+      [
+        ["dlDebtUnpriced", (b) => b.wei < 0],
+        ["dlSupplyUnpriced", (b) => b.wei > 0],
+      ].map(([k, side]) => {
+        const { chain } = dlFixture("crossings");
+        const balances = chain.balances.map((b) => (side(b) ? { ...b, priceUsd: null } : b));
+        return [k, dl(dlView("crossings"), { ...chain, balances })];
+      }),
+    ),
+    dlReading: dl(dlView("crossings"), null),
+    dlFailed: dl(dlView("crossings"), "failed"),
+    dlSupplier: dl(dlView("crossings", { borrows: [] }), null),
+    dlSurvivor: dl(
+      dlView("open-liquidated", { everLiquidated: true, liquidationCount: 3 }),
+      dlFixture("open-liquidated").chain,
+      dlFlowsOf(dlRows("open-liquidated")),
+    ),
+    ...(() => {
+      // The index still calls the account closed; the core holds its balances.
+      const { chain } = dlFixture("crossings");
+      const behind = dlEnded("crossings");
+      const at = (newest, c = chain) => dolomiteLiveView(behind, c, newest);
+      const trace = {
+        ...chain,
+        balances: chain.balances.map((b, i) => ({ ...b, parRaw: "0", weiRaw: i === 0 ? "1" : "0", wei: 0 })),
+      };
+      const liq = dlEnded("liquidated-closed", { status: "liquidated" });
+      const none = { ...chain, balances: chain.balances.map((b) => ({ ...b, parRaw: "0", weiRaw: "0", wei: 0 })) };
+      return {
+        dlIndexBehind: dl(at(chain.blockNumber), chain),
+        // Its listed events end in the emptying; the core says it holds again.
+        dlRefilled: dl(dolomiteLiveView(liq, chain, chain.blockNumber), chain, dlFlowsOf(dlLiqRows)),
+        dlIndexBehindSays: dlSay({
+          holds: at(chain.blockNumber).status,
+          olderRead: at(chain.blockNumber + 1).status,
+          empty: at(0, none).status,
+          // The index's test is the stored par: a wei balance with none is nothing held.
+          noPar: at(0, trace).status,
+          failed: at(0, { ...chain, chainStale: true }).status,
+        }),
+      };
+    })(),
+    dlRepaid: dl(dlEnded("closed-repaid"), null, dlFlowsOf(dlRepaidRows)),
+    dlRepaidNoPrices: dl(dlEnded("closed-repaid", { priceByMarket: {} }), null, dlFlowsOf(dlRepaidRows)),
+    dlRepaidReading: dl(dlEnded("closed-repaid"), null),
+    dlRepaidUnread: dl(dlEnded("closed-repaid"), null, { ...DL_UNREAD, read: "failed" }),
+    dlUnpriced: dl(dlEnded("closed-repaid"), null, dlFlowsOf(dlRepaidRows, null)),
+    dlLiquidated: dl(dlEnded("liquidated-closed", { status: "liquidated" }), null, dlFlowsOf(dlLiqRows)),
+    // Liquidated and emptied, then filled again and closed by its owner; the
+    // index's word before and after migration 564.
+    ...Object.fromEntries(
+      ["liquidated", "closed"].map((status) => [
+        `dlReopened_${status}`,
+        dl(
+          dlEnded("liquidated-closed", { status }),
+          null,
+          dlFlowsOf([...dlLiqRows, ...dlLater(dlRepaidRows, 200).map((r) => ({ ...r, ts: r.ts + 20_000_000 }))]),
+        ),
+      ]),
+    ),
+    // The index says closed and the history leaves a balance.
+    dlUnended: dl(
+      dlEnded("liquidated-closed", { status: "liquidated" }),
+      null,
+      dlFlowsOf([...dlLiqRows, { ...dlLiqRows[0], id: "deposit:z:1:self", ts: dlLiqRows.at(-1).ts + 86400 }]),
+    ),
+    dlLives: dlSay({
+      swap: dolomiteLives(dlSwap),
+      trade: dolomiteLives(dlRows("trade")).length,
+      liquidator: dolomiteLives(dlRows("liquidator")).length,
+      counted: dolomiteLifeOf(dlFlowsOf(dlLiqRows)).life.liquidations,
+      span: [dlLiqRows[0].ts, dlLiqRows.at(-1).ts],
+      liquidated: dolomiteLifeOf(dlFlowsOf(dlRows("open-liquidated"))).liquidations.length,
+    }),
     mwLive: mw(mwView(), mwChain),
     mwReading: mw(mwView(), null),
     mwFailed: mw(mwView(), "failed"),
@@ -1157,7 +1550,7 @@ process.stdout.write(
             [T0 + 3700, 3, "supply", 5, 0],
           ]),
         ).length,
-        block: (({ from, liquidations, before }) => ({ from: from - T0, liquidations, before: before.length }))(
+        block: (({ from, liquidations, reopened }) => ({ from: from - T0, liquidations, reopened }))(
           ctLife([
             [T0, 1, "supply", 10, 5],
             [T0 + 600, 2, "liquidation", 0, 0],
