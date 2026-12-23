@@ -90,10 +90,10 @@ function Glance({ glance }: { glance: FirstViewGlance }) {
         {...(pending ? { "data-first-view-pending": "" } : {})}
       >
         <div className={share != null ? "h-3 rounded-sm bg-blue-500" : track} data-glance-track="">
-          {pending && <SkeletonBar width="100%" height={12} />}
+          {pending && <SkeletonBar width="100%" className="block h-full" />}
         </div>
         <div className={`relative ${track}`} data-glance-track="">
-          {pending && <SkeletonBar width="60%" height={12} />}
+          {pending && <SkeletonBar width="100%" className="block h-full" />}
           {share != null && (
             <div className="h-full rounded-sm bg-green-500 dark:bg-green-400" style={{ width: `${share * 100}%` }} />
           )}

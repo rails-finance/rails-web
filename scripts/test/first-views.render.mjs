@@ -1052,7 +1052,6 @@ process.stdout.write(
         ],
       }),
     ),
-    compoundReading: compound(compoundView(), null),
     makerUnpriced: maker(makerView({ priceUsd: null, collateralUsd: null })),
     morphoUnpriced: morpho(morphoView(), { ...morphoLive, ltv: null, healthFactor: null, collateralValue: 0 }),
     v2Reading: v2(v2View(), null),
