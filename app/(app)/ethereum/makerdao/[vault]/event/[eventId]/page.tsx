@@ -4,6 +4,7 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { isMakerDAOEvent } from "@/lib/shared/types/event-shape";
 import { makerdaoEventPageDescription, makerdaoEventPageTitle } from "@/lib/makerdao/explorer";
 import { loadMakerVaultTail } from "@/lib/makerdao/position-page-data";
+import { makerFixturePath, readMakerFixture } from "@/lib/makerdao/position-page-fixture";
 import MakerVaultPage from "../../page";
 
 interface Props {
@@ -29,13 +30,17 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // The same test the page decides on, so both reach one `cache()` entry. A
   // grouped answer names only the ungrouped events, so an event inside a
   // folder falls back to the generic metadata.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  const tail = await loadMakerVaultTail(vault, grouped);
-  const event = tail.events?.find((e) => e.id === decoded) ?? null;
+  const query = await searchParams;
+  const grouped = servedFoldersFromParam(query.folders);
+  // A fixture page's title reads its file, as its body does.
+  const fixtureName = Array.isArray(query.fixture) ? query.fixture[0] : query.fixture;
+  const file = makerFixturePath(fixtureName, process.env, process.cwd());
+  const tail = file ? await readMakerFixture(file, vault) : await loadMakerVaultTail(vault, grouped);
+  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "makerdao",
     subject: vault,
-    market: tail.chain?.ilk ?? tail.summary?.ilk,
+    market: tail?.chain?.ilk ?? tail?.summary?.ilk,
     canonicalPath: `/ethereum/makerdao/${vault}/event/${encodeURIComponent(decoded)}`,
     event: event ? { actionLabel: makerdaoEventPageTitle(event), timestamp: event.timestamp } : null,
     description:
