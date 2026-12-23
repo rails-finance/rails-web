@@ -70,7 +70,7 @@ import {
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
-import { sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
+import { noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
   AaveV3CardDeploymentProvider,
   useAaveV3CardDeployment,
@@ -1056,18 +1056,7 @@ export function useAaveV3CardSlots({
   const liqSettled = (id: string, label: string): PositionPanelRow =>
     pastLiquidationLine(hfNow)
       ? { id, label, value: "liquidatable now" }
-      : {
-          id,
-          label,
-          value: null,
-          unavailable: !hfRead
-            ? "health factor unavailable"
-            : hfNow != null && hfNow >= 100
-              ? "no liquidation price"
-              : liq?.borrowedCollateral
-                ? "collateral also borrowed"
-                : true,
-        };
+      : { id, label, value: null, unavailable: noFigureWords(hfNow, liq, notCollateral ?? null) };
   const heldOf: [id: string, label: string, hold: boolean][] = [
     [
       "borrow-rate",
