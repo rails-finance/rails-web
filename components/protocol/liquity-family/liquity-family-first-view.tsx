@@ -129,7 +129,8 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
               : null,
           mark: p.glance.mark,
         },
-    outcome: ended ? outcomeFromCard(card, words.outcome) : null,
+    // The outcome's day is the emptying event's where the history is read.
+    outcome: ended ? outcomeFromCard(card, words.outcome, p.life ? endOf(p.life).ts : undefined) : null,
     headlines: ended ? ["peak-collateral", "peak-debt"] : ["collateral", "debt"],
     figures: ended ? [] : cardFigureIds(p.figures),
     map: null,
@@ -146,7 +147,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   const told = p.life;
   // How much of the history the summary tells.
   const coverage = told
-    ? words.history.whole(told.events)
+    ? words.history.whole(told.events, told.total)
     : ended
       ? words.history.notReadClosed
       : words.history.notRead;
@@ -195,6 +196,9 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   };
 }
 
+/** The event that ended a life: its liquidation, else the emptying. */
+const endOf = (life: FamilyLife) => life.liquidated?.event ?? life.emptied ?? life.last;
+
 const coordsOf = (e: LiquityFlowEvent) => ({ txHash: e.tx, blockNumber: e.block });
 
 const amount = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 });
@@ -217,7 +221,7 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
     ];
   }
   const from = life.opened.event.ts;
-  const to = (life.emptied ?? life.last).ts;
+  const to = endOf(life).ts;
   const opened = formatDate(from);
   const closed = formatDate(to);
   const figures: FirstViewFigure[] = [
@@ -285,7 +289,8 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
       ) : (
         "—"
       ),
-    tip: w.chargedTip(life.fees ? amount(life.fees) : null),
+    tip:
+      charged != null ? w.chargedTip(life.fees ? amount(life.fees) : null) : p.interestFree ? w.feesUnread : w.unsplit,
   });
   return figures;
 }
@@ -404,7 +409,7 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
 function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode {
   const h = p.words.history;
   const n = (text: string, nodes: Record<string, ReactNode>) => fillNodes(text, nodes, "the family overview's ending");
-  const end = life.liquidated?.event ?? life.emptied ?? life.last;
+  const end = endOf(life);
   const c = coordsOf(end);
   const closed = (
     <Prov info={troveEndedProv(c.blockNumber, c.txHash)} echo>

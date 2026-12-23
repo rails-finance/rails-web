@@ -59,9 +59,9 @@ export function cardFigures(
 
 /** A closed card's outcome in the glance's place: its word, the day it
  *  ended, and the status tag's tone. Null for a live position. */
-export function outcomeFromCard(card: PositionCardSlots, label: string): FirstViewOutcome | null {
+export function outcomeFromCard(card: PositionCardSlots, label: string, endedAt?: number): FirstViewOutcome | null {
   if (card.surface !== "detail" || !card.outcome || !card.status) return null;
-  const at = card.outcome.dates?.[0]?.at;
+  const at = endedAt ?? card.outcome.dates?.[0]?.at;
   return {
     label,
     word: card.outcome.word,
@@ -113,11 +113,17 @@ export interface CardFirstViewSpec {
   headlines: { open: readonly [string, string]; closed: readonly [string, string] };
   /** The open position's figures, in order. */
   figures: readonly CardFigure[];
+  /** The position owes nothing, where the card states a zero debt; unset,
+   *  a debt head with no value says so. */
+  noDebt?: boolean;
   /** A closed position's figures, its lifetime facts. */
   closedFigures: FirstViewFigure[];
   outcomeLabel: string;
   /** The position ended in a liquidation: the family's status says so. */
   liquidated: boolean;
+  /** Unix seconds of the row that emptied the position, where the page's
+   *  replay found it; otherwise the card's outcome date stands. */
+  endedAt?: number;
   /** A closed position's summary, from its peaks as the headlines state
    *  them and the day it ended. */
   endedSummary: (s: { coll: ReactNode; debt: ReactNode; ended: string | null; liquidated: boolean }) => ReactNode;
@@ -134,14 +140,14 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   if (card.surface !== "detail") return null;
   const ended = card.outcome != null;
   const [collHead, debtHead] = spec.headlines.open;
-  const noDebt = !ended && !card.heads.some((h) => h.id === debtHead && h.value != null);
+  const noDebt = !ended && (spec.noDebt ?? !card.heads.some((h) => h.id === debtHead && h.value != null));
   const figures = noDebt ? spec.figures.filter((f) => !f.debt) : spec.figures;
   const slots = firstViewFromCard(card, {
     hook: spec.hook,
     noun: spec.noun,
     heading: spec.heading,
     glance: ended || noDebt ? null : spec.glance,
-    outcome: ended ? outcomeFromCard(card, spec.outcomeLabel) : null,
+    outcome: ended ? outcomeFromCard(card, spec.outcomeLabel, spec.endedAt) : null,
     headlines: ended ? [...spec.headlines.closed] : noDebt ? [collHead] : [collHead, debtHead],
     figures: ended ? [] : cardFigureIds(figures),
     map: null,
@@ -149,7 +155,7 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   });
   if (!ended) return { ...slots, figures: cardFigures(card, slots, figures) };
   const [coll, debt] = slots.headlines;
-  const at = card.outcome?.dates?.[0]?.at;
+  const at = spec.endedAt ?? card.outcome?.dates?.[0]?.at;
   return {
     ...slots,
     headlines: slots.headlines.map((h) => ({ ...h, muted: true })),

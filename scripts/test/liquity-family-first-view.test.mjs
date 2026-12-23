@@ -106,6 +106,13 @@ test("a liquidation with redistribution: cleared debt from its operation row, th
   // The surplus claim a year on does not lengthen the life.
   has("ebisuLiquidatedRedist", "40 days");
   has("ebisuLiquidatedRedist", "to the event that emptied it on 2 Mar 2026");
+  // The claim row is in the history but not the life.
+  has("ebisuLiquidatedRedist", "Told from the 2 events of its last opening, of 3 in its history.");
+});
+
+test("an opening with no operation row leaves the interest unsaid, with why", () => {
+  lacks("ebisuNoOpOpen", "of interest");
+  has("ebisuNoOpOpen", "Not shown: an event's debt moved with no operation row to separate the interest from it. —");
 });
 
 test("the history is told from the events, with how much of it the page holds", () => {
@@ -132,7 +139,7 @@ test("the history is told from the events, with how much of it the page holds", 
   // Before the history is read, the summary says so.
   has("v1Reopened", "This Trove on Liquity V1 opened on 22 Dec 2025 with 12.50 ETH");
   has("v1Reopened", "it had paid 25.00 LUSD of borrowing fees");
-  has("v1Reopened", "Told from its one event.");
+  has("v1Reopened", "Told from the one event of its last opening, of 3 in its history.");
   has("basedollarUnread", "Its history is not read yet, so this tells today's figures alone.");
   has("basedollarClosedUnread", "was closed on 17 Nov 2026. At its peak it held 0.08 WETH against 4.1K BD of debt.");
   has("basedollarClosedUnread", "Its history is not read yet, so the figures that need it wait for it.");
