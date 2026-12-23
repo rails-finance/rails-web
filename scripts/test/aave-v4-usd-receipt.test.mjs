@@ -212,6 +212,7 @@ const ev = (n, eventType, reserveSymbol, amount, price) => ({
   txHash: `0x${n}`,
   blockNumber: 1000 + n,
   timestamp: 1_700_000_000 + n,
+  wallet: "0xabc",
   context: { protocol: "aave-v4", data: { eventType, reserveSymbol, amount: String(amount), price } },
 });
 
