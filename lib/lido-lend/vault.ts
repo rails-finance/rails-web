@@ -42,38 +42,3 @@ export function vaultAssetsOf(shares: bigint, r: VaultRate): bigint | null {
   const offset = BigInt(10) ** BigInt(Math.max(0, VAULT_SHARE_DECIMALS - r.loanDecimals));
   return (shares * (total + ONE)) / (supply + offset);
 }
-
-/** What a depositor put into the vault and took out, from its timeline rows,
- *  in loan-token base units: deposits' assets in; withdrawals' assets out,
- *  and a fallback exit's settled part out at the debt it cancelled (paid in
- *  collateral at the oracle's price). */
-export interface VaultLedger {
-  putIn: bigint;
-  takenOut: bigint;
-  /** The part of `takenOut` a fallback exit paid in collateral. */
-  takenAsCollateral: bigint;
-  /** wstETH base units the fallback exits paid. */
-  collateralPaid: bigint;
-}
-
-export function vaultLedger(
-  rows: readonly { src: string; side: string; vassets: string; detail: Record<string, unknown> | null }[],
-): VaultLedger {
-  let putIn = ZERO;
-  let takenOut = ZERO;
-  let takenAsCollateral = ZERO;
-  let collateralPaid = ZERO;
-  for (const r of rows) {
-    if (r.side !== "vault") continue;
-    const a = big(r.vassets) ?? ZERO;
-    if (r.src === "vault_deposit" && a > ZERO) putIn += a;
-    else if (r.src === "vault_withdraw") takenOut += a < ZERO ? -a : a;
-    else if (r.src === "fallback_exit") {
-      const d = big(r.detail?.debtCanceled) ?? ZERO;
-      takenOut += d;
-      takenAsCollateral += d;
-      collateralPaid += big(r.detail?.collateralSeized) ?? ZERO;
-    }
-  }
-  return { putIn, takenOut, takenAsCollateral, collateralPaid };
-}

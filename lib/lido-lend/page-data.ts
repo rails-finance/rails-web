@@ -16,10 +16,9 @@ import { LidoLendHistoryLoading, nullWhileLoading } from "@/lib/lido-lend/loadin
 import { loadLidoLendHead } from "@/lib/sources/chain/lido-lend-head";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import {
-  buildLidoLendTimeline,
   lidoLendMarketView,
+  lidoLendPageParts,
   lidoLendSummary,
-  lidoLendSummaryByAction,
   type LidoLendMarketView,
   type LidoLendPositionSummary,
   type LidoLendTimeline,
@@ -53,15 +52,10 @@ export const loadLidoLendPosition = cache(async (positionId: string): Promise<Li
       return { market, account, position: null, timeline: null, fixtures: false, loading: true };
     throw err;
   }
-  const mine = rows.rows.filter((r) => r.owner.toLowerCase() === account);
-  const timeline = raw ? buildLidoLendTimeline(raw) : null;
-  // The card counts actions, as the timeline does.
-  const position = lidoLendSummaryByAction(lidoLendSummary(mine), timeline);
   return {
     market,
     account,
-    position,
-    timeline,
+    ...lidoLendPageParts(account, rows.rows, raw),
     fixtures: lidoLendFixtures(),
   };
 });

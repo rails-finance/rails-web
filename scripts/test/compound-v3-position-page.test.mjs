@@ -169,7 +169,8 @@ const NOTICE = () =>
       { cwd: REPO, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
     ),
   ));
-const said = (html) => [...html.matchAll(/data-compound-notice="([a-z-]+)"/g)].map((m) => m[1]);
+const warned = (html) => [...html.matchAll(/<p data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
+const said = (html) => [...html.matchAll(/data-notice-line="([a-z-]+)"/g)].map((m) => m[1]);
 
 test("the notice says nothing over a healthy borrower, a read still out or a closed account", () => {
   for (const name of ["healthy", "waiting", "closed"]) assert.equal(NOTICE()[name], "", name);
@@ -189,10 +190,10 @@ test("the notice names a failed read, a limit passed, idle collateral, a depreca
 
 test("an account past the liquidation point is warned with the penalty's range and the pause Rails does not read", () => {
   const { past } = NOTICE();
-  assert.match(past, /data-compound-past-line/);
-  assert.equal((past.match(/<p>/g) ?? []).length, 3);
+  assert.match(past, /data-notice-caution/);
+  assert.deepEqual(warned(past), ["verdict", "next", "pause"]);
   // The collaterals' liquidation factors are 0.95 and 0.92.
   assert.match(past, /5(\.0+)?%/);
   assert.match(past, /8(\.0+)?%/);
-  assert.deepEqual(said(past), []);
+  assert.deepEqual(said(past), warned(past));
 });

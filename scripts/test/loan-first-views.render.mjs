@@ -232,10 +232,8 @@ const { FIXTURE_ACCOUNTS, fixtureHeadRaw, fixturePositions, fixtureTimeline } = 
 const { buildLidoLendTimeline, lidoLendSummary } = await import("@/lib/lido-lend/rows");
 const { lidoLendHead } = await import("@/lib/lido-lend/head");
 const { lidoLendLiveSummary } = await import("@/lib/lido-lend/live-view");
-const { lidoLendEndedStatus, lidoLendPastLiquidations, lidoLendSettles, lidoLendSideLife } = await import(
-  "@/lib/lido-lend/life"
-);
-const { lidoLendPositionSentences } = await import("@/lib/lido-lend/position-sentences");
+const { lidoLendEndedStatus, lidoLendSettles, lidoLendSideLife } = await import("@/lib/lido-lend/life");
+const { settleSelfTransfers } = await import("@/lib/lido-lend/self-transfer");
 const { WETH_WSTETH_MARKET: LM } = await import("@/lib/lido-lend/deployment");
 const lidoSummary = (who) => lidoLendSummary(fixturePositions({ user: FIXTURE_ACCOUNTS[who] }).rows);
 const lidoRows = (who) =>
@@ -276,15 +274,6 @@ const lidoLendAfter = (later) => {
     b,
   ]);
 };
-const lidoSays = (p, rows) =>
-  lidoLendPositionSentences(
-    p,
-    LM.label,
-    null,
-    { total: 0, external: 0, actors: [] },
-    "",
-    lidoLendPastLiquidations(p, rows, LM),
-  ).join(" ");
 const lidoSide = (who, side) => lidoSummary(who)[side];
 // The settled then liquidated account, borrowing once more and closing by its
 // own hand: the second time is the banned account's collateral, in and out.
@@ -294,7 +283,57 @@ const lidoPart = lidoRows("liquidated").map((r) =>
   r.row.src === "liquidation" ? { ...r, row: { ...r.row, coll_after: "1000000000000000000" } } : r,
 );
 
+// ── The glance, by family and state ────────────────────────────────────────
+const { GLANCE_NOT_READ, glanceShare } = await import("@/components/shared/first-view/slots");
+const { skyVaultGlance } = await import("@/components/protocol/sky-savings/sky-savings-first-view");
+const SKY = JSON.parse(readFileSync("scripts/fixtures/sky-savings-position-page/sample.json", "utf8")).position;
+const skyGlance = (gate = {}) => {
+  const { share, unavailable } = skyVaultGlance(SKY.data, SKY.asOf, { ...SKY.gate, ...gate });
+  return { drawn: share != null, unavailable };
+};
+const lidoAt = (position) => {
+  const head = lidoHead("borrower");
+  return lido("borrower", { live: { ...head, position: { ...head.position, ...position } } });
+};
+const llOpen = LL.find((x) => x.status === "open").name;
+const llAt = (o) => ll(llOpen, { chain: llChain(llOpen, o) });
+
 const states = {
+  glanceRule: say({
+    share: glanceShare(200, 50),
+    over: glanceShare(50, 200),
+    repaid: glanceShare(200, 0),
+    repaidUnpriced: glanceShare(null, 0),
+    emptied: glanceShare(0, 50),
+    heldUnpriced: glanceShare(null, 50),
+    owedUnpriced: glanceShare(200, null),
+    notRead: GLANCE_NOT_READ,
+  }),
+  glanceSky: say({
+    read: skyGlance(),
+    otherBlock: skyGlance({ block: SKY.asOf.block - 1 }),
+    noSupply: skyGlance({ totalSupply: "0" }),
+  }),
+  glanceLido: lidoAt({}),
+  glanceLidoRepaid: lidoAt({ ltv: null, borrowShares: "0" }),
+  glanceLidoUnpriced: lidoAt({ ltv: null }),
+  glanceLlama: llAt({}),
+  glanceLlamaRepaid: llAt({ debt: 0 }),
+  glanceLlamaUnpriced: llAt({ priceOracle: null }),
+  glanceLlamaConverted: llAt({ priceOracle: null, collateral: 0, converted: 100, debt: 50 }),
+  glanceLlamaReading: ll(llOpen, { pending: true }),
+  glanceLlamaFailed: ll(llOpen),
+  ...Object.fromEntries(
+    [
+      ["glanceFxUnpriced", { ...FX_FAILED, prices: { settled: true, value: { anchorPrice: null, minPrice: null } } }],
+      ["glanceFxFailed", FX_FAILED],
+      ["glanceFxReading", FX_OUT],
+    ].map(([k, reads]) => {
+      const now = fxNow("open-funding", 1);
+      const v = { ...now, settled: { ...now.settled, basis: "event", debtRatio: null } };
+      return [k, fxv("open-funding", { v, reads })];
+    }),
+  ),
   lidoOpen: lido("borrower"),
   lidoReading: lido("borrower", { live: null }),
   lidoFailed: lido("borrower", { live: undefined }),
@@ -330,41 +369,55 @@ const states = {
   // Its supply ended after its borrowing was liquidated, with the history and without.
   lidoLentLast: lido("liquidated", { live: undefined, p: lidoLendAfter(10) }),
   lidoLentLastUnread: lido("liquidated", { live: undefined, p: lidoLendAfter(10), rows: null }),
-  lidoSentences: say({
-    liquidated: lidoSays(lidoSummary("liquidated"), lidoRows("liquidated")),
-    settled: lidoSays(lidoSummary("depositor"), lidoRows("depositor")),
-    lentLast: lidoSays(lidoLendAfter(10), lidoRows("liquidated")),
-    lentLastUnread: lidoSays(lidoLendAfter(10), null),
-    reopened: lidoSays({ ...lidoSummary("liquidated"), status: "closed" }, lidoTwice),
-    twice: lidoSays(lidoSummary("liquidated"), [...lidoRows("liquidated"), ...lidoAgain(lidoRows("liquidated"))]),
-    never: lidoSays(lidoSummary("banned"), lidoRows("banned")),
-  }),
   lidoLasts: say([10, 0, -10].map((n) => [lidoLendAfter(n).lastSide, lidoLendAfter(n).status])),
   lidoVaultRows: (() => {
-    const leg = (log_index, src, vsh_after, detail = null) => ({
+    const leg = (log_index, src, vsh, vsh_after, detail = null) => ({
       id: `${log_index}:${src}`,
       ts: 1_800_000_000 + log_index,
       block: 26_600_000 + log_index,
       tx: `0x${log_index}`,
       owner: FIXTURE_ACCOUNTS.holder,
-      row: { ...lidoRows("holder")[0].row, src, vsh_after, log_index, detail },
+      row: { ...lidoRows("holder")[0].row, tx: `0x${log_index}`, src, vsh, vsh_after, log_index, detail },
     });
-    const self = [leg(3, "vault_transfer_out", "0"), leg(3, "vault_transfer_in", "20")];
-    const rows = (legs) => [
-      leg(1, "vault_transfer_in", "40"),
-      leg(2, "vault_settle", "20", { collateralSeized: "0" }),
-      ...legs,
-      leg(4, "vault_transfer_out", "0"),
+    // The two legs of one log; either can state a balance the account never held.
+    const self = [leg(3, "vault_transfer_out", "-20", "0"), leg(3, "vault_transfer_in", "20", "40")];
+    const drawn = (flows) => {
+      const { rows, pairs } = settleSelfTransfers(
+        flows.map((f) => f.row),
+        true,
+      );
+      return { pairs, flows: rows.map((row) => ({ ...flows.find((f) => f.tx === row.tx), row })) };
+    };
+    // Settled in part, sent to oneself, then deposited and left.
+    const settledPart = [
+      leg(1, "vault_transfer_in", "40", "40"),
+      leg(2, "vault_settle", "-20", "20", { collateralSeized: "0" }),
     ];
-    const word = (legs) => lidoLendSideLife(rows(legs), "vault", false, LM)?.status ?? null;
-    const exit = (sharesSettled) => leg(5, "fallback_exit", "0", { sharesSettled }).row;
+    const word = (legs) =>
+      lidoLendSideLife(
+        drawn([...settledPart, ...legs, leg(4, "vault_deposit", "5", "25"), leg(5, "vault_transfer_out", "-25", "0")])
+          .flows,
+        "vault",
+        false,
+        LM,
+      )?.status ?? null;
+    const last = (legs) => {
+      const d = drawn([...settledPart, ...legs]);
+      const r = d.flows.at(-1).row;
+      return [d.pairs, d.flows.length, r.src, r.vsh, r.vsh_after];
+    };
+    const exit = (sharesSettled) => leg(5, "fallback_exit", "0", "0", { sharesSettled }).row;
     return say({
       selfTransfer: [word(self), word([...self].reverse())],
+      selfLast: [last(self), last([...self].reverse())],
       exits: ["0", "5"].map((n) => [
         lidoLendSettles(exit(n)),
-        lidoLendEndedStatus([leg(1, "vault_transfer_in", "5").row, leg(4, "vault_transfer_out", "0").row, exit(n)], {
-          first: 0,
-        }),
+        lidoLendEndedStatus(
+          [leg(1, "vault_transfer_in", "5", "5").row, leg(4, "vault_transfer_out", "-5", "0").row, exit(n)],
+          {
+            first: 0,
+          },
+        ),
       ]),
     });
   })(),

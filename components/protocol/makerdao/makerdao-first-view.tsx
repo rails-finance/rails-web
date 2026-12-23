@@ -17,7 +17,7 @@ import {
 } from "@/components/protocol/makerdao/makerdao-vault-card";
 import { makerVaultNote } from "@/components/protocol/makerdao/makerdao-vault-lines";
 import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/components/shared/first-view/card-extras";
-import type { FirstViewFigure } from "@/components/shared/first-view/slots";
+import { glanceShare, type FirstViewFigure } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
@@ -217,7 +217,7 @@ export function MakerdaoFirstView({
     glance: {
       label: W.glance,
       tip: mat != null ? W.glanceTipMat(pct(mat)) : W.glanceTip,
-      share: collUsd != null && collUsd > 0 && v.debtDai != null ? Math.min(1, Math.max(0, v.debtDai / collUsd)) : null,
+      ...glanceShare(v.ink > 0 ? collUsd : 0, v.art > 0 ? (v.debtDai ?? null) : 0),
       mark: mat != null ? 1 / mat : null,
     },
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },

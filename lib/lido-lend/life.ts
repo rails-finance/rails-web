@@ -87,7 +87,8 @@ const top = (ns: (number | null)[], partial: boolean): number | null => {
   return partial || read.length === 0 ? null : Math.max(...read);
 };
 
-/** `rows`: the position's whole history, oldest first; `open`: the side holds
+/** `rows`: the position's whole history as the timeline draws it, oldest
+ *  first, a transfer to oneself one row; `open`: the side holds
  *  something now. Null where no listed row left it holding anything, or where
  *  its newest life is not listed. */
 export function lidoLendSideLife(
@@ -96,16 +97,9 @@ export function lidoLendSideLife(
   open: boolean,
   m: LidoLendMarket,
 ): LidoLendSideLife | null {
-  // A vault holder's transfer to themselves is one log with two legs, taken in
-  // the server's order: in, then out.
   const all = rows
     .filter((f) => f.row.side === side)
-    .sort(
-      (a, b) =>
-        a.block - b.block ||
-        a.row.log_index - b.row.log_index ||
-        (a.row.src < b.row.src ? -1 : a.row.src > b.row.src ? 1 : 0),
-    );
+    .sort((a, b) => a.block - b.block || a.row.log_index - b.row.log_index);
   const found = latestLife(
     all.map((f) => ({ timestamp: f.ts, holds: lidoLendHolds(f.row), liquidated: f.row.src === "liquidation" })),
     open,
@@ -203,20 +197,6 @@ export function lidoLendSideLife(
 export function lidoLendBorrowLiquidations(rows: readonly LidoLendFlowRow[]): LatestLife["earlier"] {
   const all = rows.filter((f) => f.row.src === "liquidation");
   return all.length ? { liquidations: all.length, last: all[all.length - 1].ts || null } : null;
-}
-
-/** The liquidations the position's status leaves out: every one, or those
- *  before the life that reads Liquidated. "undated" where the page holds part
- *  of the history and the index has one on record. */
-export function lidoLendPastLiquidations(
-  p: LidoLendPositionSummary,
-  rows: readonly LidoLendFlowRow[] | null,
-  m: LidoLendMarket,
-): LatestLife["earlier"] | "undated" {
-  if (!rows) return p.status !== "liquidated" && p.borrow?.liquidated ? "undated" : null;
-  return p.status === "liquidated"
-    ? (lidoLendSideLife(rows, "borrow", false, m)?.earlier ?? null)
-    : lidoLendBorrowLiquidations(rows);
 }
 
 const prov = (summary: string, formula: string): Provenance => ({
