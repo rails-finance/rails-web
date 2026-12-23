@@ -367,6 +367,11 @@ position_words:
     The largest balance it reached at any event, interest to then included.
   peak_several: |-
     Each reserve's largest balance at any event, interest to then included. Peaks of different reserves need not coincide.
+  # The same where the account was emptied and opened again.
+  peak_one_since: |-
+    The largest balance it reached at any event since the account was last opened, interest to then included.
+  peak_several_since: |-
+    Each reserve's largest balance at any event since the account was last opened, interest to then included. Peaks of different reserves need not coincide.
   ltv: |-
     Borrowing stands at {ltv} of the collateral's value, against a Max LTV of {max_ltv}.
   ltv_emode: |-

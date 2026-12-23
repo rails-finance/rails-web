@@ -489,7 +489,7 @@ export function useSparkCardSlots({
           </span>
         );
       return {
-        labelTip: detail ? sparkPeakTip(reserves.length) : undefined,
+        labelTip: detail ? sparkPeakTip(reserves.length, v.peaksFrom != null) : undefined,
         ...assetsHead(
           side === "debt" ? CARD_VOCAB.peakDebt : CARD_VOCAB.peakSupplied,
           reserves.map((r) => ({ symbol: r.symbol, address: r.address })),

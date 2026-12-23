@@ -5,8 +5,8 @@
     "data": [
       {
         "wallet": "0x5fa55fa55fa55fa55fa55fa55fa55fa55fa55fa5",
-        "lastActivityAt": 1796726700,
-        "lastBlockNumber": 26584225,
+        "lastActivityAt": 1786726700,
+        "lastBlockNumber": 25754225,
         "lastTxHash": "0x0ef6dfc45f176125d632cc4d6c053484b3bf6b83baf5c45ea0894c9cef063ff0",
         "liquidationCount": 1,
         "txCount": 5,
@@ -15,7 +15,7 @@
           "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3050,
           "0x6b175474e89094c44da98b954eedeac495271d0f": 1
         },
-        "priceBlock": 26627425,
+        "priceBlock": 25797425,
         "chainHfStale": false,
         "notCollateral": [],
         "supplies": [
@@ -54,8 +54,8 @@
       {
         "id": "supply:0xc13e21b648a5ee794902342038ff3adab66be987:0x89c78f9aacb6f592615b9d90b3a84d39055c0b9862b3e5a2fcdadf79499e5238:40",
         "txHash": "0x89c78f9aacb6f592615b9d90b3a84d39055c0b9862b3e5a2fcdadf79499e5238",
-        "blockNumber": 25857000,
-        "timestamp": 1788000000,
+        "blockNumber": 25027000,
+        "timestamp": 1778000000,
         "wallet": "0x5fa55fa55fa55fa55fa55fa55fa55fa55fa55fa5",
         "etherscanUrl": "https://etherscan.io/tx/0x89c78f9aacb6f592615b9d90b3a84d39055c0b9862b3e5a2fcdadf79499e5238#eventlog",
         "actionType": "supply",
@@ -114,8 +114,8 @@
       {
         "id": "borrow:0xc13e21b648a5ee794902342038ff3adab66be987:0xef6718fc9a7c18f0d34ee230c9cb0140e36d29f36797657b19156d95906ac144:41",
         "txHash": "0xef6718fc9a7c18f0d34ee230c9cb0140e36d29f36797657b19156d95906ac144",
-        "blockNumber": 25871405,
-        "timestamp": 1788172860,
+        "blockNumber": 25041405,
+        "timestamp": 1778172860,
         "wallet": "0x5fa55fa55fa55fa55fa55fa55fa55fa55fa55fa5",
         "etherscanUrl": "https://etherscan.io/tx/0xef6718fc9a7c18f0d34ee230c9cb0140e36d29f36797657b19156d95906ac144#eventlog",
         "actionType": "borrow",
@@ -182,8 +182,8 @@
       {
         "id": "liquidation:0xc13e21b648a5ee794902342038ff3adab66be987:0x1e8fcf171acd6131a275830790b48a12567cdbda937f8801e991132472d5ebb6:42",
         "txHash": "0x1e8fcf171acd6131a275830790b48a12567cdbda937f8801e991132472d5ebb6",
-        "blockNumber": 26145010,
-        "timestamp": 1791456120,
+        "blockNumber": 25315010,
+        "timestamp": 1781456120,
         "wallet": "0x5fa55fa55fa55fa55fa55fa55fa55fa55fa55fa5",
         "etherscanUrl": "https://etherscan.io/tx/0x1e8fcf171acd6131a275830790b48a12567cdbda937f8801e991132472d5ebb6#eventlog",
         "actionType": "liquidation",
@@ -269,8 +269,8 @@
       {
         "id": "withdraw:0xc13e21b648a5ee794902342038ff3adab66be987:0x2841647303d900fd79c82b8f6021ca20159bada7d49de2c31f627187ebca7168:43",
         "txHash": "0x2841647303d900fd79c82b8f6021ca20159bada7d49de2c31f627187ebca7168",
-        "blockNumber": 26152215,
-        "timestamp": 1791542580,
+        "blockNumber": 25322215,
+        "timestamp": 1781542580,
         "wallet": "0x5fa55fa55fa55fa55fa55fa55fa55fa55fa55fa5",
         "etherscanUrl": "https://etherscan.io/tx/0x2841647303d900fd79c82b8f6021ca20159bada7d49de2c31f627187ebca7168#eventlog",
         "actionType": "withdraw",
@@ -323,8 +323,8 @@
       {
         "id": "supply:0xc13e21b648a5ee794902342038ff3adab66be987:0x9c8596525640d1295366ce81221e68661851c7e11f47930c85ab6110c58736c9:44",
         "txHash": "0x9c8596525640d1295366ce81221e68661851c7e11f47930c85ab6110c58736c9",
-        "blockNumber": 26577020,
-        "timestamp": 1796640240,
+        "blockNumber": 25747020,
+        "timestamp": 1786640240,
         "wallet": "0x5fa55fa55fa55fa55fa55fa55fa55fa55fa55fa5",
         "etherscanUrl": "https://etherscan.io/tx/0x9c8596525640d1295366ce81221e68661851c7e11f47930c85ab6110c58736c9#eventlog",
         "actionType": "supply",
@@ -383,8 +383,8 @@
       {
         "id": "borrow:0xc13e21b648a5ee794902342038ff3adab66be987:0x0ef6dfc45f176125d632cc4d6c053484b3bf6b83baf5c45ea0894c9cef063ff0:45",
         "txHash": "0x0ef6dfc45f176125d632cc4d6c053484b3bf6b83baf5c45ea0894c9cef063ff0",
-        "blockNumber": 26584225,
-        "timestamp": 1796726700,
+        "blockNumber": 25754225,
+        "timestamp": 1786726700,
         "wallet": "0x5fa55fa55fa55fa55fa55fa55fa55fa55fa55fa5",
         "etherscanUrl": "https://etherscan.io/tx/0x0ef6dfc45f176125d632cc4d6c053484b3bf6b83baf5c45ea0894c9cef063ff0#eventlog",
         "actionType": "borrow",
@@ -455,7 +455,7 @@
   "chain": {
     "wallet": "0x5fa55fa55fa55fa55fa55fa55fa55fa55fa55fa5",
     "pool": "0xc13e21b648a5ee794902342038ff3adab66be987",
-    "blockNumber": 26627425,
+    "blockNumber": 25797425,
     "healthFactor": 3.164375,
     "avgLiquidationThreshold": 0.83,
     "ltv": 0.805,
