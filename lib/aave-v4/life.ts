@@ -36,11 +36,13 @@ function lifeRow(e: BaseActivityEvent): { price: number; legs: { bucket: string;
   ];
 }
 
-export function aaveV4LifeOf(life: AaveV4LatestLife | null): CTokenLife | null {
+/** `open`: the position holds something now. One closed with only a trace of
+ *  shares left ended at its last event. */
+export function aaveV4LifeOf(life: AaveV4LatestLife | null, open: boolean): CTokenLife | null {
   if (!life || life.from == null) return null;
   return {
     from: life.from,
-    to: life.to,
+    to: life.to ?? (open || life.holds ? null : (life.events.at(-1)?.timestamp ?? null)),
     reopened: life.first > 0,
     borrowed: life.borrowed,
     ...lifeTotals(life.events.flatMap(lifeRow), { paid: "paid", earned: "earned", seized: "seized" }),

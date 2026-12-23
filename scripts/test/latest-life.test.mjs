@@ -105,6 +105,26 @@ test("Aave V4: a position that holds money reads open with its prices out or fai
     assert.deepEqual([s.closed, s.outcome, s.share, s.md], [true, "Closed", "Closed", "Closed"]);
 });
 
+test("Aave V4: a trace left behind is nothing held, and interest left behind is money", () => {
+  const { trace, interestLeft, deficit, seizedTrace } = v4.open;
+  assert.deepEqual([trace.closed, trace.outcome, trace.share, trace.md], [true, "Closed", "Closed", "Closed"]);
+  for (const s of [interestLeft, deficit])
+    assert.deepEqual([s.closed, s.outcome, s.share, s.md], [false, null, "Open", "Open"]);
+  assert.deepEqual([seizedTrace.closed, seizedTrace.outcome, seizedTrace.share], [true, "Liquidated", "Liquidated"]);
+  // The life goes by the shares, so the liquidation is in the one it still tells.
+  words(v4.seizedTrace, "Liquidated");
+  assert.equal(v4.seizedTrace.life.to, null);
+  assert.equal(v4.seizedTrace.earlierLine, null);
+});
+
+test("Aave V4: no room to borrow is stated while a debt has no price", () => {
+  const { debtUnpriced, debtPriced } = v4.open;
+  assert.match(debtPriced.card, /more could be borrowed/);
+  assert.doesNotMatch(debtUnpriced.card, /could be borrowed|no debt drawn/);
+  assert.match(debtUnpriced.card, /USDC/);
+  assert.doesNotMatch(debtUnpriced.md, /Borrowing power remaining/);
+});
+
 test("Aave V4: the chain read decides over the shares, and dust it states is held", () => {
   const { chainHolds, chainDust, chainEmpty, sharesDust } = v4.open;
   for (const s of [chainHolds, chainDust, sharesDust])

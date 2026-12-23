@@ -208,11 +208,11 @@ function openBullets(
   const debt_usd = <H>{explainUsd(aaveV4SpokeSideUsd(spoke, "debt"), spoke.totalDebtUsd, DEBT_USD_PROV)}</H>;
   const name = (s: string) => <span className="text-foreground/90 font-medium">{s}</span>;
 
-  // With the price read out or failed the headlines say so, and the lead
-  // names the assets alone.
+  // Where a side has no figure its headline says why, and the lead names the
+  // assets alone.
   const noPrices = (["supply", "debt"] as const).some((side) => {
     const r = aaveV4SpokeSideUsd(spoke, side);
-    return r != null && r.prov == null && r.state != null;
+    return r != null && r.prov == null;
   });
 
   let lead: ReactNode;
@@ -318,7 +318,9 @@ function openBullets(
       );
     else add("risk", "liq", positionNodes("liq_basket", { drop }));
   }
-  if (spoke.borrowingPowerUsd > 1)
+  // Room to borrow counts every debt, so none is stated while one has no
+  // price; the debt's headline names it.
+  if (spoke.borrowingPowerUsd > 1 && aaveV4SpokeSideUsd(spoke, "debt")?.prov !== null)
     add("risk", "power", positionNodes("capacity", { capacity: usd(spoke.borrowingPowerUsd) }));
 
   // ── Rate ──

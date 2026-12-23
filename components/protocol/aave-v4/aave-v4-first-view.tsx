@@ -133,7 +133,7 @@ export function AaveV4FirstView({
   if (card.surface !== "detail") return null;
 
   const status = holds ? "open" : spoke.ending.liquidated ? "liquidated" : "closed";
-  const life = aaveV4LifeOf(spoke.lastLife);
+  const life = aaveV4LifeOf(spoke.lastLife, holds);
   const r = ctokenLifeRead(status, life, life ? "done" : "withheld");
   const { liquidations, endedDebt } = aaveV4Liquidations(events);
   const note = liquidationNote(

@@ -983,3 +983,10 @@ test("Aave V4: a closed position whose life or prices are not known says why and
   has("v4Unpriced", "has no on-chain price, so it is not shown. —");
   for (const k of ["v4Window", "v4Unstated", "v4Unpriced"]) lacks(k, "At its peak");
 });
+
+test("Aave V4: a position closed with a trace of shares left ended at its last event", () => {
+  const { text } = got.v4Trace;
+  assert.ok(text.includes("Closed 11 Jan 2026"), text);
+  assert.ok(text.includes("10 days"), text);
+  assert.ok(!text.includes("not shown"), text);
+});
