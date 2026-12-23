@@ -82,7 +82,11 @@ export function LiquityForkFirstView({
   const unpriced = v.status === "open" && (live ? live.priceUsd : v.priceUsd) == null;
   const card = useLiquityCardSlots({
     protocol,
-    v: { ...v, pricePending: unpriced && livePending, priceUnavailable: unpriced && !livePending },
+    v: {
+      ...v,
+      pricePending: unpriced && livePending,
+      priceUnavailable: !unpriced || livePending ? undefined : live ? true : "not read",
+    },
     surface: "detail",
     live,
     surplus,
@@ -122,6 +126,7 @@ export function LiquityForkFirstView({
       glance={{
         collUsd,
         debtUsd: debt,
+        unread: !lv && collUsd == null && debt > 0,
         mark: mcrPct != null && mcrPct > 0 ? 100 / mcrPct : null,
         limit: mcrPct == null ? null : terms.ltv ? fmtLtv(10000 / mcrPct, 2) : `${mcrPct}%`,
       }}

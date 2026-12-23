@@ -226,13 +226,18 @@ test("a closed Trove's history ends on how and when it ended", () => {
   );
 });
 
-test("the glance draws both bars at a price and says so without one", () => {
+test("the glance draws both bars at a price, and without one says whether the read failed", () => {
   const priced = summaryOf("sample").page;
   assert.match(priced, /bg-blue-500" data-glance-track/);
   assert.doesNotMatch(priced, /data-first-view-eyeball-unavailable/);
-  const unpriced = summaryOf("sample", true, { prices: undefined }).page;
-  assert.doesNotMatch(unpriced, /bg-blue-500" data-glance-track/);
-  assert.match(unpriced, /data-first-view-eyeball-unavailable="">price unavailable</);
+  for (const [prices, says] of [
+    [undefined, "not read"],
+    [{}, "price unavailable"],
+  ]) {
+    const { page } = summaryOf("sample", true, { prices });
+    assert.doesNotMatch(page, /bg-blue-500" data-glance-track/);
+    assert.match(page, new RegExp(`data-first-view-eyeball-unavailable="">${says}<`));
+  }
 });
 
 test("every figure in the paragraph is a receipt", () => {

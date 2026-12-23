@@ -343,6 +343,8 @@ test("the glance: whole with nothing owed, blank and named where a side has no p
     glanceLlamaFailed: "not read",
     fxOpen: "drawn",
     glanceFxUnpriced: "price unavailable",
+    glanceFxFailed: "not read",
+    glanceFxReading: "waits",
     fxUnsettled: "not read",
   };
   assert.deepEqual(Object.fromEntries(Object.keys(at).map((k) => [k, glance(k)])), at);

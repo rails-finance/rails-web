@@ -57,6 +57,8 @@ interface AccountProps {
   /** The sides with an asset that has no price, which the read's totals leave
    *  out. */
   unpriced?: { held: boolean; owed: boolean };
+  /** A read the glance's sides need, beside `chain`, ended with no answer. */
+  unread?: boolean;
   /** The open account's figures, in order. */
   figures: CardFigure[];
   /** The account's first event, where `life` is null and the page still knows
@@ -201,7 +203,9 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
     glance: {
       label: words.glance,
       tip: words.glanceTip(lt != null ? pct(lt) : null),
-      ...(chain ? glanceShare(p.unpriced?.held ? null : coll, p.unpriced?.owed ? null : debt) : GLANCE_NOT_READ),
+      ...(chain && !p.unread
+        ? glanceShare(p.unpriced?.held ? null : coll, p.unpriced?.owed ? null : debt)
+        : GLANCE_NOT_READ),
       mark: lt,
     },
     headlines: { open: p.openHeadlines ?? ["collateral", "debt"], closed: [closedColl, closedDebt] },

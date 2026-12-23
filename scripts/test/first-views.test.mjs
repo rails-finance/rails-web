@@ -899,12 +899,12 @@ test("the glance draws no filled bar while an asset it needs has no price", () =
     assert.deepEqual(glance(name), { held: false, owed: false, waits: false, says: "not read" }, name);
   // Aave V4 and Dolomite.
   for (const name of ["v4Live", "dlLive"]) assert.deepEqual(glance(name), drawn, name);
-  for (const name of ["v4Failed", "v4AllFailed", "dlFailed"])
+  for (const name of ["v4Failed", "v4AllFailed", "v4PricesFailed", "dlFailed"])
     assert.deepEqual(glance(name), { held: false, owed: false, waits: false, says: "not read" }, name);
   for (const name of ["v4Reading", "v4PricesOut", "v4AllOut", "dlReading"])
     assert.deepEqual(glance(name), { held: false, owed: false, waits: true, says: null }, name);
   const unpriced = { held: false, owed: false, waits: false, says: "price unavailable" };
-  for (const name of ["v4PricesFailed", "dlDebtUnpriced", "dlSupplyUnpriced"])
+  for (const name of ["v4DebtUnpriced", "dlDebtUnpriced", "dlSupplyUnpriced"])
     assert.deepEqual(glance(name), unpriced, name);
   for (const name of [
     "sparkUnpriced",

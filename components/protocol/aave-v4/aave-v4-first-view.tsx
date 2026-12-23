@@ -180,6 +180,7 @@ export function AaveV4FirstView({
       held: collateral != null && collateral.prov == null,
       owed: debt != null && debt.prov == null,
     },
+    unread: debt != null && prices === "failed",
     figures: known ? FIGURES : [],
     openHeadlines: !known ? ["peak-collateral", "peak-debt"] : [owes ? "collateral" : "supplied", "debt"],
     closedHeadlines: PEAKS,

@@ -334,9 +334,17 @@ const states = {
   glanceLlamaConverted: llAt({ priceOracle: null, collateral: 0, converted: 100, debt: 50 }),
   glanceLlamaReading: ll(llOpen, { pending: true }),
   glanceLlamaFailed: ll(llOpen),
-  glanceFxUnpriced: fxv("open-funding", {
-    v: { ...fxNow("open-funding", 1), settled: { ...fxNow("open-funding", 1).settled, debtRatio: null } },
-  }),
+  ...Object.fromEntries(
+    [
+      ["glanceFxUnpriced", { ...FX_FAILED, prices: { settled: true, value: { anchorPrice: null, minPrice: null } } }],
+      ["glanceFxFailed", FX_FAILED],
+      ["glanceFxReading", FX_OUT],
+    ].map(([k, reads]) => {
+      const now = fxNow("open-funding", 1);
+      const v = { ...now, settled: { ...now.settled, basis: "event", debtRatio: null } };
+      return [k, fxv("open-funding", { v, reads })];
+    }),
+  ),
   lidoOpen: lido("borrower"),
   lidoReading: lido("borrower", { live: null }),
   lidoFailed: lido("borrower", { live: undefined }),

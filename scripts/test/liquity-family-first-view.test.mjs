@@ -78,15 +78,22 @@ test("a fork's figures hold a bar while its live read is out, and none once it h
   lacks("asymmetryWaitingUnpriced", "unavailable");
   // The read ended without an answer.
   assert.equal(bars("asymmetryFailedUnpriced"), 0);
-  has("asymmetryFailedUnpriced", "price unavailable");
-  assert.match(got.asymmetryFailedUnpriced.html, /data-first-view-eyeball-unavailable=""/);
+  // The collateral's dollars, the glance and the ratio give one reason.
+  const says = (name, words) => {
+    assert.match(got[name].html, new RegExp(`data-first-view-eyeball-unavailable="">${words}<`), name);
+    assert.match(got[name].html, new RegExp(`<span class="text-rb-500">${words}</span>`), name);
+  };
+  says("asymmetryFailedUnpriced", "not read");
+  lacks("asymmetryFailedUnpriced", "price unavailable");
+  // Ebisu's emptied pools have no dollars line: the glance alone says it.
+  assert.match(got.ebisuFailedUnpriced.html, /data-first-view-eyeball-unavailable="">not read</);
+  says("asymmetryUnpriced", "price unavailable");
   assert.doesNotMatch(got.asymmetryFailedUnpriced.html, /bg-blue-500/);
   // Nothing owed: the collateral's bar stands whole with no price needed.
   assert.match(got.asymmetryNoDebt.html, /bg-blue-500" data-glance-track/);
   assert.doesNotMatch(got.asymmetryNoDebt.html, /data-first-view-eyeball-unavailable/);
   has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5 % .");
   has("asymmetryFailedUnpriced", "Costs per year —");
-  assert.match(got.ebisuFailedUnpriced.html, /data-first-view-eyeball-unavailable="">price unavailable</);
   // A shut-down branch has no costs to wait for.
   assert.equal(bars("ebisuWaiting"), 0);
 });

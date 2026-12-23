@@ -155,7 +155,10 @@ function glanceOf(v: FxPositionView, reads: FxCardReads): FirstViewGlance {
     return {
       label: W.glance,
       tip: W.glanceTip,
-      ...(colls == null || debts == null ? GLANCE_NOT_READ : glanceShare(colls > 0 ? null : 0, debts)),
+      // Collateral and a debt with no ratio: the price read failed, or landed without one.
+      ...(colls == null || debts == null || (colls > 0 && debts > 0 && !reads.prices.value)
+        ? GLANCE_NOT_READ
+        : glanceShare(colls > 0 ? null : 0, debts)),
       mark: null,
     };
   const lines = linesOf(v, reads);

@@ -18,7 +18,12 @@ import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-pric
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { FirstView, FirstViewSummary } from "@/components/shared/first-view/first-view";
 import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
-import { glanceShare, type FirstViewHistoryFact, type FirstViewSlots } from "@/components/shared/first-view/slots";
+import {
+  GLANCE_NOT_READ,
+  glanceShare,
+  type FirstViewHistoryFact,
+  type FirstViewSlots,
+} from "@/components/shared/first-view/slots";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { troveNodes } from "@/lib/liquity/trove-nodes";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -237,7 +242,7 @@ export function TroveFirstView({
     glance: {
       label: troveWords("first_view_glance"),
       tip: maxLtv ? troveWords("first_view_tip_glance_max", { max_ltv: maxLtv }) : troveWords("first_view_tip_glance"),
-      ...glanceShare(collUsd, debt),
+      ...(!prices && debt > 0 ? GLANCE_NOT_READ : glanceShare(collUsd, debt)),
       mark: mcr != null && mcr > 0 ? 1 / mcr : null,
     },
     headlines: [
