@@ -567,7 +567,6 @@ export default function EbisuTroveDetail({
             {!onEventPage && view && (
               <EbisuPositionCard
                 v={view}
-                receipts
                 surplus={surplus}
                 live={liveRisk ? chain : undefined}
                 shutdown={shutdown}

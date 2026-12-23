@@ -566,7 +566,6 @@ export default function AsymmetryTroveDetail({
             {!onEventPage && view && (
               <AsymmetryPositionCard
                 v={view}
-                receipts
                 surplus={surplus}
                 live={liveRisk ? chain : undefined}
                 shutdown={shutdown}
