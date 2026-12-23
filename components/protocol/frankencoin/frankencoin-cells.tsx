@@ -63,6 +63,7 @@ import {
 import { frankencoinZchfSplit, useFrankencoinEventRead } from "@/lib/frankencoin/use-event-read";
 import { useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useFrankencoinLedgerCells } from "./frankencoin-ledger";
+import { frankencoinPhases } from "@/lib/frankencoin/challenges";
 import { dateTimeText, phaseText, spanText, useFrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import { formatDate } from "@/lib/date";
 import type { FrankencoinOpeningRead } from "@/lib/sources/chain/frankencoin-event";
@@ -98,8 +99,8 @@ function partyKind(addr: string, owner: string | null, isContract: boolean | nul
 }
 
 /** " · 19 min into phase 2" — how far into the falling-price phase a bid came. */
-function phaseClause(at: number, start: number, phase: number): string {
-  const into = at - (start + phase);
+function phaseClause(at: number, saleFrom: number): string {
+  const into = at - saleFrom;
   return into >= 0 ? ` · ${spanText(into)} into phase 2` : "";
 }
 
@@ -185,8 +186,45 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
   let ledgerLanes = false;
   let zchfSplit: ReturnType<typeof frankencoinZchfSplit> = null;
 
+  // Which challenge the row belongs to: the hub numbers them, so one's start
+  // and its slices share the number.
+  const slice = eventId ? facts?.slices[eventId] : undefined;
+  const numbered: ChainTruthStat[] =
+    ctx.challengeNumber != null && ctx.eventType.startsWith("challenge_")
+      ? [
+          {
+            label: "Challenge",
+            value: ctx.challengeNumber,
+            display: `#${ctx.challengeNumber}`,
+            symbol: "",
+            prov: challengeFigureProv(
+              "number",
+              ctx.eventType === "challenge_started"
+                ? "started"
+                : ctx.eventType === "challenge_averted"
+                  ? "averted"
+                  : "succeeded",
+              sym,
+              coords,
+            ),
+            sub: (
+              <>
+                on {ctx.hub === "v1" ? "Hub V1" : "Hub V2"}
+                {slice && (slice.of > 1 || !slice.done)
+                  ? ` · slice ${slice.at} of ${slice.of}${slice.done ? "" : " so far"}, one per bid`
+                  : null}
+              </>
+            ),
+          },
+        ]
+      : [];
+
   switch (ctx.eventType) {
     case "challenge_started": {
+      const started =
+        facts?.challengePeriod != null && timestamp != null
+          ? frankencoinPhases(ctx.hub, timestamp, facts.challengePeriod, facts.terms?.expiration)
+          : null;
       if (ctx.challengeSize != null)
         stats.push({
           label: "Collateral challenged",
@@ -195,9 +233,10 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
           display: fmtFcColl(num(ctx.challengeSize)),
           symbol: sym,
           prov: challengeFigureProv("size", "started", sym, coords, ctx.raw?.size),
-          sub: facts?.challengePeriod ? (
-            <>posted by the challenger · phase 1 runs {phaseText(facts.challengePeriod)}</>
-          ) : undefined,
+          sub:
+            started && timestamp != null && started.first > timestamp ? (
+              <>posted by the challenger · phase 1 runs {phaseText(started.first - timestamp)}</>
+            ) : undefined,
         });
       break;
     }
@@ -256,6 +295,10 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       const bid = num(ctx.bid);
       const acquired = num(ctx.acquiredCollateral);
       const liq = c?.liqPriceRaw != null ? scaled(c.liqPriceRaw, 36 - dec) : null;
+      const saleFrom =
+        c?.challengeStart != null && c.phase != null
+          ? (frankencoinPhases(ctx.hub, c.challengeStart, c.phase, facts?.terms?.expiration)?.first ?? null)
+          : null;
       if (ctx.acquiredCollateral != null)
         stats.push({
           label: "Collateral sold",
@@ -263,7 +306,12 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
           display: fmtFcColl(acquired),
           symbol: sym,
           prov: challengeFigureProv("acquiredCollateral", "succeeded", sym, coords, ctx.raw?.acquiredCollateral),
-          sub: c?.bidder ? <>to {shortAddress(c.bidder)}</> : undefined,
+          // Where the receipt names no bidder, the transaction's sender.
+          sub: c?.bidder ? (
+            <>to {shortAddress(c.bidder)}</>
+          ) : !pending && ctx.txFrom ? (
+            <>bid sent by {shortAddress(ctx.txFrom)}</>
+          ) : undefined,
         });
       if (ctx.bid != null)
         stats.push({
@@ -281,9 +329,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
                 <span className="tabular-nums">
                   {fmtFcPrice(bid / acquired)} ZCHF/{sym}
                   {liq != null && liq > 0 ? <> · {fmtFcPct(bid / acquired / liq)} of the declared price</> : null}
-                  {c?.challengeStart != null && c.phase != null && timestamp != null
-                    ? phaseClause(timestamp, c.challengeStart, c.phase)
-                    : null}
+                  {saleFrom != null && timestamp != null ? phaseClause(timestamp, saleFrom) : null}
                 </span>
               </Prov>
             ) : undefined,
@@ -594,7 +640,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
   }
 
   const asCells: ChainTruthCellStat[] = [];
-  const asNotes: ChainTruthStat[] = [];
+  const asNotes: ChainTruthStat[] = [...numbered];
   for (const st of stats) {
     const key = cellKey(st.label);
     if (key && !asCells.some((c) => c.key === key)) asCells.push({ ...st, key });

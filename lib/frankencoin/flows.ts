@@ -463,21 +463,9 @@ export function frankencoinFlowReplay(
 const COLL = "coll";
 const DEBT = "debt";
 
-/** The position's rows as the Lifetime flows panel's timeline: the
- *  collateral in its token, the debt in ZCHF. Null with no rows. */
-export function frankencoinFlowTimeline(
-  events: FrankencoinFlowEvent[],
-  o: FrankencoinFlowOptions,
-): FlowTimeline | null {
-  if (events.length === 0) return null;
-  const rp = frankencoinFlowReplay(events, o);
-  const { replayed, grain: G, scale } = rp;
-  const buckets = frankencoinFlowBuckets().filter((b) => {
-    // The fallback lines only where a mint or repayment was not split.
-    if (b.key === FC.minted || b.key === FC.repaidWhole) return replayed.some((r) => legOf(r, b.key) > 0);
-    return true;
-  });
-  const flowEvents: FlowEvent[] = replayed.map((r) => {
+/** The replayed rows as the panel's events: each row's legs and what it left. */
+function flowRows(rp: FrankencoinFlowReplay, o: FrankencoinFlowOptions): FlowEvent[] {
+  return rp.replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
       if (COLL_KEYS.has(l.bucket)) moved.coll = true;
@@ -495,8 +483,8 @@ export function frankencoinFlowTimeline(
       tick: sale ? "liquidation" : moved.coll && moved.debt ? "both" : moved.debt ? "debt" : "collateral",
       legs: r.legs.map((l) =>
         COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * G.collateral, symbol: o.collSymbol }
-          : { bucket: l.bucket, usd: l.amount * G.debt, symbol: "ZCHF" },
+          ? { bucket: l.bucket, usd: l.amount * rp.grain.collateral, symbol: o.collSymbol }
+          : { bucket: l.bucket, usd: l.amount * rp.grain.debt, symbol: "ZCHF" },
       ),
       tx: r.ev.tx,
       countsTx: r.ev.sale == null,
@@ -517,11 +505,50 @@ export function frankencoinFlowTimeline(
         { asset: DEBT, symbol: "ZCHF", side: "debt", amount: Math.max(0, r.debt) },
       ],
       prices: [
-        { asset: COLL, usd: G.collateral },
-        { asset: DEBT, usd: G.debt },
+        { asset: COLL, usd: rp.grain.collateral },
+        { asset: DEBT, usd: rp.grain.debt },
       ],
     };
   });
+}
+
+/** The days the events in `only` fall on and the side each moved: the strip's
+ *  marks under a filter. A row's legs are its difference from the row before,
+ *  so the whole history is replayed and then cut. Its values are not read. */
+export function frankencoinFlowMarks(
+  rp: FrankencoinFlowReplay,
+  o: FrankencoinFlowOptions,
+  only: ReadonlySet<string>,
+): FlowTimeline | null {
+  const left = flowRows(rp, o).filter((r) => only.has(r.id));
+  if (left.length === 0) return null;
+  const buckets = frankencoinFlowBuckets();
+  return {
+    buckets,
+    days: daysFromEvents(
+      buckets.map((b) => b.key),
+      left,
+    ),
+    live: { collateralUsd: 0, debtUsd: 0 },
+    totalEvents: left.length,
+  };
+}
+
+/** The position's rows as the Lifetime flows panel's timeline: the
+ *  collateral in its token, the debt in ZCHF. Null with no rows. */
+export function frankencoinFlowTimeline(
+  events: FrankencoinFlowEvent[],
+  o: FrankencoinFlowOptions,
+): FlowTimeline | null {
+  if (events.length === 0) return null;
+  const rp = frankencoinFlowReplay(events, o);
+  const { replayed, grain: G, scale } = rp;
+  const buckets = frankencoinFlowBuckets().filter((b) => {
+    // The fallback lines only where a mint or repayment was not split.
+    if (b.key === FC.minted || b.key === FC.repaidWhole) return replayed.some((r) => legOf(r, b.key) > 0);
+    return true;
+  });
+  const flowEvents = flowRows(rp, o);
   const days: FlowDayRow[] = daysFromEvents(
     buckets.map((b) => b.key),
     flowEvents,

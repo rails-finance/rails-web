@@ -219,9 +219,10 @@ export const changeProv = (
 // ── hub / lifecycle events (emitted-graded) ──────────────────────────────────
 
 /** A challenge-slice figure — ChallengeStarted size, ChallengeAverted size, or
- *  a ChallengeSucceeded slice's bid / acquiredCollateral / challengeSize. */
+ *  a ChallengeSucceeded slice's bid / acquiredCollateral / challengeSize, or the
+ *  hub's number for the challenge. */
 export const challengeFigureProv = (
-  what: "size" | "bid" | "acquiredCollateral" | "challengeSize",
+  what: "size" | "bid" | "acquiredCollateral" | "challengeSize" | "number",
   phase: "started" | "averted" | "succeeded",
   sym: string,
   coords: FrankencoinCoords,
@@ -231,13 +232,15 @@ export const challengeFigureProv = (
   pclass: "emitted",
   verify: txVerify(coords),
   summary:
-    what === "bid"
-      ? `ZCHF the phase-2 bidder paid for this slice — the ChallengeSucceeded log's own \`bid\` field${atBlock(coords)}. In phase 2 the auction sells the POSITION's collateral at a declining price: the bidder pays ZCHF, the debt is written down, and the challenger earns the protocol's reward. One challenge can settle in several slices — this figure is this slice's alone.`
-      : what === "acquiredCollateral"
-        ? `${sym} the phase-2 bidder acquired in this slice — the ChallengeSucceeded log's own \`acquiredCollateral\` field${atBlock(coords)}: collateral taken FROM THE POSITION under the auction's rules, not a send the owner made.`
-        : phase === "averted"
-          ? `${sym} of the challenge averted — the ChallengeAverted log's own \`size\` field${atBlock(coords)}. Phase 1 is a fixed-price test of the owner-declared liquidation price: someone bought the CHALLENGER's posted collateral at that price, the position survived, and the challenger's bet lost.`
-          : `${sym} the challenger posted — the Challenge${phase === "started" ? "Started" : "Succeeded"} log's own \`${what}\` field${atBlock(coords)}. ⚠️ A challenger posts COLLATERAL, not ZCHF: the auction first offers the challenger's own tokens at the declared price (phase 1), and only if nobody takes them does the position's collateral go to the declining phase-2 auction.`,
+    what === "number"
+      ? `Challenge number. The hub's count of its challenges, from the Challenge${phase === "started" ? "Started" : phase === "averted" ? "Averted" : "Succeeded"} log's \`number\` field${atBlock(coords)}. A challenge's start and each of its slices carry the same number.`
+      : what === "bid"
+        ? `ZCHF the phase-2 bidder paid for this slice — the ChallengeSucceeded log's own \`bid\` field${atBlock(coords)}. In phase 2 the auction sells the POSITION's collateral at a declining price: the bidder pays ZCHF, the debt is written down, and the challenger earns the protocol's reward. One challenge can settle in several slices — this figure is this slice's alone.`
+        : what === "acquiredCollateral"
+          ? `${sym} the phase-2 bidder acquired in this slice — the ChallengeSucceeded log's own \`acquiredCollateral\` field${atBlock(coords)}: collateral taken FROM THE POSITION under the auction's rules, not a send the owner made.`
+          : phase === "averted"
+            ? `${sym} of the challenge averted — the ChallengeAverted log's own \`size\` field${atBlock(coords)}. Phase 1 is a fixed-price test of the owner-declared liquidation price: someone bought the CHALLENGER's posted collateral at that price, the position survived, and the challenger's bet lost.`
+            : `${sym} the challenger posted — the Challenge${phase === "started" ? "Started" : "Succeeded"} log's own \`${what}\` field${atBlock(coords)}. ⚠️ A challenger posts COLLATERAL, not ZCHF: the auction first offers the challenger's own tokens at the declared price (phase 1), and only if nobody takes them does the position's collateral go to the declining phase-2 auction.`,
   contract: hubContract(coords),
   via: `${FRANKENCOIN_VIA} · Challenge${phase === "started" ? "Started" : phase === "averted" ? "Averted" : "Succeeded"} · ${fieldSeg(what, raw)}`,
   inputs: eventInputs(coords),

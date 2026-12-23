@@ -200,7 +200,7 @@ function useFrankencoinProse({ ctx, txHash, blockNumber, timestamp, eventId }: F
   const facts = useFrankencoinPageFacts();
   const dMint = ctx.minted != null && ctx.mintedBefore != null ? num(ctx.minted) - num(ctx.mintedBefore) : 0;
   const split = frankencoinZchfSplit(read, dMint, ctx.hub);
-  const prose = frankencoinEventProse({ ctx, read, split, facts, timestamp, txHash, blockNumber });
+  const prose = frankencoinEventProse({ ctx, read, split, facts, timestamp, txHash, eventId, blockNumber });
   const echo = (key: FrankencoinEchoKey) => echoFor(key, ctx, coords, prose.values, read);
   return { runs: frankencoinExplanationRuns(prose), echo };
 }
