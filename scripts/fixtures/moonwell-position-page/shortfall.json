@@ -1,0 +1,2348 @@
+{
+  "wallet": "0x2222222222222222222222222222222222222222",
+  "position": {
+    "wallet": "0x2222222222222222222222222222222222222222",
+    "status": "open",
+    "supplies": [
+      {
+        "market": "weth",
+        "symbol": "WETH",
+        "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "decimals": 18,
+        "mTokens": 56.53690311,
+        "mTokensRaw": "5653690311",
+        "principal": 1.131,
+        "current": 1.1327692491659564
+      },
+      {
+        "market": "cbbtc",
+        "symbol": "cbBTC",
+        "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "decimals": 8,
+        "mTokens": 1.61524031,
+        "mTokensRaw": "161524031",
+        "principal": 0.03233556,
+        "current": 0.032385076874509054
+      }
+    ],
+    "borrows": [
+      {
+        "market": "usdt",
+        "symbol": "USDT",
+        "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        "decimals": 6,
+        "amount": 3005.789698,
+        "amountRaw": "3005789698"
+      },
+      {
+        "market": "usdc",
+        "symbol": "USDC",
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "decimals": 6,
+        "amount": 1177.791766,
+        "amountRaw": "1177791766"
+      }
+    ],
+    "peakSupplies": [
+      {
+        "market": "weth",
+        "symbol": "WETH",
+        "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "decimals": 18,
+        "amount": 1.1320747560974893,
+        "amountRaw": "1132074756097489402"
+      },
+      {
+        "market": "cbbtc",
+        "symbol": "cbBTC",
+        "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "decimals": 8,
+        "amount": 0.03236675,
+        "amountRaw": "3236675"
+      }
+    ],
+    "peakBorrows": [
+      {
+        "market": "usdt",
+        "symbol": "USDT",
+        "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        "decimals": 6,
+        "amount": 3005.789698,
+        "amountRaw": "3005789698"
+      },
+      {
+        "market": "usdc",
+        "symbol": "USDC",
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "decimals": 6,
+        "amount": 1177.791766,
+        "amountRaw": "1177791766"
+      }
+    ],
+    "supplyCount": 2,
+    "borrowCount": 2,
+    "liquidationCount": 0,
+    "lastActivityAt": 1789895447,
+    "lastBlockNumber": 26017739,
+    "lastTxHash": "0x2020ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "txCount": 32,
+    "priceByAddress": {
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 2050.5,
+      "0xdac17f958d2ee523a2206206994597c13d831ec7": 0.9996399999999999,
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+      "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf": 71000.25
+    },
+    "ratesByMarket": {
+      "weth": {
+        "borrowApr": 0.017509892316048,
+        "supplyApr": 0.010424275162992
+      },
+      "usdt": {
+        "borrowApr": 0.057977305651872,
+        "supplyApr": 0.045152704083744
+      },
+      "usdc": {
+        "borrowApr": 0.056901642020352,
+        "supplyApr": 0.043492793699376
+      },
+      "cbbtc": {
+        "borrowApr": 0.037757030434416,
+        "supplyApr": 0.017819916834816
+      }
+    },
+    "marketRead": {
+      "blockNumber": 26099776
+    }
+  },
+  "timeline": {
+    "wallet": "0x2222222222222222222222222222222222222222",
+    "events": [
+      {
+        "id": "0x2001ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2001ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25337810,
+        "timestamp": 1781705831,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2001ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "181000000000000000",
+            "amountFormatted": 0.181,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "weth",
+            "marketSymbol": "WETH",
+            "side": "supply",
+            "isOpen": true,
+            "caller": "0xa218a4776e2487eaa25e738e6d6a64f21593ca22",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "routerProxied": true,
+            "raw": {
+              "amount": "181000000000000000",
+              "mTokens": "904997068",
+              "mTokensBefore": "0",
+              "mTokensAfter": "904997068",
+              "supplyBefore": "0",
+              "supplyAfter": "180999999843714654",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "1762018400000000000000",
+              "exchangeRateRaw": "200000647785208796669971212"
+            },
+            "assetsDelta": "0.181",
+            "mTokensDelta": "9.04997068",
+            "mTokensBefore": "0",
+            "mTokensAfter": "9.04997068",
+            "supplyBefore": "0",
+            "supplyAfter": "0.180999999843714654",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 1762.0184
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2002ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2002ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25338247,
+        "timestamp": 1781711099,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2002ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "200000000",
+            "amountFormatted": 200,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "200000000",
+              "accountBorrows": "200000000",
+              "debtBefore": "0",
+              "debtAfter": "200000000",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999174810000000000000000000000",
+              "exchangeRateRaw": "200000274368051"
+            },
+            "assetsDelta": "200",
+            "accountBorrows": "200",
+            "debtBefore": "0",
+            "debtAfter": "200",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99917481
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2003ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2003ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25373230,
+        "timestamp": 1782132359,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2003ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "649000000000000000",
+            "amountFormatted": 0.649,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "weth",
+            "marketSymbol": "WETH",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0xa218a4776e2487eaa25e738e6d6a64f21593ca22",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "routerProxied": true,
+            "raw": {
+              "amount": "649000000000000000",
+              "mTokens": "3244937367",
+              "mTokensBefore": "904997068",
+              "mTokensAfter": "4149934435",
+              "supplyBefore": "181002907193363382",
+              "supplyAfter": "830002907144057073",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "1766107340560000000000",
+              "exchangeRateRaw": "200003860336665071497011194"
+            },
+            "assetsDelta": "0.649",
+            "mTokensDelta": "32.44937367",
+            "mTokensBefore": "9.04997068",
+            "mTokensAfter": "41.49934435",
+            "supplyBefore": "0.181002907193363382",
+            "supplyAfter": "0.830002907144057073",
+            "interestSincePrevious": "0.000002907349648728",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 1766.10734056
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2004ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2004ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25373238,
+        "timestamp": 1782132455,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2004ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "700000000",
+            "amountFormatted": 700,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdc",
+            "marketSymbol": "USDC",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "700000000",
+              "accountBorrows": "700000000",
+              "debtBefore": "0",
+              "debtAfter": "700000000",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999746260000000000000000000000",
+              "exchangeRateRaw": "200024418360128"
+            },
+            "assetsDelta": "700",
+            "accountBorrows": "700",
+            "debtBefore": "0",
+            "debtAfter": "700",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99974626
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2005ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2005ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25467208,
+        "timestamp": 1783265171,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2005ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "139262585",
+            "amountFormatted": 139.262585,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdc",
+            "marketSymbol": "USDC",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "139262585",
+              "accountBorrows": "840482759",
+              "debtBefore": "701220174",
+              "debtAfter": "840482759",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999764320000000000000000000000",
+              "exchangeRateRaw": "200047796868574"
+            },
+            "assetsDelta": "139.262585",
+            "accountBorrows": "840.482759",
+            "debtBefore": "701.220174",
+            "debtAfter": "840.482759",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.9997643199999999
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2006ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2006ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25487697,
+        "timestamp": 1783511855,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2006ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "58938386",
+            "amountFormatted": 58.938386,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "58938386",
+              "accountBorrows": "259544600",
+              "debtBefore": "200606214",
+              "debtAfter": "259544600",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999348620000000000000000000000",
+              "exchangeRateRaw": "200047758853636"
+            },
+            "assetsDelta": "58.938386",
+            "accountBorrows": "259.5446",
+            "debtBefore": "200.606214",
+            "debtAfter": "259.5446",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99934862
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2007ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2007ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25501171,
+        "timestamp": 1783674203,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2007ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "617322",
+            "amountFormatted": 0.00617322,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "cbbtc",
+            "marketSymbol": "cbBTC",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "617322",
+              "mTokens": "30854873",
+              "mTokensBefore": "0",
+              "mTokensAfter": "30854873",
+              "supplyBefore": "0",
+              "supplyAfter": "617321",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "637798943546800000000000000000000",
+              "exchangeRateRaw": "20007276828759450"
+            },
+            "assetsDelta": "0.00617322",
+            "mTokensDelta": "0.30854873",
+            "mTokensBefore": "0",
+            "mTokensAfter": "0.30854873",
+            "supplyBefore": "0",
+            "supplyAfter": "0.00617321",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 63779.89435468
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2008ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2008ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25501176,
+        "timestamp": 1783674263,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2008ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "250000000",
+            "amountFormatted": 250,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "250000000",
+              "accountBorrows": "509621890",
+              "debtBefore": "259621890",
+              "debtAfter": "509621890",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999146960000000000000000000000",
+              "exchangeRateRaw": "200052386143468"
+            },
+            "assetsDelta": "250",
+            "accountBorrows": "509.62189",
+            "debtBefore": "259.62189",
+            "debtAfter": "509.62189",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99914696
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2009ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-0",
+        "txHash": "0x2009ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25533275,
+        "timestamp": 1784060975,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2009ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "104918247",
+            "amountFormatted": 104.918247,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "104918247",
+              "accountBorrows": "614956376",
+              "debtBefore": "510038129",
+              "debtAfter": "614956376",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999398040000000000000000000000",
+              "exchangeRateRaw": "200067498748507"
+            },
+            "assetsDelta": "104.918247",
+            "accountBorrows": "614.956376",
+            "debtBefore": "510.038129",
+            "debtAfter": "614.956376",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.9993980399999999
+            }
+          }
+        }
+      },
+      {
+        "id": "0x200affffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x200affffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25581502,
+        "timestamp": 1784641763,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x200affffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "70000000",
+            "amountFormatted": 70,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdc",
+            "marketSymbol": "USDC",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "70000000",
+              "accountBorrows": "914288439",
+              "debtBefore": "844288439",
+              "debtAfter": "914288439",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999882750000000000000000000000",
+              "exchangeRateRaw": "200201943002434"
+            },
+            "assetsDelta": "70",
+            "accountBorrows": "914.288439",
+            "debtBefore": "844.288439",
+            "debtAfter": "914.288439",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.9998827499999999
+            }
+          }
+        }
+      },
+      {
+        "id": "0x200bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-5",
+        "txHash": "0x200bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25582508,
+        "timestamp": 1784653859,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x200bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "35000000000000000",
+            "amountFormatted": 0.035,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "weth",
+            "marketSymbol": "WETH",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0xa218a4776e2487eaa25e738e6d6a64f21593ca22",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "routerProxied": true,
+            "raw": {
+              "amount": "35000000000000000",
+              "mTokens": "174928857",
+              "mTokensBefore": "4149934435",
+              "mTokensAfter": "4324863292",
+              "supplyBefore": "830324438805961675",
+              "supplyAfter": "865324438756441211",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "1926860205340000000000",
+              "exchangeRateRaw": "200081339069628379613786344"
+            },
+            "assetsDelta": "0.035",
+            "mTokensDelta": "1.74928857",
+            "mTokensBefore": "41.49934435",
+            "mTokensAfter": "43.24863292",
+            "supplyBefore": "0.830324438805961675",
+            "supplyAfter": "0.865324438756441211",
+            "interestSincePrevious": "0.000321531661904602",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 1926.86020534
+            }
+          }
+        }
+      },
+      {
+        "id": "0x200cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-5",
+        "txHash": "0x200cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25608457,
+        "timestamp": 1784966543,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x200cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "11000000000000000",
+            "amountFormatted": 0.011,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "weth",
+            "marketSymbol": "WETH",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0xa218a4776e2487eaa25e738e6d6a64f21593ca22",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "routerProxied": true,
+            "raw": {
+              "amount": "11000000000000000",
+              "mTokens": "54974998",
+              "mTokensBefore": "4324863292",
+              "mTokensAfter": "4379838290",
+              "supplyBefore": "865366030916753658",
+              "supplyAfter": "876366030825864420",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "1853868405300000000000",
+              "exchangeRateRaw": "200090956058075016489464315"
+            },
+            "assetsDelta": "0.011",
+            "mTokensDelta": "0.54974998",
+            "mTokensBefore": "43.24863292",
+            "mTokensAfter": "43.7983829",
+            "supplyBefore": "0.865366030916753658",
+            "supplyAfter": "0.87636603082586442",
+            "interestSincePrevious": "0.000041592160312447",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 1853.8684053
+            }
+          }
+        }
+      },
+      {
+        "id": "0x200dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-5",
+        "txHash": "0x200dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25662065,
+        "timestamp": 1785611927,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x200dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "75000000000000000",
+            "amountFormatted": 0.075,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "weth",
+            "marketSymbol": "WETH",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0xa218a4776e2487eaa25e738e6d6a64f21593ca22",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "routerProxied": true,
+            "raw": {
+              "amount": "75000000000000000",
+              "mTokens": "374787077",
+              "mTokensBefore": "4379838290",
+              "mTokensAfter": "4754625367",
+              "supplyBefore": "876465308732199427",
+              "supplyAfter": "951465308595583333",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "1833710000000000000000",
+              "exchangeRateRaw": "200113623083604629567980598"
+            },
+            "assetsDelta": "0.075",
+            "mTokensDelta": "3.74787077",
+            "mTokensBefore": "43.7983829",
+            "mTokensAfter": "47.54625367",
+            "supplyBefore": "0.876465308732199427",
+            "supplyAfter": "0.951465308595583333",
+            "interestSincePrevious": "0.000099277906335007",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 1833.71
+            }
+          }
+        }
+      },
+      {
+        "id": "0x200effffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x200effffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25693591,
+        "timestamp": 1785991451,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x200effffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "112352469",
+            "amountFormatted": 112.352469,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "112352469",
+              "accountBorrows": "732896045",
+              "debtBefore": "620543576",
+              "debtAfter": "732896045",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999149970000000000000000000000",
+              "exchangeRateRaw": "200498252053602"
+            },
+            "assetsDelta": "112.352469",
+            "accountBorrows": "732.896045",
+            "debtBefore": "620.543576",
+            "debtAfter": "732.896045",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.9991499699999999
+            }
+          }
+        }
+      },
+      {
+        "id": "0x200fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-4",
+        "txHash": "0x200fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25693863,
+        "timestamp": 1785994715,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x200fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "1207561",
+            "amountFormatted": 0.01207561,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "cbbtc",
+            "marketSymbol": "cbBTC",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "1207561",
+              "mTokens": "60324000",
+              "mTokensBefore": "30854873",
+              "mTokensAfter": "91178873",
+              "supplyBefore": "617650",
+              "supplyAfter": "1825211",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "645883591583800010000000000000000",
+              "exchangeRateRaw": "20017919770782882"
+            },
+            "assetsDelta": "0.01207561",
+            "mTokensDelta": "0.60324",
+            "mTokensBefore": "0.30854873",
+            "mTokensAfter": "0.91178873",
+            "supplyBefore": "0.0061765",
+            "supplyAfter": "0.01825211",
+            "interestSincePrevious": "0.00000329",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 64588.35915838
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2010ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x2010ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25693867,
+        "timestamp": 1785994763,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2010ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "600000000",
+            "amountFormatted": 600,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "600000000",
+              "accountBorrows": "1332898875",
+              "debtBefore": "732898875",
+              "debtAfter": "1332898875",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999149970000000000000000000000",
+              "exchangeRateRaw": "200498634556523"
+            },
+            "assetsDelta": "600",
+            "accountBorrows": "1332.898875",
+            "debtBefore": "732.898875",
+            "debtAfter": "1332.898875",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.9991499699999999
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2011ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-4",
+        "txHash": "0x2011ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25725201,
+        "timestamp": 1786372199,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2011ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "176706",
+            "amountFormatted": 0.00176706,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "cbbtc",
+            "marketSymbol": "cbBTC",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "176706",
+              "mTokens": "8826813",
+              "mTokensBefore": "91178873",
+              "mTokensAfter": "100005686",
+              "supplyBefore": "1825330",
+              "supplyAfter": "2002036",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "649758726764099990000000000000000",
+              "exchangeRateRaw": "20019227979718699"
+            },
+            "assetsDelta": "0.00176706",
+            "mTokensDelta": "0.08826813",
+            "mTokensBefore": "0.91178873",
+            "mTokensAfter": "1.00005686",
+            "supplyBefore": "0.0182533",
+            "supplyAfter": "0.02002036",
+            "interestSincePrevious": "0.00000119",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 64975.87267641
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2012ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x2012ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25725205,
+        "timestamp": 1786372247,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2012ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "110000000",
+            "amountFormatted": 110,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "110000000",
+              "accountBorrows": "1443515401",
+              "debtBefore": "1333515401",
+              "debtAfter": "1443515401",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999274730000000000000000000000",
+              "exchangeRateRaw": "200546826515029"
+            },
+            "assetsDelta": "110",
+            "accountBorrows": "1443.515401",
+            "debtBefore": "1333.515401",
+            "debtAfter": "1443.515401",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99927473
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2013ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-4",
+        "txHash": "0x2013ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25753603,
+        "timestamp": 1786714463,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2013ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "644295",
+            "amountFormatted": 0.00644295,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "cbbtc",
+            "marketSymbol": "cbBTC",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "644295",
+              "mTokens": "32181901",
+              "mTokensBefore": "100005686",
+              "mTokensAfter": "132187587",
+              "supplyBefore": "2002155",
+              "supplyAfter": "2646450",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "633191263764100000000000000000000",
+              "exchangeRateRaw": "20020414329486745"
+            },
+            "assetsDelta": "0.00644295",
+            "mTokensDelta": "0.32181901",
+            "mTokensBefore": "1.00005686",
+            "mTokensAfter": "1.32187587",
+            "supplyBefore": "0.02002155",
+            "supplyAfter": "0.0264645",
+            "interestSincePrevious": "0.00000119",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 63319.12637641
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2014ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x2014ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25753617,
+        "timestamp": 1786714631,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2014ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "250000000",
+            "amountFormatted": 250,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "250000000",
+              "accountBorrows": "1694158281",
+              "debtBefore": "1444158281",
+              "debtAfter": "1694158281",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "998946850000000000000000000000",
+              "exchangeRateRaw": "200596268018695"
+            },
+            "assetsDelta": "250",
+            "accountBorrows": "1694.158281",
+            "debtBefore": "1444.158281",
+            "debtAfter": "1694.158281",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.9989468499999999
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2015ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x2015ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25839035,
+        "timestamp": 1787743067,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2015ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "500000000",
+            "amountFormatted": 500,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "500000000",
+              "accountBorrows": "2198093134",
+              "debtBefore": "1698093134",
+              "debtAfter": "2198093134",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999875980000000000000000000000",
+              "exchangeRateRaw": "200949828508384"
+            },
+            "assetsDelta": "500",
+            "accountBorrows": "2198.093134",
+            "debtBefore": "1698.093134",
+            "debtAfter": "2198.093134",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99987598
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2016ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x2016ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25848106,
+        "timestamp": 1787852291,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2016ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "300000000",
+            "amountFormatted": 300,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "300000000",
+              "accountBorrows": "2498435620",
+              "debtBefore": "2198435620",
+              "debtAfter": "2498435620",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999943340000000000000000000000",
+              "exchangeRateRaw": "200968763886769"
+            },
+            "assetsDelta": "300",
+            "accountBorrows": "2498.43562",
+            "debtBefore": "2198.43562",
+            "debtAfter": "2498.43562",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99994334
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2017ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-5",
+        "txHash": "0x2017ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25866013,
+        "timestamp": 1788067943,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2017ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "10000000000000000",
+            "amountFormatted": 0.01,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "weth",
+            "marketSymbol": "WETH",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0xa218a4776e2487eaa25e738e6d6a64f21593ca22",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "routerProxied": true,
+            "raw": {
+              "amount": "10000000000000000",
+              "mTokens": "49953759",
+              "mTokensBefore": "4754625367",
+              "mTokensAfter": "4804579126",
+              "supplyBefore": "951805308291978436",
+              "supplyAfter": "961805308147979329",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "2453778895170000000000",
+              "exchangeRateRaw": "200185132334103082794575904"
+            },
+            "assetsDelta": "0.01",
+            "mTokensDelta": "0.49953759",
+            "mTokensBefore": "47.54625367",
+            "mTokensAfter": "48.04579126",
+            "supplyBefore": "0.951805308291978436",
+            "supplyAfter": "0.961805308147979329",
+            "interestSincePrevious": "0.000339999696395103",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 2453.77889517
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2018ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-5",
+        "txHash": "0x2018ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25880675,
+        "timestamp": 1788244559,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2018ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "115000000000000000",
+            "amountFormatted": 0.115,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "weth",
+            "marketSymbol": "WETH",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0xa218a4776e2487eaa25e738e6d6a64f21593ca22",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "routerProxied": true,
+            "raw": {
+              "amount": "115000000000000000",
+              "mTokens": "574435891",
+              "mTokensBefore": "4804579126",
+              "mTokensAfter": "5379015017",
+              "supplyBefore": "961859464612084390",
+              "supplyAfter": "1076859464420855500",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "2478350018960000000000",
+              "exchangeRateRaw": "200196404177626689898120087"
+            },
+            "assetsDelta": "0.115",
+            "mTokensDelta": "5.74435891",
+            "mTokensBefore": "48.04579126",
+            "mTokensAfter": "53.79015017",
+            "supplyBefore": "0.96185946461208439",
+            "supplyAfter": "1.0768594644208555",
+            "interestSincePrevious": "0.000054156464105061",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 2478.35001896
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2019ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x2019ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25880681,
+        "timestamp": 1788244631,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2019ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "190000000",
+            "amountFormatted": 190,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "190000000",
+              "accountBorrows": "2689644507",
+              "debtBefore": "2499644507",
+              "debtAfter": "2689644507",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999880010000000000000000000000",
+              "exchangeRateRaw": "201020242294937"
+            },
+            "assetsDelta": "190",
+            "accountBorrows": "2689.644507",
+            "debtBefore": "2499.644507",
+            "debtAfter": "2689.644507",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.9998800099999999
+            }
+          }
+        }
+      },
+      {
+        "id": "0x201affffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-4",
+        "txHash": "0x201affffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25884299,
+        "timestamp": 1788288167,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x201affffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "387351",
+            "amountFormatted": 0.00387351,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "cbbtc",
+            "marketSymbol": "cbBTC",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "387351",
+              "mTokens": "19339222",
+              "mTokensBefore": "132187587",
+              "mTokensAfter": "151526809",
+              "supplyBefore": "2647624",
+              "supplyAfter": "3034975",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "776361639614699960000000000000000",
+              "exchangeRateRaw": "20029295047264899"
+            },
+            "assetsDelta": "0.00387351",
+            "mTokensDelta": "0.19339222",
+            "mTokensBefore": "1.32187587",
+            "mTokensAfter": "1.51526809",
+            "supplyBefore": "0.02647624",
+            "supplyAfter": "0.03034975",
+            "interestSincePrevious": "0.00001174",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 77636.16396147
+            }
+          }
+        }
+      },
+      {
+        "id": "0x201bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x201bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25884990,
+        "timestamp": 1788296471,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x201bffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "100000000",
+            "amountFormatted": 100,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "100000000",
+              "accountBorrows": "2789829206",
+              "debtBefore": "2689829206",
+              "debtAfter": "2789829206",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999570000000000000000000000000",
+              "exchangeRateRaw": "201027989193498"
+            },
+            "assetsDelta": "100",
+            "accountBorrows": "2789.829206",
+            "debtBefore": "2689.829206",
+            "debtAfter": "2789.829206",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99957
+            }
+          }
+        }
+      },
+      {
+        "id": "0x201cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x201cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25901985,
+        "timestamp": 1788501215,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x201cffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+            "tokenSymbol": "USDT",
+            "tokenDecimals": 6,
+            "amount": "215197859",
+            "amountFormatted": 215.197859,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdt",
+            "marketSymbol": "USDT",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "215197859",
+              "accountBorrows": "3005789698",
+              "debtBefore": "2790591839",
+              "debtAfter": "3005789698",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "1000005490000000000000000000000",
+              "exchangeRateRaw": "201059070315124"
+            },
+            "assetsDelta": "215.197859",
+            "accountBorrows": "3005.789698",
+            "debtBefore": "2790.591839",
+            "debtAfter": "3005.789698",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 1.00000549
+            }
+          }
+        }
+      },
+      {
+        "id": "0x201dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-5",
+        "txHash": "0x201dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25933175,
+        "timestamp": 1788876899,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x201dffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "55000000000000000",
+            "amountFormatted": 0.055,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "weth",
+            "marketSymbol": "WETH",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0xa218a4776e2487eaa25e738e6d6a64f21593ca22",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "routerProxied": true,
+            "raw": {
+              "amount": "55000000000000000",
+              "mTokens": "274675294",
+              "mTokensBefore": "5379015017",
+              "mTokensAfter": "5653690311",
+              "supplyBefore": "1077074756211387364",
+              "supplyAfter": "1132074756097489402",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "2470225952070000000000",
+              "exchangeRateRaw": "200236428566822750806558123"
+            },
+            "assetsDelta": "0.055",
+            "mTokensDelta": "2.74675294",
+            "mTokensBefore": "53.79015017",
+            "mTokensAfter": "56.53690311",
+            "supplyBefore": "1.077074756211387364",
+            "supplyAfter": "1.132074756097489402",
+            "interestSincePrevious": "0.000215291790531864",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 2470.22595207
+            }
+          }
+        }
+      },
+      {
+        "id": "0x201effffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-4",
+        "txHash": "0x201effffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25983602,
+        "timestamp": 1789484207,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x201effffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "125559",
+            "amountFormatted": 0.00125559,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "cbbtc",
+            "marketSymbol": "cbBTC",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "125559",
+              "mTokens": "6266277",
+              "mTokensBefore": "151526809",
+              "mTokensAfter": "157793086",
+              "supplyBefore": "3036181",
+              "supplyAfter": "3161740",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "756944481939099930000000000000000",
+              "exchangeRateRaw": "20037256564758750"
+            },
+            "assetsDelta": "0.00125559",
+            "mTokensDelta": "0.06266277",
+            "mTokensBefore": "1.51526809",
+            "mTokensAfter": "1.57793086",
+            "supplyBefore": "0.03036181",
+            "supplyAfter": "0.0316174",
+            "interestSincePrevious": "0.00001206",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 75694.44819391
+            }
+          }
+        }
+      },
+      {
+        "id": "0x201fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-4",
+        "txHash": "0x201fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 25994694,
+        "timestamp": 1789617815,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x201fffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "mint",
+        "actionLabel": "Supply",
+        "flows": [
+          {
+            "token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+            "tokenSymbol": "cbBTC",
+            "tokenDecimals": 8,
+            "amount": "74762",
+            "amountFormatted": 0.00074762,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "mint",
+            "market": "cbbtc",
+            "marketSymbol": "cbBTC",
+            "side": "supply",
+            "isOpen": false,
+            "caller": "0x2222222222222222222222222222222222222222",
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "74762",
+              "mTokens": "3730945",
+              "mTokensBefore": "157793086",
+              "mTokensAfter": "161524031",
+              "supplyBefore": "3161913",
+              "supplyAfter": "3236675",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "756236307030400060000000000000000",
+              "exchangeRateRaw": "20038353206853585"
+            },
+            "assetsDelta": "0.00074762",
+            "mTokensDelta": "0.03730945",
+            "mTokensBefore": "1.57793086",
+            "mTokensAfter": "1.61524031",
+            "supplyBefore": "0.03161913",
+            "supplyAfter": "0.03236675",
+            "interestSincePrevious": "0.00000173",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 75623.63070304
+            }
+          }
+        }
+      },
+      {
+        "id": "0x2020ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff-3",
+        "txHash": "0x2020ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "blockNumber": 26017739,
+        "timestamp": 1789895447,
+        "wallet": "0x2222222222222222222222222222222222222222",
+        "etherscanUrl": "https://etherscan.io/tx/0x2020ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff#eventlog",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "249024417",
+            "amountFormatted": 249.024417,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "moonwell",
+          "data": {
+            "eventType": "borrow",
+            "market": "usdc",
+            "marketSymbol": "USDC",
+            "side": "debt",
+            "isOpen": false,
+            "txFrom": "0x2222222222222222222222222222222222222222",
+            "raw": {
+              "amount": "249024417",
+              "accountBorrows": "1177791766",
+              "debtBefore": "928767349",
+              "debtAfter": "1177791766",
+              "incentiveRaw": "1100000000000000000",
+              "closeFactorRaw": "500000000000000000",
+              "priceRaw": "999844880000000000000000000000",
+              "exchangeRateRaw": "202016540123371"
+            },
+            "assetsDelta": "249.024417",
+            "accountBorrows": "1177.791766",
+            "debtBefore": "928.767349",
+            "debtAfter": "1177.791766",
+            "oracleAtBlock": "0x599a01297fc181558bdfa1737cafee513694b654",
+            "incentiveAtBlock": 1.1,
+            "priceAtBlock": {
+              "usd": 0.99984488
+            }
+          }
+        }
+      }
+    ],
+    "totalEvents": 32,
+    "cutoffBlock": null
+  },
+  "chain": {
+    "wallet": "0x2222222222222222222222222222222222222222",
+    "blockNumber": 26099776,
+    "blockTimestamp": 1790883600,
+    "markets": [
+      {
+        "market": "weth",
+        "symbol": "WETH",
+        "underlying": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "decimals": 18,
+        "mtokenBalanceRaw": "5653690311",
+        "exchangeRate": 0.02003592674614675,
+        "supplyUnderlying": 1.1327692491659564,
+        "borrowBalanceRaw": "0",
+        "borrowUnderlying": 0,
+        "priceUsd": 2050.5,
+        "collateralFactor": 0.8,
+        "entered": true,
+        "supplyApr": 0.010424275162992,
+        "borrowApr": 0.017509892316048
+      },
+      {
+        "market": "usdt",
+        "symbol": "USDT",
+        "underlying": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        "decimals": 6,
+        "mtokenBalanceRaw": "0",
+        "exchangeRate": 0.0201521754479701,
+        "supplyUnderlying": 0,
+        "borrowBalanceRaw": "3016112004",
+        "borrowUnderlying": 3016.112004,
+        "priceUsd": 0.9996399999999999,
+        "collateralFactor": 0.85,
+        "entered": false,
+        "supplyApr": 0.045152704083744,
+        "borrowApr": 0.057977305651872
+      },
+      {
+        "market": "usdc",
+        "symbol": "USDC",
+        "underlying": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "decimals": 6,
+        "mtokenBalanceRaw": "0",
+        "exchangeRate": 0.0202231604979585,
+        "supplyUnderlying": 0,
+        "borrowBalanceRaw": "1179459222",
+        "borrowUnderlying": 1179.459222,
+        "priceUsd": 1,
+        "collateralFactor": 0.85,
+        "entered": false,
+        "supplyApr": 0.043492793699376,
+        "borrowApr": 0.056901642020352
+      },
+      {
+        "market": "cbbtc",
+        "symbol": "cbBTC",
+        "underlying": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "decimals": 8,
+        "mtokenBalanceRaw": "161524031",
+        "exchangeRate": 0.020049695809355485,
+        "supplyUnderlying": 0.032385076874509054,
+        "borrowBalanceRaw": "0",
+        "borrowUnderlying": 0,
+        "priceUsd": 71000.25,
+        "collateralFactor": 0.8,
+        "entered": true,
+        "supplyApr": 0.017819916834816,
+        "borrowApr": 0.037757030434416
+      }
+    ],
+    "liquidityUsd": 0,
+    "shortfallUsd": 496.81190585923605,
+    "collateralValueUsd": 4622.0918997741555,
+    "collateralCapacityUsd": 3697.673519819324,
+    "debtValueUsd": 4194.48542567856,
+    "healthFactor": 0.8815559346522548,
+    "closeFactor": 0.5,
+    "liquidationIncentive": 1.1,
+    "entered": [
+      {
+        "underlying": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "symbol": "WETH",
+        "collateralFactor": 0.8
+      },
+      {
+        "underlying": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+        "symbol": "cbBTC",
+        "collateralFactor": 0.8
+      }
+    ],
+    "chainStale": false
+  },
+  "prices": {
+    "daily": {
+      "weth": [
+        [20621, 1744.4269229200002],
+        [20622, 1706.11745669],
+        [20623, 1700.1],
+        [20624, 1721.1396],
+        [20625, 1716.0306134799998],
+        [20626, 1724.53007428],
+        [20627, 1660.5600499999998],
+        [20628, 1614.68656321],
+        [20629, 1573.37306],
+        [20630, 1575.26076896],
+        [20631, 1578.17718945],
+        [20632, 1567.73],
+        [20633, 1615.55856],
+        [20634, 1569.7598999999998],
+        [20635, 1619.56027943],
+        [20636, 1694.1339],
+        [20637, 1757.89676902],
+        [20638, 1790.36417827],
+        [20639, 1768.4199999999998],
+        [20640, 1811.9299999999998],
+        [20641, 1788.85],
+        [20642, 1737.1292731400001],
+        [20643, 1751.53102053],
+        [20644, 1793.4],
+        [20645, 1818.8855059900002],
+        [20646, 1801.4303599999998],
+        [20647, 1763.10444],
+        [20648, 1873.50339368],
+        [20649, 1924.57260895],
+        [20650, 1867.97420441],
+        [20651, 1841.08956705],
+        [20652, 1853.47349547],
+        [20653, 1858.50998937],
+        [20654, 1899.15390606],
+        [20655, 1920.52434943],
+        [20656, 1927.1596],
+        [20657, 1882.0258],
+        [20658, 1857.79467745],
+        [20659, 1867.68934244],
+        [20660, 1912.35431537],
+        [20661, 1890.50848329],
+        [20662, 1880.2483805299998],
+        [20663, 1903.1000000000001],
+        [20664, 1905.44712816],
+        [20665, 1860.8172396599998],
+        [20666, 1833.71],
+        [20667, 1882.73],
+        [20668, 1854.5019],
+        [20669, 1875.8170598],
+        [20670, 1905.42],
+        [20671, 1907.1878927],
+        [20672, 1912.8786],
+        [20673, 1915.88066761],
+        [20674, 1920.40116881],
+        [20675, 1875.1102146800001],
+        [20676, 1881.1000000000001],
+        [20677, 1878.7779084200001],
+        [20678, 1888.51],
+        [20679, 1865.2638517799999],
+        [20680, 1882.6218999999999],
+        [20681, 1878.4137],
+        [20682, 1907.10678535],
+        [20683, 1912.6344],
+        [20684, 2258.29],
+        [20685, 2331.92616865],
+        [20686, 2530.06],
+        [20687, 2421.61867208],
+        [20688, 2460.5753999999997],
+        [20689, 2475.04],
+        [20690, 2448.1304872200003],
+        [20691, 2481.45344],
+        [20692, 2514.43872203],
+        [20693, 2436.91552334],
+        [20694, 2451.81648928],
+        [20695, 2408.62507298],
+        [20696, 2466.06838126],
+        [20697, 2415.7489126],
+        [20698, 2384.83406031],
+        [20699, 2513.85],
+        [20700, 2453.04215601],
+        [20701, 2479.2679],
+        [20702, 2495.7302],
+        [20703, 2479.72],
+        [20704, 2482.9195999999997],
+        [20705, 2497.27263277],
+        [20706, 2459.75655786],
+        [20707, 2531.5931],
+        [20708, 2541.73],
+        [20709, 2513.61927758],
+        [20710, 2545.1207],
+        [20711, 2400.68794103],
+        [20712, 2393.67],
+        [20713, 2443.37613557],
+        [20714, 2617.7879623999997],
+        [20715, 2636.1400000000003],
+        [20716, 2574.0400000000004],
+        [20717, 2659.6397665],
+        [20718, 2743.16047234],
+        [20719, 2762.47410382],
+        [20720, 2695.6284987],
+        [20721, 2676.88064797],
+        [20722, 2690.7000000000003],
+        [20723, 2690.00678392],
+        [20724, 2687.2052000000003],
+        [20725, 2718.72214171],
+        [20726, 2675.50170219]
+      ],
+      "usdt": [
+        [20621, 0.99921726],
+        [20622, 0.99877],
+        [20623, 0.99912203],
+        [20624, 0.99912203],
+        [20625, 0.99885662],
+        [20626, 0.9988900000000001],
+        [20627, 0.99872873],
+        [20628, 0.9984582799999999],
+        [20629, 0.9985399999999999],
+        [20630, 0.9984999999999999],
+        [20631, 0.99852],
+        [20632, 0.99852],
+        [20633, 0.9984399999999999],
+        [20634, 0.9983211499999999],
+        [20635, 0.99895],
+        [20636, 0.99895],
+        [20637, 0.9991171],
+        [20638, 0.9991599999999999],
+        [20639, 0.99914759],
+        [20640, 0.99931064],
+        [20641, 0.99934862],
+        [20642, 0.9990625599999999],
+        [20643, 0.9990625599999999],
+        [20644, 0.99930366],
+        [20645, 0.99928293],
+        [20646, 0.99937528],
+        [20647, 0.99880905],
+        [20648, 0.9993980399999999],
+        [20649, 0.9993844099999999],
+        [20650, 0.9993844099999999],
+        [20651, 0.9994003499999999],
+        [20652, 0.9994003499999999],
+        [20653, 0.99926262],
+        [20654, 0.99921324],
+        [20655, 0.9994702799999999],
+        [20656, 0.9994389300000001],
+        [20657, 0.9991144900000001],
+        [20658, 0.99909139],
+        [20659, 0.99909139],
+        [20660, 0.99907],
+        [20661, 0.99892],
+        [20662, 0.99892],
+        [20663, 0.9987913900000001],
+        [20664, 0.9987913900000001],
+        [20665, 0.9989908],
+        [20666, 0.9989351599999999],
+        [20667, 0.99888753],
+        [20668, 0.99904587],
+        [20669, 0.99904587],
+        [20670, 0.9991499699999999],
+        [20671, 0.9990683599999999],
+        [20672, 0.9990683599999999],
+        [20673, 0.9993760799999999],
+        [20674, 0.99927473],
+        [20675, 0.99927473],
+        [20676, 0.99902],
+        [20677, 0.99894057],
+        [20678, 0.99894057],
+        [20679, 0.9989468499999999],
+        [20680, 0.99891108],
+        [20681, 0.99891108],
+        [20682, 0.9989771099999999],
+        [20683, 0.9991903999999999],
+        [20684, 0.9996708299999999],
+        [20685, 0.99963505],
+        [20686, 0.9996700999999999],
+        [20687, 0.99995059],
+        [20688, 0.9999286199999999],
+        [20689, 0.9998151],
+        [20690, 0.99987598],
+        [20691, 0.99994334],
+        [20692, 1.00008587],
+        [20693, 0.99982623],
+        [20694, 0.99999856],
+        [20695, 0.9998760400000001],
+        [20696, 0.9998800099999999],
+        [20697, 0.99957],
+        [20698, 0.9995999999999999],
+        [20699, 1.00000549],
+        [20700, 1.00004389],
+        [20701, 1.00004389],
+        [20702, 0.9999596799999999],
+        [20703, 0.9999596799999999],
+        [20704, 0.99983021],
+        [20705, 0.99983021],
+        [20706, 0.99965692],
+        [20707, 0.9996739],
+        [20708, 0.9996739],
+        [20709, 0.9997216299999999],
+        [20710, 0.99989626],
+        [20711, 0.99929],
+        [20712, 0.99929],
+        [20713, 0.99923534],
+        [20714, 0.99969228],
+        [20715, 0.9996955],
+        [20716, 0.9996955],
+        [20717, 0.99976088],
+        [20718, 0.99971533],
+        [20719, 0.99971533],
+        [20720, 0.99968554],
+        [20721, 0.9997174799999999],
+        [20722, 0.99979512],
+        [20723, 0.99979445],
+        [20724, 0.99969009],
+        [20725, 0.9996725000000001],
+        [20726, 0.99949749]
+      ],
+      "usdc": [
+        [20621, 0.9996700000000001],
+        [20622, 0.99976337],
+        [20623, 0.9997607],
+        [20624, 0.99975],
+        [20625, 0.99972],
+        [20626, 0.99974626],
+        [20627, 0.99966728],
+        [20628, 0.9996700000000001],
+        [20629, 0.99965],
+        [20630, 0.99965567],
+        [20631, 0.9996487500000001],
+        [20632, 0.99960131],
+        [20633, 0.99960043],
+        [20634, 0.9996131100000001],
+        [20635, 0.99957],
+        [20636, 0.99962077],
+        [20637, 0.9997555699999999],
+        [20638, 0.99978],
+        [20639, 0.9997643199999999],
+        [20640, 0.9997865699999999],
+        [20641, 0.99975626],
+        [20642, 0.99978157],
+        [20643, 0.99976089],
+        [20644, 0.9996900000000001],
+        [20645, 0.99983369],
+        [20646, 0.99980585],
+        [20647, 0.99974912],
+        [20648, 0.9997281899999999],
+        [20649, 0.99978519],
+        [20650, 0.99976264],
+        [20651, 0.9998501200000001],
+        [20652, 0.99987823],
+        [20653, 0.99987522],
+        [20654, 0.9998239],
+        [20655, 0.9998827499999999],
+        [20656, 0.99986785],
+        [20657, 0.9998817099999999],
+        [20658, 0.9999132],
+        [20659, 0.9999304099999999],
+        [20660, 0.9999654099999999],
+        [20661, 0.99989908],
+        [20662, 0.99986813],
+        [20663, 0.99981],
+        [20664, 0.99981],
+        [20665, 0.99973785],
+        [20666, 0.9998078399999999],
+        [20667, 0.9997970899999999],
+        [20668, 0.9997529599999999],
+        [20669, 0.99974201],
+        [20670, 0.9997764299999999],
+        [20671, 0.99976752],
+        [20672, 0.99972287],
+        [20673, 0.99989131],
+        [20674, 0.9998096299999999],
+        [20675, 0.9998699],
+        [20676, 0.99980286],
+        [20677, 0.99982458],
+        [20678, 0.9998],
+        [20679, 0.9998680299999999],
+        [20680, 0.99989939],
+        [20681, 0.9998403100000001],
+        [20682, 0.99983354],
+        [20683, 0.99987],
+        [20684, 0.99980848],
+        [20685, 0.99988573],
+        [20686, 0.99990502],
+        [20687, 0.9999425099999999],
+        [20688, 0.99991],
+        [20689, 0.9998638799999999],
+        [20690, 0.9999491599999999],
+        [20691, 0.9999060200000001],
+        [20692, 0.9999492799999999],
+        [20693, 0.99998574],
+        [20694, 0.99993],
+        [20695, 0.99994],
+        [20696, 0.9999165600000001],
+        [20697, 0.9998977699999999],
+        [20698, 0.9998192],
+        [20699, 0.99980322],
+        [20700, 0.9997900000000001],
+        [20701, 0.9998592999999999],
+        [20702, 0.99986181],
+        [20703, 0.9998876499999999],
+        [20704, 0.9998697400000001],
+        [20705, 0.9998851299999999],
+        [20706, 0.9998918099999999],
+        [20707, 0.9998347699999999],
+        [20708, 0.9998641699999999],
+        [20709, 0.99982383],
+        [20710, 0.9998464699999999],
+        [20711, 0.9998978],
+        [20712, 0.9998796099999999],
+        [20713, 0.99985499],
+        [20714, 0.99983153],
+        [20715, 0.99984653],
+        [20716, 0.99984488],
+        [20717, 0.99984488],
+        [20718, 0.9998934999999999],
+        [20719, 0.9998934999999999],
+        [20720, 0.99989436],
+        [20721, 0.99987434],
+        [20722, 0.99989932],
+        [20723, 0.99989162],
+        [20724, 0.99992177],
+        [20725, 0.99996257],
+        [20726, 0.99997538]
+      ],
+      "cbbtc": [
+        [20621, 64595.879453860005],
+        [20622, 63209.381955640005],
+        [20623, 63118.37882313],
+        [20624, 64144.299239520005],
+        [20625, 64170.67559228],
+        [20626, 64109.96343268001],
+        [20627, 62730.27878985],
+        [20628, 60197.74650463],
+        [20629, 58870.333036460004],
+        [20630, 59849.796210320004],
+        [20631, 60477.81680662],
+        [20632, 60000.67396000001],
+        [20633, 60504.49867456],
+        [20634, 59254.988013190006],
+        [20635, 60431.3389047],
+        [20636, 61649.63215603],
+        [20637, 61986.60204269001],
+        [20638, 62545.76720429001],
+        [20639, 62697.90474333001],
+        [20640, 64483.75461529],
+        [20641, 63175.71221797],
+        [20642, 61645.951737070005],
+        [20643, 62900.371926910004],
+        [20644, 63779.89435468],
+        [20645, 64165.42440563],
+        [20646, 63704.59270383001],
+        [20647, 62708.15082147],
+        [20648, 63790.410125689996],
+        [20649, 65117.53153351001],
+        [20650, 64751.051673040005],
+        [20651, 63450.26881554],
+        [20652, 63955.90164979001],
+        [20653, 64618.70221172],
+        [20654, 64650.455022250004],
+        [20655, 66849.75585354],
+        [20656, 66131.21568162],
+        [20657, 64904.20392149001],
+        [20658, 63993.37842349],
+        [20659, 64089.558471070006],
+        [20660, 64643.25398641],
+        [20661, 63898.76940247],
+        [20662, 63898.76940247],
+        [20663, 63876.846262160005],
+        [20664, 63876.846262160005],
+        [20665, 63465.36382684],
+        [20666, 63025.884338070005],
+        [20667, 63013.73487003],
+        [20668, 62786.00559303],
+        [20669, 64104.969978040004],
+        [20670, 64135.23620498001],
+        [20671, 64588.35915838001],
+        [20672, 64198.22708197],
+        [20673, 65004.13263197001],
+        [20674, 64757.826080000006],
+        [20675, 64975.87267641001],
+        [20676, 64022.67235308],
+        [20677, 63758.83413057],
+        [20678, 63661.32255005],
+        [20679, 63319.12637641001],
+        [20680, 63074.15073],
+        [20681, 63054.33995406],
+        [20682, 63489.24566669],
+        [20683, 64142.89446678],
+        [20684, 68949.15487891],
+        [20685, 72099.17743424],
+        [20686, 78428.13440508001],
+        [20687, 76479.25324958],
+        [20688, 77938.37888953],
+        [20689, 79512.38960452001],
+        [20690, 77884.37485374],
+        [20691, 77884.37485374],
+        [20692, 80303.11565575],
+        [20693, 77817.68033926],
+        [20694, 78093.75598911001],
+        [20695, 77664.82356715],
+        [20696, 79228.67259547001],
+        [20697, 77636.16396147],
+        [20698, 76814.43831900001],
+        [20699, 81566.75504649],
+        [20700, 79828.65887428999],
+        [20701, 79656.19374296001],
+        [20702, 79979.01004298001],
+        [20703, 79499.55599831001],
+        [20704, 78401.51175457],
+        [20705, 79457.85731606],
+        [20706, 77864.13336059],
+        [20707, 77105.46137202001],
+        [20708, 77105.46137202001],
+        [20709, 77304.58491662],
+        [20710, 78852.11304235001],
+        [20711, 75694.44819391001],
+        [20712, 75623.63070304],
+        [20713, 76685.34324342001],
+        [20714, 79815.73312995999],
+        [20715, 81432.61095946],
+        [20716, 81268.04513681],
+        [20717, 81610.10270444],
+        [20718, 85493.95599949],
+        [20719, 85493.95599949],
+        [20720, 84827.54889285],
+        [20721, 83670.32663738001],
+        [20722, 83964.09227524],
+        [20723, 84688.91965564],
+        [20724, 82984.23077136],
+        [20725, 83098.74148503001],
+        [20726, 85071.60169334001]
+      ]
+    }
+  }
+}

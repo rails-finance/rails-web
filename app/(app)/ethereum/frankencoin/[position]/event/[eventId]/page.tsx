@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { normalizePositionAddress } from "@/lib/frankencoin/asset-catalog";
 import { loadFrankencoinPositionTail } from "@/lib/frankencoin/position-page-data";
+import { frankencoinPageFixturePath } from "@/lib/frankencoin/position-page-fixture";
 import { frankencoinEventPageDescription, frankencoinEventPageTitle } from "@/lib/frankencoin/explorer";
 import FrankencoinPositionPage from "../../page";
 
 interface Props {
   params: Promise<{ position: string; eventId: string }>;
+  /** The parent position page reads `?fixture=` off this. */
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Restated (not re-exported — see twitter-image.tsx's own header on why Next
@@ -19,11 +22,14 @@ export const dynamic = "force-dynamic";
 // `loadFrankencoinPositionTail` is the same `cache()`-wrapped read the parent
 // page and its own opengraph-image already call, so finding the event here
 // costs no second backend round trip within one request.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { position: raw, eventId } = await params;
   const position = normalizePositionAddress(raw ?? "");
   const decoded = decodeEventId(eventId);
-  const tail = position ? await loadFrankencoinPositionTail(position) : null;
+  // A fixture page reads nothing live, for its title either.
+  const { fixture } = await searchParams;
+  const file = frankencoinPageFixturePath(Array.isArray(fixture) ? fixture[0] : fixture, process.env, process.cwd());
+  const tail = position && !file ? await loadFrankencoinPositionTail(position) : null;
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "frankencoin",
@@ -41,6 +47,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // server half, same params; its client half (`FrankencoinPositionView`) reads
 // `eventId` from the route and draws the sub-nav and the event's card in page
 // mode with the shared column (`ChainTruthTimeline`'s `eventPage`).
-export default async function FrankencoinEventPage({ params }: Props) {
-  return FrankencoinPositionPage({ params });
+export default async function FrankencoinEventPage(props: Props) {
+  return FrankencoinPositionPage(props);
 }
