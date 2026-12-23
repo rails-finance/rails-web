@@ -14,7 +14,8 @@ export interface FlowsLevelsAsk {
   ask: () => void;
   /** Asked, and the reads have answered: an asset with no level by now has none. */
   settled: boolean;
-  /** What the reads draw on a held asset's chart, where it is no liquidation price. */
+  /** The button's words where the reads draw something other than a
+   *  liquidation price (LlamaLend's soft-liquidation bands). */
   word?: string;
 }
 export const FlowsLevelsAskContext = createContext<FlowsLevelsAsk | null>(null);

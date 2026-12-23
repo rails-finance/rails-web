@@ -421,3 +421,49 @@ export const liquidationConvertedProv = (sym: string, coords: LlamalendCoords, r
   via: `${LLAMALEND_VIA} · Liquidate log · ${fieldSeg("stablecoin_received", raw)}`,
   inputs: eventInputs(coords),
 });
+
+const SOFT_SCOPE = { loan: "this loan", position: "all of this position's loans" } as const;
+
+/** What the AMM's trades in the bands leave of the latest loan's collateral,
+ *  or, on a page without the history that tells its loans apart, of the
+ *  position's: deposited − withdrawn − held now. */
+const softLiqProv = (summary: string, over: keyof typeof SOFT_SCOPE, controller?: string): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  summary: `${summary} Everything deposited over ${SOFT_SCOPE[over]}, less everything withdrawn, less what the position holds now. Nothing was liquidated in that time.`,
+  formula: "deposited − withdrawn − held now",
+  contract: { name: "LlamaLend Controller", address: controller ?? "" },
+  via: `${LLAMALEND_VIA} · Σ emitted collateral amounts · user_state @ head`,
+  inputs: [
+    {
+      label: "deposited",
+      kind: "chain",
+      pclass: "emitted",
+      note: `Σ collateral added in the events of ${SOFT_SCOPE[over]}`,
+    },
+    {
+      label: "withdrawn",
+      kind: "chain",
+      pclass: "emitted",
+      note: `Σ collateral removed in the events of ${SOFT_SCOPE[over]}`,
+    },
+    { label: "held now", kind: "chain", pclass: "state", note: "user_state(user)[0] @ head" },
+  ],
+});
+
+/** Collateral the AMM sold and did not buy back, with nothing converted now. */
+export const llamalendLostProv = (sym: string, over: "loan" | "position", controller?: string): Provenance =>
+  softLiqProv(
+    `Lost to soft liquidation. ${sym} the AMM sold while the price was in the bands and did not buy back; it holds nothing converted now.`,
+    over,
+    controller,
+  );
+
+/** Collateral the AMM has sold net of buy-backs, the converted balance being
+ *  what it holds for it. */
+export const llamalendSoldProv = (sym: string, over: "loan" | "position", controller?: string): Provenance =>
+  softLiqProv(
+    `Sold by the AMM, net. ${sym} the AMM has sold and not bought back; the converted balance is what it holds for it.`,
+    over,
+    controller,
+  );

@@ -46,6 +46,8 @@ process.stdout.write(
     stillConverted: render({ ...above, converted: 10_600, collateral: 17.5 }, sold),
     lost: render(above, { ...none, lost: 0.8 }),
     lostWindowed: render(above, { lost: 0.8, sold: null, over: "position" }),
+    stillConvertedWindowed: render({ ...above, converted: 10_600, collateral: 17.5 }, { ...sold, over: "position" }),
+    insideWindowed: render(safe, { ...sold, over: "position" }),
     noteMint: note("crvusd"),
     noteLend: note("oneway"),
     noteUnknown: note(null),

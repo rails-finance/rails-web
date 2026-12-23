@@ -176,6 +176,11 @@ const NOTICE = () =>
     ),
   ));
 const ids = (html) => [...html.matchAll(/data-llamalend-notice="([a-z-]+)"/g)].map((m) => m[1]);
+const text = (html) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, " ");
 const cautions = (html) => /data-llamalend-caution/.test(html);
 
 test("the notice says nothing over a loan above its bands, a read still out or a closed position", () => {
@@ -194,7 +199,11 @@ test("a failed read, a health not read and a loan the read did not find are name
 test("inside and below its bands a loan is warned of what the AMM's trades cost it", () => {
   const n = NOTICE();
   assert.deepEqual(ids(n.inside), ["inside", "sold"]);
-  assert.match(n.inside, /sold 4\.5 WETH/);
+  assert.match(text(n.inside), /The AMM has sold 4\.5 WETH from this loan and not bought it back\./);
+  assert.match(
+    text(n.insideWindowed),
+    /Over this position’s loans the AMM has sold 4\.5 WETH and not bought it back\./,
+  );
   assert.deepEqual(ids(n.untraded), ["inside"]);
   assert.deepEqual(ids(n.below), ["below", "sold"]);
   for (const name of ["inside", "untraded", "below"]) assert.equal(cautions(n[name]), true, name);
@@ -219,10 +228,17 @@ test("health below 0 comes first, with the shortfall where there is one and its 
 test("trades that are over are stated plainly: what is still converted, or what was lost and over which history", () => {
   const n = NOTICE();
   assert.deepEqual(ids(n.stillConverted), ["still-converted"]);
-  assert.match(n.stillConverted, /4\.5 WETH/);
+  assert.match(
+    text(n.stillConverted),
+    /holds [\d.,K]+ crvUSD for 4\.5 WETH it sold from this loan and has not bought back\./,
+  );
+  assert.match(
+    text(n.stillConvertedWindowed),
+    /for 4\.5 WETH it sold over this position’s loans and has not bought back\./,
+  );
   assert.deepEqual(ids(n.lost), ["lost"]);
-  assert.match(n.lost, /This loan has lost 0\.8 WETH/);
-  assert.match(n.lostWindowed, /This position has lost 0\.8 WETH/);
+  assert.match(text(n.lost), /This loan has lost 0\.8 WETH/);
+  assert.match(text(n.lostWindowed), /This position has lost 0\.8 WETH/);
   for (const name of ["stillConverted", "lost"]) assert.equal(cautions(n[name]), false, name);
 });
 
@@ -232,4 +248,10 @@ test("the Explanation says who the interest goes to by the market's kind, and no
   assert.doesNotMatch(n.noteMint, /market&#x27;s lenders/);
   assert.match(n.noteLend, /market&#x27;s lenders/);
   assert.doesNotMatch(n.noteUnknown, /interest goes to/);
+});
+
+test("each figure the notice states carries its receipt", () => {
+  const n = NOTICE();
+  const receipts = (html) => (html.match(/data-prov-covered=/g) ?? []).length;
+  assert.deepEqual([n.inside, n.stillConverted, n.lost, n.short, n.near].map(receipts), [1, 2, 1, 3, 0]);
 });
