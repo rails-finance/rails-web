@@ -18,7 +18,7 @@ import { INPLACE_TEXT, NAV_LINK } from "@/lib/shared/ui-grammar";
 import { DonateModal } from "@/components/site/DonateModal";
 import { LiquityModal } from "@/components/site/LiquityModal";
 import { useIsHome } from "@/hooks/useIsHome";
-import { RailsGlyphFull } from "@/components/nav/rails-glyph";
+import { RailsGlyph } from "@/components/nav/rails-glyph";
 
 export function SiteFooter() {
   const home = useIsHome();
@@ -42,8 +42,8 @@ export function SiteFooter() {
             {/* Rails Info */}
             <div>
               <div className="flex items-center gap-2 mb-3 text-foreground">
-                {/* The full glyph at the rail's size (H1), static (ui-jobs 1034). */}
-                <RailsGlyphFull className="h-auto w-[32.4px]" />
+                {/* The glyph at the rail's size (H1). */}
+                <RailsGlyph className="h-auto w-[28px]" />
                 <h3 className="text-xl font-semibold tracking-wide">Rails</h3>
               </div>
               <p className="body-text mb-4">

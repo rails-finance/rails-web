@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
 
-import { RailsGlyphMini } from "@/components/nav/rails-glyph";
+import { RailsGlyph } from "@/components/nav/rails-glyph";
 import { FEEDBACK_FACE, FEEDBACK_FACE_NAME } from "@/lib/shared/feedback-face";
 
 // The feedback form (H27) — Bug / Correctness / Request / General.
@@ -191,7 +191,7 @@ function FeedbackModalInner({ onClose, initialType = "bug", initialTitle = "" }:
                   className="relative z-10 flex h-8 w-8 items-center justify-center rounded-full border border-rb-300 text-foreground dark:border-rb-500"
                   style={{ background: "var(--surface-overlay)" }}
                 >
-                  <RailsGlyphMini size={18} />
+                  <RailsGlyph width={18} />
                 </span>
                 <Image
                   src={FEEDBACK_FACE}

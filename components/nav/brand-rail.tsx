@@ -28,7 +28,7 @@
 import Link from "next/link";
 import type { MouseEvent } from "react";
 
-import { RailsGlyphFull } from "@/components/nav/rails-glyph";
+import { RailsGlyph } from "@/components/nav/rails-glyph";
 import { RAIL } from "@/lib/shared/ui-grammar";
 import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SearchLauncher } from "@/components/shared/front-door-search";
@@ -75,7 +75,7 @@ export function BrandRail() {
               style={{ width: RAIL.mark, height: RAIL.mark }}
               data-rail-mark=""
             >
-              <RailsGlyphFull className="h-auto w-[32.4px]" />
+              <RailsGlyph className="h-auto w-[28px]" />
             </span>
           </Link>
           <SearchLauncher placement="rail" />

@@ -122,6 +122,22 @@ const iconPath = (id) => {
 };
 const iconDataUri = (id) => `data:image/png;base64,${readFileSync(iconPath(id)).toString("base64")}`;
 
+// ── The Rails glyph ─────────────────────────────────────────────────────────
+// Read as text from components/nav/rails-glyph.tsx, as GLYPHS is below, so the
+// cards draw the paths the site draws.
+function railsGlyphSvg() {
+  const src = readFileSync(join(ROOT, "components/nav/rails-glyph.tsx"), "utf8");
+  const viewBox = src.match(/RAILS_GLYPH_VIEWBOX = "([^"]+)"/)?.[1];
+  const paths = [...src.matchAll(/d: "([^"]+)",\s*fill: "([^"]+)"/g)];
+  if (!viewBox || paths.length === 0) {
+    throw new Error(
+      "can't read the Rails glyph from components/nav/rails-glyph.tsx — has the module been restructured?",
+    );
+  }
+  const drawn = paths.map(([, d, fill]) => `<path d="${d}" fill="${fill}" />`).join("");
+  return `<svg width="46" height="34" viewBox="${viewBox}">${drawn}</svg>`;
+}
+
 // ── Monochrome glyphs ────────────────────────────────────────────────────────
 // The nav dropdown/sheet, home row and /coverage all render the monochrome
 // glyph for a protocol when one exists and fall back to the colour PNG only
@@ -385,18 +401,7 @@ function shellHtml(body) {
   <div class="content">
     <header>
       <div class="logo">
-        <!-- The Rails glyph, the geometry of RailsGlyphFull (components/nav/rails-glyph.tsx). -->
-        <svg width="46" height="34" viewBox="0 0 170.22 125" fill="none" stroke-width="8" stroke-linecap="round">
-          <line x1="4" y1="4" x2="58.52" y2="121" stroke="#F59A38" />
-          <line x1="19.45" y1="4" x2="73.97" y2="121" stroke="#CF6A2C" />
-          <line x1="34.89" y1="4" x2="89.41" y2="121" stroke="#A92D1E" />
-          <line x1="57.37" y1="12" x2="77.53" y2="55.25" stroke="#0A8CFF" />
-          <line x1="72.82" y1="12" x2="92.97" y2="55.25" stroke="#2F6BFF" />
-          <line x1="88.27" y1="12" x2="108.42" y2="55.25" stroke="#0A3CFF" />
-          <line x1="113.49" y1="66.13" x2="135.33" y2="113" stroke="#7CD453" />
-          <line x1="128.93" y1="66.13" x2="150.78" y2="113" stroke="#52A83A" />
-          <line x1="144.38" y1="66.13" x2="166.22" y2="113" stroke="#377A24" />
-        </svg>
+        ${railsGlyphSvg()}
         <span>Rails</span>
       </div>
       <div class="domain">rails.finance</div>

@@ -1,6 +1,5 @@
 "use client";
 
-import { onGlyphSettled } from "@/lib/home/glyph-gather";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { OraclePricesData } from "@/types/api/oracle";
@@ -193,18 +192,8 @@ export function LiveExampleFrame({ data }: { data: WireLiveExample | null }) {
   // The composition stays behind the skeleton until the client has mounted —
   // see the header comment for why it never server-renders. When the data
   // fetch failed at revalidate time (data null) the skeleton simply holds.
-  // It also waits for the hero glyph's gather to end (lib/home/glyph-gather.ts),
-  // or 1.3s at most, so its mount does not take the main thread mid-glide.
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const ready = () => setReady(true);
-    const fallback = setTimeout(ready, 1300);
-    const off = onGlyphSettled(ready);
-    return () => {
-      clearTimeout(fallback);
-      off();
-    };
-  }, []);
+  useEffect(() => setReady(true), []);
   const showTrove = ready && data !== null && framed;
   // The skeleton unmounts once its fade-out (500ms) has run, so its pulses
   // stop with it.

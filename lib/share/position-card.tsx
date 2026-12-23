@@ -18,7 +18,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
-import { RailsGlyphFull } from "@/components/nav/rails-glyph";
+import { RailsGlyph } from "@/components/nav/rails-glyph";
 import { protocolForSession, POSITION_NOUN, protocolIconSrc } from "@/lib/shared/protocols";
 import { protocolGlyph, type Glyph } from "@/components/icons/protocol-glyphs";
 import { CHAINS, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -276,7 +276,7 @@ export async function renderPositionCard(model: PositionCardModel): Promise<Imag
             the static fallback carry one brand. The address goes bottom-right
             instead, where a reader looks last for where to go. */}
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <RailsGlyphFull width={46} height={34} />
+          <RailsGlyph width={46} height={34} />
           <span style={{ fontSize: 34, fontWeight: 700, letterSpacing: "0.025em" }}>Rails</span>
         </div>
       </div>
