@@ -105,6 +105,15 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       );
       continue;
     }
+    // Aave V4's event route draws the position's page, which mounts the context.
+    if (/return AaveV4SpokePage\(/.test(s)) {
+      assert.match(
+        src("app/(app)/ethereum/aave-v4/spoke/[spoke]/[wallet]/page.tsx"),
+        /<PageFixtureProvider value=\{/,
+        p,
+      );
+      continue;
+    }
     // LlamaLend's event route draws the position's page, which mounts the context.
     if (/return LlamalendPositionPage\(/.test(s)) {
       assert.match(

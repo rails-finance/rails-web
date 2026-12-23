@@ -1,7 +1,7 @@
 "use client";
 
 // What an Aave V4 position page reads for one account on one spoke, on either
-// deployment (lib/aave-v4/deployment.tsx): the index's rows and roster, the
+// deployment (lib/aave-v4/deployment.tsx): the index's rows, the
 // spoke's state at head and the oracle's prices, and what the page's parts
 // take from them. Both position pages use it.
 //
@@ -12,12 +12,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  fetchAaveV4Timeline,
-  fetchAaveV4Positions,
-  type AaveV4Position,
-  type AaveV4ServedStatus,
-} from "@/lib/api/fetch-aave-v4";
+import { fetchAaveV4Timeline, type AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
 import { expandAaveV4Swaps } from "@/lib/aave-v4/swaps";
 import {
   fetchAaveV4SpokePosition,
@@ -26,7 +21,6 @@ import {
 import { patchReservesWithChain, patchSpokeCardWithChain } from "@/lib/aave-v4/apply-chain-truth";
 
 import { SPOKE_NAME_TO_KEY } from "@/lib/aave-v4/spoke-meta";
-import { useClosedCollateralFactors, type CollateralEventRef } from "@/lib/aave-v4/use-closed-collateral-factors";
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
@@ -52,7 +46,7 @@ import { useFlowFocusRoot } from "@/components/shared/flow-focus-context";
 import { aaveV4FocusEvents, isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { useAaveV4UiState } from "@/hooks/useAaveV4UiState";
-import { useAaveV4OracleRead } from "@/lib/aave-v4/use-oracle-prices";
+import { useAaveV4OracleRead, type OracleRead } from "@/lib/aave-v4/use-oracle-prices";
 import { aaveV4SharesMatch } from "@/lib/aave-v4/against-holding";
 import type { PricedAt } from "@/lib/shared/against-holding";
 import { computeOnchainUsd } from "@/lib/aave-v4/onchain-usd";
@@ -71,11 +65,8 @@ export interface AaveV4SpokePositionInput {
    *  saved-filter storageKey (rewriting it silently resets every reader's
    *  choice on these pages) and the CSV filename. */
   spokeSlug: string;
-  /** The wallet's spoke positions, and the spoke's own state at head, both read
-   *  on the server. The face figures merge the two, so they seed together or
-   *  not at all. `chain` may be null on its own: the page then stands on the
-   *  indexed figures and says so. */
-  initialPositions: AaveV4Position[] | null;
+  /** The spoke's own state at head, read on the server. Null where it did not
+   *  answer: the page then stands on the indexed figures and says so. */
   initialChain: AaveV4SpokePositionChainResponse | null;
   /** `null` means the server could not read the tail; the effect below then
    *  reads it exactly as this page always did. An EMPTY array is a real answer
@@ -92,40 +83,39 @@ export interface AaveV4SpokePositionInput {
    *  timeline that answered (`PositionTail.positionsFailed`): the timeline is
    *  seeded and the mount reads the positions leg alone. */
   initialPositionsFailed?: boolean;
+  /** A page fixture's oracle read, in place of the client's. */
+  fixtureOracle?: OracleRead;
 }
 
 export function useAaveV4SpokePosition({
   wallet,
   spokeName,
   spokeSlug: rawSpoke,
-  initialPositions,
   initialChain,
   initialEvents,
   initialSpokeTotalEvents = null,
   initialServedStatus = null,
   initialPositionsFailed = false,
+  fixtureOracle,
 }: AaveV4SpokePositionInput) {
   const isValidWallet = /^0x[a-f0-9]{40}$/.test(wallet);
   const deployment = useAaveV4Deployment();
   const { apiRoot } = deployment;
 
-  // Seeded by leg. The timeline is keyed on its events; the roster on the
-  // timeline too, since a wallet with no position in this spoke is a real
-  // answer the server can seed (`initialPositions` empty), unless the server's
-  // positions read failed beside it.
+  // Seeded by leg, both on the timeline: no spoke state beside it is a real
+  // answer, unless the server's positions read failed.
   // The legs still to read: the unseeded ones, then the ones a read failed.
   const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
   // The positions leg's own state: the card draws from the events, so only a
   // failure is stated, above the card or in place of "no activity".
   const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  const [positions, setPositions] = useState<AaveV4Position[]>(initialPositions ?? []);
   const [chainPosition, setChainPosition] = useState<AaveV4SpokePositionChainResponse | null>(initialChain);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chainPosition), [chainPosition]));
-  // The body waits for the timeline; a roster read alone lands in place.
+  // The body waits for the timeline; the spoke's read alone lands in place.
   const [loading, setLoading] = useState(initialEvents == null);
-  // The POSITION read's failure, and only that one. A rejected roster or chain
+  // The POSITION read's failure, and only that one. A rejected
   // read leaves nothing to draw, so it still replaces the body.
   const [error, setError] = useState<string | null>(null);
   // The HISTORY read's own state, held apart from `error` the way the Base
@@ -185,21 +175,10 @@ export function useAaveV4SpokePosition({
         // 429 (rails-ops decisions/0019). Settled apart from the positions
         // leg: a refused history must not take the position with it.
         timeline: () => fetchAaveV4Timeline({ wallet, recent: TIMELINE_WINDOW_ROWS, apiRoot }),
+        // The spoke's own state, where the URL's spoke name maps to a known
+        // server key; without it the page falls back to event-derived numbers.
         positions: () =>
-          Promise.all([
-            // Positions seed price requests.
-            fetchAaveV4Positions({ wallet, apiRoot }),
-            // Headline chain-state overlay — already a live spoke-contract read in
-            // both modes. Best-effort: when the URL spoke name doesn't map to a
-            // known server key, skip it and fall back to event-derived numbers
-            // (the "no activity on this spoke" path below will catch it).
-            spokeKey
-              ? fetchAaveV4SpokePosition({ wallet, spoke: spokeKey, apiRoot }).catch((err) => {
-                  console.warn("Chain-state fetch failed; falling back to indexed", err);
-                  return null;
-                })
-              : Promise.resolve(null),
-          ]),
+          spokeKey ? fetchAaveV4SpokePosition({ wallet, spoke: spokeKey, apiRoot }) : Promise.resolve(null),
       });
       if (cancelled) return;
       need.current = got.failed;
@@ -209,11 +188,7 @@ export function useAaveV4SpokePosition({
         setSpokeTotalEvents(got.timeline.eventsBySpoke?.[spokeName] ?? null);
         setServedStatus(got.timeline.statusBySpoke?.[spokeName] ?? null);
       }
-      if (got.positions) {
-        const [posResult, chainResult] = got.positions;
-        setPositions(posResult.positions);
-        setChainPosition(chainResult);
-      }
+      if (got.positions !== undefined) setChainPosition(got.positions);
       // Each leg's failure is stated with a Retry (ui-jobs 461), the history's
       // here and the positions' in `positionsLeg`; the Retry reads the failed
       // legs alone.
@@ -238,7 +213,7 @@ export function useAaveV4SpokePosition({
   // Pendle TWAP it names), keyed by address. No off-chain price enters; an
   // asset the map does not carry has none, and every total including it draws
   // nothing. Until the map loads the map is empty, and the figures wait.
-  const oracleRead = useAaveV4OracleRead();
+  const oracleRead = useAaveV4OracleRead(fixtureOracle);
   // When the oracle read was taken: its block's time where the read names
   // one, else read with this page.
   const oracleReadAt: PricedAt = oracleRead && !oracleRead.failed ? (oracleRead.blockTimestamp ?? "page") : null;
@@ -381,30 +356,6 @@ export function useAaveV4SpokePosition({
     [sortedDisplayEvents, spokeName],
   );
 
-  // A closed position's collateral factors as they stood while it was open:
-  // each collateral asset's state just before its last event on this spoke.
-  const collateralEventRefs = useMemo<CollateralEventRef[]>(
-    () =>
-      positionEvents.flatMap((e) => {
-        if (!isAaveV4Event(e)) return [];
-        const d = e.context.data;
-        const symbol =
-          d.eventType === "liquidation"
-            ? d.collateralSymbol
-            : d.eventType === "supply" || d.eventType === "withdraw" || d.eventType === "collateral_toggle"
-              ? d.reserveSymbol
-              : undefined;
-        return symbol ? [{ symbol, blockNumber: e.blockNumber }] : [];
-      }),
-    [positionEvents],
-  );
-  const closedFactors = useClosedCollateralFactors(
-    activeCard?.isClosed === true && deployment.key !== "base",
-    wallet,
-    SPOKE_NAME_TO_KEY[spokeName],
-    collateralEventRefs,
-  );
-
   // Who executed this spoke position's events — the SAME externalActor()
   // verdict each event card renders on its spine, reduced over the spoke's
   // whole loaded history so the Explanation can state it once. Judged against
@@ -415,8 +366,8 @@ export function useAaveV4SpokePosition({
   const externalActivity = useMemo(
     () =>
       summariseExternalActors(
-        positionEvents.flatMap((e) =>
-          isAaveV4Event(e)
+        spokeDisplayEvents.flatMap((e) =>
+          isAaveV4PositionEvent(e, wallet, spokeName) && isAaveV4Event(e)
             ? [
                 // Keyed on the spoke's `caller` alone: on V4 a caller other
                 // than the owner is a position manager the owner approved, and
@@ -430,7 +381,7 @@ export function useAaveV4SpokePosition({
             : [],
         ),
       ),
-    [positionEvents],
+    [spokeDisplayEvents, wallet, spokeName],
   );
 
   // Composite-tx grouping: when several spoke events share a txHash, each gets
@@ -623,7 +574,6 @@ export function useAaveV4SpokePosition({
     spokeScopedEvents,
     spokeDisplayEvents,
     positionEvents,
-    closedFactors,
     externalActivity,
     txGroups,
     txSiblings,

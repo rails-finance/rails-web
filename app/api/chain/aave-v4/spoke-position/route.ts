@@ -7,8 +7,8 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // the rails-server proxy — but every figure is a live spoke-contract eth_call
 // (Alchemy) instead of an indexed read. Node runtime, no edge caching.
 //
-// Reads the live chain head. `?block=N` reads the end of block N instead (a
-// closed position's collateral factors while it was open); that answer never
+// Reads the live chain head. `?block=N` reads the end of block N instead (the
+// health view's collateral factors at an event); that answer never
 // changes, so it is cached, and a `chainStale` stub is not.
 
 export const runtime = "nodejs";

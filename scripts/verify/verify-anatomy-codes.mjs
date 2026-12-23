@@ -151,6 +151,7 @@ const NA = {
   ebisu: IN_PANE,
   asymmetry: IN_PANE,
   "aave-v3": IN_PANE,
+  "aave-v4": IN_PANE,
   spark: IN_PANE,
   "compound-v2": IN_PANE,
   "compound-v3": IN_PANE,
@@ -169,7 +170,6 @@ const NA = {
     "T2.1":
       "the first card is a Challenge Started row, whose cells are stat cells (collateral challenged); the ledgers stand on mint, deposit, withdraw and sale rows",
   },
-  "aave-v4": { "T2.1": NO_LEDGER },
   "alchemix-v3": {
     "T2.1":
       "the Alchemist's cells carry no ledger (`ledgers: { none }`): the page has the Lifetime flows panel, and no ledger is built for its cells",
@@ -190,6 +190,7 @@ const PANE_FAMILIES = new Set([
   "ebisu",
   "asymmetry",
   "aave-v3",
+  "aave-v4",
   "spark",
   "sky-savings",
   "morpho",

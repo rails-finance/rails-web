@@ -1,20 +1,17 @@
 "use client";
 
-// An Aave V4 position's Lifetime flows: the index's day rows for the spoke's
-// whole history, the lifetime totals, the position against holding, and the
-// health view. Both position pages use it.
+// An Aave V4 position's Lifetime flows on Ethereum: the index's day rows for
+// the spoke's whole history, the lifetime totals, the position against
+// holding, and the health view. The health view's reads wait for
+// `levelsAsked`.
 
 import { useEffect, useMemo, useState } from "react";
 
 import { SPOKE_NAME_TO_KEY } from "@/lib/aave-v4/spoke-meta";
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { shownUsd } from "@/lib/shared/shown-usd";
-import { computeAaveLifetimeTotals, lifetimeFiguresState } from "@/lib/aave-v4/lifetime-totals";
-import { resolvePrice, type PriceEntry } from "@/lib/aave/prices";
-import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
-import { fmtTokenAmount } from "@/lib/aave-v4/format";
-import type { ReserveStats } from "@/lib/aave-v4/spoke-cards";
+import { useAaveV4LifetimeTotals, type AaveV4LifetimeTotalsInput } from "@/hooks/useAaveV4LifetimeTotals";
+import { resolvePrice } from "@/lib/aave/prices";
 import { aaveV4FlowLive, aaveV4FlowSeriesTimeline } from "@/lib/aave-v4/flows-timeline";
 import { useAaveFamilyHealth } from "@/hooks/useAaveFamilyHealth";
 import { AAVE_V4_HEALTH_SOURCE } from "@/lib/aave-v4/flows-health";
@@ -22,40 +19,39 @@ import { fetchFlowSeries, type FlowSeries } from "@/lib/api/fetch-aave-v3-flow-s
 import { oraclePriceSource, type OraclePriceMap } from "@/lib/aave-v4/use-oracle-prices";
 import { aaveV4AgainstHolding } from "@/lib/aave-v4/against-holding";
 import type { PricedAt } from "@/lib/shared/against-holding";
+import type { FlowsRead } from "@/lib/shared/flows-read";
 
-export interface AaveV4SpokeFlowsInput {
+export interface AaveV4SpokeFlowsInput extends AaveV4LifetimeTotalsInput {
   wallet: string;
   spokeName: string;
-  /** The index serves the day rows for Ethereum's spokes. */
-  flowSeriesEnabled: boolean;
-  reserves: ReserveStats[];
-  prices: Record<string, PriceEntry | number>;
+  /** The page draws the flows: its card is in hand and it is not one event's
+   *  page. */
+  read: boolean;
   /** The oracle map behind `prices`: a priced row's receipt names the feed
    *  that answered for that asset. */
   oraclePrices: OraclePriceMap | null;
-  /** Whether the oracle read has answered: before it does, or once it has
-   *  failed, the lifetime figures are not drawn. */
-  priceRead: "pending" | "failed" | "answered";
   /** The block the oracle read stands at. */
   priceBlock: number | null;
   /** Unix seconds the oracle read was taken. */
   priceReadAt: PricedAt;
   /** The chain overlay answered and its shares equal the last events'. */
   sharesMatch: boolean;
-  /** False when the page holds a window of the timeline (lib/aave-v4/lifetime-totals.ts). */
-  historyComplete: boolean;
   /** The position's events on this spoke, for the health view's reads. */
   events: BaseActivityEvent[];
   /** The card's health factor on an open position. */
   liveHf: number | null;
   /** The card's level per collateral today, by asset key. */
   liveLevels: Record<string, number> | null;
+  /** The reader asked for the liquidation prices. */
+  levelsAsked: boolean;
+  /** A page fixture's day rows, in place of the read. */
+  fixtureSeries?: FlowSeries;
 }
 
 export function useAaveV4SpokeFlows({
   wallet,
   spokeName,
-  flowSeriesEnabled,
+  read,
   reserves,
   prices,
   oraclePrices,
@@ -67,13 +63,10 @@ export function useAaveV4SpokeFlows({
   events,
   liveHf,
   liveLevels,
+  levelsAsked,
+  fixtureSeries,
 }: AaveV4SpokeFlowsInput) {
-  // Lifetime totals, stated in the Explanation.
-  const totals = useMemo(
-    () => computeAaveLifetimeTotals(reserves, prices, historyComplete),
-    [reserves, prices, historyComplete],
-  );
-  const figures = lifetimeFiguresState(priceRead, totals.noFigure, totals.unpricedAtEvent);
+  const { totals, figures, liqNet } = useAaveV4LifetimeTotals({ reserves, prices, priceRead, historyComplete });
   // The position against keeping its tokens, at the oracle's prices now
   // (lib/shared/against-holding.ts).
   const holding = useMemo(
@@ -91,41 +84,13 @@ export function useAaveV4SpokeFlows({
         : null,
     [priceRead, reserves, prices, oraclePrices, priceBlock, priceReadAt, historyComplete, sharesMatch],
   );
-  // What liquidations cost the borrower: collateral seized minus debt cleared,
-  // in tokens and in dollars at each event's price and at today's.
-  const liqNet = useMemo(() => {
-    const coll = reserves.filter((r) => r.liquidatedCollateral > 0);
-    const debt = reserves.filter((r) => r.liquidatedDebt > 0);
-    if (coll.length === 0 || debt.length === 0) return null;
-    const list = (rs: typeof reserves, amt: (r: (typeof reserves)[number]) => number) =>
-      rs.map((r) => `${fmtTokenAmount(amt(r))} ${aaveV4DisplaySymbol(r.symbol)}`).join(" and ");
-    // Each the difference of cent figures, every leg a shown product.
-    const cents = (v: number) => Math.round(v * 100) / 100;
-    const atTimeUsd = cents(totals.liquidatedDebtUsd - totals.liquidatedCollUsd);
-    let todayUsd: number | null = 0;
-    for (const r of coll) {
-      const p = resolvePrice(r.symbol, prices);
-      todayUsd = p == null || todayUsd == null ? null : cents(todayUsd - shownUsd(r.liquidatedCollateral, p));
-    }
-    for (const r of debt) {
-      const p = resolvePrice(r.symbol, prices);
-      todayUsd = p == null || todayUsd == null ? null : cents(todayUsd + shownUsd(r.liquidatedDebt, p));
-    }
-    return {
-      seized: list(coll, (r) => r.liquidatedCollateral),
-      cleared: list(debt, (r) => r.liquidatedDebt),
-      atTimeUsd,
-      todayUsd,
-    };
-  }, [reserves, prices, totals]);
-
   // Lifetime flows over time (rails-ops reference/lifetime-flows-scrubber.md):
   // the day rows and daily prices come from the index for the spoke's whole
   // history.
-  const [flowSeries, setFlowSeries] = useState<FlowSeries | null>(null);
+  const [flowSeries, setFlowSeries] = useState<FlowSeries | null>(fixtureSeries ?? null);
   const [flowsFailed, setFlowsFailed] = useState(false);
   useEffect(() => {
-    if (!flowSeriesEnabled) return;
+    if (!read || fixtureSeries) return;
     const ctl = new AbortController();
     setFlowSeries(null);
     setFlowsFailed(false);
@@ -137,7 +102,7 @@ export function useAaveV4SpokeFlows({
         setFlowsFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet, spokeName, flowSeriesEnabled]);
+  }, [wallet, spokeName, read, fixtureSeries]);
   const todayPrices = useMemo(() => {
     const out: Record<string, number> = {};
     for (const r of reserves) {
@@ -162,11 +127,13 @@ export function useAaveV4SpokeFlows({
   // The price chart's health view (ui-jobs 328, ruling 15).
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
-    market: flowSeriesEnabled ? (SPOKE_NAME_TO_KEY[spokeName] ?? null) : null,
+    market: SPOKE_NAME_TO_KEY[spokeName] ?? null,
+    chartsShown: levelsAsked,
     source: AAVE_V4_HEALTH_SOURCE,
     events,
     liveHf,
     liveLevels,
   });
-  return { totals, figures, holding, liqNet, flowSeries, flowsFailed, flowTimeline };
+  const reading: FlowsRead = flowsFailed ? "failed" : flowSeries ? "done" : "reading";
+  return { totals, figures, holding, liqNet, read: reading, timeline: flowTimeline };
 }

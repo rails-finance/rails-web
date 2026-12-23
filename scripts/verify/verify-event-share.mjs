@@ -2314,6 +2314,7 @@ await verifyFamily("morpho", {
 await verifyFamily("aave-v4", {
   listingPath: "/ethereum/aave-v4",
   rowHrefRe: /^\/ethereum\/aave-v4\/spoke\//,
+  linkFrom: "pane",
 });
 await verifySheet("aave-v4");
 

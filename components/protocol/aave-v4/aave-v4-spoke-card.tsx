@@ -42,7 +42,6 @@ import { type AaveSpokeCardInfo, liquidationBuffer, rateSymbolLabel, yearlyDebtC
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ListingTag } from "@/components/shared/listing-tag";
-import type { ClosedCollateralFactors } from "@/lib/aave-v4/use-closed-collateral-factors";
 import { fmtUsd, hfLabelV4, fmtLiqPrice } from "@/lib/aave-v4/format";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -260,6 +259,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
   if (buf.borrowedCollateral)
     return { id: "liquidation", label: "Liquidation", value: null, unavailable: "collateral also borrowed" };
   if (buf.dropPct == null) return null;
+  const fall = `From today's price that is a fall of about ${buf.dropPct.toFixed(0)}%.`;
   if (buf.single?.against) {
     const a = buf.single.against;
     const coll = aaveV4DisplaySymbol(buf.single.symbol);
@@ -267,7 +267,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
     return {
       id: "liquidates-at",
       label: "Liquidation price",
-      tip: `The ${coll} price, in ${debt}, at which the health factor reaches 1; below it the position can be liquidated. The debt moves with the collateral, so the price between the two is the one that matters.`,
+      tip: `The ${coll} price, in ${debt}, at which the health factor reaches 1; below it the position can be liquidated. The debt moves with the collateral, so the price between the two is the one that matters. ${fall}`,
       value: (
         <span className="inline-flex items-center gap-1">
           <TokenChipIcon symbol={buf.single.symbol} size={14} filterable={false} />
@@ -284,7 +284,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
     return {
       id: "liquidates-at",
       label: "Liquidation price",
-      tip: `The ${aaveV4DisplaySymbol(buf.single.symbol)} price at which the health factor reaches 1, below which the position can be liquidated: its market price divided by the health factor.`,
+      tip: `The ${aaveV4DisplaySymbol(buf.single.symbol)} price at which the health factor reaches 1, below which the position can be liquidated: its market price divided by the health factor. ${fall}`,
       value: (
         <span className="inline-flex items-center gap-1">
           <TokenChipIcon symbol={buf.single.symbol} size={14} filterable={false} />
@@ -313,11 +313,12 @@ export interface AaveV4SpokeCardProps {
   /** Who executed this spoke position's events, reduced over the page's
    *  spoke-scoped history: the explanation's operator bullet. */
   externalActivity?: ExternalActorSummary;
-  /** A closed position's collateral factors while it was open. */
-  closedFactors?: ClosedCollateralFactors;
   /** The risk premium the spoke charges this position, as a fraction; a row
    *  only when it is above zero. */
   riskPremium?: number | null;
+  /** The position's transactions over its whole life where the page holds a
+   *  window of its events, null until read; absent, the card's count. */
+  txCount?: number | null;
   /** The position page's path, for the ⋮'s link. */
   pagePath?: string;
   /** The ⋮'s export shapes (`aaveV4Exports`); `{ off }` where the card has
@@ -336,8 +337,8 @@ export function useAaveV4SpokeCardSlots({
   owner = wallet,
   ensName,
   externalActivity,
-  closedFactors,
   riskPremium,
+  txCount = spoke.txCount,
   pagePath,
   exports,
   foot,
@@ -365,7 +366,7 @@ export function useAaveV4SpokeCardSlots({
   // tip also gives the events behind them.
   const counters = {
     lastActivityAt: spoke.lastActivityAt,
-    eventCount: spoke.txCount,
+    eventCount: txCount,
     ...(isClosed ? { eventTotal: spoke.eventCount } : {}),
     liquidationCount: spoke.liquidationCount,
     order: "age-last" as const,
@@ -374,7 +375,7 @@ export function useAaveV4SpokeCardSlots({
     body:
       showInfo && !openUnknown ? (
         isClosed ? (
-          <AaveV4ClosedExplanation spoke={spoke} embedded factorsThen={closedFactors} />
+          <AaveV4ClosedExplanation spoke={spoke} embedded />
         ) : (
           <AaveV4PositionExplanation spoke={spoke} embedded externalActivity={externalActivity} />
         )
@@ -627,7 +628,6 @@ export function AaveV4SpokeCardSelector({
   selected,
   onSelect,
   externalActivity,
-  closedFactors,
   riskPremium,
   exports,
   pagePath,
@@ -650,8 +650,8 @@ export function AaveV4SpokeCardSelector({
         })
       }
       renderCard={(item, props) => {
-        // The page-scoped parts (the operator summary, the factors then, the
-        // premium, the exports, the foot) belong to the selected spoke only.
+        // The page-scoped parts (the operator summary, the premium, the
+        // exports, the foot) belong to the selected spoke only.
         const mine = item.name === selected;
         return (
           <div
@@ -666,7 +666,6 @@ export function AaveV4SpokeCardSelector({
               spoke={item}
               showInfo={(props.noHover && !props.isSelected) || props.staticCard}
               externalActivity={mine ? externalActivity : undefined}
-              closedFactors={mine ? closedFactors : undefined}
               riskPremium={mine ? riskPremium : undefined}
               exports={
                 mine ? exports : { none: "Only the selected spoke's card carries the exports.", standard: "S57" }

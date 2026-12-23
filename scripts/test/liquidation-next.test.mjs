@@ -838,7 +838,7 @@ test("908 aave-v3: the card says 'liquidatable now' at a health factor of 0.99, 
   assert.match(v3Card(0.99), /Liquidates at\s*liquidatable now/);
   const atOne = v3Card(1);
   assert.doesNotMatch(atOne, /liquidatable now/);
-  assert.match(atOne, /Liquidates at\s*price unavailable/);
+  assert.match(atOne, /Liquidates at\s*at the liquidation line/);
 });
 
 const cmMarket = (priceUsd) => ({
