@@ -77,12 +77,15 @@ const sparkChain = {
   reserves: [],
 };
 
-const spark = (v, chain, lives = null) =>
+// The page's captions (lib/spark/economics.ts) carry the borrow APY.
+const RATE = { borrowRate: { pct: 5.2, avg: false, symbol: "DAI" } };
+const spark = (v, chain, lives = null, captions = RATE) =>
   draw(
     h(SparkFirstView, {
       v,
       chain,
       lives,
+      captions,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
     }),
@@ -153,6 +156,7 @@ const morphoLive = {
   healthFactor: 22.68 / 18.2,
   healthy: true,
   utilization: 0.9,
+  borrowApr: 0.04,
   chainStale: false,
 };
 const morpho = (v, live, span = null) =>

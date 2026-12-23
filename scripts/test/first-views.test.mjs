@@ -34,6 +34,8 @@ test("SparkLend: the card's sides lead, the glance marks the liquidation thresho
   has("sparkLive", "The orange mark is the 82.5% liquidation threshold: a health factor of 1.");
   has("sparkLive", "Health factor");
   has("sparkLive", "2.06");
+  has("sparkLive", "Borrow APY Borrow APY.");
+  has("sparkLive", "5.20%");
   has("sparkLive", "Room to borrow");
   assert.doesNotMatch(got.sparkLive.html, /data-first-view-map/);
 });
@@ -66,6 +68,7 @@ test("Morpho: the market's LTV against its LLTV on the glance, the card's figure
   has("morphoLive", "This position on Morpho (wstETH / WETH) holds");
   has("morphoLive", "Health factor");
   has("morphoLive", "1.25");
+  assert.match(got.morphoLive.text, /Borrow APY Borrow APY\.[^—]*\d\.\d+%/);
   has("morphoLive", "Liquidates on a drop of");
 });
 
