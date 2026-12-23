@@ -39,8 +39,13 @@ test("the measures and panel rows fill four figures, in order", () => {
     ["Health factor", "LTV", "Borrow rate", "Liquidation threshold"],
   );
   assert.equal(got.borrower.figures[0].tip, "Under 1, liquidation.");
-  // A tip that is a node does not carry over; the label stands alone.
-  assert.equal(got.borrower.figures[2].tip, undefined);
+  // A tip drawn from nodes carries over as the card draws it.
+  assert.equal(got.borrower.figures[2].tipNode, "<span>a node tip</span>");
+  assert.match(
+    got.html,
+    /data-prov-hidden="">Borrow rate, explain</,
+    "it is named as the card names a tip drawn from nodes",
+  );
 });
 
 test("with no glance, the headline row still takes two", () => {
@@ -107,4 +112,12 @@ test("the shared summary says the position from its slots", () => {
     text,
     "This position on Aave V3 (Prime market) holds 10 ETH of collateral and 12,000 USDC of debt. Its health factor is 2.1 and its LTV is 40%.",
   );
+});
+
+test("no card tip is dropped: every head's and panel row's tip reaches its figure", () => {
+  const tipped = [
+    ...got.borrower.headlines.filter((x) => x.tip != null),
+    ...got.borrower.figures.filter((x) => x.tip != null || x.tipNode != null),
+  ].map((x) => x.label);
+  assert.deepEqual(tipped.sort(), ["Borrow rate", "Collateral", "Health factor"]);
 });

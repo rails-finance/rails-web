@@ -163,23 +163,26 @@ const said = (value: number, symbol: string): ReactNode => (
 );
 
 /** A headline's tip: the card's, then what else changes the amount; a closed
- *  position's peaks say how each is found. */
-function headlineTip(v: MorphoPositionView, h: FirstViewHeadline): string | undefined {
+ *  position's peaks say how each is found. A tip the card draws from nodes
+ *  stands as it is. */
+function headlineTip(v: MorphoPositionView, h: FirstViewHeadline): ReactNode {
+  if (h.tip != null && typeof h.tip !== "string") return h.tip;
+  const tip = h.tip || undefined;
   const joined = (...parts: (string | false | undefined)[]) => parts.filter(Boolean).join(" ") || undefined;
   switch (h.hook) {
     case "collateral":
-      return joined(h.tip, W.collateralMore, isPendlePt(v.collateralSymbol) && W.collateralPt);
+      return joined(tip, W.collateralMore, isPendlePt(v.collateralSymbol) && W.collateralPt);
     case "debt":
-      return joined(h.tip, W.debtMore);
+      return joined(tip, W.debtMore);
     case "peak-collateral":
       return v.peakCollateral > 0 && !v.peaksPartial
         ? joined(W.peakCollateralTip, v.peakBorrowed > 0 && W.peaksApart)
-        : h.tip;
+        : tip;
     case "peak-debt":
       // The note says what the highest debt owed counts.
-      return v.peakBorrowed > 0 && !v.peaksPartial && !v.peakDebtOwed ? W.peakPrincipalTip : h.tip;
+      return v.peakBorrowed > 0 && !v.peaksPartial && !v.peakDebtOwed ? W.peakPrincipalTip : tip;
     default:
-      return h.tip;
+      return tip;
   }
 }
 
