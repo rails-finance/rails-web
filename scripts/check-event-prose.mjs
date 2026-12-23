@@ -147,13 +147,15 @@ const FAMILIES = {
       "lib/liquity-v1/event-templates.ts",
       "components/protocol/liquity-v1/liquity-v1-event-explainer.tsx",
       "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
-      "components/protocol/liquity-v1/liquity-v1-owner-kept.tsx",
       "components/protocol/liquity-v1/liquity-v1-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/liquity-v1/liquity-v1-position-notice.tsx"],
+      readers: [
+        "components/protocol/liquity-v1/liquity-v1-position-notice.tsx",
+        "components/protocol/liquity-v1/liquity-v1-owner-kept.tsx",
+      ],
     },
     faq: null,
     noProse: [

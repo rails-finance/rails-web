@@ -2,7 +2,7 @@
 # notice and the "?" modals print on a Liquity V1 Trove. The page reads
 # this file and nothing else; the code chooses which strings to say and fills
 # their figures (lib/liquity-v1/event-prose.ts for an event,
-# components/protocol/liquity-v1/liquity-v1-position-notice.tsx for the
+# components/protocol/liquity-v1/{liquity-v1-position-notice,liquity-v1-owner-kept}.tsx for the
 # notice).
 #
 # How to edit
