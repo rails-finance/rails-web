@@ -54,7 +54,7 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
   const card = useMoonwellCardSlots({
     v,
     surface: "detail",
-    chain: live,
+    live,
     captions,
     exports: null,
     flows: { read: flows.read, timeline: flows.timeline },

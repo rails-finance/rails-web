@@ -103,15 +103,16 @@ export function moonwellCreditHead(live: MoonwellLiveRead, hasDebt: boolean): Po
 }
 
 /** The panel rows the read adds on the debt side: the credit limit and the
- *  credit remaining in dollars. An account with debt holds them from first
- *  paint: a bar while the read is out, a dash where it failed. */
-export function moonwellRiskRows(live: MoonwellLiveRead, hasDebt: boolean): PositionPanelRow[] {
-  const held = (cell: { value: null; pending: true } | { value: string }): PositionPanelRow[] => [
+ *  credit remaining in dollars. `held`: an account with debt on a page that
+ *  ends its read's wait holds them from first paint, a bar while the read is
+ *  out and a dash where it failed. */
+export function moonwellRiskRows(live: MoonwellLiveRead, held: boolean): PositionPanelRow[] {
+  const cells = (cell: { value: null; pending: true } | { value: string }): PositionPanelRow[] => [
     { id: "credit-limit", label: "Credit limit", tip: LIMIT_TIP, ...cell },
     { id: "credit-remaining-usd", label: "Credit remaining", tip: REMAINING_USD_TIP, ...cell },
   ];
   const chain = moonwellLiveAnswer(live);
-  if (!chain) return !hasDebt ? [] : live === null ? held({ value: null, pending: true }) : held({ value: "—" });
+  if (!chain) return !held ? [] : live === null ? cells({ value: null, pending: true }) : cells({ value: "—" });
   if (!(chain.debtValueUsd > 0)) return [];
   return [
     { id: "credit-limit", label: "Credit limit", tip: LIMIT_TIP, value: <LimitValue chain={chain} /> },

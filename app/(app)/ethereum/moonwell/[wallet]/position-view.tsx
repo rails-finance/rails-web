@@ -458,7 +458,7 @@ export default function MoonwellPositionView({
                   // Credit remaining and the credit limit come from the live
                   // Comptroller read, inside the card's receipts scope: a bar
                   // while it is out, a dash where it failed.
-                  chain={live}
+                  live={live}
                   exports={exports}
                   // The Explanation is now pure layman prose about those same face
                   // figures — no secondary figure-strips. The borrow-capacity strip
