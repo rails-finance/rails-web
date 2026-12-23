@@ -4,7 +4,7 @@
 // pooled lending account's overview (components/protocol/aave-family/
 // aave-family-first-view.tsx) from the spoke card's slots, so each figure
 // keeps the card's receipt. A closed position's figures are its last life's
-// (lib/aave-v4/life.ts). Whether it is open is lib/aave-v4/holds.ts's answer;
+// (lib/aave-v4/life.ts). Whether it is open is the card's (lib/aave-v4/holds.ts);
 // where nothing answers, the overview gives the peaks and says so.
 
 import type { ReactNode } from "react";
@@ -26,7 +26,6 @@ import type { FirstViewHeadline, FirstViewSlots } from "@/components/shared/firs
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { aaveV4FirstViewWords } from "@/lib/aave-v4/first-view-words";
-import { aaveV4OpenState } from "@/lib/aave-v4/holds";
 import { AAVE_V4_LIFE_PROV, aaveV4LifeOf, aaveV4Liquidations } from "@/lib/aave-v4/life";
 import { AAVE_V4_PEAK_WHAT } from "@/lib/aave-v4/price-notes";
 import type { AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
@@ -115,7 +114,7 @@ export interface AaveV4FirstViewProps {
 }
 
 export function AaveV4FirstView({
-  spoke: page,
+  spoke,
   live,
   events,
   historyComplete,
@@ -125,11 +124,10 @@ export function AaveV4FirstView({
   menu,
 }: AaveV4FirstViewProps) {
   const chain = live && live !== "failed" && !live.chainStale ? live : null;
-  // The card's own answer stands in for the served status it was built with.
-  const state = aaveV4OpenState(page, chain, events, page.openUnknown ? null : page.isClosed ? "closed" : "open");
-  const { holds, owes } = state ?? { holds: true, owes: true };
-  const spoke = { ...page, isClosed: !holds, openUnknown: state ? undefined : (true as const) };
-  const card = useAaveV4SpokeCardSlots({ spoke, showInfo: false, owner, riskPremium, owes, exports: null });
+  const { owes } = spoke;
+  const known = !spoke.openUnknown;
+  const holds = !spoke.isClosed;
+  const card = useAaveV4SpokeCardSlots({ spoke, showInfo: false, owner, riskPremium, exports: null });
   const words = aaveV4FirstViewWords(spoke.name);
   const W = { ...words, unread: historyComplete ? words.unstated : words.unread };
   if (card.surface !== "detail") return null;
@@ -142,7 +140,7 @@ export function AaveV4FirstView({
     {
       open: holds,
       // A debt its owner repaid did not end in the last liquidation.
-      owes: owes || !endedDebt,
+      owes: owes || !known || !endedDebt,
       everLiquidated: spoke.wasLiquidated,
       liquidationCount: spoke.liquidationCount,
       liquidations,
@@ -172,8 +170,8 @@ export function AaveV4FirstView({
       avgLiquidationThreshold: weighed ? (spoke.blendedLt ?? 0) : 0,
       blockNumber: chain.blockNumber,
     },
-    figures: state ? FIGURES : [],
-    openHeadlines: !state ? ["peak-collateral", "peak-debt"] : [owes ? "collateral" : "supplied", "debt"],
+    figures: known ? FIGURES : [],
+    openHeadlines: !known ? ["peak-collateral", "peak-debt"] : [owes ? "collateral" : "supplied", "debt"],
     closedHeadlines: ["peak-collateral", "peak-debt"],
     peakUnpriced: [
       aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply, spoke.peakSupplyUnpriced),
@@ -188,7 +186,7 @@ export function AaveV4FirstView({
   if (!slots) return null;
   if (!holds) return <FirstViewWithReceipts slots={ctokenOverviewSlots(slots, r, status, W, note, NAME)} />;
 
-  if (!state) {
+  if (!known) {
     const waiting = live === null;
     return (
       <FirstViewWithReceipts
