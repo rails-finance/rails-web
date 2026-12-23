@@ -11,7 +11,7 @@ import type { ReactNode } from "react";
 import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
-  openForDatesFigure,
+  firstToLastFigure,
   openForFigure,
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
@@ -75,7 +75,7 @@ function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
   const closedAt = p.card.outcome?.dates?.[0]?.at;
   return [
     !p.lives && p.openedAt != null && closedAt != null && closedAt >= p.openedAt
-      ? openForDatesFigure({ from: p.openedAt, to: closedAt }, { label: w.openFor, tip: w.openForDatesTip })
+      ? firstToLastFigure({ from: p.openedAt, to: closedAt }, { label: w.firstToLast, tip: w.firstToLastTip })
       : openForFigure(p.lives, { label: w.openFor, tip: w.openForTip, unread: w.unread }),
     ...(p.lives && p.lives.length > 1
       ? [

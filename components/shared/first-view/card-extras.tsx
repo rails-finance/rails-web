@@ -99,22 +99,22 @@ export function openForFigure(
   return { label: words.label, value: <Prov info={openForProv}>{spanWords(open)}</Prov>, tip: words.tip };
 }
 
-const openForDatesProv: Provenance = {
+const firstToLastProv: Provenance = {
   kind: "derived",
   via: "from the dates of the position's first and last events",
   summary:
-    "Open for. The time from the position's first event to its last. Any time it stood empty in between is included.",
+    "First to last event. The time from the position's first event to its last. Any time it stood empty in between is included.",
   formula: "last event − first event",
 };
 
-/** "Open for" where only the first and last events' dates are known. */
-export function openForDatesFigure(
+/** The first event to the last, where a closed position's lives are not known. */
+export function firstToLastFigure(
   span: { from: number; to: number },
   words: { label: string; tip: string },
 ): FirstViewFigure {
   return {
     label: words.label,
-    value: <Prov info={openForDatesProv}>{spanWords(span.to - span.from)}</Prov>,
+    value: <Prov info={firstToLastProv}>{spanWords(span.to - span.from)}</Prov>,
     tip: words.tip,
   };
 }
