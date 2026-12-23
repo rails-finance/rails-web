@@ -94,7 +94,6 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
                 }
               : null,
           figures: FIGURES,
-          lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Moonwell")),
           borrowedAtPeak: v.peakBorrows.length > 0,

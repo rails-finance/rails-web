@@ -13,7 +13,7 @@ import {
 } from "@/components/protocol/spark/spark-position-card";
 import { StatBreakdown } from "@/components/shared/stat-breakdown";
 import { HeadingTip } from "@/components/shared/tip-label";
-import type { AccountLife } from "@/lib/aave-family/account-lives";
+import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
@@ -36,8 +36,10 @@ const FIGURES = [
 export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surface"> {
   /** The live Pool read; null until it lands. */
   chain: SparkPositionChainResponse | null;
-  /** A closed account's lives, where the page holds its whole history. */
-  lives: readonly AccountLife[] | null;
+  /** A closed account's last life, where the page holds its whole history. */
+  life: AaveFamilyLife | null;
+  /** Its liquidations' dates, as far as the page knows them. */
+  liquidations?: readonly { at: number }[];
   /** The account's first event, where the page knows it (unix seconds). */
   openedAt?: number | null;
   /** The line for a closed account whose balances left as spToken transfers. */
@@ -46,7 +48,16 @@ export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surfa
   menu: ReactNode;
 }
 
-export function SparkFirstView({ chain, lives, openedAt, ended, priceAssets, menu, ...card }: SparkFirstViewProps) {
+export function SparkFirstView({
+  chain,
+  life,
+  liquidations,
+  openedAt,
+  ended,
+  priceAssets,
+  menu,
+  ...card
+}: SparkFirstViewProps) {
   const slots = useSparkCardSlots({ ...card, chain, surface: "detail" });
   const read = chain && !chain.chainStale ? chain : null;
   // Supplies that back no borrowing stand in neither head.
@@ -60,7 +71,10 @@ export function SparkFirstView({ chain, lives, openedAt, ended, priceAssets, men
       protocol={{ icon: "spark", name: "SparkLend" }}
       chain={read}
       figures={FIGURES}
-      lives={lives}
+      life={life}
+      liquidations={liquidations}
+      liquidationCount={card.v.liquidationCount}
+      lastEventAt={card.v.lastActivityAt}
       openedAt={openedAt}
       liquidated={card.v.status === "liquidated"}
       suppliedOnly={sparkSuppliedOnly(card.v, card.notCollateral)}

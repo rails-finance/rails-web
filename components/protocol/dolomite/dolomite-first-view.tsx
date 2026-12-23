@@ -78,6 +78,8 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
       everLiquidated: v.everLiquidated,
       liquidationCount: v.liquidationCount,
       liquidations: dated,
+      // Told once the history's read has ended without it.
+      ...(r.reading ? {} : { outcomeLiquidated: r.liquidated }),
     },
     r.told,
     W,
@@ -106,7 +108,6 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
                 }
               : null,
           figures: FIGURES,
-          lives: null,
           closedHeadlines: ["peak-collateral", "peak-debt"],
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, DOLOMITE_LIFE_PROV),
           borrowedAtPeak: v.peakBorrows.length > 0,

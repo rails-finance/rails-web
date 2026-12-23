@@ -82,10 +82,30 @@ test("SparkLend: no debt drops the debt side, the glance and the debt's figures"
 test("SparkLend: a closed account's outcome, peaks, summary and time open", () => {
   has("sparkClosed", "Outcome Closed 21 Jan 2026");
   has("sparkClosed", "This account on SparkLend was closed on 21 Jan 2026. At its peak it supplied");
-  // Two lives: 100 days and 100 days.
   has("sparkClosed", "Open for");
-  has("sparkClosed", "7 months");
-  has("sparkClosed", "Times opened");
+  has("sparkClosed", "3 months");
+  lacks("sparkClosed", "last opened");
+});
+
+test("SparkLend: an account opened again tells its last life, an earlier liquidation in the note", () => {
+  has("sparkReopened", "Outcome Closed 21 Jan 2026");
+  has(
+    "sparkReopened",
+    "This account on SparkLend was closed on 21 Jan 2026. Since it was last opened, on 13 Oct 2025,",
+  );
+  has("sparkReopened", "3 months");
+  has("sparkReopened", "It has been opened 2 times.");
+  assert.match(got.sparkReopened.html, /data-aave-liquidation-note=""/);
+  has("sparkReopened", "It was liquidated on 27 Mar 2025, before it last started from nothing.");
+  has("sparkLiquidatedThenClosed", "Outcome Liquidated 16 Jan 2026");
+  has("sparkLiquidatedThenClosed", "was liquidated on 16 Jan 2026 and closed on 21 Jan 2026.");
+  assert.doesNotMatch(got.sparkLiquidatedThenClosed.html, /data-aave-liquidation-note/);
+  has("sparkReopenedOpen", "It was last liquidated on 27 Mar 2025.");
+});
+
+test("SparkLend: with its lives not read, a closed account's liquidations are told once", () => {
+  has("sparkUnreadLives_closed", "It has been liquidated 2 times.");
+  assert.doesNotMatch(got.sparkUnreadLives_liquidated.html, /data-aave-liquidation-note/);
 });
 
 test("Morpho: the market's LTV against its LLTV on the glance, the card's figures beside it", () => {
@@ -229,7 +249,6 @@ test("Aave V3: a closed account with grouped events counts from its first event'
   lacks("aaveClosed", "Open for");
   has("aaveClosed", "7 months");
   has("aaveClosed", "Any time it stood empty in between is included.");
-  lacks("aaveClosed", "Times opened");
   has("aaveClosedUnread", "The page has not read the account's whole history");
   lacks("aaveClosedUnread", "7 months");
 });
@@ -919,6 +938,10 @@ test("Aave V4: a closed position states its last life", () => {
 
 test("Aave V4: a closed position whose life or prices are not known says why and names no peak", () => {
   has("v4Window", "has not read the position's whole history");
+  has("v4WindowClosed", "Outcome Closed 21 Jan 2026");
+  has("v4WindowClosed", "It has been liquidated once.");
+  has("v4WindowTaken", "Outcome Liquidated 6 Jan 2026");
+  lacks("v4WindowTaken", "It has been liquidated");
   has("v4Unstated", "The index has not read the hub at one of the position's events");
   has("v4Unpriced", "has no on-chain price, so it is not shown. —");
   for (const k of ["v4Window", "v4Unstated", "v4Unpriced"]) lacks(k, "At its peak");

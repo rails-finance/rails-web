@@ -192,10 +192,18 @@ export function aaveV3PositionToMarkdown(args: AaveV3PositionMarkdownArgs): stri
           : `- **Liquidated** — liquidation seizures are in the record, but it was closed afterwards with no further liquidation.`,
       );
     } else {
-      lines.push(`- **Closed** — closed with no liquidation in the record.`);
+      lines.push(
+        view.liquidationCount > 0
+          ? `- **Closed** — closed by its owner. Every liquidation in the record came before the account was last opened.`
+          : `- **Closed** — closed with no liquidation in the record.`,
+      );
     }
     lines.push("");
-    lines.push("## Peak balances (per reserve)");
+    lines.push(
+      view.peaksFrom != null
+        ? `## Peak balances (per reserve), since it was last opened on ${fmtUtc(view.peaksFrom)}`
+        : "## Peak balances (per reserve)",
+    );
     const peakLines = (label: string, reserves: AaveV3ReserveAmount[]) => {
       if (reserves.length === 0) {
         lines.push(`- **${label}:** none recorded`);

@@ -126,7 +126,7 @@ export function AaveV4FirstView({
   const W = { ...words, unread: historyComplete ? words.unstated : words.unread };
   if (card.surface !== "detail") return null;
 
-  const status = holds ? "open" : spoke.endedLiquidated ? "liquidated" : "closed";
+  const status = holds ? "open" : spoke.ending.liquidated ? "liquidated" : "closed";
   const life = aaveV4LifeOf(spoke.lastLife);
   const r = ctokenLifeRead(status, life, life ? "done" : "withheld");
   const { liquidations, endedDebt } = aaveV4Liquidations(events);
@@ -138,6 +138,7 @@ export function AaveV4FirstView({
       everLiquidated: spoke.wasLiquidated,
       liquidationCount: spoke.liquidationCount,
       liquidations,
+      outcomeLiquidated: r.liquidated,
     },
     r.told,
     W,
@@ -164,7 +165,6 @@ export function AaveV4FirstView({
       blockNumber: chain.blockNumber,
     },
     figures: FIGURES,
-    lives: null,
     openHeadlines: [owes ? "collateral" : "supplied", "debt"],
     closedHeadlines: ["peak-collateral", "peak-debt"],
     peakUnpriced: [

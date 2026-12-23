@@ -37,8 +37,6 @@ export const aaveV4FirstViewWords = (spoke: string) =>
     openForTip: "From the event that last left the position holding something to the event that emptied it.",
     firstToLast: "First to last event",
     firstToLastTip: "From the position's first event to its last. Any time it stood empty in between is included.",
-    lives: "Times opened",
-    livesTip: "How many times the position was emptied and started again.",
     dustLeft: "The position's events leave a balance on the spoke, so no event emptied it.",
     unread: "The page has not read the position's whole history, so this figure is not shown.",
     /** The whole history is read, and an event in it states no shares. */

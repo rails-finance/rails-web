@@ -32,8 +32,6 @@ export const DOLOMITE_FIRST_VIEW = {
   openForTip: "From the event that last left the account holding something to the event that emptied it.",
   firstToLast: "First to last event",
   firstToLastTip: "From the account's first event to its last. Any time it stood empty in between is included.",
-  lives: "Times opened",
-  livesTip: "How many times the account was emptied and started again.",
   dustLeft: "The account's events leave a balance in a market, so no event emptied it.",
   unread: "The page has not read the account's whole history, so this figure is not shown.",
   /** The supplied side as the summary names it. */

@@ -32,6 +32,7 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { formatExact } from "@/lib/utils/format";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
 import { morphoViewEmpty } from "@/lib/morpho/overview-state";
+import { morphoHasSupply } from "@/lib/morpho/position-legs";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
 import { morphoBorrowRateAndCostProv } from "@/lib/morpho/event-provenance";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
@@ -352,7 +353,7 @@ export function MorphoFirstView({
               past={past}
               externalActivity={externalActivity}
               debtBasis={"foot" in card ? card.foot : undefined}
-              supply={chain && chain.currentSupply > 0 ? supplyNow(chain) : null}
+              supply={chain && morphoHasSupply(chain.supplySharesRaw) ? supplyNow(chain) : null}
             />
           ),
         }
