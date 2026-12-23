@@ -71,13 +71,10 @@ const feeChangeProv: Provenance = {
 export const ALCHEMIX_BASE_DOCS_AND_CHAIN: readonly InfoDocsAndChain[] = [
   {
     claim:
-      "The docs give the Base borrower redemption fee as 0.00% on the fees page and 0.10% in the FAQ. The Alchemist charges 0 now; it charged 0.10% until it was set to 0 on 5 Nov 2026.",
+      "The docs give the Base borrower redemption fee as 0.10% on the fees page. The Alchemist charges 0 now; it charged 0.10% until it was set to 0 on 5 Nov 2026.",
     docs: {
-      quotes: [
-        { words: "0.00% on Base", href: `${DOCS}/user/concepts/fees#borrower-redemption-fee` },
-        { words: "Borrower Redemption Fee: 0.25% (0.10% on Base)", href: `${DOCS}/user/faq` },
-      ],
-      read: "13 Nov 2026",
+      quotes: [{ words: "0.10% on Base", href: `${DOCS}/user/protocol/fees#borrower-redemption-fee` }],
+      read: "23 Dec 2026",
     },
     chain: [
       { words: "protocolFee is 0 at block 56,868,319", prov: feeProv(56_868_319, 0) },
@@ -91,10 +88,10 @@ export const ALCHEMIX_BASE_DOCS_AND_CHAIN: readonly InfoDocsAndChain[] = [
       quotes: [
         {
           words: "The Base Transmuter redeems alUSDb for USDC 1:1 after a four-week term",
-          href: `${DOCS}/user/concepts/alAssets#alusdb-on-base`,
+          href: `${DOCS}/user/protocol/alassets#alusdb-on-base`,
         },
       ],
-      read: "13 Nov 2026",
+      read: "23 Dec 2026",
     },
     chain: [
       { words: "the Transmuter set 12,096,000 blocks at block 53,552,820", prov: termSetProv },
