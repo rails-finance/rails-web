@@ -59,12 +59,19 @@ import { fetchAaveV3GroupedTimeline, type AaveV3GroupedTimelineResponse } from "
 import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import {
-  aaveV3ClosedLives,
+  aaveV3Lives,
   aaveV3FlowSeriesTimeline,
   aaveV3FocusEvents,
   lifetimeFromSeries,
 } from "@/lib/aave-v3/flows-timeline";
 import { accountOpenedAt } from "@/lib/aave-family/account-lives";
+import {
+  aaveFamilyLastLife,
+  lastLifeLiquidated,
+  lastLifeView,
+  liquidationDates,
+  statesChainBalances,
+} from "@/lib/aave-family/last-life";
 import { AAVE_V3_HEALTH_SOURCE } from "@/lib/aave-v3/flows-health";
 import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHealth";
 import { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -829,21 +836,32 @@ export default function AaveV3PositionDetail({
     }),
     [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
   );
-  // How long a closed account was open: its lives where the page holds its
-  // every event, else its first event's date where the page knows it.
+  // How a closed account's last life went, where the page holds its every
+  // event, else its first event's date where the page knows it.
   const lives = useMemo(
     () =>
-      historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 ? aaveV3ClosedLives(aaveEvents) : null,
+      historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 && statesChainBalances(aaveEvents)
+        ? aaveV3Lives(aaveEvents)
+        : null,
     [historyWindow.state, servedFolders, aaveEvents],
   );
+  const life = useMemo(() => aaveFamilyLastLife(lives, aaveEvents), [lives, aaveEvents]);
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, aaveEvents, servedFolders),
     [historyWindow, aaveEvents, servedFolders],
   );
-  // The card's count counts transactions; its tip gives the events too.
+  const liquidations = useMemo(() => liquidationDates(aaveEvents, servedFolders), [aaveEvents, servedFolders]);
+  // The account as its last life has it, for the overview, the menu's status
+  // and the exports. The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
-    () => (pricedView && flowSeries ? { ...pricedView, eventTotal: flowSeries.totalEvents } : pricedView),
-    [pricedView, flowSeries],
+    () =>
+      pricedView &&
+      lastLifeView(
+        flowSeries ? { ...pricedView, eventTotal: flowSeries.totalEvents } : pricedView,
+        life,
+        lastLifeLiquidated(lives, aaveEvents),
+      ),
+    [pricedView, flowSeries, life, lives, aaveEvents],
   );
 
   // The top row's price dropdown: the on-chain oracle
@@ -885,7 +903,7 @@ export default function AaveV3PositionDetail({
         configLog,
         wallet,
         marketName: MARKET_NAME[market] ?? "Core",
-        view: statedView ?? view,
+        view: cardView ?? view,
         chain,
         captions,
         events: aaveEvents,
@@ -937,11 +955,12 @@ export default function AaveV3PositionDetail({
         pricesPending: heldKey == null ? !chainSettled : !cardPriced,
         notCollateral,
         exports,
-        flows: peakFlows,
+        flows: { ...peakFlows, from: cardView.peaksFrom },
       }}
       market={market}
       chain={chain}
-      lives={lives}
+      life={life}
+      liquidations={liquidations}
       openedAt={openedAt}
       priceAssets={stripAssets}
       menu={

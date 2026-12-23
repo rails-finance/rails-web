@@ -58,7 +58,7 @@ export function AaveV3FirstView({
   market: string;
   /** The live Pool read: the glance's sides and its threshold mark. */
   chain: AaveV3PositionChainResponse | null;
-} & Pick<AaveFamilyFirstViewProps, "lives" | "openedAt" | "priceAssets" | "menu" | "map">) {
+} & Pick<AaveFamilyFirstViewProps, "life" | "openedAt" | "liquidations" | "priceAssets" | "menu" | "map">) {
   const slots = useAaveV3CardSlots(card);
   return (
     <AaveFamilyFirstView
@@ -70,6 +70,8 @@ export function AaveV3FirstView({
       chain={chain}
       figures={FIGURES}
       liquidated={card.v.status === "liquidated"}
+      liquidationCount={card.v.liquidationCount}
+      lastEventAt={card.v.lastActivityAt}
       {...rest}
     />
   );

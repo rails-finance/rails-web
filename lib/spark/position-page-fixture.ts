@@ -13,7 +13,12 @@ import type { FlowSeries } from "../api/fetch-aave-v3-flow-series";
 import type { SparkPositionChainResponse } from "../api/fetch-spark-position";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
-export const SPARK_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample"]);
+export const SPARK_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "reopened-open",
+  "reopened-closed",
+  "liquidated-last",
+]);
 
 /** The fixture file `name` names, or null. */
 export function sparkPageFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {

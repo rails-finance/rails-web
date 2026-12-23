@@ -43,6 +43,7 @@ import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
+import { peakSince } from "@/lib/aave-family/last-life";
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset, splitSupplied } from "@/lib/shared/main-asset";
 import { HeadingTip } from "@/components/shared/tip-label";
@@ -110,6 +111,9 @@ export interface AaveV3PositionView {
   /** Highest recorded per-reserve supply / debt (closed / liquidated cards). */
   peakSupplies: AaveV3ReserveAmount[];
   peakBorrows: AaveV3ReserveAmount[];
+  /** The peaks count from here (unix seconds), the account's last opening;
+   *  absent, over its whole record. */
+  peaksFrom?: number;
   /** Set where the server withheld a plumbing wallet's peaks; the
    *  transaction cap, the read budget and a failed read arrive as empty peak
    *  arrays. Either way the closed face reads "not recorded". */
@@ -543,7 +547,7 @@ export function useAaveV3CardSlots({
       CARD_VOCAB.headSupplied,
       CARD_VOCAB.peakSupplied,
       v.peakSupplies,
-      dep.peakSupply,
+      (symbol) => peakSince(dep.peakSupply(symbol), v.peaksFrom),
       (receiptOf) => (
         <span className="flex flex-col gap-3 text-sm font-semibold tabular-nums text-foreground">
           {first.length > 0 && lines(first, receiptOf)}
@@ -563,7 +567,7 @@ export function useAaveV3CardSlots({
       CARD_VOCAB.headDebt,
       CARD_VOCAB.peakDebt,
       v.peakBorrows,
-      dep.peakDebt,
+      (symbol) => peakSince(dep.peakDebt(symbol), v.peaksFrom),
       (receiptOf) => (
         <span className="text-sm font-semibold tabular-nums text-foreground">{lines(v.peakBorrows, receiptOf)}</span>
       ),
