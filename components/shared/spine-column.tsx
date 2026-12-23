@@ -411,6 +411,9 @@ export interface SpineColumnProps {
   /** The receipt the flank's rate traces: `echo` where another figure on the
    *  card registers it (the detail grid's rate). */
   rateProv?: { info: Provenance; value: string; echo?: boolean };
+  /** The receipt of `rateSpan`'s first rate, where a run's row beside a pane
+   *  states both (event-card.tsx). */
+  rateBeforeProv?: { info: Provenance; value: string };
   /** Direction for rate-change arrow (none drawn when unset) or delegate
    *  badge */
   iconDirection?: "up" | "down";

@@ -2,7 +2,7 @@
 
 // The timeline's scroll beside a pane (event-pane.tsx): the row at the line
 // just under the docked strip is the page's place, and its day the strip's
-// and the charts'. The reader's scroll is only read, never moved on: no snap.
+// and the charts'. The reader's scroll is read and left where it stops.
 // One thing leads at a time. A drag on the strip moves the list, and the
 // scroll that makes is not read back; any wheel, touch or key hands the lead
 // to the scroll. The moment goes out once a frame (`setGlide`); the pane's
@@ -85,7 +85,7 @@ export function usePaneScroll<R>({
     // reader moves.
     const landed: { id: string | null; until: number } = { id: null, until: 0 };
     const landing = () => (performance.now() < landed.until ? landed.id : null);
-    // A row's own control is hiding rows: the row it leaves takes the focus.
+    // A row's control is hiding rows: the row it leaves takes the focus.
     let hiding = false;
     let frame = 0;
     let rest = 0;
@@ -240,6 +240,7 @@ export function usePaneScroll<R>({
     pane.step = (dir) => {
       if (!map) return;
       const { rows } = map;
+      if (rows.length === 0) return;
       if (dir === "oldest") {
         const { rows: all, drawn } = live.current;
         // Rows not yet drawn are drawn by the seek.
@@ -334,7 +335,7 @@ export function usePaneScroll<R>({
     };
     const take = (e: Event) => {
       if (held) return;
-      // The steps' own presses keep their target.
+      // A press on a step keeps its target.
       if (!(e.target instanceof Element && e.target.closest("[data-flow-controls]"))) aim = null;
       keep.until = 0;
       landed.until = 0;

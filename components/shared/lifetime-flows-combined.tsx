@@ -1676,10 +1676,10 @@ function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Prove
     summary: `${s.level!.summary} ${
       lv[2] == null
         ? (here?.live ??
-          "Here at the trove's debt and collateral as the TroveManager reports them now, the card's figure.")
+          "Here at the Trove's debt and collateral as the TroveManager reports them now, the card's figure.")
         : here
           ? here.read.replace("{block}", lv[2].toLocaleString("en-US")).replace("{day}", dayWord)
-          : `Here at the debt and collateral the trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
+          : `Here at the debt and collateral the Trove's event at block ${lv[2].toLocaleString("en-US")} recorded, the debt grown by its interest to the end of ${dayWord}.`
     }`,
     formula: levelFormulaAt(s.level!, lv[0]),
     ...(lv[2] != null ? { source: { block: lv[2] } } : {}),

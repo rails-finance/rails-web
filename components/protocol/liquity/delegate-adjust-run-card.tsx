@@ -316,6 +316,7 @@ export function DelegateAdjustRunCard({
     rateMoves: moves,
     rateTone: "delegate",
     rateProv: toRate != null ? { info: rateProv("last"), value: pct(toRate) } : undefined,
+    rateBeforeProv: fromRate != null ? { info: rateProv("first"), value: pct(fromRate) } : undefined,
     dotted: true,
     isLast: !!isLast,
   };

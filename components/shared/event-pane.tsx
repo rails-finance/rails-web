@@ -1,15 +1,14 @@
 "use client";
 
-// The position page split under the Events strip (rails-ops TO-DO, the
-// position page as overview, docked strip and tabbed pane; a prototype on
-// Liquity V2). From `PANE_QUERY` the timeline stands at the left and one pane
-// at the right; below it the timeline takes the page and the pane is a sheet
-// at the foot of the screen, its tabs always in view and its body raised by
-// one of them, by a row or by its handle. Its tabs are all about the row at the reading line, just under
-// the docked strip (pane-scroll.tsx): the
-// chart at that day, the flows' bars there, the protocol's activity on the
-// same axis, and the selected event's explanation, figures and place on the
-// map. The timeline's filters stand over the strip and dock with it, since
+// The position page split under the Events strip (rails-ops
+// decisions/0080-the-lifetime-flows-panel-opens-as-the-events-row.md; on
+// Liquity V2 first). From `PANE_QUERY` the timeline stands at the left and one
+// pane at the right; below it the timeline takes the page and the pane is a
+// sheet at the foot of the screen, its tabs always in view and its body raised
+// by one of them, by a row or by its handle. Its tabs are all about the row at
+// the reading line, just under the docked strip (pane-scroll.tsx): the chart
+// at that day, the flows' bars there, the protocol's activity on the same
+// axis, and the selected event's explanation, figures and place on the map. The timeline's filters stand over the strip and dock with it, since
 // they narrow both.
 // The selected row hands its body to the pane (event-card.tsx); the Lifetime
 // flows panel draws its strip in place and hands its bars and charts to the
@@ -101,7 +100,7 @@ export interface EventPane {
   /** Puts an event's row at the line, for a link that landed on it, and holds
    *  it there while the page above settles. */
   land: (eventId: string) => void;
-  /** Before rows are hidden from a row's own control: the page keeps its
+  /** Before rows are hidden from a row's control: the page keeps its
    *  row, or goes to the nearest left, which takes the focus. */
   keepRow: () => void;
   get: () => PaneState;

@@ -2,7 +2,7 @@
 
 // The Map tab of a Trove's page (components/shared/event-pane.tsx): the
 // Trove's window on Liquity V2's CDP shape map, as the first view cuts it out
-// (liquity-trove-one-map.tsx), a picture with nothing to press. The lines the
+// (liquity-trove-one-map.tsx), a still picture. The lines the
 // events at the reading line moved on are lit, so it changes with the scroll.
 // The model reads once, when the tab first opens (app/api/liquity-v2/map-layer).
 
@@ -53,7 +53,7 @@ export function LiquityPaneMap({
     };
   }, [url]);
   if (read?.url !== url) return <p className="py-6 text-sm text-rb-500">Reading the map…</p>;
-  if (!read.layer) return <p className="py-6 text-sm text-rb-500">The map was not read. Reload to try again.</p>;
+  if (!read.layer) return <p className="py-6 text-sm text-rb-500">The map could not be read. Reload to try again.</p>;
   return <Drawn layer={read.layer} owner={owner} events={events} />;
 }
 

@@ -39,7 +39,7 @@ import { eventIdFromShareHref, useEventShareHref } from "@/components/shared/eve
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { isCardOpen, setCardOpen } from "@/lib/shared/card-open-store";
-import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { useUnreadTokens } from "@/components/shared/unread-tokens-context";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import { EventCaptionContext, SpineRowContext, isPhoneViewport, useSpineView } from "@/components/shared/mobile-spine";
@@ -649,7 +649,7 @@ function EventCardView(props: EventCardProps) {
   // stands in the pane (event-pane.tsx).
   const paneCtx = useEventPane();
   const pane = inTimeline ? paneCtx : null;
-  // Read as the one card's own answer, so a change of row redraws two cards
+  // Read as this card's answer, so a change of row redraws two cards
   // and not the list.
   const selected = useEventPaneState((s) => pane != null && s.card === cardId);
   const paneSlots = useEventPaneState((s) => (selected ? s.slots : null));
@@ -1369,8 +1369,8 @@ function EventCardView(props: EventCardProps) {
             {pane && (
               // Beside a pane the row states its word next to its drawing; a
               // group's and a run's is the one its caption opens on.
-              <div data-pane-title="" data-prov-exempt="">
-                {whole ? wholeTitle(whole.words, props.slots.spine.rateSpan) : (wordEl ?? phoneCaption ?? kind)}
+              <div data-pane-title="" {...(whole ? {} : { "data-prov-exempt": "" })}>
+                {whole ? wholeTitle(whole.words, props.slots.spine) : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}
             <div className={page ? "flex min-w-0 grow flex-col gap-3" : "spine-content"}>
@@ -1456,14 +1456,21 @@ function EventCardView(props: EventCardProps) {
 }
 
 /** A run's words on its one row, with the rates it began and ended at under
- *  them. */
-function wholeTitle(words: string, rates?: [number, number]): ReactNode {
-  if (!rates || rates[0] <= 0) return words;
+ *  them, where both have a receipt. */
+function wholeTitle(words: string, { rateSpan, rateBeforeProv, rateProv }: SpineColumnProps): ReactNode {
+  const said = <span data-prov-exempt="">{words}</span>;
+  if (!rateSpan || rateSpan[0] <= 0 || !rateBeforeProv || !rateProv) return said;
   return (
     <span>
-      {words}
+      {said}
       <span className="block text-xs text-rb-500 tabular-nums" data-run-rates="">
-        {rates[0].toFixed(2)}% → {rates[1].toFixed(2)}%
+        <Prov info={rateBeforeProv.info} value={rateBeforeProv.value}>
+          {rateSpan[0].toFixed(2)}%
+        </Prov>{" "}
+        →{" "}
+        <Prov echo info={rateProv.info} value={rateProv.value}>
+          {rateSpan[1].toFixed(2)}%
+        </Prov>
       </span>
     </span>
   );
