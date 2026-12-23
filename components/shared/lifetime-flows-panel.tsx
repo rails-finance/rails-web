@@ -17,6 +17,7 @@
 // TO-DO-ui-jobs §206).
 
 import { useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
+import { FLOWS_PARTS, type PaneParts } from "@/lib/shared/pane-tabs";
 import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { usePathname } from "next/navigation";
 import {
@@ -105,19 +106,23 @@ export interface LifetimeFlowsPanelProps {
 
 const FLOWS_ANATOMY = { explanation: "F8", learnMore: "F9" };
 
-/** What the pane's Chart and Flows tabs say where the life draws nothing there. */
-const BARE_TABS: Record<FlowsLife | "withheld" | "empty", { noChart: string | null; noFlows: string | null }> = {
-  full: { noChart: null, noFlows: null },
-  price: { noChart: null, noFlows: "Every event is on one day, so no flows are drawn." },
+/** What the pane's Chart and Flows tabs have, by the life and by the read. */
+const LIFE_PARTS: Record<FlowsLife, PaneParts> = {
+  full: { chart: "drawn", flows: "drawn" },
+  price: { chart: "drawn", flows: { why: "Every event is on one day, so no flows are drawn." } },
   none: {
-    noChart: "Every event is on one day, so no chart is drawn.",
-    noFlows: "Every event is on one day, so no flows are drawn.",
+    chart: { why: "Every event is on one day, so no chart is drawn." },
+    flows: { why: "Every event is on one day, so no flows are drawn." },
   },
+};
+const READ_PARTS: Record<FlowsRead, PaneParts> = {
+  reading: FLOWS_PARTS.reading,
+  failed: FLOWS_PARTS.failed,
   withheld: {
-    noChart: "No chart is drawn, because part of the history is not loaded.",
-    noFlows: "No flows are drawn, because part of the history is not loaded.",
+    chart: { why: "No chart is drawn, because part of the history is not loaded." },
+    flows: { why: "No flows are drawn, because part of the history is not loaded." },
   },
-  empty: { noChart: "There is no history to chart.", noFlows: "There are no flows to draw." },
+  done: FLOWS_PARTS.none,
 };
 
 const BARS_HELP = lifetimeFlowsBarsContent();
@@ -219,11 +224,10 @@ export function LifetimeFlowsPanel({
   // Explanation stands under the pane's charts (event-pane.tsx).
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
-  // A tab with nothing to draw says why.
-  const bare = scrubber == null ? (read === "withheld" ? "withheld" : read === "done" ? "empty" : null) : life;
+  const parts = scrubber == null ? READ_PARTS[read] : LIFE_PARTS[life];
   useLayoutEffect(() => {
-    pane?.set(BARE_TABS[bare ?? "full"]);
-  }, [pane, bare]);
+    pane?.set({ parts });
+  }, [pane, parts]);
   const reportChartsShown = useContext(FlowsChartsShownContext);
   useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
   // The line against holding goes with the figures; the Explanation's bullet

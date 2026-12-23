@@ -22,8 +22,9 @@ import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/s
 import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
-import { featureOn, type Feature } from "@/lib/shared/feature-off";
+import { featureOn, isOff, type Feature } from "@/lib/shared/feature-off";
 import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 
 /** What the strip and the Chart and Flows tabs draw. */
 export interface PositionFlows
@@ -137,7 +138,11 @@ export function PositionPage({
                     </FlowsLevelsAskContext.Provider>
                   )}
                 </PaneStrip>
-                <PaneSplit map={featureOn(map)} activity={featureOn(activity)}>
+                <PaneSplit
+                  flows={flows ? null : isOff(flowsPart) ? FLOWS_PARTS.none : FLOWS_PARTS.unread}
+                  map={featureOn(map)}
+                  activity={featureOn(activity)}
+                >
                   {around ? around(list) : list}
                 </PaneSplit>
               </>
