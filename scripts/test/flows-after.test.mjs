@@ -111,3 +111,22 @@ test("no event, or rows a server served, say nothing", () => {
   assert.equal(flowsAfter(timeline, ["other"]), null);
   assert.equal(flowsAfter({ ...timeline, days: timeline.days.map(({ acts, ...d }) => d) }, ["add"]), null);
 });
+
+test("an event's day built again is the day a history ending there has", () => {
+  const keys = buckets.map((b) => b.key);
+  const many = Array.from({ length: 60 }, (_, i) => ({
+    ...ev(
+      `e${i}`,
+      (D + Math.floor(i / 9)) * DAY + i * 60,
+      100 + i,
+      i,
+      [{ bucket: keys[i % 4], usd: i + 0.1, symbol: i % 4 < 2 ? "PT" : "USDC", amount: i, price: 1 }],
+      0.9 + i / 100,
+    ),
+    tx: `0x${Math.floor(i / 2)}`,
+    countsTx: i % 7 !== 0,
+  }));
+  const whole = { ...timeline, days: daysFromEvents(keys, many) };
+  for (let i = 0; i < many.length; i++)
+    assert.deepEqual(flowsAfter(whole, [`e${i}`]).timeline.days, daysFromEvents(keys, many.slice(0, i + 1)), `e${i}`);
+});
