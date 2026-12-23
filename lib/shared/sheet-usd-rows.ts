@@ -11,8 +11,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
-import { formatUsdValue } from "@/lib/utils/format";
-import { numberText } from "@/lib/utils/number-text";
+import { formatUsdValue, numberText } from "@/lib/utils/format";
 
 /** Dollars as the sheet prints them: cents under $10, whole dollars above;
  *  `signed` puts "+" on a gain (a loss always reads "−"). */

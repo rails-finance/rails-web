@@ -3,7 +3,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { numberText } from "../../lib/utils/number-text.ts";
+import { numberText } from "../../lib/utils/format.ts";
 
 const OPTIONS = [
   undefined,

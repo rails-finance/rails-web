@@ -15,9 +15,8 @@
 // multiplies and adds the rows lands on it.
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import { formatUsdValue } from "@/lib/utils/format";
+import { formatUsdValue, numberText } from "@/lib/utils/format";
 import { centsOf, shownUsd, shownEth, amountText, priceText } from "@/lib/shared/shown-usd";
-import { numberText } from "@/lib/utils/number-text";
 
 export interface UsdLeg {
   /** The token's symbol ("WETH", "BOLD"). */

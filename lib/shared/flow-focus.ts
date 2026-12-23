@@ -34,7 +34,7 @@ import {
 } from "@/lib/shared/flows-timeline";
 import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import type { FlowsStanding } from "@/lib/shared/timeline-dates";
-import { numberText } from "@/lib/utils/number-text";
+import { numberText } from "@/lib/utils/format";
 
 /** One event of the page as the flow lines read it: the buckets its legs
  *  fill, each in USD at the price its event carries (null where no price). */

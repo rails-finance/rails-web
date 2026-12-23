@@ -3,8 +3,7 @@
 // (lib/liquity/event-prose.ts) and the export script read the same text the
 // header renders.
 
-import { formatTinyNonZero, isHighValueUnit } from "@/lib/utils/format";
-import { numberText } from "@/lib/utils/number-text";
+import { formatTinyNonZero, isHighValueUnit, numberText } from "@/lib/utils/format";
 
 /** Compact number for flanking values beside the spine icons */
 export function fmtSpine(v: string | number | undefined, full = false): string {

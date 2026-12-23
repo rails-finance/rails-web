@@ -22,7 +22,7 @@ import {
   type FlowUnit,
   type MarketMove,
 } from "@/lib/shared/flows-timeline";
-import { numberText } from "@/lib/utils/number-text";
+import { numberText } from "@/lib/utils/format";
 
 export type SumSign = "" | "+" | "−";
 
