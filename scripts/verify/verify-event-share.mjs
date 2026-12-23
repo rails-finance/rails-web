@@ -8,9 +8,9 @@
 //
 // What it holds, per family:
 //   1. The position page's card carries a copy-link control (the event
-//      menu's "Copy link to event page"; on Liquity V2, which has no menu,
-//      the header's number pill, a link to the event page); the
-//      clipboard (the pill's href) receives an absolute URL of the form
+//      menu's "Copy link to event page"; on Liquity V2, whose rows have no
+//      menu, the pane's foot, "Open event page" for the row selected); the
+//      clipboard (the link's href) receives an absolute URL of the form
 //      `<origin>/<position path>/event/<encoded id>`, and decoding the last
 //      segment gives an id that is in the page's own `data-event-id` set.
 //   2. Opening that URL in a FRESH context renders exactly one event card,
@@ -21,7 +21,8 @@
 //      `cache-control` containing `immutable`. The same route with a
 //      fabricated id is 200 `image/png` WITHOUT `immutable` (the fallback).
 //   4. Following the View in timeline tile lands with that card scrolled into view,
-//      its detail open, and `at` gone from `location.search`.
+//      its detail open, and `at` gone from `location.search`. On Liquity V2
+//      the row is the one selected and its explanation stands in the pane.
 //   5. A fabricated event id on the event route renders the notice line, no
 //      card, no page error.
 //   6. Check 2 still holds at 390px width.
@@ -84,6 +85,7 @@
 import { chromium } from "playwright";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
+import { firstPaneRow, isSelected, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import {
   exhaustPaging,
   waitForCountSettled,
@@ -255,6 +257,29 @@ const PILL_LINK = '[data-event-id] [data-event-number-link="page"]';
 async function firstCardPill(page) {
   await page.waitForSelector(PILL_LINK, { timeout: 60000 }).catch(() => {});
   return (await page.locator(PILL_LINK).count()) > 0;
+}
+
+// The event page's link where the timeline has a pane: at the pane's foot, for
+// the event selected.
+const PANE_LINK = "[data-pane-foot] a[data-place-event-page]";
+
+/** Check 1 on a page with a pane: the first lone event selected, then the
+ *  foot's link once it names that event. */
+async function firstRowPaneLink(page) {
+  const id = await firstPaneRow(page, 60000);
+  if (!id || !(await selectRow(page, id))) return false;
+  return page
+    .waitForFunction(
+      ([sel, id]) =>
+        document
+          .querySelector(sel)
+          ?.getAttribute("href")
+          ?.includes(`/event/${encodeURIComponent(id)}`),
+      [PANE_LINK, id],
+      { timeout: 10000 },
+    )
+    .then(() => true)
+    .catch(() => false);
 }
 
 /** Fetch a URL and report its status, content-type and cache-control —
@@ -481,6 +506,7 @@ const SHEET_SUBJECTS = {
       second: "0x46fb24cd6c2b19b143699504bfa3ed11b08a2bb8af11c96953a39cef053eb33c_17", // #1, the open
       first: "0x46fb24cd6c2b19b143699504bfa3ed11b08a2bb8af11c96953a39cef053eb33c_17",
       notes: ["escrow"],
+      pane: true,
     },
   ],
   "aave-v3": [
@@ -748,15 +774,27 @@ const cardSel = (id) => `[data-event-id="${id}"]`;
 /** Below 640px an opened card's panel is in the event drawer, outside its
  *  row (mobile-spine.tsx): the 390 pass reads it there. */
 let inDrawer = false;
-const panelScope = (id) => (inDrawer ? "[data-event-drawer]" : cardSel(id));
-const sheetSel = (id) => `${panelScope(id)} [data-anatomy~="T2"] [data-sheet]`;
+/** On a page with a pane the selected event's sheet is in its Figures tab,
+ *  under the event's id, at every width. */
+let inPane = false;
+const panelScope = (id) => (inPane ? "[data-event-pane]" : inDrawer ? "[data-event-drawer]" : cardSel(id));
+const sheetSel = (id) =>
+  inPane
+    ? `${panelScope(id)} [data-pane-slot="figures"] [data-pane-body][data-prov-scope="${id}"] [data-sheet]`
+    : `${panelScope(id)} [data-anatomy~="T2"] [data-sheet]`;
 /** The card's breakdown switch: on its tab strip while Figures is open
  *  (decision 0044), on the sheet's controls row where the card has no strip. */
 const switchSel = (id) => `${panelScope(id)} [data-sheet-switch]`;
 /** One switch, in its place: on the strip and none in the sheet on a tabbed
- *  card, in the sheet on an untabbed one. */
+ *  card, in the sheet on an untabbed one. A pane has it on its strip, and
+ *  under its strip where the pane is a sheet over the page. */
 const switchPlaced = (at) =>
-  !!at && (at.tabbed ? at.stripSwitches === 1 && at.switches === 0 : at.switches === 1 && at.allSwitches === 1);
+  !!at &&
+  (at.pane
+    ? at.switches === 0 && at.allSwitches === 1 && at.stripSwitches === (at.pane === "sheet" ? 0 : 1)
+    : at.tabbed
+      ? at.stripSwitches === 1 && at.switches === 0
+      : at.switches === 1 && at.allSwitches === 1);
 /** A press by the element's click(): a Playwright click times out on an
  *  element a layer hides, and the sheet's controls sit in the card's body. */
 const press = (page, sel) =>
@@ -780,11 +818,13 @@ const readSheet = (page, id) =>
         controls: s.querySelectorAll("[data-sheet-controls]").length,
         switches: s.querySelectorAll("[data-sheet-switch]").length,
         tabbed: !!s.closest("[data-card-tab-open]"),
-        stripSwitches: (s.closest("[data-event-id], [data-event-drawer]") ?? s).querySelectorAll(
+        pane: s.closest("[data-event-pane]") ? (s.closest("[data-pane-sheet]") ? "sheet" : "side") : null,
+        stripSwitches: (s.closest("[data-event-id], [data-event-drawer], [data-event-pane]") ?? s).querySelectorAll(
           '[role="tablist"] [data-sheet-switch]',
         ).length,
-        allSwitches: (s.closest("[data-event-id], [data-event-drawer]") ?? s).querySelectorAll("[data-sheet-switch]")
-          .length,
+        allSwitches: (s.closest("[data-event-id], [data-event-drawer], [data-event-pane]") ?? s).querySelectorAll(
+          "[data-sheet-switch]",
+        ).length,
         layers: [...s.querySelectorAll("[data-sheet-layer]")].map((e) => e.getAttribute("data-sheet-layer")),
         sides: [...s.querySelectorAll("[data-sheet-side]")].map((e) => {
           const rows = rowsOf(e);
@@ -861,6 +901,14 @@ const sheetFigures = (page, id) =>
  *  640px a `?at=` landing leaves the card closed, so it is opened by its
  *  control when no T2 has drawn. */
 async function waitSheet(page, id, timeout = 120000) {
+  if (inPane) {
+    if (!(await isSelected(page, id).catch(() => false)) && !(await selectRow(page, id, { timeout }))) return false;
+    if (!(await openPaneTab(page, "figures"))) return false;
+    return page
+      .waitForSelector(sheetSel(id), { timeout })
+      .then(() => true)
+      .catch(() => false);
+  }
   const card = page.locator(panelScope(id)).first();
   const t2 = card.locator('[data-anatomy~="T2"]').first();
   await t2.waitFor({ state: "attached", timeout: Math.min(timeout, 20000) }).catch(() => {});
@@ -871,6 +919,7 @@ async function waitSheet(page, id, timeout = 120000) {
 /** Open a card on the timeline by its row control (the header from 640px, the
  *  spine's segment under it), pressed until it reads open. */
 async function openCardById(page, id) {
+  if (inPane) return selectRow(page, id);
   const card = page.locator(cardSel(id)).first();
   if (!(await card.count())) return false;
   const control = card
@@ -920,13 +969,17 @@ async function verifySheetSubject(name, s) {
   const keyed = KEYED_EVENT_ROWS.has(name);
   const eventRows = (x) => (keyed ? x.events : x.moved);
   const layersWanted = flag("carry") ? ["carry"] : [];
+  const pane = s.pane === true;
 
   // ── 1280, the timeline: the sheet on open, the switch, the sides, the
   // panels, the swap, the receipts ──
   {
     const { ctx, page, errors } = await open(1280, landing(s.event));
+    inPane = pane;
     const drawn = await waitSheet(page, s.event);
-    if (!check(`${tag} @1280: the opened card's T2 draws data-sheet`, drawn)) {
+    const where = pane ? "the pane's Figures tab" : "the opened card's T2";
+    if (!check(`${tag} @1280: ${where} draws data-sheet`, drawn)) {
+      inPane = false;
       await ctx.close();
       return;
     }
@@ -1017,6 +1070,10 @@ async function verifySheetSubject(name, s) {
     const secondAt = secondOpen ? await readSheet(page, second) : null;
     if (secondOpen) check(`${tag} @1280: the second card's breakdown is off on open`, secondAt?.breakdown === "off");
 
+    // The pane shows one event: back to the first for the switch.
+    if (pane)
+      check(`${tag} @1280: the first event selected again draws its sheet`, await waitSheet(page, s.event, 60000));
+
     // The switch: on, the layers drawn, the second card unchanged; off again.
     await press(page, switchSel(s.event));
     const on = await waitBreakdown(page, s.event, "on");
@@ -1030,12 +1087,25 @@ async function verifySheetSubject(name, s) {
       );
     else skip("with the breakdown on, the carry layer is drawn", s.why.carry);
     if (secondOpen) {
+      if (pane) await waitSheet(page, second, 60000);
       const other = await readSheet(page, second);
       check(
         `${tag} @1280: only that card changed (the second stays off, no layer)`,
         other?.breakdown === "off" && other.layers.length === 0,
         JSON.stringify({ breakdown: other?.breakdown, layers: other?.layers }),
       );
+      if (pane) {
+        // A sheet opens with its breakdown off: turned on again for the figures.
+        await waitSheet(page, s.event, 60000);
+        const again = await readSheet(page, s.event);
+        check(
+          `${tag} @1280: selected again, the event's breakdown is off`,
+          again?.breakdown === "off" && again.layers.length === 0,
+          JSON.stringify({ breakdown: again?.breakdown, layers: again?.layers }),
+        );
+        await press(page, switchSel(s.event));
+        await waitBreakdown(page, s.event, "on");
+      }
     }
     check(
       // A sheet leaves the row out where the prices moved nothing.
@@ -1096,6 +1166,7 @@ async function verifySheetSubject(name, s) {
       );
     }
     check(`${tag} @1280: no page error`, errors.length === 0, errors.join("; "));
+    inPane = false;
     await ctx.close();
   }
 
@@ -1119,8 +1190,11 @@ async function verifySheetSubject(name, s) {
   // ── 390: the phone column, the asset | USD toggle, no overflow ──
   {
     const { ctx, page } = await open(390, landing(s.event));
-    inDrawer = true;
-    if (check(`${tag} @390: the opened card draws its sheet`, await waitSheet(page, s.event))) {
+    inDrawer = !pane;
+    inPane = pane;
+    if (
+      check(`${tag} @390: ${pane ? "the pane" : "the opened card"} draws its sheet`, await waitSheet(page, s.event))
+    ) {
       const at = await readSheet(page, s.event);
       check(
         `${tag} @390: only phone columns are visible`,
@@ -1170,6 +1244,7 @@ async function verifySheetSubject(name, s) {
       );
     }
     inDrawer = false;
+    inPane = false;
     await ctx.close();
   }
 
@@ -1309,7 +1384,12 @@ async function verifyFamilyOnce(
     if (posCtx) await posCtx.close();
     ({ ctx: posCtx, page: posPage } = await open(1280, `${BASE}${rowHref}`));
     positionPath = await posPage.evaluate(() => window.location.pathname);
-    hasCopyBtn = linkFrom === "pill" ? await firstCardPill(posPage) : await revealFirstCardCopyLink(posPage);
+    hasCopyBtn =
+      linkFrom === "pill"
+        ? await firstCardPill(posPage)
+        : linkFrom === "pane"
+          ? await firstRowPaneLink(posPage)
+          : await revealFirstCardCopyLink(posPage);
     if (!hasCopyBtn) {
       const state = await firstCardState(posPage);
       await mkdir(SCREENSHOT_DIR, { recursive: true });
@@ -1322,7 +1402,9 @@ async function verifyFamilyOnce(
     !check(
       linkFrom === "pill"
         ? `${name}: position page's first card has a number pill linking to the event page`
-        : `${name}: position page has an event copy-link control`,
+        : linkFrom === "pane"
+          ? `${name}: the pane's foot links the event selected to its page`
+          : `${name}: position page has an event copy-link control`,
       hasCopyBtn,
     )
   ) {
@@ -1338,7 +1420,9 @@ async function verifyFamilyOnce(
   const link =
     linkFrom === "pill"
       ? `${BASE}${await posPage.locator(PILL_LINK).first().getAttribute("href")}`
-      : await copyEventLink(posPage);
+      : linkFrom === "pane"
+        ? `${BASE}${await posPage.locator(PANE_LINK).first().getAttribute("href")}`
+        : await copyEventLink(posPage);
   const linkUrl = new URL(link);
   check(`${name}: clipboard holds an absolute URL`, link.startsWith(BASE), link);
   const m = linkUrl.pathname.match(/^(.*)\/event\/([^/]+)$/);
@@ -1461,13 +1545,25 @@ async function verifyFamilyOnce(
   check(`${name}: "at" dropped from location.search after landing`, !search.includes("at="), search);
   const { inView, box } = await waitForCardInViewport(viewPage, decodedId);
   check(`${name}: landed card's box intersects the viewport`, inView, JSON.stringify(box));
-  const landedPanel = viewPage.locator(`[data-event-id="${decodedId}"] [data-anatomy="T2"]`);
-  await landedPanel
-    .first()
-    .waitFor({ state: "attached", timeout: 5000 })
-    .catch(() => {});
-  const landedOpen = await landedPanel.count();
-  check(`${name}: landed card's detail panel is open`, landedOpen > 0);
+  if (linkFrom === "pane") {
+    // No press: the landing selects the row.
+    await viewPage.waitForSelector("[data-pane-selected]", { timeout: 10000 }).catch(() => {});
+    await viewPage.waitForTimeout(500);
+    check(`${name}: the landed row is the one selected`, await isSelected(viewPage, decodedId).catch(() => false));
+    await openPaneTab(viewPage, "explanation");
+    const words = await paneBody(viewPage, "explanation", decodedId)
+      .innerText({ timeout: 10000 })
+      .catch(() => "");
+    check(`${name}: the landed event's explanation stands in the pane`, words.trim() !== "", words.slice(0, 60));
+  } else {
+    const landedPanel = viewPage.locator(`[data-event-id="${decodedId}"] [data-anatomy="T2"]`);
+    await landedPanel
+      .first()
+      .waitFor({ state: "attached", timeout: 5000 })
+      .catch(() => {});
+    const landedOpen = await landedPanel.count();
+    check(`${name}: landed card's detail panel is open`, landedOpen > 0);
+  }
   await viewCtx.close();
 
   // ── Check 5: a fabricated id renders the notice, no card, no error ───
@@ -1871,8 +1967,8 @@ await verifySheet("spark");
 const liquityV2Subject = await verifyFamily("liquity-v2", {
   listingPath: "/ethereum/liquity-v2",
   rowHrefRe: /^\/ethereum\/liquity-v2\/trove\//,
-  // The timeline's number is plain since ui-jobs 250 (`e427ee5`); the event
-  // page opens from the row's ⋮, as on every family.
+  // A row has no ⋮: the event page opens from the pane's foot.
+  linkFrom: "pane",
 });
 await verifyLiquityMarkdown(liquityV2Subject);
 await verifySheet("liquity-v2");
@@ -2040,15 +2136,21 @@ async function verifyLiquityMarkdown(subject) {
     await ctx.close();
   }
   {
-    // The timeline card: the Display menu offers Transaction hash, one of
-    // the row's three stamps.
+    // The timeline: the event's hash is at the pane's foot, and the Display
+    // menu's Transaction hash, on by default, takes it away.
     const { ctx, page, errors } = await open(1280, `${BASE}${positionPath}?at=${encodeURIComponent(decodedId)}`);
-    const card = page.locator(`[data-event-id="${decodedId}"]`).first();
-    await card.waitFor({ timeout: 120000 }).catch(() => {});
+    check(`${name} timeline: the event is selected in the pane`, await selectRow(page, decodedId, { timeout: 120000 }));
     await page.waitForTimeout(1500);
-    check(`${name} timeline card: no page error`, errors.length === 0, errors.join("; "));
+    check(`${name} timeline: no page error`, errors.length === 0, errors.join("; "));
 
-    const trigger = page.locator('button[aria-label="Display"][title="Choose what each timeline row shows"]').first();
+    const footHash = page.locator("[data-pane-foot] [data-event-tx-hash]");
+    const footTx = (await footHash.count()) === 1 ? await footHash.first().getAttribute("data-event-tx-hash") : null;
+    check(
+      `${name} timeline: the pane's foot carries the event's hash`,
+      !!footTx && (!TX_ID || footTx.toLowerCase() === TX_ID),
+      `${footTx} for ${decodedId}`,
+    );
+    const trigger = page.locator('button[aria-label="Display"][title="Choose what the timeline shows"]').first();
     await trigger.click().catch(() => {});
     const item = page.locator("button.overlay-item", { hasText: /^Transaction hash$/i }).first();
     const offered = await item
@@ -2057,21 +2159,25 @@ async function verifyLiquityMarkdown(subject) {
       .catch(() => false);
     check(`${name} timeline: the Display menu offers Transaction hash`, offered);
     if (offered) {
-      const wasOn = (await item.getAttribute("aria-checked")) === "true";
-      check(`${name} timeline: Transaction hash is not the stamp by default`, !wasOn);
-      if (!wasOn) await item.click();
+      // The menu draws a tick in the first mark of an item that is on.
+      const wasOn = (await item.locator(":scope > span:first-child svg").count()) === 1;
+      check(`${name} timeline: Transaction hash is on by default`, wasOn);
+      await item.click();
       await trigger.click().catch(() => {});
       await page.waitForTimeout(300);
-      // The opened card's Explanation tab (ui-jobs 370), its default.
-      await showCardTab(card, "explanation");
-      const t3 = await card.locator('[data-anatomy="T3"]').count();
-      const t3Hash = await page.locator('[data-anatomy="T3"] [data-tx-hash]').count();
-      check(
-        `${name} timeline: the opened card's Explanation tab carries no hash`,
-        t3 > 0 && t3Hash === 0,
-        `${t3} T3 on the card, ${t3Hash} hash found`,
-      );
+      const left = await footHash.count();
+      check(`${name} timeline: turned off, the foot carries no hash`, left === 0, `${left} found`);
     }
+    await openPaneTab(page, "explanation");
+    const explanation = paneBody(page, "explanation", decodedId);
+    await explanation.waitFor({ timeout: 10000 }).catch(() => {});
+    const t3 = await explanation.locator("[data-explanation-body]").count();
+    const t3Hash = await page.locator('[data-anatomy="T3"] [data-tx-hash]').count();
+    check(
+      `${name} timeline: the pane's Explanation tab carries no hash`,
+      t3 > 0 && t3Hash === 0,
+      `${t3} explanation, ${t3Hash} hash found`,
+    );
     await ctx.close();
   }
 }

@@ -304,7 +304,8 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   useEffect(() => {
     if (!sheet || !open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return;
+      // A dialog over the sheet takes the key.
+      if (e.key !== "Escape" || e.defaultPrevented || document.querySelector('[aria-modal="true"]')) return;
       pane.set({ open: false });
     };
     document.addEventListener("keydown", onKey);

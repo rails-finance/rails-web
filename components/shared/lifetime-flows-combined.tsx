@@ -866,9 +866,10 @@ export function CombinedFlows({
       if (by === "drag") lwApi.current.reveal(Math.round(day));
       else {
         // The window moves with the moment, and one off its middle (a drag, a
-        // pan by hand) eases back to it.
-        const off = (from + to) / 2 / 86_400 - 1 - was;
-        lwApi.current.showSpan((to - from) / 86_400, day + off * 0.85, true);
+        // pan by hand) eases back to it, never leaving the moment outside.
+        const span = (to - from) / 86_400;
+        const off = ((from + to) / 2 / 86_400 - 1 - was) * 0.85;
+        lwApi.current.showSpan(span, day + Math.max(-span * 0.4, Math.min(span * 0.4, off)), true);
       }
     }
     const lo = Math.floor(day);
