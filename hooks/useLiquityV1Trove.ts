@@ -410,8 +410,10 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     [ready, mapped, surplusClaimed, now, daily.obs, open, priceNow, chain, live],
   );
   const focusEvents = useMemo(() => liquityFocusEvents(mapped.events, "ETH", "LUSD", "v1"), [mapped]);
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
-  const flowsRead: FlowsRead = !ready ? "reading" : whole ? "done" : flowHistory.read;
+  // The receipts are read once the history is in hand, so a history that was
+  // not read has none to wait for.
+  const flowsRead: FlowsRead = !whole && flowHistory.read !== "done" ? flowHistory.read : ready ? "done" : "reading";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, flowsRead);
 
   return {
     view,

@@ -277,7 +277,6 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   );
   const focusEvents = useMemo(() => (replay ? dolomiteFocusEvents(replay) : []), [replay]);
   const states = useMemo(() => (replay && opts ? dolomiteEventStates(replay, opts) : null), [replay, opts]);
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo<DolomiteFlowsFacts | null>(() => {
     if (!replay) return null;
     const rowsWith = (pred: (k: string) => boolean) =>
@@ -309,5 +308,6 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
         : now == null || (rows != null && rows.length > 0 && !dailySettled)
           ? "reading"
           : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
   return { timeline, read: state, focus, facts, states };
 }

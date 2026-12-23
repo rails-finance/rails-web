@@ -10,13 +10,16 @@
  *
  * Per-asset liquidation prices are derived by solving HF = 1 while holding
  * every *other* asset's state constant:
- *   p_i_liq = (totalDebtUsd − weightedOtherCollUsd) / (coll_i × LT_i)
+ *   p_i_liq = (otherDebtUsd − weightedOtherCollUsd) / (coll_i × LT_i − debt_i)
+ * where `debt_i` is what the position owes of that same asset, whose price
+ * moves its debt too.
  * Negative outputs mean the rest of the collateral already over-covers the
  * debt — the asset in question can go to zero without liquidating.
  */
 
 export interface CalcSupply {
   symbol: string;
+  address?: string;
   amount: number;
   price: number;
   lt: number;
@@ -27,6 +30,7 @@ export interface CalcSupply {
 
 export interface CalcDebt {
   symbol: string;
+  address?: string;
   amount: number;
   price: number;
 }
@@ -105,6 +109,10 @@ export function computeSupplyBreakdown(supplies: CalcSupply[]): SupplyBreakdown 
   return out;
 }
 
+/** Two legs are one token: by address where both carry it, else by symbol. */
+export const sameToken = (a: { symbol: string; address?: string }, b: { symbol: string; address?: string }): boolean =>
+  a.address && b.address ? a.address.toLowerCase() === b.address.toLowerCase() : a.symbol === b.symbol;
+
 export function calculateAaveV4Position({ supplies, debts }: CalcPositionInputs): CalcResult {
   let totalCollateralUsd = 0;
   let weightedCollateralUsd = 0;
@@ -130,13 +138,17 @@ export function calculateAaveV4Position({ supplies, debts }: CalcPositionInputs)
     }
     const contrib = s.amount * s.price * s.lt;
     const otherWeighted = weightedCollateralUsd - contrib;
-    const needed = totalDebtUsd - otherWeighted;
+    const owed = debts.reduce((n, d) => (sameToken(s, d) ? n + d.amount : n), 0);
+    const needed = totalDebtUsd - owed * s.price - otherWeighted;
     if (needed <= 0) {
       // Position over-covered by the rest of the collateral; this asset can
       // fall to zero without liquidation.
       return { symbol: s.symbol, currentPrice: s.price, liqPrice: 0, headroomPct: 100 };
     }
-    const liqPrice = needed / (s.amount * s.lt);
+    const net = s.amount * s.lt - owed;
+    // Its debt outweighs its collateral: a fall raises the health factor.
+    if (net <= 0) return { symbol: s.symbol, currentPrice: s.price, liqPrice: 0, headroomPct: 100 };
+    const liqPrice = needed / net;
     const headroomPct = s.price > 0 ? ((s.price - liqPrice) / s.price) * 100 : null;
     return { symbol: s.symbol, currentPrice: s.price, liqPrice, headroomPct };
   });

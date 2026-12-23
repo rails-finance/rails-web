@@ -542,6 +542,7 @@ export default function TroveView({
     surplusClaimed: flowSurplusClaimed,
     now: flowsNow,
     daily: flowDaily,
+    history: flowsRead,
     open: flowOpen,
     price: flowPrice,
     liveState,

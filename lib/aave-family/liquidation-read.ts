@@ -75,7 +75,7 @@ function pricedCollateral<R extends LiquidationReserve>(view: LiquidationView<R>
 
 /** Whether more than dust of the collateral is also borrowed; any of it while
  *  a collateral reserve has no price. */
-function collateralBorrowed(view: LiquidationView, notCollateral: ReadonlySet<string>): boolean {
+export function collateralBorrowed(view: LiquidationView, notCollateral: ReadonlySet<string>): boolean {
   const owed = new Set(view.borrows.filter((r) => r.amount > 0).map((r) => r.address.toLowerCase()));
   const isOwed = (r: LiquidationReserve) => owed.has(r.address.toLowerCase());
   const priced = pricedCollateral(view, notCollateral);

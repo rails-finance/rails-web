@@ -212,12 +212,15 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
     const coll = state.collateralSymbols?.length === 1 ? state.collateralSymbols[0] : null;
     const owed = [...new Set((state.left ?? []).filter((l) => l.side === "debt").map((l) => l.symbol))];
     const same = coll != null && owed.length === 1 && owed[0] === coll;
+    const both = state.borrowedCollateral === true;
     v.hf_after = a;
     v.drop_pct = a > 1 ? 1 - 1 / a : 0;
     if (coll) v.coll_symbol = coll;
     if (a < 1) sp.say("hf.under");
-    else if (a < CLOSE_LIQUIDATION_HF) sp.say(same ? "hf.close_same" : coll ? "hf.close" : "hf.close_basket");
-    else if (a < NEAR_LIQUIDATION_HF) sp.say(same ? "hf.near_same" : coll ? "hf.near" : "hf.near_basket");
+    else if (a < CLOSE_LIQUIDATION_HF)
+      sp.say(same ? "hf.close_same" : both ? "hf.close_owed" : coll ? "hf.close" : "hf.close_basket");
+    else if (a < NEAR_LIQUIDATION_HF)
+      sp.say(same ? "hf.near_same" : both ? "hf.near_owed" : coll ? "hf.near" : "hf.near_basket");
     else if (b != null && b < CLOSE_LIQUIDATION_HF) {
       v.hf_before = b;
       sp.say("hf.started_close");

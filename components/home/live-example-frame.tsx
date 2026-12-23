@@ -73,6 +73,7 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
     surplusClaimed: false,
     now,
     daily,
+    history: "done",
     open: trove.status === "open",
     price: prices?.[collSymbol.toLowerCase() as keyof OraclePricesData],
     liveState,
