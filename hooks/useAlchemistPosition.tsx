@@ -193,6 +193,7 @@ export function useAlchemistPosition({
   position,
   events,
   totalEvents,
+  lineEventWindow,
   initialLiveState,
   v2History = null,
   fixtureBound,
@@ -341,6 +342,18 @@ export function useAlchemistPosition({
       state: null,
     });
   }, [olderCount, totalEvents, alchemistEvents.length, tl.sortedEvents]);
+
+  // The window, narrowed to the one case it says something the timeline does
+  // not: an ENDED position whose line has run on past it. Both blocks must be
+  // in hand and the frontier must be the later of the two, or there is nothing
+  // to state.
+  const endedWindow = useMemo(() => {
+    const w = lineEventWindow;
+    if (!w?.positionEnded || w.endedAtBlock == null || w.lineFrontierBlock == null) return null;
+    if (w.lineFrontierBlock <= w.endedAtBlock) return null;
+    const at = alchemistEvents.find((e) => e.blockNumber === w.endedAtBlock)?.timestamp ?? null;
+    return { endedAtBlock: w.endedAtBlock, endedAt: at };
+  }, [lineEventWindow, alchemistEvents]);
 
   // Lifetime flows (rails-ops TO-DO-ui-jobs 328 step 6): the V3 rows replayed
   // in the asset under the vault, every balance a reading (lib/alchemix/flows.ts).
@@ -538,6 +551,7 @@ export function useAlchemistPosition({
     olderCount,
     tl,
     boundary,
+    endedWindow,
     flows,
     flowUnder,
     priceAssets,

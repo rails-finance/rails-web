@@ -15,7 +15,9 @@ import { AlchemixFlowsNote } from "@/components/protocol/alchemix/alchemix-flows
 import { AlchemixTerms } from "@/components/protocol/alchemix/alchemix-terms";
 import { AlchemixV2EventCard, type AlchemixV2Event } from "@/components/protocol/alchemix/v2-event-card";
 import type { AlchemistPositionState } from "@/hooks/useAlchemistPosition";
+import { formatDate } from "@/lib/date";
 import { alchemixExplorer } from "@/lib/alchemix/explorer";
+import { ALCHEMIX_FIRST_VIEW as W } from "@/lib/alchemix/first-view-words";
 import { ALCHEMIX_LIFETIME_FLOWS } from "@/lib/alchemix/learn-more";
 import type { AlchemixDeployment } from "@/lib/alchemix/lines";
 import {
@@ -58,6 +60,9 @@ export function AlchemixPositionPage({
   onEventPage,
 }: AlchemixPositionPageProps) {
   const { flows, live, mytSymbol, sym, underlyingDecimals, siblingsByTx, ridersByTx, alchemistEvents, coords } = state;
+  // An ended position's rows stop at its end while the market's redemptions go
+  // on. An open one's run to the last block indexed, so it states nothing.
+  const over = ended ? state.endedWindow : null;
   const timeline: PositionTimeline = {
     tl: state.tl,
     boundary: state.boundary,
@@ -79,6 +84,13 @@ export function AlchemixPositionPage({
         owner: position.owner,
         rows: alchemistEvents,
       }),
+    notice: over ? (
+      <p className="px-1 text-[11px] leading-relaxed text-rb-500" data-alchemix-ended-window="">
+        {(over.endedAt != null ? W.endedWindow : W.endedWindowUndated)
+          .replace("{date}", over.endedAt != null ? formatDate(over.endedAt) : "")
+          .replace("{block}", over.endedAtBlock.toLocaleString("en-US"))}
+      </p>
+    ) : undefined,
     runs: state.timelineRuns,
     renderCard: (event, meta) => {
       if (isAlchemixV2Event(event))

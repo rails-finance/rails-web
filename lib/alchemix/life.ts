@@ -51,11 +51,16 @@ interface BlockRow {
   timestamp: number;
   holds: boolean;
   liquidated: boolean;
+  /** The debt a batch liquidation cleared, whose log names no position. */
+  batchDebt: number;
   shares: number;
   debt: number;
   price: number;
   rows: AlchemixFlowEvent[];
 }
+
+const legSum = (legs: readonly { bucket: string; amount: number }[], keys: readonly string[]) =>
+  legs.reduce((s, l) => (keys.includes(l.bucket) ? s + l.amount : s), 0);
 
 const isLiquidation = (e: AlchemixFlowEvent) => e.kind === "liquidated";
 
@@ -73,17 +78,22 @@ function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
     if (last?.block === r.block) {
       last.rows.push(r);
       Object.assign(last, at, { liquidated: last.liquidated || isLiquidation(r) });
-    } else out.push({ block: r.block, timestamp: r.ts, liquidated: isLiquidation(r), rows: [r], ...at });
+    } else out.push({ block: r.block, timestamp: r.ts, liquidated: isLiquidation(r), batchDebt: 0, rows: [r], ...at });
   }
+  // A batch liquidation's log names no position: one that emptied this one
+  // with no event of its own in the block took it.
+  out.forEach((b, i) => {
+    const before = out[i - 1];
+    if (b.holds || !before?.holds || b.rows.some((r) => r.scope === "position")) return;
+    b.liquidated = true;
+    b.batchDebt = Math.max(0, before.debt - b.debt - b.rows.reduce((t, r) => t + legSum(r.legs, [AX.redeemedDebt]), 0));
+  });
   return out;
 }
 
 function endingOf(b: BlockRow): AlchemixEnding {
   if (b.rows.some((r) => r.kind === "self_liquidated")) return "collateral";
-  // A batch liquidation's log names no position: one that emptied this one
-  // with no event of its own in the block took it.
-  if (b.liquidated || !b.rows.some((r) => r.scope === "position")) return "liquidated";
-  return "repaid";
+  return b.liquidated ? "liquidated" : "repaid";
 }
 
 /** `open`: the position holds or owes something now. No life where the rows
@@ -101,8 +111,7 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
   // The repay a liquidation makes first is the liquidator's, as is the rest.
   const forced = new Set(within.flatMap((b) => (b.liquidated ? b.rows.map((r) => r.id) : [])));
   const [theirs, own] = [rows.filter((r) => forced.has(r.ev.id)), rows.filter((r) => !forced.has(r.ev.id))];
-  const sumOf = (of: typeof rows, ...keys: string[]) =>
-    of.reduce((t, r) => t + r.legs.reduce((s, l) => (keys.includes(l.bucket) ? s + l.amount : s), 0), 0);
+  const sumOf = (of: typeof rows, ...keys: string[]) => of.reduce((t, r) => t + legSum(r.legs, keys), 0);
   const sum = (...keys: string[]) => sumOf(own, ...keys);
   const unstated = (redemption: boolean, side: "collateral" | "debt") =>
     rows.some((r) => (r.ev.kind === "redemption") === redemption && r.ev.unstated.some((u) => u.side === side));
@@ -119,7 +128,7 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
       redeemedShares: unstated(true, "collateral") ? null : sumOf(rows, AX.redeemedColl),
       liquidated: theirs.some((r) => r.ev.unstated.some((u) => u.side === "debt"))
         ? null
-        : sumOf(theirs, AX.liquidatedDebt, AX.forcedDebt),
+        : sumOf(theirs, AX.liquidatedDebt, AX.forcedDebt) + within.reduce((t, b) => t + b.batchDebt, 0),
       liquidations: within.filter((b) => b.liquidated).map((b) => b.timestamp),
       ending: last.to == null ? null : endingOf(within[within.length - 1]),
     },

@@ -99,6 +99,32 @@ const forced = (f) => ({
     ),
   },
 });
+/** The fixture with its close made a batch liquidation's, whose log names no
+ *  position. */
+const batched = (f) => {
+  const close = f.timeline.events.find((e) => e.actionType === "self_liquidated");
+  return {
+    ...f,
+    timeline: {
+      ...f.timeline,
+      events: f.timeline.events
+        .filter((e) => e === close || e.txHash !== close.txHash)
+        .map((e) =>
+          e === close
+            ? {
+                ...e,
+                actionType: "batch_liquidated",
+                actionLabel: "Batch liquidated",
+                context: {
+                  ...e.context,
+                  data: { ...e.context.data, eventType: "batch_liquidated", scope: "line", tokenId: null, raw: {} },
+                },
+              }
+            : e,
+        ),
+    },
+  };
+};
 /** The reading at another collateralisation. */
 const at = (live, ltv) => ({
   ...live,
@@ -149,6 +175,8 @@ process.stdout.write(
       closed: alchemixLifeOf(replayOf(closed), false).life,
       reopened: alchemixLifeOf(replayOf(reopened), true).life,
       unreadRows: alchemixLifeOf(null, true).life,
+      batched: alchemixLifeOf(replayOf(batched(closed)), false).life,
+      batchedBefore: alchemixLifeOf(replayOf(batched(reopened)), true),
       endMissing: alchemixLifeOf(replayOf(sample), false).life,
     },
     overview: {
@@ -159,6 +187,7 @@ process.stdout.write(
       closed: overview(closed),
       reopened: overview(reopened),
       liquidated: overview(forced(closed)),
+      batched: overview(batched(closed)),
       liquidatedBefore: overview(forced(reopened)),
     },
     notice: {

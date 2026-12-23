@@ -195,6 +195,7 @@ const alchemixRatio = (chain, alchemist) => ({
   headRow: "ltv",
   lineRow: "liquidation-threshold",
   dropRow: "liquidates-on-drop",
+  paneDrop: "Drop to liquidation",
   held: true,
   // eth-aleth/726 held collateral and no debt for 114 days before its mint.
   firstWithin: 160,
@@ -1641,10 +1642,8 @@ async function checkRatio(page, tag, pg) {
   const pane = await inPane(page);
   const box = pane ? `${PANE} [data-pane-charts]` : "[data-price-heading]";
   const names = pane ? `${PANE} [data-price-lines]` : "[data-price-heading]";
-  const overview = (label) =>
-    page
-      .$eval(`[data-first-view-figure="${label}"] > :last-child`, (d) => d.textContent?.trim() ?? "")
-      .catch(() => null);
+  const figure = (label) => `[data-first-view-figure="${label}"] > :last-child`;
+  const overview = (label) => page.$eval(figure(label), (d) => d.textContent?.trim() ?? "").catch(() => null);
   const pct = (t) => Number((t ?? "").match(/(\d+(?:\.\d+)?)%/)?.[1] ?? NaN);
   const picker = page.locator("button[data-price-picker]");
   await picker.click();
@@ -1737,8 +1736,11 @@ async function checkRatio(page, tag, pg) {
       }
       return "";
     };
+    // Alchemix's overview states the fall to its threshold (`paneDrop`), which
+    // places the line to the figures' rounding.
+    const paneDrop = pane && r.paneDrop ? ((await overview(r.paneDrop)) ?? "") : null;
     const lineCard = pane
-      ? await page.$eval("[data-first-view-eyeball]", (e) => e.textContent ?? "").catch(() => "")
+      ? (paneDrop ?? (await page.$eval("[data-first-view-eyeball]", (e) => e.textContent ?? "").catch(() => "")))
       : r.lineTipRows
         ? await rowTip(r.lineTipRows)
         : r.lineFromHeadText
@@ -1758,14 +1760,17 @@ async function checkRatio(page, tag, pg) {
                 }
               })()
             : await page.$eval(`[data-panel-row="${r.lineRow}"] dd`, (d) => d.textContent ?? "").catch(() => "");
-    const cardLine = pane
-      ? Number(lineCard.match(/minimum, (\d+(?:\.\d+)?)%/)?.[1] ?? NaN)
-      : r.linePattern
-        ? Number(lineCard.match(r.linePattern)?.[1] ?? NaN)
-        : pct(lineCard);
+    const cardLine =
+      paneDrop != null
+        ? pct(head) / (1 - pct(paneDrop) / 100)
+        : pane
+          ? Number(lineCard.match(/minimum, (\d+(?:\.\d+)?)%/)?.[1] ?? NaN)
+          : r.linePattern
+            ? Number(lineCard.match(r.linePattern)?.[1] ?? NaN)
+            : pct(lineCard);
     check(
       `${tag}: today's line is the card's ${r.lineRow.replace(/-/g, " ")}${r.lineFromHeadTip || r.lineTipRows ? " tip" : r.lineFromHeadText ? " line" : ""}`,
-      end.line != null && Math.abs(end.line * 100 - cardLine) < 0.05,
+      end.line != null && Math.abs(end.line * 100 - cardLine) < (paneDrop != null ? 0.2 : 0.05),
       `chart ${end.line}, card ${lineCard}`,
     );
     if (r.warnRow) {
@@ -1946,7 +1951,7 @@ async function checkRatio(page, tag, pg) {
     if (open && r.dropRow) {
       const drop = await page
         .$eval(
-          pane ? figure("Liquidates on a drop of") : `[data-panel-row="${r.dropRow}"] dd`,
+          pane ? figure(r.paneDrop ?? "Liquidates on a drop of") : `[data-panel-row="${r.dropRow}"] dd`,
           (d) => d.textContent ?? "",
         )
         .catch(() => "");
@@ -2964,11 +2969,11 @@ async function checkShareLine(page, tag) {
 /** Alchemix V3 (step 6): the vault's share price stands in the list beside
  *  the LTV, one point per day with a reading at that reading's
  *  block, drawn dotted between, today the card's "Share price" row to six
- *  places (Base's card alone states one) at the card's reading block; it carries the level; the bound line's
- *  receipt says it is today's, held across the life. */
+ *  places, or beside a pane the Explanation's terms, at the card's reading
+ *  block; it carries the level; the bound line's receipt says it is today's,
+ *  held across the life. */
 async function checkAlchemixShare(page, tag, pg) {
-  // Beside a pane the figures stand by the chart and the overview states no
-  // share price.
+  // Beside a pane the figures stand by the chart.
   const pane = await inPane(page);
   const box = pane ? PANE : "[data-price-heading]";
   const settle = (ms) => (pane ? settledDate(page) : page.waitForTimeout(ms));
@@ -2980,7 +2985,7 @@ async function checkAlchemixShare(page, tag, pg) {
   };
   await picker.click();
   await page.waitForSelector('[role="listbox"] [data-price-asset]', { timeout: 5000 }).catch(() => {});
-  const listed = await page.$$eval("[data-price-asset]", (bs) => bs.map((b) => b.dataset.priceAsset));
+  const listed = await listedAssets(page);
   await page.keyboard.press("Escape");
   check(
     `${tag}: the list holds the LTV and the share price alone`,
@@ -3031,7 +3036,10 @@ async function checkAlchemixShare(page, tag, pg) {
       toggle: document.querySelector("[data-flow-level-toggle]") != null,
     };
   });
-  const card = await page.$eval('[data-panel-row="share-price"] dd', (d) => d.textContent ?? "").catch(() => "");
+  // Beside a pane the share price is in the Explanation's terms.
+  const card = await page
+    .$eval(pane ? "[data-alchemix-terms]" : '[data-panel-row="share-price"] dd', (d) => d.textContent ?? "")
+    .catch(() => "");
   const cardV = card.match(/(\d+\.\d{6})/)?.[1];
   const chartV = end.text.match(/(\d+\.\d{6})/)?.[1];
   if (!pg.alchemix.closed) {
@@ -3041,20 +3049,23 @@ async function checkAlchemixShare(page, tag, pg) {
         (a) => a.textContent ?? "",
       )
       .catch(() => "");
-    if (pane) check(`${tag}: the chart states today's share price`, chartV != null, `chart ${end.text}`);
-    else
-      check(
-        `${tag}: today's share price is the card's (${cardV})`,
-        chartV != null && chartV === cardV,
-        `chart ${end.text}, card ${card}`,
-      );
+    check(
+      `${tag}: today's share price is the ${pane ? "Explanation" : "card"}'s (${cardV})`,
+      chartV != null && chartV === cardV,
+      `chart ${end.text}, ${pane ? "Explanation" : "card"} ${card}`,
+    );
     check(
       `${tag}: today's share price rests on the card's reading block`,
       /^\d+$/.test(end.block) && (reading === "" || reading.replace(/,/g, "").includes(end.block)),
       `chart ${end.block}, card ${reading}`,
     );
     check(`${tag}: the share price carries the level`, end.toggle, JSON.stringify(end));
-  } else if (!pane) check(`${tag}: a closed position's card states no share price`, cardV == null, card);
+  } else
+    check(
+      `${tag}: a closed position's ${pane ? "Explanation" : "card"} states no share price today`,
+      cardV == null,
+      card,
+    );
   const help = await howToRead(page);
   check(
     `${tag}: the how-to-read names the share price's source`,

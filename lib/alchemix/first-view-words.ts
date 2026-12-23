@@ -86,6 +86,11 @@ export const ALCHEMIX_FIRST_VIEW = {
     `It was emptied on ${closed} and opened again on ${from}. The figures here start from then.`,
   earlierLiquidated: (when: string) => `Before that it was liquidated ${when}.`,
   v2: "{account} is this owner's account from before Alchemix V3, moved here in April 2026.",
+  /** Over an ended position's timeline. */
+  endedWindow:
+    "This position closed on {date} (block {block}). Nothing on the market can change it after that, so the timeline shows no later redemptions.",
+  endedWindowUndated:
+    "This position closed at block {block}. Nothing on the market can change it after that, so the timeline shows no later redemptions.",
   /** The Lifetime flows Explanation's opening lines. */
   terms: {
     price:

@@ -157,6 +157,18 @@ test("a liquidator's close reads Liquidated, and one in an earlier life is a lin
   assert.match(noteText(overview.liquidatedBefore), /Before that it was liquidated /);
 });
 
+test("a batch liquidation that emptied the position is its liquidation, dated and summed", () => {
+  const l = life.batched;
+  assert.equal(l.ending, "liquidated");
+  assert.deepEqual(l.liquidations, [l.to]);
+  assert.ok(l.liquidated > 0);
+  near(l.minted, l.paid + l.redeemed + l.liquidated);
+  assert.match(summary(overview.batched), /was liquidated on \d+ \w+ \d{4}\./);
+  assert.ok(figures(overview.batched).includes("Cleared by liquidation"));
+  assert.equal(life.batchedBefore.earlier?.liquidations, 1);
+  assert.equal(life.batchedBefore.life.liquidations.length, 0);
+});
+
 test("no overview shows a dollar figure", () => {
   for (const [name, s] of Object.entries(overview)) assert.ok(!text(s).includes("$"), name);
 });
