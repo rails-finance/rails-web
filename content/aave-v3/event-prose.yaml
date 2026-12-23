@@ -477,6 +477,8 @@ position_words:
     Anyone but the borrower can now repay part or all of one debt asset in a call.
   next_anyone_part: |-
     Anyone can now repay part or all of one debt asset in a call.
+  no_collateral: |-
+    A liquidation has nothing left to take, and interest still adds to the debt.
   next_anyone_close_factor: |-
     Anyone can now repay up to half of one debt asset in a call.
   next_anyone_all: |-

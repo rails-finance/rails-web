@@ -79,6 +79,10 @@ export const MAKER_HEALTH_SOURCE: HealthSource = {
       formula: "below the minimum ratio the vault can be liquidated",
       summary:
         "Liquidation line — the Spotter's minimum ratio for the collateral type: below it the Dog can start an auction of the vault's collateral.",
+      here: {
+        live: "Here at the ratio the Spotter holds now.",
+        read: "Here at the ratio the Spotter held as of block {block}.",
+      },
     },
     help: "on the same days: the collateral at the OSM price of each day's close, over the debt with its stability fee. The red line is the Spotter's minimum ratio in force that day; below it the vault can be liquidated. The list in the tip picks it or the collateral's price.",
   },

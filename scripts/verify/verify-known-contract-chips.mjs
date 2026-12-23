@@ -33,7 +33,7 @@
 // Run with the dev server up:
 //   BASE=http://localhost:3000 node scripts/verify/verify-known-contract-chips.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";

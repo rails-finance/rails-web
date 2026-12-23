@@ -27,13 +27,13 @@
 // come from .env.local, never printed — that read is a direct backend call,
 // not through BASE, and carries no bypass header.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import { fileURLToPath } from "node:url";
 import { openPaneTab, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 try {
@@ -243,7 +243,6 @@ for (const spec of SPECIMENS) {
     const page = await browser.newPage({
       viewport: { width: 1280, height: 2000 },
       colorScheme: scheme,
-      extraHTTPHeaders: bypassHeaders(),
     });
     try {
       if (!(await load(page, spec.path, expected.map(eventId)))) {
@@ -356,7 +355,6 @@ for (const spec of NARROW_SPECIMENS) {
       const page = await browser.newPage({
         viewport: { width: w, height: 1600 },
         colorScheme: scheme,
-        extraHTTPHeaders: bypassHeaders(),
       });
       try {
         if (!(await load(page, spec.path, [id]))) {

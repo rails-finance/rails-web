@@ -22,7 +22,8 @@
 //
 //   BASE=http://localhost:3000 node scripts/verify/verify-makerdao-server-paging.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { applyFilterSheet, leaveSheetRow, openFilterSheet, openSheetRow } from "./lib/listing-toolbar.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -225,14 +226,18 @@ async function main() {
   await page.goto(`${BASE}${LIST}?sortBy=debt`, { waitUntil: "networkidle" });
   await page.locator(ROW).first().waitFor({ timeout: 20000 });
   const sorted = (await hrefs(page)).split("|");
-  const api = await fetch(`${BASE}/api/makerdao/vaults?sortBy=debtDai&sortOrder=desc&limit=50`).then((r) => r.json());
+  const api = await hostFetch(`${BASE}/api/makerdao/vaults?sortBy=debtDai&sortOrder=desc&limit=50`).then((r) =>
+    r.json(),
+  );
   const expected = api.data.map((v) => `${LIST}/${v.cdpId ?? v.urn}`);
   check(
     sorted.join("|") === expected.join("|"),
     "sort: Debt orders by the DAI owed, not the raw art",
     sorted[0] === expected[0] ? "row order matches" : `${sorted[0]} vs ${expected[0]}`,
   );
-  const byArt = await fetch(`${BASE}/api/makerdao/vaults?sortBy=debt&sortOrder=desc&limit=50`).then((r) => r.json());
+  const byArt = await hostFetch(`${BASE}/api/makerdao/vaults?sortBy=debt&sortOrder=desc&limit=50`).then((r) =>
+    r.json(),
+  );
   check(
     byArt.data.map((v) => v.urn).join("|") !== api.data.map((v) => v.urn).join("|"),
     "sort: the two debt columns really do differ, so the check above bites",

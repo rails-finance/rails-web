@@ -21,6 +21,7 @@
 // liquidation breakdown under the sheet keeps the seized cTokens.
 
 import type { Provenance } from "@/components/shared/provenance";
+import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import {
   SHEET_WORDS,
   type EventSheet,
@@ -33,7 +34,7 @@ import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focu
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
-import type { AssetBalance } from "@/lib/shared/flow-focus";
+import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
@@ -135,6 +136,12 @@ function rowChange(
   return { info, value: exact.startsWith("-") ? `−${exact.slice(1)}` : `+${exact}` };
 }
 
+/** The markets the transaction moved on a side. */
+const movedOn = (state: CTokenEventState, side: FlowSide): AssetBalance[] =>
+  state.moved[side]
+    ? state.balances[side].filter((b) => Math.abs(b.amount - b.before) > Math.max(DUST, Math.abs(b.before) * 1e-12))
+    : [];
+
 /** One side's panel. */
 function sheetSide(
   side: FlowSide,
@@ -147,9 +154,7 @@ function sheetSide(
   repaid: string[] | undefined,
 ): SheetSide {
   const balances = state.balances[side];
-  const moved = state.moved[side]
-    ? balances.filter((b) => Math.abs(b.amount - b.before) > Math.max(DUST, Math.abs(b.before) * 1e-12))
-    : [];
+  const moved = movedOn(state, side);
   const addr = (sym: string) => addresses?.[sym];
   const sideWord = side === "collateral" ? "Collateral" : "Debt";
   const total = (bs: readonly AssetBalance[], pick: (b: AssetBalance) => number, at: string) =>
@@ -331,101 +336,85 @@ export function useCompoundV2Sheet({
   const pending = useFlowModelPending();
   if (!focus || !data) return undefined;
   const model = focus.model;
-  const state = model ? data.states?.get(eventId) : undefined;
+  const { states } = data;
+  const state = model ? states?.get(eventId) : undefined;
   // The skeleton while the model is on its way; the cells once the read has
   // ended without it.
   if (pending) return null;
-  if (!model || !data.states || !state) return undefined;
+  if (!model || !states || !state) return undefined;
+  // A transaction that left both sides where it found them (cTokens passed
+  // through the account within it) has no row to draw: the cells state the
+  // event's balances.
+  if (movedOn(state, "collateral").length === 0 && movedOn(state, "debt").length === 0) return undefined;
 
-  const market = COMPOUND_V2_MARKET_BY_KEY[ctx.market];
-  const coords: CompoundV2Coords = {
-    txHash,
-    blockNumber,
-    ctoken: market?.ctoken,
-    marketLabel: market?.cSymbol ?? `c${ctx.marketSymbol}`,
-    account: wallet,
-  };
+  return sheetOnRead(() => {
+    const market = COMPOUND_V2_MARKET_BY_KEY[ctx.market];
+    const coords: CompoundV2Coords = {
+      txHash,
+      blockNumber,
+      ctoken: market?.ctoken,
+      marketLabel: market?.cSymbol ?? `c${ctx.marketSymbol}`,
+      account: wallet,
+    };
 
-  // The previous transaction on the timeline, and the debt assets the page's
-  // flows moved up to this event that the account owes none of after it.
-  const at = focus.events.findIndex((e) => e.id === eventId);
-  let prev: CTokenEventState | null = null;
-  let repaid: string[] | undefined;
-  const words = new Map<string, Set<string>>();
-  if (at >= 0) {
-    const tx = focus.events[at].tx ?? eventId;
-    for (let k = at - 1; k >= 0; k--) {
-      const e = focus.events[k];
-      if ((e.tx ?? e.id) === tx) continue;
-      prev = data.states.get(e.id) ?? null;
-      break;
-    }
-    const debtLines = new Set(model.buckets.filter((b) => b.side === "debt").map((b) => b.key));
-    const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
-    const once = new Set<string>();
-    let end = at;
-    while (
-      end + 1 < focus.events.length &&
-      focus.events[end + 1].tx &&
-      focus.events[end + 1].tx === focus.events[at].tx
-    )
-      end++;
-    for (const e of focus.events.slice(0, end + 1))
-      for (const l of e.legs) if (l.symbol && !l.accrual && debtLines.has(l.bucket)) once.add(l.symbol);
-    repaid = [...once].filter((s) => !owes.has(s));
-    // The word of each flow line the transaction moved, by side and asset.
-    const bucket = new Map(model.buckets.map((b) => [b.key, b]));
-    for (const e of focus.events)
-      if ((e.tx ?? e.id) === tx)
+    // The previous transaction on the timeline, and the debt assets the page's
+    // flows moved up to this event that the account owes none of after it.
+    const tx = txEventsOf(focus.events, eventId);
+    let prev: CTokenEventState | null = null;
+    let repaid: string[] | undefined;
+    const words = new Map<string, Set<string>>();
+    if (tx) {
+      prev = tx.prev ? (states.get(tx.prev.id) ?? null) : null;
+      const owes = new Set(state.balances.debt.filter((b) => b.amount > DUST).map((b) => b.symbol));
+      repaid = assetsMovedTo(model, focus.events, "debt", tx.last).filter((s) => !owes.has(s));
+      // The word of each flow line the transaction moved, by side and asset.
+      const bucket = new Map(model.buckets.map((b) => [b.key, b]));
+      for (const e of tx.events)
         for (const l of e.legs) {
           const b = bucket.get(l.bucket);
           if (!l.symbol || l.accrual || !b?.event) continue;
           const k = `${b.side}:${l.symbol}`;
           words.set(k, (words.get(k) ?? new Set()).add(b.event));
         }
-  }
+    }
 
-  // A row is named by the event's word on the card's market, else by the
-  // word of the flow line that moved it in the transaction (a liquidation's
-  // seize leg draws the repayment as "Liquidation", a swap of cTokens its
-  // incoming side as "Transferred in").
-  const home: FlowSide = ctx.side === "supply" ? "collateral" : "debt";
-  const name = (side: FlowSide, symbol: string) => {
-    if (side === home && symbol === ctx.marketSymbol) return label;
-    const w = words.get(`${side}:${symbol}`);
-    return w?.size === 1 ? [...w][0] : label;
-  };
-  const addresses = model.addresses;
-  const sides = (["collateral", "debt"] as const).map((side) =>
-    sheetSide(side, state, prev, ctx, coords, name, addresses, side === "debt" ? repaid : undefined),
-  );
-  // A transaction that left both sides where it found them (cTokens passed
-  // through the account within it) has no row to draw: the cells state the
-  // event's balances.
-  if (sides.every((s) => s.rows.length === 0)) return undefined;
-
-  // Risk and Limits: the Comptroller at the event's block, which the page
-  // does not read.
-  const unread = { none: W.sheet_unread };
-  // Compound's docs name no ratio for the account: no health factor row (ui-jobs 631).
-  const risk: SheetStat[] = [{ key: "collateral-can-fall", label: W.sheet_fall, tip: W.tip_fall, value: unread }];
-  const limits: SheetStat[] = [
-    { key: "limit-used", label: W.sheet_limit_used, tip: W.tip_limit_used, value: unread },
-    { key: "borrowable", label: W.sheet_borrowable, tip: W.tip_borrowable, value: unread },
-  ];
-  const params: SheetStat[] = state.balances.collateral
-    .filter((b) => b.amount > DUST)
-    .map((b) => ({
-      key: `collateral-factor-${b.symbol}`,
-      label: fillText(COMPOUND_V2_WORDS.sheet_collateral_factor, { market_symbol: b.symbol }),
-      tip: fillText(COMPOUND_V2_WORDS.tip_collateral_factor, { market_symbol: b.symbol }),
-      value: unread,
-    }));
-  return {
-    sides,
-    panels: [
-      { panel: "risk", rows: risk },
-      { panel: "limits", rows: limits, breakdown: params },
-    ],
-  };
+    // A row is named by the event's word on the card's market, else by the
+    // word of the flow line that moved it in the transaction (a liquidation's
+    // seize leg draws the repayment as "Liquidation", a swap of cTokens its
+    // incoming side as "Transferred in").
+    const home: FlowSide = ctx.side === "supply" ? "collateral" : "debt";
+    const name = (side: FlowSide, symbol: string) => {
+      if (side === home && symbol === ctx.marketSymbol) return label;
+      const w = words.get(`${side}:${symbol}`);
+      return w?.size === 1 ? [...w][0] : label;
+    };
+    const addresses = model.addresses;
+    const sides = (["collateral", "debt"] as const).map((side) =>
+      sheetSide(side, state, prev, ctx, coords, name, addresses, side === "debt" ? repaid : undefined),
+    );
+    // Risk and Limits: the Comptroller at the event's block, which the page
+    // does not read.
+    const unread = { none: W.sheet_unread };
+    // Compound's docs name no ratio for the account: no health factor row (ui-jobs 631).
+    const risk: SheetStat[] = [{ key: "collateral-can-fall", label: W.sheet_fall, tip: W.tip_fall, value: unread }];
+    const limits: SheetStat[] = [
+      { key: "limit-used", label: W.sheet_limit_used, tip: W.tip_limit_used, value: unread },
+      { key: "borrowable", label: W.sheet_borrowable, tip: W.tip_borrowable, value: unread },
+    ];
+    const params: SheetStat[] = state.balances.collateral
+      .filter((b) => b.amount > DUST)
+      .map((b) => ({
+        key: `collateral-factor-${b.symbol}`,
+        label: fillText(COMPOUND_V2_WORDS.sheet_collateral_factor, { market_symbol: b.symbol }),
+        tip: fillText(COMPOUND_V2_WORDS.tip_collateral_factor, { market_symbol: b.symbol }),
+        value: unread,
+      }));
+    return {
+      sides,
+      panels: [
+        { panel: "risk", rows: risk },
+        { panel: "limits", rows: limits, breakdown: params },
+      ],
+    };
+  });
 }

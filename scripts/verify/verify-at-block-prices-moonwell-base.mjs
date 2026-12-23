@@ -42,9 +42,9 @@
 // from its ⋮ (308 took the position view's page-wide inspector down); an opened timeline
 // card is read on its Figures tab (370).
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
 import { drawsPane, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
@@ -301,7 +301,7 @@ const pageErrors = [];
 /** Open a wallet's page with numbers on and runs expanded; returns the page
  *  and the API-index → DOM-number map. */
 async function openWalletPage(w, evts) {
-  const p = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const p = await browser.newPage();
   p.on("pageerror", (e) => pageErrors.push(String(e)));
   await ungroupBesidePane(p);
   // `?folders=0` PINNED. The badges below are read card by card, so the page must

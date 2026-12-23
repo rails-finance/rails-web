@@ -53,3 +53,10 @@ test("exit 0 keeps its readings: PASS on a verdict, CRASH on zero checks or sile
   assert.equal(run(0, "0/0 checks passed").outcome, "CRASH");
   assert.equal(run(0, "").outcome, "CRASH");
 });
+
+test("exit 2 with an INCOMPLETE line is a FAIL once a check has failed", () => {
+  const got = run(2, `PASS  a\nFAIL  b — 3\n  ✗ c\n${INCOMPLETE_TAIL}`);
+  assert.equal(got.outcome, "FAIL");
+  assert.match(got.detail, /^2 failed, then INCOMPLETE/);
+  assert.equal(run(2, `PASS  a\nPASS=1 FAIL=0\nFAILED: 0\n${INCOMPLETE_TAIL}`).outcome, "SKIP");
+});

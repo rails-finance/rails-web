@@ -38,7 +38,8 @@
 //
 // Usage: BASE=http://localhost:3000 node scripts/verify/verify-v1-queue-link.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SYSTEM_PATH = "/ethereum/liquity-v1/system";
@@ -61,7 +62,7 @@ const some = (xs, n = 4) => (xs.length <= n ? xs.join(", ") : `${xs.slice(0, n).
 // The system route still returns the whole queue even though the page no longer
 // draws it: the walk is what the aggregates are read off, and it is the ground
 // truth this file compares against.
-const chainRes = await fetch(BASE + CHAIN_API);
+const chainRes = await hostFetch(BASE + CHAIN_API);
 if (!chainRes.ok) {
   console.log(`    FAIL: ${CHAIN_API} → HTTP ${chainRes.status}`);
   process.exit(1);
@@ -272,7 +273,7 @@ assert(
 // The index and the chain must also agree on the SIZE of the open set. This is
 // what went wrong before the ingest landed (88 vs 75) and it is the one failure
 // that makes every ordering assertion above meaningless while they all pass.
-const posRes = await fetch(BASE + POSITIONS_API);
+const posRes = await hostFetch(BASE + POSITIONS_API);
 if (posRes.ok) {
   const pos = await posRes.json();
   const total = pos.pagination?.total;

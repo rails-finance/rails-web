@@ -59,7 +59,8 @@
 //   went red alongside the held mode, reporting a defect twice and the live lane
 //   not at all.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -84,7 +85,7 @@ if (FAMILIES.length > 0) console.log(`FAMILIES=${FAMILIES.join(",")} — only th
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path_}`, { cache: "no-store" }).catch((e) => {
+    const res = await hostFetch(`${BASE}${path_}`, { cache: "no-store" }).catch((e) => {
       last = e;
       return null;
     });
@@ -98,15 +99,15 @@ const rowsOf = (j) => (Array.isArray(j) ? j : (j?.data ?? j?.rows ?? []));
 
 const body = async (page) => (await page.evaluate(() => document.body.textContent ?? "")).replace(/\s+/g, " ");
 
-/** The lifecycle badge's words: the card's status dot (C6); the position
- *  heading draws no status (Miles, 18 Dec 2026). Each dot's `title` leads
- *  with the word in Title case. */
-const badge = (page) =>
-  page.evaluate(() =>
-    [...document.querySelectorAll("[data-position-card-shell] [data-card-status-dot]")].map(
-      (e) => e.getAttribute("title") ?? e.getAttribute("data-status-word") ?? "",
-    ),
-  );
+/** How the overview says the position ended: "Closed" or "Liquidated" in the
+ *  glance's place (`data-first-view-outcome`), "" on one that is open, and null
+ *  where the page draws no overview, which is no evidence either way. */
+const outcome = (page) =>
+  page.evaluate(() => {
+    if (!document.querySelector("[data-first-view-headlines]")) return null;
+    const el = document.querySelector("[data-first-view-outcome]");
+    return el ? (el.textContent ?? "").replace(/\s+/g, " ").trim() : "";
+  });
 
 /** The page's own words, whitespace-flattened, in one of two states.
  *
@@ -134,10 +135,10 @@ async function narration(page, spec, mode) {
     if (spec.said(await body(page)) != null) break;
     await page.waitForTimeout(500);
   }
-  if (mode !== "landed") return { text: await body(page), badge: await badge(page), landedOk: null };
+  if (mode !== "landed") return { text: await body(page), ended: await outcome(page), landedOk: null };
   const res = await live;
   if (res) await page.waitForTimeout(2000);
-  return { text: await body(page), badge: await badge(page), landedOk: res != null };
+  return { text: await body(page), ended: await outcome(page), landedOk: res != null };
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -180,8 +181,6 @@ const ROSTER = [
         : /This position on Fluid \(.+?\) holds /.test(t)
           ? "open"
           : null,
-    /** The lifecycle badge's status dot, beside the sentence. */
-    badgeClosed: (b) => b.some((w) => /^Closed\b/.test(w)),
   },
   {
     // Morpho's gap was not a lane ranking — there was no second lane to rank.
@@ -219,10 +218,6 @@ const ROSTER = [
         : /This position on Morpho Blue \(.+?\) holds /.test(t)
           ? "open"
           : null,
-    /** "Closed" only, as Fluid's: the liquidation RECORD is drawn on open cards
-     *  too, so a liquidation word here would red a position that is open and
-     *  has been liquidated before. */
-    badgeClosed: (b) => b.some((w) => /^Closed\b/.test(w)),
   },
 ];
 
@@ -289,7 +284,7 @@ for (const spec of ROSTER) {
               : "after the live read landed";
           const ctx = await browser.newContext();
           const page = await ctx.newPage();
-          const { text, badge: words, landedOk } = await narration(page, spec, mode);
+          const { text, ended, landedOk } = await narration(page, spec, mode);
           const said = spec.said(text);
           if (landedOk === false) {
             info(
@@ -302,8 +297,8 @@ for (const spec of ROSTER) {
               // lands — it has no second lane holding the facts it states, and
               // saying nothing is the charter-correct answer. So the held mode
               // asserts what it can: the page never says the opposite of what
-              // the row was served as. Check 2's badge is the positive half
-              // here, and it IS server-rendered.
+              // the row was served as. Check 2's outcome is the other half
+              // here, and it is server-rendered.
               check(
                 label(`1. ${spec.id(subject)} is not narrated CLOSED, ${when}`),
                 said !== "closed",
@@ -316,18 +311,17 @@ for (const spec of ROSTER) {
                 `served open, page said ${said ?? "nothing"}`,
               );
             }
-            // A position page draws no status (Miles, 18 Dec 2026): the heading
-            // has none and the card leaves it to the heading. Where a dot is
-            // drawn, it must not read Closed on a served-open position.
-            if (words.length === 0) info(label(`2. ${spec.id(subject)} NOT ASSERTED`), "the page draws no status");
-            else
-              check(
-                label(`2. ${spec.id(subject)} draws no closed badge, ${when}`),
-                !spec.badgeClosed(words),
-                spec.badgeClosed(words)
-                  ? `Closed badge on a served-open position (${words.join(", ")})`
-                  : `no closed badge (${words.join(", ")})`,
-              );
+            // The outcome stands in the glance's place on a finished position
+            // alone, so one that is served open draws none.
+            check(
+              label(`2. ${spec.id(subject)} draws no outcome, ${when}`),
+              ended === "",
+              ended == null
+                ? "the page drew no overview"
+                : ended
+                  ? `served open, the overview says "${ended}"`
+                  : "none",
+            );
           }
           await ctx.close();
         }
@@ -341,21 +335,18 @@ for (const spec of ROSTER) {
         spec.subject = closed;
         const ctx = await browser.newContext();
         const page = await ctx.newPage();
-        const { text, badge: closedWords } = await narration(page, spec, "held");
+        const { text, ended } = await narration(page, spec, "held");
         check(
           label(`3. a served-CLOSED position still narrates closed (${spec.id(closed)})`),
           spec.said(text) === "closed",
           `served closed, page said ${spec.said(text) ?? "nothing"} — without this, check 1 passes on a page that never says "closed"`,
         );
-        // Without this, check 2 passes on a page whose badge reader never
-        // finds "Closed" at all; with no status drawn there is no reader to test.
-        if (closedWords.length === 0) info(label("3. badge NOT ASSERTED"), "the page draws no status");
-        else
-          check(
-            label(`3. a served-CLOSED position draws the closed badge (${spec.id(closed)})`),
-            spec.badgeClosed(closedWords),
-            `served closed, badge read ${closedWords.join(", ")}`,
-          );
+        // Without this, check 2 passes on a page that never draws an outcome.
+        check(
+          label(`3. a served-CLOSED position draws how it ended (${spec.id(closed)})`),
+          /Closed|Liquidated/.test(ended ?? ""),
+          `served closed, the overview says ${ended ? `"${ended}"` : "nothing"}`,
+        );
         await ctx.close();
       }
     } finally {

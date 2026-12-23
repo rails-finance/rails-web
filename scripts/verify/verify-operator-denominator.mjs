@@ -64,7 +64,7 @@
 // Run with the dev server up:
 //   BASE=http://localhost:3000 node scripts/verify/verify-operator-denominator.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";

@@ -1,6 +1,7 @@
 "use client";
 
 import { SheetSkeleton, sheetFigureValue } from "@/components/shared/event-sheet";
+import { isDollarStable } from "@/lib/shared/usd-display";
 import { exactNumber, formatExact } from "@/lib/utils/format";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 import { ExactTip } from "@/components/shared/amount-text";
@@ -550,8 +551,12 @@ export function TimelineRunCard({
     bullets.push(
       <>
         {W.price}{" "}
-        <Prov value={String(priced.price)} info={priceProv(priced.debt, priced.coll, count, memberPlural, fullNum)}>
-          {bold(runPriceFigure(priced.price))}
+        <Prov
+          value={formatExact(priced.price)}
+          symbol={isDollarStable(priced.debt.symbol) ? undefined : priced.debt.symbol}
+          info={priceProv(priced.debt, priced.coll, count, memberPlural, fullNum)}
+        >
+          {bold(runPriceFigure(priced))}
         </Prov>{" "}
         {W.per} {priced.coll.symbol}.
       </>,

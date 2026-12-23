@@ -17,8 +17,8 @@
 //   BASE=http://localhost:3000 node scripts/verify/verify-timeline-head-and-cut.mjs
 // Against dev.rails.finance the bypass header rides the context (lib/host.mjs).
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 
 const LIQUIDATED = "/base/aave-v3/0x73b1d62f8e1767990885a850d49548077f5bb501";
 const CONTRACT = "/base/aave-v3/0xe5ec006540be4f7cbb2cbc7be79708a6d96f90dc";
@@ -42,7 +42,7 @@ for (const [controller, want, what] of [
 }
 
 const browser = await chromium.launch();
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, extraHTTPHeaders: bypassHeaders() });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await ctx.newPage();
 
 // ── 231: the heading ───────────────────────────────────────────────────────

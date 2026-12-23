@@ -25,6 +25,9 @@ const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-
 const { positionText } = await import("@/lib/spark/event-templates");
 const { sparkLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
+const { makerVaultCardSlots, mergeView: makerMergeView } = await import(
+  "@/components/protocol/makerdao/makerdao-vault-card"
+);
 const { makerVaultNotice } = await import("@/components/protocol/makerdao/makerdao-vault-lines");
 const { MakerLedgerProvider } = await import("@/components/protocol/makerdao/makerdao-ledger");
 const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
@@ -155,11 +158,28 @@ const SEVERAL_UNPRICED = {
   supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 5)],
   priceByAddress: { [WETH]: 3000, [DAI]: 1 },
 };
+const NO_COLLATERAL = { supplies: [], borrows: [reserve("DAI", DAI, 18, 6.86)], healthFactor: 0 };
+const POOL_NO_COLLATERAL = {
+  totalCollateralUsd: 0,
+  totalDebtUsd: 6.86,
+  availableBorrowsUsd: 0,
+  healthFactor: 0,
+  avgLiquidationThreshold: 0,
+  ltv: 0,
+  reserves: [{ symbol: "DAI", address: DAI, isCollateral: false, supplyBalanceRaw: "0", debtBalanceRaw: "6860000" }],
+};
+// The Pool holds collateral the index's rows do not list yet.
+const POOL_AHEAD = {
+  reserves: [
+    { symbol: "WETH", address: WETH, isCollateral: true, supplyBalanceRaw: "1", debtBalanceRaw: "0" },
+    { symbol: "DAI", address: DAI, isCollateral: false, supplyBalanceRaw: "0", debtBalanceRaw: "1" },
+  ],
+};
 const POOL_NO_DEBT = { totalDebtUsd: 0, healthFactor: null };
 const aaveOpen = (o, chain = sparkChain) =>
   draw(
     h(AaveV3FirstView, {
-      card: { receipts: true, v: sparkView({ market: "core", ...o }), surface: "detail", exports: null },
+      card: { receipts: true, v: sparkView({ market: "core", ...o }), chain, surface: "detail", exports: null },
       market: "core",
       chain,
       life: null,
@@ -275,6 +295,7 @@ const morphoLife = (o = {}) => ({
   peakCollateral: 25,
   peakDebt: 21.4,
   seizures: 0,
+  seizedAt: null,
   before: null,
   reopened: false,
   ...o,
@@ -329,7 +350,16 @@ const morphoNothing = {
 };
 const morphoEnded = { collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null };
 
-// A Maker ETH-A vault read live at a 150% minimum.
+// A Maker ETH-A vault read live at a 150% minimum, with the ilk's Jug rho
+// read, so its debt is taken at the rate Jug.drip would set at the block.
+const MAKER_DRIP = {
+  rateStored: "1099000000000000000000000000",
+  base: "0",
+  duty: "1000000001547125957863212448",
+  rho: T0 - 86400 * 7,
+  timestamp: T0,
+  rate: "1100000000000000000000000000",
+};
 function makerView(o = {}) {
   return {
     cdpId: "31337",
@@ -340,8 +370,9 @@ function makerView(o = {}) {
     status: "open",
     ink: 10,
     art: 9000,
-    rate: "1.1",
+    rate: "1100000000000000000000000000",
     debtDai: 9900,
+    drip: MAKER_DRIP,
     priceUsd: 3000,
     collateralUsd: 30000,
     peakInk: 12,
@@ -420,6 +451,30 @@ const maker = (v, lifeRows = null, auctions = new Map(), ilkAt = new Map()) =>
   draw(
     h(MakerdaoFirstView, { v, lifeRows, auctions, ilkAt, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }),
   );
+
+// The wallet's card for that vault: the stored row at the Vat's rate as of
+// the last drip (9,890.01 DAI), and after the head read, the read state.
+const MAKER_STORED_ROW = {
+  cdpId: "31337",
+  urn: "0x0000000000000000000000000000000000000005",
+  ilk: "ETH-A",
+  collateralSymbol: "ETH",
+  owner: "0x0000000000000000000000000000000000000006",
+  status: "open",
+  collateral: { amount: 10, valueUsd: 30000 },
+  debt: { artRaw: "9000000000000000000000", dai: 9890.01 },
+  ilkState: { rate: "1098890000000000000000000000", priceUsd: 3000 },
+  peak: { collateral: 12, debtDai: 11000 },
+  activity: { eventCount: 5, txCount: 5, lastEventAt: T0 },
+  everLiquidated: false,
+  lse: false,
+};
+// Its debt and ratio heads, with the debt's tip.
+const makerWallet = (chain) => {
+  const { heads } = makerVaultCardSlots({ v: makerMergeView(chain, MAKER_STORED_ROW), surface: "listing" });
+  const pick = heads.filter((x) => x.id === "debt" || x.id === "collateral-ratio");
+  return draw(h(React.Fragment, null, ...pick.flatMap((x) => [x.labelTip, x.value])));
+};
 
 // A LockStake urn at 118% on a 125% minimum: its price capped under the
 // oracle's, 1,500 USDS of fee, its auctions off.
@@ -1255,6 +1310,9 @@ const severalProps = {
   surface: "detail",
   exports: null,
 };
+// The index still lists the supplies a full seizure took.
+const BEHIND = { healthFactor: 0 };
+const bareChain = { ...sparkChain, ...POOL_NO_COLLATERAL };
 // One collateral and a supply that backs no borrowing.
 const oneCollProps = (extra) => ({
   v: sparkView({
@@ -1657,6 +1715,17 @@ process.stdout.write(
     }),
     v2ClosedReading: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
+    sparkBareParts: familyParts(useSparkCardSlots, {
+      ...severalProps,
+      v: { ...severalProps.v, ...BEHIND },
+      chain: bareChain,
+    }),
+    aaveBareParts: familyParts(useAaveV3CardSlots, {
+      ...severalProps,
+      v: { ...severalProps.v, ...BEHIND, market: "core" },
+      receipts: true,
+      chain: bareChain,
+    }),
     sparkOneCollParts: familyParts(useSparkCardSlots, oneCollProps({ chain: sparkChain, captions: RATE })),
     aaveOneCollParts: familyParts(useAaveV3CardSlots, oneCollProps({ receipts: true })),
     sparkTrailing,
@@ -1726,6 +1795,27 @@ process.stdout.write(
       null,
       cv3Replay("usdc-absorbed"),
     ),
+    // Emptied by the absorption, by a later row of its block, and later that day.
+    ...Object.fromEntries(
+      Object.entries({ compoundAbsorbedLast: null, compoundAbsorbedSameBlock: 0, compoundAbsorbedSameDay: 60 }).map(
+        ([state, gap]) => {
+          const replay = cv3Replay("usdc-absorbed");
+          const at = replay.replayed.findLastIndex((r) => r.ev.kind === "absorb_debt");
+          const absorb = replay.replayed[at];
+          const empty = (r, o) => ({ ...r, base: 0, legs: [], ev: { ...r.ev, ...o } });
+          const held = { ...absorb, base: gap == null ? 0 : absorb.base || 5 };
+          const replayed = [...replay.replayed.slice(0, at), held];
+          if (gap != null) replayed.push(empty(absorb, { id: "later", ts: absorb.ev.ts + gap, kind: "withdraw" }));
+          return [
+            state,
+            compound(cv3Ended({ status: "liquidated", everLiquidated: true, liquidationCount: 1 }), null, {
+              ...replay,
+              replayed,
+            }),
+          ];
+        },
+      ),
+    ),
     compoundClosedUnread: compound(cv3Ended({}), null, null),
     compoundClosedFailed: compound(cv3Ended({}), null, null, "failed"),
     // The card's panel rows on each lane: Ethereum's page reads the rate and
@@ -1761,6 +1851,10 @@ process.stdout.write(
     ),
     sparkHeading: sparkHeading(),
     makerLive: maker(makerView()),
+    // A view with no rho read: the debt counts the fee up to the last drip.
+    makerNoRho: maker(makerView({ drip: null })),
+    makerWalletStored: makerWallet(null),
+    makerWalletHead: makerWallet(makerView()),
     makerClosed: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
       makerReplayed,
@@ -1989,6 +2083,20 @@ process.stdout.write(
         }),
       ]),
     ),
+    // Liquidated 200 days before the owner closed it, the whole history read.
+    morphoLiqLater: morpho(
+      morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }),
+      undefined,
+      morphoLife({ from: T0 - 86400 * 400, seizures: 3, seizedAt: T0 - 86400 * 200 }),
+      { events: ["liquidation", "repay", "withdraw_collateral"].map(morphoRow), liquidationCount: 3 },
+    ),
+    // The rows in hand hold no liquidation, and the lives are not read.
+    morphoLiqUndated: morpho(
+      morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }),
+      undefined,
+      null,
+      { events: ["repay", "withdraw_collateral"].map(morphoRow) },
+    ),
     morphoNeverBorrowed: morpho(morphoView({ ...morphoEnded, status: "closed", peakBorrowed: 0 }), undefined),
     morphoClosedOwed: morpho(morphoView({ ...morphoEnded, status: "closed", peakDebtOwed: 21.4 }), undefined),
     morphoCostReceipt: morphoBorrowRateAndCostProv(0.04, {
@@ -2035,6 +2143,24 @@ process.stdout.write(
     morphoSupplyRowOpenUnread: morpho(morphoView(morphoEnded), undefined, morphoLife()),
     morphoSupplyUnlisted: morphoSupplies(morphoView(), morphoLife({ to: null })),
     aaveLive: aaveLive(),
+    // Every supply seized, 6.86 DAI still owed; and reads that say otherwise.
+    ...Object.fromEntries(
+      [
+        ["Bare", NO_COLLATERAL, POOL_NO_COLLATERAL],
+        ["BareUnread", { ...NO_COLLATERAL, healthFactor: null, chainHfStale: true }, null],
+        ["BareStale", { ...NO_COLLATERAL, chainHfStale: true }, { ...POOL_NO_COLLATERAL, chainStale: true }],
+        // The index's rows trail the Pool: a supply not accrued yet, and one it still lists.
+        ["AheadSafe", { ...NO_COLLATERAL, healthFactor: 1.5 }, { ...POOL_AHEAD, healthFactor: 1.5 }],
+        ["AheadPast", { ...NO_COLLATERAL, healthFactor: 0.9 }, { ...POOL_AHEAD, healthFactor: 0.9 }],
+        ["BareBehind", { healthFactor: 0 }, POOL_NO_COLLATERAL],
+      ].flatMap(([name, o, pool]) => {
+        const read = pool && { ...sparkChain, ...pool };
+        return [
+          [`spark${name}`, spark(sparkView(o), read)],
+          [`aave${name}`, aaveOpen(o, read && { ...read, pool: "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2" })],
+        ];
+      }),
+    ),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),
     sparkClosed: spark(

@@ -38,7 +38,7 @@
 // Never a $0.
 
 import { useCallback, useMemo, type ReactNode } from "react";
-import { buildFlowModel, DAY_MS, type FlowModel, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { DAY_MS, flowModelOf, type FlowModel, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { keepByKey, peakState, sidePeaks } from "@/lib/shared/flows-peak";
 import { CARD_VOCAB, NOT_RECORDED } from "@/lib/shared/card-vocab";
@@ -99,8 +99,8 @@ export function useClosedPeaks(
 ): (side: FlowSide, label: string) => PeakHeadFigure | undefined {
   const timeline = closed ? flows?.timeline : null;
   const given = closed ? flows?.model : null;
-  // The page's model where it passes one; else one build per timeline.
-  const built = useMemo(() => (given === undefined && timeline ? buildFlowModel(timeline) : null), [given, timeline]);
+  // The page's model where it passes one; else the timeline's.
+  const built = useMemo(() => (given === undefined && timeline ? flowModelOf(timeline) : null), [given, timeline]);
   const model = given ?? built;
   const read = flows?.read;
   const has = !!flows;

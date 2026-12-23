@@ -54,6 +54,40 @@ test("a fixture holds the oracle's price at every event's block and the one afte
   }
 });
 
+test("both counts hold a transfer to oneself once, whether or not the api already does", () => {
+  const j = load("vault");
+  const owner = j.positionId.split("-")[1];
+  const n = parts(j).timeline.events.length;
+  // Two legs of one transfer, and no activation step rides an action here.
+  const legs = j.timeline.rows.length;
+  assert.equal(legs, n + 1);
+  const read = (count, onTimeline, onPositions) => {
+    const positions = j.positions.map((r) => ({ ...r, action_count: String(count) }));
+    const raw = { ...j.timeline, totalActions: count, ...(onTimeline ? { selfTransfersOnce: true } : {}) };
+    const { position, timeline } = lidoLendPageParts(owner, positions, raw, onPositions);
+    return [position.eventCount, timeline.totalEvents];
+  };
+  assert.equal(j.positions.length, 1);
+  assert.deepEqual(read(legs, false), [n, n]);
+  assert.deepEqual(read(n, true, true), [n, n]);
+  // Only a literal true says so.
+  for (const odd of ["false", 1, {}]) {
+    const positions = j.positions.map((r) => ({ ...r, action_count: String(legs) }));
+    const got = lidoLendPageParts(owner, positions, { ...j.timeline, totalActions: legs, selfTransfersOnce: odd }, odd);
+    assert.deepEqual([got.position.eventCount, got.timeline.totalEvents], [n, n]);
+  }
+  // The flag on the timeline alone stands for the positions answer too.
+  assert.deepEqual(read(n, true), [n, n]);
+  // A log count holds both legs whatever the flag says.
+  const { totalActions: _none, ...byLog } = { ...j.timeline, totalEvents: legs, selfTransfersOnce: true };
+  const old = lidoLendPageParts(
+    owner,
+    j.positions.map(({ action_count: _a, ...r }) => ({ ...r, event_count: String(legs) })),
+    byLog,
+  );
+  assert.deepEqual([old.position.eventCount, old.timeline.totalEvents], [n, n]);
+});
+
 test("a transfer to oneself is one event with no move, in either order of its legs", () => {
   const j = load("vault");
   const isPair = (r) => Number(r.log_index) === 3 && /^0x(5e)+$/.test(r.tx);

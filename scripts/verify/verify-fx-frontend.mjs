@@ -21,7 +21,8 @@
 //   wsteth-243 — liquidated three times on 3 Feb 2025, the last a call that
 //                took nothing (block 21,763,933); funded again after it.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { firstPaneRow, openPaneTab, paneBody, selectRow, settledDate, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3903";
@@ -35,7 +36,7 @@ const check = (name, ok, detail = "") => {
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function json(path) {
   for (let i = 0; i < 4; i++) {
-    const r = await fetch(BASE + path);
+    const r = await hostFetch(BASE + path);
     if (r.ok) return r.json();
     await wait(2500 * (i + 1));
   }
@@ -483,7 +484,7 @@ const pList = await readPage("/ethereum/fx");
   );
 }
 {
-  const r = await fetch(BASE + "/ethereum/fx/positions/wsteth-243", { redirect: "manual" });
+  const r = await hostFetch(BASE + "/ethereum/fx/positions/wsteth-243", { redirect: "manual" });
   check(
     "r3: /ethereum/fx/positions/<slug> redirects to the position",
     r.status >= 300 && r.status < 400 && /\/ethereum\/fx\/wsteth-243$/.test(r.headers.get("location") ?? ""),

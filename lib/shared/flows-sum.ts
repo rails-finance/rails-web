@@ -22,6 +22,7 @@ import {
   type FlowUnit,
   type MarketMove,
 } from "@/lib/shared/flows-timeline";
+import { numberText } from "@/lib/utils/format";
 
 export type SumSign = "" | "+" | "−";
 
@@ -63,9 +64,9 @@ export function wholeUsd(v: number, unit?: FlowUnit): string {
   if (unit) {
     const x = Math.round(Math.abs(v)) / 10 ** unit.scale;
     const d = unit.scale;
-    return `${x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })} ${unit.symbol}`;
+    return `${numberText(x, { minimumFractionDigits: d, maximumFractionDigits: d })} ${unit.symbol}`;
   }
-  return `$${Math.round(Math.abs(v)).toLocaleString("en-US")}`;
+  return `$${numberText(Math.round(Math.abs(v)))}`;
 }
 
 /** The side's sum at a stop, as the panel prints it. */

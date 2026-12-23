@@ -6,8 +6,7 @@
 // Run with a dev server up, or against a preview:
 //   BASE=http://localhost:3000 node scripts/verify/verify-pane-one-transaction.mjs
 
-import { chromium } from "playwright";
-import { bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
 import { standsPane } from "./lib/event-pane.mjs";
 
 const BASE = (process.env.BASE || "http://localhost:3000").replace(/\/$/, "");
@@ -17,7 +16,6 @@ const browser = await chromium.launch();
 const context = await browser.newContext({
   viewport: { width: 1280, height: 900 },
   reducedMotion: "reduce",
-  extraHTTPHeaders: bypassHeaders(),
 });
 const page = await context.newPage();
 let failed = 0;

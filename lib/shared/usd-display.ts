@@ -10,6 +10,7 @@
 // the event card reads it (components/shared/usd-figure.tsx).
 
 import { isStableDenominated } from "@/lib/aave-v4/asset-class";
+import { numberText } from "@/lib/utils/format";
 
 /** How far from $1 a stablecoin's price at the event may sit before its USD
  *  figure takes the caution orange. */
@@ -35,7 +36,7 @@ export function todayPriceText(price: number | null | undefined, symbol: string)
 function priceLine(lead: string, price: number | null | undefined, symbol: string): string | null {
   if (price == null || !Number.isFinite(price) || price <= 0) return null;
   const digits = price >= 1 ? 2 : price >= 0.01 ? 4 : 6;
-  return `${lead}, $${price.toLocaleString("en-US", { minimumFractionDigits: price >= 1 ? 2 : 0, maximumFractionDigits: digits })} per ${symbol}`;
+  return `${lead}, $${numberText(price, { minimumFractionDigits: price >= 1 ? 2 : 0, maximumFractionDigits: digits })} per ${symbol}`;
 }
 
 /** A stablecoin whose face is one dollar: the stable-denominated list less the

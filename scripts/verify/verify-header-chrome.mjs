@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";

@@ -7,6 +7,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
+import { gzipSync } from "node:zlib";
 
 const SECRET = "test-secret-not-real";
 process.env.VERCEL_AUTOMATION_BYPASS_SECRET = SECRET;
@@ -63,4 +64,54 @@ test("a script's route that continues or fetches sends the header to our host, n
   const before = ours.seen.length;
   await plainPage.goto(`${ours.origin}/`);
   assert.equal(ours.seen[before].header, null, "a context opened without the header");
+});
+
+test("a redirect keeps the header between our hosts and drops it at another", async (t) => {
+  const other = await serve((req, res) => res.end("<title>elsewhere</title>"));
+  const go = (res, to) => res.writeHead(302, { location: to }).end();
+  const ours = await serve((req, res) => {
+    if (req.url === "/out") return go(res, `${other.origin}/login`);
+    if (req.url === "/round") return go(res, "/out");
+    if (req.url === "/moved") return go(res, "/home");
+    res.writeHead(200, { "content-type": "text/html", "content-encoding": "gzip", "set-cookie": "a=1" });
+    res.end(gzipSync(`<title>home</title><p>${req.headers.cookie ?? "no cookie"}</p>`));
+  });
+  host.treatAsOursForTest(new URL(ours.origin).host);
+  const browser = await chromium.launch();
+  t.after(async () => {
+    await browser.close();
+    ours.server.close();
+    other.server.close();
+  });
+  const ctx = await browser.newContext({ extraHTTPHeaders: { [HEADER]: SECRET } });
+  const page = await ctx.newPage();
+
+  for (const [at, lands] of [
+    ["/out", `${other.origin}/login`],
+    ["/round", `${other.origin}/login`],
+    ["/moved", `${ours.origin}/home`],
+  ]) {
+    ours.seen.length = other.seen.length = 0;
+    await page.goto(ours.origin + at);
+    assert.equal(page.url(), lands, `${at} lands where the browser would`);
+    assert.equal(ours.seen[0].header, SECRET, at);
+    for (const r of other.seen) assert.equal(r.header, null, `${at} to the other host`);
+    assert.equal(other.seen.length > 0, at !== "/moved");
+  }
+  assert.equal(ours.seen.at(-1).path, "/home");
+  assert.equal(ours.seen.at(-1).header, SECRET, "the browser's own request after the redirect");
+  assert.equal(await page.title(), "home");
+  await page.goto(`${ours.origin}/home`);
+  assert.equal(await page.locator("p").innerText(), "a=1", "the page's cookie is kept and sent");
+
+  // The same from a script's own route, and from the page's fetch.
+  other.seen.length = 0;
+  await page.route("**/out", async (route) => route.fulfill({ response: await route.fetch() }));
+  await page.evaluate(() => fetch("/out").then((r) => r.text()));
+  await page.unroute("**/out");
+  await page.route("**/out", (route) => route.continue({ headers: { x: "1" } }));
+  await page.evaluate(() => fetch("/out", { mode: "no-cors" }).catch(() => {}));
+  await page.evaluate(() => fetch("/out", { method: "POST", mode: "no-cors" }).catch(() => {}));
+  assert.ok(other.seen.length >= 2);
+  for (const r of other.seen) assert.equal(r.header, null);
 });

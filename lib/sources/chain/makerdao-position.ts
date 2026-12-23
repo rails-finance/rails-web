@@ -15,7 +15,9 @@
 //
 // chain-state compliant by construction: every value here is a slot read or the
 // §2 multiply (art × rate, ink × price). No health factor, no governance-modeled
-// state — just the chain's own numbers.
+// state — just the chain's own numbers. The rate is the Vat's, carried from the
+// ilk's last drip (Jug rho) to the block's time with Jug's math
+// (lib/makerdao/drip.ts), so the debt includes the fee to the read block.
 //
 // SERVER-ONLY (reads ALCHEMY_URL via lib/sources/chain/rpc).
 
@@ -27,6 +29,7 @@ import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { MAKER_ADDRESSES, ilkToCollateralSymbol, isLseIlk } from "@/lib/makerdao/asset-catalog";
 import { DOG_ABI, readClipperStop, readLockstakeUrn, readPriceCap } from "./makerdao-lse-oracle";
 import { compoundedYearlyRate } from "./makerdao-fee";
+import { makerDrip, type MakerDripRead } from "../../makerdao/drip";
 
 const RAY = BigInt(10) ** BigInt(27);
 const wad = (x: bigint): number => Number(x) / 1e18;
@@ -90,10 +93,16 @@ export interface MakerVaultState {
   /** Normalized debt `art` — Vat.urns slot (chain-direct). */
   art: number;
   artRaw: string;
-  /** Stability-fee accumulator `rate` (ray, raw). */
+  /** Stability-fee accumulator `rate` (ray, raw), carried to the block's
+   *  timestamp as Jug.drip would set it (lib/makerdao/drip.ts). The Vat's
+   *  stored value is `drip.rateStored`. */
   rate: string;
-  /** Current DAI debt = art × rate (the §2 multiply). */
+  /** DAI debt at the block = art × rate, the fee since the ilk's last drip
+   *  included (lib/makerdao/drip.ts). */
   debtDai: number;
+  /** The operands of `rate`: the stored rate, Jug base, duty and rho, and the
+   *  block's timestamp. */
+  drip: MakerDripRead;
   /** Liquidation ratio `mat` (ray, raw) — carried for the (toggleable) ratio layer. */
   mat: string;
   /** Liquidation ratio as a plain multiplier (1.45 = 145%) — mat / RAY. */
@@ -119,7 +128,8 @@ export interface MakerVaultState {
   dustDai: number | null;
   /** The ilk's debt ceiling (`line`, RAD → DAI). */
   lineDai: number | null;
-  /** The ilk's total normalized debt share of the ceiling — Art × rate (DAI). */
+  /** The ilk's total debt against the ceiling — Art × rate (DAI), at the
+   *  same dripped rate as `debtDai`. */
   ilkDebtDai: number | null;
   /** The global ceiling (`Vat.Line`, RAD → DAI). */
   systemLineDai: number | null;
@@ -275,12 +285,15 @@ export async function loadMakerVaultStateFromChain(
   const dust = vatIlk[4];
   const mat = spotIlk[1];
   const duty = jugIlk[0];
+  // The fee since the ilk's last drip, carried to this block's time: the one
+  // computation behind debtDai, ilkDebtDai and the liquidation price.
+  const dripped = makerDrip({ art, ilkArt, rate, base: jugBase, duty, rho: jugIlk[1], now: head.timestamp });
   // OSM price (§3): invert Spotter.poke, which sets spot = rdiv(rdiv(price·1e9,
   // par), mat) — so P0 (ray, 1e27 = $1) = spot · par · mat / RAY² and the USD
   // price is P0 / 1e27.
   const priceUsd = mat > BigInt(0) ? Number(((spot * par) / RAY) * mat) / 1e27 / 1e27 : null;
   const inkNum = wad(ink);
-  const debtDai = Number((art * rate) / RAY) / 1e18;
+  const debtDai = dripped.debtDai;
   const matRatio = mat > BigInt(0) ? Number(mat) / 1e27 : null;
   // Stability fee: (base + duty) is the ilk's live per-second rate in ray;
   // compounding it over a year gives the APR the card captions.
@@ -308,8 +321,9 @@ export async function loadMakerVaultStateFromChain(
     inkRaw: ink.toString(),
     art: wad(art),
     artRaw: art.toString(),
-    rate: rate.toString(),
+    rate: dripped.read.rate,
     debtDai,
+    drip: dripped.read,
     mat: mat.toString(),
     matRatio,
     priceUsd,
@@ -323,7 +337,7 @@ export async function loadMakerVaultStateFromChain(
     // dust / line are RAD (1e45) — NOT ray (the verify script caught this).
     dustDai: Number(dust) / 1e45,
     lineDai: Number(line) / 1e45,
-    ilkDebtDai: Number((ilkArt * rate) / RAY) / 1e18,
+    ilkDebtDai: dripped.ilkDebtDai,
     // Vat.Line and Vat.debt are RAD, like line.
     systemLineDai: Number(vatLine) / 1e45,
     systemDebtDai: Number(vatDebt) / 1e45,

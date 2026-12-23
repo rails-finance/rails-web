@@ -40,7 +40,7 @@
 //
 // Run: BASE=http://localhost:3021 node scripts/verify/verify-rate-authorship.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 import { startInjectingProxy } from "./injecting-proxy.mjs";
 import { openPaneTab, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";

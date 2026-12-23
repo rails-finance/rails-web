@@ -24,7 +24,6 @@ import {
   bucketLegs,
   DAY_MS,
   hasParts,
-  rowLegs,
   sideStateFor,
   unitOf,
   type BucketLegs,
@@ -35,6 +34,7 @@ import {
 } from "@/lib/shared/flows-timeline";
 import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import type { FlowsStanding } from "@/lib/shared/timeline-dates";
+import { numberText } from "@/lib/utils/format";
 
 /** One event of the page as the flow lines read it: the buckets its legs
  *  fill, each in USD at the price its event carries (null where no price). */
@@ -70,6 +70,301 @@ export interface FlowCursorAt {
   live: boolean;
 }
 
+// ── The history's running sums, built once ──────────────────────────────────
+// Every card of a page states a sum as of its own event. The sums below are
+// built once for a model and its events and shared by the cards, so a card
+// looks its figures up. Each adds in the events' order from the same start as
+// a walk to that event would, so the figures are the walk's to the last digit.
+// The lists of legs behind a receipt are copied when a receipt reads them.
+
+/** A figure that changes at some events: where it changed (ascending) and
+ *  what it then stood at. */
+interface Steps<T> {
+  at: number[];
+  to: T[];
+}
+const newSteps = <T>(): Steps<T> => ({ at: [], to: [] });
+/** How many of the ascending `at` are `i` or before. */
+function countTo(at: number[], i: number): number {
+  let lo = 0;
+  let hi = at.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (at[mid] <= i) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+function stepAt<T>(s: Steps<T>, i: number): T | undefined {
+  const n = countTo(s.at, i);
+  return n > 0 ? s.to[n - 1] : undefined;
+}
+function step<T>(s: Steps<T>, i: number, v: T): void {
+  if (s.at[s.at.length - 1] === i) s.to[s.to.length - 1] = v;
+  else {
+    s.at.push(i);
+    s.to.push(v);
+  }
+}
+
+/** The legs of one line that carry their parts, by event index, with their
+ *  event's time once a receipt reads them. */
+interface LegSteps {
+  at: number[];
+  legs: FlowLeg[];
+  timed: FlowLeg[] | null;
+}
+
+/** One side's running sums by asset. */
+interface SideSums {
+  /** The first event with a leg that has no amount, asset or price: no sum
+   *  by asset stands from there on. */
+  brokenAt: number;
+  /** Per bucket: its dollars, and per asset (in order of first flow) its
+   *  tokens, its dollars and its legs. */
+  buckets: Map<
+    string,
+    { usd: Steps<number>; assets: Map<string, { amount: Steps<number>; usd: Steps<number>; legs: LegSteps }> }
+  >;
+  /** Per asset, the leg its latest flow price comes from. */
+  priceLeg: Map<string, Steps<FlowLeg>>;
+}
+
+/** One day's events: their running totals from the day row before. */
+interface DaySums {
+  exact: boolean;
+  /** Per bucket, by event index. */
+  after: Map<string, Steps<number>>;
+  prev: Record<string, number>;
+}
+
+interface EventIndex {
+  at: Map<string, number>;
+  /** By UTC day, the indexes of its events. */
+  days: Map<number, number[]>;
+  /** Per event, the last event of its transaction. */
+  txEnd: number[];
+}
+interface ModelSums {
+  rowOf: Map<number, number>;
+  days: Map<number, DaySums>;
+  /** Tokens per bucket. */
+  tokens: Map<string, Steps<number>> | null;
+  sides: Partial<Record<FlowSide, SideSums>>;
+  /** Per side, each asset's first event with a flow. */
+  firstMoved: Partial<Record<FlowSide, Map<string, number>>>;
+  /** The day rows' legs that carry their parts, per bucket, by row; and
+   *  each bucket's unpriced assets, by the row that first names them. */
+  rowParts: Map<string, { at: number[]; legs: FlowLeg[]; unpriced: { row: number; symbol: string }[] }> | null;
+}
+
+const EVENT_INDEX = new WeakMap<FocusEvent[], EventIndex>();
+const MODEL_SUMS = new WeakMap<FocusEvent[], WeakMap<FlowModel, ModelSums>>();
+
+const dayOf = (ts: number) => Math.floor(ts / 86_400);
+
+function indexOf(events: FocusEvent[]): EventIndex {
+  let x = EVENT_INDEX.get(events);
+  if (x) return x;
+  x = { at: new Map(), days: new Map(), txEnd: new Array(events.length) };
+  for (let i = 0; i < events.length; i++) {
+    const e = events[i];
+    if (!x.at.has(e.id)) x.at.set(e.id, i);
+    const day = x.days.get(dayOf(e.ts));
+    if (day) day.push(i);
+    else x.days.set(dayOf(e.ts), [i]);
+  }
+  for (let i = events.length - 1; i >= 0; i--)
+    x.txEnd[i] = events[i].tx && events[i + 1]?.tx === events[i].tx ? x.txEnd[i + 1] : i;
+  EVENT_INDEX.set(events, x);
+  return x;
+}
+
+function sumsOf(model: FlowModel, events: FocusEvent[]): ModelSums {
+  let by = MODEL_SUMS.get(events);
+  if (!by) MODEL_SUMS.set(events, (by = new WeakMap()));
+  let x = by.get(model);
+  if (!x) {
+    x = { rowOf: new Map(), days: new Map(), tokens: null, sides: {}, firstMoved: {}, rowParts: null };
+    for (let i = model.rows.length - 1; i >= 0; i--) x.rowOf.set(model.rows[i].day, i);
+    by.set(model, x);
+  }
+  return x;
+}
+
+/** Where the page's events hold this id; -1 where they do not. */
+export const focusIndexOf = (events: FocusEvent[], id: string): number => indexOf(events).at.get(id) ?? -1;
+
+/** The page's event with this id. */
+export function focusEventOf(events: FocusEvent[], id: string | undefined): FocusEvent | null {
+  const i = id == null ? undefined : indexOf(events).at.get(id);
+  return i == null ? null : events[i];
+}
+
+function daySums(model: FlowModel, events: FocusEvent[], sums: ModelSums, stop: number, ri: number): DaySums {
+  const had = sums.days.get(stop);
+  if (had) return had;
+  const day = indexOf(events).days.get(stop + model.start / DAY_MS) ?? [];
+  const row = model.rows[ri];
+  const prev: Record<string, number> = ri > 0 ? model.rows[ri - 1].cum : {};
+  const keys = model.buckets.map((b) => b.key);
+  const move: Record<string, number> = Object.fromEntries(keys.map((k) => [k, 0]));
+  const run: Record<string, number> = Object.fromEntries(keys.map((k) => [k, prev[k] ?? 0]));
+  const after = new Map<string, Steps<number>>();
+  let priced = true;
+  for (const i of day) {
+    addLegs(move, events[i]);
+    addLegs(run, events[i]);
+    for (const l of events[i].legs) {
+      if (l.usd == null) priced = false;
+      else if (l.bucket in run) {
+        let s = after.get(l.bucket);
+        if (!s) after.set(l.bucket, (s = newSteps()));
+        step(s, i, run[l.bucket]);
+      }
+    }
+  }
+  const exact = priced && keys.every((k) => agrees(move[k], (row.cum[k] ?? 0) - (prev[k] ?? 0)));
+  const out = { exact, after, prev };
+  sums.days.set(stop, out);
+  return out;
+}
+
+function tokenSums(model: FlowModel, events: FocusEvent[]): Map<string, Steps<number>> {
+  const sums = sumsOf(model, events);
+  if (sums.tokens) return sums.tokens;
+  const out = new Map<string, Steps<number>>(model.buckets.map((b) => [b.key, newSteps()]));
+  events.forEach((e, i) => {
+    for (const l of e.legs) {
+      const s = out.get(l.bucket);
+      if (s && l.amount != null) step(s, i, (s.to[s.to.length - 1] ?? 0) + l.amount);
+    }
+  });
+  sums.tokens = out;
+  return out;
+}
+
+function sideSums(model: FlowModel, events: FocusEvent[], side: FlowSide): SideSums {
+  const sums = sumsOf(model, events);
+  const had = sums.sides[side];
+  if (had) return had;
+  const out: SideSums = { brokenAt: Infinity, buckets: new Map(), priceLeg: new Map() };
+  for (const b of model.buckets) if (b.side === side) out.buckets.set(b.key, { usd: newSteps(), assets: new Map() });
+  walk: for (let i = 0; i < events.length; i++)
+    for (const l of events[i].legs) {
+      const b = out.buckets.get(l.bucket);
+      if (!b) continue;
+      if (l.amount == null || !l.symbol || l.usd == null) {
+        out.brokenAt = i;
+        break walk;
+      }
+      const parts = hasParts(l);
+      let a = b.assets.get(l.symbol);
+      if (!a) {
+        a = { amount: newSteps(), usd: newSteps(), legs: { at: [], legs: [], timed: null } };
+        b.assets.set(l.symbol, a);
+      }
+      step(a.amount, i, (a.amount.to[a.amount.to.length - 1] ?? 0) + l.amount);
+      step(b.usd, i, (b.usd.to[b.usd.to.length - 1] ?? 0) + l.usd);
+      const usd = a.usd.to[a.usd.to.length - 1] ?? 0;
+      step(a.usd, i, parts ? addCents(usd, l.usd) : usd + l.usd);
+      if (parts) {
+        a.legs.at.push(i);
+        a.legs.legs.push(l);
+      }
+      if (l.amount > 0) {
+        let p = out.priceLeg.get(l.symbol);
+        if (!p) out.priceLeg.set(l.symbol, (p = newSteps()));
+        // A leg whose price was not read leaves an earlier flow's price standing.
+        if (!parts || l.price != null || p.at.length === 0) step(p, i, l);
+      }
+    }
+  sums.sides[side] = out;
+  return out;
+}
+
+/** The events of one event's transaction, first to last, and the one before
+ *  them. Null where the page does not hold the event. */
+export function txEventsOf(
+  events: FocusEvent[],
+  id: string,
+): { first: number; last: number; events: FocusEvent[]; prev: FocusEvent | null } | null {
+  const index = indexOf(events);
+  const at = index.at.get(id);
+  if (at == null) return null;
+  const { tx } = events[at];
+  let first = at;
+  while (tx && first > 0 && events[first - 1].tx === tx) first--;
+  const last = index.txEnd[at];
+  return { first, last, events: events.slice(first, last + 1), prev: events[first - 1] ?? null };
+}
+
+/** The assets a side's flows had moved through event `last`, in order of
+ *  first flow; interest alone is no flow. */
+export function assetsMovedTo(model: FlowModel, events: FocusEvent[], side: FlowSide, last: number): string[] {
+  const sums = sumsOf(model, events);
+  let first = sums.firstMoved[side];
+  if (!first) {
+    const keys = new Set(model.buckets.filter((b) => b.side === side).map((b) => b.key));
+    first = new Map<string, number>();
+    for (let i = 0; i < events.length; i++)
+      for (const l of events[i].legs)
+        if (l.symbol && !l.accrual && keys.has(l.bucket) && !first.has(l.symbol)) first.set(l.symbol, i);
+    sums.firstMoved[side] = first;
+  }
+  return [...first].filter(([, i]) => i <= last).map(([s]) => s);
+}
+
+/** The dollar price a leg gives its asset. */
+const legPrice = (l: FlowLeg): { price: number; block?: number | null; priceNote?: string } =>
+  hasParts(l) && l.price != null
+    ? { price: l.price, block: l.block, priceNote: l.priceNote }
+    : { price: (l.usd as number) / (l.amount as number) };
+
+/** A line's legs through event `last`, each with its event's time. */
+function legsTo(x: LegSteps, events: FocusEvent[], last: number): FlowLeg[] {
+  x.timed ??= x.legs.map((l, i) => ({ ...l, ts: events[x.at[i]].ts }));
+  return x.timed.slice(0, countTo(x.at, last));
+}
+
+/** The legs behind a card's totals: every day row's through `row`, then
+ *  `then`'s. */
+function partsTo(model: FlowModel, sums: ModelSums, row: number, then: FlowLeg[]): BucketLegs {
+  if (!sums.rowParts) {
+    const by: NonNullable<ModelSums["rowParts"]> = new Map();
+    model.rows.forEach((r, k) => {
+      for (const l of r.legs) {
+        if (!hasParts(l)) continue;
+        let b = by.get(l.bucket);
+        if (!b) by.set(l.bucket, (b = { at: [], legs: [], unpriced: [] }));
+        b.at.push(k);
+        b.legs.push(l);
+        const symbol = l.usd == null ? l.symbol : undefined;
+        if (symbol && !b.unpriced.some((u) => u.symbol === symbol)) b.unpriced.push({ row: k, symbol });
+      }
+    });
+    sums.rowParts = by;
+  }
+  const out: BucketLegs = { legs: {}, unpriced: {} };
+  for (const [k, b] of sums.rowParts) {
+    const n = countTo(b.at, row);
+    if (n > 0) out.legs[k] = b.legs.slice(0, n);
+    const unpriced = b.unpriced.filter((u) => u.row <= row).map((u) => u.symbol);
+    if (unpriced.length > 0) out.unpriced[k] = unpriced;
+  }
+  const tail = bucketLegs(then);
+  for (const [k, legs] of Object.entries(tail.legs)) out.legs[k] = out.legs[k] ? out.legs[k].concat(legs) : legs;
+  for (const [k, syms] of Object.entries(tail.unpriced))
+    out.unpriced[k] = [...new Set([...(out.unpriced[k] ?? []), ...syms])];
+  return out;
+}
+
+/** `make`'s value as a property of `o`, made on the first read. */
+export function onRead<K extends string, T>(o: object, key: K, make: () => T): void {
+  let made: { v: T } | null = null;
+  Object.defineProperty(o, key, { enumerable: true, configurable: true, get: () => (made ??= { v: make() }).v });
+}
+
 // ── The lifetime sum at one event ───────────────────────────────────────────
 
 /** The running totals per bucket once the event's transaction had run
@@ -89,13 +384,20 @@ export interface EventCum {
   later: boolean;
   /** Each line's legs that carry their parts through the transaction (or
    *  the day's close), for the receipts, and the assets of its unpriced
-   *  ones (`bucketLegs`). */
-  parts: BucketLegs;
+   *  ones (`bucketLegs`). Listed on the first read. */
+  readonly parts: BucketLegs;
 }
 
 /** A leg's figure agrees with the day row's where it is within a dollar, or
  *  a hundredth of a percent of a larger move. */
 const agrees = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 1e-4);
+
+/** An event's dollars added to running totals per bucket. */
+function addLegs(into: Record<string, number>, e: FocusEvent, sign = 1): void {
+  for (const l of e.legs)
+    if (l.usd != null && l.bucket in into)
+      into[l.bucket] = hasParts(l) ? addCents(into[l.bucket], sign * l.usd) : into[l.bucket] + sign * l.usd;
+}
 
 /** The running totals around one event: the day row before its day, plus the
  *  legs of that day's events through its transaction (the account the card
@@ -103,45 +405,27 @@ const agrees = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(1,
  *  they add to the day row's move; else the day's close. `events` ascending;
  *  `model` the whole life (not a window). */
 export function eventCum(model: FlowModel, events: FocusEvent[], id: string): EventCum | null {
-  const at = events.findIndex((e) => e.id === id);
-  if (at < 0) return null;
+  const index = indexOf(events);
+  const at = index.at.get(id);
+  if (at == null) return null;
   const ev = events[at];
-  const startDay = model.start / DAY_MS;
-  const stop = Math.floor(ev.ts / 86_400) - startDay;
-  const ri = model.rows.findIndex((r) => r.day === stop);
-  if (ri < 0) return null;
+  const stop = dayOf(ev.ts) - model.start / DAY_MS;
+  const sums = sumsOf(model, events);
+  const ri = sums.rowOf.get(stop);
+  if (ri == null) return null;
   const row = model.rows[ri];
-  const prev: Record<string, number> = ri > 0 ? model.rows[ri - 1].cum : {};
-  const keys = model.buckets.map((b) => b.key);
-  const sameDay = events.filter((e) => Math.floor(e.ts / 86_400) - startDay === stop);
-  const add = (into: Record<string, number>, e: FocusEvent, sign = 1) => {
-    for (const l of e.legs)
-      if (l.usd != null && l.bucket in into)
-        into[l.bucket] = hasParts(l) ? addCents(into[l.bucket], sign * l.usd) : into[l.bucket] + sign * l.usd;
-  };
-  const priced = sameDay.every((e) => e.legs.every((l) => l.usd != null));
-  const dayMove: Record<string, number> = Object.fromEntries(keys.map((k) => [k, 0]));
-  for (const e of sameDay) add(dayMove, e);
-  const exact = priced && keys.every((k) => agrees(dayMove[k], (row.cum[k] ?? 0) - (prev[k] ?? 0)));
-  const after: Record<string, number> = Object.fromEntries(keys.map((k) => [k, prev[k] ?? 0]));
-  // The legs behind the totals: every earlier day's, then this day's through
-  // the transaction, or the whole day where the totals are its close.
-  const legs = rowLegs(model, ri - 1);
-  if (exact) {
-    // Through this event and the rest of its transaction.
-    let last = sameDay.findIndex((e) => e.id === id);
-    while (ev.tx && last + 1 < sameDay.length && sameDay[last + 1].tx === ev.tx) last++;
-    for (let i = 0; i <= last; i++) {
-      add(after, sameDay[i]);
-      for (const l of sameDay[i].legs) legs.push({ ...l, ts: sameDay[i].ts });
-    }
-  } else {
-    for (const k of keys) after[k] = row.cum[k] ?? 0;
-    legs.push(...row.legs);
+  const day = daySums(model, events, sums, stop, ri);
+  const { exact } = day;
+  // Through this event and the rest of its transaction, or the day's close.
+  const last = index.txEnd[at];
+  const after: Record<string, number> = {};
+  for (const { key } of model.buckets) {
+    const s = exact ? day.after.get(key) : undefined;
+    after[key] = exact ? ((s && stepAt(s, last)) ?? day.prev[key] ?? 0) : (row.cum[key] ?? 0);
   }
   const before = { ...after };
-  add(before, ev, -1);
-  return {
+  addLegs(before, ev, -1);
+  const cum = {
     before,
     after,
     exact,
@@ -149,9 +433,19 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
     buckets: new Set(ev.legs.filter((l) => !(l.accrual && Math.abs(l.usd ?? 0) < 0.5)).map((l) => l.bucket)),
     legs: ev.legs,
     later: at < events.length - 1 || ri < model.rows.length - 1,
-    // A served series states no legs: no line can list them.
-    parts: model.hasLegs ? bucketLegs(legs) : { legs: {}, unpriced: {} },
   };
+  // The legs behind the totals: every earlier day's, then this day's through
+  // the transaction, or the whole day where the totals are its close. A served
+  // series states no legs: no line can list them.
+  onRead(cum, "parts", () => {
+    if (!model.hasLegs) return { legs: {}, unpriced: {} };
+    if (!exact) return partsTo(model, sums, ri, []);
+    const own: FlowLeg[] = [];
+    for (const i of index.days.get(dayOf(ev.ts)) ?? [])
+      if (i <= last) for (const l of events[i].legs) own.push({ ...l, ts: events[i].ts });
+    return partsTo(model, sums, ri - 1, own);
+  });
+  return cum as typeof cum & { parts: BucketLegs };
 }
 
 /** A line of the event card's sum: the panel's line, and on this event's
@@ -230,7 +524,7 @@ export function tokenDecimals(max: number, face: boolean): number {
 
 /** "1,234.5000": unsigned, at `decimals`. */
 export function fmtTokens(v: number, decimals: number): string {
-  return Math.abs(v).toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return numberText(Math.abs(v), { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 }
 
 const isFace = (model: FlowModel, side: FlowSide) => model.words.moment?.face?.includes(side) ?? false;
@@ -238,12 +532,30 @@ const isFace = (model: FlowModel, side: FlowSide) => model.words.moment?.face?.i
 /** The last event the card's account covers: the event's transaction where
  *  the sum is exact, else the close of its day. */
 function lastCovered(model: FlowModel, events: FocusEvent[], at: number, cum: EventCum): number {
-  const ev = events[at];
-  const startDay = model.start / DAY_MS;
-  let last = at;
-  if (cum.exact) while (ev.tx && last + 1 < events.length && events[last + 1].tx === ev.tx) last++;
-  else while (last + 1 < events.length && Math.floor(events[last + 1].ts / 86_400) - startDay <= cum.stop) last++;
-  return last;
+  const index = indexOf(events);
+  if (cum.exact) return index.txEnd[at];
+  const day = index.days.get(cum.stop + model.start / DAY_MS);
+  return Math.max(at, day?.[day.length - 1] ?? at);
+}
+
+/** The decimals a side's token sum prints at once the event's transaction had
+ *  run (`eventTokenSum`'s), for the closed card. */
+export function eventTokenDecimals(
+  model: FlowModel,
+  events: FocusEvent[],
+  side: FlowSide,
+  cum: EventCum,
+  id: string,
+): number | null {
+  const at = indexOf(events).at.get(id);
+  const ev = at == null ? null : events[at];
+  if (at == null || !ev?.sides) return null;
+  const last = lastCovered(model, events, at, cum);
+  const run = tokenSums(model, events);
+  let max = Math.max(0, (events[last].sides?.[side] ?? ev.sides[side]).held);
+  for (const b of model.buckets)
+    if (b.side === side) max = Math.max(max, Math.abs(stepAt(run.get(b.key) as Steps<number>, last) ?? 0));
+  return tokenDecimals(max, isFace(model, side));
 }
 
 /** One side's sum as of the event in its token, where the events state the
@@ -256,14 +568,15 @@ export function eventTokenSum(
   cum: EventCum,
   id: string,
 ): TokenSum | null {
-  const at = events.findIndex((e) => e.id === id);
-  const ev = events[at];
-  if (!ev?.sides) return null;
+  const at = indexOf(events).at.get(id);
+  const ev = at == null ? null : events[at];
+  if (at == null || !ev?.sides) return null;
   const last = lastCovered(model, events, at, cum);
   const buckets = model.buckets.filter((b) => b.side === side);
-  const after: Record<string, number> = Object.fromEntries(buckets.map((b) => [b.key, 0]));
-  for (let i = 0; i <= last; i++)
-    for (const l of events[i].legs) if (l.bucket in after && l.amount != null) after[l.bucket] += l.amount;
+  const run = tokenSums(model, events);
+  const after: Record<string, number> = Object.fromEntries(
+    buckets.map((b) => [b.key, stepAt(run.get(b.key) as Steps<number>, last) ?? 0]),
+  );
   const before = { ...after };
   for (const l of ev.legs) if (l.bucket in before && l.amount != null) before[l.bucket] -= l.amount;
   const s = events[last].sides?.[side] ?? ev.sides[side];
@@ -358,8 +671,8 @@ export interface AssetSum {
   before: Record<string, Record<string, number>>;
   usd: Record<string, Record<string, number>>;
   /** The legs per bucket and asset that carry their parts, for the
-   *  receipts. */
-  legs: Record<string, Record<string, FlowLeg[]>>;
+   *  receipts. Listed on the first read. */
+  readonly legs: Record<string, Record<string, FlowLeg[]>>;
 }
 
 /** The interest line's key and words. */
@@ -391,35 +704,33 @@ export function eventAssetSum(
   balances: AssetBalance[],
   opts: AssetSumOptions = {},
 ): AssetSum | null {
-  const at = events.findIndex((e) => e.id === id);
-  if (at < 0 || model.opening) return null;
+  const at = indexOf(events).at.get(id);
+  if (at == null || model.opening) return null;
   const last = lastCovered(model, events, at, cum);
+  const run = sideSums(model, events, side);
+  if (run.brokenAt <= last) return null;
   const buckets = model.buckets.filter((b) => b.side === side);
-  const after: Record<string, Record<string, number>> = Object.fromEntries(buckets.map((b) => [b.key, {}]));
-  const usd: Record<string, number> = Object.fromEntries(buckets.map((b) => [b.key, 0]));
-  const usdBy: Record<string, Record<string, number>> = Object.fromEntries(buckets.map((b) => [b.key, {}]));
+  const after: Record<string, Record<string, number>> = {};
+  const usd: Record<string, number> = {};
+  const usdBy: Record<string, Record<string, number>> = {};
+  for (const [key, b] of run.buckets) {
+    usd[key] = stepAt(b.usd, last) ?? 0;
+    after[key] = {};
+    usdBy[key] = {};
+    for (const [s, a] of b.assets) {
+      const amount = stepAt(a.amount, last);
+      if (amount == null) break;
+      after[key][s] = amount;
+      usdBy[key][s] = stepAt(a.usd, last) ?? 0;
+    }
+  }
   // Each asset's price at its latest flow, for the interest of an asset the
   // side no longer holds (no read at the block prices it).
-  const flowPrice: Record<string, { price: number; block?: number | null; priceNote?: string }> = {};
-  const legsBy: Record<string, Record<string, FlowLeg[]>> = Object.fromEntries(buckets.map((b) => [b.key, {}]));
-  for (let i = 0; i <= last; i++)
-    for (const l of events[i].legs) {
-      if (!(l.bucket in after)) continue;
-      if (l.amount == null || !l.symbol || l.usd == null) return null;
-      const parts = hasParts(l);
-      after[l.bucket][l.symbol] = (after[l.bucket][l.symbol] ?? 0) + l.amount;
-      usd[l.bucket] += l.usd;
-      const had = usdBy[l.bucket][l.symbol] ?? 0;
-      usdBy[l.bucket][l.symbol] = parts ? addCents(had, l.usd) : had + l.usd;
-      if (parts) (legsBy[l.bucket][l.symbol] ??= []).push({ ...l, ts: events[i].ts });
-      if (l.amount > 0)
-        flowPrice[l.symbol] =
-          parts && l.price != null
-            ? { price: l.price, block: l.block, priceNote: l.priceNote }
-            : parts
-              ? (flowPrice[l.symbol] ?? { price: l.usd / l.amount })
-              : { price: l.usd / l.amount };
-    }
+  const flowPrice = (s: string) => {
+    const steps = run.priceLeg.get(s);
+    const l = steps && stepAt(steps, last);
+    return l ? legPrice(l) : null;
+  };
   // The page holds every flow: it holds as many events as the history has,
   // or its legs meet the running totals the card states.
   const holdsAll = model.totalEvents > 0 && events.length >= model.totalEvents;
@@ -455,7 +766,7 @@ export function eventAssetSum(
     const amount = (bal?.amount ?? 0) - net;
     // At the balance read's price; an asset no longer held at its latest flow's.
     if (bal?.price != null) return { symbol: s, amount, price: bal.price, block: bal.block, priceNote: bal.priceNote };
-    const f = flowPrice[s];
+    const f = flowPrice(s);
     return f ? { symbol: s, amount, ...f } : { symbol: s, amount, price: null };
   });
   const rel = opts.relDust ?? 0;
@@ -476,7 +787,27 @@ export function eventAssetSum(
       parts: earned.map(({ symbol, amount }) => ({ symbol, amount })),
       hl: false,
     });
-  return { side, lines, symbols, balances, interestUsd, interest, after, before, usd: usdBy, legs: legsBy };
+  const sum = { side, lines, symbols, balances, interestUsd, interest, after, before, usd: usdBy };
+  onRead(sum, "legs", () => {
+    const by: AssetSum["legs"] = {};
+    for (const [key, b] of run.buckets) {
+      by[key] = {};
+      for (const [s, a] of b.assets) {
+        const legs = legsTo(a.legs, events, last);
+        if (legs.length > 0) by[key][s] = legs;
+      }
+    }
+    return by;
+  });
+  return sum as typeof sum & Pick<AssetSum, "legs">;
+}
+
+/** The decimals a side by asset that holds one asset prints its tokens at
+ *  (`assetTokenSum`'s), for the closed card. */
+export function assetSumDecimals(sum: AssetSum): number | null {
+  if (sum.symbols.length !== 1) return null;
+  const held = Math.max(0, sum.balances.find((b) => b.symbol === sum.symbols[0])?.amount ?? 0);
+  return tokenDecimals(Math.max(held, ...sum.lines.map((l) => Math.abs(l.parts[0].amount))), false);
 }
 
 /** A signed amount's shown product: the sign kept, the product of the

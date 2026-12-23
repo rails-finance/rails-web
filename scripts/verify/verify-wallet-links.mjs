@@ -36,7 +36,7 @@
 //     constant — so the next route move is one loud red per explorer rather than
 //     a silent mismatch.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 // A card's link, or a listing table's (`a[data-row-link]`).

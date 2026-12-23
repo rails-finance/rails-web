@@ -19,9 +19,9 @@
 // Run: BASE=http://localhost:3471 node scripts/verify/verify-market-note-rows.mjs
 
 import { axisOptions, closeAxis, openAxis } from "./lib/timeline-pills.mjs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane } from "./lib/event-pane.mjs";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 import { marketNoteCount } from "./lib/market-notes.mjs";
 
 const VAULT_A = "28699";
@@ -38,7 +38,7 @@ const check = (name, ok, detail = "") => {
 
 const browser = await chromium.launch();
 async function open(width, url = URL_A) {
-  const ctx = await browser.newContext({ viewport: { width, height: 900 }, extraHTTPHeaders: bypassHeaders() });
+  const ctx = await browser.newContext({ viewport: { width, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(url, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page.locator("[data-timeline-rows-drawn]").first().waitFor({ state: "attached", timeout: 120000 });

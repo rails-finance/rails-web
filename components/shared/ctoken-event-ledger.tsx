@@ -36,7 +36,16 @@ import {
   useEventCum,
 } from "@/components/shared/event-ledger";
 import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-row";
-import { assetTokenSum, eventAssetSum, eventSideSumByAsset, fmtTokens, type AssetSum } from "@/lib/shared/flow-focus";
+import {
+  assetSumDecimals,
+  assetTokenSum,
+  eventAssetSum,
+  eventSideSumByAsset,
+  fmtTokens,
+  type AssetSum,
+  focusEventOf,
+  onRead,
+} from "@/lib/shared/flow-focus";
 import { assetLedgers, tokenLedger } from "@/lib/shared/event-ledger";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -119,7 +128,7 @@ function SideLedger({
   if (!model || !cum || !focus) return null;
   const held = state.held[side];
   const at = atWords(eventTs);
-  const ev = focus.events.find((e) => e.id === eventId) ?? null;
+  const ev = focusEventOf(focus.events, eventId);
   const name = SIDE_NAME[side];
   const note = <DayCloseNote cum={cum} eventTs={eventTs} />;
   if (held == null)
@@ -194,17 +203,35 @@ function sideCell(
   side: FlowSide,
   state: CTokenEventState,
   eventTs: number,
-  decimals: number | null,
+  decimals: () => number | null,
   data: CTokenLedgerData,
 ): EventLedgerCellSpec {
+  // The figures are put into words when the cell is drawn: a card whose event
+  // draws a sheet never draws it.
+  const cell = { kind: "ledger" as const, side, key: side, label: SIDE_NAME[side], changed: state.moved[side] };
+  let made: CellFigures | null = null;
+  const figures = () => (made ??= sideFigures(side, state, eventTs, decimals(), data));
+  onRead(cell, "value", () => figures().value);
+  onRead(cell, "usd", () => figures().usd);
+  return cell as typeof cell & CellFigures;
+}
+
+type CellFigures = Pick<EventLedgerCellSpec, "value" | "usd">;
+
+function sideFigures(
+  side: FlowSide,
+  state: CTokenEventState,
+  eventTs: number,
+  decimals: number | null,
+  data: CTokenLedgerData,
+): CellFigures {
   const { brand, receipt, words } = data;
   const at = atWords(eventTs);
   const assets = state.balances[side];
   const moved = state.moved[side];
   const held = state.held[side];
   const before = state.heldBefore[side];
-  const base = { kind: "ledger" as const, side, key: side, label: SIDE_NAME[side], changed: moved };
-  if (assets.length === 0) return { ...base, value: { none: "None" } };
+  if (assets.length === 0) return { value: { none: "None" } };
   const usdText = (v: number) => (v < 0.005 ? "$0" : fmtPositionUsd(v));
   if (assets.length === 1) {
     const a = assets[0];
@@ -213,7 +240,6 @@ function sideCell(
     const usd = a.price != null ? a.amount * a.price : null;
     const usdOn = usd != null && usdShown(usd);
     return {
-      ...base,
       value: {
         before: changed
           ? { text: fmt(a.before), info: tokenProv(side, a.symbol, at, true, receipt, words) }
@@ -245,7 +271,6 @@ function sideCell(
     };
   }
   return {
-    ...base,
     value: {
       cluster: assets.map((a) => a.symbol),
       ...(held == null
@@ -326,8 +351,7 @@ export function useCTokenLedgerCells(
   return {
     cells: sides.map((side) => {
       const sum = sums?.[side] ?? null;
-      const single = sum ? assetTokenSum(sum) : null;
-      return sideCell(side, state, eventTs, single?.decimals ?? null, data);
+      return sideCell(side, state, eventTs, () => (sum ? assetSumDecimals(sum) : null), data);
     }),
     ledgers,
   };

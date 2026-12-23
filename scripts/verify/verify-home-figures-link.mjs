@@ -14,7 +14,7 @@
 //   6. No page errors.
 // SHOTS=<dir> writes the pages at 1280 and 375.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SHOTS = process.env.SHOTS;

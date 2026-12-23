@@ -42,7 +42,8 @@
 //   against the stub's restated $50,000.00). Reverted; the 38/38 run is the
 //   reverted tree.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -78,7 +79,7 @@ const info = (name, detail) => console.log(`INFO  ${name} — ${detail}`);
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path_}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path_}`).catch((e) => {
       last = e;
       return null;
     });

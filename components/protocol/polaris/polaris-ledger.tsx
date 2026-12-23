@@ -24,7 +24,7 @@ import {
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
-import { eventTokenSum } from "@/lib/shared/flow-focus";
+import { eventTokenSum, focusEventOf } from "@/lib/shared/flow-focus";
 import { tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
@@ -114,7 +114,7 @@ function PolarisLedger({
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const model = focus?.model;
-  const ev = focus?.events.find((e) => e.id === eventId) ?? null;
+  const ev = focus ? focusEventOf(focus.events, eventId) : null;
   if (!model || !cum || !ev?.sides || !focus) return null;
   const sum = eventTokenSum(model, focus.events, side, cum, eventId);
   if (!sum) return null;
@@ -162,7 +162,7 @@ export function PolarisLedgerProvider({
 }) {
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
-  const has = flowRow && !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
+  const has = flowRow && !!focus?.model && cum != null && !!focusEventOf(focus.events, eventId)?.sides;
   // The flows model is on its way: the cells stand as placeholder rows. Once
   // the read ends without one, they draw without ledgers.
   const pending = useFlowModelPending() && flowRow;

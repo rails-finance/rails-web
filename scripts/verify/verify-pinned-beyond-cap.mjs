@@ -68,7 +68,8 @@
 // Run:
 //   BASE=http://localhost:3000 node scripts/verify/verify-pinned-beyond-cap.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const NAV = { waitUntil: "domcontentloaded", timeout: 300000 };
@@ -94,7 +95,7 @@ async function waitForBase() {
   const deadline = Date.now() + 120000;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(`${BASE}/`, { redirect: "manual" });
+      const res = await hostFetch(`${BASE}/`, { redirect: "manual" });
       if (res.status > 0) return;
     } catch {
       /* not up yet */
@@ -105,7 +106,7 @@ async function waitForBase() {
 }
 
 async function timeline(params = "") {
-  const res = await fetch(`${BASE}/api/chain/moonwell-base/timeline?wallet=${WALLET}${params}`);
+  const res = await hostFetch(`${BASE}/api/chain/moonwell-base/timeline?wallet=${WALLET}${params}`);
   if (!res.ok) throw new Error(`timeline route ${res.status}`);
   return res.json();
 }
@@ -139,7 +140,7 @@ check("0e the default response serves at least one row to use as the control", B
 
 // ── 1. Server lookup reads the life uncapped ──────────────────────────────
 {
-  const res = await fetch(`${BASE}${POSITION}/event/${encodeURIComponent(DEEP_ID)}`);
+  const res = await hostFetch(`${BASE}${POSITION}/event/${encodeURIComponent(DEEP_ID)}`);
   const html = await res.text();
   const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? "";
   check("1  event page HTML titles the deep event with its own sentence", /· A liquidator repaid/.test(title), title);

@@ -7,6 +7,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const { centsOf, shownAmount, shownPrice, shownUsd } = await import(

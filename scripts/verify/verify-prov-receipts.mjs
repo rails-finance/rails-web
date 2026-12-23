@@ -42,9 +42,9 @@
 // list — `.every()` over an empty array is vacuously green (traps § in the
 // plan).
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { BASE } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 let failures = 0;
@@ -100,10 +100,10 @@ for (const p of SHOWN_PAGES) {
   // never the whole run's verdict.
   let page;
   try {
-    page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+    page = await browser.newPage();
   } catch {
     browser = await chromium.launch();
-    page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+    page = await browser.newPage();
   }
   try {
     await runPage(page, p);

@@ -82,11 +82,12 @@ const REPAY = {
 };
 const LIQUIDATION = { eventType: "liquidation", role: "borrower", collateralDelta: "-2", debtDelta: "-3000" };
 const card = async (page) => (await page.locator("#root > section").innerText()).replace(/\s+/g, " ");
-/** The card once its reads at the block have landed. */
+/** The card once its reads at the block have landed; a liquidator's own row
+ *  makes none. */
 async function drawn(page, data, flows) {
   const thrown = [];
   page.on("pageerror", (e) => thrown.push(e.message));
-  const read = page.waitForResponse("**/api/chain/llamalend/event-state**");
+  const read = data.role !== "liquidator" && page.waitForResponse("**/api/chain/llamalend/event-state**");
   await page.evaluate(([d, f]) => window.t.event(d, f), [data, flows]);
   await read;
   await page.waitForTimeout(150);
@@ -238,10 +239,13 @@ test("a third party's liquidation says what the liquidator received from the amo
   };
   const equal = await told({ convertedTaken: "3000" });
   assert.match(equal, /Realized premium [+−\d]/);
-  assert.match(equal, /The converted crvUSD covered the debt; the liquidator received the 2(\.0+)? WETH\./);
+  assert.match(
+    equal,
+    /The converted crvUSD covered the debt; the liquidator paid nothing toward it and received the 2(\.0+)? WETH\./,
+  );
   assert.match(
     await told({ convertedTaken: "3500" }),
-    /covered the debt; the liquidator received the 2(\.0+)? WETH and the 500(\.0+)? crvUSD above it\./,
+    /the liquidator paid nothing toward it and received the 2(\.0+)? WETH and the 500(\.0+)? crvUSD above it\./,
   );
   assert.match(
     await told({ convertedTaken: "1200" }),
@@ -256,6 +260,31 @@ test("a third party's liquidation says what the liquidator received from the amo
     );
     assert.match(words, /The owner receives nothing from a hard liquidation/);
     assert.doesNotMatch(words, /Realized premium [+−\d]/);
+  }
+});
+
+test("the liquidator's own row names what the liquidator paid", opts, async () => {
+  const told = async (data) => {
+    const { ctx, page } = await open(REAL, "0");
+    const words = await drawn(page, { ...LIQUIDATION, role: "liquidator", collateralDelta: "2", ...data });
+    await ctx.close();
+    return words;
+  };
+  const short = await told({ convertedTaken: "1200" });
+  assert.match(
+    short,
+    /liquidator of another position: 3,000(\.0+)? crvUSD of its debt cleared and 2(\.0+)? WETH taken\./,
+  );
+  assert.match(short, /the liquidator paid the other 1,800(\.0+)? crvUSD and received the 2(\.0+)? WETH\./);
+  assert.match(
+    await told({ convertedTaken: "3500" }),
+    /paid nothing toward it and received the 2(\.0+)? WETH and the 500(\.0+)? crvUSD above it\./,
+  );
+  assert.match(await told({ convertedTaken: "0" }), /The liquidator paid the debt and received the 2(\.0+)? WETH\./);
+  for (const gap of [{ debtDelta: undefined }, { convertedTaken: undefined }, { collateralDelta: undefined }]) {
+    const words = await told({ convertedTaken: "1200", ...gap });
+    assert.doesNotMatch(words, /liquidator paid|NaN/, JSON.stringify(gap));
+    assert.match(words, /Acted as the liquidator of another position/);
   }
 });
 

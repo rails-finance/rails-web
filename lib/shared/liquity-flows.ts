@@ -820,12 +820,18 @@ function forkLimitOf(f: LiquityForkLevel): (mcr: number) => string {
   return liquityFamilyTerms(f.name).ltv ? (m) => fmtLtv(100 / m, 2) : pctOf;
 }
 
+/** Where a day's level rests on a Trove whose debt grows between its events. */
+const TROVE_LEVEL_HERE = {
+  live: "Here at the Trove's debt and collateral as the TroveManager reports them now, the card's figure.",
+  read: "Here at the debt and collateral the Trove's event at block {block} recorded, the debt grown by its interest to the end of {day}.",
+};
+
 /** A fork's level in the receipt: the minimum in force each day, and what
  *  the catalog's list of minimums rests on. */
 function forkLevelWords(
   f: LiquityForkLevel,
   symbol: string,
-): Pick<PriceLevel, "formula" | "summary" | "formulaBefore"> {
+): Pick<PriceLevel, "formula" | "summary" | "here" | "formulaBefore"> {
   const t = liquityFamilyTerms(f.name);
   const lim = forkLimitOf(f);
   // The limit's short name in a sentence: "minimum", "MCR" or "Max LTV".
@@ -846,6 +852,7 @@ function forkLevelWords(
     summary: t.ltv
       ? `Liquidation price. The ${symbol} price at which the Trove's LTV reaches the ${f.name} branch's Max LTV; its debt ÷ (its collateral × the Max LTV). Below that price the Trove can be liquidated. ${history}`
       : `Liquidation price. The ${symbol} price at which the Trove's ${t.ratioText} reaches the ${f.name} branch's ${word}; its debt × the ${word} ÷ its collateral. Below that price the Trove can be liquidated. ${history}`,
+    here: TROVE_LEVEL_HERE,
     ...(steps.length > 0
       ? {
           formulaBefore: steps.map((st) => ({
@@ -940,6 +947,7 @@ function liquityPriceMarks(
                     // the limit (decision 0065).
                     formula: `debt ÷ (collateral × ${fmtMaxLtv(collateralType) ?? "Max LTV"}) after each event, with interest accruing between`,
                     summary: ltvLiquidationPriceSummary(collateralType, collateralType),
+                    here: TROVE_LEVEL_HERE,
                   }),
             },
           }

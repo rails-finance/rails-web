@@ -16,8 +16,8 @@
 //   EXPECT=down BASE=http://localhost:3085 node scripts/verify/verify-index-outage.mjs
 //   BASE=http://localhost:3085 node scripts/verify/verify-index-outage.mjs   # real api
 
-import { chromium } from "playwright";
-import { BASE, bypassHeaders } from "./lib/host.mjs";
+import { chromium } from "./lib/browser.mjs";
+import { BASE } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const EXPECT = process.env.EXPECT === "down" ? "down" : "up";
@@ -78,7 +78,7 @@ if (PAUSED.length)
 const SHOWN_PAGES = PAGES.filter(([, path]) => shownRoute(path));
 
 const browser = await chromium.launch();
-const context = await browser.newContext({ extraHTTPHeaders: bypassHeaders() });
+const context = await browser.newContext();
 let failed = 0;
 for (const [i, [kind, path, text]] of SHOWN_PAGES.entries()) {
   if (i > 0) await new Promise((r) => setTimeout(r, 2000));

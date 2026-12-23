@@ -606,6 +606,8 @@ export interface MorphoLastLife extends AccountLife {
   peakCollateral: number;
   peakDebt: number | null;
   seizures: number;
+  /** The last of them (unix seconds); null with none. */
+  seizedAt: number | null;
   /** The seizures before it opened, the last one's time (unix seconds); null
    *  with none. */
   before: { seizures: number; last: number } | null;
@@ -624,6 +626,7 @@ export function morphoLastLife(events: MorphoFlowEvent[]): MorphoLastLife | null
   // row that leaves an empty position empty belongs to no life.
   const rows = replayed.slice(life.first, life.last + 1);
   const seizures = (rs: MorphoReplayed[]) => rs.filter((r) => r.ev.kind === "liquidation");
+  const seized = seizures(rows);
   const before = seizures(replayed.slice(0, life.first));
   const top = (vs: number[]) => vs.reduce((a, b) => Math.max(a, b), 0);
   return {
@@ -633,7 +636,8 @@ export function morphoLastLife(events: MorphoFlowEvent[]): MorphoLastLife | null
     peakDebt: rows.some((r) => r.ev.debtAfter == null)
       ? null
       : top(rows.flatMap((r) => [r.debt, r.ev.debtBefore ?? 0])),
-    seizures: seizures(rows).length,
+    seizures: seized.length,
+    seizedAt: seized.at(-1)?.ev.ts ?? null,
     before: before.length > 0 ? { seizures: before.length, last: before[before.length - 1].ev.ts } : null,
     reopened: lives.length > 1,
   };

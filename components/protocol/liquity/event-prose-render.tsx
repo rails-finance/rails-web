@@ -5,6 +5,7 @@
 // renderer that bolds a figure or attaches its receipt without changing a
 // character, and the Copy for LLM build the event page's actions row copies.
 
+import { focusEventOf } from "@/lib/shared/flow-focus";
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
@@ -52,7 +53,7 @@ export function useLiquityEventProse(
   const claim = useSurplusClaimFor(ctx.operation === "liquidate" ? event.txHash : undefined);
   const model = focus?.model ?? null;
   const events = focus?.events;
-  const ledger = events?.find((e) => e.id === event.id) ?? null;
+  const ledger = events ? focusEventOf(events, event.id) : null;
   const claimedAt = claim ? claim.timestamp : undefined;
   const shutdownAt = useContext(LiquityTroveMetaContext)?.shutdownAt ?? null;
   return useMemo(

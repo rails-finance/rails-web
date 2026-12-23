@@ -48,7 +48,8 @@
 // Run:
 //   BASE=http://localhost:3000 node scripts/verify/verify-aave-market-caps.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
@@ -122,7 +123,7 @@ const facts = {};
 
 for (const p of SHOWN_PAGES) {
   console.log(`\n── ${p.path}`);
-  const res = await fetch(`${BASE}${p.api}`);
+  const res = await hostFetch(`${BASE}${p.api}`);
   const data = res.ok ? await res.json() : null;
   if (!check(`${p.name} 0  route is live`, data && !data.chainStale && data.reserves.length > 0)) continue;
   const rows = data.reserves;

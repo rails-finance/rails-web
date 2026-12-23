@@ -157,7 +157,9 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
     events: events satisfies BaseActivityEvent[],
     totalEvents: Math.max(
       events.length,
-      (resp.totalActions ?? resp.totalEvents - Object.keys(attached).length) - pairs,
+      resp.totalActions != null
+        ? resp.totalActions - (resp.selfTransfersOnce === true ? 0 : pairs)
+        : resp.totalEvents - Object.keys(attached).length - pairs,
     ),
     selfTransfers: pairs,
     attached,
@@ -256,27 +258,31 @@ export interface LidoLendPositionSummary {
 
 /** The position card's count in the timeline's unit, actions. A count read
  *  from the rows' action_count stands; a log count loses the activation
- *  steps the timeline attached to their actions. Either counts a transfer to
- *  oneself twice. */
+ *  steps the timeline attached to their actions. A log count holds a transfer
+ *  to oneself twice, and so does an action_count unless its answer says once. */
 export function lidoLendSummaryByAction(
   summary: LidoLendPositionSummary | null,
   timeline: (Pick<LidoLendTimeline, "attached"> & Partial<Pick<LidoLendTimeline, "selfTransfers">>) | null,
+  selfTransfersOnce = false,
 ): LidoLendPositionSummary | null {
   const steps = timeline && !summary?.eventCountByAction ? Object.keys(timeline.attached).length : 0;
-  const less = steps + (timeline?.selfTransfers ?? 0);
+  const once = selfTransfersOnce === true && !!summary?.eventCountByAction;
+  const less = steps + (once ? 0 : (timeline?.selfTransfers ?? 0));
   return summary && less ? { ...summary, eventCount: Math.max(0, summary.eventCount - less) } : summary;
 }
 
-/** A position page's two answers as the page reads them. */
+/** A position page's two answers as the page reads them. `selfTransfersOnce`
+ *  is the positions answer's; without it the timeline's stands for both. */
 export function lidoLendPageParts(
   account: string,
   positions: readonly LidoLendPositionRow[],
   raw: RawLidoLendTimelineResponse | null,
+  selfTransfersOnce = raw?.selfTransfersOnce,
 ): { position: LidoLendPositionSummary | null; timeline: LidoLendTimeline | null } {
   const timeline = raw ? buildLidoLendTimeline(raw) : null;
   const mine = positions.filter((r) => r.owner.toLowerCase() === account);
   // The count is of actions, as the timeline's is.
-  return { position: lidoLendSummaryByAction(lidoLendSummary(mine), timeline), timeline };
+  return { position: lidoLendSummaryByAction(lidoLendSummary(mine), timeline, selfTransfersOnce), timeline };
 }
 
 /** The side told first where two stand level. */

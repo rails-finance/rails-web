@@ -65,6 +65,20 @@ test("a figure already held, by the api or by a first pass, stays as it is", () 
   assert.equal(repaysAsRun(served), served);
 });
 
+test("a figure the api held gains the reading it came from, and nothing else", () => {
+  const served = close("6.6367");
+  Object.assign(served[0].context.data.resolvedAtCapture, { offeredRaw: wad("7.0284") });
+  const out = repaysAsRun(served);
+  assert.deepEqual(out[0].context.data.resolvedAtCapture, {
+    debtCredit: wad("6.6367"),
+    collateralFee: "0",
+    offeredRaw: wad("7.0284"),
+    debtBefore: { raw: wad("45.1279"), blockNumber: 10 },
+  });
+  assert.deepEqual(out[0], repaysAsRun(close())[0], "the same row the page holds for itself");
+  assert.equal(repaysAsRun(out), out);
+});
+
 test("logs run in their own order, whatever order the rows stand in", () => {
   const events = [burn(20, 10, "2", "0"), repay(20, 9, "9", "0"), row(10, 1, "mint", {}, "5")];
   assert.equal(creditOf(repaysAsRun(events), "0x20:9"), wad("5"));
@@ -131,11 +145,21 @@ test("a held figure's receipt is derived, from the index's worth of the shares",
     txHash: "0x20",
     alchemist: "0x1",
   };
-  const held = resolvedAtCaptureProv("debt credit", "alETH", wad("6.6367"), coords, wad("7.0284"));
+  const held = resolvedAtCaptureProv("debt credit", "alETH", wad("6.6367"), coords, {
+    offeredRaw: wad("7.0284"),
+    debtBefore: { raw: wad("45.1279"), blockNumber: 10 },
+  });
   assert.equal(held.kind, "derived");
   assert.match(held.formula, /earlier mints − its earlier burns, repays, forced repays and redemptions/);
-  assert.equal(held.inputs[0].pclass, "indexed");
-  assert.equal(resolvedAtCaptureProv("debt credit", "alETH", wad("5"), coords).kind, "chain-derived");
+  assert.equal(held.pclass, "indexed");
+  const [before, offered] = held.inputs;
+  assert.deepEqual([before.kind, before.pclass, before.value], ["chain", "state", "45.1279 alETH"]);
+  assert.match(before.note, /at block 10$/);
+  assert.equal(offered.pclass, "indexed");
+  assert.match(held.verify.text, /getCDP\(136\) at block 19, then apply this block's earlier logs/);
+  const plain = resolvedAtCaptureProv("debt credit", "alETH", wad("5"), coords, { offeredRaw: null });
+  assert.equal(plain.kind, "chain-derived");
+  assert.match(plain.verify.text, /transfers in this transaction/);
 });
 
 test("a repay's flow is the shares it took; a rounding apart is no larger offer", () => {

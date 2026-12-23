@@ -30,9 +30,9 @@
 // from its ⋮ (308 took the position view's page-wide inspector down); an opened timeline
 // card is read on its Figures tab (370).
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
 import { openGroup } from "./lib/group-rows.mjs";
 
@@ -239,7 +239,7 @@ async function discoverUnpriced(x) {
 /** Open a wallet's page with its runs open; returns the page and the
  *  API-index → event-id map (the row's `data-event-id` is the API event id). */
 async function openPage(x, wallet, events) {
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const page = await browser.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${x.key}/${wallet}: ${e}`));
   // `?folders=0` PINNED (rails-ops decision 0021): the flat answer, not folders.
   await page.goto(`${BASE}${x.page(wallet)}?folders=0`, { waitUntil: "domcontentloaded", timeout: 240000 });

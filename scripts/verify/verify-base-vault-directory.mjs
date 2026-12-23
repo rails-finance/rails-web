@@ -101,7 +101,7 @@
 //      this check compares is unaffected by how it is later formatted, which
 //      is exactly why 13b reads the printed text and 13a reads the attribute.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { createPublicClient, http, parseAbi } from "viem";
 import { base } from "viem/chains";
 import fs from "node:fs";

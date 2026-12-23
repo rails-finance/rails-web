@@ -117,10 +117,12 @@ export function resolvedAtCaptureProv(
   symbol: string,
   raw: string | null,
   coords: AlchemixCoords,
-  /** What the offered shares were worth in debt, where more than was owed. */
-  offeredRaw?: string | null,
+  /** Set where the offered shares were worth more than was owed: their worth,
+   *  and the reading the debt still owed was replayed from. */
+  held?: { offeredRaw?: string | null; debtBefore?: { raw: string; blockNumber: number } },
 ): Provenance {
   const debt = what === "debt credit";
+  const { offeredRaw, debtBefore } = held ?? {};
   return {
     kind: offeredRaw ? "derived" : "chain-derived",
     pclass: "indexed",
@@ -138,10 +140,23 @@ export function resolvedAtCaptureProv(
         : "the redemption fee leg of the same transaction's share transfer",
     verify: {
       kind: "recompute",
-      text: "To check: add up the transfers in this transaction.",
+      text: offeredRaw
+        ? `To check: call getCDP(${coords.tokenId}) at ${coords.blockNumber != null ? `block ${coords.blockNumber - 1}` : "the block before this one"}, then apply this block's earlier logs to its debt.`
+        : "To check: add up the transfers in this transaction.",
     },
     source: { block: coords.blockNumber, txHash: coords.txHash },
     inputs: coordInputs(coords, [
+      ...(offeredRaw && debtBefore
+        ? [
+            {
+              label: "debt at the reading before",
+              value: `${formatUnitsExact(debtBefore.raw, 18)} ${symbol}`,
+              kind: "chain" as const,
+              pclass: "state" as const,
+              note: `getCDP debt at block ${debtBefore.blockNumber}`,
+            },
+          ]
+        : []),
       ...(offeredRaw
         ? [
             {

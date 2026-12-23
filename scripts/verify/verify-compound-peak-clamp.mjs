@@ -7,7 +7,7 @@
 // fails the presence and cannot pass the absence alone.
 //
 //   BASE=http://localhost:3021 node scripts/verify/verify-compound-peak-clamp.mjs
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 

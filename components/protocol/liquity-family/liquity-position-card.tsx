@@ -322,7 +322,7 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
     debtAddress: deps.debtAddress,
     mcrPct: (ct) => {
       const mcr = deps.resolveBranch(ct)?.mcr;
-      return mcr != null ? mcr * 100 : undefined;
+      return mcr != null ? Math.round(mcr * 1e4) / 100 : undefined;
     },
     faceProv: (ctx) => {
       const { v, live, mcrPct } = ctx;

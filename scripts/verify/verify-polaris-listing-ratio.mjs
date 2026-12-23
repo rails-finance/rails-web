@@ -14,7 +14,8 @@
 //
 // Run:  BASE=http://localhost:3414 node scripts/verify/verify-polaris-listing-ratio.mjs
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -35,7 +36,7 @@ const check = (name, cond, detail = "") => {
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
-    const res = await fetch(`${BASE}${path_}`).catch((e) => {
+    const res = await hostFetch(`${BASE}${path_}`).catch((e) => {
       last = e;
       return null;
     });
@@ -104,9 +105,9 @@ await readStored();
 // The OG route's URL carries a generated suffix in dev
 // (…/opengraph-image-<hash>?<id>), so it is read off the page's own og:image
 // meta rather than guessed.
-const pageHtml = await (await fetch(`${BASE}/sepolia/polaris/usdp/8`)).text();
+const pageHtml = await (await hostFetch(`${BASE}/sepolia/polaris/usdp/8`)).text();
 const ogUrl = (/og:image" content="([^"]+)"/.exec(pageHtml)?.[1] ?? "").replace(/&amp;/g, "&");
-const og = ogUrl ? await fetch(ogUrl) : null;
+const og = ogUrl ? await hostFetch(ogUrl) : null;
 check(
   "5a. the OG image route returns 200 image/png",
   og?.status === 200 && (og.headers.get("content-type") ?? "").includes("image/png"),

@@ -98,7 +98,8 @@
 //      which is exactly why 4b exists alongside 4: an attribute can be right
 //      while the click it describes is wrong.
 
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
+import { hostFetch } from "./lib/host.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -169,7 +170,7 @@ const SAMPLE_VAULTS = [
 let borrowerHits = 0;
 const hitDetail = [];
 for (const addr of SAMPLE_VAULTS) {
-  const r = await fetch(`${BASE}/api/morpho-base/positions?user=${addr}&limit=5`);
+  const r = await hostFetch(`${BASE}/api/morpho-base/positions?user=${addr}&limit=5`);
   const j = await r.json();
   const n = j.pagination?.total ?? j.data?.length ?? 0;
   if (n > 0) {

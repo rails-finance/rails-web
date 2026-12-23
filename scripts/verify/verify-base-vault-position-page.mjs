@@ -231,14 +231,14 @@
 // tested the distrust path; wait for the tag to move and run again.
 //
 import { holdingCardChecks, readHoldingCard } from "./lib/holding-card.mjs";
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { openGroup } from "./lib/group-rows.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector } from "viem";
 import { base } from "viem/chains";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CHAIN = 8453;
@@ -616,7 +616,7 @@ const putTail = async (f, body) => {
  *  payload and never `body.textContent` — a `hidden` drawer's prose is not on
  *  the face, and the payload made an earlier vault check vacuous. */
 async function pageRead(browser, url, { expandRuns = false, growWindow = false, growToRun = false } = {}) {
-  const page = await browser.newPage({ extraHTTPHeaders: bypassHeaders() });
+  const page = await browser.newPage();
   const started = Date.now();
   const res = await page.goto(url, { waitUntil: "networkidle", timeout: 180_000 });
   const status = res?.status() ?? 0;
@@ -1697,7 +1697,7 @@ check(
   !/\byou\b|\byour\b|\bdepositor/i.test(f1Page.text),
   (f1Page.text.match(/\byou\b|\byour\b|\bdepositor\w*/gi) ?? []).join(", ") || "none",
 );
-const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, extraHTTPHeaders: bypassHeaders() });
+const phone = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const phonePage = await phone.newPage();
 await phonePage.goto(pageUrl(F_B3), { waitUntil: "networkidle", timeout: 180_000 });
 const phoneWidth = await phonePage.evaluate(() => ({
@@ -1715,7 +1715,7 @@ check(
 // ═══ T15 — the holder card (ui-jobs 407 step 4, 410) ══════════════════════
 // Earned is the card's sum of the replay in wei; the panel's end balance minus
 // its net inflow is the same replay as the panel draws it.
-holdingCardChecks(check, "T15", await readHoldingCard(browser, pageUrl(F_B1), bypassHeaders()), ASSET_DECIMALS);
+holdingCardChecks(check, "T15", await readHoldingCard(browser, pageUrl(F_B1)), ASSET_DECIMALS);
 
 // ═══ T14 — the rail the position page wears ═══════════════════════════════
 // One Morpho Blue Base title, linking to that explorer, and no mark from the

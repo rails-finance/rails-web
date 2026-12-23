@@ -253,7 +253,7 @@
 //      which holds the same attribute to the DOM.
 // The filter arm (a note kind among the type options) was not broken.
 //
-import { chromium } from "playwright";
+import { chromium } from "./lib/browser.mjs";
 import { closeFilterSheet, openFilterSheet, openSheetRow } from "./lib/listing-toolbar.mjs";
 import { createPublicClient, http, parseAbi, parseAbiItem, toEventSelector, getAddress } from "viem";
 import { mainnet } from "viem/chains";
@@ -262,7 +262,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { enGb } from "./lib/date.mjs";
 import { showNoteRows } from "./lib/market-notes.mjs";
-import { BASE, hostFetch, bypassHeaders } from "./lib/host.mjs";
+import { BASE, hostFetch } from "./lib/host.mjs";
 import { pageBlockRecent, serverHeadBlock } from "./lib/server-head.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -706,7 +706,6 @@ async function ownTimeline(vault, holder, blockNumber) {
 const browser = await chromium.launch();
 const context = await browser.newContext({
   viewport: { width: 1280, height: 2000 },
-  extraHTTPHeaders: bypassHeaders(),
 });
 // Every note draws its row, as at rest before the markers (lib/market-notes.mjs).
 await showNoteRows(context);
