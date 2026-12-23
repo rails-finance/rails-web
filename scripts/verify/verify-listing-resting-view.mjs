@@ -1076,8 +1076,9 @@ const ROSTER = [
     name: "Aave V3",
     route: "/ethereum/aave-v3",
     api: "/api/aave-v3/positions",
-    rows: 'a[href^="/ethereum/aave-v3/0x"]',
-    perPage: 20,
+    // One table (`renderRows`), each row holding two links to its position.
+    rows: "tr[data-position-row]",
+    perPage: 50,
     open: "status=open",
     all: "status=open,closed,liquidated",
     ended: ["closed", "liquidated"],

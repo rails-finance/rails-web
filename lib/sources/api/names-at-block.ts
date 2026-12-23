@@ -1,11 +1,11 @@
 // ENS and Basename names, asked of rails-server first. SERVER-ONLY.
 // ----------------------------------------------------------------------------
 // `/api/at-block/names` reads a name (forward) or an address's primary name
-// (reverse) at the finalized block floored to an hourly grid, through the
-// at-block store (rails-server routes/atBlockNames.ts; rails-ops decisions/0056).
+// (reverse) at the finalized block floored to an hourly grid, a reverse answer
+// up to 7 days old reused before the chain is read, through the at-block store (rails-server routes/atBlockNames.ts; rails-ops decisions/0056).
 // A forward name is taken only on `found`: `none` at the grid block may be a
 // name set since. A reverse name is taken on `found` and on `none` (a pill may
-// lag a new primary name by up to an hour). `offchain` is a resolver the server
+// lag a new primary name by up to 7 days). `offchain` is a resolver the server
 // does not follow, `failed` a read that did not answer. The callers (lib/ens/resolve-ens.ts,
 // lib/morpho-base/resolve-basename.ts) read the chain for every other result,
 // and for all of them where the route cannot answer (`route-gate.ts`).

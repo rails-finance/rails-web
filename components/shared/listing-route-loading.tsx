@@ -64,7 +64,8 @@ function ToolbarPlaceholder() {
   );
 }
 
-export function ListingRouteLoading() {
+/** `table`: the explorer's listing draws one table, so its loading rows do too. */
+export function ListingRouteLoading({ table = false }: { table?: boolean }) {
   const { remembered } = useSkeletonSizes();
   // The rail header is derived from the route alone (roster data, no fetch),
   // so the REAL one renders here rather than a blank block — the title row
@@ -93,7 +94,7 @@ export function ListingRouteLoading() {
           <SkeletonBlock height={remembered["listing-header-extra"]} className="mb-6" />
         )}
         <ToolbarPlaceholder />
-        <ChainTruthListLoadingSkeleton />
+        <ChainTruthListLoadingSkeleton table={table && venue === "listing"} />
       </div>
     </div>
   );

@@ -124,7 +124,7 @@ export async function readAaveV3Positions(
     return proxyFail(response.status, { error: `Backend error: ${response.statusText}` });
   }
   const raw = (await response.json()) as PositionsRawResponse;
-  const rows = await buildAaveV3PositionRows(raw.rows);
+  const rows = await buildAaveV3PositionRows(raw.rows, undefined, sp.get("amounts") === "only");
   return proxyOk(
     { rows, total: raw.total, limit: raw.limit, offset: raw.offset },
     proxyCacheControl(response, LISTING_CACHE_CONTROL),
