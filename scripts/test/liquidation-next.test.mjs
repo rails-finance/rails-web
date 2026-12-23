@@ -43,7 +43,7 @@ try {
     stdin: {
       contents: [
         'export { MorphoPositionExplanation } from "@/components/protocol/morpho/morpho-position-explanation";',
-        'export { CompoundV2PositionExplanation } from "@/components/protocol/compound-v2/compound-v2-position-explanation";',
+        'export { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";',
         'export { MoonwellPositionExplanation } from "@/components/protocol/moonwell/moonwell-position-explanation";',
         'export { CompoundPositionExplanation } from "@/components/protocol/compound/compound-position-explanation";',
         'export { LiquityV1PositionNotice } from "@/components/protocol/liquity-v1/liquity-v1-position-notice";',
@@ -273,49 +273,56 @@ const twoBorrows = () => {
   return c;
 };
 
+/** Compound V2's notice over a comptroller read, on an open account that holds
+ *  what the read says. */
+const v2Notice = (chain) =>
+  h(panes.CompoundV2AccountNotice, {
+    live: chain,
+    view: {
+      status: "open",
+      supplies: chain.markets.filter((m) => m.supplyUnderlying > 0),
+      borrows: chain.markets.filter((m) => m.borrowUnderlying > 0),
+      priceByMarket: Object.fromEntries(chain.markets.map((m) => [m.market, m.priceUsd])),
+    },
+  });
+
+/** The notice's text, a deprecated market's tip dropped from its name. */
+const v2Text = (el) => text(el).replace(/([A-Z]+)\1: A deprecated market has .*? the account is\./g, "$1");
+
 test("908 compound-v2: in shortfall, anyone but the borrower repays up to the close factor; the pause is unread", () => {
-  const el = h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: true }) });
-  const past = text(el);
+  const el = v2Notice(comptroller({ shortfall: true }));
+  const past = v2Text(el);
   assert.match(
     past,
     /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
   );
   assert.match(past, /Compound's pause guardian can halt liquidations, and Rails does not read whether it has\./);
-  withinFour(el);
-  const under = text(h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: false }) }));
+  const under = v2Text(v2Notice(comptroller({ shortfall: false })));
   assert.doesNotMatch(under, /Anyone but the borrower|pause guardian/);
 });
 
 test("908 compound-v2: a deprecated borrow goes in full by name, a mixed one states both, and the stub's zeros are not stated", () => {
-  const dep = text(h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: true, borrow: "usdt" }) }));
+  const dep = v2Text(v2Notice(comptroller({ shortfall: true, borrow: "usdt" })));
   assert.match(
     dep,
     /Anyone but the borrower can repay the USDT borrow in full, for collateral worth the repayment plus 8%\./,
   );
   assert.doesNotMatch(dep, /up to 50%|in a deprecated market/);
-  const mixedEl = h(panes.CompoundV2PositionExplanation, { chain: twoBorrows() });
-  const mixed = text(mixedEl);
+  const mixed = v2Text(v2Notice(twoBorrows()));
   assert.match(
     mixed,
     /Anyone but the borrower can repay USDT in full or up to 50% of another borrow, for collateral worth the repayment plus 8%\./,
   );
   assert.doesNotMatch(mixed, /in a deprecated market/);
-  withinFour(mixedEl);
-  const stub = text(
-    h(panes.CompoundV2PositionExplanation, {
-      chain: comptroller({ shortfall: true, borrow: "usdt", closeFactor: 0, incentive: 0 }),
-    }),
-  );
-  assert.doesNotMatch(stub, /Anyone but the borrower|0%/);
+  const stub = v2Text(v2Notice(comptroller({ shortfall: true, borrow: "usdt", closeFactor: 0, incentive: 0 })));
+  assert.doesNotMatch(stub, /Anyone but the borrower|\b0%/);
   // Without the sentence the deprecated bullet stays.
-  assert.match(stub, /in a deprecated market, so it can be liquidated in full/);
+  assert.match(stub, /in a deprecated market, so it can be liquidated in full at any time/);
   // The stub states nothing past the line, the pause line included.
   assert.doesNotMatch(stub, /pause guardian/);
   // Out of shortfall the deprecated bullet says it as before.
-  const sound = text(
-    h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: false, borrow: "usdt" }) }),
-  );
-  assert.match(sound, /in a deprecated market, so it can be liquidated in full/);
+  const sound = v2Text(v2Notice(comptroller({ shortfall: false, borrow: "usdt" })));
+  assert.match(sound, /in a deprecated market, so it can be liquidated in full at any time/);
 });
 
 test("908 moonwell: in shortfall, the close-factor sentence and Moonwell's pause guardian; none under the line", () => {

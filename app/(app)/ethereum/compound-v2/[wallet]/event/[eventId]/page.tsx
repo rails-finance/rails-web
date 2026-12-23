@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadCompoundV2PositionTail } from "@/lib/compound-v2/position-page-data";
+import { compoundV2PageFixturePath } from "@/lib/compound-v2/position-page-fixture";
 import { compoundV2EventPageDescription, compoundV2EventTabWords } from "@/lib/compound-v2/explorer";
 import CompoundV2PositionPage from "../../page";
 
@@ -29,16 +30,20 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // The same test the page decides on, so both reach one `cache()` entry. A
   // grouped answer names only the ungrouped events, so an event inside a
   // folder falls back to the generic metadata.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  const tail = await loadCompoundV2PositionTail(wallet, grouped);
-  const event = tail.events?.find((e) => e.id === decoded) ?? null;
+  const sp = await searchParams;
+  const grouped = servedFoldersFromParam(sp.folders);
+  // A fixture page reads nothing live, for its title either.
+  const fixtureName = Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture;
+  const fixture = compoundV2PageFixturePath(fixtureName, process.env, process.cwd());
+  const tail = fixture ? null : await loadCompoundV2PositionTail(wallet, grouped);
+  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "compound-v2",
     subject: wallet,
     canonicalPath: `/ethereum/compound-v2/${wallet}/event/${encodeURIComponent(decoded)}`,
     // The tab names the event in the Explanation's first sentence, as the h1.
     event: event
-      ? { actionLabel: compoundV2EventTabWords(event, tail.events ?? []), timestamp: event.timestamp }
+      ? { actionLabel: compoundV2EventTabWords(event, tail?.events ?? []), timestamp: event.timestamp }
       : null,
     description: event ? compoundV2EventPageDescription(wallet, event.timestamp) : undefined,
   });
