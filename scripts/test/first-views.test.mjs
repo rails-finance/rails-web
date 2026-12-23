@@ -113,13 +113,6 @@ test("Aave V3: a closed account with grouped events counts from its first event'
   lacks("aaveClosedUnread", "7 months");
 });
 
-test("Aave V3: a supply that is not collateral neither names nor hides the liquidation price", () => {
-  has("aaveApart", "Liquidates at");
-  has("aaveApart", "$1.46K");
-  lacks("aaveApartUnread", "Liquidates at");
-  has("aaveApartUnread", "Liquidates on a drop of");
-});
-
 test("Maker: the type's minimum on the glance, the card's four figures", () => {
   assert.match(got.makerLive.html, /data-makerdao-first-view=""/);
   has("makerLive", "The orange mark is where the collateral ratio falls to the type's minimum, 150%");

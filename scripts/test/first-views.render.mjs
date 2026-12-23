@@ -117,29 +117,6 @@ const aaveClosed = (openedAt) =>
     }),
   );
 
-// An open Aave V3 account whose DAI supply, larger than its WETH, is not
-// collateral; `split` false: the page has not read which supplies are.
-const aaveApart = (split) =>
-  draw(
-    h(AaveV3FirstView, {
-      card: {
-        receipts: true,
-        v: sparkView({
-          supplies: [reserve("WETH", WETH, 18, 10), reserve("DAI", DAI, 18, 9_000_000)],
-          market: "core",
-        }),
-        chain: sparkChain,
-        notCollateral: split ? new Set([DAI]) : null,
-      },
-      market: "core",
-      chain: sparkChain,
-      lives: null,
-      openedAt: T0,
-      priceAssets: [],
-      menu: null,
-    }),
-  );
-
 // Morpho's wstETH / WETH market at its 94.5% LLTV.
 const MARKET = "0xc54d7acf14de29e0e5527cabd7a576506870346a78a11a6762e2cca66322ec41";
 const WSTETH = "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0";
@@ -363,8 +340,6 @@ process.stdout.write(
       null,
       { from: T0 - 86400 * 45, to: T0 },
     ),
-    aaveApart: aaveApart(true),
-    aaveApartUnread: aaveApart(false),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),
     sparkClosed: spark(

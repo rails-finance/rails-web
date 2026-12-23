@@ -29,7 +29,7 @@ const FIGURES = [
   { id: "health-factor", label: ratioLabel("pooled"), debt: true },
   { id: "borrow-rate", label: AAVE_FAMILY_TERMS.spark.borrowRate, debt: true },
   { id: "room-to-borrow", label: "Room to borrow" },
-  { id: ["liquidates-at", "liquidates-on-drop"], label: "Liquidates at", debt: true },
+  { id: ["liquidates-at", "liquidates-on-drop", "liquidation"], label: "Liquidates at", debt: true },
 ];
 
 export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surface"> {

@@ -200,23 +200,31 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
   }
   const read = sparkLiquidationRead(
     view,
-    chain &&
-      notCollateralReserves(
-        chain.reserves.filter((r) => r.supplyBalanceRaw !== "0"),
-        chain.emode?.lt,
-      ),
+    chain && !chain.chainStale
+      ? notCollateralReserves(
+          chain.reserves.filter((r) => r.supplyBalanceRaw !== "0"),
+          chain.emode?.lt,
+        )
+      : null,
   );
   if (read.single) {
     lines.push(
       `- **Liquidation price:** ${usd(read.single.liqPrice)} / ${read.single.symbol} ` +
         `(current oracle price ${usd(read.single.price)}${read.dropPct != null ? ` — a ${num(read.dropPct, 1)}% drop reaches liquidation` : ""})`,
     );
+  } else if (read.sameAsset) {
+    lines.push(
+      `- **Liquidation price:** none — collateral and debt are both ${read.sameAsset.symbol}, so its price moves both sides alike; only interest moves the health factor`,
+    );
   } else if (read.dropPct != null) {
     lines.push(
       `- **Liquidation buffer:** collateral can fall ${num(read.dropPct, 1)}% before the health factor reaches 1.0`,
     );
   }
-  const debtLine = debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress);
+  const debtLine =
+    read.borrowedCollateral === false
+      ? debtLiquidationLine(view.healthFactor, view.borrows, view.priceByAddress)
+      : null;
   if (debtLine) lines.push(debtLine);
   lines.push(...sideLines(view, view.supplies, "Collateral"));
   if (captions?.supplyInterestUsd != null && captions.supplyInterestUsd >= 0.01) {

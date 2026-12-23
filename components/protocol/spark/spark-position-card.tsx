@@ -764,7 +764,19 @@ export function useSparkCardSlots({
   // (oracle price ÷ HF); otherwise the 1 − 1/HF drop of the whole collateral.
   if (!v.chainHfStale) {
     const read = sparkLiquidationRead(v, notCollateral ?? null);
-    if (read.single) {
+    if (read.sameAsset) {
+      right.push({
+        id: "liquidation",
+        label: "Liquidation",
+        value: (
+          <span className="inline-flex items-center gap-1">
+            <TokenChipIcon symbol={read.sameAsset.symbol} size={14} filterable={false} />
+            on both sides: only interest moves it
+          </span>
+        ),
+        tip: "One token is the collateral and the debt, so its price stands on both sides of the health factor and cancels; only the interest gap can bring the position to liquidation.",
+      });
+    } else if (read.single) {
       right.push({
         id: "liquidates-at",
         label: "Liquidates at",
