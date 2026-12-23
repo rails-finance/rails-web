@@ -104,9 +104,6 @@ const PROV_EXEMPT =
  *  minimum ratio and minimum debt, for the cards. Past it a row reads its own
  *  block when opened. */
 const ILK_AT_PAGE_LIMIT = 60;
-/** How many of the vault's newest non-ownership transactions the page reads
- *  for their sender (one route call each). */
-const TX_CONTEXT_LIMIT = 40;
 
 /** Merge the live chain state (authoritative ink/art/debt) with the replay
  *  summary (status / liquidated flag, which the slot read can't infer). */
@@ -411,24 +408,19 @@ export default function MakerVaultDetailView({
     [sortedMaker],
   );
   const auctions = useMakerAuctions(grabRows);
-  // The vault's transactions, read for who sent each and through what, and on
-  // an ownership transaction who the parties are and what else ran in it
-  // (lib/sources/chain/makerdao-tx-context.ts). Every ownership transaction,
-  // and the newest TX_CONTEXT_LIMIT of the rest.
+  // The vault's ownership transactions, read for who sent each and through
+  // what, who the parties are and what else ran in it
+  // (lib/sources/chain/makerdao-tx-context.ts). Any other transaction is read
+  // when its card opens (makerdao-event-explainer.tsx).
   const txRows = useMemo(() => makerTxRows(sortedMaker), [sortedMaker]);
   const txRequests = useMemo(() => {
     const out: { txHash: string; addresses: string[] }[] = [];
-    const plain: string[] = [];
     for (const [tx, rows] of txRows) {
       const gives = rows.filter((r) => r.context.data.eventType === "give");
-      if (gives.length === 0) {
-        if (rows.some((r) => r.context.data.eventType === "frob")) plain.push(tx);
-        continue;
-      }
+      if (gives.length === 0) continue;
       const addrs = gives.flatMap((g) => [g.context.data.giveDst, g.context.data.giveCaller]);
       out.push({ txHash: tx, addresses: [...new Set(addrs.filter((a): a is string => !!a))].slice(0, 8) });
     }
-    for (const tx of plain.slice(-TX_CONTEXT_LIMIT)) out.push({ txHash: tx, addresses: [] });
     return out;
   }, [txRows]);
   const txContext = useMakerTxContexts(txRequests);
