@@ -13,7 +13,7 @@
 // belongs in the figure's receipt or tooltip.
 
 import { formatTinyNonZero, isHighValueUnit } from "../utils/format";
-import { numberText } from "../utils/number-text";
+import { numberText } from "@/lib/utils/number-text";
 
 const UNITS: readonly (readonly [number, string])[] = [
   [1e15, "Q"],

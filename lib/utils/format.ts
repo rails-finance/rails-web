@@ -1,4 +1,4 @@
-import { numberText } from "./number-text";
+import { numberText } from "@/lib/utils/number-text";
 
 type FormatOptions = {
   style?: "decimal" | "currency" | "percent";
