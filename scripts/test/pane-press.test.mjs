@@ -1,17 +1,15 @@
 // A row a press, a step or a link brings to the line keeps the pane until the
 // reader scrolls, however late the page above it is laid out
 // (components/shared/pane-scroll.tsx). In Chromium, with its scroll anchoring
-// and without, as in a browser that has none; skipped where it cannot start
-// (REQUIRE_BROWSER=1 makes that a failure).
+// and without, and in WebKit, which has none; each is skipped where it cannot
+// start (REQUIRE_BROWSER=1 makes that a failure).
 // Run: npm test
 import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 
-const browser = await launch();
-const js = browser ? await bundle("pane-press.dom.tsx") : null;
-const opts = { skip: browser ? false : "Chromium did not start" };
-after(() => browser?.close());
+const [chromium, webkit, js] = await Promise.all([launch(), launch("webkit"), bundle("pane-press.dom.tsx")]);
+after(() => Promise.all([chromium?.close(), webkit?.close()]));
 
 const LINE = 172;
 const CSS = `body{margin:0}
@@ -23,9 +21,9 @@ const CSS = `body{margin:0}
 [data-pane-snap]{scroll-snap-type:y proximity}
 [data-pane-snap] .pane-row{scroll-snap-align:start;scroll-margin-top:${LINE}px}`;
 
-async function open({ anchoring = true, reduced = false } = {}) {
+async function openIn(browser, { anchoring = true, reduced = false, hasTouch = false } = {}) {
   const css = CSS + (anchoring ? "" : "\n*{overflow-anchor:none}");
-  const { page } = await openPage(browser, { html: shell(css), js });
+  const { page } = await openPage(browser, { html: shell(css), js, hasTouch });
   if (reduced) await page.emulateMedia({ reducedMotion: "reduce" });
   await page.evaluate(() => window.t.mount());
   await page.waitForTimeout(100);
@@ -39,137 +37,277 @@ const read = (page) =>
     const top = document.querySelector(`[data-event-id="${at}"]`)?.getBoundingClientRect().top;
     return { at, card, above, snap, top: Math.round(top) };
   });
+/** The page still, and the pane on the row at the line. */
 const rest = async (page) => {
   let was = -1;
-  for (let i = 0; i < 40; i++) {
-    await page.waitForTimeout(250);
-    const y = await page.evaluate(() => window.scrollY);
-    if (y === was) return;
+  let same = 0;
+  for (let i = 0; i < 80 && same < 3; i++) {
+    await page.waitForTimeout(100);
+    const [y, on] = await page.evaluate(() => {
+      const { at, card } = window.t.at();
+      return [window.scrollY, card === (at ?? null)];
+    });
+    same = y === was && on ? same + 1 : 0;
     was = y;
   }
 };
+/** Presses a row and runs `then` with the scroll to it under way. */
+const midScroll = (page, id, then, arg) =>
+  page.evaluate(
+    async ([id, then, arg, line]) => {
+      const from = window.scrollY;
+      window.t.press(id);
+      const end = performance.now() + 2000;
+      while (window.scrollY === from && performance.now() < end) await new Promise(requestAnimationFrame);
+      const { top } = document.querySelector(`[data-event-id="${id}"]`).getBoundingClientRect();
+      if (Math.abs(top - line) < 5) throw new Error("the scroll was over before the page could change");
+      new Function("arg", then)(arg);
+    },
+    [id, then, arg, LINE],
+  );
 async function holds(page, id) {
   await rest(page);
   const { at, card, top } = await read(page);
   assert.deepEqual({ at, card, top }, { at: id, card: id, top: LINE });
 }
 
-describe("a row at the line", { concurrency: 4 }, () => {
-  for (const anchoring of [true, false]) {
-    const where = anchoring ? "with scroll anchoring" : "without scroll anchoring";
-    test(`the page grows and shrinks while the scroll to a pressed row runs, ${where}`, opts, async () => {
-      for (const px of [560, 80]) {
+for (const [name, browser] of Object.entries({ chromium, webkit })) {
+  const opts = { skip: browser ? false : `${name} did not start` };
+  const open = (o) => openIn(browser, o);
+  describe(`a row at the line, ${name}`, { concurrency: name === "webkit" ? 1 : 4 }, () => {
+    for (const anchoring of name === "chromium" ? [true, false] : [false]) {
+      const where = anchoring ? "with scroll anchoring" : "without scroll anchoring";
+      test(`the page grows and shrinks while the scroll to a pressed row runs, ${where}`, opts, async () => {
+        for (const px of [560, 80]) {
+          const page = await open({ anchoring });
+          await midScroll(page, "e6", "window.t.above(arg)", px);
+          await holds(page, "e6");
+          await page.close();
+        }
+      });
+      test(`the page grows after the pressed row has come to the line, ${where}`, opts, async () => {
         const page = await open({ anchoring });
         await press(page, "e6");
-        await page.waitForTimeout(60);
-        assert.notEqual((await read(page)).top, LINE, "the scroll is still running");
-        await above(page, px);
         await holds(page, "e6");
+        for (const px of [560, 200, 900]) {
+          await above(page, px);
+          await holds(page, "e6");
+        }
+        await page.close();
+      });
+    }
+
+    test("a stepped, an oldest and a landed row are held the same way", opts, async () => {
+      const page = await open({ anchoring: false });
+      await page.evaluate(() => window.t.land("e9"));
+      await above(page, 500);
+      await holds(page, "e9");
+      await page.evaluate(() => window.t.step(-1));
+      await page.waitForTimeout(40);
+      await above(page, 700);
+      await holds(page, "e10");
+      await page.evaluate(() => window.t.step("oldest"));
+      await page.waitForTimeout(40);
+      await above(page, 300);
+      await holds(page, "e23");
+      await page.close();
+    });
+
+    test("with reduced motion the row is at the line at once, and held", opts, async () => {
+      const page = await open({ anchoring: false, reduced: true });
+      await press(page, "e6");
+      await above(page, 700);
+      await holds(page, "e6");
+      await page.close();
+    });
+
+    test("the reader's scroll takes over: a wheel, a key, and one no event tells of", opts, async () => {
+      const moves = {
+        wheel: async (page) => {
+          await page.mouse.move(100, 400);
+          await page.mouse.wheel(0, -200);
+        },
+        key: (page) => page.keyboard.press("PageUp"),
+        scrollbar: (page) => page.evaluate(() => window.scrollBy({ top: -200, behavior: "instant" })),
+      };
+      for (const [name, move] of Object.entries(moves)) {
+        const page = await open({ anchoring: false });
+        await press(page, "e8");
+        await holds(page, "e8");
+        await move(page);
+        await rest(page);
+        const got = await read(page);
+        assert.notEqual(got.at, "e8", name);
+        assert.equal(got.card, got.at, name);
+        // What is laid out later does not bring the pressed row back.
+        await above(page, 340);
+        await rest(page);
+        assert.notEqual((await read(page)).at, "e8", name);
         await page.close();
       }
     });
-    test(`the page grows after the pressed row has come to the line, ${where}`, opts, async () => {
-      const page = await open({ anchoring });
-      await press(page, "e6");
-      await holds(page, "e6");
-      for (const px of [560, 200, 900]) {
-        await above(page, px);
-        await holds(page, "e6");
-      }
+
+    test("a wheel during the scroll lets the row go", opts, async () => {
+      const page = await open({ anchoring: false });
+      await midScroll(
+        page,
+        "e8",
+        'document.body.dispatchEvent(new WheelEvent("wheel", { bubbles: true })); window.t.above(560)',
+      );
+      await rest(page);
+      assert.notEqual((await read(page)).at, "e8");
       await page.close();
     });
-  }
 
-  test("a stepped, an oldest and a landed row are held the same way", opts, async () => {
-    const page = await open({ anchoring: false });
-    await page.evaluate(() => window.t.land("e9"));
-    await above(page, 500);
-    await holds(page, "e9");
-    await page.evaluate(() => window.t.step(-1));
-    await page.waitForTimeout(40);
-    await above(page, 700);
-    await holds(page, "e10");
-    await page.evaluate(() => window.t.step("oldest"));
-    await page.waitForTimeout(40);
-    await above(page, 300);
-    await holds(page, "e23");
-    await page.close();
-  });
-
-  test("with reduced motion the row is at the line at once, and held", opts, async () => {
-    const page = await open({ anchoring: false, reduced: true });
-    await press(page, "e6");
-    await above(page, 700);
-    await holds(page, "e6");
-    await page.close();
-  });
-
-  test("the reader's scroll takes over: a wheel, a key, and one no event tells of", opts, async () => {
-    const moves = {
-      wheel: async (page) => {
-        await page.mouse.move(100, 400);
-        await page.mouse.wheel(0, -200);
-      },
-      key: (page) => page.keyboard.press("PageUp"),
-      scrollbar: (page) => page.evaluate(() => window.scrollBy({ top: -200, behavior: "instant" })),
-    };
-    for (const [name, move] of Object.entries(moves)) {
-      const page = await open({ anchoring: false });
-      await press(page, "e8");
-      await holds(page, "e8");
-      await move(page);
+    test("the row before the place still ducks, and only the reader's scroll snaps", opts, async () => {
+      const page = await open();
+      await press(page, "e6");
+      await holds(page, "e6");
+      let got = await read(page);
+      assert.deepEqual(got.above, ["e5"]);
+      assert.equal(got.snap, false);
+      await page.mouse.move(100, 400);
+      await page.mouse.wheel(0, 70);
       await rest(page);
-      const got = await read(page);
-      assert.notEqual(got.at, "e8", name);
-      assert.equal(got.card, got.at, name);
-      // What is laid out later does not bring the pressed row back.
-      await above(page, 340);
-      await rest(page);
-      assert.notEqual((await read(page)).at, "e8", name);
+      got = await read(page);
+      assert.equal(got.snap, true);
+      assert.deepEqual([got.at, got.above, got.top], ["e7", ["e6"], LINE]);
       await page.close();
-    }
-  });
+    });
 
-  test("a wheel during the scroll lets the row go", opts, async () => {
-    const page = await open({ anchoring: false });
-    await press(page, "e8");
-    await page.waitForTimeout(40);
-    await page.evaluate(() => document.body.dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -50 })));
-    await above(page, 560);
-    await rest(page);
-    assert.notEqual((await read(page)).at, "e8");
-    await page.close();
-  });
+    test("a filter that keeps the pressed row keeps it at the line; one that hides it lets it go", opts, async () => {
+      const page = await open({ anchoring: false });
+      await press(page, "e6");
+      await holds(page, "e6");
+      await page.evaluate(() => window.t.only(["e1", "e3", "e6", "e8", "e9"]));
+      await holds(page, "e6");
+      await page.evaluate(() => window.t.only(["e1", "e3", "e8", "e9"]));
+      await rest(page);
+      const y = await page.evaluate(() => window.scrollY);
+      assert.notEqual((await read(page)).at, "e6");
+      await page.evaluate(() => window.t.only(null));
+      await rest(page);
+      assert.ok(y > 0 && (await read(page)).at != null);
+      await page.close();
+    });
 
-  test("the row before the place still ducks, and only the reader's scroll snaps", opts, async () => {
-    const page = await open();
-    await press(page, "e6");
-    await holds(page, "e6");
-    let got = await read(page);
-    assert.deepEqual(got.above, ["e5"]);
-    assert.equal(got.snap, false);
-    await page.mouse.move(100, 400);
-    await page.mouse.wheel(0, 70);
-    await rest(page);
-    got = await read(page);
-    assert.equal(got.snap, true);
-    assert.deepEqual([got.at, got.above, got.top], ["e7", ["e6"], LINE]);
-    await page.close();
-  });
+    test("a wheel during the scroll wins at once, over the list and over the pane", opts, async () => {
+      for (const [x, y] of [
+        [100, 400],
+        [1200, 300],
+      ]) {
+        const page = await open({ anchoring: false });
+        await page.mouse.move(x, y);
+        await press(page, "e20");
+        await page.waitForTimeout(150);
+        const from = await page.evaluate(() => window.scrollY);
+        for (let i = 0; i < 4; i++) await page.mouse.wheel(0, -60);
+        await above(page, 560);
+        await rest(page);
+        const got = await read(page);
+        assert.ok((await page.evaluate(() => window.scrollY)) <= from + 200, `${from}`);
+        assert.notEqual(got.at, "e20");
+        assert.equal(got.card, got.at);
+        await page.close();
+      }
+    });
 
-  test("a filter that keeps the pressed row keeps it at the line; one that hides it lets it go", opts, async () => {
-    const page = await open({ anchoring: false });
-    await press(page, "e6");
-    await holds(page, "e6");
-    await page.evaluate(() => window.t.only(["e1", "e3", "e6", "e8", "e9"]));
-    await holds(page, "e6");
-    await page.evaluate(() => window.t.only(["e1", "e3", "e8", "e9"]));
-    await rest(page);
-    const y = await page.evaluate(() => window.scrollY);
-    assert.notEqual((await read(page)).at, "e6");
-    await page.evaluate(() => window.t.only(null));
-    await rest(page);
-    assert.ok(y > 0 && (await read(page)).at != null);
-    await page.close();
+    test("a touch that scrolls during the scroll wins at once", opts, async () => {
+      const page = await open({ anchoring: false, hasTouch: true });
+      await press(page, "e20");
+      await page.waitForTimeout(150);
+      const from = await page.evaluate(() => window.scrollY);
+      if (name === "chromium") {
+        const cdp = await page.context().newCDPSession(page);
+        const touch = (type, y) =>
+          cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y == null ? [] : [{ x: 100, y }] });
+        await touch("touchStart", 300);
+        for (const y of [330, 360, 400, 440]) await touch("touchMove", y);
+        await touch("touchEnd");
+      } else {
+        // Playwright drags no finger in WebKit: the events alone.
+        await page.evaluate(() => {
+          for (const type of ["touchstart", "touchmove", "touchend"])
+            document.querySelector("[data-pane-list]").dispatchEvent(new Event(type, { bubbles: true }));
+        });
+      }
+      await above(page, 560);
+      await rest(page);
+      assert.ok((await page.evaluate(() => window.scrollY)) <= from + 200, `${from}`);
+      assert.notEqual((await read(page)).at, "e20");
+      await page.close();
+    });
+
+    test("a pressed row that a filter or a closing group removes mid-scroll is not scrolled to", opts, async () => {
+      const page = await open({ anchoring: false });
+      await midScroll(page, "e6", "window.t.only(arg)", ["e0", "e1", "e2", "e3", "e4", "e5", "e8", "e9", "e10"]);
+      await rest(page);
+      let got = await read(page);
+      assert.ok(got.at && got.at === got.card && got.at !== "e6");
+      const y = await page.evaluate(() => window.scrollY);
+      await page.waitForTimeout(400);
+      assert.equal(await page.evaluate(() => window.scrollY), y);
+      await page.close();
+
+      const group = await open({ anchoring: false });
+      await press(group, "e6");
+      await holds(group, "e6");
+      await group.evaluate(() => window.t.close("e4", ["e5", "e6", "e7"]));
+      await holds(group, "e4");
+      await group.close();
+    });
+
+    test("typing in a field keeps the row", opts, async () => {
+      const page = await open({ anchoring: false });
+      await press(page, "e6");
+      await holds(page, "e6");
+      await page.evaluate(() => document.querySelector("input").focus({ preventScroll: true }));
+      for (const key of ["a", "Space", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(key);
+      await above(page, 560);
+      await holds(page, "e6");
+      await page.close();
+    });
+
+    test("a list that goes during the scroll leaves nothing written and no frame waiting", opts, async () => {
+      for (const go of ["unmount", "only"]) {
+        const page = await open({ anchoring: false });
+        const waiting = await page.evaluate(async (go) => {
+          const frames = new Map();
+          let n = 1e6;
+          const cancel = window.cancelAnimationFrame.bind(window);
+          window.requestAnimationFrame = (fn) => (frames.set(++n, fn), n);
+          window.cancelAnimationFrame = (id) => void (frames.delete(id) || cancel(id));
+          window.t.press("e20");
+          // Past the wait that asks whether the scroll has ended.
+          for (let i = 0; i < 40 && frames.size === 0; i++) await new Promise((r) => setTimeout(r, 50));
+          const before = frames.size;
+          window.t[go]([]);
+          const after = frames.size;
+          for (const fn of frames.values()) fn(performance.now());
+          return [before > 0, after];
+        }, go);
+        assert.deepEqual(waiting, [true, 0], go);
+        assert.deepEqual(await page.evaluate(() => window.t.written()), { marks: 0, at: null, card: null }, go);
+        await page.close();
+      }
+    });
+
+    test("the strip moves the place after a press, and during its scroll", opts, async () => {
+      for (const during of [true, false]) {
+        const page = await open({ anchoring: false });
+        if (during) await midScroll(page, "e10", 'window.t.seek("e3")');
+        else {
+          await press(page, "e10");
+          await holds(page, "e10");
+          await page.evaluate(() => window.t.seek("e3"));
+        }
+        await holds(page, "e3");
+        // What is laid out later does not bring the pressed row back.
+        await above(page, 340);
+        await rest(page);
+        assert.notEqual((await read(page)).at, "e10");
+        await page.close();
+      }
+    });
   });
-});
+}

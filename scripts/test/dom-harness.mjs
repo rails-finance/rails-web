@@ -1,7 +1,7 @@
 // A browser harness for the tests that need a DOM (no jsdom in the repo):
 // a .tsx entry bundled with tsx's esbuild and served from memory to
 // Playwright's Chromium at http://dom.test/, every other request refused.
-// `launch()` answers null where Chromium cannot start, and the test skips;
+// `launch()` (or `launch("webkit")`) answers null where the browser cannot start, and the test skips;
 // with REQUIRE_BROWSER=1 in the environment it throws instead.
 import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -62,13 +62,13 @@ export async function bundle(entry) {
   return out.outputFiles[0].text;
 }
 
-export async function launch() {
-  const { chromium } = await import(pathToFileURL(path.join(REPO, "node_modules/playwright/index.mjs")).href);
+export async function launch(engine = "chromium") {
+  const { [engine]: type } = await import(pathToFileURL(path.join(REPO, "node_modules/playwright/index.mjs")).href);
   try {
-    return await chromium.launch();
+    return await type.launch();
   } catch (e) {
     if (process.env.REQUIRE_BROWSER === "1") {
-      throw new Error(`REQUIRE_BROWSER=1 and Chromium did not start: ${e instanceof Error ? e.message : e}`);
+      throw new Error(`REQUIRE_BROWSER=1 and ${engine} did not start: ${e instanceof Error ? e.message : e}`);
     }
     return null;
   }
@@ -79,8 +79,8 @@ export async function launch() {
  *  `json` answers other paths on the page's origin: its value for a path,
  *  served as JSON; any path it does not name is refused. `viewport`: the
  *  page's size, where the default (1280×720) is not the one under test. */
-export async function openPage(browser, { html, js = "", stored, local = {}, json = {}, viewport }) {
-  const ctx = await browser.newContext(viewport ? { viewport } : {});
+export async function openPage(browser, { html, js = "", stored, local = {}, json = {}, viewport, hasTouch }) {
+  const ctx = await browser.newContext({ ...(viewport && { viewport }), ...(hasTouch && { hasTouch }) });
   await ctx.route("**/*", (r) => {
     const url = r.request().url();
     if (url === "http://dom.test/") return r.fulfill({ contentType: "text/html", body: html });
