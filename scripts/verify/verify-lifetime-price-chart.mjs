@@ -1693,6 +1693,12 @@ async function checkRatio(page, tag, pg) {
     : r.headRow
       ? await page.$eval(`[data-panel-row="${r.headRow}"] dd`, (d) => d.textContent ?? "").catch(() => null)
       : await page.$eval(`[data-card-head="${r.head}"]`, (h) => h.textContent ?? "").catch(() => null);
+  // Alchemix's overview states the fall to its threshold (`paneDrop`), which
+  // places the line to the figures' rounding; with none stated, or none left,
+  // it places no line.
+  const fall = pane && r.paneDrop ? await overview(r.paneDrop) : null;
+  const paneDrop = pct(fall) > 0 ? fall : null;
+  const placed = !(pane && r.paneDrop) || paneDrop != null;
   // A closed Alchemist position's LTV row reads "—".
   const open = head != null && (!r.headRow || /%/.test(head));
   if (open && pane && r.paneHealth) {
@@ -1736,9 +1742,6 @@ async function checkRatio(page, tag, pg) {
       }
       return "";
     };
-    // Alchemix's overview states the fall to its threshold (`paneDrop`), which
-    // places the line to the figures' rounding.
-    const paneDrop = pane && r.paneDrop ? ((await overview(r.paneDrop)) ?? "") : null;
     const lineCard = pane
       ? (paneDrop ?? (await page.$eval("[data-first-view-eyeball]", (e) => e.textContent ?? "").catch(() => "")))
       : r.lineTipRows
@@ -1768,11 +1771,12 @@ async function checkRatio(page, tag, pg) {
           : r.linePattern
             ? Number(lineCard.match(r.linePattern)?.[1] ?? NaN)
             : pct(lineCard);
-    check(
-      `${tag}: today's line is the card's ${r.lineRow.replace(/-/g, " ")}${r.lineFromHeadTip || r.lineTipRows ? " tip" : r.lineFromHeadText ? " line" : ""}`,
-      end.line != null && Math.abs(end.line * 100 - cardLine) < (paneDrop != null ? 0.2 : 0.05),
-      `chart ${end.line}, card ${lineCard}`,
-    );
+    if (placed)
+      check(
+        `${tag}: today's line is the card's ${r.lineRow.replace(/-/g, " ")}${r.lineFromHeadTip || r.lineTipRows ? " tip" : r.lineFromHeadText ? " line" : ""}`,
+        end.line != null && Math.abs(end.line * 100 - cardLine) < (paneDrop != null ? 0.2 : 0.05),
+        `chart ${end.line}, card ${lineCard}`,
+      );
     if (r.warnRow) {
       const warnCard = r.warnPattern
         ? await rowTip([r.warnRow])
@@ -1948,7 +1952,7 @@ async function checkRatio(page, tag, pg) {
         `chart ${lv.warn}, card ${at}`,
       );
     }
-    if (open && r.dropRow) {
+    if (open && r.dropRow && placed) {
       const drop = await page
         .$eval(
           pane ? figure(r.paneDrop ?? "Liquidates on a drop of") : `[data-panel-row="${r.dropRow}"] dd`,

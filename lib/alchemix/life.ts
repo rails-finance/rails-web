@@ -14,7 +14,7 @@ import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
 
 const DUST = 1e-12;
 
-export type AlchemixEnding = "collateral" | "repaid" | "liquidated";
+export type AlchemixEnding = "collateral" | "repaid" | "redeemed" | "liquidated";
 
 export interface AlchemixLife {
   /** Unix seconds of its first and last block; `to` null while it is open. */
@@ -80,11 +80,17 @@ function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
       Object.assign(last, at, { liquidated: last.liquidated || isLiquidation(r) });
     } else out.push({ block: r.block, timestamp: r.ts, liquidated: isLiquidation(r), batchDebt: 0, rows: [r], ...at });
   }
-  // A batch liquidation's log names no position: one that emptied this one
-  // with no event of its own in the block took it.
+  // A redemption or a batch liquidation names no position in its log. A block
+  // that emptied this one with no event of its own is the redemption's, unless
+  // a batch liquidation stands in it or since the reading before.
+  let batch = false;
   out.forEach((b, i) => {
     const before = out[i - 1];
+    batch ||= b.rows.some((r) => r.kind === "batch_liquidated");
+    const batched = batch;
+    if (b.rows.some((r) => r.reading)) batch = false;
     if (b.holds || !before?.holds || b.rows.some((r) => r.scope === "position")) return;
+    if (!batched && b.rows.some((r) => r.kind === "redemption")) return;
     b.liquidated = true;
     b.batchDebt = Math.max(0, before.debt - b.debt - b.rows.reduce((t, r) => t + legSum(r.legs, [AX.redeemedDebt]), 0));
   });
@@ -93,7 +99,8 @@ function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
 
 function endingOf(b: BlockRow): AlchemixEnding {
   if (b.rows.some((r) => r.kind === "self_liquidated")) return "collateral";
-  return b.liquidated ? "liquidated" : "repaid";
+  if (b.liquidated) return "liquidated";
+  return b.rows.some((r) => r.scope === "position") ? "repaid" : "redeemed";
 }
 
 /** `open`: the position holds or owes something now. No life where the rows

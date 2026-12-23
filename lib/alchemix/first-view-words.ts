@@ -34,20 +34,25 @@ export const ALCHEMIX_FIRST_VIEW = {
   earmarkedTip:
     "The part of the debt set aside for redemptions to clear. It grows as deposits in Alchemix's Transmuter mature.",
   outcome: "Outcome",
-  word: { collateral: "Closed", repaid: "Closed", liquidated: "Liquidated", unread: "Closed" },
+  word: { collateral: "Closed", repaid: "Closed", redeemed: "Closed", liquidated: "Liquidated", unread: "Closed" },
   outcomeTip: {
     collateral: "The owner closed the position by paying its debt out of its own collateral.",
     repaid: "The debt was paid off and the owner took out the collateral.",
+    redeemed: "A redemption cleared the last of the debt and took the last of the collateral.",
     liquidated: "A liquidator closed at least part of this position once its LTV reached the liquidation threshold.",
     unread: "The page has not read the position's whole history, so how it closed is not stated.",
   },
   ended: {
     collateral: "This position on Alchemix ({market}) was closed on {ended}, its debt paid out of its collateral.",
     repaid: "This position on Alchemix ({market}) was closed on {ended}, its debt paid off.",
+    redeemed:
+      "This position on Alchemix ({market}) was closed on {ended}, when a redemption cleared the last of its debt and took the last of its collateral.",
     /** It never owed anything. */
     withdrawn: "This position on Alchemix ({market}) was closed on {ended}.",
     liquidated: "This position on Alchemix ({market}) was liquidated on {liquidated}.",
     liquidatedThenClosed: "This position on Alchemix ({market}) was liquidated on {liquidated} and closed on {ended}.",
+    liquidatedThenRedeemed:
+      "This position on Alchemix ({market}) was liquidated on {liquidated} and closed on {ended}, when a redemption cleared the last of its debt and took the last of its collateral.",
     undated: "This position on Alchemix ({market}) is closed.",
   },
   peaks: " The most it held was {coll} and the most it owed was {debt}.",

@@ -125,6 +125,73 @@ const batched = (f) => {
     },
   };
 };
+/** The fixture emptied by a redemption where its close stood. */
+const redeemed = (f) => {
+  const close = f.timeline.events.find((e) => e.actionType === "self_liquidated");
+  const { tokenId, ...data } = close.context.data;
+  const before = f.timeline.events
+    .filter((e) => e.blockNumber < close.blockNumber && e.context.data.stateAtBlockFromReading?.status === "stated")
+    .reduce((a, b) => (b.blockNumber > a.blockNumber ? b : a)).context.data.stateAtBlockFromReading;
+  return {
+    ...f,
+    timeline: {
+      ...f.timeline,
+      events: f.timeline.events
+        .filter((e) => e === close || e.txHash !== close.txHash)
+        .map((e) =>
+          e === close
+            ? {
+                ...e,
+                actionType: "redemption",
+                actionLabel: "Redemption",
+                context: {
+                  ...e.context,
+                  data: {
+                    ...data,
+                    eventType: "redemption",
+                    scope: "line",
+                    tokenId: null,
+                    raw: { swept: "true", amount: "505000000000000000000" },
+                    debtClearedFromReadings: {
+                      status: "stated",
+                      amountRaw: before.debtRaw,
+                      fromBlock: before.blockNumber,
+                      atBlock: close.blockNumber,
+                      reason: null,
+                    },
+                  },
+                },
+              }
+            : e,
+        ),
+    },
+  };
+};
+/** A batch liquidation with no reading of its own, a block before the
+ *  redemption that reads the position empty. */
+const batchUnread = (f) => {
+  const emptied = redeemed(f);
+  const last = emptied.timeline.events.find((e) => e.context.data.debtClearedFromReadings?.atBlock === e.blockNumber);
+  const batch = {
+    ...last,
+    id: last.id.replace(/^0x./, "0xb"),
+    txHash: last.txHash.replace(/^0x./, "0xb"),
+    blockNumber: last.blockNumber - 1,
+    timestamp: last.timestamp - 12,
+    actionType: "batch_liquidated",
+    context: {
+      ...last.context,
+      data: {
+        ...last.context.data,
+        eventType: "batch_liquidated",
+        raw: {},
+        debtClearedFromReadings: undefined,
+        stateAtBlockFromReading: undefined,
+      },
+    },
+  };
+  return { ...emptied, timeline: { ...emptied.timeline, events: [...emptied.timeline.events, batch] } };
+};
 /** The reading at another collateralisation. */
 const at = (live, ltv) => ({
   ...live,
@@ -177,6 +244,9 @@ process.stdout.write(
       unreadRows: alchemixLifeOf(null, true).life,
       batched: alchemixLifeOf(replayOf(batched(closed)), false).life,
       batchedBefore: alchemixLifeOf(replayOf(batched(reopened)), true),
+      redeemed: alchemixLifeOf(replayOf(redeemed(closed)), false).life,
+      redeemedBefore: alchemixLifeOf(replayOf(redeemed(reopened)), true),
+      batchUnread: alchemixLifeOf(replayOf(batchUnread(closed)), false).life,
       endMissing: alchemixLifeOf(replayOf(sample), false).life,
     },
     overview: {
@@ -188,6 +258,8 @@ process.stdout.write(
       reopened: overview(reopened),
       liquidated: overview(forced(closed)),
       batched: overview(batched(closed)),
+      redeemed: overview(redeemed(closed)),
+      redeemedBefore: overview(redeemed(reopened)),
       liquidatedBefore: overview(forced(reopened)),
     },
     notice: {

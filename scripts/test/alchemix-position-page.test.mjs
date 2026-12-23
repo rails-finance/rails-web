@@ -169,6 +169,28 @@ test("a batch liquidation that emptied the position is its liquidation, dated an
   assert.equal(life.batchedBefore.life.liquidations.length, 0);
 });
 
+test("a redemption that emptied the position closed it, never liquidated it", () => {
+  const l = life.redeemed;
+  assert.equal(l.ending, "redeemed");
+  assert.deepEqual(l.liquidations, []);
+  assert.equal(l.liquidated, 0);
+  near(l.minted, l.paid + l.redeemed);
+  assert.match(
+    summary(overview.redeemed),
+    /was closed on \d+ \w+ \d{4}, when a redemption cleared the last of its debt and took the last of its collateral\./,
+  );
+  assert.ok(!/liquidated/i.test(text(overview.redeemed)));
+  assert.ok(!figures(overview.redeemed).includes("Cleared by liquidation"));
+  assert.equal(life.redeemedBefore.earlier, null);
+  assert.ok(notes(overview.redeemedBefore).includes("earlier"));
+  assert.ok(!/liquidated/.test(noteText(overview.redeemedBefore)));
+});
+
+test("a batch liquidation since the last reading keeps the end a liquidation", () => {
+  assert.equal(life.batchUnread.ending, "liquidated");
+  assert.equal(life.batchUnread.liquidations.length, 1);
+});
+
 test("no overview shows a dollar figure", () => {
   for (const [name, s] of Object.entries(overview)) assert.ok(!text(s).includes("$"), name);
 });

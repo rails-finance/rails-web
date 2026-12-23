@@ -274,7 +274,9 @@ export function AlchemixFirstView({
         life.liquidations.length > 0
           ? life.ending === "liquidated"
             ? W.ended.liquidated
-            : W.ended.liquidatedThenClosed
+            : life.ending === "redeemed"
+              ? W.ended.liquidatedThenRedeemed
+              : W.ended.liquidatedThenClosed
           : life.ending === "repaid" && life.peakDebt === 0
             ? W.ended.withdrawn
             : W.ended[life.ending];
