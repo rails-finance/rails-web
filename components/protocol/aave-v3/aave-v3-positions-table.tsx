@@ -10,6 +10,7 @@
 // "Peak supplied" and "Peak debt" beside the amount and with no dollars
 // (rails-ops standards/lexicon.md, "Number abbreviations").
 
+import type { ReactNode } from "react";
 import type { AaveV3PositionRow, AaveV3ReserveSummary } from "@/lib/api/fetch-aave-v3-positions";
 import { AAVE_V3_CHANGED_SINCE_REFRESH } from "@/lib/aave-v3/listing-visibility";
 import { ETHEREUM_CARD_DEPLOYMENT } from "@/lib/aave-v3/card-deployment";
@@ -67,114 +68,115 @@ const usdText = (n: number | null | undefined): string => {
   return n < 1 ? "<$1" : `≈\u00a0${usdCompact.format(n)}`;
 };
 
-/** One side of a position: its icons, the amount where it is one asset and the
- *  count where it is several, then its stored dollar value. On a phone the
- *  value sits under the amount, with the side's name after it. */
-function Side({
-  held,
-  raw,
-  usd,
-  side,
-}: {
-  held: AaveV3ReserveSummary[];
-  raw: RawSide;
-  usd: number | null | undefined;
-  side: "supplied" | "debt";
-}) {
-  if (held.length === 0)
-    return (
+/** What an ended position held of several assets at its peaks: a count that
+ *  opens to the amounts, so the row keeps its height. No one asset leads, since
+ *  ranking them takes a price. */
+function PeakCount({ held, raw, label }: { held: AaveV3ReserveSummary[]; raw: RawSide; label: string }) {
+  const amounts = held.map((r) => heldText(r, raw));
+  return (
+    <RevealTip
+      focusable
+      label={`${label}, ${held.length} assets: ${amounts.join(", ")}`}
+      tip={amounts.map((a, i) => (
+        <span key={held[i].address} className="block">
+          {a}
+        </span>
+      ))}
+      className="focus-ring rounded-sm"
+    >
+      <span className="tip-underline">{`${held.length} assets`}</span>
+    </RevealTip>
+  );
+}
+
+/** One side of a position, in two cells under one header: its icons with the
+ *  amount (a count where it is several assets), then its stored dollar value,
+ *  or the peak's name on an ended position, which starts at the same place on
+ *  every row. On a phone the second line of one cell holds both. */
+function SideCells({ row, side }: { row: AaveV3PositionRow; side: "supplied" | "debt" }) {
+  const debt = side === "debt";
+  const raw: RawSide = debt ? "debtBalanceRaw" : "supplyBalanceRaw";
+  const usd = debt ? row.debtUsd : row.supplyUsd;
+  const ended = row.status === "closed" || row.status === "liquidated";
+  // No peak on either side: the server records none for a router or another
+  // plumbing contract.
+  const unrecorded = ended && row.peakReserves.length === 0;
+  const held = (ended ? row.peakReserves : row.reserves).filter((r) => r[raw] !== "0");
+  const peakLabel = debt ? CARD_VOCAB.peakDebt : CARD_VOCAB.peakSupplied;
+
+  const value = ended ? (
+    <span title="The highest balance this position recorded in each asset.">{peakLabel}</span>
+  ) : (
+    <span
+      title={usd == null ? "No price when this listing last refreshed." : "Valued when this listing last refreshed."}
+      data-stored-usd={usd ?? "none"}
+    >
+      {usdText(usd)}
+    </span>
+  );
+
+  let amount: ReactNode;
+  if (unrecorded)
+    amount = (
+      <span className="text-rb-500">
+        <span aria-hidden>—</span>
+        <span aria-hidden className="block text-xs sm:hidden">
+          {peakLabel}
+        </span>
+        <span className="sr-only">{`${peakLabel} ${NOT_RECORDED}`}</span>
+      </span>
+    );
+  else if (held.length === 0)
+    amount = (
       <span className="text-rb-500">
         <span aria-hidden className="max-sm:hidden">
           —
         </span>
         <span aria-hidden className="sm:hidden">
-          {side === "debt" ? "No debt" : "Nothing supplied"}
+          {debt ? "No debt" : "Nothing supplied"}
         </span>
         <span className="sr-only">none</span>
       </span>
     );
-  const words = held.length === 1 ? heldText(held[0], raw) : `${held.length} assets`;
-  return (
-    <span className="inline-flex gap-x-2 whitespace-nowrap tabular-nums max-sm:flex-col sm:items-center">
-      <span className="inline-flex items-center gap-2" title={held.map((r) => r.symbol).join(", ")}>
-        <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
-        {words}
-      </span>
-      <span className="text-rb-500 max-sm:text-xs">
-        <span
-          title={
-            usd == null ? "No price when this listing last refreshed." : "Valued when this listing last refreshed."
-          }
-          data-stored-usd={usd ?? "none"}
-        >
-          {usdText(usd)}
+  else
+    amount = (
+      <span className="block whitespace-nowrap tabular-nums" data-peak-side={ended ? held.length : undefined}>
+        <span className="flex items-center gap-2" title={ended ? undefined : held.map((r) => r.symbol).join(", ")}>
+          <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
+          {held.length === 1 ? (
+            heldText(held[0], raw)
+          ) : ended ? (
+            <PeakCount held={held} raw={raw} label={peakLabel} />
+          ) : (
+            `${held.length} assets`
+          )}
         </span>
-        <span aria-hidden className="sm:hidden">
-          {` ${side}`}
+        <span className="block text-xs text-rb-500 sm:hidden">
+          {value}
+          {!ended && <span aria-hidden>{` ${side}`}</span>}
         </span>
       </span>
-    </span>
-  );
-}
+    );
 
-/** One side of an ended position: the most it held of each asset. Several
- *  assets read as a count that opens to the amounts, so the row keeps its
- *  height; no one of them leads, since ranking them takes a price. */
-function PeakSide({ held, raw, label }: { held: AaveV3ReserveSummary[]; raw: RawSide; label: string }) {
-  const amounts = held.map((r) => heldText(r, raw));
   return (
-    <span
-      className="inline-flex gap-x-2 whitespace-nowrap tabular-nums max-sm:flex-col sm:items-center"
-      data-peak-side={held.length}
-    >
-      <span className="inline-flex items-center gap-2">
-        <InlineAssetCluster assets={held} size={20} overlap={7} max={3} />
-        {held.length === 1 ? (
-          amounts[0]
-        ) : (
-          <RevealTip
-            focusable
-            label={`${label}, ${held.length} assets: ${amounts.join(", ")}`}
-            tip={amounts.map((a, i) => (
-              <span key={held[i].address} className="block">
-                {a}
-              </span>
-            ))}
-            className="focus-ring rounded-sm"
-          >
-            <span className="tip-underline">{`${held.length} assets`}</span>
-          </RevealTip>
-        )}
-      </span>
-      <span className="text-rb-500 max-sm:text-xs" title="The highest balance this position recorded in each asset.">
-        {label}
-      </span>
-    </span>
+    <>
+      <DataTableCell
+        label={debt ? "Debt" : "Supplied"}
+        valign="middle"
+        data-col={side}
+        className="max-sm:basis-[calc(50%-6px)] sm:w-px sm:pr-0!"
+      >
+        {amount}
+      </DataTableCell>
+      <DataTableCell
+        valign="middle"
+        data-col={`${side}-value`}
+        className="whitespace-nowrap tabular-nums text-rb-500 max-sm:hidden!"
+      >
+        {held.length > 0 && value}
+      </DataTableCell>
+    </>
   );
-}
-
-/** An ended position with no peak on either side: the server records none for
- *  a router or another plumbing contract. */
-function NoPeak({ label }: { label: string }) {
-  return (
-    <span className="inline-flex flex-col text-rb-500">
-      <span aria-hidden>—</span>
-      <span aria-hidden className="text-xs sm:hidden">
-        {label}
-      </span>
-      <span className="sr-only">{`${label} ${NOT_RECORDED}`}</span>
-    </span>
-  );
-}
-
-function Amounts({ row, side }: { row: AaveV3PositionRow; side: "supplied" | "debt" }) {
-  const raw: RawSide = side === "debt" ? "debtBalanceRaw" : "supplyBalanceRaw";
-  const ended = row.status === "closed" || row.status === "liquidated";
-  const held = (ended ? row.peakReserves : row.reserves).filter((r) => r[raw] !== "0");
-  const label = side === "debt" ? CARD_VOCAB.peakDebt : CARD_VOCAB.peakSupplied;
-  if (ended && row.peakReserves.length === 0) return <NoPeak label={label} />;
-  if (ended && held.length > 0) return <PeakSide held={held} raw={raw} label={label} />;
-  return <Side held={held} raw={raw} usd={side === "debt" ? row.debtUsd : row.supplyUsd} side={side} />;
 }
 
 /** The card's mark on an open position liquidated before. */
@@ -230,8 +232,8 @@ export function AaveV3PositionsTable({
     >
       <DataTableHead>
         <DataTableHeader label="Position" />
-        <DataTableHeader label="Supplied" />
-        <DataTableHeader label="Debt" />
+        <DataTableHeader label="Supplied" colSpan={2} />
+        <DataTableHeader label="Debt" colSpan={2} />
         <DataTableHeader label="Status" />
         <DataTableHeader label="Last activity" align="right" />
       </DataTableHead>
@@ -247,20 +249,11 @@ export function AaveV3PositionsTable({
               data-position-row={row.wallet}
               onClickCapture={() => markNavStart(href)}
             >
-              <DataTableCell rowHeader valign="middle" className="max-sm:pr-0!">
+              <DataTableCell rowHeader valign="middle" className="max-sm:pr-0! sm:h-12">
                 <Owner row={row} href={href} />
               </DataTableCell>
-              <DataTableCell
-                label="Supplied"
-                valign="middle"
-                data-col="supplied"
-                className="max-sm:basis-[calc(50%-6px)]"
-              >
-                <Amounts row={row} side="supplied" />
-              </DataTableCell>
-              <DataTableCell label="Debt" valign="middle" data-col="debt" className="max-sm:basis-[calc(50%-6px)]">
-                <Amounts row={row} side="debt" />
-              </DataTableCell>
+              <SideCells row={row} side="supplied" />
+              <SideCells row={row} side="debt" />
               <DataTableCell label="Status" valign="middle" data-col="status" className="max-sm:hidden!">
                 <span
                   className="inline-flex items-center gap-1.5 whitespace-nowrap"
