@@ -227,7 +227,7 @@ console.log("\n=== D. the order is the protocol's");
 // Wallets come off each row's OWN href, never off its text: a card's text nodes
 // concatenate without separators, and a shortened chip ("0xc1c5…9974") cannot be
 // mapped back to a full address without guessing.
-const wallets = await listing.locator("a.group\\/listing-row").evaluateAll((els) =>
+const wallets = await listing.locator("[data-positions-table] a[data-row-link]").evaluateAll((els) =>
   els.map((el) => {
     const m = el.getAttribute("href")?.match(/\/ethereum\/liquity-v1\/(0x[0-9a-fA-F]{40})/);
     return m ? m[1].toLowerCase() : null;
