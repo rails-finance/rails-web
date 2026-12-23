@@ -16,6 +16,7 @@
     "owner": "0x768d5da3f7e8eec06bae2e608d78b339e3cb2938",
     "status": "closed",
     "wasLiquidated": true,
+    "lastLifeLiquidated": true,
     "fullyLiquidated": true,
     "colNet": "0",
     "debtNet": "0",

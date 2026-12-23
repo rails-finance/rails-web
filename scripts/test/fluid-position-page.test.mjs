@@ -36,6 +36,8 @@ register("data:text/javascript," + encodeURIComponent(hook));
 const { fluidFlowEvents, fluidFlowMarks, fluidFlowReplay, fluidFlowTimeline } = await import(
   ROOT + "lib/fluid/flows.ts"
 );
+const { buildFluidPositionRows } = await import(ROOT + "lib/sources/api/fluid-positions.ts");
+const { fluidShareCardModel } = await import(ROOT + "lib/fluid/share-card.ts");
 const { buildFlowModel } = await import(ROOT + "lib/shared/flows-timeline.ts");
 const { FLUID_PAGE_FIXTURE_NAMES, fluidPageFixturePath, readFluidPageFixture } = await import(
   ROOT + "lib/fluid/position-page-fixture.ts"
@@ -130,6 +132,20 @@ test("over the liquidations the marks are their days", () => {
     ticks(marks(some)).map((t) => t.day),
     [...new Set(some.map((r) => Math.floor(r.ts / DAY)))],
   );
+});
+
+test("a closed position's word is its latest life's, or any life's from an api that serves no latest life", () => {
+  const row = (o) => ({ nft_id: "1", col_net: "0", debt_net: "0", chain: null, was_liquidated: true, ...o });
+  const read = (o) => {
+    const [r] = buildFluidPositionRows([row(o)]);
+    return [r.status, r.lastLifeLiquidated, r.wasLiquidated, fluidShareCardModel(r, "1").status];
+  };
+  assert.deepEqual(read({ status: "liquidated", last_life_liquidated: true }), ["closed", true, true, "Liquidated"]);
+  assert.deepEqual(read({ status: "closed", last_life_liquidated: false }), ["closed", false, true, "Closed"]);
+  assert.deepEqual(read({ status: "open", last_life_liquidated: true }), ["open", true, true, "Open"]);
+  assert.deepEqual(read({ status: "open", last_life_liquidated: false }), ["open", false, true, "Open"]);
+  assert.deepEqual(read({ status: "closed" }), ["closed", true, true, "Liquidated"]);
+  assert.deepEqual(read({ status: "closed", was_liquidated: false }), ["closed", false, false, "Closed"]);
 });
 
 test("a fixture answers for its own position alone, on a preview or in local dev", async () => {

@@ -16,6 +16,7 @@
     "owner": "0x3609b4774e20e57182aeab32245348d9eb78750c",
     "status": "open",
     "wasLiquidated": true,
+    "lastLifeLiquidated": true,
     "fullyLiquidated": false,
     "colNet": "11.95248849",
     "debtNet": "646318.555292",

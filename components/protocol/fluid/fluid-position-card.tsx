@@ -67,6 +67,8 @@ export interface FluidPositionView {
   borrowPoolPair: [string, string] | null;
   status: "open" | "closed";
   wasLiquidated: boolean;
+  /** FluidPositionSummary's: a closed position's word. */
+  lastLifeLiquidated: boolean;
   /** The engine itself emptied the position (vs sweeps in the record that the
    *  owner later closed out) — keys the terminal pane's closure attribution. */
   fullyLiquidated: boolean;
@@ -248,7 +250,7 @@ export function fluidCardSlots({
   };
   const closed = v.status === "closed";
   const status: PositionCardStatus | null = closed
-    ? v.wasLiquidated
+    ? v.lastLifeLiquidated
       ? { word: "Liquidated", tone: "danger" }
       : { word: "Closed", tone: "muted" }
     : null;
@@ -303,7 +305,7 @@ export function fluidCardSlots({
       explainer: { body: null },
       learnMore: fluidPositionContent({
         status: "closed",
-        wasLiquidated: v.wasLiquidated,
+        liquidated: v.lastLifeLiquidated,
         peakBasis: v.peakBasis,
       }),
       menu: null,
@@ -462,6 +464,7 @@ export function viewFromSummary(s: FluidPositionSummary): FluidPositionView {
     borrowPoolPair: s.borrowPoolPair ?? null,
     status: s.status,
     wasLiquidated: s.wasLiquidated,
+    lastLifeLiquidated: s.lastLifeLiquidated,
     fullyLiquidated: s.fullyLiquidated,
     colNet: s.colNet,
     debtNet: s.debtNet,

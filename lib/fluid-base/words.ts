@@ -66,8 +66,9 @@ const pctOf = (f: number) => `${(f * 100).toFixed(1).replace(/\.0$/, "")}%`;
 /** Read from Fluid's contracts: a vault's `liquidate` pays its debt back
  *  through the Liquidity contract's `operate`, which reverts while Liquidity is
  *  paused (`changeStatus`) or, for a vault of user class 0, while its paybacks
- *  are (`pauseUserBorrow`). Instadapp/fluid-contracts-public, liquidity and
- *  protocols/vault/vaultT1. */
+ *  are (`pauseUserBorrow`). A vault whose debt is pool shares pays back to the
+ *  DEX, which pays into the same `operate`. Instadapp/fluid-contracts-public,
+ *  liquidity, protocols/vault (vaultT1 to vaultT4) and protocols/dex. */
 export const FLUID_PAUSE_WORDS =
   "Fluid can pause repayments, which stops liquidation, and Rails does not read whether it has.";
 

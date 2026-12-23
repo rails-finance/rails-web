@@ -31,6 +31,7 @@ const view = (f, o = {}) => ({
   borrowPoolPair: null,
   status: f.status,
   wasLiquidated: f.events.some(isLiq),
+  lastLifeLiquidated: f.events.some(isLiq),
   fullyLiquidated: f.events.some((e) => e.context.data.fullyLiquidated),
   colNet: String(f.live.coll),
   debtNet: String(f.live.debt),
@@ -196,6 +197,8 @@ process.stdout.write(
       ],
     }),
     closedUnread: draw("absorbed", { whole: false }),
+    // The index says its liquidations were in a life before the last one.
+    earlierUnread: draw("liquidated-ten-closed", { whole: false, v: { lastLifeLiquidated: false } }),
     openUnread: draw("liquidated-open", { whole: false }),
     // The index has it open; the vault finds it empty.
     emptied: draw("closed-repaid", { v: { status: "open" } }),

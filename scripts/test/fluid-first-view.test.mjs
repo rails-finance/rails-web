@@ -93,6 +93,8 @@ test("without the whole history no peak or date is stated", () => {
   lacks("closedUnread", "The most it held");
   lacks("closedUnread", "999");
   has("openUnread", "It has been liquidated 4 times.");
+  has("earlierUnread", "Outcome Closed");
+  has("earlierUnread", "It has been liquidated 10 times.");
 });
 
 test("the vault's read settles the status unless the index read a later block", () => {

@@ -223,9 +223,9 @@ function closedFigures(
 }
 
 /** Whether a closed position's latest life was liquidated: its rows' word
- *  where they end it, else the index's, which counts every life. */
+ *  where they end it, else the index's. */
 export const fluidEndedLiquidated = (v: FluidPositionView, life: FluidLife | null): boolean =>
-  v.status === "closed" && (life?.to != null ? life.liquidations > 0 : v.wasLiquidated);
+  v.status === "closed" && (life?.to != null ? life.liquidations > 0 : v.lastLifeLiquidated);
 
 export interface FluidFirstViewProps {
   /** The served position. */
