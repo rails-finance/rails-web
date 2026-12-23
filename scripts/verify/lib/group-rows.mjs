@@ -28,8 +28,10 @@ export const OPEN_GROUP = '[data-group-frame="open"]';
 export const GROUP_PILL = `${CLOSED_GROUP} [data-group-pill="closed"]`;
 /** An open group's pills, at the top and foot of its members: each closes it. */
 export const OPEN_GROUP_PILL = `${OPEN_GROUP} [data-group-pill="open"]`;
-/** The header inside a closed group's frame: the control named by the group's label. */
-export const HEADER_IN_GROUP = '[role="button"][aria-expanded][aria-label]';
+/** The header inside a closed group's frame: the control named by the group's
+ *  label. Beside a pane it selects the group and expands nothing, so it states
+ *  no `aria-expanded` and names the pane it controls. */
+export const HEADER_IN_GROUP = '[role="button"][aria-label]:is([aria-expanded], [aria-controls="event-pane-panel"])';
 /** A closed group's header, from the page. */
 export const GROUP_HEADER = `${CLOSED_GROUP} ${HEADER_IN_GROUP}`;
 

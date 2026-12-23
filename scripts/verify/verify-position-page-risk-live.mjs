@@ -45,6 +45,7 @@
 
 import { chromium } from "playwright";
 import { openPositionCards } from "./lib/position-card.mjs";
+import { drawsPane } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3762";
@@ -175,16 +176,29 @@ for (const lane of LANES.filter(onShownChain)) {
   // The runway lands with the live read, which on a busy machine comes after
   // the idle (aave-v3 0x26a5…e95 on 26 Oct 2026): wait up to 30 s for it.
   await page
-    .waitForFunction((src) => new RegExp(src).test(document.body.innerText), (lane.runway ?? RUNWAY).source, {
-      timeout: 30000,
-    })
+    .waitForFunction(
+      ([src, pane]) =>
+        pane
+          ? /\d/.test(document.querySelector('[data-first-view-figure^="Liquidates "]')?.lastElementChild?.innerText)
+          : new RegExp(src).test(document.body.innerText),
+      [(lane.runway ?? RUNWAY).source, drawsPane(path)],
+      { timeout: 30000 },
+    )
     .catch(() => {});
   const text = (await page.evaluate(() => document.body.innerText)) ?? "";
 
-  // A figure, not the words alone: "Liquidates at" also sits in read-mores.
-  const hit = (lane.runway ?? RUNWAY).exec(text);
+  // A figure, not the words alone: "Liquidates at" also sits in read-mores. The
+  // shared page's overview draws each figure in its own box, its label's tip
+  // between the label and the figure, so the two are read from the box.
+  const figure = drawsPane(path)
+    ? await page.evaluate(() => {
+        const box = document.querySelector('[data-first-view-figure^="Liquidates "]');
+        return box ? `${box.getAttribute("data-first-view-figure")} ${box.lastElementChild?.innerText ?? ""}` : "";
+      })
+    : text;
+  const hit = (lane.runway ?? RUNWAY).exec(figure);
   const at = hit ? hit.index : -1;
-  const window = at >= 0 ? text.slice(Math.max(0, at - 120), at + hit[0].length).replace(/\s+/g, " ") : "";
+  const window = at >= 0 ? figure.slice(Math.max(0, at - 120), at + hit[0].length).replace(/\s+/g, " ") : "";
   check(
     `2  ${lane.api}: the page draws the Liquidates at / on a drop of figure`,
     at >= 0,

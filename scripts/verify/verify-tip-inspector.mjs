@@ -42,8 +42,9 @@ const stamp = (page) =>
     const free = tips
       .filter((t) => !t.closest("[data-prov-pickable]") && !t.querySelector("[data-prov-pickable]"))
       // A tip whose child is a named button names that control: a click there
-      // is the button's act.
-      .filter((t) => !t.querySelector(":scope > button[aria-label]"));
+      // is the button's act. Beside a pane a row's "Hide …" button holds its
+      // name as text for a screen reader.
+      .filter((t) => !t.querySelector(":scope > button:is([aria-label], :has(> .sr-only))"));
     const out = { tips: tips.length, free: free.length };
     const a = free.find((t) => t.getAttribute("role") !== "button") ?? free[0];
     const k = free.find((t) => t.getAttribute("role") === "button");

@@ -240,7 +240,8 @@
 import { chromium } from "playwright";
 import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
-import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
+import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
+import { drawsPane, paneEndNumbers } from "./lib/event-pane.mjs";
 import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
 import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
@@ -573,7 +574,8 @@ const RETIRED = [
   "This list is capped",
 ];
 
-/** Light theme — set before any script of the page runs. */
+/** Light theme, and every event its own row beside a pane — set before any
+ *  script of the page runs. */
 const INIT = `
   try {
     const k = "timeline-display-v3";
@@ -581,7 +583,10 @@ const INIT = `
     // No collapseRuns: 81662167 (12 Oct 2026) dropped the switch, and like
     // events always settle into groups; the reads below take a group's
     // numbers off its bracket ends.
-    localStorage.setItem(k, JSON.stringify(cur));
+    // Beside a pane "Group like events" draws a run as one row with no members
+    // to count, so it is off here: each event the page holds is a row. A
+    // served folder is a row either way.
+    localStorage.setItem(k, JSON.stringify({ ...cur, groupEvents: false }));
     localStorage.setItem("theme", "light");
   } catch {}
 `;
@@ -601,12 +606,14 @@ async function settle(page) {
   );
   // HYDRATION, not just paint: the count line is server-rendered, and a press
   // before React has attached its handlers is lost (the pre-hydration click
-  // window). A row-number pill (or the card itself, on a list with no rows)
-  // is the sign the rows have drawn; the `data-ctrl-waking` wait below is the
+  // window). A row-number pill (or a row beside a pane, which draws none, or
+  // the card itself, on a list with no rows) is the sign the rows have drawn;
+  // the `data-ctrl-waking` wait below is the
   // hydration gate.
   await page.waitForFunction(
     () =>
       document.querySelector("[data-event-number]") != null ||
+      document.querySelector("[data-pane-card]") != null ||
       document.querySelector('[data-figure="timeline-boundary"]') != null ||
       document.querySelector('[data-boundary-row="cut"]') != null,
     { timeout: 180_000 },
@@ -786,7 +793,7 @@ async function readPage(page) {
 }
 
 async function readPageTab(page) {
-  return page.evaluate(() => {
+  return page.evaluate((headerInGroup) => {
     // Scoped to the FIRST timeline on the page: a wallet on two Comets draws
     // one timeline per market, each with its own toolbar, pills and card.
     //
@@ -830,7 +837,7 @@ async function readPageTab(page) {
     // supplies, …"), and its bracket ends carry its first and last numbers.
     const closedGroups = [...root.querySelectorAll('[data-group-frame="closed"]')];
     const groupSize = (g) => {
-      const label = g.querySelector('[role="button"][aria-expanded][aria-label]')?.getAttribute("aria-label") ?? "";
+      const label = g.querySelector(headerInGroup)?.getAttribute("aria-label") ?? "";
       return Number((/^([\d,]+) /.exec(label)?.[1] ?? "0").replace(/,/g, ""));
     };
     const groupEvents = closedGroups.reduce((a, g) => a + groupSize(g), 0);
@@ -1021,7 +1028,7 @@ async function readPageTab(page) {
           }
         : null,
     };
-  });
+  }, HEADER_IN_GROUP);
 }
 
 /** Non-zero numeric `*Before` values of the oldest served event, from a
@@ -1199,6 +1206,18 @@ for (const f of FIXTURES) {
     await page.goto(`${BASE}${f.path}`, { waitUntil: "domcontentloaded" });
     const presses = await settle(page);
     const r = await readPage(page);
+    // Beside a pane no row draws its number: the pane states the one selected,
+    // so the two ends of the list are selected and read. A grouped page's
+    // folders keep their pills, which are read above.
+    if (drawsPane(f.path) && r.rowCount > 0) {
+      const ends = await paneEndNumbers(page);
+      check(
+        `2  ${f.id}: the pane states the number of the list's first row and of its last`,
+        ends.first != null && ends.last != null,
+        JSON.stringify(ends),
+      );
+      for (const e of [ends.first, ends.last]) if (e) r.pills.push(e.lo, e.hi);
+    }
     // The grouped arm counts the rows its route served (check 3); every other
     // arm counts events, a client group's members included.
     const counts = readCounts(r.line, r.marker, f.arm === "grouped");

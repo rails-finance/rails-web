@@ -73,7 +73,7 @@
 
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { firstPaneRow, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { drawsPane, firstPaneRow, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = (process.env.BASE ?? "http://localhost:3000").replace(/\/$/, "");
@@ -115,7 +115,10 @@ const HYDRATE_MS = 20_000; // for React to reach the bookends
 const QUIET_MS = 1_000; // no DOM change for this long: past the tripwire's 400 ms debounce
 const SETTLE_CAP_MS = 20_000; // a page that never goes quiet is read at this point
 
-const PANE_PAGES = (p) => p.includes("/liquity-v2/trove/");
+/** An Aave V3 account's scopes hold its timeline's rows, which state no traced
+ *  figure while shut: its overview and its pane's tabs are each held to one
+ *  (readPane). */
+const ROWS_UNTRACED = (p) => p.startsWith("/ethereum/aave-v3/") && drawsPane(p);
 /** The tripwire's patterns, off its source: a rename there is a crash here. */
 const RULE = (() => {
   const src = readFileSync(new URL("../../components/shared/prov-coverage-tripwire.tsx", import.meta.url), "utf8");
@@ -127,12 +130,16 @@ const RULE = (() => {
   return { stat, skip, covered };
 })();
 
-/** The pane's shown slots under the tripwire's rule: the traced figures in
- *  them, and the figures no <Prov> covers. */
-const sweepPane = ({ stat, skip, covered }) => {
+/** The overview over the timeline, which no tripwire scope holds: its
+ *  headlines, summary and prices. */
+const OVERVIEW = "[data-first-view-headlines], [data-first-view-summary], [data-latest-prices]";
+/** The pane's shown slots, or the elements `parts` names, under the
+ *  tripwire's rule: the traced figures in them, and the figures no <Prov>
+ *  covers. */
+const sweepPane = ({ stat, skip, covered, parts }) => {
   const re = new RegExp(stat);
   const text = (el) => (el.textContent ?? "").replace(/\s+/g, " ").trim();
-  const slots = [...document.querySelectorAll("[data-event-pane] [data-pane-slot]")].filter(
+  const slots = [...document.querySelectorAll(parts ?? "[data-event-pane] [data-pane-slot]")].filter(
     (s) => !s.closest("[hidden]"),
   );
   const uncovered = [];
@@ -143,7 +150,9 @@ const sweepPane = ({ stat, skip, covered }) => {
       if (el.closest(skip) || !re.test(text(el))) continue;
       if (el.parentElement && re.test(text(el.parentElement))) continue;
       if (el.querySelector(covered)) continue;
-      uncovered.push(`"${text(el)}" <${el.tagName.toLowerCase()}> in [data-pane-slot="${slot.dataset.paneSlot}"]`);
+      uncovered.push(
+        `"${text(el)}" <${el.tagName.toLowerCase()}> in ${parts ? "the overview" : `[data-pane-slot="${slot.dataset.paneSlot}"]`}`,
+      );
     }
   }
   return { traced, uncovered };
@@ -154,6 +163,11 @@ const sweepPane = ({ stat, skip, covered }) => {
 async function readPane(page) {
   const wrong = [];
   const counts = [];
+  const overview = await page.evaluate(sweepPane, { ...RULE, parts: OVERVIEW });
+  counts.push(`overview ${overview.traced}`);
+  if (overview.traced === 0) wrong.push("the overview drew no traced figure");
+  if (overview.uncovered.length)
+    wrong.push(`the overview: ${overview.uncovered.length} uncovered: ${overview.uncovered.join("; ")}`);
   const id = await firstPaneRow(page, 30_000);
   if (!id || !(await selectRow(page, id))) return { wrong: ["no event was selected in the pane"], counts };
   for (const tab of ["chart", "flows", "explanation", "figures"]) {
@@ -373,15 +387,15 @@ for (const p of PAGES.filter(shownRoute)) {
     if (uncovered.length) parts.push(`${uncovered.length} uncovered: ${uncovered.join("; ")}`);
     if (warned.length) parts.push(`${warned.length} warning(s): ${warned.join(" | ")}`);
     results.push({ page: p, verdict: "FAIL", detail: parts.join(" — ") + note, dev });
-  } else if (covered === 0) {
+  } else if (covered === 0 && !ROWS_UNTRACED(p)) {
     results.push({ page: p, verdict: "FAIL", detail: `scope drew no traced figure (${pairs} scope(s))${note}`, dev });
   } else {
-    const pane = PANE_PAGES(p) ? await readPane(page) : null;
+    const pane = drawsPane(p) ? await readPane(page) : null;
     if (pane?.wrong.length) {
       results.push({ page: p, verdict: "FAIL", detail: pane.wrong.join(" — ") + note, dev });
       continue;
     }
-    const inPane = pane ? `; in the pane, traced figures by tab: ${pane.counts.join(", ")}` : "";
+    const inPane = pane ? `; traced figures over and in the pane: ${pane.counts.join(", ")}` : "";
     const narrowed = LOCAL_ONLY
       ? "; LOCAL_ONLY: browser /api/ reads aborted, so only what the server rendered was swept"
       : "";
