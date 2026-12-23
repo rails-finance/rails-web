@@ -1,6 +1,14 @@
 // The word MakerDAO's listing row, wallet card and share image give one vault,
 // for makerdao-ended-status.test.mjs. Run through tsx, because the modules
-// import through `@/`.
+// import through `@/`; `server-only` throws outside a server bundle.
+import Module, { register } from "node:module";
+
+const stub = `export const resolve = (s, c, next) =>
+  s === "server-only" ? { url: "data:text/javascript,", shortCircuit: true } : next(s, c);`;
+register(`data:text/javascript,${encodeURIComponent(stub)}`);
+const load = Module._load;
+Module._load = (id, ...rest) => (id === "server-only" ? {} : load(id, ...rest));
+
 const { buildMakerVaultRows } = await import("@/lib/sources/api/makerdao-vaults");
 const { makerdao } = await import("@/lib/wallet/families/ethereum-single");
 const { makerShareCardModel } = await import("@/lib/makerdao/share-card");
