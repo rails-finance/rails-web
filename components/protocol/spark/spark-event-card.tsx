@@ -118,8 +118,6 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
               badge: "send" as const,
               direction: kind === "transfer_out" ? ("left" as const) : ("right" as const),
               value: mag,
-              unit: ctx.reserveSymbol,
-              fullValue: true,
               verb: kind === "transfer_out" ? SPARK_HEAD_WORDS.legSent : SPARK_HEAD_WORDS.legReceived,
               side: "collateral" as const,
             },
@@ -130,8 +128,6 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
               address: soleFlowAddress(event.flows, ctx.reserveSymbol),
               direction: outFlow ? ("left" as const) : DIRECTION[kind as keyof typeof DIRECTION],
               value: mag,
-              unit: ctx.reserveSymbol,
-              fullValue: true,
               // A liquidation's fee to the treasury is a service line: neutral.
               ...(feeOf
                 ? {}

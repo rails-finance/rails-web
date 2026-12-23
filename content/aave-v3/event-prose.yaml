@@ -586,14 +586,6 @@ position_words:
     The full activity timeline
   first_view_map_label: |-
     {protocol} rail map
-  first_view_status_open: |-
-    Open
-  first_view_status_closed: |-
-    Closed
-  first_view_status_liquidated: |-
-    Liquidated
-  first_view_status_unread: |-
-    Not loaded
 
 # Sentences more than one template says.
 shared_sentences:
