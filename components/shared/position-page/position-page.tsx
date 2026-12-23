@@ -100,6 +100,9 @@ export function PositionPage({
   }, [isFiltered, drawn, over, displayedEvents]);
 
   const list = <ChainTruthTimeline {...timeline} still={still} />;
+  // A position with no event has nothing to filter, scrub or select: the page
+  // says why in the timeline's place, with no strip and no pane.
+  const empty = timeline.tl.totalCount === 0;
   return (
     <FlowFocusContext.Provider value={focus}>
       <EventPaneRoot still={still}>
@@ -109,28 +112,36 @@ export function PositionPage({
             {heading}
             {overview}
             {notice}
-            <PaneStrip>
-              {flows && (
-                <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
-                  <LifetimeFlowsPanel
-                    read={flows.read}
-                    building={flows.building}
-                    explanation={flows.explanation}
-                    learnMore={flows.learnMore}
-                    outcome={flows.outcome}
-                    againstHolding={flows.againstHolding}
-                    scrubber={
-                      flows.timeline ? (
-                        <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} marks={marks} />
-                      ) : null
-                    }
-                  />
-                </FlowsLevelsAskContext.Provider>
-              )}
-            </PaneStrip>
-            <PaneSplit map={featureOn(map)} activity={featureOn(activity)}>
-              {around ? around(list) : list}
-            </PaneSplit>
+            {empty ? (
+              <div className="py-8 text-center text-sm text-rb-500" data-timeline-empty="">
+                {timeline.emptyLabel ?? "No transaction history available."}
+              </div>
+            ) : (
+              <>
+                <PaneStrip>
+                  {flows && (
+                    <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
+                      <LifetimeFlowsPanel
+                        read={flows.read}
+                        building={flows.building}
+                        explanation={flows.explanation}
+                        learnMore={flows.learnMore}
+                        outcome={flows.outcome}
+                        againstHolding={flows.againstHolding}
+                        scrubber={
+                          flows.timeline ? (
+                            <LifetimeFlowsScrubber timeline={flows.timeline} series={flows.series} marks={marks} />
+                          ) : null
+                        }
+                      />
+                    </FlowsLevelsAskContext.Provider>
+                  )}
+                </PaneStrip>
+                <PaneSplit map={featureOn(map)} activity={featureOn(activity)}>
+                  {around ? around(list) : list}
+                </PaneSplit>
+              </>
+            )}
           </div>
           {!still && <ProvInspectorLayer />}
         </WalletToolsInShare.Provider>
