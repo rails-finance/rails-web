@@ -80,6 +80,11 @@ interface AccountProps {
   /** False where the closed account never borrowed: its summary names no
    *  debt (`words.ended.closedNoDebt`). */
   borrowedAtPeak?: boolean;
+  /** The open account's heads that lead, where they are not `collateral` and
+   *  `debt` (Aave V4's `supplied` on a position that owes nothing). */
+  openHeadlines?: readonly [string, string];
+  /** A closed side's peak has no figure: the summary names no peak. */
+  peakUnpriced?: boolean;
 }
 
 /** An overview told by the account's last life. */
@@ -139,6 +144,12 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
   const { words, chain } = p;
   const coll = chain?.totalCollateralUsd ?? null;
   const debt = chain?.totalDebtUsd ?? null;
+  const closedHeads = p.closedHeadlines ?? (["peak-supplied", "peak-debt"] as const);
+  // A closed side whose assets have no price leads with their icons and no
+  // amount, which a sentence cannot say.
+  const unnamed =
+    p.peakUnpriced || p.card.heads.some((h) => closedHeads.includes(h.id) && h.list != null && h.state == null);
+  const bare = p.liquidated ? words.ended.liquidatedUnread : words.ended.closedUnread;
   const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
   return cardFirstViewSlots({
     card: p.card,
@@ -157,7 +168,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
       mark: lt,
     },
-    headlines: { open: ["collateral", "debt"], closed: p.closedHeadlines ?? ["peak-supplied", "peak-debt"] },
+    headlines: { open: p.openHeadlines ?? ["collateral", "debt"], closed: closedHeads },
     // The supplies that back no borrowing open under Collateral.
     besides: { collateral: ["not-collateral"] },
     figures: p.figures,
@@ -170,11 +181,13 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       const day = (at: number | undefined) => (at ? formatDate(at) : "—");
       return fillNodes(
         how?.text ??
-          (liquidated
-            ? words.ended.liquidated
-            : p.borrowedAtPeak === false && words.ended.closedNoDebt
-              ? words.ended.closedNoDebt
-              : words.ended.closed),
+          (unnamed && bare
+            ? bare
+            : liquidated
+              ? words.ended.liquidated
+              : p.borrowedAtPeak === false && words.ended.closedNoDebt
+                ? words.ended.closedNoDebt
+                : words.ended.closed),
         {
           ended: how ? day(how.ended) : (ended ?? "—"),
           liquidated: day(how?.liquidated),

@@ -1,0 +1,137 @@
+"use client";
+
+// A Dolomite account's position overview (the shared first view), on the
+// pooled lending account's overview (components/protocol/aave-family/
+// aave-family-first-view.tsx) from the Dolomite card's slots, so each figure
+// keeps the card's receipt. The glance's sides are the core's adjusted
+// values, which its margin ratio divides, and the mark is the account's own
+// line; a closed account's figures are its last life's (lib/dolomite/life.ts).
+
+import type { ReactNode } from "react";
+import { useMemo } from "react";
+import { aaveFamilyFirstViewSlots } from "@/components/protocol/aave-family/aave-family-first-view";
+import { useDolomiteCardSlots, type DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
+import {
+  dolomiteHasRisk,
+  dolomiteLiveAnswer,
+  type DolomiteLiveRead,
+} from "@/components/protocol/dolomite/dolomite-risk-slot";
+import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
+import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
+import {
+  ctokenClosedFigures,
+  ctokenLifeRead,
+  ctokenOverviewSlots,
+} from "@/components/shared/first-view/ctoken-overview";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import { accountLabelTip, accountNumberId } from "@/lib/dolomite/asset-catalog";
+import type { DolomiteCardCaptions } from "@/lib/dolomite/economics";
+import { DOLOMITE_FIRST_VIEW as W } from "@/lib/dolomite/first-view-words";
+import { DOLOMITE_LIFE_PROV, dolomiteLifeOf, type DolomiteLifeFlows } from "@/lib/dolomite/life";
+import { shortPositionId } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+
+// check:prov reads this.
+const PROV_EXEMPT =
+  "an overview entry: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope its figures draw in";
+
+const FIGURES: CardFigure[] = [
+  { id: "margin-ratio", label: "Margin ratio", debt: true },
+  { id: "borrow-rate", label: "Borrow rate", debt: true },
+  { id: "liquidation-line", label: "Liquidation line", debt: true },
+  { id: "liquidates-on-drop", label: "Liquidates on a drop of", debt: true },
+];
+
+export interface DolomiteFirstViewProps {
+  /** The page's card view, its balances the live read's where it landed. */
+  v: DolomitePositionView;
+  /** The live core read: null while it is out, "failed" where it ended with
+   *  no answer. */
+  live: DolomiteLiveRead;
+  /** The card's borrow rate (`computeDolomiteCardCaptions`). */
+  captions?: DolomiteCardCaptions;
+  /** The page's Lifetime flows (`useDolomiteFlows`'s result). */
+  flows: DolomiteLifeFlows & ClosedPeakFlows;
+  priceAssets: LatestPriceAsset[];
+  menu: ReactNode;
+}
+
+export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu }: DolomiteFirstViewProps) {
+  const chain = dolomiteLiveAnswer(live);
+  const card = useDolomiteCardSlots({
+    v,
+    surface: "detail",
+    chain,
+    chainPending: live === null,
+    captions,
+    exports: null,
+    flows: { read: flows.read, timeline: flows.timeline },
+  });
+  const { life, liquidations, endedDebt } = useMemo(() => dolomiteLifeOf(flows), [flows]);
+  const r = ctokenLifeRead(v.status, life, flows.read);
+  const dated = liquidations ?? v.liquidations;
+  const note = liquidationNote(
+    {
+      open: v.status === "open",
+      // A debt its owner repaid did not end in the last liquidation.
+      owes: v.borrows.length > 0 || !endedDebt,
+      everLiquidated: v.everLiquidated,
+      liquidationCount: v.liquidationCount,
+      liquidations: dated,
+      // Told once the history's read has ended without it.
+      ...(r.reading ? {} : { outcomeLiquidated: r.liquidated }),
+    },
+    r.told,
+    W,
+  );
+  // The card dates a liquidated account by its last event where the page does
+  // not hold its rows; the history says when it was liquidated.
+  const liquidatedAt = v.status === "liquidated" && r.liquidated ? dated?.at(-1)?.at : undefined;
+  const slots =
+    card.surface === "detail"
+      ? aaveFamilyFirstViewSlots({
+          card:
+            card.outcome && liquidatedAt != null
+              ? { ...card, outcome: { ...card.outcome, dates: [{ at: liquidatedAt }] } }
+              : card,
+          words: W,
+          hook: "dolomite-first-view",
+          noun: POSITION_NOUN.dolomite,
+          protocol: { icon: "dolomite", name: "Dolomite" },
+          chain:
+            chain && chain.adjSupplyValueUsd > 0
+              ? {
+                  totalCollateralUsd: chain.adjSupplyValueUsd,
+                  totalDebtUsd: chain.adjBorrowValueUsd,
+                  avgLiquidationThreshold: dolomiteHasRisk(chain) ? 1 / chain.requiredCollateralization : 0,
+                  blockNumber: chain.blockNumber,
+                }
+              : null,
+          figures: FIGURES,
+          closedHeadlines: ["peak-collateral", "peak-debt"],
+          closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, DOLOMITE_LIFE_PROV),
+          borrowedAtPeak: v.peakBorrows.length > 0,
+          liquidated: r.liquidated,
+          priceAssets,
+          menu,
+        })
+      : null;
+  const told = ctokenOverviewSlots(slots, r, v.status, W, note, "the Dolomite overview's summary");
+  return (
+    <FirstViewWithReceipts
+      slots={
+        told && {
+          ...told,
+          heading: {
+            ...told.heading,
+            id: {
+              text: shortPositionId(accountNumberId(v.accountNumber)),
+              label: "Account number",
+              tip: accountLabelTip(v.accountNumber),
+            },
+          },
+        }
+      }
+    />
+  );
+}

@@ -11,7 +11,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
-import { CT, type CTokenFlowReplay, type CTokenReplayed } from "@/lib/shared/ctoken-flows";
+import { CT, type CTokenFlowReplay } from "@/lib/shared/ctoken-flows";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 
 /** Under a cent, a balance is dust. */
@@ -29,8 +29,8 @@ export interface CTokenFlows {
 export type CTokenTotal = number | "unpriced";
 
 export interface CTokenLife extends AccountLife {
-  /** Earlier lives, oldest first. */
-  before: AccountLife[];
+  /** The account emptied and started again before this life. */
+  reopened: boolean;
   /** A market moved debt within the life. */
   borrowed: boolean;
   paid: CTokenTotal;
@@ -60,7 +60,26 @@ export function ctokenLives(replay: CTokenFlowReplay): AccountLifeRows[] {
   );
 }
 
-/** Whether the account's borrowing ended in a liquidation; false until the
+/** What the life's rows paid, earned and lost to liquidations, by the family's
+ *  bucket keys. */
+export function lifeTotals(
+  rows: readonly { price: number; legs: readonly { bucket: string; amount: number }[] }[],
+  keys: { paid: string; earned: string; seized: string },
+): { paid: CTokenTotal; earned: CTokenTotal; seized: CTokenTotal } {
+  const total = (bucket: string): CTokenTotal => {
+    let sum = 0;
+    for (const r of rows)
+      for (const l of r.legs) {
+        if (l.bucket !== bucket) continue;
+        if (!(r.price > 0)) return "unpriced";
+        sum += l.amount * r.price;
+      }
+    return sum;
+  };
+  return { paid: total(keys.paid), earned: total(keys.earned), seized: total(keys.seized) };
+}
+
+/** Whether the account's borrowing ended in a liquidation; false while the
  *  whole history is read. */
 export const ctokenEndedInLiquidation = ({ read, replay }: CTokenFlows): boolean =>
   read === "done" &&
@@ -81,19 +100,12 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
   if (!last) return null;
   // By row: a seizure in the block a restart shares stays with the life it ended.
   const rows = replay.replayed.slice(last.first, last.last + 1);
-  const total = (bucket: string): CTokenTotal => {
-    const legs = (r: CTokenReplayed) => r.legs.filter((l) => l.bucket === bucket);
-    if (rows.some((r) => !(r.price > 0) && legs(r).length > 0)) return "unpriced";
-    return rows.reduce((t, r) => t + legs(r).reduce((a, l) => a + l.amount * r.price, 0), 0);
-  };
   return {
     from: last.from,
     to: last.to,
-    before: lives.slice(0, -1).map(({ from, to }) => ({ from, to })),
+    reopened: lives.length > 1,
     borrowed: rows.some((r) => r.ev.debtAfter != null),
-    paid: total(CT.accrued),
-    earned: total(CT.earned),
-    seized: total(CT.seized),
+    ...lifeTotals(rows, { paid: CT.accrued, earned: CT.earned, seized: CT.seized }),
     // A liquidation's debt leg and its seized supply are two rows of one
     // transaction. A row with no hash (a recorded fixture's) goes by its
     // block, where two liquidations would count as one.
@@ -101,8 +113,10 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
   };
 }
 
+export type LifeProv = Record<"paid" | "earned" | "seized", Provenance>;
+
 /** The overview's lifetime figures' receipts, in the family's words. */
-export function ctokenLifeProv(brand: string): { paid: Provenance; earned: Provenance; seized: Provenance } {
+export function ctokenLifeProv(brand: string): LifeProv {
   const prov = (summary: string, formula: string): Provenance => ({
     kind: "derived",
     via: "added up across the account's Lifetime flows replay, from its last start from nothing",

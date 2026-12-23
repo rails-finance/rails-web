@@ -828,7 +828,10 @@ test("Morpho: a card's ledger cells wait for the flows read and stop when it end
 });
 
 test("cToken lives end when the account empties, however soon it starts again", () => {
-  assert.deepEqual(JSON.parse(got.ctokenRestart.text), { hour: 2, block: { from: 600, liquidations: 0, before: 1 } });
+  assert.deepEqual(JSON.parse(got.ctokenRestart.text), {
+    hour: 2,
+    block: { from: 600, liquidations: 0, reopened: true },
+  });
 });
 
 test("Compound V3: a closed account whose history read failed names no peak; the rate row is Ethereum's", () => {
@@ -845,4 +848,163 @@ test("Compound V3: a closed account whose history read failed names no peak; the
 test("Moonwell: a closed account whose history read failed names no peak", () => {
   has("mwClosedUnread", "This account on Moonwell was closed on 21 Jan 2026.");
   lacks("mwClosedUnread", "At its peak");
+});
+
+test("Aave V4: with nothing to say whether it is open, the overview says neither", () => {
+  has("v4Unknown", "The page has not read whether this position on Aave V4 (Main spoke) still holds anything.");
+  for (const k of ["v4Unknown", "v4UnknownReading"]) {
+    assert.doesNotMatch(got[k].html, /data-first-view-outcome/);
+    lacks(k, "was closed");
+    lacks(k, "Health factor");
+  }
+  lacks("v4UnknownReading", "has not read whether");
+  assert.match(got.v4UnknownReading.html, /data-first-view-summary=""><span class="block" data-first-view-pending="">/);
+});
+
+test("Dolomite: the open overview draws the core's adjusted values against the account's own line", () => {
+  assert.match(got.dlLive.html, /data-dolomite-first-view=""/);
+  // Required 111.11%: a debt of 1 ÷ 1.1111 = 90% of the supplies is the line.
+  has("dlLive", "a debt worth 90% of the supplies");
+  has("dlLive", "Its margin ratio is 211.63% and its borrow rate is 5.40%");
+  has("dlLive", "111.11% (account override)");
+  // The read out: the ratio, the line and the drop wait; failed, a dash in each.
+  assert.equal((got.dlReading.html.match(/data-first-view-pending=""/g) ?? []).length, 3);
+  assert.doesNotMatch(got.dlFailed.html, /data-first-view-pending/);
+  assert.equal((got.dlFailed.text.match(/ —/g) ?? []).length, 3);
+  // No debt: no ratio and no glance.
+  lacks("dlSupplier", "Margin ratio");
+  lacks("dlSupplier", "At a glance");
+  has("dlSurvivor", "It was last liquidated on 8 Apr 2026.");
+});
+
+test("Dolomite: an account the index calls closed is open while the core holds its balances", () => {
+  assert.deepEqual(JSON.parse(got.dlIndexBehindSays.text), {
+    holds: "open",
+    olderRead: "closed",
+    empty: "closed",
+    failed: "closed",
+  });
+  assert.doesNotMatch(got.dlIndexBehind.html, /data-first-view-outcome/);
+  has("dlIndexBehind", "a debt worth 90% of the supplies");
+  lacks("dlIndexBehind", "was closed");
+});
+
+test("Dolomite: a closed account states its last life", () => {
+  has("dlRepaid", "This account on Dolomite was closed on 11 Apr 2026. At its peak it supplied ");
+  has("dlRepaid", "to the event that emptied it. 30 days");
+  has("dlRepaid", "Interest paid");
+  lacks("dlRepaid", "Collateral seized");
+  // Liquidated on 10 Oct and emptied on 5 Nov 2025: one life.
+  has("dlLiquidated", "This account on Dolomite was liquidated on 10 Oct 2025. At its peak it supplied ");
+  has("dlLiquidated", "Collateral seized");
+  has("dlLiquidated", "to the event that emptied it. 26 days");
+  // Before the index's word follows the latest life, and after.
+  for (const k of ["dlReopened_liquidated", "dlReopened_closed"]) {
+    has(k, "after it last started again from nothing.");
+    has(k, "It was liquidated on 10 Oct 2025, before it last started from nothing.");
+    for (const w of ["Outcome Liquidated", "Collateral seized", "Peak collateral", "At its peak"]) lacks(k, w);
+  }
+  // A last life no event ended: the index's word, and no note.
+  has("dlUnended", "Outcome Liquidated 10 Oct 2025");
+  has("dlUnended", "so no event emptied it. —");
+  assert.doesNotMatch(got.dlUnended.html, /data-first-view-note/);
+});
+
+test("Dolomite: a closed account waits for its history, and names no peak it cannot state", () => {
+  lacks("dlRepaidReading", "At its peak");
+  assert.ok((got.dlRepaidReading.html.match(/data-first-view-pending=""/g) ?? []).length >= 5);
+  for (const k of ["dlRepaidUnread", "dlRepaidNoPrices"]) {
+    has(k, "This account on Dolomite was closed on 11 Apr 2026.");
+    lacks(k, "At its peak");
+  }
+  has("dlUnpriced", "has no oracle price, so it is not shown. —");
+});
+
+test("a Dolomite life ends when every market is at zero, a log's legs counted together", () => {
+  const said = JSON.parse(got.dlLives.text);
+  // The swap's sale empties nothing, and a balance of one unit holds the life open.
+  assert.deepEqual(said.swap, [{ from: 10, to: 40, first: 0, last: 4 }]);
+  assert.equal(said.trade, 1);
+  assert.equal(said.liquidator, 3);
+  assert.equal(said.counted, 1);
+  assert.equal(said.liquidated, 3);
+});
+
+test("Aave V4: the open overview draws the spoke's read, a bar while a read is out and a dash where it failed", () => {
+  const bars = (k) => (got[k].html.match(/data-first-view-pending=""/g) ?? []).length;
+  assert.match(got.v4Live.html, /data-aave-v4-first-view=""/);
+  has("v4Live", "a debt worth 80% of the collateral: a health factor of 1.");
+  has("v4Live", "This position on Aave V4 (Main spoke) holds 1.00 1 WETH of collateral");
+  has("v4Live", "Its health factor is 1.60 and its borrow APY is 5.13%");
+  has("v4Live", "$1.25K");
+  // The spoke's read out: the health factor, the factor and the liquidation wait.
+  assert.equal(bars("v4Reading"), 3);
+  assert.equal((got.v4Failed.text.match(/ —/g) ?? []).length, 3);
+  for (const k of ["v4Failed", "v4PricesFailed", "v4DebtUnpriced", "v4AllFailed"]) assert.equal(bars(k), 0, k);
+  // The prices out: the health factor is the spoke's, the weighed two wait.
+  assert.equal(bars("v4PricesOut"), 2);
+  has("v4PricesOut", "1.60");
+  has("v4PricesOut", "Liquidates at");
+  assert.equal(bars("v4AllOut"), 5);
+});
+
+test("Aave V4: a price never decides whether the position is open or owes", () => {
+  for (const k of ["v4AllFailed", "v4AllOut", "v4PricesFailed", "v4DebtUnpriced"]) {
+    lacks(k, "Outcome");
+    lacks(k, "Supplied");
+    assert.match(got[k].html, /data-first-view-headline="debt"/, k);
+  }
+  has("v4AllFailed", "holds an unpriced amount of collateral and an unpriced amount of debt.");
+  has("v4DebtUnpriced", "1,000 USDC of debt.");
+  has("v4RepaidFailed", "Outcome Closed 11 Jan 2026");
+  has("v4Supplier", "This position on Aave V4 (Main spoke) supplies 1.00 1 WETH and owes nothing.");
+  lacks("v4Supplier", "At a glance");
+  has("v4Survivor", "Its borrowing ended in a liquidation on 6 Jan 2026.");
+  has("v4SurvivorRepaid", "It was last liquidated on 6 Jan 2026.");
+});
+
+test("Aave V4: a closed position states its last life", () => {
+  has("v4Repaid", "was closed on 11 Jan 2026. At its peak it supplied $2.0K and owed $1.0K");
+  has("v4Repaid", "to the event that emptied it. 10 days");
+  has("v4Repaid", "added up over every asset. $7.00");
+  has("v4Repaid", "added up over every asset. $20.00");
+  lacks("v4Repaid", "Collateral seized");
+  lacks("v4Lent", "Interest paid");
+  lacks("v4Lent", "owed");
+  // Liquidated on 6 Jan and emptied on 21 Jan: one life.
+  has("v4Taken", "Outcome Liquidated 6 Jan 2026");
+  has("v4Taken", "to the event that emptied it. 20 days");
+  has("v4Taken", "$950.00");
+  has("v4Reopened", "Outcome Closed 21 Apr 2026");
+  has("v4Reopened", "It was liquidated on 6 Jan 2026, before it last started from nothing.");
+  for (const w of ["At its peak", "Peak", "Collateral seized"]) lacks("v4Reopened", w);
+  has("v4Unended", "so no event emptied it. —");
+});
+
+test("Aave V4: a closed position whose life or prices are not known says why and names no peak", () => {
+  has("v4Window", "has not read the position's whole history");
+  has("v4WindowClosed", "Outcome Closed 21 Jan 2026");
+  has("v4WindowClosed", "It has been liquidated once.");
+  has("v4WindowTaken", "Outcome Liquidated 6 Jan 2026");
+  lacks("v4WindowTaken", "It has been liquidated");
+  has("v4Unstated", "The index has not read the hub at one of the position's events");
+  has("v4Unpriced", "has no on-chain price, so it is not shown. —");
+  for (const k of ["v4Window", "v4Unstated", "v4Unpriced"]) lacks(k, "At its peak");
+});
+
+test("Aave V4: a position closed with a trace of shares left ended at its last event", () => {
+  const { text } = got.v4Trace;
+  assert.ok(text.includes("Closed 11 Jan 2026"), text);
+  assert.ok(text.includes("10 days"), text);
+  assert.ok(!text.includes("not shown"), text);
+});
+
+test("Aave V4: a debt with no supply in the events states no collateral until the spoke is read", () => {
+  for (const id of ["v4Unsupplied", "v4UnsuppliedFailed"]) {
+    const { text } = got[id];
+    assert.ok(text.includes("This position on Aave V4 (Main spoke) owes 1.0K"), text);
+    assert.ok(!text.includes("of collateral"), text);
+  }
+  assert.equal(got.v4Unsupplied.html.split('data-first-view-pending=""').length - 1, 4);
+  assert.ok(got.v4UnsuppliedFailed.text.startsWith("Collateral — Debt"), got.v4UnsuppliedFailed.text);
 });

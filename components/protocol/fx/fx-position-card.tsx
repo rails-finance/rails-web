@@ -65,7 +65,7 @@ import {
   leftUnpaidProv,
   badDebtAddedProv,
 } from "@/lib/fx/event-provenance";
-import { useFxPoolTerms, useFxPricesAtRead, type FxPoolTerms } from "@/lib/fx/use-event-state";
+import { useFxPoolTermsRead, useFxPricesAtRead, type FxPoolTerms } from "@/lib/fx/use-event-state";
 import { fxBlocksChange } from "@/lib/fx/socialized-reads";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
 import type { FxInTxFunding } from "@/lib/fx/in-tx-funding";
@@ -665,32 +665,46 @@ export interface FxPositionCardProps {
   exports?: PositionCardExports | null;
 }
 
-export function useFxCardSlots({
-  v,
-  surface,
-  explanation,
-  drift,
-  rebalanceRows,
-  inTxFunding,
-  bodyExtra,
-  exports,
-}: FxPositionCardProps): PositionCardSlots {
+/** The card's two reads, detail page only: the pool's terms, and the oracle's
+ *  legs with the position's tick at the settled block. `settled`: the read has
+ *  answered, a miss with no value. */
+export interface FxCardReads {
+  terms: { value: FxPoolTerms | null; settled: boolean };
+  prices: { value: FxStateAt | null; settled: boolean };
+}
+
+export function useFxCardReads(v: FxPositionView, detail: boolean): FxCardReads {
+  return {
+    terms: useFxPoolTermsRead(detail ? v.pool : null),
+    prices: useFxPricesAtRead(v.pool, v.positionId, detail && v.status === "open" ? v.settled.block : null, true),
+  };
+}
+
+/** The oracle's legs at the settled block, where both were read. */
+export function fxCardPrices(v: FxPositionView, pxRead: FxStateAt | null) {
+  return pxRead?.anchorPrice != null && pxRead.minPrice != null && v.settled.block != null
+    ? {
+        anchor: Number(pxRead.anchorPrice) / 1e18,
+        min: Number(pxRead.minPrice) / 1e18,
+        block: v.settled.block,
+        tick: pxRead.tick ?? null,
+        ticksAbove: pxRead.ticksAbove ?? null,
+      }
+    : null;
+}
+
+export function useFxCardSlots(props: FxPositionCardProps): PositionCardSlots {
+  return fxCardSlots(props, useFxCardReads(props.v, props.surface === "detail"));
+}
+
+export function fxCardSlots(
+  { v, surface, explanation, drift, rebalanceRows, inTxFunding, bodyExtra, exports }: FxPositionCardProps,
+  { terms: { value: terms }, prices: pxState }: FxCardReads,
+): PositionCardSlots {
   const detail = surface === "detail";
   const poolMeta = FX_POOLS[v.pool];
-  const terms = useFxPoolTerms(detail ? v.pool : null);
-  // The oracle's anchor and min legs at the settled block (detail page only).
-  const pxState = useFxPricesAtRead(v.pool, v.positionId, detail && v.status === "open" ? v.settled.block : null, true);
   const pxRead = pxState.value;
-  const px =
-    pxRead?.anchorPrice != null && pxRead.minPrice != null && v.settled.block != null
-      ? {
-          anchor: Number(pxRead.anchorPrice) / 1e18,
-          min: Number(pxRead.minPrice) / 1e18,
-          block: v.settled.block,
-          tick: pxRead.tick ?? null,
-          ticksAbove: pxRead.ticksAbove ?? null,
-        }
-      : null;
+  const px = fxCardPrices(v, pxRead);
 
   const closed = v.status === "closed";
   // Pre-sweep rows: the settled read has not landed, so the lifecycle is not

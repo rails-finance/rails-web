@@ -74,6 +74,7 @@ import { DolomiteMenuRows } from "@/components/protocol/dolomite/dolomite-menu-r
 import {
   DolomiteMarginRatio,
   dolomiteHasRisk,
+  dolomiteHeldRows,
   dolomiteRiskRows,
 } from "@/components/protocol/dolomite/dolomite-risk-slot";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
@@ -533,7 +534,13 @@ export function useDolomiteCardSlots({
               },
             ]
           : []),
-        ...(chain && v.status === "open" && dolomiteHasRisk(chain) ? dolomiteRiskRows(chain) : []),
+        ...(chain
+          ? dolomiteHasRisk(chain)
+            ? dolomiteRiskRows(chain)
+            : []
+          : v.borrows.length > 0
+            ? dolomiteHeldRows(chainPending)
+            : []),
       ],
     ],
   };
