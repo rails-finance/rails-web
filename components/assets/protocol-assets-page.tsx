@@ -46,7 +46,7 @@ import { fetchAssetRosterServer } from "@/lib/api/fetch-asset-roster-server";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { unpricedPage } from "@/lib/api/asset-explorer-chips";
 import { loadBoldPriceWithin } from "@/lib/sources/chain/liquity-v2-bold-price";
-import { assetCategory, ASSET_CATEGORY_ORDER } from "@/lib/shared/asset-categories";
+import { ASSET_CATEGORY_ORDER } from "@/lib/shared/asset-categories";
 import { cardLines, type AssetCard } from "@/lib/shared/asset-explorer";
 import { assetPage, mainLine, type AssetPage } from "@/lib/shared/asset-roster";
 import {

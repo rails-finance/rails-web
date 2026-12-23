@@ -2,9 +2,9 @@
 // server-side (via this deployment's own /api/makerdao proxy), and hands it to
 // the client half as SSR first-paint data.
 //
-// It fetches the ilk roster too, and for the same reason the client does: a
-// search can name a collateral type, and only the roster turns that into the
-// backend's `ilks` param. Where the roster is needed and did not arrive, this
+// It fetches the ilk roster too where the search needs it: one can name a
+// collateral type, and only the roster turns that into the backend's `ilks`
+// param. Where the roster is needed and did not arrive, this
 // page renders NO first paint at all rather than a first paint drawn from a
 // question it could not read — the driver skips its mount fetch when the SSR key
 // matches the mount URL, so a wrong-but-keyed first paint would persist. An
@@ -50,8 +50,9 @@ async function MakerDAOListingPage({ searchParams }: { searchParams: Promise<Raw
   const sp = toURLSearchParams(await searchParams);
   const { filters, page } = ssrDecode(dims, sp, MAKER_LIST_DEFAULTS);
 
-  const roster = await ssrRoster();
-  if (roster.status !== "ready" && makerSelectionNeedsRoster(filters)) {
+  const needsRoster = makerSelectionNeedsRoster(filters);
+  const roster = needsRoster ? await ssrRoster() : undefined;
+  if (needsRoster && roster?.status !== "ready") {
     return <MakerDAOListing initialSearch={sp.toString()} />;
   }
 

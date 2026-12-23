@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { loadAaveAccountLayer } from "@/lib/aave-v3/account-map-strip-load";
 import { asV3Market } from "@/lib/aave-v3/asset-catalog";
+import { positionMapsShown } from "@/lib/shared/position-maps";
 
 // An Aave V3 account's map layer (ui-jobs 987): the one map's state cut to
 // `market` with the other markets as stubs (ui-jobs 1027),
@@ -17,6 +18,7 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const FIXTURE = /^[a-z0-9-]{1,40}$/;
 
 export async function GET(request: NextRequest) {
+  if (!positionMapsShown()) return NextResponse.json({ error: "Not found", code: "not_found" }, { status: 404 });
   const params = request.nextUrl.searchParams;
   const wallet = params.get("wallet");
   const fixture = params.get("fixture");

@@ -16,6 +16,7 @@ import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { readTroveFixture, troveFixturePath, troveMapFixture } from "@/lib/liquity/trove-page-fixture";
 import { loadLiquityTroveOne } from "@/lib/liquity-v2/trove-map-strip-load";
 import { liquityLineAlias } from "@/lib/liquity-v2/trove-event-lines";
+import { positionMapsShown } from "@/lib/shared/position-maps";
 import { liquityTroveMapHref } from "@/lib/liquity-v2/trove-map-strip";
 import { troveHolder } from "@/lib/liquity/trove-holder";
 
@@ -79,9 +80,9 @@ export default async function TrovePage({ params, searchParams }: Props) {
   if (fixtureFile && !fixture) notFound();
   // Under a fixture the stamp states the fixture's newest block and its time.
   const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
-  // The first view unless `?view=detail`, an event or a map route asks for
-  // the full page; the first view draws the Trove's map, streamed.
-  const view = positionView(query?.view, true, { at: query?.at, box: query?.box });
+  // The address opens on the position page and `?view=first` on the first
+  // view. Passing `true` swaps them.
+  const view = positionView(query?.view, false, { at: query?.at, box: query?.box });
   const detail = view.detail;
   const [tail, read, routeTxs] = await Promise.all([
     fixture ?? loadTroveTail(collateralType, troveId),
@@ -100,7 +101,9 @@ export default async function TrovePage({ params, searchParams }: Props) {
 
   const holder = troveHolder(tail.trove).address;
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
-  const mapOne = detail || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
+  const maps = positionMapsShown();
+  const mapOne =
+    detail || !maps || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
   const mapHref = holder ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;
   const detailHref = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}?${new URLSearchParams({
     ...(fixture && fixtureName ? { fixture: fixtureName } : {}),
@@ -141,8 +144,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
             detail={detail}
             line={line}
             mapHref={mapHref}
-            // Maps are held from production.
-            paneMaps={process.env.VERCEL_ENV !== "production"}
+            paneMaps={maps}
             mapFixture={mapFixture}
             detailHref={detailHref}
             mapOne={mapOne}

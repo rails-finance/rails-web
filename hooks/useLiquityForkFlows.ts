@@ -55,6 +55,9 @@ export function useLiquityForkFlows(p: LiquityForkFlowsInput): {
   timeline: FlowTimeline | null;
   read: FlowsRead;
   events: LiquityFlowEvent[];
+  /** `events` once the whole history is held, null until then: the
+   *  overview's history and lifetime figures read it. */
+  flowEvents: LiquityFlowEvent[] | null;
   focus: FlowFocusValue;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
@@ -130,5 +133,11 @@ export function useLiquityForkFlows(p: LiquityForkFlowsInput): {
     [events, p.collSymbol, p.debtSymbol],
   );
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
-  return { timeline, read: now == null ? "reading" : p.wholeEvents != null ? "done" : fetched.read, events, focus };
+  return {
+    timeline,
+    read: now == null ? "reading" : p.wholeEvents != null ? "done" : fetched.read,
+    events,
+    flowEvents: source ? events : null,
+    focus,
+  };
 }

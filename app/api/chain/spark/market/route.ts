@@ -23,7 +23,9 @@ export async function GET() {
       capAutomator: SPARK_ADDRESSES.CAP_AUTOMATOR,
       surface: "spark:ethereum:market",
     });
-    return NextResponse.json(data, { headers: { "Cache-Control": CHAIN_MARKET_CACHE_CONTROL } });
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": data.chainStale ? "no-store" : CHAIN_MARKET_CACHE_CONTROL },
+    });
   } catch (error) {
     console.error("Error reading SparkLend market overview:", error);
     return NextResponse.json(

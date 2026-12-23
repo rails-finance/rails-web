@@ -1,0 +1,50 @@
+// The words of the Aave family's position overview (the first view) for a
+// pooled lending account: SparkLend now, Aave V3 when its overview moves onto
+// the family's (components/protocol/aave-family/aave-family-first-view.tsx).
+
+export interface AaveFamilyFirstViewWords {
+  protocolTip: string;
+  /** Null where the protocol has one market. */
+  market: { label: string; tip: string } | null;
+  glance: string;
+  /** `lt`: the account's liquidation threshold as printed, null unread. */
+  glanceTip: (lt: string | null) => string;
+  outcome: string;
+  /** A closed account's summary, `{name}` standing for a value
+   *  (`fillNodes`): how and when it ended, and its peaks. */
+  ended: { closed: string; liquidated: string };
+  openFor: string;
+  openForTip: string;
+  lives: string;
+  livesTip: string;
+  /** How a closed account's figures stand until its history is read. */
+  unread: string;
+}
+
+/** `protocol` names the deployment ("SparkLend"); `market` its market where
+ *  it has several. */
+export function aaveFamilyFirstViewWords(protocol: string, market: string | null): AaveFamilyFirstViewWords {
+  const glance = "The collateral's value in blue and the debt in green, on one scale.";
+  return {
+    protocolTip: `${protocol} lends from shared pools: an account supplies assets as collateral and borrows others against them.`,
+    market: market
+      ? {
+          label: `${market} market`,
+          tip: `Each ${protocol} market is a separate Pool with a separate health factor. This account is in ${market}.`,
+        }
+      : null,
+    glance: "At a glance",
+    glanceTip: (lt) =>
+      lt ? `${glance} The orange mark is the ${lt} liquidation threshold: a health factor of 1.` : glance,
+    outcome: "Outcome",
+    ended: {
+      closed: `This account on ${protocol} was closed on {ended}. At its peak it supplied {supplied} and owed {debt}.`,
+      liquidated: `This account on ${protocol} was liquidated on {ended}. At its peak it supplied {supplied} and owed {debt}.`,
+    },
+    openFor: "Open for",
+    openForTip: "From the account's first event to the event that left it holding nothing, over each time it was open.",
+    lives: "Times opened",
+    livesTip: "How many times the account was emptied and started again.",
+    unread: "The page has not read the account's whole history, so this figure is not shown.",
+  };
+}

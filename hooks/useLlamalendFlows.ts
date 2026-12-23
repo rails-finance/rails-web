@@ -52,6 +52,8 @@ import {
   llamalendLifeHasDiscountChange,
   type LlamalendConfigLog,
 } from "@/lib/llamalend/config-log";
+import { loadLlamalendEventState } from "@/lib/llamalend/use-event-state";
+import { healthReadsWanted } from "@/lib/shared/health-read-gate";
 import { fetchChangeLog } from "@/lib/shared/change-log-read";
 import { scale1e18 } from "@/lib/llamalend/band-math";
 import { withChanges } from "@/lib/shared/flows-changes";
@@ -66,34 +68,20 @@ interface StateAt {
   /** AMM.price_oracle at the block's end, borrowed per collateral. */
   price: number | null;
 }
-const stateCache = new Map<string, Promise<StateAt | null>>();
 
-/** The position at the end of one block, cached for the page's life. */
-function loadStateAt(controller: string, user: string, block: number): Promise<StateAt | null> {
-  const url = `/api/chain/llamalend/event-state?controller=${controller}&user=${user}&block=${block}`;
-  let p = stateCache.get(url);
-  if (!p) {
-    p = fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d): StateAt | null => {
-        const a = d?.after;
-        if (!a) return null;
-        const state = !a.hasLoan
-          ? { coll: BigInt(0), debt: BigInt(0) }
-          : a.collateralRaw == null || a.debtRaw == null
-            ? null
-            : { coll: BigInt(a.collateralRaw), debt: BigInt(a.debtRaw) };
-        const raw =
-          typeof a.priceOracleRaw === "string" && /^\d+$/.test(a.priceOracleRaw) ? BigInt(a.priceOracleRaw) : null;
-        return { state, band: llamalendBandRead(a), price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
-      })
-      .catch(() => null);
-    p.then((v) => {
-      if (v == null) stateCache.delete(url);
-    });
-    stateCache.set(url, p);
-  }
-  return p;
+/** The position at the end of one block, from the read the event cards share
+ *  (lib/llamalend/use-event-state.ts). */
+async function loadStateAt(controller: string, user: string, block: number): Promise<StateAt | null> {
+  const q = `controller=${controller.toLowerCase()}&user=${user.toLowerCase()}&block=${block}`;
+  const a = (await loadLlamalendEventState(`/api/chain/llamalend/event-state?${q}`))?.after;
+  if (!a) return null;
+  const state = !a.hasLoan
+    ? { coll: BigInt(0), debt: BigInt(0) }
+    : a.collateralRaw == null || a.debtRaw == null
+      ? null
+      : { coll: BigInt(a.collateralRaw), debt: BigInt(a.debtRaw) };
+  const raw = typeof a.priceOracleRaw === "string" && /^\d+$/.test(a.priceOracleRaw) ? BigInt(a.priceOracleRaw) : null;
+  return { state, band: llamalendBandRead(a), price: raw != null && raw > BigInt(0) ? scale1e18(raw) : null };
 }
 
 /** The AMM's oracle price at one block, from the same read; null where it
@@ -135,6 +123,9 @@ export interface LlamalendFlowsInput {
   /** The market's A and the live read's band and health, for the chart's
    *  Health view and band; null where the live read has none. */
   band: { A: number | null; live: LlamalendBandLive | null } | null;
+  /** The Lifetime flows panel's charts are open: the health view's reads wait
+   *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
+  chartsShown?: boolean;
 }
 
 export function useLlamalendFlows(p: LlamalendFlowsInput): {
@@ -218,30 +209,6 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocksKey]);
   const got = reads != null && reads.key === blocksKey ? reads : null;
-  // The band and health reads, after the timeline's own: the panel draws
-  // first and the view joins when every read has settled.
-  const bandKey = got && bandBlocks ? `${p.controller}:${p.user}:${bandBlocks.join(",")}` : null;
-  const [bandReads, setBandReads] = useState<{ key: string; bands: Map<number, LlamalendBandRead> } | null>(null);
-  useEffect(() => {
-    if (!bandKey || !bandBlocks) return;
-    let live = true;
-    sixAtATime(
-      bandBlocks,
-      (b) => loadStateAt(p.controller, p.user, b),
-      () => live,
-    ).then((at) => {
-      if (!live) return;
-      const bands = new Map<number, LlamalendBandRead>();
-      for (const [b, v] of at) if (v.band) bands.set(b, v.band);
-      setBandReads({ key: bandKey, bands });
-    });
-    return () => {
-      live = false;
-    };
-    // `bandKey` stands for the controller, the owner and the blocks.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bandKey]);
-  const bands = bandReads != null && bandReads.key === bandKey ? bandReads.bands : null;
   const rows = useMemo(
     () => (source && got ? llamalendFlowEvents(source, got.prices, got.states) : null),
     [source, got],
@@ -283,6 +250,39 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
     [rows, opts],
   );
   const plain = useMemo(() => (rows && opts ? llamalendFlowTimeline(rows, opts) : null), [rows, opts]);
+  // The band and health reads, after the timeline's own and once the price
+  // chart can be seen (lib/shared/health-read-gate.ts): the panel draws first
+  // and the view joins when every read has settled. Once started they are kept.
+  const wantedKey = got && bandBlocks ? `${p.controller}:${p.user}:${bandBlocks.join(",")}` : null;
+  const wanted = healthReadsWanted({
+    chartsShown: p.chartsShown,
+    eventTimes: bare?.map((e) => e.ts) ?? [],
+    timeline: plain,
+  });
+  const [startedFor, setStartedFor] = useState<string | null>(null);
+  if (wantedKey && wanted && startedFor !== wantedKey) setStartedFor(wantedKey);
+  const bandKey = wantedKey && (wanted || startedFor === wantedKey) ? wantedKey : null;
+  const [bandReads, setBandReads] = useState<{ key: string; bands: Map<number, LlamalendBandRead> } | null>(null);
+  useEffect(() => {
+    if (!bandKey || !bandBlocks) return;
+    let live = true;
+    sixAtATime(
+      bandBlocks,
+      (b) => loadStateAt(p.controller, p.user, b),
+      () => live,
+    ).then((at) => {
+      if (!live) return;
+      const bands = new Map<number, LlamalendBandRead>();
+      for (const [b, v] of at) if (v.band) bands.set(b, v.band);
+      setBandReads({ key: bandKey, bands });
+    });
+    return () => {
+      live = false;
+    };
+    // `bandKey` stands for the controller, the owner and the blocks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bandKey]);
+  const bands = bandReads != null && bandReads.key === bandKey ? bandReads.bands : null;
   // Each change to the market's discounts or policy, marked on the events
   // row (lib/llamalend/config-log.ts).
   const changes = useMemo(

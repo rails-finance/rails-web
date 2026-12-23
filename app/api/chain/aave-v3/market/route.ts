@@ -27,7 +27,9 @@ export async function GET(req: NextRequest) {
       // Core reads through rails-server's head surface; Prime and EtherFi read the chain.
       surface: market === "core" ? "aave-v3:ethereum:market" : undefined,
     });
-    return NextResponse.json(data, { headers: { "Cache-Control": CHAIN_MARKET_CACHE_CONTROL } });
+    return NextResponse.json(data, {
+      headers: { "Cache-Control": data.chainStale ? "no-store" : CHAIN_MARKET_CACHE_CONTROL },
+    });
   } catch (error) {
     console.error("Error reading Aave V3 market overview:", error);
     return NextResponse.json({ pool, oracle, blockNumber: 0, chainStale: true, reserves: [] }, { status: 200 });

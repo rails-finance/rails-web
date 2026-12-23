@@ -13,7 +13,3 @@ export interface BatchManagerData {
   last_updated: string;
   batch_managers: BatchManager[];
 }
-
-export interface BatchManagerSearchResult extends BatchManager {
-  relevance?: number;
-}

@@ -94,7 +94,7 @@ async function samples() {
     const tl = await json(`/api/trove/${t.collateralType}/${t.id}/timeline`);
     out.push({
       label: `Liquity V2 ${label}`,
-      path: `/ethereum/liquity-v2/trove/${t.collateralType}/${t.id}?view=detail`,
+      path: `/ethereum/liquity-v2/trove/${t.collateralType}/${t.id}`,
       events: tl.events ?? [],
       opOf: (e) => e.context?.data?.operation,
       want: label === "idle" ? "none" : "inside",
@@ -136,7 +136,7 @@ for (const s of list) {
   if (s.want === "none") assert(!exp, "the idle Trove's timeline holds no running cooldown");
   const page = await context.newPage();
   await page.goto(BASE + s.path, { waitUntil: "domcontentloaded" });
-  await page.waitForSelector("[data-market-notes], [data-event-number]", { timeout: 60_000 });
+  await page.waitForSelector("[data-market-notes], [data-event-number], [data-event-id]", { timeout: 60_000 });
   const row = page.locator('[data-note-item="rate-cooldown"]');
   if (!exp) {
     outside++;

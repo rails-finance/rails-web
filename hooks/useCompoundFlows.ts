@@ -125,6 +125,9 @@ export interface CompoundFlowsInput {
   live: CompoundLive | null;
   /** The card's Comet read, for the health view's today. */
   chain?: CompoundMarketChainResponse | null;
+  /** The Lifetime flows panel's charts are open: the health view's reads wait
+   *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
+  chartsShown?: boolean;
 }
 
 export function useCompoundFlows(p: CompoundFlowsInput): {
@@ -370,6 +373,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     liveLevels,
     todayRead,
     also,
+    chartsShown: p.chartsShown,
   });
   const timeline = useMemo(
     () => withChanges(healthTimeline, changes, changesUnavailable),

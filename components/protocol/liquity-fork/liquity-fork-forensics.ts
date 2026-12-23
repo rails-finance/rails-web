@@ -29,7 +29,7 @@ import {
   forkDebtMove,
   forkFeeAmount,
 } from "@/lib/shared/liquity-fork-ops";
-import { decimalSub, exactAbs, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatUsdValue } from "@/lib/utils/format";
 
 /** Any fork's context — structural twins for this purpose. */
 export type LiquityForkForensicsContext = EbisuContext | AsymmetryContext | BasedollarContext;

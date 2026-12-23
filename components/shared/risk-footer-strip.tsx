@@ -33,7 +33,7 @@ import type { ReactNode } from "react";
  *      the two runways on row two, for Liquity V2), every cell right-aligned,
  *      columns sized to content (`justify-end` on the grid, not a stretched
  *      track). A pure CSS grid rather than a JS-chunked pairing, because a
- *      caller like `TroveDetailsBand` hands the strip ONE JSX child (the
+ *      caller can hand the strip ONE JSX child (the
  *      component) that only becomes two real DOM siblings once React renders
  *      its Fragment — `Children` utilities can't see through that, but a
  *      grid selector over the strip's actual rendered children can.

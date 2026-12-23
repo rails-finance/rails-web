@@ -8,8 +8,6 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 
 const { computeLiquityEconomics, liquityAccrualNow } = await import("../../lib/liquity/economics.ts");
-const { troveWords } = await import("../../lib/liquity/event-templates.ts");
-const { shutdownDay } = await import("../../lib/shared/liquity-family-shutdown.ts");
 
 const OPENED = 1_760_000_000;
 const SHUTDOWN = OPENED + 90 * 86_400;
@@ -53,19 +51,4 @@ test("the economics after a shutdown are the economics at the shutdown", () => {
   // Not vacuous: without the shutdown the interest goes on.
   assert.notDeepEqual(at(LATER), at(SHUTDOWN));
   assert.ok(stopped.economics.costs.totalInterestPaid >= 0);
-});
-
-test("the card's debt sentence names the shutdown and its date", () => {
-  const s = troveWords("debt_breakdown_shutdown", { interest: "123.29 BOLD", date: shutdownDay(SHUTDOWN) });
-  assert.equal(
-    s,
-    `The debt includes 123.29 BOLD of interest accrued until the branch shut down on ${shutdownDay(SHUTDOWN)}`,
-  );
-  assert.doesNotMatch(s, /since the last event/);
-  assert.match(troveWords("debt_breakdown", { interest: "1 BOLD" }), /since the last event$/);
-  // The last event at or after the shutdown: no figure.
-  assert.equal(
-    troveWords("debt_breakdown_stopped", { date: shutdownDay(SHUTDOWN) }),
-    `Interest stopped when the branch shut down on ${shutdownDay(SHUTDOWN)}`,
-  );
 });

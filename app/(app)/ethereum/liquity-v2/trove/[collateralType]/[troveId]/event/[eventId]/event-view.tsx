@@ -17,7 +17,7 @@ import type { OraclePricesData } from "@/types/api/oracle";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { liquityV2FlowEvents } from "@/lib/shared/liquity-flows";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
-import { useTroveFlows } from "@/components/trove/TroveBody";
+import { useTroveFlows } from "@/components/trove/use-trove-flows";
 import { liquityDailyBranch, useLiquityDailyPrices } from "@/hooks/useLiquityDailyPrices";
 import { useLiquityCollSurplus } from "@/hooks/useLiquityCollSurplus";
 import { useBranchShutdown } from "@/hooks/useBranchShutdown";

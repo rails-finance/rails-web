@@ -2,9 +2,9 @@
 // slice server-side (via this deployment's own /api/morpho proxy), and hands it
 // to the client half as SSR first-paint data.
 //
-// It fetches the market roster too, and for the same reason the client does: a
-// selection can name markets by label or by token, and only the roster turns
-// that into the backend's params. Where the roster is needed and did not arrive,
+// It fetches the market roster too where the selection needs it: one can name
+// markets by label or by token, and only the roster turns that into the
+// backend's params. Where the roster is needed and did not arrive,
 // this page renders NO first paint at all rather than a first paint drawn from a
 // question it could not read — the driver skips its mount fetch when the SSR key
 // matches the mount URL, so a wrong-but-keyed first paint would persist. An
@@ -51,8 +51,9 @@ async function MorphoListingPage({ searchParams }: { searchParams: Promise<RawSe
   const sp = toURLSearchParams(await searchParams);
   const { filters, page } = ssrDecode(dims, sp, MORPHO_LIST_DEFAULTS);
 
-  const roster = await ssrRoster();
-  if (roster.status !== "ready" && morphoSelectionNeedsRoster(filters)) {
+  const needsRoster = morphoSelectionNeedsRoster(filters);
+  const roster = needsRoster ? await ssrRoster() : undefined;
+  if (needsRoster && roster?.status !== "ready") {
     return <MorphoListing initialSearch={sp.toString()} />;
   }
 

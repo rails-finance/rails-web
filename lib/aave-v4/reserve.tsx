@@ -32,7 +32,6 @@ import { SkeletonBlock } from "@/components/shared/skeleton-card";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
 import { RailHeader } from "@/components/shared/rail-header";
 import { DetailBackButton } from "@/components/shared/detail-back-row";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { RateCurve } from "@/components/shared/product/rate-curve";
 import { HoldersTable } from "@/components/shared/product/position-entry";
 import { ConfigChangeTimeline } from "@/components/shared/config-change-timeline";

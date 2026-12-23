@@ -14,13 +14,15 @@ import {
   resolveBranch as basedollarBranch,
 } from "@/lib/basedollar/asset-catalog";
 import { BASE_CHAIN_ID, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { HEAD_READ_CACHE_CONTROL } from "@/lib/api/proxy-cache";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // A Liquity-family branch's shutdown, read live (rails-ops TO-DO-ui-jobs 612):
 // `?protocol=` names the explorer, `?branch=` the collateral branch. Answers
 // `{ live }`, the branch's `shutdownTime()` on the contract its catalog names
 // (lib/sources/chain/liquity-fork-shutdown.ts); `live.shutDown` null where the
-// read failed. Node runtime, no edge caching.
+// read failed. Node runtime; an answered read is kept 30 s at the edge, a
+// failed one is not.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -58,7 +60,11 @@ export async function GET(request: NextRequest) {
   if (!branch) return NextResponse.json({ error: "branch must name a collateral branch" }, { status: 400 });
   try {
     const read = await readForkShutdown(proto.cfg);
-    return NextResponse.json({ live: read[branch.key] ?? null });
+    const live = read[branch.key] ?? null;
+    return NextResponse.json(
+      { live },
+      { headers: { "Cache-Control": live?.shutDown == null ? "no-store" : HEAD_READ_CACHE_CONTROL } },
+    );
   } catch (error) {
     console.error("Error reading a Liquity-family branch shutdown:", error);
     const message = publicErrorMessage(error, "Failed to read the branch shutdown");

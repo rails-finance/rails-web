@@ -4,7 +4,8 @@
 // pool's price at head, or at a closed Trove's closing block. While the read
 // is out the row names BOLD with no figure; where it failed, or the block
 // predates the pool, the chip says the price is unavailable and why. It never
-// stands in $1. A head read is retried every 30 s; after a failure the last
+// stands in $1. A head read is made again every 30 s while the tab is in view,
+// and on its return to view after longer than that; after a failure the last
 // good read stands until its block is BOLD_PRICE_MAX_AGE_S old.
 
 import { useEffect, useState } from "react";
@@ -26,7 +27,9 @@ export type BoldPriceState =
   | { state: "no-pool" }
   | { state: "ok"; read: BoldPriceRead; price: number };
 
-/** The pool's price at head, refreshed every 30 s, or at `block` (read once).
+const REFRESH_MS = 30_000;
+
+/** The pool's price at head, refreshed every 30 s in view, or at `block` (read once).
  *  `block` null holds the read back (a closed Trove's closing row not yet
  *  known, or a page with no use for the head price). */
 export function useBoldPrice(block?: number | null): BoldPriceState {
@@ -41,7 +44,9 @@ export function useBoldPrice(block?: number | null): BoldPriceState {
       return;
     }
     let live = true;
+    let askedAt = 0;
     const load = async () => {
+      askedAt = Date.now();
       try {
         const res = await fetch(`/api/chain/liquity-v2/bold-price${block != null ? `?block=${block}` : ""}`, {
           cache: "no-store",
@@ -72,10 +77,23 @@ export function useBoldPrice(block?: number | null): BoldPriceState {
       }
     };
     void load();
-    const timer = block == null ? setInterval(load, 30_000) : undefined;
+    if (block != null) {
+      return () => {
+        live = false;
+      };
+    }
+    const inView = () => document.visibilityState !== "hidden";
+    const timer = setInterval(() => {
+      if (inView()) void load();
+    }, REFRESH_MS);
+    const onVisibility = () => {
+      if (inView() && Date.now() - askedAt >= REFRESH_MS) void load();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       live = false;
-      if (timer) clearInterval(timer);
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [block, fixture]);
   return s;

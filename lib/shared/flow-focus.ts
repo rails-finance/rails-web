@@ -29,7 +29,6 @@ import {
   unitOf,
   type BucketLegs,
   type FlowLeg,
-  type FlowBucket,
   type FlowModel,
   type FlowSegment,
   type FlowSide,

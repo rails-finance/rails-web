@@ -69,7 +69,6 @@ export const llamalend: FamilyModule = {
     const raw = new Map(rows.map((r) => [r.positionId, r.card as RawLlamalendPositionRow]));
     const cards = await buildLlamalendPositionRows(open.map((p) => raw.get(p.positionId)!));
     signal.throwIfAborted();
-    const now = Math.floor(Date.now() / 1000);
     // The reads that answered: the block and the AMMs' prices, and the
     // positions' Multicall.
     const live = (c: LlamalendPositionSummary) => c.stateBasis === "chain" || c.liveDebtZero === true;

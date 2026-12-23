@@ -5,32 +5,35 @@
 // receipt prints "(none)" and the run exits 1.
 //
 //   BASE=http://localhost:3743 node scripts/verify/capture-ledger-receipts.mjs
-//   TROVE=/ethereum/liquity-v2/trove/WETH/<id>?view=detail EVENT=0xac82:a8_3 ...  (EVENT: id prefix:suffix;
-//   the Trove page needs ?view=detail, as the flows and sheets are on the full page)
+//   TROVE=/ethereum/liquity-v2/trove/WETH/<id> EVENT=0xac82:a8_3 ...  (EVENT: id prefix:suffix)
 //
-// Hooks: [data-flow-headline-row="collateral"] holds the collateral headline
-// in the combined layout ([data-flow-headlines] is the bars-and-slider body's,
-// drawn only on a position with no series); [data-flow-controls] steps the
-// cursor; [data-flow-date] is its date; the sheet's total line is
-// [data-sheet-side="collateral"] [data-sheet-row="total"].
+// Hooks: the pane's Flows tab holds the collateral headline
+// ([data-flow-headline-row="collateral"]); [data-flow-controls] steps the
+// list; [data-flow-date] is its date; the selected event's sheet is in the
+// pane's Figures tab, its total line [data-sheet-side="collateral"]
+// [data-sheet-row="total"].
 
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
-import { openCardOnFigures } from "./lib/card-tabs.mjs";
+import { openPaneTab, paneBody, paneSlot, selectRow, settledDate } from "./lib/event-pane.mjs";
 
 const TROVE =
   process.env.TROVE ??
-  "/ethereum/liquity-v2/trove/WETH/36817653502461173406235085928277722740547981328879213190909299646091662636247?view=detail";
+  "/ethereum/liquity-v2/trove/WETH/36817653502461173406235085928277722740547981328879213190909299646091662636247";
 const [EV_HEAD, EV_TAIL] = (process.env.EVENT ?? "0xac82:a8_3").split(":");
 const oneLine = (t) => (t == null ? "(none)" : t.replace(/\s*\n+\s*/g, " · ").trim());
 
 const browser = await chromium.launch();
-const page = await (await browser.newContext({ extraHTTPHeaders: bypassHeaders() })).newPage();
-// The Lifetime flows panel open: collapsed (the default) it draws no headlines.
+// Tall enough to show the pane with the page at its top: scrolling to a figure
+// would move the date it is read at.
+const page = await (
+  await browser.newContext({ viewport: { width: 1280, height: 1800 }, extraHTTPHeaders: bypassHeaders() })
+).newPage();
+// "Group like events" off: an event inside a run has no row to select.
 await page.addInitScript(() => {
   try {
-    localStorage.setItem("rails-flows-view-v1", "full");
+    localStorage.setItem("timeline-display-v3", JSON.stringify({ groupEvents: false }));
   } catch {}
 });
 let missing = 0;
@@ -41,24 +44,33 @@ const print = (tag, text) => {
 
 try {
   await page.goto(`${BASE}${TROVE}`, { waitUntil: "domcontentloaded", timeout: 180_000 });
-  const head = page.locator('[data-flow-headline-row="collateral"]').first();
+  if (!(await openPaneTab(page, "flows", { timeout: 180_000 }))) throw new Error("the pane's Flows tab never showed");
+  const head = paneSlot(page, "flows").locator('[data-flow-headline-row="collateral"]').first();
   await page.waitForFunction(
     () => /\$\d/.test(document.querySelector('[data-flow-headline-row="collateral"]')?.textContent ?? ""),
     null,
     { timeout: 180_000 },
   );
   const figure = () => head.locator("span.prov-locate-box").first();
-  const date = async () => (await page.locator("[data-flow-date]").first().textContent()) ?? "";
+  const date = () => settledDate(page);
+  /** A headline's receipt, refused where reading it moved the date. */
+  const headline = async (tag) => {
+    const at = await date();
+    const text = await receiptIn(head, figure());
+    const after = await date();
+    print(tag, at === after ? text : null);
+    if (at !== after) console.log(`${tag}: the date moved from ${oneLine(at)} to ${oneLine(after)} during the read`);
+  };
 
   // (a) the live stop.
-  const partial = await page
+  const partial = await head
     .locator('[data-flow-partial="collateral"]')
     .first()
     .evaluate((el) => el.closest("[data-reveal-tip]")?.querySelector(".sr-only")?.textContent ?? null)
     .catch(() => null);
   console.log(`live date: ${oneLine(await date())}`);
   console.log(`live note: ${oneLine(partial)}`);
-  print("live collateral", await receiptIn(head, figure()));
+  await headline("live collateral");
 
   // (b) the opening stop.
   const was = await date();
@@ -67,16 +79,19 @@ try {
     timeout: 30_000,
   });
   console.log(`past date: ${oneLine(await date())}`);
-  print("past collateral", await receiptIn(head, figure()));
+  await headline("past collateral");
 
   // (c) the event sheet's Collateral after.
   const row = page.locator(`[data-event-id^="${EV_HEAD}"][data-event-id$="${EV_TAIL}"]`).first();
   await row.waitFor({ state: "attached", timeout: 120_000 });
-  console.log(`event: ${await row.getAttribute("data-event-id")}`);
-  console.log(`card tab: ${await openCardOnFigures(row)}`);
-  const total = row.locator('[data-sheet-side="collateral"] [data-sheet-row="total"] [role="group"]').first();
+  const id = await row.getAttribute("data-event-id");
+  console.log(`event: ${id}`);
+  if (!(await selectRow(page, id))) throw new Error("the event's row was never selected");
+  if (!(await openPaneTab(page, "figures"))) throw new Error("the pane's Figures tab never showed");
+  const sheet = paneBody(page, "figures", id);
+  const total = sheet.locator('[data-sheet-side="collateral"] [data-sheet-row="total"] [role="group"]').first();
   await total.waitFor({ state: "attached", timeout: 60_000 });
-  print("event collateral after", await receiptIn(row, total.locator("span.prov-locate-box").first()));
+  print("event collateral after", await receiptIn(sheet, total.locator("span.prov-locate-box").first()));
 } catch (e) {
   missing++;
   console.log(`error: ${oneLine(e instanceof Error ? e.message : String(e))}`);
