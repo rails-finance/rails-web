@@ -15,8 +15,9 @@
 // CACHED FOR FIVE MINUTES, THE ROSTERS' WINDOW (ui-jobs 479). The index is the
 // same read for every reader, so the whole of it goes through Next's data cache
 // like each roster's loader, and each roster still names the block its figures
-// were read at. A read with a part unanswered (`indexDown`) is served and not
-// reused: the next request reads again, as the loaders do.
+// were read at. A read with a part unanswered (`gaps`) stands for a minute and
+// is then read again, with the last good read of a failed roster in its place
+// (lib/vaults/index-held.ts).
 //
 // SERVER-ONLY: the loaders read ALCHEMY_URL, RAILS_API_URL and the bearer token.
 
@@ -64,6 +65,16 @@ import {
 import type { IporFusionChainId } from "@/lib/ipor-fusion/vault-roster";
 import type { VaultCensusFamily } from "@/lib/vaults/families";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
+import { sharedFill } from "@/lib/sources/chain/shared-fill";
+import {
+  INDEX_RETRY_SECONDS,
+  INDEX_WINDOW_SECONDS,
+  hasGaps,
+  keptIndex,
+  newIndexKeeper,
+  type IndexKeeper,
+  type VaultIndexGaps,
+} from "@/lib/vaults/index-held";
 
 export interface VaultIndexRead {
   vaults: VaultSummary[];
@@ -71,9 +82,10 @@ export interface VaultIndexRead {
   yields: Record<string, VaultYield>;
   /** One entry per roster, in the index's order. */
   rosters: VaultIndexRoster[];
-  /** A part of the read did not answer (a census, the daily store, or a
-   *  roster's loader threw): the page says so above the rows (ui-jobs 461). */
-  indexDown: boolean;
+  /** What did not answer: the page says so above the rows (ui-jobs 461). */
+  gaps: VaultIndexGaps;
+  /** When the read finished, ISO-8601 UTC. */
+  takenAt: string;
 }
 
 /** A roster whose loader threw: no rows, every figure unread. */
@@ -87,8 +99,6 @@ function unread<T>(what: string, stale: T): (error: unknown) => T {
 
 const staleAt = () => ({ blockNumber: 0, chainStale: true as const, readAt: new Date().toISOString(), rows: [] });
 
-/** How long the index is reused before it is read again. */
-const VAULT_INDEX_REVALIDATE_SECONDS = 300;
 const CENSUS_TIMEOUT_MS = 5000;
 
 /** One chain's census header: the rows' Holders. An unanswered census leaves
@@ -116,10 +126,12 @@ async function loadCensus(chainId: number, families?: VaultCensusFamily): Promis
 }
 
 /** Maple's pool read, cached for five minutes like the rosters' loaders. The
- *  pools page reads the same function on a ten-minute ISR. */
+ *  pools page reads the same function on a ten-minute ISR. It answers a failed
+ *  read with an empty map, which is thrown here so the cache does not keep it. */
 const loadMaplePools = unstable_cache(
   async (): Promise<{ states: MaplePoolState[]; readAt: string }> => {
     const map = await resolveMaplePoolState();
+    if (map.size === 0) throw new Error("no pool's rate was read");
     return { states: [...map.values()], readAt: new Date().toISOString() };
   },
   ["vault-index-maple-pools"],
@@ -298,19 +310,14 @@ async function readVaultIndex(): Promise<VaultIndexRead> {
       ...scaled(iporOn(ARBITRUM_CHAIN_ID), arbScales),
     ],
     yields,
-    indexDown:
-      [
-        ...(baseOn ? [morphoRead, baseCensusRead, baseYieldsRead] : []),
-        morphoEthRead,
-        aaveRead,
-        yearnRead,
-        ethCensusRead,
-        ethMorphoCensusRead,
-        yearnCensusRead,
-        ethYieldsRead,
-      ].some((r) => r == null) ||
-      iporReads.some((r) => r == null) ||
-      sbold.chainStale,
+    takenAt: new Date().toISOString(),
+    // The rosters without an answer are named by withHeld (lib/vaults/index-held.ts).
+    gaps: {
+      rosters: [],
+      held: [],
+      holders: [baseCensusRead, ethCensusRead, ethMorphoCensusRead, yearnCensusRead].some((r) => r == null),
+      yields: baseYieldsRead == null || ethYieldsRead == null,
+    },
     rosters: [
       ...(baseOn
         ? [
@@ -401,16 +408,28 @@ async function readVaultIndex(): Promise<VaultIndexRead> {
   };
 }
 
-const cachedVaultIndex = unstable_cache(readVaultIndex, ["vault-index"], {
-  revalidate: VAULT_INDEX_REVALIDATE_SECONDS,
+/** One keeper for the process, on globalThis so every bundle that loads this
+ *  module shares it (as lib/sources/chain/shared-fill.ts does). */
+const keeper = ((globalThis as { [k: symbol]: unknown })[Symbol.for("rails.vaults.indexKeeper")] ??=
+  newIndexKeeper()) as IndexKeeper;
+
+const kept = keptIndex(keeper, () => sharedFill("vault-index", readVaultIndex));
+
+// The key's version moves when the index's shape changes: the data cache outlives a deploy.
+const cachedVaultIndex = unstable_cache(() => kept.refresh(), ["vault-index", "2"], {
+  revalidate: INDEX_WINDOW_SECONDS,
 });
 
-/** The index, cached for five minutes; a read with a part unanswered is read
- *  again on the next request. Read once per render: the data cache does not
- *  share a miss between two callers, and /start's coin step asks twice at
- *  once (its coin chips and its asset door; ui-jobs 966). */
+/** Read under a partial index: a static page takes the shortest window of the
+ *  cached reads it makes, so it is rendered again when the index is retried. */
+const retrySoon = unstable_cache(async () => null, ["vault-index-retry"], { revalidate: INDEX_RETRY_SECONDS });
+
+/** The index, cached for five minutes, or for one while part of it is
+ *  unanswered. Read once per render: the data cache does not share a miss
+ *  between two callers, and /start's coin step asks twice at once (its coin
+ *  chips and its asset door; ui-jobs 966). */
 export const loadVaultIndex = cache(async (): Promise<VaultIndexRead> => {
-  const cached = await cachedVaultIndex();
-  if (!cached.indexDown) return cached;
-  return readVaultIndex();
+  const index = await kept.load(cachedVaultIndex);
+  if (hasGaps(index)) await retrySoon();
+  return index;
 });

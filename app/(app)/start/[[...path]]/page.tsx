@@ -13,6 +13,7 @@ import { ExplorerPicker } from "@/components/start/explorer-picker";
 import { CHAINS } from "@/lib/shared/chains";
 import { withoutLiquidations } from "@/lib/start/liquidation-probe";
 import { loadVaultIndex } from "@/lib/vaults/index-read";
+import { indexGapLines } from "@/lib/vaults/index-gap-words";
 import { shownOnArrival } from "@/lib/vaults/roster-preset";
 import type { VaultSummary } from "@/lib/vaults/summary";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -188,10 +189,18 @@ function ResultLine({ row, results }: { row: ResultRow; results: ResultsKey }) {
 /** A group's coins with the vaults that hold each, most first: the count is
  *  the rows the family rosters open on under the link's `?asset=`
  *  (shownOnArrival), summed across them; the /vaults overview's cards count
- *  every vault over the coin, funded or not. A coin with none is left off. */
-async function coinCounts(group: GroupKey): Promise<{ label: string; symbol: string; count: number }[]> {
+ *  every vault over the coin, funded or not. A coin with none is left off.
+ *  With a roster or a holders census unread a count would be wrong and an
+ *  absent coin may be held: every coin is listed, in the tree's order, with no
+ *  count. */
+async function coinCounts(
+  group: GroupKey,
+): Promise<{ gapLines: string[]; coins: { label: string; symbol: string; count: number | null }[] }> {
   const g = TREE.groups[group];
-  const { vaults } = await loadVaultIndex();
+  const { vaults, gaps } = await loadVaultIndex();
+  const gapLines = indexGapLines(gaps, "counts");
+  if (gaps.rosters.length > 0 || gaps.holders)
+    return { gapLines, coins: (g.coins?.symbols ?? []).map((s) => ({ label: s, symbol: s, count: null })) };
   // Counted as the roster counts the rows the link opens on: funded vaults,
   // under its preset unless that leaves none (lib/vaults/roster-preset.ts).
   const bySymbol = new Map<string, VaultSummary[]>();
@@ -205,19 +214,21 @@ async function coinCounts(group: GroupKey): Promise<{ label: string; symbol: str
     const count = shownOnArrival(list).length;
     if (count > 0) held.set(key, { symbol: list[0].asset.symbol, count });
   }
-  return (g.coins?.symbols ?? [])
+  const coins = (g.coins?.symbols ?? [])
     .flatMap((s) => {
       const h = held.get(s.toLowerCase());
       return h ? [{ label: s, ...h }] : [];
     })
     .sort((x, y) => y.count - x.count);
+  return { gapLines, coins };
 }
 
 /** A group's coins (G8; ui-jobs 525): "All <group>" first, then a row per
- *  coin opening its asset step (G9; ui-jobs 553), most held first. */
+ *  coin opening its asset step (G9; ui-jobs 553), most held first; above the
+ *  rows, what the index is missing. */
 async function Coins({ group, base }: { group: GroupKey; base: string }) {
   const g = TREE.groups[group];
-  const rows = await coinCounts(group);
+  const { gapLines, coins: rows } = await coinCounts(group);
   return (
     <div data-anatomy="G8" data-start-coins={group}>
       <h2 className={QUESTION}>{g.coins?.question ?? g.label}</h2>
@@ -236,15 +247,22 @@ async function Coins({ group, base }: { group: GroupKey; base: string }) {
           aria-hidden="true"
         />
       </Link>
+      {gapLines.map((line) => (
+        <p key={line} className="mt-4 text-sm text-rb-500" data-start-index-partial="">
+          {line}
+        </p>
+      ))}
       <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((c) => (
           <li key={c.symbol}>
             <Link href={`${base}/${coinSlug(c.label)}`} className={PAGE_ROW} data-start-coin={c.symbol}>
               <TokenChipIcon symbol={c.label} size={24} filterable={false} untitled />
               <span className="text-base font-medium text-foreground">{c.label}</span>
-              <span className="text-sm text-rb-500">
-                {c.count.toLocaleString("en-US")} {c.count === 1 ? "vault" : "vaults"}
-              </span>
+              {c.count != null && (
+                <span className="text-sm text-rb-500">
+                  {c.count.toLocaleString("en-US")} {c.count === 1 ? "vault" : "vaults"}
+                </span>
+              )}
               <ArrowRight
                 className="ml-auto h-4 w-4 shrink-0 text-blue-600 dark:text-[var(--text-link)]"
                 aria-hidden="true"
@@ -261,7 +279,7 @@ async function Coins({ group, base }: { group: GroupKey; base: string }) {
  *  the coin chosen; the heading; the one line on what the figures are; then
  *  the cards (components/start/asset-door.tsx). Owns no page beyond the step. */
 async function AssetStep({ group, symbol, groupBase }: { group: GroupKey; symbol: string; groupBase: string }) {
-  const [coins, door] = await Promise.all([coinCounts(group), readAssetDoor(symbol)]);
+  const [{ coins }, door] = await Promise.all([coinCounts(group), readAssetDoor(symbol)]);
   return (
     <div data-anatomy="G9" data-start-asset={symbol}>
       <ul className="mb-6 flex flex-wrap gap-2" aria-label={TREE.groups[group].coins?.question}>
@@ -294,7 +312,14 @@ async function AssetStep({ group, symbol, groupBase }: { group: GroupKey; symbol
         {HEALTH_DISCLAIMER}
       </p>
       <InFocusSymbol symbols={[door.symbol]} fallback={<StartOutOfFocus what={door.symbol} />}>
-        <AssetDoorCards symbol={door.symbol} cards={door.cards} hiddenCount={door.hiddenCount} pool={ASSET_DOOR_POOL} />
+        <AssetDoorCards
+          symbol={door.symbol}
+          cards={door.cards}
+          hiddenCount={door.hiddenCount}
+          gapLines={door.gapLines}
+          partial={door.partial}
+          pool={ASSET_DOOR_POOL}
+        />
       </InFocusSymbol>
     </div>
   );

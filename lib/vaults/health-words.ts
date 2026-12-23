@@ -367,6 +367,8 @@ export const ASSET_DOOR = {
   all: (sym: string) => `Every ${sym} vault`,
   allTail: " in the full index, with every column and filter.",
   none: (sym: string) => `No vault in the index holds ${sym} at the last read.`,
+  hiddenSome: "Hiding the vaults the chain shows as illiquid or with lost assets.",
+  showingSome: "Showing the vaults the chain shows as illiquid or with lost assets.",
   card: {
     yield: "Yield, 30 days",
     range: (low: number, high: number) => `${pctText(low)} to ${pctText(high)} over 90 days`,

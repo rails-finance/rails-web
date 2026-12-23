@@ -30,6 +30,7 @@ import { RosterReadStamp } from "@/components/vaults/roster-read-stamp";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { VAULT_FAMILIES, type VaultFamily } from "@/lib/vaults/families";
 import { loadVaultIndex } from "@/lib/vaults/index-read";
+import { indexDown } from "@/lib/vaults/index-held";
 import {
   chainName,
   VAULT_INDEX_LISTED,
@@ -110,8 +111,9 @@ const isoSeconds = (iso: string | null | undefined): number | null => {
 };
 
 /** The rows, from the index read: a count per family and listed chain. */
-async function readProducts(): Promise<{ rows: ProductRow[]; indexDown: boolean }> {
-  const { rosters, vaults, indexDown } = await loadVaultIndex();
+async function readProducts(): Promise<{ rows: ProductRow[]; down: boolean }> {
+  const index = await loadVaultIndex();
+  const { rosters, vaults } = index;
   const listed = VAULT_INDEX_LISTED();
   const byKey = new Map(rosters.map((r) => [vaultIndexRosterKey(r), r]));
   const rows = ORDER.flatMap((family): ProductRow[] => {
@@ -149,7 +151,7 @@ async function readProducts(): Promise<{ rows: ProductRow[]; indexDown: boolean 
       });
     return counts.length > 0 ? [{ family, counts }] : [];
   });
-  return { rows, indexDown };
+  return { rows, down: indexDown(index) };
 }
 
 /** "Open the roster", one per chain where the family has several, each named
@@ -426,10 +428,10 @@ function ProductCards({ rows }: { rows: ProductRow[] }) {
 }
 
 export async function VaultProducts() {
-  const { rows, indexDown } = await readProducts();
+  const { rows, down } = await readProducts();
   return (
     <>
-      {indexDown && (
+      {down && (
         <IndexNotice
           chainFilled={rows.some((r) => r.counts.some((c) => c.count != null))}
           className="mb-4 text-sm text-rb-500"
