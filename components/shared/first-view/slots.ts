@@ -98,8 +98,9 @@ export interface FirstViewHeadline {
 
 /** The assets behind a headline (the card's C19 dropdown): an open side's
  *  breakdown, each asset's amount and value with its receipt and the dust
- *  behind "Show dust", or a closed side's peaks per asset; a side of one
- *  asset leads with that asset as the headline states it. Then the card's
+ *  behind "Show dust", or a closed side's peaks per asset; a side the card
+ *  gives no breakdown (one asset, or several unpriced ones it lists line by
+ *  line) leads with its figure as the headline states it. Then the card's
  *  rows that belong to the side, each under its label with its figure. */
 export interface FirstViewAssetsPart {
   /** The dropdown's heading: the side's label, a closed side's peak label. */
@@ -115,7 +116,7 @@ export interface FirstViewAssetsPart {
   breakdown?: AssetBreakdown;
   list?: ReactNode;
   peak?: PeakHeadFigure;
-  /** A side of one asset: its amount, icon and dollar line. */
+  /** A side with no breakdown: its figure, icons and dollar line. */
   lead?: { value: ReactNode; assets?: ReactNode; usd?: ReactNode | null };
   besides: {
     id: string;
@@ -231,6 +232,8 @@ function partOf(
 ): { assetsPart?: FirstViewAssetsPart } {
   if (h.pending || h.unavailable || h.value == null) return {};
   const rows = (card.panel ?? []).flat().filter((r) => rowIds.includes(r.id));
+  // A side with no breakdown counts as one: the card lists unpriced assets
+  // line by line in its figure, which the lead draws whole.
   const count = h.list?.count ?? h.breakdown?.assets.length ?? 1;
   if (count < 2 && rows.length === 0) return {};
   const several = count > 1;

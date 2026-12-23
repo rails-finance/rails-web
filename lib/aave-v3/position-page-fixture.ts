@@ -25,6 +25,13 @@ export function aaveV3PageMapFixture(name: string | null | undefined): string | 
   return name ? (MAP_FIXTURES[name] ?? null) : null;
 }
 
+/** Whether the first view draws the account's map strip: always on a live
+ *  page; on a fixture page only where its fixture pairs with a map fixture,
+ *  so a fixture page never reads the rail live. */
+export function aaveV3FirstMapDrawn(name: string | null | undefined, fixture: boolean): boolean {
+  return !fixture || aaveV3PageMapFixture(name) != null;
+}
+
 /** The fixture file `name` names, or null. */
 export function aaveV3PageFixturePath(
   name: string | null | undefined,

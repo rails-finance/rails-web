@@ -206,7 +206,8 @@ function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssetsPart })
         <AssetBreakdownPanel id={`${id}-body`} name={part.label} side={part.side} breakdown={part.breakdown} />
       ) : part.lead ? (
         <div data-first-view-assets-lead="">
-          <div className="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground">
+          {/* The headline's figure at the dropdown's size, its icon with it. */}
+          <div className="flex items-center gap-1.5 text-sm font-semibold tabular-nums text-foreground [&_img]:!size-4">
             {part.lead.value}
             {part.lead.assets}
           </div>
