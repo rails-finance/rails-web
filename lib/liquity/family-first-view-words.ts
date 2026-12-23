@@ -38,6 +38,48 @@ export interface FamilyFirstViewWords {
     debtPeak: string;
     ended: string | null;
   }) => string;
+  /** A closed Trove's four lifetime figures. */
+  life: {
+    openFor: string;
+    openForTip: (opened: string, closed: string) => string;
+    lastRate: string;
+    lastRateTip: string;
+    redemptions: string;
+    redemptionsNone: string;
+    redemptionsTip: string;
+    seized: string;
+    seizedTip: string;
+    seizedSurplusTip: (surplus: string, coll: string) => string;
+    /** Interest and fees on the forks; Liquity V1's borrowing fees. */
+    charged: string;
+    /** `fees`: the upfront fees as printed, null where there were none. */
+    chargedTip: (fees: string | null) => string;
+    /** A figure the whole history is needed for, while it is not read. */
+    unread: string;
+  };
+  /** The history's sentences, `{name}` standing for a value
+   *  (`fillNodes`); "Its…" opens a sentence, the joined form follows a
+   *  comma. */
+  history: {
+    opened: string;
+    peak: string;
+    redeemed: string;
+    chargedOpen: string;
+    chargedClosed: string;
+    rateChanges: string;
+    rateChangesJoined: string;
+    delegateJoins: string;
+    delegateJoinsJoined: string;
+    times: (n: number) => string;
+    closed: string;
+    redeemedOut: string;
+    liquidated: string;
+    liquidatedSurplus: string;
+    /** How much of the history the summary tells. */
+    whole: (events: number) => string;
+    notRead: string;
+    notReadClosed: string;
+  };
 }
 
 const GLANCE = "The collateral's value in blue and the debt in green, on one scale.";
@@ -75,6 +117,50 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
             ? `closed${on} when redemptions cleared the last of its debt`
             : `was closed${on}`;
       return `This Trove on ${n.protocol}${where(coll)} ${end}. ${peak}`;
+    },
+    life: {
+      openFor: "Open for",
+      openForTip: (opened, closed) => `From its opening on ${opened} to its last activity on ${closed}.`,
+      lastRate: "Last rate",
+      lastRateTip: "The yearly interest rate the Trove paid before it closed.",
+      redemptions: "Redemptions",
+      redemptionsNone: "None",
+      redemptionsTip: `How many times ${n.debtSymbol} was redeemed against this Trove, and the debt those redemptions cleared. A redemption swaps the Trove's debt for collateral of the same value.`,
+      seized: "Collateral seized",
+      seizedTip: "The collateral taken by the liquidation.",
+      seizedSurplusTip: (surplus, coll) =>
+        `The collateral taken by the liquidation. ${surplus} ${coll} over the debt's value was left for the owner to claim.`,
+      charged: n.interestFree ? "Fees paid" : "Interest paid",
+      chargedTip: (fees) =>
+        n.interestFree
+          ? `The borrowing fees added to the debt when the Trove borrowed. ${n.protocol} charges no interest.`
+          : fees
+            ? `The interest added to the debt over the Trove's life, including ${fees} ${n.debtSymbol} of upfront fees charged when it borrowed.`
+            : "The interest added to the debt over the Trove's life.",
+      unread: "The page has not read the Trove's whole history, so this figure is not shown.",
+    },
+    history: {
+      opened: `This Trove on ${n.protocol}{where} opened on {opened} with {coll_open} of collateral and {debt_open} of debt`,
+      peak: "Its collateral peaked at {coll_peak} and its debt at {debt_peak}",
+      redeemed: "It was redeemed {times}, clearing {debt_cleared} of its debt",
+      chargedOpen: n.interestFree
+        ? "It has paid {charged} of borrowing fees"
+        : "It has been charged {charged} of interest",
+      chargedClosed: n.interestFree ? "It paid {charged} of borrowing fees" : "It paid {charged} of interest",
+      rateChanges: "It changed its interest rate {times}",
+      rateChangesJoined: "changed its interest rate {times}",
+      delegateJoins: "It joined a delegate's batch {times}",
+      delegateJoinsJoined: "joined a delegate's batch {times}",
+      times: (k) => (k === 1 ? "once" : k === 2 ? "twice" : `${k} times`),
+      closed: "It closed on {closed}.",
+      redeemedOut: "It closed on {closed}, when redemptions cleared the last of its debt.",
+      liquidated:
+        "It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral.",
+      liquidatedSurplus:
+        "It was liquidated on {closed}, which cleared {debt_cleared} of debt and seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.",
+      whole: (k) => `Told from all ${k} of its events.`,
+      notRead: "Its history is not read yet, so this tells today's figures alone.",
+      notReadClosed: "Its history is not read yet, so the figures that need it wait for it.",
     },
   };
 }

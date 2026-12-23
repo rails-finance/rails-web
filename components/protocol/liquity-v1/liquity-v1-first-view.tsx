@@ -6,7 +6,7 @@
 // interest, so the heading names no market and the figures are the ratio
 // and the redemption queue's. It takes what the Trove page already holds.
 
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { LiquityFamilyFirstView } from "@/components/protocol/liquity-family/liquity-family-first-view";
 import {
   liquityV1CardSlots,
@@ -18,6 +18,9 @@ import { COLLATERAL_SYMBOL, DEBT_SYMBOL, LIQUITY_V1_MCR } from "@/lib/liquity-v1
 import type { LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
+import { familyLife, v1LifeEvent } from "@/lib/liquity/family-life";
+import { peakCollateralProv, peakDebtProv } from "@/lib/liquity-v1/event-provenance";
+import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -48,6 +51,8 @@ export interface LiquityV1FirstViewProps {
   pricesAt?: PricesAt;
   readBlock: number | null;
   menu: ReactNode;
+  /** This life's whole history (the flows' rows); null until it is read. */
+  history: readonly BaseActivityEvent[] | null;
 }
 
 export function LiquityV1FirstView({
@@ -63,6 +68,7 @@ export function LiquityV1FirstView({
   pricesAt,
   readBlock,
   menu,
+  history,
 }: LiquityV1FirstViewProps) {
   // The card's menu is the overview's ⋯; its exports stay on the menu.
   const card = liquityV1CardSlots({
@@ -78,6 +84,13 @@ export function LiquityV1FirstView({
   });
   // The card states the collateral's USD from the live read's price alone.
   const price = live && priceUsd != null && priceUsd > 0 ? priceUsd : null;
+  const owed = v.status === "open" ? v.debt : 0;
+  const life = useMemo(() => {
+    if (!history) return null;
+    const events = history.filter(isLiquityV1Event).map(v1LifeEvent);
+    const told = familyLife(events, owed);
+    return told ? { life: told, events: events.length } : null;
+  }, [history, owed]);
   return (
     <LiquityFamilyFirstView
       card={card}
@@ -105,6 +118,11 @@ export function LiquityV1FirstView({
       ]}
       ending={v.status === "open" ? null : v.status === "closed" && endedBy === "redemption" ? "redeemed" : v.status}
       peaks={{ coll: v.peakCollateral, debt: v.peakDebt }}
+      peakProvs={{ coll: peakCollateralProv(), debt: peakDebtProv() }}
+      debtSymbol={DEBT_SYMBOL}
+      interestFree
+      life={life}
+      now={{ coll: v.collateral, debt: v.debt }}
       priceAssets={priceAssets}
       priceReason={priceReason}
       pricesAt={pricesAt}

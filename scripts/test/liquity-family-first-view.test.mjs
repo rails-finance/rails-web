@@ -40,7 +40,7 @@ test("each fork's overview carries its own hook and draws no map row", () => {
 test("an open Trove read live: the card's amounts lead and four figures follow", () => {
   assert.match(got.asymmetryLive.html, /data-first-view-headline="collateral"[\s\S]*data-first-view-headline="debt"/);
   has("asymmetryLive", "holds 0.059886 tBTC of collateral and 3.2K USDaf of debt");
-  has("asymmetryLive", "Its LTV is 54.5 % and its interest rate is 5 %");
+  has("asymmetryLive", "its LTV is 54.5 % and its interest rate is 5 %");
   has("asymmetryLive", "Liquidates at");
   has("asymmetryLive", "~160.00");
 });
@@ -66,14 +66,54 @@ test("a figure the page has not read keeps its place with a dash", () => {
   has("v1Open", "Collateral ratio — Room to borrow — Liquidates at — Debt in front —");
 });
 
-test("a closed Trove: outcome in the glance's place, its peaks, and how it ended", () => {
+test("a closed Trove: outcome in the glance's place and its peaks", () => {
   assert.doesNotMatch(got.basedollarClosed.html, /data-first-view-eyeball/);
-  has("basedollarClosed", "Peak collateral 0.08 Peak debt 4.1K Outcome Closed 21 Jan 2026");
-  has("basedollarClosed", "This Trove on Basedollar (WETH branch) was closed on 21 Jan 2026.");
-  has("basedollarClosed", "At its peak it held 0.08 WETH against 4.1K BD of debt.");
+  has("basedollarClosed", "Peak collateral 0.08 Peak debt 4.1K Outcome Closed 17 Nov 2026");
   has("ebisuLiquidated", "Outcome Liquidated 2 Mar 2026");
-  has("ebisuLiquidated", "was liquidated on 2 Mar 2026");
   has("v1Redeemed", "Outcome Fully redeemed 21 Jan 2026");
-  has("v1Redeemed", "closed on 21 Jan 2026 when redemptions cleared the last of its debt");
   lacks("v1Redeemed", "Collateral ratio");
+});
+
+test("a closed Trove's four lifetime figures come from its whole history", () => {
+  // Open for, last rate, redemptions, and interest by difference: 4,180
+  // repaid less 4,080 borrowed, the 20 BD fee included.
+  has("basedollarClosed", "Open for");
+  has("basedollarClosed", "10 months");
+  has("basedollarClosed", "Last rate");
+  has("basedollarClosed", "5.0%");
+  has("basedollarClosed", "None");
+  has("basedollarClosed", "Interest paid");
+  has("basedollarClosed", "100 BD");
+  // A liquidation: the collateral seized, its surplus in the tip.
+  has("ebisuLiquidated", "Collateral seized");
+  has("ebisuLiquidated", "0.004 LBTC over the debt's value was left for the owner to claim");
+  // Liquity V1: no rate; redemptions and the borrowing fees.
+  lacks("v1Redeemed", "Last rate");
+  has("v1Redeemed", "3 · 11,000 LUSD");
+  has("v1Redeemed", "Fees paid");
+  has("v1Redeemed", "50 LUSD");
+  // Unread, each figure keeps its place with a dash and says why.
+  const unread = got.basedollarClosedUnread.text;
+  assert.equal((unread.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 4);
+});
+
+test("the history is told from the events, with how much of it the page holds", () => {
+  has("asymmetryLive", "This Trove on Asymmetry (tBTC borrow market) opened on 21 Jan 2026 with 0.08 tBTC");
+  has("asymmetryLive", "It was redeemed once");
+  has("asymmetryLive", "clearing 100.00 USDaf of its debt");
+  // 100 redeemed + 3,201 owed − 3,000 borrowed.
+  has("asymmetryLive", "It has been charged 301.00 USDaf of interest and changed its interest rate once");
+  has("asymmetryLive", "Today it holds 0.059886 tBTC of collateral");
+  has("asymmetryLive", "Told from all 3 of its events.");
+  has("basedollarClosed", "It closed on 17 Nov 2026");
+  has("ebisuLiquidated", "It was liquidated on 2 Mar 2026");
+  has("ebisuLiquidated", "leaving 0.004 LBTC for the owner to claim");
+  has("v1Redeemed", "It was redeemed 3 times");
+  has("v1Redeemed", "It paid 50.00 LUSD of borrowing fees");
+  has("v1Redeemed", "It closed on 21 Jan 2026");
+  has("v1Redeemed", "when redemptions cleared the last of its debt");
+  // Before the history is read, the summary says so.
+  has("basedollarUnread", "Its history is not read yet, so this tells today's figures alone.");
+  has("basedollarClosedUnread", "was closed on 17 Nov 2026. At its peak it held 0.08 WETH against 4.1K BD of debt.");
+  has("basedollarClosedUnread", "Its history is not read yet, so the figures that need it wait for it.");
 });

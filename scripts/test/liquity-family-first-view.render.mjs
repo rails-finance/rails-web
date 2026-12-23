@@ -96,6 +96,98 @@ function chain(protocol, symbol, dec, o = {}) {
   };
 }
 
+/** A fork event in the shape the timeline builders give it
+ *  (lib/sources/api/ebisu-timeline.ts): absolutes before and after, the
+ *  operation row's facts, the rate as a fraction. */
+function fe(protocol, i, eventType, o) {
+  return {
+    id: `${protocol}-${i}`,
+    timestamp: T0 + i * 86400 * 10,
+    txHash: `0x${String(i + 1).padStart(64, "0")}`,
+    blockNumber: 24_300_000 + i,
+    context: {
+      protocol,
+      data: {
+        eventType,
+        collateralSymbol: "X",
+        collBefore: String(o.cb ?? 0),
+        collAfter: String(o.ca ?? 0),
+        debtBefore: String(o.db ?? 0),
+        debtAfter: String(o.da ?? 0),
+        collDelta: String((o.ca ?? 0) - (o.cb ?? 0)),
+        debtDelta: String((o.da ?? 0) - (o.db ?? 0)),
+        interestRate: o.rate ?? "0.05",
+        isBatched: false,
+        ...(o.op
+          ? {
+              operation: {
+                debtFromOperation: String(o.op.debt),
+                debtUpfrontFee: String(o.op.fee ?? 0),
+                debtFromRedist: "0",
+                collFromOperation: "0",
+                collFromRedist: "0",
+              },
+            }
+          : {}),
+        ...(o.surplus != null ? { liquidation: { collSurplus: String(o.surplus) } } : {}),
+      },
+    },
+  };
+}
+
+// The live Asymmetry Trove's life: opened with 3,000 USDaf and a 10 USDaf
+// fee, a rate change, a redemption of 100, 3,201 owed today.
+const ASYM_LIFE = [
+  fe("asymmetry", 0, "openTrove", { ca: 0.08, da: 3010, op: { debt: 3000, fee: 10 } }),
+  fe("asymmetry", 1, "adjustTroveInterestRate", {
+    cb: 0.08,
+    ca: 0.08,
+    db: 3010,
+    da: 3290,
+    rate: "0.06",
+    op: { debt: 0 },
+  }),
+  fe("asymmetry", 2, "redeemCollateral", { cb: 0.08, ca: 0.05988588, db: 3300, da: 3200, op: { debt: -100 } }),
+];
+// The closed Base Dollar Trove: opened with 4,100 BD (20 of it fee), closed
+// repaying 4,180.
+const BD_LIFE = [
+  fe("basedollar", 0, "openTrove", { ca: 0.08, da: 4100, op: { debt: 4080, fee: 20 } }),
+  fe("basedollar", 30, "closeTrove", { cb: 0.08, db: 4180, op: { debt: -4180 } }),
+];
+// The liquidated Ebisu Trove: 0.004 LBTC of its 0.08 left for the owner.
+const EBISU_LIFE = [
+  fe("ebisu", 0, "openTrove", { ca: 0.08, da: 4100, op: { debt: 4100 } }),
+  fe("ebisu", 4, "liquidate", { cb: 0.08, db: 4150, surplus: 0.004 }),
+];
+// Liquity V1: opened with 11,000 LUSD, 50 of it the borrowing fee, then
+// three redemptions to zero.
+const v1e = (i, eventType, o) => ({
+  id: `v1-${i}`,
+  timestamp: T0 - (4 - i) * 86400 * 30,
+  txHash: `0x${String(i + 7).padStart(64, "0")}`,
+  blockNumber: 18_000_000 + i,
+  context: {
+    protocol: "liquity-v1",
+    data: {
+      eventType,
+      collBefore: String(o.cb ?? 0),
+      collAfter: String(o.ca ?? 0),
+      debtBefore: String(o.db ?? 0),
+      debtAfter: String(o.da ?? 0),
+      collDelta: "0",
+      debtDelta: "0",
+      ...(o.fee != null ? { borrowingFee: String(o.fee) } : {}),
+    },
+  },
+});
+const V1_LIFE = [
+  v1e(0, "openTrove", { ca: 14, da: 11000, fee: 50 }),
+  v1e(1, "redemption", { cb: 14, ca: 10, db: 11000, da: 6000 }),
+  v1e(2, "redemption", { cb: 10, ca: 6, db: 6000, da: 2000 }),
+  v1e(4, "redemption", { cb: 6, ca: 5.2, db: 2000, da: 0 }),
+];
+
 const assets = [{ symbol: "BTC", price: 98000 }];
 const text = (el) =>
   renderToStaticMarkup(el)
@@ -106,7 +198,7 @@ const text = (el) =>
     .trim();
 const markup = (el) => renderToStaticMarkup(el);
 
-function fork(protocol, s, live) {
+function fork(protocol, s, live, history = null) {
   const v = viewFromForkSummary(protocol, summary(s));
   const c = live ? chain(protocol, v.collateralType, live) : null;
   const el = h(LiquityForkFirstView, {
@@ -117,11 +209,12 @@ function fork(protocol, s, live) {
     priceAssets: assets,
     readBlock: c?.blockNumber ?? null,
     menu: null,
+    history,
   });
   return { text: text(el), html: markup(el) };
 }
 
-function v1(o, endedBy) {
+function v1(o, endedBy, history = null) {
   const v = {
     wallet: "0x0000000000000000000000000000000000000002",
     status: "open",
@@ -142,6 +235,7 @@ function v1(o, endedBy) {
     priceAssets: [{ symbol: "ETH", price: 3000 }],
     readBlock: null,
     menu: null,
+    history,
   });
   return { text: text(el), html: markup(el) };
 }
@@ -149,7 +243,7 @@ function v1(o, endedBy) {
 process.stdout.write(
   JSON.stringify({
     // Asymmetry's tBTC branch at 18 decimals, read live.
-    asymmetryLive: fork("asymmetry", { collateralType: "tBTC" }, 18),
+    asymmetryLive: fork("asymmetry", { collateralType: "tBTC" }, 18, ASYM_LIFE),
     // Every Ebisu branch is shut down (lib/ebisu/asset-catalog.ts).
     ebisuShut: fork("ebisu", {}, 8),
     basedollarUnread: fork(
@@ -159,11 +253,23 @@ process.stdout.write(
     ),
     basedollarClosed: fork(
       "basedollar",
-      { status: "closed", collateral: 0, debt: 0, collateralType: "WETH", lastActivityAt: T0 },
+      { status: "closed", collateral: 0, debt: 0, collateralType: "WETH", lastActivityAt: T0 + 86400 * 300 },
+      0,
+      BD_LIFE,
+    ),
+    // The same, before its history is read.
+    basedollarClosedUnread: fork(
+      "basedollar",
+      { status: "closed", collateral: 0, debt: 0, collateralType: "WETH", lastActivityAt: T0 + 86400 * 300 },
       0,
     ),
-    ebisuLiquidated: fork("ebisu", { status: "liquidated", collateral: 0, debt: 0, liquidationCount: 1 }, 0),
+    ebisuLiquidated: fork(
+      "ebisu",
+      { status: "liquidated", collateral: 0, debt: 0, liquidationCount: 1, redemptionCount: 0 },
+      0,
+      EBISU_LIFE,
+    ),
     v1Open: v1({}),
-    v1Redeemed: v1({ status: "closed", collateral: 0, debt: 0, redemptionCount: 3 }, "redemption"),
+    v1Redeemed: v1({ status: "closed", collateral: 0, debt: 0, redemptionCount: 3 }, "redemption", V1_LIFE),
   }),
 );

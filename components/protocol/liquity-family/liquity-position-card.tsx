@@ -465,6 +465,11 @@ export function liquityFamilyBranch(protocol: LiquityFamilyId, collateralType: s
   };
 }
 
+/** The receipts of a Trove's peaks, as its closed card states them. */
+export function liquityFamilyPeakProvs(protocol: LiquityFamilyId, v: LiquityTroveView) {
+  return { coll: OPS[protocol].peakCollateralProv(v), debt: OPS[protocol].peakDebtProv(v) };
+}
+
 /** Each fork's zombie state for a listing row. Ebisu reads the server's
  *  served flag (ui-jobs 420: a redemption there can leave a Trove below
  *  MIN_DEBT that the chain still reads Active); Asymmetry and Basedollar
