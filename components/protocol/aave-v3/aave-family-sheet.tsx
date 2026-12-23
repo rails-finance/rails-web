@@ -51,6 +51,7 @@ import {
   prevEventInterestProv,
   type V3Coords,
 } from "@/lib/aave-v3/event-provenance";
+import { collateralOwedAfter } from "@/lib/aave-v3/event-state";
 import {
   baseToUsd,
   big,
@@ -76,6 +77,7 @@ const WORDS = {
   no_debt: "No debt",
   liquidatable: "Below 1",
   one_asset: "One asset on both sides",
+  both_sides: "Collateral also borrowed",
   ltv: "LTV",
   borrowable: "Still borrowable",
   max_ltv: "Max LTV",
@@ -464,12 +466,16 @@ export function aaveFamilySheet({
 
   // How far the collateral's value can fall, the debt's held, before the
   // health factor reaches 1: 1 − 1 ÷ HF.
-  const supplied = state.reserves.filter((r) => big(r.supply.after) > ZERO);
+  // A supply not on as collateral backs none of the debt; where the flags are
+  // not known at the block, every supply counts.
+  const supplied = state.reserves.filter((r) => big(r.supply.after) > ZERO && r.collateral?.after !== false);
   const owed = state.reserves.filter((r) => big(r.debt.after) > ZERO);
   const sameAsset = supplied.length === 1 && owed.length === 1 && supplied[0].reserve === owed[0].reserve;
   const dropOf = (h: number | null) => (h != null && h > 1 && h < 100 ? (1 - 1 / h) * 100 : null);
-  const drop = sameAsset ? null : dropOf(hf);
-  const dropPrev = dropOf(hfPrev);
+  // Collateral that is also owed moves the debt with it: no fall is stated.
+  const alsoOwed = collateralOwedAfter(state);
+  const drop = alsoOwed ? null : dropOf(hf);
+  const dropPrev = prev && collateralOwedAfter(prev) ? null : dropOf(hfPrev);
   const dropProv: Provenance = {
     kind: "chain-derived",
     summary:
@@ -503,7 +509,9 @@ export function aaveFamilySheet({
                   ? WORDS.no_debt
                   : isBelowOne(hf)
                     ? WORDS.liquidatable
-                    : "—",
+                    : alsoOwed
+                      ? WORDS.both_sides
+                      : "—",
             },
       change:
         drop != null && dropPrev != null

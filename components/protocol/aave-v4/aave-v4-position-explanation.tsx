@@ -251,7 +251,9 @@ function openBullets(
   const buf = liquidationBuffer(spoke);
   const single = buf.single;
   if (buf.atLine) {
-    if (single?.against)
+    if (buf.sameAsset) add("risk", "liq", positionNodes("at_line_same"));
+    else if (buf.borrowedCollateral) add("risk", "liq", positionNodes("at_line_borrowed"));
+    else if (single?.against)
       add(
         "risk",
         "liq",

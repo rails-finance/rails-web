@@ -378,7 +378,10 @@ test("Maker: a liquidated vault's summary says how long it was open and that the
 test("Maker: collateral an auction returned is dated once taken out, and noticed while it waits", () => {
   has("makerReturnedTaken", "The owner took it out on 21 Jan 2026.");
   lacks("makerReturned", "The owner took it out");
-  has("makerWaiting", "An auction returned 2.5 ETH to this vault's address. No withdrawal is on record");
+  has(
+    "makerWaiting",
+    "An auction returned 2.5 ETH to the owner's balance inside MakerDAO. Whether it has been taken out is not read here.",
+  );
   assert.equal(got.makerNotWaiting, null);
 });
 
@@ -401,6 +404,9 @@ test("Maker: a vault used again after a liquidation tells its later life, the li
   has("makerReopenedSeized", "was liquidated on 21 Jan 2026");
   has("makerReopenedSeized", "at its peak held 5.00 5 ETH against 1.0K");
   lacks("makerReopenedSeized", "Liquidations seized it");
+  has("makerReopenedSeized", "took to auction since it was last opened.");
+  has("makerReopenedSeized", "took off it since it was last opened.");
+  lacks("makerSeizedTwice", "since it was last opened");
   has("makerReopenedSeized", before);
   has("makerReopenedOpen", before);
   has("makerSeizedTwiceOpen", "This vault was liquidated 2 times before, last on 20 Jan 2026.");

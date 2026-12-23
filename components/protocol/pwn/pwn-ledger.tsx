@@ -10,7 +10,7 @@
 // components/shared/event-ledger.tsx.
 
 import { useMemo, type ReactNode } from "react";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { LEDGER_PENDING } from "@/components/shared/event-ledger-context";
 import {
   DayCloseNote,
@@ -76,13 +76,6 @@ export function usePwnSheetSides(eventId: string): Record<FlowSide, PwnSheetSide
   }, [focus, eventId]);
 }
 
-/** The panel's model is still on its way: a flow row's cells stand as
- *  placeholder rows. */
-export function usePwnLedgerPending(): boolean {
-  const focus = useFlowFocus();
-  return !!focus && !focus.model;
-}
-
 function PwnLedger({ side, eventId, eventTs }: { side: FlowSide; eventId: string; eventTs: number }) {
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
@@ -132,7 +125,7 @@ export function PwnLedgerProvider({
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const has = flowRow && !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
-  const pending = flowRow && !!focus && !focus.model;
+  const pending = useFlowModelPending() && flowRow;
   const src: EventLedgerSource | null = useMemo(
     () =>
       pending

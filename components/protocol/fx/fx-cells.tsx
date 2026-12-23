@@ -65,7 +65,7 @@ import { fxBeforeAfter, useFxEventStateRead, type FxSide } from "@/lib/fx/use-ev
 import { fxRowFees, fxFeePct } from "@/lib/fx/row-figures";
 import { fxCollMoved, fxFundingText, fxRowFunding } from "@/lib/fx/in-tx-funding";
 import { formatDate } from "@/lib/date";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useFxLedgerCells } from "./fx-ledger";
 
 export interface FxCellsProps {
@@ -198,8 +198,7 @@ export function useFxOpened({
   // them; while the model is on its way, the cells that will open stand as
   // placeholder rows.
   const ledgerCells = useFxLedgerCells();
-  const focus = useFlowFocus();
-  const flowsPending = !!focus && !focus.model;
+  const flowsPending = useFlowModelPending();
   const ledgers = ledgerCells != null || flowsPending;
   const toCells = useStatCells();
   const collLedger = ledgers ? { ledger: "collateral" as const } : {};

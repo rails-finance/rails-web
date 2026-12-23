@@ -147,6 +147,7 @@ const IN_PANE = {
 };
 const NA = {
   "liquity-v2": IN_PANE,
+  "liquity-v1": IN_PANE,
   ebisu: IN_PANE,
   asymmetry: IN_PANE,
   "aave-v3": IN_PANE,
@@ -181,6 +182,7 @@ const NA = {
  *  foot, Z4 a row's title, and under 768px Z3.3, the sheet's handle. */
 const PANE_FAMILIES = new Set([
   "liquity-v2",
+  "liquity-v1",
   "ebisu",
   "asymmetry",
   "aave-v3",

@@ -39,6 +39,11 @@ const BY_THE_PAGE = [
 
 /** route → the family's page file, its component and its fixture address. */
 const MOVED = {
+  "ethereum/liquity-v1/[wallet]": {
+    file: "components/protocol/liquity-v1/position-page.tsx",
+    component: "LiquityV1PositionPage",
+    fixture: "/ethereum/liquity-v1/0x5a7e000000000000000000000000000000000001?fixture=sample",
+  },
   "ethereum/ebisu/[collateralType]/[troveId]": {
     file: "components/protocol/liquity-fork/position-page.tsx",
     component: "LiquityForkPositionPage",
@@ -101,7 +106,6 @@ const NOT_YET = [
   "ethereum/fx/[position]",
   "ethereum/lido-lend/[positionId]",
   "ethereum/lido/[wallet]",
-  "ethereum/liquity-v1/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",

@@ -44,6 +44,7 @@ import { AAVE_V3_FIXTURE_NAMES } from "../../lib/aave-v3/rail-map-fixture";
 import { LIQUITY_ONE_FIXTURE_NAMES } from "../../lib/liquity-v2/rail-one-map-fixture";
 import { TROVE_FIXTURE_NAMES } from "../../lib/liquity/trove-page-fixture";
 import { FORK_TROVE_FIXTURE_NAMES } from "../../lib/liquity-fork/trove-page-fixture";
+import { LIQUITY_V1_FIXTURE_NAMES } from "../../lib/liquity-v1/trove-page-fixture";
 import { SKY_FIXTURE_NAMES } from "../../lib/sky-savings/position-page-fixture";
 import { AAVE_V3_PAGE_FIXTURE_NAMES } from "../../lib/aave-v3/position-page-fixture";
 import { MAKER_FIXTURE_NAMES } from "../../lib/makerdao/position-page-fixture";
@@ -163,6 +164,9 @@ const pages: FixturePage[] = [
   })),
   ...[...TROVE_FIXTURE_NAMES].flatMap(trovePages),
   ...Object.entries(FORK_TROVE_FIXTURE_NAMES).flatMap(([fork, names]) => names.map((n) => forkTrovePage(fork, n))),
+  ...[...LIQUITY_V1_FIXTURE_NAMES].flatMap((n) =>
+    positionPages("liquity-v1", "liquity-v1-trove-page", n, "/ethereum/liquity-v1", "wallet"),
+  ),
   ...[...SKY_FIXTURE_NAMES].flatMap((n) =>
     positionPages("sky-savings", "sky-savings-position-page", n, "/ethereum/sky-savings", "holder"),
   ),

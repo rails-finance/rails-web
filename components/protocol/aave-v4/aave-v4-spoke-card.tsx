@@ -238,14 +238,28 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
       tip: "The health factor is below 1, so a liquidator can repay part of the debt and take collateral at a discount.",
       value: "Liquidatable at this block",
     };
-  if (buf.dropPct == null) return null;
   if (buf.atLine)
     return {
       id: "liquidation",
       label: "Liquidation",
-      tip: "The health factor is above 1 by less than the card can show as a drop: the position is at the line where it can be liquidated.",
+      tip: "The health factor is at 1 or just above it; below 1 the position can be liquidated.",
       value: "At the liquidation line",
     };
+  if (buf.sameAsset)
+    return {
+      id: "liquidation",
+      label: "Liquidation",
+      tip: "One token is the collateral and the debt, so its price stands on both sides of the health factor and cancels; only the interest gap can bring the position to liquidation.",
+      value: (
+        <span className="inline-flex items-center gap-1">
+          <TokenChipIcon symbol={buf.sameAsset.symbol} size={14} filterable={false} />
+          on both sides: only interest moves it
+        </span>
+      ),
+    };
+  if (buf.borrowedCollateral)
+    return { id: "liquidation", label: "Liquidation", value: null, unavailable: "collateral also borrowed" };
+  if (buf.dropPct == null) return null;
   if (buf.single?.against) {
     const a = buf.single.against;
     const coll = aaveV4DisplaySymbol(buf.single.symbol);

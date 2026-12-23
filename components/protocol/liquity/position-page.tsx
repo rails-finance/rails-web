@@ -44,7 +44,8 @@ export interface LiquityV2PositionPageProps {
   troveMeta: LiquityTroveMeta;
   heading: ReactNode;
   overview: ReactNode;
-  /** The branch's Safety Mode, or a liquidation's collateral to claim. */
+  /** The branch's Safety Mode, redistribution not yet recorded, or a
+   *  liquidation's collateral to claim. */
   branchNotice: ReactNode;
   /** The Trove's map; undefined where maps are held. */
   map: ReactNode | undefined;

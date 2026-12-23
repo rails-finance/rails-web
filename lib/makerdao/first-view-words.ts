@@ -40,10 +40,12 @@ export const MAKER_FIRST_VIEW = {
   feeTip: (sym: string) =>
     `The stability fee the ${sym} debt built between the vault's rows, as its Lifetime flows replay finds it from the Vat's rate at each row.`,
   seized: "Collateral seized",
-  seizedTip: "The collateral the vault's liquidations took to auction.",
+  seizedTip: (lastLife: boolean) =>
+    `The collateral the vault's liquidations took to auction${lastLife ? " since it was last opened" : ""}.`,
   seizedTimes: (n: number) => `Liquidations seized it ${n} times.`,
   cleared: "Debt cleared",
-  clearedTip: "The debt the vault's liquidations took off it.",
+  clearedTip: (lastLife: boolean) =>
+    `The debt the vault's liquidations took off it${lastLife ? " since it was last opened" : ""}.`,
   clearedSold: (sold: string, raised: string, penalty: string) =>
     `The auctions sold ${sold} for ${raised}, toward this debt and a penalty of ${penalty}.`,
   clearedPenalty: (penalty: string) => `The auctions have this debt and a penalty of ${penalty} to raise.`,
@@ -51,7 +53,8 @@ export const MAKER_FIRST_VIEW = {
     "The page has not read the vault's liquidation auctions, so what they sold and the penalty are not shown.",
   clearedFee: (fee: string) => `While it was open, the vault's debt built ${fee} of stability fee.`,
   returned: "Collateral returned",
-  returnedTip: "The collateral left once the auctions had raised the debt and the penalty, handed back to the vault.",
+  returnedTip:
+    "The collateral left once the auctions had raised the debt and the penalty, credited to the owner's balance inside MakerDAO.",
   returnedTaken: (on: string) => `The owner took it out on ${on}.`,
   shortfall: "Left unpaid",
   shortfallTip: "What the auctions failed to raise of the debt and the penalty.",
