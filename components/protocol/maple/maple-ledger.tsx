@@ -20,7 +20,7 @@ import {
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
-import { eventTokenSum } from "@/lib/shared/flow-focus";
+import { eventTokenSum, focusEventOf } from "@/lib/shared/flow-focus";
 import { signedTokens, tokenLedger, type Ledger } from "@/lib/shared/event-ledger";
 import type { Provenance } from "@/components/shared/provenance";
 import type { FlowSegment } from "@/lib/shared/flows-timeline";
@@ -34,7 +34,7 @@ function MapleLedger({ eventId, eventTs }: { eventId: string; eventTs: number })
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const model = focus?.model;
-  const ev = focus?.events.find((e) => e.id === eventId) ?? null;
+  const ev = focus ? focusEventOf(focus.events, eventId) : null;
   if (!model || !cum || !ev?.sides || !focus) return null;
   const sum = eventTokenSum(model, focus.events, "collateral", cum, eventId);
   if (!sum) return null;
@@ -139,7 +139,7 @@ export function MapleLedgerProvider({
   const shown = useContext(MapleFlowsPoolContext);
   const cum = useEventCum(eventId);
   const mine = !!focus && shown === pool;
-  const has = mine && !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
+  const has = mine && !!focus?.model && cum != null && !!focusEventOf(focus.events, eventId)?.sides;
   // The flows model is on its way: the cell stands as a placeholder row. Once
   // the read ends without one, it draws without its ledger.
   const pending = useFlowModelPending() && mine;

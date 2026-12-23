@@ -135,7 +135,7 @@ function legStats(
         symbol: sym,
         display: credit != null ? undefined : "Not stated",
         changed: credit != null,
-        prov: resolvedAtCaptureProv("debt credit", sym, credit, coords, ctx.resolvedAtCapture?.offeredRaw),
+        prov: resolvedAtCaptureProv("debt credit", sym, credit, coords, ctx.resolvedAtCapture),
       });
       // A logged zero (Base at 0 bps) is no fee: the card states none either.
       const fee = ctx.resolvedAtCapture?.collateralFee ?? null;

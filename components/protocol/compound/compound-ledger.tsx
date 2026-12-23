@@ -24,11 +24,11 @@ import {
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
 import { usdShown } from "@/lib/shared/usd-display";
-import { assetTokenSum, eventAssetSum, eventSideSum, eventSideSumByAsset } from "@/lib/shared/flow-focus";
+import { assetTokenSum, eventAssetSum, eventSideSum, eventSideSumByAsset, focusEventOf } from "@/lib/shared/flow-focus";
 import { assetLedgers, dollarLedger, tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv, ledgerPartProv } from "@/lib/shared/flows-timeline-provenance";
-import { compoundSideBalances, type CompoundFlowReplay } from "@/lib/compound/flows";
+import { compoundSideBalances, replayedIndex, type CompoundFlowReplay } from "@/lib/compound/flows";
 import { cometNoDollarLine } from "@/lib/compound/comet-price-notes";
 
 const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -50,7 +50,7 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
   const model = focus?.model;
   if (!model || !focus || !rp || !cum) return null;
   const at = `this event (${dayStamp(eventTs)})`;
-  const ev = focus.events.find((e) => e.id === eventId) ?? null;
+  const ev = focusEventOf(focus.events, eventId);
   const sb = compoundSideBalances(rp, eventId, side);
   if (!sb) return null;
   if (sb.held == null)
@@ -174,7 +174,7 @@ export function useCompoundLedgerState(eventId: string): "pending" | "ready" | "
   const rp = useContext(CompoundFlowReplayContext);
   if (!focus) return null;
   if (pending) return "pending";
-  return focus.model && rp?.replayed.some((r) => r.ev.id === eventId) ? "ready" : "absent";
+  return focus.model && rp && replayedIndex(rp.replayed, eventId) >= 0 ? "ready" : "absent";
 }
 
 /** The card's ledgers, where the page ties its timeline to the Lifetime
