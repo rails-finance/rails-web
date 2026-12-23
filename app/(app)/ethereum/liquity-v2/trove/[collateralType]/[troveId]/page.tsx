@@ -81,8 +81,9 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // Under a fixture the stamp states the fixture's newest block and its time.
   const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
   // The address opens on the position page and `?view=first` on the first
-  // view. Passing `true` swaps them.
-  const view = positionView(query?.view, false, { at: query?.at, box: query?.box });
+  // view, which is ignored where maps are held. Passing `true` swaps them.
+  const maps = positionMapsShown();
+  const view = positionView(maps ? query?.view : undefined, false, { at: query?.at, box: query?.box });
   const detail = view.detail;
   const [tail, read, routeTxs] = await Promise.all([
     fixture ?? loadTroveTail(collateralType, troveId),
@@ -101,7 +102,6 @@ export default async function TrovePage({ params, searchParams }: Props) {
 
   const holder = troveHolder(tail.trove).address;
   const mapFixture = fixture ? troveMapFixture(fixtureName) : null;
-  const maps = positionMapsShown();
   const mapOne =
     detail || !maps || !tail.trove ? undefined : loadLiquityTroveOne(holder, collateralType, troveId, mapFixture);
   const mapHref = holder ? liquityTroveMapHref(holder, collateralType, troveId, mapFixture) : null;

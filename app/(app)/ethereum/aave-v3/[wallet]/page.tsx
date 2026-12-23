@@ -108,8 +108,10 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
   // The first view on `?view=first`, a layout under review:
   // the default page stays the full one until Miles rules. It draws the
-  // account's market on the map, streamed.
-  const view = positionView(sp.view, false);
+  // account's market on the map, streamed; where maps are held, `?view=first`
+  // is ignored.
+  const maps = positionMapsShown();
+  const view = positionView(maps ? sp.view : undefined, false);
   const first = !view.detail;
   const mapFixture = fixture ? aaveV3PageMapFixture(fixtureName) : null;
   // The market's debt now, from its position row: the map's supply rides
@@ -118,7 +120,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
     ? { [market]: tail.position.status === "open" && tail.position.debtAssetCount > 0 }
     : undefined;
   const firstMap =
-    first && positionMapsShown() && aaveV3FirstMapDrawn(fixtureName, fixture != null)
+    first && maps && aaveV3FirstMapDrawn(fixtureName, fixture != null)
       ? loadAaveAccountStrip(wallet, mapFixture, market, owes)
       : undefined;
   const fullHref = `/ethereum/aave-v3/${wallet}?${new URLSearchParams({
