@@ -28,8 +28,8 @@ export interface CTokenFlows {
 export type CTokenTotal = number | "unpriced";
 
 export interface CTokenLife extends AccountLife {
-  /** Earlier lives, oldest first. */
-  before: AccountLife[];
+  /** The account emptied and started again before this life. */
+  reopened: boolean;
   /** A market moved debt within the life. */
   borrowed: boolean;
   paid: CTokenTotal;
@@ -91,7 +91,7 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
   return {
     from: last.from,
     to: last.to,
-    before: lives.slice(0, -1).map(({ from, to }) => ({ from, to })),
+    reopened: lives.length > 1,
     borrowed: rows.some((r) => r.ev.debtAfter != null),
     ...lifeTotals(rows, { paid: CT.accrued, earned: CT.earned, seized: CT.seized }),
     // A liquidation's debt leg and its seized supply are two rows of one

@@ -67,13 +67,14 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
     exports: null,
     flows: { read: flows.read, timeline: flows.timeline },
   });
-  const { life, liquidations } = useMemo(() => dolomiteLifeOf(flows), [flows]);
+  const { life, liquidations, endedDebt } = useMemo(() => dolomiteLifeOf(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
   const dated = liquidations ?? v.liquidations;
   const note = liquidationNote(
     {
       open: v.status === "open",
-      owes: v.borrows.length > 0,
+      // A debt its owner repaid did not end in the last liquidation.
+      owes: v.borrows.length > 0 || !endedDebt,
       everLiquidated: v.everLiquidated,
       liquidationCount: v.liquidationCount,
       liquidations: dated,

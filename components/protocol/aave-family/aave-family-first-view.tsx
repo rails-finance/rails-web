@@ -72,6 +72,11 @@ export interface AaveFamilyFirstViewProps {
   /** False where the closed account never borrowed: its summary names no
    *  debt (`words.ended.closedNoDebt`). */
   borrowedAtPeak?: boolean;
+  /** The open account's heads that lead, where they are not `collateral` and
+   *  `debt` (Aave V4's `supplied` on a position that owes nothing). */
+  openHeadlines?: readonly [string, string];
+  /** A closed side's peak has no figure: the summary names no peak. */
+  peakUnpriced?: boolean;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -115,7 +120,8 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
   const closedHeads = p.closedHeadlines ?? (["peak-supplied", "peak-debt"] as const);
   // A closed side whose assets have no price leads with their icons and no
   // amount, which a sentence cannot say.
-  const unnamed = p.card.heads.some((h) => closedHeads.includes(h.id) && h.list != null && h.state == null);
+  const unnamed =
+    p.peakUnpriced || p.card.heads.some((h) => closedHeads.includes(h.id) && h.list != null && h.state == null);
   const bare = p.liquidated ? words.ended.liquidatedUnread : words.ended.closedUnread;
   const lt = chain && chain.avgLiquidationThreshold > 0 ? chain.avgLiquidationThreshold : null;
   return cardFirstViewSlots({
@@ -135,7 +141,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
       share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
       mark: lt,
     },
-    headlines: { open: ["collateral", "debt"], closed: closedHeads },
+    headlines: { open: p.openHeadlines ?? ["collateral", "debt"], closed: closedHeads },
     // The supplies that back no borrowing open under Collateral.
     besides: { collateral: ["not-collateral"] },
     figures: p.figures,

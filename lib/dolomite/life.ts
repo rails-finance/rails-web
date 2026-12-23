@@ -1,44 +1,15 @@
-// A Dolomite account's lives, from its rows (lib/dolomite/flows.ts): a life
-// runs from the log that leaves an empty account holding something to the log
-// that empties it, however soon the next starts (rails-ops
-// reference/events-and-liquidations-across-protocols.md). The account is empty
-// when every market's balance is zero, the index's test: a balance of any
-// size keeps it open. The legs of one log count together, so a trade of the
-// whole of one market for another empties nothing.
+// A Dolomite account's last life as its overview tells it, from the page's
+// Lifetime flows replay (lib/dolomite/flows.ts) and its lives
+// (lib/dolomite/lives.ts): the interest it paid and earned and what
+// liquidations seized within it, in dollars at each event's oracle price.
 //
 // Client-safe.
 
 import type { Provenance } from "@/components/shared/provenance";
-import { accountLifeRows, type AccountLifeRows } from "@/lib/aave-family/account-lives";
-import {
-  DL,
-  isDolomiteLiquidation,
-  type DolomiteFlowReplay,
-  type DolomiteFlowRow,
-  type DolomiteReplayed,
-} from "@/lib/dolomite/flows";
+import { DL, isDolomiteLiquidation, type DolomiteFlowReplay, type DolomiteReplayed } from "@/lib/dolomite/flows";
+import { dolomiteLives } from "@/lib/dolomite/lives";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 import { lifeTotals, type CTokenLife } from "@/lib/shared/ctoken-life";
-
-/** A row's log: its id is `action:txhash:logindex:leg`. */
-const logOf = (id: string) => id.slice(0, Math.max(0, id.lastIndexOf(":"))) || id;
-
-type LifeRow = Pick<DolomiteFlowRow, "id" | "ts" | "market" | "after">;
-
-/** Each life, oldest first, with its rows' positions in `rows`, which ascend. */
-export function dolomiteLives(rows: readonly LifeRow[]): AccountLifeRows[] {
-  const held = new Map<string, number>();
-  const logs: { timestamp: number; holds: boolean; first: number; last: number }[] = [];
-  let log: string | null = null;
-  for (const [i, r] of rows.entries()) {
-    held.set(r.market, r.after);
-    const holds = [...held.values()].some((b) => b !== 0);
-    if (logOf(r.id) === log) Object.assign(logs[logs.length - 1], { holds, last: i });
-    else logs.push({ timestamp: r.ts, holds, first: i, last: i });
-    log = logOf(r.id);
-  }
-  return accountLifeRows(logs, 0).map((l) => ({ ...l, first: logs[l.first].first, last: logs[l.last].last }));
-}
 
 /** The page's Lifetime flows, as `useDolomiteFlows` gives them. */
 export interface DolomiteLifeFlows {
@@ -53,6 +24,9 @@ export interface DolomiteLifeRead {
   /** When each liquidation of the account ran, over every life, oldest
    *  first; null until the whole history is read. */
   liquidations: { at: number }[] | null;
+  /** The last row that moved a debt was a liquidation's; false until the
+   *  whole history is read. */
+  endedDebt: boolean;
 }
 
 /** One entry per transaction: a liquidation's debt and its seized collateral
@@ -64,23 +38,26 @@ function liquidationsIn(rows: readonly DolomiteReplayed[]): { at: number }[] {
 }
 
 export function dolomiteLifeOf({ read, replay }: DolomiteLifeFlows): DolomiteLifeRead {
-  if (read !== "done" || !replay) return { life: null, liquidations: null };
+  if (read !== "done" || !replay) return { life: null, liquidations: null, endedDebt: false };
   const { replayed } = replay;
   const lives = dolomiteLives(replayed.map((r) => r.ev));
   const last = lives.at(-1);
   const liquidations = liquidationsIn(replayed);
-  if (!last) return { life: null, liquidations };
+  const debt = replayed.findLast((r) => r.ev.before < 0 || r.ev.after < 0);
+  const endedDebt = debt != null && isDolomiteLiquidation(debt.ev.kind);
+  if (!last) return { life: null, liquidations, endedDebt };
   const rows = replayed.slice(last.first, last.last + 1);
   return {
     life: {
       from: last.from,
       to: last.to,
-      before: lives.slice(0, -1).map(({ from, to }) => ({ from, to })),
+      reopened: lives.length > 1,
       borrowed: rows.some((r) => r.ev.before < 0 || r.ev.after < 0),
       ...lifeTotals(rows, { paid: DL.accrued, earned: DL.earned, seized: DL.seized }),
       liquidations: liquidationsIn(rows).length,
     },
     liquidations,
+    endedDebt,
   };
 }
 

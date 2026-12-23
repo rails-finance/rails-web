@@ -324,6 +324,9 @@ export interface AaveV4SpokeCardProps {
    *  none yet, `{ none }` where the surface has none by design (row 3.80),
    *  each with why. */
   exports?: Feature<PositionCardExports | undefined> | null;
+  /** Whether the open position owes anything, where the page knows it apart
+   *  from a dollar figure: a debt whose price is not read keeps its heads. */
+  owes?: boolean;
   /** A foot line (Base: the oracle prices and the reserves' pause state). */
   foot?: ReactNode;
 }
@@ -340,6 +343,7 @@ export function useAaveV4SpokeCardSlots({
   riskPremium,
   pagePath,
   exports,
+  owes,
   foot,
 }: AaveV4SpokeCardProps): PositionCardSlots {
   const { session } = useAaveV4Deployment();
@@ -348,7 +352,7 @@ export function useAaveV4SpokeCardSlots({
   // position ever borrowed, in tokens (`debtReserveHistory`); an open card
   // counts any live debt, so a sub-dollar leftover borrow keeps its Debt and
   // Health factor heads.
-  const supplyOnly = isClosed ? spoke.debtReserveHistory.length === 0 : spoke.totalDebtUsd <= 0;
+  const supplyOnly = isClosed ? spoke.debtReserveHistory.length === 0 : !(owes ?? spoke.totalDebtUsd > 0);
 
   const identity = (
     <span className="flex items-center gap-2">

@@ -911,7 +911,8 @@ const mwLiq = MW_FLOWS.find((x) => x.name === "eth-liquidated-closed");
 // Dolomite: the recorded accounts of scripts/verify/fixtures/dolomite-flows.json.
 const { DolomiteFirstView } = await import("@/components/protocol/dolomite/dolomite-first-view");
 const { dolomiteFlowRows, dolomiteFlowReplay, dolomiteFlowTimeline } = await import("@/lib/dolomite/flows");
-const { dolomiteLifeOf, dolomiteLives } = await import("@/lib/dolomite/life");
+const { dolomiteLifeOf } = await import("@/lib/dolomite/life");
+const { dolomiteLives } = await import("@/lib/dolomite/lives");
 const { dolomiteLiquidationStories, withTokenPeaks } = await import("@/lib/dolomite/closed-record");
 const { fromTimelineWire } = await import("@/lib/shared/timeline-wire");
 const DL_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/dolomite-flows.json", "utf8"));
@@ -1013,6 +1014,149 @@ const dlSwap = [
   { id: "withdraw:d:3:self", ts: 40, market: "2", after: 0 },
 ];
 
+// Aave V4: composed rows on one spoke, WETH supplied and USDC borrowed, the
+// card built and patched as the page does it.
+const { AaveV4FirstView } = await import("@/components/protocol/aave-v4/aave-v4-first-view");
+const { buildAaveV4SpokeCards } = await import("@/lib/aave-v4/spoke-cards");
+const { patchSpokeCardWithChain } = await import("@/lib/aave-v4/apply-chain-truth");
+const { computeOnchainUsd } = await import("@/lib/aave-v4/onchain-usd");
+const V4_ME = "0x00000000000000000000000000000000000000aa";
+const V4_DAY = 86_400;
+const V4_T0 = Date.UTC(2026, 0, 1) / 1000;
+const v4Ev = (day, eventType, data) => ({
+  id: `0x${day}-1`,
+  txHash: `0x${day}`,
+  blockNumber: 1000 + day,
+  timestamp: V4_T0 + day * V4_DAY,
+  wallet: V4_ME,
+  actionType: eventType,
+  actionLabel: eventType,
+  flows: [],
+  context: { protocol: "aave-v4", data: { eventType, spokeName: "Main", balanceBasis: "chain", ...data } },
+});
+const v4At = (usd) => ({ usd, source: "iaave-oracle", block: 1 });
+/** `after`: the reserve's balance, the snapshot's [WETH, USDC] beside it. */
+const v4Snap = (weth, usdc) => ({
+  allSupplies: weth > 0 ? [{ symbol: "WETH", amount: String(weth) }] : [],
+  allDebts: usdc > 0 ? [{ symbol: "USDC", amount: String(usdc) }] : [],
+});
+const v4Coll = (day, eventType, amount, [weth, usdc], more = {}) =>
+  v4Ev(day, eventType, {
+    reserveId: 0,
+    reserveSymbol: "WETH",
+    amount: String(amount),
+    supplyAfter: String(weth),
+    price: v4At(2000),
+    raw: { supplySharesAfter: String(weth * 1e18) },
+    ...v4Snap(weth, usdc),
+    ...more,
+  });
+const v4Debt = (day, eventType, amount, [weth, usdc], more = {}) =>
+  v4Ev(day, eventType, {
+    reserveId: 1,
+    reserveSymbol: "USDC",
+    amount: String(amount),
+    debtAfter: String(usdc),
+    price: v4At(1),
+    raw: { drawnSharesAfter: String(usdc * 1e6) },
+    ...v4Snap(weth, usdc),
+    ...more,
+  });
+const v4Liq = (day, [weth, usdc]) =>
+  v4Ev(day, "liquidation", {
+    reserveId: 1,
+    reserveSymbol: "USDC",
+    collateralReserveId: 0,
+    collateralSymbol: "WETH",
+    liquidator: "0x00000000000000000000000000000000000000bb",
+    liquidatedCollateralAmount: "0.5",
+    debtToCover: "900",
+    amount: "900",
+    collateralPrice: v4At(1900),
+    debtPrice: v4At(1),
+    debtInterestSincePrevious: "3",
+    raw: { supplySharesAfter: String(weth * 1e18), drawnSharesAfter: String(usdc * 1e6) },
+    ...v4Snap(weth, usdc),
+  });
+// Ten days: 1 WETH in, $1,000 borrowed and repaid with $7 of interest, and
+// 0.01 WETH earned.
+const v4Repaid = (d) => [
+  v4Coll(d, "supply", 1, [1, 0]),
+  v4Debt(d + 1, "borrow", 1000, [1, 1000]),
+  v4Debt(d + 8, "repay", 1007, [1, 0], { debtInterestSincePrevious: "7" }),
+  v4Coll(d + 10, "withdraw", 1.01, [0, 0], { supplyInterestSincePrevious: "0.01" }),
+];
+// Twenty days: liquidated on the fifth, the rest withdrawn on the last.
+const v4Taken = (d) => [
+  v4Coll(d, "supply", 1, [1, 0]),
+  v4Debt(d + 1, "borrow", 897, [1, 897]),
+  v4Liq(d + 5, [0.5, 0]),
+  v4Coll(d + 20, "withdraw", 0.5, [0, 0]),
+];
+const v4Open = [v4Coll(0, "supply", 1, [1, 0]), v4Debt(1, "borrow", 1000, [1, 1000], { borrowAPR: "0.05" })];
+const V4_PRICES = {
+  "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": { symbol: "WETH", usd: 2000, source: "iaave-oracle" },
+  "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": { symbol: "USDC", usd: 1, source: "iaave-oracle" },
+};
+const [V4_WETH, V4_USDC] = Object.keys(V4_PRICES);
+const v4Oracle = (prices = V4_PRICES) => ({ prices, blockNumber: 2000, blockTimestamp: null });
+const V4_NO_ORACLE = { prices: {}, blockNumber: null, blockTimestamp: null, failed: true };
+const v4Chain = (weth, usdc) => ({
+  wallet: V4_ME,
+  spoke: "main",
+  spokeName: "Main",
+  blockNumber: 2000,
+  healthFactor: usdc > 0 ? (weth * 2000 * 0.8) / usdc : null,
+  avgCollateralFactor: 0.8,
+  riskPremiumRaw: null,
+  supplyAssetCount: 1,
+  debtAssetCount: usdc > 0 ? 1 : 0,
+  chainStale: false,
+  reserves: [
+    {
+      reserveId: 0,
+      address: V4_WETH,
+      symbol: "WETH",
+      decimals: 18,
+      supplyBalanceRaw: String(weth * 1e18),
+      debtBalanceRaw: "0",
+      isCollateral: true,
+      hasBorrow: false,
+      lt: 0.8,
+    },
+    {
+      reserveId: 1,
+      address: V4_USDC,
+      symbol: "USDC",
+      decimals: 6,
+      supplyBalanceRaw: "0",
+      debtBalanceRaw: String(usdc * 1e6),
+      isCollateral: false,
+      hasBorrow: usdc > 0,
+      lt: 0.8,
+    },
+  ],
+});
+const v4 = (events, live, { oracleRead = v4Oracle(), whole = true } = {}) => {
+  const prices = Object.fromEntries(Object.entries(oracleRead?.prices ?? {}).map(([a, p]) => [a, p.usd]));
+  const card = buildAaveV4SpokeCards(events, undefined, prices, whole)[0];
+  const chain = live && live !== "failed" ? live : null;
+  const spoke = chain
+    ? { ...patchSpokeCardWithChain(card, chain, prices), onchainUsd: computeOnchainUsd(chain, oracleRead), oracleRead }
+    : { ...card, oracleRead };
+  return draw(
+    h(AaveV4FirstView, {
+      spoke,
+      live,
+      events,
+      historyComplete: whole,
+      owner: V4_ME,
+      priceAssets: [],
+      menu: null,
+    }),
+  );
+};
+
 // The parts through the Aave family's slots, from each card's own rows: a
 // probe draws the card's hook and keeps the overview's headlines.
 function familyParts(useCard, props) {
@@ -1077,6 +1221,38 @@ process.stdout.write(
     waits,
     liveStates,
     compoundThrown: compound(compoundView(), "failed"),
+    v4Live: v4(v4Open, v4Chain(1, 1000)),
+    v4Reading: v4(v4Open, null),
+    v4Failed: v4(v4Open, "failed"),
+    v4PricesOut: v4(v4Open, v4Chain(1, 1000), { oracleRead: null }),
+    v4PricesFailed: v4(v4Open, v4Chain(1, 1000), { oracleRead: V4_NO_ORACLE }),
+    v4DebtUnpriced: v4(v4Open, v4Chain(1, 1000), { oracleRead: v4Oracle({ [V4_WETH]: V4_PRICES[V4_WETH] }) }),
+    v4AllFailed: v4(v4Open, "failed", { oracleRead: V4_NO_ORACLE }),
+    v4AllOut: v4(v4Open, null, { oracleRead: null }),
+    v4Supplier: v4(v4Open.slice(0, 1), v4Chain(1, 0)),
+    v4Survivor: v4(v4Taken(0).slice(0, 3), v4Chain(0.5, 0)),
+    v4SurvivorRepaid: v4(
+      [...v4Taken(0).slice(0, 3), v4Debt(10, "borrow", 100, [0.5, 100]), v4Debt(12, "repay", 100, [0.5, 0])],
+      v4Chain(0.5, 0),
+    ),
+    v4Repaid: v4(v4Repaid(0), v4Chain(0, 0)),
+    v4RepaidFailed: v4(v4Repaid(0), "failed", { oracleRead: V4_NO_ORACLE }),
+    v4Lent: v4([v4Repaid(0)[0], v4Repaid(0)[3]], v4Chain(0, 0)),
+    v4Taken: v4(v4Taken(0), v4Chain(0, 0)),
+    v4Reopened: v4([...v4Taken(0), ...v4Repaid(100)], v4Chain(0, 0)),
+    v4Window: v4(v4Repaid(0).slice(1), v4Chain(0, 0), { whole: false }),
+    v4Unstated: v4(
+      v4Repaid(0).map((e, i) =>
+        i === 1 ? { ...e, context: { ...e.context, data: { ...e.context.data, raw: {} } } } : e,
+      ),
+      v4Chain(0, 0),
+    ),
+    v4Unpriced: v4(
+      v4Repaid(0).map((e) => ({ ...e, context: { ...e.context, data: { ...e.context.data, price: undefined } } })),
+      v4Chain(0, 0),
+    ),
+    // The spoke holds nothing and the history's last withdrawal is not in yet.
+    v4Unended: v4(v4Taken(0).slice(0, 3), v4Chain(0, 0)),
     dlLive: dl(dlView("crossings"), dlFixture("crossings").chain),
     dlReading: dl(dlView("crossings"), null),
     dlFailed: dl(dlView("crossings"), "failed"),
@@ -1187,7 +1363,7 @@ process.stdout.write(
             [T0 + 3700, 3, "supply", 5, 0],
           ]),
         ).length,
-        block: (({ from, liquidations, before }) => ({ from: from - T0, liquidations, before: before.length }))(
+        block: (({ from, liquidations, reopened }) => ({ from: from - T0, liquidations, reopened }))(
           ctLife([
             [T0, 1, "supply", 10, 5],
             [T0 + 600, 2, "liquidation", 0, 0],
