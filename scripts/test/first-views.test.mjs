@@ -177,7 +177,7 @@ test("The cards' own rows reach the part: Spark's and Aave V3's supplies that ba
 test("Compound V3: the card's sides lead, the glance marks the Liquidation CF, a lender says what it supplies", () => {
   // WETH's recorded factors, 0.83 and 0.88: 10 WETH at 3,000 against 12,000 USDC.
   has("compoundLive", "The orange mark is WETH's Liquidation CF, 88%");
-  has("compoundLive", "Its borrowing capacity used is 48.2% and its room to borrow is 12.9K");
+  has("compoundLive", "Its borrowing capacity used is 48.2% and its room to borrow is 12.9K USDC.");
   has("compoundLive", "26.4K of borrow balance");
   has("compoundLive", "Liquidates on a drop of");
   has("compoundLive", "55%");

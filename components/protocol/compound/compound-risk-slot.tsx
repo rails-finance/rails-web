@@ -71,19 +71,22 @@ export function compoundRiskSlots(
       label: "Room to borrow",
       tip: "How much more of the base the account can borrow before it reaches its borrowing capacity, from the Comet's collateral balances, price feeds and Borrow CFs.",
       value: (
-        <Prov
-          value={formatExact(headroom)}
-          info={capacityProv(
-            "Available to borrow",
-            "(Σ collateral × price × borrow factor − debt value) ÷ base price",
-            coords,
-            readBy,
-          )}
-        >
-          <AmountText value={headroom} format="compact" />
-        </Prov>
+        <>
+          <Prov
+            value={formatExact(headroom)}
+            symbol={chain.baseSymbol}
+            info={capacityProv(
+              "Available to borrow",
+              "(Σ collateral × price × borrow factor − debt value) ÷ base price",
+              coords,
+              readBy,
+            )}
+          >
+            <AmountText value={headroom} format="compact" />
+          </Prov>{" "}
+          {chain.baseSymbol}
+        </>
       ),
-      asset: { symbol: chain.baseSymbol, address: baseAddress, figure: `${headroom} ${chain.baseSymbol}` },
     },
     {
       id: "absorbed-at",
