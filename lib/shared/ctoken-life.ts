@@ -35,7 +35,7 @@ export interface CTokenLife extends AccountLife {
   paid: CTokenTotal;
   earned: CTokenTotal;
   seized: CTokenTotal;
-  /** Liquidation rows within the life. */
+  /** Liquidations within the life, one per transaction. */
   liquidations: number;
 }
 
@@ -76,7 +76,9 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
     paid: total(CT.accrued),
     earned: total(CT.earned),
     seized: total(CT.seized),
-    liquidations: rows.filter((r) => r.ev.kind === "liquidation").length,
+    // A liquidation's debt leg and its seized supply are two rows of one
+    // transaction.
+    liquidations: new Set(rows.filter((r) => r.ev.kind === "liquidation").map((r, i) => r.ev.tx ?? i)).size,
   };
 }
 
