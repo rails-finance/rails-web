@@ -60,6 +60,25 @@ export interface FlowPriceSeries extends PriceSeries {
   /** The line's name where the list holds several lines of one asset (an
    *  asset page's oracles): the picker names it rather than the symbol. */
   name?: string;
+  /** Where today's point is the page's live price: its source and block in
+   *  words (`livePriced`). */
+  now?: string;
+}
+
+/** The price the page's live read gave `symbol`: null where it gave none, or
+ *  only a carried price or a $1 face. */
+function liveRow(
+  t: FlowTimeline,
+  asset: string,
+  symbol: string,
+): { price: number; block: number | null; from: string } | null {
+  for (const a of t.live?.assets ?? []) {
+    const p = a.priced;
+    if (!(a.amount && a.amount > 0) || a.unpriced || !p?.live || p.series || p.face || p.carried) continue;
+    if (a.asset ? a.asset.toLowerCase() !== asset.toLowerCase() : a.symbol !== symbol) continue;
+    if (p.price != null && p.price > 0) return { price: p.price, block: p.block ?? null, from: p.live };
+  }
+  return null;
 }
 
 /** The price series a panel's timeline carries: the health factor where it
@@ -100,7 +119,20 @@ export function flowPriceSeries(t: FlowTimeline): FlowPriceSeries[] {
       source,
       scale: t.unit?.scale ?? 0,
     });
-    if (s) out.push({ ...s, ...t.priceMarks?.[asset], side: m.side, unitLabel });
+    if (!s) continue;
+    // Today's stop stands on the price the page read; the stored days stay.
+    const live = t.today != null && !t.unit ? liveRow(t, asset, m.symbol) : null;
+    const points: PricePoint[] = live
+      ? [...s.points.filter((p) => p[0] < t.today!), [t.today!, live.price, live.block]]
+      : s.points;
+    out.push({
+      ...s,
+      points,
+      ...t.priceMarks?.[asset],
+      side: m.side,
+      unitLabel,
+      ...(live ? { now: live.from } : {}),
+    });
   }
   if (share) out.push(shareSeries(share));
   const rank = (s: FlowPriceSeries) => (s.side === "collateral" ? 0 : 1e6) + (meta.get(s.key)?.order ?? 0);

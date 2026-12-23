@@ -27,12 +27,13 @@ const PROV_EXEMPT = "drawn through FirstViewWithReceipts, which holds the receip
 const RAY = BigInt(10) ** BigInt(27);
 
 /** The holder's share of the vault: its shares over the vault's, the total
- *  supply the gate checked at the page's block. Both count shares, so the
- *  share price drops out. */
+ *  supply the gate checked. Both count shares, so the share price drops out.
+ *  The check runs behind the page's head, so the tip names its block where
+ *  the two differ. */
 export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): FirstViewGlance {
   const supply = BigInt(gate.totalSupply);
   const held = BigInt(p.shares.raw);
-  if (supply <= BigInt(0) || gate.block !== asOf.block)
+  if (supply <= BigInt(0))
     return {
       label: SKY_FIRST_VIEW.glance,
       tip: SKY_FIRST_VIEW.glanceTipUnread,
@@ -40,12 +41,19 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
       unavailable: NOT_READ,
       mark: null,
     };
-  const share = Math.min(1, Math.max(0, Number((held * BigInt(1_000_000)) / supply) / 1_000_000));
+  const share = Math.min(1, Math.max(0, Number(held) / Number(supply)));
   const total = asOf.chi ? Number((supply * BigInt(asOf.chi)) / RAY) / 1e18 : null;
   const part = share > 0 && share < 0.001 ? "under 0.1%" : `${(share * 100).toFixed(1)}%`;
   return {
     label: SKY_FIRST_VIEW.glance,
-    tip: total != null ? SKY_FIRST_VIEW.glanceTip(part, formatCompact(total)) : SKY_FIRST_VIEW.glanceTipUnread,
+    tip:
+      total != null
+        ? SKY_FIRST_VIEW.glanceTip(
+            part,
+            formatCompact(total),
+            gate.block !== asOf.block ? gate.block.toLocaleString("en-US") : null,
+          )
+        : SKY_FIRST_VIEW.glanceTipUnread,
     share,
     mark: null,
   };

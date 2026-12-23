@@ -73,7 +73,7 @@ export interface LlamalendChainResponse {
   /** Band count N. */
   bands: number | null;
 
-  /** In soft-liquidation NOW (converted > 0 with a live loan). */
+  /** In soft-liquidation NOW (more than a dust balance converted, on a live loan). */
   inSoftLiq: boolean;
   /** Everything is converted (collateral == 0 with converted > 0) — the band
    *  is fully crossed; the next stop is hard liquidation. */

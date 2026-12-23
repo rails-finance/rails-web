@@ -43,7 +43,7 @@ import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { fmtUsd, hfLabelV4, fmtLiqPrice } from "@/lib/aave-v4/format";
-import { formatCompact } from "@/lib/shared/format-compact";
+import { formatCompact, factorText } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { TokenFigure } from "@/components/shared/token-figure";
@@ -541,7 +541,7 @@ export function useAaveV4SpokeCardSlots({
 
   // The collateral factor the health factor weighs the collateral at: one
   // asset's, or the dollar-weighted blend of several.
-  const ltPct = spoke.blendedLt != null && spoke.blendedLt > 0 ? Math.round(spoke.blendedLt * 100) : null;
+  const ltPct = spoke.blendedLt != null && spoke.blendedLt > 0 ? factorText(spoke.blendedLt) : null;
   const blended = spoke.supplyBreakdown.collateralSymbols.length > 1;
   const ltRow: PositionPanelRow | null =
     !supplyOnly && ltPct != null
@@ -551,7 +551,7 @@ export function useAaveV4SpokeCardSlots({
           tip: blended
             ? "Each collateral asset's collateral factor weighted by its dollar share, as the spoke reports them: the part of the collateral's value the health factor counts."
             : "The collateral factor the spoke reports for the collateral: the part of its value the health factor counts.",
-          value: <Prov info={BLENDED_LT_PROV}>{ltPct}%</Prov>,
+          value: <Prov info={BLENDED_LT_PROV}>{ltPct}</Prov>,
         }
       : null;
 

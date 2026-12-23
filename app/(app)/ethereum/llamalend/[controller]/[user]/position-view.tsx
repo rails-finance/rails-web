@@ -367,7 +367,6 @@ export default function LlamalendPositionView({
     return [
       {
         symbol: chain.collateralSymbol,
-        address: "",
         price: chain.priceOracle,
         info: llamalendOraclePriceProv(chain.collateralSymbol, chain.borrowedSymbol, chain.borrowedIsCrvusd, chain.amm),
       },

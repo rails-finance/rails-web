@@ -229,7 +229,7 @@ function Headline({
           ]
             .filter(Boolean)
             .join(", ")}
-          className={`-mx-1.5 mt-0.5 flex cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-0.5 text-left transition-colors hover:bg-rb-200/70 focus-ring dark:hover:bg-rb-700/60 ${toggle.open ? "bg-rb-200/70 dark:bg-rb-700/60" : ""}`}
+          className={`-mx-1.5 -mb-0.5 mt-0.5 flex cursor-pointer items-center gap-2.5 rounded-xl px-1.5 py-0.5 text-left transition-colors hover:bg-rb-200/70 focus-ring dark:hover:bg-rb-700/60 ${toggle.open ? "bg-rb-200/70 dark:bg-rb-700/60" : ""}`}
           data-first-view-assets-toggle={h.hook}
           data-anatomy="C19"
         >
