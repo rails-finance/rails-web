@@ -58,7 +58,8 @@ import { makerVaultCollateralUsd, makerVaultDebtUsd } from "@/lib/makerdao/usd-r
 import { makerPositionModal } from "@/lib/makerdao/event-templates";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { makerdaoPanelColumns } from "./makerdao-risk-slot";
-import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { serverReadAt, stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import type { MakerVaultState } from "@/lib/sources/chain/makerdao-position";
 import type { MakerDripRead } from "@/lib/makerdao/drip";
 
 export interface MakerVaultView {
@@ -498,4 +499,54 @@ export function viewFromSummary(s: MakerVaultSummary): MakerVaultView {
     source: "api",
     lse: s.lse,
   };
+}
+
+/** Merge the live chain state (authoritative ink/art/debt) with the replay
+ *  summary (status / liquidated flag, which the slot read can't infer). The
+ *  position page and the wallet card after its head read both take it. */
+export function mergeView(chain: MakerVaultState | null, summary: MakerVaultSummary | null): MakerVaultView | null {
+  if (chain) {
+    return {
+      cdpId: chain.cdpId,
+      urn: chain.urn,
+      ilk: chain.ilk,
+      collateralSymbol: chain.collateralSymbol,
+      owner: chain.owner,
+      status: summary?.status ?? (chain.ink > 0 || chain.art > 0 ? "open" : "closed"),
+      ink: chain.ink,
+      art: chain.art,
+      rate: chain.rate,
+      debtDai: chain.debtDai,
+      drip: chain.drip ?? null,
+      priceUsd: chain.priceUsd,
+      collateralUsd: chain.collateralUsd,
+      // Peak is a whole-life aggregate the slot read can't infer — carry it from
+      // the replay summary; fall back to the current live values.
+      peakInk: summary?.peak.collateral ?? chain.ink,
+      peakDebtDai: summary?.peak.debtDai ?? chain.debtDai,
+      eventCount: summary?.activity.eventCount ?? 0,
+      txCount: summary?.activity.txCount ?? 0,
+      lastActivityAt: summary?.activity.lastEventAt ?? null,
+      everLiquidated: summary?.everLiquidated ?? false,
+      source: "chain",
+      atBlock: chain.atBlock || undefined,
+      readBy: serverReadAt(chain.head, chain.atBlock),
+      lse: chain.lse || (summary?.lse ?? false),
+      // Live-overlay-only risk facts (runway / CR strip / fee captions).
+      matRatio: chain.matRatio,
+      liquidationPriceUsd: chain.liquidationPriceUsd,
+      stabilityFeeApr: chain.stabilityFeeApr,
+      dustDai: chain.dustDai,
+      lineDai: chain.lineDai,
+      ilkDebtDai: chain.ilkDebtDai,
+      systemLineDai: chain.systemLineDai,
+      systemDebtDai: chain.systemDebtDai,
+      maxLineDai: chain.maxLineDai,
+      autoline: chain.autoline,
+      priceCap: chain.priceCap ?? null,
+      auction: chain.auction ?? null,
+      lockstake: chain.lockstake ?? null,
+    };
+  }
+  return summary ? viewFromSummary(summary) : null;
 }

@@ -277,6 +277,7 @@ export const makerdao: FamilyModule = {
         card: {
           kind: "makerdao",
           row: s,
+          chain: st,
           auctionsOff: auctionsSwitchedOff(st.auction)
             ? { capped: st.priceCap?.oracleUsd != null && st.priceCap.oracleUsd > st.priceCap.capUsd }
             : undefined,

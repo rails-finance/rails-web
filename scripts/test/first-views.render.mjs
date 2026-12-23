@@ -25,6 +25,9 @@ const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-
 const { positionText } = await import("@/lib/spark/event-templates");
 const { sparkLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
+const { makerVaultCardSlots, mergeView: makerMergeView } = await import(
+  "@/components/protocol/makerdao/makerdao-vault-card"
+);
 const { makerVaultNotice } = await import("@/components/protocol/makerdao/makerdao-vault-lines");
 const { MakerLedgerProvider } = await import("@/components/protocol/makerdao/makerdao-ledger");
 const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
@@ -430,6 +433,30 @@ const maker = (v, lifeRows = null, auctions = new Map(), ilkAt = new Map()) =>
   draw(
     h(MakerdaoFirstView, { v, lifeRows, auctions, ilkAt, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }),
   );
+
+// The wallet's card for that vault: the stored row at the Vat's rate as of
+// the last drip (9,890.01 DAI), and after the head read, the read state.
+const MAKER_STORED_ROW = {
+  cdpId: "31337",
+  urn: "0x0000000000000000000000000000000000000005",
+  ilk: "ETH-A",
+  collateralSymbol: "ETH",
+  owner: "0x0000000000000000000000000000000000000006",
+  status: "open",
+  collateral: { amount: 10, valueUsd: 30000 },
+  debt: { artRaw: "9000000000000000000000", dai: 9890.01 },
+  ilkState: { rate: "1098890000000000000000000000", priceUsd: 3000 },
+  peak: { collateral: 12, debtDai: 11000 },
+  activity: { eventCount: 5, txCount: 5, lastEventAt: T0 },
+  everLiquidated: false,
+  lse: false,
+};
+// Its debt and ratio heads, with the debt's tip.
+const makerWallet = (chain) => {
+  const { heads } = makerVaultCardSlots({ v: makerMergeView(chain, MAKER_STORED_ROW), surface: "listing" });
+  const pick = heads.filter((x) => x.id === "debt" || x.id === "collateral-ratio");
+  return draw(h(React.Fragment, null, ...pick.flatMap((x) => [x.labelTip, x.value])));
+};
 
 // A LockStake urn at 118% on a 125% minimum: its price capped under the
 // oracle's, 1,500 USDS of fee, its auctions off.
@@ -1773,6 +1800,8 @@ process.stdout.write(
     makerLive: maker(makerView()),
     // A view with no rho read: the debt counts the fee up to the last drip.
     makerNoRho: maker(makerView({ drip: null })),
+    makerWalletStored: makerWallet(null),
+    makerWalletHead: makerWallet(makerView()),
     makerClosed: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
       makerReplayed,

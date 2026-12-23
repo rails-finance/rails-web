@@ -36,6 +36,7 @@ import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
+import type { MakerVaultState } from "@/lib/sources/chain/makerdao-position";
 import type { TroveSummary } from "@/types/api/trove";
 import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
 import type { LiquityV1DepositRow } from "@/lib/sources/api/liquity-v1-sp";
@@ -151,6 +152,10 @@ export type WalletCard =
        *  Maker's price is held at its cap. The status tip of a vault under its
        *  minimum reads it (ui-jobs 894). */
       auctionsOff?: { capped: boolean };
+      /** The head read's Vat state. The card then draws its debt, ratio and
+       *  collateral from it, as the position page does, so they match the
+       *  row's debtUsd and buffer; without it the card keeps the stored row. */
+      chain?: MakerVaultState;
     }
   | { kind: "liquity-v2"; row: TroveSummary; prices: OraclePricesData | null }
   /** `head`: the deposit's head read on the wallet page, which its card

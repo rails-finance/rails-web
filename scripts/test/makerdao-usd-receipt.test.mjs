@@ -212,3 +212,27 @@ test("the grab block's price is stated with par, its block named", () => {
   assert.equal(p.inputs[0].value, "$3,012.456789");
   assert.match(p.inputs[0].note, /at block 22,000,000/);
 });
+
+const { liquidationPriceProv, borrowHeadroomProv } = await import(ROOT + "lib/makerdao/event-provenance.ts");
+
+test("liquidation price and room: a dripped debt names Jug.drip and the Dog's stored rate", () => {
+  const live = liquidationPriceProv("9,900 DAI", "150%", "10 ETH", "$1,485", undefined, true);
+  assert.match(live.summary, /Dog\.bark tests the stored rate until someone calls drip/);
+  assert.doesNotMatch(live.summary, /exactly|Every input is a live chain read/);
+  assert.equal(live.inputs[0].note, "art × the rate Jug.drip would set at the block, the Debt figure");
+  // The event sheet's receipt, at an event's block, keeps the Vat's predicate.
+  const sheet = liquidationPriceProv("9,900 DAI", "150%", "10 ETH");
+  assert.match(sheet.summary, /the Vat's own predicate/);
+  assert.equal(sheet.inputs[0].note, "art × rate (Vat)");
+
+  const shown = { collateralUsd: "$30,000", debt: "9,900 DAI", result: "10,100 DAI" };
+  assert.doesNotMatch(
+    borrowHeadroomProv("150%", { ...shown, dripped: true }).summary,
+    /Every input is a live chain read/,
+  );
+  assert.match(borrowHeadroomProv("150%", shown).summary, /Every input is a live chain read/);
+  const ceilings = { ilk: "ETH-A", bound: "ratio", ratioRoom: "10,100 DAI" };
+  const least = borrowHeadroomProv("150%", { ...shown, dripped: true, ceilings }).summary;
+  assert.match(least, /includes the stability fee since the last drip/);
+  assert.doesNotMatch(least, /Every input is a live chain read/);
+});

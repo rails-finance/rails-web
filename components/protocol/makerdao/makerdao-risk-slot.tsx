@@ -134,6 +134,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
               `${liq.ink} ${v.collateralSymbol}`,
               priceText(liq.price),
               fall ? { price: priceText(v.priceUsd as number), drop: fall } : undefined,
+              v.drip != null,
             ),
             v.readBy,
           )}
@@ -141,7 +142,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
           {usdPrice(liq.price)}
         </Prov>
       ),
-      tip: `The ${v.collateralSymbol} price at which the vault crosses the Vat's safety line: its debt times the minimum ratio, divided by its collateral. Below it the vault can be liquidated.${fall ? ` ${capped ? "Maker's capped price" : "The price"} can fall ${fall} before liquidation.` : ""}`,
+      tip: `The ${v.collateralSymbol} price at which the vault crosses the Vat's safety line: its debt times the minimum ratio, divided by its collateral. Below it the vault can be liquidated.${v.drip ? ` The debt includes the stability fee since ${v.ilk}'s rate was last updated. The Vat checks the vault at the last update's rate until someone calls Jug.drip, so the price it enforces is slightly lower.` : ""}${fall ? ` ${capped ? "Maker's capped price" : "The price"} can fall ${fall} before liquidation.` : ""}`,
     });
 
   const room = vaultRoom(v);
@@ -159,6 +160,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
               collateralUsd: formatUsdValue(room.collateralUsd),
               debt: `${room.debt} ${dsym}`,
               result: `${amountText(headroom)} ${dsym}`,
+              dripped: v.drip != null,
               ceilings: {
                 ilk: v.ilk,
                 bound: room.bound,

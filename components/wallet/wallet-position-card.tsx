@@ -31,7 +31,7 @@ import { COMPOUND_SWEPT_VOCABULARY } from "@/lib/compound/swept-tower-provenance
 import { MorphoPositionCard, viewFromSummary as morphoView } from "@/components/protocol/morpho/morpho-position-card";
 import { SparkPositionCard, viewFromSummary as sparkView } from "@/components/protocol/spark/spark-position-card";
 import { FluidPositionCard, viewFromSummary as fluidView } from "@/components/protocol/fluid/fluid-position-card";
-import { MakerVaultCard, viewFromSummary as makerView } from "@/components/protocol/makerdao/makerdao-vault-card";
+import { MakerVaultCard, mergeView as makerView } from "@/components/protocol/makerdao/makerdao-vault-card";
 import { LiquityPositionCard, viewFromForkSummary } from "@/components/protocol/liquity-family/liquity-position-card";
 import { liquityV2TroveCard } from "@/lib/liquity-v2/listing-cards";
 import { forkDepositWalletCard } from "@/lib/liquity-fork/deposit-card";
@@ -256,7 +256,9 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
     case "fluid":
       return <FluidPositionCard v={fluidView(card.row)} surface="listing" />;
     case "makerdao":
-      return <MakerVaultCard v={makerView(card.row)} surface="listing" auctionsOff={card.auctionsOff} />;
+      return (
+        <MakerVaultCard v={makerView(card.chain ?? null, card.row)!} surface="listing" auctionsOff={card.auctionsOff} />
+      );
     case "liquity-v2":
       return liquityV2TroveCard(card.row, card.prices, state);
     case "liquity-v2-deposit":

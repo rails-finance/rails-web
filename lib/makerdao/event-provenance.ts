@@ -456,15 +456,26 @@ export const liquidationPriceProv = (
   result?: string,
   /** How far Maker's price can fall to it, as the figure's tip states it. */
   fall?: { price: string; drop: string },
+  /** The debt is at the rate Jug.drip would set at the read block
+   *  (lib/makerdao/drip.ts). The event sheet passes none. */
+  dripped?: boolean,
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `The collateral price at which this vault crosses the liquidation line — the vault is safe exactly while ink × spot ≥ art × rate (the Vat's own predicate), which rearranges to price ≥ DAI debt × mat ÷ ink. Every input is a live chain read; the equivalence to the Vat's predicate is machine-verified, so this is the contract's line.`,
+  summary: dripped
+    ? `The collateral price at which this vault crosses the liquidation line. The Vat's safety line is ink × spot ≥ art × rate, which rearranges to price ≥ DAI debt × mat ÷ ink. The debt is taken at the rate Jug.drip would set at the block, so it includes the stability fee since the last drip. Dog.bark tests the stored rate until someone calls drip, and any caller can drip and bark in one transaction.`
+    : `The collateral price at which this vault crosses the liquidation line — the vault is safe exactly while ink × spot ≥ art × rate (the Vat's own predicate), which rearranges to price ≥ DAI debt × mat ÷ ink. Every input is a live chain read; the equivalence to the Vat's predicate is machine-verified, so this is the contract's line.`,
   contract: VAT,
   via: "Vat safety line (ink·spot ≥ art·rate), rearranged for price",
   formula: "DAI debt × mat ÷ ink",
   inputs: [
-    { label: "DAI debt", value: debtDaiHuman, kind: "chain-derived", pclass: "state", note: "art × rate (Vat)" },
+    {
+      label: "DAI debt",
+      value: debtDaiHuman,
+      kind: "chain-derived",
+      pclass: "state",
+      note: dripped ? "art × the rate Jug.drip would set at the block, the Debt figure" : "art × rate (Vat)",
+    },
     { label: "mat", value: matPct, kind: "chain", pclass: "state", note: "Spotter.ilks(ilk).mat — liquidation ratio" },
     { label: "ink", value: inkHuman, kind: "chain", pclass: "state", note: "urn.ink collateral" },
     ...(result ? [{ label: "debt × mat ÷ ink", value: result, kind: "derived" as const, step: true as const }] : []),
@@ -566,9 +577,15 @@ export const borrowHeadroomProv = (
       /** `lift`: what one exec adds to Line beside line, where a lift applies. */
       system?: { line: string; debt: string; room: string; lift?: string };
     };
+    /** The debt is at the rate Jug.drip would set at the read block. */
+    dripped?: boolean;
   },
 ): Provenance => {
   const c = shown?.ceilings;
+  // A dripped debt is Jug's rpow over chain reads: the receipt names it.
+  const readsTail = shown?.dripped
+    ? "The debt includes the stability fee since the last drip, at the rate Jug.drip would set at the block."
+    : "Every input is a live chain read.";
   const ratioRows: ProvInput[] = shown
     ? [
         {
@@ -592,7 +609,7 @@ export const borrowHeadroomProv = (
     return {
       kind: "chain-derived",
       pclass: "state",
-      summary: `How much more DAI this vault could draw before crossing the ${matPct} minimum collateralization — collateral USD ÷ mat − current DAI debt. Every input is a live chain read (Vat slots + the OSM price); the algebra rearranges Maker's own safety line.`,
+      summary: `How much more DAI this vault could draw before crossing the ${matPct} minimum collateralization — collateral USD ÷ mat − current DAI debt. ${shown?.dripped ? readsTail : "Every input is a live chain read (Vat slots + the OSM price)."} The algebra rearranges Maker's own safety line.`,
       contract: VAT,
       via: "collateral USD ÷ mat − DAI debt",
       formula: "collateral USD ÷ mat − debt",
@@ -690,7 +707,7 @@ export const borrowHeadroomProv = (
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` On ${c.ilk} anyone can run the autoline, which raises the ceiling to a set amount above the collateral type's debt, at most once per waiting period and never past its maximum.` : ""} Every input is a live chain read.`,
+    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` On ${c.ilk} anyone can run the autoline, which raises the ceiling to a set amount above the collateral type's debt, at most once per waiting period and never past its maximum.` : ""} ${readsTail}`,
     contract: VAT,
     via: "least of the ratio, ilk-ceiling and global-ceiling bounds",
     formula: `min(${terms.join(", ")})`,
