@@ -14,10 +14,11 @@ import { serverEnsNames, serverNameAddress } from "@/lib/sources/api/names-at-bl
  * primary name differs from what was typed. Resolving the name to an address
  * here and filtering by address is reliable for any wallet on chain.
  *
- * Source: rails-server's `/api/at-block/names` first; its answer is used only
- * where it found one (lib/sources/api/names-at-block.ts). Every other result,
- * and a route that cannot answer, reads the chain as below: `ENS_RPC_URL`, then,
- * on a Vercel deployment, public endpoints, through mainnet's Universal Resolver.
+ * Source: rails-server's `/api/at-block/names` first; its answer is used where
+ * it found one, and for a reverse name also where it found none
+ * (lib/sources/api/names-at-block.ts). Every other result, and a route that
+ * cannot answer, reads the chain as below: `ENS_RPC_URL`, then, on a Vercel
+ * deployment, public endpoints, through mainnet's Universal Resolver.
  * Anywhere else (next dev, a local next start, tests, scripts) with `ENS_RPC_URL`
  * unset there is no chain read (`ensRpcUrls`, ui-jobs 880 and 884): a reverse
  * name is none and a forward lookup did not answer. The caches sit in front of
