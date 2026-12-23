@@ -1,14 +1,18 @@
 // ENS and Basename names, asked of rails-server first. SERVER-ONLY.
 // ----------------------------------------------------------------------------
 // `/api/at-block/names` reads a name (forward) or an address's primary name
-// (reverse) at the finalized block floored to an hourly grid, a reverse answer
-// up to 7 days old reused before the chain is read, through the at-block store (rails-server routes/atBlockNames.ts; rails-ops decisions/0056).
+// (reverse) through the at-block store (rails-server routes/atBlockNames.ts;
+// rails-ops decisions/0056). A forward name is read at the finalized block
+// floored to an hourly grid. A reverse name reuses the address's newest stored
+// answer up to 7 days old, and is read at the grid block where there is none or
+// it failed (rails-ops architecture/data-source-architecture.md).
 // A forward name is taken only on `found`: `none` at the grid block may be a
 // name set since. A reverse name is taken on `found` and on `none` (a pill may
-// lag a new primary name by up to 7 days). `offchain` is a resolver the server
-// does not follow, `failed` a read that did not answer. The callers (lib/ens/resolve-ens.ts,
-// lib/morpho-base/resolve-basename.ts) read the chain for every other result,
-// and for all of them where the route cannot answer (`route-gate.ts`).
+// lag a changed primary name by up to 7 days). `offchain` is a resolver the
+// server does not follow, `failed` a read that did not answer. The callers
+// (lib/ens/resolve-ens.ts, lib/morpho-base/resolve-basename.ts) read the chain
+// for every other result, and for all of them where the route cannot answer
+// (`route-gate.ts`).
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { routeGate } from "./route-gate";
@@ -47,10 +51,11 @@ export async function serverNameAddress(chainId: 1 | 8453, name: string): Promis
 }
 
 /** Each address's primary ENS name as the server read it, keyed by lower-cased
- *  address: the name where it found one, null where it read none at the grid
- *  block (final for a reverse name: a primary name set within the hour shows at
- *  the next grid block). An address answered offchain or failed, or in a batch
- *  the route could not answer, is absent. One request per 50 addresses. */
+ *  address: the name where it found one, null where it read none (final for a
+ *  reverse name: the server keeps either answer for up to 7 days, so a primary
+ *  name changed since can take that long to show). An address answered offchain
+ *  or failed, or in a batch the route could not answer, is absent. One request
+ *  per 50 addresses. */
 export async function serverEnsNames(addresses: readonly string[]): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>();
   const chunks: string[][] = [];
