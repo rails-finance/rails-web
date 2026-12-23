@@ -14,10 +14,7 @@ export const SKY_FIRST_VIEW = {
   glanceTipUnread: "Everything the sUSDS vault holds in blue and this position's part of it in green.",
   statusOpen: "Open",
   statusClosed: "Closed",
-  mapTip: "A map of this position's activity: from the holder's wallet into the sUSDS vault and back.",
-  fullMap: "Open the full Sky Savings map",
-  unread: "This position's activity could not be read.",
-  events: "Position events",
-  eventsEmpty: "No sUSDS event names this address.",
-  toFull: "The full activity timeline",
+  summaryOpen:
+    "This position holds {shares} sUSDS, worth {worth} USDS. It has earned {earned} USDS of interest, at a Savings Rate of {rate} a year now.",
+  summaryClosed: "This position holds no sUSDS now. It earned {earned} USDS of interest.",
 } as const;

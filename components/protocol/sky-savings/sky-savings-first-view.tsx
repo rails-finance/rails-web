@@ -5,31 +5,21 @@
 // position card's (`skySavingsCardSlots`), so the card's figures come across
 // with their receipts. A position with no debt: the glance is the holder's
 // share of the sUSDS vault (Miles, "share where it fits"), the vault's total
-// the whole track and no mark. Sky has no activity map, so the map row draws
-// no map and lists the position's events beside it.
+// the whole track and no mark.
 
 import { type ReactNode } from "react";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { FirstView } from "@/components/shared/first-view/first-view";
-import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
-import { FirstViewEvents, firstViewRows, type FirstViewLineEvent } from "@/components/shared/first-view/events";
+import { FirstViewWithReceipts } from "@/components/shared/first-view/card-extras";
 import { firstViewFromCard, type FirstViewGlance } from "@/components/shared/first-view/slots";
 import { skySavingsCardSlots } from "@/components/protocol/sky-savings/sky-savings-position-card";
-import { skySpine, type SkySavingsEvent } from "@/components/protocol/sky-savings/sky-savings-event-card";
-import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { fillNodes } from "@/lib/liquity/trove-nodes";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { SKY_FIRST_VIEW } from "@/lib/sky-savings/first-view-words";
-import { skyT1Caption } from "@/lib/sky-savings/event-label";
+import { units } from "@/lib/sky-savings/math";
 import type { SkyAsOf, SkyGate, SkyPosition } from "@/lib/sky-savings/types";
 
 const RAY = BigInt(10) ** BigInt(27);
-
-const MAP_WORDS: FirstViewMapWords = {
-  mapTip: SKY_FIRST_VIEW.mapTip,
-  fullMap: SKY_FIRST_VIEW.fullMap,
-  unread: SKY_FIRST_VIEW.unread,
-};
 
 /** The holder's share of the vault: its shares over the vault's, the total
  *  supply the gate checked at the page's block. Both count shares, so the
@@ -50,40 +40,28 @@ export function skyVaultGlance(p: SkyPosition, asOf: SkyAsOf, gate: SkyGate): Fi
   };
 }
 
+/** An amount the headlines state with its receipt, said in the summary. */
+const plain = (raw: string | undefined): ReactNode =>
+  raw == null ? "—" : <span data-prov-exempt="">{formatCompact(units(raw))}</span>;
+
 export function SkySavingsFirstView({
   position,
   asOf,
   gate,
-  events,
   priceAssets,
   priceReason,
   menu,
-  detailHref,
 }: {
   position: SkyPosition;
   asOf: SkyAsOf;
   gate: SkyGate;
-  /** Newest first. */
-  events: SkySavingsEvent[];
   priceAssets: LatestPriceAsset[];
   priceReason?: string;
   /** The position's ⋯ menu (`DetailMenu` with `pill`). */
   menu: ReactNode;
-  /** The full page, its timeline included. */
-  detailHref: string;
 }) {
-  // The card's figures bring their receipts; the scope gathers them.
-  const registry = useReceiptRegistry();
   const card = skySavingsCardSlots({ p: position, asOf, surface: "detail" });
   if (card.surface !== "detail") return null;
-  const lineEvents: FirstViewLineEvent[] = events.map((e) => ({
-    id: e.id,
-    lines: [],
-    label: skyT1Caption(e.context.data),
-    spine: skySpine(e.context.data, false),
-    timestamp: e.timestamp,
-  }));
-  const rows = firstViewRows(lineEvents, null);
   const slots = firstViewFromCard(card, {
     hook: "sky-savings-first-view",
     noun: POSITION_NOUN["sky-savings"],
@@ -101,28 +79,25 @@ export function SkySavingsFirstView({
       readBlock: asOf.block,
       prices: { assets: priceAssets, reason: priceReason, subject: POSITION_NOUN["sky-savings"] },
     },
-    map: (
-      <FirstViewMapRow
-        drawing={null}
-        chosenHeading={SKY_FIRST_VIEW.events}
-        chosen={
-          <FirstViewEvents
-            rows={rows}
-            room={null}
-            listKey="all"
-            empty={SKY_FIRST_VIEW.eventsEmpty}
-            whole={lineEvents}
-            detail={{ href: detailHref, label: SKY_FIRST_VIEW.toFull }}
-          />
-        }
-        mapHref={null}
-        words={MAP_WORDS}
-      />
-    ),
+    map: null,
   });
+  const [rate, balance] = slots.figures;
+  const open = position.status === "open";
   return (
-    <ProvReceiptsScope registry={registry}>
-      <FirstView slots={slots} />
-    </ProvReceiptsScope>
+    <FirstViewWithReceipts
+      slots={{
+        ...slots,
+        summary: fillNodes(
+          open ? SKY_FIRST_VIEW.summaryOpen : SKY_FIRST_VIEW.summaryClosed,
+          {
+            shares: balance?.said ?? balance?.value ?? "—",
+            worth: plain(position.value?.raw),
+            earned: plain(position.earned?.raw),
+            rate: rate?.said ?? rate?.value ?? "—",
+          },
+          "the Sky Savings overview's summary",
+        ),
+      }}
+    />
   );
 }
