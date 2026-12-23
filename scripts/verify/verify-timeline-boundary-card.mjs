@@ -177,7 +177,7 @@
 //   ONLY=rewind               the rewind run alone (below)
 //
 // ── THE REWIND RUN (ui-jobs 305) ───────────────────────────────────────────
-//   On the Liquity V2 control Trove, the cut the Lifetime flows chart puts on
+//   On an open Ebisu Trove, the cut the Lifetime flows chart puts on
 //   the timeline through the toolbar's sync button beside Display
 //   (`[data-flow-sync]`; locked, `[data-flow-follow="on"]`, stored as
 //   `followChart` in timeline-display-v3):
@@ -535,7 +535,7 @@ const FIXTURES = [
   {
     id: "control-liquity-v2",
     control: true,
-    path: "/ethereum/liquity-v2/trove/rETH/15819037836432619065432019909407415740867073754834407017193922594371690360030?view=detail",
+    path: "/ethereum/liquity-v2/trove/rETH/15819037836432619065432019909407415740867073754834407017193922594371690360030",
   },
   {
     // 910 transfers — under the cut.
@@ -916,12 +916,14 @@ async function readPageTab(page) {
     }).length;
     const firstRow = root.querySelector('[data-event-id], [data-group-frame="closed"]');
     const tipDots = [...root.querySelectorAll("[data-spine-tip]")];
-    // A note gap in the head slot (item 118's markers) draws the tip's dot
-    // itself, so it counts as the list's first row.
+    // A note gap in the head slot (item 118's markers) and a running cooldown
+    // draw the tip's dot themselves, so each counts as the list's first row.
     // A closed group is a row too, and the newest event is often one of its
     // members: the dot then stands in the group's row.
     const tipRows = [
-      ...root.querySelectorAll('[data-event-id], [data-group-frame="closed"], [data-market-note], [data-note-gap]'),
+      ...root.querySelectorAll(
+        '[data-event-id], [data-group-frame="closed"], [data-market-note], [data-note-gap], [data-note-item="rate-cooldown"]',
+      ),
     ];
     const tip = {
       dots: tipDots.length,
@@ -959,7 +961,21 @@ async function readPageTab(page) {
       : [...document.querySelectorAll("span, button")]
           .map((e) => (e.textContent ?? "").trim())
           .find((t) => /^(Active since|Opened) /.test(t) || t === "Active since —" || t === "Opened —");
-    const tenure = eyebrow == null || eyebrow === "" ? null : /^(Opened|Open for)\b/.test(eyebrow) ? "closed" : "open";
+    // The shared position page (`data-position-page`) draws no eyebrow: its
+    // overview heads an ended position with an outcome, a live one with what it
+    // holds and owes.
+    const overview = document.querySelector("[data-position-page]");
+    const tenure = overview
+      ? overview.querySelector("[data-first-view-outcome]")
+        ? "closed"
+        : overview.querySelector("[data-first-view-headline]")
+          ? "open"
+          : null
+      : eyebrow == null || eyebrow === ""
+        ? null
+        : /^(Opened|Open for)\b/.test(eyebrow)
+          ? "closed"
+          : "open";
     return {
       line,
       marker,
@@ -1745,7 +1761,7 @@ for (const f of FIXTURES) {
 
 // ── The rewind run (ui-jobs 305) ───────────────────────────────────────────
 const REWIND_PATH =
-  "/ethereum/liquity-v2/trove/rETH/15819037836432619065432019909407415740867073754834407017193922594371690360030?view=detail";
+  "/ethereum/ebisu/stcusd/6774201543947923016744174294482881587816035374101342731108014726689376691497";
 /** The rewind's state as the page draws it. */
 const rewindRead = (page) =>
   page.evaluate(() => {

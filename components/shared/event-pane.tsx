@@ -154,6 +154,10 @@ function createPane(): EventPane {
 const PaneContext = createContext<EventPane | null>(null);
 const IDLE = createPane();
 
+/** Whether the pane shows the selected card's body: its reads wait for that. */
+export const paneShowsBody = (s: PaneState): boolean =>
+  (s.tab === "explanation" || s.tab === "figures") && (s.place === "side" || s.open);
+
 /** The pane, where the page draws one. */
 export function useEventPane(): EventPane | null {
   return useContext(PaneContext);

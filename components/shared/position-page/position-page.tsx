@@ -14,6 +14,7 @@
 // here asks which protocol it is drawing.
 
 import { useMemo, type ReactNode } from "react";
+import type { TimelineDisplayItem } from "@/components/shared/timeline-toolbar";
 import { ChainTruthTimeline, type ChainTruthTimelineProps } from "@/components/shared/chain-truth-timeline";
 import { EventPaneRoot, PaneSplit, PaneStrip, type PaneActivity } from "@/components/shared/event-pane";
 import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -21,7 +22,6 @@ import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown"
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -74,6 +74,10 @@ export interface PositionParts {
   focus: FlowFocusValue | null;
 }
 
+/** The Display menu's switches: none, since the pane's own tabs choose what a
+ *  row shows first. */
+const DISPLAY_ITEMS: TimelineDisplayItem[] = [];
+
 export function PositionPage({
   heading,
   overview,
@@ -96,7 +100,7 @@ export function PositionPage({
     return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
   }, [isFiltered, drawn, over, displayedEvents]);
 
-  const list = <ChainTruthTimeline {...timeline} displayItems={CHAIN_TRUTH_DISPLAY_ITEMS} />;
+  const list = <ChainTruthTimeline {...timeline} displayItems={DISPLAY_ITEMS} />;
   return (
     <FlowFocusContext.Provider value={focus}>
       <EventPaneRoot>
