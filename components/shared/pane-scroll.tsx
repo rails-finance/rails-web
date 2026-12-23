@@ -8,7 +8,9 @@
 // scroll and one this module makes never snap.
 // One thing leads at a time. A drag on the strip moves the list, and the
 // scroll that makes is not read back; any wheel, touch or key hands the lead
-// to the scroll. The moment goes out once a frame (`setGlide`); the pane's
+// to the scroll. A row a press, a key or a link brings to the line stays there
+// until the reader scrolls, whatever is laid out above it meanwhile. The
+// moment goes out once a frame (`setGlide`); the pane's
 // explanation, figures and map wait for the scroll to rest.
 
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -20,13 +22,15 @@ import { paneAt, paneMap, paneY, type PaneMap, type PaneRow } from "@/lib/shared
 const REST_MS = 120;
 /** How long a page laid out at a new width takes to settle. */
 const SETTLE_MS = 600;
-/** How long a page a link landed on takes to settle above its row. */
-const LAND_MS = 4000;
+/** A scroll the module made has ended once the page stands still this long. */
+const STOP_MS = 150;
 /** How long a step's target stands after the scroll it made. */
 const AIM_MS = 300;
 /** A wheel this soon after a scroll the module made, or after such a wheel, is
  *  the momentum of an earlier push. */
 const MOMENTUM_MS = 300;
+/** The keys that scroll the page. */
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "]);
 /** Rows drawn ahead while the page is idle; the rest are drawn as they are
  *  reached. */
 const DRAW_AHEAD = 400;
@@ -97,10 +101,12 @@ export function usePaneScroll<R>({
     // The event whose row the page goes back to, where runs became events or
     // events runs.
     let kept: string | null = null;
-    // The event a link landed on, until the page above it settles or the
-    // reader moves.
-    const landed: { id: string | null; until: number } = { id: null, until: 0 };
-    const landing = () => (performance.now() < landed.until ? landed.id : null);
+    // The row brought to the line, until the reader scrolls: its card, an
+    // event of it for when its card is gone, the scroll that puts it at the
+    // line, and whether that scroll is still running.
+    let stay: { card: string; event: string; y: number | null; moving: boolean } | null = null;
+    let stopped = 0;
+    let stopping = 0;
     // A row's control is hiding rows: the row it leaves takes the focus.
     let hiding = false;
     let frame = 0;
@@ -208,7 +214,7 @@ export function usePaneScroll<R>({
     const read = () => {
       frame = 0;
       flags();
-      if (!map || lead === "drag") return;
+      if (!map || lead === "drag" || strayed()) return;
       const got = paneAt(map, window.scrollY + offset);
       pane.setGlide(got && got.day < map.today ? got.day : null, "scroll");
       mark(got?.row ?? 0);
@@ -218,13 +224,67 @@ export function usePaneScroll<R>({
     };
 
     const docked = () => map != null && window.scrollY + offset >= map.y0 - 1;
+    let again = 0;
     const goTo = (y: number, smooth: boolean) => {
       hand = false;
       momentum = performance.now() + MOMENTUM_MS;
       flags();
       const by = y - offset;
       const far = Math.abs(by - window.scrollY) > 4 * window.innerHeight;
-      window.scrollTo({ top: by, behavior: smooth && !still.matches && !far ? "smooth" : "instant" });
+      cancelAnimationFrame(again);
+      if (smooth && !still.matches && !far) return window.scrollTo({ top: by, behavior: "smooth" });
+      window.scrollTo({ top: by, behavior: "instant" });
+      // A scroll this one breaks off moves the page once more after it.
+      again = requestAnimationFrame(() => {
+        if (Math.abs(window.scrollY - by) >= 1) window.scrollTo({ top: by, behavior: "instant" });
+      });
+    };
+    /** Once the scroll to the row has ended: a page that moves on is given
+     *  another turn. */
+    const stop = (was: number | null) => {
+      window.clearTimeout(stopped);
+      cancelAnimationFrame(stopping);
+      stopped = window.setTimeout(() => {
+        // In a frame, where the page's scroll is up to date.
+        stopping = requestAnimationFrame(() => {
+          if (!stay?.moving) return;
+          if (window.scrollY !== was) return stop(window.scrollY);
+          stay.moving = false;
+          later();
+        });
+      }, STOP_MS);
+    };
+    const stayAt = (i: number) => {
+      if (!map || !cards[i]) return;
+      const card = cards[i].dataset.paneCard ?? "";
+      stay = { card, event: events[i]?.[0] ?? card, y: map.rows[i].y - offset, moving: true };
+      goTo(map.rows[i].y, true);
+      stop(null);
+    };
+    /** Lets the row go. A scroll on its way there stops where it is: Chrome
+     *  would run it to its end over the reader's wheel. */
+    const drop = () => {
+      const moving = stay?.moving;
+      stay = null;
+      if (moving) window.scrollTo({ top: window.scrollY, behavior: "instant" });
+    };
+    const stayCard = () => {
+      const { card, event } = stay ?? {};
+      const i = cards.findIndex((c) => c.dataset.paneCard === card);
+      return i >= 0 ? i : events.findIndex((ids) => event != null && ids.includes(event));
+    };
+    /** Whether the row left the line by the page's layout, which `remeasure`
+     *  makes good. Where the row stands as it did, the reader scrolled, by
+     *  whatever means, and the row is let go. */
+    const strayed = () => {
+      if (!stay || stay.moving || stay.y == null || Math.abs(window.scrollY - stay.y) <= 2) return false;
+      const el = cards[stayCard()];
+      if (el?.isConnected && Math.abs(el.getBoundingClientRect().top + window.scrollY - offset - stay.y) > 2) {
+        remeasure.current();
+        return true;
+      }
+      stay = null;
+      return false;
     };
     /** Draws the rows down to a day first, where they are not yet drawn. */
     const reach = (day: number | null): boolean => {
@@ -246,6 +306,7 @@ export function usePaneScroll<R>({
 
     pane.seek = (day, how) => {
       if (!map) return;
+      drop();
       const to = paneY(map, day ?? map.today);
       if (how === "scroll") {
         lead = "scroll";
@@ -268,12 +329,11 @@ export function usePaneScroll<R>({
       const i = cards.findIndex((c) => c.dataset.paneCard === id);
       if (!map || i < 0) return;
       lead = "scroll";
-      goTo(map.rows[i].y, true);
+      stayAt(i);
     };
 
     pane.land = (id) => {
-      landed.id = id;
-      landed.until = performance.now() + LAND_MS;
+      stay = { card: id, event: id, y: null, moving: false };
       lead = "scroll";
       remeasure.current();
     };
@@ -295,7 +355,7 @@ export function usePaneScroll<R>({
         if (drawn < all.length) pane.seek(rows[rows.length - 1].bottom - 1e6, "scroll");
         else {
           lead = "scroll";
-          goTo(rows[rows.length - 1].y, true);
+          stayAt(rows.length - 1);
         }
         return;
       }
@@ -312,13 +372,20 @@ export function usePaneScroll<R>({
       const i = Math.max(-1, Math.min(rows.length - 1, to));
       aimFor(i);
       lead = "scroll";
-      goTo(i < 0 ? map.y0 : rows[i].y, true);
+      if (i >= 0) return stayAt(i);
+      stay = null;
+      goTo(map.y0, true);
     };
 
     // The list's rows changed (a filter): the page keeps its date.
     hold.current = () => {
       aim = null;
-      if (landing()) return;
+      if (stay && !hiding) {
+        const { event } = stay;
+        const { rows, rowAnchor } = live.current;
+        if (rows.some((r) => rowAnchor(r).ids.includes(event))) return;
+      }
+      drop();
       const { day } = pane.glide();
       const row = at ? cards.indexOf(at) : -1;
       const ids = events[row];
@@ -339,7 +406,6 @@ export function usePaneScroll<R>({
       if (ids && now && now.length !== ids.length) kept = ids[0];
     };
     remeasure.current = () => {
-      kept ??= landing();
       if (kept != null) {
         const { rows, rowAnchor, drawn, draw } = live.current;
         const i = rows.findIndex((r) => rowAnchor(r).ids.includes(kept!));
@@ -359,6 +425,26 @@ export function usePaneScroll<R>({
           hiding = false;
           return;
         }
+      }
+      if (stay) {
+        const { event } = stay;
+        const { rows, rowAnchor, drawn, draw } = live.current;
+        const i = rows.findIndex((r) => rowAnchor(r).ids.includes(event));
+        if (i >= drawn) return draw(Math.min(rows.length, i + 10));
+        measure();
+        const j = stayCard();
+        if (map && j >= 0) {
+          wanted = null;
+          const y = map.rows[j].y - offset;
+          const moved = stay.y == null || Math.abs(y - stay.y) >= 1;
+          stay.y = y;
+          // A scroll on its way to the row goes on to where the row now is.
+          if (stay.moving ? moved : Math.abs(window.scrollY - y) >= 1) goTo(map.rows[j].y, stay.moving);
+          if (!stay.moving) mark(j);
+          later();
+          return;
+        }
+        drop();
       }
       if (keep.day != null && performance.now() < keep.until) wanted = keep.day;
       if (wanted != null && !reach(wanted)) return;
@@ -386,18 +472,30 @@ export function usePaneScroll<R>({
       // A press on a step keeps its target.
       if (!(e.target instanceof Element && e.target.closest("[data-flow-controls]"))) aim = null;
       keep.until = 0;
-      landed.until = 0;
       lead = "scroll";
       owed = null;
     };
+    // The reader's scroll lets the row go. A part of the pane that scrolls by
+    // itself keeps it; where the page moves too, `strayed` sees that.
+    const letGo = (e: Event) => {
+      cancelAnimationFrame(again);
+      if (!stay) return;
+      const pane = e.target instanceof Element ? e.target.closest("[data-event-pane]") : null;
+      for (let el = pane && (e.target as Element); el && el !== pane?.parentElement; el = el.parentElement)
+        if (el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY)) return;
+      drop();
+    };
     const onHand = (e: Event) => {
       take(e);
+      if (e.type === "wheel") letGo(e);
       const now = performance.now();
       if (e.type === "wheel" && now < momentum) momentum = now + MOMENTUM_MS;
       else if (!held) hand = true;
     };
-    const onKey = (e: Event) => {
+    const onKey = (e: KeyboardEvent) => {
       take(e);
+      const typed = e.target instanceof Element && e.target.closest("input, textarea, select, [contenteditable]");
+      if (SCROLL_KEYS.has(e.key) && !typed) letGo(e);
       hand = false;
       flags();
     };
@@ -406,7 +504,11 @@ export function usePaneScroll<R>({
       if (!map || !(e.target instanceof Element) || !e.target.matches("[data-pane-list] :focus-visible")) return;
       const row = e.target.closest(".spine-row");
       const y = row ? row.getBoundingClientRect().top + window.scrollY : Infinity;
-      if (docked() && y < window.scrollY + offset - 1) goTo(y, true);
+      if (!docked() || y >= window.scrollY + offset - 1) return;
+      const i = cards.findIndex((c) => c === row);
+      if (i >= 0) return stayAt(i);
+      stay = null;
+      goTo(y, true);
     };
     const onDown = () => {
       down = true;
@@ -448,21 +550,27 @@ export function usePaneScroll<R>({
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("wheel", onHand, { passive: true });
     window.addEventListener("touchstart", onHand, { passive: true });
+    window.addEventListener("touchmove", letGo, { passive: true });
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("focusin", onFocus);
     window.addEventListener("pointerdown", onDown, true);
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onUp, true);
     return () => {
+      stay = null;
       cancelAnimationFrame(frame);
+      cancelAnimationFrame(again);
+      cancelAnimationFrame(stopping);
       window.clearTimeout(rest);
       window.clearTimeout(quiet);
       window.clearTimeout(aimed);
+      window.clearTimeout(stopped);
       ro.disconnect();
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onHand);
       window.removeEventListener("touchstart", onHand);
+      window.removeEventListener("touchmove", letGo);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("focusin", onFocus);
       window.removeEventListener("pointerdown", onDown, true);
