@@ -69,7 +69,9 @@ function TipFigures({ figures }: { figures: FirstViewTipFigure[] }) {
 
 /** A value or heading that explains itself: a press opens the tip. With no
  *  tip, the words alone. `figures` lists the figures the tip names under its
- *  words, read out with them. */
+ *  words, read out with them. A tip drawn from nodes (the card's, a figure
+ *  with its receipt in it) is named "<label>, explain", as the card names
+ *  it (HeadingTip), and its bubble takes presses. */
 export function Tipped({
   tip,
   figures,
@@ -77,14 +79,15 @@ export function Tipped({
   children,
   className,
 }: {
-  tip?: string;
+  tip?: ReactNode;
   figures?: FirstViewTipFigure[];
   label: string;
   children: ReactNode;
   className?: string;
 }) {
-  if (!tip) return <>{children}</>;
+  if (tip == null || tip === false || tip === "") return <>{children}</>;
   const listed = figures?.length ? figures : null;
+  const words = typeof tip === "string" ? tip : null;
   return (
     <RevealTip
       tip={
@@ -97,10 +100,14 @@ export function Tipped({
           tip
         )
       }
-      label={`${label}. ${tip}${listed ? listed.map((f) => ` ${f.label} ${f.value}.`).join("") : ""}`}
+      label={
+        words == null
+          ? `${label}, explain`
+          : `${label}. ${words}${listed ? listed.map((f) => ` ${f.label} ${f.value}.`).join("") : ""}`
+      }
       wrap
       focusable
-      interactive={listed != null}
+      interactive={listed != null || words == null}
       className={`rounded-sm focus-ring ${className ?? ""}`}
     >
       <span className="cursor-help decoration-rb-600 decoration-dotted underline-offset-4 hover:underline">

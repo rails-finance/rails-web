@@ -113,7 +113,8 @@ test("LlamaLend: a live loan wins over an index that calls the position closed",
 test("f(x): the open overview says what it holds and how far the pool's two lines are", () => {
   has("fxOpen", "holds 1.99 stETH of collateral and 2.2K fxUSD of debt. Its LTV is 40.5%");
   has("fxOpen", "would have to fall 53.9% for a keeper to be able to rebalance it, and 57.3% to liquidate it.");
-  has("fxOpen", "Liquidates at $1.15K min price (−57.3%)");
+  // The card's tip carries over (a figure in it): the label is spoken "…, explain".
+  has("fxOpen", "Liquidates at, explain $1.15K min price (−57.3%)");
   has("fxPastRebalance", "past the pool's rebalance line, so a keeper can rebalance it.");
   // The card states this price in a tip once the position is past the line.
   has("fxPastRebalance", "Liquidates at $1.15K min price (−6.2%)");

@@ -88,7 +88,12 @@ const glance = { label: "At a glance", share: 0.4, mark: 0.83 };
 const out = (s) => ({
   status: s.heading.status,
   headlines: s.headlines.map((x) => ({ ...x, value: text(x.value), assets: text(x.assets), usd: text(x.usd) })),
-  figures: s.figures.map((x) => ({ ...x, value: text(x.value) })),
+  figures: s.figures.map((x) => ({
+    ...x,
+    value: text(x.value),
+    tip: typeof x.tip === "string" ? x.tip : undefined,
+    tipNode: x.tip != null && typeof x.tip !== "string" ? text(x.tip) : undefined,
+  })),
   counters: s.foot.counters,
 });
 
