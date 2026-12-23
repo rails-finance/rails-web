@@ -13,7 +13,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { startLiveRead } from "@/lib/shared/live-read";
@@ -24,6 +24,7 @@ import { fetchLlamalendPositions } from "@/lib/api/fetch-llamalend-positions";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import { fetchLlamalendTimeline } from "@/lib/api/fetch-llamalend-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { usePositionTail } from "@/hooks/usePositionTail";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchLlamalendChainPosition, type LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
@@ -54,7 +55,6 @@ import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddr } from "@/lib/shared/format-event";
-import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this.
@@ -96,35 +96,12 @@ export default function LlamalendPositionView({
   fixtureChain,
   fixtureReads,
 }: LlamalendPositionViewProps) {
-  // Seeded by leg. The timeline is keyed on its events; the row on the
-  // timeline too, since a pair this Controller has never seen is a real answer
-  // the server can seed (`initialPosition` null), unless the server's
-  // positions read failed beside it.
-  // The legs still to read: the unseeded ones, then the ones a read failed.
-  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
-  // The card slot while the positions leg alone is read or failed.
-  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<LlamalendView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  // The checkpoint model. The timeline fetch asks for a WINDOW of the most
-  // recent events; on a position that needs one, the response names the block
-  // the window opened at and everything below it arrives as a declared opening
-  // balance from the /summary twin. On a position that does not — the
-  // overwhelming majority — `cutoffBlock` comes back null, no second request
-  // is made and the page is byte-for-byte what it was.
-  const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  // The body waits for the timeline; a row read alone lands in place.
-  const [loading, setLoading] = useState(initialEvents == null);
-  // The client read of the tail failed too (the server's had already): the
-  // history slot says the index did not answer, until a retry lands
-  // (ui-jobs 461). Bumping `tailTry` re-runs the read.
-  const [tailFailed, setTailFailed] = useState(false);
-  const [tailTry, setTailTry] = useState(0);
   const [chain, setChain] = useState<LlamalendChainResponse | null>(fixtureChain ?? null);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
@@ -134,44 +111,14 @@ export default function LlamalendPositionView({
   const fixtured = fixtureChain !== undefined;
   const [chainSettled, setChainSettled] = useState(fixtured);
 
-  // Mount. Each leg the server did not seed is read on its own, so one
-  // failing does not drop the other; a seeded view leaves this alone. A
-  // retry (`tailTry`) reads the legs that failed.
-  useEffect(() => {
-    if (!controller || !user) return;
-    if (!need.current.positions && !need.current.timeline) return;
-    let cancelled = false;
-    (async () => {
-      if (need.current.timeline) setLoading(true);
-      setTailFailed(false);
-      setPositionsLeg(positionsLegBefore(need.current));
-      const got = await readTailLegs(need.current, {
-        positions: () => fetchLlamalendPositions({ controller, user, limit: 1 }),
-        timeline: () => fetchLlamalendTimeline(controller, user, { recent: TIMELINE_WINDOW_ROWS }),
-      });
-      if (cancelled) return;
-      need.current = got.failed;
-      setPositionsLeg(positionsLegAfter(got.failed));
-      if (got.positions) {
-        const summary = got.positions.data[0] ?? null;
-        setView(summary ? viewFromSummary(summary) : null);
-      }
-      if (got.timeline) {
-        setEvents(got.timeline.events ?? []);
-        setCutoffBlock(got.timeline.cutoffBlock ?? null);
-      }
-      // The chain lane below is independent and still reads.
-      if (got.errors.length) {
-        console.error("llamalend detail index fetch failed:", ...got.errors);
-        // The history slot's notice is the timeline's; the card slot has its own.
-        setTailFailed(got.failed.timeline);
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [controller, user, tailTry]);
+  const { events, cutoffBlock, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
+    name: "llamalend",
+    position: controller && user ? `${controller}:${user}` : null,
+    seeded: { events: initialEvents, cutoffBlock: initialCutoffBlock, positionsFailed: initialPositionsFailed },
+    positions: () => fetchLlamalendPositions({ controller, user, limit: 1 }),
+    onPositions: (got) => setView(got.data[0] ? viewFromSummary(got.data[0]) : null),
+    flat: () => fetchLlamalendTimeline(controller, user, { recent: TIMELINE_WINDOW_ROWS }),
+  });
 
   const { opening, window: historyWindow } = useOpeningBalance({
     cutoffBlock,
@@ -372,7 +319,7 @@ export default function LlamalendPositionView({
     if (!chainSettled) return bare(<DetailBodySkeleton />);
     return bare(
       tailFailed ? (
-        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => setTailTry((n) => n + 1)} />
+        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={retryTail} />
       ) : (
         <div className="py-12 text-center">
           <p className="mb-3 text-lg text-foreground">
@@ -427,7 +374,7 @@ export default function LlamalendPositionView({
             }
           />
         ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
         )
       }
       positionNotice={
@@ -438,7 +385,7 @@ export default function LlamalendPositionView({
       flows={flows}
       levels={levels}
       tl={tl}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />
   );
 }

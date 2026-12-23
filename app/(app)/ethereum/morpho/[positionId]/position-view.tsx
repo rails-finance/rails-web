@@ -15,8 +15,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { startLiveRead } from "@/lib/shared/live-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { useParams } from "next/navigation";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
@@ -40,6 +39,7 @@ import {
   type MorphoGroupedTimelineResult,
 } from "@/lib/api/fetch-morpho-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { usePositionTail } from "@/hooks/usePositionTail";
 import {
   scaleBaseUnits,
   TIMELINE_WINDOW_ROWS,
@@ -49,7 +49,7 @@ import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-his
 import { fetchMorphoPosition, type MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
+import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { morphoTrail } from "@/components/protocol/morpho/morpho-trail";
@@ -118,86 +118,28 @@ export default function MorphoPositionView({
   // The event route: the sub-nav and the event's card in page mode with the
   // shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
-  // Seeded by leg. The row is keyed on the timeline too, since a pair the
-  // singleton has never seen is a real answer the server can seed
-  // (`initialPosition` null), unless the server's positions read failed beside
-  // it. The legs still to read: the unseeded ones, then the ones a read failed.
-  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
-  // The card slot while the positions leg alone is read or failed.
-  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [view, setView] = useState<MorphoPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  // The same history as ROWS (decision 0019's evening amendment): the index
-  // groups this family, because every row carries the position's own running
-  // collateral and debt, so a folder leaves nothing here to reconstruct. The
-  // grouped answer REPLACES the flat window: `events` holds its ungrouped
-  // events and this its row plan and folders.
-  const [groupedTail, setGroupedTail] = useState<MorphoGroupedTimelineResult | null>(initialGrouped);
-  // The checkpoint model. The timeline fetch asks for a WINDOW of the most
-  // recent events; on a position that needs one, the response names the block
-  // the window opened at and everything below it arrives as a declared opening
-  // balance from the /summary twin. On a position that does not — the
-  // overwhelming majority — `cutoffBlock` comes back null, no second request
-  // is made and the page is byte-for-byte what it was.
-  const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
   const [chain, setChain] = useState<MorphoChainPositionResponse | null>(fixture?.chain ?? null);
-  // The body waits for the timeline; a row read alone lands in place.
-  const [loading, setLoading] = useState(initialEvents == null);
-  // The client read of the tail failed too (the server's had already): the
-  // history slot says the index did not answer, until a retry lands
-  // (ui-jobs 461). Bumping `tailTry` re-runs the read.
-  const [tailFailed, setTailFailed] = useState(false);
-  const [tailTry, setTailTry] = useState(0);
 
-  // Mount. Each leg the server did not seed is read on its own, so one
-  // failing does not drop the other; a seeded view leaves this alone. A retry
-  // (`tailTry`) reads the legs that failed.
-  useEffect(() => {
-    if (!need.current.positions && !need.current.timeline) return;
-    let cancelled = false;
-    (async () => {
-      if (need.current.timeline) setLoading(true);
-      setTailFailed(false);
-      setPositionsLeg(positionsLegBefore(need.current));
-      const { market: mkt, user: usr } = splitMorphoPositionId(positionId);
-      // The same choice the server half made (`position-page-data.ts`): ONE
-      // timeline read, in the shape the URL asked for.
-      const asked = servedFoldersEnabled();
-      const got = await readTailLegs(need.current, {
-        positions: () => fetchMorphoPositions({ market: mkt, user: usr, limit: 1 }),
-        timeline: async () => {
-          const [flat, grouped] = await Promise.all([
-            asked ? null : fetchMorphoTimeline(positionId, { recent: TIMELINE_WINDOW_ROWS }),
-            asked ? fetchMorphoGroupedTimeline(positionId) : null,
-          ]);
-          return { tData: grouped ?? flat, grouped };
-        },
-      });
-      if (cancelled) return;
-      need.current = got.failed;
-      setPositionsLeg(positionsLegAfter(got.failed));
-      if (got.positions) {
-        const summary = got.positions.data[0] ?? null;
-        setView(summary ? viewFromSummary(summary) : null);
-      }
-      if (got.timeline) {
-        setEvents(got.timeline.tData?.events ?? []);
-        setCutoffBlock(got.timeline.tData?.cutoffBlock ?? null);
-        setGroupedTail(got.timeline.grouped);
-      }
-      if (got.errors.length) {
-        console.error("morpho position: the tail read failed", ...got.errors);
-        // The history slot's notice is the timeline's; the card slot has its own.
-        setTailFailed(got.failed.timeline);
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [positionId, tailTry]);
+  const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
+    name: "morpho",
+    position: positionId,
+    seeded: {
+      events: initialEvents,
+      cutoffBlock: initialCutoffBlock,
+      grouped: initialGrouped,
+      positionsFailed: initialPositionsFailed,
+    },
+    positions: () => {
+      const { market, user } = splitMorphoPositionId(positionId);
+      return fetchMorphoPositions({ market, user, limit: 1 });
+    },
+    onPositions: (got) => setView(got.data[0] ? viewFromSummary(got.data[0]) : null),
+    flat: () => fetchMorphoTimeline(positionId, { recent: TIMELINE_WINDOW_ROWS }),
+    grouped: () => fetchMorphoGroupedTimeline(positionId),
+  });
 
   const { opening, window: historyWindow } = useOpeningBalance({
     cutoffBlock,
@@ -595,7 +537,7 @@ export default function MorphoPositionView({
       menu={menu}
     />
   ) : (
-    <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+    <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
   );
   return (
     <MorphoPositionPage
@@ -620,7 +562,7 @@ export default function MorphoPositionView({
       readFolderMembers={readFolderMembers}
       emptyLabel={
         tailFailed ? (
-          <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} />
+          <IndexNotice className="" onRetry={retryTail} />
         ) : supplyOnly && !view ? (
           morphoSupplyEventsLine()
         ) : !view && positionsLeg === "ready" && chainSettled && !chain ? (

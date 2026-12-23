@@ -14,8 +14,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadAt } from "@/lib/shared/server-head-read";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { useParams } from "next/navigation";
@@ -30,11 +29,12 @@ import {
   type MakerGroupedTimelineResult,
 } from "@/lib/api/fetch-makerdao-timeline";
 import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { usePositionTail } from "@/hooks/usePositionTail";
 import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
+import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import { usdPrice } from "@/lib/makerdao/price-format";
@@ -185,35 +185,7 @@ export default function MakerVaultDetailView({
   searched,
   initialPositionsFailed = false,
 }: MakerVaultViewProps) {
-  // Seeded by leg. The row is keyed on the timeline too, since a vault the
-  // index has never seen is a real answer the server can seed
-  // (`initialSummary` null), unless the server's positions read failed beside
-  // it. The legs still to read: the unseeded ones, then the ones a read failed.
-  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
-  // The card slot while the positions leg alone is read or failed.
-  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [view, setView] = useState<MakerVaultView | null>(() => mergeView(initialChain, initialSummary));
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  // The same history as ROWS (decision 0019's evening amendment): the index
-  // groups this family, because every row carries the urn's own running ink
-  // and art, so a folder standing for a hundred frobs leaves nothing here to
-  // reconstruct. The grouped answer REPLACES the flat window: `events` holds
-  // its ungrouped events and this its row plan and folders.
-  const [groupedTail, setGroupedTail] = useState<MakerGroupedTimelineResult | null>(initialGrouped);
-  // The checkpoint model. The timeline fetch asks for a WINDOW of the most
-  // recent events; on a vault that needs one, the response names the block
-  // the window opened at and everything below it arrives as a declared opening
-  // balance from the /summary twin. On a vault that does not — the
-  // overwhelming majority — `cutoffBlock` comes back null, no second request
-  // is made and the page is byte-for-byte what it was.
-  const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  // The body waits for the timeline; a row read alone lands in place.
-  const [loading, setLoading] = useState(initialEvents == null);
-  // The client read of the tail failed too (the server's had already): the
-  // history slot says the index did not answer, until a retry lands
-  // (ui-jobs 461). Bumping `tailTry` re-runs the read.
-  const [tailFailed, setTailFailed] = useState(false);
-  const [tailTry, setTailTry] = useState(0);
   // The ilk's own stability-fee history, fetched once the timeline has named
   // the ilk. Nothing on this page depends on it: a null rate log simply means
   // no rate-step notes (fetchMakerRateLog fails open), never a page that
@@ -228,76 +200,53 @@ export default function MakerVaultDetailView({
   const [chainState, setChainState] = useState<MakerVaultState | null>(initialChain);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chainState), [chainState]));
-  const [chainSettled, setChainSettled] = useState(() => !need.current.positions);
   // Standing display framing (risk view) — a global preference, so the reader's
   // choice on one vault carries to the next.
 
-  // Mount. Each leg the server did not seed is read on its own, so one
-  // failing does not drop the other; a seeded view leaves this alone. A retry
-  // (`tailTry`) reads the legs that failed.
-  useEffect(() => {
-    if (!need.current.positions && !need.current.timeline) return;
-    let cancelled = false;
-    (async () => {
-      if (need.current.timeline) setLoading(true);
-      setTailFailed(false);
-      setPositionsLeg(positionsLegBefore(need.current));
-      // The [vault] param is a cdp id, or a urn ADDRESS for LockStake engine
-      // urns (cdp-less, decision 0013) — the summary lookup must use the
-      // matching filter (a non-numeric cdpId is ignored server-side and would
-      // silently return the wrong vault's page-1 row).
+  const {
+    events,
+    cutoffBlock,
+    groupedTail,
+    loading,
+    positionsLeg,
+    settled: chainSettled,
+    tailFailed,
+    retryTail,
+  } = usePositionTail({
+    name: "makerdao",
+    position: vault,
+    seeded: {
+      events: initialEvents,
+      cutoffBlock: initialCutoffBlock,
+      grouped: initialGrouped,
+      positionsFailed: initialPositionsFailed,
+    },
+    // The row and the Vat together, as the server reads them. The Vat read is
+    // additive: its failure leaves `chain` null.
+    positions: async () => {
+      // The [vault] param is a cdp id, or a urn address for the LockStake
+      // engine's urns (decision 0013), and the row's filter must match: a
+      // cdpId that is not a number is ignored server-side and answers page 1.
       const isUrnAddr = /^0x[0-9a-fA-F]{40}$/.test(vault);
-      // The same choice the server half made (`position-page-data.ts`): ONE
-      // timeline read, in the shape the URL asked for.
-      const asked = servedFoldersEnabled();
-      const got = await readTailLegs(need.current, {
-        // The row and the Vat together, as the server's positions leg reads
-        // them. The Vat read is additive: its failure leaves `chain` null.
-        positions: async () => {
-          const [read, vData] = await Promise.all([
-            fetchMakerVaultState(vault),
-            fetchMakerVaults(isUrnAddr ? { urn: vault, limit: 1 } : { cdpId: vault, limit: 1 }),
-          ]);
-          let chain = read;
-          const summary: MakerVaultSummary | null = vData.data[0] ?? null;
-          // A direct-Vat urn: the Vat read needs the ilk the index row names.
-          if (isUrnAddr && !chain && summary && summary.cdpId == null && !summary.lse) {
-            chain = await fetchMakerVaultState(vault, summary.ilk);
-          }
-          return { summary, chain };
-        },
-        timeline: async () => {
-          const [flat, grouped] = await Promise.all([
-            asked ? null : fetchMakerTimeline(vault, { recent: TIMELINE_WINDOW_ROWS }),
-            asked ? fetchMakerGroupedTimeline(vault) : null,
-          ]);
-          return { tData: grouped ?? flat, grouped };
-        },
-      });
-      if (cancelled) return;
-      need.current = got.failed;
-      setPositionsLeg(positionsLegAfter(got.failed));
-      if (got.positions) {
-        setView(mergeView(got.positions.chain, got.positions.summary));
-        setChainState(got.positions.chain);
+      const [read, vData] = await Promise.all([
+        fetchMakerVaultState(vault),
+        fetchMakerVaults(isUrnAddr ? { urn: vault, limit: 1 } : { cdpId: vault, limit: 1 }),
+      ]);
+      let chain = read;
+      const summary: MakerVaultSummary | null = vData.data[0] ?? null;
+      // A direct-Vat urn: the Vat read needs the ilk the index row names.
+      if (isUrnAddr && !chain && summary && summary.cdpId == null && !summary.lse) {
+        chain = await fetchMakerVaultState(vault, summary.ilk);
       }
-      if (got.timeline) {
-        setEvents(got.timeline.tData?.events ?? []);
-        setCutoffBlock(got.timeline.tData?.cutoffBlock ?? null);
-        setGroupedTail(got.timeline.grouped);
-      }
-      if (got.errors.length) {
-        console.error("makerdao position: the tail read failed", ...got.errors);
-        // The history slot's notice is the timeline's; the card slot has its own.
-        setTailFailed(got.failed.timeline);
-      }
-      setChainSettled(true);
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [vault, tailTry]);
+      return { summary, chain };
+    },
+    onPositions: (got) => {
+      setView(mergeView(got.chain, got.summary));
+      setChainState(got.chain);
+    },
+    flat: () => fetchMakerTimeline(vault, { recent: TIMELINE_WINDOW_ROWS }),
+    grouped: () => fetchMakerGroupedTimeline(vault),
+  });
 
   const { opening, window: historyWindow } = useOpeningBalance({
     cutoffBlock,
@@ -741,7 +690,7 @@ export default function MakerVaultDetailView({
       }
     />
   ) : (
-    <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+    <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
   );
   return (
     <MakerdaoPositionPage
@@ -765,7 +714,7 @@ export default function MakerVaultDetailView({
       liveNotesPending={liveNotesPending}
       segments={segments}
       readFolderMembers={readFolderMembers}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />
   );
 }
