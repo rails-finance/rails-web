@@ -189,6 +189,8 @@ export interface ChainTruthTowerData {
    *  side's result row, on its empty-side placeholder, and (unless the list
    *  labels below override them) as the gated list's column headings. */
   collateralTitle?: string;
+  /** The empty side's placeholder, where "No <title>" does not read. */
+  collateralEmptyLabel?: string;
   debtTitle?: string;
   /** The caption on each side's all-time inflow row, default "Deposited" and
    *  "Borrowed". Same rule: unset changes nothing. A side whose inflow is not
