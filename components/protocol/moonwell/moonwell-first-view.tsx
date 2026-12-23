@@ -18,6 +18,7 @@ import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/compo
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { formatDate } from "@/lib/date";
+import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import type { MoonwellCardCaptions } from "@/lib/moonwell/economics";
 import { MOONWELL_FIRST_VIEW as W } from "@/lib/moonwell/first-view-words";
 import { ctokenLife, type CTokenFlows } from "@/lib/shared/ctoken-life";
@@ -112,6 +113,7 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
       : null;
   // A wallet the index calls liquidated whose last life ended without one
   // reads closed, on the day that life ended.
+  const reopened = slots?.outcome != null && life != null && life.before.length > 0;
   const outcome =
     slots?.outcome && v.status === "liquidated" && !liquidated && life?.to != null
       ? { ...slots.outcome, word: "Closed", tone: "muted" as const, date: formatDate(life.to) }
@@ -123,6 +125,18 @@ export function MoonwellFirstView({ v, live, captions, flows, priceAssets, menu 
           ...slots,
           outcome,
           ...(named ? { summary: <FirstViewSummary slots={named} /> } : {}),
+          // The peaks are the whole history's (the index's): an account that
+          // emptied and filled again names none.
+          ...(reopened
+            ? {
+                headlines: [],
+                summary: fillNodes(
+                  liquidated ? W.ended.liquidatedLast : W.ended.closedLast,
+                  { ended: outcome?.date ?? "—" },
+                  "the Moonwell overview's summary",
+                ),
+              }
+            : {}),
           ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
         }
       }

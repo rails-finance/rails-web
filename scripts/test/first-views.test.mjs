@@ -368,7 +368,13 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
   assert.doesNotMatch(got.mwFailed.html, /data-first-view-pending/);
   has("mwFailed", "added up. —");
   // eth-liquidated-closed: liquidated 24 Jul 2026; the cbBTC left is under a cent.
-  has("mwLiquidated", "This account on Moonwell was liquidated on 24 Jul 2026.");
+  // Three lives (from 16 Jun, 30 Jun and 1 Jul 2026): the index's peaks are
+  // the whole history's, so the summary names none.
+  has(
+    "mwLiquidated",
+    "This account on Moonwell was liquidated on 24 Jul 2026, after it last started again from nothing.",
+  );
+  lacks("mwLiquidated", "Peak supplied");
   has("mwLiquidated", "to the event that emptied it. 23 days");
   has("mwLiquidated", "Collateral seized");
   has("mwLiquidated", "$8.0K");
