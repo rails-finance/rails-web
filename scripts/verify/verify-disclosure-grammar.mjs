@@ -49,7 +49,7 @@ import { BASE, bypassHeaders } from "./lib/host.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
 import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
-import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { shownRoute, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
   "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154";
@@ -76,7 +76,11 @@ function check(name, ok, detail = "") {
   return ok;
 }
 
-if (!shownRoute(BASEDOLLAR)) console.log(pausedReason("skipped the Basedollar Trove (2, 5a to 5e, 5b, 5o to 5r)"));
+// Deleted with the last family whose cards open in place.
+if (!shownRoute(BASEDOLLAR))
+  notChecked(
+    "cards that open in place: the Lifetime flows header (2a to 2c), the card's chevron, ⋮, number and tabs (2d to 2j), its head's words (5a to 5e) and when its tools show (5o to 5r)",
+  );
 
 const browser = await chromium.launch();
 
@@ -1236,4 +1240,4 @@ console.log(
     ? `\n${failures} CHECK(S) FAILED of ${checked}`
     : `\nALL ${checked} CHECKS PASS — the disclosure grammar holds`,
 );
-process.exit(failures ? 1 : 0);
+process.exit(failures ? 1 : passExit(checked));

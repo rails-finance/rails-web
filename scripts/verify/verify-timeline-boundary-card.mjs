@@ -242,7 +242,7 @@ import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
 import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { drawsPane, paneEndNumbers, ungroupBesidePane } from "./lib/event-pane.mjs";
-import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
+import { shownRoute, shownChain, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
 import { bypassHeaders, hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -1173,7 +1173,7 @@ const REWIND_PATH =
   "/base/basedollar/cbeth/68469010491365517650601323854262902343759121653681014133081846278487342428277";
 const asksRewind = !ONLY || ONLY.has("rewind");
 const runsRewind = asksRewind && shownRoute(REWIND_PATH);
-if (asksRewind && !runsRewind) console.log(pausedReason("skipped the rewind run"));
+if (asksRewind && !runsRewind) notChecked('"Sync to chart": the timeline rewound to the chart\'s day (R)');
 if (selected.length === paused.length && !runsRewind) {
   console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
   process.exit(2);
@@ -1959,4 +1959,4 @@ for (const follow of runsRewind ? [false, true] : []) {
 
 await browser.close();
 console.log(`${passes}/${passes + failures} checks passed`);
-process.exit(failures ? 1 : 0);
+process.exit(failures ? 1 : passExit(passes));
