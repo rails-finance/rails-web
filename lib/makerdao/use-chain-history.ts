@@ -4,7 +4,8 @@
 // (/api/chain/makerdao/ilk-at and /api/chain/makerdao/auction). A mined block
 // never changes, so each answer is kept for the page's life in this module and
 // shared by every surface that asks: the page asks once for its rows' blocks
-// and its liquidations, and a card opened later reads the same answer.
+// and its liquidations, and a card opened later reads the same answer. A
+// fixture page's reads are its file's (lib/makerdao/fixture-reads.tsx).
 
 import { useEffect, useMemo, useState } from "react";
 import type {
@@ -14,6 +15,7 @@ import type {
   MakerMatChangesResponse,
   MakerTxContext,
 } from "@/lib/makerdao/chain-history-types";
+import { useMakerFixtureReads } from "@/lib/makerdao/fixture-reads";
 import {
   encodeTxContextItems,
   readTxBatchWithRetry,
@@ -81,8 +83,15 @@ export function useMakerIlkAt(
   const key = useMemo(() => [...new Set(blocks)].sort((a, b) => a - b).join(","), [blocks]);
   const [state, setState] = useState<{ key: string; reads: Map<number, MakerIlkAt>; complete: boolean } | null>(null);
   const tooMany = key ? key.split(",").length > limit : false;
+  const fixture = useMakerFixtureReads();
+  const fixed = useMemo(() => {
+    if (!fixture || !ilk || !key || tooMany) return null;
+    const list = key.split(",");
+    const reads = new Map(list.flatMap((b) => (fixture.ilkAt?.[b] ? [[Number(b), fixture.ilkAt[b]] as const] : [])));
+    return { reads, complete: reads.size === list.length };
+  }, [fixture, ilk, key, tooMany]);
   useEffect(() => {
-    if (!ilk || !key || tooMany) return;
+    if (fixture || !ilk || !key || tooMany) return;
     let live = true;
     const list = key.split(",").map(Number);
     const promises = loadIlkAt(ilk, list);
@@ -97,7 +106,8 @@ export function useMakerIlkAt(
     return () => {
       live = false;
     };
-  }, [ilk, key, tooMany]);
+  }, [fixture, ilk, key, tooMany]);
+  if (fixture) return fixed;
   if (!ilk || !key || tooMany || state?.key !== `${ilk}|${key}`) return null;
   return { reads: state.reads, complete: state.complete };
 }
@@ -128,8 +138,20 @@ export function useMakerAuctions(grabs: readonly { txHash: string; urn: string }
     [grabs],
   );
   const [state, setState] = useState<{ key: string; map: Map<string, MakerAuctionRead> } | null>(null);
+  const fixture = useMakerFixtureReads();
+  const fixed = useMemo(
+    () =>
+      fixture
+        ? new Map(
+            (fixture.auctions ?? [])
+              .filter((a) => key.split(",").includes(`${a.txHash.toLowerCase()}:${a.urn.toLowerCase()}`))
+              .map((a) => [a.txHash.toLowerCase(), a]),
+          )
+        : null,
+    [fixture, key],
+  );
   useEffect(() => {
-    if (!key) return;
+    if (fixture || !key) return;
     let live = true;
     const pairs = key.split(",").map((k) => k.split(":") as [string, string]);
     Promise.all(pairs.map(([tx, urn]) => loadAuction(tx, urn))).then((got) => {
@@ -143,7 +165,8 @@ export function useMakerAuctions(grabs: readonly { txHash: string; urn: string }
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [fixture, key]);
+  if (fixed) return fixed;
   return state?.key === key ? state.map : EMPTY;
 }
 
@@ -230,8 +253,10 @@ export function useMakerTxContexts(
     [requests],
   );
   const [state, setState] = useState<{ key: string; map: Map<string, MakerTxContext> } | null>(null);
+  // A fixture holds none: each reads as a failed read.
+  const fixture = useMakerFixtureReads() != null;
   useEffect(() => {
-    if (!key) return;
+    if (fixture || !key) return;
     let live = true;
     const items = key.split(";").map((k) => k.split("|") as [string, string]);
     loadTxContexts(items);
@@ -246,7 +271,7 @@ export function useMakerTxContexts(
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [fixture, key]);
   return state?.key === key ? state.map : EMPTY_TX;
 }
 
@@ -291,8 +316,20 @@ export function useMakerMatChanges(
     [ilk, spans],
   );
   const [state, setState] = useState<{ key: string; map: Map<string, MakerMatChangesResponse> } | null>(null);
+  const fixture = useMakerFixtureReads();
+  const fixed = useMemo(() => {
+    if (!fixture) return null;
+    const map = new Map<string, MakerMatChangesResponse>();
+    if (ilk && key && fixture.matChanges)
+      for (const span of key.split(",")) {
+        const [from, to] = span.split("-").map(Number);
+        const changes = fixture.matChanges.filter((c) => c.block >= from && c.block <= to);
+        map.set(span, { ilk, fromBlock: from, toBlock: to, changes });
+      }
+    return map;
+  }, [fixture, ilk, key]);
   useEffect(() => {
-    if (!ilk || !key) return;
+    if (fixture || !ilk || !key) return;
     let live = true;
     const items = key.split(",");
     Promise.all(items.map((span) => loadMatChanges(ilk, span))).then((got) => {
@@ -306,7 +343,8 @@ export function useMakerMatChanges(
     return () => {
       live = false;
     };
-  }, [ilk, key]);
+  }, [fixture, ilk, key]);
+  if (fixed) return fixed;
   return state?.key === `${ilk}|${key}` ? state.map : EMPTY_MAT;
 }
 

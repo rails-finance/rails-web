@@ -1,0 +1,345 @@
+{
+  "_note": "SYNTHETIC: composed by hand for the Ethereum Morpho position page's layout and checks, never read from the api or a chain. The market ID, the wallet, the oracle and every transaction are invented; the tokens are named by their own addresses so their icons draw. A borrower whose last liquidation took all the collateral and left bad debt.",
+  "positionId": "c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00-0x5555555555555555555555555555555555555555",
+  "position": {
+    "positionId": "c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00-0x5555555555555555555555555555555555555555",
+    "marketId": "0xc105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00",
+    "marketLabel": "USDC / WETH",
+    "loanSymbol": "USDC",
+    "collateralSymbol": "WETH",
+    "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "collateralToken": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+    "isIdle": false,
+    "owner": "0x5555555555555555555555555555555555555555",
+    "status": "liquidated",
+    "collateral": {
+      "amount": 0.0,
+      "amountRaw": "0",
+      "symbol": "WETH"
+    },
+    "borrowed": {
+      "amount": 0.0,
+      "amountRaw": "0",
+      "symbol": "USDC"
+    },
+    "peak": {
+      "collateral": 17.0,
+      "collateralRaw": "17000000000000000000",
+      "borrowed": 36000.0,
+      "borrowedRaw": "36000000000"
+    },
+    "borrowSharesRaw": "0",
+    "currentDebt": null,
+    "lltv": 0.86,
+    "everLiquidated": true,
+    "badDebt": 1337.092258,
+    "activity": {
+      "firstBlock": 24828760,
+      "lastBlock": 26021195,
+      "eventCount": 5,
+      "txCount": 2,
+      "lastTs": 1789958820
+    }
+  },
+  "timeline": {
+    "positionId": "c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00-0x5555555555555555555555555555555555555555",
+    "marketId": "0xc105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00",
+    "marketLabel": "USDC / WETH",
+    "loanSymbol": "USDC",
+    "collateralSymbol": "WETH",
+    "owner": "0x5555555555555555555555555555555555555555",
+    "events": [
+      {
+        "id": "0xa0cb5c9d745e28b507b986ebf67bfbe7f833ba9132a3bbc0017d86f5b9263c31:100",
+        "txHash": "0xa0cb5c9d745e28b507b986ebf67bfbe7f833ba9132a3bbc0017d86f5b9263c31",
+        "blockNumber": 24828760,
+        "timestamp": 1775649600,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "actionType": "supply_collateral",
+        "actionLabel": "Supply Collateral",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "15000000000000000000",
+            "amountFormatted": 15.0,
+            "direction": "in"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0xa0cb5c9d745e28b507b986ebf67bfbe7f833ba9132a3bbc0017d86f5b9263c31#eventlog",
+        "context": {
+          "protocol": "morpho",
+          "data": {
+            "eventType": "supply_collateral",
+            "marketId": "0xc105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00",
+            "loanSymbol": "USDC",
+            "collateralSymbol": "WETH",
+            "side": "collateral",
+            "assetsDelta": "15",
+            "collateralAfter": "15",
+            "borrowedAfter": "0",
+            "debtBefore": "0",
+            "debtAfter": "0",
+            "debtChange": "0",
+            "isOpen": true
+          }
+        },
+        "gas": {
+          "gasUsed": 214310,
+          "gasCostEth": 0.00021431,
+          "gasCostUsd": 0
+        }
+      },
+      {
+        "id": "0xa0cb5c9d745e28b507b986ebf67bfbe7f833ba9132a3bbc0017d86f5b9263c31:103",
+        "txHash": "0xa0cb5c9d745e28b507b986ebf67bfbe7f833ba9132a3bbc0017d86f5b9263c31",
+        "blockNumber": 24828760,
+        "timestamp": 1775649600,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "36000000000",
+            "amountFormatted": 36000.0,
+            "direction": "out"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0xa0cb5c9d745e28b507b986ebf67bfbe7f833ba9132a3bbc0017d86f5b9263c31#eventlog",
+        "context": {
+          "protocol": "morpho",
+          "data": {
+            "eventType": "borrow",
+            "marketId": "0xc105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00",
+            "loanSymbol": "USDC",
+            "collateralSymbol": "WETH",
+            "side": "loan",
+            "assetsDelta": "36000",
+            "sharesDelta": "35418150612587207",
+            "collateralAfter": "15",
+            "borrowedAfter": "36000",
+            "debtBefore": "0",
+            "debtAfter": "36000.000001",
+            "debtChange": "36000.000001",
+            "isOpen": false
+          }
+        },
+        "gas": {
+          "gasUsed": 214310,
+          "gasCostEth": 0.00021431,
+          "gasCostUsd": 0
+        }
+      },
+      {
+        "id": "0x4558f09bcee764d4cf7f07681c24e526e6eefa8a80eb15be790c2d0c119af18a:114",
+        "txHash": "0x4558f09bcee764d4cf7f07681c24e526e6eefa8a80eb15be790c2d0c119af18a",
+        "blockNumber": 25334725,
+        "timestamp": 1781721180,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "actionType": "supply_collateral",
+        "actionLabel": "Supply Collateral",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "2000000000000000000",
+            "amountFormatted": 2.0,
+            "direction": "in"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0x4558f09bcee764d4cf7f07681c24e526e6eefa8a80eb15be790c2d0c119af18a#eventlog",
+        "context": {
+          "protocol": "morpho",
+          "data": {
+            "eventType": "supply_collateral",
+            "marketId": "0xc105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00",
+            "loanSymbol": "USDC",
+            "collateralSymbol": "WETH",
+            "side": "collateral",
+            "assetsDelta": "2",
+            "collateralAfter": "17",
+            "borrowedAfter": "36000",
+            "debtBefore": "36425.285109",
+            "debtAfter": "36425.285109",
+            "debtChange": "0",
+            "interestSincePrevious": "425.285108",
+            "isOpen": false
+          }
+        },
+        "gas": {
+          "gasUsed": 214310,
+          "gasCostEth": 0.00021431,
+          "gasCostUsd": 0
+        }
+      },
+      {
+        "id": "0x6429f933ae24811dd3362c7f42e829dd1f2dcdf299446d1ea5fdde78d685ccdc:121",
+        "txHash": "0x6429f933ae24811dd3362c7f42e829dd1f2dcdf299446d1ea5fdde78d685ccdc",
+        "blockNumber": 26020110,
+        "timestamp": 1789945800,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "actionType": "liquidation",
+        "actionLabel": "Liquidated",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "5005633005675720748",
+            "amountFormatted": 5.005633005675721,
+            "direction": "out"
+          },
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "12000000000",
+            "amountFormatted": 12000.0,
+            "direction": "in"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0x6429f933ae24811dd3362c7f42e829dd1f2dcdf299446d1ea5fdde78d685ccdc#eventlog",
+        "context": {
+          "protocol": "morpho",
+          "data": {
+            "eventType": "liquidation",
+            "marketId": "0xc105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00",
+            "loanSymbol": "USDC",
+            "collateralSymbol": "WETH",
+            "side": "collateral",
+            "assetsDelta": "-5.005633005675720748",
+            "sharesDelta": "-11484048988133523",
+            "collateralAfter": "11.994366994324279252",
+            "borrowedAfter": "24000",
+            "debtBefore": "37009.403895",
+            "debtAfter": "25009.403895",
+            "debtChange": "-12000",
+            "interestSincePrevious": "584.118786",
+            "isOpen": false,
+            "loanRepaid": "12000",
+            "oraclePriceAtBlock": {
+              "loanPerCollateral": 2502.4,
+              "source": "morpho-oracle",
+              "block": 26020110
+            }
+          }
+        },
+        "gas": {
+          "gasUsed": 214310,
+          "gasCostEth": 0.00021431,
+          "gasCostUsd": 0
+        }
+      },
+      {
+        "id": "0x9aab95f0e2ca7b97f958bdd4e1d651ef29d7fdd47b333cd61c8329fd521b2b16:128",
+        "txHash": "0x9aab95f0e2ca7b97f958bdd4e1d651ef29d7fdd47b333cd61c8329fd521b2b16",
+        "blockNumber": 26021195,
+        "timestamp": 1789958820,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "actionType": "liquidation",
+        "actionLabel": "Liquidated",
+        "flows": [
+          {
+            "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+            "tokenSymbol": "WETH",
+            "tokenDecimals": 18,
+            "amount": "11994366994324279252",
+            "amountFormatted": 11.99436699432428,
+            "direction": "out"
+          },
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "25010033754",
+            "amountFormatted": 25010.033754,
+            "direction": "in"
+          }
+        ],
+        "etherscanUrl": "https://etherscan.io/tx/0x9aab95f0e2ca7b97f958bdd4e1d651ef29d7fdd47b333cd61c8329fd521b2b16#eventlog",
+        "context": {
+          "protocol": "morpho",
+          "data": {
+            "eventType": "liquidation",
+            "marketId": "0xc105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00",
+            "loanSymbol": "USDC",
+            "collateralSymbol": "WETH",
+            "side": "collateral",
+            "assetsDelta": "-11.994366994324279252",
+            "sharesDelta": "-23934101624453684",
+            "collateralAfter": "0",
+            "borrowedAfter": "0",
+            "debtBefore": "25010.033754",
+            "debtAfter": "0",
+            "debtChange": "-25010.033754",
+            "interestSincePrevious": "0.629859",
+            "isOpen": false,
+            "loanRepaid": "25010.033754",
+            "oraclePriceAtBlock": {
+              "loanPerCollateral": 2060.2,
+              "source": "morpho-oracle",
+              "block": 26021195
+            }
+          }
+        },
+        "gas": {
+          "gasUsed": 214310,
+          "gasCostEth": 0.00021431,
+          "gasCostUsd": 0
+        }
+      }
+    ],
+    "totalEvents": 5,
+    "cutoffBlock": null
+  },
+  "chain": {
+    "positionId": "c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00-0x5555555555555555555555555555555555555555",
+    "marketId": "0xc105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00c105ed00",
+    "user": "0x5555555555555555555555555555555555555555",
+    "blockNumber": 26685460,
+    "timestamp": 1797930000,
+    "loanToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+    "loanSymbol": "USDC",
+    "loanDecimals": 6,
+    "collateralToken": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+    "collateralSymbol": "WETH",
+    "collateralDecimals": 18,
+    "oracle": "0x0000000000000000000000000000000000000ac1",
+    "irm": "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+    "lltv": 0.86,
+    "collateralRaw": "0",
+    "borrowSharesRaw": "0",
+    "supplySharesRaw": "0",
+    "totalBorrowAssetsRaw": "106119055013536",
+    "totalBorrowSharesRaw": "100000000000000000000",
+    "totalSupplyAssetsRaw": "117910061126151",
+    "totalSupplySharesRaw": "111772979501991875422",
+    "currentSupply": 0.0,
+    "sinceUpdate": 0,
+    "oraclePrice": 2811.3,
+    "oracleFeeds": null,
+    "oraclePublishedAt": null,
+    "collateral": 0.0,
+    "collateralValue": 0.0,
+    "currentDebt": 0.0,
+    "maxBorrow": 0.0,
+    "ltv": null,
+    "healthFactor": null,
+    "healthy": null,
+    "utilization": 0.9,
+    "borrowApr": 0.061,
+    "supplyApr": 0.0549,
+    "fee": 0.0,
+    "lif": 1.0438413361169103,
+    "chainStale": false
+  },
+  "prices": [
+    [24828760, 3105.5],
+    [25334725, 2790.1]
+  ]
+}

@@ -515,11 +515,11 @@ function MakerAuctionNotes({
         );
       else if (short > 0)
         lines.push(
-          <NoteLine key="short" label="Left unpaid">
+          <NoteLine key="short" label="Left unpaid by the auction">
             <Prov info={auctionProv("shortfall", coords, { ...vals, value: a.shortfallDai })} value={fmtDai(short)}>
               {fmtDai(short)} {debtSym}
             </Prov>
-            <span className="font-normal text-rb-500"> of the debt and penalty, not raised by the auction</span>
+            <span className="font-normal text-rb-500"> of the debt and penalty</span>
           </NoteLine>,
         );
     }
