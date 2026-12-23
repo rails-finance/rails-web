@@ -1,0 +1,34 @@
+/* SparkLend: the act that leaves an account holding and owing nothing says it
+ * closed the position. */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const got = JSON.parse(
+  execFileSync(
+    path.join(REPO, "node_modules/.bin/tsx"),
+    ["--tsconfig", "tsconfig.json", "scripts/test/spark-closing-prose.render.mjs"],
+    { cwd: REPO, encoding: "utf8" },
+  ),
+);
+
+test("each act that can empty an account says it closed the position", () => {
+  for (const key of ["withdraw", "gateway", "transfer", "repay", "liquidation"]) {
+    assert.equal(got[key].at(-1), "hf.closed", key);
+    assert.ok(!got[key].includes("hf.none"), key);
+  }
+  assert.match(JSON.stringify(got.words), /This closed the position: the account holds nothing and owes nothing\./);
+});
+
+test("an account that still holds something is not closed", () => {
+  assert.ok(!got.stillSupplies.includes("hf.closed"));
+  assert.equal(got.debtCleared.at(-1), "hf.none");
+});
+
+test("a supply, or an act whose account was not read, does not say it", () => {
+  assert.ok(!got.supply.includes("hf.closed"));
+  assert.ok(!got.unread.includes("hf.closed"));
+});
