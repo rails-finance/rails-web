@@ -340,3 +340,7 @@ test("the glance: whole with nothing owed, blank and named where a side has no p
   };
   assert.deepEqual(Object.fromEntries(Object.keys(at).map((k) => [k, glance(k)])), at);
 });
+
+test("Lido Lend's glance tip lists the market's LLTV", () => {
+  has("lidoOpen", "LLTV 98%.");
+});

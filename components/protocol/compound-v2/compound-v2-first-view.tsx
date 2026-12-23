@@ -7,6 +7,8 @@
 // the page's live Comptroller read; a closed account's figures from the
 // page's Lifetime flows.
 
+import { compoundV2CollateralFactorProv } from "@/lib/compound-v2/position-provenance";
+import { serverReadOf } from "@/lib/shared/server-head-read";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import {
@@ -125,6 +127,12 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
     r.told,
     W,
   );
+  // One entered market with a supply: the weighted factor is that market's
+  // own, so the tip lists it with the Comptroller read. Over several it is a
+  // weighting with no receipt.
+  const backing = chain?.markets.filter((m) => m.entered && m.supplyUnderlying > 0) ?? [];
+  const one = backing.length === 1 && backing[0].collateralFactor != null ? backing[0] : null;
+  const limitInfo = one ? compoundV2CollateralFactorProv(one.symbol, one.market, serverReadOf(chain)) : undefined;
   const noun = POSITION_NOUN["compound-v2"];
   const slots =
     card.surface === "detail"
@@ -146,6 +154,7 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
               }
             : null,
           unpriced,
+          limitInfo,
           figures: FIGURES,
           // The debt at which the account can be liquidated, in dollars.
           besides: { debt: ["liquidation-line"] },

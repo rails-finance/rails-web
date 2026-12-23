@@ -6,6 +6,7 @@
 // names and terms. It takes what the Trove page already holds and reads
 // nothing of its own.
 
+import { branchMcrProvOf } from "@/lib/liquity/branch-mcr-provenance";
 import type { ReactNode } from "react";
 import { LiquityFamilyFirstView } from "@/components/protocol/liquity-family/liquity-family-first-view";
 import { useMemo } from "react";
@@ -130,6 +131,7 @@ export function LiquityForkFirstView({
         unread: !lv && collUsd == null && debt > 0,
         mark: mcrPct != null && mcrPct > 0 ? 100 / mcrPct : null,
         limit: mcrPct == null ? null : terms.ltv ? fmtLtv(10000 / mcrPct, 2) : `${mcrPct}%`,
+        limitInfo: branchMcrProvOf(protocol, v.collateralType) ?? undefined,
       }}
       figures={[
         { id: "collateral-ratio", label: terms.ltv ? LTV_LABEL : terms.ratio },

@@ -32,6 +32,10 @@ export interface AsymmetryBranch {
   collateralAddr: string;
   /** The branch's TroveManager — emits TroveUpdated / TroveOperation. */
   troveManager: string;
+  /** The branch's BorrowerOperations, which answers MCR() / CCR() / SCR():
+   *  rails-ops reference/official-docs/asymmetry.md, Docs and chain 1, read
+   *  at block 26,399,084. */
+  borrowerOperations: string;
   /** Where the branch answers its shutdown (ui-jobs 612): `TroveManager.shutdownTime()`,
    *  0 while live. Every branch answered 0 on 12 Nov 2026. */
   shutdownRead: ShutdownRead;
@@ -61,6 +65,7 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
     decimals: 18,
     collateralAddr: "0x23346b04a7f55b8760e5860aa5a77383d63491cd",
     troveManager: "0xf8a25a2e4c863bb7cea7e4b4eeb3866bb7f11718",
+    borrowerOperations: "0x57bd20ae68f845b35b76fe6e0239c9929eb48469",
     shutdownRead: {
       contract: "TroveManager",
       address: "0xf8a25a2e4c863bb7cea7e4b4eeb3866bb7f11718",
@@ -79,6 +84,7 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
     decimals: 18,
     collateralAddr: "0x0655977feb2f289a4ab78af67bab0d17aab84367",
     troveManager: "0x7aff0173e3d7c5416d8caa3433871ef07568220d",
+    borrowerOperations: "0x9e601005deaaee8294c686e28e1affd04cc13830",
     shutdownRead: {
       contract: "TroveManager",
       address: "0x7aff0173e3d7c5416d8caa3433871ef07568220d",
@@ -97,6 +103,7 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
     decimals: 18,
     collateralAddr: "0xa3931d71877c0e7a3148cb7eb4463524fec27fbd",
     troveManager: "0x53ce82ac43660aab1f80fecd1d74afe7a033d505",
+    borrowerOperations: "0x336d9c5ecb9d6ce79c8c077d35426e714969b41d",
     shutdownRead: {
       contract: "TroveManager",
       address: "0x53ce82ac43660aab1f80fecd1d74afe7a033d505",
@@ -115,6 +122,7 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
     decimals: 18,
     collateralAddr: "0xcf62f905562626cfcdd2261162a51fd02fc9c5b6",
     troveManager: "0x478e7c27193aca052964c3306d193446027630b0",
+    borrowerOperations: "0x2538cd346429ea59902e02448bb7a7c098e4554e",
     shutdownRead: {
       contract: "TroveManager",
       address: "0x478e7c27193aca052964c3306d193446027630b0",
@@ -133,6 +141,7 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
     decimals: 18,
     collateralAddr: "0x18084fba666a33d37592fa2633fd49a74dd93a88",
     troveManager: "0xfb17d0402ae557e3efa549812b95e931b2b63bce",
+    borrowerOperations: "0xda9af112edfd837eebc1780433481426a52556e0",
     shutdownRead: {
       contract: "TroveManager",
       address: "0xfb17d0402ae557e3efa549812b95e931b2b63bce",
@@ -151,6 +160,7 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
     decimals: 18,
     collateralAddr: "0xe065bc161b90c9c4bba2de7f1e194b70a3267c47",
     troveManager: "0x7bd47eca45ee18609d3d64ba683ce488ca9320a3",
+    borrowerOperations: "0x664507f1445657d36d8064663653b7810971f411",
     shutdownRead: {
       contract: "TroveManager",
       address: "0x7bd47eca45ee18609d3d64ba683ce488ca9320a3",
@@ -169,6 +179,7 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
     decimals: 18,
     collateralAddr: "0x7fd713fe57fcd0a7636c152faba6bdc2d3b27d15",
     troveManager: "0x0291c873838f7b62d743952d268bebe9ace1efa4",
+    borrowerOperations: "0xd00182e777f6da3220355965412c9605fcd80aa5",
     shutdownRead: {
       contract: "TroveManager",
       address: "0x0291c873838f7b62d743952d268bebe9ace1efa4",
@@ -184,6 +195,10 @@ export const ASYMMETRY_BRANCHES: Record<string, AsymmetryBranch> = {
 };
 
 /** USDaf — the shared debt token across every branch (18 decimals). */
+/** The block of the recorded MCR() read on each branch's BorrowerOperations
+ *  (rails-ops reference/official-docs/asymmetry.md, Docs and chain 1). */
+export const ASYMMETRY_MCR_READ_BLOCK = 26_399_084;
+
 export const DEBT_SYMBOL = "USDaf";
 /** Minimum Trove debt (display units) — `MIN_DEBT = 2000e18` in the verified
  *  BorrowerOperations source (Etherscan, 2026-08-11). Owner operations enforce

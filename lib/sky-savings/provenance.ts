@@ -136,6 +136,40 @@ export const chiProv = (asOf: SkyAsOf): Provenance => {
   };
 };
 
+/** Everything the vault holds, in USDS: the latest check's totalSupply times
+ *  the page's chi. Each operand keeps its own block, since the check can lag
+ *  the page's block. Null without a chi. */
+export const vaultTotalProv = (
+  gate: { block: number; totalSupply: string },
+  asOf: { block: number; chi: string | null },
+): Provenance | null => {
+  if (asOf.chi == null) return null;
+  const apart = gate.block !== asOf.block;
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    summary: `The vault's total in USDS — every sUSDS share at the latest check, block ${n(gate.block)}, times the share price at block ${n(asOf.block)}.${apart ? " The two blocks differ, so shares minted or burned between them are not in it." : ""}`,
+    contract: SUSDS_CONTRACT,
+    formula: "totalSupply × chi ÷ 10^27",
+    inputs: [
+      {
+        label: "totalSupply (sUSDS, 18 decimals)",
+        value: gate.totalSupply,
+        note: `sUSDS.totalSupply() @ block ${n(gate.block)}, the latest check`,
+        kind: "chain",
+        pclass: "state",
+      },
+      {
+        label: "chi (USDS per sUSDS, 27 decimals)",
+        value: asOf.chi,
+        note: `@ block ${n(asOf.block)}`,
+        kind: "chain-derived",
+      },
+    ],
+    source: { block: asOf.block },
+  };
+};
+
 export const rateProv = (block: number, ssr: string, annual: string): Provenance => ({
   kind: "chain",
   pclass: "emitted",

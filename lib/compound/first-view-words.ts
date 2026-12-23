@@ -24,6 +24,8 @@ export const COMPOUND_FIRST_VIEW = {
     "The collateral's value in blue and the borrow balance in green, on one scale, at the Comet's price feeds.",
   glanceTipOne: (symbol: string, factor: string) =>
     `The collateral's value in blue and the borrow balance in green, on one scale, at the Comet's price feeds. The orange mark is ${symbol}'s Liquidation CF, ${factor}: when the borrow balance reaches it, the account can be absorbed.`,
+  /** The figure under the one-asset tip. */
+  glanceLimit: "Liquidation CF",
   glanceTipMany: (factor: string) =>
     `The collateral's value in blue and the borrow balance in green, on one scale, at the Comet's price feeds. The orange mark is the collateral's Liquidation CFs weighted by value, ${factor}: when the borrow balance reaches it, the account can be absorbed.`,
   /** An open account that lends the base and posts no collateral. */
