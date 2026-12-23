@@ -246,6 +246,7 @@ const nextConfig: NextConfig = {
           ],
           "/ethereum/morpho/[positionId]": ["./scripts/fixtures/morpho-position-page/**"],
           "/ethereum/fx/[position]": ["./scripts/fixtures/fx-position-page/**"],
+          "/ethereum/llamalend/[controller]/[user]": ["./scripts/fixtures/llamalend-position-page/**"],
           "/ethereum/makerdao/[vault]": ["./scripts/fixtures/makerdao-position-page/**"],
           "/ethereum/compound-v2/[wallet]": ["./scripts/fixtures/compound-v2-position-page/**"],
           "/ethereum/compound-v3/[market]/[wallet]": [

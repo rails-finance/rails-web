@@ -17,10 +17,9 @@
 // cross-check. No risk color on the figures — the numbers carry the meaning.
 //
 // ⇒ LIQUIDATABLE OUTRANKS IT. When health(user, true) reads below 0, anyone
-// may liquidate the position now, whatever the AMM has converted: the line
-// under the Health headline says so in CRITICAL red (color-grammar.md: the
-// line is the protocol's, so the colour is a claim of fact), and a listing
-// row, which has no health, says it in its pill.
+// may liquidate the position now, whatever the AMM has converted: a listing
+// row, which has no health, says it in its pill, and the position's page in
+// its notice (llamalend-position-notice.tsx).
 //
 // ⚠️ USD only where the borrowed token IS crvUSD (~$1): debt is already in
 // crvUSD, collateral through the AMM's own price_oracle. The handful of
@@ -36,7 +35,6 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { ListingTag } from "@/components/shared/listing-tag";
 import {
   PositionCard,
-  type PositionCardExports,
   type PositionCardHead,
   type PositionCardOutcome,
   type PositionCardSlots,
@@ -58,12 +56,10 @@ import { type LlamalendFactoryKind, type LlamalendVersion } from "@/lib/llamalen
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
-import { LlamalendMenuRows } from "@/components/protocol/llamalend/llamalend-menu-rows";
 import { holderUsdReceipt, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import {
   LlamalendHealth,
   llamalendHasRisk,
-  llamalendHealthSub,
   llamalendRiskRows,
 } from "@/components/protocol/llamalend/llamalend-risk-slot";
 
@@ -160,25 +156,10 @@ export interface LlamalendPositionCardProps {
   /** `detail` on the position page (receipts, panel, (i)); `listing` in a row. */
   surface: "detail" | "listing";
   /** The page's live chain read. Its health is the third headline; its
-   *  converted amount, soft-liquidation multiple and band figures are panel
-   *  rows. */
+   *  converted amount and band figures are panel rows. */
   chain?: LlamalendChainResponse | null;
   /** The chain read is still in flight: the health waits behind a pulsing bar. */
   chainPending?: boolean;
-  /** Collateral lost to soft-liquidation over the position's life, where it can
-   *  be stated (llamalendLostToSoftLiq): a panel row. */
-  lost?: number | null;
-  /** Collateral the AMM has sold net of buy-backs, on a position in its bands
-   *  now (llamalendSoldInBands): a panel row. */
-  sold?: number | null;
-  /** The card's Explanation section (narration describing the position NOW). */
-  explanation?: React.ReactNode;
-  /** A line that stays in the card's foot: the loans line on a position with
-   *  more than one loan, the owner's outcome on a liquidated one. */
-  foot?: React.ReactNode;
-  /** The ⋮'s export shapes. `null`: the ⋮ holds the position's rows and the
-   *  provenance row alone. */
-  exports?: PositionCardExports | null;
 }
 
 /** The USD line beneath a figure: the oracle-priced dollars where the borrowed
@@ -240,18 +221,12 @@ export function useLlamalendCardSlots({
   surface,
   chain,
   chainPending = false,
-  lost,
-  sold,
-  explanation,
-  foot,
-  exports,
 }: LlamalendPositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
   const open = v.status === "open";
 
-  // What the position is doing NOW, neutral unless anyone may liquidate it. A
-  // detail card says it under its Health headline; a listing row has none, so
-  // its pill says it.
+  // What the position is doing NOW, neutral unless anyone may liquidate it.
+  // The position's page says that in its notice, a listing row in its pill.
   const liquidatable = open && v.liquidatable === true && v.healthFull != null;
   const status: PositionCardStatus | null =
     v.status === "liquidated"
@@ -386,7 +361,6 @@ export function useLlamalendCardSlots({
           "The Controller's health for this position: what its bands would hold with the price through their bottom, less the liquidation discount, over the debt, minus 1. Below 0 anyone may liquidate it.",
         value: chain && llamalendHasRisk(chain) ? <LlamalendHealth chain={chain} /> : null,
         pending: chainPending && !chain,
-        sub: chain ? llamalendHealthSub(chain) : undefined,
       });
     }
   }
@@ -397,19 +371,13 @@ export function useLlamalendCardSlots({
     ...common,
     heads,
     surface: "detail" as const,
-    explainer: { body: explanation ?? null },
+    explainer: { body: null },
     learnMore: llamalendPositionContent(
       open
         ? { status: v.status, inSoftLiq: v.inSoftLiq ?? undefined, bands: chain?.hasLoan ? chain.bands : null }
         : { status: v.status, liquidationCount: v.liquidationCount },
     ),
-    menu: {
-      leading: () => (
-        <LlamalendMenuRows controller={v.controller} pagePath={`/ethereum/llamalend/${v.controller}/${v.user}`} />
-      ),
-      exports: exports ?? undefined,
-    },
-    foot: foot ? <div className="mt-3 border-t border-rb-300/40 pt-3 dark:border-rb-700/40">{foot}</div> : undefined,
+    menu: null,
   };
   if (outcome)
     return {
@@ -421,7 +389,7 @@ export function useLlamalendCardSlots({
     readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...detailCommon,
     outcome: undefined,
-    panel: chain && open ? llamalendRiskRows(chain, { lost, sold }) : [[], []],
+    panel: chain && open ? llamalendRiskRows(chain) : [[], []],
   };
 }
 

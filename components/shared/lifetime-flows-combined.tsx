@@ -1753,7 +1753,7 @@ const LEVEL_BUTTON =
 /** The price chart's heading beside a pane: its two lines by name, each with
  *  a stroke in its colour. The liquidation line's name shows and hides it. A
  *  day with no price to label says so here. */
-function PriceLinesHeading({
+export function PriceLinesHeading({
   series,
   selected,
   onPick,
@@ -1771,10 +1771,10 @@ function PriceLinesHeading({
   onLevel: () => void;
 }) {
   const s = selected;
-  // The line at a health factor of 1 is no price.
-  const word = s.level?.label ?? (s.health ? "Liquidation line" : "Liquidation price");
   const levels = useContext(FlowsLevelsAskContext);
-  const levelless = levels != null && !s.level && s.side === "collateral";
+  // The line at a health factor of 1 is no price.
+  const word = s.level?.label ?? (s.health ? "Liquidation line" : (levels?.word ?? "Liquidation price"));
+  const levelless = levels != null && !s.level && !s.band && s.side === "collateral";
   const unasked = levelless && !levels.settled;
   const none = priceReadout(s, day, gapDays)
     ? null
@@ -1808,6 +1808,12 @@ function PriceLinesHeading({
           <i aria-hidden className={`h-0.5 w-3 rounded-full ${levelOn ? "bg-red-500" : "bg-rb-500 opacity-50"}`} />
           <span className={levelOn ? undefined : "line-through"}>{word}</span>
         </button>
+      )}
+      {s.band && !s.level && (
+        <span className="inline-flex min-h-6 items-center gap-1.5 px-1" data-flow-band-name="" data-anatomy="F19.12.2">
+          <i aria-hidden className="h-2 w-3 rounded-[1px] border-y border-amber-500 bg-amber-500/20" />
+          {levels?.word ?? s.band.label}
+        </span>
       )}
       {unasked && (
         <button

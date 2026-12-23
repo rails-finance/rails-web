@@ -1065,6 +1065,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "LlamaLend",
     path: "/ethereum/llamalend/0x100daa78fc509db39ef7d04de0c1abd299f4c6ce/0xe32a8cf93af8661ec4708ef627b255801184ad2f",
+    pane: true,
     id: "repay:8acd69cf7e9ec31a63b7a6f3c93f7642826a266dc60b578707d0d072a69697b4:732:self",
     risk: ["Health", "Price to the first band"],
     limits: ["What the AMM holds", "Borrow rate"],

@@ -30,6 +30,8 @@ import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
 import { CONTROL_KINDS } from "@/lib/lido-lend/words";
 import { fetchLidoLendHead } from "@/lib/api/fetch-lido-lend-head";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
+import { lidoLendPastLiquidations } from "@/lib/lido-lend/life";
+import { lidoLendLiveSummary } from "@/lib/lido-lend/live-view";
 import { headOraclePriceProv } from "@/lib/lido-lend/provenance";
 import { lidoLendExports } from "@/components/protocol/lido-lend/lido-lend-export-menu";
 import { summariseExternalActors } from "@/lib/shared/external-actor";
@@ -53,7 +55,7 @@ const PROV_EXEMPT =
   "a page shell: its figures render inside the cards it composes (LidoLendPositionCard and the timeline's cards), which hold the receipts scopes";
 
 export default function LidoLendPositionView({ data }: { data: LidoLendPositionPage }) {
-  const { market, account, position, timeline } = data;
+  const { market, account, position: served, timeline } = data;
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const events = useMemo(() => (timeline?.events ?? []).filter(isLidoLendEvent) as LidoLendEvent[], [timeline]);
   const total = timeline?.totalEvents ?? events.length;
@@ -63,6 +65,11 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
     protocolKey: "lido-lend",
     olderCount: Math.max(0, total - events.length),
   });
+  // The head read: the position page only, off the critical render path.
+  const [live, setLive] = useState<LidoLendHeadResponse | null>(null);
+  const [liveFailed, setLiveFailed] = useState(false);
+  // A holding the head read finds before the index lists its events.
+  const position = useMemo(() => served && lidoLendLiveSummary(served, live), [served, live]);
   const open = position?.status === "open";
   // A `?at=` link to an activation step attached to its core action
   // (lib/lido-lend/same-tx.ts) lands on that action: the address is rewritten
@@ -78,11 +85,8 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [attached]);
 
-  // The head read: the position page only, off the critical render path.
-  const [live, setLive] = useState<LidoLendHeadResponse | null>(null);
-  const [liveFailed, setLiveFailed] = useState(false);
   useEffect(() => {
-    if (onEventPage || !position) return;
+    if (onEventPage || !served) return;
     let cancelled = false;
     fetchLidoLendHead({ market: market.id, user: account })
       .then((r) => !cancelled && setLive(r))
@@ -90,7 +94,7 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
     return () => {
       cancelled = true;
     };
-  }, [onEventPage, position, market.id, account]);
+  }, [onEventPage, served, market.id, account]);
 
   // The card's stamp names the head read's block once it lands.
   useReportPositionRead(
@@ -232,7 +236,18 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
             live={liveFailed ? undefined : live}
             exports={exports}
             vaultLedger={ledger}
-            explanation={<ProseExplainer items={lidoLendPositionSentences(position, market.label, live, ext, where)} />}
+            explanation={
+              <ProseExplainer
+                items={lidoLendPositionSentences(
+                  position,
+                  market.label,
+                  live,
+                  ext,
+                  where,
+                  lidoLendPastLiquidations(position, flowRows, market),
+                )}
+              />
+            }
           />
         )}
 

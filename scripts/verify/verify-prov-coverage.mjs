@@ -41,7 +41,7 @@
 //   aave-v3 0xc593…               the shared PositionCard scope on an Aave-family account (verify-event-share, verify-card-tabs)
 //   compound-v3 usdc/0xd51c…      the overview and the pane on a Comet account (verify-event-share)
 //   base/morpho 0xd13d…/0x9103…   the PositionCard scope on Base, a second chain (verify-event-share)
-//   llamalend 0x100d…/0xe32a…     the detail page verify-unscoped-prov sweeps (verify-event-share)
+//   llamalend 0x100d…/0xe32a…     the overview and the pane of the position verify-unscoped-prov sweeps (verify-event-share)
 //   makerdao 0x226e…              the PositionCard scope on a CDP vault (verify-event-share)
 //   fluid 11044                   the PositionCard scope on a Fluid NFT position (verify-event-share)
 //   frankencoin 0x6377…           the PositionCard scope on a Frankencoin position (verify-event-share)
