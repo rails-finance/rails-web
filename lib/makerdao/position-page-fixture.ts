@@ -14,8 +14,17 @@ import type { MakerFixtureReads } from "./fixture-reads";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each):
  *  an open vault that was liquidated and used again, a LockStake urn under its
- *  minimum with its auctions off, and a vault its liquidation ended. */
-export const MAKER_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "lockstake", "liquidated"]);
+ *  minimum with its auctions off, and vaults a liquidation ended: its returned
+ *  collateral taken out, that collateral waiting, used again and then closed by
+ *  its owner, and liquidated twice. */
+export const MAKER_FIXTURE_NAMES: ReadonlySet<string> = new Set([
+  "sample",
+  "lockstake",
+  "liquidated",
+  "waiting",
+  "reopened",
+  "seized-twice",
+]);
 
 /** The fixture file `name` names, or null. */
 export function makerFixturePath(name: string | null | undefined, env: RailFixtureEnv, cwd: string): string | null {

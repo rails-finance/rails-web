@@ -175,7 +175,7 @@ test("Maker: a closed vault's figures come from the flows replay and end at the 
   has("makerClosed", "60 days");
   has("makerClosed", "Stability fee paid");
   has("makerClosed", "120.00 DAI");
-  has("makerLiquidated", "This ETH-A vault was liquidated on 21 Jan 2026.");
+  has("makerLiquidated", "This ETH-A vault was liquidated on 21 Jan 2026, after its collateral ratio fell");
   has("makerLiquidated", "100.00 DAI");
   has("makerLiquidated", "Collateral seized");
   has("makerLiquidated", "10.00 ETH");
@@ -234,18 +234,32 @@ test("Maker: auctions switched off stand in the notice, with debt and without", 
   assert.equal(got.makerNoDebtQuiet, null);
 });
 
-test("Maker: a liquidated vault's penalty, shortfall and returned collateral, each where it applies", () => {
-  has("makerReturned", "Liquidation penalty");
-  has("makerReturned", "1.2K DAI");
+/** A state's figures beside the summary. */
+const figures = (state) => got[state].html.match(/data-first-view-figure\b/g)?.length ?? 0;
+
+test("Maker: a liquidated vault's returned and unpaid amounts each stand where they apply", () => {
   has("makerReturned", "Collateral returned");
   has("makerReturned", "2.50 ETH");
-  lacks("makerReturned", "Auction shortfall");
-  has("makerShort", "Auction shortfall");
+  lacks("makerReturned", "Left unpaid");
+  has("makerShort", "Left unpaid");
   has("makerShort", "640.50 DAI");
   lacks("makerShort", "Collateral returned");
-  // An auction still running has set its penalty and nothing else.
-  has("makerRunning", "1.2K DAI");
   lacks("makerRunning", "Collateral returned");
+});
+
+test("Maker: what the auctions sold, raised and charged is in Debt cleared's tip, with the fee", () => {
+  has("makerReturned", "The auctions sold 7.50 ETH for 10.3K DAI, toward this debt and a penalty of 1.2K DAI.");
+  has("makerReturned", "While it was open, the vault's debt built 100.00 DAI of stability fee.");
+  // An auction still running has set its penalty and nothing else.
+  has("makerRunning", "The auctions have this debt and a penalty of 1.2K DAI to raise.");
+  lacks("makerRunning", "The auctions sold");
+});
+
+test("Maker: a liquidated vault has at most four figures", () => {
+  const states = Object.keys(got).filter((s) => s.startsWith("maker") && got[s]?.html);
+  for (const state of states) assert.ok(figures(state) <= 4, `${state} has ${figures(state)}`);
+  // Seized, cleared, returned and left unpaid at once.
+  assert.equal(figures("makerSeizedTwice"), 4);
 });
 
 test("Maker: an auction not read shows a dash and why, an older auction and a vault closed by its owner nothing", () => {
@@ -253,8 +267,53 @@ test("Maker: an auction not read shows a dash and why, an older auction and a va
     got.makerLiquidated.text,
     /has not read the vault's liquidation auctions, so this figure is not shown\. —/,
   );
-  for (const state of ["makerOldAuction", "makerClosed", "makerClosedUnread"]) lacks(state, "Liquidation penalty");
+  for (const state of ["makerOldAuction", "makerClosed", "makerClosedUnread"]) lacks(state, "Collateral returned");
   has("makerOldAuction", "Debt cleared");
+  has("makerOldAuction", "so what they sold and the penalty are not shown.");
+});
+
+test("Maker: the summary names the minimum in force at the liquidation, or leaves the number out", () => {
+  has("makerReturned", "after its collateral ratio fell under the 145% minimum.");
+  has("makerMinimumAtBlock", "after its collateral ratio fell under the 170% minimum.");
+  has("makerMinimumUnread", "after its collateral ratio fell under the minimum.");
+});
+
+test("Maker: a liquidated vault's summary says how long it was open and that the owner kept what it drew", () => {
+  has("makerReturned", "It was open for 60 days and at its peak held");
+  has("makerReturned", "The owner kept the DAI the vault drew.");
+  lacks("makerClosed", "The owner kept");
+});
+
+test("Maker: collateral an auction returned is dated once taken out, and noticed while it waits", () => {
+  has("makerReturnedTaken", "The owner took it out on 21 Jan 2026.");
+  lacks("makerReturned", "The owner took it out");
+  has("makerWaiting", "An auction returned 2.5 ETH to this vault's address. No withdrawal is on record");
+  assert.equal(got.makerNotWaiting, null);
+});
+
+test("Maker: a vault seized more than once says how many times in Collateral seized's tip", () => {
+  has("makerSeizedTwice", "Liquidations seized it 2 times.");
+  has("makerSeizedTwice", "was liquidated on 20 Jan 2026");
+  lacks("makerReturned", "Liquidations seized it");
+});
+
+test("Maker: a vault used again after a liquidation tells its later life, the liquidation dated in the note", () => {
+  const before = "This vault was liquidated before, on 22 Dec 2025.";
+  // Closed by its owner, whatever the index calls it.
+  has("makerReopened", "This ETH-A vault was closed on 21 Jan 2026. At its peak it held 5.00 5 ETH against 1.0K");
+  has("makerReopened", "held at any of its events since it was last opened.");
+  has("makerReopened", "Closed 21 Jan 2026");
+  has("makerReopened", "20 days");
+  has("makerReopened", before);
+  lacks("makerReopened", "Collateral seized");
+  // Liquidated again: the later liquidation's figures, the earlier one's date.
+  has("makerReopenedSeized", "was liquidated on 21 Jan 2026");
+  has("makerReopenedSeized", "at its peak held 5.00 5 ETH against 1.0K");
+  lacks("makerReopenedSeized", "Liquidations seized it");
+  has("makerReopenedSeized", before);
+  has("makerReopenedOpen", before);
+  has("makerSeizedTwiceOpen", "This vault was liquidated 2 times before, last on 20 Jan 2026.");
+  for (const state of ["makerReturned", "makerSeizedTwice", "makerClosed"]) lacks(state, "liquidated before");
 });
 
 // T0 is 21 Jan 2026; the liquidations here are 30 days before it, 22 Dec 2025.
@@ -268,13 +327,12 @@ test("Maker: a closed vault says whether its owner closed it or it moved to anot
 
 test("Maker: a liquidated vault says what emptied it, dated by its liquidation", () => {
   has("makerLiquidated", "A liquidation emptied this vault.");
-  has("makerReturnedTaken", "This ETH-A vault was liquidated on 22 Dec 2025. At its peak");
+  has("makerReturnedTaken", "This ETH-A vault was liquidated on 22 Dec 2025, after its collateral ratio fell");
   has("makerReturnedTaken", "Liquidated 22 Dec 2025");
-  has("makerEmptiedAfter", "was liquidated on 22 Dec 2025, and its owner emptied it on 21 Jan 2026.");
+  has("makerEmptiedAfter", "under the minimum, and its owner emptied it on 21 Jan 2026.");
   has("makerEmptiedAfter", "Liquidated 22 Dec 2025");
   lacks("makerEmptiedAfter", "A liquidation emptied this vault.");
-  has("makerReopened", "was liquidated on 22 Dec 2025, and its owner emptied it on 21 Jan 2026.");
-  has("makerMovedAfter", "was liquidated on 22 Dec 2025, and what remained was moved to another vault on 21 Jan 2026.");
+  has("makerMovedAfter", "under the minimum, and what remained was moved to another vault on 21 Jan 2026.");
   lacks("makerMovedAfter", "A liquidation emptied this vault.");
 });
 

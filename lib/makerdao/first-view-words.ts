@@ -14,13 +14,17 @@ export const MAKER_FIRST_VIEW = {
     closed: "This {ilk} vault was closed on {ended}. At its peak it held {coll} against {debt} of debt.",
     moved:
       "This {ilk} vault was closed on {ended} by moving its collateral and debt to another vault. At its peak it held {coll} against {debt} of debt.",
-    liquidated: "This {ilk} vault was liquidated on {seized}. At its peak it held {coll} against {debt} of debt.",
+    liquidated:
+      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}. It was open for {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
     liquidatedEmptied:
-      "This {ilk} vault was liquidated on {seized}, and its owner emptied it on {ended}. At its peak it held {coll} against {debt} of debt.",
+      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}, and its owner emptied it on {ended}. It was open for {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
     liquidatedMoved:
-      "This {ilk} vault was liquidated on {seized}, and what remained was moved to another vault on {ended}. At its peak it held {coll} against {debt} of debt.",
-    liquidatedUndated: "This {ilk} vault was liquidated. At its peak it held {coll} against {debt} of debt.",
+      "This {ilk} vault was liquidated on {seized}, after its collateral ratio fell under {minimum}, and what remained was moved to another vault on {ended}. It was open for {open} and at its peak held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
+    liquidatedUndated:
+      "This {ilk} vault was liquidated. At its peak it held {coll} against {debt} of debt. The owner kept the {drawn} the vault drew.",
   },
+  /** The minimum ratio in force at the liquidation, or without its number. */
+  minimum: (mat: string | null) => (mat ? `the ${mat} minimum` : "the minimum"),
   /** The outcome's tips where the card's do not say how the vault ended. */
   endedTip: {
     moved:
@@ -37,14 +41,20 @@ export const MAKER_FIRST_VIEW = {
     `The stability fee the ${sym} debt built between the vault's rows, as its Lifetime flows replay finds it from the Vat's rate at each row.`,
   seized: "Collateral seized",
   seizedTip: "The collateral the vault's liquidations took to auction.",
+  seizedTimes: (n: number) => `Liquidations seized it ${n} times.`,
   cleared: "Debt cleared",
   clearedTip: "The debt the vault's liquidations took off it.",
-  penalty: "Liquidation penalty",
-  penaltyTip: "What the auctions had to raise on top of the debt cleared.",
-  shortfall: "Auction shortfall",
-  shortfallTip: "What the auctions failed to raise of the debt and the penalty.",
+  clearedSold: (sold: string, raised: string, penalty: string) =>
+    `The auctions sold ${sold} for ${raised}, toward this debt and a penalty of ${penalty}.`,
+  clearedPenalty: (penalty: string) => `The auctions have this debt and a penalty of ${penalty} to raise.`,
+  clearedUnread:
+    "The page has not read the vault's liquidation auctions, so what they sold and the penalty are not shown.",
+  clearedFee: (fee: string) => `While it was open, the vault's debt built ${fee} of stability fee.`,
   returned: "Collateral returned",
   returnedTip: "The collateral left once the auctions had raised the debt and the penalty, handed back to the vault.",
+  returnedTaken: (on: string) => `The owner took it out on ${on}.`,
+  shortfall: "Left unpaid",
+  shortfallTip: "What the auctions failed to raise of the debt and the penalty.",
   auctionUnread: "The page has not read the vault's liquidation auctions, so this figure is not shown.",
   unread: "The page has not read the vault's whole history, so this figure is not shown.",
 } as const;

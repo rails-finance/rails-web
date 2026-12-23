@@ -81,6 +81,7 @@ import {
   type MakerMatStep,
   type MakerVaultHistory,
 } from "@/lib/makerdao/vault-history";
+import { makerLife, makerLifeView, makerMatAtNewest, makerReturned } from "@/lib/makerdao/life";
 import { searchedNameFor, type SearchedName } from "@/lib/wallet/searched-name";
 
 // check:prov reads this (ui-jobs 874).
@@ -649,11 +650,26 @@ export default function MakerVaultDetailView({
     });
   }, [view, makerEvents]);
 
+  // The vault as its last life has it, for the menu's status and the exports;
+  // the overview works it out from the same rows.
+  const lifeView = useMemo(
+    () => cardView && makerLifeView(cardView, flows.lifeRows ? makerLife(flows.lifeRows, vaultHistory.auctions) : null),
+    [cardView, flows.lifeRows, vaultHistory.auctions],
+  );
+  // What auctions returned to the vault's address and no row took out.
+  const returnedWaiting = useMemo(
+    () =>
+      flows.lifeRows
+        ? makerReturned(flows.lifeRows, vaultHistory.auctions).reduce((t, r) => t + (r.waiting ? r.amount : 0), 0)
+        : 0,
+    [flows.lifeRows, vaultHistory.auctions],
+  );
+
   // The card ⋮'s export shapes (ui-jobs 308 point 2).
   const exports = view
     ? makerdaoExports({
         // The card's view: it carries the principal the fee split needs.
-        view: cardView ?? view,
+        view: lifeView ?? view,
         events: makerEvents,
         notes,
         liveNotes,
@@ -666,14 +682,11 @@ export default function MakerVaultDetailView({
       })
     : null;
 
-  // The minimum ratio at the vault's newest event read; null where none was.
+  // The minimum ratio at the vault's newest event; null until that event's read
+  // lands, and where it does not.
   const matThen = useMemo(
-    () =>
-      [...vaultHistory.ilkAt.values()].reduce<{ block: number; mat: number | null } | null>(
-        (m, r) => (m == null || r.block > m.block ? { block: r.block, mat: r.mat } : m),
-        null,
-      )?.mat ?? null,
-    [vaultHistory.ilkAt],
+    () => makerMatAtNewest(sortedMaker, servedFolders, vaultHistory.ilkAt),
+    [sortedMaker, servedFolders, vaultHistory.ilkAt],
   );
 
   const priceAssets: LatestPriceAsset[] =
@@ -724,6 +737,7 @@ export default function MakerVaultDetailView({
       v={cardView}
       lifeRows={flows.lifeRows}
       auctions={vaultHistory.auctions}
+      ilkAt={vaultHistory.ilkAt}
       priceAssets={closed ? (closing?.assets ?? []) : priceAssets}
       pricesAt={closing ? { block: closing.block, timestamp: closing.timestamp } : undefined}
       menu={
@@ -733,7 +747,7 @@ export default function MakerVaultDetailView({
             leading: () => (
               <FirstViewMenuRows
                 noun={noun}
-                status={STATUS[cardView.status]}
+                status={STATUS[lifeView?.status ?? cardView.status]}
                 wallet={cardView.owner}
                 id={{ full: id, short: shortPositionId(id) }}
                 pagePath={`/ethereum/makerdao/${id}`}
@@ -767,7 +781,7 @@ export default function MakerVaultDetailView({
       view={cardView}
       heading={topRow}
       overview={overview}
-      notice={cardView ? makerVaultNotice(cardView, matThen) : null}
+      notice={cardView ? makerVaultNotice(cardView, matThen, returnedWaiting) : null}
       onEventPage={onEventPage}
       history={vaultHistory}
       prices={flows.prices}
