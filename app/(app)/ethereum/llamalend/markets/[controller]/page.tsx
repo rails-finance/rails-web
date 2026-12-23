@@ -3,8 +3,8 @@
 // A market is one isolated pair, so the page carries what an R3 page would:
 // the head, the rate curve, the parameters and the holders.
 //
-// Rendered on first request and kept ten minutes, never at build: the read is
-// the roster's plus the market's vault and AMM rate. The route 404s a
+// Rendered on first request and kept five minutes, never at build: the read
+// is the one the listing and every market's page share. The route 404s a
 // controller no factory lists.
 
 import { cache } from "react";
@@ -15,7 +15,7 @@ import { loadLlamalendMarket } from "@/lib/sources/chain/llamalend-markets";
 import { normalizeAddressParam } from "@/lib/llamalend/asset-catalog";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 
-export const revalidate = 600;
+export const revalidate = 300;
 
 export function generateStaticParams() {
   return [];

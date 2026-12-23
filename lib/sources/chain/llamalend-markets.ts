@@ -480,7 +480,7 @@ interface MarketsRead {
 }
 
 /** How long one read of the markets serves the listing and every market's page. */
-const MARKETS_REVALIDATE_SECONDS = 600;
+const MARKETS_REVALIDATE_SECONDS = 300;
 
 async function readMarkets(): Promise<MarketsRead> {
   const client = headReadsClient("llamalend-markets");
@@ -684,7 +684,7 @@ const cachedMarkets = unstable_cache(
 );
 
 /** Every market at one block, one read serving the listing and the market
- *  pages for ten minutes. */
+ *  pages for five minutes. */
 export async function loadLlamalendMarkets(): Promise<LlamalendMarketsResponse> {
   try {
     return (await cachedMarkets()).roster;

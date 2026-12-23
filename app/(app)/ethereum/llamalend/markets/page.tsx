@@ -6,7 +6,7 @@
 // read of the factories' and markets' contracts; lib/llamalend/product.tsx maps
 // them into the model.
 //
-// ISR, ten minutes: a protocol aggregate serves every visitor the same render,
+// ISR, five minutes, as the shared read is kept: a protocol aggregate serves every visitor the same render,
 // and the head's read stamp states the time of the read behind it.
 
 import { LlamalendRosterPage } from "@/lib/llamalend/product";
@@ -14,7 +14,7 @@ import { llamalendEventFallbackContent } from "@/lib/shared/learn-more-content";
 import { loadLlamalendMarkets } from "@/lib/sources/chain/llamalend-markets";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 
-export const revalidate = 600;
+export const revalidate = 300;
 
 export const metadata = {
   title: "LlamaLend markets",
