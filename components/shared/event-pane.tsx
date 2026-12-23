@@ -84,8 +84,6 @@ interface PaneState {
   total: number;
   /** What the Chart and the Flows tab have to draw (lib/shared/pane-tabs.ts). */
   parts: PaneParts;
-  /** Whether the pane's foot states the transaction (Display). */
-  showTx: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
 }
 
@@ -137,7 +135,6 @@ function createPane(still = false): EventPane {
     at: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
-    showTx: true,
     slots: {},
   };
   const subs = new Set<() => void>();
@@ -447,10 +444,9 @@ export function PlaceCount({ className }: { className?: string }) {
  *  page at the left, which a run has none of, and its number at the right. */
 function PaneFoot({ inert }: { inert?: boolean }) {
   const at = useEventPaneState((s) => s.at);
-  const showTx = useEventPaneState((s) => s.showTx);
   return (
     <div data-pane-foot="" data-anatomy="Z3.2" data-prov-exempt="" inert={inert}>
-      {showTx && at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
+      {at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
       {at?.href && (
         <Link
           href={at.href}

@@ -99,7 +99,11 @@ test("under Transaction hash a served folder counts its events and a client run 
 test("the retired switches become the stamp they chose", () => {
   assert.deepEqual(
     RAW().migrated.map((d) => d.rowStamp),
-    ["date", "tx", "date", "date", "number"],
+    ["date", "tx", "date", "date", "number", "date"],
   );
-  for (const d of RAW().migrated) assert.ok(!("showTxHashes" in d) && !("showEventTimes" in d));
+  for (const d of RAW().migrated)
+    assert.ok(
+      !("showTxHashes" in d) && !("showEventTimes" in d) && !("showTxHash" in d),
+      "a retired switch leaves the stored preferences",
+    );
 });

@@ -107,6 +107,7 @@ const migrated = [
   { showTxHashes: true, showEventTimes: true },
   { rowStamp: "bogus" },
   { rowStamp: "number", showTxHashes: true },
+  { showTxHash: false },
 ].map((stored) => migrate(stored));
 
 process.stdout.write(

@@ -846,7 +846,7 @@ function ChainTruthTimelineBody({
 }: ChainTruthTimelineProps) {
   const liveWindow = featureOn(liveWindowFeature);
   const loadOlder = featureOn(loadOlderFeature);
-  const { showMarketNotes, showTxHash, groupEvents } = useTimelineDisplay();
+  const { showMarketNotes, groupEvents } = useTimelineDisplay();
   const activeRuns = runs;
   // The cut (lib/shared/flow-focus.ts): once the Lifetime flows chart's
   // "Sync to chart" is pressed, the list holds every event up to that
@@ -1823,8 +1823,8 @@ function ChainTruthTimelineBody({
     return { lo: Math.min(...ns), hi: Math.max(...ns) };
   };
   useEffect(() => {
-    pane?.set({ total: tl.totalCount, showTx: showTxHash });
-  }, [pane, tl.totalCount, showTxHash]);
+    pane?.set({ total: tl.totalCount });
+  }, [pane, tl.totalCount]);
 
   // Beside a pane the list's scroll is the page's date (pane-scroll.tsx).
   usePaneScroll({

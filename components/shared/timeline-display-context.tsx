@@ -9,7 +9,6 @@ export type TimelineDisplayKey =
   | "followChart"
   | "figuresFirst"
   | "showPethAccountLinks"
-  | "showTxHash"
   | "groupEvents";
 
 /** What a timeline row states at its right end, one of three: its event
@@ -48,9 +47,6 @@ export interface TimelineDisplayState {
    *  between the owner's wallet and the position wears a hairline border; it
    *  links the owner's pETH account event either way. On by default. */
   showPethAccountLinks: boolean;
-  /** "Transaction hash" in Display beside a pane (event-pane.tsx): the line
-   *  under the Events strip states the event's transaction. On by default. */
-  showTxHash: boolean;
   /** "Group like events" in Display beside a pane: a run of like events is one
    *  row. Off, each event is a row. On by default. */
   groupEvents: boolean;
@@ -67,7 +63,6 @@ const DEFAULTS = {
   followChart: false,
   figuresFirst: false,
   showPethAccountLinks: true,
-  showTxHash: true,
   groupEvents: true,
 };
 // A NEW key with a default needs no bump: the provider restores by spreading
@@ -94,7 +89,8 @@ export const TimelineDisplayContext = Ctx;
  *  `showFullBreakdown` (the sheet's breakdown is each card's, ui-jobs 330),
  *  `flowsView` (the Lifetime flows panel draws both strips) and
  *  `showCollateralRatio` (Polaris's row ratio chip, ui-jobs 368) and
- *  `openAllMarketNotes` (every note is its row, ui-jobs 399). The two
+ *  `openAllMarketNotes` (every note is its row, ui-jobs 399) and
+ *  `showTxHash` (the pane's foot always states the transaction). The two
  *  switches the row's stamp replaced, `showEventTimes` and `showTxHashes`,
  *  become the choice they made; with both on, the date. */
 export function migrate(
@@ -115,6 +111,7 @@ export function migrate(
     openAllMarketNotes?: boolean;
     showEventTimes?: boolean;
     showTxHashes?: boolean;
+    showTxHash?: boolean;
   },
 ): Partial<typeof DEFAULTS> {
   /* eslint-disable @typescript-eslint/no-unused-vars */
@@ -135,6 +132,7 @@ export function migrate(
     openAllMarketNotes,
     showEventTimes,
     showTxHashes,
+    showTxHash,
     rowStamp,
     ...rest
   } = parsed;
