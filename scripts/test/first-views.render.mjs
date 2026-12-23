@@ -299,6 +299,13 @@ process.stdout.write(
       debtAssetCount: 0,
     }),
     morphoLive: morpho(morphoView(), morphoLive),
+    morphoNoDebt: morpho(morphoView({ borrowed: 0, borrowSharesRaw: "0", currentDebt: null }), {
+      ...morphoLive,
+      borrowSharesRaw: "0",
+      currentDebt: 0,
+      ltv: 0,
+      healthFactor: null,
+    }),
     morphoClosed: morpho(
       morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),
       null,

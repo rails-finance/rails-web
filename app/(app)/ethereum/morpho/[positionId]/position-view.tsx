@@ -561,6 +561,7 @@ export default function MorphoPositionView({
           <MorphoHeadingMenuRows
             positionId={positionId}
             marketId={liveView?.marketId ?? marketId}
+            loanToken={liveView?.loanToken ?? supplyOnly?.loanToken}
             status={liveView?.status ?? "open"}
             wallet={user}
             pagePath={morphoPagePath("morpho", { positionId, owner: user, marketId })}

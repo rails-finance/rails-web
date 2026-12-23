@@ -7,7 +7,7 @@
 // its overview is the live market read's (`MorphoSupplyFirstView`).
 
 import type { ComponentProps, ReactNode } from "react";
-import { Hash } from "lucide-react";
+import { ExternalLink, Hash } from "lucide-react";
 import { Icon } from "@/components/icons/icon";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { AmountText } from "@/components/shared/amount-text";
@@ -24,9 +24,12 @@ import { cardFirstViewSlots, FirstViewWithReceipts, openForFigure } from "@/comp
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { formatExact } from "@/lib/utils/format";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
-import { morphoSupplyNowProv, morphoSupplyRateNowProv } from "@/lib/morpho/position-provenance";
+import { capacityProv, morphoSupplyNowProv, morphoSupplyRateNowProv } from "@/lib/morpho/position-provenance";
+import { morphoMarketHref } from "@/lib/morpho/market-routes";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { morphoApy, MORPHO_TERMS } from "@/lib/morpho/terms";
 import type { AccountLife } from "@/lib/aave-family/account-lives";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
@@ -39,10 +42,11 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 const PROV_EXEMPT =
   "an overview entry: it draws inside FirstViewWithReceipts (components/shared/first-view/card-extras.tsx), which holds the receipts scope its card's figures draw in";
 
+const ROOM = "Room to borrow";
 const FIGURES = [
   { id: "health-factor", label: MORPHO_TERMS.healthFactor, debt: true },
   { id: "borrow-rate", label: MORPHO_TERMS.borrowRate, debt: true },
-  { id: "room-to-borrow", label: "Room to borrow" },
+  { id: "room-to-borrow", label: ROOM },
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
 
@@ -70,15 +74,18 @@ function supplyNow(chain: MorphoChainPositionResponse): { amount: ReactNode; rat
 }
 
 /** The heading's ⋯ rows: the status, the position's and the market's IDs, the
- *  save and the link. */
+ *  market's page, the save and the link. */
 export function MorphoHeadingMenuRows({
   positionId,
   marketId,
+  loanToken,
   status,
   ...rest
 }: {
   positionId: string;
   marketId: string;
+  /** Names the market's page; without it the row is left out. */
+  loanToken?: string;
   status: MorphoPositionView["status"];
 } & Pick<ComponentProps<typeof FirstViewMenuRows>, "wallet" | "pagePath" | "identityText" | "name">) {
   const [copied, copy] = useCopied();
@@ -100,9 +107,38 @@ export function MorphoHeadingMenuRows({
         subtitle={short(marketId)}
         onClick={() => copy("market", marketId)}
       />
+      {loanToken && (
+        <ToolsMenuItem
+          icon={<ExternalLink size={16} />}
+          title={W.openMarket}
+          subtitle={W.openMarketNote}
+          href={morphoMarketHref(MAINNET_CHAIN_ID, loanToken, marketId)}
+          internal
+          item="market-page"
+        />
+      )}
     </FirstViewMenuRows>
   );
 }
+
+/** What collateral with no debt can borrow; the card states the room beside a
+ *  debt only. */
+const roomWithNoDebt = (chain: MorphoChainPositionResponse): ReactNode => (
+  <Prov
+    info={capacityProv(
+      "Available to borrow",
+      "collateral value × lltv",
+      {
+        marketId: chain.marketId,
+        marketLabel: marketLabel(chain.loanSymbol, chain.collateralSymbol, chain.lltv === 0),
+      },
+      serverReadOf(chain),
+    )}
+    value={formatExact(chain.maxBorrow)}
+  >
+    <AmountText value={chain.maxBorrow} format="compact" />
+  </Prov>
+);
 
 /** An amount as the summary says it, its token named; the headline above
  *  carries the receipt. */
@@ -194,18 +230,21 @@ export function MorphoFirstView({ v, live, lives, priceAssets, pricesAt, menu, .
         slots && {
           ...slots,
           headlines: slots.headlines.map((h) => ({ ...h, said: told(h.hook, h.value) })),
-          figures: slots.figures.map((f) =>
-            f.label === "Room to borrow" && f.value !== "—"
-              ? {
-                  ...f,
-                  value: (
-                    <>
-                      {f.value} {v.loanSymbol}
-                    </>
-                  ),
-                }
-              : f,
-          ),
+          figures: slots.figures.map((f) => {
+            if (f.label !== ROOM) return f;
+            const idle = v.status === "open" && chain?.currentDebt === 0 && chain.maxBorrow > 0;
+            const room = idle ? roomWithNoDebt(chain) : f.value;
+            if (room === "—") return f;
+            return {
+              ...f,
+              ...(idle ? { tip: W.roomNoDebtTip } : {}),
+              value: (
+                <>
+                  {room} {v.loanSymbol}
+                </>
+              ),
+            };
+          }),
           note: (
             <MorphoOverviewNote
               v={v}

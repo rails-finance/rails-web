@@ -29,6 +29,9 @@ export const MORPHO_FIRST_VIEW = {
   suppliedTip: (loan: string) => `The ${loan} this position has lent to the market, including the interest earned.`,
   supplyRateTip:
     "What the market's lenders earn now, read live from the market: its borrow rate times utilization, less the market's fee, compounded over a year.",
+  roomNoDebtTip: "How much the position can borrow: the collateral's value at the market's oracle times the LLTV.",
   status: { open: "Open", closed: "Closed", liquidated: "Liquidated", unread: "Not loaded" },
   copyMarket: "Copy the market ID",
+  openMarket: "Open the market",
+  openMarketNote: "The market's page on Rails",
 } as const;

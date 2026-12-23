@@ -74,6 +74,10 @@ test("Morpho: the market's LTV against its LLTV on the glance, the card's figure
   has("morphoLive", "Liquidates on a drop of");
 });
 
+test("Morpho: collateral with no debt says what it can borrow", () => {
+  assert.match(got.morphoNoDebt.text, /Room to borrow[^—]* 22\.6?[78]? WETH/);
+});
+
 test("Morpho: a closed position's outcome, peaks, summary and time open", () => {
   has("morphoClosed", "Outcome Closed 21 Jan 2026");
   has("morphoClosed", "This position on Morpho Blue (wstETH / WETH) was closed on 21 Jan 2026.");
