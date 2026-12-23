@@ -3503,8 +3503,8 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 }
 /* The row before the place ducks under the docked strip: the line stands one
    closed row down (pane-scroll.tsx reads the height of the fade), the list
-   fades out over that band, and where the browser has scroll timelines a row
-   crossing it shrinks towards the spine. */
+   fades out over that band, and where the browser has scroll timelines the
+   words of a row crossing it shrink about their centre. */
 :root {
   --pane-duck: 4.5rem;
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
@@ -3545,20 +3545,22 @@ html[data-pane-docked] {
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
-    /* From the row's top, which is where the line finds it. Only the rows
-       between the line and the strip are timed: a timeline on every row costs
-       frames. */
+    /* Only the rows between the line and the strip are timed: a timeline on
+       every row costs frames. */
     .pane-row:is([data-pane-at], [data-pane-above]) {
-      transform-origin: calc(var(--card-pad) + var(--spine-node-x)) 0;
+      view-timeline: --pane-duck-row block;
+      view-timeline-inset: calc(var(--pane-line) - var(--pane-duck)) 0px;
+    }
+    .pane-row:is([data-pane-at], [data-pane-above]) > .pane-row-title > * {
       animation: pane-duck linear both;
-      animation-timeline: view(block calc(var(--pane-line) - var(--pane-duck)) 0px);
+      animation-timeline: --pane-duck-row;
       animation-range: exit calc(0% - var(--pane-duck)) exit 100%;
     }
   }
 }
 @keyframes pane-duck {
   to {
-    transform: scale(0.92);
+    transform: scale(0.9);
   }
 }
 @media (prefers-reduced-motion: reduce) {
