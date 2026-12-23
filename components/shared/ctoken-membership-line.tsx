@@ -6,6 +6,7 @@
 // separate steps, so a supply alone may back nothing.
 
 import { useEffect, useState } from "react";
+import { usePageFixture } from "@/components/shared/page-fixture";
 import { Prov } from "@/components/shared/provenance";
 import {
   fetchCTokenMembershipAt,
@@ -23,7 +24,9 @@ export function CTokenMembershipLine(p: {
   comptroller: { name: string; address: string };
 }) {
   const [m, setM] = useState<CTokenMembershipAt | null | undefined>(undefined);
+  const fixture = usePageFixture() != null;
   useEffect(() => {
+    if (fixture) return;
     let live = true;
     fetchCTokenMembershipAt({ protocol: p.protocol, wallet: p.wallet, block: p.block, market: p.market }).then((r) => {
       if (live) setM(r);
@@ -31,7 +34,7 @@ export function CTokenMembershipLine(p: {
     return () => {
       live = false;
     };
-  }, [p.protocol, p.wallet, p.block, p.market]);
+  }, [p.protocol, p.wallet, p.block, p.market, fixture]);
   if (!m) return null;
   const info = {
     kind: "chain" as const,

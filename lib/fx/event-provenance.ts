@@ -252,7 +252,7 @@ export const settledDebtRatioProv = (
   basis === "event"
     ? {
         kind: "derived",
-        summary: `The position's LTV${atBlockNum != null ? ` at block ${atBlockNum}` : ""}: the debt divided by the collateral's value at the oracle's ANCHOR price, both amounts from the pool's \`getPosition\` at the position's newest event and the price read at its block. The pool's own ratio is the same division.`,
+        summary: `The position's LTV${atBlockNum != null ? ` at block ${atBlockNum}` : ""}. The debt divided by the collateral's value at the oracle's ANCHOR price, both amounts from the pool's \`getPosition\` at the position's newest event and the price read at its block. The pool's own ratio is the same division.`,
         formula: "rawDebts ÷ (rawColls × anchor price)",
         contract: fundingPool(pool),
         via: "pool getPosition and the oracle's anchor price (eth_call)",

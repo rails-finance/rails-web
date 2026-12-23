@@ -11,7 +11,7 @@
 //     liquidity (the docs' word for the room left to borrow), and the drop the
 //     collateral basket can take (1 − debt ÷ capacity, from the replica).
 //
-// The verdict in words is the Explanation's.
+// The verdict in words is the account's notice (compound-v2-account-notice.tsx).
 
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { Prov } from "@/components/shared/provenance";
