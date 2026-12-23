@@ -288,8 +288,14 @@ const { GLANCE_NOT_READ, glanceShare } = await import("@/components/shared/first
 const { skyVaultGlance } = await import("@/components/protocol/sky-savings/sky-savings-first-view");
 const SKY = JSON.parse(readFileSync("scripts/fixtures/sky-savings-position-page/sample.json", "utf8")).position;
 const skyGlance = (gate = {}) => {
-  const { share, unavailable, tip } = skyVaultGlance(SKY.data, SKY.asOf, { ...SKY.gate, ...gate });
-  return { drawn: share != null, unavailable, ...(/counted at block [\d,]+/.test(tip) ? { names: true } : {}) };
+  const { share, unavailable, tip, tipFigures } = skyVaultGlance(SKY.data, SKY.asOf, { ...SKY.gate, ...gate });
+  const total = tipFigures?.find((f) => f.label === "Vault total");
+  return {
+    drawn: share != null,
+    unavailable,
+    ...(/counted at block [\d,]+/.test(tip) ? { names: true } : {}),
+    ...(total ? { receipt: total.info.formula, apart: /The two blocks differ/.test(total.info.summary) } : {}),
+  };
 };
 const lidoAt = (position) => {
   const head = lidoHead("borrower");

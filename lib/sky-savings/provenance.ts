@@ -98,6 +98,40 @@ const dripRead = (fn: "chi" | "rho", block: number, drip: SkyDrip): string =>
     ? `sUSDS.${fn}() @ block ${n(block)}, read once by rails-server and kept in its at-block store (GET /api/at-block/sky-savings/drip)`
     : `sUSDS.${fn}() @ block ${n(block)}, read from the chain by this page`;
 
+/** Everything the vault holds, in USDS: the latest check's totalSupply times
+ *  the page's chi. Each operand keeps its own block, since the check can lag
+ *  the page's block. Null without a chi. */
+export const vaultTotalProv = (
+  gate: { block: number; totalSupply: string },
+  asOf: { block: number; chi: string | null },
+): Provenance | null => {
+  if (asOf.chi == null) return null;
+  const apart = gate.block !== asOf.block;
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    summary: `The vault's total in USDS. It counts every sUSDS share at the latest check, block ${n(gate.block)}, times the share price at block ${n(asOf.block)}.${apart ? " The two blocks differ, so shares minted or burned between them are not in it." : ""}`,
+    contract: SUSDS_CONTRACT,
+    formula: "totalSupply × chi ÷ 10^27",
+    inputs: [
+      {
+        label: "totalSupply (sUSDS, 18 decimals)",
+        value: gate.totalSupply,
+        note: `sUSDS.totalSupply() @ block ${n(gate.block)}, the latest check`,
+        kind: "chain",
+        pclass: "state",
+      },
+      {
+        label: "chi (USDS per sUSDS, 27 decimals)",
+        value: asOf.chi,
+        note: `@ block ${n(asOf.block)}`,
+        kind: "chain-derived",
+      },
+    ],
+    source: { block: asOf.block },
+  };
+};
+
 /** The share price at the sealed block. With the drip state read there, the
  *  receipt carries every operand of the contract's convertToAssets. */
 export const chiProv = (asOf: SkyAsOf): Provenance => {
