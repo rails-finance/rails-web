@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
+  openForDatesFigure,
   openForFigure,
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
@@ -47,6 +48,9 @@ export interface AaveFamilyFirstViewProps {
   /** The account's lives, oldest first (`to` null while open); null while
    *  the whole history is not read. */
   lives: readonly { from: number; to: number | null }[] | null;
+  /** The account's first event, where `lives` is null and the page still knows
+   *  its date (unix seconds). */
+  openedAt?: number | null;
   /** The account ended in a liquidation. */
   liquidated: boolean;
   priceAssets: LatestPriceAsset[];
@@ -68,8 +72,11 @@ const livesProv: Provenance = {
  *  and started again, how many times. */
 function closedFigures(p: AaveFamilyFirstViewProps): FirstViewFigure[] {
   const w = p.words;
+  const closedAt = p.card.outcome?.dates?.[0]?.at;
   return [
-    openForFigure(p.lives, { label: w.openFor, tip: w.openForTip, unread: w.unread }),
+    !p.lives && p.openedAt != null && closedAt != null && closedAt >= p.openedAt
+      ? openForDatesFigure({ from: p.openedAt, to: closedAt }, { label: w.openFor, tip: w.openForDatesTip })
+      : openForFigure(p.lives, { label: w.openFor, tip: w.openForTip, unread: w.unread }),
     ...(p.lives && p.lives.length > 1
       ? [
           {

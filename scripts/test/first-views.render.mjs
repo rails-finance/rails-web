@@ -18,6 +18,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 };
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
 const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
+const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
 const { sparkLives } = await import("@/lib/spark/lives");
 const h = React.createElement;
 
@@ -88,6 +89,24 @@ const spark = (v, chain, lives = null, captions = RATE) =>
       lives,
       captions,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
+      menu: null,
+    }),
+  );
+
+// A closed Aave V3 account whose rows the index grouped: no lives, the first
+// event's date alone.
+const aaveClosed = (openedAt) =>
+  draw(
+    h(AaveV3FirstView, {
+      card: {
+        receipts: true,
+        v: sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, market: "core" }),
+      },
+      market: "core",
+      chain: null,
+      lives: null,
+      openedAt,
+      priceAssets: [],
       menu: null,
     }),
   );
@@ -199,6 +218,8 @@ process.stdout.write(
       null,
       { from: T0 - 86400 * 45, to: T0 },
     ),
+    aaveClosed: aaveClosed(T0 - 86400 * 214),
+    aaveClosedUnread: aaveClosed(null),
     sparkClosed: spark(
       sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
       null,

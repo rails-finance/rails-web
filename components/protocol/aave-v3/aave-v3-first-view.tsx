@@ -59,7 +59,7 @@ export function AaveV3FirstView({
   market: string;
   /** The live Pool read: the glance's sides and its threshold mark. */
   chain: AaveV3PositionChainResponse | null;
-} & Pick<AaveFamilyFirstViewProps, "lives" | "priceAssets" | "menu" | "map">) {
+} & Pick<AaveFamilyFirstViewProps, "lives" | "openedAt" | "priceAssets" | "menu" | "map">) {
   const slots = useAaveV3CardSlots(card);
   return (
     <AaveFamilyFirstView

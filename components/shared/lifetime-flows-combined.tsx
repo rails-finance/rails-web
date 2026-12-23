@@ -1771,7 +1771,8 @@ function PriceLinesHeading({
   const s = selected;
   const word = s.level?.label ?? "Liquidation price";
   const levels = useContext(FlowsLevelsAskContext);
-  const unasked = levels != null && !s.level && s.side === "collateral" && !levels.none;
+  const levelless = levels != null && !s.level && s.side === "collateral";
+  const unasked = levelless && !levels.settled;
   const none = priceReadout(s, day, gapDays)
     ? null
     : s.unread && day <= s.unread.through
@@ -1823,6 +1824,7 @@ function PriceLinesHeading({
           <span className={levels.asked ? "animate-pulse" : "line-through"}>{word}</span>
         </button>
       )}
+      {levelless && levels.settled && <span data-flow-level-none="">No {word.toLowerCase()} to show</span>}
       {none && (
         <span data-price-readout="" data-price-none={s.unread && day <= s.unread.through ? "unread" : ""}>
           {none}

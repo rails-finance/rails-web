@@ -12,8 +12,8 @@ import { createContext } from "react";
 export interface FlowsLevelsAsk {
   asked: boolean;
   ask: () => void;
-  /** Read, and none could be worked out. */
-  none: boolean;
+  /** Asked, and the reads have answered: an asset with no level by now has none. */
+  settled: boolean;
 }
 export const FlowsLevelsAskContext = createContext<FlowsLevelsAsk | null>(null);
 
