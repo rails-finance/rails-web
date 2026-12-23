@@ -102,7 +102,7 @@ export function AlchemixTerms({
               ? receipted(shares, mytSymbol, {
                   kind: "derived",
                   via: "from the reading's earmarked debt and share price",
-                  summary: `The ${mytSymbol} it would take to clear the earmarked debt at the reading's share price, the redemption fee included.`,
+                  summary: `Cost of the earmarked debt. The ${mytSymbol} it would take to clear it at the reading's share price, the redemption fee included.`,
                   formula: "earmarked debt ÷ share price × (1 + fee)",
                   source: { block: live.asOfBlock },
                 })
