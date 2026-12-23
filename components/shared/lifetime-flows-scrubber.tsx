@@ -61,8 +61,8 @@ import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
   assetsAt,
-  buildFlowModel,
-  flowsAfter,
+  flowModelAfter,
+  flowModelOf,
   DAY_MS,
   dayStart,
   longDay,
@@ -612,16 +612,16 @@ export function LifetimeFlowsScrubber({
   // A fixture page reads nothing live (components/shared/page-fixture.tsx):
   // the line bins the timeline's day rows, as it does with no series route.
   const series = usePageFixture() != null ? undefined : seriesSource;
-  const model = useMemo(() => buildFlowModel(timeline), [timeline]);
+  const model = useMemo(() => flowModelOf(timeline), [timeline]);
   const from = model ? windowFromDay(model.eventDays) : 0;
   const bars = useMemo(() => (model ? windowModel(model, from) : null), [model, from]);
   const busy = bars ? isBusy(bars) : false;
   // Beside a pane, the position just after the event at the line.
   const events = useEventPaneState((s) => s.events);
   const after = useMemo((): FlowsAfter | null => {
-    const at = bars && flowsAfter(timeline, events);
-    const built = at && buildFlowModel(at.timeline);
-    if (!built) return null;
+    const at = bars && flowModelAfter(timeline, events);
+    if (!at) return null;
+    const built = at.model;
     // Priced by the event alone, the receipts say so.
     const m = { ...built, daily: !!built.heldAt[built.lastDay]?.some((h) => h.priced?.series) };
     const { axis, sideAxes, today } = bars;

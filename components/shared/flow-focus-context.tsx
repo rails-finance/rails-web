@@ -13,7 +13,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useSync
 import { formatUtcDay, parseUtcDay } from "@/hooks/useTimelineEvents";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { buildFlowModel, type FlowModel, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { flowModelOf, type FlowModel, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { AssetMark } from "@/lib/shared/asset-mark";
 import { flowsPatch } from "@/lib/shared/timeline-dates";
 import { flowModelStanding, type FlowsRead } from "@/lib/shared/flows-read";
@@ -90,7 +90,7 @@ export function useFlowFocusValue(
   timeline: FlowTimeline | null,
   read?: FlowsRead,
 ): FlowFocusValue {
-  const model = useMemo(() => (timeline ? buildFlowModel(timeline) : null), [timeline]);
+  const model = useMemo(() => (timeline ? flowModelOf(timeline) : null), [timeline]);
   const { store, events } = root;
   return useMemo<FlowFocusValue>(() => ({ store, model, events, read }), [store, model, events, read]);
 }
