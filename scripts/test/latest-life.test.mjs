@@ -82,9 +82,10 @@ test("Aave V4: rows the wallet sent for another account count nothing towards it
 test("Aave V4: a row sent for another account names that account", () => {
   for (const r of [v4.sentRow, v4.sentRepay]) {
     assert.match(r.head, /for\s*0x0000…00bb/);
-    assert.match(r.prose, /The position belongs to another account/);
+    assert.match(r.prose, /This page's wallet called the spoke for the position of another account, 0x0000…00bb\./);
+    assert.doesNotMatch(r.prose, /Another account sent/);
   }
-  assert.doesNotMatch(v4.ownRow.prose, /belongs to another account/);
+  assert.doesNotMatch(v4.ownRow.prose, /position of another account/);
 });
 
 test("Aave V4: a window of the history, or a row with no shares, keeps the whole record's word", () => {
