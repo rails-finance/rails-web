@@ -381,6 +381,8 @@ position_words:
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
   # on SparkLend's close rule (sparklend-v1-core: half of one debt asset, or
   # all of it at 0.95 or below; anyone can act).
+  no_collateral: |-
+    A liquidation has nothing left to take, and interest still adds to the debt.
   next_anyone_close_factor: |-
     Anyone can now repay up to half of one debt asset in a call.
   next_anyone_all: |-

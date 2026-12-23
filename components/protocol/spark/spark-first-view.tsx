@@ -17,6 +17,7 @@ import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import { accountDataProv } from "@/lib/spark/position-provenance";
 import { ratioLabel } from "@/lib/shared/card-vocab";
@@ -80,6 +81,7 @@ export function SparkFirstView({
       lastEventAt={card.v.lastActivityAt}
       openedAt={openedAt}
       liquidated={card.v.status === "liquidated"}
+      noCollateral={noCollateralLeft(card.v, card.notCollateral ?? null)}
       suppliedOnly={sparkSuppliedOnly(card.v, card.notCollateral)}
       note={
         ended && card.v.status !== "open" ? (

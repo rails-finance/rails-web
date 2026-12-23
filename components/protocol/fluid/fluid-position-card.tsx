@@ -38,8 +38,10 @@ import {
   liveSettledProv,
   vaultConfigProv,
   fluidLiqPriceProv,
+  fluidRoomProv,
   liveBorrowRateProv,
 } from "@/lib/fluid/live-provenance";
+import { fluidRoom } from "@/lib/fluid/room";
 import { pct } from "@/components/shared/ratio-bar";
 import { fluidPositionContent } from "@/lib/fluid/position-content";
 import { pairLabel, poolShareLabel, vaultKindLabel } from "@/lib/fluid/asset-catalog";
@@ -364,10 +366,7 @@ export function fluidCardSlots({
   if (riskLive) {
     // Headroom to the borrow gate, in the debt leg's unit (token or shares;
     // dimensionally sound either way: price is debt-leg per col-leg).
-    const headroom = Math.max(
-      0,
-      riskLive.supply * riskLive.oraclePriceLiquidateDebtPerCol! * riskLive.collateralFactor - riskLive.borrow,
-    );
+    const headroom = fluidRoom(riskLive);
     const colSym = riskLive.supplySymbol ?? poolShareLabel(riskLive.supplyPoolPair) ?? "DEX shares";
     const debtSym = riskLive.borrowSymbol ?? poolShareLabel(riskLive.borrowPoolPair) ?? "DEX shares";
     if (riskLive.borrowRatePct != null) {
@@ -382,8 +381,8 @@ export function fluidCardSlots({
         ),
       });
     }
-    right.push(
-      {
+    if (headroom != null)
+      right.push({
         id: "borrow-room",
         label: "Room to borrow",
         tip: "How much more debt the position can take before it reaches the vault's collateral factor, where Fluid stops lending. Read from the vault on chain at the latest block.",
@@ -392,7 +391,7 @@ export function fluidCardSlots({
             <TokenFigure symbol={debtSym} figure={`${formatExact(headroom)} ${debtSym}`}>
               <Prov
                 value={formatExact(headroom)}
-                info={fluidLiqPriceProv(colSym, debtSym, riskLive.vault, pairText, serverReadOf(riskLive))}
+                info={fluidRoomProv(colSym, debtSym, riskLive.vault, pairText, serverReadOf(riskLive))}
               >
                 <AmountText value={headroom} format="compact" />
               </Prov>
@@ -412,26 +411,25 @@ export function fluidCardSlots({
             collateral factor
           </>
         ),
-      },
-      {
-        id: "liquidates-above",
-        label: "Liquidation threshold",
-        tip: "The ratio above which Fluid can liquidate the position, read from the vault's settings on chain at the latest block.",
-        value: (
-          <Prov
-            info={vaultConfigProv(
-              "Liquidation threshold",
-              "liquidationThreshold",
-              riskLive.vault,
-              pairText,
-              serverReadOf(riskLive),
-            )}
-          >
-            {pct(riskLive.liquidationThreshold)}
-          </Prov>
-        ),
-      },
-    );
+      });
+    right.push({
+      id: "liquidates-above",
+      label: "Liquidation threshold",
+      tip: "The ratio above which Fluid can liquidate the position, read from the vault's settings on chain at the latest block.",
+      value: (
+        <Prov
+          info={vaultConfigProv(
+            "Liquidation threshold",
+            "liquidationThreshold",
+            riskLive.vault,
+            pairText,
+            serverReadOf(riskLive),
+          )}
+        >
+          {pct(riskLive.liquidationThreshold)}
+        </Prov>
+      ),
+    });
   }
 
   return {

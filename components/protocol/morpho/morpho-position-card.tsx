@@ -413,7 +413,8 @@ export function useMorphoCardSlots({
     ];
     outcome = {
       word: v.status === "liquidated" ? "Liquidated" : "Closed",
-      dates: v.lastTs ? [{ at: v.lastTs }] : undefined,
+      // The row dates its newest event, which need not be the liquidation.
+      dates: v.lastTs ? [{ ...(v.status === "liquidated" ? { label: "Closed" } : {}), at: v.lastTs }] : undefined,
     };
   } else {
     learnMore = positionModal({ status: v.status, hasDebt });

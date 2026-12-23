@@ -52,7 +52,7 @@ import {
 import { accountDataProv, borrowApyProv, avgBorrowApyProv } from "@/lib/spark/position-provenance";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
-import { noFigureWords } from "@/lib/aave-family/liquidation-read";
+import { noCollateralLeft, noFigureWords } from "@/lib/aave-family/liquidation-read";
 import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { sparkLiquidationRead, type SparkCardCaptions } from "@/lib/spark/economics";
 import { sparkPeakTip } from "@/lib/spark/ending";
@@ -753,7 +753,8 @@ export function useSparkCardSlots({
   }
   const borrowInterest = interestRow("debt", captions?.debtInterestUsd, captions?.debtInterestSince);
   if (borrowInterest) right.push(borrowInterest);
-  if (chain && chain.totalDebtUsd > 0 && chain.totalCollateralUsd > 0) {
+  const bare = noCollateralLeft(v, notCollateral ?? null);
+  if (chain && chain.totalDebtUsd > 0 && (chain.totalCollateralUsd > 0 || bare)) {
     right.push({
       id: "room-to-borrow",
       label: "Room to borrow",
@@ -802,7 +803,7 @@ export function useSparkCardSlots({
         tip: "How far the collateral's value at SparkLend's oracle prices can fall before the health factor reaches 1.",
       });
     } else if (v.healthFactor != null && v.borrows.length > 0) {
-      const words = noFigureWords(v.healthFactor, read, notCollateral ?? null);
+      const words = noFigureWords(v.healthFactor, read, notCollateral ?? null, bare);
       right.push({
         id: "liquidation",
         label: "Liquidation",

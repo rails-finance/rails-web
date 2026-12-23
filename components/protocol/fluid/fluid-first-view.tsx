@@ -41,6 +41,7 @@ import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { FLUID_LIFE_PROV, fluidLifeOf, type FluidLife } from "@/lib/fluid/life";
 import { fluidLiqPriceProv, fluidRoomProv } from "@/lib/fluid/live-provenance";
+import { fluidRoom } from "@/lib/fluid/room";
 import { fluidLiveView } from "@/lib/fluid/live-view";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -110,7 +111,7 @@ function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] 
   const drop = `−${(fall * 100).toFixed(1)}%`;
   const shares = r.isSmartCol || r.isSmartDebt;
   const roomInfo = fluidRoomProv(coll, debt, r.vault, fluidPairText(v, r), serverReadOf(r));
-  const room = Math.max(0, r.supply * r.oraclePriceLiquidateDebtPerCol * r.collateralFactor - r.borrow);
+  const room = fluidRoom(r);
   return [
     {
       label: W.liquidatesAt,
@@ -124,7 +125,11 @@ function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] 
           </Prov>
         ),
     },
-    { label: W.room, tip: W.roomTip(limit(r.collateralFactor)), value: amount(room, debt, roomInfo) },
+    {
+      label: W.room,
+      tip: W.roomTip(limit(r.collateralFactor)),
+      value: room == null ? "—" : amount(room, debt, roomInfo),
+    },
   ];
 }
 

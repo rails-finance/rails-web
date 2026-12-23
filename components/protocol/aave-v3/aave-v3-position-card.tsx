@@ -71,7 +71,7 @@ import {
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { aaveV3LiquidationRead, type AaveV3CardCaptions } from "@/lib/aave-v3/chain-truth-tower";
-import { noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
+import { noCollateralLeft, noFigureWords, sameAssetOf, singleCollateral } from "@/lib/aave-family/liquidation-read";
 import {
   AaveV3CardDeploymentProvider,
   useAaveV3CardDeployment,
@@ -744,11 +744,13 @@ export function useAaveV3CardSlots({
   ];
 
   // No Borrowing or Supply only tag (270): the figures say which it is. A
-  // health factor below 1 is the one live state the tag names.
+  // health factor below 1, with collateral to take, is the one live state the
+  // tag names.
+  const bare = hfRead && noCollateralLeft(v, notCollateral ?? null);
   const status: PositionCardStatus | null =
     v.status === "unread"
       ? { word: "Not loaded", tone: "muted" }
-      : hfRead && v.borrows.length > 0 && v.healthFactor != null && v.healthFactor < 1
+      : hfRead && v.borrows.length > 0 && v.healthFactor != null && v.healthFactor < 1 && !bare
         ? { word: "Liquidatable", tone: "caution" }
         : null;
 
@@ -882,7 +884,7 @@ export function useAaveV3CardSlots({
       : chain.pool
     : null;
   const roomRow: PositionPanelRow | null =
-    chain && chainPool && chain.totalDebtUsd > 0 && chain.totalCollateralUsd > 0
+    chain && chainPool && chain.totalDebtUsd > 0 && (chain.totalCollateralUsd > 0 || bare)
       ? {
           id: "borrow-room",
           label: "Room to borrow",
@@ -1041,7 +1043,8 @@ export function useAaveV3CardSlots({
   // that the one reserve that passes it whatever its price; until the
   // collateral split lands, every supply is taken for collateral. Once the
   // reads settle, a liquidation row the read leaves empty keeps its cell with
-  // words in it, so the row does not vanish: "liquidatable now" at a health
+  // words in it, so the row does not vanish: "no collateral left" where the
+  // debt has nothing behind it, "liquidatable now" at any other health
   // factor under 1 (Aave liquidates below 1; at 1 the position is at the
   // line), "no liquidation price" at 100 or over, "health factor
   // unavailable" when the Pool read is missing. A Pool read of no debt
@@ -1059,7 +1062,7 @@ export function useAaveV3CardSlots({
   const hfNow = hfRead ? v.healthFactor : null;
   const liqSettled = (id: string, label: string): PositionPanelRow =>
     pastLiquidationLine(hfNow)
-      ? { id, label, value: "liquidatable now" }
+      ? { id, label, value: noFigureWords(hfNow, liq, notCollateral ?? null, bare) }
       : { id, label, value: null, unavailable: noFigureWords(hfNow, liq, notCollateral ?? null) };
   const heldOf: [id: string, label: string, hold: boolean][] = [
     [
@@ -1068,7 +1071,7 @@ export function useAaveV3CardSlots({
       rateRow == null && (readPending || (pricePending && v.borrows.length > 1)),
     ],
     ["borrow-room", "Room to borrow", roomRow == null && readPending],
-    sameAsset
+    sameAsset || bare
       ? ["liquidation", "Liquidation", readPending]
       : anchored
         ? ["liquidates-at", "Liquidates at", readPending || pricePending]

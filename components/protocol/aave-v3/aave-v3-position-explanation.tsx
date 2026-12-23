@@ -228,7 +228,9 @@ export function AaveV3PositionExplanation({
   // gives up, and what can stop it, said first in Risk. Risk holds four and
   // the pane eight with its lead (prose-limits Z1): the sentences take what the other
   // groups leave, and the other Risk bullets the rest, e-mode first.
-  if (past) {
+  if (hasDebt && !chain.reserves.some((r) => r.isCollateral && r.supplyBalanceRaw !== "0")) {
+    add("risk", "no-collateral", positionNodes("no_collateral"));
+  } else if (past) {
     const others = bullets.filter((b) => b.group !== "risk");
     // The lead sits first in the first group where the pane is grouped.
     const cap = Math.min(4, 8 - 1 - others.length);

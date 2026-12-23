@@ -48,6 +48,7 @@ import {
   type CompoundLife,
   type CompoundLifeFlows,
 } from "@/lib/compound/life";
+import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import { pickMainAsset } from "@/lib/shared/main-asset";
@@ -234,6 +235,13 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   const noun = POSITION_NOUN.compound;
   const borrowedAtPeak = v.peak.borrowedBase > 0;
   const liquidated = endedLiquidated(v, life);
+  // The last absorption can leave a balance that a later event empties.
+  const closedAt = life?.to ?? null;
+  const absorbedAt = liquidated && closedAt != null && life ? life.absorbedAt : null;
+  const thenClosed = (text: string) =>
+    absorbedAt != null && closedAt != null && closedAt > absorbedAt
+      ? W.thenClosed(text, formatDate(absorbedAt) === formatDate(closedAt))
+      : text;
   const note = liquidationNote(
     {
       open: v.status === "open",
@@ -290,21 +298,24 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     closedFigures: closedFigures(v, life, reading),
     outcomeLabel: W.outcome,
     liquidated,
-    ...(life?.to != null ? { endedAt: life.to } : {}),
+    ...(closedAt != null ? { endedAt: absorbedAt ?? closedAt } : {}),
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
-        told?.reopened
-          ? liquidated
-            ? W.ended.liquidatedLast
-            : W.ended.closedLast
-          : liquidated
-            ? W.ended.liquidated
-            : borrowedAtPeak
-              ? W.ended.closed
-              : W.ended.closedNoDebt,
+        thenClosed(
+          told?.reopened
+            ? liquidated
+              ? W.ended.liquidatedLast
+              : W.ended.closedLast
+            : liquidated
+              ? W.ended.liquidated
+              : borrowedAtPeak
+                ? W.ended.closed
+                : W.ended.closedNoDebt,
+        ),
         {
           market: v.marketLabel,
-          ended: ended ?? "—",
+          ended: closedAt != null ? formatDate(closedAt) : (ended ?? "—"),
+          liquidated: absorbedAt != null ? formatDate(absorbedAt) : "—",
           coll: said["peak-collateral"] ?? coll,
           debt: said["peak-debt"] ?? debt,
         },

@@ -65,7 +65,7 @@ const fluidRatioProv_ = (colSym: string, debtSym: string, vault: string, pair?: 
   verify: recompute(
     "Recompute borrow ÷ (supply × oracle liquidate-price) from the same positionByNftId call — scripts/verify-fluid-chain.mjs proves the identity",
   ),
-  summary: `The position's ratio — settled ${debtSym} debt ÷ (settled ${colSym} collateral × the vault oracle's liquidate price), every input from ONE resolver read at the same block. This is the exact quantity Fluid's liquidation engine compares against the vault's risk lines: borrowing gates at the collateral factor, liquidation fires above the threshold.`,
+  summary: `The position's ratio — settled ${debtSym} debt ÷ (settled ${colSym} collateral × the vault oracle's liquidate price), every input from ONE resolver read at the same block. This is the exact quantity Fluid's liquidation engine compares with the vault's liquidation threshold. A borrow is checked against the collateral factor at the oracle's operate price.`,
   contract: vaultContract(vault, pair),
   via: `${LANE_VIA} · derived ratio`,
   formula: "borrow ÷ (supply × oracle price)",
@@ -96,14 +96,16 @@ const fluidLiqPriceProv_ = (colSym: string, debtSym: string, vault: string, pair
 const fluidRoomProv_ = (colSym: string, debtSym: string, vault: string, pair?: string): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  verify: recompute("Recompute supply × oracle price × collateralFactor − borrow from the same positionByNftId call"),
-  summary: `Room to borrow, in ${debtSym}. The ${colSym} collateral at the price the vault's oracle gives liquidations, times the vault's collateral factor, less the debt, and 0 where the debt is past that. Every input comes from one resolver read at the same block.`,
+  verify: recompute(
+    "Recompute supply × oraclePriceOperate × collateralFactor − borrow from the same positionByNftId call",
+  ),
+  summary: `Room to borrow, in ${debtSym}. The ${colSym} collateral at the price the vault's oracle gives for a borrow, times the vault's collateral factor, less the debt, and 0 where the debt is past that. Every input comes from one resolver read at the same block.`,
   contract: vaultContract(vault, pair),
   via: `${LANE_VIA} · derived amount`,
   formula: "supply × oracle price × collateral factor − borrow",
   inputs: [
     { label: "supply", kind: "chain", pclass: "state", note: "settled collateral @ head" },
-    { label: "oracle price", kind: "chain", pclass: "state", note: "configs.oraclePriceLiquidate" },
+    { label: "oracle price", kind: "chain", pclass: "oracle", note: "configs.oraclePriceOperate" },
     { label: "collateral factor", kind: "chain", pclass: "state", note: "configs.collateralFactor" },
     { label: "borrow", kind: "chain", pclass: "state", note: "settled debt @ head" },
   ],

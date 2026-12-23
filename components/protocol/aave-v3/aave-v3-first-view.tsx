@@ -13,6 +13,7 @@ import {
 import { useAaveV3CardSlots } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
 import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
 import { accountDataProv } from "@/lib/aave-v3/position-provenance";
@@ -85,6 +86,7 @@ export function AaveV3FirstView({
           }
         : {})}
       figures={FIGURES}
+      noCollateral={noCollateralLeft(card.v, card.notCollateral ?? null)}
       liquidated={card.v.status === "liquidated"}
       liquidationCount={card.v.liquidationCount}
       lastEventAt={card.v.lastActivityAt}

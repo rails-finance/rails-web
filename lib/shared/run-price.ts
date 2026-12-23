@@ -37,9 +37,16 @@ export function runEffectivePrice<L extends RunPriceLeg>(
   return { debt, coll, price: debt.value / coll.value };
 }
 
-/** The figure as the line prints it: "$3,120". */
+/** The figure as the line prints it: "$3,120", "$1.23", "$0.0004213". Whole
+ *  dollars from $1,000, cents from $1, four figures below. */
 export function runPriceFigure(price: number): string {
-  return `$${Math.round(price).toLocaleString("en-US")}`;
+  const digits =
+    price >= 1000
+      ? { maximumFractionDigits: 0 }
+      : price >= 1
+        ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        : { maximumSignificantDigits: 4 };
+  return `$${price.toLocaleString("en-US", digits)}`;
 }
 
 /** The whole line: "The debt cleared at an effective $3,120 per WETH." */

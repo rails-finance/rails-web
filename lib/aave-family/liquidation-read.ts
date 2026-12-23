@@ -50,6 +50,20 @@ const NONE: LiquidationRead = { dropPct: null, single: null, sameAsset: null, bo
 const collateralOf = <R extends LiquidationReserve>(view: LiquidationView<R>, notCollateral: ReadonlySet<string>) =>
   view.supplies.filter((r) => r.amount > 0 && !notCollateral.has(r.address.toLowerCase()));
 
+/** Debt with nothing behind it: the Pool's read found no supply that backs
+ *  borrowing. False while the health factor is not read, or the split where
+ *  the account supplies anything. */
+export function noCollateralLeft(
+  view: LiquidationView<LiquidationReserve & { amountRaw?: string }>,
+  notCollateral: ReadonlySet<string> | null,
+): boolean {
+  if (view.healthFactor == null || !view.borrows.some((r) => r.amount > 0)) return false;
+  // A balance whose decimals did not load has no amount, and is still held.
+  return !view.supplies.some(
+    (r) => !notCollateral?.has(r.address.toLowerCase()) && (r.amount > 0 || (r.amountRaw ?? "0") !== "0"),
+  );
+}
+
 /** The one token every collateral and every borrowed reserve is, or null. */
 export function sameAssetOf(
   view: LiquidationView,
@@ -132,8 +146,10 @@ export function noFigureWords(
   hf: number | null | undefined,
   read: LiquidationRead | null,
   notCollateral: ReadonlySet<string> | null,
+  noCollateral = false,
 ): true | string {
   if (hf == null) return "health factor unavailable";
+  if (noCollateral) return "no collateral left";
   if (hf < 1) return "liquidatable now";
   if (hf === 1) return "at the liquidation line";
   if (hf >= 100) return "no liquidation price";

@@ -79,6 +79,8 @@ interface AccountProps {
   /** No supply of the open account backs borrowing: its first head is what it
    *  supplies, and the summary says so. */
   suppliedOnly?: boolean;
+  /** The live read found debt and no supply behind it. */
+  noCollateral?: boolean;
   /** A line under the summary. */
   note?: ReactNode;
   priceAssets: LatestPriceAsset[];
@@ -257,6 +259,7 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
   if (!slots) return null;
   const { words, suppliedOnly, map, liquidations, life } = props;
   const open = props.card.outcome == null;
+  const bare = open && props.noCollateral === true && words.noCollateral != null;
   const count = props.liquidationCount ?? 0;
   const liquidated = liquidationNote(
     // The page does not read whether a liquidation left the account owing.
@@ -288,8 +291,18 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
         { supplied: slots.headlines[0]?.value ?? "—" },
         "the Aave family overview's summary",
       )
-    : slots.summary;
-  return <FirstViewWithReceipts slots={{ ...slots, summary, note, map: map ?? null }} />;
+    : bare
+      ? fillNodes(
+          words.noCollateral!,
+          { debt: slots.headlines[1]?.said ?? slots.headlines[1]?.value ?? "—" },
+          "the Aave family overview's summary",
+        )
+      : slots.summary;
+  const headlines = bare
+    ? slots.headlines.map((h, i) => (i === 0 ? { hook: h.hook, label: h.label, tip: h.tip, value: "None" } : h))
+    : // A side with no figure stays out of the summary.
+      slots.headlines.map((h) => (open && h.value === "—" && !h.pending ? { ...h, unavailable: true as const } : h));
+  return <FirstViewWithReceipts slots={{ ...slots, headlines, summary, note, map: map ?? null }} />;
 }
 
 /** The rows of the page's ⋯ menu (`FirstViewMenuRows`): the position's status

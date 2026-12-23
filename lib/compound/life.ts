@@ -28,6 +28,8 @@ export interface CompoundLife {
   seized: { token: string; symbol: string; amount: number }[];
   cleared: number;
   absorbs: number;
+  /** Unix seconds of the last of them; null with none. */
+  absorbedAt: number | null;
   /** A row before the life left the account holding something: it emptied
    *  and filled again. */
   reopened: boolean;
@@ -52,6 +54,7 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
       s.amount += l.amount;
       seized.set(l.token, s);
     }
+  const absorbs = life.filter((r) => r.ev.kind === "absorb_debt");
   return {
     from: life[0].ev.ts,
     to: span.emptied ? life[life.length - 1].ev.ts : null,
@@ -61,7 +64,8 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
     paid: stated ? sum(life, CV3.accrued) : null,
     seized: [...seized.values()],
     cleared: sum(life, CV3.cleared),
-    absorbs: life.filter((r) => r.ev.kind === "absorb_debt").length,
+    absorbs: absorbs.length,
+    absorbedAt: absorbs.at(-1)?.ev.ts ?? null,
     reopened: replayed.slice(0, span.start).some(held),
   };
 }

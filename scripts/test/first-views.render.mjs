@@ -155,11 +155,20 @@ const SEVERAL_UNPRICED = {
   supplies: [reserve("WETH", WETH, 18, 10), reserve("wstETH", WSTETH, 18, 5)],
   priceByAddress: { [WETH]: 3000, [DAI]: 1 },
 };
+const NO_COLLATERAL = { supplies: [], borrows: [reserve("DAI", DAI, 18, 6.86)], healthFactor: 0 };
+const POOL_NO_COLLATERAL = {
+  totalCollateralUsd: 0,
+  totalDebtUsd: 6.86,
+  availableBorrowsUsd: 0,
+  healthFactor: 0,
+  avgLiquidationThreshold: 0,
+  ltv: 0,
+};
 const POOL_NO_DEBT = { totalDebtUsd: 0, healthFactor: null };
 const aaveOpen = (o, chain = sparkChain) =>
   draw(
     h(AaveV3FirstView, {
-      card: { receipts: true, v: sparkView({ market: "core", ...o }), surface: "detail", exports: null },
+      card: { receipts: true, v: sparkView({ market: "core", ...o }), chain, surface: "detail", exports: null },
       market: "core",
       chain,
       life: null,
@@ -275,6 +284,7 @@ const morphoLife = (o = {}) => ({
   peakCollateral: 25,
   peakDebt: 21.4,
   seizures: 0,
+  seizedAt: null,
   before: null,
   reopened: false,
   ...o,
@@ -1726,6 +1736,25 @@ process.stdout.write(
       null,
       cv3Replay("usdc-absorbed"),
     ),
+    // The last row a day after the absorption, and the same day.
+    ...Object.fromEntries(
+      Object.entries({ compoundAbsorbedLast: 0, compoundAbsorbedSameDay: 60 }).map(([state, gap]) => {
+        const replay = cv3Replay("usdc-absorbed");
+        const at = replay.replayed.findLastIndex((r) => r.ev.kind === "absorb_debt");
+        const absorb = replay.replayed[at];
+        const empty = (r, o) => ({ ...r, base: 0, legs: [], ev: { ...r.ev, ...o } });
+        const held = { ...absorb, base: gap ? absorb.base || 5 : 0 };
+        const replayed = [...replay.replayed.slice(0, at), held];
+        if (gap) replayed.push(empty(absorb, { id: "later", ts: absorb.ev.ts + gap, kind: "withdraw" }));
+        return [
+          state,
+          compound(cv3Ended({ status: "liquidated", everLiquidated: true, liquidationCount: 1 }), null, {
+            ...replay,
+            replayed,
+          }),
+        ];
+      }),
+    ),
     compoundClosedUnread: compound(cv3Ended({}), null, null),
     compoundClosedFailed: compound(cv3Ended({}), null, null, "failed"),
     // The card's panel rows on each lane: Ethereum's page reads the rate and
@@ -1986,6 +2015,20 @@ process.stdout.write(
         }),
       ]),
     ),
+    // Liquidated 200 days before the owner closed it, the whole history read.
+    morphoLiqLater: morpho(
+      morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }),
+      undefined,
+      morphoLife({ from: T0 - 86400 * 400, seizures: 3, seizedAt: T0 - 86400 * 200 }),
+      { events: ["liquidation", "repay", "withdraw_collateral"].map(morphoRow), liquidationCount: 3 },
+    ),
+    // The rows in hand hold no liquidation, and the lives are not read.
+    morphoLiqUndated: morpho(
+      morphoView({ ...morphoEnded, status: "liquidated", everLiquidated: true }),
+      undefined,
+      null,
+      { events: ["repay", "withdraw_collateral"].map(morphoRow) },
+    ),
     morphoNeverBorrowed: morpho(morphoView({ ...morphoEnded, status: "closed", peakBorrowed: 0 }), undefined),
     morphoClosedOwed: morpho(morphoView({ ...morphoEnded, status: "closed", peakDebtOwed: 21.4 }), undefined),
     morphoCostReceipt: morphoBorrowRateAndCostProv(0.04, {
@@ -2032,6 +2075,21 @@ process.stdout.write(
     morphoSupplyRowOpenUnread: morpho(morphoView(morphoEnded), undefined, morphoLife()),
     morphoSupplyUnlisted: morphoSupplies(morphoView(), morphoLife({ to: null })),
     aaveLive: aaveLive(),
+    // Every supply seized, 6.86 DAI still owed.
+    ...Object.fromEntries(
+      [
+        ["Bare", NO_COLLATERAL],
+        ["BareUnread", { ...NO_COLLATERAL, healthFactor: null, chainHfStale: true }],
+        // A supply whose decimals did not load is still held.
+        ["BareDecimals", { ...NO_COLLATERAL, supplies: [{ ...reserve("WETH", WETH, 18, 1), amount: 0 }] }],
+      ].flatMap(([name, o]) => {
+        const read = name === "BareUnread" ? null : { ...sparkChain, ...POOL_NO_COLLATERAL };
+        return [
+          [`spark${name}`, spark(sparkView(o), read)],
+          [`aave${name}`, aaveOpen(o, read && { ...read, pool: "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2" })],
+        ];
+      }),
+    ),
     aaveClosed: aaveClosed(T0 - 86400 * 214),
     aaveClosedUnread: aaveClosed(null),
     sparkClosed: spark(

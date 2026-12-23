@@ -180,10 +180,39 @@ test("Morpho: each way a position ended is told apart", () => {
   };
   for (const [state, words] of Object.entries(after)) {
     has(state, "Outcome Outcome. Liquidators seized collateral");
-    has(state, "was closed on 21 Jan 2026.");
-    has(state, `Liquidators seized collateral once; ${words}`);
+    // The rows are seconds apart.
+    has(state, "was liquidated and then closed on 21 Jan 2026.");
+    has(state, `Liquidators seized collateral once on 21 Jan 2026; ${words}`);
   }
   for (const state of ["morphoNeverBorrowed", "morphoEmptied", ...Object.keys(after)]) lacks(state, REPAID);
+});
+
+test("Morpho: the outcome is dated by the liquidation, the closing by its last event", () => {
+  has("morphoLiqLater", "Liquidated 5 Jul 2025");
+  has("morphoLiqLater", "was liquidated on 5 Jul 2025 and closed on 21 Jan 2026.");
+  has("morphoLiqLater", "Liquidators seized collateral 3 times, last on 5 Jul 2025; the owner then repaid");
+  // No date is given to a liquidation the page has not read.
+  has("morphoLiqUndated", "was closed on 21 Jan 2026.");
+  assert.doesNotMatch(got.morphoLiqUndated.text, /Liquidated 21 Jan 2026|was liquidated/);
+});
+
+test("Aave V3 and SparkLend: a debt with no collateral left says so, and an unread one does not", () => {
+  for (const [state, protocol] of [
+    ["sparkBare", "SparkLend"],
+    ["aaveBare", "Aave V3"],
+  ]) {
+    assert.match(
+      got[state].text,
+      new RegExp(`This account on ${protocol}[^.]* has no collateral left, and [\\d. ]*6\\.86 DAI of debt remains\\.`),
+    );
+    has(state, "None");
+    has(state, "no collateral left");
+    lacks(state, "liquidatable now");
+    lacks(state, "of collateral");
+    has(`${state}Unread`, "not read");
+    assert.match(got[`${state}Unread`].text, / holds [\d. ]*6\.86 DAI of debt\./);
+    for (const s of [`${state}Unread`, `${state}Decimals`]) lacks(s, "no collateral left");
+  }
 });
 
 test("Morpho: a live read that failed leaves no figure waiting", () => {
@@ -577,7 +606,10 @@ test("Compound V3: a closed account's lifetime figures replay its recorded histo
   lacks("compoundClosed", "Interest earned");
   lacks("compoundClosed", "Collateral seized");
   // usdc-absorbed: lent, then borrowed against 27.5 WETH, absorbed.
-  has("compoundLiquidated", "was liquidated on 28 Sep 2026");
+  has("compoundLiquidated", "Outcome Liquidated 6 Apr 2025");
+  has("compoundLiquidated", "was liquidated on 6 Apr 2025 and closed on 28 Sep 2026.");
+  has("compoundAbsorbedLast", "was liquidated on 6 Apr 2025.");
+  has("compoundAbsorbedSameDay", "was liquidated and then closed on 6 Apr 2025.");
   has("compoundLiquidated", "386.51 USDC");
   has("compoundLiquidated", "113.42 USDC");
   has("compoundLiquidated", "Collateral seized. The collateral the account's absorptions took. 27.50 WETH");

@@ -63,6 +63,15 @@ const timesText = (n: number | null): string =>
       ? MORPHO_WORDS.seizures_once
       : `${n.toLocaleString("en-US")} ${MORPHO_WORDS.seizures_times}`;
 
+/** The same with the day of the last one: "once on 6 Apr 2025", "3 times, last
+ *  on 6 Apr 2025". */
+const timesOnText = (n: number | null, at: number | null): string =>
+  at == null
+    ? timesText(n)
+    : n === 1
+      ? `${timesText(n)} ${MORPHO_WORDS.seizures_on} ${formatDate(at)}`
+      : `${timesText(n)}${MORPHO_WORDS.seizures_last_on} ${formatDate(at)}`;
+
 const txWord = (n: number) => (n === 1 ? MORPHO_WORDS.tx_one : MORPHO_WORDS.tx_many);
 const eventWord = (n: number) => (n === 1 ? MORPHO_WORDS.event_one : MORPHO_WORDS.event_many);
 
@@ -281,7 +290,16 @@ export function liquidationRecord(
   events: BaseActivityEvent[],
   folders: readonly ServedFolder[] | null | undefined,
   liqCount: number | undefined,
-): { endedBySeizure: boolean; seizures: ReactNode | null; badDebt: ReactNode | null } {
+  /** The last seizure of the life told, where the replay has it. */
+  lifeSeizedAt?: number | null,
+): {
+  endedBySeizure: boolean;
+  /** The last seizure, before the event that emptied the position; null where
+   *  the page has not read it. */
+  seizedAt: number | null;
+  seizures: ReactNode | null;
+  badDebt: ReactNode | null;
+} {
   const morpho = events.filter(isMorphoEvent);
   // The newest activity overall: a served folder's last member when it is
   // newer than every loaded row, the loaded row otherwise. Morpho's two
@@ -301,6 +319,7 @@ export function liquidationRecord(
     lastLiqIdx >= 0 &&
     !(folders ?? []).some((f) => f.kind === "liquidation" && f.lastBlock > morpho[lastLiqIdx].blockNumber);
   const after = lastLiqNewest ? morpho.slice(lastLiqIdx + 1).map((e) => e.context.data.eventType) : [];
+  const seizedAt = lifeSeizedAt ?? (lastLiqNewest ? morpho[lastLiqIdx].timestamp : null);
   const repaidAfter = after.includes("repay");
   const withdrawnAfter = after.includes("withdraw_collateral");
   // The split the timeline cannot show: the Liquidate log's cleared figure
@@ -311,10 +330,11 @@ export function liquidationRecord(
     v.badDebt > 0 && !v.loanDecimalsUnread
       ? positionNodes("bad_debt", { bad_debt: <AmountText value={v.badDebt} />, loan_symbol: v.loanSymbol })
       : null;
-  if (!v.everLiquidated) return { endedBySeizure, seizures: null, badDebt };
-  const seizures = timesText(liqCount ?? null);
+  if (!v.everLiquidated) return { endedBySeizure, seizedAt: null, seizures: null, badDebt };
+  const seizures = timesOnText(liqCount ?? null, endedBySeizure ? null : seizedAt);
   return {
     endedBySeizure,
+    seizedAt,
     seizures: endedBySeizure
       ? positionNodes("seizures_emptied", { seizures })
       : withdrawnAfter
@@ -448,10 +468,22 @@ const ofLastLife = (v: MorphoPositionView, past: MorphoPast) => ({
   count: past.life?.seizures ?? past.liquidationCount,
 });
 
+const recordOf = (v: MorphoPositionView, past: MorphoPast) => {
+  const last = ofLastLife(v, past);
+  return liquidationRecord(last.v, past.events, past.folders, last.count, past.life?.seizedAt);
+};
+
 /** Whether a liquidation left the position empty. */
 export function morphoEmptied(v: MorphoPositionView, past: MorphoPast): boolean {
-  const last = ofLastLife(v, past);
-  return v.status === "liquidated" && liquidationRecord(last.v, past.events, past.folders, last.count).endedBySeizure;
+  return v.status === "liquidated" && recordOf(v, past).endedBySeizure;
+}
+
+/** When a liquidated position was last liquidated; null where the page has not
+ *  read it, and for any other outcome. */
+export function morphoSeizedAt(v: MorphoPositionView, past: MorphoPast): number | null {
+  if (v.status !== "liquidated") return null;
+  const { endedBySeizure, seizedAt } = recordOf(v, past);
+  return seizedAt ?? (endedBySeizure ? v.lastTs : null);
 }
 
 /** The liquidations of an earlier life, where the position was opened again. */
@@ -471,8 +503,7 @@ function earlierLines(past: MorphoPast): NoteLine[] {
 
 /** What an ended position's liquidations did, then an earlier life's. */
 function endedLines(v: MorphoPositionView, past: MorphoPast): NoteLine[] {
-  const last = ofLastLife(v, past);
-  const { seizures, badDebt } = liquidationRecord(last.v, past.events, past.folders, last.count);
+  const { seizures, badDebt } = recordOf(v, past);
   return [
     ...(seizures ? [["seizures", seizures] satisfies NoteLine] : []),
     ...(badDebt ? [["bad-debt", badDebt] satisfies NoteLine] : []),
