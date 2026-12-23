@@ -335,7 +335,7 @@ for (const proto of protocols) {
   if (hasExternalActor) {
     checks.push(["externalActor", "event", AGENCY_PROSE, "who acted, and on what authority", true, /liquidat/i]);
     const sharedPage = compFiles.some((f) =>
-      /from "@\/components\/shared\/position-page\/position-page"/.test(read(join(compDir, f))),
+      /from "@\/components\/shared\/position-page\/(lending-)?position-page"/.test(read(join(compDir, f))),
     );
     if (positionPanes.length === 0 && sharedPage)
       console.log(

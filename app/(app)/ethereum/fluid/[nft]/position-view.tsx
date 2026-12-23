@@ -13,7 +13,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -23,13 +23,10 @@ import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import { fetchFluidTimeline } from "@/lib/api/fetch-fluid-timeline";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { fetchFluidChainPosition, type FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
-import {
-  TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
-  type TimelineOpeningBalance,
-  type TimelineWindow,
-} from "@/lib/shared/timeline-opening-balance";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { usePositionTail } from "@/hooks/usePositionTail";
+import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { legAddresses, previousRows, type FluidSheetFacts } from "@/components/protocol/fluid/fluid-sheet";
@@ -64,7 +61,6 @@ import type { Provenance } from "@/components/shared/provenance";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this.
@@ -136,134 +132,40 @@ export default function FluidPositionView({
   fixtureChain,
   fixtureReads,
 }: FluidPositionViewProps) {
-  // Seeded by leg. The timeline is keyed on its events; the row on the
-  // timeline too, since an unseen key is a real answer the server can seed
-  // (`initialPosition` null), unless the server's positions read failed beside it.
-  // The legs still to read: the unseeded ones, then the ones a read failed.
-  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
-  // The card slot while the positions leg alone is read or failed.
-  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   const [served, setView] = useState<FluidPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  // The checkpoint model. The timeline fetch asks for a WINDOW of the most
-  // recent events; on a position that needs one, the response names the block
-  // the window opened at and everything below it arrives as a declared opening
-  // balance from the /summary twin. On a position that does not — 837,290 of
-  // the index's 838k — `cutoffBlock` comes back null, no second request is made
-  // and the page is byte-for-byte what it was.
-  const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
-  // The body waits for the timeline; a row read alone lands in place.
-  const [loading, setLoading] = useState(initialEvents == null);
-  // The client read of the tail failed too (the server's had already): the
-  // history slot says the index did not answer, until a retry lands
-  // (ui-jobs 461). Bumping `tailTry` re-runs the read.
-  const [tailFailed, setTailFailed] = useState(false);
-  const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<FluidPositionChainResponse | null>(fixtureChain ?? null);
-  // The card's stamp follows the live read once it lands (ui-jobs 512).
-  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-  // Whether the live read has answered (or failed): the Lifetime flows panel
-  // waits for it, since today's figures and price are its.
-  const fixtured = fixtureChain !== undefined;
-  const [chainSettled, setChainSettled] = useState(fixtured);
-  const view = useMemo(() => served && fluidLiveView(served, chain), [served, chain]);
-
-  // Mount. Each leg the server did not seed is read on its own, so one
-  // failing does not drop the other; a seeded view leaves this alone. A
-  // retry (`tailTry`) reads the legs that failed.
-  useEffect(() => {
-    if (!nftId) return;
-    if (!need.current.positions && !need.current.timeline) return;
-    let cancelled = false;
-    (async () => {
-      if (need.current.timeline) setLoading(true);
-      setTailFailed(false);
-      setPositionsLeg(positionsLegBefore(need.current));
-      const got = await readTailLegs(need.current, {
-        positions: () => fetchFluidPositions({ nft: nftId, limit: 1 }),
-        timeline: () => fetchFluidTimeline(nftId, { recent: TIMELINE_WINDOW_ROWS }),
-      });
-      if (cancelled) return;
-      need.current = got.failed;
-      setPositionsLeg(positionsLegAfter(got.failed));
-      if (got.positions) {
-        const summary = got.positions.data[0] ?? null;
-        setView(summary ? viewFromSummary(summary) : null);
-      }
-      if (got.timeline) {
-        setEvents(got.timeline.events ?? []);
-        setCutoffBlock(got.timeline.cutoffBlock ?? null);
-      }
-      // The chain lane below is independent and still reads.
-      if (got.errors.length) {
-        console.error("fluid position: the tail read failed", ...got.errors);
-        // The history slot's notice is the timeline's; the card slot has its own.
-        setTailFailed(got.failed.timeline);
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [nftId, tailTry]);
-
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's arithmetic
-  // as a lifetime. A failure is a stated failure for the same reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — re-requesting it would
-    // blank the whole-history figures for a round trip and put them back
-    // unchanged. Only a server-side failure leaves it null with a cutoff block
-    // set, which is exactly the case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/fluid/timeline/summary",
-      params: { nft: nftId },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nftId, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
-
   // The live resolver read (settled figures / risk lines / oracle price) —
   // off the critical path; a failure returns chainStale and the page says the
   // vault was not read while the index's figures keep rendering.
-  useEffect(() => {
-    if (!nftId || fixtured) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const data = await fetchFluidChainPosition(nftId);
-        if (!cancelled && !data.chainStale && data.found) setChain(data);
-      } catch {
-        // The index's figures already render; the notice says the read failed.
-      }
-      if (!cancelled) setChainSettled(true);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [nftId, fixtured]);
+  const { chain, settled: chainSettled } = useLivePosition<FluidPositionChainResponse>({
+    position: nftId || null,
+    fixture: fixtureChain,
+    read: async () => {
+      const got = await fetchFluidChainPosition(nftId);
+      // An NFT the resolver does not know is no answer.
+      return got.found ? got : { ...got, chainStale: true };
+    },
+  });
+  // The card's stamp follows the live read once it lands (ui-jobs 512).
+  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
+  const view = useMemo(() => served && fluidLiveView(served, chain), [served, chain]);
+
+  const { events, cutoffBlock, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
+    name: "fluid",
+    position: nftId || null,
+    seeded: { events: initialEvents, cutoffBlock: initialCutoffBlock, positionsFailed: initialPositionsFailed },
+    positions: () => fetchFluidPositions({ nft: nftId, limit: 1 }),
+    onPositions: (got) => setView(got.data[0] ? viewFromSummary(got.data[0]) : null),
+    flat: () => fetchFluidTimeline(nftId, { recent: TIMELINE_WINDOW_ROWS }),
+  });
+
+  const { window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/fluid/timeline/summary",
+    params: { nft: nftId },
+  });
 
   const rawFluidEvents = useMemo(() => events.filter(isFluidEvent), [events]);
   // Smart-vault legs carry no symbols in the indexed timeline rows, so every
@@ -520,7 +422,7 @@ export default function FluidPositionView({
   if (!view && positionsLeg === "ready" && fluidEvents.length === 0)
     return bare(
       tailFailed ? (
-        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => setTailTry((n) => n + 1)} />
+        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={retryTail} />
       ) : (
         <p className="py-12 text-center text-lg text-foreground">{W.none(nftId)}</p>
       ),
@@ -580,7 +482,7 @@ export default function FluidPositionView({
             }
           />
         ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
         )
       }
       positionNotice={
@@ -600,7 +502,7 @@ export default function FluidPositionView({
       poolShares={poolShares}
       flows={flows}
       tl={tl}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />
   );
 }

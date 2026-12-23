@@ -23,7 +23,7 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { fetchLiquityV1Position, type LiquityV1PositionChainResponse } from "@/lib/api/fetch-liquity-v1-position";
 import { fetchLiquityV1Positions } from "@/lib/api/fetch-liquity-v1-positions";
 import { fetchLiquityV1Timeline } from "@/lib/api/fetch-liquity-v1-timeline";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { liquityV1RedemptionTotals } from "@/lib/liquity-v1/economics";
 import { redemptionSplit } from "@/lib/liquity-v1/event-figures";
 import type { LiquityV1EndedBy } from "@/lib/liquity-v1/event-templates";
@@ -45,12 +45,7 @@ import { startLiveRead } from "@/lib/shared/live-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { serverReadOf } from "@/lib/shared/server-head-read";
-import {
-  TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
-  type TimelineOpeningBalance,
-  type TimelineWindow,
-} from "@/lib/shared/timeline-opening-balance";
+import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
 
@@ -98,8 +93,6 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
   const [events, setEvents] = useState<BaseActivityEvent[]>(seed.initialEvents ?? []);
   // Where the window opened; null where the rows are the whole history.
   const [cutoffBlock, setCutoffBlock] = useState<number | null>(seed.initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(seed.initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
   // The body waits for the timeline; a roster read alone lands in place.
   const [loading, setLoading] = useState(seed.initialEvents == null);
   // The browser's read failed after the server's: the history slot says so,
@@ -171,31 +164,12 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     };
   }, [wallet, tailTry]);
 
-  // The opening balance, a read of its own: the rows show while it is out,
-  // and every whole-history figure waits for it.
-  useEffect(() => {
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/liquity-v1/timeline/summary",
-      params: { wallet },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet, cutoffBlock]);
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: seed.initialOpening,
+    path: "/api/liquity-v1/timeline/summary",
+    params: { wallet },
+  });
   const whole = historyWindow.state === "whole";
 
   useEffect(() => {

@@ -17,8 +17,7 @@
 
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { startLiveRead } from "@/lib/shared/live-read";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
@@ -29,13 +28,15 @@ import {
   fetchCompoundV2GroupedTimeline,
   type CompoundV2GroupedTimelineResult,
 } from "@/lib/api/fetch-compound-v2-timeline";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useLivePosition } from "@/hooks/useLivePosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
+import { levelsRead } from "@/lib/shared/health-read-gate";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { usePositionTail } from "@/hooks/usePositionTail";
 import {
   lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
   type TimelineOpeningBalance,
-  type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchCompoundV2ChainPosition, type CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
@@ -43,7 +44,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
-import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
+import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import {
   viewFromSummary,
@@ -71,7 +72,6 @@ import { compoundV2PriceProv } from "@/lib/compound-v2/event-provenance";
 import { externalActor } from "@/lib/shared/external-actor";
 import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
-import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this.
@@ -116,147 +116,46 @@ export default function CompoundV2PositionView({
   fixtureChain,
   fixturePrices,
 }: CompoundV2PositionViewProps) {
-  // Seeded by leg. The timeline is keyed on its events; the row on the
-  // timeline too, since an account Compound V2 has never seen is a real answer
-  // the server can seed (`initialPosition` null), unless the server's
-  // positions read failed beside it.
-  // The legs still to read: the unseeded ones, then the ones a read failed.
-  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
-  // The card slot while the positions leg alone is read or failed.
-  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const [view, setView] = useState<CompoundV2PositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  // The same history as ROWS (decision 0019's evening amendment): the index
-  // groups this family, because every row carries its own running state, so a
-  // folder standing for a hundred rows leaves nothing here to reconstruct. The
-  // grouped answer REPLACES the flat window: `events` holds its ungrouped
-  // events and this its row plan and folders, and the two move together.
-  const [groupedTail, setGroupedTail] = useState<CompoundV2GroupedTimelineResult | null>(initialGrouped);
-  // The checkpoint model. The timeline fetch asks for a WINDOW of the most
-  // recent events; on an account that needs one, the response names the block
-  // the window opened at and everything below it arrives as a declared opening
-  // balance from the /summary twin. On an account that does not — the
-  // overwhelming majority — `cutoffBlock` comes back null, no second request
-  // is made and the page is byte-for-byte what it was.
-  const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
-  // The body waits for the timeline; a row read alone lands in place.
-  const [loading, setLoading] = useState(initialEvents == null);
-  // The client read of the tail failed too (the server's had already): the
-  // history slot says the index did not answer, until a retry lands
-  // (ui-jobs 461). Bumping `tailTry` re-runs the read.
-  const [tailFailed, setTailFailed] = useState(false);
-  const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<CompoundV2ChainResponse | null>(fixtureChain ?? null);
-  // A page fixture's read stands in for the live one, answered.
-  const fixtured = fixtureChain !== undefined;
-  const [chainSettled, setChainSettled] = useState(fixtured);
-  // The card's stamp follows the live read once it lands (ui-jobs 512).
-  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
-
-  // Mount. Each leg the server did not seed is read on its own, so one
-  // failing does not drop the other; a seeded view leaves this alone. A retry
-  // (`tailTry`) reads the legs that failed.
-  useEffect(() => {
-    if (!wallet) return;
-    if (!need.current.positions && !need.current.timeline) return;
-    let cancelled = false;
-    (async () => {
-      if (need.current.timeline) setLoading(true);
-      setTailFailed(false);
-      setPositionsLeg(positionsLegBefore(need.current));
-      // The same choice the server half made (`position-page-data.ts`): ONE
-      // timeline read, in the shape the URL asked for.
-      const asked = servedFoldersEnabled();
-      const got = await readTailLegs(need.current, {
-        positions: () => fetchCompoundV2Positions({ wallet, limit: 1 }),
-        timeline: async () => {
-          const [flat, grouped] = await Promise.all([
-            asked ? null : fetchCompoundV2Timeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
-            asked ? fetchCompoundV2GroupedTimeline(wallet) : null,
-          ]);
-          return { flat, grouped };
-        },
-      });
-      if (cancelled) return;
-      need.current = got.failed;
-      setPositionsLeg(positionsLegAfter(got.failed));
-      if (got.positions) {
-        const summary = got.positions.data[0] ?? null;
-        setView(summary ? viewFromSummary(summary) : null);
-      }
-      if (got.timeline) {
-        const { grouped } = got.timeline;
-        const tData = grouped ?? got.timeline.flat;
-        setEvents(tData?.events ?? []);
-        setCutoffBlock(tData?.cutoffBlock ?? null);
-        setGroupedTail(grouped);
-      }
-      if (got.errors.length) {
-        console.error("compound-v2 position: the tail read failed", ...got.errors);
-        // The history slot's notice is the timeline's; the card slot has its own.
-        setTailFailed(got.failed.timeline);
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [wallet, tailTry]);
-
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately not merged into the first: the rows land and the list is
-  // readable while this is in flight, and every whole-history figure declares
-  // itself unknown until it arrives rather than stating the window's
-  // arithmetic as a lifetime. A failure is a stated failure for the same
-  // reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — only a server-side
-    // failure leaves it null with a cutoff block set, which is exactly the
-    // case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/compound-v2/timeline/summary",
-      params: { wallet },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
-
   // The live per-account read (Comptroller verdict / balances / rates), off
   // the critical path (lib/shared/live-read.ts): its wait ends on an answer,
   // on a stale one and on a throw, and the figures it feeds then draw a dash
   // while the index-derived layer still renders.
-  useEffect(() => {
-    if (!wallet || fixtured) return;
-    setChain(null);
-    setChainSettled(false);
-    return startLiveRead(() => fetchCompoundV2ChainPosition({ wallet }), {
-      answer: setChain,
-      settled: () => setChainSettled(true),
-    });
-  }, [wallet, fixtured]);
+  const { chain, settled: chainSettled } = useLivePosition<CompoundV2ChainResponse>({
+    position: wallet || null,
+    fixture: fixtureChain,
+    read: () => fetchCompoundV2ChainPosition({ wallet }),
+  });
+  // The card's stamp follows the live read once it lands (ui-jobs 512).
+  useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
+
+  const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
+    name: "compound-v2",
+    position: wallet || null,
+    seeded: {
+      events: initialEvents,
+      cutoffBlock: initialCutoffBlock,
+      grouped: initialGrouped,
+      positionsFailed: initialPositionsFailed,
+    },
+    positions: () => fetchCompoundV2Positions({ wallet, limit: 1 }),
+    onPositions: (got) => setView(got.data[0] ? viewFromSummary(got.data[0]) : null),
+    flat: () => fetchCompoundV2Timeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
+    grouped: () => fetchCompoundV2GroupedTimeline(wallet),
+  });
+
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/compound-v2/timeline/summary",
+    params: { wallet },
+  });
+
   const live: CompoundV2LiveRead = chain ?? (chainSettled ? "failed" : null);
 
   // Upgrade the debt rows to the live borrowBalanceStored when the chain read
@@ -354,7 +253,7 @@ export default function CompoundV2PositionView({
   // cut short is a failed read.
   // The health view's reads wait until the reader asks for the liquidation
   // prices (lib/shared/health-read-gate.ts).
-  const [levelsAsked, setLevelsAsked] = useState(false);
+  const asking = useLevelsAsked();
   const flows = useCompoundV2Flows({
     wholeEvents: wholeRows ? v2Events : null,
     fetchAll: fetchAllHistory,
@@ -362,18 +261,10 @@ export default function CompoundV2PositionView({
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
     wallet,
-    chartsShown: levelsAsked,
+    chartsShown: asking.asked,
     fixturePrices,
   });
-  // The reads are in once the replay carries their view, or says they gave none.
-  const levelsSettled =
-    levelsAsked &&
-    flows.read !== "reading" &&
-    (flows.noReader || flows.timeline?.health != null || flows.timeline?.noLevels === true);
-  const levels = useMemo(
-    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
-    [levelsAsked, levelsSettled],
-  );
+  const levels = usePriceLevels(asking, levelsRead(flows));
 
   // What each liquidation did, and a closed card's peaks as each row's balance
   // before and after it (interest included), where the page holds every row.
@@ -512,7 +403,7 @@ export default function CompoundV2PositionView({
   if (!liveView && positionsLeg === "ready" && events.length === 0)
     return bare(
       tailFailed ? (
-        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => setTailTry((n) => n + 1)} />
+        <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={retryTail} />
       ) : (
         <div className="py-12 text-center">
           <p className="mb-3 text-lg text-foreground">
@@ -561,10 +452,10 @@ export default function CompoundV2PositionView({
             }
           />
         ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
         )
       }
-      accountNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
+      positionNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
       onEventPage={onEventPage}
       siblings={siblingsByTx}
       read={liveView != null}
@@ -574,7 +465,7 @@ export default function CompoundV2PositionView({
       closed={closed}
       segments={segments}
       readFolderMembers={readFolderMembers}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />
   );
 }

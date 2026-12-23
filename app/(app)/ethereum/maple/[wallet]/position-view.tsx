@@ -12,8 +12,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadAt, stampHeadRead } from "@/lib/shared/server-head-read";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { positionsLegAfter, positionsLegBefore, readTailLegs, unseededLegs } from "@/lib/shared/position-tail-legs";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { useParams } from "next/navigation";
 import { mapleExplorer } from "@/lib/maple/explorer";
@@ -27,20 +26,19 @@ import {
   fetchMapleGroupedTimeline,
   type MapleGroupedTimelineResult,
 } from "@/lib/api/fetch-maple-timeline";
-import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
+import { useOpeningBalance } from "@/hooks/useOpeningBalance";
+import { usePositionTail } from "@/hooks/usePositionTail";
 import {
   lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
-  WHOLE_HISTORY,
   type TimelineOpeningBalance,
-  type TimelineWindow,
 } from "@/lib/shared/timeline-opening-balance";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { MAPLE_FOLDER_REGISTER, MAPLE_QUEUE_FILL_RUNS } from "@/lib/maple/timeline-runs";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { useMountedNow } from "@/hooks/useMountedNow";
-import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
+import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { MapleEventCard } from "@/components/protocol/maple/maple-event-card";
 import { MaplePoolStatsBand } from "@/components/protocol/maple/maple-pool-stats-band";
@@ -126,13 +124,6 @@ export default function MaplePositionView({
 }: MaplePositionViewProps) {
   // The clock arrives after mount, so the server render and a browser at another time draw one text.
   const mountedNow = useMountedNow();
-  // Seeded by leg. The row is keyed on the timeline too, since a wallet with
-  // no Maple position is a real answer the server can seed (`initialPosition`
-  // null), unless the server's positions read failed beside it. The legs still
-  // to read: the unseeded ones, then the ones a read failed.
-  const need = useRef(unseededLegs(initialEvents, initialPositionsFailed));
-  // The card slot while the positions leg alone is read or failed.
-  const [positionsLeg, setPositionsLeg] = useState(() => positionsLegBefore(need.current));
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card, pool band, flows panel or contract note.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
@@ -142,29 +133,6 @@ export default function MaplePositionView({
   const [poolState, setPoolState] = useState<Record<string, MaplePoolState>>(initialPoolState ?? {});
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(Object.values(poolState)[0]), [poolState]));
-  const [events, setEvents] = useState<BaseActivityEvent[]>(initialEvents ?? []);
-  // The same history as ROWS (decision 0019's evening amendment): the index
-  // groups this family, because every row carries the wallet's own share,
-  // escrow and principal lanes, so a folder leaves nothing here to
-  // reconstruct. The grouped answer REPLACES the flat window: `events` holds
-  // its ungrouped events and this its row plan and folders.
-  const [groupedTail, setGroupedTail] = useState<MapleGroupedTimelineResult | null>(initialGrouped);
-  // The checkpoint model. The timeline fetch asks for a WINDOW of the most
-  // recent events; on a position that needs one, the response names the block
-  // the window opened at and everything below it arrives as a declared opening
-  // balance from the /summary twin. On a position that does not — all but a
-  // handful of Maple's lenders — `cutoffBlock` comes back null, no second
-  // request is made and the page is byte-for-byte what it was.
-  const [cutoffBlock, setCutoffBlock] = useState<number | null>(initialCutoffBlock);
-  const [opening, setOpening] = useState<TimelineOpeningBalance | null>(initialOpening);
-  const [openingFailed, setOpeningFailed] = useState(false);
-  // The body waits for the timeline; a row read alone lands in place.
-  const [loading, setLoading] = useState(initialEvents == null);
-  // The client read of the tail failed too (the server's had already): the
-  // history slot says the index did not answer, until a retry lands
-  // (ui-jobs 461). Bumping `tailTry` re-runs the read.
-  const [tailFailed, setTailFailed] = useState(false);
-  const [tailTry, setTailTry] = useState(0);
 
   // Known infrastructure (the CCIP bridge escrows) is not a lender — the page
   // renders the custody view instead of the position scaffolding (the backend
@@ -191,89 +159,30 @@ export default function MaplePositionView({
     })();
   }, [wallet]);
 
-  // Mount. Each leg the server did not seed is read on its own, so one
-  // failing does not drop the other; a seeded view leaves this alone. A retry
-  // (`tailTry`) reads the legs that failed.
-  useEffect(() => {
-    if (!wallet || getCcipEscrow(wallet)) return;
-    if (!need.current.positions && !need.current.timeline) return;
-    let cancelled = false;
-    (async () => {
-      if (need.current.timeline) setLoading(true);
-      setTailFailed(false);
-      setPositionsLeg(positionsLegBefore(need.current));
-      // The same choice the server half made (`position-page-data.ts`): ONE
-      // timeline read, in the shape the URL asked for.
-      const asked = servedFoldersEnabled();
-      const got = await readTailLegs(need.current, {
-        positions: () => fetchMaplePositions({ wallet, limit: 1, status: undefined }),
-        timeline: async () => {
-          const [flat, grouped] = await Promise.all([
-            asked ? null : fetchMapleTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
-            asked ? fetchMapleGroupedTimeline(wallet) : null,
-          ]);
-          return { tData: grouped ?? flat, grouped };
-        },
-      });
-      if (cancelled) return;
-      need.current = got.failed;
-      setPositionsLeg(positionsLegAfter(got.failed));
-      if (got.positions) {
-        const summary = got.positions.data[0] ?? null;
-        setView(summary ? viewFromSummary(summary) : null);
-        setPoolState(got.positions.poolState ?? {});
-      }
-      if (got.timeline) {
-        setEvents(got.timeline.tData?.events ?? []);
-        setCutoffBlock(got.timeline.tData?.cutoffBlock ?? null);
-        setGroupedTail(got.timeline.grouped);
-      }
-      if (got.errors.length) {
-        console.error("maple position: the tail read failed", ...got.errors);
-        // The history slot's notice is the timeline's; the card slot has its own.
-        setTailFailed(got.failed.timeline);
-      }
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [wallet, tailTry]);
+  const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
+    name: "maple",
+    position: wallet && !infra ? wallet : null,
+    seeded: {
+      events: initialEvents,
+      cutoffBlock: initialCutoffBlock,
+      grouped: initialGrouped,
+      positionsFailed: initialPositionsFailed,
+    },
+    positions: () => fetchMaplePositions({ wallet, limit: 1, status: undefined }),
+    onPositions: (got) => {
+      setView(got.data[0] ? viewFromSummary(got.data[0]) : null);
+      setPoolState(got.poolState ?? {});
+    },
+    flat: () => fetchMapleTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
+    grouped: () => fetchMapleGroupedTimeline(wallet),
+  });
 
-  // The opening balance — the second of the windowed page's two requests, and
-  // deliberately a separate one: the rows land and the list is readable while
-  // this is in flight, and every whole-history figure declares itself unknown
-  // until it arrives rather than stating the window's arithmetic as a lifetime.
-  // A failure is a stated failure for the same reason.
-  useEffect(() => {
-    // A seeded opening balance is already the answer — re-requesting it would
-    // blank the whole-history figures for a round trip and put them back
-    // unchanged. The server read it for the same reason the client does, and
-    // only a server-side failure leaves it null with a cutoff block set, which
-    // is exactly the case this still covers.
-    if (opening != null) return;
-    setOpeningFailed(false);
-    if (cutoffBlock == null) return;
-    const ac = new AbortController();
-    fetchTimelineOpeningBalance({
-      path: "/api/maple/timeline/summary",
-      params: { wallet },
-      cutoffBlock,
-      signal: ac.signal,
-    })
-      .then((data) => setOpening(data))
-      .catch((err) => {
-        if ((err as { name?: string })?.name !== "AbortError") setOpeningFailed(true);
-      });
-    return () => ac.abort();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wallet, cutoffBlock]);
-
-  const historyWindow = useMemo<TimelineWindow>(() => {
-    if (cutoffBlock == null) return WHOLE_HISTORY;
-    if (opening) return { state: "ready", cutoffBlock, opening };
-    return { state: openingFailed ? "failed" : "pending", cutoffBlock, opening: null };
-  }, [cutoffBlock, opening, openingFailed]);
+  const { opening, window: historyWindow } = useOpeningBalance({
+    cutoffBlock,
+    initial: initialOpening,
+    path: "/api/maple/timeline/summary",
+    params: { wallet },
+  });
 
   const mapleEvents = useMemo(() => events.filter(isMapleEvent), [events]);
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
@@ -627,9 +536,7 @@ export default function MaplePositionView({
             <DetailBodySkeleton />
           ) : (
             <>
-              {!onEventPage && !view && (
-                <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-              )}
+              {!onEventPage && !view && <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />}
               {!onEventPage && view && (
                 <MaplePositionCard
                   v={view}
@@ -686,9 +593,7 @@ export default function MaplePositionView({
                   off: "No read of the events past the cut is offered here yet.",
                   standard: "S109",
                 }}
-                emptyLabel={
-                  tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-                }
+                emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
                 // The queued export (rails-ops decision 0029) has no row cap: the
                 // card offers the CSV whenever the total is known.
                 csvExportCeiling={null}
