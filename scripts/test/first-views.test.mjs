@@ -103,6 +103,11 @@ test("SparkLend: an account opened again tells its last life, an earlier liquida
   has("sparkReopenedOpen", "It was last liquidated on 27 Mar 2025.");
 });
 
+test("SparkLend: with its lives not read, a closed account's liquidations are told once", () => {
+  has("sparkUnreadLives_closed", "It has been liquidated 2 times.");
+  assert.doesNotMatch(got.sparkUnreadLives_liquidated.html, /data-aave-liquidation-note/);
+});
+
 test("Morpho: the market's LTV against its LLTV on the glance, the card's figures beside it", () => {
   assert.match(got.morphoLive.html, /data-morpho-first-view=""/);
   has("morphoLive", "The orange mark is the market's LLTV, 94.5%");

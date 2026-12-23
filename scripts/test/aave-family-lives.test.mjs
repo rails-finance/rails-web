@@ -70,6 +70,18 @@ test("an account that starts again within a day is in the same life", () => {
   assert.deepEqual(accountLives(rows), [{ from: 0, to: 3 * DAY }]);
 });
 
+test("a restart joins the life before it under 24 hours, and starts a new one from 24", () => {
+  const HOUR = 3600;
+  const lives = (hours) =>
+    accountLives([
+      { timestamp: 0, holds: true },
+      { timestamp: 10 * DAY, holds: false },
+      { timestamp: 10 * DAY + hours * HOUR, holds: true },
+      { timestamp: 30 * DAY, holds: false },
+    ]).length;
+  assert.deepEqual([23, 24, 25].map(lives), [1, 2, 2]);
+});
+
 test("a row that leaves an empty account empty starts no life", () => {
   const rows = [
     { timestamp: 0, holds: false },
@@ -184,6 +196,38 @@ for (const [family, livesOf] of [
     assert.equal(p.view.peakBorrows[0].amountRaw, "4000000000000000000000");
     assert.equal(p.view.peaksFrom, p.life.from);
     assert.equal(liquidationDates(p.events, null).length, 1);
+  });
+
+  test(`${family}: emptied by a liquidation, opened again within the day and closed by its owner reads liquidated`, () => {
+    const { events, served } = page("reopened-closed");
+    const seized = events.findIndex((e) => e.context.data.eventType === "liquidation");
+    const again = events.findIndex((e, i) => i > seized && e.context.data.eventType === "supply");
+    const after = (hours) => {
+      const shift = events[again].timestamp - events[again - 1].timestamp - hours * 3600;
+      const moved = events.map((e, i) => (i < again ? e : { ...e, timestamp: e.timestamp - shift }));
+      return lastLifeView(served, null, lastLifeLiquidated(livesOf(moved), moved)).status;
+    };
+    assert.deepEqual([after(23), after(25)], ["liquidated", "closed"]);
+  });
+
+  test(`${family}: a peak under a millionth, which its event writes with an exponent, keeps its base units`, () => {
+    const { events, served } = page("reopened-closed");
+    const weth = served.peakSupplies[0].address;
+    for (const raw of ["300000000001", undefined]) {
+      const dust = events.map((e) => {
+        const d = e.context.data;
+        const held = d.supplyAfter != null && Number(d.supplyAfter) > 0;
+        return held
+          ? {
+              ...e,
+              context: { ...e.context, data: { ...d, supplyAfter: String(3e-7), raw: { ...d.raw, supplyAfter: raw } } },
+            }
+          : e;
+      });
+      const life = aaveFamilyLastLife(livesOf(events), dust);
+      const peak = lastLifeView(served, life, false).peakSupplies.find((p) => p.address === weth);
+      assert.deepEqual([peak.amount, peak.amountRaw], [3e-7, raw ?? "300000000000"]);
+    }
   });
 
   test(`${family}: a last life a liquidation emptied reads liquidated on that date`, () => {

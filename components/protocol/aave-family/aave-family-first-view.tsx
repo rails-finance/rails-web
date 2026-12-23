@@ -197,7 +197,14 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
   const count = props.liquidationCount ?? 0;
   const liquidated = liquidationNote(
     // The page does not read whether a liquidation left the account owing.
-    { open, owes: true, everLiquidated: count > 0, liquidationCount: count, liquidations },
+    {
+      open,
+      owes: true,
+      everLiquidated: count > 0,
+      liquidationCount: count,
+      liquidations,
+      outcomeLiquidated: props.liquidated ?? false,
+    },
     life,
     words,
   );

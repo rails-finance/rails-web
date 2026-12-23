@@ -26,9 +26,15 @@ export interface AaveFamilyLife {
   liquidatedAt: number | null;
   /** The transaction that emptied it was a liquidation's. */
   endedByLiquidation: boolean;
-  /** The highest stated balance of each reserve within the life, as an exact
-   *  decimal, by `peakKey`. */
-  peaks: ReadonlyMap<string, string>;
+  /** The highest stated balance of each reserve within the life, by `peakKey`. */
+  peaks: ReadonlyMap<string, StatedBalance>;
+}
+
+/** A balance as its event states it: `amount` a decimal, which a small one
+ *  writes with an exponent ("3e-7"), `raw` the chain's integer. */
+interface StatedBalance {
+  amount: string;
+  raw: string | undefined;
 }
 
 const peakKey = (side: Side, address: string) => `${side}:${address.toLowerCase()}`;
@@ -41,23 +47,34 @@ interface FamilyContext {
   supplyAfter?: string;
   debtAfter?: string;
   balanceBasis?: "chain";
-  swap?: { receivedAsset?: string; receivedSupplyAfter?: string; receivedDebtAfter?: string };
+  raw?: { supplyAfter?: string; debtAfter?: string };
+  swap?: {
+    receivedAsset?: string;
+    receivedSupplyAfter?: string;
+    receivedDebtAfter?: string;
+    raw?: { receivedSupplyAfter?: string; receivedDebtAfter?: string };
+  };
 }
 
 const contextOf = (e: BaseActivityEvent) => (e.context?.data ?? {}) as FamilyContext;
 const isLiquidation = (e: BaseActivityEvent) => contextOf(e).eventType === "liquidation";
 
-function statedAfter(e: BaseActivityEvent): [string, string][] {
+function statedAfter(e: BaseActivityEvent): [string, StatedBalance][] {
   const d = contextOf(e);
   const liq = isLiquidation(e);
-  const out: [string, string][] = [];
-  const state = (side: Side, address: string | undefined, amount: string | undefined) => {
-    if (address && amount) out.push([peakKey(side, address), amount]);
+  const out: [string, StatedBalance][] = [];
+  const state = (side: Side, address: string | undefined, amount: string | undefined, raw?: string) => {
+    if (address && amount) out.push([peakKey(side, address), { amount, raw }]);
   };
-  state("supply", liq ? (d.collateralAsset ?? e.flows[0]?.token) : (d.reserve ?? e.flows[0]?.token), d.supplyAfter);
-  state("debt", d.reserve ?? e.flows[liq ? 1 : 0]?.token, d.debtAfter);
-  state("supply", d.swap?.receivedAsset, d.swap?.receivedSupplyAfter);
-  state("debt", d.swap?.receivedAsset, d.swap?.receivedDebtAfter);
+  state(
+    "supply",
+    liq ? (d.collateralAsset ?? e.flows[0]?.token) : (d.reserve ?? e.flows[0]?.token),
+    d.supplyAfter,
+    d.raw?.supplyAfter,
+  );
+  state("debt", d.reserve ?? e.flows[liq ? 1 : 0]?.token, d.debtAfter, d.raw?.debtAfter);
+  state("supply", d.swap?.receivedAsset, d.swap?.receivedSupplyAfter, d.swap?.raw?.receivedSupplyAfter);
+  state("debt", d.swap?.receivedAsset, d.swap?.receivedDebtAfter, d.swap?.raw?.receivedDebtAfter);
   return out;
 }
 
@@ -91,10 +108,10 @@ export function aaveFamilyLastLife(
   const to = life.to;
   const within = events.filter((e) => e.timestamp >= life.from && e.timestamp <= to);
   const seized = within.filter(isLiquidation);
-  const peaks = new Map<string, string>();
+  const peaks = new Map<string, StatedBalance>();
   for (const e of within)
-    for (const [key, amount] of statedAfter(e))
-      if (Number(amount) > Number(peaks.get(key) ?? 0)) peaks.set(key, amount);
+    for (const [key, held] of statedAfter(e))
+      if (Number(held.amount) > Number(peaks.get(key)?.amount ?? 0)) peaks.set(key, held);
   return {
     from: life.from,
     to,
@@ -128,8 +145,10 @@ interface PeakReserve {
   decimalsUnread?: true;
 }
 
-/** An exact decimal in base units. */
-function rawOf(amount: string, decimals: number): string {
+/** The balance in base units: the event's integer, else its decimal's. */
+function rawOf({ amount, raw }: StatedBalance, decimals: number): string {
+  if (raw != null && /^\d+$/.test(raw)) return raw;
+  if (/e/i.test(amount)) return BigInt(Math.round(Number(amount) * 10 ** decimals)).toString();
   const [whole, part = ""] = amount.split(".");
   return BigInt(whole + part.slice(0, decimals).padEnd(decimals, "0")).toString();
 }
@@ -137,12 +156,12 @@ function rawOf(amount: string, decimals: number): string {
 function peaksWithin<R extends PeakReserve>(
   reserves: readonly R[],
   side: Side,
-  peaks: ReadonlyMap<string, string>,
+  peaks: ReadonlyMap<string, StatedBalance>,
 ): R[] {
   return reserves.flatMap((r) => {
     if (r.decimalsUnread) return [r];
-    const amount = peaks.get(peakKey(side, r.address));
-    return amount == null ? [] : [{ ...r, amount: Number(amount), amountRaw: rawOf(amount, r.decimals) }];
+    const held = peaks.get(peakKey(side, r.address));
+    return held == null ? [] : [{ ...r, amount: Number(held.amount), amountRaw: rawOf(held, r.decimals) }];
   });
 }
 

@@ -1450,6 +1450,24 @@ process.stdout.write(
       life(T0 - 86400 * 100, T0, { opened: 2 }),
       { liquidations: [{ at: T0 - 86400 * 300 }] },
     ),
+    // Its lives not read, liquidated at some point: the served word either way.
+    ...Object.fromEntries(
+      ["closed", "liquidated"].map((status) => [
+        `sparkUnreadLives_${status}`,
+        spark(
+          sparkView({
+            status,
+            supplies: [],
+            borrows: [],
+            healthFactor: null,
+            chainHfStale: true,
+            liquidationCount: 2,
+          }),
+          null,
+          null,
+        ),
+      ]),
+    ),
     // Liquidated within its last life, then emptied by its owner.
     sparkLiquidatedThenClosed: spark(
       sparkView({
