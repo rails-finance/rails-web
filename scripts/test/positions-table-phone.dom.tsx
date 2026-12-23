@@ -243,7 +243,24 @@ const TABLES: Record<string, { parts: PositionsTableParts<object>; row: Row }> =
     status: "open",
     collateral: { amount: 0 },
     borrowed: { amount: 0 },
-    supply: { amount: AMOUNT, index: { atHead: false, readAt: at } },
+    supply: { amount: AMOUNT, index: { atHead: false, readAt: new Date(at * 1000).toISOString() } },
+  })),
+  // A position whose status did not load, and one whose amounts did not.
+  "morpho, unread": table(MORPHO_POSITIONS_TABLE, (owner, status) => ({
+    ...morpho,
+    owner,
+    status: status === "open" ? "open" : "unread",
+    ...(status === "open" ? {} : { collateral: { amount: 0 }, borrowed: { amount: 0 } }),
+    collateralDecimalsUnread: true,
+    loanDecimalsUnread: true,
+  })),
+  "morpho, supply unread": table(MORPHO_POSITIONS_TABLE, (owner) => ({
+    ...morpho,
+    owner,
+    status: "open",
+    collateral: { amount: 0 },
+    borrowed: { amount: 0 },
+    supply: { amount: null, index: null },
   })),
   "morpho-base": table(MORPHO_BASE_POSITIONS_TABLE, (who, status) => ({
     ...morpho,
