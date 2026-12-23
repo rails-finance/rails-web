@@ -640,7 +640,7 @@ test("Compound V3 and V2: a live read's wait ends on a stale answer and on a thr
   // The overview after a throw: dashes where the bars stood.
   assert.doesNotMatch(got.compoundThrown.html, /data-first-view-pending/);
   has("compoundThrown", "Borrow CFs. — Liquidates on a drop of");
-  has("compoundThrown", "clears the debt. —");
+  has("compoundThrown", "as supplied base. —");
 });
 
 test("Compound V2: the supplies and the debt lead, the glance marks the collateral factors, the risk figures follow", () => {

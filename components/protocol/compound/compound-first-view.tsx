@@ -214,13 +214,18 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     W,
   );
   const said = saidSides(v);
+  // The live read's side where it landed: a borrow may follow the index's last row.
+  const side = v.current?.side ?? v.side;
   const tips: Record<string, string> = {
     debt: W.debtTip(v.base.symbol, chain != null),
     "peak-collateral": W.peakTip,
     "peak-debt": W.peakTip,
-    ...(v.side === "lend"
+    ...(side === "lend"
       ? {
-          collateral: (v.collateral.length > 0 ? W.suppliedBesideTip : W.suppliedTip)(v.base.symbol, chain != null),
+          collateral:
+            v.collateral.length > 0
+              ? W.suppliedBesideTip(v.base.symbol, chain != null, cardSideUsd(v).supplyUsd != null)
+              : W.suppliedTip(v.base.symbol, chain != null),
         }
       : {}),
   };
@@ -276,7 +281,7 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
   // A lender's one headline is what it supplies; the shared sentence would
   // read "of supplied".
   const lending =
-    slots && !slots.outcome && v.side === "lend" && v.collateral.length === 0 ? worded(slots.headlines[0]) : null;
+    slots && !slots.outcome && side === "lend" && v.collateral.length === 0 ? worded(slots.headlines[0]) : null;
   // An account the index calls liquidated whose last life ended without an
   // absorb reads closed.
   const outcome =

@@ -14,8 +14,8 @@ export const COMPOUND_FIRST_VIEW = {
       : `The ${sym} borrowed from the market at the account's last event, with the interest accrued up to it.`,
   suppliedTip: (sym: string, live: boolean) =>
     `The ${sym} supplied to the market${live ? ", including the interest earned at its Supply APR" : " at the account's last event, with the interest earned up to it"}. With nothing borrowed, the account cannot be liquidated.`,
-  suppliedBesideTip: (sym: string, live: boolean) =>
-    `The ${sym} supplied to the market${live ? ", including the interest earned at its Supply APR" : " at the account's last event, with the interest earned up to it"}, and the collateral beside it, which earns none, at the market's price feeds.`,
+  suppliedBesideTip: (sym: string, live: boolean, priced: boolean) =>
+    `The ${sym} supplied to the market${live ? ", including the interest earned at its Supply APR" : " at the account's last event, with the interest earned up to it"}, and the collateral beside it, which earns none${priced ? ", in dollars at the market's price feeds" : ""}.`,
   /** The largest balance an event left or found. */
   peakTip:
     "The highest balance the account held just before or after any event, interest included, as the chain read it.",
