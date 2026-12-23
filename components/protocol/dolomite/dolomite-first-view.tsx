@@ -111,15 +111,20 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
           hook: "dolomite-first-view",
           noun: POSITION_NOUN.dolomite,
           protocol: { icon: "dolomite", name: "Dolomite" },
-          chain:
-            chain && chain.adjSupplyValueUsd > 0
-              ? {
-                  totalCollateralUsd: chain.adjSupplyValueUsd,
-                  totalDebtUsd: chain.adjBorrowValueUsd,
-                  avgLiquidationThreshold: dolomiteHasRisk(chain) ? 1 / chain.requiredCollateralization : 0,
-                  blockNumber: chain.blockNumber,
-                }
-              : null,
+          chain: chain
+            ? {
+                totalCollateralUsd: chain.adjSupplyValueUsd,
+                totalDebtUsd: chain.adjBorrowValueUsd,
+                avgLiquidationThreshold: dolomiteHasRisk(chain) ? 1 / chain.requiredCollateralization : 0,
+                blockNumber: chain.blockNumber,
+              }
+            : null,
+          unpriced: chain
+            ? {
+                held: chain.balances.some((b) => b.wei > 0 && b.priceUsd == null),
+                owed: chain.balances.some((b) => b.wei < 0 && b.priceUsd == null),
+              }
+            : undefined,
           figures: FIGURES,
           closedHeadlines: PEAKS,
           peakUnpriced: headUnpriced(card, PEAKS),

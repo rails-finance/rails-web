@@ -5,7 +5,7 @@
 // SparkLend's card slots. It takes what the position page already holds.
 
 import type { ReactNode } from "react";
-import { AaveFamilyFirstView } from "@/components/protocol/aave-family/aave-family-first-view";
+import { AaveFamilyFirstView, aaveFamilyUnpriced } from "@/components/protocol/aave-family/aave-family-first-view";
 import {
   sparkSuppliedOnly,
   useSparkCardSlots,
@@ -70,6 +70,7 @@ export function SparkFirstView({
       noun={POSITION_NOUN.spark}
       protocol={{ icon: "spark", name: "SparkLend" }}
       chain={read}
+      unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       figures={FIGURES}
       life={life}
       liquidations={liquidations}

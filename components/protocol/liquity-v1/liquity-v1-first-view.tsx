@@ -106,7 +106,8 @@ export function LiquityV1FirstView({
       troveId={null}
       glance={{
         collUsd: price != null ? v.collateral * price : null,
-        debtUsd: v.debt > 0 ? v.debt : null,
+        debtUsd: v.debt,
+        unread: !live,
         mark: 1 / LIQUITY_V1_MCR,
         limit: `${Math.round(LIQUITY_V1_MCR * 100)}%`,
       }}
