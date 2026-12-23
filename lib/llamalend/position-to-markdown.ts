@@ -10,7 +10,7 @@
 // market — so this snapshot never aggregates a user across markets. A PURE
 // function of the data already in scope on the detail page — no fetching.
 
-import { fmtHealth } from "@/lib/llamalend/event-figures";
+import { fmtHealth, type LlamalendLastLoan } from "@/lib/llamalend/event-figures";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import type { LlamalendPositionView } from "@/components/protocol/llamalend/llamalend-position-card";
@@ -34,6 +34,8 @@ export interface LlamalendPositionMarkdownArgs {
   chain: LlamalendChainResponse | null;
   /** Chronologically sorted (oldest → newest) event list. */
   events: BaseActivityEvent[];
+  /** The latest loan and what came before it; null where the history is not whole. */
+  lastLoan?: LlamalendLastLoan | null;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
@@ -64,9 +66,16 @@ export function llamalendPositionToMarkdown(args: LlamalendPositionMarkdownArgs)
   lines.push(`- **Market:** ${view.marketLabel} (${view.version.toUpperCase()}) — controller ${controller}`);
   lines.push(`- **Status:** ${view.status[0].toUpperCase() + view.status.slice(1)}`);
   if (view.liquidationCount > 0) {
+    const before = args.lastLoan?.before;
     lines.push(
       `- **Hard liquidations:** ${view.liquidationCount}` +
-        (view.status === "open" ? " — the pair holds an open loan again" : ""),
+        (before
+          ? ` (${before.liquidations} on ${before.loans === 1 ? "an earlier loan" : "earlier loans"}` +
+            (before.last != null ? `, ${before.liquidations > 1 ? "last " : ""}on ${fmtUtc(before.last)}` : "") +
+            ")"
+          : "") +
+        // Only a loan opened after a liquidated one is open again.
+        (before && view.status === "open" ? " — the pair holds an open loan again" : ""),
     );
   }
   lines.push("");

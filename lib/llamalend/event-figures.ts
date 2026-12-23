@@ -180,45 +180,96 @@ export interface LlamalendLoan {
   collateralWithdrawn: number;
 }
 
-export function llamalendLoans(
-  events: readonly { blockNumber: number; timestamp: number; context: { data: LlamalendContext } }[],
-): LlamalendLoan[] {
-  const rows = events
-    .filter((e) => e.context.data.role !== "liquidator")
-    .slice()
-    .sort((a, b) => a.blockNumber - b.blockNumber);
-  const loans: LlamalendLoan[] = [];
-  let cur: LlamalendLoan | null = null;
-  for (const e of rows) {
-    const c = e.context.data;
-    if (!cur)
-      cur = {
-        openedAt: e.timestamp,
-        closedAt: null,
-        ending: "open",
-        borrowed: 0,
-        repaid: 0,
-        collateralAdded: 0,
-        collateralWithdrawn: 0,
-      };
-    const coll = Number(c.collateralDelta ?? "0");
-    const debt = Number(c.debtDelta ?? "0");
-    const thirdPartyLiquidation = c.eventType === "liquidation" && !c.selfLiquidation && c.role !== "self";
-    if (!thirdPartyLiquidation) {
-      if (Number.isFinite(coll) && coll > 0) cur.collateralAdded += coll;
-      else if (Number.isFinite(coll) && coll < 0) cur.collateralWithdrawn += -coll;
-      if (Number.isFinite(debt) && debt > 0) cur.borrowed += debt;
-      else if (Number.isFinite(debt) && debt < 0) cur.repaid += -debt;
-    }
-    if (c.debtAfter != null && Number(c.debtAfter) <= 1e-12) {
-      cur.closedAt = e.timestamp;
-      cur.ending = c.eventType === "liquidation" && !c.selfLiquidation && c.role !== "self" ? "liquidated" : "repaid";
-      loans.push(cur);
-      cur = null;
-    }
+type LoanRow = { blockNumber: number; timestamp: number; context: { data: LlamalendContext } };
+
+/** Whether a row leaves no debt, which ends its loan. The index ends one at a
+ *  debt of 0; the line here also takes a remainder under 1e-12 of a token, and
+ *  a row that states no debt after it ends none. */
+export const llamalendEndsLoan = (e: { context: { data: LlamalendContext } }): boolean =>
+  e.context.data.debtAfter != null && Number(e.context.data.debtAfter) <= 1e-12;
+
+/** A liquidation by someone other than the borrower. */
+const byThirdParty = (c: LlamalendContext): boolean =>
+  c.eventType === "liquidation" && !c.selfLiquidation && c.role !== "self";
+
+/** The borrower's rows in order, one list per loan. Rows of one block keep the
+ *  order they came in, which is the api's: transaction, then log. */
+function loanRows<E extends LoanRow>(events: readonly E[]): E[][] {
+  const loans: E[][] = [];
+  let ended = true;
+  for (const e of events
+    .filter((r) => r.context.data.role !== "liquidator")
+    .sort((a, b) => a.blockNumber - b.blockNumber)) {
+    if (ended) loans.push([]);
+    loans[loans.length - 1].push(e);
+    ended = llamalendEndsLoan(e);
   }
-  if (cur) loans.push(cur);
   return loans;
+}
+
+/** The latest loan, and what liquidators did to the ones before it. */
+export interface LlamalendLastLoan<E extends LoanRow = LoanRow> {
+  /** Its rows; none where the position is open and the rows' last loan has
+   *  ended, as the new one is not indexed yet. */
+  rows: E[];
+  /** The rows of its liquidations. */
+  liquidations: E[];
+  /** Null where no earlier loan was liquidated. `loans`: how many were;
+   *  `last`: the last liquidation's time (unix seconds), null where its row
+   *  has none. */
+  before: { loans: number; liquidations: number; last: number | null } | null;
+  /** The pair has carried more than one loan. */
+  several: boolean;
+}
+
+/** Null with no rows. `events` must be the whole history; `open`: the position
+ *  owes something now. A closed position reads Liquidated where its latest
+ *  loan holds a liquidation (rails-ops
+ *  reference/events-and-liquidations-across-protocols.md). */
+export function llamalendLastLoan<E extends LoanRow>(events: readonly E[], open: boolean): LlamalendLastLoan<E> | null {
+  const loans = loanRows(events);
+  if (loans.length === 0) return null;
+  const newest = loans[loans.length - 1];
+  const unlisted = open && llamalendEndsLoan(newest[newest.length - 1]);
+  const rows = unlisted ? [] : newest;
+  const taken = (rs: E[]) => rs.filter((e) => byThirdParty(e.context.data));
+  const before = (unlisted ? loans : loans.slice(0, -1)).map(taken).filter((l) => l.length > 0);
+  const all = before.flat();
+  return {
+    rows,
+    liquidations: taken(rows),
+    before: all.length
+      ? { loans: before.length, liquidations: all.length, last: all[all.length - 1].timestamp || null }
+      : null,
+    several: loans.length > 1 || unlisted,
+  };
+}
+
+export function llamalendLoans(events: readonly LoanRow[]): LlamalendLoan[] {
+  return loanRows(events).map((rows) => {
+    const last = rows[rows.length - 1];
+    const ended = llamalendEndsLoan(last);
+    const loan: LlamalendLoan = {
+      openedAt: rows[0].timestamp,
+      closedAt: ended ? last.timestamp : null,
+      ending: !ended ? "open" : byThirdParty(last.context.data) ? "liquidated" : "repaid",
+      borrowed: 0,
+      repaid: 0,
+      collateralAdded: 0,
+      collateralWithdrawn: 0,
+    };
+    for (const e of rows) {
+      const c = e.context.data;
+      if (byThirdParty(c)) continue;
+      const coll = Number(c.collateralDelta ?? "0");
+      const debt = Number(c.debtDelta ?? "0");
+      if (Number.isFinite(coll) && coll > 0) loan.collateralAdded += coll;
+      else if (Number.isFinite(coll) && coll < 0) loan.collateralWithdrawn += -coll;
+      if (Number.isFinite(debt) && debt > 0) loan.borrowed += debt;
+      else if (Number.isFinite(debt) && debt < 0) loan.repaid += -debt;
+    }
+    return loan;
+  });
 }
 
 /** Where an event sits among the page's loans: `opens` on the first row of a

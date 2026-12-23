@@ -63,6 +63,15 @@ export interface AaveFamilyFirstViewProps {
   menu: ReactNode;
   /** The map row, on an overview that draws one. */
   map?: ReactNode;
+  /** The card's closed heads, where they are not `peak-supplied` and
+   *  `peak-debt` (Compound V2's `peak-collateral`). */
+  closedHeadlines?: readonly [string, string];
+  /** A closed account's figures, in place of how long it was open and how
+   *  many times (a family whose flows state its lifetime interest). */
+  closedFigures?: FirstViewFigure[];
+  /** False where the closed account never borrowed: its summary names no
+   *  debt (`words.ended.closedNoDebt`). */
+  borrowedAtPeak?: boolean;
 }
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
@@ -121,16 +130,20 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
       share: coll != null && coll > 0 && debt != null ? Math.min(1, Math.max(0, debt / coll)) : null,
       mark: lt,
     },
-    headlines: { open: ["collateral", "debt"], closed: ["peak-supplied", "peak-debt"] },
+    headlines: { open: ["collateral", "debt"], closed: p.closedHeadlines ?? ["peak-supplied", "peak-debt"] },
     // The supplies that back no borrowing open under Collateral.
     besides: { collateral: ["not-collateral"] },
     figures: p.figures,
-    closedFigures: closedFigures(p),
+    closedFigures: p.closedFigures ?? closedFigures(p),
     outcomeLabel: words.outcome,
     liquidated: p.liquidated,
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
-        liquidated ? words.ended.liquidated : words.ended.closed,
+        liquidated
+          ? words.ended.liquidated
+          : p.borrowedAtPeak === false && words.ended.closedNoDebt
+            ? words.ended.closedNoDebt
+            : words.ended.closed,
         { ended: ended ?? "—", supplied: coll, debt },
         "the Aave family overview's summary",
       ),
