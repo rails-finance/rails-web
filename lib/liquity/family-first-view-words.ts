@@ -54,6 +54,10 @@ export interface FamilyFirstViewWords {
     charged: string;
     /** `fees`: the upfront fees as printed, null where there were none. */
     chargedTip: (fees: string | null) => string;
+    /** The interest where an event's debt moved with no operation row. */
+    unsplit: string;
+    /** Liquity V1's fees where a draw's fee receipt is not read. */
+    feesUnread: string;
     /** A figure the whole history is needed for, while it is not read. */
     unread: string;
   };
@@ -81,7 +85,8 @@ export interface FamilyFirstViewWords {
     liquidatedSeized: string;
     liquidatedSeizedSurplus: string;
     /** How much of the history the summary tells. */
-    whole: (events: number) => string;
+    /** `events`: the last life's; `total`: the whole history's. */
+    whole: (events: number, total: number) => string;
     notRead: string;
     notReadClosed: string;
   };
@@ -141,6 +146,8 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
           ? `The borrowing fees added to the debt when the Trove borrowed. ${n.protocol} charges no interest.`
           : "The interest and delegate fees the debt built between the Trove's events, as its Lifetime flows replay them." +
             (fees ? ` It also paid ${fees} ${n.debtSymbol} of upfront fees when it borrowed.` : ""),
+      unsplit: "Not shown: an event's debt moved with no operation row to separate the interest from it.",
+      feesUnread: "Not shown: the borrowing fee of one of the Trove's draws was not read.",
       unread: "The page has not read the Trove's whole history, so this figure is not shown.",
     },
     history: {
@@ -166,7 +173,12 @@ export function familyFirstViewWords(n: FamilyFirstViewNames): FamilyFirstViewWo
       liquidatedSeized: "It was liquidated on {closed}, which seized {coll_seized} of collateral.",
       liquidatedSeizedSurplus:
         "It was liquidated on {closed}, which seized {coll_seized} of collateral, leaving {surplus} for the owner to claim.",
-      whole: (k) => (k === 1 ? "Told from its one event." : `Told from all ${k} of its events.`),
+      whole: (k, total) =>
+        k < total
+          ? `Told from the ${k === 1 ? "one event" : `${k} events`} of its last opening, of ${total} in its history.`
+          : k === 1
+            ? "Told from its one event."
+            : `Told from all ${k} of its events.`,
       notRead: "Its history is not read yet, so this tells today's figures alone.",
       notReadClosed: "Its history is not read yet, so the figures that need it wait for it.",
     },

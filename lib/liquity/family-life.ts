@@ -6,6 +6,7 @@
 // and delegate fees the replay finds between the Trove's recorded events.
 // A Liquity V1 wallet can open again after a close; the life is the last.
 
+import { lastLife } from "@/lib/shared/last-life";
 import { LQ, replayLiquity, type LiquityFlowEvent, type LiquityReplayed } from "@/lib/shared/liquity-flows";
 
 export interface FamilyLife {
@@ -31,8 +32,9 @@ export interface FamilyLife {
   delegateJoins: number;
   /** The last rate above zero, percent, and the event that set it. */
   lastRate: { rate: number; event: LiquityFlowEvent } | null;
-  /** How many events the life holds. */
+  /** How many events the life holds, and the whole history. */
   events: number;
+  total: number;
 }
 
 const DUST = 1e-9;
@@ -55,23 +57,10 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
   if (replayed.length === 0) return null;
   const first = replayed[0].ev;
   if ((first.collBefore ?? 0) > DUST || (first.debtBefore ?? 0) > DUST) return null;
-  // The last life: from the event that filled an empty Trove to the one
-  // that emptied it, or to the last event while open. A row after the
-  // emptying (a surplus claim) is not part of it.
-  let start = -1;
-  let end = -1;
-  let held = false;
-  replayed.forEach((r, i) => {
-    const now = !empty(r.ev);
-    if (now && !held) {
-      start = i;
-      end = -1;
-    }
-    if (!now && held) end = i;
-    held = now;
-  });
-  if (start < 0) return null;
-  const life = replayed.slice(start, end >= 0 ? end + 1 : undefined);
+  const span = lastLife(replayed, (r) => !empty(r.ev));
+  if (!span) return null;
+  const { start, end, emptied } = span;
+  const life = replayed.slice(start, end + 1);
   const pct = o.ratePct ?? ((r: number) => r);
   let interest = 0;
   let fees = 0;
@@ -87,8 +76,9 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     const e = r.ev;
     interest += leg(r, LQ.interest) + leg(r, LQ.batchFee);
     fees += leg(r, LQ.upfront);
-    // The replay counts a debt move with no operation row as interest.
-    if (i > 0 && e.debtOp == null && Math.abs(e.debtAfter - prevDebt) > DUST) unsplit = true;
+    // The replay counts a debt move with no operation row as interest, the
+    // opening's included.
+    if (e.debtOp == null && Math.abs(e.debtAfter - prevDebt) > DUST) unsplit = true;
     prevDebt = e.debtAfter;
     if (e.rate > 0) lastRate = { rate: pct(e.rate), event: e };
     if (e.rateBy === "owner") rateChanges += 1;
@@ -111,15 +101,17 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
   const opened = life[0].ev;
   return {
     opened: { event: opened, coll: opened.collAfter, debt: opened.debtAfter },
-    emptied: end >= 0 ? replayed[end].ev : null,
+    emptied: emptied ? replayed[end].ev : null,
     last: life[life.length - 1].ev,
     redeemed: { count: redeemedCount, debtCleared: redeemedDebt },
     liquidated,
-    interest: unsplit ? null : Math.max(0, interest),
+    // A replay below zero is a split the rows do not add up to.
+    interest: unsplit || interest < -DUST ? null : Math.max(0, interest),
     fees: (o.feesUnread ?? 0) > 0 ? null : fees,
     rateChanges,
     delegateJoins,
     lastRate,
     events: life.length,
+    total: replayed.length,
   };
 }
