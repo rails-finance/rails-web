@@ -6,6 +6,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { CV3, holds, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
+import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 import { lastLife } from "@/lib/shared/last-life";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 
@@ -94,6 +95,18 @@ export const CLEARED_PROV = replayProv(
 export interface CompoundLifeFlows {
   read: FlowsRead;
   replay: CompoundFlowReplay | null;
+}
+
+/** Whether the account's borrowing ended in an absorption; false until the
+ *  whole history is read. */
+export function compoundEndedInAbsorb({ replay }: CompoundLifeFlows): boolean {
+  if (!replay) return false;
+  const owes = (r: CompoundReplayed | undefined) => r != null && r.base < -replay.dust;
+  return endedInLiquidation(
+    replay.replayed,
+    (r, before) => owes(r) || owes(before),
+    (r) => r.ev.kind === "absorb_debt",
+  );
 }
 
 /** The last life, null until the whole history is read. */

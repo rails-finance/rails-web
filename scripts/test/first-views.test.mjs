@@ -709,6 +709,20 @@ test("Compound V3: an account an absorb left lending reads open, its note says h
     /data-first-view-note=""[^>]*><p[^>]*>Its borrowing ended in a liquidation on 22 Dec 2025\.<\/p>/,
   );
   assert.doesNotMatch(got.compoundLender.html, /data-first-view-note/);
+  for (const k of ["compoundSurvivorRepaid", "compoundSurvivorUnread"]) {
+    has(k, "It was last liquidated on 22 Dec 2025.");
+    lacks(k, "Its borrowing ended");
+  }
+});
+
+test("a borrowing ended in a liquidation only where the last row that moved the debt was one", () => {
+  assert.deepEqual(JSON.parse(got.endedBorrowing.text), {
+    v2: true,
+    moonwell: true,
+    moonwellThenRepaid: false,
+    partThenRepaid: false,
+    reading: false,
+  });
 });
 
 test("Moonwell: the credit figures follow the sides; a liquidated account states its last life", () => {

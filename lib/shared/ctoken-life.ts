@@ -12,6 +12,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
 import { CT, type CTokenFlowReplay, type CTokenReplayed } from "@/lib/shared/ctoken-flows";
+import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 
 /** Under a cent, a balance is dust. */
 const DUST_USD = 0.01;
@@ -58,6 +59,17 @@ export function ctokenLives(replay: CTokenFlowReplay): AccountLifeRows[] {
     0,
   );
 }
+
+/** Whether the account's borrowing ended in a liquidation; false until the
+ *  whole history is read. */
+export const ctokenEndedInLiquidation = ({ read, replay }: CTokenFlows): boolean =>
+  read === "done" &&
+  replay != null &&
+  endedInLiquidation(
+    replay.replayed,
+    (r) => r.ev.debtAfter != null,
+    (r) => r.ev.kind === "liquidation",
+  );
 
 /** The last life; null until the whole history is read, or where no row
  *  left the account holding anything. */
