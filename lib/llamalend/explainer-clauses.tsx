@@ -600,7 +600,7 @@ function distanceClause(ctx: LlamalendContext, f?: LlamalendEventFigures | null)
   const fall = priceFallText(f.priceAfter, f.pUpAfter);
   return clause(
     <>
-      At this block the oracle price was {fmtPrice(f.priceAfter)} {ctx.borrowedSymbol}, so the price could fall {fall}
+      At this block the oracle price was {fmtPrice(f.priceAfter)} {ctx.borrowedSymbol}, so the price could fall {fall}{" "}
       before the bands.
     </>,
   );
