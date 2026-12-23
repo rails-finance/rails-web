@@ -23,7 +23,12 @@ import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 import { AAVE_V4_LABELS, aaveV4Label, aaveV4T1Kind } from "@/lib/aave-v4/event-label";
 import type { Provenance } from "@/components/shared/provenance";
 import type { ChainTruthDelta, ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
-import { eventLogProv, externalActorProv, heldDebtRateProv, positionOwnerProv } from "@/lib/aave-v4/position-provenance";
+import {
+  eventLogProv,
+  externalActorProv,
+  heldDebtRateProv,
+  positionOwnerProv,
+} from "@/lib/aave-v4/position-provenance";
 import { cowVenueParty, cowVenueProv } from "@/lib/aave-v3/event-provenance";
 import { protocolIconSrc } from "@/lib/shared/protocols";
 import { chainIdForSpokeAddress } from "@/lib/aave-v4/spoke-meta";

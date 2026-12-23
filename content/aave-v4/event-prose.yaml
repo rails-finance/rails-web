@@ -571,9 +571,9 @@ shared_sentences:
       Another account sent the transaction, which also {sibling_acts}; the owner had approved the manager.
   for_account:
     when: |-
-      the row moved another owner's position, which the page's wallet acted on
+      the page's wallet called the spoke for another owner's position; said in place of the lines on who sent it
     text: |-
-      The position belongs to another account, {position_owner}.
+      This page's wallet called the spoke for the position of another account, {position_owner}.
   sibling:
     when: |-
       the transaction holds other supplies, withdrawals, borrows or repayments for the owner, and the owner called the spoke
@@ -651,7 +651,8 @@ templates:
         by_manager_alone,
         by_manager_tx,
         by_manager_alone_tx,
-        sibling, for_account,
+        sibling,
+        for_account,
         coll.on,
         coll.was_on,
         coll.off,
@@ -659,11 +660,21 @@ templates:
         hf.close,
       ]
     groups:
-      happened: [supply.what, supply.enabled, by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
+      happened:
+        [
+          supply.what,
+          supply.enabled,
+          by_manager,
+          by_manager_alone,
+          by_manager_tx,
+          by_manager_alone_tx,
+          sibling,
+          for_account,
+        ]
       leaves: [coll.on, coll.was_on, coll.off, hf.at_line, hf.close]
     alternates:
       - [supply.what, supply.enabled]
-      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling]
+      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
       - [coll.on, coll.was_on, coll.off]
       - [hf.at_line, hf.close]
 
@@ -700,7 +711,8 @@ templates:
         signed.other,
         signed.owner_tx,
         signed.other_tx,
-        sibling, for_account,
+        sibling,
+        for_account,
         withdraw.all,
         closed,
         hf.at_line,
@@ -715,13 +727,14 @@ templates:
           signed.other,
           signed.owner_tx,
           signed.other_tx,
-          sibling, for_account,
+          sibling,
+          for_account,
           withdraw.all,
         ]
       leaves: [closed, hf.at_line, hf.close]
     alternates:
       - [withdraw.what, withdraw.via]
-      - [signed.owner, signed.other, signed.owner_tx, signed.other_tx, sibling]
+      - [signed.owner, signed.other, signed.owner_tx, signed.other_tx, sibling, for_account]
       - [closed, hf.at_line, hf.close]
 
   - id: aave4.borrow
@@ -766,7 +779,8 @@ templates:
         by_manager_alone,
         by_manager_tx,
         by_manager_alone_tx,
-        sibling, for_account,
+        sibling,
+        for_account,
         hf.at_line,
         hf.close,
         rate.moved,
@@ -782,12 +796,13 @@ templates:
           by_manager_alone,
           by_manager_tx,
           by_manager_alone_tx,
-          sibling, for_account,
+          sibling,
+          for_account,
         ]
       leaves: [hf.at_line, hf.close, rate.moved]
     alternates:
       - [borrow.what, borrow.what_hub, borrow.first, borrow.first_hub]
-      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling]
+      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
       - [hf.at_line, hf.close]
 
   - id: aave4.repay
@@ -854,7 +869,8 @@ templates:
         by_manager_alone,
         by_manager_tx,
         by_manager_alone_tx,
-        sibling, for_account,
+        sibling,
+        for_account,
         repay.dust,
         repay.life,
         repay.other,
@@ -876,14 +892,15 @@ templates:
           by_manager_alone,
           by_manager_tx,
           by_manager_alone_tx,
-          sibling, for_account,
+          sibling,
+          for_account,
           repay.dust,
         ]
       adds_up: [repay.life]
       leaves: [repay.other, repay.after_tx, closed, hf.cleared, hf.at_line, hf.close, rate.moved]
     alternates:
       - [repay.what, repay.what_hub, repay.all, repay.all_hub]
-      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling]
+      - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
       - [repay.dust, repay.life, rate.moved]
       - [repay.other, repay.after_tx]
       - [closed, hf.cleared, hf.at_line, hf.close]
@@ -1001,7 +1018,7 @@ templates:
       leaves: [toggle.backs, toggle.freed]
     alternates:
       - [toggle.on, toggle.off]
-      - [by_manager, by_manager_alone]
+      - [by_manager, by_manager_alone, for_account]
       - [toggle.backs, toggle.freed]
 
   - id: aave4.swap
