@@ -246,7 +246,10 @@ const nextConfig: NextConfig = {
           ],
           "/ethereum/morpho/[positionId]": ["./scripts/fixtures/morpho-position-page/**"],
           "/ethereum/makerdao/[vault]": ["./scripts/fixtures/makerdao-position-page/**"],
-          "/ethereum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-rail-map/**"],
+          "/ethereum/compound-v3/[market]/[wallet]": [
+            "./scripts/fixtures/compound-v3-rail-map/**",
+            "./scripts/fixtures/compound-v3-position-page/**",
+          ],
           "/base/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-base-rail-map/**"],
           "/arbitrum/compound-v3/[market]/[wallet]": ["./scripts/fixtures/compound-v3-arbitrum-rail-map/**"],
           // The Lido wallet page's `?fixture=`, a dev aid (lib/lido/history-fixture.ts).

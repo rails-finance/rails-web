@@ -39,7 +39,7 @@ const ROOM_TIP =
   "How much more of the base the account can borrow before it reaches its borrowing capacity, from the Comet's collateral balances, price feeds and Borrow CFs.";
 
 const DROP_TIP =
-  "How far the collateral's value can fall, every asset together, before the borrow balance reaches the liquidation point.";
+  "How far the collateral's value can fall, every asset together, before the borrow balance reaches the liquidation point. Past it anyone may call absorb, which takes all of the collateral, clears the debt and credits the account any value left, after the liquidation penalty, as supplied base.";
 
 const coordsOf = (chain: CompoundMarketChainResponse): CompoundCoords => ({
   comet: chain.comet,

@@ -77,6 +77,11 @@ const MOVED = {
     component: "MakerdaoPositionPage",
     fixture: "/ethereum/makerdao/99999999?fixture=sample",
   },
+  "ethereum/compound-v3/[market]/[wallet]": {
+    file: "components/protocol/compound/position-page.tsx",
+    component: "CompoundV3PositionPage",
+    fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
   "ethereum/spark/[wallet]": {
     file: "components/protocol/spark/position-page.tsx",
     component: "SparkPositionPage",
@@ -98,7 +103,6 @@ const NOT_YET = [
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
   "ethereum/compound-v2/[wallet]",
-  "ethereum/compound-v3/[market]/[wallet]",
   "ethereum/dolomite/[owner]/[accountNumber]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
   "ethereum/fluid/[nft]",
