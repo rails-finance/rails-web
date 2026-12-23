@@ -10,14 +10,15 @@
 // no position card, the card menu opened from the position heading's ⋯; a row
 // states its word alone, with no chevron and nothing to expand; at 390 px no
 // overflow on the page or its older first view (`?view=first`) and no row
-// chevron. A Moonwell account, whose cards open in place: the Lifetime flows
+// chevron. A PWN loan, whose cards open in place: the Lifetime flows
 // header's chevron after its heading, no ⋮; the first card's chevron in the
 // row's tools, the number in the number column; the opened card's
 // Explanation | Figures strip (ui-jobs 370), T2's breakdown switch at its
-// row's right end on the Figures tab. The same account: the event ⋮ in the header, a
-// press on it opening the menu and leaving the card closed, T6 holding the "?"
-// alone, and the position card's price strip and no card chevron. An Aave V4
-// position on the main spoke: its card's liquidation row. Aave V3 on Ethereum, SparkLend, Ebisu and Asymmetry, whose
+// row's right end on the Figures tab. A Maple account: the event ⋮ in the
+// header, a press on it opening the menu and leaving the card closed, T6
+// holding the "?" alone, and the position card's price strip and no card
+// chevron. An Aave V4 position on the main spoke: its card's liquidation row.
+// Aave V3 on Ethereum, SparkLend, Ebisu and Asymmetry, whose
 // pages have the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
@@ -39,7 +40,7 @@
 // Repointed for ui-jobs 432: the card rows' toggles left with 322/330, so 1d,
 // 1e, 1f, 1i, 1j, 1k, 3a and 5p are dropped, 1h reads the Liquidates at stat
 // and 1g and 4f read the menu and the strip alone. Repointed again:
-// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now Moonwell's and Aave V4's), 5j reads that no
+// 1a is read by 4f, 1c and 1h moved to Aave V3 as 4h and 4i (now Maple's and Aave V4's), 5j reads that no
 // phone row draws a chevron.
 //
 // Run:  BASE=http://localhost:3109 node scripts/verify/verify-disclosure-grammar.mjs
@@ -64,8 +65,10 @@ const ASYMMETRY =
   "/ethereum/asymmetry/sUSDS/8309122898133156698498852897464396224593631760337811282458430493454418132410";
 const AAVE = "/ethereum/aave-v3/0xfe28854b855ab09a47adbd893a5f580cdffc5820?market=core";
 const SPARK = "/ethereum/spark/0x1601843c5e9bc251a3272907010afa41fa18347e";
-/** Its cards open in place: sections 2, 4 and 5e are deleted with the last family whose do. */
-const MOONWELL = "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05";
+/** Their cards open in place: sections 2, 4 and 5e are deleted with the last
+ *  family whose do. Section 2 reads PWN, whose event sheet has a breakdown. */
+const PWN = "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20";
+const MAPLE = "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a";
 /** Three collaterals, whose overview states the drop to liquidation; read by 4i. */
 const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x756281ae56c3d51bcdb0f46518ba1d148282af18";
 const STORE = "rails-open-cards-v1";
@@ -235,9 +238,9 @@ const headerLayout = (card) =>
   check("1l. no page error", errors.length === 0, errors.join("; "));
 }
 
-// ── 2. Moonwell: Lifetime flows and the first card, 1280 ──────────
+// ── 2. PWN: Lifetime flows and the first card, 1280 ──────────
 {
-  const { ctx, page, errors } = await open(1280, MOONWELL);
+  const { ctx, page, errors } = await open(1280, PWN);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
   const flowsGap = await chevGap(f1.locator("[data-flows-toggle]"), "[data-flows-title]");
@@ -409,9 +412,9 @@ for (const [name, path, ready] of [
   await ctx.close();
 }
 
-// ── 4. Moonwell: the event ⋮ in the header ──────────────────────────────
+// ── 4. Maple: the event ⋮ in the header ──────────────────────────────
 {
-  const { ctx, page, errors } = await open(1280, MOONWELL);
+  const { ctx, page, errors } = await open(1280, MAPLE);
   const pill = page.locator("[data-event-id] [data-event-number]").first();
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(1500);
@@ -541,7 +544,6 @@ for (const [name, path, ready] of [
 }
 
 // ── 5. ui-jobs 302: the chevron last, the icon with its amount, the delay ──
-const MAPLE = "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a";
 
 /** A T1 head's visible leaf items, left to right: the words, the icons ("IMG")
  *  and the chevron ("CHEV"), up to the date. `last` is whether the chevron is
@@ -759,7 +761,6 @@ for (const { of, path, last, also } of [
 // amount on the spine's flank), so it holds no icon either.
 const FLUID = "/ethereum/fluid/19428";
 for (const [name, path, strict] of [
-  ["Moonwell", MOONWELL, true],
   ["Maple", MAPLE, true],
   ["Fluid", FLUID, true],
 ]) {
@@ -789,7 +790,7 @@ for (const [name, path, strict] of [
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
 {
-  const { ctx, page, errors } = await open(1280, MOONWELL);
+  const { ctx, page, errors } = await open(1280, MAPLE);
   await waitHeads(page);
   const { card } = await firstCard(page);
   await card.scrollIntoViewIfNeeded();
@@ -907,6 +908,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Moonwell",
     path: "/ethereum/moonwell/0x9781f72f15ff9d961f5b0aaf1d93b40c23905f05",
+    pane: true,
     id: "0x1f10abf19d6af3e4f41901ac9576026d9a08de07792cec138e18112df462b183-4",
     // Moonwell's docs' terms since ui-jobs 632 (`1a6d0171`): no health factor,
     // the credit limit and credit remaining.
@@ -991,6 +993,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Frankencoin",
     path: "/ethereum/frankencoin/0x6377a63b2a8caa1db4190a5419d2dc9215d74a3f",
+    pane: true,
     id: "minting_update:807177d0a82fcc6d334f645792264052d59164a85f52f6c0d2db116a11afb93d:143",
     risk: ["Liquidation price", "Price headroom"],
     limits: ["Expiry", "Interest"],

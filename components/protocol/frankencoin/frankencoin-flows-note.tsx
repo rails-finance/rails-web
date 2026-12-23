@@ -3,6 +3,8 @@
 // reference/lifetime-flows-scrubber.md, "Frankencoin").
 
 import type { ReactNode } from "react";
+import { FrankencoinTerms } from "@/components/protocol/frankencoin/frankencoin-terms";
+import type { FrankencoinChainResponse } from "@/lib/api/fetch-frankencoin-position";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { FrankencoinFlowFacts } from "@/lib/frankencoin/flows";
 import { fmtFcColl, fmtZchf } from "@/lib/frankencoin/figures";
@@ -14,14 +16,18 @@ export interface FrankencoinFlowsNoteProps {
   collSymbol: string;
   /** The position is a clone: its first deposit and mint came with the clone. */
   clone: boolean;
+  /** The live read, for the terms a mint, a challenge and the expiry run on;
+   *  null while it is out, where it failed and on a closed position. */
+  chain: FrankencoinChainResponse | null;
 }
 
 const count = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
 
-export function FrankencoinFlowsNote({ facts, collSymbol, clone }: FrankencoinFlowsNoteProps): ReactNode {
+export function FrankencoinFlowsNote({ facts, collSymbol, clone, chain }: FrankencoinFlowsNoteProps): ReactNode {
   const f = facts;
   return (
     <div className="space-y-2" data-frankencoin-flows-note="" data-anatomy="F14">
+      {chain && !chain.isClosed && <FrankencoinTerms chain={chain} />}
       <p>
         Frankencoin has no price oracle, so nothing states what the {collSymbol} is worth in ZCHF: the collateral bar is
         in {collSymbol} and the debt bar in ZCHF, each on its own scale. The line draws each side on its own scale too,

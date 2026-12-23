@@ -101,6 +101,16 @@ test("pages: every page that draws a fixture's answer mounts the fixture context
       assert.match(src("lib/alchemix/position-route.tsx"), /<PageFixtureProvider value=\{/, p);
       continue;
     }
+    // Moonwell's event route draws the account's page, which mounts the context.
+    if (/return MoonwellPositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/moonwell/[wallet]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      continue;
+    }
+    // Frankencoin's event route draws the position's page, which mounts the context.
+    if (/return FrankencoinPositionPage\(/.test(s)) {
+      assert.match(src("app/(app)/ethereum/frankencoin/[position]/page.tsx"), /<PageFixtureProvider value=\{/, p);
+      continue;
+    }
     // Dolomite's event route draws the account's page, which mounts the context.
     if (/return DolomitePositionPage\(/.test(s)) {
       assert.match(

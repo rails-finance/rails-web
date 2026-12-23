@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { moonwellEventPageDescription, moonwellEventTabWords } from "@/lib/moonwell/explorer";
 import { loadMoonwellPositionTail } from "@/lib/moonwell/position-page-data";
+import { moonwellPageFixturePath } from "@/lib/moonwell/position-page-fixture";
 import MoonwellPositionPage from "../../page";
 
 interface Props {
   params: Promise<{ wallet: string; eventId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Restated (not re-exported — see twitter-image.tsx's own header on why Next
@@ -18,12 +20,16 @@ export const dynamic = "force-dynamic";
 // `loadMoonwellPositionTail` is the same `cache()`-wrapped read the parent
 // page and its own opengraph-image already call, so finding the event here
 // costs no second backend round trip within one request.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { wallet: raw, eventId } = await params;
   const wallet = raw.toLowerCase();
   const decoded = decodeEventId(eventId);
-  const tail = await loadMoonwellPositionTail(wallet);
-  const event = tail.events?.find((e) => e.id === decoded) ?? null;
+  // A fixture page reads nothing live, for its title either.
+  const sp = await searchParams;
+  const fixtureName = Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture;
+  const fixture = moonwellPageFixturePath(fixtureName, process.env, process.cwd());
+  const tail = fixture ? null : await loadMoonwellPositionTail(wallet);
+  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "moonwell",
     subject: wallet,
@@ -38,6 +44,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // from the route and draws the sub-nav and the event's card in page mode with
 // the shared column (`ChainTruthTimeline`'s `eventPage`). The card reads the
 // account's history, so the read is the parent's.
-export default async function MoonwellEventPage({ params }: Props) {
-  return MoonwellPositionPage({ params });
+export default async function MoonwellEventPage({ params, searchParams }: Props) {
+  return MoonwellPositionPage({ params, searchParams });
 }
