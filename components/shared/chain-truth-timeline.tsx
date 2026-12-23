@@ -774,7 +774,8 @@ function ServedFolderRow({
   }
   return (
     <TimelineRunCard
-      count={folder.count}
+      count={folder.counts.find((c) => c.key === entry.countKey)?.count || folder.count}
+      rows={folder.count}
       memberNoun={entry.memberNoun}
       aggregates={folderAggregates(folder, entry.legNote)}
       tone={entry.tone}

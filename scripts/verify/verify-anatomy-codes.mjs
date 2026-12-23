@@ -200,6 +200,7 @@ const PANE_FAMILIES = new Set([
   "compound-v2",
   "compound-v3",
   "dolomite",
+  "fx",
   "alchemix-v3",
 ]);
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];

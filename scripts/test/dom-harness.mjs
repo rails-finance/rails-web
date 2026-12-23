@@ -77,9 +77,10 @@ export async function launch() {
 /** A page at http://dom.test/ serving `html`, and `js` at /bundle.js;
  *  `stored` is the flows collapse store's value before anything runs.
  *  `json` answers other paths on the page's origin: its value for a path,
- *  served as JSON; any path it does not name is refused. */
-export async function openPage(browser, { html, js = "", stored, local = {}, json = {} }) {
-  const ctx = await browser.newContext();
+ *  served as JSON; any path it does not name is refused. `viewport`: the
+ *  page's size, where the default (1280×720) is not the one under test. */
+export async function openPage(browser, { html, js = "", stored, local = {}, json = {}, viewport }) {
+  const ctx = await browser.newContext(viewport ? { viewport } : {});
   await ctx.route("**/*", (r) => {
     const url = r.request().url();
     if (url === "http://dom.test/") return r.fulfill({ contentType: "text/html", body: html });

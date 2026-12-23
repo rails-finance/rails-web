@@ -41,6 +41,10 @@ export function formatCompact(value: number): string {
   return value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+/** A factor or threshold as a percent, at the places it is set to (two at
+ *  most): "84.5%", "85%". */
+export const factorText = (fraction: number): string => `${+(fraction * 100).toFixed(2)}%`;
+
 /** A dollar figure in the compact form: "$82.0M", "$932.59"; "< $0.01" for a
  *  positive amount under a cent. */
 export function formatCompactUsd(value: number): string {

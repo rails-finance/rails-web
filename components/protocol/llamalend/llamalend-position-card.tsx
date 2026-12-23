@@ -56,7 +56,9 @@ import { type LlamalendFactoryKind, type LlamalendVersion } from "@/lib/llamalen
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
 import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
-import { holderUsdReceipt, shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
+import { llamalendConverted, llamalendHeldUsd } from "@/lib/llamalend/held-usd";
+import { llamalendConvertedProv } from "@/lib/llamalend/live-provenance";
 import {
   LlamalendHealth,
   llamalendHasRisk,
@@ -116,6 +118,8 @@ export interface LlamalendPositionView {
   priceOracle: number | null;
   /** The block priceOracle was read at, where in hand. */
   priceBlock?: number | null;
+  /** The collateral with what the AMM converted from it
+   *  (lib/llamalend/held-usd.ts). */
   collateralUsd: number | null;
   debtUsd: number | null;
   eventCount: number;
@@ -173,33 +177,51 @@ function usdLine(
 ): React.ReactNode | null | undefined {
   if (usd == null) return v.borrowedIsCrvusd ? null : undefined;
   // The figure is its rows' cents (ui-jobs 743): the collateral × the AMM's
-  // price_oracle at head as shown, the debt at crvUSD's $1 face.
+  // price_oracle at head as shown, what the AMM converted from it and the debt
+  // at crvUSD's $1 face.
   const coll = what === "Collateral";
+  const converted = coll ? llamalendConverted(v.converted) : 0;
   const r =
-    coll && (v.collateral == null || v.priceOracle == null)
+    coll && (v.collateral == null || (v.priceOracle == null && !(v.collateral === 0 && converted > 0)))
       ? null
       : holderUsdReceipt({
           what: `${what} in USD`,
           legs: [
-            coll
-              ? {
-                  token: v.collateralSymbol,
-                  amount: v.collateral as number,
-                  amountNote: "the collateral the Controller states at head",
-                  price: v.priceOracle as number,
-                  priceNote:
-                    v.priceBlock != null
-                      ? `the AMM's oracle price (crvUSD per ${v.collateralSymbol}) at block ${v.priceBlock.toLocaleString("en-US")}`
-                      : `the AMM's oracle price (crvUSD per ${v.collateralSymbol}) at head, which names no block`,
-                }
-              : {
-                  token: v.borrowedSymbol,
-                  amount: v.debt,
-                  amountNote: "the debt the Controller states at head",
-                  price: 1,
-                  priceNote: `1 ${v.borrowedSymbol} is counted as $1`,
-                  face: true,
-                },
+            ...(coll && v.collateral === 0
+              ? []
+              : [
+                  coll
+                    ? {
+                        token: v.collateralSymbol,
+                        amount: v.collateral as number,
+                        amountNote: "the collateral the Controller states at head",
+                        price: v.priceOracle as number,
+                        priceNote:
+                          v.priceBlock != null
+                            ? `the AMM's oracle price (crvUSD per ${v.collateralSymbol}) at block ${v.priceBlock.toLocaleString("en-US")}`
+                            : `the AMM's oracle price (crvUSD per ${v.collateralSymbol}) at head, which names no block`,
+                      }
+                    : {
+                        token: v.borrowedSymbol,
+                        amount: v.debt,
+                        amountNote: "the debt the Controller states at head",
+                        price: 1,
+                        priceNote: `1 ${v.borrowedSymbol} is counted as $1`,
+                        face: true,
+                      },
+                ]),
+            ...(converted > 0
+              ? [
+                  {
+                    token: v.borrowedSymbol,
+                    amount: converted,
+                    amountNote: `what the AMM converted from the ${v.collateralSymbol}, as the Controller states at head`,
+                    price: 1,
+                    priceNote: `1 ${v.borrowedSymbol} is counted as $1`,
+                    face: true,
+                  },
+                ]
+              : []),
           ],
           block: coll ? v.priceBlock : undefined,
           via: "the Controller and AMM read at head",
@@ -307,6 +329,27 @@ export function useLlamalendCardSlots({
     };
   } else {
     const hasColl = v.collateral != null && v.collateral > 0;
+    // What the AMM converted still backs the loan: beside the collateral left,
+    // or the whole of the figure once none is.
+    const convertedAmount = llamalendConverted(v.converted);
+    const converted =
+      convertedAmount > 0 ? (
+        <Prov
+          info={llamalendConvertedProv(
+            v.borrowedSymbol,
+            v.convertedCrossCheckExact ?? null,
+            v.controller,
+            v.amm ?? undefined,
+          )}
+        >
+          <AssetAmount
+            value={convertedAmount}
+            symbol={v.borrowedSymbol}
+            exact={v.convertedRaw != null ? formatUnitsExact(v.convertedRaw, v.borrowedDecimals) : undefined}
+            {...(hasColl ? { iconSize: 14 } : {})}
+          />
+        </Prov>
+      ) : null;
     heads = [
       {
         id: "collateral",
@@ -328,12 +371,27 @@ export function useLlamalendCardSlots({
           >
             unstated
           </span>
-        ) : v.converted != null && v.converted > 0 ? (
-          // Everything is converted — the band is fully crossed; the panel's
-          // Converted row carries the whole holding.
-          <span className="text-xs text-rb-500">fully converted</span>
-        ) : null,
-        usd: hasColl ? usdLine(v, v.collateralUsd, "Collateral") : undefined,
+        ) : (
+          converted
+        ),
+        ...(converted && v.collateral != null
+          ? {
+              below: hasColl ? (
+                <span
+                  className="inline-flex items-center gap-1"
+                  data-anatomy="C25·llamalend"
+                  data-llamalend-converted=""
+                >
+                  and {converted} converted
+                </span>
+              ) : (
+                <span data-anatomy="C25·llamalend" data-llamalend-converted="">
+                  all converted from {v.collateralSymbol}
+                </span>
+              ),
+            }
+          : {}),
+        usd: hasColl || (converted && v.collateral != null) ? usdLine(v, v.collateralUsd, "Collateral") : undefined,
       },
       {
         id: "debt",
@@ -435,10 +493,7 @@ export function viewFromChain(
     convertedCrossCheckExact: c.convertedCrossCheckExact,
     priceOracle: c.priceOracle,
     priceBlock: serverReadOf(c)?.block ?? null,
-    collateralUsd:
-      c.borrowedIsCrvusd && c.priceOracle != null && c.collateral != null
-        ? shownUsd(c.collateral, c.priceOracle)
-        : null,
+    collateralUsd: c.borrowedIsCrvusd ? llamalendHeldUsd(c.collateral, c.priceOracle, c.converted) : null,
     debtUsd: c.borrowedIsCrvusd && c.debt != null ? c.debt : null,
     eventCount: 0,
     txCount: 0,

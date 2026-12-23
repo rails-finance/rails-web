@@ -16,6 +16,8 @@ export interface AaveFamilyFirstViewWords {
   glance: string;
   /** `lt`: the account's liquidation threshold as printed, null unread. */
   glanceTip: (lt: string | null) => string;
+  /** The threshold's label where the glance's tip lists it with its receipt. */
+  glanceLimit?: string;
   /** An account none of whose supplies back borrowing, `{supplied}` standing
    *  for its value. */
   suppliedOnly: string;
@@ -61,6 +63,9 @@ export interface AaveFamilyLastLifeWords {
   openForLastTip: (n: number) => string;
 }
 
+/** The threshold's label under the glance's tip, and its receipt's name. */
+export const AAVE_FAMILY_LIMIT = "Liquidation threshold";
+
 /** `protocol` names the deployment ("SparkLend"); `market` its market where
  *  it has several. */
 export function aaveFamilyFirstViewWords(
@@ -80,6 +85,7 @@ export function aaveFamilyFirstViewWords(
     glance: "At a glance",
     glanceTip: (lt) =>
       lt ? `${glance} The orange mark is the ${lt} liquidation threshold: a health factor of 1.` : glance,
+    glanceLimit: AAVE_FAMILY_LIMIT,
     suppliedOnly: `This account on ${protocol} supplies {supplied}, which backs no borrowing.`,
     outcome: "Outcome",
     ended: {

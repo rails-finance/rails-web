@@ -53,9 +53,16 @@ export function ownerRunEntry(folder: ServedFolder, nounOf: (action: string) => 
 }
 
 /** A shape run's summary: one noun per member kind of one transaction, in
- *  their order — "Deposit + share transfer". The row's bracketed count is its
+ *  their order — "Deposit + share transfer"; a kind back to back is counted,
+ *  "3 borrows + collateral deposit". The row's bracketed count is its
  *  only count (ui-jobs 250). */
 export function ownerShapeLabel(shape: string[], nounOf: (action: string) => string): string {
-  const words = shape.map(nounOf).join(" + ");
+  const runs: { noun: string; n: number }[] = [];
+  for (const noun of shape.map(nounOf)) {
+    const last = runs[runs.length - 1];
+    if (last?.noun === noun) last.n++;
+    else runs.push({ noun, n: 1 });
+  }
+  const words = runs.map((r) => (r.n > 1 ? `${r.n} ${r.noun}s` : r.noun)).join(" + ");
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }

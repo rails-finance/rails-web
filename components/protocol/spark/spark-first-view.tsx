@@ -16,8 +16,9 @@ import { HeadingTip } from "@/components/shared/tip-label";
 import type { AaveFamilyLife } from "@/lib/aave-family/last-life";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
-import { aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
+import { accountDataProv } from "@/lib/spark/position-provenance";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -71,6 +72,7 @@ export function SparkFirstView({
       protocol={{ icon: "spark", name: "SparkLend" }}
       chain={read}
       unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
+      limitInfo={accountDataProv(AAVE_FAMILY_LIMIT, "currentLiquidationThreshold", card.v.readBy)}
       figures={FIGURES}
       life={life}
       liquidations={liquidations}

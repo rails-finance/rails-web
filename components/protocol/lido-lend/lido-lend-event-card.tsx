@@ -20,6 +20,7 @@
 // ban are the protocol's rows (the protocol-change node); an activation step
 // moves no token (the hourglass).
 
+import { factorText } from "@/lib/shared/format-compact";
 import { useContext } from "react";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCells, EventCellSpec } from "@/components/shared/event-cells";
@@ -112,7 +113,7 @@ function useLidoLendOpened(
           {
             kind: "stat",
             key: "ltv",
-            label: `LTV (liquidation at ${Math.round(m.lltv * 100)}%)`,
+            label: "LTV",
             changed: false,
             value: {
               after: {
@@ -126,6 +127,7 @@ function useLidoLendOpened(
               },
             },
             sub: [
+              { content: `liquidation at ${factorText(m.lltv)}` },
               {
                 content: <span data-anatomy="T12·lido-lend">after the event, at the oracle&rsquo;s price then</span>,
               },

@@ -94,7 +94,9 @@ export function compoundV2LineRows(
   if (!chain) return !hasDebt ? none : live === null ? held({ value: null, pending: true }) : held({ value: "—" });
   if (chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return none;
   const hf = chain.healthReplica;
-  const dropPct = hf != null && hf > 1 ? Math.round((1 - 1 / hf) * 100) : null;
+  // Past the line is the Comptroller's word: the replica can sit a hair from it.
+  const past = chain.shortfallUsd > 0;
+  const drop = past ? "Past the line" : hf == null ? null : `${Math.max(0, Math.round((1 - 1 / hf) * 100))}%`;
   return {
     collateral: [
       {
@@ -125,20 +127,24 @@ export function compoundV2LineRows(
         ),
         tip: ROOM_TIP,
       },
-      ...(dropPct != null
+      ...(drop != null
         ? [
             {
               id: "liquidation-drop",
               label: "Liquidates on a drop of",
               value: (
                 <Prov
-                  info={compoundV2CapacityProv(
-                    "Drop to liquidation",
-                    "1 − debt value ÷ CF-weighted capacity (replica)",
-                    serverReadOf(chain),
-                  )}
+                  info={
+                    past
+                      ? comptrollerVerdictProv("Past the line", serverReadOf(chain))
+                      : compoundV2CapacityProv(
+                          "Drop to liquidation",
+                          "1 − debt value ÷ CF-weighted capacity (replica)",
+                          serverReadOf(chain),
+                        )
+                  }
                 >
-                  {dropPct}%
+                  {drop}
                 </Prov>
               ),
               tip: DROP_TIP,
