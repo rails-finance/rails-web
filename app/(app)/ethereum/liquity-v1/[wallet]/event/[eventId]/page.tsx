@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { loadLiquityV1PositionTail } from "@/lib/liquity-v1/position-page-data";
+import { readLiquityV1Fixture } from "@/lib/liquity-v1/trove-page-fixture";
 import { liquityV1EventHeading, liquityV1EventPageDescription } from "@/lib/liquity-v1/explorer";
 import LiquityV1TrovePage from "../../page";
 
@@ -25,10 +26,13 @@ const ADDRESS = /^0x[a-fA-F0-9]{40}$/;
 // the same way the parent's own `generateMetadata` does — not at all: the
 // subject is the wallet, no life is named in either title, and every event
 // across this wallet's whole borrowing history is found by id alone below.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { wallet: raw, eventId } = await params;
   const decoded = decodeEventId(eventId);
-  const tail = ADDRESS.test(raw) ? await loadLiquityV1PositionTail(raw.toLowerCase()) : null;
+  const wallet = raw.toLowerCase();
+  // A fixture page reads nothing live, for its title either.
+  const fixture = await readLiquityV1Fixture((await searchParams).fixture, wallet);
+  const tail = fixture ? fixture.page : ADDRESS.test(raw) ? await loadLiquityV1PositionTail(wallet) : null;
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "liquity-v1",
@@ -41,7 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // The event page (rails-ops TO-DO-ui-jobs 236): the parent Trove page's
 // server half, same params and `?epoch=`; its client half
-// (`LiquityV1TroveView`) reads `eventId` from the route and draws the sub-nav
+// (`LiquityV1PositionPage`) reads `eventId` from the route and draws the sub-nav
 // and the event's card in page mode with the shared column
 // (`ChainTruthTimeline`'s `eventPage`).
 export default async function LiquityV1EventPage({ params, searchParams }: Props) {

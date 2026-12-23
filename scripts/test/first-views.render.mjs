@@ -17,14 +17,16 @@ Module._extensions[".yaml"] = (m, filename) => {
   m.exports = parseContent(readFileSync(filename, "utf8"));
 };
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
+const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
+const { FirstView } = await import("@/components/shared/first-view/first-view");
+const { positionSegments } = await import("@/lib/shared/position-name");
 const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
-const { sparkLives } = await import("@/lib/spark/lives");
+const { positionText } = await import("@/lib/spark/event-templates");
+const { sparkClosedLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
 const { replayMaker } = await import("@/lib/makerdao/flows");
 const { firstViewFromCard } = await import("@/components/shared/first-view/slots");
-const { FirstView } = await import("@/components/shared/first-view/first-view");
-const { useSparkCardSlots } = await import("@/components/protocol/spark/spark-position-card");
 const { useAaveV3CardSlots } = await import("@/components/protocol/aave-v3/aave-v3-position-card");
 const { aaveFamilyFirstViewSlots } = await import("@/components/protocol/aave-family/aave-family-first-view");
 const { aaveFamilyFirstViewWords } = await import("@/lib/aave-family/first-view-words");
@@ -79,7 +81,7 @@ function sparkView(o = {}) {
     liquidationCount: 0,
     txCount: 5,
     lastActivityAt: T0,
-    priceByAddress: { [WETH]: 3000, [DAI]: 1 },
+    priceByAddress: { [WETH]: 3000, [DAI]: 1, [USDC]: 1 },
     healthFactor: 2.06,
     chainHfStale: false,
     ...o,
@@ -104,16 +106,16 @@ const sparkChain = {
 
 // The page's captions (lib/spark/economics.ts) carry the borrow APY.
 const RATE = { borrowRate: { pct: 5.2, avg: false, symbol: "DAI" } };
-const spark = (v, chain, lives = null, captions = RATE, notCollateral = null) =>
+const spark = (v, chain, lives = null, more = {}) =>
   draw(
     h(SparkFirstView, {
       v,
       chain,
       lives,
-      captions,
-      notCollateral,
+      captions: RATE,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
+      ...more,
     }),
   );
 
@@ -388,7 +390,19 @@ const sparkRow = (i, held, ts) => ({
     data: { eventType: "supply", allSupplies: held ? [{ symbol: "WETH" }] : [], allDebts: [] },
   },
 });
-const sparkTrailing = sparkLives([
+/** The words the position heading reads off the card: without them it draws
+ *  no heading and no ⋯. */
+function sparkHeading() {
+  let said = null;
+  const Read = () => {
+    const card = useSparkCardSlots({ v: sparkView(), chain: sparkChain, surface: "detail" });
+    said = card.name ? positionSegments(card.name, sparkView().wallet, "Ethereum") : null;
+    return null;
+  };
+  renderToStaticMarkup(h(Read));
+  return said;
+}
+const sparkTrailing = sparkClosedLives([
   sparkRow(0, true, T0 - 86400 * 30),
   sparkRow(1, false, T0),
   sparkRow(2, false, T0 + 86400 * 2),
@@ -750,6 +764,7 @@ process.stdout.write(
       cv3Replay("usdc-absorbed"),
     ),
     compoundClosedUnread: compound(cv3Ended({}), null, null),
+    sparkHeading: sparkHeading(),
     makerLive: maker(makerView()),
     makerClosed: maker(
       makerView({ status: "closed", ink: 0, art: 0, debtDai: 0, collateralUsd: 0, lastActivityAt: T0 + 86400 * 14 }),
@@ -773,8 +788,7 @@ process.stdout.write(
       }),
       sparkChain,
       null,
-      RATE,
-      new Set([USDC]),
+      { notCollateral: new Set([USDC]) },
     ),
     // A closed account that supplied two assets at its peak: their peaks open
     // from the headline.
@@ -793,6 +807,28 @@ process.stdout.write(
     ),
     // The Pool read is out: the health factor waits, the glance dims.
     sparkReading: spark(sparkView({ chainHfStale: true, hfRead: "reading", healthFactor: null }), null),
+    // The Pool read failed or came back stale: the page passes no chain.
+    sparkUnread: spark(sparkView({ chainHfStale: true, hfRead: "unread", healthFactor: null }), null, null, {
+      captions: null,
+    }),
+    // Closed, with two supplies at their peaks and one debt.
+    sparkPeaks: spark(
+      sparkView({
+        status: "closed",
+        supplies: [],
+        borrows: [],
+        healthFactor: null,
+        chainHfStale: true,
+        peakSupplies: [reserve("WETH", WETH, 18, 12), reserve("USDC", USDC, 6, 2500)],
+      }),
+      null,
+    ),
+    sparkTransferred: spark(
+      sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
+      null,
+      null,
+      { ended: positionText("ended_transfer_out") },
+    ),
     // No debt: the debt side and the debt's figures drop out.
     sparkNoDebt: spark(sparkView({ borrows: [], healthFactor: null }), {
       ...sparkChain,
@@ -800,6 +836,36 @@ process.stdout.write(
       healthFactor: null,
       debtAssetCount: 0,
     }),
+    // A supply that backs no borrowing beside one that does, and alone.
+    sparkApart: spark(
+      sparkView({ supplies: [reserve("WETH", WETH, 18, 10), reserve("USDC", USDC, 6, 2500)] }),
+      sparkChain,
+      null,
+      {
+        notCollateral: new Set([USDC]),
+      },
+    ),
+    sparkApartSeveral: spark(
+      sparkView({
+        supplies: [reserve("WETH", WETH, 18, 10), reserve("USDC", USDC, 6, 2500), reserve("DAI", DAI, 18, 2700)],
+      }),
+      sparkChain,
+      null,
+      { notCollateral: new Set([USDC, DAI]) },
+    ),
+    sparkSuppliedOnly: spark(
+      sparkView({ supplies: [reserve("USDC", USDC, 6, 2500)], borrows: [], healthFactor: null }),
+      { ...sparkChain, totalCollateralUsd: 0, totalDebtUsd: 0, healthFactor: null, availableBorrowsUsd: 0 },
+      null,
+      { notCollateral: new Set([USDC]) },
+    ),
+    // Closed, its rows grouped: no lives, the first event's date alone.
+    sparkClosedUnread: spark(
+      sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
+      null,
+      null,
+      { openedAt: T0 - 86400 * 214 },
+    ),
     morphoLive: morpho(morphoView(), morphoLive),
     morphoClosed: morpho(
       morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),

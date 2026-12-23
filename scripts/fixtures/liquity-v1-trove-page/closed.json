@@ -1,0 +1,564 @@
+{
+  "wallet": "0x5a7e000000000000000000000000000000000002",
+  "summaries": [
+    {
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "epoch": 7,
+      "status": "closed",
+      "collateral": 0,
+      "debt": 0,
+      "collateralRaw": "0",
+      "debtRaw": "0",
+      "peakCollateral": 14.3,
+      "peakDebt": 36922.26412875271,
+      "lastActivityAt": 1621316740,
+      "lastBlockNumber": 12456558,
+      "lastTxHash": "0x9554f07018a76cfeb76509edb5f1ab84acefc0526f04ddc6ae24398f2795fdaf",
+      "txCount": 3,
+      "liquidationCount": 0,
+      "redemptionCount": 1,
+      "closedByRedemption": true
+    },
+    {
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "epoch": 8,
+      "status": "closed",
+      "collateral": 0,
+      "debt": 0,
+      "collateralRaw": "0",
+      "debtRaw": "0",
+      "peakCollateral": 7.3,
+      "peakDebt": 18416.67087372216,
+      "lastActivityAt": 1621344319,
+      "lastBlockNumber": 12458634,
+      "lastTxHash": "0xcc249bee1ac6810bc575e15dca09df6cbb9250e6a17f47a6fa6c5177fdedd0d3",
+      "txCount": 2,
+      "liquidationCount": 0,
+      "redemptionCount": 1,
+      "closedByRedemption": true
+    },
+    {
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "epoch": 9,
+      "status": "closed",
+      "collateral": 0,
+      "debt": 0,
+      "collateralRaw": "0",
+      "debtRaw": "0",
+      "peakCollateral": 6.4,
+      "peakDebt": 15300.764792620534,
+      "lastActivityAt": 1621367179,
+      "lastBlockNumber": 12460367,
+      "lastTxHash": "0x23fdffb38990ec7e298b812ecaebbcdbdafe6667f83e82d19d934ad69f34cee2",
+      "txCount": 1,
+      "liquidationCount": 0,
+      "redemptionCount": 2,
+      "closedByRedemption": true
+    }
+  ],
+  "events": [
+    {
+      "id": "0xda0c8f0a9a8491826e917f369a58ef139ac2fc20be8a2d5fc957a6ed7459a6f6-255",
+      "blockNumber": 12456450,
+      "timestamp": 1621315180,
+      "actionType": "openTrove",
+      "flows": [
+        {
+          "token": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "tokenSymbol": "ETH",
+          "tokenDecimals": 18,
+          "amount": "8500000000000000000",
+          "amountFormatted": 8.5,
+          "direction": "out"
+        },
+        {
+          "token": "0x5f98805a4e8be255a32880fdec7f6728c6568ba0",
+          "tokenSymbol": "LUSD",
+          "tokenDecimals": 18,
+          "amount": "21329471200439678909000",
+          "amountFormatted": 21329.47120043968,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "openTrove",
+          "collDelta": "8.5",
+          "debtDelta": "21329.471200439678909",
+          "collAfter": "8.5",
+          "debtAfter": "21329.471200439678909",
+          "collBefore": "0",
+          "debtBefore": "0",
+          "isOpen": true,
+          "epoch": 7
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0xda0c8f0a9a8491826e917f369a58ef139ac2fc20be8a2d5fc957a6ed7459a6f6",
+      "actionLabel": "Open Trove",
+      "etherscanUrl": "https://etherscan.io/tx/0xda0c8f0a9a8491826e917f369a58ef139ac2fc20be8a2d5fc957a6ed7459a6f6#eventlog"
+    },
+    {
+      "id": "0xf61109d4aa29b8ef932a366faa35ea513de9ede74aa9a77425a8467a750471fb-154",
+      "blockNumber": 12456489,
+      "timestamp": 1621315669,
+      "actionType": "adjustTrove",
+      "flows": [
+        {
+          "token": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "tokenSymbol": "ETH",
+          "tokenDecimals": 18,
+          "amount": "5800000000000000000",
+          "amountFormatted": 5.8,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "adjustTrove",
+          "collDelta": "5.8",
+          "debtDelta": "0",
+          "collAfter": "14.3",
+          "debtAfter": "21329.471200439678909",
+          "collBefore": "8.5",
+          "debtBefore": "21329.471200439678909",
+          "isOpen": false,
+          "epoch": 7
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0xf61109d4aa29b8ef932a366faa35ea513de9ede74aa9a77425a8467a750471fb",
+      "actionLabel": "Add",
+      "etherscanUrl": "https://etherscan.io/tx/0xf61109d4aa29b8ef932a366faa35ea513de9ede74aa9a77425a8467a750471fb#eventlog"
+    },
+    {
+      "id": "0xb9a9d99c2c6b52bd3b7fd3983938dfb61998e1608d3230cede008c26a2e98c3a-237",
+      "blockNumber": 12456497,
+      "timestamp": 1621315836,
+      "actionType": "adjustTrove",
+      "flows": [
+        {
+          "token": "0x5f98805a4e8be255a32880fdec7f6728c6568ba0",
+          "tokenSymbol": "LUSD",
+          "tokenDecimals": 18,
+          "amount": "15592792928313027380923",
+          "amountFormatted": 15592.792928313027,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "adjustTrove",
+          "collDelta": "0",
+          "debtDelta": "15592.792928313027380923",
+          "collAfter": "14.3",
+          "debtAfter": "36922.264128752706289923",
+          "collBefore": "14.3",
+          "debtBefore": "21329.471200439678909",
+          "isOpen": false,
+          "epoch": 7
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0xb9a9d99c2c6b52bd3b7fd3983938dfb61998e1608d3230cede008c26a2e98c3a",
+      "actionLabel": "Borrow",
+      "etherscanUrl": "https://etherscan.io/tx/0xb9a9d99c2c6b52bd3b7fd3983938dfb61998e1608d3230cede008c26a2e98c3a#eventlog"
+    },
+    {
+      "id": "0x9554f07018a76cfeb76509edb5f1ab84acefc0526f04ddc6ae24398f2795fdaf-8",
+      "blockNumber": 12456558,
+      "timestamp": 1621316740,
+      "actionType": "redemption",
+      "flows": [],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "redemption",
+          "collDelta": "-14.3",
+          "debtDelta": "-36922.264128752706289923",
+          "collAfter": "0",
+          "debtAfter": "0",
+          "collBefore": "14.3",
+          "debtBefore": "36922.264128752706289923",
+          "isOpen": false,
+          "epoch": 7,
+          "priceAtBlock": {
+            "usd": 3536.13901107,
+            "source": "pricefeed-lastgoodprice"
+          }
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0x9554f07018a76cfeb76509edb5f1ab84acefc0526f04ddc6ae24398f2795fdaf",
+      "actionLabel": "Redemption",
+      "etherscanUrl": "https://etherscan.io/tx/0x9554f07018a76cfeb76509edb5f1ab84acefc0526f04ddc6ae24398f2795fdaf#eventlog"
+    },
+    {
+      "id": "0x0d1c01ea1fdc9d108d4074802c4a86999390f2735743c4a3d4bcb120921a82c8-252",
+      "blockNumber": 12456611,
+      "timestamp": 1621317438,
+      "actionType": "openTrove",
+      "flows": [
+        {
+          "token": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "tokenSymbol": "ETH",
+          "tokenDecimals": 18,
+          "amount": "3900000000000000000",
+          "amountFormatted": 3.9,
+          "direction": "out"
+        },
+        {
+          "token": "0x5f98805a4e8be255a32880fdec7f6728c6568ba0",
+          "tokenSymbol": "LUSD",
+          "tokenDecimals": 18,
+          "amount": "10365320287029321355600",
+          "amountFormatted": 10365.32028702932,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "openTrove",
+          "collDelta": "3.9",
+          "debtDelta": "10365.3202870293213556",
+          "collAfter": "3.9",
+          "debtAfter": "10365.3202870293213556",
+          "collBefore": "0",
+          "debtBefore": "0",
+          "isOpen": true,
+          "epoch": 8
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0x0d1c01ea1fdc9d108d4074802c4a86999390f2735743c4a3d4bcb120921a82c8",
+      "actionLabel": "Open Trove",
+      "etherscanUrl": "https://etherscan.io/tx/0x0d1c01ea1fdc9d108d4074802c4a86999390f2735743c4a3d4bcb120921a82c8#eventlog"
+    },
+    {
+      "id": "0x8f60a0a60ec733d4aca75409b604cd5a5d989f71df14d8d73c0014e8c276a668-450",
+      "blockNumber": 12456633,
+      "timestamp": 1621317778,
+      "actionType": "adjustTrove",
+      "flows": [
+        {
+          "token": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "tokenSymbol": "ETH",
+          "tokenDecimals": 18,
+          "amount": "3400000000000000000",
+          "amountFormatted": 3.4,
+          "direction": "out"
+        },
+        {
+          "token": "0x5f98805a4e8be255a32880fdec7f6728c6568ba0",
+          "tokenSymbol": "LUSD",
+          "tokenDecimals": 18,
+          "amount": "8051350586692839005577",
+          "amountFormatted": 8051.350586692839,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "adjustTrove",
+          "collDelta": "3.4",
+          "debtDelta": "8051.350586692839005577",
+          "collAfter": "7.3",
+          "debtAfter": "18416.670873722160361177",
+          "collBefore": "3.9",
+          "debtBefore": "10365.3202870293213556",
+          "isOpen": false,
+          "epoch": 8
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0x8f60a0a60ec733d4aca75409b604cd5a5d989f71df14d8d73c0014e8c276a668",
+      "actionLabel": "Add + Borrow",
+      "etherscanUrl": "https://etherscan.io/tx/0x8f60a0a60ec733d4aca75409b604cd5a5d989f71df14d8d73c0014e8c276a668#eventlog"
+    },
+    {
+      "id": "0xcc249bee1ac6810bc575e15dca09df6cbb9250e6a17f47a6fa6c5177fdedd0d3-16",
+      "blockNumber": 12458634,
+      "timestamp": 1621344319,
+      "actionType": "redemption",
+      "flows": [],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "redemption",
+          "collDelta": "-7.3",
+          "debtDelta": "-18416.670873722160361177",
+          "collAfter": "0",
+          "debtAfter": "0",
+          "collBefore": "7.3",
+          "debtBefore": "18416.670873722160361177",
+          "isOpen": false,
+          "epoch": 8,
+          "priceAtBlock": {
+            "usd": 3353.71,
+            "source": "pricefeed-lastgoodprice"
+          }
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0xcc249bee1ac6810bc575e15dca09df6cbb9250e6a17f47a6fa6c5177fdedd0d3",
+      "actionLabel": "Redemption",
+      "etherscanUrl": "https://etherscan.io/tx/0xcc249bee1ac6810bc575e15dca09df6cbb9250e6a17f47a6fa6c5177fdedd0d3#eventlog"
+    },
+    {
+      "id": "0x781f3ab45e0151ba694242419473a1f1ec22ea75003f24927ad8df8d83819194-82",
+      "blockNumber": 12459752,
+      "timestamp": 1621359293,
+      "actionType": "openTrove",
+      "flows": [
+        {
+          "token": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "tokenSymbol": "ETH",
+          "tokenDecimals": 18,
+          "amount": "6400000000000000000",
+          "amountFormatted": 6.4,
+          "direction": "out"
+        },
+        {
+          "token": "0x5f98805a4e8be255a32880fdec7f6728c6568ba0",
+          "tokenSymbol": "LUSD",
+          "tokenDecimals": 18,
+          "amount": "15300764792620533050000",
+          "amountFormatted": 15300.764792620534,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "openTrove",
+          "collDelta": "6.4",
+          "debtDelta": "15300.76479262053305",
+          "collAfter": "6.4",
+          "debtAfter": "15300.76479262053305",
+          "collBefore": "0",
+          "debtBefore": "0",
+          "isOpen": true,
+          "epoch": 9
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0x781f3ab45e0151ba694242419473a1f1ec22ea75003f24927ad8df8d83819194",
+      "actionLabel": "Open Trove",
+      "etherscanUrl": "https://etherscan.io/tx/0x781f3ab45e0151ba694242419473a1f1ec22ea75003f24927ad8df8d83819194#eventlog"
+    },
+    {
+      "id": "0x5dae1f4633dba4d9a5156dcbe1828b70737e108ea8dfb274738b511ed8f5e8ea-4",
+      "blockNumber": 12460176,
+      "timestamp": 1621364812,
+      "actionType": "redemption",
+      "flows": [],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "redemption",
+          "collDelta": "-0.06165321978498926",
+          "debtDelta": "-207.8",
+          "collAfter": "6.33834678021501074",
+          "debtAfter": "15092.96479262053305",
+          "collBefore": "6.4",
+          "debtBefore": "15300.76479262053305",
+          "isOpen": false,
+          "epoch": 9,
+          "priceAtBlock": {
+            "usd": 3370.46468497,
+            "source": "pricefeed-lastgoodprice"
+          }
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0x5dae1f4633dba4d9a5156dcbe1828b70737e108ea8dfb274738b511ed8f5e8ea",
+      "actionLabel": "Redemption",
+      "etherscanUrl": "https://etherscan.io/tx/0x5dae1f4633dba4d9a5156dcbe1828b70737e108ea8dfb274738b511ed8f5e8ea#eventlog"
+    },
+    {
+      "id": "0x23fdffb38990ec7e298b812ecaebbcdbdafe6667f83e82d19d934ad69f34cee2-8",
+      "blockNumber": 12460367,
+      "timestamp": 1621367179,
+      "actionType": "redemption",
+      "flows": [],
+      "context": {
+        "protocol": "liquity-v1",
+        "data": {
+          "eventType": "redemption",
+          "collDelta": "-6.33834678021501074",
+          "debtDelta": "-15092.96479262053305",
+          "collAfter": "0",
+          "debtAfter": "0",
+          "collBefore": "6.33834678021501074",
+          "debtBefore": "15092.96479262053305",
+          "isOpen": false,
+          "epoch": 9,
+          "priceAtBlock": {
+            "usd": 3370.49501079,
+            "source": "pricefeed-lastgoodprice"
+          }
+        }
+      },
+      "wallet": "0x5a7e000000000000000000000000000000000002",
+      "txHash": "0x23fdffb38990ec7e298b812ecaebbcdbdafe6667f83e82d19d934ad69f34cee2",
+      "actionLabel": "Redemption",
+      "etherscanUrl": "https://etherscan.io/tx/0x23fdffb38990ec7e298b812ecaebbcdbdafe6667f83e82d19d934ad69f34cee2#eventlog"
+    }
+  ],
+  "chain": {
+    "wallet": "0x5a7e000000000000000000000000000000000002",
+    "blockNumber": 12532367,
+    "troveStatus": "closedByRedemption",
+    "coll": 0,
+    "debt": 0,
+    "recordedColl": 0,
+    "recordedDebt": 0,
+    "pendingEthReward": 0,
+    "pendingLusdReward": 0,
+    "price": 3370.49501079,
+    "priceStale": false,
+    "icr": null,
+    "mcr": 1.1,
+    "ccr": 1.5,
+    "tcr": 3.4,
+    "recoveryMode": false,
+    "borrowingRate": 0.005,
+    "redemptionRate": 0.005,
+    "trovesCount": 420,
+    "debtInFront": null,
+    "trovesAhead": null,
+    "queueDebtTotal": null,
+    "chainStale": false
+  },
+  "reads": {
+    "events": {
+      "0xda0c8f0a9a8491826e917f369a58ef139ac2fc20be8a2d5fc957a6ed7459a6f6": {
+        "txHash": "0xda0c8f0a9a8491826e917f369a58ef139ac2fc20be8a2d5fc957a6ed7459a6f6",
+        "blockNumber": 12456450,
+        "priceUsd": 3517.92647074,
+        "sender": "0x5a7e000000000000000000000000000000000002",
+        "borrowingFee": "129.471200439678909",
+        "lusdMintedToOwner": "21000",
+        "lusdBurnedFromOwner": "0",
+        "reserveMinted": "200",
+        "reserveBurned": "0",
+        "ethToOwner": "0",
+        "liquidation": null
+      },
+      "0xf61109d4aa29b8ef932a366faa35ea513de9ede74aa9a77425a8467a750471fb": {
+        "txHash": "0xf61109d4aa29b8ef932a366faa35ea513de9ede74aa9a77425a8467a750471fb",
+        "blockNumber": 12456489,
+        "priceUsd": 3536.13901107,
+        "sender": "0x5a7e000000000000000000000000000000000002",
+        "borrowingFee": "0",
+        "lusdMintedToOwner": "0",
+        "lusdBurnedFromOwner": "0",
+        "reserveMinted": "0",
+        "reserveBurned": "0",
+        "ethToOwner": "0",
+        "liquidation": null
+      },
+      "0xb9a9d99c2c6b52bd3b7fd3983938dfb61998e1608d3230cede008c26a2e98c3a": {
+        "txHash": "0xb9a9d99c2c6b52bd3b7fd3983938dfb61998e1608d3230cede008c26a2e98c3a",
+        "blockNumber": 12456497,
+        "priceUsd": 3536.13901107,
+        "sender": "0x5a7e000000000000000000000000000000000002",
+        "borrowingFee": "95.373147417767230711",
+        "lusdMintedToOwner": "15497.41978089526",
+        "lusdBurnedFromOwner": "0",
+        "reserveMinted": "0",
+        "reserveBurned": "0",
+        "ethToOwner": "0",
+        "liquidation": null
+      },
+      "0x0d1c01ea1fdc9d108d4074802c4a86999390f2735743c4a3d4bcb120921a82c8": {
+        "txHash": "0x0d1c01ea1fdc9d108d4074802c4a86999390f2735743c4a3d4bcb120921a82c8",
+        "blockNumber": 12456611,
+        "priceUsd": 3528.37033046,
+        "sender": "0x5a7e000000000000000000000000000000000002",
+        "borrowingFee": "65.3202870293213556",
+        "lusdMintedToOwner": "10100",
+        "lusdBurnedFromOwner": "0",
+        "reserveMinted": "200",
+        "reserveBurned": "0",
+        "ethToOwner": "0",
+        "liquidation": null
+      },
+      "0x8f60a0a60ec733d4aca75409b604cd5a5d989f71df14d8d73c0014e8c276a668": {
+        "txHash": "0x8f60a0a60ec733d4aca75409b604cd5a5d989f71df14d8d73c0014e8c276a668",
+        "blockNumber": 12456633,
+        "priceUsd": 3528.37033046,
+        "sender": "0x5a7e000000000000000000000000000000000002",
+        "borrowingFee": "51.680341498467055808",
+        "lusdMintedToOwner": "7999.670245194372",
+        "lusdBurnedFromOwner": "0",
+        "reserveMinted": "0",
+        "reserveBurned": "0",
+        "ethToOwner": "0",
+        "liquidation": null
+      },
+      "0x781f3ab45e0151ba694242419473a1f1ec22ea75003f24927ad8df8d83819194": {
+        "txHash": "0x781f3ab45e0151ba694242419473a1f1ec22ea75003f24927ad8df8d83819194",
+        "blockNumber": 12459752,
+        "priceUsd": 3423.87557651,
+        "sender": "0x5a7e000000000000000000000000000000000002",
+        "borrowingFee": "100.76479262053305",
+        "lusdMintedToOwner": "15000",
+        "lusdBurnedFromOwner": "0",
+        "reserveMinted": "200",
+        "reserveBurned": "0",
+        "ethToOwner": "0",
+        "liquidation": null
+      }
+    },
+    "surplus": {
+      "0x9554f07018a76cfeb76509edb5f1ab84acefc0526f04ddc6ae24398f2795fdaf": {
+        "blockNumber": 12463758,
+        "pool": "0x3d32e8b97ed5881324241cf03b2da5e2ebce5521",
+        "surplusRaw": "3915152568000000000",
+        "balanceRaw": "0",
+        "claimableRaw": "0",
+        "decimals": 18,
+        "claimed": {
+          "block": 12456858,
+          "txHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+          "timestamp": 1621320340,
+          "paidRaw": "3915152568000000000"
+        }
+      },
+      "0xcc249bee1ac6810bc575e15dca09df6cbb9250e6a17f47a6fa6c5177fdedd0d3": {
+        "blockNumber": 12465834,
+        "pool": "0x3d32e8b97ed5881324241cf03b2da5e2ebce5521",
+        "surplusRaw": "1868203311000000000",
+        "balanceRaw": "0",
+        "claimableRaw": "0",
+        "decimals": 18,
+        "claimed": {
+          "block": 12458934,
+          "txHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+          "timestamp": 1621347919,
+          "paidRaw": "1868203311000000000"
+        }
+      },
+      "0x23fdffb38990ec7e298b812ecaebbcdbdafe6667f83e82d19d934ad69f34cee2": {
+        "blockNumber": 12467567,
+        "pool": "0x3d32e8b97ed5881324241cf03b2da5e2ebce5521",
+        "surplusRaw": "1919718435000000000",
+        "balanceRaw": "0",
+        "claimableRaw": "0",
+        "decimals": 18,
+        "claimed": {
+          "block": 12460667,
+          "txHash": "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
+          "timestamp": 1621370779,
+          "paidRaw": "1919718435000000000"
+        }
+      }
+    }
+  }
+}

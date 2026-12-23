@@ -34,10 +34,19 @@ register("data:text/javascript," + encodeURIComponent(hook));
 const { accountLives } = await import(ROOT + "lib/aave-family/account-lives.ts");
 const { aaveV3ClosedLives, aaveV3FlowMarks } = await import(ROOT + "lib/aave-v3/flows-timeline.ts");
 
+const { sparkFlowMarks, sparkFlowEvents } = await import(ROOT + "lib/spark/flows-timeline.ts");
+const { sparkClosedLives } = await import(ROOT + "lib/spark/lives.ts");
+const { daysFromEvents } = await import(ROOT + "lib/shared/flows-timeline.ts");
+const { AAVE_V3_FLOW_BUCKETS } = await import(ROOT + "lib/aave-v3/flows-timeline.ts");
+
 const DAY = 86_400;
 const sample = JSON.parse(
   fs.readFileSync(new URL("../fixtures/aave-v3-position-page/sample.json", import.meta.url), "utf8"),
 ).timeline.events;
+
+const spark = JSON.parse(
+  fs.readFileSync(new URL("../fixtures/spark-position-page/sample.json", import.meta.url), "utf8"),
+);
 
 test("a life runs from the first holding to the row that empties the account", () => {
   const rows = [
@@ -93,5 +102,36 @@ test("the strip marks only the days of the rows left", () => {
   assert.deepEqual(
     aaveV3FlowMarks(two).days.map((d) => d.day),
     two.map((e) => Math.floor(e.timestamp / DAY)),
+  );
+});
+
+test("SparkLend: the strip marks only the days of the rows left, priced or not", () => {
+  assert.equal(sparkFlowMarks([]), null);
+  const only = spark.timeline.events
+    .filter((e) => e.context.data.reserveSymbol === "USDS")
+    .map((e) => ({ ...e, context: { ...e.context, data: { ...e.context.data, price: undefined } } }));
+  assert.ok(only.length >= 3);
+  assert.deepEqual(
+    sparkFlowMarks(only).days.map((d) => d.day),
+    [...new Set(only.map((e) => Math.floor(e.timestamp / DAY)))],
+  );
+});
+
+test("SparkLend: the first of two lives closes; an account that holds again has no closed lives", () => {
+  const events = spark.timeline.events;
+  assert.equal(sparkClosedLives(events), null);
+  const first = events.slice(0, 5);
+  assert.deepEqual(sparkClosedLives(first), [{ from: first[0].timestamp, to: first[4].timestamp }]);
+});
+
+test("the SparkLend page fixture's day rows are its events replayed", () => {
+  const { events } = sparkFlowEvents(spark.timeline.events, {});
+  const rows = daysFromEvents(
+    AAVE_V3_FLOW_BUCKETS.map((b) => b.key),
+    events,
+  );
+  assert.deepEqual(
+    spark.flows.days.map(([day, n, , cum]) => [day, n, cum]),
+    rows.map((d) => [d.day, d.events, spark.flows.buckets.map((k) => Math.round(d.cum[k] * 100) / 100)]),
   );
 });

@@ -6,6 +6,7 @@
 import { useMemo } from "react";
 import type { TroveStateData } from "@/types/api/troveState";
 import type { DayObs } from "@/lib/shared/price-series";
+import type { FlowsRead } from "@/lib/shared/flows-read";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import { wadOf } from "@/components/trove/use-trove-against-holding";
@@ -22,6 +23,7 @@ export function useTroveFlows({
   surplusClaimed,
   now,
   daily,
+  history,
   open,
   price,
   liveState,
@@ -33,6 +35,8 @@ export function useTroveFlows({
   surplusClaimed: boolean;
   now: number | null;
   daily: { obs: DayObs[] | null; settled: boolean };
+  /** Where the read of the history `flowEvents` comes from stands. */
+  history: FlowsRead;
   open: boolean;
   price: number | undefined;
   liveState: TroveStateData | undefined;
@@ -94,6 +98,10 @@ export function useTroveFlows({
     () => liquityFocusEvents(flowEvents, collSymbol, debtSymbol),
     [flowEvents, collSymbol, debtSymbol],
   );
-  const flowFocus = useFlowFocusValue(useFlowFocusRoot(focusEvents), flowTimeline);
+  const flowFocus = useFlowFocusValue(
+    useFlowFocusRoot(focusEvents),
+    flowTimeline,
+    history === "done" && (now == null || !daily.settled) ? "reading" : history,
+  );
   return { flowTimeline, flowFocus };
 }

@@ -587,6 +587,11 @@ function eventSlots(
       </Fig>
     ) : null;
 
+  // The Trove's delegate by name, where the event records it.
+  const manager = ctx.batchManager
+    ? (getForkBatchManagerName(ctx.batchManager) ?? shortAddress(ctx.batchManager))
+    : null;
+
   switch (et) {
     case "openTrove":
     case "openTroveAndJoinBatch": {
@@ -599,7 +604,8 @@ function eventSlots(
             batched ? (
               <>
                 {" "}
-                at its {t.delegate}&rsquo;s {rate} rate
+                at the {rate} rate set by its {t.delegate}
+                {manager ? <>, {manager}</> : null}
               </>
             ) : (
               <> at a self-chosen {rate} annual rate</>
@@ -744,8 +750,8 @@ function eventSlots(
       const rateNode = rate ?? <>a new value</>;
       const happened = ctx.isBatched ? (
         <>
-          Changed the Trove&rsquo;s annual interest rate to {rateNode}, set by its {t.delegate} rather than by the
-          owner.
+          Changed the Trove&rsquo;s annual interest rate to {rateNode}, set by its {t.delegate}
+          {manager ? <>, {manager}</> : null}.
         </>
       ) : (
         <>Set the Trove&rsquo;s annual interest rate to {rateNode}, the rate the borrower chooses.</>
@@ -790,7 +796,7 @@ function eventSlots(
       const rate = rateFig();
       const happened = (
         <>
-          Delegated the Trove&rsquo;s interest rate to a {t.delegate}
+          Delegated the Trove&rsquo;s interest rate to {manager ?? <>a {t.delegate}</>}
           {rate ? (
             <>
               , now on the {t.delegate}&rsquo;s {rate} rate
@@ -1182,9 +1188,7 @@ function eventSlots(
     case "setBatchManagerAnnualInterestRate":
     case "lowerBatchManagerAnnualFee": {
       const br = ctx.batchRate;
-      const manager = ctx.batchManager
-        ? (getForkBatchManagerName(ctx.batchManager) ?? shortAddress(ctx.batchManager))
-        : `The ${t.delegate}`;
+      const who = manager ?? `The ${t.delegate}`;
       const f = liquityForkStateFigures(ctx);
       const rateNow =
         f.rate != null ? (
@@ -1195,13 +1199,13 @@ function eventSlots(
       const happened =
         ctx.eventType === "lowerBatchManagerAnnualFee" && br ? (
           <>
-            {manager}, the Trove&rsquo;s {t.delegate}, lowered the batch&rsquo;s annual management fee
+            {who}, the Trove&rsquo;s {t.delegate}, lowered the batch&rsquo;s annual management fee
             {br.managementFeeBefore != null ? <> from {forkRateText(Number(br.managementFeeBefore))}</> : null} to{" "}
             {forkRateText(Number(br.managementFee))}.
           </>
         ) : (
           <>
-            {manager}, the Trove&rsquo;s {t.delegate}, changed the batch&rsquo;s annual interest rate
+            {who}, the Trove&rsquo;s {t.delegate}, changed the batch&rsquo;s annual interest rate
             {f.rateBefore != null ? <> from {forkRateText(f.rateBefore)}</> : null}
             {rateNow ? <> to {rateNow}</> : null}.
           </>

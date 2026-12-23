@@ -264,7 +264,6 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
   );
   const focusEvents = useMemo(() => (replay ? ctokenFocusEvents(replay) : []), [replay]);
   const states = useMemo(() => (replay && opts ? ctokenEventStates(replay, opts) : null), [replay, opts]);
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo<MoonwellFlowsFacts | null>(() => {
     if (!replay || !rows) return null;
     const pricing = ctokenPricing(replay);
@@ -287,5 +286,6 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
       : now == null || (rows != null && rows.length > 0 && !dailySettled)
         ? "reading"
         : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
   return { timeline, read: state, focus, facts, states };
 }

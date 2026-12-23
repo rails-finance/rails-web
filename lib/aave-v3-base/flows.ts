@@ -65,6 +65,7 @@ import { aaveV3EventLegs, aaveV3LiquidationTxs } from "@/lib/aave-v3/chain-truth
 import { aaveV3PriceNote } from "@/lib/aave-v3/price-notes";
 import {
   AAVE_V3_FLOW_BUCKETS,
+  AAVE_V3_FLOW_LABELS,
   AAVE_V3_NOT_COUNTED,
   aaveV3LegBucket,
   countsTx,
@@ -993,6 +994,7 @@ export function aaveBaseTimelineFromSummary(s: AaveBaseSummary, o: AaveBaseFlowO
     indexes,
     today: open ? today : endDay,
     totalEvents: s.totalEvents,
+    labels: AAVE_V3_FLOW_LABELS,
     words: aaveBaseFlowWords(o.brand, s.borrower),
   };
 }

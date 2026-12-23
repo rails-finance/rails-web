@@ -58,7 +58,6 @@ export function viewFromTroveSummary(t: TroveSummary, prices?: OraclePricesData 
     nftUrl: getTroveNftExplorerUrl(t.collateralType, t.id),
     priceUsd: price,
     priceStale: false,
-    pricePending: prices == null,
     collateralUsd,
     collateralRatioPct,
   };

@@ -7,7 +7,8 @@
 // On a page with a timeline, the first six event cards are opened on their
 // Figures tab (lib/card-tabs.mjs, openCardOnFigures) and the check waits for
 // an opened card's sheet (`[data-event-id] [data-sheet-side]`) before
-// counting; a page where no card opens fails. So the spine, the head,
+// counting; a page where no card opens fails. On a Trove, whose rows have the
+// pane beside them, the first six are selected in turn on its Figures tab. So the spine, the head,
 // the cells, the price row and the sheet are all counted. The listings have no
 // timeline and count their cards alone.
 //
@@ -19,6 +20,7 @@
 
 import { chromium } from "playwright";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
+import { drawsPane, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
 const PAGES = [
@@ -32,21 +34,35 @@ const OPENED = "[data-event-id] [data-sheet-side]";
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+await ungroupBesidePane(page);
+const drawn = () => page.$$eval("img", (a) => a.map((i) => i.getAttribute("src") || ""));
 let fail = 0;
 for (const [name, path, opts = {}] of PAGES) {
   await page.goto(BASE + path, { waitUntil: "load", timeout: 90_000 });
   await page.waitForTimeout(8_000);
   let opened = 0;
+  const srcs = [];
   let n = 0;
   if (!opts.listing) {
     const cards = page.locator("[data-event-id]");
     n = Math.min(await cards.count(), 6);
-    for (let i = 0; i < n; i++) await openCardOnFigures(cards.nth(i));
-    await page.waitForSelector(OPENED, { timeout: 15_000 }).catch(() => {});
-    await page.waitForTimeout(1_000);
-    opened = await page.locator(OPENED).count();
+    if (drawsPane(path)) {
+      const ids = await cards.evaluateAll((a, n) => a.slice(0, n).map((e) => e.getAttribute("data-event-id")), n);
+      for (const id of ids) {
+        if (!(await selectRow(page, id)) || !(await openPaneTab(page, "figures"))) continue;
+        const side = paneBody(page, "figures", id).locator("[data-sheet-side]").first();
+        await side.waitFor({ state: "attached", timeout: 15_000 }).catch(() => {});
+        opened += await paneBody(page, "figures", id).locator("[data-sheet-side]").count();
+        srcs.push(...(await drawn()));
+      }
+    } else {
+      for (let i = 0; i < n; i++) await openCardOnFigures(cards.nth(i));
+      await page.waitForSelector(OPENED, { timeout: 15_000 }).catch(() => {});
+      await page.waitForTimeout(1_000);
+      opened = await page.locator(OPENED).count();
+    }
   }
-  const srcs = await page.$$eval("img", (a) => a.map((i) => i.getAttribute("src") || ""));
+  srcs.push(...(await drawn()));
   const eth = srcs.filter((s) => /\/eth\.png$/.test(s)).length;
   const weth = srcs.filter((s) => /\/weth\.png$/.test(s)).length;
   const ok = eth > 0 && weth === 0 && (opts.listing || opened > 0);

@@ -332,6 +332,7 @@ function buildSide(
     interestLabel?: string;
     valued: boolean;
     resultLabel: string;
+    emptyLabel?: string;
     toTV: (scalar: number) => number;
     towerMax: number;
     hideHistorical: boolean;
@@ -799,7 +800,8 @@ function buildSide(
     // rather than clip.
     breakdownRows: opts.fullAmounts || opts.wrapLabels ? rows.map((r) => ({ ...r, wrapLabel: true })) : rows,
     sideBar,
-    placeholder: segments.length === 0 ? <EmptyTower label={`No ${resultLabel.toLowerCase()}`} /> : undefined,
+    placeholder:
+      segments.length === 0 ? <EmptyTower label={opts.emptyLabel ?? `No ${resultLabel.toLowerCase()}`} /> : undefined,
   };
 }
 
@@ -874,6 +876,7 @@ export function ChainTruthTowerChart({ data, hideHistorical }: { data: ChainTrut
     withInterest: false,
     valued,
     resultLabel: data.collateralTitle ?? "Collateral",
+    emptyLabel: data.collateralEmptyLabel,
     flowsPricedAtEvents: data.flowsPricedAtEvents,
     fullAmounts: data.fullTokenAmounts,
     wrapLabels: data.wrapFlowLabels,

@@ -160,7 +160,6 @@ export function useFrankencoinFlows(p: FrankencoinFlowsInput): {
     () => (replay && timeline && p.collSymbol ? frankencoinFocusEvents(replay, p.collSymbol) : []),
     [replay, timeline, p.collSymbol],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
   const facts = useMemo(() => (replay ? frankencoinFlowFacts(replay, p.live, p.open) : null), [replay, p.live, p.open]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
@@ -168,5 +167,6 @@ export function useFrankencoinFlows(p: FrankencoinFlowsInput): {
       : now == null || !p.liveSettled || !p.collSymbol || p.preparing || rows == null
         ? "reading"
         : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   return { timeline, read, focus, facts };
 }

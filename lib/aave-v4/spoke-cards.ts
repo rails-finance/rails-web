@@ -26,10 +26,12 @@ import {
   calculateAaveV4Position,
   computeSupplyBreakdown,
   type SupplyBreakdown,
+  sameToken,
 } from "@/lib/aave-v4/utils/position-calculation";
 import { borrowRatesByDebt } from "@/lib/aave-v4/borrow-rate";
 import { assetClass } from "@/lib/aave-v4/asset-class";
 import { AT_LINE_HF } from "@/lib/aave-v4/format";
+import { SINGLE_COLLATERAL_SHARE } from "@/lib/aave-family/liquidation-read";
 
 // ---- Types ----
 
@@ -242,7 +244,7 @@ export interface AaveSpokeCardInfo {
     usdShare: number;
   }[];
   /** The debt held now, per asset, at the price the card values it. */
-  debtLegs?: { symbol: string; amount: number; price: number }[];
+  debtLegs?: { symbol: string; address?: string; amount: number; price: number }[];
   /** The supplies held now, per asset, at the price the card values them: a
    *  side of one asset states its amount (ui-jobs 377). */
   supplyLegs?: { symbol: string; amount: number; price: number; collateralEnabled: boolean }[];
@@ -1204,6 +1206,13 @@ export interface LiquidationBuffer {
      *  at liquidation (`ratio / HF`). */
     against?: { symbol: string; ratio: number; liqRatio: number };
   } | null;
+  /** The one collateral is also the one debt: its price stands on both sides
+   *  of the health factor and cancels. */
+  sameAsset: { symbol: string } | null;
+  /** More than dust of the collateral is also borrowed: its price moves both
+   *  sides, so `dropPct` and `single` are null (the Aave V3 family's rule,
+   *  lib/aave-family/liquidation-read.ts). */
+  borrowedCollateral: boolean;
 }
 
 /**
@@ -1232,6 +1241,18 @@ export function liquidationBuffer(spoke: AaveSpokeCardInfo): LiquidationBuffer {
   return liquidationBufferFrom(spoke.healthFactor, spoke.totalDebtUsd, spoke.assetLiqPrices, spoke.debtLegs);
 }
 
+/** Whether more than dust of the collateral is also borrowed; any of it where
+ *  a collateral has no price or its share is not known. */
+function collateralBorrowed(
+  collateral: { symbol: string; address?: string; currentPrice: number; usdShare?: number }[],
+  debts: { symbol: string; address?: string }[],
+): boolean {
+  const both = collateral.filter((a) => debts.some((d) => sameToken(a, d)));
+  if (both.length === 0 || collateral.some((a) => a.usdShare == null || !(a.currentPrice > 0))) return both.length > 0;
+  const sum = (xs: typeof collateral) => xs.reduce((n, a) => n + a.usdShare!, 0);
+  return sum(both) > sum(collateral) * (1 - SINGLE_COLLATERAL_SHARE);
+}
+
 /**
  * Primitive form of {@link liquidationBuffer} over the minimal inputs, so the
  * listing card (which holds a raw calculation result, not an AaveSpokeCardInfo)
@@ -1241,22 +1262,35 @@ export function liquidationBuffer(spoke: AaveSpokeCardInfo): LiquidationBuffer {
 export function liquidationBufferFrom(
   healthFactor: number | null,
   totalDebtUsd: number,
-  assetLiqPrices: { symbol: string; currentPrice: number; liqPrice: number | null }[],
-  debtLegs?: { symbol: string; amount: number; price: number }[],
+  assetLiqPrices: {
+    symbol: string;
+    address?: string;
+    currentPrice: number;
+    liqPrice: number | null;
+    usdShare?: number;
+  }[],
+  debtLegs?: { symbol: string; address?: string; amount: number; price: number }[],
 ): LiquidationBuffer {
-  if (healthFactor == null || totalDebtUsd <= 0)
-    return { dropPct: null, liquidatable: false, atLine: false, single: null };
+  const none = { dropPct: null, liquidatable: false, atLine: false, single: null };
+  const plain = { sameAsset: null, borrowedCollateral: false };
+  if (healthFactor == null || totalDebtUsd <= 0) return { ...none, ...plain };
   // Below 1.0 the spoke liquidates (aave.com/docs/aave-v4/positions/liquidations,
   // `canLiquidate`: healthFactor < 1e18); at exactly 1 the position is at the line.
-  if (healthFactor < 1) return { dropPct: 0, liquidatable: true, atLine: false, single: null };
+  if (healthFactor < 1) return { ...none, ...plain, dropPct: 0, liquidatable: true };
 
   const dropPct = (1 - 1 / healthFactor) * 100;
-  const collateral = assetLiqPrices.filter((a) => a.liqPrice != null && a.currentPrice > 0);
+  const backing = assetLiqPrices.filter((a) => a.liqPrice != null);
+  const collateral = backing.filter((a) => a.currentPrice > 0);
+  const debts = (debtLegs ?? []).filter((d) => d.amount > 0);
+  const atLine = healthFactor < AT_LINE_HF;
+  if (collateralBorrowed(backing, debts)) {
+    const same = backing.length === 1 && debts.length === 1;
+    return { ...none, atLine, sameAsset: same ? { symbol: backing[0].symbol } : null, borrowedCollateral: true };
+  }
   let single: LiquidationBuffer["single"] = null;
   if (collateral.length === 1) {
     const a = collateral[0];
     single = { symbol: a.symbol, currentPrice: a.currentPrice, liqPrice: a.currentPrice / healthFactor };
-    const debts = (debtLegs ?? []).filter((d) => d.amount > 0);
     const d = debts.length === 1 ? debts[0] : null;
     const cls = assetClass(a.symbol);
     if (d && d.price > 0 && d.symbol !== a.symbol && cls !== "other" && assetClass(d.symbol) === cls) {
@@ -1264,7 +1298,7 @@ export function liquidationBufferFrom(
       single.against = { symbol: d.symbol, ratio, liqRatio: ratio / healthFactor };
     }
   }
-  return { dropPct, liquidatable: false, atLine: healthFactor < AT_LINE_HF, single };
+  return { ...plain, dropPct, liquidatable: false, atLine, single };
 }
 
 /** The debt's yearly interest in the debt's token at the latest borrow APY (the

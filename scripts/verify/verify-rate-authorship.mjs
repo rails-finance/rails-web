@@ -43,8 +43,7 @@
 import { chromium } from "playwright";
 
 import { startInjectingProxy } from "./injecting-proxy.mjs";
-import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
-import { openPaneTab, paneBody, rowById, selectRow } from "./lib/event-pane.mjs";
+import { openPaneTab, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3021";
 
@@ -81,64 +80,34 @@ const assert = (cond, msg) => {
   }
 };
 
-// A card is its `data-event-id` row (the shared event card, ui-jobs 309).
-const CARD_SEL = "[data-event-id]";
 const MODAL_SEL = ".fixed.inset-0.overflow-y-auto";
 
-/** Expand the event card whose header matches `labelRe`, open its explanation
- *  drawer, and return the card's innerText. Throws if no such card exists, or
- *  if the drawer never opened — an absent fixture must be a hard error, never a
- *  silently passing no-op (every "does NOT say X" assertion below would pass
- *  vacuously against empty text). */
-async function expandCardWithLabel(page, labelRe) {
-  const found = await page.evaluate(
-    ({ reSrc, sel }) => {
-      document.querySelectorAll("[data-verify-target]").forEach((e) => e.removeAttribute("data-verify-target"));
-      const re = new RegExp(reSrc, "i");
-      // Scoped to an event CARD: the timeline's filter menu carries the same
-      // action names, and clicking one of those filters the list instead of
-      // expanding anything.
-      // The card's screen-reader label carries the words too since 309
-      // (`7bfc37d`), outside the header's button: the first leaf under a
-      // button is the press.
-      const leaves = Array.from(document.querySelectorAll("*")).filter(
-        (e) => e.children.length === 0 && re.test((e.textContent || "").trim()) && e.closest(sel),
-      );
-      for (const leaf of leaves) {
-        let a = leaf;
-        while (a && a.getAttribute?.("role") !== "button") a = a.parentElement;
-        if (!a) continue;
-        a.setAttribute("data-verify-target", "1");
-        return true;
-      }
-      return null;
-    },
-    { reSrc: labelRe.source, sel: CARD_SEL },
-  );
-  if (!found) throw new Error(`no expandable event card matching /${labelRe.source}/ on the page`);
-
-  await page.click("[data-verify-target]");
-
-  // The opened card reads its Explanation | Figures tabs (ui-jobs 370): the
-  // explainer prose is the Explanation tab. Poll until the card draws a tab
-  // panel or any text beyond its header, then press the Explanation tab.
-  let drawer = false;
-  for (let i = 0; i < 40 && !drawer; i++) {
-    await page.waitForTimeout(250);
-    drawer =
-      (await page
-        .locator(`[data-verify-target] >> xpath=ancestor::*[@data-event-id][1]`)
-        .locator(CARD_TAB_OPEN)
-        .count()) > 0;
-  }
-  if (!drawer) throw new Error(`the Explanation tab never appeared on the /${labelRe.source}/ card`);
-  await showCardTab(page.locator(`[data-verify-target] >> xpath=ancestor::*[@data-event-id][1]`), "explanation");
-  await page.waitForTimeout(700);
-
-  return page.evaluate((sel) => {
-    const card = document.querySelector("[data-verify-target]")?.closest(sel);
-    return card ? card.innerText : "";
-  }, CARD_SEL);
+/** Select the first row whose word matches `labelRe`, open the pane's
+ *  Explanation tab, and return the event's id and that body. Throws if no such
+ *  row exists, or if the row or the tab never showed — an absent fixture must be
+ *  a hard error, never a silently passing no-op (every "does NOT say X"
+ *  assertion below would pass vacuously against empty text). */
+async function explainRow(page, labelRe) {
+  const id = await page
+    .waitForFunction(
+      (src) => {
+        const re = new RegExp(src, "i");
+        const title = [...document.querySelectorAll("[data-event-id] [data-pane-title]")].find((t) =>
+          re.test((t.textContent ?? "").trim()),
+        );
+        return title?.closest("[data-event-id]").getAttribute("data-event-id") ?? false;
+      },
+      labelRe.source,
+      { timeout: 60_000, polling: 250 },
+    )
+    .then((h) => h.jsonValue())
+    .catch(() => null);
+  if (!id) throw new Error(`no row matching /${labelRe.source}/ on the page`);
+  if (!(await selectRow(page, id))) throw new Error(`the /${labelRe.source}/ row was never selected`);
+  if (!(await openPaneTab(page, "explanation"))) throw new Error("the pane's Explanation tab never showed");
+  const explanation = paneBody(page, "explanation", id);
+  if (!(await explanation.innerText()).trim()) throw new Error(`the /${labelRe.source}/ row's explanation is empty`);
+  return { id, explanation };
 }
 
 const browser = await chromium.launch();
@@ -147,6 +116,7 @@ const browser = await chromium.launch();
 console.log("§1 fork explainer — UNBATCHED rate adjust (real chain data)");
 {
   const page = await browser.newPage();
+  await ungroupBesidePane(page);
   await page.goto(BASE + FORK.path, { waitUntil: "networkidle", timeout: 120000 });
   await page.waitForTimeout(1200);
 
@@ -155,7 +125,7 @@ console.log("§1 fork explainer — UNBATCHED rate adjust (real chain data)");
   const body = await page.evaluate(() => document.body.innerText);
   assert(!/No transaction history available/.test(body), "timeline actually loaded (not a rate-limited empty page)");
 
-  const card = await expandCardWithLabel(page, /Adjusted rate/);
+  const card = await (await explainRow(page, /^Adjusted rate$/)).explanation.innerText();
   assert(BORROWER.test(card), `unbatched bullet credits the borrower (${BORROWER})`);
   assert(!DELEGATE.test(card), "unbatched bullet does NOT claim a delegate set the rate");
   await page.close();
@@ -165,6 +135,7 @@ console.log("§1 fork explainer — UNBATCHED rate adjust (real chain data)");
 console.log("§2 fork explainer — BATCHED rate adjust (timeline response rewritten)");
 {
   const page = await browser.newPage();
+  await ungroupBesidePane(page);
   let patched = 0;
   const proxy = await startInjectingProxy({
     target: BASE,
@@ -189,7 +160,7 @@ console.log("§2 fork explainer — BATCHED rate adjust (timeline response rewri
   // proves nothing — fail loudly rather than report a green switch.
   assert(patched > 0, `the interception actually flipped isBatched on ${patched} rate event(s)`);
 
-  const card = await expandCardWithLabel(page, /(Increased|Decreased|Adjusted|Delegated) (the )?(interest )?rate/);
+  const card = await (await explainRow(page, /^Adjusted rate$/)).explanation.innerText();
   assert(DELEGATE.test(card), `batched bullet credits the batch manager (${DELEGATE})`);
   assert(!BORROWER.test(card), "batched bullet does NOT credit the borrower with the delegate's decision");
   await page.close();
@@ -200,31 +171,14 @@ console.log("§2 fork explainer — BATCHED rate adjust (timeline response rewri
 console.log("§3 Liquity V2 'How borrowing works' modal — on a batched trove");
 {
   const page = await browser.newPage();
+  await ungroupBesidePane(page);
   await page.goto(BASE + V2_BATCHED, { waitUntil: "networkidle", timeout: 120000 });
   await page.waitForTimeout(1200);
 
   const body = await page.evaluate(() => document.body.innerText);
   assert(!/No transaction history available/.test(body), "V2 timeline actually loaded");
 
-  // A row opens nothing on this page: it is selected, and its explanation
-  // stands in the pane.
-  const id = await page
-    .waitForFunction(
-      () => {
-        const title = [...document.querySelectorAll("[data-event-id] [data-pane-title]")].find((t) =>
-          /^Opened trove/i.test((t.textContent ?? "").trim()),
-        );
-        return title?.closest("[data-event-id]").getAttribute("data-event-id") ?? false;
-      },
-      null,
-      { timeout: 60_000, polling: 250 },
-    )
-    .then((h) => h.jsonValue())
-    .catch(() => null);
-  if (!id) throw new Error("no Opened trove row on the V2 page");
-  if (!(await selectRow(page, id))) throw new Error("the Opened trove row was never selected");
-  if (!(await openPaneTab(page, "explanation"))) throw new Error("the pane's Explanation tab never showed");
-  const explanation = paneBody(page, "explanation", id);
+  const { id, explanation } = await explainRow(page, /^Opened trove/);
   const openCard = `${await rowById(page, id).innerText()}\n${await explanation.innerText()}`;
   // Confirm this really is an openTroveAndJoinBatch — the reader for whom the
   // old sentence was flatly untrue. Without this the section would assert the

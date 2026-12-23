@@ -5,10 +5,12 @@
 // event reserve's rate at both ends. Ethereum and Base read it; Seamless has
 // no read. The sentences are lib/aave-v3/event-prose.ts's.
 
+import { collateralBorrowed } from "@/lib/aave-family/liquidation-read";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import {
   baseToUsd,
   beforeAtBlockPrices,
+  big,
   findReserve,
   hfMoveParts,
   humanOf,
@@ -40,6 +42,9 @@ export interface V3StateRead {
   emptyAfter?: boolean;
   /** The assets on as collateral once the transaction had run. */
   collateralSymbols?: string[];
+  /** More than dust of that collateral was also owed (`collateralBorrowed`,
+   *  lib/aave-family/liquidation-read.ts): its price moves both sides. */
+  borrowedCollateral?: boolean;
   /** The event reserve's rate on its side after the previous event and at
    *  this block (fractions a year), and its average between the two from the
    *  reserve's index where the reads are at their blocks a day or more apart. */
@@ -69,6 +74,30 @@ function indexGrowth(from: string, to: string): number | null {
 
 const atBlock = (s: AaveV3PositionState) => s.sources.balances === "chain-read-at-block";
 
+/** Whether more than dust of the collateral the transaction left was also
+ *  owed, by the card's rule; every supply counts where the flags are unread. A
+ *  reserve of unknown decimals has no dollars, so it counts as one unpriced. */
+export function collateralOwedAfter(s: AaveV3PositionState): boolean {
+  const held = (side: "supply" | "debt") =>
+    s.reserves.map((r) => ({
+      symbol: r.symbol ?? r.reserve.slice(0, 6),
+      address: r.reserve,
+      amount: r.decimals == null ? Number(big(r[side].after)) : Number(humanOf(r[side].after, r.decimals)),
+    }));
+  return collateralBorrowed(
+    {
+      supplies: held("supply"),
+      borrows: held("debt"),
+      priceByAddress: Object.fromEntries(
+        s.reserves.flatMap((r) =>
+          r.priceBase == null || r.decimals == null ? [] : [[r.reserve.toLowerCase(), Number(r.priceBase)]],
+        ),
+      ),
+    },
+    new Set(s.reserves.filter((r) => r.collateral?.after === false).map((r) => r.reserve.toLowerCase())),
+  );
+}
+
 export function v3StateRead(
   ctx: AaveV3Context,
   here: AaveV3PositionState | undefined,
@@ -93,6 +122,7 @@ export function v3StateRead(
     collateralSymbols: here.reserves
       .filter((r) => r.collateral?.after && r.decimals != null && Number(humanOf(r.supply.after, r.decimals)) > 0)
       .map((r) => r.symbol ?? r.reserve.slice(0, 6)),
+    borrowedCollateral: collateralOwedAfter(here),
     debtUsdBefore: baseToUsd(here.account.before.totalDebtBase),
     left: here.reserves.flatMap((r) => {
       const dec = r.decimals;

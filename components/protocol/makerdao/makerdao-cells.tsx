@@ -519,7 +519,7 @@ function MakerAuctionNotes({
             <Prov info={auctionProv("shortfall", coords, { ...vals, value: a.shortfallDai })} value={fmtDai(short)}>
               {fmtDai(short)} {debtSym}
             </Prov>
-            <span className="font-normal text-rb-500"> the protocol absorbed it</span>
+            <span className="font-normal text-rb-500"> of the debt and penalty, not raised by the auction</span>
           </NoteLine>,
         );
     }

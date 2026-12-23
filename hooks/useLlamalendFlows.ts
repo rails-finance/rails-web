@@ -335,7 +335,6 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
       replay && changed && p.collSymbol && p.debtSymbol ? llamalendFocusEvents(replay, p.collSymbol, p.debtSymbol) : [],
     [replay, changed, p.collSymbol, p.debtSymbol],
   );
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed);
   const facts = useMemo(() => (replay ? llamalendFlowFacts(replay, changed) : null), [replay, changed]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
@@ -347,5 +346,6 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
           rows.length > 0 && changed == null
           ? "failed"
           : "done";
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), changed, read);
   return { timeline: changed, read, focus, facts };
 }
