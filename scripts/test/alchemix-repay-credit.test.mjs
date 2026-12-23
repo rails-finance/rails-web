@@ -12,6 +12,7 @@ registerAppResolver();
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const ROOT = pathToFileURL(REPO + "/").href;
 const { repaysAsRun, repayTakenRaw, repayOverOffered } = await import(ROOT + "lib/alchemix/repay-credit.ts");
+const { resolvedAtCaptureProv } = await import(ROOT + "lib/alchemix/event-provenance.ts");
 const { amountOf } = await import(ROOT + "lib/alchemix/amount.ts");
 
 const wad = (s) => {
@@ -88,12 +89,65 @@ test("with no reading before the block, or a liquidation ahead of it, the figure
   assert.equal(repaysAsRun(after), after);
 });
 
+test("with an event between the reading and the block that has no reading, the figure stands", () => {
+  const events = [
+    repay(20, 9, "150", "0"),
+    row(15, 1, "mint", { raw: { amount: wad("50") } }),
+    row(10, 1, "mint", {}, "100"),
+  ];
+  assert.equal(repaysAsRun(events), events);
+  // Read at 15, the same repay is held to the 150 owed there.
+  const read = [repay(20, 9, "151", "0"), row(15, 1, "mint", { raw: { amount: wad("50") } }, "150"), events[2]];
+  assert.equal(creditOf(repaysAsRun(read), "0x20:9"), wad("150"));
+});
+
+test("a repay whose credit is not stated ends the block's replay", () => {
+  const unstated = row(
+    20,
+    7,
+    "repay",
+    { raw: { amount: "1" }, captured: { debtCredit: null, collateralFee: "0" } },
+    "0",
+  );
+  const events = [repay(20, 9, "9", "0"), unstated, row(10, 1, "mint", {}, "5")];
+  assert.equal(repaysAsRun(events), events);
+});
+
+test("a redemption ahead of the repay lowers the debt left by what the readings say it cleared", () => {
+  const events = [
+    repay(20, 9, "9", "0"),
+    row(20, 8, "redemption", { cleared: { amountRaw: wad("2") } }, "0"),
+    row(10, 1, "mint", {}, "5"),
+  ];
+  assert.equal(creditOf(repaysAsRun(events), "0x20:9"), wad("3"));
+});
+
+test("a held figure's receipt is derived, from the index's worth of the shares", () => {
+  const coords = {
+    chainId: 1,
+    lineKey: "eth-aleth",
+    tokenId: "136",
+    blockNumber: 20,
+    txHash: "0x20",
+    alchemist: "0x1",
+  };
+  const held = resolvedAtCaptureProv("debt credit", "alETH", wad("6.6367"), coords, wad("7.0284"));
+  assert.equal(held.kind, "derived");
+  assert.match(held.formula, /earlier mints − its earlier burns, repays, forced repays and redemptions/);
+  assert.equal(held.inputs[0].pclass, "indexed");
+  assert.equal(resolvedAtCaptureProv("debt credit", "alETH", wad("5"), coords).kind, "chain-derived");
+});
+
 test("a repay's flow is the shares it took; a rounding apart is no larger offer", () => {
   const raw = { amount: wad("6.9522"), credit_to_yield: wad("6.5647") };
   const events = close();
   events[0].context.data.raw = raw;
   events[0].flows = [{ amount: raw.amount, amountFormatted: 6.9522, tokenDecimals: 18 }];
-  assert.equal(repaysAsRun(events)[0].flows[0].amount, raw.credit_to_yield);
+  events[0].flows.push({ ...events[0].flows[0] });
+  assert.deepEqual(
+    repaysAsRun(events)[0].flows.map((f) => f.amount),
+    [raw.credit_to_yield, raw.amount],
+  );
   assert.equal(repayTakenRaw(raw), raw.credit_to_yield);
   assert.ok(repayOverOffered(raw));
   assert.ok(!repayOverOffered({ amount: "1000000000000000000", credit_to_yield: "999999999999000000" }));

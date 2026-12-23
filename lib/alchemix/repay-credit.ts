@@ -8,8 +8,9 @@
 // start of the block is the reading before it on the timeline, and the block's
 // earlier logs move it from there.
 //
-// A block with no reading before it, or a liquidation ahead of the repay in
-// it, leaves the stored figure as it is. Pure; running it twice changes
+// The stored figure stands where the block has no reading before it, where an
+// event of the position's between that reading and the block has none, or where
+// a liquidation runs ahead of the repay. Pure; running it twice changes
 // nothing.
 
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
@@ -51,10 +52,11 @@ function withTakenShares<T extends BaseActivityEvent>(events: T[]): T[] {
     if (!over(e)) return e;
     const { raw } = (e as unknown as AlchemistEvent).context.data;
     const taken = repayTakenRaw(raw)!;
+    const paid = e.flows.findIndex((f) => f.amount === raw.amount);
     return {
       ...e,
-      flows: e.flows.map((f) =>
-        f.amount === raw.amount ? { ...f, amount: taken, amountFormatted: Number(taken) / 10 ** f.tokenDecimals } : f,
+      flows: e.flows.map((f, i) =>
+        i === paid ? { ...f, amount: taken, amountFormatted: Number(taken) / 10 ** f.tokenDecimals } : f,
       ),
     };
   });
@@ -68,8 +70,14 @@ function holdRepayCredits<T extends BaseActivityEvent>(events: T[]): T[] {
   const byBlock = new Map<number, AlchemistEvent[]>();
   for (const e of rows) byBlock.set(e.blockNumber, [...(byBlock.get(e.blockNumber) ?? []), e]);
   for (const [block, inBlock] of byBlock) {
-    const start = before.get(block)?.debtRaw;
-    if (start == null || !inBlock.some((e) => e.context.data.eventType === "repay")) continue;
+    if (!inBlock.some((e) => e.context.data.eventType === "repay")) continue;
+    const reading = before.get(block);
+    const start = reading?.debtRaw;
+    if (reading == null || start == null) continue;
+    const unread = rows.some(
+      (e) => e.context.data.scope === "position" && e.blockNumber > reading.blockNumber && e.blockNumber < block,
+    );
+    if (unread) continue;
     let left = wei(start);
     const take = (n: bigint) => (left = n < left ? left - n : ZERO);
     walk: for (const e of [...inBlock].sort((a, b) => logIndex(a.id) - logIndex(b.id))) {

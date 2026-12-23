@@ -122,18 +122,20 @@ export function resolvedAtCaptureProv(
 ): Provenance {
   const debt = what === "debt credit";
   return {
-    kind: "chain-derived",
+    kind: offeredRaw ? "derived" : "chain-derived",
     pclass: "indexed",
     summary: offeredRaw
       ? `${symbol} — the debt this repay cleared: all that was still owed when it ran, less than its shares were worth`
       : `${symbol} — the ${what} this event carried, resolved when the log was captured`,
     contract: alchemistContract(coords),
     via: offeredRaw
-      ? `getCDP(${coords.tokenId}) at the reading before this block, less what its earlier logs cleared`
+      ? `getCDP(${coords.tokenId}) at the reading before this block, moved by the block's earlier logs`
       : `${ALCHEMIX_VIA} · ${debt ? "debt_credit" : "collateral_fee"}${raw ? `: ${raw}` : ""}`,
-    formula: debt
-      ? "min(the offered amount converted to debt at this block, the position's debt, the market's total debt)"
-      : "the redemption fee leg of the same transaction's share transfer",
+    formula: offeredRaw
+      ? "debt at the reading before this block + the block's earlier mints − its earlier burns, repays, forced repays and redemptions"
+      : debt
+        ? "min(the offered amount converted to debt at this block, the position's debt, the market's total debt)"
+        : "the redemption fee leg of the same transaction's share transfer",
     verify: {
       kind: "recompute",
       text: "To check: add up the transfers in this transaction.",
@@ -145,8 +147,9 @@ export function resolvedAtCaptureProv(
             {
               label: "the offered shares in debt",
               value: `${formatUnitsExact(offeredRaw, 18)} ${symbol}`,
-              kind: "chain" as const,
-              note: "converted at this block",
+              kind: "chain-derived" as const,
+              pclass: "indexed" as const,
+              note: "converted at this block when the log was captured",
             },
           ]
         : []),
