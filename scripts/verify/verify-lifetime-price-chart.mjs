@@ -137,7 +137,7 @@
 
 import { chromium } from "playwright";
 import { BASE as HOST_BASE, bypassHeaders, hostFetch } from "./lib/host.mjs";
-import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { shownRoute, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
 import { drawsPane, FLOWS, openPaneTab, PANE } from "./lib/event-pane.mjs";
 
 const BASE = (process.env.BASE_URL ?? HOST_BASE).replace(/\/$/, "");
@@ -4694,6 +4694,7 @@ const selected = PAGES.filter((p) => !only || only.test(p.id));
 const paused = selected.filter((p) => !shownRoute(p.path));
 if (paused.length)
   console.log(pausedReason(`skipped ${paused.length} fixture(s) (${paused.map((p) => p.id).join(", ")})`));
+if (paused.some((p) => p.phoneMenu)) notChecked('"View on chart" in a row\'s ⋮ at 390');
 if (selected.length && selected.length === paused.length) {
   console.log("INCOMPLETE — every selected fixture is on a paused chain (PAUSED_CHAINS)");
   process.exit(2);
@@ -5056,4 +5057,4 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
 
 await browser.close();
 console.log(`\n${checked - failures}/${checked} checks pass`);
-process.exit(failures === 0 && checked > 0 ? 0 : 1);
+process.exit(failures === 0 && checked > 0 ? passExit(checked) : 1);
