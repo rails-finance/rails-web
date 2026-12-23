@@ -88,9 +88,8 @@ const num = (s?: string): number => {
 const scaled = (raw: string, decimals: number): number => Number(raw) / 10 ** decimals;
 
 /** Who a party is, from the position's side. */
-function partyKind(addr: string, owner: string | null, isContract: boolean | null, challenger: string | null): string {
+function partyKind(addr: string, owner: string | null, isContract: boolean | null): string {
   if (owner && addr === owner) return "the owner";
-  if (challenger && addr === challenger) return "the challenger, withdrawing its own challenge";
   return isContract === true
     ? "a contract, not the owner"
     : isContract === false
@@ -242,9 +241,12 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
     }
     case "challenge_averted": {
       const a = read?.challenge?.kind === "averted" ? read.challenge : null;
+      // The challenger averting its own challenge takes its collateral back:
+      // nothing is bought and nothing paid.
+      const withdrawn = a?.buyer != null && a.challenger != null && a.buyer === a.challenger;
       if (ctx.challengeSize != null)
         stats.push({
-          label: "Bought from the challenger",
+          label: withdrawn ? "Returned to the challenger" : "Bought from the challenger",
           value: chainTruthDeltaValue(num(ctx.challengeSize), true, ctx.challengeSize),
           display: fmtFcColl(num(ctx.challengeSize)),
           symbol: sym,
@@ -253,30 +255,31 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       if (a) {
         const paid = Number(a.paid);
         const bought = scaled(a.boughtRaw, dec);
-        stats.push({
-          label: "Paid to the challenger",
-          value: fmtZchf(paid),
-          display: fmtZchf(paid),
-          symbol: "ZCHF",
-          prov: challengeReceiptProv("paidChallenger", sym, coords, a.paid),
-          sub:
-            paid > 0 && bought > 0 ? (
-              <>
-                {fmtFcPrice(paid / bought)} ZCHF/{sym}
-                {a.liqPriceRaw != null && Math.abs(paid / bought - scaled(a.liqPriceRaw, 36 - dec)) < 0.01
-                  ? ", the declared price"
-                  : null}
-              </>
-            ) : undefined,
-        });
+        if (!withdrawn)
+          stats.push({
+            label: "Paid to the challenger",
+            value: fmtZchf(paid),
+            display: fmtZchf(paid),
+            symbol: "ZCHF",
+            prov: challengeReceiptProv("paidChallenger", sym, coords, a.paid),
+            sub:
+              paid > 0 && bought > 0 ? (
+                <>
+                  {fmtFcPrice(paid / bought)} ZCHF/{sym}
+                  {a.liqPriceRaw != null && Math.abs(paid / bought - scaled(a.liqPriceRaw, 36 - dec)) < 0.01
+                    ? ", the declared price"
+                    : null}
+                </>
+              ) : undefined,
+          });
         if (a.buyer)
           stats.push({
-            label: "Buyer",
+            label: withdrawn ? "Withdrawn by" : "Buyer",
             value: a.buyer,
             display: shortAddress(a.buyer),
             symbol: "",
             prov: challengeReceiptProv("buyer", sym, coords, a.buyer),
-            sub: <>{partyKind(a.buyer, a.owner, a.buyerIsContract, a.challenger)}</>,
+            sub: withdrawn ? <>the challenger</> : <>{partyKind(a.buyer, a.owner, a.buyerIsContract)}</>,
           });
         if (a.cooldownUntil != null && a.cooldownUntil > (timestamp ?? 0))
           stats.push({
@@ -285,7 +288,12 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
             display: formatDate(a.cooldownUntil),
             symbol: "",
             prov: challengeReceiptProv("cooldown", sym, coords, String(a.cooldownUntil)),
-            sub: timestamp != null ? <>{spanText(a.cooldownUntil - timestamp)} after the purchase</> : undefined,
+            sub:
+              timestamp != null ? (
+                <>
+                  {spanText(a.cooldownUntil - timestamp)} after the {withdrawn ? "withdrawal" : "purchase"}
+                </>
+              ) : undefined,
           });
       } else if (pending) stats.push(readingStat(coords, sym));
       break;
@@ -412,7 +420,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
             <Prov info={challengeReceiptProv("forcedBuyer", sym, coords, f.buyer)} value={f.buyer}>
               <span>
                 {sold > 0 ? "to" : "called by"} {shortAddress(f.buyer)} ·{" "}
-                {partyKind(f.buyer, f.owner, f.buyerIsContract, null)}
+                {partyKind(f.buyer, f.owner, f.buyerIsContract)}
               </span>
             </Prov>
           ) : undefined,

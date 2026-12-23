@@ -74,6 +74,7 @@ export function moonwellEventTabWords(event: BaseActivityEvent, deployment: "eth
     externalBy: externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.caller }, event.wallet) ?? undefined,
     mtoken: listed ? listed.mtoken : deployment === "base" ? ctx.market : undefined,
     marketLabel: listed?.mSymbol ?? `m${ctx.marketSymbol}`,
+    wallet: event.wallet,
   });
   return L4[0]?.text ?? moonwellEventHeading(event, deployment);
 }
