@@ -47,14 +47,14 @@ import {
   onRead,
 } from "@/lib/shared/flow-focus";
 import { assetLedgers, tokenLedger } from "@/lib/shared/event-ledger";
-import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
+import type { CTokenEventState, CTokenEventStates } from "@/lib/shared/ctoken-flows";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { unreadBalanceTip } from "@/lib/shared/flows-read";
 
 /** Each event's account, by event id, from the page's replay; the family's
  *  brand for the receipts. */
 export interface CTokenLedgerData {
-  states: Map<string, CTokenEventState> | null;
+  states: CTokenEventStates | null;
   brand: string;
   /** The receipt token's name, "cToken" by default ("mToken" on Moonwell). */
   receipt?: string;

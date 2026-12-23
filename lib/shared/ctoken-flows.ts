@@ -447,14 +447,15 @@ export function ctokenFlowReplay(rows: CTokenFlowRow[], o: CTokenFlowOptions): C
   };
 }
 
-/** "5 Jul 2025": a store day's close, in words. */
-const dayWords = (day: number): string =>
-  new Date(day * 86_400_000).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+/** "5 Jul 2025": a store day's close, in words. One formatter for every note:
+ *  making one per call is most of a note's cost. */
+const DAY_WORDS = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const dayWords = (day: number): string => DAY_WORDS.format(new Date(day * 86_400_000));
 
 /** A price in Compound's ETH years: the market's price in ETH ÷ USDC's,
  *  both from the Comptroller's oracle, each as shown. */
@@ -806,17 +807,40 @@ export interface CTokenEventState {
   moved: Record<FlowSide, boolean>;
 }
 
+/** The states by event id. */
+export interface CTokenEventStates {
+  get(id: string): CTokenEventState | undefined;
+}
+
+/** What the last entry at or before transaction `t` recorded. */
+function latestBy<T extends { t: number }>(list: T[], t: number): T | undefined {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid].t <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return list[lo - 1];
+}
+
+/** One pass keeps each market's recorded balances and prices by transaction.
+ *  A state is worked out when an event of its transaction is first asked for,
+ *  from those lists alone, so the order of asking changes nothing. */
 export function ctokenEventStates(
   rp: CTokenFlowReplay,
   o: Pick<CTokenFlowOptions, "todayPrices" | "live" | "dailyPrices" | "dailyBlocks">,
-): Map<string, CTokenEventState> {
-  const out = new Map<string, CTokenEventState>();
+): CTokenEventStates {
   const { replayed, indexes } = rp;
-  // Per market: the balance each side recorded last, its index then, and the
-  // latest price read (and its day).
-  const rec = new Map<string, { symbol: string; s: number; sIdx: number | null; d: number; dIdx: number }>();
+  // Each transaction's first and last row, and the transaction of each event.
+  const txs: { from: number; to: number; state?: CTokenEventState }[] = [];
+  const txOf = new Map<string, number>();
+  // Per market, in the order the account entered them: the balance each side
+  // recorded and its index, and the prices read (and their days).
+  type Balance = { t: number; s: number; sIdx: number | null; d: number; dIdx: number };
+  const rec = new Map<string, { symbol: string; list: Balance[] }>();
   type Read = { usd: number; block: number | null; factor?: { eth: number; usdcEth: number } };
-  const lastPrice = new Map<string, Read & { day: number }>();
+  const prices = new Map<string, (Read & { t: number; day: number })[]>();
   const firstPrice = new Map<string, Read>();
   for (const r of replayed)
     if (r.price > 0 && !firstPrice.has(r.ev.market))
@@ -852,11 +876,12 @@ export function ctokenEventStates(
   };
   const priceOf = (
     m: string,
+    t: number,
     day: number,
     sym: string,
     at: number,
   ): { usd: number; block: number | null; note: string } | null => {
-    const row = lastPrice.get(m);
+    const row = latestBy(prices.get(m) ?? [], t);
     const store = storeAt(m, day);
     if (store && (!row || store.day > row.day)) {
       const b = o.dailyBlocks?.[m]?.[store.day] ?? null;
@@ -888,16 +913,45 @@ export function ctokenEventStates(
         }
       : null;
   };
-  let i = 0;
-  while (i < replayed.length) {
-    const tx = replayed[i].ev.tx ?? replayed[i].ev.id;
-    let j = i;
-    while (j + 1 < replayed.length && (replayed[j + 1].ev.tx ?? replayed[j + 1].ev.id) === tx) j++;
+  for (let i = 0; i < replayed.length; i++) {
+    const r = replayed[i];
+    const tx = r.ev.tx ?? r.ev.id;
+    const prev = i > 0 ? (replayed[i - 1].ev.tx ?? replayed[i - 1].ev.id) : null;
+    if (tx === prev) txs[txs.length - 1].to = i;
+    else txs.push({ from: i, to: i });
+    const t = txs.length - 1;
+    txOf.set(r.ev.id, t);
+    const market = rec.get(r.ev.market) ?? { symbol: r.ev.symbol, list: [] };
+    rec.set(r.ev.market, market);
+    const cur = { ...(market.list.at(-1) ?? { s: 0, sIdx: null, d: 0, dIdx: 1 }), t };
+    if (r.ev.supplyAfter != null) {
+      cur.s = r.supply;
+      cur.sIdx = r.supplyIndex;
+    }
+    if (r.ev.debtAfter != null) {
+      cur.d = r.debt;
+      cur.dIdx = r.debtIndex;
+    }
+    market.list.push(cur);
+    if (r.ownPrice && r.price > 0) {
+      const read = prices.get(r.ev.market) ?? [];
+      prices.set(r.ev.market, read);
+      read.push({
+        t,
+        usd: r.price,
+        day: Math.floor(r.ev.ts / DAY_S),
+        block: r.ev.block,
+        ...(r.ev.ethFactor ? { factor: r.ev.ethFactor } : {}),
+      });
+    }
+  }
+  const stateAfter = (t: number): CTokenEventState => {
+    const { from, to } = txs[t];
     // Before the transaction: each touched market's balance before its first
     // row in it (interest to the block included).
     const before = new Map<string, { s: number | null; d: number | null }>();
     const moved = { collateral: false, debt: false };
-    for (let k = i; k <= j; k++) {
+    for (let k = from; k <= to; k++) {
       const r = replayed[k];
       const b = before.get(r.ev.market) ?? { s: null, d: null };
       if (r.ev.supplyBefore != null && b.s == null) b.s = r.ev.supplyBefore;
@@ -908,31 +962,16 @@ export function ctokenEventStates(
         if (SUPPLY_KEYS.has(l.bucket)) moved.collateral = true;
         else moved.debt = true;
       }
-      const cur = rec.get(r.ev.market) ?? { symbol: r.ev.symbol, s: 0, sIdx: null, d: 0, dIdx: 1 };
-      if (r.ev.supplyAfter != null) {
-        cur.s = r.supply;
-        cur.sIdx = r.supplyIndex;
-      }
-      if (r.ev.debtAfter != null) {
-        cur.d = r.debt;
-        cur.dIdx = r.debtIndex;
-      }
-      rec.set(r.ev.market, cur);
-      if (r.ownPrice && r.price > 0)
-        lastPrice.set(r.ev.market, {
-          usd: r.price,
-          day: Math.floor(r.ev.ts / DAY_S),
-          block: r.ev.block,
-          ...(r.ev.ethFactor ? { factor: r.ev.ethFactor } : {}),
-        });
     }
-    const ts = replayed[j].ev.ts;
+    const ts = replayed[to].ev.ts;
     const day = Math.floor(ts / DAY_S);
     const bySym: Record<FlowSide, Map<string, AssetBalance>> = { collateral: new Map(), debt: new Map() };
     const usd: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
     const usdBefore: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
-    for (const [m, c] of rec) {
-      const pr = priceOf(m, day, c.symbol, replayed[j].ev.block);
+    for (const [m, { symbol, list }] of rec) {
+      const c = latestBy(list, t);
+      if (!c) continue;
+      const pr = priceOf(m, t, day, symbol, replayed[to].ev.block);
       const p = pr?.usd ?? null;
       const touched = before.get(m);
       // A side the transaction moved stands as its rows recorded it; one it
@@ -944,8 +983,8 @@ export function ctokenEventStates(
       const sides = [pair(touched?.s, c.s, "collateral", c.sIdx), pair(touched?.d, c.d, "debt", c.dIdx)];
       for (const [side, after, prior] of sides) {
         if (!(after > DUST) && !(prior > DUST)) continue;
-        const b = bySym[side].get(c.symbol) ?? {
-          symbol: c.symbol,
+        const b = bySym[side].get(symbol) ?? {
+          symbol,
           amount: 0,
           before: 0,
           price: p,
@@ -958,7 +997,7 @@ export function ctokenEventStates(
           b.block = pr.block;
           b.priceNote = pr.note;
         }
-        bySym[side].set(c.symbol, b);
+        bySym[side].set(symbol, b);
         const add = (into: Record<FlowSide, number | null>, v: number) => {
           if (v <= DUST) return;
           into[side] = p == null || into[side] == null ? null : cents((into[side] as number) + shownUsd(v, p));
@@ -967,16 +1006,19 @@ export function ctokenEventStates(
         add(usdBefore, prior);
       }
     }
-    const state: CTokenEventState = {
+    return {
       balances: { collateral: [...bySym.collateral.values()], debt: [...bySym.debt.values()] },
       held: usd,
       heldBefore: usdBefore,
       moved,
     };
-    for (let k = i; k <= j; k++) out.set(replayed[k].ev.id, state);
-    i = j + 1;
-  }
-  return out;
+  };
+  return {
+    get(id) {
+      const t = txOf.get(id);
+      return t == null ? undefined : (txs[t].state ??= stateAfter(t));
+    },
+  };
 }
 
 /** How many rows with a flow took the nearest priced row's price (or
