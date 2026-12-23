@@ -1,14 +1,15 @@
-// A third party's acts beside the owner's, on one live position's page, and a
+// A third party's acts beside the owner's, on one position's page, and a
 // liquidation's on another's.
 // ----------------------------------------------------------------------------
-// The Morpho fixture is run by another account, with a few events by the owner,
-// so one page view holds both. Beside a pane a third party's row says who acted
-// with its line's ink (`data-spine-dotted="party"`), and:
+// Another account ran about half of the Morpho fixture's events, and it closed
+// in October 2026, so the newest rows its page draws always hold both. Beside a
+// pane a third party's row says who acted with its line's ink
+// (`data-spine-dotted="party"`), and:
 //   1. its flank keeps the amount that moved;
 //   2. no row states one amount in its title and its flank at once;
 //   3. the page also draws rows with no party ink, the owner's;
 //   4. the overview says another account ran the position;
-//   5. an actor's address reads as its .eth name once that lands.
+//   5. the overview names that account by its .eth name once that lands.
 // On the liquidated position:
 //   6. each liquidation's row keeps the critical ink, with no person glyph.
 // The spine's own cases, a warning's ink among them, are drawn without a
@@ -24,7 +25,7 @@ import { BASE } from "./lib/host.mjs";
 
 const FIXTURE =
   process.env.SPINE_FIXTURE ??
-  "/ethereum/morpho/85ab69d50add7daa0934b5224889af0a882f2e3b4572d82c771dd0875f4eaa9b-0x46d785c75bfb6d8bc27ae87c114437447e413b0f";
+  "/ethereum/morpho/3a85e619751152991742810df6ec69ce473daef99e28a64ab2340d7b7ccfee49-0x405dbf6606336ab3d6574f78eddfa68038e9f9a1";
 
 const LIQ_FIXTURE =
   process.env.LIQ_FIXTURE ??
@@ -81,9 +82,7 @@ check(
   rows.length > 0 && twice.length === 0,
   twice.length ? `${twice.length} do: ${twice[0].flank} in "${twice[0].title.slice(0, 80)}"` : `${rows.length} rows`,
 );
-// The page draws the newest rows, and the account that runs this one can have made them all.
-if (owner.length > 0) check("3. the page also draws rows with no party ink", true, `${owner.length} owner's rows`);
-else console.log(`NO EVIDENCE  3. a third party made all ${rows.length} rows drawn, so no owner's row was read`);
+check("3. the page also draws rows with no party ink", owner.length > 0, `${owner.length} owner's rows`);
 
 const RAN = /run by another account/;
 const line = page.locator('[data-first-view-summary], [data-morpho-note="operators"]').filter({ hasText: RAN }).first();
@@ -91,19 +90,14 @@ await line.waitFor({ timeout: 90_000 }).catch(() => {});
 const said = (await line.innerText({ timeout: 1_000 }).catch(() => "")).replace(/\s+/g, " ");
 check("4. the overview says another account ran the position", RAN.test(said), said.slice(0, 200));
 
-// The chip's name lands after the page (external-actor-chip.tsx).
-const chips = page.locator("span.font-medium");
-await chips
-  .filter({ hasText: /\.eth$/ })
-  .first()
-  .waitFor({ state: "attached", timeout: 60_000 })
+// The name lands after the page: until then the sentence states the address.
+const NAMED = /through [\w.-]+\.eth/;
+await line
+  .filter({ hasText: NAMED })
+  .waitFor({ timeout: 60_000 })
   .catch(() => {});
-const actors = (await chips.allTextContents()).filter((t) => /\.eth$|^0x/.test(t));
-check(
-  "5. an actor's address reads as its .eth name",
-  actors.some((t) => t.endsWith(".eth")),
-  [...new Set(actors)].join(", ") || "no actor drawn",
-);
+const named = (await line.innerText({ timeout: 1_000 }).catch(() => "")).replace(/\s+/g, " ");
+check("5. the overview names that account by its .eth name", NAMED.test(named), named.slice(0, 200));
 
 await open(LIQ_FIXTURE);
 const liquidated = await page.locator("[data-pane-card]").evaluateAll((cards) =>

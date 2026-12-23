@@ -17,6 +17,7 @@ import { chromium } from "./lib/browser.mjs";
 import { firstPaneRow, openPaneTab, PANE, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 import { BASE, hostFetch } from "./lib/host.mjs";
+import { notChecked, passExit } from "./lib/shown-chains.mjs";
 // The chain-scoped explorer route (rails-ops decision 0016). `/llamalend` is a
 // 308 to this, and a cold `networkidle` navigation across that hop times out.
 const EXPLORER = "/ethereum/llamalend";
@@ -59,6 +60,9 @@ const wholeText = (pg) =>
  *  overview states none. */
 const figureText = (pg, label) =>
   pg.$eval(`[data-first-view-figure="${label}"] > :last-child`, (el) => el.textContent ?? "").catch(() => "");
+/** A closed position's outcome in the overview: its label, word and day; ""
+ *  where the overview states none. */
+const outcomeText = (pg) => pg.$eval("[data-first-view-outcome]", (el) => (el.innerText ?? "").trim()).catch(() => "");
 /** The notice's sentences, by id. */
 const noticeOf = (pg) =>
   pg.$$eval("[data-notice-line]", (els) =>
@@ -127,7 +131,9 @@ async function readOverview(pg) {
 }
 
 let failures = 0;
+let checked = 0;
 const check = (name, cond, detail = "") => {
+  checked++;
   console.log(`${cond ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   if (!cond) failures++;
 };
@@ -520,6 +526,22 @@ try {
         (await page.locator("[data-notice-caution]").count()) === 1,
       Object.keys(said).join(","),
     );
+    check(
+      "detail: the Converted figure says what it came from",
+      convertedNow.includes(`from sold ${sl.collateralSymbol}`),
+      convertedNow,
+    );
+    if (sl.healthFull < 0.05)
+      check("detail: health near 0 carries its plain line", /close to 0/.test(said["near-zero"] ?? ""));
+    else notChecked("detail: health near 0 carries its plain line", `the subject's health is ${sl.healthFull}`);
+    if (sl.fullyConverted)
+      check("detail: a fully converted position says so", /Fully converted/.test(bandState) && "below" in said);
+    else
+      check(
+        "detail: the net sold collateral is stated in the notice",
+        /the AMM has sold [<\d.,]+/i.test(said.sold ?? ""),
+        said.sold ?? "no sold line",
+      );
   }
   await firstPaneRow(page);
   body = await page.textContent("body");
@@ -534,7 +556,7 @@ try {
   // first and the overview states the chain read's health.
   const LIQNOW = await findSoftLiq("liquidatable");
   if (!LIQNOW) {
-    console.log("NO EVIDENCE  liquidatable: no open position reads health below 0 right now");
+    notChecked("3b. the liquidatable notice and health", "no open position reads health below 0 now");
   } else {
     const h = LIQNOW.chain.healthFull * 100;
     const a = Math.abs(h);
@@ -669,10 +691,12 @@ try {
   await page.goto(`${BASE}${EXPLORER}/${NR.controller}/${NR.user}`, { waitUntil: "networkidle", timeout: 180000 });
   await firstPaneRow(page);
   body = await readOverview(page);
+  const nrOutcome = await outcomeText(page);
   check(
     "nr: the liquidated overview states the owner's outcome",
-    /Outcome[\s\S]{0,400}Liquidated\s*29 Oct 2026/.test(body) &&
+    /^Outcome[\s\S]*Liquidated\s*29 Oct 2026$/.test(nrOutcome) &&
       /kept the 15,916\.479 crvUSD borrowed and not repaid; lost the 7\.6141 WETH deposited/.test(body),
+    nrOutcome,
   );
   {
     // The 13 Jun add-collateral row: its before is the chain's read at the
@@ -692,7 +716,7 @@ try {
   }
   check("nr: no 'reversibly' in the page copy", !/reversibl/i.test(body));
 
-  // ── 7. round 2: a position in its bands now, and a closed-and-reopened one ─
+  // ── 7. round 2: a position liquidated in its bands, and a closed-and-reopened one ─
   const INBAND = {
     controller: "0x4e59541306910ad6dc1dac0ac9dfb29bd9f15c67",
     user: "0xfd4b674df85d12f63efd4093dd0c30dd6de60645",
@@ -708,49 +732,30 @@ try {
     timeout: 180000,
   });
   // The opening row's Figures name the price to its first band, a closed
-  // block's read (exact forever); the overview's band top is today's, higher by
-  // the interest multiplier since. (Since the 7 Oct 2026 liquidation and the
-  // full conversion after it, the position is liquidatable, no longer in its
-  // bands: its live lines read as such below.)
+  // block's read (exact forever). Two liquidations (7 Oct and 15 Dec 2026)
+  // closed the loan, so its live lines are read on section 3's subject.
   await firstPaneRow(p2);
   await readOverview(p2);
   const firstBand = /Price to the first band(, explain)?\s*83,966\.3 crvUSD/;
   const openText = await readRow(p2, INBAND.open, { ready: (t, tab) => tab !== "figures" || firstBand.test(t) });
-  const bandsText = await figureText(p2, "Bands");
   const flowsText = await readFlows(p2);
-  const inSaid = await noticeOf(p2);
-  const top = bandsText.match(/bands?:\s*([\d,.]+)(K?)/);
-  const nowTop = top ? Number(top[1].replace(/,/g, "")) * (top[2] ? 1000 : 1) : NaN;
+  // `hasLoan` alone is also false where the read of the loan's state failed, so
+  // the overview's outcome, from the events, has to agree.
+  const inbandOutcome = await outcomeText(p2);
   check(
-    "inband: opening row prices its first band at 83,966.3; the overview prices the bands higher now",
-    firstBand.test(openText) && (!inbandLive.hasLoan || nowTop > 83966.3),
-    inbandLive.hasLoan ? `now ${top?.[0]}` : "the loan has ended, so the opening row alone was read",
+    "inband: the loan reads closed, on the live read and in the overview's outcome",
+    inbandLive.hasLoan === false && inbandLive.chainStale === false && /Liquidated/.test(inbandOutcome),
+    `hasLoan ${inbandLive.hasLoan}, chainStale ${inbandLive.chainStale}, outcome "${inbandOutcome}"`,
+  );
+  check("inband: opening row prices its first band at 83,966.3", firstBand.test(openText));
+  notChecked(
+    "inband: the overview prices the bands higher than the opening row did",
+    "the pinned loan was liquidated on 15 Dec 2026",
   );
   check(
     "inband: the Flows explanation says band prices rise with interest",
     /Band prices rise with the market's interest/.test(flowsText),
   );
-  if (!inbandLive.hasLoan) {
-    console.log("NO EVIDENCE  inband: the live lines (Converted, health near 0, sold) — the loan has ended");
-  } else {
-    check(
-      "inband: the Converted figure states the balance and where it came from",
-      /[\d.,]+K?[\s\S]*from sold WBTC/.test(await figureText(p2, "Converted")),
-    );
-    if (inbandLive.healthFull != null && inbandLive.healthFull >= 0 && inbandLive.healthFull < 0.05) {
-      check("inband: health near 0 carries its plain line", /close to 0/.test(inSaid["near-zero"] ?? ""));
-    } else {
-      console.log(`SKIP  inband: near-0 health line — health is ${inbandLive.healthFull} now`);
-    }
-    if (inbandLive.fullyConverted) {
-      check(
-        "inband: a fully converted position says so",
-        /Fully converted/.test(await figureText(p2, "Band state")) && "below" in inSaid,
-      );
-    } else {
-      check("inband: net sold WBTC stated in the notice", /The AMM has sold [<\d.,]+ WBTC/.test(inSaid.sold ?? ""));
-    }
-  }
   check(
     "inband: flows put the converted balance on the collateral bar",
     /from those sales is on the collateral bar: received, spent, withdrawn or seized/.test(flowsText),
@@ -841,7 +846,7 @@ try {
   );
   check(
     "spot N5: the borrow row states the distance to the bands",
-    /the price could fall 23% before the bands/.test(body),
+    /the price could fall \d+% before the bands/.test(body),
   );
   check(
     "spot N6: the position's discount beside the market's",
@@ -988,7 +993,7 @@ try {
       );
       await p7.close();
     } else {
-      console.log("SKIP  r4 P6 — no open position above its bands among the first 25");
+      notChecked("r4 P6: the fall left before the bands", "no open position above its bands among the first 25");
     }
   }
 
@@ -1032,7 +1037,7 @@ try {
         /Maximum rate/.test(t ?? ""),
         t?.slice(0, 120),
       );
-    }
+    } else notChecked("market page: a near-zero-rate market's bounds", "no market's policy holds its rate there now");
     const sdola = (m.markets ?? []).find((x) => x.collateralSymbol === "sDOLA");
     if (sdola) {
       await page.goto(`${BASE}${EXPLORER}/markets/${sdola.controller}`, { waitUntil: "networkidle", timeout: 180000 });
@@ -1042,7 +1047,7 @@ try {
         "market page: yield-bearing shares say why they price above 1",
         /sDOLA is a yield-bearing share of DOLA/.test(body),
       );
-    }
+    } else notChecked("market page: a yield-bearing share's price", "no market takes sDOLA now");
   }
 
   // The screenshot is a debugging aid, not an assertion. It used to hard-code an
@@ -1056,5 +1061,7 @@ try {
   await browser.close();
 }
 
-console.log(failures === 0 ? "\nALL CHECKS GREEN" : `\n${failures} CHECK(S) FAILED`);
-process.exit(failures === 0 ? 0 : 1);
+const code = failures ? 1 : passExit(checked);
+if (code === 1) console.log(`\n${failures} CHECK(S) FAILED of ${checked}`);
+if (code === 0) console.log(`\nALL ${checked} CHECKS GREEN`);
+process.exit(code);

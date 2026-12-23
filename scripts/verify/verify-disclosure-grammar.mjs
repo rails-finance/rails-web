@@ -18,7 +18,7 @@
 // header, a press on it opening the menu and leaving the card closed, T6
 // holding the "?" alone, and the position card's price strip and no card
 // chevron. An Aave V4 position on the main spoke: its card's liquidation row.
-// Aave V3 on Ethereum, SparkLend, Ebisu and Asymmetry, whose
+// Aave V3 on Ethereum, SparkLend, Fluid, Ebisu and Asymmetry, whose
 // pages have the pane too: a row's word alone, as the Liquity V2 Trove's.
 //
 // ui-jobs 302: on the event card header (T1) the chevron comes last in the left
@@ -70,8 +70,9 @@ const SPARK = "/ethereum/spark/0x5fa45fa45fa45fa45fa45fa45fa45fa45fa45fa4?fixtur
  *  family whose do. Section 2 reads PWN, whose event sheet has a breakdown. */
 const PWN = "/ethereum/pwn/0x0598b250a99bd45155a6b9b04af2ee19a2e5fed0?loan=20";
 const MAPLE = "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a";
-/** Three collaterals, whose overview states the drop to liquidation; read by 4i. */
-const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x756281ae56c3d51bcdb0f46518ba1d148282af18";
+/** The page's fixture, an open position whose overview states the drop to liquidation; read by 4i. */
+const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample";
+const FLUID = "/ethereum/fluid/19428";
 const STORE = "rails-open-cards-v1";
 
 let checked = 0;
@@ -560,16 +561,11 @@ for (const [name, path, ready] of [
       .match(/\d+(\.\d+)?/g)
       ?.pop() ?? NaN,
   );
-  const unborrowed = /With nothing borrowed, the position cannot be liquidated/.test(
-    await page.innerText("body").catch(() => ""),
+  check(
+    "4i. an overview with its health factor carries the drop to liquidation",
+    labels.length > 0 && !Number.isNaN(factor) && (factor <= 1 || labels.includes("Liquidates on a drop of")),
+    `health factor ${Number.isNaN(factor) ? "not read" : factor}, ${JSON.stringify(labels)}`,
   );
-  if (unborrowed) skip("4i. the drop to liquidation", "the account owes nothing now, so it has no health factor");
-  else
-    check(
-      "4i. an overview with its health factor carries the drop to liquidation",
-      labels.length > 0 && !Number.isNaN(factor) && (factor <= 1 || labels.includes("Liquidates on a drop of")),
-      `health factor ${Number.isNaN(factor) ? "not read" : factor}, ${JSON.stringify(labels)}`,
-    );
   check("4j. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
@@ -692,6 +688,7 @@ for (const { of, path, last, also } of [
   { of: "Asymmetry Trove", path: ASYMMETRY, last: /^Opened trove/, also: /^(Redeemed|Redemptions)$/ },
   { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: /^Withdrew$/ },
   { of: "SparkLend account", path: SPARK, last: /^Supplied/, also: /^Withdrew$/ },
+  { of: "Fluid position", path: FLUID, last: /^Opened position$/, also: /^Withdrew$/ },
 ]) {
   const { ctx, page, errors } = await open(1280, path);
   await page
@@ -1294,10 +1291,8 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
 }
 
 await browser.close();
-console.log(
-  failures
-    ? `\n${failures} CHECK(S) FAILED of ${checked}`
-    : `\nALL ${checked} CHECKS PASS — the disclosure grammar holds`,
-);
+const code = failures ? 1 : passExit(checked);
+if (code === 1) console.log(`\n${failures} CHECK(S) FAILED of ${checked}`);
+if (code === 0) console.log(`\nALL ${checked} CHECKS PASS — the disclosure grammar holds`);
 if (skipped) console.log(`${skipped} check(s) skipped, each named above with its reason`);
-process.exit(failures ? 1 : passExit(checked));
+process.exit(code);
