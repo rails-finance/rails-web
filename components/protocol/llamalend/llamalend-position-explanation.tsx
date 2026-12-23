@@ -16,9 +16,9 @@ import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position"
 import { formatNumber } from "@/lib/utils/format";
 import { H, ProseExplainer } from "@/lib/shared/explainer-prose";
 import { AmountText } from "@/components/shared/amount-text";
-import { fmtColl, fmtHealth, fmtPrice } from "@/lib/llamalend/event-figures";
+import { fmtColl, fmtHealth, fmtPrice, llamalendEndsLoan, type LlamalendLastLoan } from "@/lib/llamalend/event-figures";
 import { formatDate } from "@/lib/date";
-import { isLlamalendEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import type { BaseActivityEvent, LlamalendContext } from "@/lib/shared/types/event-shape";
 import type { LlamalendPositionView } from "./llamalend-position-card";
 import type { LlamalendFactoryKind } from "@/lib/llamalend/asset-catalog";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -31,6 +31,7 @@ export function LlamalendPositionExplanation({
   sold,
   factory,
   closed,
+  lastLoan,
 }: {
   /** The live chain read. Null until it lands (or for a closed account):
    *  nothing is narrated, and the pane still mounts so its foot controls draw. */
@@ -49,9 +50,15 @@ export function LlamalendPositionExplanation({
   /** The market's factory lineage, for the mint / lend line. */
   factory?: LlamalendFactoryKind | null;
   /** A closed position's story, from its events. */
-  closed?: { view: LlamalendPositionView; events: BaseActivityEvent[] } | null;
+  closed?: { view: LlamalendPositionView; events: LlamalendRow[] } | null;
+  /** The latest loan and what came before it; null where the page does not
+   *  hold the whole history. */
+  lastLoan?: LlamalendLastLoan<LlamalendRow> | null;
 }) {
-  if (closed) return <ClosedExplanation view={closed.view} events={closed.events} factory={factory ?? null} />;
+  if (closed)
+    return lastLoan ? (
+      <ClosedExplanation view={closed.view} events={closed.events} loan={lastLoan} factory={factory ?? null} />
+    ) : null;
   if (!chain || chain.chainStale || !chain.hasLoan) return null;
 
   const unit = chain.borrowedIsCrvusd ? `${chain.borrowedSymbol} (~$1)` : chain.borrowedSymbol;
@@ -260,15 +267,17 @@ export function LlamalendPositionExplanation({
     </span>,
   );
 
-  if (liquidationCount != null && liquidationCount > 0) {
+  const taken = lastLoan ? lastLoan.liquidations.length : (liquidationCount ?? 0);
+  if (taken > 0) {
     bullets.push(
       <span key="survivor">
-        This position has already been hard-liquidated <H>{liquidationCount}</H> time
-        {liquidationCount === 1 ? "" : "s"} and holds an open loan again: a liquidation is an event in a
-        position&rsquo;s history here, not the end of it.
+        This {lastLoan ? "loan" : "position"} has been hard-liquidated <H>{taken}</H> time{taken === 1 ? "" : "s"} and
+        {lastLoan ? " is still open" : " holds an open loan"}.
       </span>,
     );
   }
+  const earlier = earlierLine(lastLoan);
+  if (earlier) bullets.push(earlier);
 
   if (eventCount != null && eventCount > 0) {
     bullets.push(
@@ -303,6 +312,27 @@ export function LlamalendPositionExplanation({
   return <ProseExplainer paragraph={lead} items={bullets} />;
 }
 
+type LlamalendRow = BaseActivityEvent & { context: { data: LlamalendContext } };
+
+/** The liquidations of the loans before the latest one, dated. */
+function earlierLine(loan: LlamalendLastLoan<LlamalendRow> | null | undefined): React.ReactNode {
+  const before = loan?.before;
+  if (!before) return null;
+  return (
+    <span key="earlier-loans" data-llamalend-earlier="">
+      {before.loans === 1 ? "An earlier loan in this market was" : "Earlier loans in this market were"} hard-liquidated{" "}
+      {before.liquidations > 1 ? (
+        <>
+          <H>{before.liquidations}</H> times, last on{" "}
+        </>
+      ) : (
+        "on "
+      )}
+      {formatDate(before.last)}. The borrower has opened another loan here since.
+    </span>
+  );
+}
+
 const pct = (fraction: number): string => `${(fraction * 100).toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 
 const BAD_DEBT_DOC_URL = "https://docs.curve.finance/user/llamalend/bad-debt/";
@@ -333,11 +363,10 @@ function marketKindLine(factory: LlamalendFactoryKind | null | undefined, borrow
 
 /** Where one row's stated collateral, less what it moved, sits below the
  *  balance the previous row stated: the AMM sold that much in between. */
-function ammSalesBetweenRows(rows: BaseActivityEvent[]) {
-  const out: { from: BaseActivityEvent; to: BaseActivityEvent; sold: number }[] = [];
-  let prev: { after: number; ev: BaseActivityEvent } | null = null;
+function ammSalesBetweenRows(rows: readonly LlamalendRow[]) {
+  const out: { from: LlamalendRow; to: LlamalendRow; sold: number }[] = [];
+  let prev: { after: number; ev: LlamalendRow } | null = null;
   for (const ev of rows) {
-    if (!isLlamalendEvent(ev)) continue;
     const c = ev.context.data;
     if (c.collateralAfter == null) {
       if (Number(c.collateralDelta ?? 0) !== 0) prev = null;
@@ -353,37 +382,44 @@ function ammSalesBetweenRows(rows: BaseActivityEvent[]) {
   return out;
 }
 
-/** A closed position: when it opened and closed, and each hard liquidation's
- *  figures, from its events. */
+/** A closed position: when its latest loan opened and closed, each of that
+ *  loan's hard liquidations, and that an earlier loan had some. The status is
+ *  the index's word, which can still count every loan; each line here holds
+ *  either way. */
 function ClosedExplanation({
   view,
   events,
+  loan,
   factory,
 }: {
   view: LlamalendPositionView;
-  events: BaseActivityEvent[];
+  events: LlamalendRow[];
+  loan: LlamalendLastLoan<LlamalendRow>;
   factory: LlamalendFactoryKind | null;
 }) {
-  const rows = events
-    .filter(isLlamalendEvent)
-    .filter((e) => e.context.data.role !== "liquidator")
-    .sort((a, b) => a.blockNumber - b.blockNumber);
+  const { rows, liquidations: liqs } = loan;
   if (rows.length === 0) return null;
-  const liqs = rows.filter(
-    (e) =>
-      e.context.data.eventType === "liquidation" && !e.context.data.selfLiquidation && e.context.data.role !== "self",
-  );
+  const earlier = earlierLine(loan);
   const cSym = view.collateralSymbol;
   const bSym = view.borrowedSymbol;
   const bullets: React.ReactNode[] = [
     <span key="span">
-      It opened on {formatDate(rows[0].timestamp)} and closed on {formatDate(rows[rows.length - 1].timestamp)}.
+      {loan.several ? "Its latest loan" : "It"} opened on {formatDate(rows[0].timestamp)} and closed on{" "}
+      {formatDate(rows[rows.length - 1].timestamp)}.
     </span>,
   ];
   const abs = (h?: string) => Math.abs(Number(h ?? 0));
-  if (liqs.length === 0 && view.status !== "liquidated") {
-    const sales = ammSalesBetweenRows(rows);
-    bullets.push(<span key="never-liquidated">It was never hard-liquidated.</span>);
+  if (liqs.length === 0 && (earlier || view.status !== "liquidated")) {
+    // With no liquidation on any loan the whole history is told.
+    const own = events
+      .filter((e) => e.context.data.role !== "liquidator")
+      .sort((a, b) => a.blockNumber - b.blockNumber);
+    const sales = ammSalesBetweenRows(earlier ? rows : own);
+    bullets.push(
+      <span key="never-liquidated">
+        {earlier ? "That loan was not hard-liquidated." : "It was never hard-liquidated."}
+      </span>,
+    );
     for (const w of sales) {
       bullets.push(
         <span key={`sold-${w.to.id}`}>
@@ -407,7 +443,7 @@ function ClosedExplanation({
           : i === liqs.length - 1
             ? "The last"
             : `Liquidation ${i + 1}`;
-    const rest = i > 0 && liqs.length > 1 && i === liqs.length - 1;
+    const rest = i > 0 && llamalendEndsLoan(e);
     bullets.push(
       <span key={e.id}>
         {nth}, on {formatDate(e.timestamp)}, cleared {rest ? "the rest of the debt, " : ""}
@@ -432,13 +468,16 @@ function ClosedExplanation({
       </span>,
     );
   });
+  if (earlier) bullets.push(earlier);
   const kindLine = marketKindLine(factory, bSym);
   if (kindLine) bullets.push(<span key="market-kind">{kindLine}</span>);
-  const firstPartial = liqs.length > 1 && liqs[0].context.data.collateralAfter == null;
+  const firstPartial =
+    liqs.length > 1 && liqs[0].context.data.collateralAfter == null && llamalendEndsLoan(liqs[liqs.length - 1]);
   const lead =
-    view.status === "liquidated" && liqs.length > 0 ? (
+    liqs.length > 0 ? (
       <>
-        This position was liquidated {liqs.length === 1 ? "once" : liqs.length === 2 ? "twice" : `${liqs.length} times`}
+        {loan.several ? "The latest loan here" : "This position"} was liquidated{" "}
+        {liqs.length === 1 ? "once" : liqs.length === 2 ? "twice" : `${liqs.length} times`}
         {firstPartial ? "; the first took part of the loan, and the last cleared what was left" : ""}.
       </>
     ) : (
