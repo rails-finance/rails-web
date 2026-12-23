@@ -58,7 +58,7 @@ test("LlamaLend: a closed position states its latest loan", () => {
   has("llLiquidated", "For the owner: kept the 95,000 crvUSD borrowed; lost the 36.4374 WETH deposited.");
 });
 
-test("LlamaLend: an earlier loan's liquidation is the note's, not the status", () => {
+test("LlamaLend: an earlier loan's liquidation is told in the note", () => {
   for (const k of ["llLater", "llSelfClosed"]) {
     has(k, "Outcome Closed");
     lacks(k, "Outcome Liquidated");
@@ -99,6 +99,8 @@ test("LlamaLend: each recorded loan's interest is what left its debt beyond what
 test("LlamaLend: a live loan wins over an index that calls the position closed", () => {
   assert.deepEqual(JSON.parse(got.llLiveView.text), {
     ahead: "open",
+    sameBlock: "open",
+    liquidated: "open",
     older: "closed",
     noLoan: "closed",
     noRow: "open",
@@ -138,7 +140,7 @@ test("f(x): a closed position states its latest loan", () => {
   has("fxPoolLiquidated", "was liquidated on 19 Mar 2025. The most it held");
 });
 
-test("f(x): an earlier loan's liquidations are the note's, not the status", () => {
+test("f(x): an earlier loan's liquidations are told in the note", () => {
   has("fxLater", "Outcome Closed 9 Apr 2026");
   has("fxLater", "An earlier loan on this position was liquidated 9 times, last on 3 Feb 2025.");
   lacks("fxLater", "Collateral seized");
@@ -161,13 +163,39 @@ test("f(x): without the loan's rows the overview gives no peak and says why", ()
 });
 
 test("f(x): an event listed since the sweep states what the position holds", () => {
-  const { swept, emptied, funded, notStated } = JSON.parse(got.fxLatest.text);
+  const { swept, emptied, funded, laterRead, ended, basis, notStated } = JSON.parse(got.fxLatest.text);
   assert.deepEqual([swept.status, swept.colls], ["open", 9]);
   assert.deepEqual([emptied.status, emptied.colls], ["closed", 0]);
   assert.deepEqual([funded.status, funded.colls], ["open", 0.03591244]);
   assert.deepEqual(notStated, { status: "unknown", colls: null, raw: null });
   has("fxFundedAgain", "holds 2.01 stETH of collateral and 2.2K fxUSD of debt.");
   lacks("fxFundedAgain", "Closed");
+  assert.deepEqual([laterRead.status, laterRead.colls], ["open", 0.05]);
+  assert.deepEqual(ended, { status: "closed", liquidated: true });
+  assert.deepEqual(basis, ["event", null]);
+  // The LTV, the glance and the lines come back with the event block's price.
+  has("fxFundedPriced", "Its LTV is 40.");
+  has("fxFundedPriced", "for a keeper to be able to rebalance it");
+  assert.match(got.fxFundedPriced.html, /data-first-view-eyeball/);
+  assert.equal(pending("fxFundedReading"), 3);
+});
+
+test("f(x): figures from an event carry that event's receipts", () => {
+  const [event, sweep] = JSON.parse(got.fxReceipts.text);
+  assert.deepEqual(
+    event.map((r) => [r.kind, r.sweep, r.event]),
+    [
+      ["chain", false, true],
+      ["chain", false, true],
+      ["derived", false, true],
+    ],
+  );
+  assert.ok(sweep.every((r) => r.kind === "chain" && r.sweep && !r.event));
+});
+
+test("f(x): a closed position's word comes from its rows, then the served status, then its record", () => {
+  assert.deepEqual(JSON.parse(got.fxEndedOrder.text), [false, true, false, true, false]);
+  has("fxNullStatus", "Liquidated");
 });
 
 test("f(x): the served status words the last loan where the rows do not know it", () => {

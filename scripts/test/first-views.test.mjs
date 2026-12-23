@@ -882,11 +882,16 @@ test("Dolomite: an account the index calls closed is open while the core holds i
     holds: "open",
     olderRead: "closed",
     empty: "closed",
+    noPar: "closed",
     failed: "closed",
   });
   assert.doesNotMatch(got.dlIndexBehind.html, /data-first-view-outcome/);
   has("dlIndexBehind", "a debt worth 90% of the supplies");
   lacks("dlIndexBehind", "was closed");
+  // Listed events that end in an emptying are the time before.
+  assert.doesNotMatch(got.dlRefilled.html, /data-first-view-outcome/);
+  has("dlRefilled", "a debt worth 90% of the supplies");
+  for (const w of ["was liquidated on", "At its peak", "Open for", "Collateral seized"]) lacks("dlRefilled", w);
 });
 
 test("Dolomite: a closed account states its last life", () => {

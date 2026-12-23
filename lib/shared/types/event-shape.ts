@@ -451,7 +451,9 @@ export interface AaveV4Context {
   balanceBasis?: "chain";
   /** Interest the moved reserve accrued since the position's previous event
    *  on it (this row's before less that row's after, both chain figures), in
-   *  the reserve's token. Absent when zero or not both chain figures. */
+   *  the reserve's token. Absent when zero or not both chain figures. On a
+   *  liquidation the supply figure is the collateral's, the debt figure the
+   *  debt's. */
   supplyInterestSincePrevious?: string;
   debtInterestSincePrevious?: string;
   /** All non-zero supply positions in this spoke after the event. Each item

@@ -212,7 +212,8 @@ export function LlamalendFirstView({
   // date from the index alone.
   const told = open || life?.to != null ? life : null;
   const liquidated = !open && (told ? told.liquidations.length > 0 : v.status === "liquidated");
-  const lastLiquidation = told?.liquidations.at(-1)?.at;
+  // A row whose block has no time is stated without a date.
+  const lastLiquidation = told?.liquidations.at(-1)?.at || null;
   const missing = historyComplete ? W.unended : W.unread;
   const slots = cardFirstViewSlots({
     card: overviewCard(card, v, told, chainPending && !chain),
@@ -236,7 +237,7 @@ export function LlamalendFirstView({
     endedSummary: ({ ended }) => {
       if (!told)
         return fillNodes(
-          liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
+          ended == null ? W.ended.closedUndated : liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
           { market: v.marketLabel, ended: ended ?? "—" },
           NAME,
         );
@@ -246,10 +247,10 @@ export function LlamalendFirstView({
           ? W.ended.liquidatedThenClosed
           : W.ended.repaid;
       return fillNodes(
-        told.reopened ? W.sinceReopened(text) : text,
+        told.reopened ? W.sinceReopened(text, told.from > 0) : text,
         {
           market: v.marketLabel,
-          ended: told.to != null ? formatDate(told.to) : "—",
+          ended: told.to ? formatDate(told.to) : "—",
           liquidated: lastLiquidation != null ? formatDate(lastLiquidation) : "—",
           opened: formatDate(told.from),
           coll: told.peakCollateral != null ? said(told.peakCollateral, v.collateralSymbol) : W.unstated,

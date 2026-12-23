@@ -32,7 +32,7 @@ import { formatDate } from "@/lib/date";
 import { FX_POOLS } from "@/lib/fx/asset-catalog";
 import { minTriggerPriceProv } from "@/lib/fx/event-provenance";
 import { FX_FIRST_VIEW as W } from "@/lib/fx/first-view-words";
-import { fxLatestView } from "@/lib/fx/latest-view";
+import { fxAtAnchor, fxLatestView } from "@/lib/fx/latest-view";
 import { FX_LIFE_PROV, fxLifeOf, fxLifeTaken, type FxLife, type FxLifeTaken } from "@/lib/fx/life";
 import { fxEndedLiquidated } from "@/lib/fx/loans";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
@@ -135,7 +135,10 @@ function overviewCard(
           },
         ]
       : [];
-  return { ...card, panel: [[...(waiting ? rows.filter((r) => r.id !== "rebalance-at") : rows), ...extra], []] };
+  // An event's figures come without the ratio: it waits on the price.
+  const ratioOut = v.settled.basis === "event" && v.settled.debtRatio == null && !reads.prices.settled;
+  const heads = card.heads.map((h) => (ratioOut && h.id === "debt-ratio" ? { ...h, pending: true } : h));
+  return { ...card, heads, panel: [[...(waiting ? rows.filter((r) => r.id !== "rebalance-at") : rows), ...extra], []] };
 }
 
 /** Both sides at the anchor price, as the LTV is; the mark is the debt that
@@ -232,8 +235,11 @@ export function FxOverview({
   const { life, before } = useMemo(() => fxLifeOf(rows, view.status), [rows, view.status]);
   const taken = useMemo(() => (flowRows ? fxLifeTaken(rows, flowRows) : null), [rows, flowRows]);
   const v = useMemo(
-    () => ({ ...view, lastLoan: life && { liquidations: life.liquidations, before } }),
-    [view, life, before],
+    () => ({
+      ...fxAtAnchor(view, fxCardPrices(view, reads.prices.value)?.anchor),
+      lastLoan: life && { liquidations: life.liquidations, before },
+    }),
+    [view, reads.prices.value, life, before],
   );
   const card = fxCardSlots({ v, surface: "detail", exports: null }, reads);
   const market = FX_POOLS[v.pool].tokenSymbol;
@@ -276,11 +282,11 @@ export function FxOverview({
           ? W.ended.liquidatedThenClosed
           : W.ended.closed;
       return fillNodes(
-        told.reopened ? W.sinceReopened(text) : text,
+        told.reopened ? W.sinceReopened(text, told.from > 0) : text,
         {
           market,
-          ended: told.to != null ? formatDate(told.to) : "—",
-          liquidated: told.liquidatedAt != null ? formatDate(told.liquidatedAt) : "—",
+          ended: told.to ? formatDate(told.to) : "—",
+          liquidated: told.liquidatedAt ? formatDate(told.liquidatedAt) : "—",
           opened: formatDate(told.from),
           coll: told.peakCollateral != null ? said(told.peakCollateral, v.normalizedSymbol) : W.unstated,
           debt: told.peakDebt != null ? said(told.peakDebt, DEBT) : W.unstated,
