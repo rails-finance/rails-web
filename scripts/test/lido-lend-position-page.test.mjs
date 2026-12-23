@@ -166,6 +166,11 @@ test("each figure the notice states carries its receipt", () => {
   assert.deepEqual([n.sample, n.own, n.dust, n.strikes, n.failed].map(receipts), [2, 2, 1, 1, 1]);
 });
 
+test("the heading names the market alone: the wallet above it names the position", () => {
+  const market = M.label.replace("/", " / ").replace(/\s+/g, " ");
+  for (const segments of SAID().heading) assert.deepEqual(segments, [market]);
+});
+
 test("the overview has the liquidation price, and the settlement LTV only where one is set", () => {
   const n = SAID();
   assert.match(text(n.overviewSet), /Liquidates at/);
