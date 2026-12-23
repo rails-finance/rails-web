@@ -8,8 +8,8 @@
 //   • Asymmetry — BorrowerOperations' MCR(), dated by the recorded read at
 //     block 26,399,084; its repository is not public, so the receipt makes no
 //     claim that the value is fixed.
-//   • Basedollar — BorrowerOperations' MCR() on Base, dated by the day it was
-//     read.
+//   • Basedollar — no receipt: its catalog dates the read by a day, with no
+//     block, and the Base explorers take no new work while Base is paused.
 //   • Ebisu — MCR() on the branch's EbisuBranchManager, which governance can
 //     move: the receipt names the log that set the current value, and a branch
 //     whose catalog records no such log has no receipt.
@@ -18,7 +18,6 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { ASYMMETRY_MCR_READ_BLOCK, resolveBranch as asymmetryBranch } from "@/lib/asymmetry/asset-catalog";
-import { BASEDOLLAR_CONSTANTS_READ, resolveBranch as basedollarBranch } from "@/lib/basedollar/asset-catalog";
 import { resolveBranch as ebisuBranch } from "@/lib/ebisu/asset-catalog";
 import { liquityFamilyTerms, type LiquityFamilyTermsId } from "@/lib/liquity/ltv";
 
@@ -26,13 +25,12 @@ import { liquityFamilyTerms, type LiquityFamilyTermsId } from "@/lib/liquity/ltv
 export type BranchMcrBasis =
   | { kind: "immutable" }
   | { kind: "read-at"; block: number }
-  | { kind: "read-on"; day: string }
   | { kind: "set"; block: number; txHash: string };
 
 export interface BranchMcr {
   protocol: string;
   branch: string;
-  chain: "Ethereum" | "Base";
+  chain: "Ethereum";
   contract: { name: string; address: string };
   /** As a multiple: 1.1 = 110%. */
   mcr: number;
@@ -48,7 +46,6 @@ const shortTx = (tx: string): string => `${tx.slice(0, 10)}…${tx.slice(-5)}`;
 const BASIS_SENTENCE: { [K in BranchMcrBasis["kind"]]: (b: Extract<BranchMcrBasis, { kind: K }>) => string } = {
   immutable: () => "The contract sets MCR once, in its constructor, and no function changes it.",
   "read-at": (b) => `Read at block ${n(b.block)}.`,
-  "read-on": (b) => `Read on ${b.day}.`,
   set: (b) =>
     `The branch manager set this value at block ${n(b.block)} (tx ${shortTx(b.txHash)}); governance can move it.`,
 };
@@ -123,19 +120,7 @@ export function branchMcr(family: LiquityFamilyTermsId, collateralType: string):
       basis: { kind: "read-at", block: ASYMMETRY_MCR_READ_BLOCK },
     };
   }
-  if (family === "basedollar") {
-    const b = basedollarBranch(collateralType);
-    if (!b) return null;
-    return {
-      protocol: "Basedollar",
-      branch: b.symbol,
-      chain: "Base",
-      contract: { name: "BorrowerOperations", address: b.borrowerOperations },
-      mcr: b.mcr,
-      ltv,
-      basis: { kind: "read-on", day: BASEDOLLAR_CONSTANTS_READ },
-    };
-  }
+  if (family === "basedollar") return null;
   const b = ebisuBranch(collateralType);
   // The latest step's log set the value in force.
   const set = b?.mcrBefore?.reduce((x, y) => (y.untilBlock > x.untilBlock ? y : x));

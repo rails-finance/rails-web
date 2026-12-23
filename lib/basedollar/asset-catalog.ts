@@ -161,10 +161,6 @@ export const BASEDOLLAR_BRANCHES: Record<string, BasedollarBranch> = {
 };
 
 /** BD — the shared debt token across every branch (18 decimals). */
-/** The day each branch's governance constants were read from its
- *  BorrowerOperations on Base (the branch type's note on `mcr`). */
-export const BASEDOLLAR_CONSTANTS_READ = "21 Aug 2026";
-
 export const DEBT_SYMBOL = "BD";
 /** Minimum Trove debt (display units) — `MIN_DEBT = 200e18` in
  *  contracts/src/Dependencies/Constants.sol. NOT Liquity's 2000: basedollar

@@ -65,10 +65,8 @@ test("Asymmetry's MCR is dated by the recorded read and claims no fixed value", 
     assert.match(x.prov.contract.address, /^0x[0-9a-f]{40}$/, sym);
 });
 
-test("Basedollar's MCR names its BorrowerOperations on Base and the day it was read", () => {
-  const b = got.mcr.basedollar.WETH.prov;
-  assert.match(b.summary, /Read on 21 Aug 2026\.$/);
-  assert.match(b.verify.text, /Base node/);
+test("Basedollar's MCR gets no receipt: its read is dated by a day, with no block", () => {
+  for (const [sym, x] of Object.entries(got.mcr.basedollar)) assert.equal(x.prov, null, sym);
 });
 
 test("Ebisu's MCR names the branch manager and the log that set it; a branch with no recorded log has none", () => {

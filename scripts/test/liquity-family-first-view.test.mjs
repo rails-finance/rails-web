@@ -269,7 +269,9 @@ test("a day with no recorded price names whose price it would have been", () => 
 
 test("A fork's glance tip lists its limit only where the branch's MCR has a recorded source", () => {
   has("asymmetryLive", "the Trove can be liquidated. Max LTV 83.33%.");
-  has("basedollarUnread", "the Trove can be liquidated. Max LTV 90.91%.");
+  // Basedollar's MCR read is dated by a day, with no block.
+  has("basedollarUnread", "the Trove can be liquidated.");
+  lacks("basedollarUnread", "Max LTV 90.91%.");
   // Ebisu's LBTC branch records no log that set its MCR.
   has("ebisuWaiting", "Minimum Collateral Ratio (MCR), 135%: there the Trove can be liquidated.");
   lacks("ebisuWaiting", "(MCR) 135%.");
