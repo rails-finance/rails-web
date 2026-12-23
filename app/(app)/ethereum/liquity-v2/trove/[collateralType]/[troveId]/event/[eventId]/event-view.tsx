@@ -138,6 +138,7 @@ export default function EventView({
     surplusClaimed,
     now,
     daily,
+    history: "done",
     open,
     price: currentPrice,
     liveState: undefined,

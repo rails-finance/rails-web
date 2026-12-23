@@ -10,7 +10,7 @@
 // lib/shared/event-ledger.ts; the cells from components/shared/event-ledger.tsx.
 
 import { useMemo, type ReactNode } from "react";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { LEDGER_PENDING } from "@/components/shared/event-ledger-context";
 import {
   DayCloseNote,
@@ -105,9 +105,10 @@ export function LiquityLedgerProvider({
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const has = !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
-  // The page ties its timeline to the flows panel but the day rows have not
-  // landed: the cells stand as placeholder rows until the ledgers can open.
-  const pending = !!focus && !focus.model;
+  // The page ties its timeline to the flows panel and the day rows are on
+  // their way: the cells stand as placeholder rows until the ledgers can open.
+  // Once the read ends without them, the cells draw without ledgers.
+  const pending = useFlowModelPending();
   const src: EventLedgerSource | null = useMemo(
     () =>
       pending

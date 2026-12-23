@@ -10,7 +10,7 @@
 // ledger.
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
-import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { LEDGER_PENDING } from "@/components/shared/event-ledger-context";
 import {
   DayCloseNote,
@@ -140,8 +140,9 @@ export function MapleLedgerProvider({
   const cum = useEventCum(eventId);
   const mine = !!focus && shown === pool;
   const has = mine && !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
-  // The flows model has not landed: the cell stands as a placeholder row.
-  const pending = mine && !focus?.model;
+  // The flows model is on its way: the cell stands as a placeholder row. Once
+  // the read ends without one, it draws without its ledger.
+  const pending = useFlowModelPending() && mine;
   const src: EventLedgerSource | null = useMemo(
     () =>
       pending
