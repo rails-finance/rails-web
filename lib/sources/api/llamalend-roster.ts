@@ -2,17 +2,25 @@
 // ----------------------------------------------------------------------------
 // GET /api/llamalend/markets serves llamalend_markets: every market the three
 // factories (V1 lend, V1 mint, V2) list, with token identities and chain-read
-// decimals. The timeline reads identity here, so a cold three-factory chain
-// sweep (discoverLlamalendMarkets) no longer sits on its path; the sweep stays
-// for prices and live reads. Identity is immutable per market, so the roster
-// is cached for a few minutes and concurrent reads share one request.
+// decimals. A position page's reads take identity here (the timeline, the live
+// position, an event's state on the chain), so a cold three-factory chain sweep
+// (discoverLlamalendMarkets, about seven rounds of head reads) is on none of
+// them; it answers where the roster cannot, and for the markets page. Identity
+// is immutable per market, so the roster is cached for a few minutes and
+// concurrent reads share one request.
 //
 // SERVER-ONLY.
 
 import { sharedFill } from "@/lib/sources/chain/shared-fill";
 import { LLAMALEND_ADDRESSES } from "@/lib/llamalend/asset-catalog";
-import { discoverLlamalendMarkets, type LlamalendMarketMap } from "@/lib/sources/chain/llamalend-markets";
+import {
+  discoverLlamalendMarkets,
+  type LlamalendMarketIdentity,
+  type LlamalendMarketMap,
+} from "@/lib/sources/chain/llamalend-markets";
+import { createAuthHeaders } from "@/lib/api/fetch-with-auth";
 import type { SsrHop } from "@/lib/shared/listing-ssr";
+import { ROUTE_WAIT_MS } from "./route-gate";
 
 interface RosterToken {
   token: string;
@@ -67,11 +75,15 @@ function rosterMarketMap(markets: RosterMarket[]): LlamalendMarketMap {
   return map;
 }
 
-/** Every market on rails-server's roster. Rejects when the read fails. */
+/** Every market on rails-server's roster. Rejects when the read fails or
+ *  outlasts the wait a head read gives rails-server. */
 function readLlamalendRoster(hop: SsrHop): Promise<LlamalendMarketMap> {
   if (rosterCache && Date.now() - rosterCache.at < ROSTER_TTL_MS) return Promise.resolve(rosterCache.map);
   return sharedFill("llamalend:roster", async () => {
-    const response = await fetch(`${hop.baseUrl}/api/llamalend/markets`, { headers: hop.headers });
+    const response = await fetch(`${hop.baseUrl}/api/llamalend/markets`, {
+      headers: hop.headers,
+      signal: AbortSignal.timeout(ROUTE_WAIT_MS),
+    });
     if (!response.ok) throw new Error(`LlamaLend roster: ${response.status} ${response.statusText}`);
     const body = (await response.json()) as { markets?: RosterMarket[] };
     if (!Array.isArray(body.markets) || body.markets.length === 0) throw new Error("LlamaLend roster: no markets");
@@ -94,4 +106,18 @@ export async function llamalendTimelineMarkets(controller: string, hop: SsrHop):
     console.error("LlamaLend roster read failed; reading the factories:", error);
   }
   return discoverLlamalendMarkets();
+}
+
+/** The market of one controller, from the roster first and the factories where
+ *  it cannot say; undefined where no factory lists it. Rejects when neither
+ *  could be read. */
+export async function llamalendMarketOf(
+  controller: string,
+  readerIp?: string,
+): Promise<LlamalendMarketIdentity | undefined> {
+  const baseUrl = process.env.RAILS_API_URL?.replace(/\/$/, "");
+  const markets = baseUrl
+    ? await llamalendTimelineMarkets(controller, { baseUrl, headers: createAuthHeaders(readerIp) })
+    : await discoverLlamalendMarkets();
+  return markets.get(controller.toLowerCase());
 }

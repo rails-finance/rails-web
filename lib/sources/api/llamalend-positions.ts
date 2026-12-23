@@ -19,7 +19,7 @@
 //     is deliberately NOT in the API, and the health (below 0: liquidatable).
 //     O(page), zero-index.
 //   • each market's AMM `price_oracle` (for the crvUSD-borrowed markets' USD
-//     figures), from the cached factory discovery.
+//     figures), read off the AMM each row names.
 // When RPC is down the rows degrade to the MV absolutes (converted stays
 // null — "unknown", never zero).
 //
@@ -39,7 +39,11 @@ import type { StoredValues } from "@/lib/shared/stored-listing";
 import { parseAbi } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { scaleRaw } from "@/lib/sources/chain/erc20-meta";
-import { resolveLlamalendMarketState, type LlamalendMarketStateMap } from "@/lib/sources/chain/llamalend-markets";
+import {
+  readLlamalendAmmPrices,
+  resolveLlamalendMarketState,
+  type LlamalendAmmPriceMap,
+} from "@/lib/sources/chain/llamalend-markets";
 import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 import { llamalendConverted, llamalendHeldUsd } from "@/lib/llamalend/held-usd";
 import {
@@ -62,9 +66,9 @@ const CONTROLLER_ABI = parseAbi([
   "function health(address,bool) view returns (int256)",
 ]);
 type Res = { status: string; result?: unknown };
-// The prices wait on a cold three-factory sweep; past this the rows return
-// with null prices, leaving the backend page and the overlay most of the
-// position tail's 8 s budget (position-tail-page-data.ts).
+// Past this the rows return with null prices (a cold three-factory sweep, where
+// a row names no AMM, can outlast it), leaving the backend page and the overlay
+// most of the position tail's 8 s budget (position-tail-page-data.ts).
 const PRICE_BUDGET_MS = 3_000;
 
 export interface LlamalendPositionSummary {
@@ -214,18 +218,24 @@ function statusOf(s: string): LlamalendPositionStatus {
  */
 export async function buildLlamalendPositionRows(
   raw: RawLlamalendPositionRow[],
-  stateMap?: LlamalendMarketStateMap | "stored",
+  stateMap?: LlamalendAmmPriceMap | "stored",
   priceBudgetMs: number = PRICE_BUDGET_MS,
 ): Promise<LlamalendPositionSummary[]> {
   // The AMM oracle prices (per controller) for the USD figures — identity
   // itself now rides on the rows.
-  let state: LlamalendMarketStateMap = new Map();
+  let state: LlamalendAmmPriceMap = new Map();
   let priceBlock: number | null = null;
   const stored = stateMap === "stored";
   if (stateMap && stateMap !== "stored") state = stateMap;
   else if (!stored && raw.length > 0) {
     try {
-      const resolved = await withReadDeadline(priceBudgetMs, resolveLlamalendMarketState, () => null);
+      const own = raw.map((r) => ({ controller: r.controller, amm: r.market.amm }));
+      const resolved = await withReadDeadline(
+        priceBudgetMs,
+        (): Promise<{ state: LlamalendAmmPriceMap; blockNumber: number }> =>
+          own.every((m) => m.amm) ? readLlamalendAmmPrices(own) : resolveLlamalendMarketState(),
+        () => null,
+      );
       if (resolved) {
         state = resolved.state;
         priceBlock = resolved.blockNumber;
