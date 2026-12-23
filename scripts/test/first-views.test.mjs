@@ -709,6 +709,13 @@ test("Compound V2: a closed account states its last life; one that reopened name
   assert.equal((got.v2ClosedUnread.text.match(/whole history, so this figure is not shown\. —/g) ?? []).length, 4);
 });
 
+test("Compound V2: a closed account whose peak assets have no price names no peak", () => {
+  has("v2ClosedUnpriced", "This account on Compound V2 was closed on ");
+  assert.doesNotMatch(got.v2ClosedUnpriced.html, /data-first-view-pending/);
+  has("v2ClosedUnpriced", "Peak supplied");
+  for (const w of ["At its peak", "after it last started"]) lacks("v2ClosedUnpriced", w);
+});
+
 test("Compound V3: an account an absorb left lending reads open, its note says how the borrowing ended", () => {
   assert.doesNotMatch(got.compoundSurvivor.html, /data-first-view-outcome/);
   has("compoundSurvivor", "supplies 50.0K USDC , which earns interest");
@@ -882,11 +889,16 @@ test("Dolomite: an account the index calls closed is open while the core holds i
     holds: "open",
     olderRead: "closed",
     empty: "closed",
+    noPar: "closed",
     failed: "closed",
   });
   assert.doesNotMatch(got.dlIndexBehind.html, /data-first-view-outcome/);
   has("dlIndexBehind", "a debt worth 90% of the supplies");
   lacks("dlIndexBehind", "was closed");
+  // Listed events that end in an emptying are the time before.
+  assert.doesNotMatch(got.dlRefilled.html, /data-first-view-outcome/);
+  has("dlRefilled", "a debt worth 90% of the supplies");
+  for (const w of ["was liquidated on", "At its peak", "Open for", "Collateral seized"]) lacks("dlRefilled", w);
 });
 
 test("Dolomite: a closed account states its last life", () => {

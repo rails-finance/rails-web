@@ -828,9 +828,10 @@ const v2Chain = {
 };
 const V2_RATE = { supplyInterestUsd: null, debtInterestUsd: null, borrowRate: { pct: 4.1, avg: false, symbol: "DAI" } };
 const V2_FLOWS = JSON.parse(readFileSync("scripts/verify/fixtures/compound-v2-flows.json", "utf8")).fixtures;
-function v2Flows(name) {
+function v2Flows(name, until = Infinity) {
   const f = V2_FLOWS.find((x) => x.name === name);
-  const rows = compoundV2FlowRows(f.events, new Map([...compoundV2RowPrices(f.events), ...Object.entries(f.prices)]));
+  const events = f.events.filter((e) => e.timestamp <= until);
+  const rows = compoundV2FlowRows(events, new Map([...compoundV2RowPrices(f.events), ...Object.entries(f.prices)]));
   const o = { vocab: { brand: "Compound", receipt: "cToken" }, now: 1_790_883_600, live: null };
   return { read: "done", timeline: ctokenFlowTimeline(rows, o), replay: ctokenFlowReplay(rows, o) };
 }
@@ -1324,13 +1325,22 @@ process.stdout.write(
       const { chain } = dlFixture("crossings");
       const behind = dlEnded("crossings");
       const at = (newest, c = chain) => dolomiteLiveView(behind, c, newest);
+      const trace = {
+        ...chain,
+        balances: chain.balances.map((b, i) => ({ ...b, parRaw: "0", weiRaw: i === 0 ? "1" : "0", wei: 0 })),
+      };
+      const liq = dlEnded("liquidated-closed", { status: "liquidated" });
       const none = { ...chain, balances: chain.balances.map((b) => ({ ...b, parRaw: "0", weiRaw: "0", wei: 0 })) };
       return {
         dlIndexBehind: dl(at(chain.blockNumber), chain),
+        // Its listed events end in the emptying; the core says it holds again.
+        dlRefilled: dl(dolomiteLiveView(liq, chain, chain.blockNumber), chain, dlFlowsOf(dlLiqRows)),
         dlIndexBehindSays: dlSay({
           holds: at(chain.blockNumber).status,
           olderRead: at(chain.blockNumber + 1).status,
           empty: at(0, none).status,
+          // The index's test is the stored par: a wei balance with none is nothing held.
+          noPar: at(0, trace).status,
           failed: at(0, { ...chain, chainStale: true }).status,
         }),
       };
@@ -1474,6 +1484,15 @@ process.stdout.write(
         healthReplica: null,
       },
       v2Flows("liquidated-protocol-share"),
+    ),
+    // One life, its history read and its peak assets without a price.
+    v2ClosedUnpriced: v2(
+      v2Ended({
+        peakSupplies: [v2Peak("eth", "ETH", 18, 10), v2Peak("usdc", "USDC", 6, 5000)],
+        priceByMarket: {},
+      }),
+      null,
+      { ...v2Flows("closed-repaid-transfers", Date.UTC(2021, 7, 1) / 1000), timeline: null },
     ),
     v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null, {
       ...V2_UNREAD,
