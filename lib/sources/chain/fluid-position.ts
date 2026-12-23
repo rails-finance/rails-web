@@ -65,6 +65,9 @@ export interface FluidPositionChainResponse {
   isSupplyPosition: boolean;
   /** Both legs settled to zero (closed, or fully liquidated). */
   isEmpty: boolean;
+  /** The tick the position sits in, its ratio's step on the vault's ladder;
+   *  null without a debt. */
+  tick: number | null;
   /** Settled figures at head — the vault's own settlement math with every
    *  liquidation sweep AND accrued interest applied (raw integer strings +
    *  human units in each leg's own token / shares). */
@@ -139,6 +142,7 @@ function stub(nftId: string): FluidPositionChainResponse {
     isLiquidated: false,
     isSupplyPosition: false,
     isEmpty: true,
+    tick: null,
     supplyRaw: "0",
     supply: 0,
     supplyExact: "0",
@@ -295,6 +299,7 @@ export async function loadFluidPositionFromChain(nftIdRaw: string): Promise<Flui
       isLiquidated: pos.isLiquidated || pos.tick === INT_MIN,
       isSupplyPosition,
       isEmpty,
+      tick: borrow > 0 && pos.tick !== INT_MIN ? Number(pos.tick) : null,
       supplyRaw: pos.supply.toString(),
       supply,
       supplyExact: rawToDecimalString(pos.supply, supplyDecimals),

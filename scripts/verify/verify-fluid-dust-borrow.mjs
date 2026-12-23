@@ -30,7 +30,7 @@
 //       updatedBlock) == VaultPositionsResolver re-read AT that block.
 //   D7  The live lane (/api/chain/fluid/position borrowRaw at its
 //       blockNumber) == positionByNftId re-read at that block.
-//   D8  The rendered page's "owes X" names the overlay's debt at the page's
+//   D8  The rendered page's "X of debt" names the overlay's debt at the page's
 //       printed precision (it prints about three significant figures).
 //
 // Fixtures are INPUTS (which positions), never expected figures:
@@ -283,7 +283,7 @@ async function fixture(nft, B) {
   if (settled) {
     const html = await (await hostFetch(`${BASE}/ethereum/fluid/${nft}`)).text();
     const text = pageText(html);
-    const m = text.match(/owes ([0-9.e+-]+) ([A-Za-z0-9]+)/);
+    const m = text.match(/ and ([0-9.e+-]+)([KMB]?) ([A-Za-z0-9]+) of debt/);
     // The page prints to a few significant figures: compare at its precision.
     const sig = m
       ? m[1]
@@ -291,14 +291,15 @@ async function fixture(nft, B) {
           .replace(/^[0.]+/, "")
           .replace(".", "").length
       : 0;
+    const printed = m ? Number(m[1]) * { "": 1, K: 1e3, M: 1e6, B: 1e9 }[m[2]] : null;
     const atSig = (v) => Number(Number(v).toPrecision(Math.max(sig, 1)));
     const grossHuman = formatUnits(gross, row.borrowDecimals);
     check(
       `${nft} D8 page prose names the overlay's debt`,
-      !!m && Number(m[1]) === atSig(settled.borrow),
+      printed != null && Math.abs(printed - atSig(settled.borrow)) <= 1e-9 * Math.abs(printed),
       m
-        ? `"owes ${m[1]} ${m[2]}" (overlay ${settled.borrow}; gross would print ${atSig(grossHuman)})`
-        : "no 'owes' clause",
+        ? `"${m[1]}${m[2]} ${m[3]} of debt" (overlay ${settled.borrow}; gross would print ${atSig(grossHuman)})`
+        : "the overview names no debt",
     );
   }
 }

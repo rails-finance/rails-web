@@ -102,6 +102,11 @@ const MOVED = {
     component: "CompoundV3PositionPage",
     fixture: "/ethereum/compound-v3/usdc/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/fluid/[nft]": {
+    file: "components/protocol/fluid/position-page.tsx",
+    component: "FluidPositionPage",
+    fixture: "/ethereum/fluid/1309?fixture=sample",
+  },
   "ethereum/fx/[position]": {
     file: "components/protocol/fx/position-page.tsx",
     component: "FxPositionPage",
@@ -144,7 +149,6 @@ const NOT_YET = [
   "ethereum/alchemix/v2/[lineKey]/[account]",
   "ethereum/asymmetry/stability-pool/[collateralType]/[wallet]",
   "ethereum/ebisu/stability-pool/[collateralType]/[wallet]",
-  "ethereum/fluid/[nft]",
   "ethereum/lido/[wallet]",
   "ethereum/liquity-v1/stability-pool/[wallet]",
   "ethereum/liquity-v1/staking/[wallet]",

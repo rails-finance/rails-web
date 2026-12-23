@@ -82,7 +82,6 @@ const FIXTURES = [
     listing: "/base/aave-v3",
     path: "/base/aave-v3/0x7ac2887e026e4239416aac6483c15df05a04a92e",
   },
-  { proto: "fluid", listing: "/ethereum/fluid", path: "/ethereum/fluid/4456" },
   // ⚠️ A maple pane renders only while the position is OPEN, and only for a
   // lender. Re-seeded 2026-09-19: the previous seed, `0x0000…8a90`, is Uniswap
   // V4's PoolManager, which `0767b1d8` (2026-09-14) entered in

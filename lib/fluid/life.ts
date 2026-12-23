@@ -1,0 +1,128 @@
+// A Fluid position's latest life as its overview tells it, from the page's
+// rows: when it opened and ended, the most it held and owed, the interest it
+// paid and what liquidations took. The NFT outlives its balances, so a life
+// starts where the position holds or owes something and ends where both sides
+// are 0. An absorption, the vault taking over a position past its liquidation
+// max limit, counts as a liquidation.
+//
+// Client-safe.
+
+import type { Provenance } from "@/components/shared/provenance";
+import { fluidLegHolds, type FluidEvent } from "@/lib/fluid/explainer-clauses";
+import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
+import type { FluidContext } from "@/lib/shared/types/event-shape";
+
+export interface FluidLife {
+  /** Unix seconds of the life's first row. */
+  from: number;
+  /** Unix seconds of the row that emptied it; null where no listed row did. */
+  to: number | null;
+  /** The NFT carried a life before it. */
+  reopened: boolean;
+  /** The highest settled balances just before or after a row, in the leg's
+   *  units; null where a row's are not read. */
+  peakCollateral: number | null;
+  peakDebt: number | null;
+  /** Interest the debt grew by, in the debt leg's unit; null where a row's
+   *  balances are not read. */
+  interest: number | null;
+  liquidations: number;
+  liquidatedAt: number | null;
+  /** What they took and cleared. */
+  seized: number;
+  cleared: number;
+  /** The row that emptied it was a liquidation, or an absorption. */
+  endedBy: "owner" | "liquidated" | "absorbed" | null;
+  /** Borrowed and not repaid by the owner. */
+  kept: number;
+}
+
+export interface FluidLifeRead {
+  /** Null where the history is not whole, or its newest life is not listed. */
+  life: FluidLife | null;
+  /** The liquidations of the lives before it; null where there were none. */
+  earlier: LatestLife["earlier"];
+}
+
+type Data = FluidContext;
+const num = (s: string | undefined): number => {
+  const n = Number(s ?? NaN);
+  return Number.isFinite(n) ? n : 0;
+};
+const isLiquidation = (d: Data) => d.eventType === "liquidated" || d.eventType === "absorbed";
+const settled = (d: Data) => d.balanceBasis === "chain";
+
+/** `open`: the position holds or owes something now. */
+export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: boolean, open: boolean): FluidLifeRead {
+  // The mint and the NFT's moves state no balance.
+  const rows = historyComplete
+    ? events.filter((e) => e.context.data.eventType !== "mint" && e.context.data.eventType !== "transfer")
+    : [];
+  const last = latestLife(
+    rows.map(({ timestamp, context: { data: d } }) => ({
+      timestamp,
+      holds: [d.colAfter, d.debtAfter].some((n) => fluidLegHolds(n, settled(d) ? "chain" : "flows")),
+      liquidated: isLiquidation(d),
+    })),
+    open,
+  );
+  if (!last || last.from == null) return { life: null, earlier: last?.earlier ?? null };
+
+  const mine = rows.slice(last.first);
+  const ds = mine.map((e) => e.context.data);
+  const read = ds.every(settled);
+  const top = (of: (d: Data) => (string | undefined)[]) => (read ? Math.max(...ds.flatMap(of).map(num)) : null);
+  const sum = (of: (d: Data) => number) => ds.reduce((t, d) => t + of(d), 0);
+  const taken = mine.filter((e) => isLiquidation(e.context.data));
+  const end = last.to != null ? ds[ds.length - 1].eventType : null;
+  // The first row's gap runs from the life before it.
+  const interest = ds.slice(1).reduce((t, d) => t + Math.max(0, num(d.debtInterestSincePrevious)), 0);
+  return {
+    life: {
+      from: last.from,
+      to: last.to,
+      reopened: last.first > 0,
+      peakCollateral: top((d) => [d.colBefore, d.colAfter]),
+      peakDebt: top((d) => [d.debtBefore, d.debtAfter]),
+      interest: read ? interest : null,
+      liquidations: taken.length,
+      liquidatedAt: taken.at(-1)?.timestamp || null,
+      seized: sum((d) => (isLiquidation(d) ? -num(d.colDelta) : 0)),
+      cleared: sum((d) => (isLiquidation(d) ? -num(d.debtDelta) : 0)),
+      endedBy: end == null ? null : end === "liquidated" || end === "absorbed" ? end : "owner",
+      kept: sum((d) => (isLiquidation(d) ? 0 : num(d.debtDelta))),
+    },
+    earlier: last.earlier,
+  };
+}
+
+const prov = (summary: string, formula: string): Provenance => ({
+  kind: "derived",
+  via: "from the vault's settled balances at the events of the position's latest life",
+  summary,
+  formula,
+});
+
+/** The overview's figures' receipts. */
+export const FLUID_LIFE_PROV = {
+  peakCollateral: prov(
+    "Peak collateral. The highest collateral the vault settled for the position just before or after an event, interest included.",
+    "max(collateral before or after each event)",
+  ),
+  peakDebt: prov(
+    "Peak debt. The highest debt the vault settled for the position just before or after an event, interest included.",
+    "max(debt before or after each event)",
+  ),
+  interest: prov(
+    "Interest paid. What the debt grew by between the position's events, with no event of its own.",
+    "Σ (debt before one event − debt after the event before)",
+  ),
+  seized: prov(
+    "Collateral seized. The collateral the vault's liquidations took from the position.",
+    "Σ (collateral before − after) over its liquidations",
+  ),
+  cleared: prov(
+    "Debt cleared. The debt the vault's liquidations removed from the position.",
+    "Σ (debt before − after) over its liquidations",
+  ),
+} satisfies Record<string, Provenance>;

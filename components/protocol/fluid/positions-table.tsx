@@ -45,7 +45,11 @@ export const FLUID_POSITIONS_TABLE: PositionsTableParts<FluidPositionSummary> = 
   ],
   measure: NO_MEASURE,
   status: (r) =>
-    r.status === "open" ? POSITION_STATUS.open : r.wasLiquidated ? POSITION_STATUS.liquidated : POSITION_STATUS.closed,
+    r.status === "open"
+      ? POSITION_STATUS.open
+      : r.lastLifeLiquidated
+        ? POSITION_STATUS.liquidated
+        : POSITION_STATUS.closed,
   pastLiquidations: (r) => r.liquidationCount,
   lastActivity: (r) => r.lastActivityAt,
   changedSince: NO_LATER_EVENT,
