@@ -222,7 +222,10 @@ test("the notice says which supplies back nothing, and why", () => {
   assert.deepEqual(said(n.supplyOnly), ["supply-only", "earns"]);
   assert.deepEqual(said(n.unentered), ["entered", "unentered", "earns"]);
   assert.deepEqual(said(n.disabled), ["entered", "disabled", "earns"]);
-  assert.match(n.earnsNothing, /reserve factor to 100%/);
+  // A 0% rate alone gives no reason; a deprecated market's reserve factor does.
+  assert.match(n.earnsNothing, /pays a 0% supply rate at this read/);
+  assert.doesNotMatch(n.earnsNothing, /reserve factor/);
+  assert.match(n.earnsNothingDeprecated, /has a 100% reserve factor/);
 });
 
 test("the notice names each asset with no price once", () => {

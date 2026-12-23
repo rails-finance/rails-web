@@ -102,7 +102,15 @@ function supplyLines(chain: CompoundV2ChainResponse): CompoundSentence[] {
   const top = Math.max(...supplied.map((m) => m.supplyApr ?? 0));
   if (top > 0)
     out.push({ id: "earns", node: positionNodes("earns_rate", { supply_apr: `${(top * 100).toFixed(2)}%` }) });
-  else if (supplied.every((m) => m.supplyApr === 0)) out.push({ id: "earns", node: positionNodes("earns_nothing") });
+  else if (supplied.every((m) => m.supplyApr === 0))
+    // A deprecated market's reserve factor is 100%; elsewhere the read gives
+    // the rate and no reason for it.
+    out.push({
+      id: "earns",
+      node: positionNodes(
+        supplied.every((m) => isCompoundV2Deprecated(m.market)) ? "earns_nothing_deprecated" : "earns_nothing",
+      ),
+    });
   return out;
 }
 

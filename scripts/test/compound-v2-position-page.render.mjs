@@ -47,6 +47,9 @@ process.stdout.write(
     unentered: render(each((m) => (m.market === "wbtc" ? { entered: false } : {}))),
     disabled: render(each((m) => (m.market === "wbtc" ? { collateralDisabled: true, collateralFactor: 0 } : {}))),
     earnsNothing: render(each(() => ({ supplyApr: 0 }))),
+    earnsNothingDeprecated: render(
+      each((m) => ({ supplyApr: 0, ...(m.supplyUnderlying > 0 ? { market: "zrx" } : {}) })),
+    ),
     oneUnpriced: render(chain, unpriced("dai")),
     twoUnpriced: render(chain, unpriced("dai", "eth")),
     closed: render("failed", { ...view, status: "liquidated" }),

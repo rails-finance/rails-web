@@ -31,6 +31,7 @@
 
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
+import { listWords } from "@/lib/shared/flows-sum";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { headReadOf, serverReadOf, stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
@@ -633,10 +634,16 @@ export function useCompoundV2CardSlots({
       surface: "listing",
       menu: null,
     };
-  // The headlines' read-mores on a detail card.
+  // The headlines' read-mores on a detail card. A supply the live read lacks
+  // stands at its deposits, so the tip names those.
+  const atDeposit = v.supplies.filter((r) => r.current == null);
   const HEAD_TIP = {
     collateral: `What the account supplies to Compound's markets, entered or not, in dollars at Compound's oracle prices, ${
-      v.supplies.every((r) => r.current != null) ? "the interest earned included" : "as deposited, without interest"
+      atDeposit.length === 0
+        ? "the interest earned included"
+        : atDeposit.length === v.supplies.length
+          ? "as deposited, without interest"
+          : `the interest earned included, except ${listWords(atDeposit.map((r) => r.symbol))} as deposited, without interest`
     }. Only the markets entered as collateral back its borrowing.`,
     debt: debtUnread
       ? "What the account owes Compound's markets, as each stated it at the account's last borrow, repay or liquidation event. The interest since then is not included."

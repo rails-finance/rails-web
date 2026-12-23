@@ -319,7 +319,9 @@ position_words:
   earns_rate: |-
     The supplied markets earn their supply APYs, up to {supply_apr}.
   earns_nothing: |-
-    The supply earns nothing: governance has set every market's reserve factor to 100%, so all borrower interest goes to reserves.
+    The supply earns nothing: each market it supplies pays a 0% supply rate at this read.
+  earns_nothing_deprecated: |-
+    The supply earns nothing: each market it supplies has a 100% reserve factor, so all borrower interest goes to reserves.
   no_price_one: |-
     {syms} has no price at this read, so its side is stated in tokens with no dollar total.
   no_price_many: |-
