@@ -4,13 +4,18 @@
 // pooled lending account's overview (components/protocol/aave-family/
 // aave-family-first-view.tsx) from the spoke card's slots, so each figure
 // keeps the card's receipt. A closed position's figures are its last life's
-// (lib/aave-v4/life.ts). Whether it is open is the spoke's read, else its
-// shares after its last event; a price never decides it.
+// (lib/aave-v4/life.ts). Whether it is open is lib/aave-v4/holds.ts's answer;
+// where nothing answers, the overview gives the peaks and says so.
 
 import type { ReactNode } from "react";
 import { aaveFamilyFirstViewSlots } from "@/components/protocol/aave-family/aave-family-first-view";
 import { useAaveV4SpokeCardSlots } from "@/components/protocol/aave-v4/aave-v4-spoke-card";
-import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
+import {
+  FirstViewWithReceipts,
+  lifePending,
+  liquidationNote,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
 import {
   ctokenClosedFigures,
   ctokenLifeRead,
@@ -21,7 +26,8 @@ import type { FirstViewHeadline, FirstViewSlots } from "@/components/shared/firs
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { aaveV4FirstViewWords } from "@/lib/aave-v4/first-view-words";
-import { AAVE_V4_LIFE_PROV, aaveV4Holds, aaveV4LifeOf, aaveV4Liquidations } from "@/lib/aave-v4/life";
+import { aaveV4OpenState } from "@/lib/aave-v4/holds";
+import { AAVE_V4_LIFE_PROV, aaveV4LifeOf, aaveV4Liquidations } from "@/lib/aave-v4/life";
 import { AAVE_V4_PEAK_WHAT } from "@/lib/aave-v4/price-notes";
 import type { AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
@@ -119,8 +125,10 @@ export function AaveV4FirstView({
   menu,
 }: AaveV4FirstViewProps) {
   const chain = live && live !== "failed" && !live.chainStale ? live : null;
-  const { holds, owes } = aaveV4Holds(page, chain, events);
-  const spoke = { ...page, isClosed: !holds };
+  // The card's own answer stands in for the served status it was built with.
+  const state = aaveV4OpenState(page, chain, events, page.openUnknown ? null : page.isClosed ? "closed" : "open");
+  const { holds, owes } = state ?? { holds: true, owes: true };
+  const spoke = { ...page, isClosed: !holds, openUnknown: state ? undefined : (true as const) };
   const card = useAaveV4SpokeCardSlots({ spoke, showInfo: false, owner, riskPremium, owes, exports: null });
   const words = aaveV4FirstViewWords(spoke.name);
   const W = { ...words, unread: historyComplete ? words.unstated : words.unread };
@@ -164,8 +172,8 @@ export function AaveV4FirstView({
       avgLiquidationThreshold: weighed ? (spoke.blendedLt ?? 0) : 0,
       blockNumber: chain.blockNumber,
     },
-    figures: FIGURES,
-    openHeadlines: [owes ? "collateral" : "supplied", "debt"],
+    figures: state ? FIGURES : [],
+    openHeadlines: !state ? ["peak-collateral", "peak-debt"] : [owes ? "collateral" : "supplied", "debt"],
     closedHeadlines: ["peak-collateral", "peak-debt"],
     peakUnpriced: [
       aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply, spoke.peakSupplyUnpriced),
@@ -179,6 +187,20 @@ export function AaveV4FirstView({
   });
   if (!slots) return null;
   if (!holds) return <FirstViewWithReceipts slots={ctokenOverviewSlots(slots, r, status, W, note, NAME)} />;
+
+  if (!state) {
+    const waiting = live === null;
+    return (
+      <FirstViewWithReceipts
+        slots={{
+          ...slots,
+          glance: null,
+          ...(waiting ? lifePending(slots) : { summary: W.openUnread }),
+          ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
+        }}
+      />
+    );
+  }
 
   // A side of several assets with no total keeps its place in the sentence;
   // a side of one states its amount.

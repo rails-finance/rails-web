@@ -332,9 +332,11 @@ export function DolomitePositionExplanation({
 
 /** The liquidations before the account last started from nothing. */
 function EarlierLine({ earlier }: { earlier: NonNullable<LatestLife["earlier"]> }) {
+  const { count, when } = earlierTimes(earlier);
   return (
     <span data-dolomite-earlier="">
-      The account was liquidated {earlierTimes(earlier)}, before it last started from nothing.
+      The account was liquidated {count != null && <H>{count}</H>}
+      {when}, before it last started from nothing.
     </span>
   );
 }
@@ -388,7 +390,8 @@ export function DolomiteClosedPositionExplanation({
   }
   const earlier = lastLife?.earlier ?? null;
   const taken = lastLife ? lastLife.liquidations : v.liquidationCount;
-  const stories = v.liquidations?.slice(earlier?.liquidations ?? 0) ?? [];
+  // Told by time: a life also counts a vaporization, which has no story.
+  const stories = (v.liquidations ?? []).filter((s) => lastLife?.from == null || s.at >= lastLife.from);
   if (taken > 0) {
     list.push(
       <>
@@ -400,7 +403,7 @@ export function DolomiteClosedPositionExplanation({
       </>,
     );
   }
-  if (earlier) list.push(<EarlierLine earlier={earlier} />);
+  if (earlier) list.push(<EarlierLine key="earlier" earlier={earlier} />);
   list.push(
     <>
       Its last activity landed on <H>{formatDate(v.lastActivityAt)}</H>, after <H>{v.txCount}</H> transaction

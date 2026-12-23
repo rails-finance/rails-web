@@ -114,7 +114,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   // whole history.
   const statusLabel = card.isClosed ? (card.ending.liquidated ? "Liquidated" : "Closed") : "Open";
 
-  lines.push(`- **Status:** ${statusLabel}`);
+  if (!card.openUnknown) lines.push(`- **Status:** ${statusLabel}`);
   lines.push(`- **Wallet:** ${wallet}`);
   const hubChip = hubChipParts(card.hub, card.debtHubs);
   lines.push(
@@ -134,7 +134,7 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   // ── Status-specific headline block ──
   if (card.isClosed) {
     lines.push(...closedHeadlines(card));
-  } else {
+  } else if (!card.openUnknown) {
     lines.push(...openHeadlines(args));
   }
 

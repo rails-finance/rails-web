@@ -1278,6 +1278,25 @@ process.stdout.write(
     v4WindowTaken: v4(v4Taken(0).slice(1), v4Chain(0, 0), { whole: false, served: "liquidated" }),
     // The spoke holds nothing and the history's last withdrawal is not in yet.
     v4Unended: v4(v4Taken(0).slice(0, 3), v4Chain(0, 0)),
+    // No read, no shares, no snapshot and no served status.
+    ...Object.fromEntries(
+      [
+        ["v4Unknown", "failed"],
+        ["v4UnknownReading", null],
+      ].map(([k, live]) => [
+        k,
+        v4(
+          v4Taken(0)
+            .slice(1)
+            .map((e) => {
+              const { allSupplies: _s, allDebts: _d, ...data } = e.context.data;
+              return { ...e, context: { ...e.context, data } };
+            }),
+          live,
+          { whole: false },
+        ),
+      ]),
+    ),
     dlLive: dl(dlView("crossings"), dlFixture("crossings").chain),
     dlReading: dl(dlView("crossings"), null),
     dlFailed: dl(dlView("crossings"), "failed"),

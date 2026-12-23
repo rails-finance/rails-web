@@ -842,6 +842,17 @@ test("Moonwell: a closed account whose history read failed names no peak", () =>
   lacks("mwClosedUnread", "At its peak");
 });
 
+test("Aave V4: with nothing to say whether it is open, the overview says neither", () => {
+  has("v4Unknown", "The page has not read whether this position on Aave V4 (Main) still holds anything.");
+  for (const k of ["v4Unknown", "v4UnknownReading"]) {
+    assert.doesNotMatch(got[k].html, /data-first-view-outcome/);
+    lacks(k, "was closed");
+    lacks(k, "Health factor");
+  }
+  lacks("v4UnknownReading", "has not read whether");
+  assert.match(got.v4UnknownReading.html, /data-first-view-summary=""><span class="block" data-first-view-pending="">/);
+});
+
 test("Dolomite: the open overview draws the core's adjusted values against the account's own line", () => {
   assert.match(got.dlLive.html, /data-dolomite-first-view=""/);
   // Required 111.11%: a debt of 1 ÷ 1.1111 = 90% of the supplies is the line.

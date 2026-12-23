@@ -1,14 +1,12 @@
 // An Aave V4 spoke position's last life as its overview tells it, from the
 // life's events (lib/aave-v4/latest-life.ts): the interest it paid and earned
 // and what liquidations seized within it, in dollars at each event's on-chain
-// price; and whether the position holds or owes anything now.
+// price.
 //
 // Client-safe.
 
 import type { Provenance } from "@/components/shared/provenance";
 import type { AaveV4LatestLife } from "@/lib/aave-v4/latest-life";
-import type { AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
-import { holdsNothingOnChain, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { lifeTotals, type CTokenLife, type LifeProv } from "@/lib/shared/ctoken-life";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 import { isAaveV4Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -48,27 +46,6 @@ export function aaveV4LifeOf(life: AaveV4LatestLife | null): CTokenLife | null {
     ...lifeTotals(life.events.flatMap(lifeRow), { paid: "paid", earned: "earned", seized: "seized" }),
     liquidations: life.liquidations,
   };
-}
-
-/** Whether the position holds or owes anything: by the spoke's read, else by
- *  its shares after its last event, else by that event's snapshot of the
- *  spoke, else as the card has it. A price never decides it. `events`: the
- *  position's, oldest first. */
-export function aaveV4Holds(
-  spoke: Pick<AaveSpokeCardInfo, "isClosed" | "lastLife" | "totalDebtUsd">,
-  chain: AaveV4SpokePositionChainResponse | null,
-  events: readonly BaseActivityEvent[],
-): { holds: boolean; owes: boolean } {
-  if (chain)
-    return {
-      holds: !holdsNothingOnChain(chain.reserves),
-      owes: chain.reserves.some((r) => /[1-9]/.test(r.debtBalanceRaw)),
-    };
-  const last = events.findLast((e) => isAaveV4Event(e) && e.context.data.allSupplies && e.context.data.allDebts);
-  const after = last && isAaveV4Event(last) ? last.context.data : null;
-  const owes = after ? (after.allDebts ?? []).length > 0 : spoke.totalDebtUsd > 0;
-  if (spoke.lastLife) return { holds: spoke.lastLife.to == null, owes };
-  return { holds: after ? owes || (after.allSupplies ?? []).length > 0 : !spoke.isClosed, owes };
 }
 
 /** Its liquidations' times, oldest first, and whether the last event that

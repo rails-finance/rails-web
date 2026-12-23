@@ -561,7 +561,16 @@ export function AaveV4ClosedExplanation({
         ? positionNodes(earlier ? "seizure_one_last" : "seizure_one")
         : positionNodes(earlier ? "seizures_last" : "seizures", { liq_count: <H>{seizures}</H> }),
     );
-  if (earlier) add("history", "earlier", positionNodes("liquidated_before", { liq_times: earlierTimes(earlier) }));
+  if (earlier) {
+    const { count, when } = earlierTimes(earlier);
+    const liq_times = (
+      <>
+        {count != null && <H>{count}</H>}
+        {when}
+      </>
+    );
+    add("history", "earlier", <span data-aave-v4-earlier="">{positionNodes("liquidated_before", { liq_times })}</span>);
+  }
   add("history", "peaks", peaksBullet(spoke, false));
   if (perAsset) {
     const coll_symbol = aaveV4DisplaySymbol(spoke.suppliedSymbolsEver[0]);
