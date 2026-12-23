@@ -72,7 +72,7 @@ const roomRow = (v) => mod.makerdaoPanelColumns(v)[1].find((r) => r.id === "room
 test("900: the Room to borrow receipt shows the current line beside maxLine, and the room one lift gives", () => {
   const row = roomRow(view({ gapDai: 100, ttlSeconds: 3600, lastIncAt: 1000, at: 5000 }));
   assert.ok(row, "the row draws");
-  assert.equal(row.sub, "up to the WSTETH-B ceiling after one autoline lift");
+  assert.match(row.tip, / Up to the WSTETH-B ceiling after one autoline lift\.$/);
   const inputs = Object.fromEntries(row.value.props.info.inputs.map((i) => [i.label, i.value]));
   assert.equal(inputs.line, "950 DAI");
   assert.equal(inputs.maxLine, "2,000 DAI");
@@ -83,7 +83,7 @@ test("900: the Room to borrow receipt shows the current line beside maxLine, and
 
 test("900: before ttl the row and its receipt name the line as it stands", () => {
   const row = roomRow(view({ gapDai: 100, ttlSeconds: 3600, lastIncAt: 1000, at: 2000 }));
-  assert.equal(row.sub, "up to the WSTETH-B ceiling");
+  assert.match(row.tip, / Up to the WSTETH-B ceiling\.$/);
   assert.match(row.value.props.info.summary, /ceiling applies as it stands/);
   const inputs = Object.fromEntries(row.value.props.info.inputs.map((i) => [i.label, i.value]));
   assert.equal(inputs["reachable line − ilk debt"], "50 DAI");
@@ -92,6 +92,6 @@ test("900: before ttl the row and its receipt name the line as it stands", () =>
 test("900: a line above a lowered maxLine reads as the ceiling as it stands, in the row and its receipt", () => {
   const v = { ...view({ gapDai: 100, ttlSeconds: 3600, lastIncAt: 1000, at: 5000 }), lineDai: 2500, ilkDebtDai: 2400 };
   const row = roomRow(v);
-  assert.equal(row.sub, "up to the WSTETH-B ceiling");
+  assert.match(row.tip, / Up to the WSTETH-B ceiling\.$/);
   assert.match(row.value.props.info.summary, /ceiling applies as it stands/);
 });
