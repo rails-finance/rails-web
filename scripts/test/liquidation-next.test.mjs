@@ -51,7 +51,7 @@ try {
         'export { AaveV4PositionExplanation } from "@/components/protocol/aave-v4/aave-v4-position-explanation";',
         'export { AaveV4DeploymentProvider, BASE_AAVE_V4 } from "@/lib/aave-v4/deployment";',
         'export { FxPositionExplanation } from "@/components/protocol/fx/fx-position-explanation";',
-        'export { FluidPositionExplanation } from "@/components/protocol/fluid/fluid-position-explanation";',
+        'export { FluidPositionNotice } from "@/components/protocol/fluid/fluid-position-notice";',
         'export { AaveV3PositionCard, viewFromSummary } from "@/components/protocol/aave-v3/aave-v3-position-card";',
         'export { ComptrollerMarketPage } from "@/lib/comptroller/product";',
       ].join("\n"),
@@ -718,17 +718,13 @@ test("908 fx: the pane past the rebalance line and past the liquidation line; un
 
 test("908 fluid: past the threshold anyone can liquidate at the penalty; at or under it nothing is said", () => {
   const p = { ratio: 0.86, liquidationThreshold: 0.85, liquidationMaxLimit: 0.9, liquidationPenalty: 0.03 };
-  assert.deepEqual(fluidPastLineWords(p, "base"), [
+  assert.deepEqual(fluidPastLineWords(p), [
     "Anyone can liquidate the position now at a 3% penalty, back to the threshold or in full above 90%.",
     "Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.",
   ]);
-  assert.equal(
-    fluidPastLineWords(p, "ethereum")[0],
-    "The position is past the threshold, so anyone can liquidate it now.",
-  );
-  assert.doesNotMatch(fluidPastLineWords(p, "base").join(" "), /discount/);
-  assert.equal(fluidPastLineWords({ ...p, ratio: 0.85 }, "base"), null);
-  assert.equal(fluidPastLineWords({ ...p, ratio: null }, "base"), null);
+  assert.doesNotMatch(fluidPastLineWords(p).join(" "), /discount/);
+  assert.equal(fluidPastLineWords({ ...p, ratio: 0.85 }), null);
+  assert.equal(fluidPastLineWords({ ...p, ratio: null }), null);
 });
 
 const fluidChain = (ratio) => ({
@@ -756,13 +752,24 @@ const fluidChain = (ratio) => ({
   ratio,
 });
 
-test("908 fluid: the Ethereum pane past the threshold, and nothing new under it", () => {
-  const past = text(h(panes.FluidPositionExplanation, { chain: fluidChain(0.86), view: null }));
-  withinFour(h(panes.FluidPositionExplanation, { chain: fluidChain(0.86), view: null }));
-  assert.match(past, /The position is past the threshold, so anyone can liquidate it now\./);
-  assert.match(past, /Fluid can pause this vault's repayments, which stops liquidation/);
-  const under = text(h(panes.FluidPositionExplanation, { chain: fluidChain(0.7), view: null }));
-  assert.doesNotMatch(under, /past the threshold|Fluid can pause/);
+const fluidNotice = (chain, o = {}) => text(h(panes.FluidPositionNotice, { owes: true, chain, settled: true, ...o }));
+
+test("908 fluid: the Ethereum page's notice past the threshold and past the max, and nothing under it", () => {
+  assert.equal(
+    fluidNotice(fluidChain(0.86)),
+    "Anyone can liquidate the position now, at a 3% penalty, until its ratio is back at 85%. Past 90% the vault can take all of it.Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.",
+  );
+  assert.match(
+    fluidNotice(fluidChain(0.95)),
+    /^The ratio is past 90%, so the vault can take the whole position now, at a 3% penalty\./,
+  );
+  assert.equal(fluidNotice(fluidChain(0.7)), "");
+});
+
+test("908 fluid: a failed read is named on a position that owes; one still out, or no debt, says nothing", () => {
+  assert.match(fluidNotice(null), /whether the position can be liquidated is not stated here/);
+  assert.equal(fluidNotice(null, { settled: false }), "");
+  assert.equal(fluidNotice(null, { owes: false }), "");
 });
 
 const eulerLoan = (health, liquidatable) => ({

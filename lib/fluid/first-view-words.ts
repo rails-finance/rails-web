@@ -17,8 +17,8 @@ export const FLUID_FIRST_VIEW = {
   ratio: "Debt to collateral ratio",
   ratioTip:
     "The debt as a share of the collateral's value, at the price the vault's oracle gives liquidations. The vault reads its limits against it.",
-  limitsTip: (l: { borrow: string; liquidate: string; max: string }) =>
-    `The owner can borrow up to ${l.borrow}. Past ${l.liquidate} a liquidation can take enough to bring it back there, and past ${l.max} the vault can take all of it.`,
+  limitsTip: (l: { borrow: string; liquidate: string; max: string; penalty: string }) =>
+    `The owner can borrow up to ${l.borrow}. Past ${l.liquidate} a liquidation can take enough to bring it back there, at a ${l.penalty} penalty, and past ${l.max} the vault can take all of it.`,
   tickTip: (tick: string) =>
     `The position sits in the vault's tick ${tick}. A tick holds the positions at one ratio, and a liquidation starts from the highest.`,
   liquidatesAt: "Liquidates at",
@@ -32,7 +32,13 @@ export const FLUID_FIRST_VIEW = {
     `How much more the owner can borrow before the ratio reaches ${limit}, the vault's limit.`,
   /** After the shared summary: how far the threshold is. */
   fall: "{coll} would have to fall {fall} against {debt} for anyone to be able to liquidate it.",
-  past: "It is past the vault's liquidation threshold, so anyone can liquidate it.",
+  past: "It is past the vault's liquidation threshold.",
+  /** After the collateral's label. */
+  supplyRateTip: (rate: string) =>
+    `The collateral earns the vault's supply rate, ${rate} a year now, which floats with how heavily the vault is used.`,
+  none: (id: string) => `Rails has no Fluid position #${id}.`,
+  statusWord: { open: "Open", closed: "Closed", liquidated: "Liquidated" },
+  menu: { nft: "Position NFT", nftSub: "See it on OpenSea" },
   /** A leg in DEX pool shares has no price in Rails. */
   shares: {
     supply: "Its collateral is shares in a Fluid DEX pool, which Rails has no price for.",

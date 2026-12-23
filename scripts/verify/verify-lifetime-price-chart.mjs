@@ -1736,7 +1736,16 @@ async function checkRatio(page, tag, pg) {
       return "";
     };
     const lineCard = pane
-      ? await page.$eval("[data-first-view-eyeball]", (e) => e.textContent ?? "").catch(() => "")
+      ? await page
+          .$$eval(
+            "[data-first-view-eyeball], [data-reveal-tip] > .sr-only",
+            (es, fluid) =>
+              es
+                .map((e) => e.textContent ?? "")
+                .find((t) => (fluid ? /Past \S+% a liquidation can/ : /minimum, /).test(t)) ?? "",
+            !!r.fluid,
+          )
+          .catch(() => "")
       : r.lineTipRows
         ? await rowTip(r.lineTipRows)
         : r.lineFromHeadText
@@ -1757,7 +1766,7 @@ async function checkRatio(page, tag, pg) {
               })()
             : await page.$eval(`[data-panel-row="${r.lineRow}"] dd`, (d) => d.textContent ?? "").catch(() => "");
     const cardLine = pane
-      ? Number(lineCard.match(/minimum, (\d+(?:\.\d+)?)%/)?.[1] ?? NaN)
+      ? Number(lineCard.match(/(?:minimum,|Past) (\d+(?:\.\d+)?)%/)?.[1] ?? NaN)
       : r.linePattern
         ? Number(lineCard.match(r.linePattern)?.[1] ?? NaN)
         : pct(lineCard);

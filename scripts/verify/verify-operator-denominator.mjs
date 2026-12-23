@@ -91,7 +91,6 @@ const FIXTURES = [
     listing: "/ethereum/moonwell",
     path: "/ethereum/moonwell/0xcc2f8a9725aa6682478ccb62d9f0dcbed34daad3",
   },
-  { proto: "fluid", listing: "/ethereum/fluid", path: "/ethereum/fluid/4456" },
   { proto: "fx", listing: "/ethereum/fx", path: "/ethereum/fx/wsteth-780" },
   // ⚠️ A maple pane renders only while the position is OPEN, and only for a
   // lender. Re-seeded 2026-09-19: the previous seed, `0x0000…8a90`, is Uniswap

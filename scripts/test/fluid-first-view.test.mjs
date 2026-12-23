@@ -33,11 +33,12 @@ test("an open position: what it holds, its ratio and how far the threshold is", 
   has("open", "It has been liquidated in part 4 times, last on 1 Jul 2026.");
   has(
     "open",
-    "The owner can borrow up to 87%. Past 92% a liquidation can take enough to bring it back there, and past 95%",
+    "The owner can borrow up to 87%. Past 92% a liquidation can take enough to bring it back there, at a 1% penalty, and past 95%",
   );
   has("open", "The position sits in the vault's tick -512.");
   lacks("never", "liquidated in part");
-  has("past", "It is past the vault's liquidation threshold, so anyone can liquidate it.");
+  has("past", "It is past the vault's liquidation threshold.");
+  has("open", "The collateral earns the vault's supply rate, 1.81% a year now");
   has("past", "past the line now");
 });
 

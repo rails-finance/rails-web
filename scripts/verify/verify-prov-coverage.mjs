@@ -43,7 +43,7 @@
 //   base/morpho 0xd13d…/0x9103…   the PositionCard scope on Base, a second chain (verify-event-share)
 //   llamalend 0x100d…/0xe32a…     the overview and the pane of the position verify-unscoped-prov sweeps (verify-event-share)
 //   makerdao 0x226e…              the PositionCard scope on a CDP vault (verify-event-share)
-//   fluid 11044                   the PositionCard scope on a Fluid NFT position (verify-event-share)
+//   fluid 11044                   the overview and the pane of a Fluid position (verify-event-share)
 //   frankencoin 0x6377…           the PositionCard scope on a Frankencoin position (verify-event-share)
 //   pwn 0x0598…?loan=20           the PositionCard scope on a PWN loan (verify-event-share)
 //   aave-v4 spoke/main/0x7eac…    aave-v4-spoke-view's scope (verify-event-share)

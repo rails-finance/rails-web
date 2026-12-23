@@ -44,7 +44,7 @@
 //       FAMILIES=fluid node scripts/verify/verify-status-against-narration.mjs
 //
 // ── PROVED IT CAN FAIL, 2026-09-20 ──────────────────────────────────────────
-//   fluid-position-explanation.tsx reverted to the pre-fix tree (the verdict
+//   Fluid's explanation card, since replaced by the overview, reverted to the pre-fix tree (the verdict
 //   read off the Σ lane whenever `live` was absent) → 3 of the 14 went red, and
 //   which 3 is the point: every HELD check, none of the landed ones. That is the
 //   defect's exact shape — the page corrected itself once the RPC answered, and
@@ -157,8 +157,9 @@ const ROSTER = [
      *  Fluid: the Σ lane, a principal-flow replay. */
     wouldReadClosed: (r) => Number(r.colNet) <= 1e-9 && Number(r.debtNet) <= 1e-9,
     describe: (r) => `Σ(${r.colNet}, ${r.debtNet}) settled(${r.settled?.supply ?? "—"})`,
-    /** The pane narrates from the settled overlay when the live read is absent,
-     *  so the held mode can assert the OPEN words, not merely their absence. */
+    /** The overview's summary states what the position holds from the settled
+     *  overlay when the live read is absent, so the held mode can assert the
+     *  OPEN words, not merely their absence. */
     narratesWithoutLive: true,
     /** Is the lane the status was served FROM still current? The overlay is
      *  stamped by a worker; events land between stamps. A row whose last event
@@ -171,16 +172,12 @@ const ROSTER = [
     servedFresh: (r) => r.settled?.updatedBlock != null && Number(r.lastBlockNumber) <= Number(r.settled.updatedBlock),
     liveRoute: "**/api/chain/fluid/position**",
     liveMatch: "/api/chain/fluid/position",
-    /** Which word the page said, or null while it has said neither yet. Both
-     *  panes are covered — the open pane's own closed verdict ("This position is
-     *  closed"), and the terminal pane's three leads, which name the pair
-     *  between "This" and the verb. */
+    /** The overview's summary: what an open position holds, or the day a
+     *  finished one was closed or liquidated. */
     said: (t) =>
-      t.includes("This position is closed") ||
-      t.includes("was emptied by liquidation") ||
-      t.includes("ran its course and closed")
+      /This position on Fluid \(.+?\) was (closed|liquidated) /.test(t)
         ? "closed"
-        : t.includes("This position holds")
+        : /This position on Fluid \(.+?\) holds /.test(t)
           ? "open"
           : null,
     /** The lifecycle badge's status dot, beside the sentence. */

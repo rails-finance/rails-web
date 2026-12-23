@@ -63,18 +63,19 @@ export const CARD_WORDS = {
 
 const pctOf = (f: number) => `${(f * 100).toFixed(1).replace(/\.0$/, "")}%`;
 
-/** A position past its liquidation threshold (rails-ops ui-jobs 908), on
- *  Base and on Ethereum (components/protocol/fluid/fluid-position-explanation.tsx):
- *  who can act, the penalty, and the pause Rails does not read. Fluid's
- *  vault `liquidate` is open to any address and takes only what brings the
- *  position back to its threshold, all of it above the max limit. Ethereum's
- *  pane states the penalty and the max limit in the bullet before, so its
- *  first sentence carries neither. Two sentences, one bullet each; null at or
- *  under the threshold. */
-export function fluidPastLineWords(
-  p: { ratio: number | null; liquidationThreshold: number; liquidationMaxLimit: number; liquidationPenalty: number },
-  surface: "base" | "ethereum",
-): [string, string] | null {
+export const FLUID_PAUSE_WORDS =
+  "Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.";
+
+/** A position past its liquidation threshold: who can act and at what penalty.
+ *  Fluid's vault `liquidate` is open to any address and takes only what brings
+ *  the position back to its threshold, all of it above the max limit (`full`).
+ *  Null at or under the threshold. */
+export function fluidPastLine(p: {
+  ratio: number | null;
+  liquidationThreshold: number;
+  liquidationMaxLimit: number;
+  liquidationPenalty: number;
+}): { penalty: string; threshold: string; max: string; full: boolean } | null {
   if (p.ratio == null || !(p.liquidationThreshold > 0) || !(p.ratio > p.liquidationThreshold)) return null;
   const next = liquidationNext({
     who: "anyone",
@@ -83,12 +84,24 @@ export function fluidPastLineWords(
     pause: { state: "unread" },
   });
   sayKey(next.key, ["next_anyone_to_threshold_figure"]);
-  return [
-    surface === "base"
-      ? `Anyone can liquidate the position now at a ${next.vars.bonus} penalty, back to the threshold or in full above ${pctOf(p.liquidationMaxLimit)}.`
-      : "The position is past the threshold, so anyone can liquidate it now.",
-    "Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.",
-  ];
+  return {
+    penalty: next.vars.bonus,
+    threshold: pctOf(p.liquidationThreshold),
+    max: pctOf(p.liquidationMaxLimit),
+    full: p.liquidationMaxLimit > 0 && p.ratio > p.liquidationMaxLimit,
+  };
+}
+
+/** It on Base's card, one bullet each; Ethereum's page draws its notice
+ *  (components/protocol/fluid/fluid-position-notice.tsx). */
+export function fluidPastLineWords(p: Parameters<typeof fluidPastLine>[0]): [string, string] | null {
+  const past = fluidPastLine(p);
+  return (
+    past && [
+      `Anyone can liquidate the position now at a ${past.penalty} penalty, back to the threshold or in full above ${past.max}.`,
+      FLUID_PAUSE_WORDS,
+    ]
+  );
 }
 
 /** One amount in its unit. */
@@ -111,7 +124,7 @@ export function cardExplainer(p: FluidBasePosition): { title: string; bullets: s
       bullets: [
         `Its debt is ${(p.ratio * 100).toFixed(1)}% of its collateral's value at the vault's oracle price. Fluid lends up to ${(p.collateralFactor * 100).toFixed(0)}% and can liquidate above ${(p.liquidationThreshold * 100).toFixed(0)}%.`,
         "The vault's oracle prices the collateral in the debt token, so the ratio moves with the price between the two tokens.",
-        ...(fluidPastLineWords(p, "base") ?? []),
+        ...(fluidPastLineWords(p) ?? []),
       ],
     });
   out.push({

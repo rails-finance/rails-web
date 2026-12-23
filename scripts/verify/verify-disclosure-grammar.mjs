@@ -1043,6 +1043,7 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Fluid",
     path: "/ethereum/fluid/11044",
+    pane: true,
     id: "withdraw:09dc1e0d4e197230f505de564bd5e1d7ab3ff1299462a9bf36f08d72a512ffcc:355:11044",
     risk: ["Debt to collateral ratio", "Collateral can fall"],
     limits: ["Still borrowable", "Borrow rate"],

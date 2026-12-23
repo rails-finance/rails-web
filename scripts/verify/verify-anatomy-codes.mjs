@@ -158,6 +158,7 @@ const NA = {
   "sky-savings": IN_PANE,
   morpho: IN_PANE,
   makerdao: IN_PANE,
+  fluid: IN_PANE,
   // The pinned positions' first (newest) cards are rows that move no position
   // flow; the family draws ledgers on its flow rows.
   pwn: {
@@ -194,6 +195,7 @@ const PANE_FAMILIES = new Set([
   "morpho",
   "makerdao",
   "llamalend",
+  "fluid",
 ]);
 const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
 

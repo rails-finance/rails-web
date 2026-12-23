@@ -730,6 +730,7 @@ const SHEET_SUBJECTS = {
     {
       label: "11044",
       path: "/ethereum/fluid/11044",
+      pane: true,
       // 21 Jul 2026, a Withdraw.
       event: "withdraw:09dc1e0d4e197230f505de564bd5e1d7ab3ff1299462a9bf36f08d72a512ffcc:355:11044",
       second: "payback:5106b940ddf22656194b98b35a6a6f076cff396e01b1df03669248d63f88aaa6:233:11044",
@@ -2233,6 +2234,7 @@ await verifySheet("makerdao");
 await verifyFamily("fluid", {
   listingPath: "/ethereum/fluid",
   rowHrefRe: /^\/ethereum\/fluid\/\d+$/,
+  linkFrom: "pane",
 });
 await verifySheet("fluid");
 await verifyFamily("frankencoin", {

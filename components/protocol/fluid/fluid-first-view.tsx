@@ -168,6 +168,7 @@ const ratioTip = (r: FluidRiskRead) =>
       borrow: limit(r.collateralFactor),
       liquidate: limit(r.liquidationThreshold),
       max: limit(r.liquidationMaxLimit),
+      penalty: limit(r.liquidationPenalty),
     }),
     r.tick != null ? W.tickTip(r.tick.toLocaleString("en-US")) : null,
   ]
@@ -346,6 +347,9 @@ export function FluidFirstView({
   if (kept > 0 && v.borrowSymbol != null) notes.push(W.owner.replace("{kept}", said(kept, debt)));
   const note = notes.length > 0 ? <p className="text-sm text-rb-500">{notes.join(" ")}</p> : null;
 
+  // The vault states no whole rate for collateral in pool shares.
+  const supplyRate = v.supplySymbol != null ? (chain?.supplyRatePct ?? 0) : 0;
+  const earns = supplyRate > 0 ? `${supplyRate.toFixed(2)}%` : null;
   const drawnRisk = risk ? riskFigures(v, risk) : [];
   const figure = (f: FirstViewFigure): FirstViewFigure => {
     if (waiting) return { label: f.label, value: null, pending: true };
@@ -358,6 +362,9 @@ export function FluidFirstView({
         figures: slots.figures.map(figure),
         headlines: slots.headlines.map((h) => ({
           ...h,
+          ...(h.hook === "collateral" && earns
+            ? { tip: [h.tip, W.supplyRateTip(earns)].filter(Boolean).join(" ") }
+            : {}),
           said: h.hook === "debt" ? said(Math.max(0, owed), debt) : said(Math.max(0, held), coll),
         })),
       }

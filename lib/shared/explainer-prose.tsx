@@ -105,18 +105,6 @@ export const eventClauses = (s: EventProseSlots): ClauseInput[] => [
   ...(s.meansNow ?? []),
 ];
 
-export interface PositionProseSlots {
-  status: ClauseInput[];
-  lifecycle?: ClauseInput[];
-  context?: ClauseInput[];
-}
-
-export const positionClauses = (s: PositionProseSlots): ClauseInput[] => [
-  ...s.status,
-  ...(s.lifecycle ?? []),
-  ...(s.context ?? []),
-];
-
 /** Split the lead (the first surviving sentence clause PLUS its trailing
  *  continuations — grammatically one sentence) from the rest. The card's teaser
  *  is exactly `lead`; the explainer body renders `rest`. */
