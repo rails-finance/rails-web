@@ -69,6 +69,26 @@ test("the room to borrow carries a receipt for its formula", () => {
   assert.match(got.roomFormula, /collateral factor − borrow/);
 });
 
+test("the room to borrow is worked at the oracle's price for a borrow, the ratio at its price for a liquidation", () => {
+  const { coll, debt, price, low, none, past } = got.rooms;
+  assert.ok(Math.abs(low - (coll * price * 0.9 * 0.87 - debt)) < 1e-6);
+  assert.equal(none, null);
+  assert.equal(past, 0);
+  const ratio = (s) => got[s].text.match(/debt to collateral ratio is ([\d.]+)%/)?.[1];
+  assert.equal(ratio("open"), ((100 * debt) / (coll * price)).toFixed(1));
+  assert.equal(ratio("twoPrices"), ratio("open"));
+  has("open", "234.7K USDC");
+  has("twoPrices", "146.6K USDC");
+  assert.match(got.noBorrowPrice.text, /Room to borrow Room to borrow\.[^—]* price unavailable/);
+});
+
+test("the market's tip puts no article before the pair", () => {
+  assert.match(
+    got.marketTip,
+    /This position's vault is ETH \/ GHO, and its oracle prices the collateral in the debt\./,
+  );
+});
+
 test("a position with no debt has no ratio, glance or bar", () => {
   for (const s of ["supplyOnly", "supplyReading", "dust"]) {
     lacks(s, "At a glance");

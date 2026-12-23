@@ -83,7 +83,7 @@ export function SpineLine() {
         // a pill's node is its 1px anchor. A note's glyph
         // stands a few pixels off the line on a phone, so an event's node
         // gives the x.
-        const event = el.closest("[data-note-shell]") == null;
+        const event = el.closest("[data-note-shell], [data-note-gap]") == null;
         if (nodeX == null || (event && !fromEvent)) {
           fromEvent = event;
           const g = el.querySelector<HTMLElement>(".spine-grid > :nth-child(3)")?.getBoundingClientRect() ?? r;

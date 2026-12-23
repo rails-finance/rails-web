@@ -75,6 +75,10 @@ export interface RawMakerVaultRow {
   last_block: string;
   cdp: string | null;
   owner_eoa: string | null;
+  /** The index's word: an ended vault's is its latest life's (server mig 558).
+   *  Absent on an older api and on a wallet card stored before that migration. */
+  status?: string | null;
+  /** Ever seized. */
   liquidated: boolean;
   rate: string | null;
   price_usd: string | null;
@@ -93,15 +97,16 @@ export interface RawMakerVaultRow {
 
 const wad = (weiStr: string | null): number => (weiStr == null ? 0 : Number(weiStr) / WAD);
 
-function statusOf(inkWei: string, artWei: string, liquidated: boolean): MakerVaultStatus {
+function statusOf(r: RawMakerVaultRow): MakerVaultStatus {
   // Balance first (the two-axis model, mig 156): a urn holding ink or art above
   // dust is OPEN whatever its seizure history — Maker liquidations are partial
   // by design, and 411 re-collateralised vaults wore the terminal card while
-  // the Vat held their balance. The terminal word then keys on the record:
-  // seizures in it mark the outcome Liquidated, else Closed.
-  const open = Math.abs(Number(inkWei)) > DUST_WEI || Math.abs(Number(artWei)) > DUST_WEI;
+  // the Vat held their balance. An ended vault takes the served word; without
+  // one, any seizure on its record makes it Liquidated.
+  const open = Math.abs(Number(r.ink_wei)) > DUST_WEI || Math.abs(Number(r.art_wei)) > DUST_WEI;
   if (open) return "open";
-  return liquidated ? "liquidated" : "closed";
+  if (r.status === "closed" || r.status === "liquidated") return r.status;
+  return r.liquidated ? "liquidated" : "closed";
 }
 
 function toSummary(r: RawMakerVaultRow): MakerVaultSummary {
@@ -115,7 +120,7 @@ function toSummary(r: RawMakerVaultRow): MakerVaultSummary {
     ilk: r.ilk,
     collateralSymbol: ilkToCollateralSymbol(r.ilk),
     owner: r.owner_eoa,
-    status: statusOf(r.ink_wei, r.art_wei, r.liquidated),
+    status: statusOf(r),
     collateral: {
       amount: collAmount,
       amountRaw: r.ink_wei,
