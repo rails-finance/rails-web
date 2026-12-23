@@ -20,6 +20,7 @@
 // the account owes nothing or posts nothing. The borrow rate is the read the
 // rate note (or the absorb breakdown) makes at the block before the event.
 
+import { replayedIndex } from "@/lib/compound/flows";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   SHEET_WORDS,
@@ -133,7 +134,7 @@ export interface CompoundSheetInput {
  *  hold the event (the cells stand). */
 export function compoundEventSheet(input: CompoundSheetInput): EventSheet | undefined {
   const { rp, eventId, ctx, coords, label, previous, move, rates, absorb, unsettled } = input;
-  const i = rp.replayed.findIndex((r) => r.ev.id === eventId);
+  const i = replayedIndex(rp.replayed, eventId);
   if (i < 0) return undefined;
   const r = rp.replayed[i];
   const p = i > 0 ? rp.replayed[i - 1] : null;

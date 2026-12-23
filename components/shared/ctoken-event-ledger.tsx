@@ -36,7 +36,15 @@ import {
   useEventCum,
 } from "@/components/shared/event-ledger";
 import { fmtPositionAmount, fmtPositionUsd } from "@/components/shared/position-row";
-import { assetTokenSum, eventAssetSum, eventSideSumByAsset, fmtTokens, type AssetSum } from "@/lib/shared/flow-focus";
+import {
+  assetSumDecimals,
+  assetTokenSum,
+  eventAssetSum,
+  eventSideSumByAsset,
+  fmtTokens,
+  type AssetSum,
+  focusEventOf,
+} from "@/lib/shared/flow-focus";
 import { assetLedgers, tokenLedger } from "@/lib/shared/event-ledger";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -119,7 +127,7 @@ function SideLedger({
   if (!model || !cum || !focus) return null;
   const held = state.held[side];
   const at = atWords(eventTs);
-  const ev = focus.events.find((e) => e.id === eventId) ?? null;
+  const ev = focusEventOf(focus.events, eventId);
   const name = SIDE_NAME[side];
   const note = <DayCloseNote cum={cum} eventTs={eventTs} />;
   if (held == null)
@@ -326,8 +334,7 @@ export function useCTokenLedgerCells(
   return {
     cells: sides.map((side) => {
       const sum = sums?.[side] ?? null;
-      const single = sum ? assetTokenSum(sum) : null;
-      return sideCell(side, state, eventTs, single?.decimals ?? null, data);
+      return sideCell(side, state, eventTs, sum ? assetSumDecimals(sum) : null, data);
     }),
     ledgers,
   };

@@ -21,7 +21,7 @@ import {
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
-import { eventTokenSum } from "@/lib/shared/flow-focus";
+import { eventTokenSum, focusEventOf } from "@/lib/shared/flow-focus";
 import { tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
@@ -80,7 +80,7 @@ function PwnLedger({ side, eventId, eventTs }: { side: FlowSide; eventId: string
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const model = focus?.model;
-  const ev = focus?.events.find((e) => e.id === eventId) ?? null;
+  const ev = focus ? focusEventOf(focus.events, eventId) : null;
   if (!model || !cum || !ev?.sides || !focus) return null;
   const sum = eventTokenSum(model, focus.events, side, cum, eventId);
   if (!sum) return null;
@@ -124,7 +124,7 @@ export function PwnLedgerProvider({
 }) {
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
-  const has = flowRow && !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
+  const has = flowRow && !!focus?.model && cum != null && !!focusEventOf(focus.events, eventId)?.sides;
   const pending = useFlowModelPending() && flowRow;
   const src: EventLedgerSource | null = useMemo(
     () =>

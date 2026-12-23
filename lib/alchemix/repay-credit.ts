@@ -17,6 +17,8 @@ import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
 import { readingsBefore } from "@/lib/alchemix/readings";
 import { isAlchemistEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
+type Captured = NonNullable<AlchemistEvent["context"]["data"]["resolvedAtCapture"]>;
+
 const ZERO = BigInt(0);
 const wei = (raw: string | null | undefined): bigint => (raw != null && /^\d+$/.test(raw) ? BigInt(raw) : ZERO);
 
@@ -66,7 +68,7 @@ function holdRepayCredits<T extends BaseActivityEvent>(events: T[]): T[] {
   const rows = events.filter((e) => isAlchemistEvent(e)) as unknown as AlchemistEvent[];
   if (!rows.some((e) => e.context.data.eventType === "repay")) return events;
   const before = readingsBefore(rows);
-  const held = new Map<string, string>();
+  const held = new Map<string, Pick<Captured, "debtCredit" | "offeredRaw" | "debtBefore">>();
   const byBlock = new Map<number, AlchemistEvent[]>();
   for (const e of rows) byBlock.set(e.blockNumber, [...(byBlock.get(e.blockNumber) ?? []), e]);
   for (const [block, inBlock] of byBlock) {
@@ -94,9 +96,14 @@ function holdRepayCredits<T extends BaseActivityEvent>(events: T[]): T[] {
           take(wei(c.debtClearedFromReadings?.amountRaw));
           break;
         case "repay": {
-          const credit = c.resolvedAtCapture?.debtCredit;
-          if (credit == null) break walk;
-          if (wei(credit) > left) held.set(e.id, left.toString());
+          const captured = c.resolvedAtCapture;
+          const credit = captured?.debtCredit;
+          if (captured == null || credit == null) break walk;
+          const debtBefore = { raw: start, blockNumber: reading.blockNumber };
+          if (wei(credit) > left) held.set(e.id, { debtCredit: left.toString(), offeredRaw: credit, debtBefore });
+          // Held by the api, which serves no reading beside it.
+          else if (captured.offeredRaw && !captured.debtBefore)
+            held.set(e.id, { debtCredit: credit, offeredRaw: captured.offeredRaw, debtBefore });
           take(wei(credit));
           break;
         }
@@ -109,15 +116,14 @@ function holdRepayCredits<T extends BaseActivityEvent>(events: T[]): T[] {
   }
   if (held.size === 0) return events;
   return events.map((e) => {
-    const debtCredit = held.get(e.id);
-    if (debtCredit == null) return e;
+    const h = held.get(e.id);
+    if (h == null) return e;
     const row = e as unknown as AlchemistEvent;
-    const captured = row.context.data.resolvedAtCapture!;
     return {
       ...row,
       context: {
         ...row.context,
-        data: { ...row.context.data, resolvedAtCapture: { ...captured, debtCredit, offeredRaw: captured.debtCredit } },
+        data: { ...row.context.data, resolvedAtCapture: { ...row.context.data.resolvedAtCapture!, ...h } },
       },
     } as unknown as T;
   });

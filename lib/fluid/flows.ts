@@ -315,7 +315,7 @@ export function replayFluid(events: FluidFlowEvent[], livePrice: number | null, 
 
 /** What the page's live read states now, where it has one. */
 export interface FluidLive {
-  /** The vault oracle now, debt token per collateral token (operate price). */
+  /** The vault oracle now, debt token per collateral token (liquidate price, as the stored rows'). */
   price: number | null;
   /** The settled balances now. */
   coll?: number;

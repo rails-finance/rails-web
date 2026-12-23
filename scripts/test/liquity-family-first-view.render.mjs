@@ -343,6 +343,8 @@ process.stdout.write(
     ebisuWaiting: fork("ebisu", {}, 0, null, { livePending: true }),
     // Every Ebisu branch is shut down (lib/ebisu/asset-catalog.ts).
     ebisuShut: fork("ebisu", {}, 8),
+    // A minimum whose percent a float product misses: 1.15 × 100.
+    ebisuMcr115: fork("ebisu", { collateralType: "sUSDe" }, 0),
     basedollarUnread: fork(
       "basedollar",
       { collateralType: "WETH", collateral: 2.5, priceUsd: 3000, collateralUsd: 7500, collateralRatio: 7500 / 3200 },

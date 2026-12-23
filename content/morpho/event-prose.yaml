@@ -236,6 +236,11 @@ words:
     times
   seizures_some: |-
     at least once
+  # After "once", and after a count of several.
+  seizures_on: |-
+    on
+  seizures_last_on: |-
+    , last on
   operators_where: |-
     recorded on this position
   # The event card's balance sheet (components/protocol/morpho/morpho-sheet.ts):

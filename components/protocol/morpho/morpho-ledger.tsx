@@ -21,7 +21,7 @@ import {
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
-import { eventTokenSum } from "@/lib/shared/flow-focus";
+import { eventTokenSum, focusEventOf } from "@/lib/shared/flow-focus";
 import { tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
@@ -45,7 +45,7 @@ function MorphoLedger({ side, eventId, eventTs }: { side: FlowSide; eventId: str
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const model = focus?.model;
-  const ev = focus?.events.find((e) => e.id === eventId) ?? null;
+  const ev = focus ? focusEventOf(focus.events, eventId) : null;
   if (!model || !cum || !ev?.sides || !focus) return null;
   const sum = eventTokenSum(model, focus.events, side, cum, eventId);
   if (!sum) return null;
@@ -87,7 +87,7 @@ export function MorphoLedgerProvider({
   const focus = useFlowFocus();
   const cum = useEventCum(eventId);
   const cells = useMorphoLedgerCells();
-  const has = !!focus?.model && cum != null && !!focus.events.find((e) => e.id === eventId)?.sides;
+  const has = !!focus?.model && cum != null && !!focusEventOf(focus.events, eventId)?.sides;
   // The flows model has not landed: the cells stand as placeholder rows. A
   // read that failed has none to wait for, and the cells draw without ledgers.
   const pending = useFlowModelPending();

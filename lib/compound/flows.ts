@@ -1120,7 +1120,24 @@ export function compoundFocusEvents(rp: CompoundFlowReplay): FocusEvent[] {
   });
 }
 
+const TX_GROUPS = new WeakMap<CompoundReplayed[], Map<string, CompoundReplayed[]>>();
+const ROW_AT = new WeakMap<CompoundReplayed[], Map<string, number>>();
+
+/** Where the replay holds an event, -1 where it does not: one index for the
+ *  page's cards. */
+export function replayedIndex(replayed: CompoundReplayed[], eventId: string): number {
+  let at = ROW_AT.get(replayed);
+  if (!at) {
+    at = new Map();
+    for (let i = replayed.length - 1; i >= 0; i--) at.set(replayed[i].ev.id, i);
+    ROW_AT.set(replayed, at);
+  }
+  return at.get(eventId) ?? -1;
+}
+
 function txGroups(replayed: CompoundReplayed[]): Map<string, CompoundReplayed[]> {
+  const had = TX_GROUPS.get(replayed);
+  if (had) return had;
   const byTx = new Map<string, CompoundReplayed[]>();
   for (const r of replayed) {
     const k = r.ev.tx ?? r.ev.id;
@@ -1128,6 +1145,7 @@ function txGroups(replayed: CompoundReplayed[]): Map<string, CompoundReplayed[]>
     if (list) list.push(r);
     else byTx.set(k, [r]);
   }
+  TX_GROUPS.set(replayed, byTx);
   return byTx;
 }
 
@@ -1140,12 +1158,12 @@ export function compoundSideBalances(
   eventId: string,
   side: FlowSide,
 ): { balances: AssetBalance[]; held: number | null; heldBefore: number | null } | null {
-  const at = rp.replayed.findIndex((r) => r.ev.id === eventId);
+  const at = replayedIndex(rp.replayed, eventId);
   if (at < 0) return null;
   const r = rp.replayed[at];
   const tx = txGroups(rp.replayed).get(r.ev.tx ?? r.ev.id) ?? [r];
   const lastOf = tx[tx.length - 1];
-  const firstIdx = rp.replayed.indexOf(tx[0]);
+  const firstIdx = replayedIndex(rp.replayed, tx[0].ev.id);
   const prior = firstIdx > 0 ? rp.replayed[firstIdx - 1] : null;
   const after = sideAt(rp, lastOf, side);
   const before = sideAt(rp, prior, side);

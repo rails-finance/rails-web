@@ -50,6 +50,29 @@ const NONE: LiquidationRead = { dropPct: null, single: null, sameAsset: null, bo
 const collateralOf = <R extends LiquidationReserve>(view: LiquidationView<R>, notCollateral: ReadonlySet<string>) =>
   view.supplies.filter((r) => r.amount > 0 && !notCollateral.has(r.address.toLowerCase()));
 
+/** Debt with nothing behind it, by the live Pool read alone: its collateral
+ *  total is zero, its health factor under 1, and its reserves list a debt and no
+ *  supply that is collateral. The index's balances, which can trail it, are not
+ *  asked. False without a read, or with a stale one. */
+export function noCollateralLeft(
+  chain:
+    | {
+        chainStale?: boolean;
+        healthFactor: number | null;
+        totalCollateralUsd: number;
+        reserves: readonly { isCollateral: boolean; supplyBalanceRaw: string; debtBalanceRaw: string }[];
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!chain || chain.chainStale || chain.healthFactor == null || chain.healthFactor >= 1) return false;
+  return (
+    chain.totalCollateralUsd === 0 &&
+    chain.reserves.some((r) => r.debtBalanceRaw !== "0") &&
+    !chain.reserves.some((r) => r.isCollateral && r.supplyBalanceRaw !== "0")
+  );
+}
+
 /** The one token every collateral and every borrowed reserve is, or null. */
 export function sameAssetOf(
   view: LiquidationView,
@@ -132,8 +155,10 @@ export function noFigureWords(
   hf: number | null | undefined,
   read: LiquidationRead | null,
   notCollateral: ReadonlySet<string> | null,
+  noCollateral = false,
 ): true | string {
   if (hf == null) return "health factor unavailable";
+  if (noCollateral) return "no collateral left";
   if (hf < 1) return "liquidatable now";
   if (hf === 1) return "at the liquidation line";
   if (hf >= 100) return "no liquidation price";

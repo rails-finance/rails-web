@@ -57,6 +57,7 @@ import {
   eventSideSumByAsset,
   type AssetBalance,
   type EventCum,
+  focusEventOf,
 } from "@/lib/shared/flow-focus";
 import { assetLedgers, dollarLedger, tokenLedger } from "@/lib/shared/event-ledger";
 import { ledgerPartProv } from "@/lib/shared/flows-timeline-provenance";
@@ -836,7 +837,7 @@ function SideLedger({
       </p>
     );
   const at = atWords(eventTs);
-  const ev = focus.events.find((e) => e.id === eventId) ?? null;
+  const ev = focusEventOf(focus.events, eventId);
   const balances = sideBalances(state, side);
   // Where the family books interest as separate lines (Aave V3 on Base and
   // Seamless, lib/aave-v3-base/flows.ts), the balancing line holds only the

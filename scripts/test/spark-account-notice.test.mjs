@@ -188,6 +188,22 @@ test("$50k of cbBTC at 1.37 (derived): the loan-to-value against the Max LTV", a
   assert.doesNotMatch(html, /data-spark-past-line/);
 });
 
+test("every supply seized and debt left (derived): no liquidator's terms, and what the debt still does", async () => {
+  const html = notice(
+    await pageProps({
+      ...SPARK,
+      healthFactor: 0,
+      totalCollateralUsd: 0,
+      availableBorrowsUsd: 0,
+      avgLiquidationThreshold: 0,
+      ltv: 0,
+      reserves: SPARK.reserves.map((r) => (r.address === CBBTC ? { ...r, supplyBalanceRaw: "0" } : r)),
+    }),
+  );
+  assert.equal(text(html), "A liquidation has nothing left to take, and interest still adds to the debt.");
+  assert.doesNotMatch(html, /data-spark-past-line/);
+});
+
 test("in E-mode the category is named, by its id where it has no label", async () => {
   const at = (label) => ({ ...derivedAt(1.37), ltv: 0.9, emode: { id: 1, label, ltv: 0.9, lt: 0.93 } });
   assert.match(text(notice(await pageProps(at("BTC")))), /against the BTC E-mode category's Max LTV of 90\.0%\.$/);
