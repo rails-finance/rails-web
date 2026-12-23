@@ -1,5 +1,5 @@
 // LlamaLend's listing and every market's page draw from one read of the
-// markets, kept ten minutes (lib/sources/chain/llamalend-markets.ts): opening
+// markets, kept five minutes (lib/sources/chain/llamalend-markets.ts): opening
 // all the pages asks the chain once, each page's figures are its own market's
 // at the read's block, and a read that fails is not kept.
 // Run: npm test
@@ -125,7 +125,7 @@ test("the listing and every market's page take one read", async (t) => {
   for (const m of roster.markets) await loadLlamalendMarket(m.controller);
   assert.deepEqual([c.rounds, c.calls], [rounds, calls]);
   t.diagnostic(`one read of ${roster.markets.length} markets: ${rounds} rounds, ${calls} calls, ${chars} characters`);
-  assert.equal(globalThis.__llamaCache.opts.revalidate, 600);
+  assert.equal(globalThis.__llamaCache.opts.revalidate, 300);
 });
 
 test("each page states its own market's figures", async () => {
