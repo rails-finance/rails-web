@@ -31,7 +31,7 @@ import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
 import { fetchMorphoMarketRoster } from "@/lib/api/fetch-morpho-market-roster";
 import { morphoListParams, morphoMarketListParams } from "@/lib/morpho/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { MorphoPositionCard, viewFromSummary } from "@/components/protocol/morpho/morpho-position-card";
+import { MORPHO_POSITIONS_TABLE } from "@/components/protocol/morpho/positions-table";
 import { MorphoMarketPageLine } from "@/components/protocol/morpho/morpho-market-link";
 import {
   morphoListDimensions,
@@ -252,7 +252,7 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
       defaults={MORPHO_LIST_DEFAULTS}
       sortOptions={MORPHO_SORT_OPTIONS}
       searchPlaceholder={market ? "Wallet address or ENS" : "Wallet address, ENS, market name or id"}
-      renderCard={(p) => <MorphoPositionCard v={viewFromSummary(p)} />}
+      table={MORPHO_POSITIONS_TABLE}
       hrefFor={(p) => `/ethereum/morpho/${encodeURIComponent(p.positionId)}`}
       keyFor={(p) => p.positionId}
       strategy={serverStrategy<MorphoPositionSummary, MorphoListFilters, MorphoRosterState>({

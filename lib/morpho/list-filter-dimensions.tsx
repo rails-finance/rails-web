@@ -41,6 +41,7 @@
 // Market / Loan / Collateral chips. See morphoFiltersToFetchParams for what is
 // deliberately NOT sent in that state.
 
+import { POSITIONS_TABLE_ROWS } from "@/lib/shared/positions-table-words";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import type { SerializableDimension, BaseListFilters } from "@/lib/shared/list-filter";
@@ -61,7 +62,7 @@ import {
 import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
 /** The backend caps `limit` at 500; 20 keeps the page light and the grid familiar. */
-export const MORPHO_ITEMS_PER_PAGE = 20;
+export const MORPHO_ITEMS_PER_PAGE = POSITIONS_TABLE_ROWS;
 
 /** Market ids one request may carry. rails-server accepts up to 300, but the
  *  binding limit is the URL: a 64-hex id plus its separator is 65 bytes, so 300
