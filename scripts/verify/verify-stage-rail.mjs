@@ -1,11 +1,14 @@
+// The home page's "What Rails does" rail (components/home/stage-rail.tsx): its
+// stations' words, icons and sizes, the lines and dots that join them, and the
+// fork side by side at 390 px. Three page loads of the home page: light and
+// dark at 1280, then the desktop dots at 1440.
+//
+//   BASE=http://localhost:3000 node scripts/verify/verify-stage-rail.mjs
+//
+// SHOT=/some/dir/name.png saves screenshots, each with its own suffix.
 import { chromium } from "playwright";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
-// Screenshots are a debugging aid, not an assertion. They used to hard-code an
-// absolute path into one long-dead session's scratchpad directory, which throws
-// ENOENT anywhere else — and here the throw landed in the catch that sets a
-// failing exit code, so decoration could sink the verdict. Opt in with
-// SHOT=/some/dir/name.png; each shot appends its own suffix.
 async function shoot(target, suffix, opts) {
   if (!process.env.SHOT) return;
   const path = process.env.SHOT.replace(/(\.png)?$/i, `-${suffix}.png`);
@@ -21,29 +24,27 @@ function assert(cond, msg) {
   console.log("  ok:", msg);
 }
 
+const EXPECT_COPY = [
+  "DeFi protocols run here as public contracts. Every deposit, loan and repayment is on the record.",
+  "Rails reads every event in order and explains each in plain English.",
+  "Rails asks those same contracts what the position holds and owes today.",
+  "Lifetime totals are checked against live state. Anything that doesn’t reconcile is left out.",
+  "Every figure shows its source, so you can check it on a block explorer that isn’t ours.",
+];
+// The first station names the launched production chains (roster order); the
+// pin moves when a chain launches — Arbitrum joined it on 20 Oct 2026.
+const EXPECT_EYEBROWS = ["Ethereum / Base / Arbitrum", "Historic events", "Live state", "Reconciled", "On the page"];
+// lucide adds a `lucide-<kebab>` class to the rendered <svg>.
+const EXPECT_ICONS = ["lucide-box", "lucide-history", "lucide-radio", "lucide-circle-check", "lucide-layout-grid"];
+
 const browser = await chromium.launch();
 
-// NB (2026-07-20 polish `a7fee3e`): the chain station copy was generalised and no
-// longer interpolates a protocol count, so the old `/coverage` count cross-check
-// is gone. `verify-stage-rail-polish.mjs` covers the icons/copy/width in detail;
-// this script is the STRUCTURAL verifier (fork geometry, connector paint, mobile
-// spine), which the polish pass left unchanged.
-
-async function checkHome(theme) {
-  const page = await browser.newPage({
-    viewport: { width: 1280, height: 1400 },
-    colorScheme: theme === "dark" ? "dark" : "light",
-  });
-  await page.emulateMedia({ colorScheme: theme === "dark" ? "dark" : "light" });
+async function check(theme) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1600 }, colorScheme: theme });
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
-
-  // Force the theme attribute the app uses (html.dark), in case it keys off a stored pref.
-  await page.evaluate((t) => {
-    document.documentElement.classList.toggle("dark", t === "dark");
-  }, theme);
+  await page.evaluate((t) => document.documentElement.classList.toggle("dark", t === "dark"), theme);
   await page.waitForTimeout(300);
 
-  // Locate the "What Rails does" section, then the rail's <ol>.
   const h2 = page.getByRole("heading", { name: "What Rails does" });
   await h2.scrollIntoViewIfNeeded();
   await page.waitForTimeout(200);
@@ -51,31 +52,106 @@ async function checkHome(theme) {
   // Locate the rail via its section heading, not a station string — the
   // eyebrows are copy and have churned twice; the heading is stable.
   const ol = page.locator("section", { has: h2 }).locator("ol").first();
-  // Station <li>s carry the eyebrow ([data-station-eyebrow]); the mobile connector <li>s
-  // are decorative (aria-hidden, no eyebrow), so filter them out of the count.
+  // Station <li>s carry an eyebrow; the mobile connector <li>s are decorative.
   const stages = ol.locator("> li").filter({ has: page.locator("[data-station-eyebrow]") });
-  const count = await stages.count();
-  assert(count === 5, `rail is a 5-stage <ol> (got ${count})`);
+  assert((await stages.count()) === 5, "rail is a 5-stage <ol>");
 
-  // Eyebrows present, in pipeline order. The first station names the launched
-  // production chains (`launchedProductionChains()`, roster order), so this pin
-  // moves when a chain launches: Arbitrum joined it on 20 Oct 2026.
-  const eyebrows = await ol.locator("li [data-station-eyebrow]").allTextContents();
-  const norm = eyebrows.map((s) => s.trim());
-  assert(
-    JSON.stringify(norm) ===
-      JSON.stringify(["Ethereum / Base / Arbitrum", "Historic events", "Live state", "Reconciled", "On the page"]),
-    "stage eyebrows in pipeline order: " + norm.join(" · "),
+  // Eyebrows (uppercase via CSS; DOM text is the raw string).
+  const eyebrows = (await ol.locator("li [data-station-eyebrow]").allTextContents()).map((s) => s.trim());
+  assert(JSON.stringify(eyebrows) === JSON.stringify(EXPECT_EYEBROWS), "eyebrows: " + eyebrows.join(" · "));
+
+  // Copy strings, per station body.
+  const bodies = (await page.locator("[data-station-line]").allTextContents()).map((s) =>
+    s.replace(/\s+/g, " ").trim(),
   );
+  for (let i = 0; i < EXPECT_COPY.length; i++) {
+    assert(bodies[i] === EXPECT_COPY[i], `station ${i + 1} copy exact`);
+  }
 
-  // The Ethereum station reads the newcomer copy, not the old roster line.
-  const chainCopy = await page.locator("[data-station-line='chain']").textContent();
-  assert(chainCopy.includes("public contracts"), "Ethereum station renders the newcomer chain copy");
-  assert(!/\bprotocols'/.test(chainCopy), "no stale roster-count copy on the chain station");
+  // Each card is sized to the longer of its heading and its text (Miles, 5
+  // Nov 2026), so heights differ by content; the fork pair shares one row
+  // height, so its two cards match.
+  const cardHeights = await ol.evaluate((el) =>
+    Array.from(el.querySelectorAll("li > [data-station-toggle]")).map((d) =>
+      Math.round(d.getBoundingClientRect().height),
+    ),
+  );
+  assert(cardHeights.length === 5, `five station cards measured (got ${cardHeights.length})`);
+  assert(cardHeights[1] === cardHeights[2], "the fork pair share one height: " + cardHeights.join(" · "));
+
+  // Connector alignment — the whole point of the rail is that the line meets the
+  // card it joins. Two things have broken this before: the overlay being sized
+  // to a wrapper that also held the footer (it drew ~38px low), and the arms
+  // using 25%/75% while the <ol> carries a 24px row gap (6px low). Assert the
+  // overlay box matches the <ol> box, then that every horizontal run's centre
+  // lands on a card centre.
+  const align = await page.evaluate(() => {
+    const ol = Array.from(document.querySelectorAll("ol")).find((o) => /Historic events/.test(o.textContent));
+    const ov = Array.from(document.querySelectorAll('[aria-hidden="true"]')).find(
+      (o) => typeof o.className === "string" && /lg:grid/.test(o.className),
+    );
+    const r = (el) => el.getBoundingClientRect();
+    const centres = Array.from(ol.querySelectorAll("li > [data-station-toggle]")).map((d) =>
+      Math.round(r(d).top + r(d).height / 2),
+    );
+    const runs = Array.from(ov.querySelectorAll("div"))
+      .filter((d) => r(d).height <= 2 && r(d).width >= 8)
+      .map((d) => Math.round(r(d).top));
+    return {
+      olH: Math.round(r(ol).height),
+      ovH: Math.round(r(ov).height),
+      orphans: runs.filter((y) => !centres.some((c) => Math.abs(c - y) <= 1)),
+    };
+  });
+  assert(align.olH === align.ovH, `connector overlay is the rail's height (ol ${align.olH} / overlay ${align.ovH})`);
+  assert(align.orphans.length === 0, "every connector run meets a card centre; strays at: " + align.orphans.join(", "));
+
+  // Icons — each expected lucide class present inside the rail.
+  const iconClasses = await ol.evaluate((el) =>
+    Array.from(el.querySelectorAll("li > [data-station-toggle] svg")).map((s) => s.getAttribute("class") || ""),
+  );
+  for (const want of EXPECT_ICONS) {
+    assert(
+      iconClasses.some((c) => c.split(/\s+/).includes(want)),
+      `icon ${want} rendered`,
+    );
+  }
+  // The old icons must be gone.
+  for (const gone of [
+    "lucide-database",
+    "lucide-git-merge",
+    "lucide-list-check",
+    "lucide-boxes",
+    "lucide-radio-tower",
+    "lucide-receipt",
+  ]) {
+    assert(!iconClasses.some((c) => c.split(/\s+/).includes(gone)), `old icon ${gone} removed`);
+  }
+
+  // Width: the What-Rails-Does <section> now matches the persona band width.
+  const widths = await page.evaluate(() => {
+    const bandH2 = Array.from(document.querySelectorAll("h2")).find((h) => /DeFi/.test(h.textContent || ""));
+    const railH2 = Array.from(document.querySelectorAll("h2")).find(
+      (h) => (h.textContent || "").trim() === "What Rails does",
+    );
+    // persona band inner container = the h2's grandparent (div.max-w-7xl)
+    const persona = bandH2?.closest("div.max-w-7xl") || bandH2?.parentElement?.parentElement;
+    const railSection = railH2?.closest("section");
+    return {
+      persona: persona ? Math.round(persona.getBoundingClientRect().width) : null,
+      rail: railSection ? Math.round(railSection.getBoundingClientRect().width) : null,
+      railClass: railSection ? railSection.className : null,
+    };
+  });
+  console.log("    widths:", JSON.stringify(widths));
+  assert(widths.railClass && /max-w-7xl/.test(widths.railClass), "rail section is max-w-7xl");
+  assert(
+    widths.persona && widths.rail && Math.abs(widths.persona - widths.rail) <= 2,
+    "rail width == persona band width",
+  );
 
   // The connector IS the design — assert computed style, not mere presence.
   // Grab the desktop overlay's straight-run line div and confirm it paints.
-  const railWrap = h2.locator("xpath=following-sibling::*[1]");
   const lineInfo = await page.evaluate(() => {
     // Find a desktop connector line: a thin div inside the aria-hidden lg overlay.
     const overlays = Array.from(document.querySelectorAll('[aria-hidden="true"]'));
@@ -132,10 +208,7 @@ async function checkHome(theme) {
   });
   assert(halo, "station node has a knockout halo boxShadow: " + halo);
 
-  await shoot(page, `stage-rail-desktop-${theme}`, {
-    fullPage: false,
-    clip: await railClip(page, railWrap),
-  });
+  await shoot(page, `desktop-${theme}`, { clip: await clip(page, h2) });
 
   // Mobile: the fork rotates 90° CW — the two branch cards sit SIDE BY SIDE, and
   // the connector runs top→bottom. The desktop overlay is display:none here, so
@@ -164,30 +237,62 @@ async function checkHome(theme) {
   assert(mob.dotCount === 4, `mobile rail shows 4 station dots (got ${mob.dotCount})`);
   assert(mob.sameRow, "mobile fork cards sit side by side (shared row)");
   assert(mob.liveLeft, "mobile fork places Live state left of Historic events (90° CW rotation)");
-  await shoot(page, `stage-rail-mobile-${theme}`, {
-    fullPage: false,
-    clip: await railClip(page, railWrap),
-  });
+  await shoot(page, `mobile-${theme}`, { clip: await clip(page, h2) });
 
   await page.close();
   console.log(`  [${theme}] PASS`);
 }
 
-async function railClip(page, wrap) {
-  const box = await wrap.boundingBox();
-  if (!box) return undefined;
+/** One dot on each fork card's left border at desktop width, none on the
+ *  chain card's right border. */
+async function checkDots() {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  await page.goto(BASE, { waitUntil: "networkidle" });
+
+  const geo = await page.evaluate(() => {
+    const rail = document.querySelector("ol");
+    // Station <li>s only — skip the decorative mobile connector <li>s (no eyebrow).
+    const cards = [...rail.querySelectorAll("li")]
+      .filter((li) => li.querySelector("[data-station-eyebrow]"))
+      .map((li) => {
+        const eyebrow = li.querySelector("[data-station-eyebrow]").textContent.trim();
+        return { eyebrow, rect: li.querySelector("[data-station-toggle]").getBoundingClientRect().toJSON() };
+      });
+    // Desktop dots = the rounded spans inside the lg-only overlay (hidden lg:grid).
+    const overlay = rail.parentElement.querySelector('div[aria-hidden="true"].lg\\:grid');
+    const dots = [...overlay.querySelectorAll("span:not(.rail-pulse)")]
+      .map((s) => s.getBoundingClientRect())
+      .filter((r) => r.width > 0)
+      .map((r) => ({ cx: r.left + r.width / 2, cy: r.top + r.height / 2 }));
+    return { cards, dots };
+  });
+
+  const card = (name) => geo.cards.find((c) => c.eyebrow.toLowerCase().includes(name)).rect;
+  const chain = card("ethereum");
+  const indexed = card("historic events");
+  const live = card("live state");
+  const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
+  const midY = (r) => r.top + r.height / 2;
+  const dotOn = (x, y) => geo.dots.some((d) => near(d.cx, x) && near(d.cy, y));
+
+  assert(geo.dots.length === 4, `desktop overlay has 4 dots (got ${geo.dots.length})`);
+  assert(dotOn(indexed.left, midY(indexed)), "dot on HISTORIC EVENTS left middle border");
+  assert(dotOn(live.left, midY(live)), "dot on LIVE STATE left middle border");
+  assert(!dotOn(chain.right, midY(chain)), "no dot on ETHEREUM right middle border");
+  await shoot(page.locator("ol"), "dots");
+  await page.close();
+}
+
+async function clip(page, h2) {
+  const box = await h2.boundingBox();
   const vp = page.viewportSize();
-  return {
-    x: Math.max(0, box.x - 8),
-    y: Math.max(0, box.y - 40),
-    width: Math.min(vp.width, box.width + 16),
-    height: Math.min(vp.height, box.height + 120),
-  };
+  return { x: 0, y: Math.max(0, box.y - 24), width: vp.width, height: Math.min(vp.height, 1000) };
 }
 
 try {
-  await checkHome("light");
-  await checkHome("dark");
+  await check("light");
+  await check("dark");
+  await checkDots();
   console.log("\nALL CHECKS PASSED");
 } catch (e) {
   console.error("\n" + e.message);
