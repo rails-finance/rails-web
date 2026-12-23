@@ -468,12 +468,16 @@ const FAMILIES = {
       "lib/moonwell/event-templates.ts",
       "components/protocol/moonwell/moonwell-event-explainer.tsx",
       "components/protocol/moonwell/moonwell-position-explanation.tsx",
+      "components/protocol/moonwell/moonwell-account-notice.tsx",
       "components/protocol/moonwell/moonwell-event-sheet.tsx",
     ],
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/moonwell/moonwell-position-explanation.tsx"],
+      readers: [
+        "components/protocol/moonwell/moonwell-position-explanation.tsx",
+        "components/protocol/moonwell/moonwell-account-notice.tsx",
+      ],
     },
     faq: null,
     noProse: [

@@ -87,6 +87,11 @@ const MOVED = {
     component: "AaveV4PositionPage",
     fixture: "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample",
   },
+  "ethereum/moonwell/[wallet]": {
+    file: "components/protocol/moonwell/position-page.tsx",
+    component: "MoonwellPositionPage",
+    fixture: "/ethereum/moonwell/0x1111111111111111111111111111111111111111?fixture=sample",
+  },
   "ethereum/dolomite/[owner]/[accountNumber]": {
     file: "components/protocol/dolomite/position-page.tsx",
     component: "DolomitePositionPage",
@@ -141,7 +146,6 @@ const NOT_YET = [
   "ethereum/liquity-v1/staking/[wallet]",
   "ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
   "ethereum/maple/[wallet]",
-  "ethereum/moonwell/[wallet]",
   "ethereum/morpho/vaults/[vault]/[holder]",
   "ethereum/pwn/[wallet]",
   "ethereum/yearn/vaults/[vault]/[holder]",

@@ -290,7 +290,12 @@ export function useMoonwellCells({ ctx, txHash, blockNumber, wallet, eventId, ev
     ctx.eventType === "liquidation" ? buildMoonwellLiqForensics(ctx, coords, dep.comptroller.address) : undefined;
   const prices: EventPriceChip[] = pillPriceChips(
     forensics
-      ? forensics.pricePills
+      ? // Collateral seized in the market whose debt was repaid has one price.
+        // Base's card keeps its two chips.
+        forensics.pricePills.slice(
+          0,
+          coords.chainId !== BASE_CHAIN_ID && ctx.collateralMarket === ctx.market ? 1 : undefined,
+        )
       : ctx.priceAtBlock
         ? [
             {
