@@ -61,6 +61,8 @@ test("the glance waits with the read, says where it failed, and where the oracle
 test("another address's act is said once, with who may do what", () => {
   has("paidIn", "Another address has acted on this position. Anyone may add collateral or repay the debt");
   lacks("open", "Another address has acted");
+  assert.match(got.paidIn.html, /data-fluid-note="operators"[^>]*>[^A]*Another address has acted/);
+  assert.match(got.open.html, /data-fluid-note="liquidated"/);
 });
 
 test("the room to borrow carries a receipt for its formula", () => {

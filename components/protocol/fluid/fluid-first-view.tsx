@@ -348,11 +348,15 @@ export function FluidFirstView({
   });
   if (!slots) return null;
 
-  const notes: string[] = [];
-  if (open && noDebt && told?.peakCollateral && held <= told.peakCollateral * DUST_SHARE) notes.push(W.dust);
+  /** The sentences under the summary, each with its id (`data-fluid-note`). */
+  const notes: [string, string][] = [];
+  if (open && noDebt && told?.peakCollateral && held <= told.peakCollateral * DUST_SHARE) notes.push(["dust", W.dust]);
   if (open && told && told.liquidations > 0 && told.liquidatedAt != null) {
     const on = formatDate(told.liquidatedAt);
-    notes.push(told.liquidations === 1 ? W.liquidatedOnce(on) : W.liquidatedOften(told.liquidations, on));
+    notes.push([
+      "liquidated",
+      told.liquidations === 1 ? W.liquidatedOnce(on) : W.liquidatedOften(told.liquidations, on),
+    ]);
   }
   if (
     open &&
@@ -360,20 +364,30 @@ export function FluidFirstView({
       actedByOther({ txFrom: d.txFrom, poolCaller: d.initiator }, d.ownerAt ?? wallet),
     )
   )
-    notes.push(W.operators);
+    notes.push(["operators", W.operators]);
   if (earlier) {
     const { count, when } = earlierTimes(earlier);
-    notes.push(W.before(`${count ?? ""}${when}`));
+    notes.push(["earlier", W.before(`${count ?? ""}${when}`)]);
   }
   // Which life a liquidation belongs to is not known without the last one.
   if (!life && !earlier && v.wasLiquidated && !liquidated)
-    notes.push(W.liquidatedTimes(Math.max(1, v.liquidationCount)));
+    notes.push(["liquidations", W.liquidatedTimes(Math.max(1, v.liquidationCount))]);
   const shares = sharesSentence(v, risk);
-  if (shares) notes.push(shares);
+  if (shares) notes.push(["shares", shares]);
   const kept = told?.endedBy === "liquidated" || told?.endedBy === "absorbed" ? told.kept : 0;
   // A debt in pool shares was paid out as the pool's tokens.
-  if (kept > 0 && v.borrowSymbol != null) notes.push(W.owner.replace("{kept}", said(kept, debt)));
-  const note = notes.length > 0 ? <p className="text-sm text-rb-500">{notes.join(" ")}</p> : null;
+  if (kept > 0 && v.borrowSymbol != null) notes.push(["kept", W.owner.replace("{kept}", said(kept, debt))]);
+  const note =
+    notes.length > 0 ? (
+      <p className="text-sm text-rb-500">
+        {notes.map(([key, sentence], i) => (
+          <span key={key} data-fluid-note={key}>
+            {i > 0 && " "}
+            {sentence}
+          </span>
+        ))}
+      </p>
+    ) : null;
 
   // The vault states no whole rate for collateral in pool shares.
   const supplyRate = v.supplySymbol != null ? (chain?.supplyRatePct ?? 0) : 0;
