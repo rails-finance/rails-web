@@ -7,8 +7,8 @@
 // from the Pool via /api/chain/spark/position (getUserAccountData /
 // getReserveData — the protocol's own oracle-priced account math).
 //
-// The chain read rides its own effect + state so the first paint (card + tower +
-// timeline from the index) never waits on RPC round-trips; the risk surfaces
+// The chain read rides its own effect + state so the first paint (overview,
+// strip and timeline from the index) never waits on RPC round-trips; the risk surfaces
 // stream in when the read lands, and a chainStale response simply leaves them
 // unrendered (the index-derived surfaces are already on screen).
 //
@@ -48,16 +48,10 @@ import {
   type SparkPositionChainResponse,
 } from "@/lib/api/fetch-spark-position";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
-import { SPARK_FOLDER_REGISTER, SPARK_TIMELINE_RUNS } from "@/lib/spark/timeline-runs";
 import { fetchSparkGroupedTimeline, type SparkGroupedTimelineResult } from "@/lib/api/fetch-spark-timeline";
 import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
-import { sparkExplorer } from "@/lib/spark/explorer";
 import { neverCollateral, notCollateralReserves } from "@/lib/aave-v3/collateral-split";
-import { SparkEventCard } from "@/components/protocol/spark/spark-event-card";
-import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
-import { SPARK_POOL_IDENTITY } from "@/lib/spark/pool-identity";
 import {
   emodeSwitchEvents,
   fetchAccountSwitches,
@@ -66,28 +60,27 @@ import {
   withEmodeServedRows,
   type AaveFamilyAccountSwitches,
 } from "@/lib/aave-v3/account-switches";
-import { sparkLives } from "@/lib/spark/lives";
+import { sparkClosedLives } from "@/lib/spark/lives";
+import { accountOpenedAt } from "@/lib/aave-family/account-lives";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { readChainHead } from "@/hooks/useChainHead";
-import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { blocksSharedByTransactions } from "@/lib/aave-v3/position-state";
-import { isGatewayWithdrawal, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
-import {
-  SparkPositionCard,
-  viewFromSummary,
-  type SparkPositionView,
-} from "@/components/protocol/spark/spark-position-card";
-import {
-  SparkPositionExplanation,
-  SparkClosedPositionExplanation,
-  type SparkActivityCounts,
-} from "@/components/protocol/spark/spark-position-explanation";
+import type { SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
+import { viewFromSummary, type SparkPositionView } from "@/components/protocol/spark/spark-position-card";
+import { SparkPositionPage } from "@/components/protocol/spark/position-page";
+import { SparkFirstView } from "@/components/protocol/spark/spark-first-view";
+import { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";
+import { AaveFamilyHeadingMenuRows } from "@/components/protocol/aave-family/aave-family-first-view";
+import { DetailMenu } from "@/components/shared/position-card";
+import { usePageFixture } from "@/components/shared/page-fixture";
+import type { FolderMembersReader } from "@/lib/shared/folder-members";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { sparkExports } from "@/components/protocol/spark/spark-export-menu";
-import { LifetimeFlowsPanel, type FlowsRead } from "@/components/shared/lifetime-flows-panel";
-import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
+import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { sparkFlowSeriesTimeline, sparkFocusEvents } from "@/lib/spark/flows-timeline";
-import { FlowFocusContext, useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
+import { useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHealth";
 import type { AaveHealthSource } from "@/lib/aave-v3/flows-health";
 import { lifetimeFromSeries } from "@/lib/aave-v3/flows-timeline";
@@ -98,16 +91,11 @@ import {
   unpricedSparkFlowAddresses,
   sparkLifetimeWithOpening,
 } from "@/lib/spark/economics";
-import { sparkEconomicsExplanation, sparkEconomicsContent } from "@/lib/spark/economics-explanation";
 import { sparkViewWithLiveRead } from "@/lib/spark/chain-position-view";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { sparkTrail } from "@/components/protocol/spark/spark-trail";
-import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
-import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
-import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import {
   aaveFamilyHoldings,
@@ -125,7 +113,7 @@ import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, SparkPositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes through SparkPositionPage and SparkFirstView, which hold the receipts scopes";
 
 interface SparkPositionDetailProps {
   wallet: string;
@@ -154,6 +142,11 @@ interface SparkPositionDetailProps {
   /** The query names a line's filter, whether or not it resolved: the
    *  server's test for reading the flat history. */
   boxAsked?: boolean;
+  /** A page fixture's live Pool read (`?fixture=`), in place of the client's;
+   *  absent, the page reads the Pool. */
+  fixtureChain?: SparkPositionChainResponse | null;
+  /** The same fixture's day rows. */
+  fixtureFlows?: FlowSeries;
 }
 
 /** How long the card waits on the live Pool read before saying it was not read. */
@@ -177,6 +170,8 @@ export default function SparkPositionDetail({
   initialLaneInterest,
   boxFilter = null,
   boxAsked = false,
+  fixtureChain,
+  fixtureFlows,
 }: SparkPositionDetailProps) {
   // Seeded by leg. The timeline is keyed on its events; the summary on the
   // timeline too, since a wallet with no SparkLend position is a real answer
@@ -223,15 +218,17 @@ export default function SparkPositionDetail({
   // (ui-jobs 461). Bumping `tailTry` re-runs the read.
   const [tailFailed, setTailFailed] = useState(false);
   const [tailTry, setTailTry] = useState(0);
-  const [chain, setChain] = useState<SparkPositionChainResponse | null>(null);
+  // A page fixture's Pool read stands in for the live one, answered.
+  const fixtured = fixtureChain !== undefined;
+  // A fixture page reads nothing live (components/shared/page-fixture.tsx).
+  const fixture = usePageFixture() != null;
+  const [chain, setChain] = useState<SparkPositionChainResponse | null>(fixtureChain ?? null);
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
   // Whether the live Pool read has ANSWERED, separate from whether it gave us
   // anything: a stale read leaves `chain` null, and the market notes have to
   // tell "still waiting" from "asked, and there is nothing".
-  const [chainSettled, setChainSettled] = useState(false);
-  // Standing display framing (risk view + ratio) — a global preference, so the
-  // reader's choice on one position carries to the next.
+  const [chainSettled, setChainSettled] = useState(fixtured);
 
   // Mount. Each leg the server did not seed is read on its own, so one
   // failing does not drop the other; a seeded view leaves this alone. A retry
@@ -327,7 +324,7 @@ export default function SparkPositionDetail({
   // The live Pool read (HF / LTV / rates) — off the critical path; a failure
   // returns chainStale and the risk surfaces stay unrendered.
   useEffect(() => {
-    if (!wallet) return;
+    if (!wallet || fixtured) return;
     let cancelled = false;
     (async () => {
       try {
@@ -345,7 +342,7 @@ export default function SparkPositionDetail({
       cancelled = true;
       setChainSettled(false);
     };
-  }, [wallet]);
+  }, [wallet, fixtured]);
 
   // Memoized: this feeds effect dependency arrays (the oracle-price merge
   // below) — a fresh array identity every render would cancel the in-flight
@@ -358,13 +355,14 @@ export default function SparkPositionDetail({
   useEffect(() => {
     const ac = new AbortController();
     setSwitches(null);
+    if (fixture) return;
     fetchAccountSwitches("/api/chain/spark/account-switches", wallet, ac.signal)
       .then(setSwitches)
       .catch(() => {
         // The rows and the card read as they did without it.
       });
     return () => ac.abort();
-  }, [wallet]);
+  }, [wallet, fixture]);
   // The e-mode rows the timeline draws among the served ones: those inside the
   // loaded window (on a grouped answer, from its oldest row on).
   const emodeRows = useMemo(() => {
@@ -389,12 +387,17 @@ export default function SparkPositionDetail({
   // the previous transaction, for the account read at blocks N−1 and N; a
   // block holding two of the owner's transactions gets no read (it would mix
   // them), as on Aave V3 Base.
-  const neighbours = useMemo(
-    () => aaveV3Neighbours(timelineEvents.filter(isSparkEvent) as SparkTimelineEvent[]),
-    [timelineEvents],
-  );
+  // Folder members the page has read, by folder.
+  const [memberEvents, setMemberEvents] = useState<Record<string, BaseActivityEvent[]>>({});
+  const neighbours = useMemo(() => {
+    const seen = new Set(timelineEvents.map((e) => e.id));
+    const members = Object.values(memberEvents)
+      .flat()
+      .filter((e) => !seen.has(e.id));
+    return aaveV3Neighbours([...timelineEvents, ...members].filter(isSparkEvent) as SparkTimelineEvent[]);
+  }, [timelineEvents, memberEvents]);
   // The event route draws the sub-nav and the event's card in page mode with
-  // the shared column; the position card and Lifetime flows stay off it.
+  // the shared column; the overview and the strip stay off it.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const sharedBlocks = useMemo(() => blocksSharedByTransactions(timelineEvents), [timelineEvents]);
 
@@ -426,20 +429,6 @@ export default function SparkPositionDetail({
     for (const f of servedFolders ?? []) if (f.kind === "liquidation" && (at == null || f.lastAt > at)) at = f.lastAt;
     return at;
   }, [sparkEvents, servedFolders]);
-  /** The oldest member any folder stands for. The tenure eyebrow takes the
-   *  EARLIER of its `firstAt` and its own oldest row, so a page whose oldest
-   *  row is a FOLDER still dates the position from inside it rather than from
-   *  the oldest event that happened to arrive ungrouped. Below a cut the
-   *  opening balance is older still and answers first. */
-  const oldestFolderAt = useMemo(
-    () =>
-      servedFolders?.reduce<number | undefined>(
-        (min, f) => (min == null || f.firstAt < min ? f.firstAt : min),
-        undefined,
-      ),
-    [servedFolders],
-  );
-
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
   // fetches the whole history at click time rather than handing over the window
   // under a whole-history filename. The same narrowing the page applies to its
@@ -476,8 +465,9 @@ export default function SparkPositionDetail({
   // the whole history, so a windowed or folder-served page draws it too. A
   // failed read says so in the panel.
   const [flowSeriesFailed, setFlowSeriesFailed] = useState(false);
-  const [flowSeries, setFlowSeries] = useState<FlowSeries | null>(null);
+  const [flowSeries, setFlowSeries] = useState<FlowSeries | null>(fixtureFlows ?? null);
   useEffect(() => {
+    if (fixture) return;
     const ctl = new AbortController();
     setFlowSeries(null);
     setFlowSeriesFailed(false);
@@ -489,7 +479,7 @@ export default function SparkPositionDetail({
         setFlowSeriesFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet]);
+  }, [wallet, fixture]);
   // The ledger's flows: the route's whole-history sums once they land, which
   // count folder members and rows before a window's cut as the bars do; until
   // then the page's rows with the opening balance and the folders' sums.
@@ -504,7 +494,7 @@ export default function SparkPositionDetail({
 
   const pricedFlowsRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!view || view.status !== "open" || sparkEvents.length === 0) return;
+    if (fixture || !view || view.status !== "open" || sparkEvents.length === 0) return;
     // Seeded from the merged lifetime, so a reserve the position only ever
     // touched below the cut still gets its oracle price — otherwise the tower's
     // strict per-total guard would gate the whole ECONOMICS panel on a wallet
@@ -542,7 +532,7 @@ export default function SparkPositionDetail({
       .catch(() => {
         // The tower simply stays on the gated token list.
       });
-  }, [view, sparkEvents, wallet, precomputedLifetime]);
+  }, [view, sparkEvents, wallet, precomputedLifetime, fixture]);
 
   // ── ONE SEGMENT OF TIME, navigated by month ─────────────────────────────
   //
@@ -559,7 +549,7 @@ export default function SparkPositionDetail({
   const focusRoot = useFlowFocusRoot(focusEvents);
   // A one map line's filter (ui-jobs 998): the other rows hide after
   // numbering, as on Liquity V2's Trove page.
-  const lineFilter = useRailRouteFilter(timelineEvents, boxFilter?.txs, ["box", "by"]);
+  const lineFilter = useRailRouteFilter(timelineEvents, boxFilter?.txs, ["box", "by", "fixture"]);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
     hideIds: lineFilter.hideIds,
     onClearHideIds: lineFilter.clear,
@@ -579,6 +569,14 @@ export default function SparkPositionDetail({
     storageKey: `spark-${wallet}`,
     protocolKey: "spark",
   });
+  const readMembers = useCallback<FolderMembersReader>(
+    async (ask) => {
+      const res = await readFolderMembers(ask);
+      setMemberEvents((m) => ({ ...m, [res.folder.responseId]: res.events }));
+      return res;
+    },
+    [readFolderMembers],
+  );
 
   // ── Market notes: the reserve's own rate across this position's own
   //    stretches ───────────────────────────────────────────────────────────
@@ -600,7 +598,7 @@ export default function SparkPositionDetail({
   useEffect(() => {
     let cancelled = false;
     setReserveRates(null);
-    if (rateRequests.length === 0) {
+    if (fixture || rateRequests.length === 0) {
       setRatesPending(false);
       return;
     }
@@ -619,12 +617,13 @@ export default function SparkPositionDetail({
       cancelled = true;
       ac.abort();
     };
-  }, [rateRequests]);
+  }, [rateRequests, fixture]);
 
   // The head's own timestamp, so a live note can state how long the stretch
   // has run rather than leaving its elapsed cell blank. The overlay states the
   // block it read at but not that block's time.
   useEffect(() => {
+    if (fixture) return;
     let cancelled = false;
     // Shared with the recency stamp's read (hooks/useChainHead.ts); a failed
     // read leaves the elapsed cell out.
@@ -634,7 +633,7 @@ export default function SparkPositionDetail({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [fixture]);
 
   const noteOptions = useMemo<AaveFamilyNoteOptions>(
     () => ({
@@ -675,60 +674,15 @@ export default function SparkPositionDetail({
   const liveNotesPending =
     view?.status === "open" && (!chainSettled || (chain != null && chain.reserves.length > 0 && ratesPending));
 
-  // Who executed this position's events — the SAME externalActor() verdict each
-  // event card renders on its spine, reduced over the whole loaded history so
-  // the Explanation can state it once. Derived from the events already on the
-  // page; no new field on the position response.
-  //
-  // On a windowed page the opening balance's own split is added: rails-server
-  // reconstructs `pool_caller` from the base tables exactly as /timeline does,
-  // so both halves judge on the same fact. The two never count one event twice
-  // — they are the two sides of an exclusive cut.
-  //
-  // On a GROUPED page the folders are the third contributor to that same cut,
-  // and each carries the same verdict over its own members (the index's
-  // `actorOf` restates `externalActor` arm for arm). Adding them is what keeps
-  // "who executed this position" a statement about the position rather than
-  // about the rows that happened to arrive ungrouped.
-  const externalActivity = useMemo(
-    () =>
-      withFolderActors(
-        withOpeningActors(
-          summariseExternalActors(
-            sparkEvents.map((e) => ({
-              txFrom: e.context.data.txFrom,
-              poolCaller: e.context.data.poolCaller,
-              wallet: e.wallet,
-            })),
-          ),
-          opening?.actors,
-          opening?.totalEvents ?? 0,
-        ),
-        servedFolders,
-      ),
-    [sparkEvents, opening, servedFolders],
+  // The page holds every row of the history.
+  const wholeHistory = historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0;
+  // How long a closed account was open: its lives where the page holds its
+  // every event, else its first event's date where the page knows it.
+  const lives = useMemo(() => (wholeHistory ? sparkClosedLives(sparkEvents) : null), [wholeHistory, sparkEvents]);
+  const openedAt = useMemo(
+    () => accountOpenedAt(historyWindow, sparkEvents, servedFolders),
+    [historyWindow, sparkEvents, servedFolders],
   );
-
-  // The account's lives, where the page holds every row of the history.
-  const lives = useMemo(
-    () => (historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 ? sparkLives(sparkEvents) : null),
-    [historyWindow.state, servedFolders, sparkEvents],
-  );
-
-  // What the wallet did, by act, where the page holds the whole history: the
-  // card's explanation says it in one line on a long record.
-  const activity = useMemo<SparkActivityCounts | null>(() => {
-    if (historyWindow.state !== "whole" || (servedFolders?.length ?? 0) > 0) return null;
-    const c: SparkActivityCounts = { supply: 0, withdraw: 0, borrow: 0, repay: 0 };
-    for (const e of sparkEvents) {
-      const d = e.context.data;
-      if (d.eventType === "supply") c.supply += 1;
-      else if (d.eventType === "withdraw" || isGatewayWithdrawal(d)) c.withdraw += 1;
-      else if (d.eventType === "borrow") c.borrow += 1;
-      else if (d.eventType === "repay") c.repay += 1;
-    }
-    return c;
-  }, [historyWindow.state, servedFolders, sparkEvents]);
 
   // Once the live Pool read lands, the card renders ITS health factor — the
   // HF headline, the liquidation footnote (both pure functions of HF), the
@@ -780,8 +734,9 @@ export default function SparkPositionDetail({
     [flowSeries, towerData, view],
   );
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
-  // until the chart can be seen (lib/shared/health-read-gate.ts).
-  const [flowChartsShown, setFlowChartsShown] = useState(false);
+  // until the reader asks for the liquidation prices
+  // (lib/shared/health-read-gate.ts).
+  const [levelsAsked, setLevelsAsked] = useState(false);
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
     market: "spark",
@@ -789,18 +744,25 @@ export default function SparkPositionDetail({
     events: sparkEvents,
     liveHf: liveView?.status === "open" ? (liveView.healthFactor ?? null) : null,
     emode: switches?.emode ?? null,
-    chartsShown: flowChartsShown,
+    chartsShown: levelsAsked,
   });
+  // The reads are in once the replay carries their view, or says they gave
+  // none. A fixture page makes none.
+  const levelsSettled = levelsAsked && (fixture || flowTimeline?.health != null || flowTimeline?.noLevels === true);
+  const levels = useMemo(
+    () => ({ asked: levelsAsked, ask: () => setLevelsAsked(true), settled: levelsSettled }),
+    [levelsAsked, levelsSettled],
+  );
   const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
     () => ({
-      read: (flowSeries ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
+      read: (flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
       timeline: flowTimeline,
       model: flowFocus.model,
     }),
-    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model],
+    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
   );
   // The supplies that back no borrowing, which the card lists apart: open, the
   // live read's collateral switch and threshold (the e-mode category's where
@@ -872,181 +834,105 @@ export default function SparkPositionDetail({
       })
     : null;
 
-  return (
-    <FlowFocusContext.Provider value={flowFocus}>
-      <div className="py-8 space-y-6">
-        <DetailTopRow
-          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
-          session="spark"
-          wallet={wallet}
-          owner={{ wallet, trail: sparkTrail(wallet) }}
-          assets={stripAssets}
-          closed={liveView != null && liveView.status !== "open"}
-          // The card's ⋮ carries the menu; an event page draws no Tools.
-          tools={false}
-        />
+  const noun = POSITION_NOUN.spark;
+  const identityText = () => positionTitle("SparkLend", { noun, id: wallet });
+  const name = positionName({ noun, id: wallet }).text;
+  const closed = liveView ? liveView.status !== "open" : undefined;
+  const topRow = (
+    <DetailTopRow
+      closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
+      session="spark"
+      wallet={wallet}
+      owner={{ wallet, trail: sparkTrail(wallet) }}
+      assets={stripAssets}
+      closed={closed ?? false}
+      tools={false}
+      {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
+    />
+  );
 
-        {loading ? (
-          <DetailBodySkeleton />
-        ) : (
-          <>
-            {!onEventPage && !liveView && (
-              <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
-            )}
-            {!onEventPage && liveView && (
-              <SparkPositionCard
-                v={cardView ?? liveView}
-                surface="detail"
-                outcomeAt={lastLiquidationAt}
-                notCollateral={notCollateral}
-                lives={lives}
-                captions={captions ?? undefined}
-                // The room left to borrow, from the Pool read, is a panel row.
-                chain={chain}
-                exports={exports}
-                flows={peakFlows}
-                // The Explanation is layman prose about the card's figures; the
-                // reserve rates live on the market view.
-                explanation={
-                  liveView.status !== "open" ? (
-                    // Terminal accounts need no live Pool read — the pane
-                    // narrates how the record ended from the rows already here.
-                    <SparkClosedPositionExplanation v={liveView} events={sparkEvents} folders={servedFolders} />
-                  ) : (
-                    // Passed before the Pool read lands (the Fluid treatment):
-                    // the pane, and the copy-view link at its foot, mount with
-                    // the card rather than with the read.
-                    <SparkPositionExplanation
-                      chain={chain}
-                      captions={captions}
-                      view={liveView}
-                      externalActivity={externalActivity}
-                      activity={activity}
-                    />
-                  )
-                }
-              />
-            )}
-            {!onEventPage && towerData && (
-              <FlowsChartsShownContext.Provider value={setFlowChartsShown}>
-                <LifetimeFlowsPanel
-                  againstHolding={{
-                    off: "No against-holding line is stated for this position yet.",
-                    standard: "S86",
-                  }}
-                  read={flowSeries ? "done" : flowSeriesFailed ? "failed" : "reading"}
-                  explanation={sparkEconomicsExplanation(
-                    towerData,
-                    sparkEvents.some((e) => isGatewayWithdrawal(e.context.data)),
-                    activity ? sparkEvents : null,
-                    (view?.borrows ?? []).filter((r) => r.amount > 0).map((r) => r.symbol),
-                  )}
-                  learnMore={sparkEconomicsContent(towerData)}
-                  scrubber={
-                    flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} series={flowSeriesSource} /> : null
-                  }
-                />
-              </FlowsChartsShownContext.Provider>
-            )}
-            <ChainTruthTimeline
-              notice={
-                lineFilter.clear && boxFilter ? (
-                  <RailRouteFilterNotice
-                    shown={lineFilter.shown}
-                    total={lineFilter.total}
-                    route={boxFilter.route}
-                    onWords={boxFilter.onWords}
-                    mapName={boxFilter.mapName}
-                    anatomy="L13·aave-family"
-                    onClear={lineFilter.clear}
-                  />
-                ) : undefined
-              }
-              liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
-              loadOlder={{
-                off: "No read of the events past the cut is offered here yet.",
-                standard: "S109",
-              }}
-              // The queued export (rails-ops decision 0029) has no row cap: the
-              // card offers the CSV whenever the total is known.
-              csvExportCeiling={null}
-              // Matches `SparkEventCard`'s own `persistKey={`spark:${event.id}`}` —
-              // lets pinned mode (the per-event share route) force a landed
-              // card's detail panel open on its first mount.
-              persistKeyPrefix="spark"
-              eventPage={(slot) =>
-                sparkExplorer.eventPage({
-                  ...slot,
-                  wallet,
-                  siblings: neighbours.get(slot.event.id)?.siblings,
-                })
-              }
-              closed={liveView ? liveView.status !== "open" : undefined}
-              notes={notes}
-              liveNotes={liveNotes}
-              liveNotesPending={liveNotesPending}
-              tl={tl}
-              emptyLabel={
-                tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
-              }
-              // Both grouping paths, side by side: the specs group the flat
-              // answer client-side, the register draws the folders the index
-              // served. Only one is ever in force on a given load — see the
-              // `?folders=1` block above.
-              runs={SPARK_TIMELINE_RUNS}
-              folderRegister={SPARK_FOLDER_REGISTER}
-              readFolderMembers={readFolderMembers}
-              // The month grid in the Date panel, on a served page.
-              segments={segments}
-              // The USD-values toggle joins the chain-state items: the detail
-              // grid renders after-balance USD chips off the captured
-              // oracle-at-block prices (mig 092).
-              displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
-              // Tenure-first header (the V4 spoke treatment): when the account
-              // started, how long it has run, how fresh the latest activity is.
-              toolbarLeading={
-                liveView ? (
-                  <TimelineActivityHeader
-                    events={sparkEvents}
-                    folders={servedFolders}
-                    closed={liveView.status !== "open"}
-                    // When the position actually opened, not when the window
-                    // does — otherwise a wallet with 28,000 events reads as days
-                    // old because its oldest loaded card is.
-                    firstAt={opening?.firstTimestamp ?? oldestFolderAt}
-                    lives={lives}
-                    tenurePending={!lifetimeFiguresKnown(historyWindow)}
-                  />
-                ) : undefined
-              }
-              renderCard={(event, meta) =>
-                isSparkEvent(event) && event.context.data.emodeSwitch ? (
-                  <AaveFamilyEmodeSwitchCard
-                    event={event}
-                    sw={event.context.data.emodeSwitch}
-                    pool={SPARK_POOL_IDENTITY}
-                    persistPrefix="spark"
-                    eventNumber={meta.eventNumber}
-                    isLast={meta.isLast}
-                    market={sharedBlocks.has(event.blockNumber) ? undefined : "spark"}
-                  />
-                ) : isSparkEvent(event) ? (
-                  <SparkEventCard
-                    event={event}
-                    eventNumber={meta.eventNumber}
-                    isLast={meta.isLast}
-                    market={sharedBlocks.has(event.blockNumber) ? undefined : "spark"}
-                    siblings={neighbours.get(event.id)?.siblings}
-                    previous={neighbours.get(event.id)?.previous}
-                  />
-                ) : null
-              }
-            />
-            {/* Ambient oracle-price pill, fixed bottom-right (the V4 treatment). */}
-            <ProvInspectorLayer />
-          </>
-        )}
+  if (loading)
+    return (
+      <div className="py-8 space-y-6">
+        {topRow}
+        <DetailBodySkeleton />
       </div>
-    </FlowFocusContext.Provider>
+    );
+  return (
+    <SparkPositionPage
+      wallet={wallet}
+      heading={topRow}
+      overview={
+        cardView ? (
+          <SparkFirstView
+            v={cardView}
+            captions={captions ?? undefined}
+            chain={chain}
+            notCollateral={notCollateral}
+            outcomeAt={lastLiquidationAt}
+            flows={peakFlows}
+            lives={lives}
+            openedAt={openedAt}
+            priceAssets={stripAssets}
+            menu={
+              <DetailMenu
+                pill={{ noun }}
+                menu={{
+                  leading: () => (
+                    <AaveFamilyHeadingMenuRows
+                      noun={noun}
+                      wallet={wallet}
+                      status={cardView.status}
+                      pagePath={`/ethereum/spark/${wallet}`}
+                      identityText={identityText}
+                      name={name}
+                    />
+                  ),
+                  exports: exports ?? undefined,
+                }}
+                identityText={identityText}
+                name={name}
+              />
+            }
+          />
+        ) : (
+          <PositionsLegSlot status={positionsLeg} onRetry={() => setTailTry((n) => n + 1)} />
+        )
+      }
+      accountNotice={liveView && <SparkAccountNotice view={liveView} chain={chain} />}
+      onEventPage={onEventPage}
+      events={sparkEvents}
+      wholeHistory={wholeHistory}
+      neighbours={neighbours}
+      sharedBlocks={sharedBlocks}
+      tower={towerData}
+      heldDebts={(view?.borrows ?? []).filter((r) => r.amount > 0).map((r) => r.symbol)}
+      flowTimeline={flowTimeline}
+      flowSeries={flowSeriesSource}
+      flowFocus={flowFocus}
+      flowsRead={peakFlows.read}
+      levels={levels}
+      tl={tl}
+      closed={closed}
+      notes={notes}
+      liveNotes={liveNotes}
+      liveNotesPending={liveNotesPending}
+      segments={segments}
+      readFolderMembers={readMembers}
+      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined}
+      notice={
+        lineFilter.clear && boxFilter ? (
+          <RailRouteFilterNotice
+            shown={lineFilter.shown}
+            total={lineFilter.total}
+            route={boxFilter.route}
+            onWords={boxFilter.onWords}
+            mapName={boxFilter.mapName}
+            anatomy="L13·aave-family"
+            onClear={lineFilter.clear}
+          />
+        ) : undefined
+      }
+    />
   );
 }

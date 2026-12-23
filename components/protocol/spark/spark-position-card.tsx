@@ -3,8 +3,8 @@
 // SparkLend position card: a slot builder for the shared position card
 // (components/shared/position-card.tsx, rails-ops TO-DO-position-card 322).
 // `useSparkCardSlots` turns the account's view and the page's live Pool read
-// into one `PositionCardSlots` object; `PositionCard` draws it on the position
-// page and in the listing row.
+// into one `PositionCardSlots` object: the listing row draws it as a card, and
+// the position page's overview (spark-first-view.tsx) reads its figures.
 //
 // A SparkLend account is cross-collateralised: one wallet supplies and borrows
 // many reserves. Each reserve's supplied / borrowed balance is the index's
@@ -17,11 +17,8 @@
 
 import { RevealTip, TitleTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
-import { useState } from "react";
-import { Link2 } from "lucide-react";
 import {
   PositionCard,
-  type PositionCardExports,
   type PositionCardHead,
   type PositionCardOutcome,
   type PositionCardSlots,
@@ -29,10 +26,8 @@ import {
   type PositionPanelRow,
   assetsHead,
 } from "@/components/shared/position-card";
-import { formatDate, formatDateRange, formatDuration } from "@/lib/date";
-import { useMountedNow } from "@/hooks/useMountedNow";
+import { formatDate } from "@/lib/date";
 import { HeadingTip } from "@/components/shared/tip-label";
-import type { SparkLife } from "@/lib/spark/lives";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { AssetBreakdownPanel, type AssetBreakdown } from "@/components/shared/asset-donut";
@@ -41,8 +36,6 @@ import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from
 import { pickMainAsset, splitSupplied } from "@/lib/shared/main-asset";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { WalletPill } from "@/components/shared/wallet-pill";
-import { Icon } from "@/components/icons/icon";
-import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import {
@@ -70,8 +63,6 @@ import { splitDust, useDustLines } from "@/components/shared/dust-reserves";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { PanelFigure } from "@/components/shared/position-card-panel";
-import { FigureSlot } from "@/components/shared/skeleton-card";
-import { positionLink } from "@/lib/shared/position-link";
 
 export interface SparkPositionView {
   wallet: string;
@@ -132,35 +123,6 @@ const HF_TIP =
   "The collateral, each asset counted up to its liquidation threshold, divided by the debt, at SparkLend's oracle prices. Below 1, anyone can liquidate the position.";
 
 const SPARK_TERMS = AAVE_FAMILY_TERMS.spark;
-
-/** "24 days · 7 Oct - 31 Oct 2025", one line per life. */
-function LivesLines({ lives }: { lives: readonly SparkLife[] }) {
-  // An open life's length is read from the browser's clock once it arrives
-  // (hooks/useMountedNow); the server render leaves it a placeholder.
-  const now = useMountedNow();
-  return (
-    <div className="flex flex-col gap-0.5 text-xs text-rb-500 mt-2" data-spark-card-lives={lives.length}>
-      {(lives.length > 3 ? [lives[0], lives[lives.length - 1]] : lives).map((l, i) => {
-        const end = l.to ?? now;
-        const when =
-          l.to == null
-            ? `since ${formatDate(l.from)}`
-            : formatDate(l.from) === formatDate(l.to)
-              ? formatDate(l.from)
-              : formatDateRange(l.from, l.to);
-        return (
-          <div key={l.from}>
-            {i === 1 && lives.length > 3 && <div>{lives.length - 2} more between</div>}
-            <span className="text-sm font-semibold text-foreground" data-prov-exempt="">
-              {end == null ? <FigureSlot ch={8} /> : formatDuration(l.from, end)}
-            </span>{" "}
-            {when}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
 
 /** Whether a reserve states no amount: its decimals did not load, or no index
  *  was read to accrue its scaled balance (lib/spark/scaled-accrual.ts). */
@@ -359,24 +321,6 @@ function PeakNone() {
   );
 }
 
-/** The ⋮'s identity row: a link to this account's page. */
-function SparkMenuRows({ wallet }: { wallet: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <ToolsMenuItem
-      icon={copied ? <Icon name="check" size={16} /> : <Link2 size={16} className="-rotate-45" />}
-      title="Link to this position"
-      subtitle={copied ? "Copied" : "Copy the page's address"}
-      onClick={() => {
-        void navigator.clipboard.writeText(positionLink(`/ethereum/spark/${wallet}`)).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-    />
-  );
-}
-
 /** Neutral HF headline (Rails doesn't color-code risk): "∞" above 100, where
  *  the figure stops meaning anything as a ratio, else the family's format
  *  (four decimals below 1.1, as the event tiles and the prose). */
@@ -408,7 +352,7 @@ function interestRow(
 /** What a SparkLend page or listing hands the card. */
 export interface SparkPositionCardProps {
   v: SparkPositionView;
-  /** `detail` on the position page (receipts, panel, (i), ⋮); `listing` in a row. */
+  /** `detail` for the position page's overview (receipts, panel); `listing` in a row. */
   surface: "detail" | "listing";
   /** Detail: the accrued interest per side and the borrow rate, from the
    *  event stream and the live Pool read (computeSparkCardCaptions). */
@@ -419,20 +363,21 @@ export interface SparkPositionCardProps {
    *  no borrowing: the card lists them apart from the collateral. Unset until
    *  the page has read the switches. */
   notCollateral?: ReadonlySet<string> | null;
-  /** The account's lives, where it emptied and started again; a closed card
-   *  with two or more counts each. */
-  lives?: readonly SparkLife[] | null;
   /** A liquidated card's Outcome date: its last liquidation, where the page
    *  holds it. The last activity otherwise. */
   outcomeAt?: number;
-  /** The (i) pane's prose. */
-  explanation?: ReactNode;
-  /** The ⋮'s export shapes; `null` leaves the link and the provenance row. */
-  exports?: PositionCardExports | null;
   /** The page's Lifetime flows timeline and its read: a closed card's peak
    *  value per side (components/shared/closed-peak.tsx). */
   flows?: ClosedPeakFlows;
 }
+
+/** No supply of the open account backs borrowing: the overview's first head
+ *  is what it supplies. False until the page has read the switches. */
+export const sparkSuppliedOnly = (v: SparkPositionView, notCollateral?: ReadonlySet<string> | null): boolean =>
+  v.status === "open" &&
+  notCollateral != null &&
+  v.supplies.length > 0 &&
+  v.supplies.every((r) => notCollateral.has(r.address.toLowerCase()));
 
 /** SparkLend's slots for the shared position card. */
 export function useSparkCardSlots({
@@ -441,10 +386,7 @@ export function useSparkCardSlots({
   captions,
   chain,
   notCollateral,
-  lives,
   outcomeAt,
-  explanation,
-  exports,
   flows,
 }: SparkPositionCardProps): PositionCardSlots {
   const detail = surface === "detail";
@@ -459,6 +401,7 @@ export function useSparkCardSlots({
   const collUsd = totalUsd(v, collSupplies);
   const otherUsd = totalUsd(v, otherSupplies);
   const debtUsd = totalUsd(v, v.borrows);
+  const suppliedOnly = detail && sparkSuppliedOnly(v, notCollateral);
   const usdOf = dustUsdOf(v);
   const suppliesRanked = rankByValue(v, collSupplies);
   const borrowsRanked = rankByValue(v, v.borrows);
@@ -491,7 +434,6 @@ export function useSparkCardSlots({
 
   let heads: PositionCardHead[];
   let outcome: PositionCardOutcome | undefined;
-  let notice: ReactNode;
   if (ended) {
     // The wallet holds no open reserves, so each side states the assets it
     // held, and their peaks, each at a different moment, open behind the
@@ -570,7 +512,6 @@ export function useSparkCardSlots({
     outcome = {
       word: v.status === "liquidated" ? "Liquidated" : "Closed",
       dates: [{ at: v.status === "liquidated" && outcomeAt != null ? outcomeAt : v.lastActivityAt }],
-      extra: lives && lives.length > 1 ? { label: "Time open", value: <LivesLines lives={lives} /> } : undefined,
     };
   } else {
     const side = (
@@ -578,6 +519,7 @@ export function useSparkCardSlots({
       reserves: SparkReserveAmount[],
       ranked: SparkReserveAmount[],
       usd: number | null,
+      { label, tip }: { label: string; tip: string },
     ): PositionCardHead => {
       // One reserve: its amount with its icon, the dollars beneath (the
       // Liquity V2 headline).
@@ -585,8 +527,8 @@ export function useSparkCardSlots({
       if (one)
         return {
           id,
-          label: id === "collateral" ? CARD_VOCAB.collateral : CARD_VOCAB.debt,
-          labelTip: detail ? (id === "collateral" ? COLLATERAL_TIP : DEBT_TIP) : undefined,
+          label,
+          labelTip: detail ? tip : undefined,
           value: (
             <Prov
               info={
@@ -612,8 +554,8 @@ export function useSparkCardSlots({
         };
       return {
         id,
-        label: id === "collateral" ? CARD_VOCAB.collateral : CARD_VOCAB.debt,
-        labelTip: detail ? (id === "collateral" ? COLLATERAL_TIP : DEBT_TIP) : undefined,
+        label,
+        labelTip: detail ? tip : undefined,
         assets:
           reserves.length > 0 ? <InlineAssetCluster assets={loadedMarks(splitDust(ranked, usdOf).shown)} /> : undefined,
         total:
@@ -639,8 +581,13 @@ export function useSparkCardSlots({
       };
     };
     heads = [
-      side("collateral", collSupplies, suppliesRanked, collUsd),
-      side("debt", v.borrows, borrowsRanked, debtUsd),
+      suppliedOnly
+        ? side("collateral", otherSupplies, othersRanked, otherUsd, { label: "Supplied", tip: NOT_COLLATERAL_TIP })
+        : side("collateral", collSupplies, suppliesRanked, collUsd, {
+            label: CARD_VOCAB.collateral,
+            tip: COLLATERAL_TIP,
+          }),
+      side("debt", v.borrows, borrowsRanked, debtUsd, { label: CARD_VOCAB.debt, tip: DEBT_TIP }),
     ];
     // The live health factor: the position page's chain read. Absent on every
     // listing (0018); pending while the page's read is out.
@@ -661,27 +608,18 @@ export function useSparkCardSlots({
           <Prov info={accountDataProv("Health factor", "healthFactor", v.readBy)}>{hfLabel(v.healthFactor)}</Prov>
         ),
       });
-      // The index's balances trail the live read: the Pool can read no debt
-      // where the card still shows some.
-      if (noDebtRead)
-        notice = (
-          <div className="mb-2 text-xs text-rb-500" data-spark-pool-no-debt="">
-            The Pool reads no debt{v.atBlock != null ? ` at block ${v.atBlock.toLocaleString("en-US")}` : ""}; the
-            balances shown predate the account&rsquo;s latest events
-          </div>
-        );
     }
   }
 
-  const common = { status, heads, identity, notice, counters, outcome };
+  const common = { status, heads, identity, counters, outcome };
   if (!detail) return { ...common, surface: "listing", menu: null };
 
   const detailCommon = {
     ...common,
     surface: "detail" as const,
-    explainer: { body: explanation ?? null },
+    explainer: { body: null },
     learnMore: ended ? sparkPositionModal(v.status) : sparkPositionModal(v.status, v.borrows.length > 0),
-    menu: { leading: () => <SparkMenuRows wallet={v.wallet} />, exports: exports ?? undefined },
+    menu: null,
   };
   if (outcome)
     return {
@@ -728,7 +666,9 @@ export function useSparkCardSlots({
   const left: PositionPanelRow[] = [];
   const supplyInterest = interestRow("supply", captions?.supplyInterestUsd, captions?.supplyInterestSince);
   if (supplyInterest) left.push(supplyInterest);
-  if (otherSupplies.length > 1 && otherUsd != null) {
+  if (suppliedOnly) {
+    // The head states them.
+  } else if (otherSupplies.length > 1 && otherUsd != null) {
     // Many assets, priced: the total and the icons open the breakdown, as the
     // headline's multi-asset side does.
     const total = { usd: otherUsd, info: sparkUsdProvOnchain("Supplied, not collateral") };
@@ -803,7 +743,7 @@ export function useSparkCardSlots({
   }
   const borrowInterest = interestRow("debt", captions?.debtInterestUsd, captions?.debtInterestSince);
   if (borrowInterest) right.push(borrowInterest);
-  if (chain && chain.totalDebtUsd > 0 && chain.totalCollateralUsd > 0) {
+  if (chain) {
     right.push({
       id: "room-to-borrow",
       label: "Room to borrow",

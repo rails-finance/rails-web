@@ -34,10 +34,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // back to the generic metadata.
   const sp = await searchParams;
   const grouped = servedFoldersFromParam(sp.folders);
-  const tail = await loadSparkPositionTail(wallet, grouped);
-  const event = tail.events?.find((e) => e.id === decoded) ?? null;
+  // A fixture page reads nothing live, for its title either.
+  const tail = sp.fixture ? null : await loadSparkPositionTail(wallet, grouped);
+  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   const siblings = event
-    ? (tail.events?.filter((e) => e.txHash === event.txHash && isSparkEvent(e)) as SparkTimelineEvent[])
+    ? (tail?.events?.filter((e) => e.txHash === event.txHash && isSparkEvent(e)) as SparkTimelineEvent[])
     : undefined;
   return eventMetadata({
     session: "spark",

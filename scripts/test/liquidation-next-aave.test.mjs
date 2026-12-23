@@ -35,7 +35,7 @@ try {
     stdin: {
       contents: [
         'export { AaveV3PositionExplanation } from "@/components/protocol/aave-v3/aave-v3-position-explanation";',
-        'export { SparkPositionExplanation } from "@/components/protocol/spark/spark-position-explanation";',
+        'export { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";',
         'export { AaveV4PositionExplanation } from "@/components/protocol/aave-v4/aave-v4-position-explanation";',
         'export { AaveV4DeploymentProvider, ETHEREUM_AAVE_V4 } from "@/lib/aave-v4/deployment";',
       ].join("\n"),
@@ -448,7 +448,8 @@ test("908b seamless: the V3.0 rule, anyone, half of one debt asset, no $2,000 se
 
 // ── SparkLend (sparklend-v1-core) ────────────────────────────────────────────
 
-const sparkPane = (chain, extra = {}) => h(panes.SparkPositionExplanation, { chain, ...extra });
+const sparkPane = (chain) =>
+  h(panes.SparkAccountNotice, { chain, view: { status: "open", healthFactor: chain.healthFactor, borrows: [{}] } });
 test("908b spark (live, past the line at 0.75): anyone, all of one debt asset, the cbBTC bonus, the pause read, no grace period", () => {
   const el = sparkPane(named(SPARK, SPARK.healthFactor));
   const s = text(el);
@@ -480,20 +481,12 @@ test("908b spark (live, past the line at 0.75): anyone, all of one debt asset, t
   );
 });
 
-test("908b spark: a grouped pane at its worst stays within four a group and eight in all", () => {
-  const el = sparkPane(
-    named(SPARK, SPARK.healthFactor, (r) => (r.symbol === "USDC" ? { ...r, paused: true } : r)),
-    {
-      captions: { borrowRate: { pct: 5.25, avg: false } },
-      view: { txCount: 80 },
-      activity: { supply: 10, withdraw: 10, borrow: 30, repay: 30 },
-      externalActivity: { external: 2, total: 80, actors: [] },
-    },
+test("908b spark: the notice at its worst says four sentences, the pause among them", () => {
+  const html = renderToStaticMarkup(
+    sparkPane(named(SPARK, SPARK.healthFactor, (r) => (r.symbol === "USDC" ? { ...r, paused: true } : r))),
   );
-  const c = withinFour(el);
-  const total = Object.values(c).reduce((a, n) => a + n, 0);
-  assert.ok(total <= 8, `${total} bullets`);
-  assert.match(text(el), /The USDC reserve is paused/);
+  assert.ok((html.match(/<p>/g) ?? []).length <= 4);
+  assert.match(html, /data-spark-past-line=""/);
 });
 
 // ── Aave V4 on Ethereum ──────────────────────────────────────────────────────

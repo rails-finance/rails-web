@@ -24,8 +24,10 @@ import {
   LIQUIDATIONS_NOT_COUNTED,
   aaveV3FlowLive,
   flowEventsFromLegs,
+  flowMarks,
   flowSeriesTimeline,
   focusEventsFromLegs,
+  unitPrices,
   withATokenRepayLeg,
   type FlowEventLeg,
   type StatedBalance,
@@ -156,6 +158,12 @@ export function sparkFlowEvents(
   return flowEventsFromLegs(ordered, (ev) => sparkFlowLegs(ev, liqTxs), sparkStated, todayPrices, {
     notCounted: LIQUIDATIONS_NOT_COUNTED,
   });
+}
+
+/** The strip's marks for these events alone (`aaveV3FlowMarks`). */
+export function sparkFlowMarks(events: BaseActivityEvent[]): FlowTimeline | null {
+  const legs = events.filter(isSparkEvent).flatMap((e) => sparkFlowLegs(e, new Set()));
+  return flowMarks(sparkFlowEvents(events, unitPrices(legs))?.events ?? []);
 }
 
 /** A SparkLend page's events for the flow lines (lib/shared/flow-focus.ts). */

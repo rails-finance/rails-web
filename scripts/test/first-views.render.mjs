@@ -19,7 +19,7 @@ Module._extensions[".yaml"] = (m, filename) => {
 const { SparkFirstView } = await import("@/components/protocol/spark/spark-first-view");
 const { MorphoFirstView } = await import("@/components/protocol/morpho/morpho-first-view");
 const { AaveV3FirstView } = await import("@/components/protocol/aave-v3/aave-v3-first-view");
-const { sparkLives } = await import("@/lib/spark/lives");
+const { sparkClosedLives } = await import("@/lib/spark/lives");
 const { MakerdaoFirstView } = await import("@/components/protocol/makerdao/makerdao-first-view");
 const { replayMaker } = await import("@/lib/makerdao/flows");
 const h = React.createElement;
@@ -37,6 +37,7 @@ const draw = (el) => {
 
 const T0 = 1_769_000_000;
 const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const DAI = "0x6b175474e89094c44da98b954eedeac495271d0f";
 const reserve = (symbol, address, decimals, amount) => ({
   symbol,
@@ -58,7 +59,7 @@ function sparkView(o = {}) {
     liquidationCount: 0,
     txCount: 5,
     lastActivityAt: T0,
-    priceByAddress: { [WETH]: 3000, [DAI]: 1 },
+    priceByAddress: { [WETH]: 3000, [DAI]: 1, [USDC]: 1 },
     healthFactor: 2.06,
     chainHfStale: false,
     ...o,
@@ -83,15 +84,16 @@ const sparkChain = {
 
 // The page's captions (lib/spark/economics.ts) carry the borrow APY.
 const RATE = { borrowRate: { pct: 5.2, avg: false, symbol: "DAI" } };
-const spark = (v, chain, lives = null, captions = RATE) =>
+const spark = (v, chain, lives = null, more = {}) =>
   draw(
     h(SparkFirstView, {
       v,
       chain,
       lives,
-      captions,
+      captions: RATE,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
+      ...more,
     }),
   );
 
@@ -263,7 +265,7 @@ const sparkRow = (i, held, ts) => ({
     data: { eventType: "supply", allSupplies: held ? [{ symbol: "WETH" }] : [], allDebts: [] },
   },
 });
-const sparkTrailing = sparkLives([
+const sparkTrailing = sparkClosedLives([
   sparkRow(0, true, T0 - 86400 * 30),
   sparkRow(1, false, T0),
   sparkRow(2, false, T0 + 86400 * 2),
@@ -295,6 +297,28 @@ process.stdout.write(
       healthFactor: null,
       debtAssetCount: 0,
     }),
+    // A supply that backs no borrowing beside one that does, and alone.
+    sparkApart: spark(
+      sparkView({ supplies: [reserve("WETH", WETH, 18, 10), reserve("USDC", USDC, 6, 2500)] }),
+      sparkChain,
+      null,
+      {
+        notCollateral: new Set([USDC]),
+      },
+    ),
+    sparkSuppliedOnly: spark(
+      sparkView({ supplies: [reserve("USDC", USDC, 6, 2500)], borrows: [], healthFactor: null }),
+      { ...sparkChain, totalCollateralUsd: 0, totalDebtUsd: 0, healthFactor: null, availableBorrowsUsd: 0 },
+      null,
+      { notCollateral: new Set([USDC]) },
+    ),
+    // Closed, its rows grouped: no lives, the first event's date alone.
+    sparkClosedUnread: spark(
+      sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null, chainHfStale: true }),
+      null,
+      null,
+      { openedAt: T0 - 86400 * 214 },
+    ),
     morphoLive: morpho(morphoView(), morphoLive),
     morphoClosed: morpho(
       morphoView({ status: "closed", collateral: 0, borrowed: 0, borrowSharesRaw: "0", currentDebt: null }),

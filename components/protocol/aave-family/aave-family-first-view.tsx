@@ -1,7 +1,7 @@
 "use client";
 
 // The Aave family's position overview (the shared first view) for a pooled
-// lending account: SparkLend's, and Aave V3's once its overview moves here.
+// lending account: SparkLend's and Aave V3's, with the rows of its ⋯ menu.
 // Built from the deployment's card slots (`firstViewFromCard`), so each
 // figure keeps the card's receipt; the glance's sides and its threshold mark
 // come from the page's live Pool read. A closed account shows its outcome,
@@ -15,12 +15,13 @@ import {
   openForFigure,
   type CardFigure,
 } from "@/components/shared/first-view/card-extras";
+import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
-import type { AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { AAVE_FAMILY_STATUS_WORD, type AaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -53,6 +54,11 @@ export interface AaveFamilyFirstViewProps {
   openedAt?: number | null;
   /** The account ended in a liquidation. */
   liquidated: boolean;
+  /** No supply of the open account backs borrowing: its first head is what it
+   *  supplies, and the summary says so. */
+  suppliedOnly?: boolean;
+  /** A line under the summary. */
+  note?: ReactNode;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
   /** The map row, on an overview that draws one. */
@@ -132,5 +138,37 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps): FirstView
 
 export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
   const slots = aaveFamilyFirstViewSlots(props);
-  return <FirstViewWithReceipts slots={slots && { ...slots, map: props.map ?? null }} />;
+  if (!slots) return null;
+  const { words, suppliedOnly, note, map } = props;
+  const summary = suppliedOnly
+    ? fillNodes(
+        words.suppliedOnly,
+        { supplied: slots.headlines[0]?.value ?? "—" },
+        "the Aave family overview's summary",
+      )
+    : slots.summary;
+  return <FirstViewWithReceipts slots={{ ...slots, summary, note, map: map ?? null }} />;
+}
+
+/** The rows of the page's ⋯ menu (`FirstViewMenuRows`): the position's status
+ *  and save, and the page's link. An account has no ID: the wallet and the
+ *  market name it. */
+export function AaveFamilyHeadingMenuRows({
+  status,
+  ...rest
+}: { status: keyof typeof AAVE_FAMILY_STATUS_WORD } & Pick<
+  Parameters<typeof FirstViewMenuRows>[0],
+  "noun" | "wallet" | "pagePath" | "identityText" | "name"
+>) {
+  return (
+    <FirstViewMenuRows
+      {...rest}
+      id={null}
+      status={{
+        key: status,
+        word: AAVE_FAMILY_STATUS_WORD[status],
+        tone: status === "open" ? "live" : status === "liquidated" ? "danger" : "muted",
+      }}
+    />
+  );
 }

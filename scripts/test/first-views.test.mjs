@@ -80,6 +80,18 @@ test("Morpho: a closed position's outcome, peaks, summary and time open", () => 
   assert.doesNotMatch(got.morphoClosed.html, /data-first-view-eyeball/);
 });
 
+test("SparkLend: what backs no borrowing stands under the summary, or leads alone", () => {
+  assert.match(got.sparkApart.html, /data-first-view-note=""[\s\S]*data-spark-not-collateral=""/);
+  has("sparkApart", "Supplied, not collateral");
+  assert.doesNotMatch(got.sparkSuppliedOnly.html, /data-first-view-note/);
+  has("sparkSuppliedOnly", "which backs no borrowing.");
+  lacks("sparkSuppliedOnly", "Supplied, not collateral");
+});
+
+test("SparkLend: a closed account with grouped rows reads its first event to its last", () => {
+  has("sparkClosedUnread", "First to last event");
+});
+
 test("SparkLend's lives: a row that leaves an empty account empty starts none and moves no end", () => {
   assert.deepEqual(got.sparkTrailing, [{ from: 1_769_000_000 - 86400 * 30, to: 1_769_000_000 }]);
 });

@@ -1,0 +1,205 @@
+// What a SparkLend account's page states above its strip
+// (components/protocol/spark/spark-account-notice.tsx), over the props
+// app/(app)/ethereum/spark/[wallet]/position-view.tsx derives: the route's
+// answer named by nameSparkAnswer, and the listing view through viewFromSummary
+// and sparkViewWithLiveRead. Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const SPARK = JSON.parse(readFileSync(join(ROOT, "scripts/fixtures/liquidation-next-aave/spark-0x79af.json"), "utf8"));
+const esbuild = createRequire(createRequire(import.meta.url).resolve("tsx"))("esbuild");
+const { toModule } = createRequire(import.meta.url)("../yaml-loader.cjs");
+
+const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+const CBBTC = "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf";
+const SYMBOLS = { [USDC]: ["USDC", 6], [CBBTC]: ["cbBTC", 8] };
+
+mkdirSync(join(ROOT, "node_modules/.cache"), { recursive: true });
+const dir = mkdtempSync(join(ROOT, "node_modules/.cache/spark-account-notice-"));
+let P;
+try {
+  const out = join(dir, "p.mjs");
+  const metaStub = `
+    const S = ${JSON.stringify(SYMBOLS)};
+    const meta = (as) => new Map(as.map((a) => [a.toLowerCase(), { symbol: S[a.toLowerCase()]?.[0] ?? "?", decimals: S[a.toLowerCase()]?.[1] ?? 18 }]));
+    export async function resolveV3Tokens(as) { return meta(as); }
+    export async function resolveErc20Meta(as) { return meta(as); }
+    export function assertDecimalsRead() {}
+    export function decimalsUnreadFlag() { return {}; }
+    export function erc20NameOf() { return undefined; }
+  `;
+  await esbuild.build({
+    stdin: {
+      contents: [
+        'export { SparkAccountNotice } from "@/components/protocol/spark/spark-account-notice";',
+        'export { viewFromSummary } from "@/components/protocol/spark/spark-position-card";',
+        'export { nameSparkAnswer } from "@/lib/sources/api/aave-v3-position-head";',
+        'export { sparkViewWithLiveRead } from "@/lib/spark/chain-position-view";',
+      ].join("\n"),
+      resolveDir: ROOT,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    jsx: "automatic",
+    outfile: out,
+    tsconfig: join(ROOT, "tsconfig.json"),
+    packages: "external",
+    plugins: [
+      {
+        name: "next-subpaths",
+        setup: (b) => b.onResolve({ filter: /^next\/[a-z-]+$/ }, (a) => ({ path: `${a.path}.js`, external: true })),
+      },
+      {
+        name: "stubs",
+        setup: (b) => {
+          b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "stub" }));
+          b.onResolve({ filter: /^@\/lib\/sources\/chain\/(aave-v3-tokens|erc20-meta)$/ }, (a) => ({
+            path: a.path,
+            namespace: "stub",
+          }));
+          b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
+            contents: a.path === "server-only" ? "" : metaStub,
+            loader: "js",
+          }));
+        },
+      },
+      {
+        name: "content-yaml",
+        setup: (b) =>
+          b.onLoad({ filter: /\.yaml$/ }, (a) => ({ contents: toModule(readFileSync(a.path, "utf8")), loader: "js" })),
+      },
+    ],
+    logLevel: "silent",
+  });
+  P = await import(pathToFileURL(out).href);
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+const React = await import("react");
+const { renderToStaticMarkup } = await import("react-dom/server");
+const h = React.createElement;
+const text = (html) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;|&rsquo;|’/g, "'")
+    .replace(/\s+/g, " ");
+
+// ── The page's props, derived as the page derives them ───────────────────────
+
+/** Oracle prices implied by the live answer: its one cbBTC unit (1 sat) and
+ *  its USDC debt are each side's whole total. */
+const PRICES = {
+  [CBBTC]: SPARK.totalCollateralUsd / 1e-8,
+  [USDC]: SPARK.totalDebtUsd / 0.000648,
+};
+const amount = (raw, addr) => Number(raw) / 10 ** SYMBOLS[addr][1];
+const reserveAmounts = (rs, side) =>
+  rs
+    .filter((r) => r[side] !== "0")
+    .map((r) => ({
+      symbol: SYMBOLS[r.address][0],
+      address: r.address,
+      decimals: SYMBOLS[r.address][1],
+      amount: amount(r[side], r.address),
+      amountRaw: r[side],
+      balanceSource: "reduced",
+    }));
+/** A stand-in for the listing row the page reads (fetchSparkPositions): its
+ *  balances and prices are built from the fixture, its other fields are
+ *  illustrative. `over` replaces fields. */
+const summaryOf = (raw, over = {}) => ({
+  wallet: raw.wallet,
+  status: "open",
+  supplies: reserveAmounts(raw.reserves, "supplyBalanceRaw"),
+  borrows: reserveAmounts(raw.reserves, "debtBalanceRaw"),
+  peakSupplies: [],
+  peakBorrows: [],
+  supplyCount: 2,
+  borrowCount: 2,
+  liquidationCount: 0,
+  lastActivityAt: 1763309520,
+  lastBlockNumber: raw.blockNumber - 1000,
+  lastTxHash: null,
+  txCount: 6,
+  priceByAddress: PRICES,
+  priceBlock: raw.blockNumber,
+  chainHfStale: true,
+  ...over,
+});
+/** The notice's props for an open account, as position-view.tsx derives them. */
+async function pageProps(raw, summaryOver = {}) {
+  const { _capture, ...answer } = raw;
+  const chain = await P.nameSparkAnswer(answer);
+  return { chain, view: P.sparkViewWithLiveRead(P.viewFromSummary(summaryOf(answer, summaryOver)), chain) };
+}
+const notice = (props) => renderToStaticMarkup(h(P.SparkAccountNotice, props));
+
+/** A non-dust account derived from the live answer: about $50k of cbBTC at the
+ *  answer's oracle price, USDC debt set for health factor `hf`. */
+const derivedAt = (hf) => {
+  const cbbtcRaw = "84710000"; // 0.8471 cbBTC
+  const coll = amount(cbbtcRaw, CBBTC) * PRICES[CBBTC];
+  const debtRaw = String(Math.round(((coll * SPARK.avgLiquidationThreshold) / hf) * 1e6));
+  const debt = amount(debtRaw, USDC) * PRICES[USDC];
+  return {
+    ...SPARK,
+    healthFactor: (coll * SPARK.avgLiquidationThreshold) / debt,
+    totalCollateralUsd: coll,
+    totalDebtUsd: debt,
+    availableBorrowsUsd: Math.max(0, coll * SPARK.ltv - debt),
+    reserves: SPARK.reserves.map((r) =>
+      r.address === CBBTC ? { ...r, supplyBalanceRaw: cbbtcRaw } : { ...r, debtBalanceRaw: debtRaw },
+    ),
+  };
+};
+
+test("the live answer, a dust position past the line: who can act, how much, the bonus, the pause read", async () => {
+  const props = await pageProps(SPARK);
+  assert.equal(props.view.status, "open", "the live read keeps the account open");
+  const s = text(notice(props));
+  assert.match(s, /Anyone can now repay all of one debt asset in a call\./);
+  assert.match(s, /The position gives up collateral worth the repayment plus 8%\./);
+  assert.match(s, /None of this position's reserves is paused\./);
+});
+
+test("$50k of cbBTC at 0.97 (derived): up to half of one debt asset", async () => {
+  const props = await pageProps(derivedAt(0.97));
+  assert.ok(Math.abs(props.chain.healthFactor - 0.97) < 0.001);
+  const s = text(notice(props));
+  assert.match(s, /Anyone can now repay up to half of one debt asset in a call\./);
+  assert.match(s, /plus 8%\./);
+  assert.doesNotMatch(s, /all of one debt asset/);
+});
+
+test("$50k of cbBTC at 1.37 (derived): nothing to state", async () => {
+  assert.equal(notice(await pageProps(derivedAt(1.37))), "");
+});
+
+test("a Max LTV of 0 says nothing more can be borrowed", async () => {
+  const s = text(notice(await pageProps({ ...derivedAt(1.37), ltv: 0, availableBorrowsUsd: 0 })));
+  assert.match(s, /Borrowing stands at \d+(\.\d+)?% of the collateral's value, and the Max LTV is 0%/);
+});
+
+test("the Pool read is out, failed, or finds no debt where the index still has some", async () => {
+  const { chain, view } = await pageProps(derivedAt(1.37));
+  assert.equal(notice({ chain: null, view: { ...view, hfRead: "reading" } }), "");
+  assert.match(text(notice({ chain: null, view: { ...view, hfRead: "unread" } })), /was not read from the Pool/);
+  const html = notice({
+    chain: { ...chain, totalDebtUsd: 0, healthFactor: null },
+    view: { ...view, healthFactor: null },
+  });
+  assert.match(html, /data-spark-pool-no-debt=""/);
+  assert.match(text(html), /The Pool reads no debt at block [\d,]+; the balances shown predate/);
+});
+
+test("a closed account states nothing here", async () => {
+  const { view } = await pageProps(SPARK);
+  assert.equal(notice({ chain: null, view: { ...view, status: "closed" } }), "");
+});

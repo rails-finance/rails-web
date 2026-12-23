@@ -6,7 +6,13 @@
 
 import type { ReactNode } from "react";
 import { AaveFamilyFirstView } from "@/components/protocol/aave-family/aave-family-first-view";
-import { useSparkCardSlots, type SparkPositionCardProps } from "@/components/protocol/spark/spark-position-card";
+import {
+  sparkSuppliedOnly,
+  useSparkCardSlots,
+  type SparkPositionCardProps,
+} from "@/components/protocol/spark/spark-position-card";
+import { HeadingTip } from "@/components/shared/tip-label";
+import type { AccountLife } from "@/lib/aave-family/account-lives";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { SparkPositionChainResponse } from "@/lib/api/fetch-spark-position";
 import { aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
@@ -26,16 +32,22 @@ const FIGURES = [
   { id: ["liquidates-at", "liquidates-on-drop"], label: "Liquidates at", debt: true },
 ];
 
-export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surface" | "exports" | "explanation"> {
+export interface SparkFirstViewProps extends Omit<SparkPositionCardProps, "surface"> {
   /** The live Pool read; null until it lands. */
   chain: SparkPositionChainResponse | null;
+  /** A closed account's lives, where the page holds its whole history. */
+  lives: readonly AccountLife[] | null;
+  /** The account's first event, where the page knows it (unix seconds). */
+  openedAt?: number | null;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
 
-export function SparkFirstView({ chain, priceAssets, menu, ...card }: SparkFirstViewProps) {
-  const slots = useSparkCardSlots({ ...card, chain, surface: "detail", exports: null });
+export function SparkFirstView({ chain, lives, openedAt, priceAssets, menu, ...card }: SparkFirstViewProps) {
+  const slots = useSparkCardSlots({ ...card, chain, surface: "detail" });
   const read = chain && !chain.chainStale ? chain : null;
+  // Supplies that back no borrowing stand in neither head.
+  const apart = slots.surface === "detail" ? slots.panel?.flat().find((row) => row.id === "not-collateral") : undefined;
   return (
     <AaveFamilyFirstView
       card={slots}
@@ -45,8 +57,20 @@ export function SparkFirstView({ chain, priceAssets, menu, ...card }: SparkFirst
       protocol={{ icon: "spark", name: "SparkLend" }}
       chain={read}
       figures={FIGURES}
-      lives={card.lives ?? null}
+      lives={lives}
+      openedAt={openedAt}
       liquidated={card.v.status === "liquidated"}
+      suppliedOnly={sparkSuppliedOnly(card.v, card.notCollateral)}
+      note={
+        apart && (
+          <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
+            <span className="text-rb-500">
+              <HeadingTip text={apart.label} tip={apart.tip} />
+            </span>
+            {apart.value}
+          </div>
+        )
+      }
       priceAssets={priceAssets}
       menu={menu}
     />
