@@ -120,8 +120,11 @@ interface PaneState {
   /** The strip stands on a day whose events the list does not hold: one older
    *  than every row, or one being read, or whose read failed. */
   before: false | "earlier" | "reading" | "failed";
-  /** The list's last event is the one chosen: no step goes further back. */
+  /** No step goes further back: the last row of the list is chosen, and the
+   *  list reads none past it. */
   oldest: boolean;
+  /** That row is where the history opens. */
+  opening: boolean;
   /** The list stands at today, or on its first event where it has no row for
    *  today. */
   newest: boolean;
@@ -199,6 +202,7 @@ function createPane(still = false): EventPane {
     at: null,
     before: false,
     oldest: false,
+    opening: false,
     newest: true,
     noMatch: null,
     total: 0,

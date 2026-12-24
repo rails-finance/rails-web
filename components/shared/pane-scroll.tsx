@@ -14,6 +14,7 @@
 // explanation, figures and map wait for the scroll to rest.
 
 import { useEffect, useLayoutEffect, useRef } from "react";
+import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { utcDay } from "@/components/shared/flow-day-mark";
 import { TODAY_CARD, useEventPane, type PanePlace } from "@/components/shared/event-pane";
 import { paneAt, paneMap, paneY, type PaneMap, type PaneRow } from "@/lib/shared/pane-scroll";
@@ -54,15 +55,18 @@ export function usePaneScroll<R>({
   rowAnchor,
   drawn,
   draw,
+  placed,
 }: {
   rows: R[];
   rowAnchor: (row: R) => RowAnchor;
   drawn: number;
   draw: (n: number) => void;
+  /** The list is read by place, so rows can be missing past the last. */
+  placed?: PlacedTimeline;
 }) {
   const pane = useEventPane();
-  const live = useRef({ rows, rowAnchor, drawn, draw });
-  live.current = { rows, rowAnchor, drawn, draw };
+  const live = useRef({ rows, rowAnchor, drawn, draw, placed });
+  live.current = { rows, rowAnchor, drawn, draw, placed };
   const remeasure = useRef<() => void>(() => {});
   const hold = useRef<() => void>(() => {});
   const on = pane != null && rows.length > 0;
@@ -197,10 +201,10 @@ export function usePaneScroll<R>({
       const place = places[row] ?? null;
       const was = pane.get().at;
       if (place?.lo !== was?.lo || place?.hi !== was?.hi || place?.tx !== was?.tx) pane.set({ at: place });
-      pane.set({
-        oldest: row >= 0 && row === cards.length - 1 && live.current.drawn >= live.current.rows.length,
-        newest: row < 0 || (row === 0 && !todayRow()),
-      });
+      const { drawn, rows: all, placed } = live.current;
+      const opening =
+        row >= 0 && row === cards.length - 1 && drawn >= all.length && !placed?.gaps.some((g) => g.lo === 1);
+      pane.set({ oldest: opening, opening, newest: row < 0 || (row === 0 && !todayRow()) });
       window.clearTimeout(rest);
       const id = row < 0 ? TODAY_CARD : next?.dataset.paneCard;
       if (id && pane.get().card !== id)
@@ -594,7 +598,7 @@ export function usePaneScroll<R>({
       pane.keepRow = () => {};
       // A list with no rows holds no place: the page is at today.
       pane.setGlide(null, "scroll");
-      pane.set({ card: null, tx: null, events: [], at: null, oldest: false, newest: true });
+      pane.set({ card: null, tx: null, events: [], at: null, oldest: false, opening: false, newest: true });
     };
   }, [pane, on]);
 

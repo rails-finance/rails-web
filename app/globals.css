@@ -4106,7 +4106,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 }
 /* On the narrowest phones a long word would run under the rail. */
 @media (max-width: 359.98px) {
-  [data-pane-railed="right"] .pane-row-title {
+  [data-pane-railed="right"] :is(.pane-row-title, .pane-row-title [data-t1-word]) {
     font-size: 0.75rem;
   }
 }

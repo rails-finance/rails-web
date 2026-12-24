@@ -25,16 +25,21 @@ const anchor = (id: string): RowAnchor => {
 };
 let pane: EventPane | null = null;
 let setRows: (ids: string[]) => void = () => {};
-let gap: { lo: number; hi: number } | null = null;
+let gap: { lo: number; hi: number; reads?: boolean } | null = null;
 
 function List() {
   const [rows, set] = useState(Object.keys(AGO));
   setRows = set;
   pane = useEventPane();
   const placed = gap ? { total: 9, gaps: [{ ...gap, from: 0, to: 0 }], readDay: async () => false } : undefined;
-  usePaneSelect({ rows, rowAnchor: anchor, drawn: rows.length, draw: () => {}, placed } as unknown as Parameters<
-    typeof usePaneSelect<string>
-  >[0]);
+  usePaneSelect({
+    rows,
+    rowAnchor: anchor,
+    drawn: rows.length,
+    draw: () => {},
+    placed,
+    gapPast: () => (gap?.reads === false ? null : gap),
+  } as unknown as Parameters<typeof usePaneSelect<string>>[0]);
   return h(
     "div",
     null,
@@ -43,7 +48,7 @@ function List() {
 }
 const ends = () => {
   const s = pane!.get();
-  return `${s.card}${s.oldest ? " oldest" : ""}${s.newest ? " newest" : ""}`;
+  return `${s.card}${s.oldest ? " oldest" : ""}${s.opening ? " opening" : ""}${s.newest ? " newest" : ""}`;
 };
 (window as unknown as { t: unknown }).t = {
   mount: (g: typeof gap) => {

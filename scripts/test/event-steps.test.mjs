@@ -113,3 +113,33 @@ test("each button names its shortcut, and has 44 px to press apart from the othe
   assert.ok(seats[1].x - seats[0].right >= 16, JSON.stringify(seats));
   await ctx.close();
 });
+
+test("where no step goes further but the end does, the button is dimmed until Alt is down", opts, async () => {
+  const { ctx, page } = await open();
+  await page.goto("about:blank");
+  await page.goto("http://dom.test/#far");
+  const dim = () => page.locator(BACK).evaluate((b) => b.classList.contains("opacity-40"));
+  assert.equal(await page.locator(BACK).getAttribute("aria-disabled"), null);
+  assert.equal(await dim(), true);
+  await page.locator(BACK).click();
+  assert.deepEqual(await did(page), []);
+  await page.keyboard.down("Alt");
+  assert.equal(await dim(), false);
+  await page.locator(BACK).click();
+  await page.keyboard.up("Alt");
+  assert.deepEqual(await did(page), ["start"]);
+  await ctx.close();
+});
+
+test("a touch the browser takes over goes nowhere", opts, async () => {
+  const { ctx, page } = await open({ hasTouch: true });
+  const cdp = await ctx.newCDPSession(page);
+  const box = await page.locator(BACK).boundingBox();
+  const touch = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints });
+  await touch("touchStart", [{ x: box.x + 10, y: box.y + 10 }]);
+  await page.waitForTimeout(100);
+  await touch("touchCancel", []);
+  await page.waitForTimeout(600);
+  assert.deepEqual(await did(page), []);
+  await ctx.close();
+});

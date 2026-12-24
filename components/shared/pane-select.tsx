@@ -232,11 +232,14 @@ export function usePaneSelect<R>({
     /** Which end of the list a card is: a step past it goes nowhere. An end
      *  the list has not read, or not drawn, is not reached. */
     const endOf = (c: Card) => {
-      const { rows, rowAnchor, placed } = live.current;
+      const { rows, rowAnchor, placed, gapPast } = live.current;
       const last = rows.length - 1;
       const is = (i: number, n: number) => isDrawn(i) && cardsOf(rowAnchor(rows[i])).at(n)?.el === c.el;
+      const end = chosen != null && !between && is(last, -1);
+      const older = placed?.gaps.some((g) => g.lo === 1) === true;
       return {
-        oldest: chosen != null && !between && !placed?.gaps.some((g) => g.lo === 1) && is(last, -1),
+        oldest: end && !(older && gapPast?.(last, -1)),
+        opening: end && !older,
         // The row for today is a step past the first event.
         newest: chosen == null || (!todayRow() && !placed?.gaps.some((g) => g.hi === placed.total) && is(0, 0)),
       };
@@ -275,7 +278,7 @@ export function usePaneSelect<R>({
       at = null;
       window.clearTimeout(rest);
       pane.setGlide(day, "drag");
-      pane.set({ at: place, noMatch: null, oldest: false, newest: false });
+      pane.set({ at: place, noMatch: null, oldest: false, opening: false, newest: false });
     };
     const choose = (c: Card | undefined, soon = false) => {
       if (!c) return;
@@ -397,7 +400,8 @@ export function usePaneSelect<R>({
           },
         );
       if (before != null) {
-        if (dir === 1 && !placed) pane.step("oldest");
+        // A day older than every event: the next one on is the oldest.
+        if (dir === 1 && !gapOf(before)) pane.step("oldest");
         return;
       }
       if (chosen == null && at != null && at === todayRow()) {
@@ -635,6 +639,7 @@ export function usePaneSelect<R>({
         before: false,
         noMatch: null,
         oldest: false,
+        opening: false,
         newest: true,
       });
     };
