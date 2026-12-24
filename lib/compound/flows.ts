@@ -38,6 +38,7 @@
 //
 // Pure: tested offline in scripts/verify/verify-compound-v3-flows.ts.
 
+import { NEAR_DAYS, nearestRead, type DatedRead } from "@/lib/shared/near-price";
 import { digitsAbs, digitsOf, digitsSum, integerDigits } from "@/lib/shared/figure-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
 import { actedByOther } from "@/lib/shared/external-actor";
@@ -369,11 +370,8 @@ export function replayCompound(
   return out;
 }
 
-/** How far a price can be from an event with none of its own and stand for it. */
-const NEAR_DAYS = 7;
-
-/** Each row's price for every token: its block's read, else the nearest read
- *  of it within `NEAR_DAYS`, else none. */
+/** Each row's price for every token: its block's read, else the nearest near it
+ *  (lib/shared/near-price.ts), else none. */
 function priceRows(
   rows: CompoundReplayed[],
   base: string,
@@ -394,11 +392,10 @@ function priceRows(
     for (const r of rows) {
       if (r.own.has(t)) continue;
       const why = r.ev.prices ? "none" : "unread";
-      const p = nearest(reads, r.ev.ts);
-      if (!p) r.miss[t] = { why };
-      else if (Math.abs(p.day - Math.floor(r.ev.ts / DAY_S)) > NEAR_DAYS) r.miss[t] = { why, far: p.day };
+      const { read, far } = nearestRead(reads, r.ev.ts);
+      if (!read) r.miss[t] = { why, ...(far ? { far: far.day } : {}) };
       else {
-        const { usd, ts: _, day, close, ...from } = p;
+        const { usd, at: _, day, close, ...from } = read;
         r.price[t] = usd;
         r.from[t] = { ...from, near: { why, day, ...(close ? { close } : {}) } };
       }
@@ -406,15 +403,15 @@ function priceRows(
   }
 }
 
-interface PriceRead extends CompoundPriceFrom {
+interface PriceRead extends CompoundPriceFrom, DatedRead {
   usd: number;
-  ts: number;
   day: number;
   /** The store's, at the day's end. */
   close?: true;
 }
 
-/** Every price read of a token: each row's own, and each stored day's close. */
+/** Every price read of a token, oldest first: each row's own, and each stored
+ *  day's close. */
 function pricesOf(
   rows: CompoundReplayed[],
   t: string,
@@ -423,18 +420,12 @@ function pricesOf(
   if (!rows.some((r) => !r.own.has(t))) return [];
   const out: PriceRead[] = [];
   for (const r of rows)
-    if (r.own.has(t)) out.push({ ...r.from[t], usd: r.price[t], ts: r.ev.ts, day: Math.floor(r.ev.ts / DAY_S) });
+    if (r.own.has(t)) out.push({ ...r.from[t], usd: r.price[t], at: r.ev.ts, day: Math.floor(r.ev.ts / DAY_S) });
   for (const [day, usd] of store.dailyPrices?.[t] ?? []) {
     const block = store.dailyBlocks?.[t]?.[day];
-    if (usd > 0 && block != null) out.push({ usd, block, day, ts: (day + 1) * DAY_S, close: true });
+    if (usd > 0 && block != null) out.push({ usd, block, day, at: (day + 1) * DAY_S, close: true });
   }
-  return out;
-}
-
-function nearest(reads: readonly PriceRead[], ts: number): PriceRead | null {
-  let best: PriceRead | null = null;
-  for (const x of reads) if (!best || Math.abs(x.ts - ts) < Math.abs(best.ts - ts)) best = x;
-  return best;
+  return out.sort((a, b) => a.at - b.at);
 }
 
 /** A row's price of a token in words, or why it has none. */

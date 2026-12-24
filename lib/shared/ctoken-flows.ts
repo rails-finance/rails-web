@@ -55,6 +55,7 @@ import type {
 } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, flowLeg, livePriced, sumLeg } from "@/lib/shared/flows-timeline";
 import { indexAt, type IndexKnot } from "@/lib/shared/ctoken-index";
+import { nearestRead, type DatedRead } from "@/lib/shared/near-price";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
 
 /** A row valued at another row's price, both blocks named. */
@@ -311,21 +312,14 @@ function ordered(rows: CTokenFlowRow[]): CTokenFlowRow[] {
     .map((x) => x.r);
 }
 
-/** How far a price can be from an event with none of its own and stand for it,
- *  by UTC days, either side of it. */
-const NEAR_DAYS = 7;
 /** Where nothing dates a block, its time is counted from the nearest one known. */
 const SECONDS_A_BLOCK = 12;
 
 /** A price read on a market, and when. */
-interface PriceRead {
+interface PriceRead extends DatedRead {
   usd: number;
-  /** Unix seconds; estimated from the block where nothing dates it. */
-  at: number;
   /** Null for a close whose block the store does not name. */
   block: number | null;
-  /** The UTC day, where it is known. */
-  day: number | null;
   /** The daily store's, at the day's end. */
   close?: true;
   factor?: { eth: number; usdcEth: number };
@@ -334,8 +328,8 @@ interface PriceRead {
 /** Where a price too far from an event stands. */
 type FarPrice = { day: number | null; block: number | null };
 
-/** What a market is valued at at a moment: the price read nearest in time within
- *  `NEAR_DAYS`, the earlier of two as near; with none, where the nearest stands.
+/** What a market is valued at at a moment (lib/shared/near-price.ts); with no
+ *  price near it, where the nearest stands.
  *  The rows, the balances and their receipts all ask here, so one event has one
  *  price for a market. */
 export type CTokenPriceAt = (market: string, ts: number) => { read?: PriceRead; far?: FarPrice };
@@ -382,23 +376,8 @@ function priceAtOf(
     return list;
   };
   return (market, ts) => {
-    const list = listOf(market);
-    let lo = 0;
-    let hi = list.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (list[mid].at <= ts) lo = mid + 1;
-      else hi = mid;
-    }
-    const around = [list[lo - 1], list[lo]]
-      .filter((r) => r != null)
-      .sort((a, b) => Math.abs(a.at - ts) - Math.abs(b.at - ts) || a.at - b.at);
-    const on = Math.floor(ts / DAY_S);
-    const read = around.find((r) =>
-      r.day != null ? Math.abs(r.day - on) <= NEAR_DAYS : Math.abs(r.at - ts) <= NEAR_DAYS * DAY_S,
-    );
-    if (read) return { read };
-    return around.length > 0 ? { far: { day: around[0].day, block: around[0].block } } : {};
+    const { read, far } = nearestRead(listOf(market), ts);
+    return read ? { read } : far ? { far: { day: far.day, block: far.block } } : {};
   };
 }
 

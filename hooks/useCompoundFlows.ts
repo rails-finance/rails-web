@@ -52,7 +52,7 @@ import { withChanges } from "@/lib/shared/flows-changes";
 
 const DAY_S = 86_400;
 /** At most this many blocks' price reads per position; the rest take the
- *  nearest priced row's prices, and the Explanation counts them. */
+ *  price nearest in time within 7 days, and the Explanation counts them. */
 export const COMPOUND_PRICE_READS = 250;
 
 export interface CompoundFlowsInput {
