@@ -5,8 +5,8 @@ import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { positionMetadata } from "@/lib/shared/page-metadata";
-import { loadSparkPositionTail } from "@/lib/spark/position-page-data";
+import { decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
+import { loadSparkEventTail, loadSparkPositionTail } from "@/lib/spark/position-page-data";
 import { readSparkPageFixture, sparkPageFixturePath } from "@/lib/spark/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadSparkRail } from "@/lib/spark/rail-map-load";
@@ -16,7 +16,7 @@ import SparkPositionDetail from "./position-view";
 import { fullMapShown } from "@/lib/shared/position-maps";
 
 interface Props {
-  params: Promise<{ wallet: string }>;
+  params: Promise<{ wallet: string; eventId?: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
@@ -47,7 +47,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function SparkPositionPage({ params, searchParams }: Props) {
-  const { wallet: raw } = await params;
+  const { wallet: raw, eventId } = await params;
   if (!ADDRESS.test(raw)) notFound();
   // The client half lower-cased this off useParams; every read below is keyed on
   // it, so it is normalised once, here, before anything is fetched.
@@ -74,8 +74,21 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
   if (fixtureFile && !fixture) notFound();
   const [tail, read, boxFilter] = await Promise.all([
     fixture
-      ? { ...fixture, opening: null, grouped: null, laneInterest: null, positionsFailed: false }
-      : loadSparkPositionTail(wallet, grouped),
+      ? {
+          ...fixture,
+          opening: null,
+          grouped: null,
+          place: null,
+          whole: null,
+          earlier: null,
+          sinceZero: null,
+          tooLong: false,
+          laneInterest: null,
+          positionsFailed: false,
+        }
+      : eventId
+        ? loadSparkEventTail(wallet, grouped, decodeEventId(eventId))
+        : loadSparkPositionTail(wallet, grouped && "place"),
     // A fixture page states its newest event's block in place of the index head.
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
     fixture ? null : sparkLineFilter(sp),
@@ -103,6 +116,11 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
           initialCutoffBlock={tail.cutoffBlock}
           initialOpening={tail.opening}
           initialGrouped={tail.grouped}
+          initialPlace={tail.place}
+          whole={tail.whole}
+          earlier={tail.earlier}
+          sinceZero={tail.sinceZero}
+          tooLong={tail.tooLong}
           initialPositionsFailed={tail.positionsFailed}
           initialLaneInterest={tail.laneInterest}
           boxFilter={boxFilter}
