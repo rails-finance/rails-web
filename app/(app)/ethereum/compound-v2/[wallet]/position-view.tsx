@@ -53,7 +53,6 @@ import {
   viewFromSummary,
   type CompoundV2PositionView,
 } from "@/components/protocol/compound-v2/compound-v2-position-card";
-import { TimelineTooLong } from "@/components/shared/timeline-too-long";
 import { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";
 import {
   CompoundV2FirstView,
@@ -510,7 +509,7 @@ export default function CompoundV2PositionView({
       closed={closed}
       segments={segments}
       placed={list?.placed}
-      notice={(tooLong || list?.placed.tooLong) && <TimelineTooLong />}
+      tooLong={tooLong}
       readFolderMembers={readFolderMembers}
       emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />

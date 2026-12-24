@@ -1088,6 +1088,8 @@ export interface LidoLendTimelineRow {
   supply_value_after: string | null;
   tx: string;
   log_index: number;
+  /** The transaction's index in its block; absent from an api that predates it. */
+  tx_index?: number | null;
   block_number: string;
   block_timestamp: string | null;
   /** The transaction sender and the event's caller, present only when neither
@@ -3681,6 +3683,9 @@ export interface BaseActivityEvent {
   /** The transaction's index in its block, where the family's rows carry one
    *  onto the event: what orders two transactions of one block. */
   txIndex?: number;
+  /** The log's number as the timeline's other rows are numbered, on an event
+   *  whose id carries another numbering (an Aave-family e-mode change). */
+  logIndex?: number;
   /** Unix timestamp in seconds. */
   timestamp: number;
 

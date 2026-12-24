@@ -18,6 +18,7 @@
 // block), and on the page's block the card's share price. A savings position
 // has no liquidation, so the view has no level.
 
+import { byChainPlace, logOfId } from "@/lib/shared/event-order";
 import type { FlowBucket, FlowDayRow, FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { DayObs, PriceSeries } from "@/lib/shared/price-series";
 import { SUSDS, USDS } from "@/lib/sky-savings/constants";
@@ -162,11 +163,13 @@ export function skyShareLine(
 /** The day rows from a page's events, for a history the page holds whole
  *  (the same rows /flows/daily serves). Null when a row is missing. */
 export function skyDaysFromEvents(
-  events: { blockNumber: number; timestamp: number; context?: { protocol: string; data: unknown } }[],
+  events: { id: string; blockNumber: number; timestamp: number; context?: { protocol: string; data: unknown } }[],
   total: number,
 ): SkyFlowDay[] | null {
   if (events.length === 0 || events.length < total) return null;
-  const rows = [...events].sort((a, b) => a.blockNumber - b.blockNumber);
+  // The page's list is newest first. These log numbers count the whole block's
+  // logs, so they order it without the transaction.
+  const rows = byChainPlace(events, (e) => ({ block: e.blockNumber, tx: "", log: logOfId(e.id) }));
   const out: SkyFlowDay[] = [];
   for (const e of rows) {
     if (e.context?.protocol !== "sky-savings") return null;

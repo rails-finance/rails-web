@@ -58,6 +58,8 @@ export interface RawMorphoTimelineRow {
   interest_prev?: string | null;
   tx: string;
   log_index: number;
+  /** The transaction's index in its block; absent from a route that predates it. */
+  tx_index?: number | null;
   block_number: string;
   block_timestamp: string | null;
   /** Third-party-action facts (the tx signer + the event's own caller param),
@@ -275,6 +277,7 @@ export async function buildMorphoTimeline(resp: RawMorphoTimelineResponse): Prom
       id: `${r.tx}:${r.log_index}`,
       txHash: r.tx,
       blockNumber: Number(r.block_number),
+      ...(r.tx_index != null ? { txIndex: Number(r.tx_index) } : {}),
       timestamp: r.block_timestamp != null ? Number(r.block_timestamp) : 0,
       wallet: owner,
       actionType: eventType,

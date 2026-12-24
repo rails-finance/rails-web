@@ -4,6 +4,7 @@
 // the credit it left past it. One place, so the row's label, its figures and
 // its prose all say the same thing.
 
+import { inChainOrder, type PlacedEvent } from "@/lib/shared/event-order";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import { decimalSub, formatNumber } from "@/lib/utils/format";
 
@@ -118,21 +119,14 @@ export function compoundAmount(n: number): string {
   return formatNumber(n);
 }
 
-/** Where an event sits in its block: the log index Comet ids carry
- *  ("<tx>-<log>-<kind>"). */
-function logIndexOf(id: string): number {
-  return Number(/-(\d+)-[a-z_]+$/.exec(id)?.[1] ?? 0);
-}
-
 /** Each row's previous row in the same market, keyed by event id: what a
  *  row's interest since the previous one is measured over. */
-export function previousEventById<E extends { id: string; blockNumber: number; context: { data: { market: string } } }>(
+export function previousEventById<E extends PlacedEvent & { context: { data: { market: string } } }>(
   events: readonly E[],
 ): Map<string, E> {
-  const sorted = [...events].sort((a, b) => a.blockNumber - b.blockNumber || logIndexOf(a.id) - logIndexOf(b.id));
   const lastByMarket = new Map<string, E>();
   const out = new Map<string, E>();
-  for (const e of sorted) {
+  for (const e of inChainOrder(events)) {
     const last = lastByMarket.get(e.context.data.market);
     if (last) out.set(e.id, last);
     lastByMarket.set(e.context.data.market, e);
@@ -143,13 +137,12 @@ export function previousEventById<E extends { id: string; blockNumber: number; c
 /** Each transaction's previous row in the same market: the latest event of
  *  an earlier transaction, keyed by tx hash. What an absorb row reads the
  *  prices and rate "at the previous event" from. */
-export function previousEventByTx<
-  E extends { id: string; txHash: string; blockNumber: number; context: { data: { market: string } } },
->(events: readonly E[]): Map<string, E> {
-  const sorted = [...events].sort((a, b) => a.blockNumber - b.blockNumber || logIndexOf(a.id) - logIndexOf(b.id));
+export function previousEventByTx<E extends PlacedEvent & { context: { data: { market: string } } }>(
+  events: readonly E[],
+): Map<string, E> {
   const lastByMarket = new Map<string, E>();
   const out = new Map<string, E>();
-  for (const e of sorted) {
+  for (const e of inChainOrder(events)) {
     const market = e.context.data.market;
     const last = lastByMarket.get(market);
     if (!out.has(e.txHash) && last && last.txHash !== e.txHash) out.set(e.txHash, last);

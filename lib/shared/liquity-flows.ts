@@ -45,7 +45,7 @@ import {
   LIQUIDATION_PRICE_FORMULA,
   troveLiquidationPrice,
 } from "@/lib/utils/liquidation-utils";
-import { compareWithinBlock } from "@/lib/shared/event-order";
+import { byChainPlace, compareWithinBlock, logOfId } from "@/lib/shared/event-order";
 import { forkMcrAt, type ForkMcrStep } from "@/lib/shared/liquity-fork-ops";
 import { fmtLtv, fmtMaxLtv, liquityFamilyTerms, ltvLiquidationPriceSummary } from "@/lib/liquity/ltv";
 
@@ -391,12 +391,6 @@ const dayWords = (day: number): string =>
     timeZone: "UTC",
   });
 
-/** An event id's log index (`${txHash}_${logIndex}`), for events in one block. */
-function logIndex(id: string): number {
-  const n = Number(id.split("_").pop());
-  return Number.isFinite(n) ? n : 0;
-}
-
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
 
 /** Orders the events inside each block by their stated balances: each next
@@ -427,8 +421,9 @@ function chainBlocks(sorted: LiquityFlowEvent[]): LiquityFlowEvent[] {
 
 /** The per-event replay: each event's legs in token units, by bucket. */
 export function replayLiquity(events: LiquityFlowEvent[]): LiquityReplayed[] {
+  // The builders list a block's transactions in the chain's order.
   const sorted = chainBlocks(
-    [...events].sort((a, b) => a.ts - b.ts || a.block - b.block || logIndex(a.id) - logIndex(b.id)),
+    byChainPlace(events, (e) => ({ block: e.block, tx: e.tx ?? e.id.split(/[_-]/)[0], log: logOfId(e.id) })),
   );
   // A row the filler has not priced takes the last recorded price before it,
   // else the first after it.
