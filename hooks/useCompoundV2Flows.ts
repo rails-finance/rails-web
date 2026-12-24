@@ -318,9 +318,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   const askDaily = useCallback(() => setDailyAsked(true), []);
   const early = dailyAsked && p.days && p.days.days.length > 0 ? p.days : null;
   const want = useMemo(() => {
+    // Either way in the order the account entered them, so it is one request.
     const used = rows ? rows.map((r) => r.market) : (early?.markets.map((m) => m.market) ?? []);
     if (used.length === 0) return null;
-    const markets = [...new Set(used)].filter((m) => COMPOUND_V2_MARKET_BY_KEY[m]).sort();
+    const markets = [...new Set(used)].filter((m) => COMPOUND_V2_MARKET_BY_KEY[m]);
     return { markets, from: rows ? Math.floor(rows[0].ts / DAY_S) : early!.days[0][0], key: markets.join(",") };
   }, [rows, early]);
   const [daily, setDaily] = useState<{
