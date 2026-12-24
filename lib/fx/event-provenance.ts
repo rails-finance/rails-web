@@ -36,6 +36,7 @@
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { DIFFERENCE_NOTE, formatExact } from "@/lib/utils/format";
 import { FX_POOLS, type FxPoolKey } from "./asset-catalog";
 
 /** The position's AaveFundingPool, with its address (lib/fx/asset-catalog.ts). */
@@ -381,15 +382,30 @@ export const chainChangeProv = (side: "coll" | "debt", sym: string, coords: FxCo
   inputs: eventInputs(coords),
 });
 
-/** What moved the debt between the previous event and this one. */
-export const debtSincePreviousProv = (coords: FxCoords): Provenance => ({
+/** What the pool moved on the debt between the event before and this one:
+ *  `last` the debt after that event, `before` the debt just before this one. */
+export const debtMovedProv = (
+  cause: string,
+  last: number,
+  before: number,
+  lastBlock: number | null,
+  coords: FxCoords,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `fxUSD the position's debt moved between its previous event and this one${atBlock(coords)} — the debt just before this event less getPosition's debt at the previous event's block. No event of the position's own moved it: funding, tick rebalances and any socialized bad debt did.`,
+  summary: `fxUSD the pool moved on the position's debt between its previous event${lastBlock != null ? ` (block ${lastBlock.toLocaleString("en-US")})` : ""} and this one. ${cause} ${DIFFERENCE_NOTE}`,
+  formula: "debt just before this event − debt at the previous event",
   contract: poolContract(coords),
-  via: "debt before this event − getPosition rawDebts at the previous event block",
-  formula: "debt before − previous debt after",
-  inputs: eventInputs(coords),
+  inputs: [
+    { label: "debt just before this event", value: `${formatExact(before)} fxUSD`, kind: "chain", pclass: "state" },
+    { label: "debt at the previous event", value: `${formatExact(last)} fxUSD`, kind: "chain", pclass: "state" },
+  ],
+});
+
+/** The same line where the event before was not read. */
+export const debtMovedUnreadProv = (lastBlock: number | null): Provenance => ({
+  kind: "derived",
+  summary: `What moved the debt since the event before. Not stated: the position was not read at the event before this one${lastBlock != null ? ` (block ${lastBlock.toLocaleString("en-US")})` : ""}, or just before this one.`,
 });
 
 // ── funding now ──────────────────────────────────────────────────────────────

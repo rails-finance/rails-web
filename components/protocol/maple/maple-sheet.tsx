@@ -100,6 +100,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
       rows.push({
         key: "assets",
         label: kind === "deposit" ? WORDS.deposited : WORDS.paid,
+        move: { word: kind === "deposit" ? WORDS.deposited : WORDS.paid, amount: assets, own: true },
         amount: figure(
           signed(assets),
           asset,
@@ -112,6 +113,11 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
       rows.push({
         key: "shares",
         label: kind === "deposit" ? WORDS.sharesReceived : WORDS.sharesRedeemed,
+        move: {
+          word: kind === "deposit" ? WORDS.sharesReceived : WORDS.sharesRedeemed,
+          amount: kind === "request_fill" ? -Math.abs(queued) : shares,
+          own: true,
+        },
         amount: figure(
           kind === "request_fill" ? `−${fmt(Math.abs(queued))}` : signed(shares),
           pool,
@@ -142,6 +148,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
       rows.push({
         key: "shares",
         label: kind === "transfer_in" ? WORDS.sharesReceived : WORDS.sharesSent,
+        move: { word: kind === "transfer_in" ? WORDS.sharesReceived : WORDS.sharesSent, amount: shares, own: true },
         amount: figure(
           signed(shares),
           pool,
@@ -155,6 +162,7 @@ export function mapleSheet({ ctx, coords, claim, addresses = {} }: MapleSheetArg
       rows.push({
         key: "claim",
         label: kind === "transfer_in" ? WORDS.claimReceived : WORDS.claimSent,
+        move: { word: kind === "transfer_in" ? WORDS.claimReceived : WORDS.claimSent, amount: moved, own: true },
         amount: figure(claim.change, asset, claim.changeProv, claim.changeExact),
         tip: TIPS.claimTransfer,
       });

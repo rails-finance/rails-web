@@ -38,6 +38,7 @@ import { cometFlowPriceNote } from "@/lib/compound/comet-price-notes";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import { CV3, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
 import { compoundAmount } from "@/lib/compound/row-facts";
+import { DIFFERENCE_NOTE, differenceValue } from "@/lib/utils/format";
 import { absorbFactorProv, cometContract, type CompoundCoords } from "@/lib/compound/event-provenance";
 import { COMPOUND_WORDS, PROSE } from "@/lib/compound/event-templates";
 import type { CompoundRates } from "./compound-rate-note";
@@ -290,6 +291,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
           return {
             key: `event-${h.symbol}`,
             label: word,
+            move: { word, amount: logged ? Number(exact) : c, own: true },
             amount: {
               text: signedAmount(c),
               symbol: h.symbol,
@@ -368,10 +370,11 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
               info: {
                 kind: "chain-derived",
                 pclass: "state",
-                summary: `${side === "collateral" ? `Interest the lent ${baseSym} earned` : `Interest charged on the borrowed ${baseSym}`} since the account's previous event in this market. The balance just before this event less the balance once the previous event had run, as the rows state them. Comet accrues continuously and logs nothing for it.`,
+                summary: `${side === "collateral" ? `Interest the lent ${baseSym} earned` : `Interest charged on the borrowed ${baseSym}`} since the account's previous event in this market. The balance just before this event less the balance once the previous event had run, as the rows state them. Comet accrues continuously and logs nothing for it. ${DIFFERENCE_NOTE}`,
                 formula: "before − previous after",
                 contract: cometContract(coords),
               },
+              ...differenceValue(interest, b.before),
             },
             usd: interestCell ? cellOf(interestCell) : undefined,
             tip: tip.interest,

@@ -33,7 +33,8 @@ export interface TxMoves {
   both: boolean;
 }
 
-/** The assets `events` (one transaction's) moved on `side`, by symbol. */
+/** The assets `events` (one transaction's) moved on `side`, by the token's
+ *  contract where the legs name it, else by symbol. */
 export function txMoves(
   buckets: readonly FlowBucket[],
   events: readonly FocusEvent[],
@@ -45,12 +46,13 @@ export function txMoves(
     for (const l of e.legs) {
       const b = bucketOf.get(l.bucket);
       if (!b || b.side !== side || l.accrual || !l.symbol || l.amount == null || !(Math.abs(l.amount) > DUST)) continue;
-      const at = out.get(l.symbol) ?? {
+      const key = l.address ?? l.symbol;
+      const at = out.get(key) ?? {
         lines: [],
         empty: { symbol: l.symbol, amount: 0, before: 0, price: null },
         both: false,
       };
-      out.set(l.symbol, at);
+      out.set(key, at);
       if (at.empty.price == null && l.price != null)
         at.empty = { ...at.empty, price: l.price, block: l.block, priceNote: l.priceNote };
       const amount = b.dir === "out" ? -l.amount : l.amount;

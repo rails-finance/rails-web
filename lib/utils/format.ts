@@ -298,6 +298,37 @@ export const exactNumber = (s: string): number => {
   return t === "" ? NaN : Number(t);
 };
 
+/** A difference of two balances to the places a double holds for a balance of
+ *  `held`'s size: the digits after them are the subtraction's noise. */
+const formatDifference = (value: number, held: number): string =>
+  formatExact(value, placesHeld(Math.max(Math.abs(held), Math.abs(value))));
+
+/** The places after the point a double of this size holds. */
+export const placesHeld = (size: number): number =>
+  size > 0 ? Math.min(Math.max(14 - Math.floor(Math.log10(size)), 0), 18) : 18;
+
+/** A `formatDifference` figure's receipt value, marked with the places it
+ *  holds, for a group that sums it. */
+export const differenceValue = (value: number, held: number): { value: string; approx: number } => ({
+  value: formatDifference(value, held),
+  approx: placesHeld(Math.max(Math.abs(held), Math.abs(value))),
+});
+
+/** What the receipt of a figure marked `approx` says. */
+export const DIFFERENCE_NOTE = "The last digits are approximate.";
+
+/** A plain decimal string rounded half up, by its digits, to `places`. */
+export function roundDecimal(s: string, places: number): string {
+  const minus = s.startsWith("-");
+  const [int, frac = ""] = s.replace(/^-/, "").split(".");
+  if (frac.length <= places) return s;
+  const up = frac[places] >= "5" ? 1 : 0;
+  const digits = (BigInt(int + frac.slice(0, places)) + BigInt(up)).toString().padStart(places + 1, "0");
+  const body = places > 0 ? `${digits.slice(0, -places)}.${digits.slice(-places)}` : digits;
+  const bare = body.includes(".") ? body.replace(/\.?0+$/, "") : body;
+  return minus && bare !== "0" ? `-${bare}` : bare;
+}
+
 /** The exact figure for a value that arrives as a decimal string: the string's
  *  own digits when it is a plain decimal (trailing zeros dropped), else the
  *  float's. A float cannot hold what an 18-decimal token carries, so the string
