@@ -18,7 +18,6 @@ import { saidAmounts } from "@/components/protocol/compound/said-amounts";
 import { useDolomiteCardSlots, type DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
 import {
   dolomiteHasRisk,
-  dolomiteHeldRows,
   dolomiteLiveAnswer,
   type DolomiteLiveRead,
 } from "@/components/protocol/dolomite/dolomite-risk-slot";
@@ -30,7 +29,6 @@ import {
   ctokenOverviewSlots,
 } from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import type { PositionCardSlots } from "@/components/shared/position-card";
 import { accountLabelTip, accountNumberId } from "@/lib/dolomite/asset-catalog";
 import type { DolomiteCardCaptions } from "@/lib/dolomite/economics";
 import { DOLOMITE_FIRST_VIEW as W } from "@/lib/dolomite/first-view-words";
@@ -66,14 +64,6 @@ export interface DolomiteFirstViewProps {
 
 const PEAKS = ["peak-collateral", "peak-debt"] as const;
 
-/** The card as the overview reads it: an open account's liquidation figures
- *  hold their places while the core read is out and where it failed. */
-function overviewCard(card: PositionCardSlots, v: DolomitePositionView, live: DolomiteLiveRead): PositionCardSlots {
-  if (card.surface !== "detail" || card.outcome || dolomiteLiveAnswer(live) || v.borrows.length === 0) return card;
-  const [left, right] = card.panel;
-  return { ...card, panel: [left, [...right, ...dolomiteHeldRows(live === null)]] };
-}
-
 /** A closed side's largest market at its peak, as the summary says it. */
 function saidPeaks(v: DolomitePositionView): Record<string, ReactNode> {
   const peak = (lines: DolomitePositionView["peakSupplies"]) => {
@@ -107,15 +97,15 @@ export function DolomiteHeadingMenuRows({
 
 export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu }: DolomiteFirstViewProps) {
   const chain = dolomiteLiveAnswer(live);
-  const slotsOfCard = useDolomiteCardSlots({
+  const card = useDolomiteCardSlots({
     v,
     surface: "detail",
     chain,
     chainPending: live === null,
+    holdsRisk: true,
     captions,
     flows: { read: flows.read, timeline: flows.timeline },
   });
-  const card = overviewCard(slotsOfCard, v, live);
   const { life, liquidations, endedDebt } = useMemo(() => dolomiteLifeOf(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
   const dated = liquidations ?? v.liquidations;

@@ -72,6 +72,7 @@ import { splitDust, useDustLines } from "@/components/shared/dust-reserves";
 import {
   DolomiteMarginRatio,
   dolomiteHasRisk,
+  dolomiteHeldRows,
   dolomiteRiskRows,
 } from "@/components/protocol/dolomite/dolomite-risk-slot";
 import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
@@ -232,6 +233,9 @@ export interface DolomitePositionCardProps {
   chain?: DolomiteChainResponse | null;
   /** The core read is still in flight: the margin ratio waits behind a pulsing bar. */
   chainPending?: boolean;
+  /** With no answer to that read, the liquidation rows of an account with debt
+   *  hold their places: a bar while it is out, a dash where it failed. */
+  holdsRisk?: boolean;
   /** Detail-page captions (borrow rate), from the market-state read. */
   captions?: DolomiteCardCaptions;
   /** The page's Lifetime flows timeline and its read: a closed card's peak
@@ -247,6 +251,7 @@ export function useDolomiteCardSlots({
   surface,
   chain,
   chainPending = false,
+  holdsRisk = false,
   captions,
   flows,
 }: DolomitePositionCardProps): PositionCardSlots {
@@ -489,7 +494,13 @@ export function useDolomiteCardSlots({
               },
             ]
           : []),
-        ...(chain && v.status === "open" && dolomiteHasRisk(chain) ? dolomiteRiskRows(chain) : []),
+        ...(chain
+          ? v.status === "open" && dolomiteHasRisk(chain)
+            ? dolomiteRiskRows(chain)
+            : []
+          : holdsRisk && v.borrows.length > 0
+            ? dolomiteHeldRows(chainPending)
+            : []),
       ],
     ],
   };
