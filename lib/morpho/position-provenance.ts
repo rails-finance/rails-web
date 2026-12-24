@@ -21,6 +21,7 @@ import { publishedText } from "./oracle-age";
 import { MORPHO_APY_FORMULA } from "./terms";
 import { formatUnitsExact } from "@/lib/utils/format";
 import { priceOperand } from "@/lib/shared/price-operand";
+import type { MorphoPositionDigits } from "@/lib/morpho/position-digits";
 import type { MorphoOracleFeed } from "@/lib/api/fetch-morpho-position";
 
 const MORPHO = { name: "Morpho Blue", address: MORPHO_ADDRESSES.MORPHO_BLUE };
@@ -68,7 +69,14 @@ export const morphoLtvProv = (c?: MorphoChainCoords, readBy?: ServerRead | null)
  *  LTV & Health"): the collateral's value at the market's oracle times the
  *  LLTV, over the debt. Below 1 the position can be liquidated. */
 export const morphoHealthFactorProv = (
-  v: { collateralValue: number; lltv: number; debt: number; healthFactor: number; loanSymbol: string },
+  v: {
+    collateralValue: number;
+    lltv: number;
+    debt: number;
+    healthFactor: number;
+    loanSymbol: string;
+    digits?: MorphoPositionDigits;
+  },
   c?: MorphoChainCoords,
   readBy?: ServerRead | null,
 ): Provenance =>
@@ -84,13 +92,21 @@ export const morphoHealthFactorProv = (
         {
           label: "collateral value",
           kind: "chain-derived",
-          ...priceOperand(v.collateralValue, null, { unit: v.loanSymbol, note: "collateral × oracle price" }),
+          ...priceOperand(v.collateralValue, v.digits?.collateralValue?.digits, {
+            unit: v.loanSymbol,
+            derived: true,
+            note: "collateral × oracle price",
+          }),
         },
         { label: "LLTV", value: String(v.lltv), kind: "chain", note: "market params" },
         {
           label: "debt",
           kind: "chain-derived",
-          ...priceOperand(v.debt, null, { unit: v.loanSymbol, note: "borrow shares at the market's totals" }),
+          ...priceOperand(v.debt, v.digits?.debt?.digits, {
+            unit: v.loanSymbol,
+            derived: true,
+            note: "borrow shares at the market's totals",
+          }),
         },
         {
           label: "health factor",

@@ -17,6 +17,7 @@
 
 import { priceFallText } from "@/lib/shared/price-fall";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
+import { compoundPositionDigits } from "@/lib/compound/position-digits";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { Prov } from "@/components/shared/provenance";
 import { AmountText } from "@/components/shared/amount-text";
@@ -95,6 +96,7 @@ export function compoundRiskSlots(
   const line = capacityShare(chain.debtValue, chain.liquidationCapacity);
   const hf = chain.healthFactor;
   const fall = priceFallText(hf, 1);
+  const digits = compoundPositionDigits(chain);
   const headroom = Math.max(0, toBase(chain, chain.borrowCapacity - chain.debtValue));
   const rows: PositionPanelRow[] = [
     {
@@ -112,6 +114,7 @@ export function compoundRiskSlots(
                 readBy,
               ),
               headroom,
+              digits.room,
             )}
             symbol={chain.baseSymbol}
           >
@@ -136,6 +139,7 @@ export function compoundRiskSlots(
               {...figureReceipt(
                 capacityProv("Liquidation point", "Σ collateral × price × Liquidation CF ÷ base price", coords, readBy),
                 toBase(chain, chain.liquidationCapacity),
+                digits.liquidationPoint,
               )}
             >
               <AmountText value={toBase(chain, chain.liquidationCapacity)} format="compact" />

@@ -37,6 +37,7 @@ import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-pric
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
+import { morphoPositionDigits } from "@/lib/morpho/position-digits";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
 import { morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { morphoHasSupply } from "@/lib/morpho/position-legs";
@@ -150,6 +151,7 @@ const roomWithNoDebt = (chain: MorphoChainPositionResponse): ReactNode => (
         serverReadOf(chain),
       ),
       chain.maxBorrow,
+      morphoPositionDigits(chain).maxBorrow,
     )}
   >
     <AmountText value={chain.maxBorrow} format="compact" />

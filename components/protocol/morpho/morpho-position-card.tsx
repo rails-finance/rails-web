@@ -59,6 +59,7 @@ import { capacityProv, morphoHealthFactorProv, type MorphoChainCoords } from "@/
 import { HEALTH_FACTOR_TIP, morphoApy, MORPHO_TERMS } from "@/lib/morpho/terms";
 import { formatNumber, formatExact } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
+import { morphoPositionDigits } from "@/lib/morpho/position-digits";
 import { formatDate } from "@/lib/date";
 import { CARD_VOCAB, notRecordedNote } from "@/lib/shared/card-vocab";
 import { pct } from "@/components/shared/ratio-bar";
@@ -452,6 +453,7 @@ export function useMorphoCardSlots({
                   ? listed.R.collateralValue(collSym, v.loanSymbol, listed.L.block)
                   : capacityProv("Collateral value", "collateral × oracle price", chainCoords, readBy),
                 collValue,
+                chain && !listed ? morphoPositionDigits(chain).collateralValue : undefined,
               )}
             >
               <span className="font-bold text-green-400">
@@ -559,6 +561,7 @@ export function useMorphoCardSlots({
                   debt: ltvUsable.currentDebt,
                   healthFactor: hf,
                   loanSymbol: v.loanSymbol,
+                  digits: morphoPositionDigits(ltvUsable),
                 },
                 chainCoords,
                 readBy,
@@ -639,6 +642,7 @@ export function useMorphoCardSlots({
               {...figureReceipt(
                 capacityProv("Available to borrow", "collateral value × lltv − live debt", chainCoords, readBy),
                 Math.max(0, chain.maxBorrow - chain.currentDebt),
+                morphoPositionDigits(chain).room,
               )}
             >
               <AmountText value={Math.max(0, chain.maxBorrow - chain.currentDebt)} format="compact" />
