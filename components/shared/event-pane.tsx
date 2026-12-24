@@ -84,6 +84,8 @@ interface PaneState {
   events: readonly string[];
   /** The row at the line, set as it is reached. */
   at: PanePlace | null;
+  /** The strip stands on a day older than every row in the list. */
+  before: boolean;
   /** How many events the timeline holds. */
   total: number;
   /** What the Chart and the Flows tab have to draw (lib/shared/pane-tabs.ts). */
@@ -143,6 +145,7 @@ function createPane(still = false): EventPane {
     tx: null,
     events: [],
     at: null,
+    before: false,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
     showTx: true,
@@ -355,13 +358,16 @@ export function PaneSplit({
   );
 }
 
+const BEFORE_LIST = "This date is earlier than the events in the list.";
+
 function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activity?: PaneActivity }) {
   const tab = useEventPaneState((s) => s.tab);
   const card = useEventPaneState((s) => s.card);
   const sheet = useEventPaneState((s) => s.place === "sheet");
   const open = useEventPaneState((s) => s.open);
   const parts = useEventPaneState((s) => s.parts);
-  const none = paneWhy(tab, parts);
+  const before = useEventPaneState((s) => s.before);
+  const none = paneWhy(tab, parts) ?? (before && (tab === "explanation" || tab === "figures") ? BEFORE_LIST : null);
   const shut = sheet && !open;
   const hasMap = map != null;
   const activityWord = activity?.label;

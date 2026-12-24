@@ -426,6 +426,39 @@ export interface FlowDayRow {
   acts?: FlowEvent[];
 }
 
+/** A day's movements into the position and out of it, by side. */
+function movesOf(
+  d: FlowDayRow,
+  flow: { into: FlowSide[]; out: FlowSide[] },
+  events: number,
+  buckets: FlowTimeline["buckets"],
+): NonNullable<FlowModel["ticks"][number]["moves"]> {
+  const moves = { into: { collateral: 0, debt: 0 }, out: { collateral: 0, debt: 0 } };
+  if (!d.acts) {
+    for (const s of flow.into) moves.into[s] = Math.max(1, events);
+    for (const s of flow.out) moves.out[s] = Math.max(1, events);
+    return moves;
+  }
+  const way = new Map(
+    buckets
+      .filter((b) => b.event ?? b.label)
+      .map((b) => [
+        b.key,
+        { side: b.side, to: (b.side === "collateral") === (b.dir === "in") ? "into" : "out" } as const,
+      ]),
+  );
+  for (const act of d.acts) {
+    const seen = new Set<string>();
+    for (const l of act.legs) {
+      const w = way.get(l.bucket);
+      if (!w || l.accrual || seen.has(`${w.to} ${w.side}`)) continue;
+      seen.add(`${w.to} ${w.side}`);
+      moves[w.to][w.side]++;
+    }
+  }
+  return moves;
+}
+
 /** The token a family states its flows in, where it is not USD: every
  *  figure is the token in units of 10^-scale (rails-ops
  *  reference/lifetime-flows-scrubber.md, "Morpho"). */
@@ -672,6 +705,10 @@ export interface FlowModel {
      *  the wallet (a withdrawal, a borrow) that day; the events row draws a
      *  bar above the line for the first and below it for the second. */
     flow: { into: FlowSide[]; out: FlowSide[] };
+    /** The day's movements that way, by side, for the rail of a busy life
+     *  (`rail-bins.ts`); on rows a server serves, which carry no events, the
+     *  day's events for each side that moved. */
+    moves?: { into: Record<FlowSide, number>; out: Record<FlowSide, number> };
     /** The day's movement was another account's act (`FlowDayRow.byOther`). */
     byOther?: true;
   }[];
@@ -1463,7 +1500,10 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
         if (!to.includes(b.side)) to.push(b.side);
       }
       for (const r of d.rates ?? []) kinds.push(RATE_WORD[r]);
-      return [{ day: d.day - startDay, tick: d.tick, kinds, flow, ...(d.byOther ? { byOther: true as const } : {}) }];
+      const moves = movesOf(d, flow, d.events - (prev?.events ?? 0), t.buckets);
+      return [
+        { day: d.day - startDay, tick: d.tick, kinds, flow, moves, ...(d.byOther ? { byOther: true as const } : {}) },
+      ];
     }),
     repricings,
     changes: t.changes ?? [],
