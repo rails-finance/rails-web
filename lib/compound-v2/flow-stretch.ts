@@ -144,6 +144,22 @@ export type NumberedEvents = ReadonlyMap<number, BaseActivityEvent>;
 /** The most events a read takes on each side of the one asked for. */
 const ROUND = 60;
 
+/** The days of daily prices a stretch needs. */
+export interface PriceDays {
+  from: number;
+  to: number;
+}
+
+/** Days read either side of a stretch. A price stands for an event within 7
+ *  days, and a block past the days read is dated by a steady 7,200 a day; at
+ *  the slowest the chain has made them (about 4,900), 14 days keep it out. */
+const PRICE_DAYS = 14;
+
+export function compoundV2PriceDays(events: readonly BaseActivityEvent[]): PriceDays {
+  const days = events.map((e) => Math.floor(e.timestamp / 86_400));
+  return { from: Math.min(...days) - PRICE_DAYS, to: Math.max(...days) + PRICE_DAYS };
+}
+
 /** The events round one, oldest first: those that follow on by number, whole
  *  transactions at both ends. */
 export function eventsRound(held: NumberedEvents, n: number, round = ROUND): BaseActivityEvent[] {
