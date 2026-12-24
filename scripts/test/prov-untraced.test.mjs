@@ -89,6 +89,14 @@ test("interest since the previous event states the balance either side, in each 
   }
 });
 
+test("a balance already grouped is printed as it stands", async () => {
+  const { interestRows } = await import("../../lib/shared/interest-rows.ts");
+  assert.deepEqual(
+    interestRows({ interest: "0.5", before: "639,757.5" }).map((i) => i.value),
+    ["639,757.5", undefined],
+  );
+});
+
 test("Aave V4's position receipts carry each leg's figures", async () => {
   const P = await import("../../lib/aave-v4/position-provenance.ts");
   const spoke = {
