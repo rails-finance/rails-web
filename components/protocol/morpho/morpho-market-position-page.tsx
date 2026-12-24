@@ -246,7 +246,8 @@ export function MorphoMarketPositionView({
     if (!closed || !pos?.collateralSymbol || !pos.loanSymbol) return undefined;
     const { collateralSymbol, loanSymbol } = pos;
     return closingPricesAt(exportEvents, (row) => {
-      const price = row.context.data.oraclePriceAtBlock?.loanPerCollateral;
+      const read = row.context.data.oraclePriceAtBlock;
+      const price = read?.loanPerCollateral;
       if (price == null || !(price > 0)) return undefined;
       return [
         {
@@ -265,7 +266,7 @@ export function MorphoMarketPositionView({
               chainId: d.chainId,
               source: captureSource,
             },
-            price,
+            read?.exact ?? price,
           ),
         },
         { symbol: loanSymbol, address: pos.loanToken, label: `${loanSymbol}, the market's loan asset` },

@@ -857,10 +857,10 @@ const readSheet = (page, id) =>
         switches: s.querySelectorAll("[data-sheet-switch]").length,
         tabbed: !!s.closest("[data-card-tab-open]"),
         pane: !!s.closest("[data-event-pane]"),
-        headlines: [...s.querySelectorAll("[data-sheet-topline] [data-first-view-headline]")].map((e) =>
-          e.getAttribute("data-first-view-headline"),
+        headlines: [...s.querySelectorAll("[data-topline-headline]")].map((e) =>
+          e.getAttribute("data-topline-headline"),
         ),
-        figures: s.querySelectorAll("[data-sheet-topline] [data-first-view-figure]").length,
+        figures: s.querySelectorAll("[data-topline-figure]").length,
         stripSwitches: (s.closest("[data-event-id], [data-event-drawer], [data-event-pane]") ?? s).querySelectorAll(
           '[role="tablist"] [data-sheet-switch]',
         ).length,
@@ -924,7 +924,7 @@ const sheetFigures = (page, id) =>
       const vis = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
       const out = [];
       s.querySelectorAll(
-        '[data-sheet-col], [data-sheet-row="total"] [role="group"], [data-sheet-panel] [data-swap-value], [data-sheet-topline] [data-first-view-headline], [data-sheet-topline] [data-first-view-figure] > :last-child',
+        '[data-sheet-col], [data-sheet-row="total"] [role="group"], [data-sheet-panel] [data-swap-value], [data-topline-headline], [data-topline-figure] > :last-child',
       ).forEach((el) => {
         if (!vis(el) || el.closest('[data-sheet-row="repaid"]')) return;
         const text = el.textContent.replace(/\s+/g, " ").trim();
@@ -932,7 +932,7 @@ const sheetFigures = (page, id) =>
         out.push({
           row:
             el.closest("[data-sheet-row]")?.getAttribute("data-sheet-row") ??
-            el.getAttribute("data-first-view-headline") ??
+            el.getAttribute("data-topline-headline") ??
             "?",
           text,
           receipt: !!el.querySelector(".prov-locate-box"),

@@ -69,7 +69,7 @@ import {
 import { decimalSub, exactAbs, formatNumber, formatUnitsExact, numberText } from "@/lib/utils/format";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { useLlamalendLedgerCells } from "./llamalend-ledger";
-import { llamalendSheet } from "./llamalend-sheet";
+import { llamalendRowSheet, llamalendSheet } from "./llamalend-sheet";
 
 export interface LlamalendCellsProps {
   ctx: LlamalendContext;
@@ -467,7 +467,7 @@ export function useLlamalendOpened({
               unit: { format: (n) => `${fmtPrice(n)} ${bSym}` },
               named: { note: "AMM oracle at block" },
               info: llamaAtBlockPriceProv(cSym, bSym, coords, atBlock.amm, atBlock.priceRaw, atBlock.source),
-              value: String(atBlock.price),
+              value: formatUnitsExact(atBlock.priceRaw, 18),
             },
           ],
           figures: price0?.figures,
@@ -475,8 +475,8 @@ export function useLlamalendOpened({
       : price0;
 
   // The balance sheet (ui-jobs 330), where the read states this page's
-  // position: null while it is on its way; a liquidator's row and a missed
-  // read keep the cells.
+  // position: null while it is on its way; a missed read leaves what the
+  // event's logs state, and a liquidator's row keeps the cells.
   const sheet =
     read === undefined
       ? null
@@ -491,12 +491,15 @@ export function useLlamalendOpened({
             collateralAddress,
             borrowedAddress,
           })
-        : undefined;
+        : own
+          ? llamalendRowSheet({ ctx, coords, collateralAddress, borrowedAddress })
+          : undefined;
 
   const ledgered = cells != null || flowsPending;
   const notes: ReactNode[] = [];
   // The sheet states what the AMM holds; the cells take the note.
-  if (converted && !sheet && (!ledgered || !own)) notes.push(<ConvertedNote key="converted" c={converted} />);
+  if (converted && !(sheet && state) && (!ledgered || !own))
+    notes.push(<ConvertedNote key="converted" c={converted} />);
   if (forensics)
     notes.push(<LiquidationForensics key="forensics" {...forensics} pricePills={price ? [] : forensics.pricePills} />);
 

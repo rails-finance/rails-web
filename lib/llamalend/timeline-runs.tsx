@@ -28,18 +28,18 @@ export const LLAMALEND_LIQUIDATION_RUNS: TimelineRunSpec[] = [
         const cleared = sumBySymbol(
           liqs.map((e) => ({
             symbol: e.context.data.borrowedSymbol,
-            amount: String(Math.abs(Number(e.context.data.debtDelta) || 0)),
+            amount: e.context.data.debtDelta,
           })),
         );
         const seized = sumBySymbol(
           liqs.map((e) => ({
             symbol: e.context.data.collateralSymbol,
-            amount: String(Math.abs(Number(e.context.data.collateralDelta) || 0)),
+            amount: e.context.data.collateralDelta,
           })),
         );
         const aggregates: RunAggregate[] = [
-          ...[...cleared].map(([symbol, value]) => ({ verb: "Cleared", value, symbol, provWhat: "Debt written off" })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Seized", value, symbol, provWhat: "Collateral taken" })),
+          ...[...cleared].map(([symbol, sum]) => ({ verb: "Cleared", ...sum, symbol, provWhat: "Debt written off" })),
+          ...[...seized].map(([symbol, sum]) => ({ verb: "Seized", ...sum, symbol, provWhat: "Collateral taken" })),
         ];
         const count = events.length;
         return (

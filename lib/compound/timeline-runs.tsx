@@ -29,8 +29,7 @@ export const COMPOUND_LIQUIDATION_RUNS: TimelineRunSpec[] = [
         const repaid = sumBySymbol(
           debtLegs.map((e) => ({
             symbol: e.context.data.assetSymbol,
-            amount:
-              compoundAbsorbSplit(e.context.data)?.cleared ?? String(Math.abs(Number(e.context.data.assetsDelta) || 0)),
+            amount: compoundAbsorbSplit(e.context.data)?.cleared ?? e.context.data.assetsDelta,
           })),
         );
         const seized = sumBySymbol(
@@ -38,17 +37,17 @@ export const COMPOUND_LIQUIDATION_RUNS: TimelineRunSpec[] = [
             .filter((e) => e.context.data.eventType === "absorb_collateral")
             .map((e) => ({
               symbol: e.context.data.assetSymbol,
-              amount: String(Math.abs(Number(e.context.data.assetsDelta) || 0)),
+              amount: e.context.data.assetsDelta,
             })),
         );
         const aggregates: RunAggregate[] = [
-          ...[...repaid].map(([symbol, value]) => ({
+          ...[...repaid].map(([symbol, sum]) => ({
             verb: "Debt paid off",
-            value,
+            ...sum,
             symbol,
             provWhat: "Debt paid off by the market",
           })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Taken", value, symbol, provWhat: "Collateral taken" })),
+          ...[...seized].map(([symbol, sum]) => ({ verb: "Taken", ...sum, symbol, provWhat: "Collateral taken" })),
         ];
         // The header counts ABSORPTIONS (debt legs), not rows — a collateral leg
         // is the same absorption's seizure, not another liquidation. A run of

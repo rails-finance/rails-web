@@ -106,7 +106,12 @@ const fallProv = (
     { label: "health factor", value: String(hf), kind: "chain-derived", note: "after the event" },
     { label: "collateral", value: `${m.collAfter} ${collSym}`, kind: "chain", note: "row, after the event" },
     { label: "debt", value: `${m.debtAfter} ${loanSym}`, kind: "chain", note: "row, after the event" },
-    { label: "price", value: `${m.price} ${loanSym}`, kind: "chain", note: `oracle, block ${m.priceBlock}` },
+    {
+      label: "price",
+      value: `${m.priceExact ?? m.price} ${loanSym}`,
+      kind: "chain",
+      note: `oracle, block ${m.priceBlock}`,
+    },
     { label: "LLTV", value: String(m.lltv), kind: "chain", note: "market params" },
     ...(coords.blockNumber != null
       ? [{ label: "block", value: String(coords.blockNumber), kind: "chain" as const, note: "event block" }]
@@ -122,7 +127,12 @@ const borrowableProv = (collSym: string, loanSym: string, m: MorphoHealthMove): 
   formula: "collateral × price × LLTV − debt",
   inputs: [
     { label: "collateral", value: `${m.collAfter} ${collSym}`, kind: "chain", note: "row, after the event" },
-    { label: "price", value: `${m.price} ${loanSym}`, kind: "chain", note: `oracle, block ${m.priceBlock}` },
+    {
+      label: "price",
+      value: `${m.priceExact ?? m.price} ${loanSym}`,
+      kind: "chain",
+      note: `oracle, block ${m.priceBlock}`,
+    },
     { label: "LLTV", value: String(m.lltv), kind: "chain", note: "market params" },
     { label: "debt", value: `${m.debtAfter} ${loanSym}`, kind: "chain", note: "row, after the event" },
   ],
@@ -271,7 +281,7 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
     const vals = (side: "before" | "after") => ({
       collateral: String(side === "before" ? move.collBefore : move.collAfter),
       debt: String(side === "before" ? move.debtBefore : move.debtAfter),
-      price: move.price,
+      price: move.priceExact ?? move.price,
       priceBlock: move.priceBlock,
       lltv: move.lltv,
       liquidation: move.liquidationPrice,
@@ -381,6 +391,7 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
 
   // The market's parameters: its LLTV and the oracle price the panels use.
   const price = move?.price ?? (read.status === "ok" && read.prev.price > 0 ? read.prev.price : null);
+  const priceIn = (move ? move.priceExact : read.status === "ok" ? read.prev.priceExact : undefined) ?? price ?? 0;
   const priceBlock = move?.priceBlock ?? (read.status === "ok" ? read.prev.block : null);
   const params: SheetStat[] = [
     {
@@ -398,9 +409,9 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
           ? {
               text: `${fmtMorphoPrice(price)} ${loanSym}`,
               info: move?.liquidationPrice
-                ? liqPriceUsedProv(collSym, loanSym, coords, price, priceBlock)
-                : atBlockOraclePriceProv(collSym, loanSym, coords, price),
-              value: String(price),
+                ? liqPriceUsedProv(collSym, loanSym, coords, priceIn, priceBlock)
+                : atBlockOraclePriceProv(collSym, loanSym, coords, priceIn),
+              value: String(priceIn),
             }
           : missing,
     },

@@ -86,12 +86,12 @@ import {
 } from "@/components/shared/liquidation-forensics";
 import { signedAmountRaw } from "./aave-v3-ct-event-header";
 import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
-import { aaveFamilySheet, aaveGroupLanes, aaveRowSheet, balanceUnknown } from "./aave-family-sheet";
+import { aaveFamilySheet, aaveGroupLanes, aaveRowSheet, balanceUnknown, ROW_SHEET_WORDS } from "./aave-family-sheet";
 import type { GroupLane } from "@/components/shared/group-sheet";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { exactLeg, exactUsd, reserveSymbol, statePricePills, type TouchedLeg } from "./aave-v3-position-state";
-import { exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { exactAbs, exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
@@ -163,12 +163,6 @@ export interface AaveV3EventBody {
   state?: AaveV3PositionState;
   stateCoords: V3Coords;
 }
-
-/** A row-only sheet's words where a side's total would stand. */
-const ROW_SHEET_WORDS = {
-  unread: "Not read for this row",
-  fee: "On the liquidation's card",
-};
 
 const fmt = (human?: string): string => (human == null ? "—" : formatNumber(Number(human)));
 /** A decimal string without its sign, digits as the index gave them. */
@@ -619,7 +613,7 @@ export function useAaveV3EventBody({
             : SWAP_ROW_LABEL[e.action],
         // The precision the position block's rows use, so one figure reads the
         // same in T1, T2 and T3 (0.0614).
-        value: String(Math.abs(Number(e.amount ?? "0"))),
+        value: exactAbs(e.amount ?? "0"),
         display: fmtPositionAmount(Math.abs(Number(e.amount ?? "0"))),
         symbol: eSym,
         address: e.asset,
@@ -826,9 +820,11 @@ export function useAaveV3EventBody({
   // The sheet (ui-jobs 330), on the read lane once the read has landed. The
   // assets each side once held: those the page's flows moved up to this event
   // that the account holds none of after it.
-  // A fixture page makes no read (`state` null), so its card is the row's cells.
+  // A fixture page makes no read (`state` null), so its sheet is the row's.
   const readLane = !!market && !feeOf && !(active && state == null);
-  let sheet: EventSheet | null | undefined = readLane ? null : undefined;
+  // So is the sheet of a row whose read failed.
+  const rowOnly = !waiting && !(ready && risk) && !unread && balanceStats.length > 0;
+  let sheet: EventSheet | null | undefined = readLane && !rowOnly ? null : undefined;
   if (readLane && ready && risk) {
     const past: Partial<Record<FlowSide, string[]>> = {};
     const order: Record<FlowSide, string[]> = { collateral: [], debt: [] };
@@ -862,8 +858,8 @@ export function useAaveV3EventBody({
         ? undefined
         : axes.flatMap((a) => (a.change == null ? [] : [{ ...a, change: a.change, address: a.reserve }])),
     });
-  } else if (!readLane && !waiting && !unread && balanceStats.length > 0) {
-    // A row with no read (a shared block, a fee's row): the row's own figures.
+  } else if (rowOnly) {
+    // The row's own figures.
     sheet = aaveRowSheet({
       balances: balanceStats.map((st) => {
         const a = axisOf.get(st)!;

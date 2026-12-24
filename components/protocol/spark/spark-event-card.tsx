@@ -174,6 +174,7 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
     eventTs: event.timestamp,
     eventId: event.id,
     label: event.actionLabel,
+    fee: !!feeOf,
   });
 
   // The timeline's head is words (decision 0045); the event page's card keeps

@@ -108,6 +108,9 @@ const TIPS = {
   debtInterest: (b: string) =>
     `The interest the ${b} debt accrued since the previous transaction: the debt at the block before this one less the debt that row stated.`,
   debtTotal: (b: string) => `The ${b} owed after this transaction, read from the Controller at this block.`,
+  rowColl: (c: string) => `The ${c} collateral after this transaction, from the position's UserState log in it.`,
+  rowDebt: (b: string) => `The ${b} owed after this transaction, from the position's UserState log in it.`,
+  rowBands: "The band ticks the position's collateral spreads over after this transaction, from its UserState log.",
   health:
     "The Controller's health for the position after this transaction, with the AMM's holdings counted; below 0 anyone may liquidate it.",
   firstBand: (c: string, b: string) =>
@@ -142,6 +145,125 @@ const inBorrowedProv = (what: string, b: string, parts: { label: string; value: 
   formula: "collateral × oracle price + converted",
   inputs: parts.map((p) => ({ label: p.label, value: p.value, kind: "chain" as const, pclass: "state" as const })),
 });
+
+/** The sheet of a row whose position read did not answer: the balances the
+ *  event's own logs state after it, what it moved and its band ticks. Undefined
+ *  where the logs state no balance. */
+export function llamalendRowSheet({
+  ctx,
+  coords,
+  collateralAddress,
+  borrowedAddress,
+}: {
+  ctx: LlamalendContext;
+  coords: LlamalendCoords;
+  collateralAddress?: string;
+  borrowedAddress?: string;
+}): EventSheet | undefined {
+  const { collateralAfter, debtAfter, collateralSymbol: c, borrowedSymbol: b, n1, n2 } = ctx;
+  if (collateralAfter == null || debtAfter == null) return undefined;
+  const isLiq = ctx.eventType === "liquidation";
+  const crv = (what: string, amount: number) =>
+    ctx.borrowedIsCrvusd
+      ? cellOf(
+          amountsUsd(
+            `${what}, in USD`,
+            [{ symbol: b, amount, price: 1, face: true, priceNote: `1 ${b} is counted as $1` }],
+            { amountNote: "as the event's logs state it", via: "the event's logs · crvUSD at $1" },
+          ),
+        )
+      : undefined;
+  const move = (stated: string | null | undefined): { v: number; value: string } | null => {
+    const x = Number(stated ?? 0);
+    if (x === 0) return null;
+    const v = isLiq ? -Math.abs(x) : x;
+    return { v, value: `${v < 0 ? "−" : "+"}${exactAbs(stated, x)}` };
+  };
+  const coll = move(ctx.collateralDelta);
+  const debt = move(ctx.debtDelta);
+  const liqWord = ctx.role === "self" || ctx.selfLiquidation ? WORDS.selfLiq : null;
+  const bands = n1 != null && n2 != null && Number(debtAfter) > 0;
+  return {
+    sides: [
+      {
+        side: "collateral",
+        icons: Number(collateralAfter) > 0 ? [c] : [],
+        carry: [],
+        rows: coll
+          ? [
+              {
+                key: "event-collateral",
+                label: isLiq ? (liqWord ?? WORDS.seized) : coll.v > 0 ? WORDS.deposit : WORDS.withdraw,
+                amount: {
+                  text: `${coll.v < 0 ? "−" : ""}${fmtColl(Math.abs(coll.v))}`,
+                  symbol: c,
+                  address: collateralAddress,
+                  info: collateralDeltaProv(c, ctx.eventType, coords, ctx.raw?.collateralDelta),
+                  value: coll.value,
+                },
+                tip: TIPS.collEvent(c),
+              },
+            ]
+          : [],
+        total: { none: WORDS.noPrice },
+        totalAmount: {
+          text: fmtColl(Number(collateralAfter)),
+          symbol: c,
+          address: collateralAddress,
+          info: afterImageProv(c, "collateral", coords, ctx.raw?.collateralAfter),
+          value: exactAbs(collateralAfter),
+        },
+        totalTip: TIPS.rowColl(c),
+      },
+      {
+        side: "debt",
+        icons: Number(debtAfter) > 0 ? [b] : [],
+        carry: [],
+        rows: debt
+          ? [
+              {
+                key: "event-debt",
+                label: isLiq ? (liqWord ?? WORDS.cleared) : debt.v > 0 ? WORDS.borrow : WORDS.repay,
+                amount: {
+                  text: `${debt.v < 0 ? "−" : ""}${formatNumber(Math.abs(debt.v))}`,
+                  symbol: b,
+                  address: borrowedAddress,
+                  info: debtDeltaProv(b, ctx.eventType, coords, ctx.raw?.debtDelta),
+                  value: debt.value,
+                },
+                usd: crv(`The ${b} this transaction moved`, debt.v),
+                tip: TIPS.debtEvent(b),
+              },
+            ]
+          : [],
+        total: crv("The debt after this transaction", Number(debtAfter)) ?? SHEET_NO_USD,
+        totalAmount: {
+          text: formatNumber(Number(debtAfter)),
+          symbol: b,
+          address: borrowedAddress,
+          info: afterImageProv(b, "debt", coords, ctx.raw?.debtAfter),
+          value: exactAbs(debtAfter),
+        },
+        totalTip: TIPS.rowDebt(b),
+      },
+    ],
+    panels: bands
+      ? [
+          {
+            panel: "limits",
+            rows: [
+              {
+                key: "bands",
+                label: WORDS.bands,
+                tip: TIPS.rowBands,
+                value: { text: `${n1} … ${n2}`, info: tickPairProv(coords, n1, n2), value: `${n1} … ${n2}` },
+              },
+            ],
+          },
+        ]
+      : [],
+  };
+}
 
 /** The sheet, from the read at block − 1 and at the event's block. */
 export function llamalendSheet({
@@ -225,6 +347,9 @@ export function llamalendSheet({
     // The Before row is the read at block − 1, priced there where that read
     // answered; else at this block's price, both blocks named, not complete.
     const pBefore = f.priceBefore ?? p;
+    // The two prices and the first band's top in every digit read, for the receipts.
+    const pExact = formatUnitsExact(state.after.priceOracleRaw, 18);
+    const pBeforeExact = f.priceBefore != null ? formatUnitsExact(state.before.priceOracleRaw, 18) : pExact;
     const collBeforeAt = (amount: number): PricedAmount =>
       f.priceBefore != null
         ? { symbol: c, amount, price: f.priceBefore, block: before, priceNote: oracleAt(before) }
@@ -322,7 +447,7 @@ export function llamalendSheet({
         ? [
             {
               label: `${c} price at ${blockText(f.priceBefore != null ? before : block)}`,
-              value: `${pBefore} ${b}`,
+              value: `${pBeforeExact} ${b}`,
             },
           ]
         : []),
@@ -366,7 +491,7 @@ export function llamalendSheet({
     const afterParts = [
       { label: "collateral", value: `${exactOf(collAfter)} ${c}` },
       { label: "converted", value: `${exactOf(convAfter)} ${b}` },
-      ...(p != null ? [{ label: `${c} price`, value: `${p} ${b}` }] : []),
+      ...(p != null ? [{ label: `${c} price`, value: `${pExact} ${b}` }] : []),
     ];
     const collValue = p != null ? collAfter * p + convAfter : null;
     const collSide: SheetSide = {
@@ -529,7 +654,7 @@ export function llamalendSheet({
                   coords,
                   state.after.pUpRaw,
                 ),
-                value: String(pUp),
+                value: formatUnitsExact(state.after.pUpRaw, 18),
               }
             : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
         change:

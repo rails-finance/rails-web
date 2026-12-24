@@ -27,18 +27,19 @@ import { amountsUsd, cellOf, groupMoveUsd, type PricedAmount } from "@/lib/share
 import { centsOf } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import {
-  decimalSub,
+  addDecimal,
+  type DecimalSum,
+  decimalSumText,
   DIFFERENCE_NOTE,
   exactNumber,
   formatExact,
-  formatExactDecimal,
   formatTinyNonZero,
   isFloorText,
   numberText,
   placesHeld,
-  roundDecimal,
   TINY_AMOUNT_FLOOR_TEXT,
   toPlainDecimal,
+  withRealMinus,
 } from "@/lib/utils/format";
 
 const WORDS = {
@@ -186,31 +187,28 @@ function summedAmount(
   figs: Pick<SheetRow, "amount" | "move">[],
   signed = false,
 ): { text: string; value?: string; approx?: number } | null {
-  let sum = "0";
+  let sum: DecimalSum = { digits: "0" };
   let stated = true;
-  let approx: number | undefined;
   let places: number | null = null;
   for (const { amount, move } of figs) {
     if (!amount) continue;
     const d = decimalOf(amount, move);
     if (d == null) return null;
-    sum = decimalSub(sum, d.v.startsWith("-") ? d.v.slice(1) : `-${d.v}`)!;
+    const next = addDecimal(sum, d.v, d.approx);
+    if (next == null) return null;
+    sum = next;
     stated &&= !d.printed;
-    if (d.approx != null) approx = Math.min(approx ?? d.approx, d.approx);
     const text = amount.text as string;
     if (!isFloorText(text)) places = Math.max(places ?? 0, placesOf(text));
   }
   const digits = places ?? placesOf(TINY_AMOUNT_FLOOR_TEXT);
-  const size = Math.abs(Number(sum));
+  const size = Math.abs(Number(sum.digits));
   const fixed = numberText(size, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const text = size !== 0 && parseSheetNumber(fixed) === 0 ? formatTinyNonZero(size) : fixed;
-  const minus = sum.startsWith("-");
-  const value = approx == null ? sum : roundDecimal(sum, approx);
+  const minus = sum.digits.startsWith("-");
   return {
     text: `${minus ? "−" : signed ? "+" : ""}${text}`,
-    ...(stated
-      ? { value: `${value.startsWith("-") ? "−" : ""}${formatExactDecimal(value.replace(/^-/, ""))}`, approx }
-      : {}),
+    ...(stated ? { value: withRealMinus(decimalSumText(sum)), approx: sum.approx } : {}),
   };
 }
 
@@ -281,6 +279,8 @@ function sumFigure(
 ): SheetRow["amount"] | null | undefined {
   const present = figs.filter((f) => f != null);
   if (present.length === 0) return undefined;
+  // An unknown amount names no asset, so it is found before the assets are compared.
+  if (!usd && present.some((f) => f!.text === NO_FIGURE)) return null;
   // Amounts in different assets do not add up: the USD column carries them.
   if (!usd && new Set(present.map((f) => (f as SheetRow["amount"])?.symbol ?? "")).size > 1) return undefined;
   const first = present[0] as SheetRow["amount"];
@@ -730,7 +730,7 @@ function sumPl(pls: ProfitOrLoss[]): ProfitOrLoss | undefined {
     value: formatExact(usd),
     info: {
       kind: "derived",
-      summary: `Profit or loss across ${pls.length} events. Each one at the price at its block, added up.`,
+      summary: `Profit or loss across ${pls.length} events. The total of their figures, each at the price at its block.`,
       formula: "Σ profit or loss",
       inputs: pls.map((p, i) => ({
         label: p.info.source?.block != null ? `event at block ${p.info.source.block}` : `event ${i + 1}`,

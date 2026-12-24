@@ -17,49 +17,37 @@
 // card's bullets say how much of it built up in between, and over how long
 // (`alchemixBetweenReadingsClauses`).
 //
-// A windowed timeline has no before for its oldest loaded block. A custody
-// transfer with no reading is skipped: it moved neither axis.
+// A windowed timeline has no before for its oldest loaded block. Across a
+// custody transfer with no reading, debt and collateral hold and the rest is
+// not stated; across any other event with none, nothing is.
 
 import { createContext, useContext } from "react";
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
-import type { AlchemixReading, AlchemixReadingsBefore } from "@/lib/alchemix/readings";
+import type { AlchemixReading, AlchemixReadingsBefore, readingsInOrder } from "@/lib/alchemix/readings";
 
-export { readingsBefore, type AlchemixReading, type AlchemixReadingsBefore } from "@/lib/alchemix/readings";
+export {
+  readingsBefore,
+  readingsInOrder,
+  type AlchemixReading,
+  type AlchemixReadingsBefore,
+} from "@/lib/alchemix/readings";
 
-/** Every stated reading on the timeline, oldest first. */
-export function readingsInOrder(events: AlchemistEvent[]): AlchemixReading[] {
-  const byBlock = new Map<number, AlchemixReading>();
-  for (const e of events) {
-    const s = e.context.data.stateAtBlockFromReading;
-    if (s?.status !== "stated" || s.blockNumber == null || byBlock.has(s.blockNumber)) continue;
-    byBlock.set(s.blockNumber, {
-      blockNumber: s.blockNumber,
-      debtRaw: s.debtRaw,
-      collateralRaw: s.collateralRaw,
-      earmarkedRaw: s.earmarkedRaw,
-      sharePriceRaw: s.sharePriceRaw ?? null,
-      timestamp: e.timestamp,
-    });
-  }
-  return [...byBlock.values()].sort((a, b) => a.blockNumber - b.blockNumber);
-}
-
-export const AlchemixReadingsInOrderContext = createContext<AlchemixReading[] | null>(null);
+export const AlchemixReadingsInOrderContext = createContext<ReturnType<typeof readingsInOrder> | null>(null);
 
 /** The reading in force at a block with none of its own: the latest one at or
  *  before it. Debt and collateral step only at blocks the sweep reads (rails-ops
  *  decisions/0032 point 5), so this row states them at that block. Its
  *  earmarked debt does not carry: it grows every block. Null where no earlier
- *  reading is on the timeline. */
+ *  reading is on the timeline, or an event since then has none. */
 export function useReadingInForce(block: number | null | undefined): AlchemixReading | null {
   const list = useContext(AlchemixReadingsInOrderContext);
   if (!list || block == null) return null;
   let found: AlchemixReading | null = null;
   for (const r of list) {
-    if (r.blockNumber > block) break;
-    found = r;
+    if (r.block > block) break;
+    found = r.held;
   }
-  return found;
+  return found?.unread ? null : found;
 }
 
 /** The blocks on the timeline that hold a line-scope row (a redemption, a

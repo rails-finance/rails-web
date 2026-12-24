@@ -7,6 +7,7 @@
 //
 // Client-safe.
 
+import { decimalSub, formatUnitsExact } from "@/lib/utils/format";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { FX_BAD_DEBT_LABEL, FXF, type FxReplayed } from "@/lib/fx/flows";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
@@ -19,6 +20,9 @@ export interface FxBefore {
   /** After that block: collateral in the normalized unit, debt in fxUSD. */
   coll: number | null;
   debt: number | null;
+  /** The same two in every digit held. */
+  collExact: string | null;
+  debtExact: string | null;
   /** The oracle's legs at that block, where they are held. */
   anchor: number | null;
   min: number | null;
@@ -27,12 +31,14 @@ export interface FxBefore {
   badDebt: boolean;
   /** The debt just before this event's block, from the figures the page holds
    *  without the card's read; null where they do not state it. */
-  debtNow: number | null;
+  debtNow: string | null;
 }
 
 /** A debt move between two of the position's events, with its words. */
 export interface FxDebtMove {
   amount: number;
+  /** The move in every digit held. */
+  exact: string;
   key: "moved" | "bad-debt" | "debt-added";
   label: string;
   /** What moved it, for the receipt. */
@@ -46,21 +52,30 @@ export const FX_MOVED_LABEL = "Moved by the pool since last event";
  *  debt just before this one; null where nothing moved, or a side is not held.
  *  A rise is other positions' bad debt where the Lifetime flows replay books it
  *  so, and is named only as the pool's until then. */
-export function fxDebtMove(from: Pick<FxBefore, "debt" | "badDebt">, debtNow: number | null): FxDebtMove | null {
-  if (from.debt == null || debtNow == null) return null;
-  const amount = debtNow - from.debt;
-  if (Math.abs(amount) <= Math.max(1e-12, Math.max(debtNow, from.debt) * 1e-9)) return null;
+export function fxDebtMove(from: Pick<FxBefore, "debtExact" | "badDebt">, debtNow: string | null): FxDebtMove | null {
+  const exact = from.debtExact == null || debtNow == null ? null : decimalSub(debtNow, from.debtExact);
+  if (exact == null) return null;
+  const amount = Number(exact);
+  if (Math.abs(amount) <= Math.max(1e-12, Math.max(Number(debtNow), Number(from.debtExact)) * 1e-9)) return null;
   if (amount < 0)
-    return { amount, key: "moved", label: FX_MOVED_LABEL, cause: "The pool cleared it with no event on this page." };
+    return {
+      amount,
+      exact,
+      key: "moved",
+      label: FX_MOVED_LABEL,
+      cause: "The pool cleared it with no event on this page.",
+    };
   return from.badDebt
     ? {
         amount,
+        exact,
         key: "bad-debt",
         label: FX_BAD_DEBT_LABEL,
         cause: "The Lifetime flows count it as other positions' bad debt, which the pool shares over its debt.",
       }
     : {
         amount,
+        exact,
         key: "debt-added",
         label: "Debt added by the pool",
         cause: "This page does not hold what caused it.",
@@ -71,6 +86,7 @@ type FxRow = BaseActivityEvent & { context: { data: FxContext } };
 
 const wad = (s: string | null | undefined): number | null => (s == null ? null : Number(s) / 1e18);
 const own = (s: string | null | undefined): number | null => (s == null || s === "" ? null : Number(s));
+const wadExact = (s: string | null | undefined): string | null => (s == null ? null : formatUnitsExact(s, 18));
 
 /** A row the pool made (a rebalance, a redemption, a pool-wide liquidation):
  *  the position page reads the position at its block. */
@@ -80,13 +96,14 @@ export const fxPoolRow = (d: FxContext): boolean =>
 /** The debt just before a block with these rows of the position's: the page's
  *  read at the block before, a liquidation's, or the debt after its operates
  *  less what they moved. */
-function debtJustBefore(rows: readonly FxRow[], read: FxStateAt | undefined): number | null {
+function debtJustBefore(rows: readonly FxRow[], read: FxStateAt | undefined): string | null {
   const at = rows.map((e) => e.context.data);
   const stated =
-    wad(read?.debts) ?? own(at.find((d) => d.eventType === "liquidation" && d.collBefore != null)?.debtBefore);
+    wadExact(read?.debts) ??
+    (at.find((d) => d.eventType === "liquidation" && d.collBefore != null)?.debtBefore || null);
   if (stated != null || at.some((d) => d.eventType !== "operate")) return stated;
-  const after = own(at.findLast((d) => d.debtAfter != null)?.debtAfter);
-  return after == null ? null : after - at.reduce((a, d) => a + (own(d.debtDelta) ?? 0), 0);
+  const after = at.findLast((d) => d.debtAfter != null)?.debtAfter || null;
+  return at.reduce<string | null>((held, d) => (held == null ? null : decimalSub(held, d.debtDelta || "0")), after);
 }
 
 /** The blocks at which the replay books other positions' bad debt. */
@@ -119,7 +136,17 @@ export function fxEventsBefore(
     const debtNow = debtJustBefore(rows, reads?.[String(block - 1)]);
     let before: FxBefore | "reading" | null = null;
     if (cutoff != null && (last == null || last[0] < cutoff))
-      before = { block: null, coll: null, debt: null, anchor: null, min: null, badDebt, debtNow };
+      before = {
+        block: null,
+        coll: null,
+        debt: null,
+        collExact: null,
+        debtExact: null,
+        anchor: null,
+        min: null,
+        badDebt,
+        debtNow,
+      };
     else if (last) {
       const row = last[1].findLast((e) => e.context.data.collAfter != null && e.context.data.debtAfter != null);
       const d = row?.context.data;
@@ -131,6 +158,8 @@ export function fxEventsBefore(
               block: last[0],
               coll: own(d?.collAfter) ?? wad(read?.colls),
               debt: own(d?.debtAfter) ?? wad(read?.debts),
+              collExact: d?.collAfter || wadExact(read?.colls),
+              debtExact: d?.debtAfter || wadExact(read?.debts),
               anchor: wad(read?.anchorPrice),
               min: own(d?.oraclePrice) ?? wad(read?.minPrice),
               badDebt,

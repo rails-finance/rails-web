@@ -23,43 +23,25 @@ import {
   readCompoundV2Positions,
   readCompoundV2Timeline,
 } from "@/lib/compound-v2/proxy-reads";
-import { HISTORY_TOO_LONG, placeAnswerOf, type TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
+import {
+  NO_ROUTE_MS,
+  OPENING_READ_MS,
+  placeLoader,
+  withEventPlace,
+  type OpeningPlace,
+} from "@/lib/shared/timeline-place-load";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
-import { cutAbove } from "@/lib/shared/timeline-place";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
-import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 
-/** The newest rows of the whole history's grouping, and the block the opening
- *  balance ends at. */
-type PlacedTail = TimelinePlaceResult & { cutoffBlock: number | null; days: CompoundV2Days | null };
+type PlacedTail = OpeningPlace & { days: CompoundV2Days | null };
 
-/** Rows the page opens on. */
-const OPENING_ROWS = 60;
-/** How long a backend found without the place route is not asked for it. */
-const NO_PLACE_MS = 10 * 60_000;
-let noPlaceUntil = 0;
-
-/** One place read; "too long" where the history is past the backend's bound, or
- *  null where the backend does not answer: it has no such route, the history
- *  does not hold the event, or the read failed. */
-async function readPlace(
-  wallet: string,
-  hop: SsrHop,
-  ask: Record<string, string>,
-): Promise<TimelinePlaceResult | "too long" | null> {
-  if (Date.now() < noPlaceUntil) return null;
-  try {
-    const answer = await readCompoundV2Place(new URLSearchParams({ wallet, ...ask }), hop);
-    if (answer.ok) return answerTimeline<TimelinePlaceResult>(answer, "readCompoundV2Place");
-    if (answer.body.code === HISTORY_TOO_LONG) return "too long";
-    // A 404 with a code is the route's own: the event is not in the history.
-    if (answer.status === 404 && !answer.body.code) noPlaceUntil = Date.now() + NO_PLACE_MS;
-  } catch (err) {
-    console.error("compound-v2-position-page-data: the place read failed", err);
-  }
-  return null;
-}
+const places = placeLoader({
+  label: "compound-v2-position-page-data",
+  what: "readCompoundV2Place",
+  read: readCompoundV2Place,
+});
 
 let noDaysUntil = 0;
 
@@ -68,32 +50,27 @@ let noDaysUntil = 0;
 async function readDays(wallet: string, hop: SsrHop): Promise<CompoundV2Days | null> {
   if (Date.now() < noDaysUntil) return null;
   try {
-    const answer = await readCompoundV2Days(wallet, hop);
+    const answer = await withReadDeadline(
+      OPENING_READ_MS,
+      () => readCompoundV2Days(wallet, hop),
+      () => {
+        throw new Error(`no answer in ${OPENING_READ_MS} ms`);
+      },
+    );
     if (answer.ok) return answer.body;
-    if (answer.status === 404) noDaysUntil = Date.now() + NO_PLACE_MS;
+    if (answer.status === 404) noDaysUntil = Date.now() + NO_ROUTE_MS;
   } catch (err) {
     console.error("compound-v2-position-page-data: the days read failed", err);
   }
   return null;
 }
 
-/** The page's opening rows by place; without them the page reads its newest
- *  rows the older way. */
+/** The page's opening rows by place, with the account's days beside them. */
 async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail | "too long" | null> {
-  const at = String(Math.floor(Date.now() / 1000));
-  const [place, days] = await Promise.all([
-    readPlace(wallet, hop, { at, older: String(OPENING_ROWS), newer: "0" }),
-    readDays(wallet, hop),
-  ]);
+  const [place, days] = await Promise.all([places.readOpening(wallet, hop), readDays(wallet, hop)]);
   if (!place || place === "too long") return place;
-  const { rows, totalEvents } = placeAnswerOf(place);
-  const cut = cutAbove(rows);
-  // Older events and no block to divide them at: no opening balance can
-  // state them.
-  if (!cut && rows.length > 0 && rows[0].kind === "folder" && rows[0].folder.ordinalFirst > 1) return null;
-  if (!cut && rows.length === 0 && totalEvents > 0) return null;
   // Rows that reach the first event are the history: the page replays them.
-  return { ...place, cutoffBlock: cut?.cutoffBlock ?? null, days: place.firstAt == null ? null : days };
+  return { ...place, days: place.firstAt == null ? null : days };
 }
 
 /**
@@ -155,25 +132,9 @@ export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: bo
   };
 });
 
-/** Rows an event's page holds either side of its event. */
-const EVENT_ROWS = 5;
-
 /** What an event's page opens on: the newest rows, and where they do not hold
  *  the event, the rows round it as `place`. */
 export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boolean, eventId: string) => {
   const tail = await loadCompoundV2PositionTail(wallet, grouped);
-  const hop = await boxOnlyHop();
-  // Newest rows that did not arrive say nothing about the event.
-  if (!hop || !tail.events || tail.events.some((e) => e.id === eventId))
-    return { ...tail, event: eventIn(tail.events, eventId) };
-  const rows = String(EVENT_ROWS);
-  const got = await readPlace(wallet, hop, { event: eventId, older: rows, newer: rows });
-  const place = got === "too long" ? null : got;
-  return { ...tail, place, event: eventIn(place?.events, eventId) };
+  return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent(wallet, hop, eventId));
 });
-
-/** The event, and the rows it was found among. */
-function eventIn(events: BaseActivityEvent[] | null | undefined, id: string) {
-  const event = events?.find((e) => e.id === id);
-  return event && events ? { event, events } : null;
-}

@@ -843,6 +843,12 @@ export interface AaveRowBalance {
   block?: number | null;
 }
 
+/** A row-only sheet's words where a side's total would stand. */
+export const ROW_SHEET_WORDS = {
+  unread: "Dollar total not read for this row",
+  fee: "On the liquidation's card",
+};
+
 /** The sheet of a row with no position read (a block shared with another of
  *  the owner's transactions on Base and Seamless, a liquidation's fee row):
  *  each side the row moved states the change and, with the breakdown, the

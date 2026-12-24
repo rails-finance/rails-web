@@ -60,7 +60,13 @@ import type { V3Coords } from "@/lib/aave-v3/event-provenance";
 import { SPARK_POOL_IDENTITY } from "@/lib/spark/pool-identity";
 import { sparkRiskCells } from "./spark-account-state";
 import { TRANSFER_LABEL } from "@/lib/spark/event-label";
-import { aaveFamilySheet, aaveGroupLanes, type AaveRowLane } from "@/components/protocol/aave-v3/aave-family-sheet";
+import {
+  aaveFamilySheet,
+  aaveGroupLanes,
+  aaveRowSheet,
+  ROW_SHEET_WORDS,
+  type AaveRowLane,
+} from "@/components/protocol/aave-v3/aave-family-sheet";
 import { reserveSymbol } from "@/components/protocol/aave-v3/aave-v3-position-state";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import type { EventSheet } from "@/components/shared/event-sheet";
@@ -94,6 +100,8 @@ export interface SparkEventDetailProps {
   eventId?: string;
   /** The event's word ("Supply"), naming its rows on the sheet. */
   label?: string;
+  /** The row is a liquidation's fee: its balances are the liquidation's. */
+  fee?: boolean;
   /** The card has opened: the reads start then. */
   active?: boolean;
 }
@@ -178,6 +186,7 @@ export function useSparkEventBody({
   eventTs,
   eventId,
   label,
+  fee = false,
   active = true,
 }: SparkEventDetailProps): AaveV3EventBody {
   const focus = useFlowFocus();
@@ -393,20 +402,18 @@ export function useSparkEventBody({
   const addSub = (side: "supply" | "debt", content: ReactNode) => {
     subs[side] = [...(subs[side] ?? []), { content }];
   };
-  if (ready && !read.prevRaw)
-    for (const l of laneLines)
-      addSub(
-        l.side,
-        <span data-interest-since="" data-interest-side={l.side}>
-          {l.side === "debt" ? "Interest charged" : "Interest earned"} since this balance last moved:{" "}
-          <Prov info={l.prov} value={l.value} symbol={l.symbol}>
-            <span title={l.value}>
-              <AmountText value={exactNumber(l.value)} />
-            </span>
-          </Prov>{" "}
-          {l.symbol}
-        </span>,
-      );
+  const interestLine = (l: (typeof laneLines)[number]) => (
+    <span data-interest-since="" data-interest-side={l.side}>
+      {l.side === "debt" ? "Interest charged" : "Interest earned"} since this balance last moved:{" "}
+      <Prov info={l.prov} value={l.value} symbol={l.symbol}>
+        <span title={l.value}>
+          <AmountText value={exactNumber(l.value)} />
+        </span>
+      </Prov>{" "}
+      {l.symbol}
+    </span>
+  );
+  if (ready && !read.prevRaw) for (const l of laneLines) addSub(l.side, interestLine(l));
   if (ready && previous && read.prevUnread)
     addSub(
       "supply",
@@ -436,34 +443,6 @@ export function useSparkEventBody({
       : rowCells.length > 0
         ? rowCells
         : { none: "The event moved no balance the card can state." };
-
-  const notes = (
-    <>
-      {read.status === "unavailable" && !read.lasting && (
-        <div className="px-5 pb-2 text-xs text-rb-500" data-spark-account-state="unread">
-          The account before and after this transaction was not read. Reload to try again.
-        </div>
-      )}
-      {risk?.notes && <div className="px-5 pb-2 text-xs text-rb-500">{risk.notes}</div>}
-      {forensics && (
-        <LiquidationForensics
-          {...forensics}
-          seizedLabel="Seized, to the liquidator"
-          clearedLabel="Debt repaid by the liquidator"
-          premiumLabel="Liquidator's premium over the debt"
-          rowCells
-          // One then/today clock per card: the price row carries the chips.
-          pricePills={pricePills.length > 0 ? [] : forensics.pricePills}
-        />
-      )}
-      {showBasket && (
-        <div className="mx-5 mb-2 grid grid-cols-2 gap-4 border-t border-rb-200/60 pt-3 dark:border-rb-500/20">
-          <BasketList label="All supplied · after" items={supplies} coords={coords} side="supply" />
-          <BasketList label="All borrowed · after" items={debts} coords={coords} side="debt" />
-        </div>
-      )}
-    </>
-  );
 
   const isTransferRow = ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out";
   const word = isGatewayWithdrawal(ctx)
@@ -549,7 +528,11 @@ export function useSparkEventBody({
   // Aave family's builder over the same position reads. The assets repaid in
   // full: the debt assets the page's flows moved up to this event that the
   // account owes none of after it.
-  let sheet: EventSheet | null | undefined = market ? null : undefined;
+  // A fixture page makes no read, and a read can fail: the row's own balances
+  // make the sheet then, as on a row with no read.
+  const own = lanes.filter((l) => l != null);
+  const rowOnly = !waiting && !(ready && risk) && own.length > 0;
+  let sheet: EventSheet | null | undefined = market && !rowOnly ? null : undefined;
   if (market && ready && risk) {
     let repaid: string[] | undefined;
     const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
@@ -570,9 +553,90 @@ export function useSparkEventBody({
       repaid,
       focus,
       eventId,
-      own: lanes.filter((l) => l != null),
+      own,
+    });
+  } else if (rowOnly) {
+    // The event's reserves with their change, then every other reserve the
+    // account holds after it.
+    const rest = (side: "supply" | "debt", items: SparkSnapshotItem[]) =>
+      items
+        .filter((it) => !it.decimalsUnread && !own.some((l) => l.side === side && l.symbol === it.symbol))
+        .map((it) => {
+          const prov = side === "supply" ? supplyAfterProv(it.symbol, coords) : debtAfterProv(it.symbol, coords);
+          return {
+            side: side === "supply" ? ("collateral" as const) : ("debt" as const),
+            symbol: it.symbol,
+            address: it.address,
+            change: "0",
+            changeProv: prov,
+            after: { value: it.amount, prov },
+          };
+        });
+    sheet = aaveRowSheet({
+      balances: [
+        ...own.map((l) => ({
+          side: l.side === "supply" ? ("collateral" as const) : ("debt" as const),
+          symbol: l.symbol,
+          address: l.address,
+          change: l.change,
+          changeProv: l.changeProv,
+          after: l.after != null ? { value: l.after, prov: l.afterProv } : undefined,
+          price: l.price,
+          block: l.block,
+        })),
+        ...rest("supply", supplies),
+        ...rest("debt", debts),
+      ],
+      label: word,
+      eventType: fee ? undefined : ctx.eventType,
+      noTotal: fee ? ROW_SHEET_WORDS.fee : ROW_SHEET_WORDS.unread,
     });
   }
+
+  const rowInterest = !rowOnly
+    ? []
+    : stats.flatMap((s) =>
+        s.interestSincePrevious ? [{ ...s.interestSincePrevious, symbol: s.symbol, side: sideOf.get(s)! }] : [],
+      );
+  // The row's sheet lists every reserve with an amount: under it the basket
+  // keeps those whose decimals were not read.
+  const basketOf = (items: SparkSnapshotItem[]) => (rowOnly ? items.filter((it) => it.decimalsUnread) : items);
+  const basketSupplies = basketOf(supplies);
+  const basketDebts = basketOf(debts);
+  const notes = (
+    <>
+      {read.status === "unavailable" && !read.lasting && (
+        <div className="px-5 pb-2 text-xs text-rb-500" data-spark-account-state="unread">
+          The account before and after this transaction was not read. Reload to try again.
+        </div>
+      )}
+      {risk?.notes && <div className="px-5 pb-2 text-xs text-rb-500">{risk.notes}</div>}
+      {forensics && (
+        <LiquidationForensics
+          {...forensics}
+          seizedLabel="Seized, to the liquidator"
+          clearedLabel="Debt repaid by the liquidator"
+          premiumLabel="Liquidator's premium over the debt"
+          rowCells
+          // One then/today clock per card: the price row carries the chips.
+          pricePills={pricePills.length > 0 ? [] : forensics.pricePills}
+        />
+      )}
+      {rowInterest.length > 0 && (
+        <div className="space-y-0.5 px-5 pb-2 text-xs text-rb-500">
+          {rowInterest.map((l, i) => (
+            <div key={i}>{interestLine(l)}</div>
+          ))}
+        </div>
+      )}
+      {showBasket && basketSupplies.length + basketDebts.length > 0 && (
+        <div className="mx-5 mb-2 grid grid-cols-2 gap-4 border-t border-rb-200/60 pt-3 dark:border-rb-500/20">
+          <BasketList label="All supplied · after" items={basketSupplies} coords={coords} side="supply" />
+          <BasketList label="All borrowed · after" items={basketDebts} coords={coords} side="debt" />
+        </div>
+      )}
+    </>
+  );
 
   const groupLanes = lanes.every((l) => l != null) ? aaveGroupLanes(lanes as AaveRowLane[], word) : undefined;
 

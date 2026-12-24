@@ -51,6 +51,9 @@ import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v
 import { redemptionSplit } from "@/lib/liquity-v1/event-figures";
 import { EventSheetView, sheetUsd, type EventSheet } from "@/components/shared/event-sheet";
 import { sheetSideBullets } from "@/components/shared/timeline-run-card";
+import { EventPaneRoot, useEventPane, useFigureTab, type EventPane } from "@/components/shared/event-pane";
+import { EventCaptionContext, SpineViewProvider } from "@/components/shared/mobile-spine";
+import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 import { LiquityV1EventExplainer } from "@/components/protocol/liquity-v1/liquity-v1-event-explainer";
 import { PolarisEventCard } from "@/components/protocol/polaris/polaris-event-card";
 import { AlchemixEventCard } from "@/components/protocol/alchemix/alchemix-event-card";
@@ -2233,6 +2236,56 @@ function sheetSiteOf(el: HTMLElement | null): string | null {
     return out;
   },
   notRendered: NOT_RENDERED,
+  families: Object.keys(CARDS),
+  /** The card's figures in the position page's panel with every tab asked for: the parts it says it has, and for
+   *  each tab asked, the tab that stands and the sides and panels drawn. */
+  async panel(key: string) {
+    const el = document.body.appendChild(document.createElement("div"));
+    const r = createRoot(el);
+    let pane: EventPane | null = null;
+    const Take = () => ((pane = useEventPane()), h("i", { "data-tab": useFigureTab() ?? "" }));
+    const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    r.render(
+      h(
+        AppRouterContext.Provider,
+        { value: router as never },
+        h(
+          EventPaneRoot,
+          null,
+          h(Take),
+          h("b"),
+          h(
+            SpineViewProvider,
+            null,
+            h(EventCaptionContext.Provider, { value: { kind: "Event", ts: 1 } as never }, h(CARDS[key])),
+          ),
+        ),
+      ),
+    );
+    await wait(30);
+    const figures = el.querySelector("b")!;
+    const card = el.querySelector("[data-pane-card]")?.getAttribute("data-pane-card") ?? null;
+    pane!.set({ card, figureParts: FIGURE_PARTS, slots: { figures } });
+    // The reads answer at once, and a card's retries are over in five seconds.
+    for (let i = 0; i < 120 && (i < 3 || figures.querySelector("[data-sheet-skeleton], [aria-busy]")); i++)
+      await wait(50);
+    const tabs: Record<string, { stands: string; drawn: string[] }> = {};
+    for (const tab of ["overview", ...FIGURE_PARTS] as const) {
+      pane!.set({ figureTab: tab });
+      await wait(20);
+      tabs[tab] = {
+        stands: el.querySelector("[data-tab]")!.getAttribute("data-tab")!,
+        drawn: [...figures.querySelectorAll("[data-sheet-side], [data-sheet-panel]")].map(
+          (n) => n.getAttribute("data-sheet-side") ?? `panel ${n.getAttribute("data-sheet-panel")}`,
+        ),
+      };
+    }
+    const held = pane!.get().figureHeld;
+    const text = figures.innerText;
+    r.unmount();
+    el.remove();
+    return { card, held, tabs, text };
+  },
   arm() {
     provInspector.setArmed(true);
   },
