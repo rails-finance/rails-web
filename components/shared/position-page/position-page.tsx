@@ -37,7 +37,7 @@ import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 export interface PositionFlows
   extends Pick<
     LifetimeFlowsPanelProps,
-    "read" | "building" | "explanation" | "learnMore" | "outcome" | "againstHolding"
+    "read" | "building" | "explanation" | "standing" | "learnMore" | "outcome" | "againstHolding"
   > {
   /** The flow history, or null while it is not in hand. */
   timeline: FlowTimeline | null;
@@ -137,6 +137,7 @@ export function PositionPage({
                         read={flows.read}
                         building={flows.building}
                         explanation={flows.explanation}
+                        standing={flows.standing}
                         learnMore={flows.learnMore}
                         outcome={flows.outcome}
                         againstHolding={flows.againstHolding}
