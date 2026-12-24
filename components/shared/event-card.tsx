@@ -1316,11 +1316,12 @@ function EventCardView(props: EventCardProps) {
       </div>,
       slot,
     );
+  const paneTitle = selected && paneSlots?.title && createPortal(pillWord ?? kind, paneSlots.title);
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
       {inPane(
         paneSlots.lead,
-        <EventLead key={cardId} title={pillWord ?? kind} aside={txHash ? learnMore : undefined}>
+        <EventLead key={cardId} aside={txHash ? learnMore : undefined}>
           {explanationNode}
         </EventLead>,
         "",
@@ -1437,6 +1438,7 @@ function EventCardView(props: EventCardProps) {
                   <>
                     {t1}
                     {body}
+                    {paneTitle}
                     {paneBody}
                   </>
                 )}

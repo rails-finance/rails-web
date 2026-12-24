@@ -203,7 +203,8 @@ export interface EventSheet {
    *  396). `data-sheet-note="note"`. */
   note?: ReactNode;
   /** What Figures' Overview draws under the sides' totals
-   *  (event-sheet-topline.tsx), up to four. Unset, the panels' first rows. */
+   *  (event-sheet-topline.tsx), up to two. Unset, the panels' first rows but the fall to liquidation,
+   *  which Risk and limits has. */
   topline?: { figures: SheetStat[] };
 }
 

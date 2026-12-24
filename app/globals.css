@@ -4123,6 +4123,9 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   background-color: var(--edge-raised);
   pointer-events: none;
 }
+[data-event-pane]:has([data-strip-place="today"]) [data-pane-title] {
+  display: none;
+}
 /* The explanation over the figures, held to about three lines. */
 [data-lead-body] {
   min-height: 5rem;
@@ -4135,10 +4138,13 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   mask-image: linear-gradient(to bottom, #000 60%, transparent);
 }
 [data-pane-sheet] [data-lead-body] {
-  min-height: 1.5rem;
+  min-height: 3rem;
 }
 [data-pane-sheet] [data-lead-body]:not([data-lead-body="open"]) {
-  max-height: 1.5rem;
+  max-height: 3rem;
+}
+[data-pane-sheet] [data-lead-body="cut"] {
+  mask-image: none;
 }
 /* Its parts stand on the pane, and an open breakdown a step off it. */
 [data-event-pane] [data-sheet] {

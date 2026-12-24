@@ -56,7 +56,7 @@ const PANE_QUERY = "(min-width: 768px)";
 const RAIL_FROM = 12;
 
 /** Where a part of the pane is drawn, by portal. */
-export type PaneSlot = "filters" | "rail" | "place" | "chart" | "activity" | "lead" | "figures" | "standing";
+export type PaneSlot = "filters" | "rail" | "place" | "title" | "chart" | "activity" | "lead" | "figures" | "standing";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment and page. */
@@ -597,7 +597,17 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
       data-anatomy="Z3"
       {...(sheet ? { "data-pane-sheet": open ? "open" : "shut", role: "region", "aria-label": "Event details" } : {})}
     >
-      <div ref={place} className="flow-root shrink-0 px-[var(--pane-pad)]">
+      <div ref={place} className="relative flow-root shrink-0 px-[var(--pane-pad)]">
+        {/* The event's word, over the date and beside the steps, the same
+            whichever card is in view. */}
+        <h3
+          hidden={!!before}
+          className={`pointer-events-none absolute left-[var(--pane-pad)] right-[calc(var(--pane-pad)+9.5rem)] z-10 truncate text-lg font-semibold leading-6 text-foreground ${sheet ? "top-4" : "top-2"}`}
+          data-pane-title=""
+          data-prov-exempt=""
+        >
+          <Slot name="title" pane={pane} />
+        </h3>
         {sheet ? (
           <div className="relative min-h-6">
             <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />
@@ -607,7 +617,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
             </div>
           </div>
         ) : (
-          <div className="h-[3.25rem]">
+          <div className="h-16">
             <Slot name="place" pane={pane} />
           </div>
         )}

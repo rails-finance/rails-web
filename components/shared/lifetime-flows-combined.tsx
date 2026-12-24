@@ -2628,22 +2628,25 @@ function PlaceLine({
   const note = early
     ? EARLY_NOTE[early]
     : noMatch != null
-      ? `${side ? "no match that day, " : ""}showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
+      ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
       : said.note;
   const time = said.time != null ? formatTimestamp(said.time) : null;
+  // The chart's cursor stands at today, past every event: the date stands
+  // alone, and globals.css hides the event's word over it.
+  const cursorToday = day == null && (tab === "chart" || tab === "activity");
   const line = (
     <div
-      className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-4 min-h-11 sm:min-h-9" : "mt-3.5 h-9"}`}
+      className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-1 h-[3.25rem]" : "mt-4 h-11"}`}
       {...KEEP_PANEL}
-      data-strip-place=""
+      data-strip-place={cursorToday ? "today" : ""}
       data-anatomy="Z2.2"
       data-prov-exempt=""
     >
       {/* On a sheet what does not fit the one line is cut whole. */}
       <div
-        className={`flex min-w-0 flex-wrap items-center gap-x-3 whitespace-nowrap ${side ? "" : "h-4 overflow-hidden"}`}
+        className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap lg:gap-x-3 ${cursorToday || early ? "" : "self-end pb-1"} ${side ? "" : "h-5 overflow-hidden"}`}
       >
-        <span className="min-w-[4.25rem] font-semibold text-foreground" data-flow-cursor-word="">
+        <span className="shrink-0 font-semibold text-foreground" data-flow-cursor-word="">
           {said.word}
         </span>
         {time && (
@@ -2652,7 +2655,8 @@ function PlaceLine({
           </span>
         )}
         {note && (early || noMatch != null || !shut) && (
-          <span className="text-rb-500" data-strip-note="">
+          <span className="min-w-0 truncate text-rb-500" data-strip-note="">
+            {side && !early && noMatch != null && <span className="max-lg:hidden">no match that day, </span>}
             {note}
           </span>
         )}

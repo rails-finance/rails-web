@@ -14,7 +14,7 @@ import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
 const NAME = { collateral: "Collateral", debt: "Debt" };
-const MAX_FIGURES = 4;
+const MAX_FIGURES = 2;
 
 const Fig = ({ f }: { f: SheetFigure }) =>
   f.info ? (
@@ -64,7 +64,9 @@ function SideHeadline({ s }: { s: SheetSide }) {
 }
 
 export function SheetTopline({ sheet }: { sheet: EventSheet }) {
-  const figures = (sheet.topline?.figures ?? sheet.panels.flatMap((p) => p.rows)).slice(0, MAX_FIGURES);
+  const figures = (
+    sheet.topline?.figures ?? sheet.panels.flatMap((p) => p.rows.filter((r) => r.key !== "collateral-can-fall"))
+  ).slice(0, MAX_FIGURES);
   return (
     <div className="space-y-6 pt-1" data-sheet-topline="">
       <div className="grid grid-cols-2 items-start gap-x-6 gap-y-6">
@@ -112,7 +114,7 @@ export function ToplineSkeleton() {
   return (
     <div className="skel-wait space-y-6 px-5 py-3" aria-busy="true" data-sheet-skeleton="">
       <div className="grid grid-cols-2 gap-x-6">{[0, 1].map((i) => cell(i, "h-14", "7rem"))}</div>
-      <div className="grid grid-cols-2 gap-6">{[0, 1, 2, 3].map((i) => cell(i, "h-7", "4rem"))}</div>
+      <div className="grid grid-cols-2 gap-6">{[0, 1].map((i) => cell(i, "h-7", "4rem"))}</div>
       <span className="sr-only">Reading the position at this block</span>
     </div>
   );
