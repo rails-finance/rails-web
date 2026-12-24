@@ -21,7 +21,7 @@ import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
-import { EventLead } from "@/components/shared/event-lead";
+import { EventExplanation } from "@/components/shared/event-explanation";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
 import { EventCardMenu, EventTypeHideContext, HideTypeButton } from "@/components/shared/event-card-menu";
 import {
@@ -1320,10 +1320,10 @@ function EventCardView(props: EventCardProps) {
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
       {inPane(
-        paneSlots.lead,
-        <EventLead key={cardId} aside={txHash ? learnMore : undefined}>
+        paneSlots.explanation,
+        <EventExplanation key={cardId} aside={txHash ? learnMore : undefined}>
           {explanationNode}
-        </EventLead>,
+        </EventExplanation>,
         "",
       )}
       {inPane(paneSlots.figures, figuresNode, "This row has no figures.")}

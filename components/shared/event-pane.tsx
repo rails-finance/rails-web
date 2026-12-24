@@ -8,7 +8,7 @@
 // by one of them, by a row or by its handle. Its tabs are all about the row at
 // the place (pane-select.tsx, pane-scroll.tsx): the chart
 // with the flows' bars at that day, the protocol's activity on the same axis, and
-// the selected event, its explanation (event-lead.tsx) over its figures, and its
+// the selected event, its figures over its explanation (event-explanation.tsx), and its
 // place on the map. Each is a card, swiped or slid to between the place line and
 // the tabs (swipe-cards.tsx). The events' rail stands
 // at the list's left, or at the screen's right edge over the sheet, where the
@@ -56,7 +56,16 @@ const PANE_QUERY = "(min-width: 768px)";
 const RAIL_FROM = 12;
 
 /** Where a part of the pane is drawn, by portal. */
-export type PaneSlot = "filters" | "rail" | "place" | "title" | "chart" | "activity" | "lead" | "figures" | "standing";
+export type PaneSlot =
+  | "filters"
+  | "rail"
+  | "place"
+  | "title"
+  | "chart"
+  | "activity"
+  | "explanation"
+  | "figures"
+  | "standing";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment and page. */
@@ -210,8 +219,8 @@ function createPane(still = false): EventPane {
 const PaneContext = createContext<EventPane | null>(null);
 const IDLE = createPane();
 
-/** Whether any part of the selected event's card is in view, its explanation
- *  over its figures: its reads wait for that. */
+/** Whether any part of the selected event's card is in view, its figures
+ *  over its explanation: its reads wait for that. */
 export const paneShowsBody = (s: PaneState): boolean => s.eventSeen && (s.place === "side" || s.open);
 
 /** The pane, where the page draws one. */
@@ -540,12 +549,9 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const cards = {
     figures: (
       <>
-        <div hidden={!!before} data-pane-lead="">
-          <Slot name="lead" pane={pane} />
-        </div>
         {figureParts && !before && (
           <CardTabStrip
-            className="pb-3 pt-4"
+            className="pb-3"
             pills="chips"
             idBase="event-figures"
             label="Figures"
@@ -563,6 +569,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
             ? { id: "event-figures-panel", role: "tabpanel", "aria-labelledby": `event-figures-tab-${figureTab}` }
             : {})}
         />
+        <Slot name="explanation" pane={pane} hidden={!!before || (figureParts != null && figureTab !== "overview")} />
       </>
     ),
     chart: (
@@ -597,17 +604,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
       data-anatomy="Z3"
       {...(sheet ? { "data-pane-sheet": open ? "open" : "shut", role: "region", "aria-label": "Event details" } : {})}
     >
-      <div ref={place} className="relative flow-root shrink-0 px-[var(--pane-pad)]">
-        {/* The event's word, over the date and beside the steps, the same
-            whichever card is in view. */}
-        <h3
-          hidden={!!before}
-          className={`pointer-events-none absolute left-[var(--pane-pad)] right-[calc(var(--pane-pad)+9.5rem)] z-10 truncate text-lg font-semibold leading-6 text-foreground ${sheet ? "top-4" : "top-2"}`}
-          data-pane-title=""
-          data-prov-exempt=""
-        >
-          <Slot name="title" pane={pane} />
-        </h3>
+      <div ref={place} className="flow-root shrink-0 px-[var(--pane-pad)]">
         {sheet ? (
           <div className="relative min-h-6">
             <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />
@@ -617,10 +614,19 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
             </div>
           </div>
         ) : (
-          <div className="h-15">
+          <div className="h-8">
             <Slot name="place" pane={pane} />
           </div>
         )}
+        {/* The event's word, the same whichever card is in view; the chart's
+            cursor at today is past every event, and names the position
+            (globals.css). */}
+        <h3 className="h-8 truncate text-lg font-semibold leading-6 text-foreground" data-prov-exempt="">
+          <span hidden={!!before} data-pane-title="">
+            <Slot name="title" pane={pane} />
+          </span>
+          <span data-pane-title-today="">Position</span>
+        </h3>
       </div>
       <SwipeCards
         cards={tabs.map((t) => ({ key: t.key, node: cards[t.key] }))}
