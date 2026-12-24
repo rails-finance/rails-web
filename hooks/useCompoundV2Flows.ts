@@ -204,7 +204,7 @@ async function pricesAt(pairs: string[], signal: AbortSignal): Promise<Map<strin
   }
   if (rest.length > 0) {
     const read = await fetchCompoundV2PricesAt(rest, signal);
-    for (const [k, v] of read ?? []) out.set(k, v);
+    for (const [k, v] of read?.prices ?? []) out.set(k, v);
   }
   return out;
 }
@@ -247,7 +247,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   failed.current = fetched.read === "failed";
   // A page without its days reads the history unasked. Asking again reads again
   // only where the read failed.
-  const unasked = p.days == null;
+  const unasked = p.days == null && p.life == null;
   const ask = useCallback(() => setAsks((n) => ((n === 0 && !unasked) || failed.current ? n + 1 : n)), [unasked]);
   const { tells, wallet } = p;
   const totals = useServerRead(wallet, fetchCompoundV2Totals, ask);
@@ -319,13 +319,14 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   // figures ask by them.
   const [dailyAsked, setDailyAsked] = useState(false);
   const askDaily = useCallback(() => setDailyAsked(true), []);
-  const early = dailyAsked && p.days && p.days.days.length > 0 ? p.days : null;
+  const life = p.life ?? (p.days ? compoundV2LifeOf(p.days) : null);
+  const early = dailyAsked ? life : null;
   const want = useMemo(() => {
     // Either way in the order the account entered them, so it is one request.
     const used = rows ? rows.map((r) => r.market) : (early?.markets.map((m) => m.market) ?? []);
     if (used.length === 0) return null;
     const markets = [...new Set(used)].filter((m) => COMPOUND_V2_MARKET_BY_KEY[m]);
-    return { markets, from: rows ? Math.floor(rows[0].ts / DAY_S) : early!.days[0][0], key: markets.join(",") };
+    return { markets, from: rows ? Math.floor(rows[0].ts / DAY_S) : early!.from, key: markets.join(",") };
   }, [rows, early]);
   const [daily, setDaily] = useState<{
     key: string;
@@ -563,10 +564,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     () => ({
       opts,
       settled: dailySettled,
-      borrower: counted?.markets.some((m) => m.lastDebtBlock != null) ?? false,
+      borrower: life?.markets.some((m) => m.lastDebtBlock != null) ?? false,
       askDaily,
     }),
-    [opts, dailySettled, counted, askDaily],
+    [opts, dailySettled, life, askDaily],
   );
   const { ask: askValues } = values;
   const askCharts = useCallback(() => {

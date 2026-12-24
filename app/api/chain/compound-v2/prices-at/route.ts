@@ -5,7 +5,8 @@ import { compoundV2PricesAt } from "@/lib/sources/chain/compound-v2-prices-at";
 // deposit, withdrawal, borrow, repayment, transfer and seizure valued at the
 // price of the block it happened in (lib/sources/chain/compound-v2-prices-at.ts).
 //
-// POST { pairs: ["<block>:<marketKey>", …] } → { prices: { "<block>:<marketKey>": usd } }.
+// POST { pairs: ["<block>:<marketKey>", …] } → { prices: { "<block>:<marketKey>": usd }, none: [pair, …] }.
+// `none` is the pairs the oracle gave no price; one in neither was not read.
 // At most MAX_PAIRS pairs; a wallet with more is answered at today's prices by
 // the page. Node runtime.
 
@@ -25,10 +26,9 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "pairs must be an array of strings" }, { status: 400 });
   if (pairs.length > MAX_PAIRS) return NextResponse.json({ error: "too many pairs" }, { status: 413 });
   try {
-    const prices = await compoundV2PricesAt(pairs as string[]);
-    return NextResponse.json({ prices });
+    return NextResponse.json(await compoundV2PricesAt(pairs as string[]));
   } catch (error) {
     console.error("Error reading Compound V2 prices at blocks:", error);
-    return NextResponse.json({ prices: {} });
+    return NextResponse.json({ prices: {}, none: [] });
   }
 }
