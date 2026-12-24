@@ -328,21 +328,19 @@ export const PROFILE_CLEARANCE = "md:pr-10";
  *  in px below md and from md, the same as a box's classes, its 21px gap to
  *  the words from md (`gapX` and `gap` change together) and the row's least
  *  height. */
-/** The header row from md (components/nav/page-shell.tsx): the Rails glyph
- *  (H15.1) and the profile control (H20) at the page's top corners, px from
- *  the viewport top, and their height (ui-jobs 1140). */
-export const HEADER_ROW = { top: 15, height: 38 } as const;
+/** The site header's row from md (H2, components/nav/site-header.tsx): the
+ *  Rails glyph (H15.1) and the profile control (H20) at the page's top
+ *  corners, px from the page's top, and their height (ui-jobs 1140;
+ *  `--site-bar-h` in app/globals.css is the row's band, 8px under it). */
+const HEADER_ROW = { top: 15, height: 38 } as const;
 
 /** An app page's top padding (`py-8`), px. */
-export const PAGE_TOP = 32;
+const PAGE_TOP = 32;
 
-/** Where an app page's first row starts from md, px from the viewport top:
- *  8px under the header row. */
-export const APP_FIRST_ROW = HEADER_ROW.top + HEADER_ROW.height + 8;
-
-/** The app column's pull from md, px (page-shell.tsx): negative, a push,
- *  so the page's top padding ends at `APP_FIRST_ROW`. */
-export const APP_PULL = PAGE_TOP - APP_FIRST_ROW;
+/** Where an app page's first row starts from md, px from the page's top:
+ *  8px under the header row (page-shell.tsx pushes the column
+ *  `APP_FIRST_ROW - PAGE_TOP` down, `md:mt-[29px]`). */
+const APP_FIRST_ROW = HEADER_ROW.top + HEADER_ROW.height + 8;
 
 /** The wallet group's height from md, px: the address line over the
  *  protocol line, centred on the facehash. */
@@ -424,12 +422,6 @@ export const PROFILE_GLYPH = "size-5";
  *  header row's top. */
 const STUCK_TOP = HEADER_ROW.top;
 
-/** The corners' controls in the app column (H15.1, H20;
- *  components/nav/page-shell.tsx): px from the column's top, above it, and
- *  their height. From the top of a page with the fixed header they stay put
- *  as the page scrolls, over the band. */
-export const PROFILE_CORNER = { top: STUCK_TOP + APP_PULL, height: HEADER_ROW.height } as const;
-
 /** The fixed header's stages (Miles, 18 Dec 2026:
  *  components/shared/header-band.tsx), each a static layout of a moment in
  *  the scroll: the group scrolls up to the profile control's level and
@@ -510,7 +502,7 @@ const SCROLL: HeaderStageValues = {
  *  gap under it, which closes over the scroll that follows, the ground under
  *  its last line once stuck, and the slack before a compact band turns full
  *  again. */
-const STUCK_GROUP_TOP = STUCK_TOP + PROFILE_CORNER.height / 2 - GROUP_HEIGHT / 2;
+const STUCK_GROUP_TOP = STUCK_TOP + HEADER_ROW.height / 2 - GROUP_HEIGHT / 2;
 export const HEADER_SCROLL = {
   stuckTop: STUCK_GROUP_TOP,
   travel: APP_FIRST_ROW - STUCK_GROUP_TOP,

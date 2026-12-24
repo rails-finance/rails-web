@@ -229,15 +229,15 @@ check(
   `the title row draws no chooser; the wallet panel carries it (${JSON.stringify(rowMenus)})`,
 );
 
-// ── The control cluster stays hard right where the bar exists ──
-// The bar is drawn below md only, on every page (ui-jobs 68, 498).
+// ── The profile control stays hard right in the site header ──
+// One header at every width (ui-jobs 68, 498; the sticky site header).
 console.log("[control cluster @390 on /blog]");
 const narrow = await browser.newPage({ viewport: { width: 390, height: 800 } });
 await narrow.goto(BASE + "/blog", { waitUntil: "networkidle" });
 const geo = await narrow.evaluate(() => {
   const header = document.querySelector("header");
   const container = header.querySelector("div");
-  const cluster = header.querySelector("[data-header-cluster]");
+  const cluster = header.querySelector("[data-profile-corner]");
   const cr = cluster.getBoundingClientRect();
   const cc = container.getBoundingClientRect();
   return {
@@ -380,7 +380,7 @@ check(mToggle === 0, `mobile header carries no theme toggle, it is in H20's menu
 const mSwitcherAll = await mob.locator("button[data-chooser-trigger]").count();
 check(mSwitcherAll === 0, `mobile draws no grid glyph, ui-jobs 503 (${mSwitcherAll})`);
 const mOrder = await mob.evaluate(() => {
-  const c = document.querySelector('header button[data-search-launcher="header"]');
+  const c = document.querySelector('header button[data-search-launcher="corner"]');
   const f = document.querySelector('header [data-anatomy="H20"]');
   return !!c && !!f && c.getBoundingClientRect().right <= f.getBoundingClientRect().left && !!c.querySelector("svg");
 });
@@ -396,9 +396,9 @@ const mHomePage = await browser.newPage({ viewport: { width: 390, height: 800 } 
 await mHomePage.goto(BASE + "/", { waitUntil: "networkidle" });
 const mStart = await mHomePage.locator('header[data-anatomy="H2"] a[href="/start"]').count();
 check(mStart === 0, `home @390: the header carries no Start here (${mStart})`);
-const mHomeBrand = await mHomePage.locator('header button[data-search-launcher="header"] svg').count();
+const mHomeBrand = await mHomePage.locator('header button[data-search-launcher="corner"] svg').count();
 check(mHomeBrand >= 1, `home @390: the header's glyph draws the mark (${mHomeBrand})`);
-const launcher = mHomePage.locator('header button[data-search-launcher="header"]');
+const launcher = mHomePage.locator('header button[data-search-launcher="corner"]');
 const lBox = await launcher.boundingBox();
 await launcher.click();
 await mHomePage.waitForTimeout(500);

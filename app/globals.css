@@ -1817,7 +1817,7 @@ label[for] {
   display: none;
   position: sticky;
   z-index: 1;
-  top: 1.5rem;
+  top: calc(var(--site-stuck-h) + 1.5rem);
   height: 0;
   margin-block: 0 !important;
   pointer-events: none;
@@ -3443,11 +3443,83 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
   }
 }
 
+/* The site header (components/nav/site-header.tsx): a row `--site-bar-h`
+   tall at the page's top, which rises `--site-rise` and then sticks, on glass
+   with its hairline once stuck. It is sticky in a frame that ends at the
+   first sticky head in the content (`--site-run`, the head's top in the page),
+   so that head pushes it off; with none the frame runs the whole page. Below
+   md a spacer holds the row's place in the flow; from md the column leaves
+   its first 61px free for it. */
+:root {
+  --site-bar-h: 70px;
+  --site-rise: 8px;
+  --site-stuck-h: calc(var(--site-bar-h) - var(--site-rise));
+  scroll-padding-top: var(--site-stuck-h);
+}
+@media (min-width: 768px) {
+  :root {
+    --site-bar-h: 61px;
+  }
+}
+[data-site-header-frame] {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 40;
+  height: var(--site-run, 100%);
+  pointer-events: none;
+}
+[data-site-header-sentinel] {
+  position: absolute;
+  top: var(--site-rise);
+  width: 1px;
+  height: 1px;
+}
+[data-site-header] {
+  position: sticky;
+  top: calc(-1 * var(--site-rise));
+  isolation: isolate;
+  height: var(--site-bar-h);
+}
+/* At the top the row stands on the page with no ground of its own. */
+[data-site-header].header-glass::before {
+  background-color: transparent;
+}
+[data-site-header-spacer] {
+  height: calc(var(--site-bar-h) + 0.5rem);
+}
+[data-brand-corner],
+[data-profile-corner] {
+  position: absolute;
+  top: 16px;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  pointer-events: auto;
+}
+[data-brand-corner] {
+  left: 11px;
+}
+[data-profile-corner] {
+  right: 1rem;
+  gap: 0.5rem;
+}
+@media (min-width: 768px) {
+  [data-site-header-spacer] {
+    display: none;
+  }
+  [data-brand-corner],
+  [data-profile-corner] {
+    top: 15px;
+  }
+  [data-brand-corner] {
+    left: 19px;
+  }
+  [data-profile-corner] {
+    right: 0.875rem;
+  }
+}
 /* From 1400px the centred page leaves a margin, and the Rails glyph stands in
-   it (components/nav/page-shell.tsx), its box ending 12px short of the
-   content, so the wallet group that sticks at its height on a position page
-   is clear of it, and it sticks with H20 there. Narrower, it stands over the
-   content's left edge and scrolls away. */
+   it, its box ending 12px short of the content. */
 @media (min-width: 1400px) {
   [data-brand-corner] {
     left: auto;
@@ -3456,8 +3528,7 @@ body:has([data-pane-dock]) footer[data-anatomy="H8"] {
 }
 
 /* The fixed header (components/shared/header-band.tsx): while
-   the band stands, anchors scroll clear of it and the profile control (H20)
-   sticks at its place over it. */
+   the band stands, anchors scroll clear of it. */
 html[data-header-fixed] {
   --header-compact-h: var(--header-stuck-h);
   scroll-padding-top: var(--header-stuck-h);
@@ -3469,9 +3540,9 @@ html[data-header-fixed][data-pane-page] {
 html[data-header-fixed][data-pane-docked] {
   scroll-padding-top: 0;
 }
-/* The profile control and its menu stand over the band, inside that padding:
+/* The site header's controls and the profile menu stand inside that padding:
    with it, each focus they take would scroll the page. */
-html[data-header-fixed]:has([data-profile-menu], [data-profile-frame] :focus) {
+html:has([data-profile-menu], [data-site-header] :focus) {
   scroll-padding-top: 0;
 }
 /* The header and the docked strip on glass. The ground is a layer of its own
@@ -3502,7 +3573,7 @@ html[data-header-fixed]:has([data-profile-menu], [data-profile-frame] :focus) {
   inset-inline: var(--strip-l, 0px) var(--strip-r, 0px);
   background-color: transparent;
 }
-:is([data-header-compact] .header-glass, .header-glass-on)::before,
+:is([data-header-compact] .header-glass, .header-glass-on, [data-site-stuck] [data-site-header])::before,
 :is([data-pane-docked] [data-pane-strip], [data-strip-open]) > [data-strip-ground]::before {
   background-color: var(--glass);
   border-color: var(--glass-edge);
@@ -3528,55 +3599,6 @@ html[data-header-fixed]:has([data-profile-menu], [data-profile-frame] :focus) {
     transition: none;
   }
 }
-html[data-header-fixed] [data-profile-frame] {
-  position: sticky;
-  top: calc(-1 * var(--app-pull));
-  z-index: 40;
-}
-/* Pushed off with the header: it sticks in the same run, and leaves as far
-   above the run's end as it stands above the header's foot. */
-html[data-header-fixed][data-pane-page] [data-profile-frame] {
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--profile-run, 0px);
-  margin-inline: 0;
-  pointer-events: none;
-}
-html[data-header-fixed][data-pane-page] [data-profile-frame] > [data-profile-corner] {
-  --stuck-top: calc(var(--corner-top) - var(--app-pull));
-  position: sticky;
-  top: var(--stuck-top) !important;
-  width: max-content;
-  margin: var(--corner-top) 0.875rem calc(var(--header-stuck-h) - var(--stuck-top) - 38px) auto;
-  pointer-events: auto;
-}
-/* The Rails glyph's frame takes the same rules from 1400px, where it stands
-   in the margin, its corner mirrored at the left. */
-@media (min-width: 1400px) {
-  html[data-header-fixed] [data-brand-frame] {
-    position: sticky;
-    top: calc(-1 * var(--app-pull));
-    z-index: 40;
-  }
-  html[data-header-fixed][data-pane-page] [data-brand-frame] {
-    position: absolute;
-    inset: 0 0 auto;
-    height: var(--profile-run, 0px);
-    margin-inline: 0;
-    pointer-events: none;
-  }
-  html[data-header-fixed][data-pane-page] [data-brand-frame] > [data-brand-corner] {
-    --stuck-top: calc(var(--corner-top) - var(--app-pull));
-    position: sticky;
-    top: var(--stuck-top) !important;
-    width: max-content;
-    inset-inline: auto;
-    margin: var(--corner-top) auto calc(var(--header-stuck-h) - var(--stuck-top) - 38px) 0;
-    translate: calc(12px - 100%) 0;
-    pointer-events: auto;
-  }
-}
-
 /* The position page beside its pane (components/shared/event-pane.tsx, a
    prototype on Liquity V2). The strip docks at the window's top and the
    pane under the strip, or below 768px at the foot of the screen as a sheet.

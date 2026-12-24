@@ -7,9 +7,8 @@
 // faintly at all times on a screen with no hover (`.brand-chevron`,
 // app/globals.css), so a touch reader sees it opens something.
 //
-// It stands at the page's top left at every width: in the phone header bar
-// (H2, components/nav/header-bar.tsx) and from md in the column's brand
-// corner (components/nav/page-shell.tsx). The panel's top row draws the same
+// It stands at the page's top left at every width, in the site header (H2,
+// components/nav/site-header.tsx). The panel's top row draws the same
 // glyph with the chevron pointing left in the same place, which closes it
 // (`BrandClose`); the way home is the panel's Home link beside it.
 
@@ -26,7 +25,7 @@ const GLYPH = "h-auto w-[28px]";
 const CHEVRON =
   "brand-chevron ml-0.5 size-3.5 shrink-0 text-rb-500 opacity-0 transition-[opacity,transform] duration-150 group-hover:opacity-100 group-focus-visible:opacity-100";
 
-export function BrandToggle({ placement }: { placement: "corner" | "header" }) {
+export function BrandToggle() {
   const open = useWalletPanelOpen();
   return (
     <button
@@ -37,7 +36,7 @@ export function BrandToggle({ placement }: { placement: "corner" | "header" }) {
       aria-expanded={open}
       aria-keyshortcuts="/ Meta+K"
       data-anatomy="H15.1"
-      data-search-launcher={placement}
+      data-search-launcher="corner"
     >
       <RailsGlyph className={GLYPH} />
       <ChevronRight className={`${CHEVRON} group-hover:translate-x-0.5`} strokeWidth={2.25} aria-hidden="true" />
