@@ -125,7 +125,7 @@ export function usePaneScroll<R>({
     let waiting: (() => void) | null = null;
     /** The step under way is one that waited. */
     let going = false;
-    // The gap the opening was last read into: one a read leaves as it was is
+    // The gap a step last read into: one a read leaves as it was is
     // not read again on its own.
     let opened: string | null = null;
     let width = window.innerWidth;
@@ -397,6 +397,14 @@ export function usePaneScroll<R>({
           if (!ok && waiting === on) waiting = null;
         });
       };
+      /** Reads into a gap. One that a read left as it was is not read again on
+       *  its own: the step goes nowhere. */
+      const readOn = (gap: PlaceGap, from: "newer" | "older") => {
+        const name = `${gap.lo}-${gap.hi}`;
+        if (going && name === opened) return;
+        opened = name;
+        if (placed) after(placed.readOn(gap, from));
+      };
       waiting = null;
       if (dir === "oldest") {
         const first = openingGap();
@@ -424,13 +432,13 @@ export function usePaneScroll<R>({
       if (dir === -1 && from == null && at != null && at === todayRow() && placed) {
         if (shut()) return;
         const newer = placed.gaps.find((g) => g.hi === placed.total);
-        if (newer) return after(placed.readOn(newer, "newer"));
+        if (newer) return readOn(newer, "newer");
       }
       // On to today, too.
       if (dir === 1 && placed && (from == null ? to < 0 && at != null && at === cards[0] : from === 0)) {
         if (shut()) return;
         const newer = placed.gaps.find((g) => g.hi === placed.total);
-        if (newer) return after(placed.readOn(newer, "older"));
+        if (newer) return readOn(newer, "older");
       }
       // Past the last row drawn, more are drawn or read first.
       if (dir === -1 && (from ?? (own >= 0 ? own : at ? cards.indexOf(at) : -1)) === last) {
@@ -439,7 +447,7 @@ export function usePaneScroll<R>({
           return draw(Math.min(all.length, drawn + 10));
         }
         const gap = gapPast?.(all.length - 1, -1);
-        if (placed && gap) return after(placed.readOn(gap, "newer"));
+        if (placed && gap) return readOn(gap, "newer");
       }
       const i = Math.max(-1, Math.min(rows.length - 1, to));
       aimFor(i);

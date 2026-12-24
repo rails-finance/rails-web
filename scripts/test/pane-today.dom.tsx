@@ -34,8 +34,9 @@ const slots = (closed: boolean) =>
   }) as unknown as FirstViewSlots;
 
 let pane: EventPane | null = null;
+type Unread = { tooLong: boolean; stuck?: boolean };
 // Events newer than the list, which a step back from today reads.
-let unread: { tooLong: boolean } | null = null;
+let unread: Unread | null = null;
 const asked: string[] = [];
 let setRows: (ids: string[]) => void = () => {};
 function List({ sync }: { sync: boolean }) {
@@ -52,6 +53,12 @@ function List({ sync }: { sync: boolean }) {
           gaps: [{ lo: 18, hi: 20, from: null, to: null }],
           readOn: async (_: unknown, from: string) => {
             asked.push(from);
+            await new Promise((r) => setTimeout(r, 20));
+            // The rows come back, with no event more where the read is stuck.
+            if (unread?.stuck) {
+              show((was) => [...was]);
+              return true;
+            }
             show(ROWS);
             setPlaced(undefined);
             return true;
@@ -76,7 +83,7 @@ function List({ sync }: { sync: boolean }) {
   );
 }
 (window as unknown as { t: unknown }).t = {
-  mount(o: { closed?: boolean; sync?: boolean; unread?: { tooLong: boolean } }) {
+  mount(o: { closed?: boolean; sync?: boolean; unread?: Unread }) {
     unread = o.unread ?? null;
     createRoot(document.getElementById("root")!).render(
       h(
