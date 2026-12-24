@@ -98,7 +98,8 @@ interface CompoundV2PositionViewProps {
    *  arithmetic the whole-history reductions read. */
   initialGrouped: CompoundV2GroupedTimelineResult | null;
   /** The newest rows, where the backend reads the history by place: the list
-   *  then grows from them (hooks/usePlacedTimeline.ts). */
+   *  then grows from them (hooks/usePlacedTimeline.ts). On an event's page, the
+   *  rows round an event the newest rows do not hold. */
   initialPlace?: TimelinePlaceResult | null;
   /** The server's positions read failed beside a timeline that answered
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
@@ -143,7 +144,7 @@ export default function CompoundV2PositionView({
 
   // What the page states of the whole history reads the rows it opened on; the
   // list alone grows.
-  const [opened] = useState(() => (initialPlace ? groupedOf(initialPlace) : null));
+  const [opened] = useState(() => (initialPlace && !onEventPage ? groupedOf(initialPlace) : null));
   const list = usePlacedTimeline({ seed: initialPlace, path: "/api/compound-v2/timeline/place", params: { wallet } });
   const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
     name: "compound-v2",
