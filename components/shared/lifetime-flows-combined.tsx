@@ -1854,8 +1854,8 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
 const LEVEL_BUTTON =
   "focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']";
 
-/** The button that starts the liquidation prices' reads. It goes when they
- *  answer, and hands the focus it held to what stands in its place. */
+/** The button that starts the liquidation prices' reads, and beside it the
+ *  words that they wait for it. It goes when they answer, and hands the focus it held to what stands in its place. */
 function LevelAsk({ word, levels, onAsk }: { word: string; levels: FlowsLevelsAsk; onAsk: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -1874,21 +1874,26 @@ function LevelAsk({ word, levels, onAsk }: { word: string; levels: FlowsLevelsAs
     };
   }, []);
   return (
-    <button
-      ref={ref}
-      type="button"
-      aria-pressed={levels.asked}
-      aria-busy={levels.asked}
-      aria-label={`Show ${word.toLowerCase()}`}
-      title={`Show ${word.toLowerCase()}`}
-      onClick={onAsk}
-      className={LEVEL_BUTTON}
-      data-flow-level-toggle={levels.asked ? "reading" : "ask"}
-      data-anatomy="F19.12.1"
-    >
-      <i aria-hidden className="h-0.5 w-3 rounded-full bg-rb-500 opacity-50" />
-      <span className={levels.asked ? "animate-pulse" : "line-through"}>{word}</span>
-    </button>
+    <span className="inline-flex flex-wrap items-center gap-x-2">
+      <button
+        ref={ref}
+        type="button"
+        aria-pressed={levels.asked}
+        aria-busy={levels.asked}
+        onClick={onAsk}
+        className={LEVEL_BUTTON}
+        data-flow-level-toggle={levels.asked ? "reading" : "ask"}
+        data-anatomy="F19.12.1"
+      >
+        <i aria-hidden className="h-0.5 w-3 rounded-full bg-rb-500 opacity-50" />
+        <span className={levels.asked ? "animate-pulse" : "underline underline-offset-2"}>
+          Show {word.toLowerCase()}
+        </span>
+      </button>
+      <span role="status" data-flow-level-waits="">
+        {levels.asked ? "Loading…" : "Not loaded until you ask"}
+      </span>
+    </span>
   );
 }
 
