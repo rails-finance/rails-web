@@ -149,6 +149,12 @@ const near = (v) =>
           ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, near(x)]))
           : v;
 
+/** A state less the name an asset's one market has where there are several. */
+const unnamed = ({ balances: { collateral, debt }, ...state }) => {
+  const plain = ({ market: _, ...b }) => b;
+  return { ...state, balances: { collateral: collateral.map(plain), debt: debt.map(plain) } };
+};
+
 /** What a card and its sheet state of an event. */
 function figures(timeline, replay, o, id) {
   const model = buildFlowModel(timeline);
@@ -167,10 +173,15 @@ function figures(timeline, replay, o, id) {
     };
   });
   const keep = (by) => Object.fromEntries(Object.entries(by).filter(([, v]) => v !== 0));
-  return near({ state, after: keep(cum.after), before: keep(cum.before), sums });
+  // The market's name is for the sums: a stretch before the second market has none.
+  for (const b of [...state.balances.collateral, ...state.balances.debt]) assert.ok(!b.market || !b.markets);
+  return near({ state: unnamed(state), after: keep(cum.after), before: keep(cum.before), sums });
 }
 
-test("an event's figures are the same from a stretch as from the whole life", () => {
+/** Every event's figures from every stretch that holds it, against the whole
+ *  life's; `seen` is given each one's sums and whether no event
+ *  of the stretch had moved WBTC by then. */
+function compareStretches(lives, seen = () => {}) {
   let compared = 0;
   let beyond = 0;
   for (const one of lives) {
@@ -181,6 +192,7 @@ test("an event's figures are the same from a stretch as from the whole life", ()
     const want = replay.replayed.map((r) => figures(whole, replay, o, r.ev.id));
     const byId = new Map(events.map((e) => [e.id, e]));
     const inOrder = replay.replayed.map((r) => byId.get(r.ev.id));
+    const rowOf = new Map(replay.replayed.map((r) => [r.ev.id, r.ev]));
     for (let from = 0; from < txs.length; from++)
       for (let to = from; to < txs.length; to++) {
         if ((from > 0 && txs[from] === txs[from - 1]) || txs[to] === txs[to + 1]) continue;
@@ -195,11 +207,16 @@ test("an event's figures are the same from a stretch as from the whole life", ()
           // A market the event left alone can be nearest a price read after the
           // stretch, which only the whole life holds.
           const { collateral, debt } = want[i].state.balances;
-          if ([...collateral, ...debt].some((b) => later.has(`${b.symbol}|${b.block}`))) {
+          const reads = [...collateral, ...debt].flatMap((b) =>
+            (b.markets ?? [b]).map((m) => `${b.symbol}|${m.block}`),
+          );
+          if (reads.some((x) => later.has(x))) {
             beyond++;
             continue;
           }
-          assert.deepEqual(figures(timeline, part, so, inOrder[i].id), want[i], `${one.name}: ${i} of ${from}-${to}`);
+          const got = figures(timeline, part, so, inOrder[i].id);
+          assert.deepEqual(got, want[i], `${one.name}: ${i} of ${from}-${to}`);
+          seen(got.sums, from > 0 && !inOrder.slice(from, i + 1).some((e) => rowOf.get(e.id).symbol === "WBTC"));
           compared++;
         }
         // The sheet reads the transaction before the stretch from the opening.
@@ -210,7 +227,54 @@ test("an event's figures are the same from a stretch as from the whole life", ()
         }
       }
   }
+  return { compared, beyond };
+}
+
+test("an event's figures are the same from a stretch as from the whole life", () => {
+  const { compared, beyond } = compareStretches(lives);
   assert.ok(compared > 400 && beyond < compared / 4, `${compared} compared, ${beyond} not`);
+});
+
+test("two WBTC markets: a stretch divides each figure as the whole life does", () => {
+  // Two of a life's markets made the two that hold WBTC, in its 8 decimals.
+  const decimals = { usdc: 6, usdt: 6, wbtc: 8, eth: 18, dai: 18 };
+  const scaled = (raw, places) =>
+    raw == null ? raw : String(places < 0 ? BigInt(raw) / 10n ** BigInt(-places) : BigInt(raw) * 10n ** BigInt(places));
+  const as = (one, was) => ({
+    ...one,
+    rows: one.rows.map((r) => {
+      if (!was[r.market]) return r;
+      const places = 8 - decimals[r.market];
+      const amounts = ["amount", "supply_before", "supply_after", "debt_before", "debt_after", "exchange_rate"];
+      return {
+        ...r,
+        market: was[r.market],
+        ...Object.fromEntries(amounts.map((k) => [k, scaled(r[k], places)])),
+        price_raw: scaled(r.price_raw, -places),
+      };
+    }),
+  });
+  const two = [
+    as(lives[1], { usdc: "wbtc", usdt: "wbtc2" }),
+    as(lives[1], { eth: "wbtc", usdc: "wbtc2" }),
+    as(lives[3], { dai: "wbtc", usdc: "wbtc2" }),
+    as(lives[3], { usdc: "wbtc", eth: "wbtc2" }),
+    as(lives[0], { usdc: "wbtc", wbtc: "wbtc2" }),
+  ];
+  let divided = 0;
+  let opened = 0;
+  const { compared } = compareStretches(two, (sums, onlyOpening) => {
+    for (const sum of sums)
+      for (const p of sum?.interest ?? []) {
+        assert.equal(p.none, undefined);
+        if (p.symbol !== "WBTC" || !p.markets) continue;
+        divided++;
+        if (onlyOpening) opened++;
+        const parts = p.markets.reduce((a, m) => a + m.amount, 0);
+        assert.ok(Math.abs(parts - p.amount) <= 1e-6 * Math.max(1, Math.abs(p.amount)), `${parts} of ${p.amount}`);
+      }
+  });
+  assert.ok(compared > 200 && divided > 0 && opened > 0, `${compared} compared, ${divided} divided, ${opened} opened`);
 });
 
 test("a stretch of other events than the page's is refused", () => {

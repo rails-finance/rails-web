@@ -53,6 +53,7 @@ export function assetBalance(symbol: string, markets: MarketBalance[]): AssetBal
   // receipt states it; each lists the markets.
   const by = (m: MarketBalance) => Math.abs(markets.some((x) => Math.abs(x.amount) > DUST) ? m.amount : m.before);
   const weight = markets.reduce((a, m) => a + by(m), 0);
+  if (!(weight > 0)) return { ...all, price: null };
   return { ...all, price: markets.reduce((a, m) => a + by(m) * (m.price as number), 0) / weight, block: null };
 }
 
@@ -95,34 +96,47 @@ export function movedAt(b: AssetBalance, line: Pick<TxLine, "amount" | "legs">):
 
 /** An asset's interest by market: what each holds less its net flows (a cToken's
  *  carry the interest up to its last event), at its price, or at its latest
- *  flow's where it holds none. Null where `price` values it whole; undefined
- *  where a part has no price. */
+ *  flow's where it holds none. Null where `price` values it whole; why there
+ *  is no figure where a part has no price, or they do not add to `amount`. */
 export function interestApart(
   b: AssetBalance | undefined,
+  amount: number,
   price: number | null,
   flows: readonly { sign: 1 | -1; leg: FlowLeg }[],
-): MarketAmount[] | null | undefined {
+): MarketAmount[] | { none: string } | null {
   if (!flows.some(({ leg }) => leg.market != null)) return null;
-  const by = new Map<string, { net: number; gross: number; last?: FlowLeg }>();
+  const symbol = flows[0].leg.symbol;
+  const apart = { none: `No dollar figure: the interest does not divide between the ${symbol} markets.` };
+  const by = new Map<
+    string,
+    { net: number; gross: number; last?: Pick<FlowLeg, "price" | "block" | "priceNote" | "ts"> }
+  >();
   for (const { sign, leg } of flows) {
-    if (leg.market == null) return undefined;
+    if (leg.market == null) return apart;
     const at = by.get(leg.market) ?? { net: 0, gross: 0 };
     by.set(leg.market, at);
     at.net += sign * (leg.amount ?? 0);
     at.gross += Math.abs(leg.amount ?? 0);
-    if (leg.price != null && !((at.last?.ts ?? -Infinity) > (leg.ts ?? 0))) at.last = leg;
+    const priced = leg.price != null ? leg : leg.last && { ...leg.last, ts: leg.ts };
+    if (priced && !((at.last?.ts ?? -Infinity) > (priced.ts ?? 0))) at.last = priced;
   }
   const held = b?.markets ?? (b?.market != null ? [{ ...b, market: b.market }] : []);
   for (const m of held) if (!by.has(m.market)) by.set(m.market, { net: 0, gross: 0 });
   const parts: MarketAmount[] = [];
-  for (const [market, { net, gross, last }] of by) {
+  let sum = 0;
+  let gross = 0;
+  for (const [market, { net, gross: moved, last }] of by) {
     const now = held.find((m) => m.market === market);
-    const amount = (now?.amount ?? 0) - net;
-    if (!(Math.abs(amount) > Math.max(DUST, gross * 1e-12))) continue;
+    const part = (now?.amount ?? 0) - net;
+    sum += part;
+    gross += moved;
+    if (!(Math.abs(part) > Math.max(DUST, moved * 1e-9))) continue;
     const at = now ?? last;
-    parts.push({ market, amount, price: at?.price ?? null, block: at?.block, priceNote: at?.priceNote });
+    parts.push({ market, amount: part, price: at?.price ?? null, block: at?.block, priceNote: at?.priceNote });
   }
-  if (parts.some((m) => m.price == null)) return undefined;
+  if (Math.abs(sum - amount) > Math.max(DUST, gross * 1e-9)) return apart;
+  if (parts.some((m) => m.price == null))
+    return { none: `No dollar figure: a ${symbol} market with interest has no price near this event.` };
   return parts.every((m) => price != null && priceText(m.price as number) === priceText(price)) ? null : parts;
 }
 

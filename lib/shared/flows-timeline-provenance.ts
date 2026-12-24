@@ -28,9 +28,10 @@ function legLabels(legs: readonly FlowLeg[]): string[] {
   const seen = new Map<string, number>();
   return legs.map((l) => {
     const at = blockWords(l.block);
+    const token = `${l.symbol ?? "Token"}${l.market ? ` in ${l.market}` : ""}`;
     const base = l.sumOf
-      ? `${l.symbol ?? "Token"} ${l.sumOf.which}`
-      : `${l.symbol ?? "Token"} ${at ? `at ${at}` : "at a block this read does not name"}`;
+      ? `${token} ${l.sumOf.which}`
+      : `${token} ${at ? `at ${at}` : "at a block this read does not name"}`;
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
     return n > 1 ? `${base} (${n})` : base;
