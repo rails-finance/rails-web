@@ -31,6 +31,15 @@ interface Card {
   day: number;
 }
 
+/** A filter that hides every event leaves no row to step back to. After the two
+ *  hooks that read the rows, which are off on such a list. */
+export function usePaneEmpty(empty: boolean) {
+  const pane = useEventPane();
+  useEffect(() => {
+    if (empty) pane?.set({ oldest: true, opening: true });
+  }, [pane, empty]);
+}
+
 export function usePaneSelect<R>({
   rows,
   rowAnchor,
@@ -242,9 +251,12 @@ export function usePaneSelect<R>({
       const end = chosen != null && !between && is(last, -1);
       const reads = placed && !placed.tooLong ? placed : null;
       const older = reads?.gaps.some((g) => g.lo === 1) === true;
+      const shut = placed?.tooLong === true && placed.gaps.some((g) => g.hi === placed.total);
       return {
-        oldest: end && !(older && gapPast?.(last, -1)),
+        // Back from today stands a gap that cannot be read.
+        oldest: (c.el === todayRow() && shut) || (end && !(older && gapPast?.(last, -1))),
         opening: end && !older,
+        stopped: chosen != null && shut && is(0, 0),
         // The row for today is a step past the first event.
         newest: chosen == null || (!todayRow() && !reads?.gaps.some((g) => g.hi === reads.total) && is(0, 0)),
       };
@@ -283,7 +295,7 @@ export function usePaneSelect<R>({
       at = null;
       window.clearTimeout(rest);
       pane.setGlide(day, "drag");
-      pane.set({ at: place, noMatch: null, oldest: false, opening: false, newest: false });
+      pane.set({ at: place, noMatch: null, oldest: false, opening: false, stopped: false, newest: false });
     };
     const choose = (c: Card | undefined, soon = false) => {
       if (!c) return;
@@ -418,7 +430,8 @@ export function usePaneSelect<R>({
       }
       if (chosen == null && at != null && at === todayRow()) {
         if (dir === 1) return reveal();
-        const newer = placed?.tooLong ? undefined : placed?.gaps.find((g) => g.hi === placed.total);
+        const newer = placed?.gaps.find((g) => g.hi === placed.total);
+        if (newer && placed?.tooLong) return;
         if (placed && newer) {
           const on = () => pane.step(dir);
           waiting = on;
@@ -457,6 +470,17 @@ export function usePaneSelect<R>({
       const list = cards();
       const i = indexIn(list);
       if (dir === 1) {
+        // On to today, the events newer than the list are read first.
+        const newer = i <= 0 && chosen != null ? placed?.gaps.find((g) => g.hi === placed.total) : undefined;
+        if (placed && newer) {
+          if (placed.tooLong) return;
+          const on = () => pane.step(dir);
+          waiting = on;
+          void placed.readOn(newer, "older").then((ok) => {
+            if (!ok && waiting === on) waiting = null;
+          });
+          return;
+        }
         if (i <= 0) atToday();
         else choose(list[i - 1]);
         return reveal();
@@ -652,6 +676,7 @@ export function usePaneSelect<R>({
         noMatch: null,
         oldest: false,
         opening: false,
+        stopped: false,
         newest: true,
       });
     };

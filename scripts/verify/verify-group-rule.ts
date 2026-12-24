@@ -14,7 +14,7 @@
 // and the cycle against a fixture of a real page: Aave V3 Core
 // `0x2dad3ac73c4c8305019e117c71a573913c373b11`, whose Withdraw wstETH / Repay
 // USDC unwind of 2–6 Jun 2026 (rows 414–431, Miles's 422–431 among them) is
-// one group, "9 × Withdraw + repay" (fixtures/aave-v3-cycle-unwind.json, read
+// one group, "9 × Withdrawal + repayment" (fixtures/aave-v3-cycle-unwind.json, read
 // from victoria 2026-10-16). The index groups that page with the same keying
 // (rails-server `aave-family-timeline-folders.ts`); here the Base route's
 // transcription runs it, and the family's register names it.
@@ -337,7 +337,7 @@ const TOKENS: Record<string, { symbol: string; decimals: number }> = {
   "0x6b175474e89094c44da98b954eedac495271d0f": { symbol: "DAI", decimals: 18 },
 };
 
-test('Aave V3 Core 0x2dad…3b11: rows 422–431 draw in one group, "9 × Withdraw + repay"', () => {
+test('Aave V3 Core 0x2dad…3b11: rows 422–431 draw in one group, "9 × Withdrawal + repayment"', () => {
   const fx = JSON.parse(
     readFileSync(new URL("./fixtures/aave-v3-cycle-unwind.json", import.meta.url), "utf8"),
   ) as Fixture;
@@ -371,7 +371,7 @@ test('Aave V3 Core 0x2dad…3b11: rows 422–431 draw in one group, "9 × Withdr
   const f = holding[0].kind === "folder" ? holding[0].folder : null;
   assert.ok(f, "that row is a group");
   assert.deepEqual([f.ordinalFirst, f.ordinalLast, f.txCount, f.cycles], [414, 431, 18, 9], "the whole unwind");
-  assert.equal(AAVE_FAMILY_FOLDER_REGISTER(f).shapeLabel, "9 × Withdraw + repay");
+  assert.equal(AAVE_FAMILY_FOLDER_REGISTER(f).shapeLabel, "9 × Withdrawal + repayment");
   assert.equal(new Date(f.firstAt * 1000).toISOString().slice(0, 10), "2026-06-02");
   assert.equal(new Date(f.lastAt * 1000).toISOString().slice(0, 10), "2026-06-06");
   assert.deepEqual(

@@ -127,6 +127,8 @@ interface PaneState {
   oldest: boolean;
   /** That row is where the history opens. */
   opening: boolean;
+  /** Past the newest event loaded stand newer ones the page cannot load. */
+  stopped: boolean;
   /** The list stands at today, or on its first event where it has no row for
    *  today. */
   newest: boolean;
@@ -205,6 +207,7 @@ function createPane(still = false): EventPane {
     before: false,
     oldest: false,
     opening: false,
+    stopped: false,
     newest: true,
     noMatch: null,
     total: 0,
@@ -450,6 +453,18 @@ export function PaneSplit({
     ro.observe(el);
     return () => ro.disconnect();
   }, [still]);
+  // A synced list has more room over its first row (globals.css, `--pane-duck`).
+  // Where that room has scrolled past, turning the switch moves no row.
+  const room = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const list = split.current?.querySelector("[data-spine-list]");
+    if (!list || still) return;
+    const was = room.current;
+    room.current = parseFloat(getComputedStyle(list).marginTop) || 0;
+    const strip = document.querySelector("[data-pane-strip]")?.getBoundingClientRect().bottom ?? 0;
+    const by = room.current - (was ?? room.current);
+    if (by && list.getBoundingClientRect().top - by < strip) window.scrollBy({ top: by, behavior: "instant" });
+  }, [synced, still]);
   return (
     <div
       ref={split}

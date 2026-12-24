@@ -3950,8 +3950,8 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   --pane-duck: 4.5rem;
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
 }
-/* Beside the pane, the first row is level with its card, under the date and
-   the event's word (event-pane.tsx). */
+/* Beside the pane, the synced list's first row is level with its card, under
+   the date and the event's word (event-pane.tsx). */
 @media (min-width: 768px) {
   :root {
     --pane-duck: 5.5rem;
@@ -3968,6 +3968,17 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 /* The list has that room over it. */
 [data-pane-list] [data-spine-list] {
   margin-top: var(--pane-duck);
+}
+/* A list that scrolls free has no line to clear: its first row is level with
+   the rail's loupe, which stands this far over the rail at today. */
+[data-pane-list="free"]::before {
+  display: none;
+}
+[data-pane-list="free"] [data-spine-list] {
+  margin-top: 0;
+}
+[data-pane-list="free"] [data-spine-list]:first-child {
+  margin-top: -5.5px;
 }
 [data-pane-snap] {
   scroll-snap-type: y proximity;
@@ -3995,6 +4006,8 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 [data-pane-list] {
   /* Its captions and nodes pass under the docked strip. */
   isolation: isolate;
+  /* The first row's margin moves the row, and not the rail beside it. */
+  display: flow-root;
   --pane-quiet: var(--color-rb-500);
   --spine-flank-l: 5.5rem;
   --spine-flank-r: 5.5rem;
