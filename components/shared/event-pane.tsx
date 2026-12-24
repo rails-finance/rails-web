@@ -500,7 +500,8 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
             </div>
           )}
           <CardTabStrip
-            className="pb-3 pt-1"
+            className="pb-3"
+            pills="track"
             idBase="event-pane"
             tabs={tabs}
             openTab={tab}
@@ -509,9 +510,11 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           />
           {figureParts && tab === "figures" && !none && !shut && (
             <CardTabStrip
-              className={sheet ? "-ml-2 -mt-3" : "-ml-2 pb-2"}
+              className="pb-3"
+              pills="chips"
               idBase="event-figures"
-              light={{ label: "Figures", anatomy: "Z3.4" }}
+              label="Figures"
+              anatomy="Z3.4"
               tabs={figureTabsOf(figureParts)}
               openTab={figureTab}
               onOpenTabChange={(k) => pane.set({ figureTab: k as FigureTab })}
