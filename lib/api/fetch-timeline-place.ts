@@ -100,15 +100,20 @@ async function readPlaceWire(
   path: string,
   params: Record<string, string>,
   ask: PlaceAsk,
+  signal?: AbortSignal,
   again = true,
 ): Promise<TimelinePlaceResult | null> {
   const qs = new URLSearchParams(params);
   for (const [k, v] of Object.entries(ask)) qs.set(k, String(v));
   const done = settleFetchMark("timeline-place");
   try {
-    const res = await fetchPatiently(() =>
-      fetch(`${path}?${qs.toString()}`, { cache: "no-store", signal: AbortSignal.timeout(WAIT_MS) }),
-    );
+    const res = await fetchPatiently(() => {
+      const late = AbortSignal.timeout(WAIT_MS);
+      return fetch(`${path}?${qs.toString()}`, {
+        cache: "no-store",
+        signal: signal ? AbortSignal.any([signal, late]) : late,
+      });
+    }, signal);
     if (res.ok) {
       const got = (await res.json()) as WireTimeline<TimelinePlaceResult>;
       done(true);
@@ -117,7 +122,7 @@ async function readPlaceWire(
     const { code } = ((await res.json().catch(() => null)) ?? {}) as { code?: string };
     done(false);
     if (code === "UNKNOWN_EVENT") return null;
-    if (code === CHANGED && again) return readPlaceWire(path, params, ask, false);
+    if (code === CHANGED && again) return readPlaceWire(path, params, ask, signal, false);
     if (code === HISTORY_TOO_LONG) throw new HistoryTooLong("fetchTimelinePlace: the history is too long");
     throw new Error(`fetchTimelinePlace failed: ${res.status} ${code ?? res.statusText}`);
   } catch (err) {
@@ -134,8 +139,9 @@ export async function fetchTimelinePlace(
   params: Record<string, string>,
   ask: PlaceAsk,
   filter: PlaceFilter | null = null,
+  signal?: AbortSignal,
 ): Promise<PlaceAnswer<BaseActivityEvent> | null> {
-  const got = await readPlaceWire(path, { ...params, ...filterParams(filter) }, ask);
+  const got = await readPlaceWire(path, { ...params, ...filterParams(filter) }, ask, signal);
   return got && placeAnswerOf(got);
 }
 

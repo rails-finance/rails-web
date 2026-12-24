@@ -7,7 +7,7 @@
 // the matches' own: the third event that matches is number 3. A gap is then
 // matches not held, and events the filter hides are no gap.
 
-import type { FolderMatches, ServedFolder } from "@/lib/shared/timeline-folder";
+import type { FolderMatches, ServedFolder, ServedTimelineRow } from "@/lib/shared/timeline-folder";
 
 /** `rank` is the numbers of a row's matches among all of them, under a filter. */
 export type PlaceRow<E> = (
@@ -49,6 +49,8 @@ export interface PlaceGap {
   /** No earlier than this, and no later than `to`. */
   from: number | null;
   to: number | null;
+  /** Rows the page adds to the list (`amongRows`) whose place is in here. */
+  extras?: number;
 }
 
 type Timed = { id: string; timestamp: number; blockNumber: number };
@@ -116,7 +118,68 @@ export function gapsIn(held: HeldRows<Timed>): PlaceGap[] {
   return out;
 }
 
+const DAY = 86_400;
+
+/** The events of the UTC days the rows hold whole: a day beside a gap may have
+ *  more. A group's days are whole as far as its loose neighbours go. */
+export function wholeDayEvents<E extends { timestamp: number }>(
+  events: readonly E[],
+  gaps: readonly Pick<PlaceGap, "from" | "to">[],
+): E[] {
+  const day = (t: number) => Math.floor(t / DAY);
+  return events.filter(
+    ({ timestamp }) =>
+      !gaps.some((g) => day(timestamp) >= day(g.from ?? -Infinity) && day(timestamp) <= day(g.to ?? Infinity)),
+  );
+}
+
 export const heldEvents = (held: HeldRows<unknown>) => held.rows.reduce((n, r) => n + lastOf(r) - firstOf(r) + 1, 0);
+
+const idOf = (r: ServedTimelineRow<{ id: string }>) => (r.kind === "event" ? r.event.id : r.folder.responseId);
+
+/** The rows held with the ones the page adds from another read (`merged`, in
+ *  the list's order). An added row takes the number of the held row just older
+ *  than it, a group's last, and 0 before the first event. One that stands
+ *  between two rows with events missing between them is left out, and counted
+ *  on that gap: its place among those events is not known. */
+export function amongRows<E extends Timed>(
+  held: HeldRows<E>,
+  merged: readonly ServedTimelineRow<E>[],
+): {
+  rows: ServedTimelineRow<E>[];
+  /** Each added row's number in the list, and in the whole history. */
+  extras: Map<string, { at: number; number: number }>;
+  gaps: PlaceGap[];
+} {
+  const byId = new Map(held.rows.map((r) => [idOf(r), r]));
+  const rows: ServedTimelineRow<E>[] = [];
+  const extras = new Map<string, { at: number; number: number }>();
+  const left = new Map<number, number>();
+  let below = { at: 0, number: 0 };
+  let waiting: (ServedTimelineRow<E> & { kind: "event" })[] = [];
+  const settle = (next: number) => {
+    if (waiting.length > 0 && next !== below.at + 1) left.set(next - 1, waiting.length);
+    else
+      for (const r of waiting) {
+        rows.push(r);
+        extras.set(r.event.id, below);
+      }
+    waiting = [];
+  };
+  for (const r of merged) {
+    const row = byId.get(idOf(r));
+    if (!row) {
+      if (r.kind === "event") waiting.push(r);
+      continue;
+    }
+    settle(firstOf(row));
+    rows.push(r);
+    below = { at: lastOf(row), number: row.kind === "event" ? row.ordinal : row.folder.ordinalLast };
+  }
+  settle(listTotal(held) + 1);
+  const gaps = gapsIn(held).map((g) => (left.has(g.hi) ? { ...g, extras: left.get(g.hi) } : g));
+  return { rows, extras, gaps };
+}
 
 /** The newest rows that start above a block nothing older shares, and that
  *  block: the opening balance states what is below it. Null where the rows

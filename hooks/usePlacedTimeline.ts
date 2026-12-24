@@ -9,7 +9,7 @@
 // A filter is read over the whole history too (`narrow`): its matches are a list
 // of their own, and the unfiltered rows wait under it for the filter to clear.
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   fetchPlaceCounts,
   fetchTimelinePlace,
@@ -21,7 +21,9 @@ import {
 } from "@/lib/api/fetch-timeline-place";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { GroupedTimelineFields, ServedTimelineRow } from "@/lib/shared/timeline-folder";
+import { actionHidden } from "@/lib/shared/event-filter-helpers";
 import {
+  amongRows,
   cutAbove,
   firstOf,
   gapAt,
@@ -39,6 +41,8 @@ import {
 
 /** Rows one read takes on a side. */
 const ROWS = 60;
+/** Rows read for the one before an event. */
+const BEFORE_ROWS = 5;
 const DAY = 86_400;
 
 export type GapStatus = "idle" | "reading" | "failed";
@@ -82,8 +86,13 @@ export interface PlacedTimeline {
   /** Under a filter, each row's numbers among the matches, by its event's id or
    *  its group's. */
   ranks: ReadonlyMap<string, Numbers> | null;
-  /** Each loose event's number in the whole history. */
+  /** Each loose event's number in the whole history, those a filter hides
+   *  among them. */
   numbers: ReadonlyMap<string, number>;
+  /** The rows the page adds to the list, which none of its counts has, and one
+   *  of them in words. */
+  extras: ReadonlySet<string>;
+  extraWord: string;
   /** Newest first. */
   gaps: readonly PlaceGap[];
   statusOf: (gap: PlaceGap) => GapStatus;
@@ -97,6 +106,11 @@ export interface PlacedTimeline {
   /** Reads the unfiltered rows round an event: the event, "group" where it is
    *  in one, or null where the history has none such. */
   readEvent: (id: string) => Promise<BaseActivityEvent | "group" | null>;
+  /** Reads the few rows before one the page holds, by its number in the whole
+   *  history: one read for all who ask, stopped when the last has left. */
+  readBefore: (number: number) => { done: Promise<boolean>; leave: () => void };
+  /** The event is one the page adds, which the backend does not know. */
+  adds: (id: string) => boolean;
   /** Run just before the rows change, so the page can keep its place. */
   beforeRows: { current: (() => void) | null };
 }
@@ -130,21 +144,41 @@ export function groupedOf(seed: TimelinePlaceResult): GroupedTimelineFields & {
   };
 }
 
+/** Rows the page adds to the list from another read (an account's e-mode
+ *  changes): all of them, where each stands among the rows, and one in words. */
+export interface ExtraRows {
+  events: BaseActivityEvent[];
+  among: (
+    rows: ServedTimelineRow<BaseActivityEvent>[],
+    add: BaseActivityEvent[],
+  ) => ServedTimelineRow<BaseActivityEvent>[];
+  word: string;
+  /** Whether an id is one of these rows', known before they are read. */
+  owns: (id: string) => boolean;
+  /** Their read has ended, answered or not. */
+  settled: boolean;
+}
+
 export function usePlacedTimeline({
   seed,
   path,
   params,
+  extra = null,
 }: {
   /** The newest rows, as the server read them; null on a page read whole. */
   seed: TimelinePlaceResult | null;
   path: string;
   params: Record<string, string>;
+  /** Memoized. */
+  extra?: ExtraRows | null;
 }): {
   placed: PlacedTimeline;
   events: BaseActivityEvent[];
   rows: ServedTimelineRow<BaseActivityEvent>[];
-  /** Every event read, filtered or not. */
+  /** Every event read, filtered or not, the page's added rows aside. */
   known: BaseActivityEvent[];
+  /** What the unfiltered rows leave out. */
+  unread: PlaceGap[];
 } | null {
   const [base, setBase] = useState<HeldRows<BaseActivityEvent> | null>(() => (seed ? placeAnswerOf(seed) : null));
   const [view, setView] = useState<{ key: string; filter: PlaceFilter; held: HeldRows<BaseActivityEvent> } | null>(
@@ -170,9 +204,15 @@ export function usePlacedTimeline({
   const reads = useRef(new Map<string, { status: GapStatus; ask: PlaceAsk }>());
   const heard = useRef(new Set<() => void>());
   const out = useRef(new Map<string, Promise<boolean>>());
+  const befores = useRef(new Map<number, { stop: AbortController; waiting: number; done: Promise<boolean> }>());
   const counted = useRef(new Map<string, Promise<PlaceCount[] | null>>());
   const beforeRows = useRef<(() => void) | null>(null);
   const paramsKey = JSON.stringify(params);
+  const added = useRef({ extra, waiting: [] as (() => void)[] });
+  useEffect(() => {
+    added.current.extra = extra;
+    if (!extra || extra.settled) for (const go of added.current.waiting.splice(0)) go();
+  }, [extra]);
 
   const say = useCallback((key: string, status: GapStatus, ask: PlaceAsk) => {
     if (status === "idle") reads.current.delete(key);
@@ -180,8 +220,8 @@ export function usePlacedTimeline({
     for (const h of heard.current) h();
   }, []);
   const ask = useCallback(
-    (near: PlaceAsk, filter: PlaceFilter | null) =>
-      fetchTimelinePlace(path, JSON.parse(paramsKey) as Record<string, string>, near, filter),
+    (near: PlaceAsk, filter: PlaceFilter | null, signal?: AbortSignal) =>
+      fetchTimelinePlace(path, JSON.parse(paramsKey) as Record<string, string>, near, filter, signal),
     [path, paramsKey],
   );
   /** Puts an answer among the rows of the list it was read for. */
@@ -296,15 +336,60 @@ export function usePlacedTimeline({
       },
       readEvent: async (id: string) => {
         try {
-          const got = await ask({ event: id, older: ROWS, newer: ROWS }, null);
+          // An added row is read for by its date, once the added rows' read has ended.
+          let row: BaseActivityEvent | undefined;
+          if (added.current.extra?.owns(id)) {
+            if (!added.current.extra.settled) await new Promise<void>((go) => added.current.waiting.push(go));
+            row = added.current.extra?.events.find((e) => e.id === id);
+            if (!row) return null;
+          }
+          const near = row ? { at: row.timestamp } : { event: id };
+          const got = await ask({ ...near, older: ROWS, newer: ROWS }, null);
           if (!got) return null;
           land(null, got);
+          if (row) return row;
           return got.rows.flatMap((r) => (r.kind === "event" && r.event.id === id ? [r.event] : []))[0] ?? "group";
         } catch (err) {
           console.warn("Timeline rows not read:", err);
           return null;
         }
       },
+      readBefore: (number: number) => {
+        const had = befores.current.get(number);
+        const one = had ?? { stop: new AbortController(), waiting: 0, done: Promise.resolve(false) };
+        if (!had) {
+          befores.current.set(number, one);
+          const go = async () => {
+            // A read of the gap under way holds these rows too.
+            const gap = now.current.base && gapsIn(now.current.base).find((g) => g.hi === number - 1);
+            if (gap && (await out.current.get(` ${keyOf(gap)}`))) return true;
+            try {
+              one.stop.signal.throwIfAborted();
+              const got = await ask({ ordinal: number, older: BEFORE_ROWS, newer: 0 }, null, one.stop.signal);
+              if (got) land(null, got);
+              return got != null;
+            } catch (err) {
+              if (!one.stop.signal.aborted) console.warn("Timeline rows not read:", err);
+              return false;
+            }
+          };
+          one.done = go().finally(() => befores.current.get(number) === one && befores.current.delete(number));
+        }
+        one.waiting++;
+        return {
+          done: one.done,
+          // The last to leave stops it, unless another asks in the same breath.
+          leave: () => {
+            one.waiting--;
+            queueMicrotask(() => {
+              if (one.waiting > 0) return;
+              if (befores.current.get(number) === one) befores.current.delete(number);
+              one.stop.abort();
+            });
+          },
+        };
+      },
+      adds: (id: string) => added.current.extra?.owns(id) ?? false,
       narrow,
       retryFilter: () => {
         const { filter, near } = wanted.current;
@@ -327,7 +412,21 @@ export function usePlacedTimeline({
   return useMemo(() => {
     if (!base) return null;
     const held = view?.held ?? base;
-    const events = looseOf(held.rows);
+    const loose = looseOf(held.rows);
+    // The backend narrows only the rows it knows.
+    const filter = view?.filter;
+    const hidden = new Set(filter?.hideActions);
+    const [from, to] = filter?.dates ?? [-Infinity, Infinity];
+    const added = amongRows(
+      held,
+      extra
+        ? extra.among(
+            held.rows.map(served),
+            extra.events.filter((e) => !actionHidden(e, hidden) && e.timestamp >= from && e.timestamp <= to),
+          )
+        : held.rows.map(served),
+    );
+    const events = added.rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
     return {
       placed: {
         ...actions,
@@ -344,19 +443,28 @@ export function usePlacedTimeline({
         unfiltered,
         tooLong,
         ranks: view
-          ? new Map(
-              held.rows.map((r) => [
-                r.kind === "event" ? r.event.id : r.folder.responseId,
-                { lo: firstOf(r), hi: lastOf(r) },
-              ]),
-            )
+          ? new Map<string, Numbers>([
+              ...held.rows.map(
+                (r) =>
+                  [r.kind === "event" ? r.event.id : r.folder.responseId, { lo: firstOf(r), hi: lastOf(r) }] as const,
+              ),
+              ...[...added.extras].map(([id, { at }]) => [id, { lo: at, hi: at }] as const),
+            ])
           : null,
-        numbers: new Map(held.rows.flatMap((r) => (r.kind === "event" ? [[r.event.id, r.ordinal] as const] : []))),
-        gaps: gapsIn(held),
+        numbers: new Map([
+          ...[...(view ? base.rows : []), ...held.rows].flatMap((r) =>
+            r.kind === "event" ? [[r.event.id, r.ordinal] as const] : [],
+          ),
+          ...[...added.extras].map(([id, { number }]) => [id, number] as const),
+        ]),
+        extras: new Set(added.extras.keys()),
+        extraWord: extra?.word ?? "",
+        gaps: added.gaps,
       },
       events,
-      rows: held.rows.map(served),
-      known: view ? [...new Map([...looseOf(base.rows), ...events].map((e) => [e.id, e])).values()] : events,
+      rows: added.rows,
+      unread: gapsIn(base),
+      known: view ? [...new Map([...looseOf(base.rows), ...loose].map((e) => [e.id, e])).values()] : loose,
     };
-  }, [base, view, failedKey, unfiltered, tooLong, actions]);
+  }, [base, view, failedKey, unfiltered, tooLong, actions, extra]);
 }

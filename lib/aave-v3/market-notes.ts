@@ -125,7 +125,7 @@ export function aaveFamilyLogIndex(id: string): number {
 
 /** What the account held at one of its own touches, and the touch itself. */
 export interface AaveFamilyTouch {
-  event: BaseActivityEvent;
+  event: Pick<BaseActivityEvent, "id" | "wallet" | "flows">;
   block: number;
   logIndex: number;
   txHash: string;
@@ -134,6 +134,16 @@ export interface AaveFamilyTouch {
   /** Every (reserve, side) with a positive balance once this row is applied,
    *  and the amount in the reserve's own units. */
   held: { reserve: string; side: RateSide; amount: number }[];
+}
+
+/** What the account held before the first of the rows given: the api's answer
+ *  beside a place read (rails-server api/src/services/aave-family-held.ts). */
+export interface AaveFamilyEarlier {
+  /** The last touch before those rows. */
+  touch: AaveFamilyTouch | null;
+  held: AaveFamilyTouch["held"];
+  /** Reserves borrowed at a stable rate before those rows. */
+  stable: string[];
 }
 
 /** A candidate stretch: two consecutive touches and one (reserve, side) the
@@ -147,6 +157,33 @@ export interface AaveFamilyStretch {
   to: AaveFamilyTouch;
 }
 
+/** Rows whose notes are stated together, with what stood before them. */
+export interface AaveFamilyNoteRows<E extends BaseActivityEvent = BaseActivityEvent> {
+  events: readonly E[];
+  earlier: AaveFamilyEarlier | null;
+}
+
+/** The rows of a page read in two: those it opened on, and those of a later
+ *  read that stand before them. The opening rows keep the balances they were
+ *  given, so no note they gave goes when the later read lands: that read may
+ *  start after a reserve was last touched. `start` is the block the opening
+ *  rows begin at. Without `earlier` the opening rows give no note, and the
+ *  later read stands for all of them. */
+export function aaveFamilyNoteRows<E extends BaseActivityEvent>(
+  opening: readonly E[],
+  start: number,
+  earlier: AaveFamilyEarlier | null,
+  later: readonly E[] | null,
+): { newest: AaveFamilyNoteRows<E> | null; older: AaveFamilyNoteRows<E> | null } {
+  if (!earlier) return { newest: later && { events: later, earlier: null }, older: null };
+  const rows = later && inChainOrder(later);
+  const first = inChainOrder(opening)[0];
+  // Where the opening rows begin with a group, its block is left to them.
+  const at = first?.blockNumber === start ? (rows?.findIndex((e) => e.id === first.id) ?? -1) : -1;
+  const older = at >= 0 ? rows?.slice(0, at) : rows?.filter((e) => e.blockNumber < start);
+  return { newest: { events: opening, earlier }, older: older?.length ? { events: older, earlier: null } : null };
+}
+
 const num = (v: string | undefined): number | null => {
   if (v == null) return null;
   const n = Number(v);
@@ -156,9 +193,13 @@ const num = (v: string | undefined): number | null => {
 /**
  * The position's own touches, each carrying what the account held once that
  * row landed — the running map described in the header, over ALL rows in
- * chain order.
+ * chain order. Rows that start after the first event need `earlier`: without
+ * it a reserve not touched since is missing.
  */
-export function aaveFamilyHoldings(events: readonly BaseActivityEvent[]): AaveFamilyTouch[] {
+export function aaveFamilyHoldings(
+  events: readonly BaseActivityEvent[],
+  earlier: AaveFamilyEarlier | null = null,
+): AaveFamilyTouch[] {
   const rows = inChainOrder(events);
   const held = new Map<string, { supply: number; debt: number }>();
   const atHeld = (reserve: string) => {
@@ -166,7 +207,9 @@ export function aaveFamilyHoldings(events: readonly BaseActivityEvent[]): AaveFa
     held.set(reserve, cur);
     return cur;
   };
-  const touches: AaveFamilyTouch[] = [];
+  for (const { reserve, side, amount } of earlier?.held ?? [])
+    atHeld(reserve)[side === "supply" ? side : "debt"] = amount;
+  const touches: AaveFamilyTouch[] = earlier?.touch ? [earlier.touch] : [];
 
   for (const e of rows) {
     const d = familyData(e);
@@ -239,8 +282,11 @@ export function aaveFamilyHoldings(events: readonly BaseActivityEvent[]): AaveFa
  * noted at all. Every borrow on the fixtures is mode 2 (variable) — Aave
  * retired stable-rate borrowing — so this is a guard, not a common path.
  */
-export function stableRateReserves(events: readonly BaseActivityEvent[]): Set<string> {
-  const out = new Set<string>();
+export function stableRateReserves(
+  events: readonly BaseActivityEvent[],
+  earlier: AaveFamilyEarlier | null = null,
+): Set<string> {
+  const out = new Set<string>(earlier?.stable);
   for (const e of events) {
     const d = familyData(e);
     if (!d || d.eventType !== "borrow" || d.interestRateMode !== 1) continue;
@@ -419,9 +465,10 @@ export function aaveFamilyRateStepNotesFor(
   events: readonly BaseActivityEvent[],
   rates: ReserveRateLookup,
   opts: AaveFamilyNoteOptions,
+  earlier: AaveFamilyEarlier | null = null,
 ): RateStepNote[] {
-  const touches = aaveFamilyHoldings(events);
-  const stretches = aaveFamilyStretches(touches, stableRateReserves(events));
+  const touches = aaveFamilyHoldings(events, earlier);
+  const stretches = aaveFamilyStretches(touches, stableRateReserves(events, earlier));
   const scope = noteScope(opts);
   const out: RateStepNote[] = [];
 
@@ -500,10 +547,11 @@ export function liveAaveFamilyRateStepNotes(
   rates: ReserveRateLookup,
   live: AaveFamilyLiveRead,
   opts: AaveFamilyNoteOptions,
+  earlier: AaveFamilyEarlier | null = null,
 ): RateStepNote[] {
-  const touches = aaveFamilyHoldings(events);
+  const touches = aaveFamilyHoldings(events, earlier);
   if (touches.length === 0) return [];
-  const stable = stableRateReserves(events);
+  const stable = stableRateReserves(events, earlier);
   const scope = noteScope(opts);
   const out: RateStepNote[] = [];
 

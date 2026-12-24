@@ -83,6 +83,8 @@ export interface SparkPositionView {
    *  absent, over its whole record. */
   peaksFrom?: number;
   liquidationCount: number;
+  /** Unix seconds of its newest liquidation, where the index states it. */
+  lastLiquidationAt?: number | null;
   /** Non-liquidation transaction count (activity-meta). */
   txCount: number;
   /** The position's events, where the page knows them: the count's tip gives both. */
@@ -849,6 +851,7 @@ export function viewFromSummary(s: SparkPositionSummary): SparkPositionView {
     peakSupplies: s.peakSupplies,
     peakBorrows: s.peakBorrows,
     liquidationCount: s.liquidationCount,
+    lastLiquidationAt: s.lastLiquidationAt,
     txCount: s.txCount,
     lastActivityAt: s.lastActivityAt,
     priceByAddress: s.priceByAddress,

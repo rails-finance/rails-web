@@ -64,6 +64,9 @@ export interface AlchemixFlowsInput {
   collateralisation: number | null;
   /** A page fixture's lower bound, in place of the read at each block. */
   fixtureBound?: number;
+  /** The reader asked for the threshold's reads (lib/shared/health-read-gate.ts);
+   *  undefined reads at once. */
+  chartsShown?: boolean;
 }
 
 export function useAlchemixFlows(p: AlchemixFlowsInput): {
@@ -72,6 +75,8 @@ export function useAlchemixFlows(p: AlchemixFlowsInput): {
   focus: FlowFocusValue;
   facts: AlchemixFlowFacts | null;
   replay: AlchemixFlowReplay | null;
+  /** No Alchemist is named by the rows: the threshold is never read. */
+  noReader: boolean;
   /** The flow history over these events alone, for the strip's marks. */
   over: (only: ReadonlySet<string>) => FlowTimeline | null;
 } {
@@ -165,6 +170,7 @@ export function useAlchemixFlows(p: AlchemixFlowsInput): {
     liveLevels,
     // The line is the liquidation threshold, one over the bound.
     liveLine: rBound > 0 ? 1 / rBound : null,
+    chartsShown: p.chartsShown,
   });
   // The share price line carries the shares' level, and the view prints as
   // the card does, its days with no reading dotted.
@@ -200,5 +206,5 @@ export function useAlchemixFlows(p: AlchemixFlowsInput): {
     (only: ReadonlySet<string>) => (replay && opts ? alchemixFlowMarks(replay, opts, only) : null),
     [replay, opts],
   );
-  return { timeline, read, focus, facts, replay, over };
+  return { timeline, read, focus, facts, replay, over, noReader: reader == null };
 }
