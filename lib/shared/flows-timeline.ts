@@ -421,7 +421,7 @@ export interface FlowDayRow {
    *  asset had one (`daysFromEvents`). Unset, the model takes the day's
    *  collateral inflow over its events as the least the day's high was. */
   collateralHigh?: number;
-  /** The day's events in order (`flowsAfter`). Unset on rows a server
+  /** The day's events in order. Unset on rows a server
    *  serves. */
   acts?: FlowEvent[];
   /** The day's movements in and out by side, where a server counts them. */
@@ -1059,46 +1059,6 @@ export function daysFromEvents(
   return days;
 }
 
-/** The history as the newest of these events left it, on its day: its
- *  balances, at the prices it carries (the day's for an asset it carries none
- *  for). `last` says no event followed it that day. Null where the rows do not
- *  hold the event. */
-export function flowsAfter(
-  t: FlowTimeline,
-  ids: readonly string[],
-): { timeline: FlowTimeline; day: number; ts: number; last: boolean } | null {
-  const want = new Set(ids);
-  if (want.size === 0) return null;
-  const i = t.days.findLastIndex((d) => d.acts?.some((e) => want.has(e.id)));
-  const day = t.days[i];
-  if (!day?.acts) return null;
-  const n = day.acts.findLastIndex((e) => want.has(e.id));
-  const last = n === day.acts.length - 1;
-  const before = t.days.slice(0, i);
-  // The day built again, from where the day before left it to that event.
-  const [row] = last ? [day] : daysFromEvents(Object.keys(day.cum), day.acts.slice(0, n + 1), before);
-  const own = new Set(row.prices.map((p) => p.asset));
-  return {
-    day: day.day,
-    ts: day.acts[n].ts,
-    last,
-    timeline: {
-      ...t,
-      days: [...before, row],
-      live: { collateralUsd: 0, debtUsd: 0 },
-      today: undefined,
-      dailyPrices:
-        t.dailyPrices &&
-        Object.fromEntries(
-          Object.entries(t.dailyPrices).map(([a, obs]) => [
-            a,
-            obs.filter(([d]) => d < day.day || (d === day.day && !own.has(a))),
-          ]),
-        ),
-    },
-  };
-}
-
 /** One asset's price at a stop: the newer of its daily series and its events'. */
 interface PriceAt {
   usd: number;
@@ -1139,22 +1099,8 @@ export function flowModelOf(t: FlowTimeline): FlowModel | null {
   return m;
 }
 
-/** The model of the history as the newest of these events left it
- *  (`flowsAfter`). It values that event's day alone, and takes the days before
- *  it from the page's model. */
-export function flowModelAfter(
-  t: FlowTimeline,
-  ids: readonly string[],
-): { model: FlowModel; day: number; ts: number; last: boolean } | null {
-  const at = flowsAfter(t, ids);
-  const model = at && buildFlowModel(at.timeline, flowModelOf(t));
-  return model && { model, day: at.day, ts: at.ts, last: at.last };
-}
-
-/** Replay the day rows into the model the scrubber reads. `whole` is a model
- *  that holds the same days before this timeline's last: their stops are taken
- *  from it, and the replay values the last day on. */
-export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowModel | null {
+/** Replay the day rows into the model the scrubber reads. */
+export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const days = [...t.days].sort((a, b) => a.day - b.day);
   if (days.length === 0) return null;
   const startDay = days[0].day;
@@ -1220,29 +1166,25 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
       : null;
   };
 
-  // The first stop valued here; those before it are `whole`'s.
-  const first = whole && whole.start === start && whole.liveStop > lastDay ? lastDay : 0;
-  const earlier = <T>(m: Map<number, T> | undefined) => new Map([...(m ?? [])].filter(([stop]) => stop < first));
-
   const held = new Map<string, { symbol: string; side: FlowSide; amount: number; index?: number; day: number }>();
   const eventPrice = new Map<string, PriceAt>();
   const seriesCursor = new Map<string, { i: number }>();
-  const valued: FlowModel["valued"] = whole?.valued.slice(0, first) ?? [];
-  const heldAt: FlowAssetHeld[][] = whole?.heldAt.slice(0, first) ?? [];
-  const heldUnpriced: FlowModel["heldUnpriced"] = earlier(whole?.heldUnpriced);
+  const valued: FlowModel["valued"] = [];
+  const heldAt: FlowAssetHeld[][] = [];
+  const heldUnpriced: FlowModel["heldUnpriced"] = new Map();
   const inDollars = !t.unit && !t.sideUnits;
   const faceSides = new Set(t.words?.moment?.face ?? []);
-  const stale: FlowModel["stale"] = earlier(whole?.stale);
+  const stale: FlowModel["stale"] = new Map();
   type Reason = { side: FlowSide; why: string; symbol?: string };
   const reason = (u: Reason): Reason => ({ side: u.side, why: u.why, ...(u.symbol ? { symbol: u.symbol } : {}) });
   /** Reasons by what they say, in the order first given. */
   const keyOf = (r: Reason) => `${r.side}|${r.symbol ?? ""}|${r.why}`;
-  const unsure: FlowModel["unsure"] = earlier(whole?.unsure);
-  const unsureFlows = whole?.unsureFlows.filter((u) => u.stop < first) ?? [];
-  const flowsNamed = new Set(unsureFlows.map(keyOf));
+  const unsure: FlowModel["unsure"] = new Map();
+  const unsureFlows: FlowModel["unsureFlows"] = [];
+  const flowsNamed = new Set<string>();
   /** Reasons that stand from an event day until the next one (`untilNext`). */
   let standing = new Map<string, Reason>();
-  const repricings: Repricing[] = whole?.repricings.filter((r) => r.day < first) ?? [];
+  const repricings: Repricing[] = [];
   let prevPrice = new Map<string, PriceAt>();
   let di = 0;
   /** An event day's prices and balances, and the reasons it leaves standing. */
@@ -1268,10 +1210,7 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
       });
   };
 
-  // The stop before the first is worked out too, for the prices it was valued at.
-  const from = Math.max(0, first - 1);
-  while (days[di].day - startDay < from) take(days[di++]);
-  for (let stop = from; stop < liveStop; stop++) {
+  for (let stop = 0; stop < liveStop; stop++) {
     const unsureHere = new Map<string, Reason>();
     const note = (r: Reason) => {
       const k = keyOf(r);
@@ -1280,15 +1219,14 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
     if (di < days.length && days[di].day - startDay === stop) {
       const d = days[di++];
       take(d);
-      if (stop >= first)
-        for (const u of d.unsure ?? []) {
-          const r = reason(u);
-          if (u.held || u.untilNext) note(r);
-          const k = keyOf(r);
-          if (flowsNamed.has(k)) continue;
-          flowsNamed.add(k);
-          unsureFlows.push({ stop, ...r });
-        }
+      for (const u of d.unsure ?? []) {
+        const r = reason(u);
+        if (u.held || u.untilNext) note(r);
+        const k = keyOf(r);
+        if (flowsNamed.has(k)) continue;
+        flowsNamed.add(k);
+        unsureFlows.push({ stop, ...r });
+      }
     } else for (const [k, u] of standing) unsureHere.set(k, u);
     const priceNow = new Map<string, PriceAt>();
     const noPrice = new Set<string>();
@@ -1361,7 +1299,7 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
     }
     // A repricing: a held asset whose price was stale at the previous stop
     // gets a newer one, and the step moves its side by REPRICE_SHARE or more.
-    if (stop > 0 && stop >= first) {
+    if (stop > 0) {
       const before = valued[stop - 1];
       for (const { asset, h } of lines) {
         const was = prevPrice.get(asset);
@@ -1383,7 +1321,6 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
     }
     // Only what was held at this stop can be repriced at the next.
     prevPrice = priceNow;
-    if (stop < first) continue;
     valued.push({ collateral: coll, debt });
     if (unpricedHere.collateral.length || unpricedHere.debt.length) heldUnpriced.set(stop, unpricedHere);
     heldAt.push(

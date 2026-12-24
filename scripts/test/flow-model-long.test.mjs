@@ -1,15 +1,13 @@
 // The flow model of an account of 12,000 events, each leaving a reason of its
 // own unsure (lib/shared/flows-timeline.ts): the reasons are compared a few
-// times each, a page builds the model once, and choosing an event values that
-// day alone. Counts of what was read, no timings.
+// times each, and a page builds the model once. Counts of what was read, no
+// timings.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
-const { buildFlowModel, daysFromEvents, flowModelAfter, flowModelOf, flowsAfter } = await import(
-  "../../lib/shared/flows-timeline.ts"
-);
+const { buildFlowModel, daysFromEvents, flowModelOf } = await import("../../lib/shared/flows-timeline.ts");
 
 const N = 12_000;
 const DAY = 86_400;
@@ -81,8 +79,6 @@ function long(count = {}) {
       ASSETS.map((a, n) => [a, span.filter((d) => a !== "dai" || d < D0 + 900).map((d) => [d, 90 + n + (d % 9)])]),
     ),
   };
-  // Asked for each asset held at each stop.
-  t.carriedWhy = new Proxy({}, { get: () => void read("valued") });
   const counted = new Proxy(t, { get: (o, k) => (read(String(k)), o[k]) });
   for (const k of Object.keys(count)) delete count[k];
   return { t: counted, events, stops: last - D0 + 5 };
@@ -103,30 +99,4 @@ test("a page's cards, panel and peaks share one build", () => {
   assert.ok(flowModelOf(t) === m && flowModelOf(t) === m);
   assert.equal(count.changesUnavailable, 1);
   assert.equal(flowModelOf({ ...t, days: [] }), null);
-});
-
-test("choosing an event values its own day, and the page's model is not built again", () => {
-  const count = {};
-  const { t, stops } = long(count);
-  flowModelOf(t);
-  assert.ok(count.valued > stops, "each stop values the assets held there");
-  for (const id of ["e0", "e6003", "e6007", `e${N - 1}`]) {
-    count.valued = 0;
-    const got = flowModelAfter(t, [id]);
-    assert.ok(got.model.rows.length > 0);
-    assert.ok(count.valued > 0 && count.valued <= ASSETS.length * 2, `${id}: ${count.valued} assets valued`);
-  }
-});
-
-test("the chosen event's figures are those of the whole history built to it", () => {
-  const { t } = long();
-  for (const i of [0, 3, 7, 8, 41, 2500, 7203, 7204, 7207, 9001, N - 2, N - 1]) {
-    const at = flowsAfter(t, [`e${i}`]);
-    assert.deepEqual(
-      flowModelAfter(t, [`e${i}`]),
-      { model: buildFlowModel(at.timeline), day: at.day, ts: at.ts, last: at.last },
-      `e${i}`,
-    );
-  }
-  assert.equal(flowModelAfter(t, ["not here"]), null);
 });

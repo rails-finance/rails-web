@@ -24,7 +24,8 @@
 //
 // A row above the panels holds the card's breakdown switch, "Show breakdown" /
 // "Hide breakdown", which changes this card alone and starts off each time the
-// card opens; an event's page draws the breakdown with no switch. In the
+// card opens; an event's page and the position page's pane draw the breakdown
+// with no switch. In the
 // position page's pane, and under 640px, one value column is drawn, the asset
 // figure or the USD, picked by the asset | USD switch at the other end of that
 // row, and on a part's tab beside its heading; the pane holds the pick from event
@@ -688,9 +689,9 @@ export const SheetSwitchSlotContext = createContext<HTMLElement | null | undefin
 /** The sheet, drawn from the `sheet` slot. `breakdown`: the breakdown stands
  *  with no switch (an event's page); else the card's switch, off at first,
  *  shows it, drawn in `SheetSwitchSlotContext`'s slot where one is provided.
- *  Under a tab of Figures (`useFigureTab`) there is no switch: Overview draws
- *  the position after the event as the page's overview does, and a part's tab
- *  that part with its breakdown, the footnotes under Collateral.
+ *  The pane has no switch and draws the breakdown. Under the tabs of Figures
+ *  (`useFigureTab`) Overview draws the position after the event as the page's
+ *  overview does, and a part's tab that part, the footnotes under Collateral.
  *  `data` marks the sheet (the state of the read its figures come from). */
 export function EventSheetView({
   sheet,
@@ -710,12 +711,13 @@ export function EventSheetView({
   const slot = useContext(SheetSwitchSlotContext);
   const tab = useFigureTab();
   const part = tab === "overview" ? null : tab;
-  const on = breakdown || shown || part != null;
+  // The pane draws the breakdown with no switch.
+  const on = breakdown || shown || pane != null;
   const sides = part ? sheet.sides.filter((s) => s.side === part) : sheet.sides;
   const panels = !part ? sheet.panels : part === "risk" ? sheet.panels.filter((p) => p.panel !== "to-date") : [];
   // The rows behind a swap go with the sides it moved.
   const notes = on && (!part || sides.some((s) => s.rows.length > 0)) ? sheet.breakdownNotes : null;
-  const switchButton = !breakdown && !tab && (
+  const switchButton = !breakdown && !pane && (
     <button
       type="button"
       aria-label={shown ? WORDS.hide : WORDS.show}
@@ -732,7 +734,7 @@ export function EventSheetView({
   );
   // A strip over the sheet holds the switch; the controls line keeps the lead
   // and the phone's column toggle.
-  const switchOut = slot !== undefined || tab != null;
+  const switchOut = slot !== undefined || pane != null;
   const lead = part ? null : sheet.lead;
   const columnSwitch = (
     <div
