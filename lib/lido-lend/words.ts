@@ -450,3 +450,55 @@ export function lidoLendRiderLine(rider: LidoLendContext, core: LidoLendEventTyp
 export function lidoLendFirstSentence(c: LidoLendContext): string {
   return lidoLendExplanation(c)[0] ?? LIDO_LEND_EVENT_LABEL[c.eventType];
 }
+
+/** The event card's balance sheet (components/protocol/lido-lend/lido-lend-sheet.ts):
+ *  its row names, the words a figure stands in for, and each row's read-more. */
+export const LIDO_SHEET = {
+  supplied: "Supplied",
+  vault: "Supplied through the vault",
+  seized: "Collateral seized",
+  cleared: "Debt cleared",
+  canceled: "Supply canceled",
+  after: "After this event",
+  active: "Active collateral",
+  ltv: (lltv: string) => `LTV (liquidation at ${lltv})`,
+  fall: "Collateral can fall",
+  lltv: "LLTV",
+  oracle: "Oracle price",
+  noDebt: "No debt",
+  pastLine: "Past the LLTV",
+  noRead: "Not read at this block",
+  notLoaded: "Not loaded",
+  tipCollEvent: "The wstETH this event supplied to or withdrew from the collateral, as the core's log states it.",
+  tipSeized: "The wstETH taken from the collateral, the log's seizedAssets.",
+  tipCollBefore: "The wstETH collateral just before this event. Collateral earns no interest.",
+  tipCollTotal: "The wstETH collateral after this event: active, activating and dust together.",
+  debt: {
+    last: "The WETH owed once the position's previous event had run.",
+    interest: "The interest the debt accrued between the previous event and this one.",
+    before: "The WETH owed just before this event: the borrow shares at the market's totals, interest included.",
+    event: "The debt this event added or cleared: the debt after less the debt before.",
+    total: "The WETH owed after this event: the borrow shares at the market's totals, interest included.",
+  },
+  supply: {
+    last: "The WETH supplied once the position's previous event had run.",
+    interest: "What the supply earned between the previous event and this one.",
+    before: "The WETH supplied just before this event: the supply shares at the market's totals, interest included.",
+    event: "The supply this event added or took out: the supply after less the supply before.",
+    total: "The WETH supplied after this event: the supply shares at the market's totals, interest included.",
+  },
+  tipVaultEvent:
+    "The WETH this event put into or took out of the vault. A share transfer is stated at the vault's rate.",
+  tipVaultTotal:
+    "The account's vault shares in WETH at the vault's rate, at the end of the account's newest vault transaction up to this event.",
+  tipLtv:
+    "Loan-to-value: the debt over all the collateral's value at the market's oracle, after this event. Liquidation starts at the LLTV.",
+  tipFall: "How far the oracle's wstETH price can fall, the debt held, before the LTV reaches the LLTV.",
+  tipActive: "Collateral that backs borrowing after this event.",
+  tipActivating:
+    "New collateral waiting out its delay. It protects the position from liquidation and backs no borrowing.",
+  tipDust:
+    "Collateral supplied below the amount that starts activation. It protects the position from liquidation and backs no borrowing.",
+  tipLltv: "The LTV past which the position can be liquidated, fixed when the market was created.",
+  tipOracle: "The market oracle's wstETH price in WETH when this event ran: the price the LTV is valued at.",
+};

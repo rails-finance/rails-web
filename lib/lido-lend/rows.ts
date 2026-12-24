@@ -25,6 +25,7 @@ import {
 } from "./deployment";
 import { big, units } from "./view";
 import { LIDO_LEND_EVENT_LABEL } from "./words";
+import { lidoLendHeld } from "./held";
 import { attachLidoLendRiders } from "./same-tx";
 import { settleSelfTransfers } from "./self-transfer";
 import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
@@ -133,8 +134,10 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
   if (!m) return null;
   const owner = resp.owner.toLowerCase();
   const { rows, pairs } = settleSelfTransfers(resp.rows, resp.rows.length >= resp.totalEvents);
+  const heldAt = lidoLendHeld(rows);
   const logs = rows.map((r) => {
     const gas = gasOf(r);
+    const held = heldAt.get(r);
     return {
       id: `${r.tx}:${r.log_index}:${r.side}`,
       txHash: r.tx,
@@ -145,7 +148,7 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
       actionLabel: LIDO_LEND_EVENT_LABEL[r.src],
       flows: flowsOf(r, m),
       etherscanUrl: `https://etherscan.io/tx/${r.tx}#eventlog`,
-      context: { protocol: "lido-lend" as const, data: r },
+      context: { protocol: "lido-lend" as const, data: r, ...(held ? { held } : {}) },
       ...(gas ? { gas } : {}),
     };
   });

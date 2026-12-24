@@ -1,0 +1,58 @@
+// What a position held when the market's controls or a guardian's ban changed:
+// those rows move no balance, so each takes the account's newest earlier row on
+// each side, priced at the market's totals on the row's log. Relative imports
+// only, so the unit tests read it.
+
+import { morphoBorrowAssetsUp, morphoSupplyAssetsDown } from "../morpho/market-totals";
+import type { LidoLendHeld, LidoLendPositionSide, LidoLendTimelineRow } from "../shared/types/event-shape";
+import { big } from "./view";
+
+const ZERO = BigInt(0);
+const isSide = (s: LidoLendTimelineRow["side"]): s is LidoLendPositionSide => s !== "market" && s !== "account";
+
+/** `row`'s side as it stood after `last`, valued at the totals `at` states;
+ *  null where it held nothing, or `at` carries no totals. */
+function standing(last: LidoLendTimelineRow, at: LidoLendTimelineRow): LidoLendTimelineRow | null {
+  const still = { ...last, coll: "0", borr: "0", bsh: "0", supply: "0", ssh: "0", vsh: "0", vassets: "0" };
+  if (last.side === "vault") return (big(last.vsh_after) ?? ZERO) > ZERO ? still : null;
+  if (last.side === "lend") {
+    const shares = big(last.ssh_after) ?? ZERO;
+    const [assets, all] = [big(at.tsa_after), big(at.tss_after)];
+    if (shares <= ZERO || assets == null || all == null) return null;
+    const value = morphoSupplyAssetsDown(shares, assets, all).toString();
+    return { ...still, supply_value_before: value, supply_value_after: value };
+  }
+  const shares = big(last.bsh_after) ?? ZERO;
+  if (shares <= ZERO) return (big(last.coll_after) ?? ZERO) > ZERO ? { ...still, interest_prev: "0" } : null;
+  const [assets, all] = [big(at.tba_after), big(at.tbs_after)];
+  if (assets == null || all == null) return null;
+  const debt = morphoBorrowAssetsUp(shares, assets, all);
+  const was = big(last.debt_after);
+  return {
+    ...still,
+    debt_before: debt.toString(),
+    debt_after: debt.toString(),
+    interest_prev: was != null ? (debt - was).toString() : null,
+  };
+}
+
+/** What each market or account row's position held, by the row, from the rows
+ *  oldest first. A row the served window holds no earlier balance for, and one
+ *  where nothing was held, has none. */
+export function lidoLendHeld(rows: readonly LidoLendTimelineRow[]): Map<LidoLendTimelineRow, LidoLendHeld> {
+  const last: Partial<Record<LidoLendPositionSide, LidoLendTimelineRow>> = {};
+  const out = new Map<LidoLendTimelineRow, LidoLendHeld>();
+  for (const r of rows) {
+    if (isSide(r.side)) {
+      last[r.side] = r;
+      continue;
+    }
+    const held: LidoLendHeld = {};
+    for (const side of ["borrow", "lend", "vault"] as const) {
+      const s = last[side] && standing(last[side], r);
+      if (s) held[side] = s;
+    }
+    if (Object.keys(held).length > 0) out.set(r, held);
+  }
+  return out;
+}
