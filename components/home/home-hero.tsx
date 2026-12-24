@@ -50,7 +50,7 @@ export function HomeHero() {
 
   return (
     // 128px above, 64px below (design round, 15 Dec 2026); below md the
-    // header bar floats over the top of that band (HeaderBar's isHome branch).
+    // site header floats over the top of that band (SiteHeader draws no spacer there).
     // overflow-x-clip: the glow is clipped at the sides.
     <section className="flex flex-col items-center text-center pt-32 pb-16 overflow-x-clip relative" data-anatomy="S1">
       <div className="absolute top-22 left-1/2 -translate-x-1/2 w-[500px] h-[220px] bg-[var(--marketing)]/[0.07] rounded-full blur-[80px] pointer-events-none" />

@@ -10,7 +10,7 @@ import {
   launchedProductionChains,
 } from "@/lib/shared/protocols";
 import { IconSymbols } from "@/components/icons/iconSymbols";
-import { HeaderBar } from "@/components/nav/header-bar";
+import { SiteHeader } from "@/components/nav/site-header";
 import { WalletPanel } from "@/components/nav/wallet-panel";
 import { NavigationProgress } from "@/components/nav/navigation-progress";
 import { WalletContextProvider } from "@/components/nav/wallet-context";
@@ -193,7 +193,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: ASSET_SCOPE_SCRIPT }} />
       </head>
       <body
-        className={`${dmSans.className} ${dmSans.variable} antialiased bg-background text-foreground min-h-screen flex flex-col overflow-x-hidden min-w-[320px]`}
+        className={`${dmSans.className} ${dmSans.variable} antialiased relative bg-background text-foreground min-h-screen flex flex-col overflow-x-hidden min-w-[320px]`}
       >
         <IconSymbols />
         <Providers>
@@ -202,9 +202,9 @@ export default function RootLayout({
                 chooser and the home directory carry the notes without DEPTH. */}
             <BetaProvider notes={betaNotes()}>
               <NavigationProgress />
-              <HeaderBar />
+              <SiteHeader />
               {/* The wallet panel (search and bookmarks): one instance, opened
-                from the rail, the header bar and `/`. */}
+                from the site header's glyph and `/`. */}
               <WalletPanel />
               {/* Renders only on a route inside an unlaunched explorer, or on an
                 unlaunched chain's coverage page — nothing at all elsewhere.

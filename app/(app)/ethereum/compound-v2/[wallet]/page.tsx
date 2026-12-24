@@ -5,8 +5,8 @@ import { PositionReadProvider } from "@/components/shared/position-read";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { positionMetadata } from "@/lib/shared/page-metadata";
-import { loadCompoundV2PositionTail } from "@/lib/compound-v2/position-page-data";
+import { decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
+import { loadCompoundV2EventTail, loadCompoundV2PositionTail } from "@/lib/compound-v2/position-page-data";
 import { compoundV2PageFixturePath, readCompoundV2PageFixture } from "@/lib/compound-v2/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import CompoundV2PositionView from "./position-view";
@@ -61,7 +61,9 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
   const [tail, read] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, grouped: null, place: null, positionsFailed: false }
-      : loadCompoundV2PositionTail(wallet, grouped && !eventId ? "place" : grouped),
+      : eventId
+        ? loadCompoundV2EventTail(wallet, grouped, decodeEventId(eventId))
+        : loadCompoundV2PositionTail(wallet, grouped && "place"),
     // A fixture page states its newest event's block in place of the index head.
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
   ]);

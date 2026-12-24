@@ -1,0 +1,110 @@
+"use client";
+
+// The site header (H2): the Rails glyph (H15.1) at the page's top left and
+// the profile control (H20) at its top right, one row at every width (Miles,
+// 24 Dec 2026). It rises `SITE_HEADER.rise` px with the page and then sticks
+// at the window's top, where its glass and hairline come on
+// (`html[data-site-stuck]`, app/globals.css).
+//
+// A sticky head in the page's content takes the top from it: the header is
+// sticky in a frame that ends where the first head stands in the flow, so the
+// head pushes it off as it arrives and brings it back on the way down, the
+// browser moving both with the scroll. A head marks its place in the flow
+// with `data-sticky-head`, on an element that does not itself stick (the
+// wallet band's spacer, the strip's dock); a page with no head keeps the
+// header all the way down. The frame's end is measured on layout change
+// only. Before it is measured, and on a page with no head, the frame runs the
+// page's whole height, so the server's paint is already right there.
+//
+// Below md the row stands in a band of its own height at the page's top (a
+// spacer holds its place in the flow); from md it stands over the column's
+// first 61px, which the column leaves free (`APP_FIRST_ROW`). On the home page
+// it floats over the hero's band at every width.
+
+import { useEffect, useLayoutEffect } from "react";
+import { usePathname } from "next/navigation";
+
+import { BrandToggle } from "@/components/nav/brand-toggle";
+import { ProfileMenu } from "@/components/nav/profile-menu";
+import { useSlashToSearch } from "@/components/shared/front-door-search";
+import { useIsHome } from "@/hooks/useIsHome";
+
+/** A head's place in the flow. */
+const HEAD = "[data-sticky-head]";
+
+/** Writes the frame's end, the first head's top in the page, to the root's
+ *  `--site-run`; with no head the variable goes and the frame runs the page. */
+function useHeadRun() {
+  const pathname = usePathname();
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    let frame = 0;
+    let was = "";
+    const measure = () => {
+      frame = 0;
+      const head = [...document.querySelectorAll<HTMLElement>(HEAD)].find((h) => h.getClientRects().length > 0);
+      const run = head
+        ? `${Math.round(head.getBoundingClientRect().top - document.body.getBoundingClientRect().top)}px`
+        : "";
+      if (run === was) return;
+      was = run;
+      if (run) root.style.setProperty("--site-run", run);
+      else root.style.removeProperty("--site-run");
+    };
+    const soon = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    measure();
+    const seen = new ResizeObserver(soon);
+    seen.observe(document.body);
+    window.addEventListener("resize", soon);
+    return () => {
+      seen.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("resize", soon);
+      root.style.removeProperty("--site-run");
+    };
+  }, [pathname]);
+}
+
+/** Marks the root `data-site-stuck` once the page has scrolled past the
+ *  header's rise, read off a sentinel at that depth. */
+function useStuck() {
+  useEffect(() => {
+    const mark = document.querySelector("[data-site-header-sentinel]");
+    if (!mark) return;
+    const root = document.documentElement;
+    const seen = new IntersectionObserver(([e]) => root.toggleAttribute("data-site-stuck", !e.isIntersecting));
+    seen.observe(mark);
+    return () => {
+      seen.disconnect();
+      root.removeAttribute("data-site-stuck");
+    };
+  }, []);
+}
+
+export function SiteHeader() {
+  // `/` reaches the search from every page.
+  useSlashToSearch();
+  useHeadRun();
+  useStuck();
+  const isHome = useIsHome();
+  return (
+    <>
+      <div data-site-header-frame="">
+        <i aria-hidden="true" data-site-header-sentinel="" />
+        <header data-anatomy="H2" data-site-header="" className="header-glass">
+          <div className="relative mx-auto h-full max-w-7xl">
+            <div data-brand-corner="">
+              <BrandToggle />
+            </div>
+            <div data-profile-corner="">
+              <ProfileMenu />
+            </div>
+          </div>
+        </header>
+      </div>
+      {!isHome && <div aria-hidden="true" data-site-header-spacer="" />}
+    </>
+  );
+}
