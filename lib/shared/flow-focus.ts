@@ -317,9 +317,10 @@ export function assetsMovedTo(model: FlowModel, events: FocusEvent[], side: Flow
 
 /** The dollar price a leg gives its asset. */
 const legPrice = (l: FlowLeg): { price: number; block?: number | null; priceNote?: string } =>
-  hasParts(l) && l.price != null
+  l.last ??
+  (hasParts(l) && l.price != null
     ? { price: l.price, block: l.block, priceNote: l.priceNote }
-    : { price: (l.usd as number) / (l.amount as number) };
+    : { price: (l.usd as number) / (l.amount as number) });
 
 /** A line's legs through event `last`, each with its event's time. */
 function legsTo(x: LegSteps, events: FocusEvent[], last: number): FlowLeg[] {

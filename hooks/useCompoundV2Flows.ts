@@ -48,6 +48,19 @@ import {
   compoundV2RowPrices,
 } from "@/lib/compound-v2/flows";
 import { compoundV2DaysTimeline, type CompoundV2Days } from "@/lib/compound-v2/flow-days";
+import { fetchCompoundV2Totals, fetchCompoundV2Values } from "@/lib/api/fetch-compound-v2-daily";
+import { compoundV2ValuesTimeline } from "@/lib/compound-v2/flow-values";
+import {
+  compoundV2TotalsData,
+  compoundV2TotalsFacts,
+  compoundV2TotalsLife,
+  compoundV2TotalsPeaks,
+  type CompoundV2Totals,
+} from "@/lib/compound-v2/flow-totals";
+import { ctokenEndedInLiquidation, ctokenLife, type CTokenLife } from "@/lib/shared/ctoken-life";
+import type { FlowSide } from "@/lib/shared/flows-timeline";
+import type { SidePeakResult } from "@/lib/shared/flows-peak";
+import type { FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
 import { ctokenCardLines, ctokenHealthReader, ctokenHealthSource, ctokenTodayRead } from "@/lib/shared/ctoken-health";
 import { useCTokenFactorChanges } from "@/hooks/useFactorChanges";
 import { factorChangePicks } from "@/lib/shared/collateral-factor-changes";
@@ -65,10 +78,13 @@ export interface CompoundV2FlowsInput {
   fetchAll: () => Promise<{ events: BaseActivityEvent[]; missing: number }>;
   /** The account's days as the server counts them, and whether it is open
    *  (null while its position is not read): with them the scrubber is drawn at
-   *  once and the history waits to be asked for. A closed account's overview
-   *  is worked out from the history, so there it is read at once. */
+   *  once and the history waits to be asked for, and the life is added up by
+   *  the server (`told`). */
   days: CompoundV2Days | null;
   open: boolean | null;
+  /** The overview states what the life added up to: a closed account's, or one
+   *  that was liquidated. It is read once the page is up; else when asked. */
+  tells: boolean;
   /** The page's live read, where it landed. */
   chain: CompoundV2ChainResponse | null;
   /** Today's oracle price by market, from the listing row. */
@@ -100,6 +116,9 @@ export interface CompoundV2FlowsFacts {
    *  priced row's. */
   priced: number;
   nearest: number;
+  /** Why those took it: the page asks for no more than 400 prices, or the
+   *  server stores none at their blocks. */
+  nearestWhy: "cap" | "stored";
   /** Rows before the oracle's USD switch. */
   ethEra: number;
   liquidations: number;
@@ -117,6 +136,56 @@ export interface CompoundV2FlowsFacts {
 
 const DAY_S = 86_400;
 const VOCAB = { brand: "Compound", receipt: "cToken" };
+
+/** What the overview and the Explanation read of the life: worked out from the
+ *  history in hand, or added up by the server where the page opened on its
+ *  days. */
+export interface CompoundV2Told {
+  read: FlowsRead;
+  life: CTokenLife | null;
+  endedInLiquidation: boolean;
+  facts: CompoundV2FlowsFacts | null;
+  /** Null where the scrubber adds them up. */
+  totals: FlowsTotalsData | null;
+  /** A closed account's best day per side; undefined: from the timeline. */
+  peaks?: Record<FlowSide, SidePeakResult> | null;
+  /** The server's answer. */
+  served: CompoundV2Totals | null;
+  asked: boolean;
+  ask: () => void;
+}
+
+/** One of the server's sums over the life, read when asked and again only after
+ *  a failure; "none" from a backend that has no such read, where `instead` runs. */
+function useServerRead<T>(wallet: string, load: (wallet: string) => Promise<T | null>, instead: () => void) {
+  const [read, setRead] = useState<{ state: "idle" | "reading" | "failed" | "done" | "none"; got: T | null }>({
+    state: "idle",
+    got: null,
+  });
+  const [asks, setAsks] = useState(0);
+  const failed = useRef(false);
+  failed.current = read.state === "failed";
+  const ask = useCallback(() => setAsks((n) => (n === 0 || failed.current ? n + 1 : n)), []);
+  useEffect(() => {
+    if (asks === 0) return;
+    let cancelled = false;
+    setRead({ state: "reading", got: null });
+    load(wallet)
+      .then((got) => {
+        if (cancelled) return;
+        setRead(got ? { state: "done", got } : { state: "none", got: null });
+        if (!got) instead();
+      })
+      .catch((err) => {
+        console.warn("Lifetime flows not read:", err);
+        if (!cancelled) setRead({ state: "failed", got: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [asks, wallet, load, instead]);
+  return useMemo(() => ({ ...read, asked: asks > 0, ask }), [read, asks, ask]);
+}
 
 /** The pairs' prices: the stored ones first, the archive for the pairs the
  *  server has not stored (or all of them, where the stored read failed). */
@@ -144,18 +213,25 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   /** The scrubber's days while `timeline` is not in hand. */
   days: FlowTimeline | null;
   read: FlowsRead;
-  /** Starts the history's read; `asked` once it has. */
+  /** Starts the charts' read: the life by day on a page that opened on its
+   *  days, else the history. */
   ask: () => void;
-  asked: boolean;
+  /** Starts the history's read. */
+  askHistory: () => void;
   focus: FlowFocusValue;
-  facts: CompoundV2FlowsFacts | null;
+  told: CompoundV2Told;
+  /** What a stretch of the life is replayed with (hooks/useCompoundV2Stretches.ts):
+   *  the page's options, whether the daily prices in them have landed, and the
+   *  ask for those. */
+  basis: { opts: CTokenFlowOptions | null; settled: boolean; borrower: boolean; askDaily: () => void };
   states: CTokenEventStates | null;
   /** Each (block, market) price read, keyed "block:market", in USD. */
   prices: ReadonlyMap<string, number> | null;
   /** The replay behind the timeline: the overview's lives. */
   replay: CTokenFlowReplay | null;
-  /** The flow history over these events alone, for the strip's marks. */
-  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** The flow history over these events alone, for the strip's marks;
+   *  undefined without the history. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null | undefined;
   /** The health view makes no read: a page fixture stands in. */
   noReader: boolean;
 } {
@@ -170,7 +246,16 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   failed.current = fetched.read === "failed";
   // Asking again reads again only where the read failed.
   const ask = useCallback(() => setAsks((n) => (n === 0 || failed.current ? n + 1 : n)), []);
-  const asked = asks > 0 || p.days == null || p.open === false;
+  const { tells, wallet } = p;
+  const totals = useServerRead(wallet, fetchCompoundV2Totals, ask);
+  const values = useServerRead(wallet, fetchCompoundV2Values, ask);
+  const summed = p.days != null && totals.state !== "none";
+  const byDay = p.days != null && values.state !== "none";
+  const { ask: askSum } = totals;
+  useEffect(() => {
+    if (summed && tells) askSum();
+  }, [summed, tells, askSum]);
+  const asked = asks > 0 || p.days == null;
   useEffect(() => {
     if (!needRead || !asked) return;
     let cancelled = false;
@@ -227,11 +312,18 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   // The daily store, one read per page: each market's series from its first
   // row's day, and USDC's for the oracle's ETH years. A failed or empty read
   // carries each market's latest priced row.
+  // A page that opened on its days knows both before any row, and a card's
+  // figures ask by them.
+  const [dailyAsked, setDailyAsked] = useState(false);
+  const askDaily = useCallback(() => setDailyAsked(true), []);
+  const early = dailyAsked && p.days && p.days.days.length > 0 ? p.days : null;
   const want = useMemo(() => {
-    if (!rows || rows.length === 0) return null;
-    const markets = [...new Set(rows.map((r) => r.market))].filter((m) => COMPOUND_V2_MARKET_BY_KEY[m]);
-    return { markets, from: Math.floor(rows[0].ts / DAY_S), key: markets.join(",") };
-  }, [rows]);
+    // Either way in the order the account entered them, so it is one request.
+    const used = rows ? rows.map((r) => r.market) : (early?.markets.map((m) => m.market) ?? []);
+    if (used.length === 0) return null;
+    const markets = [...new Set(used)].filter((m) => COMPOUND_V2_MARKET_BY_KEY[m]);
+    return { markets, from: rows ? Math.floor(rows[0].ts / DAY_S) : early!.days[0][0], key: markets.join(",") };
+  }, [rows, early]);
   const [daily, setDaily] = useState<{
     key: string;
     prices: Record<string, [number, number][]> | null;
@@ -305,16 +397,24 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? ctokenFlowReplay(rows, opts) : null), [rows, opts]);
   const over = useCallback(
-    (only: ReadonlySet<string>) => (replay && opts ? ctokenFlowMarks(replay, opts, only) : null),
+    (only: ReadonlySet<string>) => (replay && opts ? ctokenFlowMarks(replay, opts, only) : undefined),
     [replay, opts],
   );
-  const replayed = useMemo(
-    () => (rows && opts && (dailySettled || rows.length === 0) ? ctokenFlowTimeline(rows, opts) : null),
-    [rows, opts, dailySettled],
-  );
+  const valued = byDay ? values.got : null;
+  const replayed = useMemo(() => {
+    if (!opts || !(dailySettled || rows?.length === 0)) return null;
+    if (valued && p.days) return compoundV2ValuesTimeline(valued, p.days, opts);
+    return rows && !byDay ? ctokenFlowTimeline(rows, opts) : null;
+  }, [rows, opts, dailySettled, valued, byDay, p.days]);
   // The health view (ui-jobs 328, ruling 15): the Comptroller's collateral
   // factors and the entered markets at the day's last event, the card's read today.
-  const healthEvents = useMemo(() => (rows ?? []).map((r) => ({ blockNumber: r.block, timestamp: r.ts })), [rows]);
+  const healthEvents = useMemo(
+    () =>
+      valued
+        ? valued.days.map(([, , blockNumber, timestamp]) => ({ blockNumber, timestamp }))
+        : (rows ?? []).map((r) => ({ blockNumber: r.block, timestamp: r.ts })),
+    [valued, rows],
+  );
   const marketsKey = want?.key ?? "";
   const reader = useMemo(
     () => (fixturePrices ? null : ctokenHealthReader("compound-v2", p.wallet, marketsKey ? marketsKey.split(",") : [])),
@@ -338,7 +438,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
             now,
             words: ctokenFlowWords(
               VOCAB,
-              counted.days.some((d) => d[5][2] > 0),
+              counted.markets.some((m) => m.lastDebtBlock != null),
             ),
           })
         : null,
@@ -394,6 +494,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       borrower: replay.borrower,
       priced: pricing.own,
       nearest: pricing.nearest,
+      nearestWhy: "cap",
       ethEra: compoundV2EthEraRows(rows),
       liquidations: replay.replayed.filter((r) => r.ev.kind === "liquidation").length,
       transfersIn: has(CT.received),
@@ -404,21 +505,79 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       between: dailyPrices ? "store" : "carried",
     };
   }, [replay, rows, live, p.fixedPrices, dailyPrices]);
-  const state: FlowsRead =
+  const history: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
       : now == null || (source != null && prices == null) || (rows != null && rows.length > 0 && !dailySettled)
         ? "reading"
         : "done";
+  const state: FlowsRead = !byDay
+    ? history
+    : values.state === "failed"
+      ? "failed"
+      : valued && now != null && dailySettled
+        ? "done"
+        : "reading";
+  const told = useMemo<CompoundV2Told>(() => {
+    if (!summed || !counted) {
+      const flows = { read: history, replay };
+      return {
+        read: history,
+        life: ctokenLife(flows),
+        endedInLiquidation: ctokenEndedInLiquidation(flows),
+        facts,
+        totals: null,
+        served: null,
+        asked,
+        ask,
+      };
+    }
+    const { got } = totals;
+    const borrower = counted.markets.some((m) => m.lastDebtBlock != null);
+    return {
+      read: totals.state === "failed" ? "failed" : got && now != null ? "done" : "reading",
+      life: got && compoundV2TotalsLife(got),
+      endedInLiquidation: counted.endedInLiquidation,
+      facts: got && compoundV2TotalsFacts(got, { borrower, live: live != null, fixed: p.fixedPrices }),
+      totals:
+        got &&
+        compoundV2TotalsData(got, {
+          borrower,
+          txs: counted.days[counted.days.length - 1]?.[3] ?? 0,
+          nowUsd: Object.values(live ?? {}).reduce((sum, m) => sum + m.supply * (m.price ?? 0), 0),
+          words: ctokenFlowWords(VOCAB, borrower),
+        }),
+      peaks: got && compoundV2TotalsPeaks(got),
+      served: got,
+      asked: totals.asked,
+      ask: totals.ask,
+    };
+  }, [summed, counted, history, replay, facts, asked, ask, totals, now, live, p.fixedPrices]);
+  const basis = useMemo(
+    () => ({
+      opts,
+      settled: dailySettled,
+      borrower: counted?.markets.some((m) => m.lastDebtBlock != null) ?? false,
+      askDaily,
+    }),
+    [opts, dailySettled, counted, askDaily],
+  );
+  const { ask: askValues } = values;
+  const askCharts = useCallback(() => {
+    if (!byDay) return ask();
+    askDaily();
+    askValues();
+  }, [byDay, ask, askDaily, askValues]);
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state, days);
   return {
     timeline,
     days,
     read: state,
-    ask,
-    asked,
+    ask: askCharts,
+    askHistory: ask,
     focus,
-    facts,
+    told,
+    basis,
     states,
     prices,
     replay,
