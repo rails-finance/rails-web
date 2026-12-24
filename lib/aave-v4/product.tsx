@@ -13,6 +13,7 @@
 // components/protocol/aave-v4/aave-v4-hubs-page.tsx. Receipts:
 // lib/aave-v4/market-provenance.ts.
 
+import { centsReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Ban } from "lucide-react";
@@ -74,6 +75,7 @@ import {
   type StoredCoords,
 } from "@/lib/aave-v4/market-provenance";
 import {
+  amountReceipt,
   amountText,
   HubChip,
   pctText,
@@ -82,7 +84,7 @@ import {
   type V4Names,
 } from "@/components/protocol/aave-v4/aave-v4-market-parts";
 import { protocolForHref } from "@/lib/shared/protocols";
-import { v4ApyText } from "@/lib/aave-v4/rates";
+import { v4Apy, v4ApyText } from "@/lib/aave-v4/rates";
 import { formatCompact, formatCompactTitled } from "@/lib/shared/format-compact";
 import { DataTableAmount } from "@/components/shared/data-table/data-table";
 import { AssetUnit } from "@/components/shared/asset-unit";
@@ -271,7 +273,7 @@ export function PricedTotal({ sum, info }: { sum: PricedSum; info: Provenance })
     );
   const t = fmtUsd(sum.usd);
   return (
-    <Prov info={info}>
+    <Prov {...centsReceipt(info, sum.usd)}>
       <span title={t.title}>{t.display}</span>
     </Prov>
   );
@@ -534,13 +536,22 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
     (() => {
       const a = amountText(f.spokeSupplied, usd, l.symbol);
       return (
-        <Prov info={valued(headValueProv(f, "spoke", "supplied", names), f.spokeSupplied)}>
+        <Prov
+          {...amountReceipt(
+            valued(headValueProv(f, "spoke", "supplied", names), f.spokeSupplied),
+            f.spokeSupplied,
+            usd,
+            f.exact?.spokeSupplied,
+          )}
+        >
           <span title={a.title}>{a.display}</span>
         </Prov>
       );
     })()
   ) : (
-    <Prov info={storedAmountProv("supplied", `${l.symbol} on ${sp.name}`, c)}>{tok(l.supplied)}</Prov>
+    <Prov {...readReceipt(storedAmountProv("supplied", `${l.symbol} on ${sp.name}`, c), l.supplied, l.exact?.supplied)}>
+      {tok(l.supplied)}
+    </Prov>
   );
   const borrowable = f?.borrowable ?? l.borrowable;
   const borrowedTokens = f?.spokeBorrowed ?? l.borrowed;
@@ -550,13 +561,24 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
         (() => {
           const a = amountText(f.spokeBorrowed, usd, l.symbol);
           return (
-            <Prov info={valued(headValueProv(f, "spoke", "borrowed", names), f.spokeBorrowed)}>
+            <Prov
+              {...amountReceipt(
+                valued(headValueProv(f, "spoke", "borrowed", names), f.spokeBorrowed),
+                f.spokeBorrowed,
+                usd,
+                f.exact?.spokeBorrowed,
+              )}
+            >
               <span title={a.title}>{a.display}</span>
             </Prov>
           );
         })()
       ) : (
-        <Prov info={storedAmountProv("borrowed", `${l.symbol} on ${sp.name}`, c)}>{tok(l.borrowed)}</Prov>
+        <Prov
+          {...readReceipt(storedAmountProv("borrowed", `${l.symbol} on ${sp.name}`, c), l.borrowed, l.exact?.borrowed)}
+        >
+          {tok(l.borrowed)}
+        </Prov>
       )
     ) : borrowable === false ? (
       <span
@@ -587,7 +609,7 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
     const a = amountText(n, usd, l.symbol);
     return {
       amount: (
-        <Prov info={info} echo>
+        <Prov {...amountReceipt(info, n, usd)} echo>
           <span className="inline-flex items-center gap-1.5">
             {formatCompact(n)}
             <AssetUnit symbol={l.symbol} address={l.underlying} />
@@ -595,7 +617,7 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
         </Prov>
       ),
       value: (
-        <Prov info={info}>
+        <Prov {...amountReceipt(info, n, usd)}>
           <span title={a.title}>{a.display}</span>
         </Prov>
       ),
@@ -643,7 +665,7 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
         node: amounts.available ? (
           <DataTableAmount {...amounts.available} />
         ) : f && avail && borrowable !== false ? (
-          <Prov info={valued(availableProv(f, names), f.available)}>
+          <Prov {...amountReceipt(valued(availableProv(f, names), f.available), f.available, usd)}>
             <span title={avail.title}>{avail.display}</span>
           </Prov>
         ) : (
@@ -653,14 +675,23 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
       supplyRate: {
         sort: f?.supplyApr ?? -1,
         title: `Supply APY: ${RATE_TIP.supply.toLowerCase()}`,
-        node: f && f.supplyApr != null ? <Prov info={supplyRateProv(f, names)}>{v4ApyText(f.supplyApr)}</Prov> : dash,
+        node:
+          f && f.supplyApr != null ? (
+            <Prov {...readReceipt(supplyRateProv(f, names), v4Apy(f.supplyApr), undefined, { percent: true })}>
+              {v4ApyText(f.supplyApr)}
+            </Prov>
+          ) : (
+            dash
+          ),
       },
       borrowRate: {
         sort: f?.drawnApr ?? -1,
         title: `Borrow APY: ${RATE_TIP.borrow.toLowerCase()}`,
         node:
           f && f.drawnApr != null && borrowable !== false ? (
-            <Prov info={drawnRateProv(f, names)}>{v4ApyText(f.drawnApr)}</Prov>
+            <Prov {...readReceipt(drawnRateProv(f, names), v4Apy(f.drawnApr), undefined, { percent: true })}>
+              {v4ApyText(f.drawnApr)}
+            </Prov>
           ) : (
             dash
           ),
@@ -678,7 +709,9 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
         title: "What the spoke owes the hub ÷ the borrow cap the hub set for it",
         node:
           f && f.creditUsed != null ? (
-            <Prov info={creditUsedProv(f, names)}>{pctText(Math.round(f.creditUsed * 1000) / 1000)}</Prov>
+            <Prov {...readReceipt(creditUsedProv(f, names), f.creditUsed, undefined, { percent: true })}>
+              {pctText(Math.round(f.creditUsed * 1000) / 1000)}
+            </Prov>
           ) : f && f.drawCap == null ? (
             <span className={MUTED} data-prov-exempt="">
               no cap

@@ -12,6 +12,8 @@
 // - Borrow rate is the drawn rate; the premium is named beside it.
 // - Available = min(hub liquidity, draw cap − what the spoke owes).
 
+import { digitsOf, digitsSum, negated } from "@/lib/shared/figure-receipt";
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { aaveV4AssetName, type AaveV4PriceSource } from "@/lib/aave-v4/price-notes";
 import { HUB_ORDER, type AaveV4HubsResponse, type HubTierKey } from "@/lib/api/fetch-aave-v4-hubs";
@@ -81,6 +83,8 @@ export interface V4Line {
   /** Whole tokens; null where uncapped. */
   addCap: number | null;
   drawCap: number | null;
+  /** The digits of the figures below that one read answers, by field. */
+  exact?: ReadDigits;
   /** Token amounts: the hub's added assets and total owed for this spoke. */
   supplied: number;
   borrowed: number;
@@ -161,6 +165,7 @@ export function storedFromHubs(data: AaveV4HubsResponse & { spokePositionCounts?
       cfBlock: l.ltBlock,
       addCap: capOf(l.addCap),
       drawCap: capOf(l.drawCap),
+      ...digitsOfTokens({ supplied: l.addedAssets, borrowed: l.totalOwed }, l.decimals),
       supplied: tokens(l.addedAssets, l.decimals),
       borrowed: tokens(l.totalOwed, l.decimals),
       active: l.active,
@@ -243,6 +248,7 @@ export function storedFromBase(data: V4BaseReserves): V4Stored {
       cfBlock: r.blockNumber,
       addCap: capOf(r.addCap),
       drawCap: capOf(r.drawCap),
+      ...digitsOfTokens({ supplied: r.addedRaw, borrowed: r.owedRaw }, r.decimals),
       supplied: tokens(r.addedRaw, r.decimals),
       borrowed: tokens(r.owedRaw, r.decimals),
       active: r.spokeActive,
@@ -304,6 +310,17 @@ export function andList(xs: string[]): string {
 
 // ── A head read, settled ─────────────────────────────────────────────────────
 
+/** The digits of token integers over one decimals, by field. */
+const digitsOfTokens = (raws: Record<string, string | null | undefined>, decimals: number) =>
+  readDigits(
+    Object.fromEntries(
+      Object.entries(raws).map(([k, raw]) => [
+        k,
+        [raw != null && /^\d+$/.test(raw) ? BigInt(raw) : null, decimals] as const,
+      ]),
+    ),
+  );
+
 const num = (s: string | null | undefined): number | null => {
   if (s == null) return null;
   const n = Number(s);
@@ -331,6 +348,8 @@ export interface V4ReserveFigures {
   price: number | null;
   priceSource: string | null;
   /** Token amounts. */
+  /** The digits of the figures below that one read answers, by field. */
+  exact?: ReadDigits;
   spokeSupplied: number;
   spokeBorrowed: number;
   hubSupplied: number;
@@ -406,6 +425,18 @@ export function settleHead(h: V4ReserveHead): V4ReserveFigures {
     decimals: dec,
     price,
     priceSource: h.reserve.priceSource,
+    exact: {
+      ...digitsOfTokens(
+        {
+          spokeSupplied: h.spokeLine.added,
+          spokeBorrowed: h.spokeLine.totalOwed,
+          hubSupplied: h.hub.added,
+          hubBorrowed: h.hub.totalOwed,
+        },
+        dec,
+      ).exact,
+      ...(priceDec != null ? digitsOfTokens({ price: h.reserve.price }, priceDec).exact : {}),
+    },
     spokeSupplied: t(h.spokeLine.added),
     spokeBorrowed,
     hubSupplied: t(h.hub.added),
@@ -459,6 +490,8 @@ export interface V4HubAsset {
   underlying: string;
   decimals: number;
   cls: AssetClass;
+  /** The digits of the figures below whose lines all have theirs, by field. */
+  exact?: ReadDigits;
   supplied: number;
   borrowed: number;
   /** supplied − borrowed: what the hub holds undrawn. */
@@ -493,15 +526,19 @@ export function hubsOf(s: V4Stored): V4Hub[] {
       const drawnApr = g.find((l) => l.drawnApr != null)?.drawnApr ?? null;
       const liquidityFee = g.find((l) => l.liquidityFee != null)?.liquidityFee ?? null;
       const utilisation = supplied > 0 ? borrowed / supplied : null;
+      const liquidity = Math.max(0, supplied - borrowed);
+      const sup = digitsSum(g.map((l) => l.exact?.supplied))?.digits;
+      const bor = digitsSum(g.map((l) => l.exact?.borrowed))?.digits;
       return {
         hub,
         symbol: g[0].symbol,
         underlying: g[0].underlying,
         decimals: g[0].decimals,
         cls: g[0].cls,
+        exact: { supplied: sup, borrowed: bor, liquidity: digitsOf(liquidity, digitsSum([sup, negated(bor)]))?.digits },
         supplied,
         borrowed,
-        liquidity: Math.max(0, supplied - borrowed),
+        liquidity,
         utilisation,
         drawnApr,
         supplyApr: drawnApr != null && utilisation != null ? drawnApr * utilisation * (1 - (liquidityFee ?? 0)) : null,

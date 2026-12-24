@@ -21,6 +21,8 @@
 // The head is one read (`/api/at-block/aave-v4/reserve`); a token the spoke lists
 // from two hubs needs `?hub=`, and without it the page asks which.
 
+import { shiftDecimal } from "@/lib/utils/format";
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -80,6 +82,7 @@ import {
   V4Parameters,
   V4StateTags,
   type V4Names,
+  amountReceipt,
 } from "@/components/protocol/aave-v4/aave-v4-market-parts";
 import { headQuery, namesOf, PREMIUM_LINE, protocolOf, RATE_TIP, useV4Stored } from "@/lib/aave-v4/product";
 import { chainMeta, explorerUrl } from "@/lib/shared/chains";
@@ -272,8 +275,26 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
         tip: sup.title,
         value: (
           <span data-vital="supplied">
-            <Prov info={headValueProv(f, "spoke", "supplied", names)}>{sup.display}</Prov>
-            <Prov info={headValueProv(f, "hub", "supplied", names)}>{hubTotal(f, f.hubSupplied, names)}</Prov>
+            <Prov
+              {...amountReceipt(
+                headValueProv(f, "spoke", "supplied", names),
+                f.spokeSupplied,
+                f.price,
+                f.exact?.spokeSupplied,
+              )}
+            >
+              {sup.display}
+            </Prov>
+            <Prov
+              {...amountReceipt(
+                headValueProv(f, "hub", "supplied", names),
+                f.hubSupplied,
+                f.price,
+                f.exact?.hubSupplied,
+              )}
+            >
+              {hubTotal(f, f.hubSupplied, names)}
+            </Prov>
           </span>
         ),
       },
@@ -284,8 +305,26 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
         tip: bor.title,
         value: (
           <span data-vital="borrowed">
-            <Prov info={headValueProv(f, "spoke", "borrowed", names)}>{bor.display}</Prov>
-            <Prov info={headValueProv(f, "hub", "borrowed", names)}>{hubTotal(f, f.hubBorrowed, names)}</Prov>
+            <Prov
+              {...amountReceipt(
+                headValueProv(f, "spoke", "borrowed", names),
+                f.spokeBorrowed,
+                f.price,
+                f.exact?.spokeBorrowed,
+              )}
+            >
+              {bor.display}
+            </Prov>
+            <Prov
+              {...amountReceipt(
+                headValueProv(f, "hub", "borrowed", names),
+                f.hubBorrowed,
+                f.price,
+                f.exact?.hubBorrowed,
+              )}
+            >
+              {hubTotal(f, f.hubBorrowed, names)}
+            </Prov>
           </span>
         ),
       },
@@ -302,7 +341,7 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
                 –
               </span>
             ) : (
-              <Prov info={availableProv(f, names)}>{avail.display}</Prov>
+              <Prov {...amountReceipt(availableProv(f, names), f.available, f.price)}>{avail.display}</Prov>
             )}
             {deficit && (
               <span className={SUB} data-reserve-deficit="">
@@ -319,7 +358,13 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
         tip: RATE_TIP.supply,
         value: (
           <span data-vital="supply-rate">
-            {f.supplyApr != null ? <Prov info={supplyRateProv(f, names)}>{v4ApyText(f.supplyApr)}</Prov> : "—"}
+            {f.supplyApr != null ? (
+              <Prov {...readReceipt(supplyRateProv(f, names), v4Apy(f.supplyApr), undefined, { percent: true })}>
+                {v4ApyText(f.supplyApr)}
+              </Prov>
+            ) : (
+              "—"
+            )}
           </span>
         ),
       },
@@ -336,7 +381,13 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
               </span>
             ) : (
               <>
-                {f.drawnApr != null ? <Prov info={drawnRateProv(f, names)}>{v4ApyText(f.drawnApr)}</Prov> : "—"}
+                {f.drawnApr != null ? (
+                  <Prov {...readReceipt(drawnRateProv(f, names), v4Apy(f.drawnApr), undefined, { percent: true })}>
+                    {v4ApyText(f.drawnApr)}
+                  </Prov>
+                ) : (
+                  "—"
+                )}
                 <span className={SUB} data-prov-exempt="">
                   {PREMIUM_LINE}
                 </span>
@@ -353,7 +404,9 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
         value: (
           <span data-vital="utilisation">
             {f.utilisation != null ? (
-              <Prov info={utilizationProv(f, names)}>{pctText(Math.round(f.utilisation * 1000) / 1000)}</Prov>
+              <Prov {...readReceipt(utilizationProv(f, names), f.utilisation, undefined, { percent: true })}>
+                {pctText(Math.round(f.utilisation * 1000) / 1000)}
+              </Prov>
             ) : (
               "—"
             )}
@@ -525,28 +578,37 @@ function indexedSections(
                     share:
                       total > 0 ? (
                         <Prov
-                          info={holderShareProv({
-                            symbol: names.symbol,
-                            side: side === "suppliers" ? "supplied" : "borrowed",
-                            wallet: r.wallet,
-                            amount,
-                            total,
-                            totalWhat,
-                            block: f.block,
-                          })}
+                          {...readReceipt(
+                            holderShareProv({
+                              symbol: names.symbol,
+                              side: side === "suppliers" ? "supplied" : "borrowed",
+                              wallet: r.wallet,
+                              amount,
+                              total,
+                              totalWhat,
+                              block: f.block,
+                            }),
+                            amount / total,
+                            undefined,
+                            { percent: true },
+                          )}
                         >
                           {sharePct(amount / total)}
                         </Prov>
                       ) : undefined,
                     amount: (
                       <Prov
-                        info={holderAmountProv(
-                          side === "suppliers" ? "supplied" : "borrowed",
-                          names.symbol,
-                          r.wallet,
-                          r.amount,
-                          l.decimals,
-                          r.readBlock,
+                        {...readReceipt(
+                          holderAmountProv(
+                            side === "suppliers" ? "supplied" : "borrowed",
+                            names.symbol,
+                            r.wallet,
+                            r.amount,
+                            l.decimals,
+                            r.readBlock,
+                          ),
+                          amount,
+                          shiftDecimal(r.amount, l.decimals),
                         )}
                       >
                         <span title={t.title}>{t.display}</span>

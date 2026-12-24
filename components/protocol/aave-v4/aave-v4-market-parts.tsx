@@ -6,13 +6,14 @@
 // the hub chip, the state tags, a spoke reserve's parameters (the spoke's and the
 // hub's, each labelled) and the Details panel that opens them in a row.
 
+import { centsReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { HeadingTip } from "@/components/shared/tip-label";
 import { v4ParameterTips } from "@/lib/aave-v4/learn-more-parameters";
 import { ChevronDown } from "lucide-react";
 import { AnchoredPanel } from "@/components/shared/asset-popover";
-import { Prov } from "@/components/shared/provenance";
+import { Prov, type Provenance } from "@/components/shared/provenance";
 import { DATA_TABLE_PILL } from "@/components/shared/data-table/data-table";
 import { fmtUsd } from "@/lib/aave-v4/format";
 import { formatCompact, formatCompactTitled } from "@/lib/shared/format-compact";
@@ -46,6 +47,10 @@ export function amountText(tokens: number, price: number | null, symbol: string)
   const t = formatCompactTitled(tokens);
   return { display: `${t.display} ${symbol}`, title: `${t.title} ${symbol}` };
 }
+
+/** The receipt of `amountText`'s figure. `exact`: the tokens' digits. */
+export const amountReceipt = (info: Provenance, tokens: number, price: number | null, exact?: string | null) =>
+  price != null ? centsReceipt(info, tokens === 0 ? 0 : shownUsd(tokens, price)) : readReceipt(info, tokens, exact);
 
 /** Who the reserve's figures name in their receipts. */
 export interface V4Names {
@@ -140,7 +145,11 @@ function SpokeTerms({ f, line, names }: { f: V4ReserveFigures; line: V4Line; nam
       <Line term="Oracle price" title="The price the spoke's oracle gives this asset, in USD">
         {f.price != null ? (
           <Prov
-            info={p("oracle price", "getReservePrice(reserveId)", "the price the spoke values the asset at", "oracle")}
+            {...readReceipt(
+              p("oracle price", "getReservePrice(reserveId)", "the price the spoke values the asset at", "oracle"),
+              f.price,
+              f.exact?.price,
+            )}
           >
             ${f.price.toLocaleString("en-US", { maximumFractionDigits: f.price < 10 ? 4 : 2 })}
           </Prov>

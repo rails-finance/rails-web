@@ -14,6 +14,7 @@
 // `/api/aave-v4-base/reserves`); receipts lib/aave-v4/market-provenance.ts.
 // Present, don't rank: hubs in their canonical order, one neutral shade.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -37,7 +38,7 @@ import {
 import { aaveV4Modal } from "@/lib/aave-v4/event-templates";
 import { fmtUsd } from "@/lib/aave-v4/format";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { v4ApyText } from "@/lib/aave-v4/rates";
+import { v4Apy, v4ApyText } from "@/lib/aave-v4/rates";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import {
   hubsOf,
@@ -65,7 +66,7 @@ import {
   storedValueProv,
   type StoredCoords,
 } from "@/lib/aave-v4/market-provenance";
-import { pctText } from "@/components/protocol/aave-v4/aave-v4-market-parts";
+import { amountReceipt, pctText } from "@/components/protocol/aave-v4/aave-v4-market-parts";
 import { PricedTotal, protocolOf, useV4PriceBook, useV4Stored } from "@/lib/aave-v4/product";
 import type { HeadFigure, ProductHead } from "@/lib/shared/product/model";
 
@@ -275,7 +276,14 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
                 <Prov info={storedAmountProv("add cap", scope, c)}>{capText(l.addCap, a.symbol)}</Prov>
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
-                <Prov info={pricedAmountProv(storedAmountProv("supplied", scope, c), a.symbol, p, c, l.supplied)}>
+                <Prov
+                  {...amountReceipt(
+                    pricedAmountProv(storedAmountProv("supplied", scope, c), a.symbol, p, c, l.supplied),
+                    l.supplied,
+                    p?.usd ?? null,
+                    l.exact?.supplied,
+                  )}
+                >
                   <span title={sup.title}>{sup.display}</span>
                 </Prov>
               </DataTableCell>
@@ -283,13 +291,22 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
                 <Prov info={storedAmountProv("draw cap", scope, c)}>{capText(l.drawCap, a.symbol)}</Prov>
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
-                <Prov info={pricedAmountProv(storedAmountProv("borrowed", scope, c), a.symbol, p, c, l.borrowed)}>
+                <Prov
+                  {...amountReceipt(
+                    pricedAmountProv(storedAmountProv("borrowed", scope, c), a.symbol, p, c, l.borrowed),
+                    l.borrowed,
+                    p?.usd ?? null,
+                    l.exact?.borrowed,
+                  )}
+                >
                   <span title={drawn.title}>{drawn.display}</span>
                 </Prov>
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
                 {used != null ? (
-                  <Prov info={storedRatioProv("credit used", scope, c)}>{pct1(used)}</Prov>
+                  <Prov {...readReceipt(storedRatioProv("credit used", scope, c), used, undefined, { percent: true })}>
+                    {pct1(used)}
+                  </Prov>
                 ) : (
                   <span className={MUTED} data-prov-exempt="">
                     —
@@ -326,7 +343,14 @@ function AssetRow({ s, h, a, prices }: { s: V4Stored; h: V4Hub; a: V4HubAsset; p
   const amount = (what: "supplied" | "borrowed" | "liquidity", tokens: number) => {
     const v = usd(tokens, price, a.symbol);
     return (
-      <Prov info={pricedAmountProv(storedAmountProv(what, scope, c), a.symbol, p, c, tokens)}>
+      <Prov
+        {...amountReceipt(
+          pricedAmountProv(storedAmountProv(what, scope, c), a.symbol, p, c, tokens),
+          tokens,
+          price,
+          a.exact?.[what],
+        )}
+      >
         <span title={v.title}>{v.display}</span>
       </Prov>
     );
@@ -361,7 +385,11 @@ function AssetRow({ s, h, a, prices }: { s: V4Stored; h: V4Hub; a: V4HubAsset; p
         {cell(amount("liquidity", a.liquidity), COLS[2])}
         {cell(
           a.utilisation != null ? (
-            <Prov info={storedRatioProv("utilization", scope, c)}>{pct1(a.utilisation)}</Prov>
+            <Prov
+              {...readReceipt(storedRatioProv("utilization", scope, c), a.utilisation, undefined, { percent: true })}
+            >
+              {pct1(a.utilisation)}
+            </Prov>
           ) : (
             none
           ),
@@ -369,7 +397,13 @@ function AssetRow({ s, h, a, prices }: { s: V4Stored; h: V4Hub; a: V4HubAsset; p
         )}
         {cell(
           a.drawnApr != null ? (
-            <Prov info={storedRateProv("borrow APY", scope, c, a.drawnApr)}>{v4ApyText(a.drawnApr)}</Prov>
+            <Prov
+              {...readReceipt(storedRateProv("borrow APY", scope, c, a.drawnApr), v4Apy(a.drawnApr), undefined, {
+                percent: true,
+              })}
+            >
+              {v4ApyText(a.drawnApr)}
+            </Prov>
           ) : (
             none
           ),
@@ -377,7 +411,13 @@ function AssetRow({ s, h, a, prices }: { s: V4Stored; h: V4Hub; a: V4HubAsset; p
         )}
         {cell(
           a.supplyApr != null ? (
-            <Prov info={storedRateProv("supply APY", scope, c, a.supplyApr)}>{v4ApyText(a.supplyApr)}</Prov>
+            <Prov
+              {...readReceipt(storedRateProv("supply APY", scope, c, a.supplyApr), v4Apy(a.supplyApr), undefined, {
+                percent: true,
+              })}
+            >
+              {v4ApyText(a.supplyApr)}
+            </Prov>
           ) : (
             none
           ),
@@ -459,7 +499,13 @@ function Matrix({ s }: { s: V4Stored }) {
       >
         {l.symbol}
         {used != null ? (
-          <Prov info={storedRatioProv("credit used", `${l.symbol} on ${l.spokeName}`, c)}>{pct1(used)}</Prov>
+          <Prov
+            {...readReceipt(storedRatioProv("credit used", `${l.symbol} on ${l.spokeName}`, c), used, undefined, {
+              percent: true,
+            })}
+          >
+            {pct1(used)}
+          </Prov>
         ) : null}
       </Link>
     );
