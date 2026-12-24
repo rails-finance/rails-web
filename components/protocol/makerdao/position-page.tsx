@@ -13,6 +13,7 @@ import {
   LendingPositionPage,
 } from "@/components/shared/position-page/lending-position-page";
 import type { PositionFlows } from "@/components/shared/position-page/position-page";
+import { ActorMark } from "@/components/shared/spine-column";
 import { MakerDAOEventCard } from "@/components/protocol/makerdao/makerdao-event-card";
 import { MakerFlowsNote, makerdaoFlowsContent } from "@/components/protocol/makerdao/makerdao-flows-note";
 import type { MakerVaultView } from "@/components/protocol/makerdao/makerdao-vault-card";
@@ -101,7 +102,11 @@ export function MakerdaoPositionPage({
 function MakerMarksKey() {
   return (
     <p className="hidden px-1 text-xs text-rb-500 sm:block">
-      Key: <span aria-hidden>&#9671;</span> governance changed the stability fee (click for the note)
+      Key:{" "}
+      <span className="inline-block align-[-2px]" data-maker-key-mark="">
+        <ActorMark size={12} actor="governance" />
+      </span>{" "}
+      governance changed the stability fee (click for the note)
     </p>
   );
 }

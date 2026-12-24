@@ -55,3 +55,17 @@ test("an owner's row has no badge and no dotted ink", () => {
   assert.equal(inkOf(html.owner), null);
   assert.match(html.owner, /1\.2K/);
 });
+
+test("a row with a word that moves nothing keeps its glyph on the spine", () => {
+  const well = (s) => s.match(/<div[^>]*data-spine-node=""[^>]*>.*?<\/svg>/)?.[0] ?? "";
+  assert.match(well(html.wordHandover), /lucide-key-round/);
+  assert.match(well(html.wordNothing), /lucide-circle-equal/);
+  assert.ok(well(html.wordParty).includes(PERSON), "the person glyph");
+  assert.match(well(html.wordWarning), /<svg/);
+});
+
+test("a row with a word and a flow, or a setting's mark, draws no glyph besides", () => {
+  assert.ok(html.wordFlow.includes("data-spine-junction"));
+  assert.ok(html.wordMark.includes('data-spine-mark="emode"'));
+  for (const s of [html.wordFlow, html.wordMark]) assert.doesNotMatch(s, /<div[^>]*data-spine-node/);
+});

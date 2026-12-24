@@ -6,8 +6,9 @@
 // the debt urn.art × the ilk's rate at the block, the stability fee since the
 // previous event, the OSM price and the minimum ratio the page's ilk read
 // holds for the block. A row ends in the "?" whose words are the strings file's
-// `tip_*` entries. Only a frob, a grab and a fork state a balance, so a give
-// and the auction markers keep the cells (undefined here).
+// `tip_*` entries. A give moves neither side, so its sheet is the vault as it
+// passed to the new owner. The auction markers state no balance and keep the
+// cells (undefined here).
 
 import { usePathname } from "next/navigation";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
@@ -21,12 +22,14 @@ import { collAmount, debtDigits } from "@/lib/makerdao/price-format";
 import {
   atBlock,
   debtAfterProv,
+  debtAtGiveProv,
   debtBeforeProv,
   debtChangeProv,
   dinkProv,
   eventInputs,
   eventRatioProv,
   inkAfterProv,
+  inkAtGiveProv,
   inkBeforeProv,
   interestSincePreviousProv,
   liquidationPriceProv,
@@ -59,6 +62,9 @@ import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { fmtDai, fmtMat, fmtRatio } from "./makerdao-cells";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 import { numberText } from "@/lib/utils/format";
+
+/** The events whose row states the vault's balances. */
+const STATED = new Set<MakerDAOContext["eventType"]>(["frob", "grab", "fork-in", "fork-out", "give"]);
 
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
@@ -109,7 +115,7 @@ function changeProv(what: string, formula: string): Provenance {
   };
 }
 
-/** The sheet; undefined where the cells stand: the event moves no balance, its
+/** The sheet; undefined where the cells stand: an auction marker, or a row whose
  *  running figures did not load, or the ilk read at its block is not on hand.
  *  The page reads the ilk for each row of a short history. A row of a longer
  *  one reads that block while its card is open (`open`, the card's opened
@@ -131,8 +137,7 @@ export function useMakerSheet(
   const own = useMakerIlkAt(heldPage || block == null || !reads ? null : ctx.ilk, block != null ? [block] : []);
   const held = heldPage ?? (block != null ? own?.reads.get(block) : undefined);
   const isGrab = ctx.eventType === "grab";
-  const stated = isGrab || ctx.eventType === "frob" || ctx.eventType === "fork-in" || ctx.eventType === "fork-out";
-  if (!stated || ctx.inkAfter == null || ctx.debtAfter == null) return undefined;
+  if (!STATED.has(ctx.eventType) || ctx.inkAfter == null || ctx.debtAfter == null) return undefined;
   const price = isGrab ? (ctx.priceAtBlock?.usd ?? held?.priceUsd ?? null) : (held?.priceUsd ?? null);
   const captured = isGrab && ctx.priceAtBlock?.usd != null;
   const coords = { ...rowCoords, priceExact: captured ? rowCoords.priceExact : held?.priceExact };
@@ -198,6 +203,13 @@ export function useMakerSheet(
     const collUsdAt = (what: string, amount: number, p: number, c: MakerCoords) =>
       collUsd(collSym, what, amount, p, c, held?.priceCap ?? null);
 
+    // A transfer moves nothing, so its receipts name no change.
+    const given = ctx.eventType === "give";
+    const inkBeforeInfo = given ? inkAtGiveProv(collSym, coords) : inkBeforeProv(collSym, coords);
+    const inkAfterInfo = given ? inkAtGiveProv(collSym, coords) : inkAfterProv(collSym, coords);
+    const debtBeforeInfo = given ? debtAtGiveProv(debtSym, coords) : debtBeforeProv(debtSym, coords);
+    const debtAfterInfo = given ? debtAtGiveProv(debtSym, coords) : debtAfterProv(debtSym, coords);
+
     // ── Collateral ──
     const collAfterUsd = price != null ? collUsdAt("Collateral after this event", inkAfter, price, coords) : null;
     const collBeforeUsd =
@@ -224,7 +236,7 @@ export function useMakerSheet(
       collCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeProv(collSym, coords) },
+        amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeInfo },
         tip: TIP.collLast,
       });
     const collSide: SheetSide = {
@@ -236,7 +248,7 @@ export function useMakerSheet(
           ? {
               key: "before",
               label: SHEET_WORDS.before,
-              amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeProv(collSym, coords) },
+              amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeInfo },
               usd:
                 price != null
                   ? usdCell(collUsdAt("Collateral just before this event", inkBefore, price, coords))
@@ -249,7 +261,7 @@ export function useMakerSheet(
         price != null && collAfterUsd
           ? { text: inkAfter > 0 ? sheetUsd(collAfterUsd.usd) : "$0", cents: collAfterUsd.usd, info: collAfterUsd.prov }
           : { none: "No price read at this block" },
-      totalAmount: { text: collAmount(inkAfter), symbol: collSym, info: inkAfterProv(collSym, coords) },
+      totalAmount: { text: collAmount(inkAfter), symbol: collSym, info: inkAfterInfo },
       totalTip: TIP.collTotal,
     };
 
@@ -276,7 +288,7 @@ export function useMakerSheet(
       debtCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: { text: fmtDai(debtLast), symbol: debtSym, info: debtBeforeProv(debtSym, coords) },
+        amount: { text: fmtDai(debtLast), symbol: debtSym, info: debtBeforeInfo },
         usd: usdCell(faceUsd(debtSym, "Debt after the previous event", debtLast)),
         tip: TIP.debtLast,
       });
@@ -307,7 +319,7 @@ export function useMakerSheet(
           ? {
               key: "before",
               label: SHEET_WORDS.before,
-              amount: { text: fmtDai(debtBefore), symbol: debtSym, info: debtBeforeProv(debtSym, coords) },
+              amount: { text: fmtDai(debtBefore), symbol: debtSym, info: debtBeforeInfo },
               usd: usdCell(faceUsd(debtSym, "Debt just before this event", debtBefore)),
               tip: TIP.debtBefore,
             }
@@ -318,7 +330,7 @@ export function useMakerSheet(
         cents: debtAfterUsd.usd,
         info: debtAfterUsd.prov,
       },
-      totalAmount: { text: fmtDai(debtAfter), symbol: debtSym, info: debtAfterProv(debtSym, coords) },
+      totalAmount: { text: fmtDai(debtAfter), symbol: debtSym, info: debtAfterInfo },
       totalTip: TIP.debtTotal,
     };
 

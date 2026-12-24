@@ -84,24 +84,67 @@ export const collateralAfterProv = (sym: string, c: LidoLendCoords): Provenance 
   inputs: coordsInputs(c),
 });
 
-/** One bucket of the controller's activation split. */
-export const splitProv = (
-  bucket: "activating" | "dust",
+/** One part of the collateral after an event, from the index's replay of the
+ *  controller's activation logs. */
+export const splitAfterProv = (
+  bucket: "Active" | "Activating" | "Dust",
   sym: string,
   m: LidoLendMarket,
-  log: string,
   c: LidoLendCoords,
 ): Provenance => ({
-  kind: "chain",
-  pclass: "emitted",
-  verify: txVerify(c),
-  summary:
-    bucket === "activating"
-      ? `Activating collateral (${sym}) after the step. The position.activating field of the ${log} log the market's controller emitted${c.blockNumber != null ? ` at block ${n(c.blockNumber)}` : ""}. It protects the position and backs no borrowing until it becomes active.`
-      : `Dust (${sym}) after the step. The position.dust field of the ${log} log the market's controller emitted${c.blockNumber != null ? ` at block ${n(c.blockNumber)}` : ""}. Inactive collateral without a timer, from a supply below the amount that starts activation.`,
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(
+    `To check: ask an archive node for positionOf(${c.account ?? "account"}) on the market's controller at block ${c.blockNumber != null ? n(c.blockNumber) : "the event's"}.`,
+  ),
+  summary: `${bucket} collateral (${sym}) after this event. The controller's split of the collateral, replayed from its activation logs and the core's collateral moves.`,
   contract: controllerOf(m),
-  via: `${VIA} · ${log} log · position.${bucket}`,
+  via: `${VIA} · controller collateral logs`,
+  ...(bucket === "Active" ? { formula: "collateral − activating − dust" } : {}),
   inputs: coordsInputs(c),
+});
+
+/** A balance just before an event, a change across it, or the interest since
+ *  the last one: each from the row's balances either side of the event. */
+export const acrossEventProv = (what: string, body: string, formula: string, c: LidoLendCoords): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  summary: `${what}. ${body}`,
+  contract: CORE,
+  via: `${VIA} · the position's balances either side of the event`,
+  formula,
+  inputs: coordsInputs(c),
+});
+
+/** A depositor's vault shares in the loan token at the end of an event's
+ *  transaction (lib/lido-lend/vault.ts). */
+export const vaultAtEventProv = (
+  what: string,
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  shares: string,
+  block: string,
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(`To check: ask an archive node for convertToAssets(shares) on ${m.vault.name} at block ${block}.`),
+  summary: `${what} in ${m.loan.symbol} at the end of the transaction at block ${block}. The vault's supply in the market over its share supply, times the shares, rounded down as ${m.vault.name} converts them.`,
+  contract: { name: m.vault.name, address: m.vault.address },
+  via: `${VIA} · vault Transfer logs, the market's totals`,
+  formula: "shares × (vault supply in the market + 1) ÷ (vault share supply + 1)",
+  inputs: [{ label: "shares", value: shares, kind: "chain-derived", pclass: "indexed" }, ...coordsInputs(c)],
+});
+
+/** How far the oracle's price can fall before the LTV after an event reaches
+ *  the LLTV. */
+export const fallAtEventProv = (
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  v: { debt: string; collateral: string; price: string; priceBlock: number },
+): Provenance => ({
+  ...ltvAtEventProv(m, c, v),
+  summary: `How far the market oracle's ${m.collateral.symbol} price can fall, the debt held, before the position's LTV after this event reaches the market's ${Math.round(m.lltv * 100)}% LLTV. The price is the oracle's at the end of block ${n(v.priceBlock)}.`,
+  formula: "1 − LTV ÷ LLTV; LTV = debt ÷ (collateral × price)",
 });
 
 /** The collateral split as Rails states it now (the positions route's

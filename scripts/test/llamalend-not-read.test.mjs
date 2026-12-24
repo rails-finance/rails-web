@@ -84,3 +84,13 @@ test("the rate curve: a supply rate that failed is not worked out in its place",
   has("curve", "Now: 50% utilised, borrow 5.00%, supply 3.00%");
   has("curveUnread", "Now: 50% utilised, borrow 5.00%, supply not read");
 });
+
+test("a row with no balance in its logs keeps its move, and says the balance was not read", () => {
+  const [coll, debt] = got.rowSheets.noBalance;
+  assert.equal(coll.none, "Balance not read at this block");
+  assert.deepEqual([debt.none, debt.amount, debt.rows.length], ["Balance not read at this block", null, 1]);
+  assert.match(debt.tip, /states no balance/);
+  assert.equal(got.rowSheets.logged[1].amount, "500");
+  assert.match(got.rowSheets.logged[1].tip, /UserState log/);
+  assert.equal(got.rowSheets.nothing, null);
+});
