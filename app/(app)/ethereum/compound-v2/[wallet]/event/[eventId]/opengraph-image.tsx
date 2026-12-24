@@ -1,10 +1,9 @@
-// This event's immutable share card — reads the same server tail the event's
-// page does (`loadCompoundV2EventTail`: the newest rows, and the rows round an
-// older event), and maps the event with the family-agnostic `eventCardModel`.
+// This event's immutable share card — reads the rows round it
+// (`loadCompoundV2Event`), and maps it with the family-agnostic `eventCardModel`.
 // An event the backend does not answer for falls back to the static roster
 // card.
 
-import { loadCompoundV2EventTail } from "@/lib/compound-v2/position-page-data";
+import { loadCompoundV2Event } from "@/lib/compound-v2/position-page-data";
 import { decodeEventId, shortSubject } from "@/lib/shared/page-metadata";
 import { eventCardModel } from "@/lib/share/event-model";
 import { eventImage } from "@/lib/share/event-image";
@@ -29,9 +28,9 @@ export default async function Image({ params }: Props) {
     load: async () => {
       if (!ADDRESS.test(raw)) return null;
       const decoded = decodeEventId(eventId);
-      const { event: found } = await loadCompoundV2EventTail(wallet, false, decoded);
-      if (!found) return null;
-      return eventCardModel(found.event, { session: "compound-v2", subject: shortSubject(wallet) });
+      const event = await loadCompoundV2Event(wallet, decoded);
+      if (!event) return null;
+      return eventCardModel(event, { session: "compound-v2", subject: shortSubject(wallet) });
     },
   });
 }

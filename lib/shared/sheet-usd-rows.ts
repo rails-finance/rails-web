@@ -36,6 +36,8 @@ export interface PricedAmount {
   price: number | null;
   block?: number | null;
   priceNote?: string;
+  /** With no price: it was not read (`AssetBalance`). */
+  unread?: true;
   /** A $1 face the protocol defines (crvUSD), not a read. */
   face?: boolean;
   /** A balance the event left alone, grown to its block (`AssetBalance`). */
@@ -115,8 +117,17 @@ export function amountsUsd(
       usd: null,
     };
   const live = xs.filter((x) => Math.abs(x.amount) > 1e-12);
-  const unpriced = live.filter((x) => x.price == null || !(x.price > 0)).map((x) => x.symbol);
-  if (unpriced.length) return noFigureCell(what, unpriced);
+  const unpriced = live.filter((x) => x.price == null || !(x.price > 0));
+  if (unpriced.length && unpriced.every((x) => x.unread)) {
+    const names = [...new Set(unpriced.map((x) => x.symbol))];
+    const summary = `${what}. No dollar figure: the ${listWords(names)} ${names.length > 1 ? "prices were" : "price was"} not read, nor one near this event.`;
+    return { text: NO_FIGURE, info: { kind: "derived", summary }, usd: null };
+  }
+  if (unpriced.length)
+    return noFigureCell(
+      what,
+      unpriced.map((x) => x.symbol),
+    );
   if (live.length === 0) return { text: "$0", info: { kind: "derived", summary: `${what}. Nothing held.` }, usd: 0 };
   // One sign across the legs: the receipt states magnitudes, the cell the sign.
   const sign = live.every((x) => x.amount <= 0) ? -1 : 1;

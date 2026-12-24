@@ -267,3 +267,155 @@ test("a balance the event left alone says its interest, on the page's live read 
   assert.match(note(none), /as stated/);
   assert.ok(events.length > at);
 });
+
+test("an event with no price of its own says why, and names the price it takes and its day", () => {
+  // The last event's price taken away, as the oracle's gap of 2022 did.
+  const raw = structuredClone(lives[0].rows);
+  const last = raw.at(-1);
+  const symbolRow = life(lives[0]).rows.at(-1);
+  last.price_raw = null;
+  const one = life({ rows: raw });
+  const { events, replay, rows, o, prices } = one;
+  const { id, tx, market, symbol, block } = rows.at(-1);
+  const nearest = replay.replayed.at(-1);
+  assert.equal(nearest.ownPrice, false);
+  const day = Math.floor(rows.find((r) => r.block === nearest.priceBlock).ts / 86_400);
+  const state = stateOf({ replay, prices }, rows.length - 2, rows.length - 1);
+  const pairs = s.compoundV2UnpricedPairs(s.compoundV2StretchRows(events.slice(-2), state), tx);
+  assert.deepEqual(pairs, [`${block}:${market}`]);
+  const stated = (got) => {
+    const made = s.compoundV2PricedRows(s.compoundV2StretchRows(events.slice(-2), state), new Set(pairs), got);
+    // The store's closing blocks name the nearest price's day.
+    const at = {
+      ...o,
+      dailyPrices: undefined,
+      dailyBlocks: { [market]: { [day - 1]: nearest.priceBlock - 1, [day]: nearest.priceBlock + 1 } },
+      opening: s.compoundV2Opening(state, true),
+    };
+    const rp = f.ctokenFlowReplay(made, at);
+    const balances = f.ctokenEventStates(rp, at).get(id).balances;
+    const balance = [...balances.collateral, ...balances.debt].find((b) => b.symbol === symbol);
+    const leg = f.ctokenFocusEvents(rp).at(-1).legs[0];
+    return { row: made.at(-1), balance: balance?.priceNote, leg: leg.priceNote };
+  };
+  const none = stated({ prices: new Map(), none: new Set(pairs) });
+  const named = new RegExp(
+    `price at block ${nearest.priceBlock.toLocaleString("en-US")} on ${f.dayWords(day)}, the nearest`,
+  );
+  for (const note of [none.balance, none.leg].filter(Boolean)) {
+    assert.ok(note.startsWith(`Compound's oracle gave no ${symbol} price at this block: `), note);
+    assert.match(note, named);
+  }
+  assert.ok(none.leg);
+  const unread = stated({ prices: new Map(), none: new Set() });
+  assert.ok(unread.leg.startsWith(`The ${symbol} price at this block was not read: `), unread.leg);
+  assert.match(unread.leg, named);
+  // A price the read brought is the event's own.
+  const read = stated({ prices: new Map([[pairs[0], symbolRow.price]]), none: new Set() });
+  assert.equal(read.row.price, symbolRow.price);
+  assert.equal(read.row.nearest, undefined);
+  assert.match(read.leg, new RegExp(` at block ${block.toLocaleString("en-US")}$`));
+});
+
+test("a past event whose price was not read is never valued at today's", async () => {
+  const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
+  const { events, prices, rows } = life(lives[0]);
+  const pairs = new Set(rows.map((r) => `${r.block}:${r.market}`));
+  const today = Object.fromEntries(rows.map((r) => [r.market, 777]));
+  // The prices in hand, and the account with every other one not read.
+  const read = (held, daily) => {
+    const got = { prices: new Map([...prices].filter(([k]) => held.has(k.split("#")[0]))), none: new Set() };
+    const made = s.compoundV2PricedRows(compoundV2FlowRows(events, got.prices), pairs, got);
+    const o = { vocab, now, live: null, todayPrices: today, ...(daily ? { dailyPrices: daily } : {}) };
+    return { made, o, replay: f.ctokenFlowReplay(made, o) };
+  };
+  const { made, o, replay } = read(new Set());
+  assert.ok(replay.replayed.every((r) => r.price === 0 && !r.latestRead));
+  for (const e of f.ctokenFocusEvents(replay))
+    for (const l of e.legs) {
+      assert.equal(l.price ?? null, null);
+      assert.ok(l.amount !== 0, "its tokens stand");
+      assert.match(l.priceNote, /was not read, nor one near it$/);
+    }
+  assert.deepEqual(f.ctokenPricing(replay).nearest, 0);
+  const states = f.ctokenEventStates(replay, o);
+  let seen = 0;
+  for (const e of events) {
+    const { balances, held } = states.get(e.id);
+    for (const side of ["collateral", "debt"]) {
+      if (balances[side].length === 0) continue;
+      seen++;
+      assert.equal(held[side], null);
+      assert.ok(balances[side].every((b) => b.price === null && b.unread));
+      const cell = amountsUsd("Total", balances[side], { amountNote: "as stated", via: "" });
+      assert.equal(cell.text, "—");
+      assert.match(cell.info.summary, /not read, nor one near this event\.$/);
+    }
+  }
+  assert.ok(seen > 0);
+  const timeline = f.ctokenFlowTimeline(made, o);
+  const nowDay = Math.floor(now / 86_400);
+  for (const list of Object.values(timeline.dailyPrices))
+    for (const [day, usd] of list) assert.ok(day >= nowDay || Number.isNaN(usd), `${day}: ${usd}`);
+  const model = buildFlowModel(timeline);
+  assert.ok(model.valued.length > 0);
+  for (const v of model.valued) assert.deepEqual([v.collateral, v.debt], [0, 0]);
+
+  // One price in hand stands for the events within 30 days of it alone.
+  const one = rows.find((r) => r.price != null);
+  const held = read(new Set([`${one.block}:${one.market}`])).replay.replayed;
+  for (const r of held) {
+    if (r.ownPrice) continue;
+    const close = r.ev.market === one.market && Math.abs(r.ev.ts - one.ts) <= 30 * 86_400;
+    assert.equal(r.price, close ? one.price : 0);
+  }
+  // The day's stored close still values the balances.
+  const at = made.at(-1);
+  const day = Math.floor(at.ts / 86_400);
+  const stored = Object.fromEntries(rows.map((r) => [r.market, [[day, 5]]]));
+  const closed = read(new Set(), stored);
+  const all = Object.values(f.ctokenEventStates(closed.replay, closed.o).get(at.id).balances).flat();
+  assert.ok(all.length > 0 && all.every((b) => b.price === 5));
+});
+
+test("the archive is asked only for the prices the server has not stored", async () => {
+  const { fetchCompoundV2EventPrices } = await import("../../lib/api/fetch-compound-v2-event-prices.ts");
+  const was = globalThis.fetch;
+  const asked = [];
+  let stored = {
+    prices: { "15450323:eth": { raw: null, unit: "usd" }, "15450323:dai": { raw: "1000000000000000000", unit: "usd" } },
+    usdc: {},
+    missing: ["15450324:eth"],
+  };
+  globalThis.fetch = async (url, init) => {
+    asked.push(String(url).split("?")[0]);
+    if (!init?.method) return stored ? Response.json(stored) : new Response("", { status: 500 });
+    const { pairs } = JSON.parse(init.body);
+    asked.push(pairs.join());
+    return Response.json({ prices: { [pairs[0]]: 1500 }, none: [] });
+  };
+  try {
+    const got = await fetchCompoundV2EventPrices(["15450323:eth", "15450323:dai", "15450324:eth"], new Set());
+    assert.deepEqual([...got.none], ["15450323:eth"]);
+    assert.deepEqual(Object.fromEntries(got.prices), { "15450323:dai": 1, "15450324:eth": 1500 });
+    assert.deepEqual(asked, ["/api/compound-v2/prices-at", "/api/chain/compound-v2/prices-at", "15450324:eth"]);
+    asked.length = 0;
+    stored = { prices: { "15450323:eth": { raw: null, unit: "usd" } }, usdc: {}, missing: [] };
+    await fetchCompoundV2EventPrices(["15450323:eth"], new Set(["15450323:eth"]));
+    assert.deepEqual(asked, ["/api/compound-v2/prices-at"], "a stored answer of none asks the archive nothing");
+    // A stored read that failed twice: the archive is asked for the viewed event alone.
+    const life = Array.from({ length: 400 }, (_, i) => `${15450000 + i}:eth`);
+    stored = null;
+    asked.length = 0;
+    const one = await fetchCompoundV2EventPrices(life, new Set([life[7]]));
+    const twice = ["/api/compound-v2/prices-at", "/api/compound-v2/prices-at"];
+    assert.deepEqual(asked, [...twice, "/api/chain/compound-v2/prices-at", life[7]]);
+    assert.deepEqual([...one.prices.keys()], [life[7]]);
+    asked.length = 0;
+    const none = await fetchCompoundV2EventPrices(life, new Set());
+    assert.deepEqual(asked, twice, "a position page asks it nothing");
+    assert.equal(none.prices.size + none.none.size, 0);
+  } finally {
+    globalThis.fetch = was;
+  }
+});

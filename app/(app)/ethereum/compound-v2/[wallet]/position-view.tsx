@@ -70,7 +70,7 @@ import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
-import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
+import type { CompoundV2Days, CompoundV2Life } from "@/lib/compound-v2/flow-days";
 import { compoundV2TotalsBalances, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -109,6 +109,11 @@ interface CompoundV2PositionViewProps {
    *  the scrubber is drawn from them, and the history is read after the page
    *  shows. */
   initialDays?: CompoundV2Days | null;
+  /** An event page's: what its figures need of the life, where its rows are read
+   *  round the event. */
+  initialLife?: CompoundV2Life | null;
+  /** The rows round the event were asked for and not read. */
+  eventFailed?: boolean;
   /** The history is too long for the backend to read by place. */
   tooLong?: boolean;
   /** The server's positions read failed beside a timeline that answered
@@ -131,6 +136,8 @@ export default function CompoundV2PositionView({
   initialGrouped,
   initialPlace = null,
   initialDays = null,
+  initialLife = null,
+  eventFailed = false,
   tooLong = false,
   initialPositionsFailed = false,
   fixtureChain,
@@ -138,7 +145,8 @@ export default function CompoundV2PositionView({
 }: CompoundV2PositionViewProps) {
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const eventId = useParams<{ eventId?: string }>()?.eventId;
+  const onEventPage = eventId != null;
   const [view, setView] = useState<CompoundV2PositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -156,7 +164,7 @@ export default function CompoundV2PositionView({
 
   // What the page states of the whole history reads the rows it opened on; the
   // list alone grows.
-  const [opened] = useState(() => (initialPlace && !onEventPage ? groupedOf(initialPlace) : null));
+  const [opened] = useState(() => (initialPlace ? groupedOf(initialPlace, onEventPage) : null));
   const list = usePlacedTimeline({ seed: initialPlace, path: "/api/compound-v2/timeline/place", params: { wallet } });
   const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
     name: "compound-v2",
@@ -265,7 +273,11 @@ export default function CompoundV2PositionView({
   // interest splits; the rates ride the listing row's per-market chain read.
   // A card's liquidation stories and a closed card's peaks need every row on
   // the page.
-  const wholeRows = historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 && v2Events.length > 0;
+  const wholeRows =
+    historyWindow.state === "whole" &&
+    (servedFolders?.length ?? 0) === 0 &&
+    v2Events.length > 0 &&
+    !(onEventPage && list?.placed.gapped);
 
   // The Lifetime flows panel replays the account's whole history
   // (lib/shared/ctoken-flows.ts): the page's rows where they are all of it,
@@ -294,6 +306,7 @@ export default function CompoundV2PositionView({
     wholeEvents: wholeRows ? v2Events : null,
     fetchAll: fetchForFlows,
     days: initialDays,
+    life: wholeRows ? null : initialLife,
     open: view ? view.status === "open" : null,
     tells: view != null && (view.status !== "open" || view.everLiquidated),
     chain,
@@ -301,6 +314,7 @@ export default function CompoundV2PositionView({
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
     wallet,
+    viewed: eventId && decodeURIComponent(eventId),
     chartsShown: asking.asked,
     fixturePrices,
   });
@@ -308,7 +322,8 @@ export default function CompoundV2PositionView({
   const numbered = useNumberedEvents(list);
   const stretches = useCompoundV2Stretches({
     wallet,
-    on: initialDays != null && !onEventPage,
+    on: !wholeRows && (initialDays != null || initialLife != null),
+    readsPrices: onEventPage,
     held: numbered.held,
     flows,
   });
@@ -530,6 +545,7 @@ export default function CompoundV2PositionView({
       }
       positionNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
       onEventPage={onEventPage}
+      pinnedRead={eventFailed ? "failed" : undefined}
       siblings={siblingsByTx}
       read={liveView != null}
       flows={flows}

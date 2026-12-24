@@ -7,7 +7,7 @@ import type { CTokenFlowRow, CTokenOpening, CTokenRead } from "@/lib/shared/ctok
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { compoundV2FlowRows } from "@/lib/compound-v2/flows";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
-import { ETH_FACTOR, USDC_ETH } from "@/lib/compound-v2/at-block-prices";
+import { compoundV2EthFactor, ETH_FACTOR, USDC_ETH } from "@/lib/compound-v2/at-block-prices";
 
 /** An ETH-year price's two parts, else null: the market's in ETH, and USDC's. */
 type EthParts = [market: number, usdc: number] | null;
@@ -88,6 +88,38 @@ export function compoundV2StretchRows(
     if (!(price > 0)) return row;
     if (block !== row.block) return { ...row, nearest: readOf(price, block, parts)! };
     return { ...row, price, ...(parts ? { ethFactor: { eth: parts[0], usdcEth: parts[1] } } : {}) };
+  });
+}
+
+/** What the price reads answered: USD by `${block}:${market}`, and the pairs the
+ *  oracle gave no price. */
+export interface CompoundV2PricesRead {
+  prices: ReadonlyMap<string, number>;
+  none: ReadonlySet<string>;
+}
+
+const pairOf = (r: CTokenFlowRow) => `${r.block}:${r.market}`;
+
+/** A transaction's (block, market) pairs with no price of their own. */
+export const compoundV2UnpricedPairs = (rows: readonly CTokenFlowRow[], tx: string): string[] => [
+  ...new Set(rows.flatMap((r) => (r.tx === tx && r.price == null ? [pairOf(r)] : []))),
+];
+
+/** Those rows with what the read answered: their own price, or why they have
+ *  none. */
+export function compoundV2PricedRows(
+  rows: readonly CTokenFlowRow[],
+  asked: ReadonlySet<string>,
+  got: CompoundV2PricesRead,
+): CTokenFlowRow[] {
+  return rows.map((r) => {
+    const pair = pairOf(r);
+    if (r.price != null || !asked.has(pair)) return r;
+    const price = got.prices.get(pair);
+    if (price == null) return { ...r, noPrice: got.none.has(pair) ? ("none" as const) : ("unread" as const) };
+    const { nearest: _, ...own } = r;
+    const ethFactor = compoundV2EthFactor(got.prices, r.block, r.market);
+    return { ...own, price, ...(ethFactor ? { ethFactor } : {}) };
   });
 }
 

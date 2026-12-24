@@ -198,6 +198,7 @@ import {
   newestLifeDayBefore,
 } from "@/lib/shared/timeline-segments";
 import { TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
+import { TryAgain } from "@/components/shared/try-again";
 
 // The small-print register a pinned/not-found notice draws in — the same
 // `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
@@ -262,13 +263,17 @@ function keepCentred(el: HTMLElement, reduced: boolean): void {
 }
 const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown"] as const;
 
-/** A pinned event that the page's read could not return. */
-function EventReadFailedNotice() {
+/** An event, pinned or landed on, that the page's read could not return. */
+function EventReadFailedNotice({ again }: { again?: () => void }) {
   return (
     <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`} data-pinned-read-failed="">
-      <p>
-        <span className="text-foreground">This event could not be read.</span> Reload to try again.
-      </p>
+      {again ? (
+        <TryAgain ask={again}>This event could not be read.</TryAgain>
+      ) : (
+        <p>
+          <span className="text-foreground">This event could not be read.</span> Reload to try again.
+        </p>
+      )}
     </div>
   );
 }
@@ -560,6 +565,9 @@ export interface ChainTruthTimelineProps {
    *  reading the first card, and on a position with 900 loaded rows the footer
    *  slot would hide it behind seventeen presses of "Show N more". */
   notice?: ReactNode;
+  /** A line under the count (timeline-toolbar.tsx, `CountNote`): what a late
+   *  read left out of the list. It moves no row. */
+  countNote?: ReactNode;
   /** The backend refuses to read the history by place or under a filter,
    *  because it is too long; the page says so. */
   tooLong?: boolean;
@@ -1035,6 +1043,7 @@ function ChainTruthTimelineBody({
   footerWhileMore,
   marksKey,
   notice,
+  countNote,
   tooLong = false,
   landAt,
   boundary,
@@ -1276,6 +1285,7 @@ function ChainTruthTimelineBody({
   // multi-event view.
   const [pendingLandingId, setPendingLandingId] = useState<string | null>(null);
   const [landingNotFoundId, setLandingNotFoundId] = useState<string | null>(null);
+  const [landingFailedId, setLandingFailedId] = useState<string | null>(null);
   // A `?at=` target inside a collapsed run: the run's folder holding it opens
   // (`landingId` on the spec's render), and the DOM step below retries until
   // the member's card has mounted.
@@ -1330,6 +1340,7 @@ function ChainTruthTimelineBody({
     setPendingLandingId(null);
     setLandingRunMember(null);
     setLandingNotFoundId(null);
+    setLandingFailedId(null);
     setLandingTries(0);
     setLandedFolderId(null);
     setLandingWantedId(landId);
@@ -1361,6 +1372,10 @@ function ChainTruthTimelineBody({
       const landing: NonNullable<typeof placedLanding.current> = { id: landingWantedId, read: false, at: null };
       placedLanding.current = landing;
       void placed.readEvent(landing.id).then((found) => {
+        if (found === "failed") {
+          setLandingWantedId((id) => (id === landing.id ? null : id));
+          return setLandingFailedId(landing.id);
+        }
         if (found) {
           /** The filters stop hiding it, and the list they leave is read round
            *  it (the effect on `placeKey`). */
@@ -1426,15 +1441,22 @@ function ChainTruthTimelineBody({
   const pinnedServed = pinnedId ? tl.sortedEvents.find((e) => e.id === pinnedId) : undefined;
   // undefined: not asked yet, or in flight. null: the route refused the key.
   const [pinnedFolderId, setPinnedFolderId] = useState<FolderResponseId | null | undefined>(undefined);
+  // The read for a row the page adds failed, and the reader's asks for it again.
+  const [pinFailed, setPinFailed] = useState(false);
+  const [pinTries, setPinTries] = useState(0);
   const pinAdded = pinnedId != null && placed?.adds(pinnedId) === true;
   const askFolderForPin = Boolean(pinnedId) && !pinnedServed && (folders.enabled || pinAdded);
   useEffect(() => {
     if (!askFolderForPin || !pinnedId) return;
     let live = true;
     setPinnedFolderId(undefined);
+    setPinFailed(false);
     // A row the page adds is in no group: the rows round its date are read.
     const asked = pinAdded
-      ? placed!.readEvent(pinnedId).then((found) => (found ? undefined : null))
+      ? placed!.readEvent(pinnedId).then((found) => {
+          if (found === "failed" && live) setPinFailed(true);
+          return found && found !== "failed" ? undefined : null;
+        })
       : folders.resolveEventKey(pinnedId);
     void asked.then((id) => {
       if (live) setPinnedFolderId(id);
@@ -1445,7 +1467,7 @@ function ChainTruthTimelineBody({
     // `folders` is a fresh object whenever any folder's members land; the
     // question is keyed on the id and on whether the served list holds it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [askFolderForPin, pinnedId]);
+  }, [askFolderForPin, pinnedId, pinTries]);
   const pinnedFolder = pinnedFolderId ? folders.stateOf(pinnedFolderId) : undefined;
   const pinnedMemberIdx = pinnedFolder?.events?.findIndex((e) => e.id === pinnedId) ?? -1;
   const pinnedMember = pinnedMemberIdx >= 0 ? pinnedFolder?.events?.[pinnedMemberIdx] : undefined;
@@ -2831,8 +2853,8 @@ function ChainTruthTimelineBody({
       if (!pinnedEvent)
         return pinnedPending ? (
           <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
-        ) : pinnedRead === "failed" ? (
-          <EventReadFailedNotice />
+        ) : pinFailed || pinnedRead === "failed" ? (
+          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
           <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
         );
@@ -2900,8 +2922,8 @@ function ChainTruthTimelineBody({
           </EventDateContext.Provider>
         ) : pinnedPending ? (
           <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
-        ) : pinnedRead === "failed" ? (
-          <EventReadFailedNotice />
+        ) : pinFailed || pinnedRead === "failed" ? (
+          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
           <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
         )}
@@ -2995,6 +3017,7 @@ function ChainTruthTimelineBody({
         countDraft={countDraft}
         countTooltip={countTooltip}
         countDetail={countDetail}
+        countNote={countNote}
         still={still}
         // The Date pill's panel hangs from the toolbar; the second path a
         // month click can take travels to it here. A tied timeline draws
@@ -3070,6 +3093,15 @@ function ChainTruthTimelineBody({
             {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
           list otherwise renders exactly as it would have without `at`. */}
             {landingNotFoundId && <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} />}
+            {landingFailedId && (
+              <EventReadFailedNotice
+                again={() => {
+                  placedLanding.current = null;
+                  setLandingFailedId(null);
+                  setLandingWantedId(landingFailedId);
+                }}
+              />
+            )}
             {/* The month being loaded: a skeleton sized from its days, under its
           label, in place of the rows (0019, amendment 2026-09-24, rule 3). */}
             {segments?.loading != null ? (

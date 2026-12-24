@@ -16,7 +16,7 @@ const event = { id: "e1" } as BaseActivityEvent;
 
 function Page() {
   const { held } = useNumberedEvents(null);
-  const at = useCompoundV2Stretches({ wallet: "0x1", on: true, held, flows });
+  const at = useCompoundV2Stretches({ wallet: "0x1", on: true, readsPrices: false, held, flows });
   return h(
     "button",
     { onClick: () => at?.read(event) },
