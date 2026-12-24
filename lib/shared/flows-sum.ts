@@ -200,10 +200,23 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
 export const noPriceWords = (xs: string[]): string =>
   `${listWords(xs)} ${xs.length > 1 ? "have" : "has"} no price at this block`;
 
+/** Why a held figure has none: the balances not read today, which a day since
+ *  the last event is measured to, then the assets with no price. Callers open
+ *  it with "No dollar figure: ". */
+export function noHeldWords(unpriced: readonly string[], unread: readonly string[] = []): string {
+  const rest = unpriced.filter((s) => !unread.includes(s));
+  return [
+    ...(unread.length
+      ? [`today's ${listWords([...unread])} ${unread.length > 1 ? "balances were" : "balance was"} not read`]
+      : []),
+    ...(rest.length ? [noPriceWords(rest)] : []),
+  ].join(", and ");
+}
+
 /** A side whose held figure has no price that day: the flows as they stand,
  *  the total "—" naming the asset, and no balancing item. */
 function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
-  const none = `No dollar figure: ${noPriceWords(held.unpriced ?? [])}.`;
+  const none = `No dollar figure: ${noHeldWords(held.unpriced ?? [], held.unread)}.`;
   const raw: SumLine[] = [];
   for (const seg of st.sources)
     if (seg.fill === "in" && seg.value)

@@ -241,6 +241,7 @@ function sideInterestUsd(
       const f = lifetime.get(cur.market);
       if (!f || f.borrowed <= 0) return null;
       const net = f.borrowed - f.repaid - f.liquidatedDebt;
+      if (cur.unread) return null;
       const interest = cur.amount - net;
       if (interest < -DUST || interest > f.borrowed) return null;
       if (interest <= DUST) continue;
@@ -294,7 +295,7 @@ export function computeCompoundV2CardCaptions(
     let wSum = 0;
     let rSum = 0;
     for (const b of borrowed) {
-      const w = usdOf(b.market, b.amount);
+      const w = b.unread ? null : usdOf(b.market, b.amount);
       if (w == null || w <= 0) {
         wSum = 0;
         break;
