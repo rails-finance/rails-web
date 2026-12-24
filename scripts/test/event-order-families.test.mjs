@@ -346,3 +346,16 @@ test("Liquity: a block's second rate change is the rate in force, whatever the i
     );
   }
 });
+
+// ── Sky savings: log numbers count the whole block, and the page lists newest first ──
+const { skyDaysFromEvents } = await import("../../lib/sky-savings/flows.ts");
+
+test("Sky savings: a day ends at the shares its last event left", () => {
+  const row = (tx, log, eventType, usds, sharesAfter) =>
+    event(`${tx}:${log}`, tx, null, "sky-savings", { eventType, usds, sharesAfter, chi: "1" });
+  const deposits = [row(TX1, 40, "deposit", "100", "100"), row(TX2, 210, "deposit", "50", "150")];
+  for (const list of [deposits, [...deposits].reverse()]) {
+    const [day] = skyDaysFromEvents(list, 2);
+    assert.deepEqual([day.deposited, day.sharesAfter], ["150", "150"]);
+  }
+});
