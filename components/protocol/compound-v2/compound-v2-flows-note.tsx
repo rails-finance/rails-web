@@ -63,7 +63,7 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
       {facts && (
         <p>
           {facts.nearest > 0
-            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} the nearest priced row's price on its market, since ${facts.nearestWhy === "cap" ? "the page reads at most 400 block prices" : facts.nearestWhy === "unread" ? "the price at its block was not read" : "no price is stored at its block"}. `
+            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} another price within 7 days on its market, the nearest priced row's or else a day's close, since ${facts.nearestWhy === "cap" ? "the page reads at most 400 block prices" : facts.nearestWhy === "unread" ? "the price at its block was not read" : "no price is stored at its block"}. `
             : facts.noFigure
               ? ""
               : "Every row is valued at the oracle price at its block. "}
