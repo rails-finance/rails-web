@@ -18,8 +18,10 @@ export interface EventStep {
   name: string;
   /** Where the end is: "the opening, 4 Aug '26". */
   end: string;
-  /** False where nothing is further that way. */
+  /** Whether a step goes further that way, and whether the end does; the end's
+   *  is the step's where unset. */
   more: boolean;
+  moreEnd?: boolean;
   step: () => void;
   toEnd: () => void;
 }
@@ -87,6 +89,7 @@ function Step({
   name,
   end,
   more,
+  moreEnd = more,
   step,
   toEnd,
   alt,
@@ -104,7 +107,7 @@ function Step({
   useEffect(() => () => window.clearTimeout(press.current?.timer), []);
   const onPointerDown = (e: PointerEvent) => {
     spent.current = false;
-    if (e.pointerType === "mouse" || !more) return;
+    if (e.pointerType === "mouse" || !moreEnd) return;
     release();
     const timer = window.setTimeout(() => {
       spent.current = true;
@@ -119,6 +122,7 @@ function Step({
   };
   const said = `${name}. ${gesture}: ${end}`;
   const ends = alt || held;
+  const goes = ends ? moreEnd : more;
   const Icon = dir === "back" ? (ends ? SkipBack : ChevronLeft) : ends ? SkipForward : ChevronRight;
   return (
     <button
@@ -127,19 +131,19 @@ function Step({
       title={said}
       aria-keyshortcuts="Alt+Enter"
       // Still focusable at the end, so a keyboard keeps its place.
-      aria-disabled={!more || undefined}
+      aria-disabled={(!more && !moreEnd) || undefined}
       onClick={(e) => {
         // A click from the keyboard (detail 0) is never a press's release.
         const after = spent.current && e.detail !== 0;
         spent.current = false;
-        if (after || !more) return;
+        if (after || !(e.altKey ? moreEnd : more)) return;
         if (e.altKey) toEnd();
         else step();
       }}
       onKeyDown={(e) => {
         if (e.key !== "Enter" || !e.altKey) return;
         e.preventDefault();
-        if (more && !e.repeat) toEnd();
+        if (moreEnd && !e.repeat) toEnd();
       }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -149,7 +153,7 @@ function Step({
       // A held touch opens no menu.
       onContextMenu={(e) => (press.current || spent.current) && e.preventDefault()}
       className={`focus-ring relative inline-flex size-7 shrink-0 touch-manipulation select-none items-center justify-center rounded-full bg-rb-200 text-foreground [&>svg]:opacity-70 transition-colors [-webkit-touch-callout:none] after:absolute after:-inset-2 after:content-[''] dark:bg-rb-500/30 pointer-coarse:size-8 ${
-        more
+        goes
           ? "cursor-pointer hover:bg-rb-300 hover:[&>svg]:opacity-100 dark:hover:bg-rb-500/50"
           : "cursor-default opacity-40"
       }`}

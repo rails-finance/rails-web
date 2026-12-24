@@ -15,8 +15,16 @@ function Page() {
     did.push(what);
     setAt(i);
   };
+  const far = location.hash === "#far";
   return h(EventSteps, {
-    back: { name: "Previous event", end: "the opening", more: at > 0, step: go("back", at - 1), toEnd: go("start", 0) },
+    back: {
+      name: "Previous event",
+      end: "the opening",
+      more: at > 0 && !far,
+      moreEnd: at > 0,
+      step: go("back", at - 1),
+      toEnd: go("start", 0),
+    },
     on: { name: "Next event", end: "today", more: at < LAST, step: go("on", at + 1), toEnd: go("end", LAST) },
   });
 }

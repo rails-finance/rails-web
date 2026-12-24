@@ -631,7 +631,9 @@ export function CombinedFlows({
   const railSlot = useEventPaneState((s) => s.slots.rail);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
   const atNewest = useEventPaneState((s) => s.newest);
-  const atOldest = useEventPaneState((s) => s.oldest || s.before === "earlier");
+  const atOldest = useEventPaneState((s) => s.oldest || s.before !== false);
+  const atOpening = useEventPaneState((s) => s.opening);
+  const dayUnread = useEventPaneState((s) => s.before === "reading" || s.before === "failed");
   // The days the events row marks: the timeline's filters narrow them beside
   // a pane, and the steps go by them.
   const ticks = useMemo(
@@ -1000,14 +1002,17 @@ export function CombinedFlows({
           name: "Previous event",
           end: `the opening, ${dayStamp(dayStart(model, 0))}`,
           more: split ? !atOldest : eventStep(stepStops, at, -1) !== at,
+          moreEnd: split ? !atOpening : undefined,
           step: stepBack,
           toEnd: () => (split ? pane.step("oldest") : step(0)),
         }}
         on={{
           name: "Next event",
           end: closed ? `${closeWord.toLowerCase()}, ${closeDay}` : "today",
-          more: split ? !(cur.live && atNewest) : !cur.live,
-          step: stepOn,
+          more: split ? !(cur.live && atNewest) && !dayUnread : !cur.live || frozen,
+          moreEnd: split ? !(cur.live && atNewest) : undefined,
+          // Frozen on the last stop, the step lets it go.
+          step: !split && cur.live ? () => setFrozen(false) : stepOn,
           toEnd: () => {
             step(last);
             setFrozen(false);
