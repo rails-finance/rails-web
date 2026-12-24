@@ -282,7 +282,7 @@ export const dolRateProv = stamped((side: "supply" | "borrow", c: DolomiteMarket
 // ── roster summary ───────────────────────────────────────────────────────────
 
 /** A roster-wide value total — Σ over the markets of each one's value; `out`
- *  names what has no oracle price (lib/shared/left-out.ts). */
+ *  names what has no usable oracle price (lib/shared/left-out.ts). */
 export const dolSummaryValueProv = stamped(
   (side: "supplied" | "borrowed", out: readonly string[], c: DolomiteMarketCoords): Provenance => ({
     kind: "chain-derived",

@@ -12,12 +12,13 @@ export const withoutWords = (symbols: readonly string[]): string =>
 
 /** The same said in full, each token named. */
 export const noPriceWords = (symbols: readonly string[]): string =>
-  `No oracle price was read for ${named(symbols)}, so the dollar total leaves ${symbols.length > 1 ? "them" : "it"} out.`;
+  `No usable oracle price for ${named(symbols)}, so the dollar total leaves ${symbols.length > 1 ? "them" : "it"} out.`;
 
 /** Why utilisation is not stated beside totals that leave something out. */
 export const USAGE_UNSTATED = {
   noTotal: "it needs a dollar total on both sides",
-  unlike: (noun: string) => `a ${noun} with no oracle price is left out of one of the two totals and not the other`,
+  unlike: (noun: string) =>
+    `a ${noun} with no usable oracle price is left out of one of the two totals and not the other`,
 } as const;
 
 /** One token of a side: `amount` null where its read did not answer, `usd`
@@ -84,7 +85,7 @@ export const withoutOf = (out: readonly string[]): string | null => (out.length 
 
 /** A side's total in an export, `text` its figure. */
 export const sideText = (t: { out: readonly string[] }, text: string): string =>
-  t.out.length > 0 ? `${text} (${withoutWords(t.out)}: no oracle price)` : text;
+  t.out.length > 0 ? `${text} (${withoutWords(t.out)}: no usable oracle price)` : text;
 
 /** Utilisation in an export, `text` its figure. */
 export const usageText = (t: ReturnType<typeof marketTotals>, text: string): string =>

@@ -155,7 +155,7 @@ function totalOf(view: AaveMarketView, side: "supplied" | "borrowed") {
     display,
     title: out.length > 0 ? `${title}. ${noPriceWords(out)}` : title,
     without: out.length > 0 ? withoutWords(out) : null,
-    text: out.length > 0 ? `${display} (${withoutWords(out)}: no oracle price)` : display,
+    text: out.length > 0 ? `${display} (${withoutWords(out)}: no usable oracle price)` : display,
   };
 }
 
