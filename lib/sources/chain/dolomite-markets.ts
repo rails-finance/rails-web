@@ -44,6 +44,7 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and the SSR page only.
 
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { getAddress, parseAbi } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -73,6 +74,8 @@ const MARGIN_ABI = parseAbi([
 ]);
 
 export interface DolomiteMarketRow {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   /** Dolomite's own market key — THE identity. Symbols collide by design on
    *  this roster; nothing keys on them. */
   marketId: number;
@@ -281,6 +284,12 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
         borrowAprPct != null && utilisation != null ? borrowAprPct * utilisation * earningsRate : null;
 
       markets.push({
+        ...readDigits({
+          totalSupplyUnderlying: [supplyWeiRaw, decimals],
+          totalBorrowUnderlying: [borrowWeiRaw, decimals],
+          priceUsd: [priceUsd != null ? priceRaw?.value : null, 36 - decimals],
+          borrowAprPct: [rateRaw != null ? rateRaw.value * BigInt(SECONDS_PER_YEAR) : null, 16],
+        }),
         marketId: i,
         token,
         symbol,
