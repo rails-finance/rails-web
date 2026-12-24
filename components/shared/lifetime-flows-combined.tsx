@@ -21,6 +21,7 @@
 // steps: the previous and next day with events, or with Alt the start and today
 // (components/shared/event-steps.tsx).
 
+import { nextEnd } from "@/lib/shared/step-end";
 import {
   createContext,
   useContext,
@@ -995,6 +996,9 @@ export function CombinedFlows({
     byDays,
     follow,
   };
+  // The newest day the timeline's filters leave, where they leave the close out.
+  const lastMark = split && shownMarks?.length ? Math.max(...ticks.map((t) => t.day)) : model.lastDay;
+  const closeHidden = closed && lastMark < model.lastDay;
   // The steps, on the date over the events row: the previous and next day with
   // events, or the opening and today.
   const steps = (
@@ -1010,7 +1014,12 @@ export function CombinedFlows({
         }}
         on={{
           name: "Next event",
-          end: closed ? `${closeWord.toLowerCase()}, ${closeDay}` : "today",
+          end: nextEnd({
+            today: !closed,
+            hides: closeHidden ? "filter" : null,
+            day: closeHidden ? dayStamp(dayStart(model, lastMark)) : closeDay,
+            close: closeWord.toLowerCase(),
+          }),
           more: split ? !atNewest && !dayUnread && !stopped : !cur.live || frozen,
           moreEnd: split ? !atNewest : undefined,
           // Frozen on the last stop, the step lets it go.

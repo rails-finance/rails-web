@@ -5,6 +5,7 @@
 // with no strip (a life on one UTC day, a history not read, a family with no
 // flows) has the list's, which steps by the rows alone.
 
+import { nextEnd, type ListHides } from "@/lib/shared/step-end";
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -109,11 +110,8 @@ interface ListEnd {
   /** The newest row's moment: a closed position, which has no row for today,
    *  ends there. */
   last: number | null;
-  /** What leaves the history's newest event out of the list: a filter, or the
-   *  part of the history shown. The end is then no close. */
-  hides?: "filter" | "part" | null;
+  hides?: ListHides;
 }
-const END_WORD = { filter: "the last matching event", part: "the last event shown" };
 
 /** The line where no strip draws it. */
 export function ListPlaceLine({ last, hides }: ListEnd) {
@@ -123,7 +121,6 @@ export function ListPlaceLine({ last, hides }: ListEnd) {
 }
 
 function ListLine({ pane, last, hides }: { pane: EventPane } & ListEnd) {
-  const end = hides ? END_WORD[hides] : "close";
   const readDay = () => pane.glide().day;
   const day = useSyncExternalStore(pane.onGlide, readDay, readDay);
   const today = useEventPaneState((s) => s.today);
@@ -151,7 +148,7 @@ function ListLine({ pane, last, hides }: { pane: EventPane } & ListEnd) {
             }}
             on={{
               name: "Next event",
-              end: today ? "today" : last != null ? `${end}, ${dayStamp(last)}` : end,
+              end: nextEnd({ today, hides, day: last != null ? dayStamp(last) : null }),
               more: !newest && !unread && !stopped,
               moreEnd: !newest,
               step: () => pane.step(1),
