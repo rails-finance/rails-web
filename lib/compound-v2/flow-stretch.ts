@@ -66,10 +66,12 @@ export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CToken
     ),
     lines: s.lines.map(([line, market, amount, usd, events, unpriced]) => ({
       bucket: `ct-${line}`,
+      market,
       symbol: symbolOf(market),
       amount,
-      usd: unpriced > 0 ? null : usd,
+      usd: unpriced >= events ? null : usd,
       events,
+      ...(unpriced > 0 ? { leftOut: unpriced } : {}),
     })),
     next: s.next,
   };
@@ -85,7 +87,8 @@ export function compoundV2StretchRows(
   if (at.size !== events.length || events.some((e) => !at.has(e.id))) return null;
   return compoundV2FlowRows(events, null).map((row) => {
     const [, price, block, parts] = at.get(row.id)!;
-    if (!(price > 0)) return row;
+    // The server has no price for the market at any event of the life.
+    if (!(price > 0)) return { ...row, noPrice: "unread" as const };
     if (block !== row.block) return { ...row, nearest: readOf(price, block, parts)! };
     return { ...row, price, ...(parts ? { ethFactor: { eth: parts[0], usdcEth: parts[1] } } : {}) };
   });
@@ -141,6 +144,22 @@ export type NumberedEvents = ReadonlyMap<number, BaseActivityEvent>;
 
 /** The most events a read takes on each side of the one asked for. */
 const ROUND = 60;
+
+/** The days of daily prices a stretch needs. */
+export interface PriceDays {
+  from: number;
+  to: number;
+}
+
+/** Days read either side of a stretch. A price stands for an event within 7
+ *  days, and a block past the days read is dated by a steady 7,200 a day; at
+ *  the slowest the chain has made them (about 4,900), 14 days keep it out. */
+const PRICE_DAYS = 14;
+
+export function compoundV2PriceDays(events: readonly BaseActivityEvent[]): PriceDays {
+  const days = events.map((e) => Math.floor(e.timestamp / 86_400));
+  return { from: Math.min(...days) - PRICE_DAYS, to: Math.max(...days) + PRICE_DAYS };
+}
 
 /** The events round one, oldest first: those that follow on by number, whole
  *  transactions at both ends. */

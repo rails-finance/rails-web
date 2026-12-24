@@ -38,6 +38,15 @@ export function TryAgain({
       if (!home.hasAttribute("tabindex")) {
         home.tabIndex = -1;
         home.style.outline = "none";
+        // For this focus alone.
+        home.addEventListener(
+          "blur",
+          () => {
+            home.removeAttribute("tabindex");
+            home.style.outline = "";
+          },
+          { once: true },
+        );
       }
       home.focus({ preventScroll: true });
     };

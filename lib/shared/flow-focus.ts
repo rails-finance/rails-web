@@ -10,6 +10,7 @@
 // store at the foot is the one piece of state the panel, the timeline and the
 // cards share (components/shared/flow-focus-context.tsx).
 
+import { interestApart } from "@/lib/shared/market-balances";
 import {
   apportionSigned,
   NO_FIGURE,
@@ -24,6 +25,8 @@ import {
   bucketLegs,
   DAY_MS,
   hasParts,
+  isGap,
+  symbolsOf,
   sideStateFor,
   unitOf,
   type BucketLegs,
@@ -155,7 +158,10 @@ interface ModelSums {
   firstMoved: Partial<Record<FlowSide, Map<string, number>>>;
   /** The day rows' legs that carry their parts, per bucket, by row; and
    *  each bucket's unpriced assets, by the row that first names them. */
-  rowParts: Map<string, { at: number[]; legs: FlowLeg[]; unpriced: { row: number; symbol: string }[] }> | null;
+  rowParts: Map<
+    string,
+    { at: number[]; legs: FlowLeg[]; unpriced: { row: number; symbol: string }[]; left: number; counted: number }
+  > | null;
 }
 
 const EVENT_INDEX = new WeakMap<FocusEvent[], EventIndex>();
@@ -254,10 +260,11 @@ function sideSums(model: FlowModel, events: FocusEvent[], side: FlowSide): SideS
     for (const l of events[i].legs) {
       const b = out.buckets.get(l.bucket);
       if (!b) continue;
-      if (l.amount == null || !l.symbol || l.usd == null) {
+      if (l.amount == null || !l.symbol || isGap(l)) {
         out.brokenAt = i;
         break walk;
       }
+      const moved = l.usd ?? 0;
       const parts = hasParts(l);
       let a = b.assets.get(l.symbol);
       if (!a) {
@@ -265,14 +272,14 @@ function sideSums(model: FlowModel, events: FocusEvent[], side: FlowSide): SideS
         b.assets.set(l.symbol, a);
       }
       step(a.amount, i, (a.amount.to[a.amount.to.length - 1] ?? 0) + l.amount);
-      step(b.usd, i, (b.usd.to[b.usd.to.length - 1] ?? 0) + l.usd);
+      step(b.usd, i, (b.usd.to[b.usd.to.length - 1] ?? 0) + moved);
       const usd = a.usd.to[a.usd.to.length - 1] ?? 0;
-      step(a.usd, i, parts ? addCents(usd, l.usd) : usd + l.usd);
+      step(a.usd, i, parts ? addCents(usd, moved) : usd + moved);
       if (parts) {
         a.legs.at.push(i);
         a.legs.legs.push(l);
       }
-      if (l.amount > 0) {
+      if (l.amount > 0 && l.usd != null) {
         let p = out.priceLeg.get(l.symbol);
         if (!p) out.priceLeg.set(l.symbol, (p = newSteps()));
         // A leg whose price was not read leaves an earlier flow's price standing.
@@ -337,10 +344,12 @@ function partsTo(model: FlowModel, sums: ModelSums, row: number, then: FlowLeg[]
       for (const l of r.legs) {
         if (!hasParts(l)) continue;
         let b = by.get(l.bucket);
-        if (!b) by.set(l.bucket, (b = { at: [], legs: [], unpriced: [] }));
+        if (!b) by.set(l.bucket, (b = { at: [], legs: [], unpriced: [], left: Infinity, counted: Infinity }));
         b.at.push(k);
         b.legs.push(l);
-        const symbol = l.usd == null ? l.symbol : undefined;
+        if (l.leftOut) b.left = Math.min(b.left, k);
+        if (l.usd != null) b.counted = Math.min(b.counted, k);
+        const symbol = isGap(l) ? l.symbol : undefined;
         if (symbol && !b.unpriced.some((u) => u.symbol === symbol)) b.unpriced.push({ row: k, symbol });
       }
     });
@@ -354,6 +363,16 @@ function partsTo(model: FlowModel, sums: ModelSums, row: number, then: FlowLeg[]
     if (unpriced.length > 0) out.unpriced[k] = unpriced;
   }
   const tail = bucketLegs(then);
+  // A line whose every leg is left out has no figure.
+  for (const k of new Set([...sums.rowParts.keys(), ...(tail.left ?? [])])) {
+    const b = sums.rowParts.get(k);
+    if (!((b && b.left <= row) || tail.left?.includes(k))) continue;
+    (out.left ??= []).push(k);
+    if ((b && b.counted <= row) || tail.legs[k]?.some((l) => l.usd != null)) {
+      if (tail.unpriced[k])
+        tail.unpriced[k] = tail.unpriced[k].filter((s) => tail.legs[k].some((l) => isGap(l) && l.symbol === s));
+    } else out.unpriced[k] = [...new Set([...(out.unpriced[k] ?? []), ...symbolsOf(out.legs[k] ?? [])])];
+  }
   for (const [k, legs] of Object.entries(tail.legs)) out.legs[k] = out.legs[k] ? out.legs[k].concat(legs) : legs;
   for (const [k, syms] of Object.entries(tail.unpriced))
     out.unpriced[k] = [...new Set([...(out.unpriced[k] ?? []), ...syms])];
@@ -449,9 +468,10 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
   return cum as typeof cum & { parts: BucketLegs };
 }
 
-/** A line of the event card's sum: the panel's line, and on this event's
- *  line what it stood at just before the event. */
-export type EventSumLine = SumLine & { hl: boolean; before: string | null };
+/** A line of the event card's sum: the panel's line, and whether the event moved
+ *  it. The ledger draws what it stood at before as another row, which counts the
+ *  events left out of it (lib/shared/event-ledger.ts). */
+export type EventSumLine = SumLine & { hl: boolean };
 
 /** One side's sum as of the event: every line in whole dollars landing on
  *  `held`, what the side holds or owes once the event had run (the card's
@@ -467,10 +487,7 @@ export function eventSideSum(
   const rows = sideSumRows(st, unit);
   return {
     ...rows,
-    lines: rows.lines.map((l) => {
-      const hl = cum.buckets.has(l.key);
-      return { ...l, hl, before: hl ? wholeUsd(cum.before[l.key] ?? 0, unit) : null };
-    }),
+    lines: rows.lines.map((l) => ({ ...l, hl: cum.buckets.has(l.key) })),
   };
 }
 
@@ -640,15 +657,29 @@ export interface AssetBalance {
    *  receipts (ui-jobs 743). */
   block?: number | null;
   priceNote?: string;
-  /** With no price: it was not read. */
-  unread?: true;
+  /** With no price: the oracle gave none, it was not read, or the nearest one
+   *  stands too far from the event, `far` naming where ("from 3 Sep 2022"). */
+  noPrice?: "none" | "unread" | { far: string };
   /** The day of the price (Unix seconds), where it is an old one at the event
    *  (`STALE_DAYS`). */
   pricedAt?: number;
   /** The event left the market alone: its last recorded balance, with the
    *  interest its index added by the event's block. */
   grown?: true;
+  /** Where the asset is held in more than one market: each one's balance and
+   *  price (lib/shared/market-balances.ts). `price` is one figure for them all. */
+  markets?: MarketBalance[];
+  /** The market that holds it, where the position has held it in several. */
+  market?: string;
 }
+
+/** One market's part of an asset's balance, by the market's name. */
+export type MarketBalance = Omit<AssetBalance, "symbol" | "pricedAt" | "market" | "markets"> & {
+  market: string;
+};
+
+/** A market's part of an amount, at the market's price. */
+export type MarketAmount = Omit<MarketBalance, "before">;
 
 export interface AssetSumLine {
   key: string;
@@ -672,7 +703,17 @@ export interface AssetSum {
   interestUsd: number | null;
   /** Each asset's interest in its token, and the price it is valued at,
    *  with that price's block and source where the balance read names them. */
-  interest: { symbol: string; amount: number; price: number | null; block?: number | null; priceNote?: string }[];
+  interest: {
+    symbol: string;
+    amount: number;
+    price: number | null;
+    block?: number | null;
+    priceNote?: string;
+    /** Each market's part, where two hold the asset at two prices. */
+    markets?: readonly MarketAmount[];
+    /** Why it has no dollars, where its markets are the reason. */
+    none?: string;
+  }[];
   /** Running tokens per bucket and asset once the transaction had run, and
    *  less this event's legs; and the running USD per bucket and asset, each
    *  leg at its block's price. */
@@ -767,6 +808,13 @@ export function eventAssetSum(
       .map((s) => ({ symbol: s, amount: after[b.key][s] }));
     if (parts.length > 0) lines.push({ key: b.key, label: b.label, kind: b.dir, parts, hl: cum.buckets.has(b.key) });
   }
+  const flowsOf = (s: string) =>
+    order.flatMap((b) => {
+      const x = run.buckets.get(b.key)?.assets.get(s)?.legs;
+      if (!x?.legs.some((l) => l.market != null)) return [];
+      const sign = b.dir === "out" ? (-1 as const) : (1 as const);
+      return legsTo(x, events, last).map((leg) => ({ sign, leg }));
+    });
   // Each asset's interest: its balance less every flow in it.
   const interest = symbols.map((s) => {
     let net = 0;
@@ -774,8 +822,13 @@ export function eventAssetSum(
     const bal = balances.find((x) => x.symbol === s);
     const amount = (bal?.amount ?? 0) - net;
     // At the balance read's price; an asset no longer held at its latest flow's.
-    if (bal?.price != null) return { symbol: s, amount, price: bal.price, block: bal.block, priceNote: bal.priceNote };
+    // Of an asset held in several markets, each market's part.
     const f = flowPrice(s);
+    const price = bal?.price ?? f?.price ?? null;
+    const apart = interestApart(bal, amount, price, flowsOf(s));
+    if (apart && "none" in apart) return { symbol: s, amount, price: null, none: apart.none };
+    if (apart) return { symbol: s, amount, price: price ?? apart[0].price, markets: apart };
+    if (bal?.price != null) return { symbol: s, amount, price: bal.price, block: bal.block, priceNote: bal.priceNote };
     return f ? { symbol: s, amount, ...f } : { symbol: s, amount, price: null };
   });
   const rel = opts.relDust ?? 0;
@@ -787,7 +840,9 @@ export function eventAssetSum(
   let interestUsd: number | null = 0;
   for (const p of earned)
     interestUsd =
-      p.price == null || interestUsd == null ? null : addCents(interestUsd, signedShownUsd(p.amount, p.price));
+      p.price == null || interestUsd == null
+        ? null
+        : interestParts(p).reduce((a, x) => addCents(a, signedShownUsd(x.amount, x.price as number)), interestUsd);
   if (earned.length > 0)
     lines.push({
       ...interestLine(side),
@@ -818,6 +873,10 @@ export function assetSumDecimals(sum: AssetSum): number | null {
   const held = Math.max(0, sum.balances.find((b) => b.symbol === sum.symbols[0])?.amount ?? 0);
   return tokenDecimals(Math.max(held, ...sum.lines.map((l) => Math.abs(l.parts[0].amount))), false);
 }
+
+/** An asset's interest as the amounts and prices its dollars add up. */
+export const interestParts = (p: AssetSum["interest"][number]): readonly Omit<MarketAmount, "market">[] =>
+  p.markets ?? [p];
 
 /** A signed amount's shown product: the sign kept, the product of the
  *  magnitudes as shown. */
@@ -892,8 +951,33 @@ export function eventSideSumByAsset(
 ): ReturnType<typeof eventSideSum> {
   const rows = eventSideSum(model, sum.side, cum, held);
   const il = sum.lines.find((l) => l.kind === "interest");
-  if (!il || sum.interestUsd == null) return rows;
   const inCents = rows.total.cents != null;
+  const none = sum.interest.find((p) => p.none)?.none;
+  if (il && none && inCents) {
+    const line: EventSumLine = {
+      key: il.key,
+      label: il.label,
+      kind: "in",
+      seg: { key: il.key, label: il.label, fill: "estimate", width: 0, value: 0, market: { none } },
+      dollars: 0,
+      sign: "",
+      amount: NO_FIGURE,
+      none,
+      hl: false,
+    };
+    const lines = [...rows.lines.filter((l) => l.kind !== "rest"), line];
+    return {
+      ...rows,
+      lines: centsRest(
+        rows,
+        lines,
+        rows.lines.find((l) => l.kind === "rest"),
+        sum.side,
+        model,
+      ),
+    };
+  }
+  if (!il || sum.interestUsd == null) return rows;
   const dollars = inCents ? roundAway(sum.interestUsd) : Math.round(sum.interestUsd);
   const flows = rows.lines.filter((l) => l.kind !== "rest");
   const rest = rows.lines.find((l) => l.kind === "rest");
@@ -906,7 +990,6 @@ export function eventSideSumByAsset(
     sign: dollars < 0 ? "−" : "+",
     amount: wholeUsd(dollars, unitOf(model, sum.side)),
     hl: false,
-    before: null,
     ...(inCents ? { cents: sum.interestUsd } : {}),
   };
   const shown = inCents ? Math.abs(sum.interestUsd) >= 0.005 : dollars !== 0;
@@ -930,7 +1013,6 @@ export function eventSideSumByAsset(
       sign: restDollars < 0 ? "−" : "+",
       amount: wholeUsd(restDollars, unitOf(model, sum.side)),
       hl: false,
-      before: null,
     });
   if (lines.length > 0 && lines[0].dollars > 0) lines[0] = { ...lines[0], sign: "" };
   return { ...rows, lines };
@@ -956,7 +1038,7 @@ function centsRest(
   };
   const out = [...lines];
   if (blocked) {
-    const none = rest?.none ?? NO_PRICE_REST;
+    const none = rest?.none ?? (lines.some((l) => l.none) ? NO_INTEREST_REST : NO_PRICE_REST);
     out.push({
       key: seg.key,
       label: "Market move",
@@ -967,7 +1049,6 @@ function centsRest(
       amount: NO_FIGURE,
       none,
       hl: false,
-      before: null,
     });
   } else {
     const lineCents = centsOf(lines.reduce((a, l) => a + (l.cents ?? 0), 0));
@@ -988,13 +1069,14 @@ function centsRest(
         amount: wholeUsd(cents, unitOf(model, side)),
         cents,
         hl: false,
-        before: null,
       });
   }
   if (out.length > 0 && (out[0].cents ?? 0) > 0) out[0] = { ...out[0], sign: "" };
   return out;
 }
 
+/** Why Market move has none beside an interest that has none. */
+export const NO_INTEREST_REST = "No dollar figure: the interest above has none.";
 const NO_PRICE_REST = "No dollar figure: a line above has no price at its block.";
 
 // ── The shared state ────────────────────────────────────────────────────────

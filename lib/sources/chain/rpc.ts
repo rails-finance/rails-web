@@ -282,6 +282,27 @@ export function chainBatchClient(chainId: ChainId = MAINNET_CHAIN_ID): PublicCli
   return client;
 }
 
+const batchOnceCache = new Map<ChainId, PublicClient>();
+
+/** `chainBatchClient` with no call made twice: a refusal is the answer. For a
+ *  read a page can do without. */
+export function chainBatchOnceClient(chainId: ChainId = MAINNET_CHAIN_ID): PublicClient {
+  const meta = chainMeta(chainId);
+  const url = stateRpcUrl(meta);
+  if (!url) throw noStateUrl(meta);
+  let client = batchOnceCache.get(meta.id);
+  if (!client) {
+    client = createPublicClient({
+      chain: VIEM_CHAINS[meta.id],
+      transport: chainIdChecked(
+        byteBatchedHttp(url, { batchSize: 60, wait: 8, maxBodyBytes: BATCH_BODY_BUDGET, pathOf: renderPath }),
+      ),
+    });
+    batchOnceCache.set(meta.id, client);
+  }
+  return client;
+}
+
 const logsCache = new Map<string, PublicClient>();
 
 /** The endpoint that answers WIDE-RANGE `eth_getLogs` for a chain (see

@@ -15,6 +15,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import type { CTokenLife, CTokenTotal, LifeProv } from "@/lib/shared/ctoken-life";
+import { leftOutWords } from "@/lib/shared/flows-sum";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -90,18 +91,34 @@ export function ctokenClosedFigures(
   prov: LifeProv,
 ): FirstViewFigure[] {
   const { life } = r;
-  const figure = (label: string, tip: string, usd: CTokenTotal, info: Provenance): FirstViewFigure =>
-    usd === "unpriced"
-      ? { label, value: "—", tip: W.unpriced }
-      : {
-          label,
-          tip,
-          value: (
-            <Prov info={info} value={formatUsdValue(usd)}>
-              {formatCompactUsd(usd)}
-            </Prov>
-          ),
-        };
+  const figure = (
+    label: string,
+    tip: string,
+    usd: CTokenTotal,
+    info: Provenance,
+    key: "paid" | "earned" | "seized",
+  ): FirstViewFigure => {
+    const words = leftOutWords(life?.leftOut?.[key] ?? []);
+    const left = words ? ` ${words}.` : "";
+    if (usd === "unpriced") return { label, value: "—", tip: W.unpriced };
+    const value = (
+      <Prov info={left ? { ...info, summary: `${info.summary}${left}` } : info} value={formatUsdValue(usd)}>
+        {formatCompactUsd(usd)}
+      </Prov>
+    );
+    if (!words) return { label, tip, value };
+    return {
+      label,
+      tip: `${tip}${left}`,
+      value: (
+        <>
+          {value}
+          <span className="block text-xs font-normal text-rb-500">{words}</span>
+        </>
+      ),
+      said: value,
+    };
+  };
   if (!life) {
     const cell = r.reading ? { value: null, pending: true } : { value: "—", tip: W.unread };
     return [
@@ -115,9 +132,9 @@ export function ctokenClosedFigures(
     life.to == null
       ? { label: W.openFor, value: "—", tip: W.dustLeft }
       : openForFigure([{ from: life.from, to: life.to }], { label: W.openFor, tip: W.openForTip, unread: W.unread }),
-    ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid)] : []),
-    figure(W.earned, W.earnedTip, life.earned, prov.earned),
-    ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized)] : []),
+    ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid, "paid")] : []),
+    figure(W.earned, W.earnedTip, life.earned, prov.earned, "earned"),
+    ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized, "seized")] : []),
   ];
 }
 

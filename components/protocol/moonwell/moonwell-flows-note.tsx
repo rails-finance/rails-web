@@ -58,8 +58,13 @@ export function MoonwellFlowsNote({ facts }: { facts: MoonwellFlowsFacts | null 
       {facts && (
         <p>
           {facts.nearest > 0
-            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one has", "have")} no price recorded at its block and ${facts.nearest === 1 ? "takes" : "take"} the nearest priced row's price on its market. `
-            : "Every row is valued at the oracle price at its block. "}
+            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one has", "have")} no price recorded at its block and ${facts.nearest === 1 ? "takes" : "take"} the nearest price in time on its market, within 7 days: another row's or a day's close. `
+            : facts.noFigure
+              ? ""
+              : "Every row is valued at the oracle price at its block. "}
+          {facts.noFigure
+            ? `${n(facts.noFigure, "One row has", "rows have")} no dollar figure: the page has no price within 7 days of ${facts.noFigure === 1 ? "it" : "them"}. The totals leave ${facts.noFigure === 1 ? "it" : "them"} out. `
+            : ""}
           {facts.between === "store"
             ? "Between events each market is valued at Moonwell's oracle price at the end of each day; the last stop takes the oracle's price at the latest block."
             : "The daily oracle prices did not load, so between events each market keeps the price of its latest event, and a price more than 30 days old is stated as such."}

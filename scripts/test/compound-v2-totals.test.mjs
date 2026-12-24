@@ -126,14 +126,21 @@ test("a liquidation's story carries what the owner borrowed before paying off th
   });
 });
 
-test("the totals add up each side's inflows, and an unpriced one leaves no figure", () => {
+test("the totals add up each side's inflows, leaving out one with no price; none priced is no figure", () => {
   const t = answer(closed);
   const o = { borrower: true, txs: 9, now: { usd: 0, unpriced: [] }, words: {} };
   const got = m.compoundV2TotalsData(t, o);
   assert.deepEqual([got.deposited, got.borrowed, got.txs, got.turnover], ["$10K", "$4.1K", 9, null]);
   assert.notEqual(m.compoundV2TotalsData({ ...t, collateralHigh: 2000 }, o).turnover, null);
-  const gap = t.lines.map((l) => (l[0] === "supplied" ? [...l.slice(0, 5), 1] : l));
-  assert.equal(m.compoundV2TotalsData({ ...t, lines: gap }, o).deposited, "—");
+  const gap = (n) => t.lines.map((l) => [...l.slice(0, 4), 2, n]);
+  assert.deepEqual([got.depositedLeft, got.borrowedLeft], [undefined, undefined]);
+  const some = m.compoundV2TotalsData({ ...t, lines: gap(1) }, o);
+  assert.equal(some.deposited, "$10K");
+  assert.match(some.depositedLeft, /^\d+ \w+ events? .*with no price left out$/);
+  const over = m.compoundV2TotalsData({ ...t, collateralHigh: 2000, lines: gap(1) }, o);
+  assert.equal(over.turnover, null, "worked out from the deposits, it is not stated");
+  assert.match(over.turnoverWhy, /a deposit with no price is left out/);
+  assert.equal(m.compoundV2TotalsData({ ...t, lines: gap(2) }, o).deposited, "—");
   assert.equal(m.compoundV2TotalsData(t, { ...o, borrower: false }).borrowed, null);
 });
 
@@ -150,7 +157,10 @@ test("the turnover waits for what the collateral is worth today, and names a mar
   assert.notEqual(of({ eth }).turnover, null);
   assert.equal(of({ eth }).turnoverWhy, undefined);
   assert.equal(of(null).turnover, null);
-  assert.equal(of(null).turnoverWhy, "How many times it turned over is not stated until today’s balances are read.");
+  assert.equal(
+    of(null).turnoverWhy,
+    "How many times it turned over is not stated: today’s balances have not been read.",
+  );
   const gap = of({ eth, fei: { supply: 9, price: null }, zrx: { supply: 0, price: null } });
   assert.equal(gap.turnover, null);
   assert.equal(gap.turnoverWhy, "How many times it turned over is not stated: FEI has no price today.");

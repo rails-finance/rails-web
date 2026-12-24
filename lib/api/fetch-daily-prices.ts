@@ -32,7 +32,7 @@ const MAX_SERIES = 40;
 export async function fetchDailyAnswer(
   chain: number,
   keys: readonly string[],
-  opts: { from?: number; signal?: AbortSignal } = {},
+  opts: { from?: number; to?: number; signal?: AbortSignal } = {},
 ): Promise<DailyAnswer | null> {
   // The same series make one address, whatever order the caller has them in.
   const unique = [...new Set(keys)].sort();
@@ -41,6 +41,7 @@ export async function fetchDailyAnswer(
   for (let i = 0; i < unique.length; i += MAX_SERIES) {
     const qs = new URLSearchParams({ chain: String(chain), series: unique.slice(i, i + MAX_SERIES).join(",") });
     if (opts.from != null) qs.set("from", String(opts.from));
+    if (opts.to != null) qs.set("to", String(opts.to));
     const res = await fetch(`/api/prices/daily?${qs.toString()}`, { signal: opts.signal });
     if (!res.ok) return null;
     Object.assign(out.series!, ((await res.json()) as DailyAnswer).series ?? {});

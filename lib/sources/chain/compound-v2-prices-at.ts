@@ -23,7 +23,7 @@ import {
   parseAbi,
   type PublicClient,
 } from "viem";
-import { chainBatchClient } from "./rpc";
+import { chainBatchClient, chainBatchOnceClient } from "./rpc";
 import { COMPOUND_V2_ADDRESSES, COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import {
   COMPOUND_V2_USD_ORACLE_BLOCK,
@@ -50,7 +50,11 @@ const answeredNone = (err: unknown): boolean =>
 /** `pairs` are `${block}:${marketKey}`. `prices`: USD per underlying token for
  *  each pair with one. `none`: the pairs the oracle was asked for and gave no
  *  price. A pair in neither was not read, and is asked for again next time. */
-export async function compoundV2PricesAt(pairs: string[]): Promise<{ prices: Record<string, number>; none: string[] }> {
+export async function compoundV2PricesAt(
+  pairs: string[],
+  /** A refused call is not made again. */
+  once = false,
+): Promise<{ prices: Record<string, number>; none: string[] }> {
   const out: Record<string, number> = {};
   const none: string[] = [];
   const byBlock = new Map<number, Set<string>>();
@@ -72,7 +76,7 @@ export async function compoundV2PricesAt(pairs: string[]): Promise<{ prices: Rec
   }
   if (byBlock.size === 0) return { prices: out, none };
 
-  const client = chainBatchClient() as PublicClient;
+  const client = (once ? chainBatchOnceClient() : chainBatchClient()) as PublicClient;
   await Promise.all(
     [...byBlock.entries()].map(async ([block, markets]) => {
       const blockNumber = BigInt(block);
