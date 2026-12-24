@@ -701,6 +701,7 @@ export function TimelineRunCard({
           avatar={null}
           groupMenu={showMenu}
           groupPill={groupPill}
+          groupWord={kindWord}
           numberSlot={numberRange ? <GroupEndNumber n={Math.max(numberRange[0], numberRange[1])} at="hi" /> : undefined}
           slots={{
             spine: legsColumn,
