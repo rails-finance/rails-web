@@ -76,7 +76,10 @@ export function byChainPlace<T>(rows: readonly T[], placeOf: (row: T) => ChainPl
     return { ...p, row, tx: p.tx.toLowerCase() };
   });
   // Rows a folder opened to may follow the rest, so the direction is the one
-  // most steps take.
+  // most steps take. A short page newest first with a longer folder oldest
+  // first after it reads as oldest first: two of the page's transactions in one
+  // block then stay newest first where a row of that block states no `txIndex`.
+  // The pages that join the two (Aave V3, SparkLend, Maple) are served it.
   const steps = at.slice(1).map((p, i) => Math.sign(p.block - at[i].block));
   if (steps.reduce((sum, s) => sum + s, 0) < 0) at.reverse();
   const arrived = new Map<string, number>();

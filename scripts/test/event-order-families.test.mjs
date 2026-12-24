@@ -112,7 +112,7 @@ test("SparkLend: an account emptied and supplied again in one block is open", ()
   assert.equal(lives.at(-1).to, null);
 });
 
-test("an e-mode change sits in its own transaction's place", () => {
+test("an e-mode change sits in its transaction's place", () => {
   const rows = [aaveBorrow(TX1, 4, 9, 0, 100), aaveBorrow(TX2, 7, 2, 100, 150)];
   const change = (tx, transactionIndex, more = {}) =>
     emodeSwitchEvents(
