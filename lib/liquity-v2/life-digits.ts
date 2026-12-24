@@ -11,6 +11,7 @@ const SURPLUS_PLACES = 4;
 
 export interface TroveLifeDigits {
   redeemed?: DecimalSum;
+  redeemedColl?: DecimalSum;
   liquidated?: DecimalSum;
   seized?: DecimalSum;
   surplus?: DecimalSum;
@@ -32,12 +33,12 @@ export function troveLifeDigits(events: readonly { context: { data: LiquityConte
     },
     { digits: "0" },
   );
-  const taken =
-    liquidations.length > 0
-      ? digitsSum(liquidations.map((c) => move(c.troveOperation?.raw?.collChangeFromOperation)))
-      : undefined;
+  const coll = (rows: LiquityContext[]) =>
+    rows.length > 0 ? digitsSum(rows.map((c) => move(c.troveOperation?.raw?.collChangeFromOperation))) : undefined;
+  const taken = coll(liquidations);
   return {
     redeemed: debt(redemptions),
+    redeemedColl: coll(redemptions),
     liquidated: debt(liquidations),
     seized: (taken && surplus && addDecimal(taken, negated(surplus.digits)!, surplus.approx)) ?? undefined,
     surplus: surplus ?? undefined,

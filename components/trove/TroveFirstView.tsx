@@ -67,7 +67,7 @@ import { liveFromTroveState, viewFromTroveSummary } from "@/lib/liquity/trove-ca
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { type DecimalSum, formatExact } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
-import { troveLifeDigits, type TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
+import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
 
 const usd = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
 // "$" and the figure as two text nodes, as the headline drew them.
@@ -426,7 +426,7 @@ export function TroveFirstView({
         collSymbol,
         debtSymbol,
         open,
-        digits: troveLifeDigits(events.filter(isLiquityMinimal)),
+        digits: econ?.digits ?? {},
       }),
       close: (
         <>
@@ -477,9 +477,6 @@ const times = (n: number) =>
     { count: n },
   );
 
-/** A sum's figure: its logs' digits, else the page's own sum. */
-const inFull = (digits: DecimalSum | undefined, sum: number) => (digits ? Number(digits.digits) : sum);
-
 /** The Trove's history as the summary's facts, each figure with its
  *  receipt: an echo where the figure stands beside the summary too. */
 function historyFacts(
@@ -491,7 +488,7 @@ function historyFacts(
     digits,
   }: { collSymbol: string; debtSymbol: string; open: boolean; digits: TroveLifeDigits },
 ): FirstViewHistoryFact[] {
-  const redeemedDebt = inFull(digits.redeemed, h.redeemed.debtCleared);
+  const redeemedDebt = h.redeemed.debtCleared;
   const ctx = isLiquityMinimal(h.opened.event) ? h.opened.event.context.data : null;
   const coords = coordsOf(h.opened.event);
   const collOpen = ctx ? collChangeProv(ctx, coords) : undefined;
@@ -625,10 +622,10 @@ function closedSlots({
   const last = whole ? lastRate(events) : null;
   const rateP = last ? rateAfterProv(last.ctx, { txHash: last.txHash, blockNumber: last.blockNumber }) : undefined;
   const redemptions = trove.activity.redemptionCount;
-  const digits = troveLifeDigits(events.filter(isLiquityMinimal));
-  const cleared = econ?.redemption ? inFull(digits.redeemed, econ.redemption.totalDebtCleared) : null;
-  const seized = econ?.liquidation ? inFull(digits.seized, econ.liquidation.totalCollateralSeized) : null;
-  const liquidatedDebt = econ?.liquidation ? inFull(digits.liquidated, econ.liquidation.totalDebtCleared) : 0;
+  const digits = econ?.digits ?? {};
+  const cleared = econ?.redemption?.totalDebtCleared ?? null;
+  const seized = econ?.liquidation?.totalCollateralSeized ?? null;
+  const liquidatedDebt = econ?.liquidation?.totalDebtCleared ?? 0;
   const surplus = econ?.liquidation?.totalCollateralSurplus ?? 0;
   const interest = econ ? econ.costs.totalInterestPaid + econ.costs.totalUpfrontFees : null;
   const closedOn = endCoords ? (

@@ -17,7 +17,10 @@ import { historySentences } from "../../components/shared/first-view/history.ts"
 import { FIRST_VIEW_HISTORY_ORDER } from "../../lib/shared/ui-grammar.ts";
 
 registerAppResolver();
-const { calculateEconomicsFromEvents, isLiquityMinimal } = await import("../../lib/liquity/economics.ts");
+const { calculateEconomicsFromEvents, computeLiquityEconomics, isLiquityMinimal } = await import(
+  "../../lib/liquity/economics.ts"
+);
+const { liquityV2FlowEvents } = await import("../../lib/shared/liquity-flows.ts");
 const { troveHistory } = await import("../../lib/liquity-v2/trove-history.ts");
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
@@ -63,6 +66,49 @@ test("liquidated: the same history, its interest the closed figure's", () => {
   const econ = calculateEconomicsFromEvents(f.timeline.events);
   assert.equal(h.interest.amount, econ.costs.totalInterestPaid + econ.costs.totalUpfrontFees);
   assert.deepEqual(kinds(factsOf(h)), [["opened"], ["peak"], ["interest", "rate-changes"]]);
+});
+
+/** A flow fixture's events with the API's cents-rounded floats, its integers kept. */
+const rounded = (name) => {
+  const { events } = JSON.parse(
+    readFileSync(join(ROOT, `scripts/verify/fixtures/liquity-flows-v2-${name}.json`), "utf8"),
+  );
+  const fill = (o) => {
+    if (!o?.raw) return;
+    for (const [k, raw] of Object.entries(o.raw)) if (/debt/i.test(k)) o[k] = Math.round(Number(raw) / 1e16) / 100;
+    for (const [k, raw] of Object.entries(o.raw)) if (/coll/i.test(k)) o[k] = Math.round(Number(raw) / 1e14) / 1e4;
+  };
+  for (const { context } of events)
+    for (const k of ["troveOperation", "stateBefore", "stateAfter"]) fill(context.data[k]);
+  return events;
+};
+
+test("many redemptions: the overview and the lifetime figures state one sum, the logs'", () => {
+  for (const name of ["liquidated", "redeemed"]) {
+    const events = rounded(name);
+    const rows = events.map((e) => e.context.data).filter((c) => c.operation === "redeemCollateral");
+    assert.ok(rows.length > 40, `${name}: ${rows.length} redemptions`);
+    const logs = rows.reduce((t, c) => t - BigInt(c.troveOperation.raw.debtChangeFromOperation), BigInt(0));
+    const floats = rows.reduce((t, c) => t - c.troveOperation.debtChangeFromOperation, 0);
+    assert.notEqual(floats.toFixed(4), (Number(logs) / 1e18).toFixed(4), "the rounded rows add up to another figure");
+    const econ = calculateEconomicsFromEvents(events);
+    const h = troveHistory({
+      events,
+      econ,
+      peak: { coll: 0, debt: 0 },
+      redemptionCount: rows.length,
+      debtNow: 0,
+    });
+    const lifetime = computeLiquityEconomics(events, { collateralType: "WETH", now: events[0].timestamp });
+    const tower = lifetime.data.debt.exited.find((l) => l.key === "debt-redeemed").amount;
+    assert.equal(h.redeemed.debtCleared, Number(econ.digits.redeemed.digits));
+    assert.equal(tower, h.redeemed.debtCleared);
+    assert.equal(BigInt(econ.digits.redeemed.digits.replace(/\.(\d*)$/, (_, f) => f.padEnd(18, "0"))), logs);
+    const flows = liquityV2FlowEvents(events)
+      .filter((e) => e.kind === "redemption")
+      .reduce((t, e) => t - e.debtOp, 0);
+    assert.ok(Math.abs(flows - tower) < 1e-8, `${name}: the chart's ${flows} against ${tower}`);
+  }
 });
 
 test("the order is the constant's, whatever order the facts come in", () => {

@@ -20,7 +20,10 @@ import type { TroveMeta } from "@/lib/liquity/economics";
 import { calculateAccruedInterest } from "@/lib/liquity/utils/interest-calculator";
 import { formatPrice, formatUsdValue } from "@/components/shared/economics-chart-primitives";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { formatExact } from "@/lib/utils/format";
+import { type DecimalSum, decimalSumText, formatExact } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import { priceOperand } from "@/lib/shared/price-operand";
+import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
 import { ExplainBullet, ExplainGroup, ExplainMore, Fig } from "@/components/shared/explain-groups";
 
 /** Liquity V2's refundable gas deposit, held apart from the collateral. */
@@ -85,13 +88,19 @@ function deriveFigures(economics: TroveEconomicsType, meta: TroveMeta, now: numb
  *  known, the same debt cleared against the lost collateral repriced today.
  *  Both figures carry their receipts. */
 export function liquityRedemptionOutcome(
-  economics: TroveEconomicsType,
+  economics: TroveEconomicsType & { digits?: TroveLifeDigits },
   currentPrice?: number,
   /** The bullet's lead, where a heading already names redemptions. */
   lead = "Redemptions:",
 ): ReactNode {
   const { redemption } = economics;
   if (!redemption) return undefined;
+  const { digits } = economics;
+  /** A sum as an input: the logs' digits, else the number, its note saying so. */
+  const sum = (n: number, held: DecimalSum | undefined, note: string) =>
+    held && held.approx == null
+      ? { value: decimalSumText(held), note }
+      : { value: formatExact(n), note: `${note}; last digits approximate` };
   const realizedPLProv: Provenance = {
     kind: "derived",
     summary:
@@ -101,15 +110,13 @@ export function liquityRedemptionOutcome(
     inputs: [
       {
         label: "debt cleared",
-        value: formatExact(redemption.totalDebtCleared),
+        ...sum(redemption.totalDebtCleared, digits?.redeemed, "Σ redemption debt changes"),
         kind: "derived",
-        note: "Σ redemption debt changes",
       },
       {
         label: "collateral value at redemption",
-        value: formatExact(redemption.totalCollateralValueAtRedemption),
+        ...sum(redemption.totalCollateralValueAtRedemption, undefined, "Σ collateral lost × price at each redemption"),
         kind: "derived",
-        note: "Σ collateral lost × price at each redemption",
         pclass: "oracle",
       },
     ],
@@ -127,22 +134,21 @@ export function liquityRedemptionOutcome(
         inputs: [
           {
             label: "debt cleared",
-            value: formatExact(redemption.totalDebtCleared),
+            ...sum(redemption.totalDebtCleared, digits?.redeemed, "Σ redemption debt changes"),
             kind: "derived",
-            note: "Σ redemption debt changes",
           },
           {
             label: "collateral lost",
-            value: formatExact(redemption.totalCollateralLost),
+            ...sum(redemption.totalCollateralLost, digits?.redeemedColl, "Σ collateral sent to redeemers"),
             kind: "derived",
-            note: "Σ collateral sent to redeemers",
           },
           {
             label: "current price",
-            value: formatExact(currentPrice),
+            ...priceOperand(currentPrice, null, {
+              note: "Chainlink's on-chain price feeds (and, for staked ETH, the token's exchange rate) at the latest block, combined by the rules in Liquity's PriceFeed contract",
+            }),
             kind: "chain-derived",
             pclass: "oracle",
-            note: "Chainlink's on-chain price feeds (and, for staked ETH, the token's exchange rate) at the latest block, combined by the rules in Liquity's PriceFeed contract",
           },
         ],
       }
@@ -156,14 +162,14 @@ export function liquityRedemptionOutcome(
       </span>
       <span className="min-w-0">
         {lead}{" "}
-        <Prov info={realizedPLProv} value={formatExact(redemption.realizedPL)}>
+        <Prov {...figureReceipt(realizedPLProv, redemption.realizedPL)}>
           <span className="font-medium tabular-nums">{signed(redemption.realizedPL)}</span>
         </Prov>{" "}
         at the time
         {opportunityPL !== null && opportunityPLProv && (
           <>
             ,{" "}
-            <Prov info={opportunityPLProv} value={formatExact(opportunityPL)}>
+            <Prov {...figureReceipt(opportunityPLProv, opportunityPL)}>
               <span className="font-medium tabular-nums">{signed(opportunityPL)}</span>
             </Prov>{" "}
             at the latest block&apos;s price
@@ -175,7 +181,7 @@ export function liquityRedemptionOutcome(
 }
 
 export interface LiquityFlowsExplanationProps {
-  economics: TroveEconomicsType;
+  economics: TroveEconomicsType & { digits?: TroveLifeDigits };
   meta: TroveMeta;
   /** The clock the debt owed today accrues to: the branch's shutdown on a
    *  shut-down branch (liquityAccrualNow). */
