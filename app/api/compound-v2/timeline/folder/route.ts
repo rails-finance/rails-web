@@ -5,11 +5,15 @@ import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache"
 import { buildCompoundV2Timeline, type CompoundV2MvRow } from "@/lib/sources/api/compound-v2-timeline";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import type { UpstreamFolder, UpstreamFolderMembers } from "@/lib/sources/api/timeline-folder-wire";
 import { compoundV2ServedFolder } from "@/lib/sources/api/compound-folder-wire";
-import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
+import {
+  folderPagePlace,
+  folderPageQuery,
+  folderRefusal,
+  type UpstreamFolderPage,
+} from "@/lib/shared/timeline-place-wire";
 import { symbolsToMarketKeys } from "@/lib/compound-v2/proxy-reads";
-import { retryAfterOf } from "@/lib/shared/proxy-answer";
+import { respondWith } from "@/lib/shared/proxy-answer";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // Opening one Compound V2 folder — the members behind a header on
@@ -40,38 +44,18 @@ export async function GET(request: NextRequest) {
   if (!wallet) return NextResponse.json({ error: "wallet is required" }, { status: 400 });
 
   try {
-    const qs = new URLSearchParams({ wallet });
-    for (const k of ["event", "folder", "from", "to", "life", "hideActions", "cursor", "newer"]) {
-      const v = sp.get(k);
-      if (v) qs.set(k, v);
-    }
-    const hidden = sp.get("hideAssets");
-    if (hidden) qs.set("hideAssets", symbolsToMarketKeys(hidden));
-    qs.set(SHAPE_RUNS_PARAM, "1");
+    const qs = folderPageQuery(sp, wallet, symbolsToMarketKeys);
     const response = await fetch(
       `${RAILS_API_URL}/api/compound-v2/timeline/folder?${qs.toString()}`,
       createAuthFetchOptions(undefined, readerIp),
     );
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
-      // Asked to wait: no statement about the folder.
-      const wait = retryAfterOf(response);
-      if (wait) return NextResponse.json({ error: "Busy" }, { status: response.status, headers: wait });
-      return NextResponse.json(
-        { error: "Not found", code: body?.code ?? "UNKNOWN_FOLDER", message: body?.message ?? response.statusText },
-        { status: response.status },
-      );
-    }
-    const upstream = (await response.json()) as Omit<UpstreamFolderMembers<CompoundV2MvRow>, "folder"> & {
-      // Absent on a page read by cursor.
-      folder?: UpstreamFolder;
-    };
+    if (!response.ok) return respondWith(await folderRefusal(response));
+    const upstream = (await response.json()) as UpstreamFolderPage<CompoundV2MvRow>;
     const data = buildCompoundV2Timeline(upstream.rows, wallet, upstream.rows.length);
-    const { ordinals, total, matched, olderCursor, newerCursor } = upstream;
     const body = {
       ...data,
       ...(upstream.folder ? { folder: compoundV2ServedFolder(upstream.folder) } : {}),
-      ...(ordinals ? { ordinals, total, matched, olderCursor, newerCursor } : {}),
+      ...folderPagePlace(upstream),
     };
     return NextResponse.json(toTimelineWire(body, MAINNET_CHAIN_ID), {
       headers: proxyCacheControl(response, LISTING_CACHE_CONTROL),

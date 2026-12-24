@@ -128,13 +128,31 @@ test("a liquidation's story carries what the owner borrowed before paying off th
 
 test("the totals add up each side's inflows, and an unpriced one leaves no figure", () => {
   const t = answer(closed);
-  const o = { borrower: true, txs: 9, nowUsd: 0, words: {} };
+  const o = { borrower: true, txs: 9, now: { usd: 0, unpriced: [] }, words: {} };
   const got = m.compoundV2TotalsData(t, o);
   assert.deepEqual([got.deposited, got.borrowed, got.txs, got.turnover], ["$10K", "$4.1K", 9, null]);
   assert.notEqual(m.compoundV2TotalsData({ ...t, collateralHigh: 2000 }, o).turnover, null);
   const gap = t.lines.map((l) => (l[0] === "supplied" ? [...l.slice(0, 5), 1] : l));
   assert.equal(m.compoundV2TotalsData({ ...t, lines: gap }, o).deposited, "—");
   assert.equal(m.compoundV2TotalsData(t, { ...o, borrower: false }).borrowed, null);
+});
+
+test("the turnover waits for what the collateral is worth today, and names a market with no price", () => {
+  const t = { ...answer(closed), collateralHigh: 2000 };
+  const of = (live) =>
+    m.compoundV2TotalsData(t, {
+      borrower: true,
+      txs: 9,
+      now: m.collateralNow(live, (k) => k.toUpperCase()),
+      words: {},
+    });
+  const eth = { supply: 1, price: 2500 };
+  assert.notEqual(of({ eth }).turnover, null);
+  assert.equal(of({ eth }).turnoverWhy, undefined);
+  assert.deepEqual([of(null).turnover, of(null).turnoverWhy], [null, undefined]);
+  const gap = of({ eth, fei: { supply: 9, price: null }, zrx: { supply: 0, price: null } });
+  assert.equal(gap.turnover, null);
+  assert.equal(gap.turnoverWhy, "How many times it turned over is not stated: FEI has no price today.");
 });
 
 /** The page's read of the totals, where the server answers so. */

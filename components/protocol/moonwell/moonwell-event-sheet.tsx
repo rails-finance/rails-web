@@ -93,7 +93,7 @@ const debtAssetTip = (symbol: string) => fillText(MOONWELL_WORDS.tip_debt_asset,
 /** A market's balance change across the transaction. */
 const changeProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
-  summary: `${sym} ${side === "collateral" ? "supply" : "debt"} change at this event — the balance once the transaction had run less the balance just before it, as the market's rows state them.`,
+  summary: `${sym} ${side === "collateral" ? "supply" : "debt"} change at this event. The balance once the transaction had run less the balance just before it, as the market's rows state them.`,
   formula: "after − before",
 });
 
@@ -111,12 +111,12 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
 /** A market's balance once the transaction had run. */
 const balanceProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
-  summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event — the market's ${side === "collateral" ? "supply (the mToken balance × the exchange rate at the block)" : "debt (the emitted accountBorrows)"} as the row states it.`,
+  summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event. The market's ${side === "collateral" ? "supply (the mToken balance × the exchange rate at the block)" : "debt (the emitted accountBorrows)"} as the row states it.`,
 });
 
 const interestProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
-  summary: `${sym} interest since the last event — the ${side === "collateral" ? "supply" : "debt"} just before this transaction less the ${side === "collateral" ? "supply" : "debt"} once the previous transaction had run, as the market's rows state them; a market neither transaction touched is grown along its index, interpolated between the rows that state it. ${DIFFERENCE_NOTE}`,
+  summary: `${sym} interest since the last event. The ${side === "collateral" ? "supply" : "debt"} just before this transaction less the ${side === "collateral" ? "supply" : "debt"} once the previous transaction had run, as the market's rows state them; a market neither transaction touched is grown along its index, interpolated between the rows that state it. ${DIFFERENCE_NOTE}`,
   formula: "before this event − after the last event",
 });
 

@@ -51,6 +51,7 @@ import { compoundV2DaysTimeline, type CompoundV2Days } from "@/lib/compound-v2/f
 import { fetchCompoundV2Totals, fetchCompoundV2Values } from "@/lib/api/fetch-compound-v2-daily";
 import { compoundV2ValuesTimeline } from "@/lib/compound-v2/flow-values";
 import {
+  collateralNow,
   compoundV2TotalsData,
   compoundV2TotalsFacts,
   compoundV2TotalsLife,
@@ -546,7 +547,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
         compoundV2TotalsData(got, {
           borrower,
           txs: counted.days[counted.days.length - 1]?.[3] ?? 0,
-          nowUsd: Object.values(live ?? {}).reduce((sum, m) => sum + m.supply * (m.price ?? 0), 0),
+          now:
+            p.open === false
+              ? { usd: 0, unpriced: [] }
+              : collateralNow(live, (k) => COMPOUND_V2_MARKET_BY_KEY[k]?.symbol ?? k),
           words: ctokenFlowWords(VOCAB, borrower),
         }),
       peaks: got && compoundV2TotalsPeaks(got),
@@ -554,7 +558,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       asked: totals.asked,
       ask: totals.ask,
     };
-  }, [summed, counted, history, replay, facts, asked, ask, totals, now, live, p.fixedPrices]);
+  }, [summed, counted, history, replay, facts, asked, ask, totals, now, live, p.open, p.fixedPrices]);
   const basis = useMemo(
     () => ({
       opts,

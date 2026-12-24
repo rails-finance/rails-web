@@ -39,11 +39,10 @@ export type FolderRefusalCode = "UNKNOWN_FOLDER" | "NOT_IN_A_FOLDER" | "BELOW_TH
 /** Thrown for a stated refusal, so a caller can draw the route's own sentence
  *  rather than a generic failure. A transport failure is a plain Error. */
 export class FolderRefusal extends Error {
-  constructor(
-    readonly code: FolderRefusalCode,
-    message: string,
-  ) {
+  readonly code: FolderRefusalCode;
+  constructor(code: FolderRefusalCode, message: string) {
     super(message);
+    this.code = code;
     this.name = "FolderRefusal";
   }
 }
@@ -105,7 +104,9 @@ export async function fetchTimelineFolderMembers(p: FetchFolderMembersParams): P
   );
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { code?: FolderRefusalCode; message?: string } | null;
-    if (body?.code && body.message) throw new FolderRefusal(body.code, body.message);
+    // The route's word on the query, which no reader wrote.
+    const ours = (body?.code as string | undefined) === "INVALID_CURSOR";
+    if (body?.code && body.message && !ours) throw new FolderRefusal(body.code, body.message);
     throw new Error(`fetchTimelineFolderMembers failed: ${res.status} ${res.statusText}`);
   }
   type Answer = {

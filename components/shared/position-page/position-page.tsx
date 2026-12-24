@@ -150,6 +150,7 @@ export function PositionPage({
                     <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
                       <LifetimeFlowsPanel
                         read={flows.read}
+                        again={flows.ask}
                         daysOnly={flows.timeline?.daysOnly != null}
                         building={flows.building}
                         explanation={flows.explanation}
