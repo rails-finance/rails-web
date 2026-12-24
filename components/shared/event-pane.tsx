@@ -303,7 +303,7 @@ export function PaneStrip({ children }: { children: ReactNode }) {
   return (
     <>
       {/* Where the strip stands before it docks (pane-scroll.tsx). */}
-      {docks && <div data-pane-dock="" />}
+      {docks && <div data-pane-dock="" data-sticky-head="" />}
       <div
         ref={ref}
         {...(docks ? { "data-pane-strip": "", "data-anatomy": "Z2", "data-strip-open": open ? "" : undefined } : {})}

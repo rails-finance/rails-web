@@ -52,15 +52,16 @@ export function StartStack({ children }: { children: ReactNode }) {
   );
 }
 
-/** The gap left above a scrolled-to heading: a little air, plus the header
- *  bar's height where it stays on screen (fixed or sticky). */
+/** The gap left above a scrolled-to heading: a little air, plus the site
+ *  header's height where it stays on screen (stuck at the top, risen by
+ *  `--site-rise`; components/nav/site-header.tsx). */
 const SCROLL_AIR = 16;
 
 function stickyHeaderHeight(): number {
-  const header = document.querySelector<HTMLElement>('header[data-anatomy~="H2"]');
+  const header = document.querySelector<HTMLElement>("[data-site-header]");
   if (!header) return 0;
-  const { position } = getComputedStyle(header);
-  return position === "fixed" || position === "sticky" ? header.getBoundingClientRect().height : 0;
+  const rise = parseFloat(getComputedStyle(header).top) || 0;
+  return header.getBoundingClientRect().height + rise;
 }
 
 /** When the path changes below the top level, settle with the top of the new

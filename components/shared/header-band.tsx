@@ -16,8 +16,10 @@
 // heading leaves the group.
 // On a page whose timeline has a strip that docks (event-pane.tsx) the strip
 // pushes the band off the top and takes its place (Miles, 23 Dec 2026). The
-// band is then sticky in a run that ends where the strip begins, and so is the
-// profile control (app/globals.css), so the browser moves them with the scroll.
+// band is then sticky in a run that ends where the strip begins, so the
+// browser moves it with the scroll. The spacer marks the band's place for the
+// site header (`data-sticky-head`, components/nav/site-header.tsx), which the
+// rising group pushes off the top in the same way.
 // The band's place and the flag are written to the DOM in one animation
 // frame per scroll, with no render. `?header=full|1|compact` holds one
 // static stage instead.
@@ -27,9 +29,8 @@
 // by a ResizeObserver into `--header-full-h`. The band's content takes the
 // spacer's left edge and width, so the facehash stays on the cards' sidebar
 // column whatever the page's padding. While it is fixed, the root's
-// `--header-compact-h` is the stuck band's height, anchors scroll clear of it
-// and the profile control holds its place over it (`html[data-header-fixed]`
-// in app/globals.css). A phone has no band: the heading scrolls as before.
+// `--header-compact-h` is the stuck band's height and anchors scroll clear of
+// it (`html[data-header-fixed]` in app/globals.css). A phone has no band: the heading scrolls as before.
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import {
@@ -138,8 +139,6 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       ends = to;
       r.style.top = `${-(top + y)}px`;
       r.style.height = `${to}px`;
-      const main = document.querySelector("[data-profile-frame]")?.parentElement;
-      if (main) root.style.setProperty("--profile-run", `${to - main.getBoundingClientRect().top - y}px`);
     };
     const heightOf = (selector: string) => n.querySelector(selector)?.getBoundingClientRect().height ?? 0;
     const measure = () => {
@@ -209,7 +208,6 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       n.style.removeProperty("padding-bottom");
       n.style.removeProperty("--header-title-gap");
       root.style.removeProperty("--header-stuck-h");
-      root.style.removeProperty("--profile-run");
       run.current?.removeAttribute("style");
     };
   }, [on, moving, panePage]);
@@ -217,7 +215,13 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
   if (!on) return <div data-header-band="flow">{children}</div>;
   return (
     <>
-      <div ref={spacer} className="h-[var(--header-full-h)]" aria-hidden="true" data-header-spacer="" />
+      <div
+        ref={spacer}
+        className="h-[var(--header-full-h)]"
+        aria-hidden="true"
+        data-header-spacer=""
+        data-sticky-head=""
+      />
       <div ref={run} className={panePage ? HEADER_BAND.run : "contents"}>
         <div
           ref={band}
