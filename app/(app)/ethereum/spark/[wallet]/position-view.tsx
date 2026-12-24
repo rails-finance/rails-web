@@ -280,20 +280,28 @@ export default function SparkPositionDetail({
   // collateral, from the Pool's logs (the index serves neither). Each e-mode
   // change is a timeline row; nothing else on the page counts it.
   const [switches, setSwitches] = useState<AaveFamilyAccountSwitches | null>(null);
-  const [switchesAsked, setSwitchesAsked] = useState(false);
+  const [switchesRead, setSwitchesRead] = useState<"reading" | "failed" | "done">("reading");
+  const [switchesTry, setSwitchesTry] = useState(0);
+  const retrySwitches = useCallback(() => {
+    setSwitchesRead("reading");
+    setSwitchesTry((n) => n + 1);
+  }, []);
   useEffect(() => {
     const ac = new AbortController();
     setSwitches(null);
-    setSwitchesAsked(fixture);
+    setSwitchesRead(fixture ? "done" : "reading");
     if (fixture) return;
     fetchAccountSwitches("/api/chain/spark/account-switches", wallet, ac.signal)
-      .then(setSwitches)
-      .catch(() => {
-        // The rows and the card read as they did without it.
+      .then((got) => {
+        if (ac.signal.aborted) return;
+        setSwitches(got);
+        setSwitchesRead("done");
       })
-      .finally(() => !ac.signal.aborted && setSwitchesAsked(true));
+      // The rows and the card read as they did without it; a link to an e-mode
+      // change says it was not read.
+      .catch(() => !ac.signal.aborted && setSwitchesRead("failed"));
     return () => ac.abort();
-  }, [wallet, fixture]);
+  }, [wallet, fixture, switchesTry]);
   // Every change of the life, for a month read or a list read by place to
   // draw among its rows.
   const allEmodeRows = useMemo(
@@ -306,9 +314,10 @@ export default function SparkPositionDetail({
       among: withEmodeServedRows<BaseActivityEvent>,
       word: "e-mode change",
       owns: isEmodeEventId,
-      settled: switchesAsked,
+      read: switchesRead,
+      retry: retrySwitches,
     }),
-    [allEmodeRows, switchesAsked],
+    [allEmodeRows, switchesRead, retrySwitches],
   );
   const list = usePlacedTimeline({
     seed: initialPlace,
@@ -389,7 +398,8 @@ export default function SparkPositionDetail({
   }, [drawn, memberEvents, numbers, extras]);
   const readBefore = (number: number) => {
     const missing = list?.unread.some((g) => g.lo <= number - 1 && number - 1 <= g.hi);
-    return missing ? () => list!.placed.readBefore(number) : null;
+    if (!missing) return "group";
+    return list!.placed.tooLong ? "tooLong" : () => list!.placed.readBefore(number);
   };
   const sharedBlocks = useMemo(() => blocksSharedByTransactions(drawn), [drawn]);
 

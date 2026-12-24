@@ -1354,15 +1354,22 @@ function ChainTruthTimelineBody({
   const pinnedServed = pinnedId ? tl.sortedEvents.find((e) => e.id === pinnedId) : undefined;
   // undefined: not asked yet, or in flight. null: the route refused the key.
   const [pinnedFolderId, setPinnedFolderId] = useState<FolderResponseId | null | undefined>(undefined);
+  // The read for a row the page adds failed, and the reader's asks for it again.
+  const [pinFailed, setPinFailed] = useState(false);
+  const [pinTries, setPinTries] = useState(0);
   const pinAdded = pinnedId != null && placed?.adds(pinnedId) === true;
   const askFolderForPin = Boolean(pinnedId) && !pinnedServed && (folders.enabled || pinAdded);
   useEffect(() => {
     if (!askFolderForPin || !pinnedId) return;
     let live = true;
     setPinnedFolderId(undefined);
+    setPinFailed(false);
     // A row the page adds is in no group: the rows round its date are read.
     const asked = pinAdded
-      ? placed!.readEvent(pinnedId).then((found) => (found ? undefined : null))
+      ? placed!.readEvent(pinnedId).then((found) => {
+          if (found === "failed" && live) setPinFailed(true);
+          return found && found !== "failed" ? undefined : null;
+        })
       : folders.resolveEventKey(pinnedId);
     void asked.then((id) => {
       if (live) setPinnedFolderId(id);
@@ -1373,7 +1380,7 @@ function ChainTruthTimelineBody({
     // `folders` is a fresh object whenever any folder's members land; the
     // question is keyed on the id and on whether the served list holds it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [askFolderForPin, pinnedId]);
+  }, [askFolderForPin, pinnedId, pinTries]);
   const pinnedFolder = pinnedFolderId ? folders.stateOf(pinnedFolderId) : undefined;
   const pinnedMemberIdx = pinnedFolder?.events?.findIndex((e) => e.id === pinnedId) ?? -1;
   const pinnedMember = pinnedMemberIdx >= 0 ? pinnedFolder?.events?.[pinnedMemberIdx] : undefined;
@@ -2740,8 +2747,8 @@ function ChainTruthTimelineBody({
       if (!pinnedEvent)
         return pinnedPending ? (
           <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
-        ) : pinnedRead === "failed" ? (
-          <EventReadFailedNotice />
+        ) : pinFailed || pinnedRead === "failed" ? (
+          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
           <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
         );
@@ -2809,8 +2816,8 @@ function ChainTruthTimelineBody({
           </EventDateContext.Provider>
         ) : pinnedPending ? (
           <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
-        ) : pinnedRead === "failed" ? (
-          <EventReadFailedNotice />
+        ) : pinFailed || pinnedRead === "failed" ? (
+          <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
           <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
         )}
