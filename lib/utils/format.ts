@@ -255,6 +255,10 @@ export function decimalSub(a: string, b: string): string | null {
   return neg && out !== "0" ? `-${out}` : out;
 }
 
+/** a + b on plain decimal strings, exactly. Null when either is not a plain decimal. */
+export const decimalAdd = (a: string, b: string): string | null =>
+  decimalSub(a, b.startsWith("-") ? b.slice(1) : `-${b}`);
+
 /** a ÷ b on plain decimal strings to `scale` decimals, truncated toward zero (the floor a uint256 division takes:
  *  Liquity's ETHLot = LUSDLot × 10^18 ÷ price is a wei figure, 18 decimals cut). Trailing zeros dropped. Null when
  *  either is not a plain decimal or b is zero. */

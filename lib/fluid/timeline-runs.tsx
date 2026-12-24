@@ -38,7 +38,7 @@ export const FLUID_LIQUIDATION_RUNS: TimelineRunSpec[] = [
                       .filter(isFluidEvent)
                       .map((e) => ({ symbol: e.context.data.supplySymbol, amount: e.context.data.colDelta })),
                   ),
-                  ([symbol, value]): RunAggregate => ({ verb: "Seized", value, symbol, provWhat: "Collateral seized" }),
+                  ([symbol, sum]): RunAggregate => ({ verb: "Seized", ...sum, symbol, provWhat: "Collateral seized" }),
                 ),
                 ...Array.from(
                   sumBySymbol(
@@ -46,7 +46,7 @@ export const FLUID_LIQUIDATION_RUNS: TimelineRunSpec[] = [
                       .filter(isFluidEvent)
                       .map((e) => ({ symbol: e.context.data.borrowSymbol, amount: e.context.data.debtDelta })),
                   ),
-                  ([symbol, value]): RunAggregate => ({ verb: "Repaid", value, symbol, provWhat: "Debt repaid" }),
+                  ([symbol, sum]): RunAggregate => ({ verb: "Repaid", ...sum, symbol, provWhat: "Debt repaid" }),
                 ),
               ]
             : undefined;

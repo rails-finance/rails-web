@@ -2,7 +2,7 @@
 
 import { SheetSkeleton, sheetFigureValue } from "@/components/shared/event-sheet";
 import { isDollarStable } from "@/lib/shared/usd-display";
-import { exactNumber, formatExact, numberText } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, exactAbs, exactNumber, formatExact, numberText } from "@/lib/utils/format";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 import { ExactTip } from "@/components/shared/amount-text";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
@@ -96,6 +96,8 @@ export interface RunAggregate {
   verb: string;
   /** Σ of the members' magnitudes for this leg. */
   value: number;
+  /** The same sum in every digit. Unset, the receipt says the last are approximate. */
+  exact?: string | null;
   symbol: string;
   /** Resolve the icon under a different symbol — a receipt token wearing its
    *  underlying's mark (see TokenChipIcon's iconOverride). */
@@ -317,7 +319,7 @@ export function TimelineRunCard({
   // scale-then-sum. It NEVER quotes the folder's id: that id is scoped to the
   // response it came in, and a receipt is a thing readers copy. The folder is
   // identified by its span and its count, which are durable facts.
-  const runProv = ({ provWhat: what, provNote, overRows }: RunAggregate): Provenance => {
+  const runProv = ({ provWhat: what, provNote, overRows, exact }: RunAggregate): Provenance => {
     const summed = overRows ? `${rows} events` : `${count} ${memberPlural}`;
     return {
       kind: "chain-derived",
@@ -329,7 +331,7 @@ export function TimelineRunCard({
         folder
           ? "Opening the folder shows each event with its receipt."
           : "Expanding the run shows each event with its receipt."
-      }`,
+      }${exact == null ? ` ${DIFFERENCE_NOTE}` : ""}`,
       formula: `Σ ${what.toLowerCase()} over ${rows} events`,
       inputs: [
         {
@@ -341,7 +343,6 @@ export function TimelineRunCard({
       ],
     };
   };
-  const fullNum = (n: number) => numberText(n, { maximumFractionDigits: 6 });
   // A leg in a token whose decimals did not load (the timeline provides the
   // run's members' tokens) states no sum.
   const unreadOf = useUnreadTokenOf();
@@ -435,13 +436,9 @@ export function TimelineRunCard({
         agg.value > 0 && (
           <span key={`${agg.verb}_${agg.symbol}_${i}`} className={`inline-flex items-center gap-1.5 text-sm ${hide}`}>
             <span className="text-rb-500">{agg.verb}</span>
-            <Prov value={fullNum(agg.value)} symbol={agg.symbol} info={runProv(agg)}>
+            <Prov value={sumExact(agg)} symbol={agg.symbol} info={runProv(agg)}>
               <span className="font-bold text-foreground">
-                <ExactTip
-                  text={fmtHeaderMagnitude(agg.value, agg.symbol)}
-                  exact={formatExact(agg.value)}
-                  symbol={agg.symbol}
-                />
+                <ExactTip text={fmtHeaderMagnitude(agg.value, agg.symbol)} exact={sumExact(agg)} symbol={agg.symbol} />
               </span>
             </Prov>
             <TokenChipIcon symbol={agg.symbol} iconOverride={agg.iconSymbol} size={16} />
@@ -488,8 +485,8 @@ export function TimelineRunCard({
   const sumClause = (a: RunAggregate, verb: boolean) => (
     <>
       {verb && `${runPastTense(a.verb)} `}
-      <Prov echo value={fullNum(a.value)} symbol={a.symbol} info={runProv(a)}>
-        {bold(<ExactTip text={fmtHeaderMagnitude(a.value, a.symbol)} exact={formatExact(a.value)} symbol={a.symbol} />)}
+      <Prov echo value={sumExact(a)} symbol={a.symbol} info={runProv(a)}>
+        {bold(<ExactTip text={fmtHeaderMagnitude(a.value, a.symbol)} exact={sumExact(a)} symbol={a.symbol} />)}
       </Prov>{" "}
       {a.symbol}
     </>
@@ -554,7 +551,7 @@ export function TimelineRunCard({
         <Prov
           value={formatExact(priced.price)}
           symbol={isDollarStable(priced.debt.symbol) ? undefined : priced.debt.symbol}
-          info={priceProv(priced.debt, priced.coll, count, memberPlural, fullNum)}
+          info={priceProv(priced.debt, priced.coll, count, memberPlural)}
         >
           {bold(runPriceFigure(priced))}
         </Prov>{" "}
@@ -853,24 +850,21 @@ function capitalFirst(s: string): string {
   return `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 }
 
+/** A sum as its receipt states it. */
+const sumExact = (a: RunAggregate): string => exactAbs(a.exact, a.value);
+
 /** The receipt of an adverse group's effective price: the debt it cleared
  *  over the collateral it took, both summed over the members. */
-function priceProv(
-  debt: RunAggregate,
-  coll: RunAggregate,
-  count: number,
-  plural: string,
-  fullNum: (n: number) => string,
-): Provenance {
+function priceProv(debt: RunAggregate, coll: RunAggregate, count: number, plural: string): Provenance {
   const d = debt.provWhat.toLowerCase();
   const c = coll.provWhat.toLowerCase();
   return {
     kind: "chain-derived",
-    summary: `Effective price across this group. The ${d} divided by the ${c}, each summed over the ${count} ${plural}.`,
+    summary: `Effective price across this group. The ${d} divided by the ${c}, each summed over the ${count} ${plural}. ${DIFFERENCE_NOTE}`,
     formula: `Σ ${d} ÷ Σ ${c}`,
     inputs: [
-      { label: d, value: `${fullNum(debt.value)} ${debt.symbol}`, kind: "chain" },
-      { label: c, value: `${fullNum(coll.value)} ${coll.symbol}`, kind: "chain" },
+      { label: d, value: `${sumExact(debt)} ${debt.symbol}`, kind: "chain" },
+      { label: c, value: `${sumExact(coll)} ${coll.symbol}`, kind: "chain" },
     ],
   };
 }

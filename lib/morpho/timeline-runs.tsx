@@ -33,17 +33,17 @@ export const MORPHO_LIQUIDATION_RUNS: TimelineRunSpec[] = [
         const seized = sumBySymbol(
           liqs.map((e) => ({
             symbol: e.context.data.collateralSymbol,
-            amount: String(Math.abs(Number(e.context.data.assetsDelta) || 0)),
+            amount: e.context.data.assetsDelta,
           })),
         );
         const aggregates: RunAggregate[] = [
-          ...[...repaid].map(([symbol, value]) => ({
+          ...[...repaid].map(([symbol, sum]) => ({
             verb: MORPHO_LIQUIDATION_REPAID_VERB,
-            value,
+            ...sum,
             symbol,
             provWhat: "Debt cleared",
           })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Seized", value, symbol, provWhat: "Collateral seized" })),
+          ...[...seized].map(([symbol, sum]) => ({ verb: "Seized", ...sum, symbol, provWhat: "Collateral seized" })),
         ];
         const count = events.length;
         return (
