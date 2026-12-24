@@ -111,6 +111,26 @@ test("one newer than every held row stands only where the newest event is held",
   assert.deepEqual(placed(held([event(1), event(2)], 5), 99).gaps[0].extras, 1);
 });
 
+test("an added row never ends the list beside a gap, so a step from it needs none", () => {
+  // Every choice of the 6 events held, with an added row after each and before the first.
+  const every = [5, 15, 25, 35, 45, 55, 65];
+  let ends = 0;
+  for (let choice = 1; choice < 64; choice++) {
+    const has = [1, 2, 3, 4, 5, 6].filter((n) => choice & (1 << (n - 1)));
+    const got = placed(held(has.map(event), 6), ...every);
+    const added = (r) => r.kind === "event" && got.extras.has(r.event.id);
+    if (added(got.rows[0])) {
+      ends++;
+      assert.ok(!got.gaps.some((g) => g.lo === 1), `held ${has}: an added row is the oldest, over a gap`);
+    }
+    if (added(got.rows.at(-1))) {
+      ends++;
+      assert.ok(!got.gaps.some((g) => g.hi === 6), `held ${has}: an added row is the newest, under a gap`);
+    }
+  }
+  assert.ok(ends > 0);
+});
+
 test("under a filter it stands by the matches, with the older one's number in the life", () => {
   const ranked = (r, lo, hi = lo) => ({ ...r, rank: { lo, hi } });
   const h = { ...held([ranked(event(20), 4), ranked(folder(30, 39), 5, 7), ranked(event(50), 8)], 60), matching: 8 };
