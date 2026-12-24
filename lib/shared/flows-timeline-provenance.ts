@@ -338,7 +338,7 @@ export function flowSegmentProv(
   if (unit && s.unpriced?.length)
     return {
       kind: "derived",
-      summary: `${s.label} ${isLive ? "now" : `${s.fill === "held" ? "at" : "up to"} ${when}`}. ${noUnitFigure(s.unpriced, unit)}`,
+      summary: `${s.label} ${isLive ? "now" : `${s.fill === "held" ? "at" : "up to"} ${when}`}. ${noUnitFigure(s.unpriced, unit, s.notRead)}`,
     };
   if (s.legs && (s.fill === "in" || s.fill === "out"))
     return legsProv(s.label, isLive ? "now" : `up to ${when}`, s.legs, s.unpriced);
@@ -439,7 +439,10 @@ export function flowAssetProv(
   unit?: FlowUnit,
 ): Provenance {
   if (unit && s.unpriced?.includes(symbol))
-    return { kind: "derived", summary: `${symbol} ${isLive ? "now" : `at ${when}`}. ${noUnitFigure([symbol], unit)}` };
+    return {
+      kind: "derived",
+      summary: `${symbol} ${isLive ? "now" : `at ${when}`}. ${noUnitFigure([symbol], unit, s.notRead)}`,
+    };
   // A figure in cents states its rows: the asset's legs on a line, or its
   // balance × the day's price on a past day's held figure (ui-jobs 743).
   if (s.fill === "held" && !unit) {

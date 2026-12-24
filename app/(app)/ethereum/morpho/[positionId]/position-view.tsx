@@ -376,6 +376,7 @@ export default function MorphoPositionView({
     lltv: view?.lltv ?? null,
     open: view?.status === "open",
     live: flowLive,
+    liveSettled: chainSettled,
     risk: morphoRisk(chain && !chain.chainStale ? chain : null),
     series: flowSeries,
     seriesAgain: readChainAgain,

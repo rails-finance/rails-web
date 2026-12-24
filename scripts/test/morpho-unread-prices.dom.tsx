@@ -16,10 +16,19 @@ const owing = events.findLast((e) => Number(dataOf(e).debtAfter) > 0)!;
 const asked = { store: 0, blocks: 0 };
 let status = 502;
 const SERIES = { oracle: "0xa", collateral: "0xb", loan: "0xc" };
-type Given = { series: typeof SERIES | "reading" | "unread"; loan: string | null; events: BaseActivityEvent[] };
+type Given = {
+  series: typeof SERIES | "reading" | "unread";
+  loan: string | null;
+  events: BaseActivityEvent[];
+  settled?: boolean;
+};
 let given: (g: Partial<Given>) => void;
 let first: Partial<Given> = {};
 let searched = 0;
+let blocksStatus = 200;
+let hold: Promise<void> | null = null;
+let release = () => {};
+const reads: string[] = [];
 let flows: ReturnType<typeof useMorphoFlows>;
 let cells: ReturnType<typeof useMorphoCells>;
 
@@ -31,6 +40,8 @@ window.fetch = async (input) => {
   }
   const blocks = url.searchParams.get("blocks")!.split(",").map(Number);
   asked.blocks += blocks.length;
+  await hold;
+  if (blocksStatus !== 200) return new Response("", { status: blocksStatus });
   return new Response(JSON.stringify({ prices: blocks.map((b) => [b, 2_000]) }));
 };
 
@@ -51,11 +62,13 @@ function Page() {
     loanSymbol: g.loan,
     collSymbol: "wstETH",
     lltv: sample.position.lltv,
-    open: false,
+    open: g.settled != null,
     live: null,
+    liveSettled: g.settled,
     series: g.series,
     seriesAgain: () => void searched++,
   });
+  reads.push(flows.read);
   const { focus } = flows;
   const card = useMemo(() => <Cells />, []);
   return <FlowFocusContext.Provider value={focus}>{card}</FlowFocusContext.Provider>;
@@ -65,6 +78,9 @@ function Page() {
   /** Before the mount: the position's tokens not in, or its oracle not found. */
   first: (series: "reading" | "unread") =>
     void (first = { series, loan: series === "reading" ? null : "USDC", events: events.slice(0, -1) }),
+  /** An open position whose live read is out, then answered with nothing. */
+  open: () => void (first = { settled: false }),
+  settles: () => flushSync(() => given({ settled: true })),
   /** The tokens and the oracle in. */
   known: () => flushSync(() => given({ series: SERIES, loan: "USDC" })),
   /** One more event, a day after the last. */
@@ -72,6 +88,11 @@ function Page() {
   mount: () => flushSync(() => createRoot(document.getElementById("root")!).render(<Page />)),
   answers: (s: number) => void (status = s),
   again: () => flushSync(() => flows.again!()),
+  /** The chain's answers: their status, and whether they wait for `release`. */
+  blocks: (s: number) => void (blocksStatus = s),
+  hold: () => void (hold = new Promise((r) => (release = r))),
+  release: () => release(),
+  reads: () => reads.splice(0),
   state: () => ({
     ...asked,
     searched,
@@ -79,6 +100,8 @@ function Page() {
     unread: flows.unread ?? null,
     again: flows.again != null,
     drawn: flows.timeline != null,
+    rows: flows.timeline?.days.at(-1)?.events ?? 0,
+    unreadDays: flows.facts?.unreadDays ?? null,
     debt: cells.find((c) => c.key === "debt")?.value?.after?.value ?? null,
     owed: Number(dataOf(owing).debtAfter),
   }),

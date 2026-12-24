@@ -19,6 +19,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { useFlowsHealth } from "@/hooks/useFlowsHealth";
@@ -64,6 +65,9 @@ export interface MorphoFlowsInput {
   open: boolean;
   /** The page's live read of the position, where it has one. */
   live: MorphoLive | null;
+  /** False while that read is still out: an open position's flows wait for it.
+   *  Unset (Base, Arbitrum), they do not. */
+  liveSettled?: boolean;
   /** The card's risk figures from the live read, for the health view; null
    *  where the card states no LTV. */
   risk?: MorphoRisk | null;
@@ -106,6 +110,8 @@ export interface MorphoFlowsNoteFacts {
   /** The store's closes price the past days, all but `unstored` of those with a
    *  collateral flow; null where the store was not asked or has none. */
   closes: { unstored: number } | null;
+  /** Days with events whose price was not read, on Ethereum. */
+  unreadDays: number;
   /** Rows whose debt the answer states as principal (no market totals). */
   principalRows: number;
   /** Liquidations, and those that wrote debt off. */
@@ -123,7 +129,8 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   /** The time the position was last open; null while its whole history is not
    *  in hand. */
   life: MorphoLastLife | null;
-  /** Asks again for what the prices' read failed on. */
+  /** Asks again for what the prices' read failed on: the store, or the days
+   *  `facts.unreadDays` counts. */
   again?: () => void;
   /** What was not read, where the prices are what failed. */
   unread?: string;
@@ -173,34 +180,42 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   // The page asks the store once, and the chain once a block: a new event adds
   // its day's read.
   const kept = useRef({ key: "", had: morphoPricesRead() });
-  const [prices, setPrices] = useState<{ key: string; got: MorphoDayPrices | "failed" } | null>(null);
+  // What was read stays drawn, with the rows it priced, until a new event's
+  // read returns.
+  const [prices, setPrices] = useState<{
+    key: string;
+    market: string;
+    source: BaseActivityEvent[];
+    got: MorphoDayPrices | "failed";
+  } | null>(null);
   useEffect(() => {
     if (source == null) return;
-    const none = { map: new Map<number, number>(), closes: null };
+    const none = { map: new Map<number, number>(), closes: null, unread: 0 };
+    const put = (got: MorphoDayPrices | "failed") => setPrices({ key: pricesKey, market: marketKey, source, got });
     if (fixturePrices) {
-      setPrices({ key: pricesKey, got: { ...none, map: morphoDayPriceMap(bare, new Map(fixturePrices)) } });
+      put({ ...none, map: morphoDayPriceMap(bare, new Map(fixturePrices)) });
       return;
     }
     if (!borrower) {
-      setPrices({ key: pricesKey, got: none });
+      put(none);
       return;
     }
     if (series === "reading") return;
     if (!drawable) {
-      setPrices({ key: pricesKey, got: none });
+      put(none);
       return;
     }
     if (series === "unread") {
-      setPrices({ key: pricesKey, got: "failed" });
+      put("failed");
       return;
     }
     let live = true;
-    setPrices(null);
+    setPrices((was) => (was?.market === marketKey && was.got !== "failed" ? was : null));
     if (kept.current.key !== marketKey) kept.current = { key: marketKey, had: morphoPricesRead() };
     const { had } = kept.current;
     readMorphoDayPrices({ bare, series, marketId: p.marketId, chainId: p.chainId, going: () => live, had }).then(
       (got) => {
-        if (live) setPrices({ key: pricesKey, got });
+        if (live) put(got);
       },
     );
     return () => {
@@ -209,21 +224,27 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     // `pricesKey` stands for the market, the chain, its series and the days.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pricesKey, source == null, tries]);
-  const got = prices?.key === pricesKey ? prices.got : null;
+  const stands = prices?.key === pricesKey || (drawable && prices?.market === marketKey && prices.got !== "failed");
+  const got = prices && stands ? prices.got : null;
+  const pricedSource = prices?.key === pricesKey ? source : (prices?.source ?? null);
   const unread = got === "failed";
   const priced = got === "failed" ? null : (got?.map ?? null);
   const closes = got === "failed" ? null : (got?.closes ?? null);
   const rows = useMemo(
-    () => (source && priced ? morphoFlowEvents(source, p.chainId, priced) : null),
-    [source, priced, p.chainId],
+    () => (source && pricedSource && priced ? morphoFlowEvents(pricedSource, p.chainId, priced) : null),
+    [source, pricedSource, priced, p.chainId],
   );
+
+  const nearOnly = p.chainId === MAINNET_CHAIN_ID;
+  const unreadDays = got === "failed" || !nearOnly ? 0 : (got?.unread ?? 0);
 
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now() / 1000), []);
+  const waits = p.open && p.liveSettled === false && p.live == null;
   const opts = useMemo(
     () =>
-      now != null && p.loanSymbol && p.lltv != null
+      !waits && now != null && p.loanSymbol && p.lltv != null
         ? {
             loanSymbol: p.loanSymbol,
             collSymbol: p.collSymbol ?? "collateral",
@@ -233,9 +254,10 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
             now,
             live: p.open ? p.live : null,
             closes,
+            nearOnly,
           }
         : null,
-    [now, p.loanSymbol, p.collSymbol, p.loanAddress, p.collAddress, p.lltv, p.open, p.live, closes],
+    [now, p.loanSymbol, p.collSymbol, p.loanAddress, p.collAddress, p.lltv, p.open, p.live, closes, nearOnly, waits],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? morphoFlowReplay(rows, opts) : null), [rows, opts]);
   const over = useCallback(
@@ -294,19 +316,20 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       nearest: near,
       noFigure: none,
       closes: closes && { unstored: closes.unstored },
+      unreadDays,
       principalRows: replay.replayed.filter(
         (r) => r.ev.debtBefore == null && (r.ev.kind === "borrow" || r.ev.kind === "repay"),
       ).length,
       liquidations: liq.length,
       badDebt: liq.filter((r) => r.legs.some((l) => l.bucket === MO.badDebt)).length,
     };
-  }, [replay, closes]);
+  }, [replay, closes, unreadDays]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
       : unread
         ? "failed"
-        : now == null || (source != null && priced == null)
+        : now == null || waits || (source != null && priced == null)
           ? "reading"
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
@@ -319,6 +342,6 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     facts,
     over,
     life,
-    ...(unread ? { unread: "the collateral's prices were", again: retry } : {}),
+    ...(unread ? { unread: "the collateral's prices were", again: retry } : unreadDays > 0 ? { again } : {}),
   };
 }

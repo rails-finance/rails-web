@@ -41,6 +41,7 @@ const { morphoFlowEvents, morphoFlowReplay, morphoFlowTimeline, morphoFocusEvent
   ROOT + "lib/morpho/flows.ts"
 );
 const { buildFlowModel, partialAt, shownNow, stateAt } = await import(ROOT + "lib/shared/flows-timeline.ts");
+const { flowAssetProv } = await import(ROOT + "lib/shared/flows-timeline-provenance.ts");
 const { sideSumRows } = await import(ROOT + "lib/shared/flows-sum.ts");
 const { binInputFromTimeline, binSeries, flowLinePoints } = await import(ROOT + "lib/shared/flows-series.ts");
 const { flowPriceSeries, pricePieces, priceReadout } = await import(ROOT + "lib/shared/flows-price.ts");
@@ -168,6 +169,41 @@ test("a store that fails is asked once more, and then the chain is asked for not
   assert.equal(second.got.map.get(20), 2);
 });
 
+test("the running day's row is no close: today is read at its last event", async () => {
+  const bare = [row(TODAY - 1, 20), row(TODAY, 30)];
+  const { got, asked } = await read(bare, () => answer([[TODAY - 1, 3, 21], [TODAY, 4, 31]])); // prettier-ignore
+  assert.deepEqual(asked.blocks, [30]);
+  assert.deepEqual([...got.map], [[20, 3], [30, 9]]); // prettier-ignore
+  assert.deepEqual(got.closes.prices, [[TODAY - 1, 3, 21]]);
+});
+
+test("a block whose request failed is counted, and the next read asks for it again", async () => {
+  const had = morphoPricesRead();
+  const bare = [row(TODAY - 1, 20)];
+  const real = globalThis.fetch;
+  const ask = (fails) => {
+    globalThis.fetch = async () =>
+      fails ? new Response("", { status: 502 }) : new Response(JSON.stringify({ prices: [[20, 9]] }));
+    return readMorphoDayPrices({
+      bare,
+      series: undefined,
+      marketId: "0x1",
+      chainId: 1,
+      going: () => true,
+      wait: 0,
+      had,
+    });
+  };
+  try {
+    const failed = await ask(true);
+    assert.deepEqual([failed.unread, failed.map.size, had.blocks.size], [1, 0, 0]);
+    const read = await ask(false);
+    assert.deepEqual([read.unread, read.map.get(20)], [0, 9]);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test("no series (Base, Arbitrum), or a life that began today: the store is not asked", async () => {
   assert.equal((await read([row(TODAY - 1, 20)], () => ({}), null)).asked.store, 0);
   assert.equal((await read([row(TODAY, 30)], () => ({}))).asked.store, 0);
@@ -231,7 +267,7 @@ const deposit = (d, i, price, o = {}) => ({
   collAfter: i + 1, collDelta: 1, debtBefore: 1, debtAfter: 1, supplyBefore: null, supplyAfter: null,
   assetsDelta: 0, loanRepaid: 0, price, ...o,
 }); // prettier-ignore
-const flowsOf = (rows, days, closes) => {
+const flowsOf = (rows, days, closes, over = {}) => {
   const o = {
     loanSymbol: "USDC",
     collSymbol: "wstETH",
@@ -239,6 +275,7 @@ const flowsOf = (rows, days, closes) => {
     now: at(days),
     live: { price: 10, coll: rows.length, debt: 1 },
     closes: closes ? { prices: closes, unstored: 0 } : null,
+    ...over,
   };
   const rp = morphoFlowReplay(rows, o);
   const t = morphoFlowTimeline(rows, o);
@@ -363,4 +400,48 @@ test("with no live price today takes the nearest close and says so, or has no fi
     morphoFlowTimeline(rows, { ...o, closes: { prices: closesOn(range(0, 5)), unstored: 0 } }),
   );
   assert.ok(Number.isNaN(shownNow(stateAt(far, far.liveStop).collateral)));
+});
+
+test("on Ethereum without the store or a live price, today has no figure and says its price was not read", () => {
+  const live = { price: null, coll: 1, debt: 1 };
+  const { t, m, price } = flowsOf([deposit(0, 0, 10)], 5, null, { nearOnly: true, live });
+  const now = stateAt(m, m.liveStop).collateral;
+  assert.ok(Number.isNaN(shownNow(now)));
+  const sum = sideSumRows(now, m.unit);
+  assert.deepEqual([sum.total.amount, sum.total.none], ["—", "No USDC figure: the price of wstETH now was not read."]);
+  assert.equal(flowAssetProv("wstETH", sum.total.seg, "collateral", "now", true, true, m.unit).summary, "wstETH now. No USDC figure: the price of wstETH now was not read."); // prettier-ignore
+  assert.equal(t.live.assets.find((a) => a.symbol === "wstETH").amount, 1);
+  assert.ok(sum.lines.some((l) => l.key === "mo-coll-in" && /USDC$/.test(l.amount)));
+  assert.equal(priceReadout(price, D0 + 5, m.gapDays), null);
+  // The line goes on to the day before.
+  assert.equal(priceReadout(price, D0 + 4, m.gapDays).point[0], D0);
+  assert.ok(shownNow(stateAt(m, 4).collateral) > 0);
+  // Elsewhere the last event's price stands, as before.
+  const base = flowsOf([deposit(0, 0, 10)], 5, null, { live });
+  assert.ok(shownNow(stateAt(base.m, base.m.liveStop).collateral) > 0);
+});
+
+test("on Ethereum a price carried between events is old from the 8th day; elsewhere after 30", () => {
+  const rows = [deposit(0, 0, 10), deposit(40, 1, 50)];
+  const old = (over) => {
+    const { m, price } = flowsOf(rows, 45, null, over);
+    return [7, 8, 30, 31].map((d) => [m.stale.has(d), priceReadout(price, D0 + d, m.gapDays).old]);
+  };
+  assert.deepEqual(old({ nearOnly: true }), [[false, false], [true, true], [true, true], [true, true]]); // prettier-ignore
+  assert.deepEqual(old({}), [[false, false], [false, false], [false, false], [true, true]]); // prettier-ignore
+});
+
+test("the line takes the close the sums take: before the first day, and over a liquidation's own price", () => {
+  const before = flowsOf([deposit(0, 0, null)], 3, closesOn([-2]));
+  assert.equal(before.rp.replayed[0].price, 8);
+  const r = priceReadout(before.price, D0 + 1, before.m.gapDays);
+  assert.deepEqual([r.point[0], r.point[1], r.point[2], r.near], [D0 - 2, 8, 4_998, true]);
+  assert.ok(shownNow(stateAt(before.m, 1).collateral) > 0);
+  const liquidated = flowsOf(
+    [deposit(0, 0, 10), deposit(5, 1, 7, { kind: "liquidation", ts: at(5, 1), collAfter: 0.5, collDelta: -0.5 })],
+    7,
+    closesOn([0, 5, 6]),
+  );
+  const day4 = liquidated.t.dailyPrices.coll.find(([d]) => d === D0 + 4)[1] / liquidated.grain;
+  assert.deepEqual([day4, priceReadout(liquidated.price, D0 + 4, 7).point[1]], [15, 15]);
 });

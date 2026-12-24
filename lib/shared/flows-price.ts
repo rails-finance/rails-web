@@ -129,9 +129,18 @@ export function flowPriceSeries(t: FlowTimeline): FlowPriceSeries[] {
     // A day that takes another's price is no point: the line carries to it.
     const stands = t.priceStands?.[asset];
     const stood = new Set(stands?.map(([d]) => d));
+    const kept = stands ? points.filter((p) => !stood.has(p[0])) : points;
+    // The day it takes can lie before the first day or after the last: its
+    // price is on the day that takes it.
+    const beyond = new Map<number, PricePoint>();
+    const byDay = stands && new Map(points.map((p) => [p[0], p]));
+    for (const [d, from] of stands ?? []) {
+      const p = from != null && (stood.has(from) || !byDay!.has(from)) ? byDay!.get(d) : null;
+      if (p) beyond.set(from!, [from!, p[1], p[2]]);
+    }
     out.push({
       ...s,
-      points: stands ? points.filter((p) => !stood.has(p[0])) : points,
+      points: beyond.size ? [...kept, ...beyond.values()].sort((a, b) => a[0] - b[0]) : kept,
       ...(stands ? { stands } : {}),
       ...t.priceMarks?.[asset],
       side: m.side,

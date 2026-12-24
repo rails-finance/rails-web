@@ -241,7 +241,7 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
 function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): SideSumRows {
   const segs = [...st.sources.filter((x) => x.fill === "in"), ...st.bar.filter((x) => x.fill === "out")];
   const gaps = [...new Set([held, ...segs].flatMap((x) => x.unpriced ?? []))];
-  const none = noUnitFigure(gaps, unit);
+  const none = noUnitFigure(gaps, unit, held.notRead && !segs.some((x) => x.unpriced?.length));
   const lines: SumLine[] = [];
   for (const seg of segs) {
     const kind = seg.fill === "out" ? "out" : seg.key.endsWith("-opening") ? "opening" : "in";
@@ -269,14 +269,16 @@ function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): Side
       dollars: total,
       amount: gone ? NO_FIGURE : wholeUsd(total, unit),
       seg: held,
-      ...(gone ? { none: noUnitFigure(held.unpriced!, unit) } : {}),
+      ...(gone ? { none: noUnitFigure(held.unpriced!, unit, held.notRead) } : {}),
     },
   };
 }
 
-/** Why a figure in a token's units is "—". */
-export const noUnitFigure = (xs: readonly string[], unit: FlowUnit): string =>
-  `No ${unit.symbol} figure: ${listWords([...xs])} ${xs.length > 1 ? "have" : "has"} no price within ${NEAR_DAYS} days.`;
+/** Why a figure in a token's units is "—"; `notRead`, today's. */
+export const noUnitFigure = (xs: readonly string[], unit: FlowUnit, notRead = false): string =>
+  notRead
+    ? `No ${unit.symbol} figure: the price of ${listWords([...xs])} now was not read.`
+    : `No ${unit.symbol} figure: ${listWords([...xs])} ${xs.length > 1 ? "have" : "has"} no price within ${NEAR_DAYS} days.`;
 
 const seg_amount = (l: SumLine) => (l.seg.unpriced?.length ? NO_FIGURE : wholeUsd(l.dollars));
 

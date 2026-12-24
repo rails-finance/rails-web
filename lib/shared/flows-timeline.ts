@@ -532,6 +532,8 @@ export interface FlowTimeline {
    *  whose price each takes: the entry there is that day's price, or not a
    *  number where the day has none (null). */
   priceStands?: Record<string, PriceStands>;
+  /** Days a carried price may age before it is old, in place of the panel's rule. */
+  oldAfter?: number;
   /** A $1-face side's interest factor (Maker's debt), per asset and day: the
    *  family's words for where its rate comes from, on the factor's row. */
   factorNotes?: Record<string, Record<number, string>>;
@@ -847,6 +849,9 @@ export interface FlowSegment {
    *  figure. */
   legs?: FlowLeg[];
   unpriced?: string[];
+  /** On the live held segment in a token's units: `unpriced` are the assets
+   *  whose price now was not read. */
+  notRead?: true;
   /** A line of a served series: the sentence its receipt states in place
    *  of the legs (`FlowWords.served`). */
   served?: string;
@@ -1143,7 +1148,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const startDay = days[0].day;
   const start = startDay * DAY_MS;
   const daily = !!t.dailyPrices && Object.keys(t.dailyPrices).length > 0;
-  const gapDays = daily && !t.seriesCarry ? SERIES_GAP_DAYS : STALE_DAYS;
+  const gapDays = t.oldAfter ?? (daily && !t.seriesCarry ? SERIES_GAP_DAYS : STALE_DAYS);
   const outOf = (side: FlowSide, c: Record<string, number>) =>
     t.buckets.filter((b) => b.side === side && b.dir === "out").reduce((s, b) => s + (c[b.key] ?? 0), 0);
 
@@ -1807,7 +1812,7 @@ function sideState(
   now: number,
   interest: number | null,
   parts?: PartsSource,
-  held?: { rows: FlowAssetHeld[]; unpriced: string[] },
+  held?: { rows: FlowAssetHeld[]; unpriced: string[]; notRead?: true },
 ): FlowSideState {
   const bs = m.buckets.filter((b) => b.side === side);
   const outs = bs.filter((b) => b.dir === "out");
@@ -1830,6 +1835,7 @@ function sideState(
       ...(m.words.heldBasis?.[side] ? { basis: m.words.heldBasis[side] } : {}),
       ...(m.words.priceBasis?.[side] ? { priceBasis: m.words.priceBasis[side] } : {}),
       ...(held?.unpriced.length ? { unpriced: held.unpriced } : {}),
+      ...(held?.notRead ? { notRead: true as const } : {}),
     },
     ...outs.map((b) => {
       const v = Math.max(0, cum[b.key] ?? 0);
@@ -1943,7 +1949,8 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
     const unpriced = isLive
       ? m.liveHeld.filter((h) => h.side === side && h.unpriced).map((h) => h.symbol)
       : (m.heldUnpriced?.get(vi)?.[side] ?? []);
-    if (unitOf(m, side)) return unpriced.length ? { rows: [], unpriced } : undefined;
+    if (unitOf(m, side))
+      return unpriced.length ? { rows: [], unpriced, ...(isLive ? { notRead: true as const } : {}) } : undefined;
     return { rows: isLive ? m.liveHeld.filter((h) => m.liveStated.includes(h.side)) : m.heldAt[vi], unpriced };
   };
   const collNow = isLive ? m.live.collateralUsd : (v?.collateral ?? 0);

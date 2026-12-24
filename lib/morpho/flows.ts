@@ -330,14 +330,16 @@ interface PastPrice {
   block: number | null;
 }
 
-/** Every price of the past, oldest first: the rows' and the store's closes. */
+/** The past's prices, one a day, oldest first: the store's close, else the
+ *  day's last row with a price. */
 function pastPrices(events: readonly MorphoFlowEvent[], closes?: readonly MorphoClosePrice[]): PastPrice[] {
-  const out: PastPrice[] = [];
-  for (const e of events)
-    if (e.price != null && e.price > 0)
-      out.push({ at: e.ts, day: Math.floor(e.ts / DAY_S), price: e.price, block: e.block });
-  for (const [day, price, block] of closes ?? []) out.push({ at: (day + 1) * DAY_S, day, price, block });
-  return out.sort((a, b) => a.at - b.at);
+  const out = new Map<number, PastPrice>();
+  for (const e of events) {
+    const day = Math.floor(e.ts / DAY_S);
+    if (e.price != null && e.price > 0) out.set(day, { at: e.ts, day, price: e.price, block: e.block });
+  }
+  for (const [day, price, block] of closes ?? []) out.set(day, { at: (day + 1) * DAY_S, day, price, block });
+  return [...out.values()].sort((a, b) => a.at - b.at);
 }
 
 /** The per-row replay. `lltv` sizes a bad-debt liquidation's repaid part. A row
@@ -481,6 +483,9 @@ export interface MorphoFlowOptions {
   /** A row with no price takes the last one however old (Lido Lend, which
    *  prices few of its days). */
   anyAge?: boolean;
+  /** No past row's price stands for today's, and one carried between events is
+   *  old after `NEAR_DAYS` (Ethereum). */
+  nearOnly?: boolean;
 }
 
 /** The replay with the rates between rows, for the timeline, the cards and
@@ -738,9 +743,9 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
   const closes = o.closes?.prices.length ? o.closes : null;
   const past = pastPrices(events, closes?.prices);
   // With no live price, today's is the nearest close's or row's; without the
-  // store, the last row's, as on the days between events.
+  // store it has none (`nearOnly`), else the last row's.
   const nearNow = livePrice == null && open && closes ? (nearestRead(past, o.now).read ?? null) : null;
-  const pricedNow = livePrice ?? (closes ? (nearNow?.price ?? null) : last.price);
+  const pricedNow = livePrice ?? (closes ? (nearNow?.price ?? null) : o.nearOnly ? null : last.price);
   const collObs = new Map<number, DayObs>();
   const observe = (d: number, usd: number, block?: number | null) =>
     collObs.set(d, block != null ? [d, usd, block] : [d, usd]);
@@ -770,6 +775,10 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
       const near = nearestRead(past, Math.min((d + 1) * DAY_S - 1, o.now)).read;
       observe(d, near ? near.price * G : Number.NaN, near?.block);
       stands.push([d, near?.day ?? null]);
+    }
+    if (pricedNow == null && open && !collObs.has(today)) {
+      observe(today, Number.NaN);
+      stands.push([today, null]);
     }
   }
   if (livePrice != null && open) observe(today, livePrice * G);
@@ -845,6 +854,7 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
     dailyPrices,
     ...(roles.borrower && stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
+    ...(o.nearOnly ? { oldAfter: NEAR_DAYS } : {}),
     ...(roles.borrower
       ? {
           priceSource: closes

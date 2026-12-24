@@ -4,6 +4,7 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { TryAgain } from "@/components/shared/try-again";
 import type { MorphoFlowsNoteFacts } from "@/hooks/useMorphoFlows";
 import { MORPHO_PRICE_DAYS } from "@/lib/morpho/price-days";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
@@ -20,9 +21,20 @@ export interface MorphoFlowsNoteProps {
   collSymbol: string | null;
   /** "Morpho Blue" or "Morpho Blue on Base". */
   name: string;
+  /** Reads the days in `facts.unreadDays` again. */
+  again?: () => void;
+  /** The days with no price take the last one, old after 7 days (Ethereum). */
+  nearOnly?: boolean;
 }
 
-export function MorphoFlowsNote({ facts, loanSymbol, collSymbol, name }: MorphoFlowsNoteProps): ReactNode {
+export function MorphoFlowsNote({
+  facts,
+  loanSymbol,
+  collSymbol,
+  name,
+  again,
+  nearOnly,
+}: MorphoFlowsNoteProps): ReactNode {
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
   const coll = collSymbol ?? "the collateral";
   const borrower = facts?.roles.borrower ?? true;
@@ -86,7 +98,14 @@ export function MorphoFlowsNote({ facts, loanSymbol, collSymbol, name }: MorphoF
             : ""}{" "}
           {facts.closes
             ? `Between days with events the collateral takes the price at each day's close; a day with none takes the nearest within ${NEAR_DAYS} days, and beyond that the line breaks.`
-            : "No daily oracle price is recorded, so between days with events the collateral keeps the price of the latest priced day, and a price more than 30 days old is stated as such."}
+            : `No daily oracle price is recorded, so between days with events the collateral keeps the price of the latest priced day, and a price more than ${nearOnly ? NEAR_DAYS : 30} days old is stated as such.`}
+        </p>
+      )}
+      {facts && facts.unreadDays > 0 && again && (
+        <p>
+          <TryAgain ask={again}>
+            {`${coll}'s price was not read for ${n(facts.unreadDays, "one day", "days")} with events.`}
+          </TryAgain>
         </p>
       )}
     </div>

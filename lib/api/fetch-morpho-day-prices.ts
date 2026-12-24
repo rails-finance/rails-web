@@ -59,15 +59,14 @@ export async function fetchMorphoCloses(
   return (await once()) ?? (await new Promise((r) => setTimeout(r, wait)).then(once));
 }
 
-/** One request's prices by block, asked once more after a failure; a request
- *  that fails twice reads as none, and the days it held take the nearest
- *  price within 7 days. */
+/** One request's prices by block, asked once more after a failure; null where
+ *  both fail, and the days it held take the nearest price within 7 days. */
 async function loadMorphoPrices(
   marketId: string,
   chainId: number,
   blocks: number[],
   wait = 800,
-): Promise<[number, number][]> {
+): Promise<[number, number][] | null> {
   // The one spelling the route takes (`parseMorphoPricesQuery`), for one
   // edge-cache entry per set of blocks; `v=1` keys a changed answer away from an older one.
   const market = marketId.toLowerCase().replace(/^0x/, "");
@@ -81,11 +80,12 @@ async function loadMorphoPrices(
       return null;
     }
   };
-  return (await once()) ?? (await new Promise((r) => setTimeout(r, wait)).then(once)) ?? [];
+  return (await once()) ?? (await new Promise((r) => setTimeout(r, wait)).then(once));
 }
 
 /** What a page has read of one market's prices: the store's closes, once, and
- *  the chain's answer by block, null where it gave none. */
+ *  the chain's answer by block, null where it gave none. A block whose
+ *  request failed is not kept, so the next read asks for it again. */
 export interface MorphoPricesRead {
   store: Promise<MorphoClosePrice[] | null> | null;
   blocks: Map<number, number | null>;
@@ -96,6 +96,8 @@ export const morphoPricesRead = (): MorphoPricesRead => ({ store: null, blocks: 
 export interface MorphoDayPrices {
   map: Map<number, number>;
   closes: MorphoCloses | null;
+  /** Days whose request failed. */
+  unread: number;
 }
 
 /** The days' prices: the store's closes where the market has a series, then
@@ -115,11 +117,13 @@ export async function readMorphoDayPrices(o: {
   const from = utcDay(o.bare[0].ts);
   const had = o.had ?? morphoPricesRead();
   if (o.series && from < today) had.store ??= fetchMorphoCloses(o.series, from, o.wait);
-  const stored = had.store ? await had.store : [];
-  if (!stored) {
+  const answered = had.store ? await had.store : [];
+  if (!answered) {
     had.store = null;
     return "failed";
   }
+  // The running day's row is a price in progress, not a close.
+  const stored = answered.filter(([day]) => day < today);
   const byDay = new Map(stored.map(([day, price]) => [day, price]));
   const wanted = morphoPriceDayBlocks(o.bare, MORPHO_PRICE_DAYS, byDay);
   const chunks = morphoPriceChunks(wanted.filter((b) => !had.blocks.has(b)));
@@ -127,14 +131,18 @@ export async function readMorphoDayPrices(o: {
   const worker = async () => {
     while (o.going() && next < chunks.length) {
       const chunk = chunks[next++];
-      const got = new Map(await loadMorphoPrices(o.marketId, o.chainId, chunk, o.wait));
+      const answer = await loadMorphoPrices(o.marketId, o.chainId, chunk, o.wait);
+      if (!answer) continue;
+      const got = new Map(answer);
       for (const b of chunk) had.blocks.set(b, (got.get(b) ?? 0) > 0 ? got.get(b)! : null);
     }
   };
   await Promise.all(Array.from({ length: Math.min(2, chunks.length) }, worker));
+  const unread = wanted.filter((b) => !had.blocks.has(b)).length;
   const reads = new Map([...had.blocks].filter((r): r is [number, number] => r[1] != null));
   return {
     map: morphoDayPriceMap(o.bare, reads, byDay),
     closes: stored.length > 0 ? { prices: stored, unstored: morphoUnstoredDays(o.bare, reads, byDay, today) } : null,
+    unread,
   };
 }

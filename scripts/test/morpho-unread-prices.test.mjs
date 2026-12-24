@@ -72,3 +72,46 @@ test("an oracle the live read did not give: no chart, and Try again looks for it
   await page.waitForFunction(() => window.t.state().drawn, null, { timeout: 10_000 });
   await ctx.close();
 });
+
+test("while a new event's day is read the chart stays as it was, then takes the event", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  const state = () => page.evaluate(() => window.t.state());
+  await page.evaluate(() => (window.t.answers(200), window.t.first("reading"), window.t.mount(), window.t.known()));
+  await page.waitForFunction(() => window.t.state().read === "done", null, { timeout: 10_000 });
+  const before = await state();
+  await page.evaluate(() => (window.t.reads(), window.t.hold(), window.t.arrives()));
+  await page.waitForTimeout(200);
+  const during = await state();
+  assert.deepEqual([during.read, during.drawn, during.rows], ["done", true, before.rows]);
+  await page.evaluate(() => window.t.release());
+  await page.waitForFunction((n) => window.t.state().rows > n, before.rows, { timeout: 10_000 });
+  assert.deepEqual([...new Set(await page.evaluate(() => window.t.reads()))], ["done"]);
+  await ctx.close();
+});
+
+test("days whose request failed are counted, and Try again reads them", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  const state = () => page.evaluate(() => window.t.state());
+  await page.evaluate(() => (window.t.answers(200), window.t.blocks(502), window.t.mount()));
+  await page.waitForFunction(() => window.t.state().unreadDays > 0, null, { timeout: 10_000 });
+  const failed = await state();
+  assert.deepEqual([failed.read, failed.again], ["done", true]);
+  await page.evaluate(() => (window.t.blocks(200), window.t.again()));
+  await page.waitForFunction(() => window.t.state().unreadDays === 0, null, { timeout: 10_000 });
+  assert.equal((await state()).again, false);
+  await ctx.close();
+});
+
+test("an open position's flows wait for its live read", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  const state = () => page.evaluate(() => window.t.state());
+  await page.evaluate(() => (window.t.answers(200), window.t.open(), window.t.mount()));
+  await page.waitForFunction(() => window.t.state().blocks > 0, null, { timeout: 10_000 });
+  await page.waitForTimeout(200);
+  const out = await state();
+  assert.deepEqual([out.read, out.drawn], ["reading", false]);
+  await page.evaluate(() => window.t.settles());
+  const settled = await state();
+  assert.deepEqual([settled.read, settled.drawn], ["done", true]);
+  await ctx.close();
+});
