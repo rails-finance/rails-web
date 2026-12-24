@@ -25,13 +25,26 @@ const anchor = (id: string): RowAnchor => {
 };
 let pane: EventPane | null = null;
 let setRows: (ids: string[]) => void = () => {};
-let gap: { lo: number; hi: number; reads?: boolean } | null = null;
+let gap: { lo: number; hi: number; reads?: boolean; stuck?: boolean } | null = null;
+let reads = 0;
 
 function List() {
   const [rows, set] = useState(Object.keys(AGO));
   setRows = set;
   pane = useEventPane();
-  const placed = gap ? { total: 9, gaps: [{ ...gap, from: 0, to: 0 }], readDay: async () => false } : undefined;
+  const placed = gap
+    ? {
+        total: 9,
+        gaps: [{ ...gap, from: 0, to: 0 }],
+        readDay: async () => {
+          reads++;
+          await new Promise((r) => setTimeout(r, 10));
+          // The rows come back with no event more.
+          if (gap?.stuck) set((was) => [...was]);
+          return gap?.stuck === true;
+        },
+      }
+    : undefined;
   usePaneSelect({
     rows,
     rowAnchor: anchor,
@@ -57,6 +70,7 @@ const ends = () => {
     flushSync(() => root.render(h(EventPaneRoot, null, h(List))));
   },
   ends,
+  reads: () => reads,
   step: (dir: -1 | 1 | "oldest") => {
     pane!.step(dir);
     return ends();

@@ -65,3 +65,12 @@ test("on a day before every event the next step is the oldest", opts, async () =
   assert.equal(await run("step", 1), "d oldest opening");
   await ctx.close();
 });
+
+test("a read of the opening that leaves its gap as it was is made once a press", opts, async () => {
+  const { ctx, run } = await open({ lo: 1, hi: 5, stuck: true });
+  await run("step", "oldest");
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(await run("ends"), "d");
+  assert.equal(await run("reads"), 1);
+  await ctx.close();
+});

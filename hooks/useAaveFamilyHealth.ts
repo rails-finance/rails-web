@@ -92,8 +92,8 @@ export interface AaveFamilyHealthInput {
    *  ("main"). Null asks for nothing. */
   market: string | null;
   source: AaveHealthSource;
-  /** The page's events. */
-  events: readonly { blockNumber: number; timestamp: number; txHash?: string; id: string | number }[];
+  /** The page's events; null while they are not read, and no block is read. */
+  events: readonly { blockNumber: number; timestamp: number; txHash?: string; id: string | number }[] | null;
   /** The card's health factor on an open position. */
   liveHf: number | null;
   /** The card's level per collateral on an open position, by asset key. */
@@ -110,10 +110,11 @@ export interface AaveFamilyHealthInput {
 export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthInput): FlowTimeline | null {
   const { events, market, wallet, source, liveHf, liveLevels, emode, chartsShown } = p;
   const v4 = source.reader === "aave-v4-spoke";
+  const unread = events == null;
   // Each pick needs its transaction: the position-state read is after it.
   const picks = useMemo<HealthPick[]>(
     () =>
-      events.flatMap((e) => {
+      (events ?? []).flatMap((e) => {
         const txHash = txOf(e);
         return txHash ? [{ blockNumber: e.blockNumber, timestamp: e.timestamp, txHash }] : [];
       }),
@@ -122,7 +123,7 @@ export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthI
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
   const fixture = usePageFixture() != null;
   const reader = useMemo<HealthReader | null>(() => {
-    if (!market || fixture) return null;
+    if (!market || fixture || unread) return null;
     if (v4)
       return {
         key: `aave-v4:${wallet.toLowerCase()}:${market}`,
@@ -145,7 +146,7 @@ export function useAaveFamilyHealth(t: FlowTimeline | null, p: AaveFamilyHealthI
           txHash: e.txHash!,
         }).then((r) => (r.status === "ready" && r.data.complete ? aaveV3ThresholdRead(r.data) : null)),
     };
-  }, [v4, wallet, market, fixture]);
+  }, [v4, wallet, market, fixture, unread]);
   const configMarket = !v4 && market && CONFIG_MARKETS.has(market) && emode ? market : null;
   const { log, unavailable: changesUnavailable } = useConfigLog(configMarket);
   const held = useMemo(() => heldCollateral(t), [t]);

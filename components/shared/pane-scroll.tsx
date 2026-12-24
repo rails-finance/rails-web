@@ -123,6 +123,11 @@ export function usePaneScroll<R>({
     let quiet = 0;
     // A step that waits for rows not yet read or drawn.
     let waiting: (() => void) | null = null;
+    /** The step under way is one that waited. */
+    let going = false;
+    // The gap the opening was last read into: one a read leaves as it was is
+    // not read again on its own.
+    let opened: string | null = null;
     let width = window.innerWidth;
     const keep: { day: number | null; until: number } = { day: null, until: 0 };
 
@@ -388,7 +393,10 @@ export function usePaneScroll<R>({
       waiting = null;
       if (dir === "oldest") {
         const first = openingGap();
-        if (placed && first) return after(placed.readDay(first, utcDay(first.from ?? 0)));
+        const name = first && `${first.lo}-${first.hi}`;
+        const again = going && name === opened;
+        opened = name;
+        if (placed && first && !again) return after(placed.readDay(first, utcDay(first.from ?? 0)));
         // Rows not yet drawn are drawn by the seek.
         if (drawn < all.length) pane.seek(rows[rows.length - 1].bottom - 1e6, "scroll");
         else {
@@ -458,7 +466,9 @@ export function usePaneScroll<R>({
     goOn.current = () => {
       const then = waiting;
       waiting = null;
+      going = true;
       then?.();
+      going = false;
     };
     remeasure.current = () => {
       if (kept != null) {

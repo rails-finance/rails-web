@@ -92,6 +92,10 @@ export function usePaneSelect<R>({
     let owed = false;
     // What waits for rows not yet drawn.
     let waiting: (() => void) | null = null;
+    // The gap the opening was last read into, and whether the step under way is
+    // the one that waited for it.
+    let opened: string | null = null;
+    let going = false;
     // A filter hides the events of the chosen day: with it off, they are chosen.
     let hidden = false;
     // A link's event, kept in view until the reader moves the page.
@@ -385,8 +389,15 @@ export function usePaneSelect<R>({
       landed = false;
       const { placed, gapPast } = live.current;
       const first = placed?.tooLong ? undefined : placed?.gaps.find((g) => g.lo === 1);
-      if (dir === "oldest" && placed && first) {
-        waiting = () => pane.step("oldest");
+      // A gap that a read left as it was is not read again on its own.
+      const name = first ? `${first.lo}-${first.hi}` : null;
+      if (dir === "oldest" && placed && first && !(going && name === opened)) {
+        opened = name;
+        waiting = () => {
+          going = true;
+          pane.step("oldest");
+          going = false;
+        };
         void placed.readDay(first, utcDay(first.from ?? 0)).then((ok) => {
           if (!ok) waiting = null;
         });

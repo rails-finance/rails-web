@@ -69,6 +69,8 @@ export interface SparkPositionSummary {
   supplyCount: number;
   borrowCount: number;
   liquidationCount: number;
+  /** Unix seconds of its newest liquidation; null for none. */
+  lastLiquidationAt?: number | null;
   lastActivityAt: number;
   lastBlockNumber: number;
   lastTxHash: string | null;
@@ -302,6 +304,7 @@ export async function buildSparkPositionRows(
       supplyCount: supplies.length,
       borrowCount: borrows.length,
       liquidationCount: w.liquidationCount,
+      lastLiquidationAt: w.lastLiquidationAt ?? null,
       lastActivityAt: w.lastActivityAt,
       lastBlockNumber: w.lastBlockNumber,
       lastTxHash: w.lastTxHash,
