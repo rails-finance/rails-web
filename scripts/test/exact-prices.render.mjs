@@ -52,8 +52,13 @@ const pricesOf = (node) => {
       if (k === "inputs" && Array.isArray(v))
         out.push(
           ...v
-            .filter((i) => /price/i.test(String(i.label)) && /^[\d,.]+( \S+)?$/.test(String(i.value)))
-            .map((i) => ({ label: i.label, value: i.value.replace(/,/g, "").split(" ")[0], note: i.note ?? "" })),
+            .filter((i) => /price/i.test(String(i.label)) && /^\$?[\d,.]+( \S+)?$/.test(String(i.value)))
+            .map((i) => ({
+              label: i.label,
+              dollars: String(i.value).startsWith("$"),
+              value: i.value.replace(/[$,]/g, "").split(" ")[0],
+              note: i.note ?? "",
+            })),
         );
       else walk(v);
     }
@@ -63,8 +68,15 @@ const pricesOf = (node) => {
   return out;
 };
 const out = {};
+const PRICE_NOTE = /Spotter|Spot|OSM|Vat/;
+// A "$" price is the one a dollar receipt multiplies by, as its card shows it.
+// Maker's price input alone has every digit after its "$".
 const add = (family, event, exact, node) =>
-  (out[family] ??= []).push({ event: event.id, exact, prices: pricesOf(node) });
+  (out[family] ??= []).push({
+    event: event.id,
+    exact,
+    prices: pricesOf(node).filter((p) => !p.dollars || PRICE_NOTE.test(p.note)),
+  });
 
 // The saved Ebisu rows hold the index's own strings.
 {
