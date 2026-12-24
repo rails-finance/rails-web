@@ -1,0 +1,67 @@
+// The browser entry pane-ends.test.mjs bundles: a list chosen by its rows
+// (`usePaneSelect`), and which end of it the pane says it stands at.
+import { createElement as h, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { flushSync } from "react-dom";
+import { utcDay } from "@/components/shared/flow-day-mark";
+import { EventPaneRoot, useEventPane, type EventPane } from "@/components/shared/event-pane";
+import { usePaneSelect } from "@/components/shared/pane-select";
+import type { RowAnchor } from "@/components/shared/pane-scroll";
+
+const DAY = 86_400;
+const noon = (ago: number) => (utcDay(Date.now() / 1000) - ago) * DAY + 3600;
+/** Two events today, then one a day. */
+const AGO: Record<string, number> = { a: 0, b: 0, c: 3, d: 9 };
+const find = (id: string) => document.querySelector<HTMLElement>(`[data-event-id="${id}"]`);
+const anchor = (id: string): RowAnchor => {
+  const ts = noon(AGO[id]);
+  return {
+    top: ts,
+    bottom: ts,
+    ids: [id],
+    place: { lo: 0, hi: 0, from: ts, to: ts, tx: id } as unknown as RowAnchor["place"],
+    find: () => find(id),
+  };
+};
+let pane: EventPane | null = null;
+let setRows: (ids: string[]) => void = () => {};
+let gap: { lo: number; hi: number } | null = null;
+
+function List() {
+  const [rows, set] = useState(Object.keys(AGO));
+  setRows = set;
+  pane = useEventPane();
+  const placed = gap ? { total: 9, gaps: [{ ...gap, from: 0, to: 0 }], readDay: async () => false } : undefined;
+  usePaneSelect({ rows, rowAnchor: anchor, drawn: rows.length, draw: () => {}, placed } as unknown as Parameters<
+    typeof usePaneSelect<string>
+  >[0]);
+  return h(
+    "div",
+    null,
+    rows.map((id) => h("div", { key: id, "data-event-id": id }, h("div", { "data-pane-card": id }, id))),
+  );
+}
+const ends = () => {
+  const s = pane!.get();
+  return `${s.card}${s.oldest ? " oldest" : ""}${s.newest ? " newest" : ""}`;
+};
+(window as unknown as { t: unknown }).t = {
+  mount: (g: typeof gap) => {
+    gap = g;
+    const root = createRoot(document.getElementById("root")!);
+    flushSync(() => root.render(h(EventPaneRoot, null, h(List))));
+  },
+  ends,
+  step: (dir: -1 | 1 | "oldest") => {
+    pane!.step(dir);
+    return ends();
+  },
+  only: (ids: string[]) => {
+    flushSync(() => setRows(ids));
+    return ends();
+  },
+  seek: (ago: number) => {
+    pane!.seek(utcDay(noon(ago)), "scroll");
+    return ends();
+  },
+};

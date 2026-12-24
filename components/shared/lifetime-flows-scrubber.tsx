@@ -37,7 +37,8 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play } from "lucide-react";
+import { EventSteps } from "@/components/shared/event-steps";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -1177,31 +1178,26 @@ function ScrubberBody({
           data-anatomy="F5"
           {...KEEP_PANEL}
         >
-          <button type="button" className={btn} aria-label="Jump to opening" onClick={() => go(0)}>
-            <SkipBack size={16} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={btn}
-            aria-label="Previous event"
-            onClick={() => go(prevEventDay(model, stop))}
+          <EventSteps
+            back={{
+              name: "Previous event",
+              end: "the opening",
+              more: stop > 0,
+              step: () => go(prevEventDay(model, stop)),
+              toEnd: () => go(0),
+            }}
+            on={{
+              name: "Next event",
+              end: closed ? "the close" : "today",
+              more: stop < model.liveStop,
+              step: () => go(nextEventDay(model, stop)),
+              toEnd: () => go(model.liveStop),
+            }}
           >
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-          <button type="button" className={btn} aria-label={playing ? "Pause" : "Play"} onClick={play}>
-            {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
-          </button>
-          <button type="button" className={btn} aria-label="Next event" onClick={() => go(nextEventDay(model, stop))}>
-            <ChevronRight size={18} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={btn}
-            aria-label={closed ? "Jump to close" : "Jump to today"}
-            onClick={() => go(model.liveStop)}
-          >
-            <SkipForward size={16} aria-hidden />
-          </button>
+            <button type="button" className={btn} aria-label={playing ? "Pause" : "Play"} onClick={play}>
+              {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+            </button>
+          </EventSteps>
         </div>
       </div>
     </FlowCursorContext.Provider>

@@ -225,6 +225,17 @@ export function usePaneSelect<R>({
       });
     };
 
+    /** Which end of the list a card is: a step past it goes nowhere. An end
+     *  the list has not read, or not drawn, is not reached. */
+    const endOf = (c: Card) => {
+      const { rows, rowAnchor, placed } = live.current;
+      const last = rows.length - 1;
+      const is = (i: number, n: number) => isDrawn(i) && cardsOf(rowAnchor(rows[i])).at(n)?.el === c.el;
+      return {
+        oldest: chosen != null && !between && !placed?.gaps.some((g) => g.lo === 1) && is(last, -1),
+        newest: chosen == null || (!placed?.gaps.some((g) => g.hi === placed.total) && is(0, 0)),
+      };
+    };
     /** Shows a card in the pane, the strip and the charts. `day` where the
      *  moment is not the card's (null: today). */
     const show = (c: Card | undefined, day: number | null | undefined, soon = false) => {
@@ -245,6 +256,7 @@ export function usePaneSelect<R>({
       pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
       const was = pane.get().at;
       if (c.place.lo !== was?.lo || c.place.hi !== was?.hi || c.place.tx !== was?.tx) pane.set({ at: c.place });
+      pane.set(endOf(c));
       window.clearTimeout(rest);
       const card = c.el.dataset.paneCard ?? null;
       const body = () => pane.set({ card, events: c.ids });
@@ -258,7 +270,7 @@ export function usePaneSelect<R>({
       at = null;
       window.clearTimeout(rest);
       pane.setGlide(day, "drag");
-      pane.set({ at: place, noMatch: null });
+      pane.set({ at: place, noMatch: null, oldest: false, newest: false });
     };
     const choose = (c: Card | undefined, soon = false) => {
       if (!c) return;
@@ -587,7 +599,16 @@ export function usePaneSelect<R>({
       pane.land = () => {};
       pane.keepRow = () => {};
       pane.setGlide(null, "scroll");
-      pane.set({ card: null, tx: null, events: [], at: null, before: false, noMatch: null });
+      pane.set({
+        card: null,
+        tx: null,
+        events: [],
+        at: null,
+        before: false,
+        noMatch: null,
+        oldest: false,
+        newest: true,
+      });
     };
   }, [pane, on]);
 
