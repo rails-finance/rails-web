@@ -996,6 +996,7 @@ function GroupPageRow({
       className="relative z-10 py-2 text-center text-sm text-rb-500 sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-prov-exempt=""
+      data-anatomy="L6.1"
       data-group-page={status}
       data-group-page-side={side}
       data-group-page-of={name}
