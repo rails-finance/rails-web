@@ -45,6 +45,7 @@
 // SERVER-ONLY (reads ALCHEMY_URL via lib/sources/chain/rpc).
 
 import { parseAbi, getAddress, stringToHex } from "viem";
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
@@ -135,6 +136,8 @@ export type { MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 
 /** One ilk, as the Vat and its parameter contracts state it at head. */
 export interface MakerIlkRow {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   ilk: string;
   collateralSymbol: string;
   /** IlkRegistry.info().class — null when the registry doesn't list the ilk. */
@@ -192,6 +195,8 @@ export interface MakerIlkRow {
 
 /** Σ debt for one group — the "what mints the DAI" split. */
 export interface MakerGroupTotal {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   group: MakerIlkGroup;
   debtDai: number;
   share: number | null;
@@ -199,6 +204,8 @@ export interface MakerGroupTotal {
 }
 
 export interface MakerSystemChainResponse {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   blockNumber: number;
   /** rails-server's read of `blockNumber`, when it answered every read. */
   head?: PositionHeadStamp;
@@ -429,7 +436,19 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
 
       const ceilingState = ceilingStateOf(ilk, autoOn, line, Art, stusds);
 
+      const room = line - debtRadIlk < lineRad - debtRad ? line - debtRadIlk : lineRad - debtRad;
       rows.push({
+        ...readDigits({
+          debtDai: [debtRadIlk, 45],
+          art: [Art, 18],
+          lineDai: [line, 45],
+          availableDai: [room > ZERO ? room : ZERO, 45],
+          maxLineDai: [autoOn ? al[0] : null, 45],
+          matRatio: [mat > ZERO ? mat : null, 27],
+          dustDai: [dust, 45],
+          chop: [dogIlk && dogIlk[1] > ZERO ? dogIlk[1] : null, 18],
+          priceUsd: [mat > ZERO ? spot * par * mat : null, 81],
+        }),
         ilk,
         collateralSymbol: ilkToCollateralSymbol(ilk),
         cls,
@@ -468,10 +487,12 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
     for (const r of rows) r.debtShare = ilkDebtTotalDai > 0 ? r.debtDai / ilkDebtTotalDai : null;
     rows.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || b.debtDai - a.debtDai);
 
+    const radOf = (of: MakerIlkRow[]) => of.reduce((s, r) => s + BigInt(r.debtRad), ZERO);
     const groups: MakerGroupTotal[] = GROUP_ORDER.map((group) => {
       const inGroup = rows.filter((r) => r.group === group);
       const debtDai = inGroup.reduce((s, r) => s + r.debtDai, 0);
       return {
+        ...readDigits({ debtDai: [radOf(inGroup), 45] }),
         group,
         debtDai,
         share: ilkDebtTotalDai > 0 ? debtDai / ilkDebtTotalDai : null,
@@ -479,11 +500,21 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
       };
     }).filter((g) => g.ilkCount > 0);
 
-    const userVaultDebtDai = rows.filter((r) => r.userVaultType).reduce((s, r) => s + r.debtDai, 0);
+    const userVaults = rows.filter((r) => r.userVaultType);
+    const userVaultDebtDai = userVaults.reduce((s, r) => s + r.debtDai, 0);
     const lineDaiTotal = rad(lineRad);
     const debtDaiTotal = rad(debtRad);
 
     return {
+      ...readDigits({
+        debtDai: [debtRad, 45],
+        lineDai: [lineRad, 45],
+        viceDai: [viceRad, 45],
+        ilkDebtTotalDai: [sumRad, 45],
+        vowSurplusDai: [vowDaiRad, 45],
+        vowSinDai: [vowSinRad, 45],
+        userVaultDebtDai: [radOf(userVaults), 45],
+      }),
       blockNumber,
       head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
       debtDai: debtDaiTotal,

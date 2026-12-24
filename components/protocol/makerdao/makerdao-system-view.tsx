@@ -75,7 +75,9 @@ import {
 } from "@/lib/makerdao/system-provenance";
 import { Stat } from "@/components/shared/stat";
 import { ilkDebtMeta, type MakerIlkGroup } from "@/lib/makerdao/asset-catalog";
-import { formatExact, formatTinyNonZero, formatUsdValue } from "@/lib/utils/format";
+import { decimalSub, formatExactFromString, formatTinyNonZero, formatUsdValue } from "@/lib/utils/format";
+import { priceDigits } from "@/lib/shared/price-operand";
+import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import type { MakerIlkRow, MakerSystemChainResponse, MakerCeilingState } from "@/lib/sources/chain/makerdao-system";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
@@ -179,12 +181,12 @@ function VatCard({ data, readBy }: { data: MakerSystemChainResponse; readBy?: Se
             prop — the receipts row renders display + symbol and would double
             it. `value` still carries the exact figure behind the compact one. */}
         <Stat label="DAI in existence">
-          <Prov info={stampHeadRead(systemDebtProv(), readBy)} value={formatExact(data.debtDai)}>
+          <Prov {...readReceipt(stampHeadRead(systemDebtProv(), readBy), data.debtDai, data.exact?.debtDai)}>
             <AmountText value={data.debtDai} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         </Stat>
         <Stat label="Global ceiling">
-          <Prov info={stampHeadRead(globalLineProv(), readBy)} value={formatExact(data.lineDai)}>
+          <Prov {...readReceipt(stampHeadRead(globalLineProv(), readBy), data.lineDai, data.exact?.lineDai)}>
             <AmountText value={data.lineDai} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         </Stat>
@@ -194,7 +196,15 @@ function VatCard({ data, readBy }: { data: MakerSystemChainResponse; readBy?: Se
         <div className="mt-3">
           <RatioBar fill={Math.min(1, data.globalFill)} ticks={[]} />
           <div className="mt-1.5 text-[11px] text-rb-500">
-            <Prov info={stampHeadRead(globalFillProv(formatExact(data.debtDai), formatExact(data.lineDai)), readBy)}>
+            <Prov
+              info={stampHeadRead(
+                globalFillProv(
+                  priceDigits(data.debtDai, data.exact?.debtDai),
+                  priceDigits(data.lineDai, data.exact?.lineDai),
+                ),
+                readBy,
+              )}
+            >
               {ratio(data.globalFill)}
             </Prov>{" "}
             of the global ceiling drawn
@@ -233,21 +243,24 @@ function ReconcileCard({ data, readBy }: { data: MakerSystemChainResponse; readB
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-rb-500">every collateral type&apos;s debt, added up</span>
           <Prov
-            info={stampHeadRead(ilkDebtTotalProv(data.ilks.length), readBy)}
-            value={formatExact(data.ilkDebtTotalDai)}
+            {...readReceipt(
+              stampHeadRead(ilkDebtTotalProv(data.ilks.length), readBy),
+              data.ilkDebtTotalDai,
+              data.exact?.ilkDebtTotalDai,
+            )}
           >
             <AmountText value={data.ilkDebtTotalDai} format="compact" />
           </Prov>
         </div>
         <div className="flex items-baseline justify-between gap-2">
           <span className="text-rb-500">+ uncollateralized</span>
-          <Prov info={stampHeadRead(viceProv(), readBy)} value={formatExact(data.viceDai)}>
+          <Prov {...readReceipt(stampHeadRead(viceProv(), readBy), data.viceDai, data.exact?.viceDai)}>
             <AmountText value={data.viceDai} format="compact" />
           </Prov>
         </div>
         <div className="flex items-baseline justify-between gap-2 border-t border-rb-200 pt-1.5 dark:border-rb-700">
           <span className="text-foreground">= DAI in existence</span>
-          <Prov info={stampHeadRead(systemDebtProv(), readBy)} value={formatExact(data.debtDai)} echo>
+          <Prov {...readReceipt(stampHeadRead(systemDebtProv(), readBy), data.debtDai, data.exact?.debtDai)} echo>
             <AmountText value={data.debtDai} format="compact" />
           </Prov>
         </div>
@@ -279,12 +292,14 @@ function VowCard({ data, readBy }: { data: MakerSystemChainResponse; readBy?: Se
 
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
         <Stat label="Surplus buffer">
-          <Prov info={stampHeadRead(vowSurplusProv(), readBy)} value={formatExact(data.vowSurplusDai)}>
+          <Prov
+            {...readReceipt(stampHeadRead(vowSurplusProv(), readBy), data.vowSurplusDai, data.exact?.vowSurplusDai)}
+          >
             <AmountText value={data.vowSurplusDai} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         </Stat>
         <Stat label="Sin charged">
-          <Prov info={stampHeadRead(vowSinProv(), readBy)} value={formatExact(data.vowSinDai)}>
+          <Prov {...readReceipt(stampHeadRead(vowSinProv(), readBy), data.vowSinDai, data.exact?.vowSinDai)}>
             <AmountText value={data.vowSinDai} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         </Stat>
@@ -345,14 +360,24 @@ function ilkProtocol(ilk: string): string | null {
   return null;
 }
 
+/** Vat.Line − Vat.debt, in every digit where the read sent both. */
+const globalRoomOf = (d: MakerSystemChainResponse): string => {
+  const { lineDai, debtDai } = d.exact ?? {};
+  return formatExactFromString(lineDai && debtDai ? decimalSub(lineDai, debtDai) : null, d.lineDai - d.debtDai);
+};
+
+/** The penalty in the Dog's chop (1.13 → 0.13). */
+const penaltyOf = (chop?: string) => (chop ? decimalSub(chop, "1") : null);
+
 function IlkRow({
   row,
-  globalRoomDai,
+  globalRoom,
   readBy,
 }: {
   row: MakerIlkRow;
   /** Vat.Line − Vat.debt, the room every ilk's Drawable is held to. */
-  globalRoomDai: number;
+  /** The Vat's ceiling less its debt, as a receipt keys it. */
+  globalRoom: string;
   readBy?: ServerRead | null;
 }) {
   const showPrice = row.priceUsd != null && (row.group === "vault" || row.group === "rwa");
@@ -386,8 +411,11 @@ function IlkRow({
             {showPrice && (
               <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
                 <Prov
-                  info={stampHeadRead(systemOsmPriceProv(row.ilk, row.collateralSymbol), readBy)}
-                  value={formatExact(row.priceUsd as number)}
+                  {...readReceipt(
+                    stampHeadRead(systemOsmPriceProv(row.ilk, row.collateralSymbol), readBy),
+                    row.priceUsd as number,
+                    row.exact?.priceUsd,
+                  )}
                 >
                   {priceUsd(row.priceUsd as number)}
                 </Prov>
@@ -395,8 +423,11 @@ function IlkRow({
                   <>
                     {" "}
                     <Prov
-                      info={stampHeadRead(systemPriceCapProv(row.ilk, row.collateralSymbol), readBy)}
-                      value={formatExact(row.priceCap.capUsd)}
+                      {...readReceipt(
+                        stampHeadRead(systemPriceCapProv(row.ilk, row.collateralSymbol), readBy),
+                        row.priceCap.capUsd,
+                        row.priceCap.capExact,
+                      )}
                     >
                       <span>
                         capped at {priceUsd(row.priceCap.capUsd)} by governance
@@ -415,8 +446,11 @@ function IlkRow({
       <DataTableCell label="Debt">
         <div className="tabular-nums text-foreground">
           <Prov
-            info={stampHeadRead(ilkDebtProv(row.ilk, formatExact(row.art), row.rate, unit), readBy)}
-            value={formatExact(row.debtDai)}
+            {...readReceipt(
+              stampHeadRead(ilkDebtProv(row.ilk, priceDigits(row.art, row.exact?.art), row.rate, unit), readBy),
+              row.debtDai,
+              row.exact?.debtDai,
+            )}
           >
             <AmountText value={row.debtDai} format="compact" />
             {rowUnit}
@@ -437,10 +471,18 @@ function IlkRow({
         {row.ceilingState !== "dormant" && row.ceilingState !== "closed" && (
           <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
             <Prov
-              value={formatExact(row.availableDai)}
-              info={stampHeadRead(
-                availableProv(row.ilk, formatExact(row.lineDai), formatExact(row.debtDai), formatExact(globalRoomDai)),
-                readBy,
+              {...readReceipt(
+                stampHeadRead(
+                  availableProv(
+                    row.ilk,
+                    priceDigits(row.lineDai, row.exact?.lineDai),
+                    priceDigits(row.debtDai, row.exact?.debtDai),
+                    globalRoom,
+                  ),
+                  readBy,
+                ),
+                row.availableDai,
+                row.exact?.availableDai,
               )}
             >
               <AmountText value={row.availableDai} format="compact" />
@@ -451,8 +493,11 @@ function IlkRow({
               <>
                 {" · "}
                 <Prov
-                  value={formatExact(row.maxLineDai)}
-                  info={stampHeadRead(ceilingProv(row.ilk, "auto"), readBy)}
+                  {...readReceipt(
+                    stampHeadRead(ceilingProv(row.ilk, "auto"), readBy),
+                    row.maxLineDai,
+                    row.exact?.maxLineDai,
+                  )}
                   echo
                 >
                   <span>
@@ -469,7 +514,7 @@ function IlkRow({
       {/* Fee */}
       <DataTableCell label="Fee" className="tabular-nums text-foreground">
         {row.stabilityFeeApr != null ? (
-          <Prov info={stampHeadRead(systemFeeProv(row.ilk), readBy)} value={formatExact(row.stabilityFeeApr * 100)}>
+          <Prov {...figureReceipt(stampHeadRead(systemFeeProv(row.ilk), readBy), row.stabilityFeeApr * 100)}>
             {feePct(row.stabilityFeeApr)}
           </Prov>
         ) : (
@@ -481,7 +526,11 @@ function IlkRow({
       <DataTableCell label="Liquidation">
         <div className="tabular-nums text-foreground">
           {row.matRatio != null ? (
-            <Prov info={stampHeadRead(systemMatProv(row.ilk), readBy)} value={formatExact(row.matRatio * 100)}>
+            <Prov
+              {...readReceipt(stampHeadRead(systemMatProv(row.ilk), readBy), row.matRatio, row.exact?.matRatio, {
+                percent: true,
+              })}
+            >
               {ratio(row.matRatio)}
             </Prov>
           ) : (
@@ -490,7 +539,14 @@ function IlkRow({
         </div>
         {row.chop != null && (
           <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
-            <Prov info={stampHeadRead(systemChopProv(row.ilk), readBy)} value={formatExact((row.chop - 1) * 100)}>
+            <Prov
+              {...readReceipt(
+                stampHeadRead(systemChopProv(row.ilk), readBy),
+                row.chop - 1,
+                penaltyOf(row.exact?.chop),
+                { percent: true },
+              )}
+            >
               +{feePct(row.chop - 1)}
             </Prov>{" "}
             penalty
@@ -508,7 +564,7 @@ function IlkRow({
         )}
         {row.dustDai > 0 && (
           <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
-            <Prov info={stampHeadRead(systemDustProv(row.ilk), readBy)} value={formatExact(row.dustDai)}>
+            <Prov {...readReceipt(stampHeadRead(systemDustProv(row.ilk), readBy), row.dustDai, row.exact?.dustDai)}>
               <AmountText value={row.dustDai} format="compact" />
             </Prov>{" "}
             floor
@@ -542,8 +598,11 @@ function GroupSection({
           <span className="text-xs font-semibold text-foreground">{meta.label}</span>
           <span className="text-[11px] tabular-nums text-rb-500">
             <Prov
-              info={stampHeadRead(groupTotalProv(meta.label.toLowerCase(), total.ilkCount), readBy)}
-              value={formatExact(total.debtDai)}
+              {...readReceipt(
+                stampHeadRead(groupTotalProv(meta.label.toLowerCase(), total.ilkCount), readBy),
+                total.debtDai,
+                total.exact?.debtDai,
+              )}
             >
               <AmountText value={total.debtDai} format="compact" /> {DEBT_SYMBOL}
             </Prov>
@@ -551,8 +610,7 @@ function GroupSection({
               <span className="ml-1.5 text-rb-400">
                 {/* Echo — the composition legend above owns this receipt. */}
                 <Prov
-                  info={stampHeadRead(groupShareProv(meta.label.toLowerCase()), readBy)}
-                  value={formatExact(total.share * 100)}
+                  {...figureReceipt(stampHeadRead(groupShareProv(meta.label.toLowerCase()), readBy), total.share * 100)}
                   echo
                 >
                   {ratio(total.share)}
@@ -574,7 +632,7 @@ function GroupSection({
         </DataTableHead>
         <DataTableBody>
           {rows.map((r) => (
-            <IlkRow readBy={readBy} key={r.ilk} row={r} globalRoomDai={data.lineDai - data.debtDai} />
+            <IlkRow readBy={readBy} key={r.ilk} row={r} globalRoom={globalRoomOf(data)} />
           ))}
         </DataTableBody>
       </DataTable>
@@ -631,8 +689,10 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
             <span className="text-xs font-semibold text-foreground">
               {data.userVaultShare != null && (
                 <Prov
-                  info={stampHeadRead(userVaultShareProv(vaultIlkCount), readBy)}
-                  value={formatExact((data.userVaultShare ?? 0) * 100)}
+                  {...figureReceipt(
+                    stampHeadRead(userVaultShareProv(vaultIlkCount), readBy),
+                    (data.userVaultShare ?? 0) * 100,
+                  )}
                 >
                   {ratio(data.userVaultShare)}
                 </Prov>
@@ -641,8 +701,11 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
             </span>
             <span className="text-[11px] tabular-nums text-rb-500">
               <Prov
-                info={stampHeadRead(groupTotalProv("vaults", vaultIlkCount), readBy)}
-                value={formatExact(data.userVaultDebtDai)}
+                {...readReceipt(
+                  stampHeadRead(groupTotalProv("vaults", vaultIlkCount), readBy),
+                  data.userVaultDebtDai,
+                  data.exact?.userVaultDebtDai,
+                )}
                 echo
               >
                 <AmountText value={data.userVaultDebtDai} format="compact" /> {DEBT_SYMBOL}
@@ -668,8 +731,10 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
                 <span className="tabular-nums text-rb-400">
                   {g.share != null ? (
                     <Prov
-                      info={stampHeadRead(groupShareProv(GROUP_META[g.group].label.toLowerCase()), readBy)}
-                      value={formatExact(g.share * 100)}
+                      {...figureReceipt(
+                        stampHeadRead(groupShareProv(GROUP_META[g.group].label.toLowerCase()), readBy),
+                        g.share * 100,
+                      )}
                     >
                       {ratio(g.share)}
                     </Prov>

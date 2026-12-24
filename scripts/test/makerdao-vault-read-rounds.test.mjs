@@ -172,7 +172,7 @@ test("a LockStake urn reads in five rounds and sends no owner() probe", async ()
     assert.equal(s.rounds(), 5);
     assert.equal(state.lse, true);
     assert.equal(state.owner, A(4));
-    assert.deepEqual(state.priceCap, { capUsd: 0.025, oracleUsd: 0.05 });
+    assert.deepEqual(state.priceCap, { capUsd: 0.025, capExact: "0.025", oracleUsd: 0.05 });
     assert.ok(!s.calls.includes("owner"));
   } finally {
     overrideHeadReadsClient(null);
