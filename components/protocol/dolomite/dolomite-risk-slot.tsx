@@ -14,6 +14,7 @@ import {
   dolomiteCollateralizationProv,
   dolomiteDebtLineProv,
   dolomiteDropProv,
+  dolomiteUnreadProv,
 } from "@/lib/dolomite/live-provenance";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { formatUsd } from "@/lib/shared/format-event";
@@ -23,13 +24,14 @@ import { PanelFigure } from "@/components/shared/position-card-panel";
 
 const pct2 = (f: number) => `${(f * 100).toFixed(2)}%`;
 
-/** Whether the read carries a ratio to state: live debt and a live line. */
+/** Whether the read carries a ratio to state: live debt, and a line that is
+ *  set or was not read. */
 export function dolomiteHasRisk(chain: DolomiteChainResponse): boolean {
   return (
     !chain.chainStale &&
     chain.collateralization != null &&
     chain.adjBorrowValueUsd > 0 &&
-    chain.requiredCollateralization > 0
+    (chain.requiredCollateralization == null || chain.requiredCollateralization > 0)
   );
 }
 
@@ -48,16 +50,22 @@ const LINE_TIP =
 
 /** The spread a liquidation pays over the debt it repays: the override's where
  *  it sets one, else the global one, which a market's spread premium can raise
- *  ("at least"). */
-export function dolomiteSpread(chain: DolomiteChainResponse): { overridden: boolean; pct: string } {
+ *  ("at least"). `pct` is null where the override, or the spread it leaves
+ *  standing, was not read. */
+export function dolomiteSpread(chain: DolomiteChainResponse): { overridden: boolean; pct: string | null } {
   const set = chain.override.active ? chain.override.liquidationSpread : null;
-  return { overridden: set != null, pct: `${Number(((set ?? chain.liquidationSpread) * 100).toFixed(2))}%` };
+  const spread = chain.override.active == null ? null : (set ?? chain.liquidationSpread);
+  return { overridden: set != null, pct: spread != null ? `${Number((spread * 100).toFixed(2))}%` : null };
 }
 
 function spreadWords(chain: DolomiteChainResponse): string {
   const { overridden, pct } = dolomiteSpread(chain);
+  if (pct == null) return "a liquidation spread that was not read";
   return overridden ? pct : `at least ${pct}`;
 }
+
+const DEBT_TIP =
+  "The debt, in dollars, at which the account can be liquidated: the supplies' value after Dolomite's risk adjustments divided by the liquidation line.";
 
 /** The rows the overview of an account with debt holds before the read
  *  answers: a bar while it is out, a dash where it failed. */
@@ -66,6 +74,7 @@ export function dolomiteHeldRows(pending: boolean): PositionPanelRow[] {
   return [
     { id: "liquidates-on-drop", label: "Liquidates on a drop of", tip: DROP_TIP, ...cell },
     { id: "liquidation-line", label: "Liquidation line", tip: LINE_TIP, ...cell },
+    { id: "liquidation-debt", label: "Liquidates at a debt of", tip: DEBT_TIP, ...cell },
   ];
 }
 
@@ -80,7 +89,13 @@ export function DolomiteMarginRatio({ chain }: { chain: DolomiteChainResponse })
 export function dolomiteRiskRows(chain: DolomiteChainResponse): PositionPanelRow[] {
   const c = chain.collateralization;
   const req = chain.requiredCollateralization;
-  if (c == null || req <= 0) return [];
+  if (c == null || (req != null && req <= 0)) return [];
+  if (req == null) {
+    const cell = (
+      <Prov info={dolomiteUnreadProv("This account's liquidation line", "getMarginRatioForAccount")}>—</Prov>
+    );
+    return dolomiteHeldRows(false).map((r) => ({ ...r, value: cell }));
+  }
   const fall = priceFallText(c, req);
   return [
     ...(fall != null
@@ -110,7 +125,7 @@ export function dolomiteRiskRows(chain: DolomiteChainResponse): PositionPanelRow
       value: (
         <Prov info={dolomiteDebtLineProv(serverReadOf(chain))}>{formatCompactUsd(chain.adjSupplyValueUsd / req)}</Prov>
       ),
-      tip: `The debt, in dollars, at which the account can be liquidated: the supplies' value after Dolomite's risk adjustments divided by the liquidation line. The debt after the same adjustments is ${formatUsd(chain.adjBorrowValueUsd)}.`,
+      tip: `${DEBT_TIP} The debt after the same adjustments is ${formatUsd(chain.adjBorrowValueUsd)}.`,
     },
   ];
 }

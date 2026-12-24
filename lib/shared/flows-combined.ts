@@ -38,7 +38,7 @@ export interface CombinedStop {
 export function closeStop(model: FlowModel): number | null {
   if (model.daysOnly) return model.daysOnly.open ? null : model.lastDay;
   const held = model.heldAt[model.heldAt.length - 1] ?? [];
-  return held.some((h) => (h.amount ?? 0) > 0) ? null : model.lastDay;
+  return held.some((h) => h.unread || (h.amount ?? 0) > 0) ? null : model.lastDay;
 }
 
 /** What the Lifetime flows panel draws for a life (the one-day rule, rails-ops

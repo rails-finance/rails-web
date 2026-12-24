@@ -20,7 +20,6 @@ const open = async (gap = null) => {
 test("the steps meet each end where the rows do, two events of today included", opts, async () => {
   const { ctx, run } = await open();
   assert.equal(await run("ends"), "a newest");
-  assert.equal(await run("step", -1), "a newest");
   assert.equal(await run("step", -1), "b");
   assert.equal(await run("step", -1), "c");
   assert.equal(await run("step", -1), "d oldest opening");
@@ -55,7 +54,8 @@ test("where nothing reads past the oldest row, a step stops there and the openin
 test("the newest row under events not read is no end", opts, async () => {
   const { ctx, run } = await open({ lo: 7, hi: 9 });
   assert.equal(await run("ends"), "a newest");
-  assert.equal(await run("step", -1), "a");
+  assert.equal(await run("step", -1), "b");
+  assert.equal(await run("step", 1), "a");
   await ctx.close();
 });
 

@@ -22,6 +22,7 @@
 import { parseAbi, getAddress, type ContractFunctionParameters, type PublicClient } from "viem";
 import { alchemyClient } from "./rpc";
 import { COMPOUND_V2_MARKETS, COMPOUND_V2_ADDRESSES, CTOKEN_DECIMALS } from "@/lib/compound-v2/asset-catalog";
+import { readSum } from "@/lib/shared/read-digits";
 import { compoundV2Apy } from "@/lib/comptroller/apy";
 import type { CompoundV2ChainMarket, CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import { withServerHead } from "@/lib/sources/api/lender-position-head";
@@ -50,6 +51,7 @@ const ORACLE_ABI = parseAbi([
 
 const FACTOR = 1e18;
 const ZERO = BigInt(0);
+const factorOf = (raw: bigint | null): number | null => (raw != null ? Number(raw) / FACTOR : null);
 const isZeroAddr = (a: string | undefined | null) => !a || BigInt(a) === ZERO;
 
 type Res = { status: string; result?: unknown };
@@ -63,12 +65,12 @@ function stub(wallet: string): CompoundV2ChainResponse {
     markets: [],
     liquidityUsd: 0,
     shortfallUsd: 0,
-    collateralValueUsd: 0,
-    collateralCapacityUsd: 0,
-    debtValueUsd: 0,
+    collateralValueUsd: null,
+    collateralCapacityUsd: null,
+    debtValueUsd: null,
     healthReplica: null,
-    closeFactor: 0,
-    liquidationIncentive: 0,
+    closeFactor: null,
+    liquidationIncentive: null,
     chainStale: true,
   };
 }
@@ -133,18 +135,19 @@ export async function loadCompoundV2PositionFromChain(
     if (!assetsIn || !verdict) return stub(wallet.toLowerCase());
     const [liqErr, liquidity, shortfall] = verdict;
     if (liqErr !== ZERO) return stub(wallet.toLowerCase());
-    const closeFactor = Number(ok<bigint>(results[2]) ?? ZERO) / FACTOR;
-    const liquidationIncentive = Number(ok<bigint>(results[3]) ?? ZERO) / FACTOR;
+    const closeFactor = factorOf(ok<bigint>(results[2]));
+    const liquidationIncentive = factorOf(ok<bigint>(results[3]));
     const oracle = ok<string>(results[4]);
     const entered = new Set(assetsIn.map((a) => a.toLowerCase()));
 
-    // The account's touched markets — the only ones worth a second pass.
+    // The account's touched markets — the only ones worth a second pass. One
+    // whose balance or debt was not read may be touched, so it stays.
     const touched = COMPOUND_V2_MARKETS.map((m, i) => {
       const base = HEAD + i * PER_MARKET;
-      const balance = ok<bigint>(results[base]) ?? ZERO;
-      const borrow = ok<bigint>(results[base + 1]) ?? ZERO;
+      const balance = ok<bigint>(results[base]);
+      const borrow = ok<bigint>(results[base + 1]);
       return { m, i, balance, borrow };
-    }).filter((t) => t.balance > ZERO || t.borrow > ZERO);
+    }).filter((t) => t.balance !== ZERO || t.borrow !== ZERO);
 
     // Pass 2 (touched markets only): the oracle's price + config, and each
     // market's model's blocksPerYear.
@@ -174,16 +177,22 @@ export async function loadCompoundV2PositionFromChain(
       })) as Res[];
     }
 
-    let collateralValueUsd = 0;
-    let collateralCapacityUsd = 0;
-    let debtValueUsd = 0;
+    // Each total is missing where a figure it needs was not read.
+    const collateralUsd: (number | null)[] = [];
+    const capacityUsd: (number | null)[] = [];
+    const debtUsd: (number | null)[] = [];
     const markets: CompoundV2ChainMarket[] = [];
     touched.forEach(({ m, i, balance, borrow }, j) => {
       const base = HEAD + i * PER_MARKET;
       const rateRaw = ok<bigint>(results[base + 2]);
-      const exchangeRate = rateRaw != null ? Number(rateRaw) / 10 ** (18 + m.decimals - CTOKEN_DECIMALS) : 0;
-      const supplyUnderlying = (Number(balance) / 10 ** CTOKEN_DECIMALS) * exchangeRate;
-      const borrowUnderlying = Number(borrow) / 10 ** m.decimals;
+      const exchangeRate = rateRaw != null ? Number(rateRaw) / 10 ** (18 + m.decimals - CTOKEN_DECIMALS) : null;
+      const supplyUnderlying =
+        balance === ZERO
+          ? 0
+          : balance != null && exchangeRate != null
+            ? (Number(balance) / 10 ** CTOKEN_DECIMALS) * exchangeRate
+            : null;
+      const borrowUnderlying = borrow != null ? Number(borrow) / 10 ** m.decimals : null;
 
       const priceRaw = ok<bigint>(second[j * 3]);
       const cfg = ok<{ underlyingAssetDecimals: number; priceFeed: string; fixedPrice: bigint }>(second[j * 3 + 1]);
@@ -206,25 +215,31 @@ export async function loadCompoundV2PositionFromChain(
         return v != null ? compoundV2Apy(v) : null;
       };
 
-      if (priceUsd != null) {
-        if (isEntered) {
-          collateralValueUsd += supplyUnderlying * priceUsd;
-          if (collateralFactor != null) collateralCapacityUsd += supplyUnderlying * priceUsd * collateralFactor;
-        }
-        debtValueUsd += borrowUnderlying * priceUsd;
+      // A market the oracle gives no price adds nothing, as in the Comptroller's walk.
+      const usdOf = (amount: number | null): number | null =>
+        amount === 0 ? 0 : amount == null || priceRaw == null ? null : amount * (priceUsd ?? 0);
+      if (isEntered) {
+        const value = usdOf(supplyUnderlying);
+        collateralUsd.push(value);
+        capacityUsd.push(
+          value === 0 ? 0 : value == null || cfMantissa == null ? null : value * (collateralFactor ?? 0),
+        );
       }
+      debtUsd.push(usdOf(borrowUnderlying));
       markets.push({
         market: m.key,
         symbol: m.symbol,
         decimals: m.decimals,
-        ctokenBalanceRaw: balance.toString(),
+        ctokenBalanceRaw: balance?.toString() ?? null,
         exchangeRate,
         supplyUnderlying,
-        borrowBalanceRaw: borrow.toString(),
+        borrowBalanceRaw: borrow?.toString() ?? null,
         borrowUnderlying,
         priceUsd,
+        ...(priceRaw == null ? { priceUnread: true as const } : {}),
         priceHasFeed,
         collateralFactor,
+        ...(cfMantissa == null ? { factorUnread: true as const } : {}),
         collateralDisabled,
         entered: isEntered,
         supplyApr: apr(results[base + 4]),
@@ -233,6 +248,9 @@ export async function loadCompoundV2PositionFromChain(
       });
     });
 
+    const collateralValueUsd = readSum(collateralUsd);
+    const collateralCapacityUsd = readSum(capacityUsd);
+    const debtValueUsd = readSum(debtUsd);
     return {
       wallet: wallet.toLowerCase(),
       blockNumber,
@@ -243,7 +261,10 @@ export async function loadCompoundV2PositionFromChain(
       collateralValueUsd,
       collateralCapacityUsd,
       debtValueUsd,
-      healthReplica: debtValueUsd > 0 ? collateralCapacityUsd / debtValueUsd : null,
+      healthReplica:
+        collateralCapacityUsd != null && debtValueUsd != null && debtValueUsd > 0
+          ? collateralCapacityUsd / debtValueUsd
+          : null,
       closeFactor,
       liquidationIncentive,
       chainStale: false,

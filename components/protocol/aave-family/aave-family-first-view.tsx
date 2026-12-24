@@ -41,8 +41,9 @@ const PROV_EXEMPT =
 
 /** What the overview reads of the live Pool read (getUserAccountData). */
 export interface AaveFamilyAccountRead {
-  totalCollateralUsd: number;
-  totalDebtUsd: number;
+  /** Null where a read it needs did not answer. */
+  totalCollateralUsd: number | null;
+  totalDebtUsd: number | null;
   /** A fraction (0.825). */
   avgLiquidationThreshold: number;
   blockNumber: number;

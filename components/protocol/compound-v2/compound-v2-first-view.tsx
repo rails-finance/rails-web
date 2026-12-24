@@ -82,7 +82,7 @@ const PEAKS = ["peak-collateral", "peak-debt"] as const;
  *  dollars. */
 function saidSides(v: CompoundV2PositionView, card: PositionCardSlots): Record<string, ReactNode> {
   const totalled = (id: string) => card.heads.some((h) => h.id === id && h.total);
-  const say = (id: string, legs: { amount: number; symbol: string }[]) =>
+  const say = (id: string, legs: { amount: number | null; symbol: string }[]) =>
     legs.length > 1 && totalled(id) ? null : saidAmounts(legs);
   const peak = (lines: CompoundV2PositionView["peakSupplies"]) => {
     const main = pickMainAsset(
@@ -94,9 +94,12 @@ function saidSides(v: CompoundV2PositionView, card: PositionCardSlots): Record<s
   return {
     collateral: say(
       "collateral",
-      v.supplies.map((r) => ({ amount: r.current ?? r.principal, symbol: r.symbol })),
+      v.supplies.map((r) => ({ amount: r.unread ? null : (r.current ?? r.principal), symbol: r.symbol })),
     ),
-    debt: say("debt", v.borrows),
+    debt: say(
+      "debt",
+      v.borrows.map((r) => ({ amount: r.unread ? null : r.amount, symbol: r.symbol })),
+    ),
     "peak-collateral": peak(v.peakSupplies),
     "peak-debt": peak(v.peakBorrows),
   };
@@ -143,9 +146,11 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
   // One entered market with a supply: the weighted factor is that market's
   // own, so the tip lists it with the Comptroller read. Over several it is a
   // weighting with no receipt.
-  const backing = chain?.markets.filter((m) => m.entered && m.supplyUnderlying > 0) ?? [];
+  const backing = chain?.markets.filter((m) => m.entered && m.supplyUnderlying !== 0) ?? [];
   const one = backing.length === 1 && backing[0].collateralFactor != null ? backing[0] : null;
   const limitInfo = one ? compoundV2CollateralFactorProv(one.symbol, one.market, serverReadOf(chain)) : undefined;
+  const cv = chain?.collateralValueUsd;
+  const unread = chain != null && (chain.collateralCapacityUsd == null || chain.debtValueUsd == null);
   const noun = POSITION_NOUN["compound-v2"];
   const slots =
     card.surface === "detail"
@@ -160,13 +165,14 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
                 totalCollateralUsd: chain.collateralValueUsd,
                 totalDebtUsd: chain.debtValueUsd,
                 avgLiquidationThreshold:
-                  !unpriced?.held && chain.collateralValueUsd > 0
-                    ? chain.collateralCapacityUsd / chain.collateralValueUsd
+                  !unpriced?.held && chain.collateralCapacityUsd != null && cv != null && cv > 0
+                    ? chain.collateralCapacityUsd / cv
                     : 0,
                 blockNumber: chain.blockNumber,
               }
             : null,
           unpriced,
+          unread,
           limitInfo,
           figures: FIGURES,
           // The debt at which the account can be liquidated, in dollars.
