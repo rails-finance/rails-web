@@ -472,8 +472,8 @@ export interface ChainTruthStat {
   interestSincePrevious?: {
     value: string;
     prov: Provenance;
-    /** The line's words where the gap is not interest alone (f(x): funding,
-     *  rebalances). Default "Interest since previous event". */
+    /** The line's words where the gap is not interest (f(x): others' bad
+     *  debt). Default "Interest since previous event". */
     label?: string;
     /** A hover/tap tip on the label (opt-in). */
     labelTip?: string;

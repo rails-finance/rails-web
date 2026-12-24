@@ -46,7 +46,8 @@ import {
   chainAfterProv,
   chainBeforeProv,
   chainChangeProv,
-  debtSincePreviousProv,
+  debtMovedProv,
+  debtMovedUnreadProv,
   snapOraclePriceProv,
   transferPartyProv,
   rowStateProv,
@@ -60,7 +61,9 @@ import {
   type FxCoords,
 } from "@/lib/fx/event-provenance";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
-import { formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { differenceValue, formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { FX_MOVED_LABEL, fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fxBeforeAfter, useFxEventStateRead, type FxSide } from "@/lib/fx/use-event-state";
 import { fxRowFees, fxFeePct } from "@/lib/fx/row-figures";
 import { fxCollMoved, fxFundingText, fxRowFunding } from "@/lib/fx/in-tx-funding";
@@ -77,6 +80,8 @@ export interface FxCellsProps {
   /** Rebalance rows: how many rebalance rows of this position share the block
    *  (the block read then covers them together). */
   blockPeers?: number;
+  /** What the position held at the event before this one; absent on its first. */
+  before?: FxBefore | "reading";
 }
 
 const fmt = (human?: string | null): string => (human == null ? "—" : formatNumber(Number(human)));
@@ -180,6 +185,7 @@ export function useFxOpened({
   blockNumber,
   normalizedSymbol,
   blockPeers,
+  before: prior,
   price: price0,
 }: FxCellsProps & { price?: EventCardPrice }): EventCardOpened {
   const { value: state, settled } = useFxEventStateRead(ctx, blockNumber, txHash);
@@ -428,6 +434,10 @@ export function useFxOpened({
       ...collLedger,
     });
     const debtBefore = before?.debts ?? (ctx.debtBefore != null ? Number(ctx.debtBefore) : null);
+    // What the pool moved since the event before, as the sheet states it.
+    const from = ctx.isOpen || prior === "reading" ? undefined : prior;
+    const debtNow = before?.debts ?? from?.debtNow ?? null;
+    const debtMove = from ? fxDebtMove(from, debtNow) : null;
     stats.push({
       key: "debt",
       label: "Debt",
@@ -436,7 +446,7 @@ export function useFxOpened({
       prov: after
         ? rowStateProv("debt", "after", normalizedSymbol, coords)
         : chainAfterProv("debt", normalizedSymbol, coords),
-      changed: debtBefore == null || Math.abs(debtAfter - debtBefore) > 0 || Boolean(ctx.debtSincePrevious),
+      changed: debtBefore == null || Math.abs(debtAfter - debtBefore) > 0 || debtMove != null,
       transition:
         debtBefore != null
           ? reconstructTransition({
@@ -452,15 +462,23 @@ export function useFxOpened({
                 : chainBeforeProv("debt", normalizedSymbol, coords, ctx.eventType === "liquidation"),
             })
           : undefined,
-      ...(ctx.debtSincePrevious
+      ...(debtMove
         ? {
             interestSincePrevious: {
-              value: ctx.debtSincePrevious,
-              prov: debtSincePreviousProv(coords),
-              label: "Moved since previous event (funding, rebalances)",
+              value: differenceValue(debtMove.amount, debtNow!).value,
+              prov: debtMovedProv(debtMove.cause, from!.debt!, debtNow!, from!.block, coords),
+              label: debtMove.label,
             },
           }
-        : {}),
+        : from && (from.debt == null || debtNow == null)
+          ? {
+              sub: (
+                <>
+                  {FX_MOVED_LABEL}: <Prov info={debtMovedUnreadProv(from.block)}>{NO_FIGURE}</Prov>
+                </>
+              ),
+            }
+          : {}),
       ...debtLedger,
     });
     const ratio = keyed(

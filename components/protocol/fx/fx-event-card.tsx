@@ -285,6 +285,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: 
         blockNumber: event.blockNumber,
         normalizedSymbol,
         blockPeers,
+        before,
         price,
       });
       return sheet === null ? { ...opened, cells: { pending: FX_HEADS } } : opened;

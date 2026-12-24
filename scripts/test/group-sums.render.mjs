@@ -144,6 +144,7 @@ const groups = (runs, how) => runs.map((r) => group(r, how)).filter(Boolean);
 const out = {};
 const fxCards = [];
 const fxBetween = {};
+const fxExport = [];
 const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
 
 // ── Maple ──
@@ -473,11 +474,13 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
   const { FX_POOLS } = await import("@/lib/fx/asset-catalog");
   const { fxBadDebtBlocks, fxEventsBefore } = await import("@/lib/fx/event-before");
   const { fxFlowRows, replayFx } = await import("@/lib/fx/flows");
+  const { fxPositionToMarkdown } = await import("@/lib/fx/position-to-markdown");
+  const { viewFromSummary } = await import("@/components/protocol/fx/fx-position-card");
+  const { useFxOpened } = await import("@/components/protocol/fx/fx-cells");
   const drawn = (rows) => rows.map((r) => [r.key, r.label, r.amount?.text ?? null, r.usd?.text ?? null]);
   for (const f of saved("fx-flows").fixtures) {
-    const events = buildFxTimeline(f.resp)
-      .events.slice()
-      .sort((a, b) => a.blockNumber - b.blockNumber);
+    const built = buildFxTimeline(f.resp);
+    const events = built.events.slice().sort((a, b) => a.blockNumber - b.blockNumber);
     const sym = (e) => FX_POOLS[data(e).pool].normalizedSymbol;
     // As the position page hands it down.
     const replay = replayFx(fxFlowRows(events), f.reads, {
@@ -511,6 +514,60 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
             carry: drawn(s.carry),
             before: s.before?.amount.text ?? "0",
           });
+    // The copied Markdown's "Moved since previous" beside the card's line, and
+    // the plain cells a card draws where its own read missed.
+    // It lists the latest rows, each at its number.
+    const exported = (map) => {
+      const text = fxPositionToMarkdown({
+        view: viewFromSummary(built.position),
+        events,
+        reads: f.reads,
+        before: map,
+        generatedAt: new Date(0),
+      });
+      const rows = text.split("\n").filter((l) => /^\| \d+ \|/.test(l));
+      const at = new Map(rows.map((l) => [Number(/\d+/.exec(l)[0]), l.split(" | ")[7].trim()]));
+      return events.map((_, i) => at.get(i + 1) ?? null);
+    };
+    const cellsOf = (e, map) => {
+      const opened = read(
+        () =>
+          useFxOpened({
+            ctx: data(e),
+            txHash: e.txHash,
+            blockNumber: e.blockNumber,
+            normalizedSymbol: sym(e),
+            before: map.get(e.id),
+          }),
+        (x) => h(FxFixtureReadsProvider, { value: { reads: {} } }, x),
+      );
+      const debt = Array.isArray(opened.cells) && opened.cells.find((c) => c.label === "Debt");
+      return debt
+        ? (debt.sub ?? []).map((s) =>
+            renderToStaticMarkup(h("i", null, s.content))
+              .replace(/<[^>]+>/g, "")
+              .replace("&#x27;", "'"),
+          )
+        : null;
+    };
+    const column = exported(before);
+    const drawnBlocks = new Set();
+    events.forEach((e, i) => {
+      if (data(e).eventType === "transfer") return;
+      const move = sheetOf(e, before)
+        ?.sides.find((s) => s.side === "debt")
+        ?.carry.find((r) => !["last", "market"].includes(r.key));
+      fxExport.push({
+        position: f.id,
+        block: e.blockNumber,
+        first: !drawnBlocks.has(e.blockNumber),
+        card: move ? { text: move.amount.text, label: move.label } : null,
+        exported: column[i],
+        cells: cellsOf(e, before),
+        stated: data(e).debtSincePrevious ?? null,
+      });
+      drawnBlocks.add(e.blockNumber);
+    });
     if (String(f.id) === "249") {
       const e = events.find((x) => x.blockNumber === 21763553);
       const without = { ...f.reads };
@@ -522,6 +579,29 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
       fxBetween.reading = lines(fxEventsBefore(events, null, booked));
       fxBetween.cut = lines(fxEventsBefore(events, f.reads, booked, 21763400));
       fxBetween.names = [...booked];
+      const unread = fxEventsBefore(events, null, booked);
+      fxBetween.exportUnread = events.map((x, i) => [data(x).eventType, exported(unread)[i]]);
+      fxBetween.exportNone = exported(undefined);
+      // A position the pool never moved: nothing is read at its blocks, so
+      // none is waited for, also after a row that states no balance.
+      const alone = events.filter((x) => data(x).eventType === "operate").slice(0, 3);
+      const bare = [
+        alone[0],
+        {
+          ...alone[1],
+          context: { ...alone[1].context, data: { ...data(alone[1]), collAfter: undefined, debtAfter: undefined } },
+        },
+        alone[2],
+      ];
+      const still = fxEventsBefore(bare, null, new Set());
+      fxBetween.alone = bare.map(
+        (x) => sheetOf(x, still)?.sides.map((s) => drawn(s.carry).map((r) => r.slice(0, 3))) ?? null,
+      );
+      const reopened = { ...e, context: { ...e.context, data: { ...data(alone[2]), isOpen: true } } };
+      const waits = new Map([[reopened.id, "reading"]]);
+      fxBetween.reopened = sheetOf(reopened, waits)?.sides.map((s) => s.carry.length) ?? null;
+      const cut = fxEventsBefore(events, null, booked, events.at(-1).blockNumber + 1);
+      fxBetween.cellsUnread = events.map((x) => cellsOf(x, cut)).filter((x) => x?.length);
     }
     const how = {
       cardFor: (e) => ({ sheet: sheetOf(e, before) }),
@@ -938,4 +1018,4 @@ const made = {};
   };
 }
 
-process.stdout.write(JSON.stringify({ families: out, made, fxCards, fxBetween }));
+process.stdout.write(JSON.stringify({ families: out, made, fxCards, fxBetween, fxExport }));

@@ -21,8 +21,7 @@
 // lands, and undefined where the row has no balance to state (the cells stand).
 
 import { fxCollateralUsd, fxMarketMove } from "@/lib/fx/usd-receipt";
-import type { FxBefore } from "@/lib/fx/event-before";
-import { FX_BAD_DEBT_LABEL } from "@/lib/fx/flows";
+import { FX_MOVED_LABEL, fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
 import { amountText, priceText, shownUsd } from "@/lib/shared/shown-usd";
 import { NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
@@ -40,6 +39,7 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
 import {
+  debtMovedProv,
   chainBeforeProv,
   chainChangeProv,
   minTriggerPriceProv,
@@ -178,47 +178,8 @@ const debtLastProv = (
   inputs: [{ label: "debt", value: `${formatExact(amount)} fxUSD`, kind: "chain", pclass: "state" }],
 });
 
-/** What the pool moved on the debt between two of the position's events. */
-const debtMovedProv = (
-  cause: string,
-  last: number,
-  before: number,
-  coords: FxCoords,
-  pool: FxPoolKey | undefined,
-  block: number | null,
-): Provenance => ({
-  kind: "chain-derived",
-  pclass: "state",
-  summary: `fxUSD the pool moved on the position's debt between its previous event${atBlockText(block)} and this one. ${cause} ${DIFFERENCE_NOTE}`,
-  formula: "debt just before this event − debt at the previous event",
-  contract: fxPoolContract(coords, pool),
-  inputs: [
-    { label: "debt just before this event", value: `${formatExact(before)} fxUSD`, kind: "chain", pclass: "state" },
-    { label: "debt at the previous event", value: `${formatExact(last)} fxUSD`, kind: "chain", pclass: "state" },
-  ],
-});
-
-const MOVED = "Moved by the pool since last event";
-
-/** The debt's move since the event before, by its cause. A rise is other
- *  positions' bad debt where the Lifetime flows replay books it so, and is
- *  named only as the pool's until then. */
-const debtDrift = (since: number, badDebt: boolean) =>
-  since < 0
-    ? { key: "moved", label: MOVED, tip: TIPS.debtMoved, cause: "No event of the position's in between." }
-    : badDebt
-      ? {
-          key: "bad-debt",
-          label: FX_BAD_DEBT_LABEL,
-          tip: TIPS.debtBad,
-          cause: "The Lifetime flows count it as other positions' bad debt, which the pool shares over its debt.",
-        }
-      : {
-          key: "debt-added",
-          label: "Debt added by the pool",
-          tip: TIPS.debtAdded,
-          cause: "This page does not hold what caused it.",
-        };
+/** The read-more of what moved the debt, by its words. */
+const DEBT_MOVE_TIPS = { moved: TIPS.debtMoved, "bad-debt": TIPS.debtBad, "debt-added": TIPS.debtAdded };
 
 export interface FxSheetArgs {
   ctx: FxContext;
@@ -248,7 +209,9 @@ export function useFxSheet({
 }: FxSheetArgs): EventSheet | null | undefined {
   const { value: state, settled } = useFxEventStateRead(ctx, active ? blockNumber : undefined, txHash);
   if (ctx.eventType === "transfer") return undefined;
-  if (!active || !settled || prior === "reading") return null;
+  const opened = ctx.eventType === "operate" && ctx.isOpen === true;
+  const from = opened ? undefined : prior;
+  if (!active || !settled || from === "reading") return null;
   const { before, after } = fxBeforeAfter(state, blockNumber);
   const meta = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool] : undefined;
   const pool = meta?.key;
@@ -259,7 +222,6 @@ export function useFxSheet({
     poolLabel: ctx.poolSymbol,
     positionId: ctx.positionId,
   };
-  const opened = ctx.eventType === "operate" && ctx.isOpen === true;
   const num = (s?: string): number | null => (s != null ? Number(s) : null);
   const collAfter = after?.colls ?? num(ctx.collAfter);
   const debtAfter = after?.debts ?? num(ctx.debtAfter);
@@ -274,16 +236,14 @@ export function useFxSheet({
   const price = anchorAt ?? (ctx.oraclePrice != null ? Number(ctx.oraclePrice) : (after?.minPrice ?? null));
   // The event before: its balances, what the pool moved since, and the leg its
   // price stands on, this block's where that one holds it too.
-  const from = opened ? undefined : prior;
   const prevColl = from?.coll ?? null;
   const prevDebt = from?.debt ?? null;
   const prevBlock = from?.block ?? null;
   const unreadBefore = from != null && (prevColl == null || prevDebt == null);
   const thenLeg: SheetLeg = leg === "anchor" && from?.anchor != null ? "anchor" : "min-only";
   const prevPrice = (thenLeg === "anchor" ? from?.anchor : from?.min) ?? null;
-  const gap = prevDebt != null ? debtBefore - prevDebt : 0;
-  const since = Math.abs(gap) > Math.max(1e-12, debtBefore * 1e-9) ? gap : null;
-  const drift = since != null ? debtDrift(since, from!.badDebt) : null;
+  const drift = from ? fxDebtMove(from, debtBefore) : null;
+  const since = drift?.amount ?? null;
   const notRead = (what: string) => {
     const info: Provenance = {
       kind: "derived",
@@ -388,7 +348,7 @@ export function useFxSheet({
       { key: "last", label: SHEET_WORDS.last, ...notRead("The collateral"), tip: TIPS.collLast },
       {
         key: "moved",
-        label: MOVED,
+        label: FX_MOVED_LABEL,
         ...notRead("What moved the collateral since the event before"),
         tip: TIPS.collMoved,
       },
@@ -415,7 +375,7 @@ export function useFxSheet({
     if (Math.abs(movedColl) >= DUST_COLL)
       collCarry.push({
         key: "moved",
-        label: MOVED,
+        label: FX_MOVED_LABEL,
         amount: {
           text: signedNum(movedColl),
           symbol: normalizedSymbol,
@@ -590,7 +550,12 @@ export function useFxSheet({
   if (unreadBefore)
     debtCarry.push(
       { key: "last", label: SHEET_WORDS.last, ...notRead("The debt"), tip: TIPS.debtLast },
-      { key: "moved", label: MOVED, ...notRead("What moved the debt since the event before"), tip: TIPS.debtMoved },
+      {
+        key: "moved",
+        label: FX_MOVED_LABEL,
+        ...notRead("What moved the debt since the event before"),
+        tip: TIPS.debtMoved,
+      },
     );
   else if (prevDebt != null && prevDebt > 0) {
     debtCarry.push({
@@ -614,11 +579,11 @@ export function useFxSheet({
           text: signedNum(since),
           symbol: FXUSD_META.symbol,
           address: FXUSD_META.address,
-          info: debtMovedProv(drift!.cause, prevDebt, debtBefore, coords, pool, prevBlock),
+          info: debtMovedProv(drift!.cause, prevDebt!, debtBefore, prevBlock, coords),
           ...differenceValue(since, debtBefore),
         },
         usd: { ...faceParts(since), info: faceProv("The debt the pool moved", coords) },
-        tip: drift!.tip,
+        tip: DEBT_MOVE_TIPS[drift!.key],
       });
   }
   const debtSide: SheetSide = {
@@ -738,7 +703,7 @@ export function useFxSheet({
         since != null
           ? {
               text: `${signedNum(since)} ${FXUSD_META.symbol}`,
-              info: debtMovedProv(drift!.cause, prevDebt!, debtBefore, coords, pool, prevBlock),
+              info: debtMovedProv(drift!.cause, prevDebt!, debtBefore, prevBlock, coords),
               ...differenceValue(since, debtBefore),
             }
           : opened

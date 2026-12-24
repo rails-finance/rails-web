@@ -20,7 +20,7 @@ import { Image as ImageIcon } from "lucide-react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
-import { fxBadDebtBlocks, fxEventsBefore } from "@/lib/fx/event-before";
+import { fxBadDebtBlocks, fxEventsBefore, fxPoolRow } from "@/lib/fx/event-before";
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import { FX_POOLS, parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
@@ -160,15 +160,7 @@ export default function FxPositionView({
   // The socialized rows (rebalances, pool-wide liquidations): the position is
   // read at each of their blocks once, for the card's split, each row's own
   // change in its header and each run's total (lib/fx/socialized-reads.tsx).
-  const socializedRows = useMemo(
-    () =>
-      fxEvents.filter(
-        (e) =>
-          e.context.data.eventType === "tickRebalance" ||
-          (e.context.data.eventType === "liquidation" && e.context.data.poolWide === true),
-      ),
-    [fxEvents],
-  );
+  const socializedRows = useMemo(() => fxEvents.filter((e) => fxPoolRow(e.context.data)), [fxEvents]);
   const socializedBlocks = useMemo(() => socializedRows.map((e) => e.blockNumber), [socializedRows]);
   // With the oracle's legs at each block and the one before: the card values
   // what rebalances and redemptions took at the min price they were paid at.
@@ -325,7 +317,7 @@ export default function FxPositionView({
   });
 
   // What the position held at the event before each: its row's read, or the
-  // one made above at the pool's own events.
+  // one made above at the pool's events.
   const beforeById = useMemo(
     () => fxEventsBefore(fxEvents, socializedReadsMap, fxBadDebtBlocks(flows.replayed), cutoffBlock),
     [fxEvents, socializedReadsMap, flows.replayed, cutoffBlock],
@@ -384,6 +376,7 @@ export default function FxPositionView({
                 ? fxPoolMoved(flows.replayed, cardView.status === "open" ? cardView.settled : null)
                 : null,
             reads: historyWindow.state === "whole" ? socializedReadsMap : undefined,
+            before: beforeById,
             parts: noTxParts,
             history: markdownHistoryScope(historyWindow, fxEvents),
             generatedAt: new Date(),

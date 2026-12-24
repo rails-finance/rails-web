@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { differenceValue } from "../../lib/utils/format.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { families, made, fxCards, fxBetween } = JSON.parse(
+const { families, made, fxCards, fxBetween, fxExport } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -144,6 +144,52 @@ test("f(x): an event before with no reading is said, and no older one stands in"
   for (const lines of [fxBetween.unread, fxBetween.cut])
     for (const side of lines) assert.deepEqual([...new Set(side.flatMap((r) => r.slice(2)))], ["—"]);
   assert.equal(fxBetween.reading, null);
+});
+
+test("f(x): the copied Markdown and the plain cells state the debt move the card does", () => {
+  let moves = 0;
+  let unlisted = 0;
+  let cells = 0;
+  for (const { position, block, first, card, exported, cells: drawn } of fxExport) {
+    const at = `${position} at ${block}`;
+    if (exported == null) unlisted++;
+    else if (!first) assert.equal(exported, "included above", at);
+    else if (card) {
+      moves++;
+      assert.ok(
+        Math.abs(num(exported.split(" ")[0]) - num(card.text)) <= half(card.text) + 0.005,
+        `${at}: ${exported}`,
+      );
+      assert.equal(/\((.*)\)/.exec(exported)?.[1] ?? "Moved by the pool since last event", card.label, at);
+    } else assert.ok(["0", ""].includes(exported), `${at}: ${exported}`);
+    if (!drawn) continue;
+    const line = drawn.filter((t) => /pool since last event|bad debt added|added by the pool/.test(t));
+    assert.equal(line.length, card ? 1 : 0, `${at}: ${drawn}`);
+    if (card) assert.ok(line[0].startsWith(`${card.label}: `), `${at}: ${line}`);
+    cells++;
+  }
+  assert.ok(moves > 0 && cells > 100, `${moves} moves, ${cells} cards of cells`);
+  // The export lists a position's latest 50 rows.
+  assert.equal(fxExport.length - unlisted, 292);
+});
+
+test("f(x): the Markdown and the cells say where the event before was not read", () => {
+  assert.ok(fxBetween.exportUnread.some(([, t]) => t === "—"));
+  assert.ok(fxBetween.exportNone.every((t) => t == null || t === "—" || t === "" || t === "included above"));
+  assert.ok(fxBetween.cellsUnread.length > 0);
+  for (const lines of fxBetween.cellsUnread)
+    assert.ok(lines.includes("Moved by the pool since last event: —"), `${lines}`);
+});
+
+test("f(x): a card waits only for a block the page reads, and a reopened loan for none", () => {
+  const [, second, third] = fxBetween.alone;
+  assert.equal(second[0][0][0], "last");
+  for (const side of third)
+    assert.deepEqual(side, [
+      ["last", "Last event", "—"],
+      ["moved", "Moved by the pool since last event", "—"],
+    ]);
+  assert.deepEqual(fxBetween.reopened, [0, 0]);
 });
 
 test("f(x): a block two rebalances share counts once", () => {
