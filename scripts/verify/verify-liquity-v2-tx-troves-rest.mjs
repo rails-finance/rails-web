@@ -93,17 +93,24 @@ if (!trove) {
   // it is a redemption, is the page's own and is set aside.
   await page.waitForTimeout(REST_MS);
   const base = reads.length;
+  const start = await at();
 
-  // 1. Step back past every row, never resting.
+  // 1. Step back past every row, never resting. Only a step that moved the
+  // pane passes a row: a press that did not land repeats the row it is on.
   const passed = [];
+  let prev = start;
   for (let i = 0; i < rows.length - 1; i++) {
     await stepBack();
     await page.waitForTimeout(PASS_MS);
-    passed.push(await at());
+    const now = await at();
+    if (now && now !== prev) passed.push(now);
+    prev = now;
   }
-  const passedRedemptions = passed.filter((id) => rows.find((r) => r.id === id)?.redemption);
-  // The last step rests at the oldest row; only reads before its rest count.
+  const isRedemption = (id) => rows.find((r) => r.id === id)?.redemption === true;
+  // The steps end on a row they then rest on; the rows before it were passed.
+  const passedRedemptions = [...new Set(passed.slice(0, -1))].filter((id) => id !== start && isRedemption(id));
   const duringSteps = reads.length - base;
+  check("the steps move the pane row by row", passed.length >= 2, `${passed.length} move(s)`);
   if (passedRedemptions.length === 0) notChecked("stepping past redemptions", "the steps passed no redemption");
   else
     check(
@@ -134,11 +141,13 @@ if (!trove) {
 
   // 3. Leave it, rest elsewhere, and choose it again: the answer is kept.
   const other = chosen && rows.find((r) => r.id !== chosen.id && !r.redemption);
-  if (other && onChoose === 1) {
-    await selectRow(page, other.id);
+  if (!chosen || onChoose !== 1) notChecked("the kept answer", "the chosen redemption made no first read to keep");
+  else if (!other) notChecked("the kept answer", "every row is a redemption, so there is no other row to rest on");
+  else {
+    check("another row can be chosen", await selectRow(page, other.id), other.id);
     await page.waitForTimeout(REST_MS);
     const beforeAgain = reads.length;
-    await selectRow(page, chosen.id);
+    check("the redemption can be chosen again", await selectRow(page, chosen.id), chosen.id);
     await page.waitForTimeout(REST_MS);
     check(
       "chosen again, its kept answer is drawn with no second read",
@@ -148,7 +157,8 @@ if (!trove) {
   }
 
   // 4. Sync timeline on: the pane follows the scroll. Scroll the list in
-  // steps faster than the rest; the reads made before the scroll ends count.
+  // steps faster than the rest, while each step moves the pane; the scroll
+  // ends at the first step that does not (the list's end), before a rest.
   await page.evaluate(() => {
     const key = "timeline-display-v3";
     const stored = JSON.parse(localStorage.getItem(key) ?? "{}");
@@ -159,12 +169,16 @@ if (!trove) {
   await page.waitForTimeout(REST_MS);
   const beforeScroll = reads.length;
   const crossed = new Set();
+  const scrollStart = await at();
+  let last = scrollStart;
   await page.mouse.move(400, 450);
   for (let i = 0; i < 30; i++) {
     await page.mouse.wheel(0, 250);
     await page.waitForTimeout(PASS_MS);
     const id = await at();
-    if (rows.find((r) => r.id === id)?.redemption) crossed.add(id);
+    if (id === last) break;
+    if (last !== scrollStart && isRedemption(last)) crossed.add(last);
+    last = id;
   }
   const duringScroll = reads.length - beforeScroll;
   if (crossed.size === 0) notChecked("scrolling past redemptions under Sync", "the pane crossed no redemption");
