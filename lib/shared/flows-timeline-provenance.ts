@@ -4,7 +4,9 @@
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMove } from "@/lib/shared/flows-timeline";
-import { FACE_WORDS as FACE, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
+import { FACE_WORDS as FACE, holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
+import type { AssetBalance } from "@/lib/shared/flow-focus";
+import { pricedApart } from "@/lib/shared/market-balances";
 import { leftOutOf, leftOutWords, listWords, noPriceWords } from "@/lib/shared/flows-sum";
 import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -317,26 +319,39 @@ export function heldDayProv(
   }).prov;
 }
 
+interface HeldAsset {
+  symbol: string;
+  amount: number;
+  price: number;
+  block: number | null;
+  priceNote?: string;
+  markets?: AssetBalance["markets"];
+}
+
+/** A held asset's amount and price: a line for each market where two hold it at
+ *  two prices. */
+export function heldLegs(h: HeldAsset, unsaid: string): UsdLeg[] {
+  const leg = (x: { amount: number; price: number | null; priceNote?: string }): UsdLeg => ({
+    token: h.symbol,
+    amount: x.amount,
+    amountNote: "the balance once the event's transaction had run",
+    price: x.price as number,
+    priceNote: x.priceNote ?? unsaid,
+  });
+  const apart = pricedApart(h);
+  return apart
+    ? apart.filter((m) => m.amount > 0).map((m) => ({ ...leg(m), label: `${h.symbol} in ${m.market}` }))
+    : [leg(h)];
+}
+
 /** What a side holds or owes as one asset's amount times its price, as
  *  shown, the price at its block. */
-export function heldUsdProv(
-  label: string,
-  when: string,
-  h: { symbol: string; amount: number; price: number; block: number | null; priceNote?: string },
-): Provenance {
+export function heldUsdProv(label: string, when: string, h: HeldAsset): Provenance {
   return holderUsdReceipt({
     what: `${label} ${when}`,
-    legs: [
-      {
-        token: h.symbol,
-        amount: h.amount,
-        amountNote: "the balance once the event's transaction had run",
-        price: h.price,
-        priceNote:
-          h.priceNote ?? (blockWords(h.block) ? `the price at ${blockWords(h.block)}` : "the latest block's price"),
-      },
-    ],
+    legs: heldLegs(h, blockWords(h.block) ? `the price at ${blockWords(h.block)}` : "the latest block's price"),
     block: h.block,
+    blocksPerRow: pricedApart(h) != null,
     via: "the position's balance × the price at the block",
     caveat: FACE,
   }).prov;

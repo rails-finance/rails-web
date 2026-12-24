@@ -67,24 +67,26 @@ test("a page's build prices no event, and asking for one prices that event's mar
   const count = { prices: 0 };
   const { rp, o } = long(count);
   count.prices = 0;
-  const states = ctokenEventStates(rp, o);
+  const states = ctokenEventStates(rp);
   assert.equal(count.prices, 0, "the build read a store price");
   const state = states.get("e11990");
   assert.equal(state.balances.collateral.length, MARKETS);
-  // A search of 1,200 days per stored market.
-  assert.ok(count.prices > 0 && count.prices <= 40 * MARKETS, `${count.prices} store prices read for one event`);
+  // Each stored market's days, read once however many events are asked for.
+  assert.ok(count.prices > 0 && count.prices <= (N / 10) * MARKETS, `${count.prices} store prices read`);
   const once = count.prices;
   assert.equal(states.get("e11990"), state, "the answer is kept");
   assert.equal(count.prices, once);
+  states.get("e5000");
+  assert.equal(count.prices, once, "another event reads no more");
   assert.equal(states.get("no such event"), undefined);
 });
 
 test("an event's state is the same whichever event is asked for first", () => {
   const { rows, rp, o } = long({ prices: 0 });
-  const forward = ctokenEventStates(rp, o);
+  const forward = ctokenEventStates(rp);
   const asked = rows.filter((_, i) => i % 8 < 2);
   for (const r of asked) forward.get(r.id);
-  const shuffled = ctokenEventStates(rp, o);
+  const shuffled = ctokenEventStates(rp);
   // 1,009 is prime to 3,000: each of them once, out of order.
   for (let k = 0; k < asked.length; k++) {
     const { id } = asked[(k * 1_009 + 2_900) % asked.length];
@@ -95,7 +97,7 @@ test("an event's state is the same whichever event is asked for first", () => {
 test("a price note's date is written without a formatter of its own", (t) => {
   const { rows, rp, o } = long({ prices: 0 });
   const made = t.mock.method(Date.prototype, "toLocaleDateString");
-  const states = ctokenEventStates(rp, o);
+  const states = ctokenEventStates(rp);
   let dated = 0;
   for (const r of rows.slice(-1_000))
     for (const b of states.get(r.id).balances.collateral) if (/the close of /.test(b.priceNote)) dated++;
@@ -118,7 +120,7 @@ test("each state takes the balances and the price read by its own transaction", 
     dailyPrices: { dai: [[D0 + 4, 3]] },
     dailyBlocks: { dai: { [D0 + 4]: 350 } },
   };
-  const states = ctokenEventStates(ctokenFlowReplay(rows, o), o);
+  const states = ctokenEventStates(ctokenFlowReplay(rows, o));
   // The latest first: what came after an event must not reach it.
   const e = states.get("e");
   const c = states.get("c");

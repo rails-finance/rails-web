@@ -467,9 +467,10 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
   return cum as typeof cum & { parts: BucketLegs };
 }
 
-/** A line of the event card's sum: the panel's line, and on this event's
- *  line what it stood at just before the event. */
-export type EventSumLine = SumLine & { hl: boolean; before: string | null };
+/** A line of the event card's sum: the panel's line, and whether the event moved
+ *  it. The ledger draws what it stood at before as a row of its own, with that
+ *  row's own count of the events left out (lib/shared/event-ledger.ts). */
+export type EventSumLine = SumLine & { hl: boolean };
 
 /** One side's sum as of the event: every line in whole dollars landing on
  *  `held`, what the side holds or owes once the event had run (the card's
@@ -485,12 +486,7 @@ export function eventSideSum(
   const rows = sideSumRows(st, unit);
   return {
     ...rows,
-    lines: rows.lines.map((l) => {
-      const hl = cum.buckets.has(l.key);
-      // The dollars before are the priced legs' alone: none, where there are none.
-      const none = l.seg.leftOut && !cum.before[l.key];
-      return { ...l, hl, before: hl && !none ? wholeUsd(cum.before[l.key] ?? 0, unit) : null };
-    }),
+    lines: rows.lines.map((l) => ({ ...l, hl: cum.buckets.has(l.key) })),
   };
 }
 
@@ -669,7 +665,13 @@ export interface AssetBalance {
   /** The event left the market alone: its last recorded balance, with the
    *  interest its index added by the event's block. */
   grown?: true;
+  /** Where the asset is held in more than one market: each one's balance and
+   *  price (lib/shared/market-balances.ts). `price` is one figure for them all. */
+  markets?: MarketBalance[];
 }
+
+/** One market's part of an asset's balance, by the market's name. */
+export type MarketBalance = Omit<AssetBalance, "symbol" | "pricedAt" | "markets"> & { market: string };
 
 export interface AssetSumLine {
   key: string;
@@ -927,7 +929,6 @@ export function eventSideSumByAsset(
     sign: dollars < 0 ? "−" : "+",
     amount: wholeUsd(dollars, unitOf(model, sum.side)),
     hl: false,
-    before: null,
     ...(inCents ? { cents: sum.interestUsd } : {}),
   };
   const shown = inCents ? Math.abs(sum.interestUsd) >= 0.005 : dollars !== 0;
@@ -951,7 +952,6 @@ export function eventSideSumByAsset(
       sign: restDollars < 0 ? "−" : "+",
       amount: wholeUsd(restDollars, unitOf(model, sum.side)),
       hl: false,
-      before: null,
     });
   if (lines.length > 0 && lines[0].dollars > 0) lines[0] = { ...lines[0], sign: "" };
   return { ...rows, lines };
@@ -988,7 +988,6 @@ function centsRest(
       amount: NO_FIGURE,
       none,
       hl: false,
-      before: null,
     });
   } else {
     const lineCents = centsOf(lines.reduce((a, l) => a + (l.cents ?? 0), 0));
@@ -1009,7 +1008,6 @@ function centsRest(
         amount: wholeUsd(cents, unitOf(model, side)),
         cents,
         hl: false,
-        before: null,
       });
   }
   if (out.length > 0 && (out[0].cents ?? 0) > 0) out[0] = { ...out[0], sign: "" };

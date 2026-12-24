@@ -165,7 +165,15 @@ function SideLedger({
           : null,
       price: bal?.price ?? null,
       ...(bal?.price != null
-        ? { held: { amount: bal.amount, price: bal.price, block: bal.block ?? null, priceNote: bal.priceNote } }
+        ? {
+            held: {
+              amount: bal.amount,
+              price: bal.price,
+              block: bal.block ?? null,
+              priceNote: bal.priceNote,
+              markets: bal.markets,
+            },
+          }
         : {}),
     });
     return (

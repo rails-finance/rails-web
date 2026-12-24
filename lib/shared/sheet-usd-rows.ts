@@ -11,6 +11,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
+import { pricedApart } from "@/lib/shared/market-balances";
 import { oldPriceLine, STALE_FLOOR_USD, type FlowSide, type OldPriceNote } from "@/lib/shared/flows-timeline";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
@@ -42,6 +43,8 @@ export interface PricedAmount {
   face?: boolean;
   /** A balance the event left alone, grown to its block (`AssetBalance`). */
   grown?: true;
+  /** The amount by market, where the asset is held in more than one. */
+  markets?: readonly (Omit<PricedAmount, "symbol" | "markets"> & { market: string })[];
 }
 
 /** What `grownNote` says of a side's balance. */
@@ -151,14 +154,24 @@ export function amountsUsd(
       what,
       unpriced.map((x) => x.symbol),
     );
+  // Two markets at two prices: a line each, by the market's name.
+  const lines = live.flatMap((x): (PricedAmount & { label?: string })[] => {
+    const apart = pricedApart(x);
+    return apart
+      ? apart
+          .filter((m) => Math.abs(m.amount) > 1e-12)
+          .map(({ market, ...m }) => ({ ...m, symbol: x.symbol, label: `${x.symbol} in ${market}` }))
+      : [x];
+  });
   if (live.length === 0) return { text: "$0", info: { kind: "derived", summary: `${what}. Nothing held.` }, usd: 0 };
   // One sign across the legs: the receipt states magnitudes, the cell the sign.
-  const sign = live.every((x) => x.amount <= 0) ? -1 : 1;
-  const mixed = live.some((x) => Math.sign(x.amount) !== sign && x.amount !== 0);
+  const sign = lines.every((x) => x.amount <= 0) ? -1 : 1;
+  const mixed = lines.some((x) => Math.sign(x.amount) !== sign && x.amount !== 0);
   const { prov, usd } = holderUsdReceipt({
     what,
-    legs: live.map((x) => ({
+    legs: lines.map((x) => ({
       token: x.symbol,
+      ...(x.label ? { label: x.label } : {}),
       amount: mixed ? x.amount : Math.abs(x.amount),
       amountNote: (x.grown && o.grownNote) || o.amountNote,
       price: x.price as number,
@@ -166,7 +179,7 @@ export function amountsUsd(
       ...(x.face ? { face: true } : {}),
     })),
     blocksPerRow: true,
-    byValue: live.length > 1,
+    byValue: lines.length > 1,
     via: o.via,
     caveat: FACE_WORDS,
     shownAs: (u) => (o.signed ? sheetUsd(mixed ? u : sign * u, true) : sheetUsd(mixed ? u : sign * u)),
