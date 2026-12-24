@@ -55,6 +55,8 @@ export interface PositionFlows
   /** Reads it again where it failed, on the reader's press alone: for a page
    *  that reads on opening, with no `ask`. */
   again?: () => void;
+  /** What a failed read did not get, where it is not the history. */
+  unread?: string;
   /** The same history over these events alone, by event id: the strip marks
    *  what the timeline's filters leave. Undefined where the page holds no
    *  event to tell by, and the strip keeps the life. Memoised by the page. */
@@ -154,6 +156,7 @@ export function PositionPage({
                       <LifetimeFlowsPanel
                         read={flows.read}
                         again={flows.ask ?? flows.again}
+                        unread={flows.unread}
                         daysOnly={flows.timeline?.daysOnly != null}
                         building={flows.building}
                         explanation={flows.explanation}

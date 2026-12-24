@@ -116,6 +116,8 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   life: MorphoLastLife | null;
   /** Reads the daily store again where that read failed. */
   again?: () => void;
+  /** What was not read, where the prices are what failed. */
+  unread?: string;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -286,5 +288,13 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   // An oracle the page could not find is not found by asking the store again.
   const retry = unread && series !== "unread" ? again : undefined;
-  return { timeline, read, focus, facts, over, life, ...(retry ? { again: retry } : {}) };
+  return {
+    timeline,
+    read,
+    focus,
+    facts,
+    over,
+    life,
+    ...(unread ? { unread: "the collateral's prices were", again: retry } : {}),
+  };
 }

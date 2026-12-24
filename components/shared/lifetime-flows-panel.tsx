@@ -17,7 +17,7 @@
 // TO-DO-ui-jobs §206).
 
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { FLOWS_PARTS, withRetry, type PaneParts } from "@/lib/shared/pane-tabs";
+import { FLOWS_PARTS, failedParts, withRetry, type PaneParts } from "@/lib/shared/pane-tabs";
 import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { usePathname } from "next/navigation";
 import {
@@ -81,6 +81,9 @@ export interface LifetimeFlowsPanelProps {
   read: FlowsRead;
   /** Reads it again where it failed; the Chart tab offers it. */
   again?: () => void;
+  /** What a failed read did not get, where it is not the history: "the
+   *  collateral's prices were". */
+  unread?: string;
   /** The scrubber is drawn from the life's days while `read` is out
    *  (`FlowTimeline.daysOnly`): the charts say where it stands. */
   daysOnly?: boolean;
@@ -216,6 +219,7 @@ export function LifetimeFlowsPanel({
   scrubber,
   read,
   again,
+  unread: unreadWhat,
   daysOnly = false,
   building,
   explanation,
@@ -263,9 +267,21 @@ export function LifetimeFlowsPanel({
   // the chart is drawn in the charts' "?".
   const pane = useEventPane();
   const standing = useEventPaneState((s) => s.slots.standing);
-  const stands = scrubber == null ? READ_PARTS[read] : daysOnly ? DAYS_PARTS[read] : LIFE_PARTS[life];
+  const unreadParts = useMemo(() => (unreadWhat ? failedParts(unreadWhat) : null), [unreadWhat]);
+  const unreadLine = unreadWhat
+    ? `${unreadWhat.charAt(0).toUpperCase()}${unreadWhat.slice(1)} not read.`
+    : "The flow history was not read.";
+  const stands =
+    scrubber == null
+      ? (read === "failed" && unreadParts) || READ_PARTS[read]
+      : daysOnly
+        ? DAYS_PARTS[read]
+        : LIFE_PARTS[life];
   const retry = read === "failed" ? again : undefined;
-  const parts = useMemo<PaneParts>(() => (retry ? withRetry(stands, retry) : stands), [stands, retry]);
+  const parts = useMemo<PaneParts>(
+    () => (retry ? withRetry(stands, retry, unreadWhat) : stands),
+    [stands, retry, unreadWhat],
+  );
   useLayoutEffect(() => {
     pane?.set({ parts });
   }, [pane, parts]);
@@ -354,7 +370,7 @@ export function LifetimeFlowsPanel({
           {(scrubber == null || daysOnly) && (
             <p className="sr-only" role="status" data-flows-read={read}>
               {read === "failed"
-                ? `The flow history was not read.${again ? "" : " Reload to try again."}`
+                ? `${unreadLine}${again ? "" : " Reload to try again."}`
                 : building
                   ? flowsBuildingLine(building)
                   : flowsWaitingLine(lifeCount)}
@@ -431,7 +447,7 @@ export function LifetimeFlowsPanel({
                 className="mt-2 flex h-24 items-center justify-center rounded-md bg-sunken px-3 text-center text-xs text-rb-500"
                 data-flows-read={read}
               >
-                The flow history was not read. Reload to try again.
+                {`${unreadLine} Reload to try again.`}
               </p>
             ) : (
               <div className="relative" data-flows-read={read}>
