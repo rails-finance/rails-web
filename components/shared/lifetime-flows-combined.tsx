@@ -2389,37 +2389,29 @@ const BIN_LEAST = 2;
 function RailBins({ ticks, h, seat }: { ticks: FlowModel["ticks"]; h: number; seat: (day: number) => number }) {
   const paths = useMemo(() => {
     const { bins, most } = railBins(ticks, seat);
-    // For the trial: `?rail=strength` draws every bar one length, its strength the count.
-    const strength = new URLSearchParams(window.location.search).get("rail") === "strength";
-    const out: { d: string; fill: string; opacity: number }[] = [];
     const byHue: Record<FlowSide, string> = { collateral: "", debt: "" };
     for (const b of bins)
       for (const to of ["into", "out"] as const) {
         const n = sum(b[to]);
         if (n === 0) continue;
-        const long = strength ? 11 : Math.max(BIN_LEAST, BIN_LONG * binShare(n, most));
+        const long = Math.max(BIN_LEAST, BIN_LONG * binShare(n, most));
         let from = 2.5;
         for (const s of ["collateral", "debt"] as const) {
           const w = (long * b[to][s]) / n;
           if (w === 0) continue;
           const x = to === "into" ? 20 + from : 20 - from - w;
-          const d = `M${x.toFixed(1)} ${b.y}h${w.toFixed(1)}v${BIN_PX - 1}h${(-w).toFixed(1)}z`;
-          if (strength) out.push({ d, fill: FLOW_TICK[s], opacity: 0.2 + 0.8 * binShare(n, most) });
-          else byHue[s] += d;
+          byHue[s] += `M${x.toFixed(1)} ${b.y}h${w.toFixed(1)}v${BIN_PX - 1}h${(-w).toFixed(1)}z`;
           from += w;
         }
       }
-    if (!strength)
-      for (const s of ["collateral", "debt"] as const)
-        if (byHue[s]) out.push({ d: byHue[s], fill: FLOW_TICK[s], opacity: 0.85 });
-    return out;
+    return byHue;
     // `seat` follows the height and the days, which `ticks` and `h` carry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticks, h]);
   return (
     <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-rail-bins="">
-      {paths.map((p, i) => (
-        <path key={i} d={p.d} fill={p.fill} opacity={p.opacity} />
+      {(["collateral", "debt"] as const).map((s) => (
+        <path key={s} d={paths[s]} fill={FLOW_TICK[s]} opacity={0.85} />
       ))}
     </svg>
   );
