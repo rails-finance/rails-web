@@ -312,3 +312,37 @@ test("Compound V3: an Ethereum account's rows read as the api lists them, with t
   assert.equal(byTx.get(TX2).id, made[2].id);
   assert.equal(byTx.get(made[4].txHash).id, made[3].id);
 });
+
+// ── Liquity V2, Liquity V1 and the forks ──
+const { replayLiquity } = await import("../../lib/shared/liquity-flows.ts");
+
+test("Liquity: a block's second rate change is the rate in force, whatever the id's separator", () => {
+  const change = (tx, log, block, rate, sep) => ({
+    id: `${tx}${sep}${log}`,
+    ts: T + block,
+    block,
+    tx,
+    kind: "owner",
+    collBefore: 10,
+    collAfter: 10,
+    debtBefore: 5000,
+    debtAfter: 5000,
+    collOp: 0,
+    debtOp: 0,
+    upfrontFee: 0,
+    collFromRedist: 0,
+    debtFromRedist: 0,
+    surplus: 0,
+    price: 2000,
+    rate,
+    fee: 0,
+  });
+  for (const sep of ["_", "-"]) {
+    const open = { ...change(`0x${"c3".repeat(32)}`, 1, 100, 5, sep), collBefore: 0, debtBefore: 0 };
+    const events = [open, change(TX1, 9, 200, 7, sep), change(TX2, 2, 200, 3, sep)];
+    assert.deepEqual(
+      replayLiquity(events).map((r) => r.ev.rate),
+      [5, 7, 3],
+    );
+  }
+});
