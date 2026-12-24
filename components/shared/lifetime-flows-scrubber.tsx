@@ -684,6 +684,7 @@ export function LifetimeFlowsScrubber({
   );
   useEffect(() => {
     if (!words) return;
+    if (timeline.daysOnly) return reportKey?.(null);
     // Nothing drawn, no Key; the price chart alone, its basis and the totals;
     // a chart standing alone, its basis.
     if (life !== "full" || timeline.chartAlone) {
@@ -710,11 +711,25 @@ export function LifetimeFlowsScrubber({
       priceBasis,
       totals: totals ?? undefined,
     });
-  }, [reportKey, busy, hatches, words, from, lined, bin, basisUnit, totals, priceBasis, life, timeline.chartAlone]);
+  }, [
+    reportKey,
+    busy,
+    hatches,
+    words,
+    from,
+    lined,
+    bin,
+    basisUnit,
+    totals,
+    priceBasis,
+    life,
+    timeline.chartAlone,
+    timeline.daysOnly,
+  ]);
   useEffect(() => () => reportKey?.(null), [reportKey]);
 
   if (!model || !bars || !words || life === "none") return null;
-  if (!lined)
+  if (!lined && !timeline.daysOnly)
     return (
       <FlowUnitContext.Provider value={model.unit ?? null}>
         <FlowSideUnitsContext.Provider value={model.sideUnits ?? null}>

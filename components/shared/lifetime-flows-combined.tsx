@@ -1361,6 +1361,7 @@ export function CombinedFlows({
             </div>
           )}
           {split &&
+            !model.daysOnly &&
             paneSlot &&
             createPortal(
               <div className="text-sm" data-pane-charts="">
@@ -2627,7 +2628,7 @@ function PlaceLine({
   const note = early
     ? EARLY_NOTE[early]
     : noMatch != null
-      ? `no match that day, showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
+      ? `${side ? "no match that day, " : ""}showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
       : said.note;
   const time = said.time != null ? formatTimestamp(said.time) : null;
   const line = (
@@ -2650,12 +2651,12 @@ function PlaceLine({
             {time}
           </span>
         )}
-        {note && (early || !shut) && (
+        {note && (early || noMatch != null || !shut) && (
           <span className="text-rb-500" data-strip-note="">
             {note}
           </span>
         )}
-        {shut && !early && <PlaceCount />}
+        {shut && !early && noMatch == null && <PlaceCount />}
       </div>
       {steps}
     </div>

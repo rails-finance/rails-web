@@ -68,6 +68,7 @@ import type { CompoundV2LiveRead } from "@/components/protocol/compound-v2/compo
 import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2-export-menu";
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -101,6 +102,10 @@ interface CompoundV2PositionViewProps {
    *  then grows from them (hooks/usePlacedTimeline.ts). On an event's page, the
    *  rows round an event the newest rows do not hold. */
   initialPlace?: TimelinePlaceResult | null;
+  /** The account's days with events, where the rows are not its whole history:
+   *  the scrubber is drawn from them, and the history is read after the page
+   *  shows. */
+  initialDays?: CompoundV2Days | null;
   /** The server's positions read failed beside a timeline that answered
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
@@ -120,6 +125,7 @@ export default function CompoundV2PositionView({
   initialOpening,
   initialGrouped,
   initialPlace = null,
+  initialDays = null,
   initialPositionsFailed = false,
   fixtureChain,
   fixturePrices,
@@ -289,6 +295,8 @@ export default function CompoundV2PositionView({
   const flows = useCompoundV2Flows({
     wholeEvents: wholeRows ? v2Events : null,
     fetchAll: fetchForFlows,
+    days: initialDays,
+    open: view ? view.status === "open" : null,
     chain,
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
@@ -492,6 +500,7 @@ export default function CompoundV2PositionView({
       siblings={siblingsByTx}
       read={liveView != null}
       flows={flows}
+      byDays={initialDays != null}
       levels={levels}
       tl={tl}
       closed={closed}

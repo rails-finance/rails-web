@@ -109,7 +109,7 @@ for (const [family, supply] of FAMILIES) {
   });
 }
 
-test("an asset the event did not move takes the word of its own line", () => {
+test("an asset the event did not move takes the word of its line", () => {
   for (const family of ["compoundV2", "moonwell"])
     for (const { collateral } of got.twoMarkets[family].slice(1))
       assert.deepEqual(lines(collateral).sort(), ["Supply · USDC 50", "Withdraw · DAI −50"], family);
@@ -118,7 +118,7 @@ test("an asset the event did not move takes the word of its own line", () => {
 test("a group counts a transaction of two events once", () => {
   const { oneWay } = got.groups;
   assert.deepEqual(lines(oneWay), ["Supplies 240"]);
-  assert.deepEqual(oneWay.members, ["#1 Supply 200", "#2 Supply 40"]);
+  assert.deepEqual(oneWay.members, ["#1 Supply 200", "#2–#3 Supply 40"]);
   assert.equal(oneWay.totalAmount, "240");
 });
 
@@ -130,6 +130,77 @@ test("a group sums what came in and what went out apart, each line under the eve
     assert.deepEqual(lines(debt[family]), ["Borrow +90", "Repay −30"], family);
   // The transaction stands whole where the group holds one of its events.
   assert.deepEqual(lines(cut), ["Supply +300", "Withdraw −50"]);
+});
+
+test("a line that sums two events names both", () => {
+  assert.deepEqual(got.apart, ["#1 Supply 200", "#2, #4 Supply +60", "#3 Withdraw −30"]);
+});
+
+test("a row that comes only from the rest of a transaction takes its move's word", () => {
+  const [withdrawals, supplies] = got.otherHalf;
+  assert.deepEqual(lines(withdrawals), ["Withdrawals −50", "Supply 50"]);
+  assert.deepEqual(lines(supplies), ["Withdraw −50", "Supplies 50"]);
+});
+
+test("a group's interest counts a transaction once, and its receipt counts transactions", () => {
+  assert.deepEqual(got.interest, [["$5.00", "Σ over 2 transactions"]]);
+});
+
+test("a family whose sheets name no transaction keeps its group card", () => {
+  const over = (what) => ({
+    kind: "chain-derived",
+    summary: `${what} across this group. The total over its 3 events. Opening the group shows each event with its receipt.`,
+    formula: "Σ over 3 events",
+  });
+  const interest = "Interest across these events";
+  assert.deepEqual(got.without, {
+    sides: [
+      {
+        side: "collateral",
+        icons: ["DAI"],
+        carry: [],
+        rows: [
+          {
+            key: "group-interest",
+            label: interest,
+            amount: { text: "1.5", symbol: "DAI", info: over(interest) },
+            usd: { text: "$1.50", info: over(`${interest} in USD`), cents: 1.5 },
+          },
+          {
+            key: "group-DAI",
+            label: "Group",
+            amount: { text: "120", symbol: "DAI", info: over("Group") },
+            usd: { text: "$120", info: over("Group in USD"), cents: 120 },
+          },
+        ],
+        total: { text: "$121.5", cents: 121.5 },
+        totalAmount: { text: "121.5", symbol: "DAI" },
+        before: { key: "before", label: "Before the group", usd: { text: "$0", cents: 0 } },
+        assets: [
+          {
+            key: "e0-event",
+            label: "#1 Supply",
+            amount: { text: "200", symbol: "DAI" },
+            usd: { text: "$200", cents: 200 },
+          },
+          {
+            key: "e1-event",
+            label: "#2 <b>Withdraw</b>",
+            amount: { text: "−50", symbol: "DAI" },
+            usd: { text: "−$50", cents: -50 },
+          },
+          {
+            key: "e2-event",
+            label: "#3 <b>Withdraw</b>",
+            amount: { text: "−30", symbol: "DAI" },
+            usd: { text: "−$30", cents: -30 },
+          },
+        ],
+        after: "After these events",
+      },
+    ],
+    panels: [],
+  });
 });
 
 test("a served group's sheet, its members' amounts and the server's sums agree", () => {

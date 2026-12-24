@@ -60,7 +60,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
   if (fixtureFile && !fixture) notFound();
   const [tail, read] = await Promise.all([
     fixture
-      ? { ...fixture, opening: null, grouped: null, place: null, positionsFailed: false }
+      ? { ...fixture, opening: null, grouped: null, place: null, days: null, positionsFailed: false }
       : eventId
         ? loadCompoundV2EventTail(wallet, grouped, decodeEventId(eventId))
         : loadCompoundV2PositionTail(wallet, grouped && "place"),
@@ -89,6 +89,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
           initialOpening={tail.opening}
           initialGrouped={tail.grouped}
           initialPlace={tail.place}
+          initialDays={tail.days}
           initialPositionsFailed={tail.positionsFailed}
           fixtureChain={fixture ? fixture.chain : undefined}
           fixturePrices={fixture?.prices}

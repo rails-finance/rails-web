@@ -28,6 +28,9 @@ export interface FlowFocusValue {
   store: FlowFocusStore;
   /** The whole life's model (not the bars' window), once the day rows land. */
   model: FlowModel | null;
+  /** The life's days while `model` is read (`FlowTimeline.daysOnly`): the
+   *  protocol's changes are placed by them. */
+  days?: FlowModel | null;
   /** The page's events as the flow lines read them, ascending. */
   events: FocusEvent[];
   /** Where the read behind `model` stands, which ends the cards' wait when it
@@ -89,10 +92,12 @@ export function useFlowFocusValue(
   root: FlowFocusRoot,
   timeline: FlowTimeline | null,
   read?: FlowsRead,
+  daysOnly: FlowTimeline | null = null,
 ): FlowFocusValue {
   const model = useMemo(() => (timeline ? flowModelOf(timeline) : null), [timeline]);
+  const days = useMemo(() => (daysOnly ? flowModelOf(daysOnly) : null), [daysOnly]);
   const { store, events } = root;
-  return useMemo<FlowFocusValue>(() => ({ store, model, events, read }), [store, model, events, read]);
+  return useMemo<FlowFocusValue>(() => ({ store, model, days, events, read }), [store, model, days, events, read]);
 }
 
 /** The page's flow-focus store, for a page whose focus value stands only once

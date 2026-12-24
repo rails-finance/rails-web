@@ -977,6 +977,7 @@ function ChainTruthTimelineBody({
   // opens with a card for that moment (components/shared/flow-moment-card.tsx).
   const flowFocusValue = useFlowFocus();
   const focusModel = flowFocusValue?.model ?? null;
+  const lifeModel = focusModel ?? flowFocusValue?.days ?? null;
   const focusEvents = flowFocusValue?.events;
   const moment = useMemo(
     () => (focusModel && focusEvents && cut != null ? flowMoment(focusModel, focusEvents, cut) : null),
@@ -1437,7 +1438,7 @@ function ChainTruthTimelineBody({
    *  with that note's id). Outside the notes switch: the diamonds stand
    *  whatever it says. */
   const { changesInView, statedChanges } = useMemo(() => {
-    const all = protocolChangeNotes(lifeChanges(focusModel, utcDay(Date.now() / 1000)));
+    const all = protocolChangeNotes(lifeChanges(lifeModel, utcDay(Date.now() / 1000)));
     if (all.length === 0) return { changesInView: NO_CHANGES, statedChanges: NO_STATED };
     const range = tl.dateRange;
     const inView = all.filter(
@@ -1456,7 +1457,7 @@ function ChainTruthTimelineBody({
       changesInView: rows.length ? rows : NO_CHANGES,
       statedChanges: stated.length ? stated : NO_STATED,
     };
-  }, [focusModel, tl.dateRange, cut, notesHeld]);
+  }, [lifeModel, tl.dateRange, cut, notesHeld]);
   const changesAnchored = useMemo(
     () => (changesInView.length ? anchorMarketNotes(changesInView, events, "desc") : NO_CHANGE_ANCHORS),
     [changesInView, events],

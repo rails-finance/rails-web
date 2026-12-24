@@ -78,6 +78,9 @@ export interface LifetimeFlowsPanelProps {
   /** The timeline read. Done or withheld with no scrubber: nothing to draw,
    *  and the panel renders nothing. */
   read: FlowsRead;
+  /** The scrubber is drawn from the life's days while `read` is out
+   *  (`FlowTimeline.daysOnly`): the charts say where it stands. */
+  daysOnly?: boolean;
   /** The server is building the history in the background: the waiting cue
    *  says so, with the rows stored so far. */
   building?: FlowsBuilding | null;
@@ -153,6 +156,11 @@ const READ_PARTS: Record<FlowsRead, PaneParts> = {
   done: FLOWS_PARTS.none,
 };
 
+/** The days are drawn; the charts are the read's. */
+const DAYS_PARTS = Object.fromEntries(
+  Object.entries(READ_PARTS).map(([read, parts]) => [read, { ...parts, flows: "drawn" }]),
+) as Record<FlowsRead, PaneParts>;
+
 const BARS_HELP = lifetimeFlowsBarsContent();
 
 /** The bars' how-to-read at the header's right end, for a panel whose body
@@ -209,6 +217,7 @@ export function useFlowsView(bodyId: string): { compact: boolean; toggle: (label
 export function LifetimeFlowsPanel({
   scrubber,
   read,
+  daysOnly = false,
   building,
   explanation,
   standing: standingAsk,
@@ -254,7 +263,7 @@ export function LifetimeFlowsPanel({
   // the chart is drawn in the charts' "?".
   const pane = useEventPane();
   const standing = useEventPaneState((s) => s.slots.standing);
-  const parts = scrubber == null ? READ_PARTS[read] : LIFE_PARTS[life];
+  const parts = scrubber == null ? READ_PARTS[read] : daysOnly ? DAYS_PARTS[read] : LIFE_PARTS[life];
   useLayoutEffect(() => {
     pane?.set({ parts });
   }, [pane, parts]);
@@ -264,7 +273,7 @@ export function LifetimeFlowsPanel({
   // stands in both views.
   const figuresHidden = compact && sections && life === "full";
   // The timeline holds back its Date pill while this reads (ui-jobs 764).
-  useFlowsWaiting(scrubber == null && read === "reading");
+  useFlowsWaiting((scrubber == null || daysOnly) && read === "reading");
   if (scrubber == null && (read === "done" || read === "withheld")) return null;
   const loading = scrubber == null && read !== "failed";
   const none = scrubber != null && life === "none";
@@ -338,9 +347,8 @@ export function LifetimeFlowsPanel({
           hidden={none || undefined}
           aria-label={title}
         >
-          {scrubber != null ? (
-            drawn
-          ) : (
+          {scrubber != null && drawn}
+          {(scrubber == null || daysOnly) && (
             <p className="sr-only" role="status" data-flows-read={read}>
               {read === "failed"
                 ? "The flow history was not read. Reload to try again."

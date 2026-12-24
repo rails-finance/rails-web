@@ -31,6 +31,8 @@ export interface CompoundV2PositionPageProps extends LendingPageServed {
   /** The position is read: its flows are replayed. */
   read: boolean;
   flows: ReturnType<typeof useCompoundV2Flows>;
+  /** The page opened on the account's days, and reads its history after. */
+  byDays: boolean;
   levels: FlowsLevelsAsk;
 }
 
@@ -39,6 +41,7 @@ export function CompoundV2PositionPage({
   siblings,
   read,
   flows,
+  byDays,
   levels,
   ...page
 }: CompoundV2PositionPageProps) {
@@ -58,7 +61,12 @@ export function CompoundV2PositionPage({
         read
           ? {
               ...flows,
+              timeline: flows.timeline ?? flows.days,
               levels,
+              // The Explanation's facts are the history's.
+              standing: byDays
+                ? { read: !flows.asked ? "idle" : flows.read === "withheld" ? "failed" : flows.read, ask: flows.ask }
+                : undefined,
               explanation: (
                 <FlowsText>
                   <CompoundV2FlowsNote facts={flows.facts} />
