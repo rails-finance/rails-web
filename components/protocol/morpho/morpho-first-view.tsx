@@ -36,7 +36,7 @@ import {
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { formatCompact } from "@/lib/shared/format-compact";
-import { formatExact } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { MORPHO_FIRST_VIEW as W } from "@/lib/morpho/first-view-words";
 import { morphoViewEmpty } from "@/lib/morpho/overview-state";
 import { morphoHasSupply } from "@/lib/morpho/position-legs";
@@ -139,16 +139,18 @@ export function MorphoHeadingMenuRows({
  *  debt only. */
 const roomWithNoDebt = (chain: MorphoChainPositionResponse): ReactNode => (
   <Prov
-    info={capacityProv(
-      "Available to borrow",
-      "collateral value × lltv",
-      {
-        marketId: chain.marketId,
-        marketLabel: marketLabel(chain.loanSymbol, chain.collateralSymbol, chain.lltv === 0),
-      },
-      serverReadOf(chain),
+    {...figureReceipt(
+      capacityProv(
+        "Available to borrow",
+        "collateral value × lltv",
+        {
+          marketId: chain.marketId,
+          marketLabel: marketLabel(chain.loanSymbol, chain.collateralSymbol, chain.lltv === 0),
+        },
+        serverReadOf(chain),
+      ),
+      chain.maxBorrow,
     )}
-    value={formatExact(chain.maxBorrow)}
   >
     <AmountText value={chain.maxBorrow} format="compact" />
   </Prov>

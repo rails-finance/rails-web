@@ -19,7 +19,8 @@ import type { Provenance } from "@/components/shared/provenance";
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { publishedText } from "./oracle-age";
 import { MORPHO_APY_FORMULA } from "./terms";
-import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact } from "@/lib/utils/format";
+import { priceOperand } from "@/lib/shared/price-operand";
 import type { MorphoOracleFeed } from "@/lib/api/fetch-morpho-position";
 
 const MORPHO = { name: "Morpho Blue", address: MORPHO_ADDRESSES.MORPHO_BLUE };
@@ -82,16 +83,14 @@ export const morphoHealthFactorProv = (
       inputs: [
         {
           label: "collateral value",
-          value: `${formatExact(v.collateralValue)} ${v.loanSymbol}`,
           kind: "chain-derived",
-          note: "collateral × oracle price",
+          ...priceOperand(v.collateralValue, null, { unit: v.loanSymbol, note: "collateral × oracle price" }),
         },
         { label: "LLTV", value: String(v.lltv), kind: "chain", note: "market params" },
         {
           label: "debt",
-          value: `${formatExact(v.debt)} ${v.loanSymbol}`,
           kind: "chain-derived",
-          note: "borrow shares at the market's totals",
+          ...priceOperand(v.debt, null, { unit: v.loanSymbol, note: "borrow shares at the market's totals" }),
         },
         {
           label: "health factor",
