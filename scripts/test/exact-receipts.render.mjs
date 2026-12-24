@@ -135,4 +135,40 @@ const add = (family, event, what, raw, decimals, drawn) =>
   }
 }
 
+// ── Liquity V2 ──
+{
+  const { useLiquityEventProse } = await import("@/components/protocol/liquity/event-prose-render");
+  const { useLiquityCells } = await import("@/components/protocol/liquity/liquity-cells");
+  const { debtChangeProv, upfrontFeeProv } = await import("@/lib/liquity/event-provenance");
+  for (const name of ["liquity-flows-v2-redeemed", "liquity-flows-v2-liquidated"]) {
+    const events = saved(name)
+      .events.slice()
+      .sort((a, b) => a.blockNumber - b.blockNumber);
+    events.forEach((event, i) => {
+      const ctx = data(event);
+      const raw = ctx.troveOperation?.raw;
+      if (!raw?.debtChangeFromOperation || ctx.operation === "redeemCollateral") return;
+      const drawn = valuesOf([
+        read(() => {
+          const prose = useLiquityEventProse(event, events[i - 1], undefined);
+          return useLiquityCells({
+            ctx,
+            txHash: event.txHash,
+            blockNumber: event.blockNumber,
+            prose,
+            previousEvent: events[i - 1],
+          });
+        }),
+        { value: debtChangeProv(ctx)?.value, exact: upfrontFeeProv(ctx)?.value },
+      ]);
+      const fee = BigInt(raw.debtIncreaseFromUpfrontFee ?? 0);
+      const apart = ctx.operation === "adjustTrove" && BigInt(raw.debtIncreaseFromRedist ?? 0) > 0n;
+      const change = BigInt(raw.debtChangeFromOperation) + fee + (apart ? 0n : BigInt(raw.debtIncreaseFromRedist ?? 0));
+      if (change !== 0n && !apart) add("liquityV2", event.id, "debt change", change, 18, drawn);
+      if (fee > 0n && Number(ctx.troveOperation.debtIncreaseFromUpfrontFee) > 0)
+        add("liquityV2", event.id, "upfront fee", fee, 18, drawn);
+    });
+  }
+}
+
 console.log(JSON.stringify(out));

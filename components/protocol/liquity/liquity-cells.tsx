@@ -9,7 +9,7 @@ import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { collSheetUsd } from "@/lib/liquity/sheet-usd";
-import { formatExact, formatUsdValue, numberText } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, differenceValue, formatUsdValue, numberText } from "@/lib/utils/format";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
@@ -587,6 +587,9 @@ export function useLiquityCells({
     };
   };
 
+  // A move worked out from rounded balances, where no log states it.
+  const aboutProv = (p: Provenance): Provenance => ({ ...p, summary: `${p.summary} ${DIFFERENCE_NOTE}` });
+
   // ── Collateral ──
   const collAfter = l2.coll.after;
   const collChanged = beforeColl !== collAfter;
@@ -866,7 +869,7 @@ export function useLiquityCells({
           // where it is the row's, the after − before otherwise.
           ...(sheetCollCp && Math.abs(Math.abs(sheetCollCp.change) - Math.abs(opColl)) < DUST_COLL
             ? { info: sheetCollCp.info, value: sheetCollCp.value }
-            : { info: collDeltaProv, value: formatExact(Math.abs(opColl)) }),
+            : { info: aboutProv(collDeltaProv), ...differenceValue(Math.abs(opColl), collAfter) }),
         },
         usd:
           priceNow > 0
@@ -1039,7 +1042,7 @@ export function useLiquityCells({
           // collateral's event row.
           ...(sheetDebtCp && Math.abs(Math.abs(sheetDebtCp.change) - Math.abs(opDebt)) < DUST_DEBT
             ? { info: sheetDebtCp.info, value: sheetDebtCp.value }
-            : { info: debtMoveProv, value: formatExact(Math.abs(opDebt)) }),
+            : { info: aboutProv(debtMoveProv), ...differenceValue(Math.abs(opDebt), debtAfter) }),
         },
         usd: { ...faceParts(opDebt), info: faceUsdOf(debtMovedWhat, opDebt, { label: "debt moved", kind: "derived" }) },
         tip: TIP.debtEvent,
