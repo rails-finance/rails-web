@@ -118,6 +118,7 @@ function buildMorphoLiqForensics(
   if (!used || !Number.isFinite(seizedAmt) || !Number.isFinite(clearedAmt) || seizedAmt <= 0 || clearedAmt <= 0)
     return undefined;
   const price = used.price;
+  const priceIn = used.exact ?? price;
   const collSym = ctx.collateralSymbol;
   const loanSym = ctx.loanSymbol;
   const seizedValue = seizedAmt * price;
@@ -130,7 +131,7 @@ function buildMorphoLiqForensics(
       amount: `${fmtMorphoAmount(seizedAmt)} ${collSym}`,
       usdProv: liqSeizedValueProv(collSym, loanSym, coords, {
         amount: fmt(String(seizedAmt)),
-        price,
+        price: priceIn,
       }),
     },
     cleared: {
@@ -160,8 +161,8 @@ function buildMorphoLiqForensics(
         priceUsd: price,
         priceProv:
           priceBlock != null
-            ? liqPriceUsedProv(collSym, loanSym, coords, price, priceBlock)
-            : atBlockOraclePriceProv(collSym, loanSym, coords, price),
+            ? liqPriceUsedProv(collSym, loanSym, coords, priceIn, priceBlock)
+            : atBlockOraclePriceProv(collSym, loanSym, coords, priceIn),
         note: priceBlock != null ? `market oracle at ${atBlockText(priceBlock, used.time)}` : "market oracle",
       },
     ],
@@ -375,7 +376,7 @@ export function useMorphoOpened(
     const vals = (side: "before" | "after") => ({
       collateral: String(side === "before" ? move.collBefore : move.collAfter),
       debt: String(side === "before" ? move.debtBefore : move.debtAfter),
-      price: move.price,
+      price: move.priceExact ?? move.price,
       priceBlock: move.priceBlock,
       lltv: move.lltv,
       liquidation: move.liquidationPrice,
@@ -466,9 +467,9 @@ export function useMorphoOpened(
           unit: { format: (n) => `${fmtMorphoPrice(n)} ${loanSym}` },
           named: { note: `market oracle at ${atBlockText(move.priceBlock, move.priceBlockTime)}` },
           info: move.liquidationPrice
-            ? liqPriceUsedProv(collSym, loanSym, coords, move.price, move.priceBlock)
-            : atBlockOraclePriceProv(collSym, loanSym, coords, move.price),
-          value: String(move.price),
+            ? liqPriceUsedProv(collSym, loanSym, coords, move.priceExact ?? move.price, move.priceBlock)
+            : atBlockOraclePriceProv(collSym, loanSym, coords, move.priceExact ?? move.price),
+          value: move.priceExact ?? String(move.price),
         }
       : null;
 

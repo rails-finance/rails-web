@@ -13,6 +13,7 @@
 // health factor weighs the collateral by as the liquidation threshold. A
 // collateral toggle moves no balance and keeps its cell.
 
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
@@ -21,6 +22,7 @@ import {
   SHEET_WORDS,
   sheetUsd,
   type EventSheet,
+  type SheetFigure,
   type SheetRow,
   type SheetSide,
   type SheetStat,
@@ -208,6 +210,21 @@ const sinceProv = (what: string): Provenance => ({
   formula: "after − after the previous event",
 });
 
+/** Whether an event's snapshot states a side. */
+const statesSide = (ctx: AaveV4Context, leg: Side) => (leg === "supply" ? ctx.allSupplies : ctx.allDebts) != null;
+
+/** A figure that needs the snapshots of the previous event and this one, where
+ *  one of them has none. */
+const notRead = (what: string, prev: AaveV4Context, leg: Side, block: number | undefined): SheetFigure => ({
+  text: NO_FIGURE,
+  info: {
+    kind: "derived",
+    summary: statesSide(prev, leg)
+      ? `${what}. Not stated: this event has no snapshot of the balances.`
+      : `${what}. Not stated: the previous event on this spoke${block != null ? `, at block ${block},` : ""} has no snapshot of the balances.`,
+  },
+});
+
 function sheetSide({
   ctx,
   prev,
@@ -285,8 +302,45 @@ function sheetSide({
   const carry: SheetSide["carry"] = [];
   let beforeRow: SheetRow | undefined;
   // A side that held nothing then and nothing before this event has no carry.
+  const heldBefore = beforeItems.some((h) => Number(h.amount) > 0);
   const prevItems = prev ? holdingsOf(prev, leg) : [];
-  if (prev && (prevItems.length > 0 || beforeItems.some((h) => Number(h.amount) > 0))) {
+  const snapped = statesSide(ctx, leg);
+  if (prev && !(statesSide(prev, leg) && snapped)) {
+    if (heldBefore || prevItems.length > 0) {
+      const unstated = (what: string) => notRead(`${what} since the previous event`, prev, leg, prevBlock);
+      const lastWhat = `The ${side} once the previous event on this spoke had run, in USD`;
+      carry.push(
+        {
+          key: "last",
+          label: SHEET_WORDS.last,
+          usd: statesSide(prev, leg)
+            ? cellOf(sumOf(prev, prevItems, lastWhat, prevBlock).cell)
+            : notRead(lastWhat, prev, leg, prevBlock),
+          tip: TIPS.last(side),
+        },
+        {
+          key: "interest",
+          label: SHEET_WORDS.interest,
+          amount: unstated(`Interest on the ${side}`),
+          usd: unstated(`Interest on the ${side}`),
+          tip: TIPS.interest(side),
+        },
+        {
+          key: "market",
+          label: SHEET_WORDS.market,
+          usd: unstated(`Market move on the ${side}`),
+          tip: TIPS.market(side),
+        },
+      );
+      if (snapped)
+        beforeRow = {
+          key: "before",
+          label: SHEET_WORDS.before,
+          usd: cellOf(sumOf(ctx, beforeItems, `The ${side} just before this event, in USD`, coord.blockNumber).cell),
+          tip: TIPS.before(side),
+        };
+    }
+  } else if (prev && (prevItems.length > 0 || heldBefore)) {
     const last = sumOf(prev, prevItems, `The ${side} once the previous event on this spoke had run, in USD`, prevBlock);
     const beforeSum = sumOf(ctx, beforeItems, `The ${side} just before this event, in USD`, coord.blockNumber);
     carry.push({
@@ -433,7 +487,6 @@ function sheetSide({
   // Where the spoke's snapshot shows one asset held after the event, or none
   // after it emptied the one it moved, the total states its amount (decision
   // 0042, point 9). Without a snapshot the side's other assets are unknown.
-  const snapped = (leg === "supply" ? ctx.allSupplies : ctx.allDebts) != null;
   const sole: Holding | undefined = !snapped
     ? undefined
     : after.length === 1
@@ -442,7 +495,7 @@ function sheetSide({
         ? { symbol: moved.symbol, amount: "0" }
         : undefined;
   return {
-    usd: total.missing.length === 0 ? total.usd : null,
+    usd: snapped && total.missing.length === 0 ? total.usd : null,
     side: {
       side,
       icons: after.map((h) => h.symbol),
@@ -451,7 +504,11 @@ function sheetSide({
       rows,
       assets,
       ...(side === "debt" ? { repaid, repaidTip: TIPS.repaid } : {}),
-      total: total.missing.length === 0 ? cellOf(total.cell) : { none: WORDS.no_price(total.missing) },
+      total: !snapped
+        ? { none: WORDS.unread }
+        : total.missing.length === 0
+          ? cellOf(total.cell)
+          : { none: WORDS.no_price(total.missing) },
       totalAmount: sole && amountAfter(sole),
       totalTip: TIPS.total(side),
     },
@@ -460,6 +517,7 @@ function sheetSide({
 
 /** The loan to value from a snapshot's two sums, in percent. */
 function ltvOf(ctx: AaveV4Context): number | null {
+  if (!statesSide(ctx, "supply") || !statesSide(ctx, "debt")) return null;
   const c = sumOf(ctx, holdingsOf(ctx, "supply"), "Supplied", undefined);
   const d = sumOf(ctx, holdingsOf(ctx, "debt"), "Owed", undefined);
   if (c.usd == null || d.usd == null || !(c.usd > 0)) return null;

@@ -347,6 +347,9 @@ export function llamalendSheet({
     // The Before row is the read at block − 1, priced there where that read
     // answered; else at this block's price, both blocks named, not complete.
     const pBefore = f.priceBefore ?? p;
+    // The two prices and the first band's top in every digit read, for the receipts.
+    const pExact = formatUnitsExact(state.after.priceOracleRaw, 18);
+    const pBeforeExact = f.priceBefore != null ? formatUnitsExact(state.before.priceOracleRaw, 18) : pExact;
     const collBeforeAt = (amount: number): PricedAmount =>
       f.priceBefore != null
         ? { symbol: c, amount, price: f.priceBefore, block: before, priceNote: oracleAt(before) }
@@ -444,7 +447,7 @@ export function llamalendSheet({
         ? [
             {
               label: `${c} price at ${blockText(f.priceBefore != null ? before : block)}`,
-              value: `${pBefore} ${b}`,
+              value: `${pBeforeExact} ${b}`,
             },
           ]
         : []),
@@ -488,7 +491,7 @@ export function llamalendSheet({
     const afterParts = [
       { label: "collateral", value: `${exactOf(collAfter)} ${c}` },
       { label: "converted", value: `${exactOf(convAfter)} ${b}` },
-      ...(p != null ? [{ label: `${c} price`, value: `${p} ${b}` }] : []),
+      ...(p != null ? [{ label: `${c} price`, value: `${pExact} ${b}` }] : []),
     ];
     const collValue = p != null ? collAfter * p + convAfter : null;
     const collSide: SheetSide = {
@@ -651,7 +654,7 @@ export function llamalendSheet({
                   coords,
                   state.after.pUpRaw,
                 ),
-                value: String(pUp),
+                value: formatUnitsExact(state.after.pUpRaw, 18),
               }
             : { none: closed ? WORDS.noLoan : WORDS.unreadAtBlock },
         change:

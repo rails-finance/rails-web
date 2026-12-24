@@ -448,7 +448,7 @@ export function rowRepay(
     return { amount: ctx.loanRepayAmount, prov: repayAmountProv(ctx.creditSymbol, coords), accrued: false };
   if (ctx.accrued)
     return {
-      amount: String(ctx.accrued.total),
+      amount: ctx.accrued.totalExact,
       prov: accruedProv(ctx.creditSymbol, coords, ctx.accrued, ctx.accrued.basis),
       accrued: true,
     };

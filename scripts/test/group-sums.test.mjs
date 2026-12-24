@@ -176,6 +176,7 @@ test("f(x): the copied Markdown and the plain cells state the debt move the card
 test("f(x): the Markdown and the cells say where the event before was not read", () => {
   assert.ok(fxBetween.exportUnread.some(([, t]) => t === "—"));
   assert.ok(fxBetween.exportNone.every((t) => t == null || t === "—" || t === "" || t === "included above"));
+  assert.deepEqual(fxBetween.exportOpened, ["", "+2 (Debt added by the pool)"]);
   assert.ok(fxBetween.cellsUnread.length > 0);
   for (const lines of fxBetween.cellsUnread)
     assert.ok(lines.includes("Moved by the pool since last event: —"), `${lines}`);
@@ -298,4 +299,82 @@ test("a difference of two balances states the places their size holds", () => {
   assert.equal(differenceValue(123456.1234567891 - 123456, 123456).value, "0.123456789");
   assert.equal(differenceValue(0.3 - 0.1, 0.3).value, "0.2");
   assert.equal(differenceValue(-0.00000012345, 5).value, "-0.00000012345");
+});
+
+/** What a row says: its key and its figure. */
+const said = (row) => row && [row[0], row[1]];
+
+test("Alchemix: after a transfer with no reading, debt and collateral hold and the yield is not stated", () => {
+  const { transfer, next } = made.alchemix;
+  const [coll, debt] = transfer.sides;
+  assert.deepEqual(coll.carry.map(said), [
+    ["last", "39.0594"],
+    ["yield", "—"],
+  ]);
+  assert.deepEqual(debt.carry.map(said), [["last", "19.4487"]]);
+  assert.deepEqual(debt.rows.map(said), [["event", "13"]]);
+  // The last event is the transfer, and the receipt says why the figure holds there.
+  assert.match(debt.carry[0][3], /reading at block 24892544, the one in force at block 24903259/);
+  assert.equal(transfer.ltvChange, null, "the LTV before needs a share price at the transfer");
+  assert.deepEqual(next.sides[0].carry.map(said), [
+    ["last", "39.0594"],
+    ["yield", "0.00446"],
+  ]);
+  assert.equal(made.alchemix.group, null, "a group with an unstated yield has no summed card");
+});
+
+test("Alchemix: an event with no reading that may have moved the position leaves the next card's figures unstated", () => {
+  for (const [name, block] of [
+    ["unread", 24903259],
+    ["unnamed", 24903259],
+    ["transferAfterUnread", 24892544],
+  ]) {
+    const [coll, debt] = made.alchemix[name].sides;
+    assert.deepEqual(
+      coll.carry.map(said),
+      [
+        ["last", "—"],
+        ["yield", "—"],
+      ],
+      name,
+    );
+    assert.deepEqual(debt.carry.map(said), [["last", "—"]], name);
+    for (const r of [...coll.carry, ...debt.carry]) assert.match(r[3], new RegExp(`block ${block}\\.$`), name);
+    // The log states what the event minted.
+    assert.deepEqual(debt.rows.map(said), [["event-0", "13"]], name);
+  }
+});
+
+test("Aave V4: a card compares with the event just before, or states no figure", () => {
+  const { read, unread } = made.aaveV4;
+  assert.deepEqual(
+    unread.map((c) => c.previous),
+    [null, "1", "2"],
+  );
+  assert.deepEqual(read[2].carry, [
+    [
+      ["last", "$1,510"],
+      ["interest", "$10"],
+    ],
+    [
+      ["last", "$404"],
+      ["interest", "$6.00"],
+    ],
+  ]);
+  const between = [
+    ["interest", "—"],
+    ["market", "—"],
+  ];
+  assert.deepEqual(unread[2].carry, [
+    [["last", "—"], ...between],
+    [["last", "—"], ...between],
+  ]);
+  assert.deepEqual(unread[2].before, ["$1,520", "$410"], "this event's snapshot still states the balance before it");
+  assert.equal(unread[2].ltvChange, null);
+  // The event with no snapshot has its predecessor's figures and none past them.
+  assert.deepEqual(unread[1].carry, [
+    [["last", "$1,000"], ...between],
+    [["last", "$400"], ...between],
+  ]);
+  assert.deepEqual(unread[1].total, ["Not read on this page", "Not read on this page"]);
 });

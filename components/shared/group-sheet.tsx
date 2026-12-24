@@ -281,6 +281,8 @@ function sumFigure(
 ): SheetRow["amount"] | null | undefined {
   const present = figs.filter((f) => f != null);
   if (present.length === 0) return undefined;
+  // An unknown amount names no asset, so it is found before the assets are compared.
+  if (!usd && present.some((f) => f!.text === NO_FIGURE)) return null;
   // Amounts in different assets do not add up: the USD column carries them.
   if (!usd && new Set(present.map((f) => (f as SheetRow["amount"])?.symbol ?? "")).size > 1) return undefined;
   const first = present[0] as SheetRow["amount"];

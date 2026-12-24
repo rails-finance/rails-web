@@ -28,6 +28,7 @@ import { resolveV3Tokens, scaleV3, flowV3, type V3TokenMeta } from "@/lib/source
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { withEntry } from "@/lib/shared/tx-entry";
+import { shiftDecimal } from "@/lib/utils/format";
 
 export interface AaveV3TimelineResult {
   wallet: string;
@@ -414,7 +415,7 @@ export function aaveV3RowsToEvents(
         action,
         symbol: m?.symbol,
         asset: e.reserve?.toLowerCase() ?? undefined,
-        amount: amt(e.amount, m),
+        amount: e.amount == null || m == null ? undefined : shiftDecimal(rawVal(e.amount)!, m.decimals),
         raw: rawVal(e.amount),
         origin: action === "transfer_out" ? undefined : originVal(AMOUNT_EVENT[action], "amount", m, e.amount),
       };
