@@ -66,6 +66,17 @@ export function usePaneSelect<R>({
     let landed = false;
     // A row's control is hiding rows: the row it leaves takes the focus.
     let hiding = false;
+    // A drag past the rows drawn: the day its row waits for, until it is let go.
+    let ahead: number | null = null;
+    // A day older than every row in the list, where the strip stands alone.
+    let before: number | null = null;
+    // Each row's oldest day, read once per list.
+    let ends: { rows: R[]; days: number[] } | null = null;
+    const endsOf = () => {
+      const { rows, rowAnchor } = live.current;
+      if (ends?.rows !== rows) ends = { rows, days: rows.map((r) => utcDay(rowAnchor(r).bottom)) };
+      return ends.days;
+    };
 
     const today = () => utcDay(Date.now() / 1000);
     const cardsOf = (a: RowAnchor): Card[] =>
@@ -116,6 +127,13 @@ export function usePaneSelect<R>({
       if (!seat || !strip) return 0;
       return seat.getBoundingClientRect().top - (parseFloat(getComputedStyle(strip).top) || 0);
     };
+    /** How far it may go on before the list's end carries the rail up. */
+    const leave = () => {
+      const rail = document.querySelector<HTMLElement>("[data-pane-rail]");
+      const column = rail?.parentElement;
+      if (!rail || !column) return Infinity;
+      return Math.max(0, column.getBoundingClientRect().bottom - rail.getBoundingClientRect().bottom);
+    };
     const reveal = (how: "smooth" | "instant" = "smooth") => {
       if (!at?.isConnected) return;
       const { top, bottom } = view();
@@ -131,7 +149,10 @@ export function usePaneSelect<R>({
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const far = Math.abs(by) > 4 * window.innerHeight;
       // Under a drag the rail stays docked, beneath the pointer.
-      window.scrollBy({ top: down ? Math.max(by, undock()) : by, behavior: still || far ? "instant" : how });
+      window.scrollBy({
+        top: down ? Math.min(Math.max(by, undock()), leave()) : by,
+        behavior: still || far ? "instant" : how,
+      });
     };
 
     /** Shows a card in the pane, the strip and the charts. `day` where the
@@ -143,6 +164,9 @@ export function usePaneSelect<R>({
         c.el.setAttribute("data-pane-at", "");
         at = c.el;
       }
+      ahead = null;
+      before = null;
+      if (pane.get().before) pane.set({ before: false });
       const moment = day === undefined ? c.day : day;
       pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
       const was = pane.get().at;
@@ -153,6 +177,14 @@ export function usePaneSelect<R>({
       if (pane.get().card === card) return;
       if (soon) rest = window.setTimeout(body, REST_MS);
       else body();
+    };
+    /** The strip and the charts go to a day; no row takes the border. */
+    const goAlone = (day: number, place: PanePlace | null) => {
+      at?.removeAttribute("data-pane-at");
+      at = null;
+      window.clearTimeout(rest);
+      pane.setGlide(day, "drag");
+      pane.set({ at: place });
     };
     const choose = (c: Card | undefined, soon = false) => {
       if (!c) return;
@@ -186,6 +218,21 @@ export function usePaneSelect<R>({
         if (undock() <= 1) reveal("instant");
       };
       if (day == null) return settle();
+      const { rows, rowAnchor, drawn } = live.current;
+      const i = endsOf().findIndex((d) => d <= day);
+      if (i < 0 && rows.length > 0) {
+        waiting = null;
+        ahead = null;
+        before = day;
+        goAlone(day, null);
+        return pane.set({ before: true, card: null, events: [] });
+      }
+      if (how === "drag" && down && i >= drawn) {
+        ahead = day;
+        before = null;
+        if (pane.get().before) pane.set({ before: false });
+        return goAlone(day, rowAnchor(rows[i]).place);
+      }
       whenDrawn((a) => utcDay(a.bottom) <= day, settle);
     };
     pane.seekCard = (id) => {
@@ -205,6 +252,10 @@ export function usePaneSelect<R>({
             reveal();
           },
         );
+      if (before != null) {
+        if (dir === 1) pane.step("oldest");
+        return;
+      }
       const list = cards();
       const i = indexIn(list);
       if (dir === 1) {
@@ -238,6 +289,7 @@ export function usePaneSelect<R>({
       const then = waiting;
       waiting = null;
       if (then) return then();
+      if (ahead != null || before != null) return;
       const list = cards();
       if (chosen == null) return show(list[0], null);
       const i = indexIn(list);
@@ -285,6 +337,12 @@ export function usePaneSelect<R>({
     };
     const onUp = () => {
       down = false;
+      if (ahead != null) {
+        const day = ahead;
+        ahead = null;
+        owed = false;
+        return pane.seek(day, "scroll");
+      }
       if (!owed) return;
       owed = false;
       reveal();
@@ -326,7 +384,7 @@ export function usePaneSelect<R>({
       pane.land = () => {};
       pane.keepRow = () => {};
       pane.setGlide(null, "scroll");
-      pane.set({ card: null, tx: null, events: [], at: null });
+      pane.set({ card: null, tx: null, events: [], at: null, before: false });
     };
   }, [pane, on]);
 

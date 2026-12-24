@@ -89,6 +89,7 @@ import {
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { flowLinePoints, type FlowBinSeries } from "@/lib/shared/flows-series";
 import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
+import { BIN_PX, binShare, crowded, railBins, sum } from "@/lib/shared/rail-bins";
 import { changesByDay, changeWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { ChangeValues } from "@/components/shared/protocol-change-row";
 import {
@@ -2379,6 +2380,51 @@ function Stem({ x, w }: { x: number; w: number }) {
 /** The loupe's height round one event; a run's adds the stretch it covers. */
 const LOUPE_H = 20;
 
+/** The longest bar each way from the line. */
+const BIN_LONG = 15;
+const BIN_LEAST = 2;
+
+/** The rail of a busy life: a bar each way for every short stretch, its length
+ *  the movements in it, the collateral's next to the line. */
+function RailBins({ ticks, h, seat }: { ticks: FlowModel["ticks"]; h: number; seat: (day: number) => number }) {
+  const paths = useMemo(() => {
+    const { bins, most } = railBins(ticks, seat);
+    // For the trial: `?rail=strength` draws every bar one length, its strength the count.
+    const strength = new URLSearchParams(window.location.search).get("rail") === "strength";
+    const out: { d: string; fill: string; opacity: number }[] = [];
+    const byHue: Record<FlowSide, string> = { collateral: "", debt: "" };
+    for (const b of bins)
+      for (const to of ["into", "out"] as const) {
+        const n = sum(b[to]);
+        if (n === 0) continue;
+        const long = strength ? 11 : Math.max(BIN_LEAST, BIN_LONG * binShare(n, most));
+        let from = 2.5;
+        for (const s of ["collateral", "debt"] as const) {
+          const w = (long * b[to][s]) / n;
+          if (w === 0) continue;
+          const x = to === "into" ? 20 + from : 20 - from - w;
+          const d = `M${x.toFixed(1)} ${b.y}h${w.toFixed(1)}v${BIN_PX - 1}h${(-w).toFixed(1)}z`;
+          if (strength) out.push({ d, fill: FLOW_TICK[s], opacity: 0.2 + 0.8 * binShare(n, most) });
+          else byHue[s] += d;
+          from += w;
+        }
+      }
+    if (!strength)
+      for (const s of ["collateral", "debt"] as const)
+        if (byHue[s]) out.push({ d: byHue[s], fill: FLOW_TICK[s], opacity: 0.85 });
+    return out;
+    // `seat` follows the height and the days, which `ticks` and `h` carry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticks, h]);
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-rail-bins="">
+      {paths.map((p, i) => (
+        <path key={i} d={p.d} fill={p.fill} opacity={p.opacity} />
+      ))}
+    </svg>
+  );
+}
+
 /** The rail beside the list (rails-ops reference/lifetime-flows-scrubber.md):
  *  the whole life upright, newest at the top as the list has it, every event a
  *  small mark on the side its row's drawing takes, and the selected one in a
@@ -2449,7 +2495,12 @@ function LoupeRail({
               range: at.lo === at.hi ? null : `${at.lo}-${at.hi}`,
             }
           : { a: seat(day), b: seat(day), range: null };
-  const inLoupe = (t: number) => !!box && day != null && t >= box.a - LOUPE_H / 2 && t <= box.b + LOUPE_H / 2;
+  const inLoupe = (t: number) => !!box && t >= box.a - LOUPE_H / 2 && t <= box.b + LOUPE_H / 2;
+  // A busy life is counted a stretch at a time, under its warnings.
+  const busy = crowded(ticks.length, h);
+  const marks = busy
+    ? ticks.filter((t) => t.tick === "liquidation" || t.tick === "redemption" || t.tick === "caution")
+    : ticks;
   const end = () => setDragging(false);
   const cx = "50%";
   return (
@@ -2484,14 +2535,14 @@ function LoupeRail({
       {box && (
         <span
           aria-hidden
-          className="pointer-events-none absolute w-7 -translate-x-1/2 rounded-lg border-[1.5px] border-foreground/60 bg-background transition-[top,height] duration-200 ease-out motion-reduce:transition-none"
+          className={`pointer-events-none absolute ${busy ? "w-9" : "w-7"} -translate-x-1/2 rounded-lg border-[1.5px] border-foreground/60 bg-background transition-[top,height] duration-200 ease-out motion-reduce:transition-none`}
           style={{ left: cx, top: box.a - LOUPE_H / 2, height: box.b - box.a + LOUPE_H }}
           data-anatomy="Z2.3"
           data-strip-loupe={day == null ? "today" : "event"}
           {...(box.range ? { "data-strip-range": box.range } : {})}
         >
           {/* Today holds no mark: the line's end stands in it. */}
-          {day == null && (
+          {day == null && !ticks.some((t) => inLoupe(seat(startDay + t.day))) && (
             <i className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" />
           )}
         </span>
@@ -2506,9 +2557,10 @@ function LoupeRail({
           {placeWords(at, tab, day, word, { after, start: startDay }).word}
         </span>
       )}
+      {busy && <RailBins ticks={ticks} h={h} seat={(d) => seat(startDay + d)} />}
       <div aria-hidden>
         {h > 0 &&
-          visiblePips(ticks, (d) => -y(startDay + d)).map((t) => (
+          visiblePips(marks, (d) => -y(startDay + d)).map((t) => (
             <FlowPip
               key={t.day}
               tick={t.tick}
