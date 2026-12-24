@@ -335,7 +335,7 @@ export type CTokenPriceAt = (market: string, ts: number) => { read?: PriceRead; 
 
 function priceAtOf(
   rows: readonly CTokenFlowRow[],
-  o: Pick<CTokenFlowOptions, "opening" | "dailyPrices" | "dailyBlocks">,
+  o: Partial<Pick<CTokenFlowOptions, "now" | "opening" | "dailyPrices" | "dailyBlocks">>,
 ): CTokenPriceAt {
   const when = blockClock(rows, o);
   const reads = new Map<string, PriceRead[]>();
@@ -362,12 +362,16 @@ function priceAtOf(
         ...(r.ethFactor ? { factor: r.ethFactor } : {}),
       });
     else byBlock(r.market, r.nearest);
+  // The store's row for today is a price in progress: no day's close.
+  const today = Math.floor((o.now ?? Infinity) / DAY_S);
   const listed = new Map<string, PriceRead[]>();
   const listOf = (m: string): PriceRead[] => {
     let list = listed.get(m);
     if (!list) {
       const closes = (o.dailyPrices?.[m] ?? []).flatMap(([day, usd]): PriceRead[] =>
-        usd > 0 ? [{ usd, at: (day + 1) * DAY_S, block: o.dailyBlocks?.[m]?.[day] ?? null, day, close: true }] : [],
+        usd > 0 && !(day >= today)
+          ? [{ usd, at: (day + 1) * DAY_S, block: o.dailyBlocks?.[m]?.[day] ?? null, day, close: true }]
+          : [],
       );
       list = [...closes, ...(reads.get(m) ?? [])].sort((a, b) => a.at - b.at);
       listed.set(m, list);
@@ -389,14 +393,15 @@ const leftOut = (r: CTokenReplayed): boolean => !(r.price > 0);
  *  estimate between the two known round it. */
 function blockClock(
   rows: readonly CTokenFlowRow[],
-  o: Pick<CTokenFlowOptions, "opening" | "dailyBlocks">,
+  o: Partial<Pick<CTokenFlowOptions, "now" | "opening" | "dailyBlocks">>,
 ): (block: number) => { at: number; day: number | null } | null {
   const exact = new Map<number, number>();
   for (const r of rows) exact.set(r.block, r.ts);
   for (const m of o.opening?.markets ?? []) if (m.own) exact.set(m.own.block, m.own.ts);
+  const today = Math.floor((o.now ?? Infinity) / DAY_S);
   const closes = new Map<number, number>();
   for (const byDay of Object.values(o.dailyBlocks ?? {}))
-    for (const [day, block] of Object.entries(byDay)) closes.set(Number(day), block);
+    for (const [day, block] of Object.entries(byDay)) if (Number(day) < today) closes.set(Number(day), block);
   const dayOf = (block: number): number | null => {
     for (const [day, close] of closes) {
       const before = closes.get(day - 1);
@@ -442,7 +447,7 @@ function rowPrice(
 /** The per-row replay. */
 export function replayCToken(
   rows: CTokenFlowRow[],
-  o: Pick<CTokenFlowOptions, "opening" | "dailyPrices" | "dailyBlocks">,
+  o: Partial<Pick<CTokenFlowOptions, "now" | "opening" | "dailyPrices" | "dailyBlocks">>,
   priceAt: CTokenPriceAt = priceAtOf(rows, o),
 ): CTokenReplayed[] {
   const evs = ordered(rows);
@@ -1297,6 +1302,7 @@ export function ctokenEventStates(rp: CTokenFlowReplay): CTokenEventStates {
         const list = bySym[side].get(symbol) ?? [];
         bySym[side].set(symbol, list);
         list.push({
+          ...(grown ? { since: after - (side === "collateral" ? c.s : c.d) } : {}),
           market: rp.marketName?.(m) ?? m,
           amount: Math.max(0, after),
           before: Math.max(0, prior),

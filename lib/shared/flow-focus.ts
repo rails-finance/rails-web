@@ -10,6 +10,7 @@
 // store at the foot is the one piece of state the panel, the timeline and the
 // cards share (components/shared/flow-focus-context.tsx).
 
+import { interestApart } from "@/lib/shared/market-balances";
 import {
   apportionSigned,
   NO_FIGURE,
@@ -468,8 +469,8 @@ export function eventCum(model: FlowModel, events: FocusEvent[], id: string): Ev
 }
 
 /** A line of the event card's sum: the panel's line, and whether the event moved
- *  it. The ledger draws what it stood at before as a row of its own, with that
- *  row's own count of the events left out (lib/shared/event-ledger.ts). */
+ *  it. The ledger draws what it stood at before as another row, which counts the
+ *  events left out of it (lib/shared/event-ledger.ts). */
 export type EventSumLine = SumLine & { hl: boolean };
 
 /** One side's sum as of the event: every line in whole dollars landing on
@@ -671,7 +672,14 @@ export interface AssetBalance {
 }
 
 /** One market's part of an asset's balance, by the market's name. */
-export type MarketBalance = Omit<AssetBalance, "symbol" | "pricedAt" | "markets"> & { market: string };
+export type MarketBalance = Omit<AssetBalance, "symbol" | "pricedAt" | "markets"> & {
+  market: string;
+  /** The interest in `amount` since the market's last event. */
+  since?: number;
+};
+
+/** A market's part of an amount, at the market's price. */
+export type MarketAmount = Omit<MarketBalance, "before" | "since">;
 
 export interface AssetSumLine {
   key: string;
@@ -695,7 +703,15 @@ export interface AssetSum {
   interestUsd: number | null;
   /** Each asset's interest in its token, and the price it is valued at,
    *  with that price's block and source where the balance read names them. */
-  interest: { symbol: string; amount: number; price: number | null; block?: number | null; priceNote?: string }[];
+  interest: {
+    symbol: string;
+    amount: number;
+    price: number | null;
+    block?: number | null;
+    priceNote?: string;
+    /** Each market's part, where two hold the asset at two prices. */
+    markets?: readonly MarketAmount[];
+  }[];
   /** Running tokens per bucket and asset once the transaction had run, and
    *  less this event's legs; and the running USD per bucket and asset, each
    *  leg at its block's price. */
@@ -797,6 +813,10 @@ export function eventAssetSum(
     const bal = balances.find((x) => x.symbol === s);
     const amount = (bal?.amount ?? 0) - net;
     // At the balance read's price; an asset no longer held at its latest flow's.
+    // At two markets' prices, each market's part; none where they do not add to it.
+    const apart = bal && interestApart(bal, amount);
+    if (apart === undefined && bal) return { symbol: s, amount, price: null };
+    if (bal?.price != null && apart) return { symbol: s, amount, price: bal.price, markets: apart };
     if (bal?.price != null) return { symbol: s, amount, price: bal.price, block: bal.block, priceNote: bal.priceNote };
     const f = flowPrice(s);
     return f ? { symbol: s, amount, ...f } : { symbol: s, amount, price: null };
@@ -810,7 +830,9 @@ export function eventAssetSum(
   let interestUsd: number | null = 0;
   for (const p of earned)
     interestUsd =
-      p.price == null || interestUsd == null ? null : addCents(interestUsd, signedShownUsd(p.amount, p.price));
+      p.price == null || interestUsd == null
+        ? null
+        : interestParts(p).reduce((a, x) => addCents(a, signedShownUsd(x.amount, x.price as number)), interestUsd);
   if (earned.length > 0)
     lines.push({
       ...interestLine(side),
@@ -841,6 +863,10 @@ export function assetSumDecimals(sum: AssetSum): number | null {
   const held = Math.max(0, sum.balances.find((b) => b.symbol === sum.symbols[0])?.amount ?? 0);
   return tokenDecimals(Math.max(held, ...sum.lines.map((l) => Math.abs(l.parts[0].amount))), false);
 }
+
+/** An asset's interest as the amounts and prices its dollars add up. */
+export const interestParts = (p: AssetSum["interest"][number]): readonly Omit<MarketAmount, "market">[] =>
+  p.markets ?? [p];
 
 /** A signed amount's shown product: the sign kept, the product of the
  *  magnitudes as shown. */
