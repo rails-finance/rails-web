@@ -216,7 +216,7 @@ function sheetSide(
         value: exact?.value,
       },
       usd: cellOf(
-        amountsUsd(`The ${b.symbol} moved by ${word} in this transaction, in USD`, [movedAt(b, l.amount)], {
+        amountsUsd(`The ${b.symbol} moved by ${word} in this transaction, in USD`, [movedAt(b, l)], {
           amountNote: "what this line's events moved",
           via: VIA,
           signed: true,

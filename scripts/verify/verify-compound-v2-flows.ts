@@ -137,19 +137,25 @@ const opts = (f: Fixture): CTokenFlowOptions => ({
   now: NOW,
   live: live(f),
 });
-/** Whether the bars value each balance that day at the card's price. */
-function pricedAlike(
+/** The card's balances at the bars' prices that day, and whether each is the card's
+ *  price too: the card takes the price nearest the event, the bars the day's. Null
+ *  where the bars have no price for one. */
+function atBarPrices(
   rp: CTokenFlowReplay,
   daily: NonNullable<FlowTimeline["dailyPrices"]>,
   day: number,
   balances: AssetBalance[],
-): boolean {
-  return balances.every((b) =>
-    [...new Set(rp.replayed.filter((r) => r.ev.symbol === b.symbol).map((r) => r.ev.market))].every((m) => {
-      const bar = daily[m]?.findLast(([d]) => d <= day)?.[1];
-      return bar != null && b.price != null && Math.abs(bar - b.price) <= b.price * 1e-6;
-    }),
-  );
+): { usd: number; alike: boolean } | null {
+  let usd = 0;
+  let alike = true;
+  for (const b of balances) {
+    const market = rp.replayed.find((r) => r.ev.symbol === b.symbol)!.ev.market;
+    const price = daily[market]?.findLast(([d]) => d <= day)?.[1];
+    if (price == null || Number.isNaN(price)) return null;
+    usd += b.amount * price;
+    alike &&= b.price != null && Math.abs(price - b.price) <= price * 1e-6;
+  }
+  return { usd, alike };
 }
 function model(f: Fixture): FlowModel {
   const t = ctokenFlowTimeline(rows(f), opts(f));
@@ -300,7 +306,7 @@ for (const name of NAMES) {
 }
 
 for (const name of NAMES) {
-  test(`${name}: every event card's sum is exact, its tokens add to the balance and its ledger adds`, () => {
+  test(`${name}: every event card's sum is exact, its tokens add to the balance and its ledger adds`, (t) => {
     const f = fx(name);
     const m = model(f);
     const rp = ctokenFlowReplay(rows(f), opts(f));
@@ -308,7 +314,8 @@ for (const name of NAMES) {
     const states = ctokenEventStates(rp);
     const startDay = m.start / 86_400_000;
     const daily = ctokenFlowTimeline(rows(f), opts(f))!.dailyPrices ?? {};
-    let compared = 0;
+    // Per side: the days it held a balance, and those where the card met the bars.
+    const met = { collateral: { held: 0, compared: 0, alike: 0 }, debt: { held: 0, compared: 0, alike: 0 } };
     let ledgers = 0;
     for (let i = 0; i < focus.length; i++) {
       const fe = focus[i];
@@ -368,26 +375,36 @@ for (const name of NAMES) {
         }
       }
       // The card at a day's last event is the bars' figure that day, to the
-      // interest between the event and the day's close, where the two take one
-      // price: the bars the day's, the card the one nearest the event.
+      // interest between the event and the day's close, at the bars' prices.
       const day = Math.floor(fe.ts / DAY);
       const lastOfDay = i === focus.length - 1 || Math.floor(focus[i + 1].ts / DAY) !== day;
       if (lastOfDay && day - startDay < m.liveStop) {
         const bars = stateAt(m, day - startDay);
         for (const side of ["collateral", "debt"] as const) {
-          const card = st.held[side];
-          if (card == null || !pricedAlike(rp, daily, day, st.balances[side])) continue;
-          compared++;
           const bar = bars[side].now;
-          assert.ok(
-            Math.abs(card - bar) <= Math.max(1, bar * 1e-3),
-            `${name} ${fe.id} ${side}: card ${card} vs bars ${bar}`,
-          );
+          const card = atBarPrices(rp, daily, day, st.balances[side]);
+          // An empty side, or dust, checks nothing.
+          if (bar < 1 && (card?.usd ?? 0) < 1) continue;
+          met[side].held++;
+          if (!card) continue;
+          met[side].compared++;
+          const near = (usd: number) => Math.abs(usd - bar) <= Math.max(1, bar * 1e-3);
+          assert.ok(near(card.usd), `${name} ${fe.id} ${side}: card ${card.usd} vs bars ${bar}`);
+          if (!card.alike) continue;
+          met[side].alike++;
+          assert.ok(near(st.held[side]!), `${name} ${fe.id} ${side}: card ${st.held[side]} vs bars ${bar}`);
         }
       }
     }
     assert.ok(ledgers > 0);
-    assert.ok(compared > 0, "a card met the bars");
+    for (const side of ["collateral", "debt"] as const) {
+      const { held, compared, alike } = met[side];
+      if (held === 0) t.diagnostic(`NOT CHECKED: ${name} holds no ${side} worth a dollar at any day's last event`);
+      else {
+        t.diagnostic(`${name} ${side}: the card met the bars on ${compared} of ${held} days, ${alike} at one price`);
+        assert.ok(compared > 0, `${name} ${side}: no day compared`);
+      }
+    }
   });
 }
 

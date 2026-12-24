@@ -27,7 +27,10 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const f = await import("../../lib/shared/ctoken-flows.ts");
 const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
-const { balanceAt, movedAt, pricesText } = await import("../../lib/shared/market-balances.ts");
+const { assetBalance, balanceAt, interestApart, movedAt, pricesText } = await import(
+  "../../lib/shared/market-balances.ts"
+);
+const { txMoves } = await import("../../lib/shared/tx-lines.ts");
 const { heldLegs } = await import("../../lib/shared/flows-timeline-provenance.ts");
 const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
 const { eventCum, eventSideSum } = await import("../../lib/shared/flow-focus.ts");
@@ -172,6 +175,27 @@ test("one event has one price for an asset, the nearest in time, on every surfac
   assert.equal(st.balances.collateral.find((b) => b.symbol === "WBTC").price, 141);
 });
 
+/** A receipt's price rows. */
+const prices = (info) =>
+  info.inputs.filter((x) => / price$/.test(x.label) && !/×/.test(x.label)).map((x) => [x.label, x.value]);
+
+test("the store's row for today is no close", () => {
+  // Now is 12:00 on day 100: events an hour ago and three days ago.
+  const now = (D0 + 100) * DAY + 43_200;
+  const rows = supplies([
+    ["a", 97, null],
+    ["a", 100, null],
+  ]).map((r, i) => (i === 1 ? { ...r, ts: now - 3_600 } : r));
+  const closes = (days) => ({ ...base, now, dailyPrices: { a: days.map((d) => [D0 + d, 100 + d]) } });
+  const at = (o, made = rows) => f.ctokenFlowReplay(made, o).replayed.map((r) => r.price);
+  assert.deepEqual(at(closes([96, 99, 100])), [196, 199], "today's row is nearer, and passed over");
+  assert.deepEqual(at(closes([100])), [0, 0], "today's row alone prices nothing");
+  assert.deepEqual(at(closes([93])), [193, 193], "the close 7 days back still stands");
+  // A price read at an event's block today is a price.
+  const read = rows.map((r, i) => (i === 1 ? { ...r, price: 500 } : r));
+  assert.deepEqual(at(closes([100]), read), [500, 500]);
+});
+
 test("two markets at two prices: the receipt states each with its market", () => {
   const named = { ...base, vocab: { ...vocab, marketName: (m) => ({ a: "cWBTC", b: "cWBTC2" })[m] } };
   const run = (second) => {
@@ -187,17 +211,61 @@ test("two markets at two prices: the receipt states each with its market", () =>
   assert.equal(two.held, 210);
   assert.equal(two.cell.usd, 210);
   assert.equal(pricesText(two.b), "$100.00 and $110.00");
-  assert.deepEqual(
-    two.cell.info.inputs.filter((x) => /WBTC price$|cWBTC2? price$/.test(x.label)).map((x) => [x.label, x.value]),
-    [
-      ["WBTC in cWBTC2 price", "$110.00"],
-      ["WBTC in cWBTC price", "$100.00"],
-    ],
-  );
+  assert.deepEqual(prices(two.cell.info), [
+    ["WBTC in cWBTC2 price", "$110.00"],
+    ["WBTC in cWBTC price", "$100.00"],
+  ]);
   // What the event moved is at the price of the market it moved.
   const moved = amountsUsd("Moved", [balanceAt(two.b, (x) => x.amount - x.before)], { amountNote: "", via: "" });
   assert.equal(moved.usd, 110);
-  assert.equal(amountsUsd("Moved", [movedAt(two.b, 1)], { amountNote: "", via: "" }).usd, 110);
+  // Out of one market and into the other in one transaction: each line at the
+  // price of the market it moved, and never at an average of the two.
+  const moves = txMoves(
+    [
+      { key: "in", side: "collateral", dir: "in", label: "Supplied", event: "Supply" },
+      { key: "out", side: "collateral", dir: "out", label: "Withdrawn", event: "Withdraw" },
+    ],
+    [
+      { id: "x", legs: [{ bucket: "out", symbol: "WBTC", amount: 1, price: 100 }] },
+      { id: "y", legs: [{ bucket: "in", symbol: "WBTC", amount: 1, price: 110 }] },
+    ],
+    "collateral",
+  ).get("WBTC");
+  const migrated = assetBalance("WBTC", [
+    { market: "cWBTC", before: 1, amount: 0, price: 100, block: 1, priceNote: "at 1" },
+    { market: "cWBTC2", before: 0, amount: 1, price: 110, block: 2, priceNote: "at 2" },
+  ]);
+  const cells = moves.lines.map((l) =>
+    amountsUsd("Moved", [movedAt(migrated, l)], { amountNote: "", via: "", signed: true }),
+  );
+  assert.deepEqual(
+    cells.map((c) => [c.usd, prices(c.info)]),
+    [
+      [-100, [["WBTC in cWBTC price", "$100.00"]]],
+      [110, [["WBTC in cWBTC2 price", "$110.00"]]],
+    ],
+  );
+  // A line that moved both markets lists both.
+  const both = {
+    amount: 3,
+    legs: [
+      { amount: 2, price: 100 },
+      { amount: 1, price: 110 },
+    ],
+  };
+  const cell = amountsUsd("Moved", [movedAt(two.b, both)], { amountNote: "", via: "" });
+  assert.equal(cell.usd, 310);
+  assert.equal(prices(cell.info).length, 2);
+  // Interest: each market's, at its price.
+  const grown = { ...two.b, markets: two.b.markets.map((m, i) => ({ ...m, since: i ? 0.5 : 0.25 })) };
+  assert.deepEqual(
+    interestApart(grown, 0.75).map((m) => [m.market, m.amount, m.price]),
+    [
+      ["cWBTC", 0.25, 100],
+      ["cWBTC2", 0.5, 110],
+    ],
+  );
+  assert.equal(interestApart(grown, 0.9), undefined, "parts that do not add to it give no figure");
   // The opened ledger's receipt lists them too.
   const legs = heldLegs({ symbol: "WBTC", block: null, ...two.b }, "");
   assert.deepEqual(
@@ -210,7 +278,7 @@ test("two markets at two prices: the receipt states each with its market", () =>
   // At one price, one line.
   const same = run(100);
   assert.equal(same.cell.usd, 200);
-  assert.equal(same.cell.info.inputs.filter((x) => /WBTC price$|cWBTC2? price$/.test(x.label)).length, 1);
+  assert.equal(prices(same.cell.info).length, 1);
 });
 
 test("the figure before an event counts what it leaves out, apart from the line's", () => {

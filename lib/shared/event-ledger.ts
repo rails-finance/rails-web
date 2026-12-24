@@ -21,6 +21,7 @@ import {
   signedShownUsd,
   fmtTokens,
   interestLine,
+  interestParts,
   type AssetSum,
   type FocusEvent,
   type TokenSum,
@@ -39,7 +40,7 @@ import {
   type FlowUnit,
 } from "@/lib/shared/flows-timeline";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
-import { balanceUsd } from "@/lib/shared/market-balances";
+import { balanceUsd, onePrice } from "@/lib/shared/market-balances";
 import { centsOf, roundAway, shownPrice, shownUsd } from "@/lib/shared/shown-usd";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
@@ -605,18 +606,20 @@ export function assetLedgers({
   return { assets, usd: usdTotal(total, heldBefore) };
 }
 
-/** An asset's interest row as a leg: its amount as the balance less the
- *  flows, at the balance read's price. */
-function interestLeg(side: FlowSide, i: AssetSum["interest"][number]): FlowLeg {
-  return flowLeg({
-    bucket: interestLine(side).key,
-    symbol: i.symbol,
-    amount: Math.abs(i.amount),
-    price: i.price,
-    block: i.block ?? null,
-    priceNote: i.priceNote ?? "the price the side's balance read carries",
+/** An asset's interest row as legs: its amount as the balance less the flows, at
+ *  the balance read's price; a leg a market where two hold it at two prices. */
+const interestLegs = (side: FlowSide, i: AssetSum["interest"][number]): FlowLeg[] =>
+  (i.markets ?? [{ ...i, market: null }]).map((x) => {
+    const note = x.priceNote ?? "the price the side's balance read carries";
+    return flowLeg({
+      bucket: interestLine(side).key,
+      symbol: i.symbol,
+      amount: Math.abs(x.amount),
+      price: x.price,
+      block: x.block ?? null,
+      priceNote: x.market ? `${x.market}: ${note}` : note,
+    });
   });
-}
 
 function assetLedgersInCents({
   model,
@@ -649,11 +652,11 @@ function assetLedgersInCents({
         if (!l.parts.some((p) => p.symbol === symbol)) continue;
         const sign = l.kind === "out" ? -1 : 1;
         const legs =
-          l.kind === "interest" && interest ? [interestLeg(side, interest)] : (sum.legs[l.key]?.[symbol] ?? []);
+          l.kind === "interest" && interest ? interestLegs(side, interest) : (sum.legs[l.key]?.[symbol] ?? []);
         const cents =
           l.kind === "interest"
             ? interest?.price != null
-              ? signedShownUsd(interest.amount, interest.price)
+              ? toCents(interestParts(interest).reduce((a, x) => a + signedShownUsd(x.amount, x.price as number), 0))
               : 0
             : toCents(sign * (sum.usd[l.key]?.[symbol] ?? 0));
         const unpriced = allLeftOut(legs);
@@ -690,7 +693,7 @@ function assetLedgersInCents({
       }
       usd = { lines, dollars: roundAway(assetCents), before: null, cents: assetCents };
     }
-    const ledger = tokenLedger({ model, side, ev, sum: t, usd, symbolFilter: symbol, price: bal?.price ?? null });
+    const ledger = tokenLedger({ model, side, ev, sum: t, usd, symbolFilter: symbol, price: onePrice(bal) });
     // The held row's receipt: the balance as shown times its price as shown.
     return bal?.price != null && ledger.usd
       ? {

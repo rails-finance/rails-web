@@ -16,6 +16,7 @@
 // `CTokenLedgerContext`. Until the flows model lands the cells stand as
 // placeholder rows.
 
+import { onePrice } from "@/lib/shared/market-balances";
 import { createContext, useContext, useMemo } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { usdShown } from "@/lib/shared/usd-display";
@@ -167,7 +168,7 @@ function SideLedger({
               ...(dollars.total.cents != null ? { cents: dollars.total.cents } : {}),
             }
           : null,
-      price: bal?.price ?? null,
+      price: onePrice(bal),
       ...(bal?.price != null
         ? {
             held: {
@@ -289,7 +290,7 @@ function sideFigures(
                   <Prov info={heldProv(side, at, brand, true, receipt, words)}>{usdText(before)}</Prov>
                 ) : null,
               after: <Prov info={heldProv(side, at, brand, false, receipt, words)}>{usdText(held)}</Prov>,
-              ...usdAt({ price: a.price, symbol: a.symbol, before: a.before, after: a.amount }),
+              ...usdAt({ price: onePrice(a), symbol: a.symbol, before: a.before, after: a.amount }),
             }
           : undefined,
     };
