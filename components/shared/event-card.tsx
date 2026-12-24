@@ -246,7 +246,11 @@ function UnderOverview({ children, unsplit, always }: { children: ReactNode; uns
   const tab = useFigureTab();
   useHeldFigures(unsplit ? NO_PARTS : null);
   if (tab == null) return children;
-  return <div hidden={tab !== "overview" && !always}>{children}</div>;
+  return (
+    <div hidden={tab !== "overview" && !always} data-under-topline={always ? undefined : unsplit ? "alone" : ""}>
+      {children}
+    </div>
+  );
 }
 
 const NO_PARTS: readonly FigurePart[] = [];

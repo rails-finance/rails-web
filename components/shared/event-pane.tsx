@@ -503,6 +503,9 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const figureParts = useEventPaneState((s) => s.figureParts);
   const figureHeld = useEventPaneState((s) => s.figureHeld);
   const figureTab = useFigureTab() ?? "overview";
+  // A row with nothing but its overview draws no tabs.
+  const held = figureTabsOf((figureParts ?? []).filter((p) => figureHeld?.includes(p) ?? true));
+  const strip = held.length > 1 && !before;
   const shut = sheet && !open;
   const openActivity = activity?.onOpen;
   useEffect(() => {
@@ -566,14 +569,14 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const cards = {
     figures: (
       <>
-        {figureParts && !before && (
+        {strip && (
           <CardTabStrip
             className="pb-3"
             pills="chips"
             idBase="event-figures"
             label="Figures"
             anatomy="Z3.4"
-            tabs={figureTabsOf(figureParts.filter((p) => figureHeld?.includes(p) ?? true))}
+            tabs={held}
             openTab={figureTab}
             onOpenTabChange={(k) => pane.set({ figureTab: k as FigureTab })}
           />
@@ -582,7 +585,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         <Slot
           name="figures"
           pane={pane}
-          {...(figureParts && !before
+          {...(strip
             ? { id: "event-figures-panel", role: "tabpanel", "aria-labelledby": `event-figures-tab-${figureTab}` }
             : {})}
         />
@@ -638,7 +641,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         {/* The event's word, the same whichever card is in view. */}
         <h3
           className={`truncate text-xl font-semibold leading-7 text-foreground ${sheet ? "h-11 pt-1" : "h-13 pt-2.5"}`}
-          data-pane-title=""
+          data-pane-heading=""
           data-anatomy="Z3.5"
           data-prov-exempt=""
         >
