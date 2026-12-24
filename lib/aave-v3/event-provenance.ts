@@ -22,6 +22,7 @@
 // would count it twice. The card's balances come from a different lane (the
 // scaled-delta reduction, decisions 0008/0011) and say so.
 
+import { interestRows } from "@/lib/shared/interest-rows";
 import { aaveFamilyTermsOfPool } from "@/lib/aave-family/terms";
 import type { CaptureSource } from "@/lib/shared/capture-source";
 import type { V3PoolIdentity } from "./pool-context";
@@ -1623,14 +1624,20 @@ export const rowInterestProv = (sym: string, side: "supply" | "debt", coords: V3
 /** Interest one balance accrued between the previous event on the timeline and
  *  this one: this event's exact balance before, less the previous event's
  *  exact balance after (decision 0025's position reads). */
-export const prevEventInterestProv = (sym: string, side: "supply" | "debt", coords: V3Coords): Provenance => ({
+export const prevEventInterestProv = (
+  sym: string,
+  side: "supply" | "debt",
+  coords: V3Coords,
+  /** The interest and a balance either side of it, in token units. */
+  balance: Parameters<typeof interestRows>[0],
+): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   summary: `${side === "supply" ? "Supply" : "Borrow"} interest on ${sym} since the previous event — the balance immediately before this transaction, less the balance once the previous transaction on this timeline had run. Both are exact balances, interest included, from the position's scaled balances and the reserve index at each block.`,
   contract: poolOf(coords),
   via: "exact balance before this transaction − exact balance after the previous one",
   formula: "before − previous after",
-  inputs: eventInputs(coords),
+  inputs: [...interestRows(balance), ...eventInputs(coords)],
 });
 
 /** The interest a held balance carries over the position's life: the balance

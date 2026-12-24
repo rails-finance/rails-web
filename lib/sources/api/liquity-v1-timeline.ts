@@ -8,6 +8,7 @@
 //
 // SERVER-ONLY — imported from the /api/liquity-v1/* route handlers.
 
+import type { GasCost } from "@/lib/shared/types/event-shape";
 import type {
   BaseActivityEvent,
   AssetFlow,
@@ -120,11 +121,11 @@ function priceOf(
 
 /** The transaction's gas in ETH, where the row carries it. The USD leg stays 0:
  *  owner rows carry no ETH price, and the explainer states the ETH figure. */
-function gasOf(r: MvRow): { gasUsed: number; gasCostEth: number; gasCostUsd: number } | undefined {
+function gasOf(r: MvRow): GasCost | undefined {
   const used = r.tx_gas_used != null ? Number(r.tx_gas_used) : NaN;
   const price = r.tx_gas_price != null ? Number(r.tx_gas_price) : NaN;
   if (!Number.isFinite(used) || !Number.isFinite(price) || used <= 0 || price <= 0) return undefined;
-  return { gasUsed: used, gasCostEth: (used * price) / 1e18, gasCostUsd: 0 };
+  return { gasUsed: used, gasPriceWei: r.tx_gas_price!, gasCostEth: (used * price) / 1e18, gasCostUsd: 0 };
 }
 
 function flowFor(token: string, symbol: string, raw: bigint, direction: "in" | "out"): AssetFlow {

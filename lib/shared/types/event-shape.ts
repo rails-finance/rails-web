@@ -73,6 +73,8 @@ export interface UnreadToken {
 
 export interface GasCost {
   gasUsed?: number;
+  /** The transaction's gas price as read, in wei; absent where the source sends the cost alone. */
+  gasPriceWei?: string;
   gasCostEth: number;
   gasCostUsd: number;
 }

@@ -15,6 +15,7 @@
 // cost, the liquidation threshold, the risk premium and the liquidation read.
 // A closed spoke shows its highest recorded balances and the Outcome.
 
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fallText } from "@/lib/shared/price-fall";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -59,14 +60,15 @@ import {
   accumProv,
   chainTruthProv,
   healthFactorProv,
-  BLENDED_LT_PROV,
-  BORROW_RATE_PROV,
+  blendedLtProv,
+  factorUnreadProv,
+  borrowRateProv,
   LIQ_DROP_PROV,
   LIQ_PRICE_PROV,
   liqRatioProv,
   PEAK_COLL_PROV,
   PEAK_DEBT_PROV,
-  YEARLY_COST_PROV,
+  yearlyCostProv,
 } from "@/lib/aave-v4/position-provenance";
 import { partialSumProv } from "@/lib/aave-v4/unpriced";
 import { aaveV4PeakState, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
@@ -231,6 +233,13 @@ function interestRow(spoke: AaveSpokeCardInfo, side: "supply" | "debt"): Positio
  *  drop the whole collateral can take, `1 − 1/HF`. */
 function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
   const buf = liquidationBuffer(spoke);
+  if (spoke.factorUnread && !buf.liquidatable)
+    return {
+      id: "liquidation",
+      label: "Liquidation",
+      tip: "How far the collateral can fall before the position can be liquidated rests on its collateral factor.",
+      value: <Prov info={factorUnreadProv("The fall to liquidation")}>{NO_FIGURE}</Prov>,
+    };
   if (buf.liquidatable)
     return {
       id: "health-bucket",
@@ -528,7 +537,9 @@ export function useAaveV4SpokeCardSlots({
           // since "∞" would say there is no debt.
           value:
             spoke.healthFactor !== null ? (
-              <Prov info={healthFactorProv(spoke.healthFactorBasis)}>{hfLabelV4(spoke.healthFactor)}</Prov>
+              <Prov info={healthFactorProv(spoke)}>{hfLabelV4(spoke.healthFactor)}</Prov>
+            ) : spoke.factorUnread && spoke.borrowingSymbols.length > 0 ? (
+              <Prov info={factorUnreadProv("Health factor")}>{NO_FIGURE}</Prov>
             ) : spoke.borrowingSymbols.length > 0 ? null : (
               <span className="text-rb-500">∞</span>
             ),
@@ -545,14 +556,19 @@ export function useAaveV4SpokeCardSlots({
   const ltPct = spoke.blendedLt != null && spoke.blendedLt > 0 ? factorText(spoke.blendedLt) : null;
   const blended = spoke.supplyBreakdown.collateralSymbols.length > 1;
   const ltRow: PositionPanelRow | null =
-    !supplyOnly && ltPct != null
+    !supplyOnly && (ltPct != null || spoke.factorUnread)
       ? {
           id: "liquidation-threshold",
           label: blended ? "Blended collateral factor" : "Collateral factor",
           tip: blended
             ? "Each collateral asset's collateral factor weighted by its dollar share, as the spoke reports them: the part of the collateral's value the health factor counts."
             : "The collateral factor the spoke reports for the collateral: the part of its value the health factor counts.",
-          value: <Prov info={BLENDED_LT_PROV}>{ltPct}</Prov>,
+          value:
+            ltPct != null ? (
+              <Prov info={blendedLtProv(spoke)}>{ltPct}</Prov>
+            ) : (
+              <Prov info={factorUnreadProv("The collateral factor")}>{NO_FIGURE}</Prov>
+            ),
         }
       : null;
 
@@ -570,7 +586,7 @@ export function useAaveV4SpokeCardSlots({
               ? ` Aave V4 prices risk per position: the collateral held here carries a risk premium of ${(riskPremium * 100).toFixed(2)}% on top of the hub's base borrow rate.`
               : ""
           }`,
-          value: <Prov info={BORROW_RATE_PROV}>{(v4Apy(rate / 100) * 100).toFixed(2)}%</Prov>,
+          value: <Prov info={borrowRateProv(rate / 100)}>{(v4Apy(rate / 100) * 100).toFixed(2)}%</Prov>,
         }
       : null;
   const yearly = yearlyDebtCost(spoke);
@@ -583,7 +599,7 @@ export function useAaveV4SpokeCardSlots({
           value: (
             <TokenFigure symbol={yearly.symbol}>
               <span>
-                ~<Prov info={YEARLY_COST_PROV}>{formatCompact(yearly.amount)}</Prov>
+                ~<Prov info={yearlyCostProv(spoke, rate! / 100)}>{formatCompact(yearly.amount)}</Prov>
               </span>
             </TokenFigure>
           ),

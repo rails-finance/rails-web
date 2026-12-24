@@ -364,7 +364,7 @@ export function buildFxTimeline(resp: RawFxTimelineResponse): FxTimelineResult {
       actionLabel,
       flows,
       ...(gasUsed != null && gasPrice != null
-        ? { gas: { gasUsed, gasCostEth: (gasUsed * gasPrice) / 1e18, gasCostUsd: 0 } }
+        ? { gas: { gasUsed, gasPriceWei: r.tx_gas_price!, gasCostEth: (gasUsed * gasPrice) / 1e18, gasCostUsd: 0 } }
         : {}),
       etherscanUrl: explorerUrl(MAINNET_CHAIN_ID, "tx-logs", r.tx_hash),
       context: { protocol: "fx" as const, data: context },
@@ -405,7 +405,7 @@ export function buildFxTimeline(resp: RawFxTimelineResponse): FxTimelineResult {
       actionLabel: isMint ? "Position Minted" : "Ownership Transfer",
       flows: [],
       ...(gasUsed != null && gasPrice != null
-        ? { gas: { gasUsed, gasCostEth: (gasUsed * gasPrice) / 1e18, gasCostUsd: 0 } }
+        ? { gas: { gasUsed, gasPriceWei: t.tx_gas_price!, gasCostEth: (gasUsed * gasPrice) / 1e18, gasCostUsd: 0 } }
         : {}),
       etherscanUrl: explorerUrl(MAINNET_CHAIN_ID, "tx-logs", t.tx_hash),
       context: { protocol: "fx" as const, data: context },
