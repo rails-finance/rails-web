@@ -474,7 +474,7 @@ const dolomite = (c) => ({
   accountNumber: "0",
   blockNumber: 1,
   balances: [
-    { marketId: 0, symbol: "WETH", wei: 1, priceUsd: 1500 * c, marginPremium: 0 },
+    { marketId: 0, symbol: "WETH", wei: 1, priceUsd: 1500 * c, marginPremium: 0, supplyAprPct: 0 },
     { marketId: 2, symbol: "USDC", wei: -1500, priceUsd: 1, marginPremium: 0 },
   ],
   supplyValueUsd: 1500 * c,

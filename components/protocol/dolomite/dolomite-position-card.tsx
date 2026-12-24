@@ -75,7 +75,8 @@ import {
   dolomiteHeldRows,
   dolomiteRiskRows,
 } from "@/components/protocol/dolomite/dolomite-risk-slot";
-import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
+import { listWords } from "@/lib/shared/flows-sum";
+import { formatCompact, formatCompactUsd, formatHeadlineAmount } from "@/lib/shared/format-compact";
 
 export interface DolomitePositionView {
   owner: string;
@@ -173,6 +174,20 @@ function LegLines({ lines, side }: { lines: DolomiteBalanceAmount[]; side: "supp
         </Prov>
       ))}
     </span>
+  );
+}
+
+/** The lines `LegLines` stacks, as the overview's summary says them: in words,
+ *  in one run. The headline carries the receipts. */
+export function dolomiteSaidLines(v: DolomitePositionView, lines: DolomiteBalanceAmount[]): string | null {
+  const stacked = lines.length > 1 || lines[0]?.decimalsUnread;
+  if (!stacked || totalUsd(v, lines) != null) return null;
+  return listWords(
+    splitDust(lines, dustUsdOf(v)).shown.map((r) =>
+      r.indexUnread || r.decimalsUnread
+        ? `— ${r.symbol}`
+        : `${formatHeadlineAmount(legAmount(r), r.symbol)} ${r.symbol}`,
+    ),
   );
 }
 

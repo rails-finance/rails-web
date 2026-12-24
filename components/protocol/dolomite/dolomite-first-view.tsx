@@ -15,7 +15,11 @@ import {
   headUnpriced,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { saidAmounts } from "@/components/protocol/compound/said-amounts";
-import { useDolomiteCardSlots, type DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
+import {
+  dolomiteSaidLines,
+  useDolomiteCardSlots,
+  type DolomitePositionView,
+} from "@/components/protocol/dolomite/dolomite-position-card";
 import {
   dolomiteHasRisk,
   dolomiteLiveAnswer,
@@ -64,8 +68,9 @@ export interface DolomiteFirstViewProps {
 
 const PEAKS = ["peak-collateral", "peak-debt"] as const;
 
-/** A closed side's largest market at its peak, as the summary says it. */
-function saidPeaks(v: DolomitePositionView): Record<string, ReactNode> {
+/** A side as the summary says it: a closed one's largest market at its peak, an
+ *  open one with no dollar total in its amounts. */
+function saidSides(v: DolomitePositionView): Record<string, ReactNode> {
   const peak = (lines: DolomitePositionView["peakSupplies"]) => {
     const main = pickMainAsset(
       lines.filter((r) => r.tokens).map((r) => ({ ...r, key: String(r.marketId) })),
@@ -73,7 +78,16 @@ function saidPeaks(v: DolomitePositionView): Record<string, ReactNode> {
     )?.main;
     return main ? saidAmounts([main]) : null;
   };
-  return { "peak-collateral": peak(v.peakSupplies), "peak-debt": peak(v.peakBorrows) };
+  const open = (lines: DolomitePositionView["supplies"]) => {
+    const words = dolomiteSaidLines(v, lines);
+    return words && <span data-prov-exempt="">{words}</span>;
+  };
+  return {
+    collateral: open(v.supplies),
+    debt: open(v.borrows),
+    "peak-collateral": peak(v.peakSupplies),
+    "peak-debt": peak(v.peakBorrows),
+  };
 }
 
 /** The rows of the page's ⋯ menu, the status the overview's, with the account
@@ -158,7 +172,7 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
           // The debt at which the account can be liquidated, in dollars.
           besides: { debt: ["liquidation-debt"] },
           closedHeadlines: PEAKS,
-          said: saidPeaks(v),
+          said: saidSides(v),
           peakUnpriced: headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, DOLOMITE_LIFE_PROV),
           borrowedAtPeak: v.peakBorrows.length > 0,
