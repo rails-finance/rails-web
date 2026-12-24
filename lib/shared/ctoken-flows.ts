@@ -55,6 +55,7 @@ import type {
 } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, flowLeg, livePriced, sumLeg } from "@/lib/shared/flows-timeline";
 import { indexAt, type IndexKnot } from "@/lib/shared/ctoken-index";
+import { nearestRead, type DatedRead } from "@/lib/shared/near-price";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
 
 /** A row valued at another row's price, both blocks named. */
@@ -286,8 +287,7 @@ export interface CTokenReplayed {
   priceBlock: number | null;
   /** A nearest read in Compound's ETH years: that row's two factors. */
   priceFactor?: { eth: number; usdcEth: number };
-  /** The UTC day of `priceBlock`, where the page knows it and the row says why
-   *  it has no price of its own (`CTokenFlowRow.noPrice`). */
+  /** The UTC day of `priceBlock`, where the page knows it. */
   priceDay?: number;
   /** The UTC day whose close the price is, where it is the daily store's. */
   priceClose?: number;
@@ -311,21 +311,14 @@ function ordered(rows: CTokenFlowRow[]): CTokenFlowRow[] {
     .map((x) => x.r);
 }
 
-/** How far a price can be from an event with none of its own and stand for it,
- *  by UTC days, either side of it. */
-const NEAR_DAYS = 7;
 /** Where nothing dates a block, its time is counted from the nearest one known. */
 const SECONDS_A_BLOCK = 12;
 
 /** A price read on a market, and when. */
-interface PriceRead {
+interface PriceRead extends DatedRead {
   usd: number;
-  /** Unix seconds; estimated from the block where nothing dates it. */
-  at: number;
   /** Null for a close whose block the store does not name. */
   block: number | null;
-  /** The UTC day, where it is known. */
-  day: number | null;
   /** The daily store's, at the day's end. */
   close?: true;
   factor?: { eth: number; usdcEth: number };
@@ -334,8 +327,8 @@ interface PriceRead {
 /** Where a price too far from an event stands. */
 type FarPrice = { day: number | null; block: number | null };
 
-/** What a market is valued at at a moment: the price read nearest in time within
- *  `NEAR_DAYS`, the earlier of two as near; with none, where the nearest stands.
+/** What a market is valued at at a moment (lib/shared/near-price.ts); with no
+ *  price near it, where the nearest stands.
  *  The rows, the balances and their receipts all ask here, so one event has one
  *  price for a market. */
 export type CTokenPriceAt = (market: string, ts: number) => { read?: PriceRead; far?: FarPrice };
@@ -382,23 +375,8 @@ function priceAtOf(
     return list;
   };
   return (market, ts) => {
-    const list = listOf(market);
-    let lo = 0;
-    let hi = list.length;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (list[mid].at <= ts) lo = mid + 1;
-      else hi = mid;
-    }
-    const around = [list[lo - 1], list[lo]]
-      .filter((r) => r != null)
-      .sort((a, b) => Math.abs(a.at - ts) - Math.abs(b.at - ts) || a.at - b.at);
-    const on = Math.floor(ts / DAY_S);
-    const read = around.find((r) =>
-      r.day != null ? Math.abs(r.day - on) <= NEAR_DAYS : Math.abs(r.at - ts) <= NEAR_DAYS * DAY_S,
-    );
-    if (read) return { read };
-    return around.length > 0 ? { far: { day: around[0].day, block: around[0].block } } : {};
+    const { read, far } = nearestRead(listOf(market), ts);
+    return read ? { read } : far ? { far: { day: far.day, block: far.block } } : {};
   };
 }
 
@@ -456,7 +434,7 @@ function rowPrice(
     ownPrice: false,
     priceBlock: read.block,
     ...(read.factor ? { priceFactor: read.factor } : {}),
-    ...(r.noPrice && !read.close && read.day != null ? { priceDay: read.day } : {}),
+    ...(!read.close && read.day != null ? { priceDay: read.day } : {}),
     ...(read.close ? { priceClose: read.day! } : {}),
   };
 }
@@ -691,11 +669,12 @@ const farWords = (f: FarPrice): string =>
 /** The basis a leg's dollars stand on. */
 const CTOKEN_BLOCK_BASIS = "each block's price";
 
-/** Where a price that is not the row's own stands. */
-const otherPriceNote = (r: CTokenReplayed): string =>
+/** Where a price that is not the row's own stands. The chart's notes leave out
+ *  the day: a life the server adds up states the block alone (`flow-values.ts`). */
+const otherPriceNote = (r: CTokenReplayed, dated = true): string =>
   r.priceClose != null
     ? `${closeWords(r.priceBlock, r.priceClose)}; this row is at block ${r.ev.block.toLocaleString("en-US")}`
-    : nearestPriceNote(r.priceBlock!, r.ev.block, r.priceDay);
+    : nearestPriceNote(r.priceBlock!, r.ev.block, dated ? r.priceDay : undefined);
 const closeWords = (block: number | null, day: number): string =>
   `${block != null ? `price at block ${block.toLocaleString("en-US")}` : "a block the daily store's route does not name"}, the close of ${dayWords(day)}`;
 
@@ -825,7 +804,7 @@ function flowRows(rp: CTokenFlowReplay): FlowEvent[] {
     const why = r.ownPrice
       ? null
       : r.price > 0
-        ? `${otherPriceNote(r)}: ${unpriced}.`
+        ? `${otherPriceNote(r, r.ev.noPrice != null)}: ${unpriced}.`
         : `left out of the dollar figures: ${unpriced}, nor one within 7 days of it.`;
     const unsure =
       why && r.legs.length > 0 ? balances.map((b) => ({ side: b.side, why, symbol: r.ev.symbol, held: true })) : [];
@@ -1249,7 +1228,7 @@ export function ctokenEventStates(rp: CTokenFlowReplay): CTokenEventStates {
     const missed = noPrice.get(`${t}|${m}`);
     const where = read.close
       ? closeWords(block, day!)
-      : `price at block ${n(block!)}${onDay(missed && day != null ? day : undefined)}, the nearest read on this market`;
+      : `price at block ${n(block!)}${onDay(day ?? undefined)}, the nearest read on this market`;
     const here = at != null ? `; this event is at block ${n(at)}` : "";
     return { usd, block, note: `${andThen(noPriceWhy(rp.brand, sym, missed))}${what}, ${where}${here}` };
   };

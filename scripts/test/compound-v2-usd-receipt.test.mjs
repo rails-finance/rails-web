@@ -188,5 +188,5 @@ test("a flows row priced from the nearest read names both blocks", () => {
   assert.equal(replayed[1].priceBlock, 100);
   const tl = ctokenFlowTimeline(rows, { vocab: { brand: "Compound", receipt: "t" }, now: 3000, live: null });
   const why = tl.days.flatMap((d) => d.unsure ?? []).find((u) => /this row is at block 200/.test(u.why))?.why;
-  assert.match(why, /^price at block 100, the nearest read on this market; this row is at block 200/);
+  assert.match(why, /^price at block 100 on \d+ \w+ \d{4}, the nearest read on this market; this row is at block 200/);
 });
