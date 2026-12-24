@@ -314,7 +314,7 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
       events: C.ctokenFocusEvents(rp),
       read: "done",
     };
-    const states = C.ctokenEventStates(rp, opts);
+    const states = C.ctokenEventStates(rp);
     const how = {
       cardFor: (e) => ({
         sheet: read(

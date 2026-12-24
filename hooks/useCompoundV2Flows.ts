@@ -48,6 +48,7 @@ import {
   priceKey,
   COMPOUND_V2_PRICE_PAIRS,
 } from "@/lib/compound-v2/flows";
+import type { CTokenVocab } from "@/lib/shared/ctoken-flows";
 import { compoundV2PricedRows } from "@/lib/compound-v2/flow-stretch";
 import {
   compoundV2DaysTimeline,
@@ -151,7 +152,11 @@ export interface CompoundV2FlowsFacts {
 }
 
 const DAY_S = 86_400;
-const VOCAB = { brand: "Compound", receipt: "cToken" };
+const VOCAB: CTokenVocab = {
+  brand: "Compound",
+  receipt: "cToken",
+  marketName: (m) => COMPOUND_V2_MARKET_BY_KEY[m]?.cSymbol ?? m,
+};
 
 /** What the overview and the Explanation read of the life: worked out from the
  *  history in hand, or added up by the server where the page opened on its
@@ -499,7 +504,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     [timeline, daysAlone, changes, changesUnavailable],
   );
   const focusEvents = useMemo(() => (replay ? ctokenFocusEvents(replay) : []), [replay]);
-  const states = useMemo(() => (replay && opts ? ctokenEventStates(replay, opts) : null), [replay, opts]);
+  const states = useMemo(() => (replay ? ctokenEventStates(replay) : null), [replay]);
   const facts = useMemo<CompoundV2FlowsFacts | null>(() => {
     if (!replay || !rows) return null;
     const pricing = ctokenPricing(replay);

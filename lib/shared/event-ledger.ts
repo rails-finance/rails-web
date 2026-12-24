@@ -38,6 +38,8 @@ import {
   type FlowSide,
   type FlowUnit,
 } from "@/lib/shared/flows-timeline";
+import type { AssetBalance } from "@/lib/shared/flow-focus";
+import { balanceUsd } from "@/lib/shared/market-balances";
 import { centsOf, roundAway, shownPrice, shownUsd } from "@/lib/shared/shown-usd";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
@@ -100,7 +102,14 @@ export interface Ledger {
   price?: number | null;
   /** The amount and price the total multiplies out from, where the ledger
    *  states one asset at the block's price (a side by asset). */
-  held?: { amount: number; price: number; block: number | null; priceNote?: string };
+  held?: {
+    amount: number;
+    price: number;
+    block: number | null;
+    priceNote?: string;
+    /** Each market's part, where two hold the asset. */
+    markets?: AssetBalance["markets"];
+  };
   /** Plain lines under the rows: a line with no figure for want of a price,
    *  or a Market move whose two values stand on different bases. */
   notes?: string[];
@@ -625,7 +634,7 @@ function assetLedgersInCents({
   const values = sum.symbols.map((s) => {
     const b = sum.balances.find((x) => x.symbol === s);
     if (!b || !(b.amount > 0)) return 0;
-    return b.price == null ? null : shownUsd(b.amount, b.price);
+    return balanceUsd(b);
   });
   const assets = sum.symbols.map((symbol, i) => {
     const t = assetTokenSumFor(sum, symbol);
@@ -686,7 +695,13 @@ function assetLedgersInCents({
     return bal?.price != null && ledger.usd
       ? {
           ...ledger,
-          held: { amount: bal.amount, price: bal.price, block: bal.block ?? null, priceNote: bal.priceNote },
+          held: {
+            amount: bal.amount,
+            price: bal.price,
+            block: bal.block ?? null,
+            priceNote: bal.priceNote,
+            markets: bal.markets,
+          },
         }
       : ledger;
   });

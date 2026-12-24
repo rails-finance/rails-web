@@ -58,7 +58,7 @@ export function MoonwellFlowsNote({ facts }: { facts: MoonwellFlowsFacts | null 
       {facts && (
         <p>
           {facts.nearest > 0
-            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one has", "have")} no price recorded at its block and ${facts.nearest === 1 ? "takes" : "take"} another price within 7 days on its market: the nearest priced row's, or else a day's close. `
+            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one has", "have")} no price recorded at its block and ${facts.nearest === 1 ? "takes" : "take"} the nearest price in time on its market, within 7 days: another row's or a day's close. `
             : facts.noFigure
               ? ""
               : "Every row is valued at the oracle price at its block. "}

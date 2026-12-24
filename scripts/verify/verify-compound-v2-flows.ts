@@ -58,12 +58,14 @@ import {
   ctokenLegSign,
   isCTokenSupplyBucket,
   type CTokenFlowOptions,
+  type CTokenFlowReplay,
   type CTokenLiveMarket,
 } from "@/lib/shared/ctoken-flows";
 import { compoundV2FlowRows, compoundV2RowPrices } from "@/lib/compound-v2/flows";
-import { buildFlowModel, stateAt, type FlowModel } from "@/lib/shared/flows-timeline";
+import { buildFlowModel, stateAt, type FlowModel, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import { sideSumRows } from "@/lib/shared/flows-sum";
 import { binInputFromTimeline, binSeries, seriesRouteBinFor } from "@/lib/shared/flows-series";
+import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { assetTokenSum, assetTokenSumFor, eventAssetSum, eventCum, eventSideSumByAsset } from "@/lib/shared/flow-focus";
 import { assetLedgers, ledgerAdds, tokenLedger } from "@/lib/shared/event-ledger";
 import {
@@ -135,6 +137,20 @@ const opts = (f: Fixture): CTokenFlowOptions => ({
   now: NOW,
   live: live(f),
 });
+/** Whether the bars value each balance that day at the card's price. */
+function pricedAlike(
+  rp: CTokenFlowReplay,
+  daily: NonNullable<FlowTimeline["dailyPrices"]>,
+  day: number,
+  balances: AssetBalance[],
+): boolean {
+  return balances.every((b) =>
+    [...new Set(rp.replayed.filter((r) => r.ev.symbol === b.symbol).map((r) => r.ev.market))].every((m) => {
+      const bar = daily[m]?.findLast(([d]) => d <= day)?.[1];
+      return bar != null && b.price != null && Math.abs(bar - b.price) <= b.price * 1e-6;
+    }),
+  );
+}
 function model(f: Fixture): FlowModel {
   const t = ctokenFlowTimeline(rows(f), opts(f));
   assert.ok(t, `${f.name}: a timeline`);
@@ -289,8 +305,10 @@ for (const name of NAMES) {
     const m = model(f);
     const rp = ctokenFlowReplay(rows(f), opts(f));
     const focus = ctokenFocusEvents(rp);
-    const states = ctokenEventStates(rp, opts(f));
+    const states = ctokenEventStates(rp);
     const startDay = m.start / 86_400_000;
+    const daily = ctokenFlowTimeline(rows(f), opts(f))!.dailyPrices ?? {};
+    let compared = 0;
     let ledgers = 0;
     for (let i = 0; i < focus.length; i++) {
       const fe = focus[i];
@@ -350,14 +368,16 @@ for (const name of NAMES) {
         }
       }
       // The card at a day's last event is the bars' figure that day, to the
-      // interest between the event and the day's close.
+      // interest between the event and the day's close, where the two take one
+      // price: the bars the day's, the card the one nearest the event.
       const day = Math.floor(fe.ts / DAY);
       const lastOfDay = i === focus.length - 1 || Math.floor(focus[i + 1].ts / DAY) !== day;
       if (lastOfDay && day - startDay < m.liveStop) {
         const bars = stateAt(m, day - startDay);
         for (const side of ["collateral", "debt"] as const) {
           const card = st.held[side];
-          if (card == null) continue;
+          if (card == null || !pricedAlike(rp, daily, day, st.balances[side])) continue;
+          compared++;
           const bar = bars[side].now;
           assert.ok(
             Math.abs(card - bar) <= Math.max(1, bar * 1e-3),
@@ -367,6 +387,7 @@ for (const name of NAMES) {
       }
     }
     assert.ok(ledgers > 0);
+    assert.ok(compared > 0, "a card met the bars");
   });
 }
 
