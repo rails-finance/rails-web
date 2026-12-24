@@ -14,6 +14,7 @@ import { fetchCompoundV2State } from "@/lib/api/fetch-compound-v2-state";
 import type { FolderPageResult } from "@/lib/api/fetch-timeline-folder";
 import {
   compoundV2Opening,
+  compoundV2PriceDays,
   compoundV2PricedRows,
   compoundV2StretchPrices,
   compoundV2StretchRows,
@@ -118,9 +119,10 @@ export function useCompoundV2Stretches({
       const { id } = event;
       const was = got.current.get(id);
       if (was && was !== "failed") return;
-      askDaily();
       const n = held.byId.get(id);
       const round = n == null ? [event] : eventsRound(held.byNumber, n);
+      // The event page shows one event; a position page's reader opens many.
+      askDaily(readsPrices ? compoundV2PriceDays(round) : undefined);
       const mark = (events: readonly BaseActivityEvent[], to: Stretch | "reading" | "failed") => {
         for (const e of events) {
           const had = got.current.get(e.id);

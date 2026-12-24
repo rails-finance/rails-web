@@ -235,6 +235,46 @@ test("an event's figures are the same from a stretch as from the whole life", ()
   assert.ok(compared > 400 && beyond < compared / 4, `${compared} compared, ${beyond} not`);
 });
 
+test("the days round a stretch price its events as the life's days do", () => {
+  let compared = 0;
+  for (const one of lives) {
+    const all = life(one);
+    const { replay, events } = all;
+    const markets = [...new Set(replay.replayed.map((r) => r.ev.market))];
+    const first = Math.floor(events[0].timestamp / 86_400);
+    const last = Math.floor(events.at(-1).timestamp / 86_400) + 30;
+    // A price each day, and one market whose prices stopped on the first.
+    const daily = Object.fromEntries(
+      markets.map((m, k) => {
+        const days = k === 0 ? 1 : last - first;
+        return [m, Array.from({ length: days }, (_, d) => [first + d, 100 * (k + 1) + d / 7])];
+      }),
+    );
+    const cut = ({ from, to }) =>
+      Object.fromEntries(markets.map((m) => [m, daily[m].filter(([d]) => d >= from && d <= to)]));
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const inOrder = replay.replayed.map((r) => byId.get(r.ev.id));
+    const txs = inOrder.map((e) => e.txHash);
+    for (let from = 0; from < txs.length; from++)
+      for (let to = from; to < txs.length; to++) {
+        if ((from > 0 && txs[from] === txs[from - 1]) || txs[to] === txs[to + 1]) continue;
+        const state = stateOf(all, from, to);
+        const round = inOrder.slice(from, to + 1);
+        const rows = unread(s.compoundV2StretchRows(round, state));
+        const opening = s.compoundV2Opening(state, replay.borrower);
+        const [whole, near] = [daily, cut(s.compoundV2PriceDays(round))].map((dailyPrices) => {
+          const o = { ...all.o, dailyPrices, opening };
+          const part = f.ctokenFlowReplay(rows, o);
+          const timeline = f.ctokenStretchTimeline(part, o);
+          return round.map((e) => figures(timeline, part, o, e.id));
+        });
+        assert.deepEqual(near, whole, `${one.name}: ${from}-${to}`);
+        compared += round.length;
+      }
+  }
+  assert.ok(compared > 500, `${compared} compared`);
+});
+
 test("two WBTC markets: a stretch divides each figure as the whole life does", () => {
   // Two of a life's markets made the two that hold WBTC, in its 8 decimals.
   const decimals = { usdc: 6, usdt: 6, wbtc: 8, eth: 18, dai: 18 };
