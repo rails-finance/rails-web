@@ -260,7 +260,7 @@ export function replayCompound(
   baseToken: string,
   baseSymbol: string,
   baseDecimals: number,
-  store: Pick<CompoundFlowOptions, "dailyPrices" | "dailyBlocks"> = {},
+  store: Partial<Pick<CompoundFlowOptions, "now" | "dailyPrices" | "dailyBlocks">> = {},
 ): CompoundReplayed[] {
   const base = baseToken.toLowerCase();
   const ZERO = BigInt(0);
@@ -375,7 +375,7 @@ export function replayCompound(
 function priceRows(
   rows: CompoundReplayed[],
   base: string,
-  store: Pick<CompoundFlowOptions, "dailyPrices" | "dailyBlocks">,
+  store: Partial<Pick<CompoundFlowOptions, "now" | "dailyPrices" | "dailyBlocks">>,
 ) {
   const tokens = new Set<string>([base]);
   for (const r of rows) for (const t of r.coll.keys()) tokens.add(t);
@@ -415,15 +415,17 @@ interface PriceRead extends CompoundPriceFrom, DatedRead {
 function pricesOf(
   rows: CompoundReplayed[],
   t: string,
-  store: Pick<CompoundFlowOptions, "dailyPrices" | "dailyBlocks">,
+  store: Partial<Pick<CompoundFlowOptions, "now" | "dailyPrices" | "dailyBlocks">>,
 ): PriceRead[] {
   if (!rows.some((r) => !r.own.has(t))) return [];
   const out: PriceRead[] = [];
   for (const r of rows)
     if (r.own.has(t)) out.push({ ...r.from[t], usd: r.price[t], at: r.ev.ts, day: Math.floor(r.ev.ts / DAY_S) });
+  // The store's row for today is a price in progress: no day's close.
+  const today = Math.floor((store.now ?? Infinity) / DAY_S);
   for (const [day, usd] of store.dailyPrices?.[t] ?? []) {
     const block = store.dailyBlocks?.[t]?.[day];
-    if (usd > 0 && block != null) out.push({ usd, block, day, at: (day + 1) * DAY_S, close: true });
+    if (usd > 0 && block != null && day < today) out.push({ usd, block, day, at: (day + 1) * DAY_S, close: true });
   }
   return out.sort((a, b) => a.at - b.at);
 }

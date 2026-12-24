@@ -172,6 +172,26 @@ test("a stored day's close within 7 days stands for an event not read", () => {
   assert.match(leg.priceNote, /price at block 280,000, the close of 16 Jan 2024; this event is at block 289,000$/);
 });
 
+test("the store's row for today is no close", () => {
+  // Events three days ago and today, an hour before now.
+  const day = 19_740;
+  const now = T0 + 40 * DAY + 3_600;
+  const usd = (days, own = null) => {
+    const stored = {
+      dailyPrices: { [coll]: days.map((d) => [day + d, 4200 + d]) },
+      dailyBlocks: { [coll]: Object.fromEntries(days.map((d) => [day + d, 289_000 + d * 7200])) },
+    };
+    const rows = events([
+      [37, null],
+      [40, own],
+    ]);
+    return compoundFocusEvents(compoundFlowReplay(rows, { ...o, now, ...stored })).map((e) => e.legs[0].usd);
+  };
+  assert.deepEqual(usd([-4, -1, 0]), [4196, 4199], "today's row is passed over");
+  assert.deepEqual(usd([0]), [null, null], "today's row alone prices nothing");
+  assert.deepEqual(usd([0], { [coll]: 5000 }), [5000, 5000], "a price read at a block today is a price");
+});
+
 test("an asset the event left alone takes no older price either", () => {
   const [a, b] = events([
     [0, { [coll]: 4000 }],
