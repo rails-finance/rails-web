@@ -279,13 +279,16 @@ function useFigureParts(pane: EventPane | null, parts: readonly FigurePart[] | u
     });
     let written = "";
     const write = () => {
-      const { tab, figureTab } = pane.get();
+      const { tab, figureTab, figureHeld } = pane.get();
+      // The link has the tab that stands; the visit keeps the one asked for.
+      const stands = shownFigureTab(figureTab, figureHeld);
       // The pane is set as the page scrolls too.
-      if (written === `${tab} ${figureTab}`) return;
-      written = `${tab} ${figureTab}`;
+      const now = `${tab} ${figureTab} ${stands}`;
+      if (written === now) return;
+      written = now;
       holdFigureTab(figureTab);
       const { pathname, search, hash } = window.location;
-      const next = figureTabSearch(search, tab === "figures" ? figureTab : null);
+      const next = figureTabSearch(search, tab === "figures" ? stands : null);
       // The query is written again only where the tab in it changed.
       if (linkedFigureTab(search, parts) !== linkedFigureTab(next, parts))
         window.history.replaceState(window.history.state, "", `${pathname}${next}${hash}`);

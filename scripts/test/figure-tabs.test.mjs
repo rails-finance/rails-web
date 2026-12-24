@@ -29,14 +29,33 @@ test("the query holds the open tab beside its other params, and Overview needs n
   assert.equal(figureTabSearch("?figures=debt", null), "");
 });
 
-test("a row's tabs are the sides it states and its risk or limits", () => {
-  const side = (s) => ({ side: s });
+test("a row's tabs are the sides it holds or moves and its risk or limits", () => {
+  const side = (s) => ({ side: s, rows: [{}] });
   const panel = (p, n) => ({ panel: p, rows: Array.from({ length: n }) });
   // Balances alone, and a lender's row.
   assert.deepEqual(heldParts({ sides: [side("collateral"), side("debt")], panels: [] }), ["collateral", "debt"]);
   assert.deepEqual(heldParts({ sides: [side("collateral")], panels: [] }), ["collateral"]);
   assert.deepEqual(heldParts({ sides: [side("debt")], panels: [panel("limits", 1)] }), ["debt", "risk"]);
   assert.deepEqual(heldParts({ sides: [], panels: [panel("risk", 0), panel("to-date", 2)] }), []);
+});
+
+test("a side with nothing before, nothing after and no move has no tab", () => {
+  const held = (debt) =>
+    heldParts({
+      sides: [
+        { side: "collateral", rows: [{}] },
+        { side: "debt", rows: [], ...debt },
+      ],
+      panels: [],
+    }).includes("debt");
+  const zero = { amount: { text: "0", value: "0" }, usd: { text: "$0.00" } };
+  assert.equal(held({ icons: [], carry: [], total: { none: "Not read for this row" } }), false);
+  assert.equal(held({ carry: [zero], before: zero, assets: [zero], total: { text: "$0" } }), false);
+  // Held before it, held after it, held in part of a cent, or still being read.
+  assert.equal(held({ before: { usd: { text: "$12" } }, total: { text: "$0" } }), true);
+  assert.equal(held({ icons: ["USDC"], total: { none: "Not read for this row" } }), true);
+  assert.equal(held({ total: { text: "$0", value: "0.0004" } }), true);
+  assert.equal(held({ total: { text: {} } }), true);
 });
 
 test("a tab the row has nothing for gives way to Overview, and stands again on one that has", () => {
