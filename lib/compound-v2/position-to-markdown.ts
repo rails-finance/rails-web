@@ -11,6 +11,7 @@
 // then the live risk lines) followed by the unified timeline. A PURE function
 // of the data already in scope on the detail page — no fetching.
 
+import { whenRead } from "@/lib/shared/read-digits";
 import { factorText } from "@/lib/shared/format-compact";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
@@ -99,6 +100,12 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
       lines.push(`## Supplied`);
       lines.push("");
       for (const r of view.supplies) {
+        if (r.unread) {
+          lines.push(
+            `- **${r.symbol} (${r.cSymbol}):** — (exchangeRateStored not read; ${amt(r.cTokens)} ${r.cSymbol} held)`,
+          );
+          continue;
+        }
         const amount = r.current ?? r.principal;
         const basis =
           r.current != null
@@ -122,6 +129,12 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
       lines.push(`## Borrowed`);
       lines.push("");
       for (const r of view.borrows) {
+        if (r.unread) {
+          lines.push(
+            `- **${r.symbol} (${r.cSymbol}):** — (borrowBalanceStored not read; ${amt(r.amount)} ${r.symbol} at the last borrow, repay or liquidation event)`,
+          );
+          continue;
+        }
         const basis = r.live
           ? "live borrowBalanceStored, interest included"
           : "emitted accountBorrows at the last borrow/repay/liquidation event; interest since then not included";
@@ -141,16 +154,21 @@ export function compoundV2PositionToMarkdown(args: CompoundV2PositionMarkdownArg
             ? `shortfall ${usd(live.shortfallUsd)} — the account is liquidatable now`
             : `${usd(live.liquidityUsd)}, the room left to borrow`),
       );
+      if (live.collateralCapacityUsd == null || live.debtValueUsd == null) {
+        lines.push(
+          `- **Liquidation line used:** — (a balance, debt, exchange rate, price or collateral factor it needs was not read)`,
+        );
+      }
       if (live.healthReplica != null) {
         lines.push(
           `- **Liquidation line used:** ${num((1 / live.healthReplica) * 100, 1)}% (debt ÷ CF-weighted capacity — Rails's name for a ratio Compound's docs do not state; client arithmetic mirroring the Comptroller's walk, NOT a contract figure; the account liquidity above is the authoritative judgement. 100% is the shortfall line — one collateral factor, so the borrow limit IS the liquidation line)`,
         );
         lines.push(
-          `- **Collateral (entered):** ${usd(live.collateralValueUsd)} · **capacity line:** ${usd(live.collateralCapacityUsd)} · **debt:** ${usd(live.debtValueUsd)}`,
+          `- **Collateral (entered):** ${whenRead(live.collateralValueUsd, usd)} · **capacity line:** ${whenRead(live.collateralCapacityUsd, usd)} · **debt:** ${whenRead(live.debtValueUsd, usd)}`,
         );
       }
       lines.push(
-        `- **Liquidation mechanics:** close factor ${num(live.closeFactor * 100, 0)}% (max share of one debt per liquidation — partial by design), liquidation incentive ${num(live.liquidationIncentive, 2)}× (${num(Math.max(0, live.liquidationIncentive - 1) * 100, 0)}% extra); in a market with a protocol seize share, the protocol keeps 2.8% of the seized cTokens, burned`,
+        `- **Liquidation mechanics:** close factor ${whenRead(live.closeFactor, (f) => `${num(f * 100, 0)}%`)} (max share of one debt per liquidation — partial by design), liquidation incentive ${whenRead(live.liquidationIncentive, (i) => `${num(i, 2)}× (${num(Math.max(0, i - 1) * 100, 0)}% extra)`)}; in a market with a protocol seize share, the protocol keeps 2.8% of the seized cTokens, burned`,
       );
       for (const m of live.markets) {
         const rates =

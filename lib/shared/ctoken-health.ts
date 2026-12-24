@@ -54,12 +54,13 @@ export function ctokenTodayRead(
   return { day: Math.floor(now / DAY_S), block: chain.blockNumber, lt };
 }
 
-/** The card's read as the view's lines. */
+/** The card's read as the view's lines; the caller hands a read whose balances
+ *  that count were all read. */
 export function ctokenCardLines(chain: {
   markets: {
     market: string;
-    supplyUnderlying: number;
-    borrowUnderlying: number;
+    supplyUnderlying: number | null;
+    borrowUnderlying: number | null;
     priceUsd: number | null;
     collateralFactor: number | null;
     entered: boolean;
@@ -67,8 +68,8 @@ export function ctokenCardLines(chain: {
 }): HealthLine[] {
   return chain.markets.map((m) => ({
     asset: m.market,
-    coll: m.supplyUnderlying,
-    debt: m.borrowUnderlying,
+    coll: m.supplyUnderlying ?? 0,
+    debt: m.borrowUnderlying ?? 0,
     price: m.priceUsd ?? 0,
     lt: m.entered ? (m.collateralFactor ?? 0) : 0,
   }));

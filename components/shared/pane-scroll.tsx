@@ -452,7 +452,9 @@ export function usePaneScroll<R>({
         return;
       }
       const y = window.scrollY + offset;
-      const below = rows.findIndex((r) => r.y > y + 2);
+      const next = rows.findIndex((r) => r.y > y + 2);
+      // With no row for today (a closed position), the pane shows the first row from above the list.
+      const below = next === 0 && at != null && at === cards[0] && !todayRow() ? Math.min(1, rows.length - 1) : next;
       const last = rows.length - 1;
       // The row the list is on its way to counts as reached.
       const own = stay ? stayCard() : -1;

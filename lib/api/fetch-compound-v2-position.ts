@@ -28,6 +28,7 @@
 //
 // All USD figures price through the Comptroller's own oracle (chain-derived).
 // Balances are TEXT to preserve integer precision; scale by decimals.
+// A figure whose call did not answer is null, and so is a total that needs it.
 
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 
@@ -38,19 +39,22 @@ export interface CompoundV2ChainMarket {
   symbol: string;
   /** Underlying decimals. */
   decimals: number;
-  /** cToken wei (8 dp, raw integer string) — balanceOf, the exact holding. */
-  ctokenBalanceRaw: string;
-  /** cTokens (8 dp) → underlying (whole units): underlying = cTokens × this. */
-  exchangeRate: number;
+  /** cToken wei (8 dp, raw integer string) — balanceOf, the exact holding. Null where not read. */
+  ctokenBalanceRaw: string | null;
+  /** cTokens (8 dp) → underlying (whole units): underlying = cTokens × this. Null where not read. */
+  exchangeRate: number | null;
   /** Underlying units currently redeemable (cTokens × exchangeRate — includes
-   *  accrued supply interest). */
-  supplyUnderlying: number;
-  /** Underlying wei (raw integer string) — borrowBalanceStored. */
-  borrowBalanceRaw: string;
-  /** Borrowed underlying in whole units. */
-  borrowUnderlying: number;
+   *  accrued supply interest). Null where the balance, or the rate of one
+   *  above zero, was not read. */
+  supplyUnderlying: number | null;
+  /** Underlying wei (raw integer string) — borrowBalanceStored. Null where not read. */
+  borrowBalanceRaw: string | null;
+  /** Borrowed underlying in whole units; null where not read. */
+  borrowUnderlying: number | null;
   /** Comptroller oracle USD per whole underlying token (chain-derived). */
   priceUsd: number | null;
+  /** The price is null because the call did not answer: the oracle may have one. */
+  priceUnread?: true;
   /** False when the oracle prices this market from a stored constant with NO
    *  feed behind it (getConfig.priceFeed == 0). The number is the one the
    *  Comptroller itself uses, but nothing updates it — cSAI's constant is
@@ -59,6 +63,8 @@ export interface CompoundV2ChainMarket {
   /** The Comptroller's LIVE collateral factor (0..1); null when ZERO — the
    *  market is disabled as collateral, not parameterised at 0%. */
   collateralFactor: number | null;
+  /** The factor is null because the call did not answer. */
+  factorUnread?: true;
   /** True when the collateral factor is exactly zero. */
   collateralDisabled: boolean;
   /** getAssetsIn membership — false means this supply backs NOTHING. */
@@ -77,7 +83,8 @@ export interface CompoundV2ChainResponse {
   blockNumber: number;
   /** The oracle the Comptroller itself reads — read from it, not hardcoded. */
   oracle: string | null;
-  /** Markets where the account has a nonzero supply or borrow. */
+  /** Markets where the account has a nonzero supply or borrow, or where
+   *  whether it has was not read. */
   markets: CompoundV2ChainMarket[];
   /** The Comptroller's own verdict (getAccountLiquidity), USD. The contract
    *  exposes (error, liquidity, shortfall) — no boolean: exactly one of these
@@ -86,22 +93,22 @@ export interface CompoundV2ChainResponse {
   liquidityUsd: number;
   shortfallUsd: number;
   /** Σ entered supply × price — collateral value at the protocol's oracle. */
-  collateralValueUsd: number;
+  collateralValueUsd: number | null;
   /** Σ entered supply × price × CF — the borrowing/liquidation line (V2 has
    *  ONE collateral factor: borrow limit and liquidation threshold coincide). */
-  collateralCapacityUsd: number;
+  collateralCapacityUsd: number | null;
   /** Σ borrow × price. */
-  debtValueUsd: number;
+  debtValueUsd: number | null;
   /** capacity ÷ debt — an HF-style REPLICA of the Comptroller's liquidity
    *  walk, labeled as such everywhere it renders. The chain fact is the
    *  liquidity/shortfall tuple above; this ratio is client arithmetic over
    *  the same reads (float, not the contract's own truncation order). Null
-   *  when no debt. */
+   *  when no debt, or where a read it needs did not answer. */
   healthReplica: number | null;
   /** Protocol constants at the same head. closeFactor 0.5 → PARTIAL
    *  liquidations: borrowers commonly survive them. */
-  closeFactor: number;
-  liquidationIncentive: number;
+  closeFactor: number | null;
+  liquidationIncentive: number | null;
   /** True when the chain RPC read failed and we returned an empty stub. */
   chainStale: boolean;
   /** Where rails-server read it at the head (/api/at-block/…): the block's

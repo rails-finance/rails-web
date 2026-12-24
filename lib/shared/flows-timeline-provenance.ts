@@ -7,7 +7,7 @@ import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMov
 import { FACE_WORDS as FACE, holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { pricedApart } from "@/lib/shared/market-balances";
-import { leftOutOf, leftOutWords, listWords, noPriceWords } from "@/lib/shared/flows-sum";
+import { leftOutOf, leftOutWords, listWords, noHeldWords, noPriceWords } from "@/lib/shared/flows-sum";
 import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
 
@@ -226,6 +226,9 @@ export function marketMoveProv(label: string, side: FlowSide, when: string, m: M
   };
 }
 
+/** What a live balance no read states is. */
+const ESTIMATED = "an estimate: the balance after its last event, grown by the market's interest to now";
+
 /** A past day's held figure from its rows: each asset's balance after its
  *  last event by then (grown by its index where the family has one) × the
  *  price that day as shown, named with its block. The state card
@@ -265,7 +268,7 @@ export function heldDayProv(
           : {
               token: r.symbol,
               amount: r.amount ?? 0,
-              amountNote: "the balance the live read states",
+              amountNote: r.estimated ? ESTIMATED : "the balance the live read states",
               price: p.price as number,
               priceNote: p.live,
             };
@@ -303,9 +306,11 @@ export function heldDayProv(
       return {
         token: r.symbol,
         amount: r.amount ?? 0,
-        amountNote: r.grown
-          ? "the balance after its last event, grown by its index to the day"
-          : "the balance after its last event by then",
+        amountNote: r.estimated
+          ? ESTIMATED
+          : r.grown
+            ? "the balance after its last event, grown by its index to the day"
+            : "the balance after its last event by then",
         price: p.price as number,
         priceNote: p.series
           ? `the daily store's price at the close of ${day(p.day)}, ${at ?? "a block the daily store's route does not name"}`
@@ -384,8 +389,8 @@ export function flowSegmentProv(
     return {
       kind: "derived",
       summary: isLive
-        ? `${s.label} now. No dollar figure: ${noPriceWords([...s.unpriced])}.`
-        : `${s.label} at ${when}. No dollar figure: ${noPriceWords([...s.unpriced])}.`,
+        ? `${s.label} now. No dollar figure: ${noHeldWords(s.unpriced, s.unread)}.`
+        : `${s.label} at ${when}. No dollar figure: ${noHeldWords(s.unpriced, s.unread)}.`,
     };
   // A held figure in rows, the live stop's too (ui-jobs 743).
   if (s.fill === "held" && !unit && s.heldRows?.some((r) => r.priced?.price != null))
@@ -473,9 +478,14 @@ export function flowAssetProv(
   // A figure in cents states its rows: the asset's legs on a line, or its
   // balance × the day's price on a past day's held figure (ui-jobs 743).
   if (s.fill === "held" && !unit) {
-    const rows = s.heldRows?.filter((r) => r.symbol === symbol && (r.amount ?? 0) > 0);
+    const rows = s.heldRows?.filter((r) => r.symbol === symbol && (r.unread || (r.amount ?? 0) > 0));
     if (rows?.length && rows.every((r) => r.priced?.price != null))
       return heldDayProv(`${symbol} ${side === "collateral" ? "held" : "owed"}`, isLive ? "now" : when, rows);
+    if (rows?.some((r) => r.unread))
+      return {
+        kind: "derived",
+        summary: `${symbol} ${isLive ? "now" : `at ${when}`}. No dollar figure: ${noHeldWords([symbol], [symbol])}.`,
+      };
     if (rows?.some((r) => r.unpriced))
       return { kind: "derived", summary: `${symbol} at ${when}. No dollar figure: ${noPriceWords([symbol])}.` };
   }

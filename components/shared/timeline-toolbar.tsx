@@ -396,7 +396,8 @@ export interface TimelineToolbarProps {
   countTooltip?: string;
   /** Words after an unfiltered whole-history count (ChainTruthTimelineProps.countDetail). */
   countDetail?: string;
-  /** A line under the count (`CountNote`). */
+  /** A line under the count (`CountNote`). A page that sets `countTooltip` too
+   *  must shrink the note's button, whose reach goes up over the count. */
   countNote?: ReactNode;
   /** A picture of the strip (the home page's live example): the leading words
    *  and the position's whole count, no controls. */

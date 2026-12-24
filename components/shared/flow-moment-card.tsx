@@ -26,7 +26,7 @@ import { dayStamp, type LedgerProvs } from "@/components/shared/event-ledger";
 import { SHEET_NO_USD, type EventSheet, type SheetFigure, type SheetSide } from "@/components/shared/event-sheet";
 import { signedTokens, signedUsd, type Ledger, type LedgerRow } from "@/lib/shared/event-ledger";
 import { fmtTokens, tokenDecimals } from "@/lib/shared/flow-focus";
-import { wholeUsd } from "@/lib/shared/flows-sum";
+import { NO_FIGURE, noHeldWords, wholeUsd } from "@/lib/shared/flows-sum";
 import { momentFaceUnits, momentHeldProv, type FlowMoment, type MomentAsset } from "@/lib/shared/flow-moment";
 import { unitOf, type FlowGrowth, type FlowModel, type FlowSegment, type FlowSide } from "@/lib/shared/flows-timeline";
 import { heldDayProv } from "@/lib/shared/flows-timeline-provenance";
@@ -564,7 +564,7 @@ export function FlowMomentCard({
     const faceUsd = s.face && built.length > 0 ? s.assets.reduce((t, a) => t + momentFaceUnits(a, unit), 0) : null;
     const total: SheetSide["total"] =
       built.length === 0
-        ? { none: "none" }
+        ? { none: s.unread ? NO_FIGURE : "none" }
         : faceUsd != null
           ? usdFig(totalProv, faceUsd)
           : usd != null && (multi || shownFor(built[0].a))
@@ -617,6 +617,7 @@ export function FlowMomentCard({
   };
   const sideNote = (side: FlowSide): string | null => {
     const s = moment.sides[side];
+    if (s.unread) return `${model.labels[side]}: not stated, because ${noHeldWords(s.unread, s.unread)}.`;
     if (s.assets.length === 0) return null;
     const priced = s.assets.some((a) => a.usd != null) ? ` USD at the price recorded for ${date}.` : "";
     const body =

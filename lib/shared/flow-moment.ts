@@ -76,6 +76,9 @@ export interface MomentSide {
   /** The model's figure for the side at that day's close: what the chart
    *  states there. */
   held: number;
+  /** The assets whose balance today was not read, which this day's is measured
+   *  to: the side states nothing. */
+  unread?: string[];
 }
 
 export interface FlowMoment {
@@ -162,6 +165,8 @@ export function flowMoment(model: FlowModel, events: FocusEvent[], endTs: number
   const sideOf = (side: FlowSide): MomentSide => {
     const isFace = face.has(side);
     const bare = tokensOnly.has(side);
+    const unread = held.filter((h) => h.side === side && h.unread).map((h) => h.symbol);
+    if (unread.length) return { assets: [], face: isFace, priced: false, held: 0, unread };
     const assets: MomentAsset[] = held
       .filter((h) => h.side === side && (h.amount ?? 0) > 0)
       .map((h) => {

@@ -159,12 +159,45 @@ test("the row for today stands under a filter, and alone where nothing matches",
   assert.deepEqual([(await read()).card, (await read()).marked], ["e4", ["e4"]]);
 });
 
+for (const sync of [false, true])
+  test(
+    `a page that opens on today shows no event first${sync ? ", with the timeline synced" : ""}`,
+    { skip },
+    async () => {
+      const { page } = await open({ sync });
+      assert.deepEqual(await page.evaluate(() => window.t.shown()), ["today"]);
+      const closed = await open({ sync, closed: true });
+      assert.deepEqual(await closed.page.evaluate(() => window.t.shown()), ["e0"]);
+    },
+  );
+
 test("a link's event is chosen over the row for today", { skip }, async () => {
   const { page, read } = await open({});
   await page.evaluate(() => window.t.land("e7"));
   await page.waitForTimeout(300);
   assert.deepEqual([(await read()).card, (await read()).marked], ["e7", ["e7"]]);
 });
+
+for (const sync of [false, true])
+  test(
+    `the first step back on a closed position leaves its last event${sync ? ", with the timeline synced" : ""}`,
+    { skip },
+    async () => {
+      const { page, read, step } = await open({ closed: true, sync });
+      const at = async () => [(await read()).card, (await read()).newest];
+      assert.deepEqual(await at(), ["e0", true]);
+      await step(-1);
+      assert.deepEqual(await at(), ["e1", false]);
+      // Nothing is newer than the last event: the step on stops there.
+      await step(1);
+      assert.deepEqual(await at(), ["e0", true]);
+      await step(1);
+      assert.deepEqual(await at(), ["e0", true]);
+      await step(-1);
+      assert.deepEqual(await at(), ["e1", false]);
+      await page.close();
+    },
+  );
 
 test("a closed position has no row for today, and opens on its last event", { skip }, async () => {
   const { page, read } = await open({ closed: true });
