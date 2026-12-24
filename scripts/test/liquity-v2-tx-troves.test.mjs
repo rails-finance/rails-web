@@ -9,13 +9,16 @@ import assert from "node:assert/strict";
 import {
   groupTxTroves,
   joinWords,
+  parseTxTroves,
   readsTxTroves,
   troveOpVerb,
   TROVE_OP_VERBS,
   TX_HASH,
   txTrovesLine,
   txTrovesText,
+  txTrovesUrl,
 } from "../../lib/liquity-v2/tx-troves-words.ts";
+import { pageRead } from "../../lib/shared/page-read.ts";
 
 const WSTETH_TM = "0xa2895d6a3bf110561dfe4b71ca539d84e1928b22";
 const row = (collateral_type, trove_id, operation, operation_enum, log_index, contract_address = WSTETH_TM) => ({
@@ -142,4 +145,24 @@ test("a fixture page reads no transaction's Troves; a real page reads a hash", (
   assert.equal(readsTxTroves(hash, true), false);
   assert.equal(readsTxTroves("", false), false);
   assert.equal(readsTxTroves("0x1234", false), false);
+});
+
+test("the read's URL: lower-cased through the proxy, none on a fixture page", () => {
+  const hash = "0x" + "E1".repeat(32);
+  assert.equal(txTrovesUrl(hash, false), `/api/liquity-v2/tx/0x${"e1".repeat(32)}/troves`);
+  assert.equal(txTrovesUrl(hash, true), null);
+  assert.equal(txTrovesUrl("0x12", false), null);
+});
+
+test("an answer with no rows is kept; a failed read is a miss asked again", async () => {
+  const answers = [{ rows: [] }, null, { error: "down" }, { rows: [{ operation: "redeemCollateral" }] }];
+  let asked = 0;
+  const read = pageRead(async () => (asked++, parseTxTroves(answers.shift())));
+  assert.deepEqual(await read.load("/a"), { rows: [] });
+  assert.deepEqual(await read.load("/a"), { rows: [] });
+  assert.equal(asked, 1, "an empty answer is held");
+  assert.equal(await read.load("/b"), null);
+  assert.equal(read.get("/b"), undefined);
+  assert.equal(await read.load("/b"), null, "a body that is not an answer is a miss too");
+  assert.equal((await read.load("/b")).rows.length, 1, "a later visit asks again");
 });
