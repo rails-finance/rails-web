@@ -256,9 +256,9 @@ export function usePaneSelect<R>({
       });
     };
     const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
-    /** With no row for today, and the steps the list's (no strip), today is the newest event, and
-     *  a step back starts from it. */
-    const onNewest = () => chosen == null && !todayRow() && pane.get().placeBy === "list";
+    /** With no row for today (a closed position), the pane at today shows the
+     *  newest event, and a step back starts from it. */
+    const onNewest = () => chosen == null && !todayRow();
     /** Which end of the list a card is: a step past it goes nowhere. An end
      *  the list has not read, or not drawn, is not reached. */
     const endOf = (c: Card) => {

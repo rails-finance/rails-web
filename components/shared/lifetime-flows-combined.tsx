@@ -1011,8 +1011,8 @@ export function CombinedFlows({
         on={{
           name: "Next event",
           end: closed ? `${closeWord.toLowerCase()}, ${closeDay}` : "today",
-          more: split ? !(cur.live && atNewest) && !dayUnread && !stopped : !cur.live || frozen,
-          moreEnd: split ? !(cur.live && atNewest) : undefined,
+          more: split ? !atNewest && !dayUnread && !stopped : !cur.live || frozen,
+          moreEnd: split ? !atNewest : undefined,
           // Frozen on the last stop, the step lets it go.
           step: !split && cur.live ? () => setFrozen(false) : stepOn,
           toEnd: () => {

@@ -166,6 +166,27 @@ test("a link's event is chosen over the row for today", { skip }, async () => {
   assert.deepEqual([(await read()).card, (await read()).marked], ["e7", ["e7"]]);
 });
 
+for (const sync of [false, true])
+  test(
+    `the first step back on a closed position leaves its last event${sync ? ", with the timeline synced" : ""}`,
+    { skip },
+    async () => {
+      const { page, read, step } = await open({ closed: true, sync });
+      const at = async () => [(await read()).card, (await read()).newest];
+      assert.deepEqual(await at(), ["e0", true]);
+      await step(-1);
+      assert.deepEqual(await at(), ["e1", false]);
+      // Nothing is newer than the last event: the step on stops there.
+      await step(1);
+      assert.deepEqual(await at(), ["e0", true]);
+      await step(1);
+      assert.deepEqual(await at(), ["e0", true]);
+      await step(-1);
+      assert.deepEqual(await at(), ["e1", false]);
+      await page.close();
+    },
+  );
+
 test("a closed position has no row for today, and opens on its last event", { skip }, async () => {
   const { page, read } = await open({ closed: true });
   assert.equal(await page.locator("[data-pane-today]").count(), 0);
