@@ -8,7 +8,9 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 const f = await import("../../lib/shared/ctoken-flows.ts");
-const { buildFlowModel, stateAt, shownNow, unsureAt } = await import("../../lib/shared/flows-timeline.ts");
+const { buildFlowModel, stateAt, shownNow, unsureAt, assetsAt, partialAt } = await import(
+  "../../lib/shared/flows-timeline.ts"
+);
 const { sideSumRows } = await import("../../lib/shared/flows-sum.ts");
 const { flowSegmentProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
 const { binInputFromTimeline, binSeries, flowLinePoints } = await import("../../lib/shared/flows-series.ts");
@@ -96,6 +98,13 @@ test("one balance not read: its side ends at its last event, and the rest runs t
     Array.from({ length: 41 }, (_, d) => [d, d === 0, true]),
   );
   assert.equal(x.points.at(-1).debt, 61.5);
+  // The bar names the asset, and draws no part of the side as the whole.
+  const bar = (stop) => stateAt(x.model, stop).collateral.bar[0].width;
+  assert.deepEqual([bar(x.model.liveStop), bar(20), bar(0) > 0], [0, 0, true]);
+  for (const stop of [x.model.liveStop, 20]) {
+    assert.ok(assetsAt(x.model, stop).held.some((h) => h.symbol === "DAI" && h.unread));
+    assert.deepEqual(partialAt(x.model, stop, "collateral"), ["DAI not read today, so this side states no figure."]);
+  }
   // Prices do not rest on the balance: they run to today's.
   assert.deepEqual(
     x.prices.map((p) => p.slice(0, 2)),
@@ -131,10 +140,7 @@ test("while the read is out the figure says it is an estimate", () => {
   const x = chart({});
   assert.ok(x.collateral.now > 0);
   assert.equal(x.points.at(-1).to, day0 + 40);
-  assert.match(
-    x.unsure("collateral").join(),
-    /DAI estimated from its last event: today's balance has not been read yet\./,
-  );
+  assert.match(x.unsure("collateral").join(), /DAI estimated from its last event: today's balance has not been read\./);
   assert.match(x.receipt("collateral"), /an estimate/);
   assert.doesNotMatch(x.receipt("collateral"), /the balance the live read states/);
   const read = chart({ live: live({ supply: 105 }, { debt: 41 }) });
