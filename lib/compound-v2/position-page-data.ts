@@ -23,7 +23,7 @@ import {
   readCompoundV2Positions,
   readCompoundV2Timeline,
 } from "@/lib/compound-v2/proxy-reads";
-import { placeAnswerOf, type TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
+import { HISTORY_TOO_LONG, placeAnswerOf, type TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { cutAbove } from "@/lib/shared/timeline-place";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
@@ -40,18 +40,19 @@ const OPENING_ROWS = 60;
 const NO_PLACE_MS = 10 * 60_000;
 let noPlaceUntil = 0;
 
-/** One place read, or null where the backend does not answer it: it has no
- *  such route, the history is past the route's bound, it does not hold the
- *  event, or the read failed. */
+/** One place read; "too long" where the history is past the backend's bound, or
+ *  null where the backend does not answer: it has no such route, the history
+ *  does not hold the event, or the read failed. */
 async function readPlace(
   wallet: string,
   hop: SsrHop,
   ask: Record<string, string>,
-): Promise<TimelinePlaceResult | null> {
+): Promise<TimelinePlaceResult | "too long" | null> {
   if (Date.now() < noPlaceUntil) return null;
   try {
     const answer = await readCompoundV2Place(new URLSearchParams({ wallet, ...ask }), hop);
     if (answer.ok) return answerTimeline<TimelinePlaceResult>(answer, "readCompoundV2Place");
+    if (answer.body.code === HISTORY_TOO_LONG) return "too long";
     // A 404 with a code is the route's own: the event is not in the history.
     if (answer.status === 404 && !answer.body.code) noPlaceUntil = Date.now() + NO_PLACE_MS;
   } catch (err) {
@@ -78,13 +79,13 @@ async function readDays(wallet: string, hop: SsrHop): Promise<CompoundV2Days | n
 
 /** The page's opening rows by place; without them the page reads its newest
  *  rows the older way. */
-async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail | null> {
+async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail | "too long" | null> {
   const at = String(Math.floor(Date.now() / 1000));
   const [place, days] = await Promise.all([
     readPlace(wallet, hop, { at, older: String(OPENING_ROWS), newer: "0" }),
     readDays(wallet, hop),
   ]);
-  if (!place) return null;
+  if (!place || place === "too long") return place;
   const { rows, totalEvents } = placeAnswerOf(place);
   const cut = cutAbove(rows);
   // Older events and no block to divide them at: no opening balance can
@@ -107,6 +108,7 @@ async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail
  */
 export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: boolean | "place" = false) => {
   const grouped = shape !== false;
+  let tooLong = false;
   const tail = await loadPositionTail<
     CompoundV2PositionsResult,
     CompoundV2TimelineResult | CompoundV2GroupedTimelineResult | PlacedTail
@@ -118,15 +120,18 @@ export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: bo
         "readCompoundV2Positions",
         1,
       ),
-    readTimeline: async (baseUrl, headers) =>
-      (shape === "place" && (await readOpeningPlace(wallet, { baseUrl, headers }))) ||
-      answerTimeline<CompoundV2TimelineResult | CompoundV2GroupedTimelineResult>(
+    readTimeline: async (baseUrl, headers) => {
+      const placed = shape === "place" ? await readOpeningPlace(wallet, { baseUrl, headers }) : null;
+      tooLong = placed === "too long";
+      if (placed && placed !== "too long") return placed;
+      return answerTimeline<CompoundV2TimelineResult | CompoundV2GroupedTimelineResult>(
         await readCompoundV2Timeline(
           new URLSearchParams(grouped ? { wallet, group: "1" } : { wallet, recent: String(TIMELINE_WINDOW_ROWS) }),
           { baseUrl, headers },
         ),
         "readCompoundV2Timeline",
-      ),
+      );
+    },
     readOpening: async (baseUrl, cutoffBlock, headers) =>
       answerBody(
         await readCompoundV2OpeningBalance(new URLSearchParams({ wallet, cutoffBlock: String(cutoffBlock) }), {
@@ -139,6 +144,9 @@ export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: bo
   });
   return {
     ...tail,
+    /** The timeline is the newest rows alone, because the history is too long
+     *  for the backend to read by place. */
+    tooLong,
     position: tail.positions?.data[0] ?? null,
     place: tail.timeline && "plan" in tail.timeline ? tail.timeline : null,
     days: tail.timeline && "days" in tail.timeline ? tail.timeline.days : null,
@@ -159,7 +167,8 @@ export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boo
   if (!hop || !tail.events || tail.events.some((e) => e.id === eventId))
     return { ...tail, event: eventIn(tail.events, eventId) };
   const rows = String(EVENT_ROWS);
-  const place = await readPlace(wallet, hop, { event: eventId, older: rows, newer: rows });
+  const got = await readPlace(wallet, hop, { event: eventId, older: rows, newer: rows });
+  const place = got === "too long" ? null : got;
   return { ...tail, place, event: eventIn(place?.events, eventId) };
 });
 

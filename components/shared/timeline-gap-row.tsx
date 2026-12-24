@@ -3,7 +3,8 @@
 // Events a list read by place does not hold, where they would stand
 // (hooks/usePlacedTimeline.ts): how many and when, and the control that reads
 // on. Neared by scrolling, it reads on by itself, from the row the reader comes
-// from; one whose read failed waits for its control.
+// from; one whose read failed waits for its control. A history too long to read
+// by place has no control.
 
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
@@ -72,7 +73,9 @@ export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: P
       <SpineBreakMark className="absolute left-[var(--spine-phone-x)] top-0 -translate-x-1/2 sm:left-[var(--spine-x)]" />
       <span className="bg-[var(--spine-ground,var(--background))] px-2">{gapWords(gap, placed.filterKey != null)}</span>
       <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
-        {status === "reading" ? (
+        {placed.tooLong ? (
+          "They cannot be loaded here."
+        ) : status === "reading" ? (
           "Loading…"
         ) : (
           <button

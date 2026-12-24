@@ -13,6 +13,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   fetchPlaceCounts,
   fetchTimelinePlace,
+  HistoryTooLong,
   placeAnswerOf,
   type PlaceCount,
   type PlaceFilter,
@@ -63,8 +64,12 @@ export interface PlacedTimeline {
   filter: PlaceFilter | null;
   /** The filter whose read failed. */
   failedKey: string | null;
-  /** The backend knows no filter: the browser narrows the rows held. */
+  /** The backend knows no filter, or refuses the history: the browser narrows
+   *  the rows held. */
   unfiltered: boolean;
+  /** The history has grown past what the backend reads by place: no gap can be
+   *  read, and the list stays as it is. */
+  tooLong: boolean;
   /** Reads the list a filter leaves, round the moments the page stands at;
    *  null puts the unfiltered rows back, with the ones round them read first.
    *  `again` reads a filter that stands. */
@@ -147,6 +152,7 @@ export function usePlacedTimeline({
   );
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [unfiltered, setUnfiltered] = useState(false);
+  const [tooLong, setTooLong] = useState(false);
   // What a read that lands compares itself with.
   const now = useRef({ base, view });
   useLayoutEffect(() => {
@@ -184,6 +190,18 @@ export function usePlacedTimeline({
     if (key == null) setBase((was) => (was ? withAnswer(was, got) : was));
     else setView((was) => (was?.key === key ? { ...was, held: withAnswer(was.held, got) } : was));
   }, []);
+  /** Puts another list on the page: a filter's rows, or the unfiltered. */
+  const swap = useCallback((next: typeof view) => {
+    beforeRows.current?.();
+    reads.current.clear();
+    setView(next);
+  }, []);
+  /** The backend refuses the history: a filter then narrows the rows held. */
+  const refused = useCallback(() => {
+    setTooLong(true);
+    setUnfiltered(true);
+    if (now.current.view) swap(null);
+  }, [swap]);
   const read = useCallback(
     (gap: string, near: PlaceAsk): Promise<boolean> => {
       const { key, filter } = now.current.view ?? { key: null, filter: null };
@@ -197,6 +215,7 @@ export function usePlacedTimeline({
         } catch (err) {
           console.warn("Timeline rows not read:", err);
           say(gap, "failed", near);
+          if (err instanceof HistoryTooLong) refused();
           return false;
         }
       };
@@ -208,7 +227,7 @@ export function usePlacedTimeline({
       void mine.then(() => out.current.get(name) === mine && out.current.delete(name));
       return mine;
     },
-    [ask, land, say],
+    [ask, land, say, refused],
   );
 
   const narrow = useCallback(
@@ -218,11 +237,6 @@ export function usePlacedTimeline({
       const n = wanted.current.n + 1;
       wanted.current = { key, filter, near, n };
       setFailedKey(null);
-      const swap = (next: typeof view) => {
-        beforeRows.current?.();
-        reads.current.clear();
-        setView(next);
-      };
       /** The rows round each moment not among the ones `from` has. */
       const round = async (from: HeldRows<BaseActivityEvent> | null) => {
         let held = from;
@@ -251,10 +265,12 @@ export function usePlacedTimeline({
         swap({ key: key!, filter, held: got });
       } catch (err) {
         console.warn("Filtered timeline rows not read:", err);
-        if (wanted.current.n === n) setFailedKey(key);
+        if (wanted.current.n !== n) return;
+        if (!(err instanceof HistoryTooLong)) return setFailedKey(key);
+        refused();
       }
     },
-    [ask],
+    [ask, swap, refused],
   );
 
   const tip = base?.tip ?? "";
@@ -326,6 +342,7 @@ export function usePlacedTimeline({
         filter: view?.filter ?? null,
         failedKey,
         unfiltered,
+        tooLong,
         ranks: view
           ? new Map(
               held.rows.map((r) => [
@@ -341,5 +358,5 @@ export function usePlacedTimeline({
       rows: held.rows.map(served),
       known: view ? [...new Map([...looseOf(base.rows), ...events].map((e) => [e.id, e])).values()] : events,
     };
-  }, [base, view, failedKey, unfiltered, actions]);
+  }, [base, view, failedKey, unfiltered, tooLong, actions]);
 }
