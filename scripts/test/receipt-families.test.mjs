@@ -1212,8 +1212,16 @@ test("the panel offers a tab only where the row has figures for it, on every len
       }
       seen.add(r.held.join(" "));
     }
-    // Every kind of row is among them: the whole sheet, balances alone, no sheet.
-    assert.deepEqual([...seen].sort(), ["", "collateral debt", "collateral debt risk"]);
+    // Every kind of row is among them: the whole sheet, balances alone, no
+    // sheet, and an account that has one side.
+    assert.deepEqual([...seen].sort(), [
+      "",
+      "collateral",
+      "collateral debt",
+      "collateral debt risk",
+      "collateral risk",
+      "debt",
+    ]);
   } finally {
     await run.browser.close();
   }

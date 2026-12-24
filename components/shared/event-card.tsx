@@ -255,6 +255,13 @@ function UnderOverview({ children, unsplit, always }: { children: ReactNode; uns
 
 const NO_PARTS: readonly FigurePart[] = [];
 
+/** A row with no figures, or prices alone: it has no part's tab, so the last
+ *  row's give way. */
+function NoParts() {
+  useHeldFigures(NO_PARTS);
+  return null;
+}
+
 /** A card with no figures but its notes: a group while its sheet is read. */
 const notesAlone = (sheet: EventSheet | null | undefined, cells: EventCells) => sheet === undefined && "none" in cells;
 
@@ -1338,6 +1345,7 @@ function EventCardView(props: EventCardProps) {
           </EventExplanation>,
           "",
         )}
+      {!hasPanel && <NoParts />}
       {inPane(paneSlots.figures, figuresNode, "This row has no figures.")}
     </>
   );

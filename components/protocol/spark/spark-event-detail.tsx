@@ -624,8 +624,8 @@ export function useSparkEventBody({
       )}
       {rowInterest.length > 0 && (
         <div className="space-y-0.5 px-5 pb-2 text-xs text-rb-500">
-          {rowInterest.map((l) => (
-            <div key={l.side}>{interestLine(l)}</div>
+          {rowInterest.map((l, i) => (
+            <div key={i}>{interestLine(l)}</div>
           ))}
         </div>
       )}
