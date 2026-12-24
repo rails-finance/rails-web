@@ -453,7 +453,9 @@ const STRETCHES_16745 = [
   // 26,457,691, after ETH-A went from 9.50% to 10.50% (118 events now, 114 on
   // the last pin). The Jug reads ETH-A's duty 1000000002877801985002875644
   // at 25,791,820 and 1000000003166074807451009595 at 26,457,691, base 0 at
-  // both: 9.50% and 10.50% a year (read 24 Dec 2026).
+  // both: 9.50% and 10.50% a year (read 24 Dec 2026: Jug.ilks("ETH-A").duty
+  // and Jug.base() by eth_call at each block, Jug 0x19c0976f590D67707E62397C87829d896Dc0f1F1,
+  // through the Tenderly mainnet gateway).
   [25791820, 26457691, 9.5, 10.5, 1.0],
 ];
 

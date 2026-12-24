@@ -1690,16 +1690,21 @@ async function checkRatio(page, tag, pg) {
   check(`${tag}: the chart opens on the ${name}`, heading.includes(r.label), heading);
   const toggle = page.locator("[data-flow-level-toggle]");
   // Where the line waits on the button ("ask"), its reads start on the press:
-  // the level is read once they land.
+  // the level is read once they land, and a line that never lands fails here
+  // rather than handing the checks below an unread level. A second press, on
+  // the "off" the reads can land as, only shows the line: its reads are done.
   const asks = (await toggle.getAttribute("data-flow-level-toggle")) === "ask";
   if (asks || (await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
-  if (asks)
-    await page
+  if (asks) {
+    const landed = await page
       .waitForSelector('[data-flow-level-toggle="on"], [data-flow-level-toggle="off"], [data-flow-level-none]', {
         timeout: 120000,
       })
-      .catch(() => {});
-  if (asks && (await toggle.getAttribute("data-flow-level-toggle").catch(() => null)) === "off") await toggle.click();
+      .then(() => true)
+      .catch(() => false);
+    if (!check(`${tag}: the liquidation line's reads land within 120 s of its button`, landed)) return;
+    if ((await toggle.getAttribute("data-flow-level-toggle").catch(() => null)) === "off") await toggle.click();
+  }
   await page.waitForTimeout(150);
   const sl = page.locator(PRICE_STRIP).first();
   const tipNow = () =>

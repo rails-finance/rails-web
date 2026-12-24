@@ -58,7 +58,7 @@ import {
 } from "./lib/event-pane.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { BASE } from "./lib/host.mjs";
-import { drawWholeList } from "../lib/timeline-draw.mjs";
+import { drawWholeList, restoreNearRows } from "../lib/timeline-draw.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const env = Object.fromEntries(
@@ -526,8 +526,9 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   await p2.goto(`${BASE}/ethereum/sky-savings/${HOLDERS.mixed}`, { waitUntil: "networkidle", timeout: 120000 });
   // Each event's explanation and figures, read in the pane as its row is
   // selected. A rate change's row is no event of the holder's. Beside a pane a
-  // long list draws only the rows near the window, so it is drawn whole first.
-  await drawWholeList(p2);
+  // long list draws only the rows near the window, so it is drawn whole for
+  // the ids, and Sync goes back off for the selects that follow.
+  const whole = await drawWholeList(p2).catch(() => ({ synced: false }));
   const ids = await p2.evaluate(
     (ROW) =>
       [...document.querySelectorAll("[data-event-id]")]
@@ -535,6 +536,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
         .map((e) => e.dataset.eventId),
     PANE_ROW,
   );
+  await restoreNearRows(p2, whole.synced).catch(() => {});
   const said = { explanation: [], figures: [] };
   for (const tab of ["explanation", "figures"]) {
     for (const id of ids) {

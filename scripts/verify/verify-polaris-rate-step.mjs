@@ -380,6 +380,8 @@ for (const f of FIXTURES) {
   const page = await open(context, polarisUrl(f.market, f.id));
   // Beside a pane a long list draws only the rows near the window, and a note
   // stands by its row: the ids and the row count are read off the whole list.
+  // Sync stays on: nothing on this page selects or steps after, and the page
+  // is closed once the counts are read.
   await drawWholeList(page);
   // The notes draw after the page's reads land, which under load is after the
   // count line: wait for the historical rows the route derives, up to 60 s.
