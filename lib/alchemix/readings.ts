@@ -14,8 +14,8 @@ export interface AlchemixReading {
   /** The block's time, in unix seconds. */
   timestamp?: number;
   /** The event before, where it is a transfer with no reading: it moved neither
-   *  debt nor collateral, so this reading's hold there. The share price and
-   *  earmarked debt move with time, so theirs are null. */
+   *  debt nor collateral, so this reading's debt and collateral hold there. The
+   *  share price and earmarked debt move with time, so theirs are null. */
   transferAt?: number;
   /** The event before has no reading and may have moved the position: every
    *  figure is null, and `blockNumber` is that event's block. */
@@ -33,7 +33,7 @@ export type AlchemixReadingsBefore = Map<number, AlchemixReading>;
 export function readingsInOrder(events: AlchemistEvent[]): { block: number; held: AlchemixReading }[] {
   const byBlock = new Map<number, AlchemistEvent[]>();
   for (const e of events) {
-    if (!e.context.data.stateAtBlockFromReading) continue;
+    if (e.context.data.positionKind !== "alchemist") continue;
     const at = byBlock.get(e.blockNumber);
     if (at) at.push(e);
     else byBlock.set(e.blockNumber, [e]);

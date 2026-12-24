@@ -519,17 +519,17 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
     // The copied Markdown's "Moved since previous" beside the card's line, and
     // the plain cells a card draws where its own read missed.
     // It lists the latest rows, each at its number.
-    const exported = (map) => {
+    const exported = (map, events_ = events) => {
       const text = fxPositionToMarkdown({
         view: viewFromSummary(built.position),
-        events,
+        events: events_,
         reads: f.reads,
         before: map,
         generatedAt: new Date(0),
       });
       const rows = text.split("\n").filter((l) => /^\| \d+ \|/.test(l));
       const at = new Map(rows.map((l) => [Number(/\d+/.exec(l)[0]), l.split(" | ")[7].trim()]));
-      return events.map((_, i) => at.get(i + 1) ?? null);
+      return events_.map((_, i) => at.get(i + 1) ?? null);
     };
     const cellsOf = (e, map) => {
       const opened = read(
@@ -583,6 +583,12 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
       const unread = fxEventsBefore(events, null, booked);
       fxBetween.exportUnread = events.map((x, i) => [data(x).eventType, exported(unread)[i]]);
       fxBetween.exportNone = exported(undefined);
+      // The row that opens the loan with a second one in its block, after an
+      // event whose balances are held.
+      const [open, next] = events.filter((x) => data(x).eventType === "operate");
+      const pair = [open, { ...next, blockNumber: open.blockNumber }];
+      const held = { ...before.get(events.at(-1).id), badDebt: false, debtExact: "1", debt: 1, debtNow: "3" };
+      fxBetween.exportOpened = exported(new Map(pair.map((x) => [x.id, held])), pair);
       // A position the pool never moved: nothing is read at its blocks, so
       // none is waited for, also after a row that states no balance.
       const alone = events.filter((x) => data(x).eventType === "operate").slice(0, 3);

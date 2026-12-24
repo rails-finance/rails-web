@@ -176,6 +176,7 @@ test("f(x): the copied Markdown and the plain cells state the debt move the card
 test("f(x): the Markdown and the cells say where the event before was not read", () => {
   assert.ok(fxBetween.exportUnread.some(([, t]) => t === "—"));
   assert.ok(fxBetween.exportNone.every((t) => t == null || t === "—" || t === "" || t === "included above"));
+  assert.deepEqual(fxBetween.exportOpened, ["", "+2 (Debt added by the pool)"]);
   assert.ok(fxBetween.cellsUnread.length > 0);
   for (const lines of fxBetween.cellsUnread)
     assert.ok(lines.includes("Moved by the pool since last event: —"), `${lines}`);
