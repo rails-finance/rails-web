@@ -427,6 +427,8 @@
 
   /* ── rails-explorer brand: dark mode ───────────────────────────────────── */
   --background: rgb(20 22 30); /* rb-800 */
+  /* A boost turns the blue-grey page bluer under the glass. */
+  --glass-saturate: 100%;
   --glass-opacity: 72%;
   --glass-edge: rgb(255 255 255 / 0.09);
   /* rb-500 at low alpha: a lift in the palette's blue-grey that shows on any
