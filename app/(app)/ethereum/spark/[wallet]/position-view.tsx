@@ -614,10 +614,15 @@ export default function SparkPositionDetail({
   // notes are computed over the rows this page serves and what the account held
   // before them; without that, the history is read first. The history adds the
   // notes of the rows older than the opening ones.
-  const { newest, older } = useMemo(() => {
-    if (!partial) return { newest: { events: sparkEvents, earlier }, older: null };
-    return aaveFamilyNoteRows(seedEvents, seedStart, earlier, later && told ? told.events : null);
-  }, [partial, sparkEvents, earlier, seedEvents, seedStart, later, told]);
+  const split = useMemo(
+    () => (partial ? aaveFamilyNoteRows(seedEvents, seedStart, earlier, later && told ? told.events : null) : null),
+    [partial, earlier, seedEvents, seedStart, later, told],
+  );
+  // The opening rows' part is one object for as long as its rows are the same:
+  // a new one would read their rates again when the history lands.
+  const newestEvents = split ? split.newest?.events : sparkEvents;
+  const newest = useMemo(() => (newestEvents ? { events: newestEvents, earlier } : null), [newestEvents, earlier]);
+  const older = split?.older ?? null;
   const { rated, pending: ratesPending } = useNoteRates(newest, fixture);
   const { rated: ratedOlder } = useNoteRates(older, fixture);
   const [head, setHead] = useState<{ blockNumber: number; blockTimestamp: number } | null>(null);
