@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
-import { loadSparkPositionTail } from "@/lib/spark/position-page-data";
+import { loadSparkEventTail } from "@/lib/spark/position-page-data";
 import { sparkPageFixturePath } from "@/lib/spark/position-page-fixture";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { sparkEventHeading, sparkEventPageDescription } from "@/lib/spark/explorer";
@@ -22,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 // NOT reused from the parent (`../../page`'s own `generateMetadata`) — this
 // segment names the EVENT, which the parent's metadata knows nothing about.
-// `loadSparkPositionTail` is the same `cache()`-wrapped read the parent page
+// `loadSparkEventTail` is the same `cache()`-wrapped read the parent page
 // and its own opengraph-image already call, so finding the event here costs
 // no second backend round trip within one request.
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -38,10 +38,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   // A fixture page reads nothing live, for its title either.
   const fixtureName = Array.isArray(sp.fixture) ? sp.fixture[0] : sp.fixture;
   const fixture = sparkPageFixturePath(fixtureName, process.env, process.cwd());
-  const tail = fixture ? null : await loadSparkPositionTail(wallet, grouped);
-  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
+  const found = fixture ? null : (await loadSparkEventTail(wallet, grouped, decoded)).event;
+  const event = found?.event ?? null;
   const siblings = event
-    ? (tail?.events?.filter((e) => e.txHash === event.txHash && isSparkEvent(e)) as SparkTimelineEvent[])
+    ? (found?.events.filter((e) => e.txHash === event.txHash && isSparkEvent(e)) as SparkTimelineEvent[])
     : undefined;
   return eventMetadata({
     session: "spark",

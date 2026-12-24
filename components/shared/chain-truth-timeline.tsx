@@ -1343,12 +1343,17 @@ function ChainTruthTimelineBody({
   const pinnedServed = pinnedId ? tl.sortedEvents.find((e) => e.id === pinnedId) : undefined;
   // undefined: not asked yet, or in flight. null: the route refused the key.
   const [pinnedFolderId, setPinnedFolderId] = useState<FolderResponseId | null | undefined>(undefined);
-  const askFolderForPin = Boolean(pinnedId) && !pinnedServed && folders.enabled;
+  const pinAdded = pinnedId != null && placed?.adds(pinnedId) === true;
+  const askFolderForPin = Boolean(pinnedId) && !pinnedServed && (folders.enabled || pinAdded);
   useEffect(() => {
     if (!askFolderForPin || !pinnedId) return;
     let live = true;
     setPinnedFolderId(undefined);
-    void folders.resolveEventKey(pinnedId).then((id) => {
+    // A row the page adds is in no group: the rows round its date are read.
+    const asked = pinAdded
+      ? placed!.readEvent(pinnedId).then((found) => (found ? undefined : null))
+      : folders.resolveEventKey(pinnedId);
+    void asked.then((id) => {
       if (live) setPinnedFolderId(id);
     });
     return () => {
@@ -1364,8 +1369,11 @@ function ChainTruthTimelineBody({
   const pinnedEvent = pinnedServed ?? pinnedMember;
   // A member keeps the number it has in the position's history: the folder's
   // own first ordinal plus its place in it, as an open folder numbers it.
+  // An added row has none.
   const pinnedNumber = pinnedServed
-    ? tl.eventNumberOf(pinnedServed)
+    ? placed?.extras.has(pinnedServed.id)
+      ? 0
+      : tl.eventNumberOf(pinnedServed)
     : pinnedMember && pinnedFolder?.folder
       ? (pinnedFolder.pages?.ordinals[pinnedMemberIdx] ?? pinnedFolder.folder.ordinalFirst + pinnedMemberIdx)
       : 0;
@@ -2009,6 +2017,9 @@ function ChainTruthTimelineBody({
     return () => window.clearTimeout(off);
   }, [flash]);
 
+  /** A card's number: an added row has none. */
+  const shownNumber = (e: BaseActivityEvent) =>
+    placed?.extras.has(e.id) ? undefined : tl.eventNumberOf(e) || undefined;
   const numberSpan = (list: readonly BaseActivityEvent[]) => {
     const ns = list.map((e) => tl.eventNumberOf(e));
     return { lo: Math.min(...ns), hi: Math.max(...ns) };
@@ -2108,6 +2119,7 @@ function ChainTruthTimelineBody({
         return {
           lo: n,
           hi: n,
+          ...(placed?.extras.has(e.id) ? { uncounted: true as const } : {}),
           tx: e.txHash || null,
           ts: e.timestamp,
           href: shareHrefFor(e.id),
@@ -2160,8 +2172,11 @@ function ChainTruthTimelineBody({
     placed,
     filtered: tl.isFiltered,
     gapPast: (i, dir) => {
-      if (!placed || placed.tooLong || tl.reach === "loaded" || !rows[i]) return null;
-      const { lo, hi } = listNumbersOf(rows[i]);
+      const row = rows[i];
+      if (!placed || placed.tooLong || tl.reach === "loaded" || !row) return null;
+      // An added row stands on the older one's number, and beside no gap.
+      if (row.kind === "event" && placed.extras.has(row.event.id)) return null;
+      const { lo, hi } = listNumbersOf(row);
       return placed.gaps.find((g) => (dir === -1 ? g.hi === lo - 1 : g.lo === hi + 1)) ?? null;
     },
   };
@@ -2513,7 +2528,7 @@ function ChainTruthTimelineBody({
               value={{
                 kind: event.actionLabel,
                 ts: event.timestamp,
-                n: opts?.eventNumber ?? (tl.eventNumberOf(event) || undefined),
+                n: opts?.eventNumber ?? shownNumber(event),
               }}
             >
               {/* The scroll/highlight target for a `?at=` landing (and, in pinned
@@ -2538,7 +2553,7 @@ function ChainTruthTimelineBody({
                 >
                   <UnreadTokensProvider tokens={event.decimalsUnread}>
                     {renderCard(event, {
-                      eventNumber: opts?.eventNumber ?? tl.eventNumberOf(event),
+                      eventNumber: opts?.eventNumber ?? shownNumber(event) ?? 0,
                       // Line ends only — the dot is the tip's (see `tipEventId`).
                       // Inside an expanded run the LAST member still owns the spine
                       // terminus so the dotted segment ends where the timeline does.
@@ -2725,14 +2740,17 @@ function ChainTruthTimelineBody({
       const at = chrono.findIndex((e) => e.id === pinnedEvent.id);
       const previous = at > 0 ? chrono[at - 1] : undefined;
       const next = at >= 0 && at + 1 < chrono.length ? chrono[at + 1] : undefined;
-      const contract = eventPage({
-        event: pinnedEvent,
-        n: pinnedNumber || at + 1,
-        total: tl.totalCount,
-        previousHref: previous ? shareHrefFor(previous.id) : null,
-        nextHref: next ? shareHrefFor(next.id) : null,
-        timelineHref: viewInTimelineHref,
-      });
+      const contract: EventPageContract = {
+        ...eventPage({
+          event: pinnedEvent,
+          n: pinnedNumber || at + 1,
+          total: tl.totalCount,
+          previousHref: previous ? shareHrefFor(previous.id) : null,
+          nextHref: next ? shareHrefFor(next.id) : null,
+          timelineHref: viewInTimelineHref,
+        }),
+        ...(placed?.extras.has(pinnedEvent.id) ? { unnumbered: true } : {}),
+      };
       const shell = {
         contract,
         timestamp: pinnedEvent.timestamp,
