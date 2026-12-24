@@ -21,6 +21,7 @@
 // vault (passed in as `coords.vault`) — each (collateral, debt) pair is its
 // own contract, like Compound's per-market Comet.
 
+import { interestRows } from "@/lib/shared/interest-rows";
 import { priceOperand } from "@/lib/shared/price-operand";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { FLUID_ADDRESSES } from "./asset-catalog";
@@ -213,6 +214,8 @@ export const interestSincePreviousProv = (
   side: "collateral" | "debt",
   sym: string,
   coords: FluidCoords,
+  /** The interest and a balance either side of it, in token units. */
+  balance: Parameters<typeof interestRows>[0],
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
@@ -220,7 +223,7 @@ export const interestSincePreviousProv = (
   contract: resolverContract,
   via: `${side} before this event − ${side} after the previous event`,
   formula: "before − previous after",
-  inputs: eventInputs(coords),
+  inputs: [...interestRows(balance), ...eventInputs(coords)],
 });
 
 // ── liquidation attribution (the settled reads) ──────────────────────────────

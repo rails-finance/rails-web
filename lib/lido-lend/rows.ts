@@ -104,7 +104,7 @@ function gasOf(r: LidoLendTimelineRow): BaseActivityEvent["gas"] {
   const used = r.tx_gas_used != null ? Number(r.tx_gas_used) : NaN;
   const price = r.tx_gas_price != null ? Number(r.tx_gas_price) : NaN;
   if (!Number.isFinite(used) || !Number.isFinite(price) || used <= 0 || price <= 0) return undefined;
-  return { gasUsed: used, gasCostEth: (used * price) / 1e18, gasCostUsd: 0 };
+  return { gasUsed: used, gasPriceWei: r.tx_gas_price!, gasCostEth: (used * price) / 1e18, gasCostUsd: 0 };
 }
 
 export interface LidoLendTimeline {

@@ -57,7 +57,7 @@ function holderGas(
   if (!holder || !r.tx_from || r.tx_from.toLowerCase() !== holder.toLowerCase()) return undefined;
   if (!r.tx_gas_used || !r.tx_gas_price) return undefined;
   const eth = units(big(r.tx_gas_used) * big(r.tx_gas_price));
-  return eth > 0 ? { eth, usd: 0, gasUsed: Number(r.tx_gas_used) } : undefined;
+  return eth > 0 ? { eth, usd: 0, gasUsed: Number(r.tx_gas_used), gasPriceWei: r.tx_gas_price } : undefined;
 }
 
 const bullets = (lines: string[]) => (
