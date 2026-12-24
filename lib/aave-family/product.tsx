@@ -160,20 +160,22 @@ function totalOf(view: AaveMarketView, side: "supplied" | "borrowed") {
 }
 
 /** Borrowed over supplied, both in dollars, and the reserves both totals leave
- *  out: "—" where the two leave out different ones, null (rather than 0%) where
- *  nothing is supplied to measure against. */
+ *  out: "—" where a side has no dollar total or the two leave out different
+ *  reserves, null (rather than 0%) where nothing is supplied to measure
+ *  against. `unstated`: why it is "—". */
 function usageOf(view: AaveMarketView) {
+  const unstated = (["supplied", "borrowed"] as const).some((side) => totalOf(view, side).none)
+    ? "it needs a dollar total on both sides"
+    : view.leftOutAlike
+      ? null
+      : "a reserve with no oracle price is left out of one of the two totals and not the other";
+  if (unstated) return { display: "—", without: null, unstated, note: ` Not stated: ${unstated}.` };
   if (!(view.suppliedUsd > 0)) return null;
-  if (!view.leftOutAlike)
-    return {
-      display: "—",
-      without: null,
-      note: " Not stated: a reserve with no oracle price is left out of one of them and not the other.",
-    };
   const out = view.leftOut.supplied;
   return {
     display: pct(view.borrowedUsd / view.suppliedUsd),
     without: out.length > 0 ? withoutWords(out) : null,
+    unstated: null,
     note: out.length > 0 ? ` ${noPriceWords(out)}` : "",
   };
 }
@@ -205,7 +207,7 @@ function MarketExplainer({ view, terms }: { view: AaveMarketView; terms: AaveFam
           Suppliers have put in <Fig bold>{supplied}</Fig> and borrowers owe <Fig bold>{borrowed}</Fig>.
         </ExplainBullet>
         {out.length > 0 && <ExplainBullet>{noPriceWords(out)}</ExplainBullet>}
-        {usage != null && view.leftOutAlike && (
+        {usage != null && !usage.unstated && (
           <ExplainBullet>
             {terms.utilization} <Fig bold>{usage.display}</Fig> is the share of the supply on loan.
           </ExplainBullet>
@@ -241,7 +243,11 @@ function marketMarkdown(m: AaveMarketConfig, view: AaveMarketView): string {
     `- Reserves: ${view.reserveCount}`,
     `- Supplied: ${totalOf(view, "supplied").text}`,
     `- Borrowed: ${totalOf(view, "borrowed").text}`,
-    ...(usage != null ? [`- ${terms.utilization}: ${usage.display}${usage.without ? ` (${usage.without})` : ""}`] : []),
+    ...(usage != null
+      ? [
+          `- ${terms.utilization}: ${usage.display}${usage.unstated ? ` (not stated: ${usage.unstated})` : usage.without ? ` (${usage.without})` : ""}`,
+        ]
+      : []),
     ...(view.composition.length
       ? [`- Supply mix: ${view.composition.map((c) => `${c.label} ${c.pct}%`).join(", ")}`]
       : []),

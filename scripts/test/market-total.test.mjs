@@ -83,9 +83,31 @@ test("utilization is stated where both totals leave out the same reserves", opts
   ]) {
     const got = await show("aave-v3", [WETH, USDC, ...old.map((a) => ["OLD", ...a, null])]);
     assert.equal(usage(got), "—");
-    assert.match(got.markdown, /Utili[sz]ation: —\n/);
+    assert.match(got.markdown, /Utili[sz]ation: — \(not stated: a reserve with no oracle price is left out of one/);
     assert.doesNotMatch(got.text, /share of the supply on loan/);
   }
+});
+
+test("utilization is not stated beside a side with no dollar total", opts, async () => {
+  // Nothing priced is borrowed; then nothing priced is supplied.
+  for (const rows of [
+    [
+      ["WETH", 1000, 0, 3000],
+      ["OLD", 50, 20, null],
+    ],
+    [["OLD", 50, 20, null]],
+  ]) {
+    const got = await show("aave-v3", rows);
+    assert.match(got.text, /Utili[sz]ation\s+—/i);
+    assert.match(
+      got.markdown,
+      /Borrowed: — .*\n- Utili[sz]ation: — \(not stated: it needs a dollar total on both sides/,
+    );
+    assert.doesNotMatch(got.text, /share of the supply on loan/);
+  }
+  // Nothing is borrowed at all: that is 0%.
+  const idle = await show("aave-v3", [["WETH", 1000, 0, 3000]]);
+  assert.match(idle.text, /Utili[sz]ation\s+0%/i);
 });
 
 test("two reserves of one symbol are named once", opts, async () => {
