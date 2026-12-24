@@ -15,7 +15,9 @@
 // width below. Its top row draws the glyph with its chevron pointing back,
 // in the glyph's place where that is near the edge, which closes it, and a
 // Home link at the right: the glyph was the link home until it opened the
-// panel (ui-jobs 1140). The theme is in the profile control's menu.
+// panel (ui-jobs 1140). The theme is in the profile control's menu. At its
+// foot the copyright, Privacy Policy and Terms of Service, since the position
+// pages with a pane draw no footer.
 // A scrim dims the page behind it (no blur, Miles 5 Nov 2026) and closes it on
 // a press; the page's animations hold still under it
 // (`html[data-wallet-panel-open]`, globals.css). Escape closes it;
@@ -263,6 +265,21 @@ export function WalletPanel() {
             (H15.2) opens over it while the reader types. */}
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
           <ExplorerChooser key={isOpen ? "open" : "shut"} onNavigate={close} />
+        </div>
+
+        {/* At the foot, small and quiet, the legal row on every page: the
+            position pages with a pane draw no footer (ui-jobs 1140). */}
+        <div
+          className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-rb-200 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-rb-500 dark:border-rb-700"
+          data-wallet-panel-legal=""
+        >
+          <span>© {new Date().getUTCFullYear()} Rails</span>
+          <Link href="/privacy" onClick={close} className="rounded-sm transition-colors hover:text-foreground focus-ring">
+            Privacy Policy
+          </Link>
+          <Link href="/terms" onClick={close} className="rounded-sm transition-colors hover:text-foreground focus-ring">
+            Terms of Service
+          </Link>
         </div>
       </div>
     </div>,

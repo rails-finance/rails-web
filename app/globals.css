@@ -3359,6 +3359,12 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
 }
 
+/* A position page with a pane draws no app footer (ui-jobs 1140): the page
+   ends under the last row, and the legal row is at the wallet panel's foot. */
+body:has([data-pane-dock]) footer[data-anatomy="H8"] {
+  display: none;
+}
+
 /* The Rails glyph's chevron (components/nav/brand-toggle.tsx): on a screen
    with no hover it shows faintly at all times, so a touch reader sees the
    glyph opens something. */
