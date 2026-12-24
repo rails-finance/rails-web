@@ -18,16 +18,17 @@ const isSame = (exact: string, price: number): boolean => Math.abs(Number(exact)
 export const priceDigits = (price: number, exact?: string | null): string =>
   exact != null && isSame(exact, price) ? formatExactFromString(exact, price) : formatExact(price);
 
-/** A receipt operand's value and note for `price`, with its unit after it. */
+/** A receipt operand's value and note for `price`, with its unit after it or
+ *  a "$" before it. */
 export function priceOperand(
   price: number,
   exact?: string | null,
-  o: { note?: string; unit?: string } = {},
+  o: { note?: string; unit?: string; before?: "$" } = {},
 ): { value: string; note?: string } {
   const held = (exact != null && isSame(exact, price)) || doubleHolds(price);
   const note = [o.note, held ? null : APPROXIMATE].filter(Boolean).join("; ");
   return {
-    value: `${priceDigits(price, exact)}${o.unit ? ` ${o.unit}` : ""}`,
+    value: `${o.before ?? ""}${priceDigits(price, exact)}${o.unit ? ` ${o.unit}` : ""}`,
     ...(note ? { note } : {}),
   };
 }

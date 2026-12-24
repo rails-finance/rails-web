@@ -209,7 +209,7 @@ test("the grab block's price is stated with par, its block named", () => {
   const p = atBlockPriceProv("ETH", { blockNumber: 22_000_000 }, 3012.4567891);
   assert.equal(p.formula, MAKER_PRICE_FORMULA);
   assert.match(p.formula, /Spotter\.par/);
-  assert.equal(p.inputs[0].value, "$3,012.456789");
+  assert.equal(p.inputs[0].value, "$3,012.4567891");
   assert.match(p.inputs[0].note, /at block 22,000,000/);
 });
 

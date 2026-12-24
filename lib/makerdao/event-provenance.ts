@@ -309,7 +309,7 @@ export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd:
     {
       label: `${collSym} price`,
       kind: "chain",
-      ...priceOperand(priceUsd, coords.priceExact, { note: makerPriceNote(coords.blockNumber) }),
+      ...priceOperand(priceUsd, coords.priceExact, { before: "$", note: makerPriceNote(coords.blockNumber) }),
     },
     ...eventInputs(coords),
   ],
