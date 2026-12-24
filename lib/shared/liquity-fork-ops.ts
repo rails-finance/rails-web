@@ -12,6 +12,7 @@
 // is the fork analogue of lib/liquity/trove-ops.ts, over raw units.
 
 import type { DeltaOps } from "@/lib/shared/liquity-fork-provenance";
+import { addToSum, NO_SUM, type RunSum } from "@/lib/shared/run-aggregates";
 import { decimalSub, numberText } from "@/lib/utils/format";
 
 const ZERO = BigInt(0);
@@ -143,16 +144,16 @@ export function forkRedemptionRunSums<
 >(
   events: readonly T[],
   is: (e: T) => e is T & E,
-): { totalColl: number; totalDebt: number; collSym: string; debtNetCount: number } {
-  let totalColl = 0;
-  let totalDebt = 0;
+): { totalColl: RunSum; totalDebt: RunSum; collSym: string; debtNetCount: number } {
+  let totalColl = NO_SUM;
+  let totalDebt = NO_SUM;
   let collSym = "";
   let debtNetCount = 0;
   for (const e of events) {
     if (!is(e)) continue;
-    totalColl += Math.abs(forkCollMove(e.context.data));
+    totalColl = addToSum(totalColl, forkCollMoveExact(e.context.data) ?? forkCollMove(e.context.data));
     const debt = forkDebtMove(e.context.data);
-    totalDebt += Math.abs(debt.value);
+    totalDebt = addToSum(totalDebt, forkDebtMoveExact(e.context.data));
     if (!debt.fromOperation) debtNetCount += 1;
     collSym = e.context.data.collateralSymbol;
   }

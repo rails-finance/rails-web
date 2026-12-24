@@ -121,6 +121,9 @@ if (Number(process.env.LOAD_LIMIT) && !process.env.LOAD_LOG) {
 // table reads which families a red belongs to. `FIXTURES=` from the caller
 // overrides the split: the caller chose the part.
 const SPLIT = {
+  // Its fixture pages apart from its live ones, so a live page slow to answer
+  // cannot run the fixtures out of time (the dry pass of 24 Dec 2026).
+  "verify-disclosure-grammar.mjs": { env: "PARTS", parts: [["fixtures"], ["live"]] },
   "verify-event-share.mjs": {
     env: "FAMILIES",
     parts: [

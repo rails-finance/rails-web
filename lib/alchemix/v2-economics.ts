@@ -30,6 +30,7 @@ import { isAlchemixV2Event, type BaseActivityEvent } from "@/lib/shared/types/ev
 import { v2FrozenDebtProv, v2SummedProv, v2UnderlyingProv, type AlchemixV2Coords } from "@/lib/alchemix/v2-provenance";
 import type { AlchemixV2PositionSummary } from "@/types/api/alchemix";
 import { V2_WORDS } from "@/lib/alchemix/transmuter-words";
+import { decimalAdd, formatUnitsExact } from "@/lib/utils/format";
 
 const SYNTHETIC_DECIMALS = 18;
 
@@ -54,7 +55,11 @@ function sumField(
   return { raw, count, complete };
 }
 
-const scaled = (raw: bigint, decimals: number) => Number(raw) / 10 ** decimals;
+/** An integer as a line states it: the number drawn, and every digit. */
+const scaled = (raw: bigint, decimals: number) => ({
+  amount: Number(raw) / 10 ** decimals,
+  exact: formatUnitsExact(raw.toString(), decimals),
+});
 
 export function computeAlchemixV2Economics(
   p: AlchemixV2PositionSummary,
@@ -72,7 +77,7 @@ export function computeAlchemixV2Economics(
     exited.push({
       key: "burned",
       symbol: sym,
-      amount: scaled(burned.raw, SYNTHETIC_DECIMALS),
+      ...scaled(burned.raw, SYNTHETIC_DECIMALS),
       usd: null,
       prov: v2SummedProv("Burned", sym, burned.count, coords),
       flowLabel: "Burned",
@@ -82,7 +87,7 @@ export function computeAlchemixV2Economics(
     exited.push({
       key: "repaid",
       symbol: sym,
-      amount: scaled(repaid.raw, SYNTHETIC_DECIMALS),
+      ...scaled(repaid.raw, SYNTHETIC_DECIMALS),
       usd: null,
       prov: v2SummedProv("Repaid", sym, repaid.count, coords),
       flowLabel: "Repaid",
@@ -96,7 +101,7 @@ export function computeAlchemixV2Economics(
     exited.push({
       key: "liquidated",
       symbol: sym,
-      amount: scaled(liquidated.raw, SYNTHETIC_DECIMALS),
+      ...scaled(liquidated.raw, SYNTHETIC_DECIMALS),
       usd: null,
       prov: v2SummedProv(V2_WORDS.selfLiquidation, sym, liquidated.count, coords),
       flowLabel: V2_WORDS.selfLiquidation,
@@ -111,6 +116,7 @@ export function computeAlchemixV2Economics(
             key: "owed-at-close",
             symbol: sym,
             amount: debt.formatted,
+            exact: formatUnitsExact(debt.raw.replace(/^-/, ""), SYNTHETIC_DECIMALS),
             usd: null,
             prov: v2FrozenDebtProv(sym, debt.raw, debt.asOfBlock, coords),
           },
@@ -147,11 +153,12 @@ export function computeAlchemixV2Economics(
       key: `held-${address}`,
       symbol: v.symbol,
       address,
-      amount: scaled(v.raw, v.decimals),
+      ...scaled(v.raw, v.decimals),
       usd: null,
       prov: v.first,
     }));
   const oneUnit = new Set(held.map((l) => l.symbol)).size === 1;
+  const heldExact = held.reduce((a, l) => decimalAdd(a, l.exact!)!, "0");
 
   return {
     valued: false,
@@ -160,6 +167,7 @@ export function computeAlchemixV2Economics(
       exited: [],
       liquidated: [],
       lifetimeInflow: oneUnit ? held.reduce((a, l) => a + l.amount, 0) : 0,
+      ...(oneUnit ? { lifetimeInflowExact: heldExact } : {}),
     },
     debt: {
       current: owed,
@@ -167,7 +175,8 @@ export function computeAlchemixV2Economics(
       // V2 has no event for a third party acting on the account, so this
       // side never carries a line.
       liquidated: [],
-      lifetimeInflow: scaled(minted.raw, SYNTHETIC_DECIMALS),
+      lifetimeInflow: scaled(minted.raw, SYNTHETIC_DECIMALS).amount,
+      lifetimeInflowExact: scaled(minted.raw, SYNTHETIC_DECIMALS).exact,
     },
     collateralUnit: oneUnit ? held[0]?.symbol : undefined,
     debtUnit: sym,

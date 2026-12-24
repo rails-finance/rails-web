@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { TimelineRunCard } from "@/components/shared/timeline-run-card";
+import type { RunSum } from "@/lib/shared/run-aggregates";
 
 /**
  * Redemption run card — one row standing in for a stretch of consecutive
@@ -23,9 +24,9 @@ import { TimelineRunCard } from "@/components/shared/timeline-run-card";
 export interface RedemptionRunCardProps {
   count: number;
   /** Σ |per-event collateral delta| across the run — collateral sent to redeemers. */
-  totalColl: number;
+  totalColl: RunSum;
   /** Σ |debtChangeFromOperation| across the run — debt cleared. */
-  totalDebt: number;
+  totalDebt: RunSum;
   /** A sentence for the debt-cleared receipt: what each member counts. */
   debtNote?: string;
   collateralSymbol: string;
@@ -62,8 +63,8 @@ export function RedemptionRunCard({
       kindWord="Redemptions"
       folder
       aggregates={[
-        { verb: "Cleared", value: totalDebt, symbol: debtSymbol, provWhat: "Debt cleared", provNote: debtNote },
-        { verb: "Reduced", value: totalColl, symbol: collateralSymbol, provWhat: "Collateral sent to redeemers" },
+        { verb: "Cleared", ...totalDebt, symbol: debtSymbol, provWhat: "Debt cleared", provNote: debtNote },
+        { verb: "Reduced", ...totalColl, symbol: collateralSymbol, provWhat: "Collateral sent to redeemers" },
       ]}
       firstTimestamp={firstTimestamp}
       lastTimestamp={lastTimestamp}

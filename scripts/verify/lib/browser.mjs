@@ -191,7 +191,10 @@ export const pageShown = (page, timeout = 60_000) =>
       () => false,
     );
 
-/** `page.goto` and `page.reload`, returning once the page is shown. */
+/** `page.goto` and `page.reload`, returning once the page is shown. A page
+ *  still covered after 60 s throws: the placeholder gives way within 45 s
+ *  (WAIT_MS), read or not, so a cover past that is a fault, and a check made
+ *  against it could pass on what the cover hides. */
 function waitShown(page) {
   for (const name of ["goto", "reload"]) {
     const go = page[name].bind(page);
@@ -200,7 +203,7 @@ function waitShown(page) {
       const { shown = true, ...options } = args[at] ?? {};
       args[at] = options;
       const res = await go(...args);
-      if (shown) await pageShown(page);
+      if (shown && !(await pageShown(page))) throw new Error(`page still covered 60 s after ${name}: ${page.url()}`);
       return res;
     };
   }

@@ -51,6 +51,14 @@ test("the price keeps its cents under $1,000, and four figures under $1", () => 
   );
 });
 
+test("a sum with an event left out: no line, on either side", () => {
+  const debt = { verb: "Repaid", value: 1500, symbol: "USDC" };
+  const coll = { verb: "Seized", value: 0.5, symbol: "WETH" };
+  assert.notEqual(words([debt, coll]), null);
+  assert.equal(words([{ ...debt, unread: 1 }, coll]), null);
+  assert.equal(words([debt, { ...coll, unread: 1 }]), null);
+});
+
 test("several collateral assets: no line", () => {
   assert.equal(
     words([

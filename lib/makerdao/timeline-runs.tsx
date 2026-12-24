@@ -11,7 +11,7 @@ import { isMakerDAOEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline-run-card";
 import { renderRunFolders } from "@/lib/shared/run-folders";
-import { sumBySymbol } from "@/lib/shared/run-aggregates";
+import { sumBySymbol, type RunSum } from "@/lib/shared/run-aggregates";
 import { DAI_META } from "@/lib/makerdao/asset-catalog";
 import type { FolderRegisterEntry, ServedFolder, ServedFolderRegister } from "@/lib/shared/timeline-folder";
 import { OWNER_RUN_KIND, ownerRunEntry } from "@/lib/shared/owner-run-folders";
@@ -30,7 +30,7 @@ export const MAKERDAO_LIQUIDATION_RUNS: TimelineRunSpec[] = [
         const seized = sumBySymbol(
           grabs.map((e) => ({
             symbol: e.context.data.collateralSymbol,
-            amount: String(Math.abs(Number(e.context.data.dink) || 0)),
+            amount: e.context.data.dink,
           })),
         );
         const haveRate = grabs.every((e) => e.context.data.rateAtBlock != null);
@@ -38,15 +38,18 @@ export const MAKERDAO_LIQUIDATION_RUNS: TimelineRunSpec[] = [
           ? sumBySymbol(
               grabs.map((e) => ({
                 symbol: DAI_META.symbol,
-                amount: String(
-                  Math.abs((Number(e.context.data.dart) || 0) * (Number(e.context.data.rateAtBlock) / 1e27)),
-                ),
+                // The row's product of the two, as its sheet states it.
+                amount:
+                  e.context.data.debtChange ??
+                  (e.context.data.dart
+                    ? Number(e.context.data.dart) * (Number(e.context.data.rateAtBlock) / 1e27)
+                    : null),
               })),
             )
-          : new Map<string, number>();
+          : new Map<string, RunSum>();
         const aggregates: RunAggregate[] = [
-          ...[...cleared].map(([symbol, value]) => ({ verb: "Cleared", value, symbol, provWhat: "Debt written down" })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Seized", value, symbol, provWhat: "Collateral seized" })),
+          ...[...cleared].map(([symbol, sum]) => ({ verb: "Cleared", ...sum, symbol, provWhat: "Debt written down" })),
+          ...[...seized].map(([symbol, sum]) => ({ verb: "Seized", ...sum, symbol, provWhat: "Collateral seized" })),
         ];
         const count = events.length;
         return (

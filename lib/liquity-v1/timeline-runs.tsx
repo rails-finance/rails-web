@@ -9,6 +9,7 @@
 import { isLiquityV1Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { RedemptionRunCard } from "@/components/shared/redemption-run-card";
+import { addToSum, NO_SUM } from "@/lib/shared/run-aggregates";
 import { renderRunFolders, runMemo } from "@/lib/shared/run-folders";
 import { COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 
@@ -16,12 +17,12 @@ import { COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 function redemptionSums(events: readonly BaseActivityEvent[]) {
   // Each member's delta is after − before over the emitted absolutes; the
   // folder carries the summed magnitudes (Cleared LUSD / Reduced ETH).
-  let totalColl = 0;
-  let totalDebt = 0;
+  let totalColl = NO_SUM;
+  let totalDebt = NO_SUM;
   for (const e of events) {
     if (!isLiquityV1Event(e)) continue;
-    totalColl += Math.abs(Number(e.context.data.collDelta) || 0);
-    totalDebt += Math.abs(Number(e.context.data.debtDelta) || 0);
+    totalColl = addToSum(totalColl, e.context.data.collDelta);
+    totalDebt = addToSum(totalDebt, e.context.data.debtDelta);
   }
   // The debt across the run, in time order: the earliest member's after
   // less its move, and the latest member's after.

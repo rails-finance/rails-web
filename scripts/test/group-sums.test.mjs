@@ -43,6 +43,8 @@ const GROUPS = {
   aaveV3: [51, 10, 0, 0, 0],
   sparkLend: [14, 5, 0, 0, 0],
 };
+/** The sums whose receipt the header and the card both hold. */
+const RECEIPTS = { maple: 67, makerdao: 4, llamalend: 1, fluid: 48 };
 /** These read their members' balances (`GroupLane`), and state an asset moved
  *  both ways as its net under both words ("Borrow + repay"). */
 const NET = new Set(["morpho", "aaveV3", "sparkLend"]);
@@ -75,6 +77,7 @@ for (const [family, [count, mixed, headed, accruals, walked]] of Object.entries(
     let interest = 0;
     let walks = 0;
     let short = 0;
+    let receipts = 0;
     for (const g of groups) {
       const own = sums(g.moves);
       if ([...own.values()].some((x) => x.up && x.down)) both++;
@@ -105,12 +108,18 @@ for (const [family, [count, mixed, headed, accruals, walked]] of Object.entries(
       }
       if (!g.header) continue;
       headers++;
-      for (const { symbol, value } of g.header) {
+      for (const { symbol, value, receipt } of g.header) {
         const sides = [...card].filter(([k]) => k.endsWith(` ${symbol}`)).map(([, x]) => x);
         const near = sides.some((x) => Math.abs(Math.abs(x.all) - value) <= x.slack + dust);
         assert.ok(near || value <= dust, `${symbol}: the header's ${value}, the card's ${sides.map((x) => x.all)}`);
+        // One row in the asset: its receipt and the header's are the same.
+        const rows = g.card.filter((r) => r.symbol === symbol);
+        if (receipt == null || value <= dust || rows.length !== 1 || rows[0].value == null) continue;
+        assert.equal(receipt, rows[0].value.replace(/^[−-]/, ""), `${symbol}: the header's receipt, the card's`);
+        receipts++;
       }
     }
+    assert.equal(receipts, RECEIPTS[family] ?? 0, "receipts compared");
     assert.equal(short, 0, "a side's rows lead from before the group to after it");
     assert.deepEqual([both, headers, interest, walks], [mixed, headed, accruals, walked]);
   });
@@ -258,6 +267,7 @@ test("a sum with an approximate member is approximate, at the places that member
 
 test("a member that gives only its move is approximate: a move is a double", () => {
   assert.deepEqual(of.moves.rows[0], ["group-WETH", "0.43", "0.433333333333333", true]);
+  assert.equal(made.header, of.moves.rows[0][2], "the header cuts the same sum alike");
 });
 
 test("a member with no amount is passed over", () => {

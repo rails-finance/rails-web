@@ -52,6 +52,7 @@ import type { RunAggregate } from "@/components/shared/timeline-run-card";
 import type { SpineIcon } from "@/components/shared/spine-column";
 import { scaleBaseUnits, type OpeningBucket, type OpeningFlowBucket } from "@/lib/shared/timeline-opening-balance";
 import type { Tone } from "@/lib/shared/tone";
+import { shiftDecimal } from "@/lib/utils/format";
 
 /** A folder handle valid ONLY within the response that carried it. Branded so
  *  it cannot be passed where an event key or an href belongs — see the header.
@@ -411,6 +412,7 @@ export function legAsAggregate(leg: ServedFolderLeg, note?: string): RunAggregat
   return {
     verb: leg.verb,
     value,
+    digits: shiftDecimal(leg.amount, leg.decimals ?? 0),
     symbol: shown,
     ...(leg.displaySymbol && leg.symbol ? { iconSymbol: leg.symbol } : {}),
     provWhat: leg.provWhat,

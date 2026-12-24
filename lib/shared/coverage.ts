@@ -1884,6 +1884,7 @@ export const COVERAGE_NOTES: Record<string, string> = {
     "Maple's share price is on-chain bookkeeping of an off-chain loan book: the chain proves what the contracts recorded (principal deployed, a posted interest rate, the delegate's impairment marks) and cannot prove that the loans' custodied collateral (BitGo/Copper/Anchorage/Hex Trust, tri-party) exists. Impairments are a delegate judgment posted on-chain, and withdrawals travel a delegate-operated queue. The explorer shows what a lender can reach: the liquid buffer against the deployed book, live, with the caveat on every receipt.",
   pendle:
     "Pendle values PT, YT and LP in each market's own asset, through its oracle and the SY's exchange rate, and runs no USD feed, so every figure here is in that asset; nobody in a Pendle market holds a loan, so there is no liquidation to trace.",
+  cow: "The explorer shows the trades a wallet settled through CoW Protocol, read from the settlement contract's Trade logs at the block the page names. CoW Protocol runs no price feed: a trade's price is the one its settlement cleared, between the two tokens, so every figure is in those tokens. A trade holds no loan, so there is no liquidation to trace.",
   "uniswap-v3":
     "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v4":
