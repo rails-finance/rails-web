@@ -95,6 +95,19 @@ for (const [k, over] of Object.entries(cases)) {
     days: null,
     told: { read: null, life: null, endedInLiquidation: false, peaks: null },
   };
+  // The unread supply came in by transfer: the account deposited none of it.
+  const [byTransfer] = await buildCompoundV2PositionRows(
+    [
+      {
+        ...raw,
+        markets: [
+          { ...raw.markets[0], supplyPrincipalRaw: "0" },
+          { market: "zrx", ctokenBalanceRaw: "100000000000", debtBalanceRaw: "0", supplyPrincipalRaw: `1${E18}` },
+        ],
+      },
+    ],
+    await resolveCompoundV2MarketState(),
+  );
   out[k] = {
     chain,
     card: text(card),
@@ -106,6 +119,7 @@ for (const [k, over] of Object.entries(cases)) {
       card: text(h(CompoundV2PositionCard, { v: viewFromSummary(row) })),
       held: COMPOUND_V2_POSITIONS_TABLE.sides.map((s) => s.held(row).map((x) => [x.symbol, x.amount])),
       share: compoundV2ShareCardModel(row, A(5)).stats,
+      shareByTransfer: compoundV2ShareCardModel(byTransfer, A(5)).stats.map((s) => s.label),
     },
     now: collateralNow(
       Object.fromEntries(chain.markets.map((m) => [m.market, { supply: m.supplyUnderlying, price: m.priceUsd }])),

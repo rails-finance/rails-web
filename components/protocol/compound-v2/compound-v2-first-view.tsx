@@ -149,6 +149,7 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
   const backing = chain?.markets.filter((m) => m.entered && m.supplyUnderlying !== 0) ?? [];
   const one = backing.length === 1 && backing[0].collateralFactor != null ? backing[0] : null;
   const limitInfo = one ? compoundV2CollateralFactorProv(one.symbol, one.market, serverReadOf(chain)) : undefined;
+  const cv = chain?.collateralValueUsd;
   const unread = chain != null && (chain.collateralCapacityUsd == null || chain.debtValueUsd == null);
   const noun = POSITION_NOUN["compound-v2"];
   const slots =
@@ -164,8 +165,8 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
                 totalCollateralUsd: chain.collateralValueUsd,
                 totalDebtUsd: chain.debtValueUsd,
                 avgLiquidationThreshold:
-                  !unpriced?.held && chain.collateralCapacityUsd != null && (chain.collateralValueUsd ?? 0) > 0
-                    ? chain.collateralCapacityUsd / chain.collateralValueUsd!
+                  !unpriced?.held && chain.collateralCapacityUsd != null && cv != null && cv > 0
+                    ? chain.collateralCapacityUsd / cv
                     : 0,
                 blockNumber: chain.blockNumber,
               }

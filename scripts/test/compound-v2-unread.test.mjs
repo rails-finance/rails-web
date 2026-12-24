@@ -90,6 +90,8 @@ test("an exchange rate: the supply and what needs it, on the page and the listin
   assert.match(x.first, /holds — DAI of supplied assets/);
   assert.deepEqual(x.listing.held[0], [["DAI", null]]);
   assert.deepEqual(x.listing.share, [{ label: "Debt", value: "$4" }]);
+  assert.deepEqual(x.listing.shareByTransfer, []);
+  assert.deepEqual(at.read.listing.shareByTransfer, ["Collateral"]);
   assert.match(x.markdown, /\*\*DAI \(cDAI\):\*\* — \(exchangeRateStored not read; 1,000 cDAI held\)/);
   assert.doesNotMatch(x.notice, /has no price/);
 });

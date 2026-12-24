@@ -51,7 +51,7 @@ import type {
   FlowTimeline,
   FlowWords,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced, STALE_DAYS, sumLeg } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced, STALE_DAYS, sumLeg, unreadToday } from "@/lib/shared/flows-timeline";
 import { indexAt, type IndexKnot } from "@/lib/shared/ctoken-index";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
 
@@ -193,7 +193,9 @@ export interface CTokenFlowRow {
 
 /** What the page's live read states now, per market. */
 export interface CTokenLiveMarket {
-  /** Null where not read: the last row's balance grown stands in. */
+  /** The market's underlying, for one no row names. */
+  symbol?: string;
+  /** Null where not read: today's balance is then not stated. */
   supply: number | null;
   debt: number | null;
   /** Underlying per whole cToken now. */
@@ -212,6 +214,8 @@ export interface CTokenFlowOptions {
   now: number;
   /** The live read by market, where the page has one. */
   live: Record<string, CTokenLiveMarket> | null;
+  /** The live read ended with no answer: no balance today is known. */
+  liveFailed?: boolean;
   /** Today's oracle price by market, for a market no row priced. */
   todayPrices?: Record<string, number>;
   /** A daily price per market, [UTC day, USD] ascending (the shared daily
@@ -612,13 +616,20 @@ export interface CTokenLifeDays {
 }
 
 /** What is held and owed now per market: the live read where it states the
- *  market, else the last row's balance grown by the index. */
+ *  market, the last row's balance grown by the index while the read is out,
+ *  and null where the read ended without the balance. */
 function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
-  return l.last.map((r) => {
+  // An account its rows leave empty is closed: nothing it holds was missed.
+  const open = l.last.some((r) => r.supply > DUST || r.debt > DUST);
+  const known = l.last.map((r) => {
     const { market, symbol } = r;
     const live = o.live?.[market];
-    const now = (side: FlowSide, was: number, index: number | null, read: number | null | undefined) =>
-      !(was > DUST) ? 0 : read && read > 0 ? read : grownAt(l.indexes, market, side, was, index, o.now);
+    const now = (side: FlowSide, was: number, index: number | null, read: number | null | undefined) => {
+      if (open && read === null) return null;
+      if (!(was > DUST)) return 0;
+      if (o.liveFailed) return null;
+      return read && read > 0 ? read : grownAt(l.indexes, market, side, was, index, o.now);
+    };
     return {
       market,
       symbol,
@@ -626,6 +637,17 @@ function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
       debt: now("debt", r.debt, r.debtIndex, live?.debt),
     };
   });
+  const named = new Set(l.last.map((r) => r.market));
+  // A market no row names whose balance was not read.
+  const others = Object.entries(open ? (o.live ?? {}) : {})
+    .filter(([m, x]) => !named.has(m) && (x.supply === null || x.debt === null))
+    .map(([market, x]) => ({
+      market,
+      symbol: x.symbol ?? market.toUpperCase(),
+      supply: x.supply === null ? null : 0,
+      debt: x.debt === null ? null : 0,
+    }));
+  return [...known, ...others];
 }
 
 /** The lines the account's chart draws. */
@@ -829,9 +851,11 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
   const { days, buckets, addresses } = l;
   const today = Math.floor(o.now / DAY_S);
   const held = nowBalances(l, o);
-  const open = held.some((h) => h.supply > DUST || h.debt > DUST);
+  const unread = held.some((h) => h.supply == null || h.debt == null);
+  const open = unread || held.some((h) => (h.supply ?? 0) > DUST || (h.debt ?? 0) > DUST);
   const lastDay = Math.floor(l.endTs / DAY_S);
-  const endDay = open ? Math.max(today, lastDay + 1) : lastDay + 1;
+  // The chart ends at the last event where a balance today was not read.
+  const endDay = unread ? lastDay : open ? Math.max(today, lastDay + 1) : lastDay + 1;
 
   // Prices by day: each market's reads at its blocks, the first read standing for the
   // days before it, and today's live price.
@@ -849,11 +873,12 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
   // keeps the row's (the cards and the bars agree on an event's day).
   for (const [m, obs] of byMarket) {
     const rowDays = new Set(obs.keys());
-    for (const [d, p] of o.dailyPrices?.[m] ?? []) if (p > 0 && !rowDays.has(d) && d < today) obs.set(d, p);
+    for (const [d, p] of o.dailyPrices?.[m] ?? [])
+      if (p > 0 && !rowDays.has(d) && d < today && (!unread || d <= lastDay)) obs.set(d, p);
   }
   for (const [m, obs] of byMarket) {
     const p = todayPrice(m);
-    if (open && p != null && p > 0) obs.set(today, p);
+    if (open && !unread && p != null && p > 0) obs.set(today, p);
     dailyPrices[m] = [...obs].sort((a, b) => a[0] - b[0]);
   }
 
@@ -893,7 +918,8 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
   for (const h of held) {
     const p = todayPrice(h.market) ?? dailyPrices[h.market]?.at(-1)?.[1] ?? 0;
     const row = p > 0 ? liveRow(h.market) : undefined;
-    if (h.supply > DUST) {
+    if (h.supply == null) assets.push(unreadToday("collateral", h.symbol));
+    else if (h.supply > DUST) {
       // The amount × the price as shown, to the cent, so "Still supplied"
       // agrees with the panel's rows.
       const usd = shownUsd(h.supply, p);
@@ -906,7 +932,8 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
       });
       collateralUsd += usd;
     }
-    if (h.debt > DUST) {
+    if (h.debt == null) assets.push(unreadToday("debt", h.symbol));
+    else if (h.debt > DUST) {
       const usd = shownUsd(h.debt, p);
       assets.push({
         side: "debt",
@@ -938,7 +965,7 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
         .map((m) => [m, "no daily price is stored for this market, so a day between rows keeps the last row's price."]),
     ),
     indexes,
-    today: open ? today : endDay,
+    today: open && !unread ? today : endDay,
     words: ctokenFlowWords(o.vocab, l.borrower),
     ...(Object.keys(addresses).length > 0 ? { addresses } : {}),
   };

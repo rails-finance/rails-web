@@ -5,7 +5,7 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMove } from "@/lib/shared/flows-timeline";
 import { FACE_WORDS as FACE, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
-import { listWords, noPriceWords } from "@/lib/shared/flows-sum";
+import { listWords, noHeldWords, noPriceWords } from "@/lib/shared/flows-sum";
 import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
 
@@ -347,7 +347,7 @@ export function flowSegmentProv(
     return {
       kind: "derived",
       summary: isLive
-        ? `${s.label} now. No dollar figure: ${noPriceWords([...s.unpriced])}.`
+        ? `${s.label} now. No dollar figure: ${noHeldWords(s.unpriced, s.unread)}.`
         : `${s.label} at ${when}. No dollar figure: ${noPriceWords([...s.unpriced])}.`,
     };
   // A held figure in rows, the live stop's too (ui-jobs 743).
@@ -436,11 +436,14 @@ export function flowAssetProv(
   // A figure in cents states its rows: the asset's legs on a line, or its
   // balance × the day's price on a past day's held figure (ui-jobs 743).
   if (s.fill === "held" && !unit) {
-    const rows = s.heldRows?.filter((r) => r.symbol === symbol && (r.amount ?? 0) > 0);
+    const rows = s.heldRows?.filter((r) => r.symbol === symbol && (r.unread || (r.amount ?? 0) > 0));
     if (rows?.length && rows.every((r) => r.priced?.price != null))
       return heldDayProv(`${symbol} ${side === "collateral" ? "held" : "owed"}`, isLive ? "now" : when, rows);
     if (rows?.some((r) => r.unpriced))
-      return { kind: "derived", summary: `${symbol} at ${when}. No dollar figure: ${noPriceWords([symbol])}.` };
+      return {
+        kind: "derived",
+        summary: `${symbol} ${isLive ? "now" : `at ${when}`}. No dollar figure: ${noHeldWords([symbol], rows.some((r) => r.unread) ? [symbol] : [])}.`,
+      };
   }
   if ((s.fill === "in" || s.fill === "out") && s.legs && !unit) {
     const legs = s.legs.filter((l) => l.symbol === symbol);

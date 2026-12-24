@@ -177,7 +177,8 @@ export type LinePoint = { to: number; collateral: number | null; debt: number | 
 
 /** The flows line's points, the last at the live figures. A side breaks on
  *  each point whose day the model holds an asset there with no price, as its
- *  bar does (ui-jobs 743), and at the live point where a live asset has none. */
+ *  bar does (ui-jobs 743), and at the live point where a live asset has none.
+ *  Where today's balance was not read the line ends at the last event. */
 export function flowLinePoints(model: FlowModel, series: FlowBinSeries | null): LinePoint[] {
   const startDay = model.start / DAY_MS;
   const points: LinePoint[] = (series?.points ?? []).map(([, to, collateral, debt]) => {
@@ -189,7 +190,7 @@ export function flowLinePoints(model: FlowModel, series: FlowBinSeries | null): 
     };
   });
   const tail = points[points.length - 1];
-  if (tail) {
+  if (tail && !model.liveHeld.some((h) => h.unread)) {
     const liveGap = (side: FlowSide) => model.liveHeld.some((h) => h.side === side && h.unpriced);
     tail.collateral = liveGap("collateral") ? null : model.live.collateralUsd;
     tail.debt = liveGap("debt") ? null : model.live.debtUsd;

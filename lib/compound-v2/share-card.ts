@@ -62,14 +62,17 @@ export function compoundV2ShareCardModel(
   const stats: PositionCardModel["stats"] = [];
 
   if (position.status === "open") {
-    const collUsd = totalUsd(
-      position,
-      position.supplies.map((r) => ({ market: r.market, amount: supplyAmount(r) })),
-    );
+    // A side with a supply whose rate was not read states no figure.
+    const unread = position.supplies.some((r) => r.unread);
+    const collUsd = unread
+      ? null
+      : totalUsd(
+          position,
+          position.supplies.map((r) => ({ market: r.market, amount: supplyAmount(r) })),
+        );
     if (collUsd != null) {
       stats.push({ label: CARD_VOCAB.collateral, value: formatUsd(collUsd) });
-    } else if (!position.supplies.some((r) => r.unread)) {
-      // A side with a supply whose rate was not read states no figure.
+    } else if (!unread) {
       const assets: CompoundAssetLike[] = position.supplies.map((r) => ({ symbol: r.symbol, amount: supplyAmount(r) }));
       const top = largestCompoundAsset(assets);
       if (top) stats.push({ label: CARD_VOCAB.collateral, value: `${formatCompact(top.amount)} ${top.symbol}` });

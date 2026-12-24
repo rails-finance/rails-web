@@ -88,6 +88,8 @@ export interface CompoundV2FlowsInput {
   tells: boolean;
   /** The page's live read, where it landed. */
   chain: CompoundV2ChainResponse | null;
+  /** That read ended with no answer. */
+  chainFailed?: boolean;
   /** Today's oracle price by market, from the listing row. */
   todayPrices: Record<string, number> | undefined;
   /** Markets whose oracle price is a stored constant with no feed. */
@@ -128,6 +130,8 @@ export interface CompoundV2FlowsFacts {
   seizedAsLiquidator: number;
   /** Whether the live read set today's balances. */
   live: boolean;
+  /** Whether it ended without one of them. */
+  unread: boolean;
   /** Symbols of markets on a fixed oracle price. */
   fixed: string[];
   /** "store": days between events at the daily store's price; "carried":
@@ -374,6 +378,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     const out: Record<string, CTokenLiveMarket> = {};
     for (const m of p.chain.markets)
       out[m.market] = {
+        symbol: m.symbol,
         supply: m.supplyUnderlying,
         debt: m.borrowUnderlying,
         exchangeRate: m.exchangeRate != null && m.exchangeRate > 0 ? m.exchangeRate : null,
@@ -384,6 +389,9 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       };
     return out;
   }, [p.chain]);
+  const unread =
+    p.open !== false &&
+    (p.chainFailed === true || Object.values(live ?? {}).some((m) => m.supply === null || m.debt === null));
   const opts = useMemo<CTokenFlowOptions | null>(
     () =>
       now != null
@@ -391,12 +399,13 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
             vocab: VOCAB,
             now,
             live,
+            ...(p.chainFailed ? { liveFailed: true } : {}),
             todayPrices: p.todayPrices,
             ...(dailyPrices ? { dailyPrices } : {}),
             ...(dailyBlocks ? { dailyBlocks } : {}),
           }
         : null,
-    [now, live, p.todayPrices, dailyPrices, dailyBlocks],
+    [now, live, p.chainFailed, p.todayPrices, dailyPrices, dailyBlocks],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? ctokenFlowReplay(rows, opts) : null), [rows, opts]);
   const over = useCallback(
@@ -508,10 +517,11 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       transfersOut: has(CT.sent),
       seizedAsLiquidator: has(CT.seizedIn),
       live: live != null,
+      unread,
       fixed: [...fixed],
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, live, p.fixedPrices, dailyPrices]);
+  }, [replay, rows, live, unread, p.fixedPrices, dailyPrices]);
   const history: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
@@ -545,7 +555,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       read: totals.state === "failed" ? "failed" : got && now != null ? "done" : "reading",
       life: got && compoundV2TotalsLife(got),
       endedInLiquidation: counted.endedInLiquidation,
-      facts: got && compoundV2TotalsFacts(got, { borrower, live: live != null, fixed: p.fixedPrices }),
+      facts: got && compoundV2TotalsFacts(got, { borrower, live: live != null, unread, fixed: p.fixedPrices }),
       totals:
         got &&
         compoundV2TotalsData(got, {
@@ -562,7 +572,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       asked: totals.asked,
       ask: totals.ask,
     };
-  }, [summed, counted, history, replay, facts, asked, ask, totals, now, live, p.open, p.fixedPrices]);
+  }, [summed, counted, history, replay, facts, asked, ask, totals, now, live, unread, p.open, p.fixedPrices]);
   const basis = useMemo(
     () => ({
       opts,

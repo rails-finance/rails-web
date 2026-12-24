@@ -293,6 +293,8 @@ export interface FlowAssetHeld {
   };
   /** No price stands for the asset on that day: the side's figure has none. */
   unpriced?: true;
+  /** At the live stop, a balance the live read left out (`unreadToday`). */
+  unread?: true;
   /** Grown by interest since the event that recorded it (`FlowIndexes`):
    *  `amount` is `recorded` × `index` ÷ `anchor`. */
   grown?: FlowGrowth;
@@ -841,6 +843,8 @@ export interface FlowSegment {
    *  figure. */
   legs?: FlowLeg[];
   unpriced?: string[];
+  /** On the held segment, those of `unpriced` whose balance was not read. */
+  unread?: string[];
   /** A line of a served series: the sentence its receipt states in place
    *  of the legs (`FlowWords.served`). */
   served?: string;
@@ -1579,6 +1583,17 @@ export function livePriced(
   };
 }
 
+/** An asset whose balance today was not read: its side has no figure at the
+ *  live stop. */
+export const unreadToday = (side: FlowSide, symbol: string): FlowAssetHeld => ({
+  side,
+  symbol,
+  amount: null,
+  usd: 0,
+  unpriced: true,
+  unread: true,
+});
+
 /** The live stop's figures from its rows (ui-jobs 743): a side in dollars
  *  is the sum of its assets' shown products, each at its price row
  *  (`livePriced`), to the cent; an asset held with no price row leaves the
@@ -1597,7 +1612,7 @@ function liveFromRows(
 } {
   if (!inDollars) return { live, rows, stated: [], unsure: [] };
   const unsure: { side: FlowSide; why: string; symbol?: string }[] = [];
-  const held = (r: FlowAssetHeld) => (r.amount ?? 0) > 0 || Math.abs(r.usd) >= 0.005;
+  const held = (r: FlowAssetHeld) => r.unread || (r.amount ?? 0) > 0 || Math.abs(r.usd) >= 0.005;
   // A held asset with no price row has no figure: its side draws "—", never
   // the family's total in its place.
   rows = rows.map((r) =>
@@ -1793,7 +1808,7 @@ function sideState(
   now: number,
   interest: number | null,
   parts?: PartsSource,
-  held?: { rows: FlowAssetHeld[]; unpriced: string[] },
+  held?: { rows: FlowAssetHeld[]; unpriced: string[]; unread?: string[] },
 ): FlowSideState {
   const bs = m.buckets.filter((b) => b.side === side);
   const outs = bs.filter((b) => b.dir === "out");
@@ -1816,6 +1831,7 @@ function sideState(
       ...(m.words.heldBasis?.[side] ? { basis: m.words.heldBasis[side] } : {}),
       ...(m.words.priceBasis?.[side] ? { priceBasis: m.words.priceBasis[side] } : {}),
       ...(held?.unpriced.length ? { unpriced: held.unpriced } : {}),
+      ...(held?.unread?.length ? { unread: held.unread } : {}),
     },
     ...outs.map((b) => {
       const v = Math.max(0, cum[b.key] ?? 0);
@@ -1931,6 +1947,7 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
         ? {
             rows: m.liveHeld.filter((h) => m.liveStated.includes(h.side)),
             unpriced: m.liveHeld.filter((h) => h.side === side && h.unpriced).map((h) => h.symbol),
+            unread: m.liveHeld.filter((h) => h.side === side && h.unread).map((h) => h.symbol),
           }
         : undefined;
   const collNow = isLive ? m.live.collateralUsd : (v?.collateral ?? 0);

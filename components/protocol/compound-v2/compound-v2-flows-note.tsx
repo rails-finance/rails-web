@@ -42,9 +42,12 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
         {borrower ? ", the debt as the accountBorrows the market emitted" : ""}. So the interest between two rows on a
         market is the balance just before the later one less the balance after the earlier one, exact to the base unit.
         Between events the supply grows with the exchange rate, in a straight line from one row to the next
-        {borrower ? ", and the debt as it grew until the market's next row" : ""}; after the last row, to
-        {facts?.live === false ? " the market's rate now" : " today's balances from the live read"}. That growth and the
-        change in prices since each flow are the last line of each bar, Market move and interest since the last event.
+        {borrower ? ", and the debt as it grew until the market's next row" : ""}
+        {facts?.unread
+          ? ". Today's balances were not all read, so the charts end at the last event."
+          : `; after the last row, to ${facts?.live === false ? "the market's rate now" : "today's balances from the live read"}.`}{" "}
+        That growth and the change in prices since each flow are the last line of each bar, Market move and interest
+        since the last event.
       </p>
       {facts &&
         (facts.liquidations > 0 || facts.transfersIn > 0 || facts.transfersOut > 0 || facts.seizedAsLiquidator > 0) && (
