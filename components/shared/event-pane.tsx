@@ -35,6 +35,7 @@ import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type Pa
 import { ArrowUpRight } from "lucide-react";
 import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
+import { LwNotice } from "@/components/shared/lw-attribution";
 
 const PANE_QUERY = "(min-width: 768px)";
 
@@ -471,6 +472,9 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           {...(tab === "activity" ? { inert: true, className: "invisible h-0 overflow-hidden" } : {})}
         >
           <Slot name="chart" pane={pane} />
+          {/* TradingView's notice, a condition of the charts' licence: these
+              pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
+          {tab === "chart" && <PaneLwNotice />}
         </div>
         {none && (
           <p className="py-6 text-sm text-rb-500" data-pane-none="">
@@ -485,6 +489,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           </p>
         )}
         <Slot name="activity" pane={pane} hidden={show("activity")} />
+        {tab === "activity" && !none && activity?.read === "done" && <PaneLwNotice />}
         <div hidden={show("flows")}>
           <Slot name="flows" pane={pane} />
           <Slot name="foot" pane={pane} />
@@ -514,6 +519,15 @@ export function PlaceCount({ className }: { className?: string }) {
 
 /** The pane's foot, the same under every tab: the event's transaction and its
  *  page at the left, which a run has none of, and its number at the right. */
+/** TradingView's notice under a chart the pane draws (H8.2's words). */
+function PaneLwNotice() {
+  return (
+    <p className="mt-3 text-[11px] text-rb-500" data-lw-attribution="pane">
+      <LwNotice />
+    </p>
+  );
+}
+
 function PaneFoot({ inert }: { inert?: boolean }) {
   const at = useEventPaneState((s) => s.at);
   const showTx = useEventPaneState((s) => s.showTx);
