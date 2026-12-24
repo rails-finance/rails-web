@@ -3,10 +3,16 @@
 // stands between two cards can be members not drawn or not read. A step or a
 // jump draws or reads those first, and stops where it cannot.
 
+import { useCallback, useRef } from "react";
 import { utcDay } from "@/components/shared/flow-day-mark";
 
 /** Sent up from a group's list each time what it draws or holds changes. */
 export const GROUP_LIST_EVENT = "group-list";
+/** Sent to a part of a group whose read a step or a jump gave up on: the part
+ *  then says it did not load. */
+export const GROUP_LATE_EVENT = "group-late";
+/** How long a step or a jump waits for a group's events. */
+export const GROUP_WAIT_MS = 15_000;
 
 /** What a group's list answers for the members it does not draw. */
 export interface GroupList {
@@ -63,27 +69,62 @@ export function cardInGroup(at: HTMLElement, dir: -1 | 1, past: string | null): 
   return next && !isStop(next) && at.closest("[data-group-frame]")?.contains(next) ? next : null;
 }
 
-const changed = (is: () => boolean): Promise<void> =>
+/** Resolves to true once `is` answers yes, and to false where the wait was
+ *  dropped (`drop`) or ran out. */
+const changed = (is: () => boolean, drop: AbortSignal): Promise<boolean> =>
   new Promise((done) => {
-    const see = () => {
-      if (!is()) return;
+    const end = (got: boolean) => {
       document.removeEventListener(GROUP_LIST_EVENT, see);
-      done();
+      drop.removeEventListener("abort", no);
+      window.clearTimeout(late);
+      done(got);
     };
+    const see = () => is() && end(true);
+    const no = () => end(false);
+    const late = window.setTimeout(no, GROUP_WAIT_MS);
+    if (drop.aborted) return no();
     document.addEventListener(GROUP_LIST_EVENT, see);
+    drop.addEventListener("abort", no);
     see();
   });
 
-/** Draws or reads what stands in a step's way. Resolves to null once done, or
- *  to the name of the part that did not load. */
-export async function passStop(stop: HTMLElement, dir: -1 | 1): Promise<string | null> {
+/** A ref for a part of a group that is being read: `onLate` runs where a step
+ *  or a jump gives up on it. */
+export function useGroupLate(onLate?: () => void): (el: HTMLElement | null) => (() => void) | undefined {
+  const run = useRef(onLate);
+  run.current = onLate;
+  return useCallback((el: HTMLElement | null) => {
+    if (!el) return undefined;
+    const give = () => run.current?.();
+    el.addEventListener(GROUP_LATE_EVENT, give);
+    return () => el.removeEventListener(GROUP_LATE_EVENT, give);
+  }, []);
+}
+
+/** The waits of one page's steps and jumps, one at a time: `next` drops the
+ *  one under way, `drop` leaves none. */
+export function groupWaits(): { next: () => AbortSignal; drop: () => void } {
+  let now = new AbortController();
+  return {
+    next: () => {
+      now.abort();
+      now = new AbortController();
+      return now.signal;
+    },
+    drop: () => now.abort(),
+  };
+}
+
+/** Draws or reads what stands in a step's way. Resolves to null once done, to
+ *  the name of the part that did not load, or to false where the members did
+ *  not come to be drawn. A wait dropped (`drop`) resolves to no use. */
+export async function passStop(stop: HTMLElement, dir: -1 | 1, drop: AbortSignal): Promise<string | null | false> {
   const first = stop.getAttribute("data-row-stand");
   if (first != null) {
     const list = stop.parentElement && lists.get(stop.parentElement);
     const n = Number(stop.getAttribute("data-row-stand-of") ?? 1);
     list?.draw(Number(first) + (dir === -1 ? 0 : n - 1));
-    await changed(() => !stop.isConnected);
-    return null;
+    return (await changed(() => !stop.isConnected, drop)) ? null : false;
   }
   if (stop.hasAttribute("data-group-more")) {
     const was = stop.parentElement?.getAttribute("data-group-members-drawn");
@@ -92,8 +133,8 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1): Promise<string |
     // From under the group, the member next to the row is its last.
     if (dir === 1 && held) held.draw(held.times().length - 1);
     else stop.querySelector("button")?.click();
-    await changed(() => list?.getAttribute("data-group-members-drawn") !== was);
-    return null;
+    const more = () => !list?.isConnected || list.getAttribute("data-group-members-drawn") !== was;
+    return (await changed(more, drop)) ? null : false;
   }
   const name = partName(stop);
   const left = stop.dataset.groupPageLeft;
@@ -103,9 +144,15 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1): Promise<string |
     button.click();
     await changed(
       () => groupPart(name)?.dataset.groupPage !== "idle" && groupPart(name)?.dataset.groupPage !== "failed",
+      drop,
     );
   }
-  await changed(() => groupPart(name)?.dataset.groupPage !== "reading");
+  const read = await changed(() => groupPart(name)?.dataset.groupPage !== "reading", drop);
+  if (drop.aborted) return false;
+  if (!read) {
+    groupPart(name)?.dispatchEvent(new CustomEvent(GROUP_LATE_EVENT));
+    return name;
+  }
   const now = groupPart(name);
   return now && (now.dataset.groupPage === "failed" || now.dataset.groupPageLeft === left) ? name : null;
 }
@@ -151,13 +198,12 @@ export function stopAtDay(
   return list.isDrawn(i) ? null : { i, el };
 }
 
-/** Draws a member and resolves once it stands in the list. */
-export async function drawMember(at: { i: number; el: HTMLElement }): Promise<void> {
+/** Draws a member. Resolves to true once it is drawn or its list is gone. */
+export async function drawMember(at: { i: number; el: HTMLElement }, drop: AbortSignal): Promise<boolean> {
   const list = lists.get(at.el);
-  if (!list) return;
-  const done = new Promise<void>((r) => document.addEventListener(GROUP_LIST_EVENT, () => r(), { once: true }));
+  if (!list) return true;
   list.draw(at.i);
-  await done;
+  return changed(() => lists.get(at.el) !== list || list.isDrawn(at.i), drop);
 }
 
 /** Whether a part that failed has nothing to ask again with. */

@@ -36,17 +36,20 @@ interface EndRow {
 const sideWord = { collateral: "supplied", debt: "owed" };
 
 const fromState = (e: GroupEnd, [lo, hi]: [number, number]): EndRow => {
-  const at = (raw: string | null, when: "before" | "after"): EndFigure | null =>
-    raw == null
-      ? null
-      : {
-          value: formatUnitsExact(raw, e.decimals),
-          info: {
-            kind: "chain",
-            pclass: "indexed",
-            summary: `${e.symbol} ${sideWord[e.side]}. The balance just ${when} event #${when === "before" ? lo : hi}, the group's ${when === "before" ? "first" : "last"}, as the index stores it with that event.`,
-          },
-        };
+  const at = (raw: string | null, when: "before" | "after"): EndFigure | null => {
+    if (raw == null) return null;
+    const event = `event #${when === "before" ? lo : hi}, the group's ${when === "before" ? "first" : "last"}`;
+    return {
+      value: formatUnitsExact(raw, e.decimals),
+      info: {
+        kind: "chain",
+        pclass: "indexed",
+        summary: e.orPrincipal
+          ? `${e.symbol} ${sideWord[e.side]}. The amount the index stores just ${when} ${event}: the token balance at that block, or, where that was not read, the principal worked out from the events, which leaves out interest.`
+          : `${e.symbol} ${sideWord[e.side]}. The balance just ${when} ${event}, as the index stores it with that event.`,
+      },
+    };
+  };
   return {
     key: `${e.side} ${e.symbol}`,
     symbol: e.symbol,

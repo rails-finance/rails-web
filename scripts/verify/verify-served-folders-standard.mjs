@@ -254,6 +254,19 @@ async function runServed(f) {
       : false;
     await page.waitForTimeout(SETTLE_MS);
     const drawn = (await members()).length;
+    // The members the list stands blanks for, and those of a group read in
+    // pages that are not read yet, a row naming how many.
+    const [blank, left, rows] = handle
+      ? await handle.evaluate((el) => {
+          const sum = (sel, name) =>
+            [...el.querySelectorAll(`:scope > [data-group-members] > [${sel}]`)].map((s) =>
+              Number(s.getAttribute(name)),
+            );
+          const add = (all) => all.reduce((n, k) => n + k, 0);
+          const parts = sum("data-group-page-side", "data-group-page-left");
+          return [add(sum("data-row-stand", "data-row-stand-of")), add(parts), parts.length];
+        })
+      : [NaN, NaN, NaN];
     const stated = handle
       ? await handle.evaluate((el) =>
           Number(el.querySelector("[data-group-members]")?.getAttribute("data-group-members")),
@@ -266,9 +279,10 @@ async function runServed(f) {
         expanded &&
         clickReads === 1 &&
         grew &&
-        (small ? drawn === count : drawn > 0 && drawn <= 2 * GROUP_MEMBER_BATCH) &&
-        stated === count,
-      `${before} read(s) before the click, ${clickReads} on it; folder of ${count}, ${drawn} card(s) drawn, the frame states ${stated}${
+        drawn + blank + left === count &&
+        (small ? blank === 0 : drawn > 0 && drawn <= 2 * GROUP_MEMBER_BATCH) &&
+        stated === drawn + blank + rows,
+      `${before} read(s) before the click, ${clickReads} on it; folder of ${count}, ${drawn} card(s) drawn and ${blank} stood in for, ${left} not read, the frame states ${stated}${
         expanded ? "" : "; the folder never opened"
       }`,
     );

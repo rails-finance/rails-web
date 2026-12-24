@@ -15,6 +15,9 @@ export interface GroupEnd {
   /** Base units; null where the end's event states no such balance. */
   before: string | null;
   after: string | null;
+  /** Aave's markets store the token's balance at the block, or where that was
+   *  not read the principal, and do not say which. */
+  orPrincipal: boolean;
 }
 
 /** The state's keys that name a side: with an asset after a colon
@@ -63,6 +66,7 @@ export function folderEnds(folder: ServedFolder): GroupEnd[] {
       decimals: leg.decimals as number,
       before: raw(before?.[key]),
       after: raw(after?.[key]),
+      orPrincipal: leg.assetKeyKind === "tokenAddress" && (name === "supply" || (name === "debt" && asset != null)),
     });
   }
   return out;

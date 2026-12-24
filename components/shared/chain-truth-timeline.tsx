@@ -150,7 +150,7 @@ import { noteDayStamp } from "@/components/shared/market-note-row";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { folderTerminus } from "@/lib/shared/run-folders";
 import { GROUP_MIN_TRANSACTIONS, settleRunRows } from "@/lib/shared/timeline-chunks";
-import { GROUP_LIST_EVENT } from "@/components/shared/group-list";
+import { GROUP_LIST_EVENT, useGroupLate } from "@/components/shared/group-list";
 import { folderEnds, GROUP_SHEET_MOST } from "@/lib/shared/group-ends";
 import { MemberRevealContext, MemberRow, WholeRunContext } from "@/components/shared/group-frame";
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
@@ -808,6 +808,7 @@ function ServedFolderRow({
             <MemberRow
               key={m.event.id}
               at={m.event.timestamp}
+              n={m.eventNumber}
               words={memberWords(m.event)}
               // Members the filter hides, as rows are between the list's own.
               over={
@@ -834,6 +835,7 @@ function ServedFolderRow({
     <MemberRow
       key={event.id}
       at={event.timestamp}
+      n={state?.pages?.ordinals[i] ?? folder.ordinalFirst + i}
       words=""
       draw={() => renderMember(event, state?.pages?.ordinals[i] ?? folder.ordinalFirst + i, false, false, null)}
     />
@@ -851,6 +853,7 @@ function ServedFolderRow({
         left={pages.count - pages.ordinals.length}
         status={state?.more?.side !== side ? "idle" : state.more.failed ? "failed" : "reading"}
         onRead={() => folders.more(folder, side)}
+        onLate={() => folders.late(folder)}
       />
     ) : null;
   // Rule 6 (decision 0019, amended 2026-09-25): "a folder header is complete
@@ -907,6 +910,8 @@ function ServedFolderRow({
       effectivePrice={entry.effectivePrice}
       forceOpen={forceOpen}
       onOpen={() => !given && folders.open(folder)}
+      onLate={() => folders.late(folder)}
+      onRetry={state?.again ? () => folders.again(folder) : undefined}
       sheetMembers={part ? null : held && held.length <= GROUP_SHEET_MOST ? held.map(cardOf) : undefined}
       ends={folderEnds(folder)}
       endCards={endCards}
@@ -961,6 +966,7 @@ function GroupPageRow({
   left,
   status,
   onRead,
+  onLate,
 }: {
   side: "older" | "newer";
   /** Names these members to a step or a jump that needs them (group-list.ts). */
@@ -968,15 +974,21 @@ function GroupPageRow({
   left: number;
   status: "idle" | "reading" | "failed";
   onRead: () => void;
+  /** A step or a jump gave up waiting for them. */
+  onLate: () => void;
 }) {
   const row = useRef<HTMLParagraphElement>(null);
+  const late = useGroupLate(onLate);
   // A step or a jump can wait for these members.
   useLayoutEffect(() => {
     row.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true }));
   }, [status, left]);
   return (
     <p
-      ref={row}
+      ref={(el) => {
+        row.current = el;
+        return late(el);
+      }}
       className="relative z-10 py-2 text-center text-sm text-rb-500 sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-prov-exempt=""
@@ -2247,6 +2259,7 @@ function ChainTruthTimelineBody({
     near: near ? nearHandle : undefined,
     placed,
     filtered: tl.isFiltered,
+    filterKey: tl.filterKey,
     gapPast: (i, dir) => {
       const row = rows[i];
       if (!placed || placed.tooLong || tl.reach === "loaded" || !row) return null;
@@ -2775,6 +2788,7 @@ function ChainTruthTimelineBody({
                     <MemberRow
                       key={e.id}
                       at={e.timestamp}
+                      n={tl.eventNumberOf(e)}
                       words={memberWords(e)}
                       draw={() =>
                         renderEventRow(e, row.flatIdx + k, {

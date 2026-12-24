@@ -23,6 +23,7 @@ import { Calculator } from "lucide-react";
 
 import { EventCard, groupCardKey } from "@/components/shared/event-card";
 import { GroupEnds } from "@/components/shared/group-ends";
+import { useGroupLate } from "@/components/shared/group-list";
 import { GROUP_SHEET_MOST, type GroupEnd } from "@/lib/shared/group-ends";
 import { GroupSheetCollector, type CollectedCard } from "@/components/shared/group-sheet";
 import type { EventSheet, SheetFigure } from "@/components/shared/event-sheet";
@@ -57,6 +58,7 @@ import { spokenAmount } from "@/components/shared/mobile-spine";
 import { formatDate, formatDaySpan } from "@/lib/date";
 import { groupName, pluralNoun } from "@/lib/shared/plural";
 import type { Tone } from "@/lib/shared/tone";
+import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 
 /**
  * Timeline run card — one row standing in for a stretch of consecutive
@@ -232,6 +234,10 @@ export interface TimelineRunCardProps {
    *  sentence, drawn in the members' place — a refusal is a stated fact, never
    *  an empty area. */
   error?: string | null;
+  /** Asks for the members again, where their read failed. */
+  onRetry?: () => void;
+  /** A step or a jump gave up waiting for the members. */
+  onLate?: () => void;
   /** The position moved between the page's read and this open, so the members
    *  come from a newer grouping than the header above them. Drawn as one muted
    *  line ABOVE the members; the members themselves are never dropped on that
@@ -293,6 +299,8 @@ export function TimelineRunCard({
   ends,
   endCards,
   error,
+  onRetry,
+  onLate,
   stale,
   forceOpen,
   membersNote,
@@ -341,6 +349,7 @@ export function TimelineRunCard({
   // place in the tree (\`groupCardKey\`).
   const nameKey = groupCardKey(memberNoun, fromTs, toTs, count);
   const membersId = `grp-${nameKey}-members`;
+  const late = useGroupLate(onLate);
   const sameDay = shortDate(fromTs) === shortDate(toTs) && shortDateYear(fromTs) === shortDateYear(toTs);
   const range = sameDay
     ? `${shortDate(fromTs)} ${shortDateYear(fromTs)}`
@@ -709,7 +718,7 @@ export function TimelineRunCard({
   // The frame draws its members as a list (`WindowedMembers`), so each line
   // that stands in their place carries a key.
   let body: ReactNode = children;
-  const reading = { "data-group-page": "reading", "data-group-page-of": `${membersId} first` };
+  const reading = { "data-group-page": "reading", "data-group-page-of": `${membersId} first`, ref: late };
   if (onOpen) {
     if (error) {
       body = (
@@ -721,6 +730,18 @@ export function TimelineRunCard({
         >
           <span className="text-foreground">These events could not be loaded.</span> {error} The figures above are
           unchanged.
+          {onRetry && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={onRetry}
+                className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+              >
+                Try again
+              </button>
+            </>
+          )}
         </p>
       );
     } else if (members) {

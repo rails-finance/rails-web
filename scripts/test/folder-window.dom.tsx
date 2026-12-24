@@ -2,7 +2,7 @@
 // whose newest row is one group of several thousand transfers. The group's
 // read is answered here, whole or a page of 500 at a time, and every other
 // read is refused.
-import { createElement as h } from "react";
+import { createElement as h, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -12,6 +12,7 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import SparkPositionView from "@/app/(app)/ethereum/spark/[wallet]/position-view";
+import { endMembers, MemberRow } from "@/components/shared/group-frame";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FolderResponseId, ServedFolder } from "@/lib/shared/timeline-folder";
 import sample from "../fixtures/spark-position-page/sample.json";
@@ -25,9 +26,13 @@ const old = sample.timeline.events as unknown as BaseActivityEvent[];
 const like = old.find((e) => e.actionType === "transfer_out")!;
 const hex = (n: number, len: number) => n.toString(16).padStart(len, "0");
 
+/** Set, the group's members stand before every other event. */
+let atFoot = 0;
 /** Member `k` (1 the oldest), twelve an hour after the sample's last event. */
 function member(k: number): BaseActivityEvent {
-  const last = old[old.length - 1];
+  const last = atFoot
+    ? { blockNumber: old[0].blockNumber - (atFoot + 1) * 25, timestamp: old[0].timestamp - (atFoot + 1) * 300 }
+    : old[old.length - 1];
   const txHash = `0x${hex(k, 64)}`;
   return {
     ...like,
@@ -39,7 +44,7 @@ function member(k: number): BaseActivityEvent {
 }
 
 function folderOf(members: BaseActivityEvent[]): ServedFolder {
-  const first = old.length + 1;
+  const first = atFoot ? 1 : old.length + 1;
   const [a, z] = [members[0], members[members.length - 1]];
   const day = (t: number) => String(Math.floor(t / 86_400) * 86_400);
   const byDay = new Map<string, number>();
@@ -91,7 +96,7 @@ function series(folder: ServedFolder) {
 
 interface Fiber {
   return: Fiber | null;
-  memoizedProps: { value?: { seek: (day: number | null, how: string) => void; step: (dir: unknown) => void } } | null;
+  memoizedProps: { value?: Record<string, unknown>; tl?: { toggleHiddenAction: (key: string) => void } } | null;
 }
 
 interface Asked {
@@ -99,6 +104,15 @@ interface Asked {
   event: string | null;
   cursor: string | null;
   newer: boolean;
+}
+
+/** The props of the nearest part of the page over a row that `is`. */
+function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "[data-event-id]") {
+  const el = document.querySelector(from)!;
+  const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$"))!;
+  let at = (el as unknown as Record<string, Fiber | null>)[key];
+  while (at && !(at.memoizedProps && is(at.memoizedProps))) at = at.return;
+  return at!.memoizedProps!;
 }
 
 (window as unknown as { t: unknown }).t = {
@@ -110,16 +124,26 @@ interface Asked {
   id: (k: number) => member(k).id,
   /** Member `k`'s day. */
   day: (k: number) => Math.floor(member(k).timestamp / 86_400),
-  /** The page's pane, whose steps and jumps its strip and buttons take. */
-  pane() {
-    const el = document.querySelector("[data-pane-list]")!;
-    const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$"))!;
-    let at = (el as unknown as Record<string, Fiber | null>)[key];
-    while (at && typeof at.memoizedProps?.value?.seek !== "function") at = at.return;
-    return at!.memoizedProps!.value!;
+  /** The first and last of a list of members, by number, all in one second. */
+  ends: (ns: number[]) => {
+    const { first, last } = endMembers(ns.map((n) => h(MemberRow, { key: n, n, at: 1, words: "", draw: () => null })));
+    return [first, last].map((e) => Number((e as ReactElement).key));
   },
-  mount(count: number, paged: boolean, query = "") {
-    const t = (window as unknown as { t: { asked: Asked[]; refused: string[]; fail: boolean } }).t;
+  /** Set, a read of members never answers. */
+  hang: false,
+  /** The page's pane, whose steps and jumps its strip and buttons take. */
+  pane: () => above((p) => typeof p.value?.seek === "function", "[data-pane-list]").value,
+  sync: (on: boolean) =>
+    (above((p) => typeof p.value?.setRowStamp === "function").value!.set as (k: string, v: boolean) => void)(
+      "syncTimeline",
+      on,
+    ),
+  /** Hides or shows one kind of event, as the toolbar's filter does. */
+  filter: (action: string) =>
+    above((p) => typeof p.tl?.toggleHiddenAction === "function").tl!.toggleHiddenAction(action),
+  mount(count: number, paged: boolean, query = "", foot = false) {
+    const t = (window as unknown as { t: { asked: Asked[]; refused: string[]; fail: boolean; hang: boolean } }).t;
+    atFoot = foot ? count : 0;
     const members = Array.from({ length: count }, (_, i) => member(i + 1));
     const folder = folderOf(members);
     const first = folder.ordinalFirst;
@@ -127,9 +151,14 @@ interface Asked {
       tip: "t",
       totalEvents: old.length + count,
       events: old,
-      plan: [...old.map((_, i) => ({ kind: "event" as const, ordinal: i + 1 })), { kind: "folder" as const, folder }],
-      firstAt: old[0].timestamp,
-      lastAt: folder.lastAt,
+      plan: foot
+        ? [
+            { kind: "folder" as const, folder },
+            ...old.map((_, i) => ({ kind: "event" as const, ordinal: count + i + 1 })),
+          ]
+        : [...old.map((_, i) => ({ kind: "event" as const, ordinal: i + 1 })), { kind: "folder" as const, folder }],
+      firstAt: Math.min(old[0].timestamp, folder.firstAt),
+      lastAt: Math.max(old[old.length - 1].timestamp, folder.lastAt),
     };
     window.fetch = async (input: RequestInfo | URL) => {
       const url = new URL(String(input), "http://dom.test/");
@@ -144,6 +173,7 @@ interface Asked {
       const q = url.searchParams;
       const ask = { folder: q.get("folder"), event: q.get("event"), cursor: q.get("cursor"), newer: q.has("newer") };
       t.asked.push(ask);
+      if (t.hang) return new Promise<Response>(() => {});
       if (t.fail) {
         t.fail = false;
         return new Response("{}", { status: 500 });

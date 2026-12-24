@@ -17,6 +17,7 @@ import {
   endsList,
   groupPart,
   headOf,
+  groupWaits,
   isLost,
   passStop,
   stopAtDay,
@@ -61,6 +62,7 @@ export function usePaneSelect<R>({
   placed,
   gapPast,
   filtered = false,
+  filterKey = null,
 }: {
   rows: R[];
   rowAnchor: (row: R) => RowAnchor;
@@ -75,6 +77,8 @@ export function usePaneSelect<R>({
   gapPast?: (i: number, dir: -1 | 1) => PlaceGap | null;
   /** A filter hides events of the list. */
   filtered?: boolean;
+  /** Names the filters in force. */
+  filterKey?: string | null;
 }) {
   const pane = useEventPane();
   const hasToday = useEventPaneState((s) => s.today);
@@ -82,6 +86,7 @@ export function usePaneSelect<R>({
   live.current = { rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered };
   const changed = useRef<() => void>(() => {});
   const drawnNear = useRef<() => void>(() => {});
+  const dropWait = useRef<() => void>(() => {});
   const on = pane != null && !pane.still && rows.length > 0;
   // Where "Sync timeline" goes off, the event the scroll had chosen stays.
   const was = useRef(false);
@@ -130,9 +135,11 @@ export function usePaneSelect<R>({
     // The gap a day's events, or a step's, could not be read into.
     let unread: string | null = null;
     let showing = 0;
-    // The last thing asked of the list: a read of an open group's members that
-    // ends after another one goes nowhere.
-    let asked = 0;
+    // A step's or a jump's wait for an open group's members: the next thing
+    // asked of the list drops it.
+    const waits = groupWaits();
+    // The day chosen is in an open group whose events are being read.
+    let grouped = false;
     // The day chosen is inside a closed group, whose row stands for it.
     let within = false;
     // Each row's oldest day, read once per list.
@@ -382,7 +389,8 @@ export function usePaneSelect<R>({
     };
     pane.seek = (day, how) => {
       landed = false;
-      const mine = ++asked;
+      const mine = waits.next();
+      grouped = false;
       const gap = day != null && day < today() ? gapOf(day) : null;
       if (gap) return readDay(gap, day!, how === "drag" && down);
       const settle = () => {
@@ -441,7 +449,7 @@ export function usePaneSelect<R>({
         const lost = unread != null && isLost(unread) ? unread : null;
         const next = a ? stopAtDay(a.find(), day, lost) : null;
         if (!next) return settle();
-        if ("i" in next) return void drawMember(next).then(() => mine === asked && reach());
+        if ("i" in next) return void drawMember(next, mine).then((ok) => ok && !mine.aborted && reach());
         const wait = how === "drag" && down;
         unread = null;
         ahead = wait ? day : null;
@@ -449,10 +457,12 @@ export function usePaneSelect<R>({
         goAlone(day, a?.place ?? null);
         pane.set({ before: "reading", card: null, events: [] });
         if (wait) return;
-        void passStop(next.stop, next.dir).then((name) => {
-          if (mine !== asked) return;
-          if (!name) return reach();
-          unread = name;
+        grouped = true;
+        void passStop(next.stop, next.dir, mine).then((name) => {
+          if (mine.aborted) return;
+          grouped = false;
+          if (name === null) return reach();
+          unread = name || null;
           pane.set({ before: "failed" });
           reveal();
         });
@@ -461,7 +471,7 @@ export function usePaneSelect<R>({
     };
     pane.seekCard = (id) => {
       landed = false;
-      asked++;
+      waits.drop();
       choose(cards().find((c) => c.el.dataset.paneCard === id));
       // Where the pane is a sheet, the press raises it over the row.
       cancelAnimationFrame(frame);
@@ -472,15 +482,15 @@ export function usePaneSelect<R>({
     };
     pane.step = (dir) => {
       landed = false;
-      const mine = ++asked;
+      const mine = waits.next();
       // A part that failed and cannot be asked for again was shown: the step
       // goes past it.
       const lost = unread != null && isLost(unread) ? unread : null;
       /** Draws or reads the members of an open group in the step's way, then
        *  takes the step again. */
       const passGroup = (stop: HTMLElement) =>
-        void passStop(stop, dir === 1 ? 1 : -1).then((name) => {
-          if (mine !== asked) return;
+        void passStop(stop, dir === 1 ? 1 : -1, mine).then((name) => {
+          if (mine.aborted || name === false) return;
           if (name) showGap(name);
           else pane.step(dir);
         });
@@ -597,13 +607,25 @@ export function usePaneSelect<R>({
       draw(Math.min(rows.length, drawn + 10));
     };
     pane.land = (id) => {
-      asked++;
+      waits.drop();
       choose(cards().findLast((c) => c.ids.includes(id)));
       landed = true;
       reveal("instant");
     };
     pane.keepRow = () => {
       hiding = true;
+    };
+
+    // The filters changed: a step or a jump still waiting is not taken, and the
+    // row chosen before it stays.
+    dropWait.current = () => {
+      waits.drop();
+      waiting = null;
+      if (!grouped) return;
+      grouped = false;
+      before = null;
+      pane.set({ before: false });
+      changed.current();
     };
 
     // The list's rows changed (a filter, a group opened, more rows drawn).
@@ -747,6 +769,7 @@ export function usePaneSelect<R>({
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onUp, true);
     return () => {
+      waits.drop();
       const day = pane.glide().day;
       if (chosen != null && day != null && live.current.rows.length === 0) gone.current = { id: chosen, day };
       window.clearTimeout(rest);
@@ -767,6 +790,7 @@ export function usePaneSelect<R>({
       window.removeEventListener("pointercancel", onUp, true);
       changed.current = () => {};
       drawnNear.current = () => {};
+      dropWait.current = () => {};
       at?.removeAttribute("data-pane-at");
       root.removeAttribute("data-pane-docked");
       pane.seek = () => {};
@@ -790,6 +814,7 @@ export function usePaneSelect<R>({
     };
   }, [pane, on]);
 
+  useLayoutEffect(() => dropWait.current(), [filterKey]);
   useLayoutEffect(() => {
     if (on) changed.current();
   }, [on, rows, drawn, hasToday]);

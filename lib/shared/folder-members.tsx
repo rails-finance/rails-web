@@ -31,6 +31,8 @@
 // of the design, not an accident of it. Nothing here imposes a timeout of its
 // own either — folders are computed on demand and never materialised, so a
 // first open on a cold position pays for the grouping pass and is expected to.
+// A step or a jump does not wait that long (components/shared/group-list.ts):
+// it gives the read up (`late`), and the row then offers it again.
 
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -67,8 +69,10 @@ export interface FolderMembersState {
    *  members are still true rows and are still shown, with one line above
    *  them saying the position has moved. */
   stale?: boolean;
-  /** The route's own sentence for a refusal, or a plain transport failure. */
+  /** The route's own sentence for a refusal, or ours where the read failed. */
   error?: string;
+  /** The read failed and can be asked for again. */
+  again?: boolean;
   /** Where the group is read in pages: what is held of it. */
   pages?: FolderPages;
   /** Read without the page's filters. */
@@ -85,6 +89,10 @@ interface FolderMembersApi {
   open: (folder: ServedFolder) => void;
   /** The page of a group's members beside the ones held. */
   more: (folder: ServedFolder, side: "older" | "newer") => void;
+  /** Gives up on the group's read under way: it stands as failed. */
+  late: (folder: ServedFolder) => void;
+  /** Asks again for a group whose read failed. */
+  again: (folder: ServedFolder) => void;
   /** The permalink path: resolve an event key to the folder of the CURRENT
    *  answer that holds it, and fetch its members. Resolves to the folder's own
    *  response-scoped id once the members are in hand, or to null when the
@@ -99,6 +107,8 @@ const NO_FOLDERS: FolderMembersApi = {
   stateOf: () => undefined,
   open: () => {},
   more: () => {},
+  late: () => {},
+  again: () => {},
   resolveEventKey: async () => null,
   enabled: false,
 };
@@ -175,11 +185,23 @@ export function FolderMembersProvider({
   // So the reads queue: the first pays, the queue behind it is answered from
   // the cache it filled. Nothing opens every folder in view (decision 0021).
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const enqueue = useCallback(<T,>(work: () => Promise<T>): Promise<T> => {
+  /** Gives up each group's read under way, by the group's id. */
+  const cuts = useRef(new Map<string, () => void>());
+  const enqueue = useCallback(<T,>(id: string, read: () => Promise<T>): Promise<T> => {
+    let cut = () => {};
+    const gone = new Promise<never>((_, no) => (cut = () => no(new Error("gave up waiting"))));
+    cuts.current.set(id, cut);
+    let given = false;
+    gone.catch(() => (given = true));
+    // One given up before its turn is not asked, and one under way lets the
+    // next go.
+    const work = () => (given ? gone : Promise.race([gone, read()]));
     const next = queue.current.then(work, work);
     // The chain must never reject, or every read behind a failure is skipped.
     queue.current = next.catch(() => {});
-    return next;
+    return Promise.race([gone, next]).finally(() => {
+      if (cuts.current.get(id) === cut) cuts.current.delete(id);
+    });
   }, []);
 
   const run = useCallback(
@@ -188,7 +210,7 @@ export function FolderMembersProvider({
       const map = byId.current;
       set(id, { status: "pending" });
       try {
-        const answer = await enqueue(() => readMembers(ask));
+        const answer = await enqueue(id, () => readMembers(ask));
         // The history or its filter moved on: these are another list's members.
         if (map !== byId.current) return answer;
         set(id, {
@@ -205,11 +227,12 @@ export function FolderMembersProvider({
         // A refusal carries the route's own sentence; anything else is a
         // transport failure and gets one of ours. Either way the card states
         // it — never an empty expanded area.
-        const message =
-          err instanceof FolderRefusal
-            ? err.message
-            : "Rails could not read this folder's events just now. Reloading the page will ask again.";
-        set(id, { status: "error", error: message });
+        const refused = err instanceof FolderRefusal;
+        set(id, {
+          status: "error",
+          error: refused ? err.message : "Rails could not read them just now.",
+          again: !refused,
+        });
         return null;
       }
     },
@@ -232,10 +255,15 @@ export function FolderMembersProvider({
         if (!had || !cursor || (had.more && !had.more.failed)) return;
         const map = byId.current;
         set(id, { ...had, more: { side, failed: false } });
-        enqueue(() => readMembers({ folder: id, cursor, newer: side === "newer", whole: had.whole })).then(
+        enqueue(id, () => readMembers({ folder: id, cursor, newer: side === "newer", whole: had.whole })).then(
           (got) => map === byId.current && set(id, withPage(had, got, side)),
           () => map === byId.current && set(id, { ...had, more: { side, failed: true } }),
         );
+      },
+      late: (folder) => cuts.current.get(folder.responseId)?.(),
+      again: (folder) => {
+        if (!byId.current.get(folder.responseId)?.again) return;
+        void run(folder.responseId, folder, { folder: folder.responseId });
       },
       resolveEventKey: async (eventKey) => {
         // Keyed on the EVENT while the answer is out, because the folder it

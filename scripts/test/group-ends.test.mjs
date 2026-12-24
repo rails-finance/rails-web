@@ -61,3 +61,11 @@ test("a Compound V3 base balance is owed below zero, and left out where it cross
   ]);
   assert.deepEqual(ends(legs, { "base:usdc-v3": "-10" }, { "base:usdc-v3": "20" }), []);
 });
+
+test("only Aave's stored amounts may be the principal in the balance's place", () => {
+  const states = (legs, state) => folderEnds({ legs, stateBefore: state, stateAfter: null }).map((e) => e.orPrincipal);
+  const aave = [leg("0xaa", "tokenAddress", "WETH", 18), leg("0xbb", "tokenAddress", "USDC", 6)];
+  assert.deepEqual(states(aave, { "supply:0xaa": "10", "debt:0xbb": "5" }), [true, true]);
+  assert.deepEqual(states([leg("collateral", "position", "wstETH", 18)], { collateral: "9" }), [false]);
+  assert.deepEqual(states([leg("cUSDC", "marketKey", "USDC", 6, "Supplied")], { "supply:cusdc": "10" }), [false]);
+});

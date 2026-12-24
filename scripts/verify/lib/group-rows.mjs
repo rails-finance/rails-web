@@ -51,11 +51,26 @@ export function groupNoun(label) {
  *  batch's button, under the drawn members, while more remain. */
 export const GROUP_MORE = "[data-group-more] button";
 
+/** Lets the lists drawn as a print by `drawAllMembers` draw the rows near the
+ *  window again. A check of what a long list draws calls it first; a new page
+ *  and `openGroup(…, { allMembers: false })` need no call. */
+export async function restMembers(page) {
+  await page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.waitForTimeout(100);
+}
+
 /** Draw every member of an open group: as a print does, up to 400 of them,
  *  where it draws the ones near the window, else by its next-batch button.
- *  False where some are still not drawn. A Playwright click would scroll the
+ *  They stay drawn for the caller to read, until `restMembers`. Throws where
+ *  some are still not drawn, naming how many are. A Playwright click would scroll the
  *  button into view and trip the window's sentinel under it. */
 export async function drawAllMembers(page, frameHandle, { max = 200 } = {}) {
+  const count = () =>
+    frameHandle.evaluate((el) => {
+      const list = el.querySelector(":scope > [data-group-members]");
+      return { drawn: Number(list?.dataset.groupMembersDrawn ?? 0), of: Number(list?.dataset.groupMembers ?? 0) };
+    });
+  const whole = ({ drawn, of }) => drawn >= of;
   for (let i = 0; i < max; i++) {
     const pressed = await frameHandle.evaluate((el) => {
       const b = el.querySelector(":scope > [data-group-members] > [data-group-more] button");
@@ -64,29 +79,28 @@ export async function drawAllMembers(page, frameHandle, { max = 200 } = {}) {
       return true;
     });
     if (!pressed) {
-      const whole = () =>
-        frameHandle.evaluate((el) => {
-          const list = el.querySelector(":scope > [data-group-members]");
-          return !list || Number(list.dataset.groupMembersDrawn) >= Number(list.dataset.groupMembers);
-        });
-      if (await whole()) return true;
+      if (whole(await count())) return;
       await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
       await page.waitForTimeout(100);
-      return whole();
+      break;
     }
     await page.waitForTimeout(50);
   }
-  return false;
+  const got = await count();
+  if (whole(got)) return;
+  await restMembers(page);
+  throw new Error(`the open group has ${got.drawn} of its ${got.of} members drawn: a check of them all cannot be made`);
 }
 
 /** Open a closed group from its ⋮, or from its pill where its row draws no ⋮,
  *  as beside a pane: `frame` is a Locator on a closed `[data-group-frame]`.
  *  Retries the trigger, since a press before hydration is lost. Resolves true
  *  once the frame reads "open", with every member drawn unless `allMembers` is
- *  false. */
+ *  false, and throws where they cannot all be. */
 export async function openGroup(page, frame, { tries = 6, allMembers = true } = {}) {
   const handle = await frame.elementHandle();
   if (!handle) return false;
+  if (!allMembers) await restMembers(page);
   const opened = () =>
     page
       .waitForFunction((el) => el.getAttribute("data-group-frame") === "open", handle, { timeout: 5000 })

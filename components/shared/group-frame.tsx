@@ -74,6 +74,8 @@ export function MemberRow({ draw, over }: MemberRowProps) {
 export interface MemberRowProps {
   /** The event's moment. */
   at: number;
+  /** Its number in the history, which runs in the chain's order. */
+  n: number;
   /** What a stand-in holds of the row, for find in page. */
   words: string;
   /** What stands over the row. */
@@ -83,11 +85,37 @@ export interface MemberRowProps {
 /** A list's oldest and newest members, whichever way it runs. */
 export function endMembers(list: readonly ReactNode[]): { first: ReactNode; last: ReactNode } {
   const [top, foot] = [list[0], list[list.length - 1]];
-  const upward = (asMember(top)?.at ?? 0) < (asMember(foot)?.at ?? 0);
+  const upward = (asMember(top)?.n ?? 0) < (asMember(foot)?.n ?? 0);
   return upward ? { first: top, last: foot } : { first: foot, last: top };
 }
 const asMember = (n: ReactNode): (MemberRowProps & { key: string }) | null =>
   isValidElement<MemberRowProps>(n) && n.type === MemberRow ? { ...n.props, key: String(n.key) } : null;
+
+/** The members of a group's list in the window: the first drawn one, where it
+ *  stands, and the places of the first and last. Null where none is there. */
+interface ReaderAt {
+  id: string;
+  top: number;
+  first: number;
+  last: number;
+}
+function readerAt(box: HTMLElement): ReaderAt | null {
+  let got = null as ReaderAt | null;
+  // Its members' places, a stand-in counting for the ones it holds.
+  let i = -1;
+  for (const el of box.querySelectorAll<HTMLElement>(
+    ":scope > [data-event-id], :scope > [data-row-stand], :scope > [data-group-page-side]",
+  )) {
+    i += Number(el.dataset.rowStandOf ?? 1);
+    if (el.dataset.eventId == null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom <= 0) continue;
+    if (r.top >= window.innerHeight) break;
+    got ??= { id: el.dataset.eventId, top: r.top, first: i, last: i } satisfies ReaderAt;
+    got.last = i;
+  }
+  return got;
+}
 
 /**
  * An open group's members, drawn a batch at a time: the first
@@ -133,6 +161,23 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
 
   const box = useRef<HTMLDivElement>(null);
   const handle = useRef<NearRowsHandle>(null);
+  // Where the list goes from one way of drawing to the other, the reader stays
+  // at the member they were at: read before it draws the new way.
+  const way = useRef(windowed);
+  const reader = useRef<ReaderAt | null>(null);
+  if (way.current !== windowed) {
+    way.current = windowed;
+    const at = box.current && readerAt(box.current);
+    reader.current = at;
+    if (at && !windowed) setShown((s) => Math.max(s, at.last + GROUP_MEMBER_BATCH));
+  }
+  useLayoutEffect(() => {
+    const at = reader.current;
+    const el = at && box.current?.querySelector(`:scope > [data-event-id="${CSS.escape(at.id)}"]`);
+    if (!at || !el) return;
+    const by = el.getBoundingClientRect().top - at.top;
+    if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
+  }, [windowed]);
   const keyAt = (n: ReactNode) => (isValidElement(n) ? n.key : null);
   const ends = `${list.length} ${keyAt(list[0])} ${keyAt(list[list.length - 1])}`;
   const live = useRef({ list, windowed, drawn });
@@ -193,7 +238,7 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
           row={row}
           on
           upTo={Math.min(GROUP_MEMBER_BATCH, list.length)}
-          start={revealAt < 0 ? 0 : Math.max(0, revealAt - 8)}
+          start={Math.max(0, (reader.current?.first ?? revealAt) - 8)}
           must={revealAt}
           handle={handle}
           onCount={setNear}
