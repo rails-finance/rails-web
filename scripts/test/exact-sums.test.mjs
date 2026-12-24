@@ -1,0 +1,93 @@
+// A timeline group's sums and the Economics lists state every digit the
+// amounts they add up hold. Each family's saved histories
+// (scripts/verify/fixtures) are drawn as groups, and the card's receipts are
+// read against the sums of the events' integers.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const { lists, rule, ...families } = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/exact-sums.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+  ),
+);
+
+/** The sums each family's saved groups hold. */
+const HELD = {
+  morpho: 3,
+  compoundV2: 4,
+  fluid: 6,
+  dolomite: 4,
+  llamalend: 4,
+  makerdao: 1,
+  aaveV4: 5,
+  liquityV2: 2,
+  maple: 8,
+  aaveV3: 14,
+  sparkLend: 13,
+  frankencoin: 4,
+  compoundV3: 8,
+  liquityV1: 2,
+  liquityForks: 2,
+  moonwell: 14,
+  fx: 14,
+  vaults: 2,
+  served: 1,
+};
+
+test("every family's saved groups are drawn", () => {
+  const held = Object.fromEntries(
+    Object.entries(families).map(([k, groups]) => [k, groups.reduce((n, g) => n + g.sums.length, 0)]),
+  );
+  assert.deepEqual(held, HELD);
+});
+
+for (const [family, groups] of Object.entries(families))
+  test(`${family}: a group's receipts hold its sums in full`, () => {
+    for (const { receipts, sums } of groups)
+      for (const sum of sums) {
+        const r = receipts.find((x) => x.value === sum);
+        assert.ok(r, `no receipt states ${sum}: ${receipts.map((x) => x.value).join(", ")}`);
+        assert.equal(r.approximate, false, sum);
+      }
+  });
+
+test("a figure that is worked out says its last digits are approximate", () => {
+  for (const { receipts } of Object.values(families).flat())
+    for (const r of receipts) if (r.formula.includes("÷")) assert.equal(r.approximate, true, r.formula);
+  // Maker's cleared debt is art × rate, a number.
+  const [maker] = families.makerdao;
+  assert.equal(maker.receipts.find((r) => r.formula.startsWith("Σ debt written down over")).approximate, true);
+});
+
+test("a sum is exact while every amount in it is", () => {
+  assert.deepEqual(rule, { one: "9007199254740993.000000000000000001", mixed: null, after: null, plain: "number" });
+});
+
+test("the Economics lists state the integers' sums", () => {
+  assert.deepEqual(lists.alchemixV2, [
+    ["Deposited (all time)", "2469.135780246913578024"],
+    ["DAI", "2469.135780246913578024"],
+    ["Minted (all time)", "4000.000000000000000008"],
+    ["Burned", "2000.000000000000000004"],
+    ["Repaid", "1000.000000000000000001"],
+    ["alUSD", "1000.000000000000000003"],
+  ]);
+  assert.deepEqual(lists.transmuter, [
+    ["Deposited (all time)", "5000.000000000000000009"],
+    ["Vested", "4000.000000000000000007"],
+    ["Returned", "1000.000000000000000002"],
+    ["myt", "4000.000000000000000005"],
+  ]);
+});
