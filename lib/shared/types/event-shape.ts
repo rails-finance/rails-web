@@ -1149,7 +1149,10 @@ export interface LidoLendTimelineRow {
 /** What a position held at a row that moves none of its balances (a market
  *  control, a ban), by side: a row in that side's form with nothing moved
  *  (lib/lido-lend/held.ts). */
-export type LidoLendHeld = Partial<Record<LidoLendPositionSide, LidoLendTimelineRow>>;
+export type LidoLendHeld = Partial<Record<LidoLendPositionSide, LidoLendTimelineRow>> & {
+  /** The sides an event before the ones loaded may hold. */
+  unloaded?: LidoLendPositionSide[];
+};
 
 /** What holds a lot past its earliest unlock (server
  *  services/lido-lend-activation.ts HeldBy): a guardian ban (never while

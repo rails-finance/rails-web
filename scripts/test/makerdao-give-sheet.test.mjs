@@ -20,6 +20,13 @@ const out = JSON.parse(
 );
 
 test("a transfer's sheet states the collateral and the debt it left as they were", () => {
+  const said = out.give.sides.flatMap((s) => s.said);
+  assert.equal(said.length, 4);
+  for (const s of said) {
+    assert.match(s, /A transfer changes the owner and moves no (collateral|debt)/);
+    assert.doesNotMatch(s, /this frob|after − change/);
+  }
+  for (const s of out.give.sides) delete s.said;
   assert.deepEqual(out.give, {
     sides: [
       { side: "collateral", rows: 0, before: "100", after: "100", total: "$200,000" },

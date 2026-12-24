@@ -469,6 +469,10 @@ export const LIDO_SHEET = {
   pastLine: "Past the LLTV",
   noRead: "Not read at this block",
   notLoaded: "Not loaded",
+  noVaultRate: "No vault rate at this block",
+  tipVaultHeld:
+    "The account held vault shares at this event. The market's log carries no vault rate, so their WETH is not stated.",
+  unloaded: (sides: string) => `${sides}: not stated, because the events before the ones loaded may hold a balance.`,
   tipCollEvent: "The wstETH this event supplied to or withdrew from the collateral, as the core's log states it.",
   tipSeized: "The wstETH taken from the collateral, the log's seizedAssets.",
   tipCollBefore: "The wstETH collateral just before this event. Collateral earns no interest.",

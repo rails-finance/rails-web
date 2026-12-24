@@ -235,7 +235,7 @@ function debtSide(a: Args): SheetSide {
   const after = big(a.row.debt_after);
   const before = big(a.row.debt_before);
   if (after == null || before == null)
-    return { side: "debt", icons: [], carry: [], rows: [], total: { none: W.notLoaded } };
+    return { side: "debt", icons: [], carry: [], rows: [], total: { none: a.held ? W.noRead : W.notLoaded } };
   return loanSide(a, {
     side: "debt",
     before,
@@ -249,7 +249,8 @@ function debtSide(a: Args): SheetSide {
 function suppliedSide(a: Args, id?: string): SheetSide {
   const after = big(a.row.supply_value_after);
   const base = { side: "collateral" as const, name: W.supplied, id };
-  if (after == null) return { ...base, icons: [], carry: [], rows: [], total: { none: W.notLoaded } };
+  if (after == null)
+    return { ...base, icons: [], carry: [], rows: [], total: { none: a.held ? W.noRead : W.notLoaded } };
   return loanSide(a, {
     ...base,
     before: big(a.row.supply_value_before) ?? after,
@@ -262,7 +263,7 @@ function suppliedSide(a: Args, id?: string): SheetSide {
 
 /** A vault depositor's shares in the loan token, at the end of the row's
  *  transaction. */
-function vaultSide({ row, m, coords, label, log }: Args, id?: string): SheetSide {
+function vaultSide({ row, held, m, coords, label, log }: Args, id?: string): SheetSide {
   const shares = big(row.vsh_after);
   const rate = {
     tsa: row.tsa_tx_end,
@@ -305,9 +306,9 @@ function vaultSide({ row, m, coords, label, log }: Args, id?: string): SheetSide
     rows: move ? [{ key: "event", label, amount: moveOf(m.loan)(move.raw, move.info), tip: W.tipVaultEvent }] : [],
     // An exit's shares leave on the rows beside it, so its card names no change.
     untouched: row.src === "fallback_exit" || row.src === "vault_settle" ? W.after : undefined,
-    total: after ? NO_USD : { none: W.notLoaded },
+    total: after ? NO_USD : { none: held ? W.noVaultRate : W.notLoaded },
     totalAmount: after ? amountOf(m.loan)(after.raw, after.info) : undefined,
-    totalTip: W.tipVaultTotal,
+    totalTip: held ? W.tipVaultHeld : W.tipVaultTotal,
   };
 }
 
@@ -432,12 +433,17 @@ function riskPanels(a: Args, read: LidoLendAtBlock | null): SheetPanel[] {
   ];
 }
 
+const SIDE_NAME = { borrow: "Collateral and debt", lend: W.supplied, vault: W.vault };
+/** The sides a market or ban row leaves out, and why. */
+export const lidoLendUnloaded = (sides: NonNullable<LidoLendHeld["unloaded"]>): string =>
+  W.unloaded(sides.map((s, i) => (i > 0 ? SIDE_NAME[s].replace(/^S/, "s") : SIDE_NAME[s])).join(", "));
+
 /** The sheet of one Lido Lend event. `read` is null on a row whose card reads
  *  no price; `undefined` comes back where the account held nothing. */
 export function lidoLendSheet(a: Args, read: LidoLendAtBlock | null): EventSheet | undefined {
   const { row, held } = a;
   if (row.side === "market" || row.side === "account") {
-    if (!held) return undefined;
+    if (!held || !(held.borrow || held.lend || held.vault)) return undefined;
     return sheetOnRead(() => {
       const at = (r: LidoLendTimelineRow): Args => ({ ...a, row: r, steps: [] });
       const borrow = held.borrow && at(held.borrow);
@@ -449,6 +455,7 @@ export function lidoLendSheet(a: Args, read: LidoLendAtBlock | null): EventSheet
           ...(held.vault ? [vaultSide(at(held.vault), held.lend || borrow ? "vault" : undefined)] : []),
         ],
         panels: borrow ? riskPanels(borrow, null) : [],
+        ...(held.unloaded ? { note: lidoLendUnloaded(held.unloaded) } : {}),
       };
     });
   }

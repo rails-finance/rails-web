@@ -22,12 +22,14 @@ import { collAmount, debtDigits } from "@/lib/makerdao/price-format";
 import {
   atBlock,
   debtAfterProv,
+  debtAtGiveProv,
   debtBeforeProv,
   debtChangeProv,
   dinkProv,
   eventInputs,
   eventRatioProv,
   inkAfterProv,
+  inkAtGiveProv,
   inkBeforeProv,
   interestSincePreviousProv,
   liquidationPriceProv,
@@ -201,6 +203,13 @@ export function useMakerSheet(
     const collUsdAt = (what: string, amount: number, p: number, c: MakerCoords) =>
       collUsd(collSym, what, amount, p, c, held?.priceCap ?? null);
 
+    // A transfer moves nothing, so its receipts name no change.
+    const given = ctx.eventType === "give";
+    const inkBeforeInfo = given ? inkAtGiveProv(collSym, coords) : inkBeforeProv(collSym, coords);
+    const inkAfterInfo = given ? inkAtGiveProv(collSym, coords) : inkAfterProv(collSym, coords);
+    const debtBeforeInfo = given ? debtAtGiveProv(debtSym, coords) : debtBeforeProv(debtSym, coords);
+    const debtAfterInfo = given ? debtAtGiveProv(debtSym, coords) : debtAfterProv(debtSym, coords);
+
     // ── Collateral ──
     const collAfterUsd = price != null ? collUsdAt("Collateral after this event", inkAfter, price, coords) : null;
     const collBeforeUsd =
@@ -227,7 +236,7 @@ export function useMakerSheet(
       collCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeProv(collSym, coords) },
+        amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeInfo },
         tip: TIP.collLast,
       });
     const collSide: SheetSide = {
@@ -239,7 +248,7 @@ export function useMakerSheet(
           ? {
               key: "before",
               label: SHEET_WORDS.before,
-              amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeProv(collSym, coords) },
+              amount: { text: collAmount(inkBefore), symbol: collSym, info: inkBeforeInfo },
               usd:
                 price != null
                   ? usdCell(collUsdAt("Collateral just before this event", inkBefore, price, coords))
@@ -252,7 +261,7 @@ export function useMakerSheet(
         price != null && collAfterUsd
           ? { text: inkAfter > 0 ? sheetUsd(collAfterUsd.usd) : "$0", cents: collAfterUsd.usd, info: collAfterUsd.prov }
           : { none: "No price read at this block" },
-      totalAmount: { text: collAmount(inkAfter), symbol: collSym, info: inkAfterProv(collSym, coords) },
+      totalAmount: { text: collAmount(inkAfter), symbol: collSym, info: inkAfterInfo },
       totalTip: TIP.collTotal,
     };
 
@@ -279,7 +288,7 @@ export function useMakerSheet(
       debtCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: { text: fmtDai(debtLast), symbol: debtSym, info: debtBeforeProv(debtSym, coords) },
+        amount: { text: fmtDai(debtLast), symbol: debtSym, info: debtBeforeInfo },
         usd: usdCell(faceUsd(debtSym, "Debt after the previous event", debtLast)),
         tip: TIP.debtLast,
       });
@@ -310,7 +319,7 @@ export function useMakerSheet(
           ? {
               key: "before",
               label: SHEET_WORDS.before,
-              amount: { text: fmtDai(debtBefore), symbol: debtSym, info: debtBeforeProv(debtSym, coords) },
+              amount: { text: fmtDai(debtBefore), symbol: debtSym, info: debtBeforeInfo },
               usd: usdCell(faceUsd(debtSym, "Debt just before this event", debtBefore)),
               tip: TIP.debtBefore,
             }
@@ -321,7 +330,7 @@ export function useMakerSheet(
         cents: debtAfterUsd.usd,
         info: debtAfterUsd.prov,
       },
-      totalAmount: { text: fmtDai(debtAfter), symbol: debtSym, info: debtAfterProv(debtSym, coords) },
+      totalAmount: { text: fmtDai(debtAfter), symbol: debtSym, info: debtAfterInfo },
       totalTip: TIP.debtTotal,
     };
 

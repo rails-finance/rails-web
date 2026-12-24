@@ -7,6 +7,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 const { frankencoinHeld } = await import("../../lib/frankencoin/held.ts");
 
+const { inChainOrder } = await import("../../lib/shared/event-order.ts");
 const { timeline } = JSON.parse(
   readFileSync(new URL("../fixtures/frankencoin-position-page/sample.json", import.meta.url), "utf8"),
 );
@@ -36,6 +37,18 @@ test("a sale takes its own transaction's settlement, logged before it or after",
   );
   const id = events.find((e) => e.context.data.eventType === "challenge_succeeded").id;
   assert.equal(frankencoinHeld(swapped)[id].ctx.collateral, "15");
+});
+
+test("a sale whose settlement is not among the rows holds nothing, nor do the rows after it", () => {
+  const cut = frankencoinHeld(events.filter((e) => e.context.data.eventType !== "auction_settlement"));
+  const rows = inChainOrder(events);
+  const at = rows.findIndex((e) => e.context.data.eventType === "challenge_succeeded");
+  assert.equal(cut[rows[at].id], undefined);
+  const next = rows.findIndex(
+    (e, i) => i > at && e.context.data.eventType !== "auction_settlement" && e.context.data.collateral != null,
+  );
+  for (const e of rows.slice(at, next < 0 ? undefined : next)) assert.equal(cut[e.id], undefined);
+  assert.ok(cut[rows.find((e) => e.context.data.eventType === "challenge_started").id], "the rows before it stand");
 });
 
 test("a new contract's first rows hold nothing, and a ledger row keeps its figures", () => {

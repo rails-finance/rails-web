@@ -115,8 +115,9 @@ export function usePaneSelect<R>({
     let ahead: number | null = null;
     // A day older than every row in the list, where the strip stands alone.
     let before: number | null = null;
-    // The gap a day's events could not be read into.
+    // The gap a day's events, or a step's, could not be read into.
     let unread: string | null = null;
+    let showing = 0;
     // Each row's oldest day, read once per list.
     let ends: { rows: R[]; days: number[] } | null = null;
     const endsOf = () => {
@@ -241,6 +242,19 @@ export function usePaneSelect<R>({
       });
     };
 
+    /** A gap a step could not read past comes into view, once the list is laid
+     *  out: its row says so, with Try again. */
+    const showGap = (name: string) => {
+      cancelAnimationFrame(showing);
+      const { card } = pane.get();
+      showing = requestAnimationFrame(() => {
+        showing = requestAnimationFrame(() => {
+          if (pane.get().card !== card || waiting) return;
+          unread = name;
+          reveal();
+        });
+      });
+    };
     const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
     /** Which end of the list a card is: a step past it goes nowhere. An end
      *  the list has not read, or not drawn, is not reached. */
@@ -405,7 +419,7 @@ export function usePaneSelect<R>({
        *  as it was is not read again on its own: the step goes nowhere. */
       const readOn = (gap: PlaceGap, from: "newer" | "older") => {
         const name = `${gap.lo}-${gap.hi}`;
-        if (going && name === opened) return;
+        if (going && name === opened) return showGap(name);
         opened = name;
         const on = () => {
           going = true;
@@ -414,7 +428,9 @@ export function usePaneSelect<R>({
         };
         waiting = on;
         void live.current.placed?.readOn(gap, from).then((ok) => {
-          if (!ok && waiting === on) waiting = null;
+          if (ok || waiting !== on) return;
+          waiting = null;
+          showGap(name);
         });
       };
       // A gap that a read left as it was is not read again on its own.
@@ -427,7 +443,9 @@ export function usePaneSelect<R>({
           going = false;
         };
         void placed.readDay(first, utcDay(first.from ?? 0)).then((ok) => {
-          if (!ok) waiting = null;
+          if (ok) return;
+          waiting = null;
+          if (name) showGap(name);
         });
         return;
       }
@@ -648,6 +666,7 @@ export function usePaneSelect<R>({
       window.clearTimeout(settling);
       cancelAnimationFrame(frame);
       cancelAnimationFrame(docking);
+      cancelAnimationFrame(showing);
       ro.disconnect();
       unsheet();
       root.removeAttribute("data-pane-room");

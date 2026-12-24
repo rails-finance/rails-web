@@ -155,6 +155,19 @@ export const debtBeforeProv = (symbol: string, coords: MakerCoords): Provenance 
   ]),
 });
 
+/** The collateral a transferred vault held: `give` moves none, so the figure
+ *  is the one its last operation left. */
+export const inkAtGiveProv = (collSym: string, coords: MakerCoords): Provenance => ({
+  ...inkAfterProv(collSym, coords),
+  summary: `Collateral (${collSym}) the vault held when it was transferred${atBlock(coords)}. A transfer changes the owner and moves no collateral, so this is the vault's running collateral, replayed from its operations up to this block.`,
+});
+
+/** The debt a transferred vault owed, at the transfer's block. */
+export const debtAtGiveProv = (symbol: string, coords: MakerCoords): Provenance => ({
+  ...debtAfterProv(symbol, coords),
+  summary: `${symbol} the vault owed when it was transferred${atBlock(coords)}. A transfer changes the owner and moves no debt, so this is the normalized debt (art) its last operation left times the ilk's rate accumulator at this block, the stability fee up to the block included.`,
+});
+
 /** The debt this event added or removed = dart × the rate at the block. */
 export const debtChangeProv = (symbol: string, coords: MakerCoords): Provenance => ({
   kind: "chain-derived",

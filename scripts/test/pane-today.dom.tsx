@@ -73,6 +73,7 @@ function List({ sync }: { sync: boolean }) {
     "div",
     { "data-pane-list": sync ? "sync" : "free" },
     today && h(TodayRow, { key: all.length > 0 ? "list" : "alone", alone: all.length === 0 }),
+    unread?.stuck && h("div", { "data-timeline-gap": "18-20", style: { height: 64 } }),
     all.map((id) =>
       h(
         "div",
@@ -118,6 +119,10 @@ function List({ sync }: { sync: boolean }) {
     newest: pane!.get().newest,
     oldest: pane!.get().oldest,
     opening: pane!.get().opening,
+    gap: (() => {
+      const r = document.querySelector("[data-timeline-gap]")?.getBoundingClientRect();
+      return r != null && r.top >= 40 && r.bottom <= window.innerHeight;
+    })(),
     stopped: pane!.get().stopped,
     open: pane!.get().open,
     title: document.querySelector("h3")!.textContent,

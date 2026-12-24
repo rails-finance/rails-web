@@ -142,6 +142,11 @@ test("a rebalance run's sheet states the position after its last block, on the p
   assert.equal(members, 4);
   assert.deepEqual(panels, ["risk", "limits"]);
   read.forEach((v, i) => assert.ok(Math.abs(after[i] - v) < 1e-9, `${after[i]} is not ${v}`));
+  // The block's move counts once where two members share the block.
+  const { one, sharedBlock } = got.runSheet;
+  const bare = (s) => s.map(({ rows, ...x }) => ({ ...x, rows: rows.map(([amount]) => amount) }));
+  assert.ok(one.some((s) => s.rows.length > 0));
+  assert.deepEqual(bare(sharedBlock), bare(one));
   // A closed card outside a group reads nothing, and a missed block waits.
   assert.equal(alone, null);
   assert.equal(unread, null);

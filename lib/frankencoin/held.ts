@@ -9,17 +9,19 @@ import type { BaseActivityEvent, FrankencoinContext } from "../shared/types/even
 type FrankencoinRow = BaseActivityEvent & { context: { protocol: "frankencoin"; data: FrankencoinContext } };
 
 export interface FrankencoinHeld {
-  /** The ledger row's figures: the sale's change where a sale's own
-   *  transaction logged it, else a balance nothing moved. */
+  /** The ledger row's figures: the sale's change where the row is a sale, else
+   *  a balance nothing moved. */
   ctx: FrankencoinContext;
   /** The transaction that logged them. */
   txHash: string;
   blockNumber: number;
-  /** The row is a sale, and its transaction logged what the sale moved. */
+  /** The row is a sale. */
   sold: boolean;
 }
 
-const SALES = new Set<FrankencoinContext["eventType"]>(["challenge_succeeded", "forced_sale"]);
+export const FRANKENCOIN_SALES: ReadonlySet<FrankencoinContext["eventType"]> = new Set<FrankencoinContext["eventType"]>(
+  ["challenge_succeeded", "forced_sale"],
+);
 const isLedger = (e: FrankencoinRow) => e.context.data.collateral != null && e.context.data.minted != null;
 
 /** `ctx`'s balances after it, moved by nothing. */
@@ -37,7 +39,9 @@ function unmoved(ctx: FrankencoinContext): FrankencoinContext {
 }
 
 /** The balances at each row that states none, by event id. A row before the
- *  first ledger row the page holds has none. */
+ *  first ledger row the page holds has none. Neither has a sale whose
+ *  settlement is not among the rows, nor any row after it up to the next
+ *  ledger row: what the sale left is not known. */
 export function frankencoinHeld(events: readonly FrankencoinRow[]): Record<string, FrankencoinHeld> {
   const rows = inChainOrder(events);
   const out: Record<string, FrankencoinHeld> = {};
@@ -49,11 +53,13 @@ export function frankencoinHeld(events: readonly FrankencoinRow[]): Record<strin
     }
     const inTx = (r: FrankencoinRow) => r.txHash === e.txHash && r.context.data.eventType === "auction_settlement";
     // The settlement is logged beside the sale, on either side of it.
-    const sale = SALES.has(e.context.data.eventType)
+    const isSale = FRANKENCOIN_SALES.has(e.context.data.eventType);
+    const sale = isSale
       ? last && inTx(last)
         ? last
         : rows.slice(i + 1).find((r) => isLedger(r) && inTx(r))
       : undefined;
+    if (isSale && !sale) last = null;
     const row = sale ?? last;
     if (!row) return;
     out[e.id] = {

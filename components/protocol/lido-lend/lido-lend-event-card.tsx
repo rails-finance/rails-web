@@ -22,7 +22,7 @@ import { formatUnitsExact } from "@/lib/utils/format";
 import { useContext } from "react";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventSheet } from "@/components/shared/event-sheet";
-import { lidoLendSheet } from "@/components/protocol/lido-lend/lido-lend-sheet";
+import { lidoLendSheet, lidoLendUnloaded } from "@/components/protocol/lido-lend/lido-lend-sheet";
 import type { EventCardOpened } from "@/components/shared/event-card";
 import { useLidoLendAtBlock, type LidoLendAtBlock } from "@/lib/lido-lend/use-at-block";
 import { oraclePlaces } from "@/lib/lido-lend/head";
@@ -258,7 +258,11 @@ export function LidoLendEventCard({
     caption: page ? LIDO_LEND_EVENT_LABEL[kind] : lidoLendT1Kind(kind),
     actor: control ? { byOwner: false } : extBy ? { by: extBy } : undefined,
     cells: {
-      none: control ? "A change to the market: the account held nothing in it then" : "No figure of the position moved",
+      none: !control
+        ? "No figure of the position moved"
+        : event.context.held?.unloaded
+          ? lidoLendUnloaded(event.context.held.unloaded)
+          : "A change to the market: the account held nothing in it then",
     },
     sheet: sheetAt(priced ? { status: "loading" } : null),
     ledgers: { off: "Lido Lend's card draws no ledger: no ledger provider is built for it yet.", standard: "S129" },

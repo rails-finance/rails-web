@@ -103,7 +103,7 @@ export function frankencoinSheet({
     held && !held.sold
       ? {
           ...p,
-          summary: `This event moved no balance, so the figure is from the position's last MintingUpdate log. ${p.summary}`,
+          summary: `This event moved no balance. The figure is from the position's last MintingUpdate log. ${p.summary}`,
         }
       : p;
 

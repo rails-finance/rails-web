@@ -279,7 +279,18 @@ test("a market row prices a lender's and a borrower's shares at the totals on it
   near(held.borrow.interest_prev, 8);
   // A row that carries no totals states no balance priced at them.
   const bare = { side: "market", src: "paused" };
-  assert.equal(lidoLendHeld([lent, owed, bare]).get(bare), undefined);
+  const unread = lidoLendHeld([lent, owed, bare]).get(bare);
+  assert.deepEqual(
+    [unread.lend.supply_value_after, unread.borrow.debt_after, unread.borrow.coll_after],
+    [null, null, wei(5)],
+  );
+  // Nor does any state the vault's rate: its shares stand, their WETH does not.
+  const vault = { side: "vault", src: "deposit", vsh_after: wei(7), tsa_tx_end: wei(9), vault_supply_tx_end: wei(8) };
+  const stood = lidoLendHeld([vault, both]).get(both).vault;
+  assert.deepEqual([stood.vsh_after, stood.tsa_tx_end, stood.vault_supply_tx_end], [wei(7), null, null]);
+  // Rows cut short name the sides they hold nothing for.
+  assert.deepEqual(lidoLendHeld([owed, both], false).get(both).unloaded, ["lend", "vault"]);
+  assert.equal(lidoLendHeld([owed, both]).get(both).unloaded, undefined);
 });
 
 test("the sheet's sides add up, and only a row that held nothing draws none", () => {

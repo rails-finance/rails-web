@@ -133,8 +133,9 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
   const m = lidoLendMarket(resp.marketId);
   if (!m) return null;
   const owner = resp.owner.toLowerCase();
-  const { rows, pairs } = settleSelfTransfers(resp.rows, resp.rows.length >= resp.totalEvents);
-  const heldAt = lidoLendHeld(rows);
+  const whole = resp.rows.length >= resp.totalEvents;
+  const { rows, pairs } = settleSelfTransfers(resp.rows, whole);
+  const heldAt = lidoLendHeld(rows, whole);
   const logs = rows.map((r) => {
     const gas = gasOf(r);
     const held = heldAt.get(r);

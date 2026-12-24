@@ -32,6 +32,7 @@ import {
 } from "@/components/shared/chain-truth-cells";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { frankencoinSheet } from "./frankencoin-sheet";
+import { FRANKENCOIN_SALES } from "@/lib/frankencoin/held";
 import type { EventCells } from "@/components/shared/event-cells";
 import {
   mintedAfterProv,
@@ -660,7 +661,7 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
         })
       : undefined;
   const asCells: ChainTruthCellStat[] = [];
-  // Under a sheet of the position's balances the event's own figures are notes.
+  // Under a sheet of the position's balances the event's figures are notes.
   const asNotes: ChainTruthStat[] = !ledgerLanes && sheet ? [...stats.splice(0), ...numbered] : [...numbered];
   for (const st of stats) {
     const key = cellKey(st.label);
@@ -677,7 +678,14 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       ) : undefined))
     : undefined;
   return {
-    cells: cellList.length > 0 ? cellList : { none: "The event moved no balance of the position" },
+    cells:
+      cellList.length > 0
+        ? cellList
+        : {
+            none: FRANKENCOIN_SALES.has(ctx.eventType)
+              ? "What the sale left is not stated: its settlement is not among the events loaded"
+              : "The event moved no balance of the position",
+          },
     notes:
       asNotes.length > 0 || splitNote ? (
         <>

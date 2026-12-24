@@ -222,7 +222,17 @@ const card = (e, i) => ({
 });
 const last = sample.reads.reads[String(run.at(-1).blockNumber)];
 const group = mergeGroupSheet(run.map(card), "Rebalance");
+// Two members in one block, each carrying the block's move.
+const figures = (s) =>
+  s?.sides.map((x) => ({
+    before: Number(x.before?.amount.value?.replace(/,/g, "") ?? NaN),
+    after: Number(x.totalAmount.value.replace(/,/g, "")),
+    rows: x.rows.map((r) => [r.move?.amount ?? null, r.label]),
+    text: [x.before?.amount.text, x.totalAmount.text, ...x.rows.map((r) => r.amount?.text)],
+  }));
 const runSheet = {
+  one: figures(mergeGroupSheet([card(run[0], 0)], "Rebalance")),
+  sharedBlock: figures(mergeGroupSheet([card(run[0], 0), card({ ...run[0], id: `${run[0].id}-b` }, 1)], "Rebalance")),
   members: run.length,
   after: group?.sides.map((s) => Number(s.totalAmount.value.replace(/,/g, ""))),
   read: [wad(last.colls), wad(last.debts)],

@@ -32,6 +32,7 @@ const read = (ctx) => {
         before: x.before?.amount.text,
         after: x.totalAmount.text,
         total: x.total.text,
+        said: [x.before?.amount.info.summary, x.totalAmount.info.summary],
       })),
       panels: s.panels.map((p) => p.panel),
     };
