@@ -10,6 +10,7 @@
 // Client-safe: no RPC.
 
 import { AAVE_FAMILY_TERMS } from "@/lib/aave-family/terms";
+import { inChainOrder, placeOfEvent } from "@/lib/shared/event-order";
 import type { BaseActivityEvent, EmodeSwitchFields } from "@/lib/shared/types/event-shape";
 import type { ServedTimelineRow } from "@/lib/shared/timeline-folder";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -25,6 +26,9 @@ export interface AaveFamilyEmodeSwitch {
    *  configurator change is placed against the switch by it
    *  (lib/aave-v3/config-changes.ts). */
   transactionIndex?: number;
+  /** The log's number as the account's rows are numbered at that block, where
+   *  rails-server states it: its place among the rows of its transaction. */
+  rowLogIndex?: number;
   fromId: number;
   /** The previous category's label (null for none). */
   fromLabel: string | null;
@@ -74,6 +78,8 @@ export function emodeSwitchEvents(
       id: `emode:${x.txHash.toLowerCase()}:${x.logIndex}`,
       txHash: x.txHash,
       blockNumber: x.blockNumber,
+      ...(x.transactionIndex != null ? { txIndex: x.transactionIndex } : {}),
+      ...(x.rowLogIndex != null ? { logIndex: x.rowLogIndex } : {}),
       timestamp: x.timestamp,
       wallet: wallet.toLowerCase(),
       actionType: "emode",
@@ -102,20 +108,27 @@ export function emodeSwitchEvents(
   });
 }
 
-/** The log index an event id ends in ("supply:0x…:351", "0x…-351"). */
-export const logOf = (e: BaseActivityEvent): number => Number(e.id.split(/[:-]/).pop()) || 0;
-
-/** The rows with the switches placed among them by block and log, in the
- *  order the page holds its rows (newest first or oldest first). */
+/** The rows with the switches placed among them in the chain's order, in the
+ *  direction the page holds its rows (newest first or oldest first). */
 export function withEmodeRows<E extends BaseActivityEvent>(events: E[], rows: E[]): E[] {
   const have = new Set(events.map((e) => e.id));
   const add = rows.filter((r) => !have.has(r.id));
   if (add.length === 0) return events;
   const desc = events.length > 1 && events[0].blockNumber > events[events.length - 1].blockNumber;
-  const all = [...events, ...add].sort((a, b) =>
-    a.blockNumber === b.blockNumber ? logOf(a) - logOf(b) : a.blockNumber - b.blockNumber,
-  );
+  const all = inChainOrder([...(desc ? [...events].reverse() : events), ...add]);
   return desc ? all.reverse() : all;
+}
+
+/** Whether a grouped answer's row starts after an event. A folder that starts
+ *  in the event's block counts as before it, and so does a row of another
+ *  transaction there where either states no transaction index. */
+function startsAfter<E extends BaseActivityEvent>(r: ServedTimelineRow<E>, e: E): boolean {
+  if (r.kind === "folder") return r.folder.firstBlock > e.blockNumber;
+  const row = placeOfEvent(r.event);
+  const at = placeOfEvent(e);
+  if (row.block !== at.block) return row.block > at.block;
+  if (row.tx.toLowerCase() === at.tx.toLowerCase()) return row.log > at.log;
+  return row.txIndex != null && at.txIndex != null && row.txIndex > at.txIndex;
 }
 
 /** A grouped answer's rows (ascending chain order) with the switches placed
@@ -126,14 +139,9 @@ export function withEmodeServedRows<E extends BaseActivityEvent>(
 ): ServedTimelineRow<E>[] {
   if (add.length === 0) return rows;
   const out = [...rows];
-  const startOf = (r: ServedTimelineRow<E>): [number, number] =>
-    r.kind === "folder" ? [r.folder.firstBlock, -1] : [r.event.blockNumber, logOf(r.event)];
-  for (const e of [...add].sort((a, b) => a.blockNumber - b.blockNumber || logOf(a) - logOf(b))) {
+  for (const e of inChainOrder(add)) {
     if (out.some((r) => r.kind === "event" && r.event.id === e.id)) continue;
-    const at = out.findIndex((r) => {
-      const [block, log] = startOf(r);
-      return block > e.blockNumber || (block === e.blockNumber && log > logOf(e));
-    });
+    const at = out.findIndex((r) => startsAfter(r, e));
     out.splice(at < 0 ? out.length : at, 0, { kind: "event", event: e });
   }
   return out;

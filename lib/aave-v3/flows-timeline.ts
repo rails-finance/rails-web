@@ -23,6 +23,7 @@
 // `withATokenRepayLeg` adds the collateral one, and the server's port gives
 // both (`rowLegs`).
 
+import { inChainOrder } from "@/lib/shared/event-order";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import { actedByOther } from "@/lib/shared/external-actor";
@@ -248,12 +249,6 @@ export const aaveV3LegBucket = bucketOf;
 const sideOf = (bucket: string): FlowSide => AAVE_V3_FLOW_BUCKETS.find((b) => b.key === bucket)?.side ?? "collateral";
 const signOf = (bucket: string): number => (AAVE_V3_FLOW_BUCKETS.find((b) => b.key === bucket)?.dir === "in" ? 1 : -1);
 
-/** The log index an event id ends in ("0xhash:12"), for ordering one block. */
-const logIndex = (id: string): number => {
-  const n = Number(id.slice(id.lastIndexOf(":") + 1));
-  return Number.isFinite(n) ? n : 0;
-};
-
 const num = (s: string | undefined): number | null => {
   if (s == null || s === "") return null;
   const n = Number(s);
@@ -345,9 +340,7 @@ export function aaveV3FlowEvents(
   events: BaseActivityEvent[],
   todayPrices: Record<string, number> | undefined,
 ): { events: FlowEvent[]; used: Set<string> } | null {
-  const ordered = events
-    .filter(isAaveV3Event)
-    .sort((a, b) => a.timestamp - b.timestamp || a.blockNumber - b.blockNumber || logIndex(a.id) - logIndex(b.id));
+  const ordered = inChainOrder(events.filter(isAaveV3Event));
   if (ordered.length === 0) return null;
   const liqTxs = aaveV3LiquidationTxs(ordered);
   return flowEventsFromLegs(
@@ -447,9 +440,7 @@ export function aaveV3FocusEvents(
   events: BaseActivityEvent[],
   todayPrices: Record<string, number> | undefined,
 ): FocusEvent[] {
-  const ordered = events
-    .filter(isAaveV3Event)
-    .sort((a, b) => a.timestamp - b.timestamp || a.blockNumber - b.blockNumber || logIndex(a.id) - logIndex(b.id));
+  const ordered = inChainOrder(events.filter(isAaveV3Event));
   const liqTxs = aaveV3LiquidationTxs(ordered);
   return focusEventsFromLegs(ordered, (ev) => aaveV3FlowLegs(ev, liqTxs), todayPrices, aaveV3LegPriceNote);
 }

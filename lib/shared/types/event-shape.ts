@@ -3681,6 +3681,9 @@ export interface BaseActivityEvent {
   /** The transaction's index in its block, where the family's rows carry one
    *  onto the event: what orders two transactions of one block. */
   txIndex?: number;
+  /** The log's number as the timeline's other rows are numbered, on an event
+   *  whose id carries another numbering (an Aave-family e-mode change). */
+  logIndex?: number;
   /** Unix timestamp in seconds. */
   timestamp: number;
 

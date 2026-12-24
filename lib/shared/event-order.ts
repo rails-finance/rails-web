@@ -90,14 +90,14 @@ export function byChainPlace<T>(rows: readonly T[], placeOf: (row: T) => ChainPl
 }
 
 /** What `inChainOrder` reads of an event. */
-export type PlacedEvent = Pick<BaseActivityEvent, "id" | "blockNumber" | "txHash" | "txIndex">;
+export type PlacedEvent = Pick<BaseActivityEvent, "id" | "blockNumber" | "txHash" | "txIndex" | "logIndex">;
 
 /** A timeline event's place on the chain. */
 export const placeOfEvent = (e: PlacedEvent): ChainPlace => ({
   block: e.blockNumber,
   tx: e.txHash ?? "",
   txIndex: e.txIndex,
-  log: logOfId(e.id),
+  log: e.logIndex ?? logOfId(e.id),
 });
 
 /** Events oldest first, in the chain's order (`byChainPlace`). */

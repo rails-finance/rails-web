@@ -1,0 +1,145 @@
+// Each family's reads of an account's events, over two transactions of one
+// block whose log numbers run against the chain's order: the first
+// transaction's log is 9, the second's 2 (lib/shared/event-order.ts). Real
+// saved histories where one holds the case, made-up rows elsewhere.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+// next build resolves `server-only` to its own guard; under plain node it is a no-op.
+register(
+  "data:text/javascript," +
+    encodeURIComponent(
+      `export const resolve = (s, c, next) =>
+        s === "server-only" ? { url: "data:text/javascript,", shortCircuit: true } : next(s, c);`,
+    ),
+);
+
+const BLOCK = 26_000_000;
+const TX1 = `0x${"b1".repeat(32)}`;
+const TX2 = `0x${"a2".repeat(32)}`;
+const T = 1_760_000_000;
+const WALLET = `0x${"11".repeat(20)}`;
+const fixture = (name) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${name}.json`, import.meta.url), "utf8"));
+
+/** An event at log `log` of a transaction in BLOCK, `block` past it. */
+const event = (id, tx, txIndex, protocol, data, more = {}) => ({
+  id,
+  txHash: tx,
+  blockNumber: BLOCK,
+  ...(txIndex == null ? {} : { txIndex }),
+  timestamp: T,
+  wallet: WALLET,
+  actionType: data.eventType,
+  actionLabel: "",
+  flows: [],
+  etherscanUrl: "",
+  context: { protocol, data },
+  ...more,
+});
+
+// ── Aave V3 and SparkLend ──
+const { aaveV3Neighbours } = await import("../../lib/aave-v3/event-neighbours.ts");
+const { aaveFamilyHoldings } = await import("../../lib/aave-v3/market-notes.ts");
+const { aaveV3FlowEvents } = await import("../../lib/aave-v3/flows-timeline.ts");
+const { emodeSwitchEvents, withEmodeRows, withEmodeServedRows } = await import("../../lib/aave-v3/account-switches.ts");
+const { sparkRowsToEvents } = await import("../../lib/sources/api/spark-timeline.ts");
+const { sparkLives } = await import("../../lib/spark/lives.ts");
+
+const POOL = `0x${"cc".repeat(20)}`;
+const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+const aaveBorrow = (tx, txIndex, log, before, after, protocol = "aave-v3") =>
+  event(
+    `borrow:${POOL}:${tx}:${log}`,
+    tx,
+    txIndex,
+    protocol,
+    {
+      eventType: "borrow",
+      reserve: USDC,
+      reserveSymbol: "USDC",
+      amount: String(after - before),
+      debtBefore: String(before),
+      debtAfter: String(after),
+      price: "1",
+      raw: {},
+    },
+    { flows: [{ token: USDC, symbol: "USDC", direction: "in", amountFormatted: String(after - before) }] },
+  );
+
+test("SparkLend: the saved block 23729244 reads its transaction 17 before its transaction 216", () => {
+  const f = fixture("spark-flow-legs");
+  const metas = new Map(Object.entries(f.tokens).map(([address, t]) => [address, { address, ...t, named: true }]));
+  const c = f.cases.find((x) => x.rows.some((r) => r.block_number === "23729244"));
+  const { events } = sparkRowsToEvents(c.rows, c.wallet, metas);
+  const inBlock = events.filter((e) => e.blockNumber === 23729244);
+  assert.deepEqual([...new Set(inBlock.map((e) => e.txIndex))], [17, 216]);
+  // Folder members come after the listed rows, so the reads take them in any order.
+  for (const list of [events, [...events].reverse()]) {
+    const at = aaveV3Neighbours(list);
+    for (const e of inBlock)
+      assert.equal(at.get(e.id).previous.blockNumber, e.txIndex === 17 ? 23724347 : 23729244, e.id);
+    const second = inBlock.find((e) => e.txIndex === 216);
+    assert.equal(at.get(second.id).previous.txHash, inBlock.find((e) => e.txIndex === 17).txHash);
+  }
+});
+
+test("Aave V3: the second of two borrows in a block is the debt held after it", () => {
+  const rows = [aaveBorrow(TX1, 4, 9, 0, 100), aaveBorrow(TX2, 7, 2, 100, 150)];
+  for (const list of [rows, [...rows].reverse()]) {
+    const touches = aaveFamilyHoldings(list);
+    assert.deepEqual(
+      touches.map((t) => t.held.map((h) => h.amount)),
+      [[100], [150]],
+    );
+    assert.deepEqual(
+      aaveV3FlowEvents(list, { [USDC]: 1 }).events.map((e) => e.id),
+      rows.map((e) => e.id),
+    );
+  }
+});
+
+test("SparkLend: an account emptied and supplied again in one block is open", () => {
+  const row = (tx, txIndex, log, kind, supplies) =>
+    event(`${kind}:${tx}:${log}`, tx, txIndex, "spark", { eventType: kind, allSupplies: supplies, allDebts: [] });
+  const start = { ...row(`0x${"c3".repeat(32)}`, 0, 1, "supply", [{}]), blockNumber: BLOCK - 9000, timestamp: T - 9e6 };
+  const lives = sparkLives([start, row(TX1, 4, 9, "withdraw", []), row(TX2, 7, 2, "supply", [{}])]);
+  assert.equal(lives.at(-1).to, null);
+});
+
+test("an e-mode change sits in its own transaction's place", () => {
+  const rows = [aaveBorrow(TX1, 4, 9, 0, 100), aaveBorrow(TX2, 7, 2, 100, 150)];
+  const change = (tx, transactionIndex, more = {}) =>
+    emodeSwitchEvents(
+      WALLET,
+      [{ blockNumber: BLOCK, timestamp: T, txHash: tx, logIndex: 300, transactionIndex, fromId: 0, toId: 1, ...more }],
+      "aave-v3",
+      1,
+    );
+  const TX3 = `0x${"d4".repeat(32)}`;
+  const kinds = (list) => list.map((e) => `${e.actionType} ${e.txIndex}`);
+  const served = (list) => list.map((event) => ({ kind: "event", event }));
+  const both = (add) => [
+    kinds(withEmodeRows(rows, add)),
+    kinds(withEmodeServedRows(served(rows), add).map((r) => r.event)),
+  ];
+  // Between the two, though its block-wide log number is past both.
+  for (const got of both(change(TX3, 6))) assert.deepEqual(got, ["borrow 4", "emode 6", "borrow 7"]);
+  // In the second borrow's transaction: after it on the block-wide number,
+  // before it once the api states the number the rows are counted in.
+  for (const got of both(change(TX2, 7))) assert.deepEqual(got, ["borrow 4", "borrow 7", "emode 7"]);
+  for (const got of both(change(TX2, 7, { rowLogIndex: 1 })))
+    assert.deepEqual(got, ["borrow 4", "emode 7", "borrow 7"]);
+  // A page that lists newest first keeps its direction.
+  const older = { ...aaveBorrow(`0x${"e5".repeat(32)}`, 1, 1, 0, 0), blockNumber: BLOCK - 5 };
+  assert.deepEqual(kinds(withEmodeRows([rows[1], rows[0], older], change(TX3, 6))), [
+    "borrow 7",
+    "emode 6",
+    "borrow 4",
+    "borrow 1",
+  ]);
+});
