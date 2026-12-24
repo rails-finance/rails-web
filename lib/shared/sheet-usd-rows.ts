@@ -11,6 +11,8 @@ import type { Provenance } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
+import { oldPriceLine, STALE_FLOOR_USD, type OldPriceNote } from "@/lib/shared/flows-timeline";
+import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
 
 /** Dollars as the sheet prints them: cents under $10, whole dollars above;
@@ -199,4 +201,13 @@ export function groupMoveUsd(after: UsdCell, before: UsdCell, moved: UsdCell, in
       ...(interest ? [{ label: "interest", cell: interest }] : []),
     ],
   );
+}
+
+/** What a side's dollars rest on, where a balance worth naming is at an old
+ *  price: the chart's label for that day, in the chart's words. */
+export function oldPriceOf(balances: readonly AssetBalance[]): OldPriceNote | null {
+  const old = balances.flatMap(({ symbol, amount, price, pricedAt }) =>
+    pricedAt != null && price != null && shownUsd(amount, price) >= STALE_FLOOR_USD ? [{ symbol, pricedAt }] : [],
+  );
+  return old.length > 0 ? { word: "Old price", lines: [oldPriceLine(old, true)] } : null;
 }

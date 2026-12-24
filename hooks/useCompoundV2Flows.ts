@@ -244,8 +244,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   const [asks, setAsks] = useState(0);
   const failed = useRef(false);
   failed.current = fetched.read === "failed";
-  // Asking again reads again only where the read failed.
-  const ask = useCallback(() => setAsks((n) => (n === 0 || failed.current ? n + 1 : n)), []);
+  // A page without its days reads the history unasked. Asking again reads again
+  // only where the read failed.
+  const unasked = p.days == null;
+  const ask = useCallback(() => setAsks((n) => ((n === 0 && !unasked) || failed.current ? n + 1 : n)), [unasked]);
   const { tells, wallet } = p;
   const totals = useServerRead(wallet, fetchCompoundV2Totals, ask);
   const values = useServerRead(wallet, fetchCompoundV2Values, ask);
@@ -255,7 +257,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   useEffect(() => {
     if (summed && tells) askSum();
   }, [summed, tells, askSum]);
-  const asked = asks > 0 || p.days == null;
+  const asked = asks > 0 || unasked;
   useEffect(() => {
     if (!needRead || !asked) return;
     let cancelled = false;

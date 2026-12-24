@@ -51,7 +51,7 @@ import type {
   FlowTimeline,
   FlowWords,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced, sumLeg } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced, STALE_DAYS, sumLeg } from "@/lib/shared/flows-timeline";
 import { indexAt, type IndexKnot } from "@/lib/shared/ctoken-index";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
 
@@ -1091,7 +1091,7 @@ export function ctokenEventStates(
     day: number,
     sym: string,
     at: number | null,
-  ): { usd: number; block: number | null; note: string } | null => {
+  ): { usd: number; block: number | null; note: string; day?: number } | null => {
     const row = latestBy(prices.get(m) ?? [], t);
     const here = at != null ? `; this event is at block ${n(at)}` : "";
     const store = storeAt(m, day);
@@ -1100,6 +1100,7 @@ export function ctokenEventStates(
       return {
         usd: store.usd,
         block: b,
+        day: store.day,
         note: `${oracle(sym)}, ${b != null ? `price at block ${n(b)}` : "a block the daily store's route does not name"}, the close of ${dayWords(store.day)}${here}`,
       };
     }
@@ -1108,6 +1109,7 @@ export function ctokenEventStates(
       return {
         usd: from.usd,
         block: from.block,
+        ...(row ? { day: row.day } : {}),
         note:
           at != null && from.block === at
             ? `${from.factor ? ethYearsNote(sym, from.factor) : oracle(sym)} at block ${n(at)}`
@@ -1203,6 +1205,7 @@ export function ctokenEventStates(
           before: 0,
           price: p,
           ...(pr ? { block: pr.block, priceNote: pr.note } : {}),
+          ...(pr?.day != null && day - pr.day > STALE_DAYS ? { pricedAt: pr.day * DAY_S } : {}),
         };
         b.amount += Math.max(0, after);
         b.before += Math.max(0, prior);

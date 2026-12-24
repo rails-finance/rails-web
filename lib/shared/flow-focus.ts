@@ -640,6 +640,9 @@ export interface AssetBalance {
    *  receipts (ui-jobs 743). */
   block?: number | null;
   priceNote?: string;
+  /** The day of the price (Unix seconds), where it is an old one at the event
+   *  (`STALE_DAYS`). */
+  pricedAt?: number;
 }
 
 export interface AssetSumLine {
