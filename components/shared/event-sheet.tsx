@@ -65,6 +65,10 @@ export interface SheetRow {
   /** Unique within the side; `data-sheet-row` on the row. */
   key: string;
   label: ReactNode;
+  /** On a sheet that states its transaction whole (`EventSheet.tx`): the word
+   *  of what moved, its signed amount unrounded, and whether this event moved
+   *  it. A group sums by it. */
+  move?: { word: string; amount: number; own: boolean };
   /** Muted words after the label: an asset's price ("· $0.9997"). */
   note?: ReactNode;
   /** The asset figure; its icon follows it, and opens the asset's popover.
@@ -173,6 +177,9 @@ export interface SheetFootnote {
 /** The `sheet` slot. */
 export interface EventSheet {
   sides: SheetSide[];
+  /** The transaction's hash, set where the sheet states its whole transaction:
+   *  a group counts its members of one hash once. */
+  tx?: string;
   panels: SheetPanel[];
   /** Lines under Risk and Limits (the gas compensation escrow). */
   footnotes?: SheetFootnote[];
