@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { useLiquityV1Trove, type LiquityV1TroveSeed } from "@/hooks/useLiquityV1Trove";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
 import { IndexNotice } from "@/components/shared/index-notice";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -91,7 +91,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
     return (
       <div className="space-y-6 py-8">
         {heading}
-        <DetailBodySkeleton />
+        <PositionLoading />
       </div>
     );
 

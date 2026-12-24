@@ -143,6 +143,8 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     };
     const heightOf = (selector: string) => n.querySelector(selector)?.getBoundingClientRect().height ?? 0;
     const measure = () => {
+      // The run is put in its place first: the band's edge is read off it.
+      end();
       const r = s.getBoundingClientRect();
       const left = r.left - b.getBoundingClientRect().left;
       if (moving) {

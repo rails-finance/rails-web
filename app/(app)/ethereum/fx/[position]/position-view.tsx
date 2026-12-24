@@ -17,7 +17,7 @@ import { fxAnchorOf } from "@/lib/fx/usd-receipt";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { Image as ImageIcon } from "lucide-react";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
 import { previousEventById } from "@/lib/shared/event-order";
@@ -414,7 +414,7 @@ export default function FxPositionView({
     return (
       <div className="py-8 space-y-6">
         {topRow}
-        <DetailBodySkeleton />
+        <PositionLoading />
       </div>
     );
 

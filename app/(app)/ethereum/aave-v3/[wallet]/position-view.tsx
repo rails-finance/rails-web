@@ -30,7 +30,7 @@ import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { aaveV3CardNotCollateral } from "@/lib/aave-v3/collateral-split";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FolderMembersReader } from "@/lib/shared/folder-members";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
@@ -866,7 +866,7 @@ export default function AaveV3PositionDetail({
     return (
       <div className="py-8 space-y-6">
         {topRow}
-        <DetailBodySkeleton />
+        <PositionLoading />
       </div>
     );
   // `?view=first`: the overview alone, over the account's map.

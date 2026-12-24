@@ -26,6 +26,8 @@
 // the deployed app before drawing conclusions). Output: a console.table per
 // settled page view, re-printed if later marks extend the view.
 
+import { historyRead } from "@/lib/shared/page-wait";
+
 const HANDOFF_KEY = "rails:settle-nav-start";
 const HANDOFF_MAX_AGE_MS = 30_000;
 const REPORT_QUIET_MS = 600;
@@ -106,12 +108,16 @@ export function settleMark(point: string): void {
  * Bracket a mount fetch. Call at fetch start; invoke the returned closure once
  * the JSON has parsed — it records the end AND, two animation frames later,
  * the settled point (by then React has painted the state update; "two" because
- * the first frame can be the one already in flight).
+ * the first frame can be the one already in flight). Every bracketed fetch reads
+ * event history, and a position page waits for those that are out
+ * (lib/shared/page-wait.ts), with the marks on or off.
  */
 export function settleFetchMark(label: string): (ok: boolean) => void {
-  if (!enabled()) return () => {};
+  const read = historyRead();
+  if (!enabled()) return read;
   settleMark(`${label} start`);
   return (ok: boolean) => {
+    read();
     settleMark(ok ? `${label} end` : `${label} FAILED`);
     if (!ok) return;
     requestAnimationFrame(() => requestAnimationFrame(() => settleMark(`${label} settled`)));

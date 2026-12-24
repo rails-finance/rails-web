@@ -28,6 +28,14 @@ test("nothing is said after a cancel", async () => {
   assert.deepEqual(await run(async () => ({ n: 1 }), true), []);
 });
 
+test("a read that is slow ends the wait at its limit, once, and its answer is still taken", async () => {
+  const got = [];
+  const read = () => new Promise((r) => setTimeout(() => r({ n: 1 }), 30));
+  startLiveRead(read, { answer: (d) => got.push(d.n), settled: () => got.push("settled") }, 5);
+  await new Promise((r) => setTimeout(r, 60));
+  assert.deepEqual(got, ["settled", 1]);
+});
+
 // The position pages' effect (Compound V3 and V2, Moonwell): on a new wallet
 // the read and its end are reset, and `live` is the answer, "failed" once
 // the wait ended without one, null while it is out.

@@ -17,7 +17,7 @@ import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState } from "react";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { useParams } from "next/navigation";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
@@ -472,7 +472,7 @@ export default function MorphoPositionView({
     return (
       <div className="py-8 space-y-6">
         {topRow}
-        <DetailBodySkeleton />
+        <PositionLoading />
       </div>
     );
 

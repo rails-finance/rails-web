@@ -12,7 +12,7 @@ import {
   type LiquityForkTroveReads,
   type LiquityForkTroveSeed,
 } from "@/hooks/useLiquityForkTrove";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { DetailTopRow, closingPricesAt } from "@/components/shared/detail-back-row";
 import { IndexNotice } from "@/components/shared/index-notice";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -162,7 +162,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
     return (
       <div className="space-y-6 py-8">
         {heading}
-        <DetailBodySkeleton />
+        <PositionLoading />
       </div>
     );
 

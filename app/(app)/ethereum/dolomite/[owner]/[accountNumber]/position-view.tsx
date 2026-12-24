@@ -21,7 +21,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -330,7 +330,7 @@ export default function DolomitePositionView({
     </div>
   );
 
-  if (loading) return bare(<DetailBodySkeleton />);
+  if (loading) return bare(<PositionLoading />);
   // The timeline stands under the overview, or under the position's slot while
   // the positions leg is read or failed; the "holds nothing" line is for a
   // positions read that answered with no row beside an empty timeline.

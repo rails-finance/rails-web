@@ -23,7 +23,7 @@ import {
 } from "@/lib/liquity/trove-page-words";
 import { troveWords } from "@/lib/liquity/event-templates";
 import { troveChangedHands } from "@/lib/liquity/event-page";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { useTroveFlows } from "@/components/trove/use-trove-flows";
 import { LiquityV2PositionPage } from "@/components/protocol/liquity/position-page";
@@ -670,12 +670,10 @@ export default function TroveView({
 
   if (loading) {
     // Only an SSR miss reaches this now — a seeded view never renders the
-    // skeleton. The shared detail skeleton — position card, economics panel,
-    // and timeline spine in their real shapes, so the content lands without
-    // a layout jump.
+    // placeholder.
     return (
       <div className="py-8 space-y-6">
-        <DetailBodySkeleton />
+        <PositionLoading />
       </div>
     );
   }

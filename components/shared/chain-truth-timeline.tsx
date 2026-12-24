@@ -258,7 +258,7 @@ function EventReadFailedNotice() {
 export function EventNotFoundNotice({ id, chainId, words }: { id: string; chainId: ChainId; words?: string }) {
   const hashMatch = TX_HASH_IN_ID.exec(id);
   return (
-    <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`}>
+    <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`} data-event-not-found="">
       <p>
         <span className="text-foreground">
           {words ?? <>This event isn&rsquo;t among the events Rails has served for this position.</>}
@@ -683,7 +683,7 @@ export function ChainTruthTimeline(props: ChainTruthTimelineProps) {
 /** The position's event count where the toolbar states one: none while a
  *  window's opening balance is pending, and none on a month segment, whose
  *  line counts the month. */
-function lifeCountOf(tl: TimelineEventsState): LifeCount | null {
+export function lifeCountOf(tl: TimelineEventsState): LifeCount | null {
   if (tl.historyWindow.state === "span" || tl.totalCount <= 0) return null;
   const state = eventCountState(tl);
   if (state.total === "pending") return null;

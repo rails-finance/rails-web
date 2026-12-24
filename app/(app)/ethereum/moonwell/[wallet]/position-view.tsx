@@ -22,7 +22,7 @@ import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
 import { fetchMoonwellPositions } from "@/lib/api/fetch-moonwell-positions";
@@ -320,7 +320,7 @@ export default function MoonwellPositionView({
     </div>
   );
 
-  if (loading) return bare(<DetailBodySkeleton />);
+  if (loading) return bare(<PositionLoading />);
   // The timeline stands under the overview, or under the position's slot while
   // the positions leg is read or failed; the "has no position" line is for a
   // positions read that answered with no row beside an empty timeline.

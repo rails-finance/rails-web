@@ -1797,6 +1797,73 @@ label[for] {
   }
 }
 
+/* A position page held back until it can be shown whole
+   (components/shared/position-page/position-wait.tsx). It is laid out and
+   unseen, and only where scripts run to show it. Until the page's own script
+   has started ("html") a limit of 20 s shows it as the server drew it. The
+   placeholder shows at 300 ms, its bar at 2 s, or with it on a long position. */
+@media (scripting: enabled) {
+  [data-page-wait] > :not(:first-child, [data-page-cover]) {
+    visibility: hidden;
+  }
+  [data-page-wait="html"] > :not(:first-child, [data-page-cover]) {
+    animation: page-wait-show 1ms linear 20s forwards;
+  }
+  [data-page-wait="html"] > [data-page-cover] {
+    animation: page-wait-hide 1ms linear 20s forwards;
+  }
+}
+[data-page-cover] {
+  display: none;
+  position: sticky;
+  z-index: 1;
+  top: 1.5rem;
+  height: 0;
+  margin-block: 0 !important;
+  pointer-events: none;
+}
+@media (scripting: enabled) {
+  [data-page-cover] {
+    display: block;
+  }
+}
+[data-page-cover-shape] {
+  height: calc(100svh - 1.5rem);
+  overflow: hidden;
+  animation: fade-in 120ms ease-out 300ms both;
+}
+[data-page-cover-bar] {
+  animation: fade-in 120ms ease-out 2s both;
+}
+[data-page-cover-bar="long"] {
+  animation: none;
+}
+/* Runs off the main thread, so it moves while the page is being built. The
+   bar's width alone says how far it has got. */
+[data-page-cover-track]::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.35), transparent);
+  animation: flows-cue-slide 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-page-cover-track]::after {
+    display: none;
+  }
+}
+@keyframes page-wait-show {
+  to {
+    visibility: visible;
+  }
+}
+@keyframes page-wait-hide {
+  to {
+    visibility: hidden;
+  }
+}
+
 @keyframes hero-fade-up {
   from {
     opacity: 0;
@@ -3594,7 +3661,7 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
     display: none;
   }
 }
-body:has([data-pane-foot]) [data-feedback-button] {
+body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   bottom: calc(var(--pane-foot-h) + 0.75rem);
 }
 /* Shut, the sheet shows its handle and its tabs. It keeps its height, so the
@@ -3643,7 +3710,7 @@ html[data-pane-room] body::after {
   flex-shrink: 0;
   height: calc(50dvh - var(--pane-peek));
 }
-body:has([data-pane-sheet]) [data-feedback-button] {
+body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   bottom: calc(var(--pane-peek) + 0.75rem);
 }
 @media (prefers-reduced-motion: reduce) {

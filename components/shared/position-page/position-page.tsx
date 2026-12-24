@@ -13,17 +13,23 @@
 // compiling until it is answered. A tab with no part does not show. Nothing
 // here asks which protocol it is drawing.
 
-import { useMemo, type ReactNode } from "react";
-import { ChainTruthTimeline, type ChainTruthTimelineProps } from "@/components/shared/chain-truth-timeline";
+import { useMemo, useRef, type ReactNode } from "react";
+import {
+  ChainTruthTimeline,
+  lifeCountOf,
+  type ChainTruthTimelineProps,
+} from "@/components/shared/chain-truth-timeline";
 import { EventPaneRoot, PaneSplit, PaneStrip, type PaneActivity } from "@/components/shared/event-pane";
 import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber, type FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
+import { PageCover, PageWaitStatus, usePageWait } from "@/components/shared/position-page/position-wait";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { featureOn, isOff, type Feature } from "@/lib/shared/feature-off";
 import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import type { LifeCount } from "@/lib/shared/life-count-store";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
 import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 
@@ -115,8 +121,7 @@ export function PositionPage({
       <EventPaneRoot still={still}>
         {/* On a touch screen the heading's ⋯ carries the address's copy and save. */}
         <WalletToolsInShare.Provider value={true}>
-          <div className="space-y-6 py-8" data-position-page="" data-anatomy="Z1">
-            {heading}
+          <PageBody heading={heading} still={still} bare={empty} count={lifeCountOf(timeline.tl)}>
             {overview}
             {notice}
             {empty ? (
@@ -154,11 +159,47 @@ export function PositionPage({
                 </PaneSplit>
               </>
             )}
-          </div>
+          </PageBody>
           {!still && <ProvInspectorLayer />}
         </WalletToolsInShare.Provider>
       </EventPaneRoot>
     </FlowFocusContext.Provider>
+  );
+}
+
+/** The heading over the rest of the page, which waits unseen behind its
+ *  placeholder until it can be shown whole (position-wait.tsx). */
+function PageBody({
+  heading,
+  still,
+  bare,
+  count,
+  children,
+}: {
+  heading: ReactNode;
+  still: boolean;
+  bare: boolean;
+  count: LifeCount | null;
+  children: ReactNode;
+}) {
+  const page = useRef<HTMLDivElement>(null);
+  const { waiting, has } = usePageWait(page, { still, bare });
+  return (
+    <>
+      {!still && <PageWaitStatus waiting={waiting} count={count} />}
+      <div
+        ref={page}
+        className="space-y-6 py-8"
+        data-position-page=""
+        data-anatomy="Z1"
+        data-page-wait={waiting ? (has ? "run" : "html") : undefined}
+        aria-busy={waiting || undefined}
+      >
+        {heading}
+        {waiting && <PageCover has={has} count={count} />}
+        {children}
+      </div>
+    </>
   );
 }
 

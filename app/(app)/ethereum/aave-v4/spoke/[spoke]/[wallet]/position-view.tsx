@@ -17,7 +17,7 @@ import { AaveV4PositionPage } from "@/components/protocol/aave-v4/position-page"
 import { aaveV4Exports } from "@/components/protocol/aave-v4/aave-v4-export-menu";
 import { aaveV4Trail } from "@/components/protocol/aave-v4/aave-v4-trail";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import { DetailMenu } from "@/components/shared/position-card";
 import { useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { IndexNotice } from "@/components/shared/index-notice";
@@ -116,7 +116,7 @@ export default function AaveV4PositionView({
       </div>,
     );
 
-  if (p.loading) return bare(<DetailBodySkeleton />);
+  if (p.loading) return bare(<PositionLoading />);
   // The page is worked out from the wallet's events: a history that was not
   // read says so, and says nothing of what the spoke holds.
   if (!activeCard && p.timelineState === "failed")

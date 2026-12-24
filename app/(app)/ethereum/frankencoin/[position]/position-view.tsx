@@ -17,7 +17,7 @@ import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
 import { fetchFrankencoinPositions } from "@/lib/api/fetch-frankencoin-positions";
@@ -333,7 +333,7 @@ export default function FrankencoinPositionView({
       {body}
     </div>
   );
-  if (loading) return bare(<DetailBodySkeleton />);
+  if (loading) return bare(<PositionLoading />);
   if (!view)
     return bare(
       <div className="text-sm text-rb-500">

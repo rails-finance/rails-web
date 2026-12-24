@@ -15,7 +15,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFluidEvent, type FluidContext } from "@/lib/shared/types/event-shape";
 import { fetchFluidPositions } from "@/lib/api/fetch-fluid-positions";
@@ -418,7 +418,7 @@ export default function FluidPositionView({
       {body}
     </div>
   );
-  if (loading) return bare(<DetailBodySkeleton />);
+  if (loading) return bare(<PositionLoading />);
   if (!view && positionsLeg === "ready" && fluidEvents.length === 0)
     return bare(
       tailFailed ? (

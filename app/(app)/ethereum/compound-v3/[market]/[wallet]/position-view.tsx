@@ -22,7 +22,7 @@
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import Link from "next/link";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundEvent } from "@/lib/shared/types/event-shape";
@@ -398,7 +398,7 @@ export default function CompoundPositionView({
     </div>
   );
 
-  if (loading) return bare(<DetailBodySkeleton />);
+  if (loading) return bare(<PositionLoading />);
   // The timeline stands under the overview, or under the position's slot while
   // the positions leg is read or failed; the "has no position" line is for a
   // positions read that answered with no row.

@@ -16,7 +16,7 @@ import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import { fetchLlamalendPositions } from "@/lib/api/fetch-llamalend-positions";
@@ -292,12 +292,12 @@ export default function LlamalendPositionView({
     </div>
   );
 
-  if (loading) return bare(<DetailBodySkeleton />);
+  if (loading) return bare(<PositionLoading />);
   // The timeline stands under the overview, or under the position's slot while
   // the positions leg is read or failed. The live read alone can still give a
   // position the index has no row of, so its wait comes first.
   if (!liveView && positionsLeg === "ready") {
-    if (!chainSettled) return bare(<DetailBodySkeleton />);
+    if (!chainSettled) return bare(<PositionLoading />);
     return bare(
       tailFailed ? (
         <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={retryTail} />
