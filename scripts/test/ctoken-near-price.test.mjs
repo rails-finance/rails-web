@@ -34,7 +34,7 @@ const { txMoves } = await import("../../lib/shared/tx-lines.ts");
 const { heldLegs } = await import("../../lib/shared/flows-timeline-provenance.ts");
 const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
 const { eventAssetSum, eventCum, eventSideSum } = await import("../../lib/shared/flow-focus.ts");
-const { assetLedgers, dollarLedger } = await import("../../lib/shared/event-ledger.ts");
+const { assetLedgers, dollarLedger, ledgerAtPrice } = await import("../../lib/shared/event-ledger.ts");
 const { leftOutOf, leftOutWords, sideSumRows } = await import("../../lib/shared/flows-sum.ts");
 const { exportScopeNote } = await import("../../lib/shared/markdown-history.ts");
 
@@ -363,12 +363,16 @@ test("an asset's interest in two markets is each market's, at its price", () => 
     interestUsd: null,
     interest: both.sum.interest.map((x) => (x.markets ? { ...x, price: null, markets: undefined, ...apart } : x)),
   };
-  const rows = both.ledgerOf(sum).assets[sum.symbols.indexOf("WBTC")].rows;
+  const ledger = both.ledgerOf(sum).assets[sum.symbols.indexOf("WBTC")];
+  const { rows } = ledger;
   const row = (role) => rows.find((r) => r.role === role);
   assert.equal(row("interest").usd.text, "—");
   assert.deepEqual(row("interest").usd.market, apart);
   assert.ok(row("interest").tokens.units > 0, "the tokens stand");
   assert.equal(row("market").usd.text, "—");
+  // The card set to today's price gives the same reason.
+  const today = ledgerAtPrice(ledger, 150).rows.find((r) => r.role === "market");
+  assert.deepEqual(today.usd.market, row("market").usd.market);
   // One market left before: the interest is the other's, at its price.
   const one = at([["a", "redeem", 10, 0, 5, 100]]);
   assert.equal(one.sum.interestUsd, 1000);

@@ -765,8 +765,17 @@ export function ledgerAtPrice(l: Ledger, price: number): Ledger | null {
     const blocked = rows.some((r) => r.usd != null && r.usd.cents == null);
     const lineSum = toCents(rows.reduce((a, r) => a + (r.usd?.cents ?? 0), 0));
     const market = toCents(cents - lineSum);
+    const noInterest = rows.some((r) => r.role === "interest" && r.usd?.market && "none" in r.usd.market);
     if (blocked)
-      rows.push(marketRow(noFigure({ market: { none: "No dollar figure: a line above has no price at its block." } })));
+      rows.push(
+        marketRow(
+          noFigure({
+            market: {
+              none: noInterest ? NO_INTEREST_REST : "No dollar figure: a line above has no price at its block.",
+            },
+          }),
+        ),
+      );
     else if (rows.some((r) => r.usd?.legs?.some((g) => g.leftOut)))
       rows.push(marketRow(noFigure({ market: { none: LEFT_OUT_REST } })));
     else if (Math.abs(market) >= 0.005)
