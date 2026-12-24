@@ -1,0 +1,56 @@
+// A figure's receipt: its value in every digit the reads hold, or its number
+// to the places a double of its size holds, marked approximate.
+
+import type { Provenance } from "../../components/shared/provenance";
+import {
+  addDecimal,
+  type DecimalSum,
+  decimalSumText,
+  DIFFERENCE_NOTE,
+  formatExact,
+  formatUnitsExact,
+} from "../utils/format";
+import { doubleHolds } from "./price-operand";
+
+/** An integer's figure, scaled. */
+export const integerDigits = (raw: bigint | string, decimals: number): DecimalSum => ({
+  digits: formatUnitsExact(raw.toString(), decimals),
+});
+
+const PLAIN = /^-?\d+(\.\d+)?$/;
+
+/** Decimal strings summed; undefined where one is missing or no plain decimal. */
+export function digitsSum(amounts: readonly (string | null | undefined)[]): DecimalSum | undefined {
+  let sum: DecimalSum = { digits: "0" };
+  for (const a of amounts) {
+    if (a == null || !PLAIN.test(a)) return undefined;
+    sum = addDecimal(sum, a);
+  }
+  return sum;
+}
+
+/** The magnitude of a sum. */
+export const digitsAbs = (sum: DecimalSum | undefined): DecimalSum | undefined =>
+  sum && { ...sum, digits: sum.digits.replace(/^-/, "") };
+
+/** The digits where they are `n`'s: a replay's figure can differ from its
+ *  rows' (a balance cut at zero, a leg under the dust line). */
+export const digitsOf = (n: number, sum: DecimalSum | undefined): DecimalSum | undefined =>
+  sum && Math.abs(Number(sum.digits) - n) <= 1e-12 * Math.max(1, Math.abs(n)) ? sum : undefined;
+
+/** `<Prov>`'s info and value for `n`. `digits`: its digits where the reads give
+ *  them. `places`: the token's decimals, past which a number has no digits. */
+export function figureReceipt(
+  info: Provenance,
+  n: number,
+  digits?: DecimalSum | null,
+  places?: number,
+): { info: Provenance; value: string } {
+  const value = digits ? decimalSumText(digits) : formatExact(n, places);
+  const held = digits ? digits.approx == null : doubleHolds(places == null ? n : Number(n.toFixed(places)));
+  return { info: held ? info : approximateReceipt(info), value };
+}
+
+/** A receipt that says its figure's last digits are approximate. */
+export const approximateReceipt = (info: Provenance): Provenance =>
+  info.summary.includes(DIFFERENCE_NOTE) ? info : { ...info, summary: `${info.summary} ${DIFFERENCE_NOTE}` };
