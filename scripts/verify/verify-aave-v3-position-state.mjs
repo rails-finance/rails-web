@@ -392,7 +392,8 @@ for (const fx of FIXTURES) {
   // stands no Debt tab (lib/shared/figure-tabs.ts, a tab only where the row
   // has figures for it). A read that failed or is incomplete is not this.
   // big() reads a missing figure as 0, so each figure must be there first.
-  const read = (v) => typeof v === "string" || typeof v === "number" || typeof v === "bigint";
+  const read = (v) =>
+    (typeof v === "string" || typeof v === "number" || typeof v === "bigint") && String(v).trim() !== "";
   const owesNothing =
     state.complete === true &&
     state.account != null &&

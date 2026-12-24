@@ -210,5 +210,11 @@ const none = await get("/ethereum/uniswap-v3/assets");
 check("an explorer without Assets has no such page", none.status === 404, `${none.status}`);
 
 console.log(`${reads} hostFetch read(s)${FULL ? "" : ` of the sample's ${READS_MAX}`}`);
+// Each link queued costs one read at most (an Aave market's is shared by its
+// reserves), so the sample stays inside its reads; a run past them is not one.
+if (!FULL && reads > READS_MAX) {
+  console.log(`\nINCOMPLETE — the sample read ${reads}, past its ${READS_MAX}`);
+  process.exit(2);
+}
 console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILED`);
 process.exit(failures === 0 ? 0 : 1);

@@ -54,6 +54,16 @@ const checkRows = (p, name, ok, detail = "") => {
     `NOT CHECKED  ${name} — ${p.unread.length} row(s) left unread could hold it${detail ? `; ${detail}` : ""}`,
   );
 };
+/** A check that a word is on no row. Over a part of the rows a pass proves
+ *  nothing about the rest: NOT CHECKED where rows were left unread, unless it
+ *  failed, which a row read already shows. */
+const checkAbsent = (p, name, ok, detail = "") => {
+  if (!ok || !p.unread?.length) return check(name, ok, detail);
+  notChecked++;
+  console.log(
+    `NOT CHECKED  ${name} — none of the rows read has it; ${p.unread.length} row(s) left unread${detail ? `; ${detail}` : ""}`,
+  );
+};
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function json(path) {
   for (let i = 0; i < 4; i++) {
@@ -348,7 +358,11 @@ check(
   "249: the note states what the pool cleared and the bad debt it added",
   /cleared 1\.7K fxUSD of its debt and added 5\.7\d* fxUSD of other positions' bad debt/.test(p249.overview),
 );
-check("249: 'socialized' is on neither the overview nor a row", !/socializ/i.test(p249.overview + p249.text));
+checkAbsent(
+  p249,
+  "249: 'socialized' is on neither the overview nor a row",
+  !/socializ/i.test(p249.overview + p249.text),
+);
 checkRows(
   p249,
   "249: the open row states the wstETH→stETH rate (1.467 × 1.192 = 1.748)",
@@ -528,7 +542,7 @@ check(
 // The head is words (decision 0045): a tick's or the pool's totals are in the
 // Explanation, none on the row.
 checkRows(p243, "243 r3: rebalance rows read Rebalanced", /Rebalanced/.test(p243.text));
-check("243 r3: no tick or pool total in a row's head", !/Pool cleared|Tick cleared/.test(p243.text));
+checkAbsent(p243, "243 r3: no tick or pool total in a row's head", !/Pool cleared|Tick cleared/.test(p243.text));
 
 // ── the listing: a table of stored values ───────────────────────────────────
 const pList = await readPage("/ethereum/fx");
@@ -592,7 +606,7 @@ checkRows(
   "137: the reopened row says so",
   /Reopened position/.test(p137.text) && /On its last loan, opened on 20 Jan 2025/.test(p137.overview),
 );
-check("137: 'seizure is quoted' copy is gone", !/quoted in the pool/.test(p137.text + p137.overview));
+checkAbsent(p137, "137: 'seizure is quoted' copy is gone", !/quoted in the pool/.test(p137.text + p137.overview));
 
 // The pools roster (A1) and a pool's page (A2), ui-jobs 549/550.
 const pPools = await readPage("/ethereum/fx/pools");
@@ -751,7 +765,7 @@ check(
   );
   check("1801 r4 P7: a closed position states no redemption state", !/Redemption is/.test(p.overview));
   checkRows(p, "1801 r4 P9: the transfer row reads Transferred · to", /Transferred\s*·\s*to\s*0x/.test(p.text));
-  check("1801 r4 P9: no row reads Ownership Transfer", !/Ownership Transfer/.test(p.text));
+  checkAbsent(p, "1801 r4 P9: no row reads Ownership Transfer", !/Ownership Transfer/.test(p.text));
   // The flows' how-to-read: funding is the pool's one move here.
   check(
     "1801 r4 P9: the flows key names funding and no rebalance or redemption",
@@ -789,4 +803,5 @@ check(
 await browser.close();
 console.log(`\n${pass} passed, ${fail} failed${notChecked ? `, ${notChecked} not checked (rows left unread)` : ""}`);
 if (pass === 0) process.exit(2);
-process.exit(fail ? 1 : 0);
+// A check left NOT CHECKED is no pass: the run is incomplete.
+process.exit(fail ? 1 : notChecked ? 2 : 0);
