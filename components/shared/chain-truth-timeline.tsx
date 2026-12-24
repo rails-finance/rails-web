@@ -163,6 +163,7 @@ import { cutUnloadedWords, type TimelineLoadOlder } from "@/lib/shared/timeline-
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { useChainId } from "@/lib/shared/chain-context";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { formatDate } from "@/lib/date";
 import { decodeEventId } from "@/lib/shared/page-metadata";
 import { cancelTimer, restartTimer, type TimerClock } from "@/lib/shared/restart-timer";
 import {
@@ -2740,6 +2741,14 @@ function ChainTruthTimelineBody({
                     <TimelineBoundaryRow kind={boundaryAtBottom ? "cut" : tailKind} isLast />
                   )}
                 </div>
+                {/* Beside a pane the strip covers the whole life, so the list
+                says where it starts. */}
+                {pane && boundaryAtBottom && segments?.month == null && oldestLoadedAt != null && (
+                  <p className="px-10 pt-3 text-center text-sm text-rb-500" data-list-starts="">
+                    {tl.isFiltered ? "The loaded events start" : "The list starts"} on {formatDate(oldestLoadedAt)}.
+                    Earlier events are not loaded yet.
+                  </p>
+                )}
                 {/* The button alone: how many rows the page holds is not a figure
               for the reader (0019, amendment 2026-09-24); the two data
               attributes on the root carry it for a machine. */}

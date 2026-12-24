@@ -2608,6 +2608,8 @@ function PlaceLine({
   const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
   const tab = useEventPaneState((s) => s.tab);
   const said = placeWords(at, tab, day, word, { after, start });
+  const early = useEventPaneState((s) => s.before);
+  const note = early ? "earlier than the list" : said.note;
   const time = said.time != null ? formatTimestamp(said.time) : null;
   const line = (
     <div
@@ -2629,12 +2631,12 @@ function PlaceLine({
             {time}
           </span>
         )}
-        {said.note && !shut && (
+        {note && (early || !shut) && (
           <span className="text-rb-500" data-strip-note="">
-            {said.note}
+            {note}
           </span>
         )}
-        {shut && <PlaceCount />}
+        {shut && !early && <PlaceCount />}
       </div>
       {steps}
     </div>

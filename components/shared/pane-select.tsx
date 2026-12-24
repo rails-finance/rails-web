@@ -167,11 +167,19 @@ export function usePaneSelect<R>({
       window.clearTimeout(settling);
       if (goes > 0) settling = window.setTimeout(() => !down && goes > 0 && reveal("smooth", goes - 1), SETTLE_MS);
     };
+    /** What is brought into view: the chosen row, or on a day older than the
+     *  list its oldest row, with what the page says at its end. */
+    const target = (): DOMRect | null => {
+      if (before == null) return at?.isConnected ? at.getBoundingClientRect() : null;
+      const last = cards().at(-1)?.el.getBoundingClientRect();
+      const end = document.querySelector("[data-list-starts]")?.getBoundingClientRect();
+      return last && end ? new DOMRect(last.x, last.y, last.width, end.bottom - last.y) : (last ?? null);
+    };
     const reveal = (how: "smooth" | "instant" = "smooth", more = 2) => {
       goes = 0;
-      if (!at?.isConnected) return;
+      const r = target();
+      if (!r) return;
       const { top, bottom } = view();
-      const r = at.getBoundingClientRect();
       if (r.top >= top && r.bottom <= bottom) return;
       const room = bottom - top;
       // Under the raised sheet, the page moves only as far as clears the row.
@@ -258,11 +266,19 @@ export function usePaneSelect<R>({
       const { rows, rowAnchor, near } = live.current;
       const i = endsOf().findIndex((d) => d <= day);
       if (i < 0 && rows.length > 0) {
-        waiting = null;
         ahead = null;
         before = day;
         goAlone(day, null);
-        return pane.set({ before: true, card: null, events: [] });
+        pane.set({ before: true, card: null, events: [] });
+        // The list goes to its oldest row, as a row would come into view.
+        return whenDrawn(
+          () => false,
+          () => {
+            if (how !== "drag" || !down) return reveal();
+            owed = true;
+            if (undock() <= 1) reveal("instant");
+          },
+        );
       }
       if (how === "drag" && down && !near?.current && !isDrawn(i)) {
         ahead = day;
