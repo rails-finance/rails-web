@@ -1,7 +1,7 @@
 "use client";
 
 // The search (rails-ops decision 0051, app anatomy H15): one control for the
-// home hero, the brand rail, the header bar below 768px, a position-first
+// home hero, the wallet panel the Rails glyph opens, a position-first
 // explorer's front door (N5) and the listing toolbar (N1.1).
 //
 // - `SearchBox` is the shared look: the glyph and the field. The listing

@@ -51,7 +51,7 @@ export function ProtocolFrontDoor({ session }: { session: SessionProtocol }) {
           <span className="text-3xl font-semibold leading-none text-foreground">{entry.label}</span>
         </h1>
         {/* The chain, named under the name: the chooser that named it moved
-            to the brand rail (ui-jobs 497). */}
+            to the wallet panel (ui-jobs 497, 503). */}
         <ChainLabel chainId={entry.chainId} className="mb-8" named />
         <div className="w-full max-w-xl">
           <FrontDoorSearch href={(wallet) => `${entry.href}/${wallet}`} />

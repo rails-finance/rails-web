@@ -33,12 +33,12 @@ const browser = await chromium.launch();
 // locator stays so a resurrected hamburger turns the table red — and checks
 // the footer really carries what the menu used to.
 //
-// THE CONTRACT FROM `md` UP ON AN APP ROUTE (rails-ops TO-DO-ui-jobs 68): the
-// top bar is not drawn at all, on the app and the site pages alike (ui-jobs
-// 498). BrandRail holds the mark, the search's glyph, the chooser
-// and the theme toggle; H20 stands at the column's top right. Below `md` there is no rail and the bar carries
-// every one of those controls, which is what the mobile block at the foot
-// holds. The separate bookmarks button (H11) went on 1 Nov 2026: the glyph
+// THE CONTRACT FROM `md` UP (rails-ops TO-DO-ui-jobs 68, 498, 1140): the top
+// bar is not drawn, on the app and the site pages alike, and there is no
+// brand rail. The Rails glyph (H15.1) stands at the column's top left and
+// opens the wallet panel, which carries the search, the chooser and a Home
+// link; H20 stands at the top right, the theme in its menu. Below `md` the bar
+// carries the same two, which is what the mobile block at the foot holds. The separate bookmarks button (H11) went on 1 Nov 2026: the glyph
 // opens the wallet panel, where the bookmarks are listed, so its locator stays
 // only to turn the table red if the button comes back.
 async function chromeState(page, path, expect) {
@@ -66,8 +66,9 @@ async function chromeState(page, path, expect) {
 // ── Chrome-state table (wide viewport) ──
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 console.log("[chrome states @1280]");
-// Every app/(site) page stands in the rail shell from md, as the app pages do
-// (ui-jobs 498): no bar, the rail and H20 drawn, no "Open an explorer" pill.
+// Every app/(site) page stands in the page shell from md, as the app pages do
+// (ui-jobs 498, 1140): no bar, the glyph and H20 drawn, no "Open an explorer"
+// pill.
 // A page on a paused chain (PAUSED_CHAINS) serves the paused page; skip it.
 for (const p of [
   "/",
@@ -81,70 +82,102 @@ for (const p of [
   "/terms",
 ].filter((p) => shownRoute(p) || console.log(pausedReason(`chrome state on ${p}`)))) {
   await chromeState(page, p, { bar: false });
-  const siteRail = await page.locator('aside[data-anatomy="H1"] button[data-search-launcher="rail"]:visible').count();
+  const siteGlyph = await page.locator('[data-brand-corner] button[data-search-launcher="corner"]:visible').count();
   const siteFace = await page.locator('[data-profile-corner] [data-anatomy="H20"]:visible').count();
   const pill = await page.locator('button[aria-label="Open an explorer"]:visible').count();
-  check(siteRail === 1 && siteFace === 1, `${p}: the rail's search glyph and H20 drawn (${siteRail}, ${siteFace})`);
+  check(siteGlyph === 1 && siteFace === 1, `${p}: the Rails glyph and H20 drawn (${siteGlyph}, ${siteFace})`);
   check(pill === 0, `${p}: no "Open an explorer" pill or grid glyph, ui-jobs 503 (${pill})`);
 }
 
-// ── The app surfaces from `md` up: no bar, everything in the rail and the row ──
+// ── The app surfaces from `md` up: no bar, no rail, the glyph and H20 at the corners ──
 console.log("[app chrome @1280 on /ethereum/liquity-v2]");
 await chromeState(page, "/ethereum/liquity-v2", { bar: false });
-const rail = page.locator('aside[aria-label="Rails"]');
-// The rail's mark goes home and the sidebar toggle under it opens the wallet
-// panel (H15.1, ui-jobs 514); the rail draws no separate search glyph.
-const railLauncher = await rail.locator('button[data-anatomy="H15.1"]:visible').count();
-check(railLauncher === 1, `the brand rail carries the sidebar toggle (${railLauncher})`);
-const railHome = await rail.locator('a[href="/"][data-rail-home]').count();
-check(railHome === 1, `the rail's mark links home (${railHome})`);
-// The theme switch stands at the rail's foot from md (Miles 13 Nov 2026):
-// one button that steps Light → Dark → Auto → Light.
-const railSwitch = rail.locator('button[data-theme-switch="rail"]');
-const railTheme = [];
-for (let i = 0; i < 4; i++) {
-  railTheme.push(await railSwitch.getAttribute("data-theme-current"));
-  await railSwitch.dispatchEvent("click");
-  await page.waitForTimeout(150);
-}
-const railCycle = railTheme.join(",");
-check(
-  (await railSwitch.count()) === 1 &&
-    ["light,dark,system,light", "dark,system,light,dark", "system,light,dark,system"].includes(railCycle),
-  `the brand rail carries one theme button at its foot, stepping Light → Dark → Auto (${railCycle})`,
-);
-// Leave the theme as the run found it: three more presses go round once.
-for (let i = 0; i < 3; i++) await railSwitch.dispatchEvent("click");
-// The grid glyph (497) went with ui-jobs 503: the chooser is in the wallet panel.
-const railGrid = await rail.locator("button[data-chooser-trigger]").count();
-check(railGrid === 0, `the brand rail carries no grid glyph, ui-jobs 503 (${railGrid})`);
-const railBookmarks = await rail.locator('button[aria-label="Bookmarks"]').count();
-check(railBookmarks === 0, `the brand rail carries no bookmarks button, retired 1 Nov 2026 (${railBookmarks})`);
-// The rail is a surface, not a margin: an opaque background, and the same one
-// the cards take (`bg-raised`).
-const railBg = await rail.evaluate((el) => {
-  const want = getComputedStyle(document.documentElement).getPropertyValue("--surface-raised").trim();
-  const probe = document.createElement("div");
-  probe.style.backgroundColor = want;
-  document.body.appendChild(probe);
-  const raised = getComputedStyle(probe).backgroundColor;
-  probe.remove();
-  return { bg: getComputedStyle(el).backgroundColor, raised };
-});
-console.log("   ", JSON.stringify(railBg));
-check(railBg.bg !== "rgba(0, 0, 0, 0)" && railBg.bg !== "transparent", `the rail paints a background (${railBg.bg})`);
-check(railBg.bg === railBg.raised, `the rail takes the raised surface tone (${railBg.bg} vs ${railBg.raised})`);
-// The site-wide beta pill retired (ui-jobs 1036): the beta badge is per
-// explorer, and the rail's home link is the mark alone.
-const railPill = await page.evaluate(() => {
-  const r = document.querySelector('aside[aria-label="Rails"]');
+// The brand rail went with ui-jobs 1140.
+const railGone = await page.locator('aside[aria-label="Rails"], aside[data-anatomy="H1"]').count();
+check(railGone === 0, `no brand rail is drawn (${railGone})`);
+const glyph = page.locator('[data-brand-corner] button[data-anatomy="H15.1"]:visible');
+check((await glyph.count()) === 1, `the column's top left carries the Rails glyph (${await glyph.count()})`);
+// The glyph is the panel's toggle, its mark on the content's left edge and
+// level with H20; the chevron at its right shows on hover.
+const corners = await page.evaluate(() => {
+  const g = document.querySelector("[data-brand-corner] button")?.getBoundingClientRect();
+  const f = document.querySelector("[data-profile-corner]")?.getBoundingClientRect();
   return {
-    pills: r.querySelectorAll("[data-beta-pill]").length,
-    name: r.querySelector("a[data-rail-home]")?.getAttribute("aria-label") ?? null,
+    glyph: g ? [Math.round(g.left), Math.round(g.top)] : null,
+    face: f ? Math.round(f.top) : null,
+    name: document.querySelector("[data-brand-corner] button")?.getAttribute("aria-label") ?? null,
+    mark: !!document.querySelector("[data-brand-corner] button svg"),
   };
 });
-check(railPill.pills === 0, `the rail draws no beta pill (${railPill.pills})`);
-check(railPill.name === "Rails home", `the rail's home link is named Rails home (${railPill.name})`);
+console.log("   ", JSON.stringify(corners));
+check(
+  !!corners.glyph && corners.glyph[0] === 19 && corners.glyph[1] === 15 && corners.face === 15 && corners.mark,
+  `the glyph stands at the top left, level with H20 (${JSON.stringify(corners)})`,
+);
+check(corners.name === "Open search and explorers", `the glyph is named for what it opens (${corners.name})`);
+const chevronAt = () =>
+  page.evaluate(() => getComputedStyle(document.querySelector("[data-brand-corner] .brand-chevron")).opacity);
+const chevronRest = await chevronAt();
+await glyph.hover();
+await page.waitForTimeout(250);
+const chevronHover = await chevronAt();
+check(
+  chevronRest === "0" && chevronHover === "1",
+  `the chevron shows on hover only (${chevronRest} → ${chevronHover})`,
+);
+// The panel's top row: the glyph's close in its place, and Home.
+const glyphBox = await glyph.boundingBox();
+await glyph.click();
+await page.waitForTimeout(500);
+const panelTop = await page.evaluate(() => {
+  const c = document.querySelector("[data-wallet-panel-close]")?.getBoundingClientRect();
+  const h = document.querySelector("[data-wallet-panel-home]");
+  return {
+    close: c ? [Math.round(c.x), Math.round(c.y)] : null,
+    home: h?.getAttribute("href") ?? null,
+    theme: document.querySelectorAll("[data-search-launcher-panel] [data-theme-switch]").length,
+  };
+});
+check(
+  !!panelTop.close && panelTop.close[0] === Math.round(glyphBox.x) && panelTop.close[1] === Math.round(glyphBox.y),
+  `the panel's close stands on the glyph's place (${JSON.stringify(panelTop.close)})`,
+);
+check(panelTop.home === "/", `the panel's top row links home (${panelTop.home})`);
+check(panelTop.theme === 0, `the panel carries no theme switch (${panelTop.theme})`);
+await page.keyboard.press("Escape");
+await page.waitForTimeout(300);
+// The grid glyph (497) went with ui-jobs 503: the chooser is in the wallet panel.
+const grid = await page.locator("button[data-chooser-trigger]").count();
+check(grid === 0, `no grid glyph, ui-jobs 503 (${grid})`);
+const bookmarksButton = await page.locator('button[aria-label="Bookmarks"]').count();
+check(bookmarksButton === 0, `no bookmarks button, retired 1 Nov 2026 (${bookmarksButton})`);
+const betaPill = await page.locator("[data-brand-corner] [data-beta-pill]").count();
+check(betaPill === 0, `the glyph draws no beta pill, ui-jobs 1036 (${betaPill})`);
+// The theme is in H20's menu (ui-jobs 1140): Light, Dark and Auto as radios,
+// one checked; a choice applies and leaves the menu open.
+await page.locator('[data-profile-corner] [data-anatomy="H20"]').click();
+await page.waitForTimeout(400);
+const themeRow = page.locator("[data-profile-menu] [data-theme-switch]");
+const before = await themeRow.getAttribute("data-theme-current");
+const choices = await themeRow
+  .locator('[role="menuitemradio"]')
+  .evaluateAll((bs) =>
+    bs.map((b) => `${b.getAttribute("data-theme-choice")}:${b.getAttribute("aria-checked")}`).join(","),
+  );
+const other = before === "dark" ? "light" : "dark";
+await themeRow.locator(`[data-theme-choice="${other}"]`).click();
+await page.waitForTimeout(200);
+const after = await themeRow.getAttribute("data-theme-current");
+const stillOpen = await page.locator("[data-profile-menu]").count();
+check(
+  /^light:(true|false),dark:(true|false),system:(true|false)$/.test(choices) &&
+    (choices.match(/:true/g) ?? []).length === 1,
+  `H20's menu carries the theme as three radios, one checked (${choices})`,
+);
+check(after === other && stillOpen === 1, `a theme choice applies and the menu stays open (${before} → ${after})`);
+// Leave the theme as the run found it.
+await themeRow.locator(`[data-theme-choice="${before}"]`).click();
+await page.keyboard.press("Escape");
 
 // ── The protocol title row: size, case, tracking, and the chain's label on it ──
 console.log("[protocol title row @1280 on /ethereum/liquity-v2]");
@@ -154,7 +187,7 @@ const title = await page.evaluate(() => {
   const icon = link.querySelector("svg, img");
   const cs = getComputedStyle(span);
   // The chain's label (ui-jobs 497) stands where the chooser did; the
-  // chooser is the rail's.
+  // chooser is the wallet panel's.
   const trigger = document.querySelector("[data-anatomy='H3'] [data-chain-label]");
   const lb = link.getBoundingClientRect();
   const tb = trigger?.getBoundingClientRect();
@@ -193,7 +226,7 @@ const rowMenus = await page.evaluate(() => {
 });
 check(
   rowMenus.other === 0 && rowMenus.chooser === 0,
-  `the title row draws no chooser; the rail carries it (${JSON.stringify(rowMenus)})`,
+  `the title row draws no chooser; the wallet panel carries it (${JSON.stringify(rowMenus)})`,
 );
 
 // ── The control cluster stays hard right where the bar exists ──
@@ -226,7 +259,7 @@ await narrow.close();
 // The chain switch stays on the home page, the listings, the info and markets
 // pages. On a position page the heading's protocol line names the protocol as
 // plain text, no link and no menu: the wallet's other
-// positions are the address menu's, and the explorer is the rail's.
+// positions are the address menu's, and the explorer is the wallet panel's.
 // The Trove's page polls the head, so it is read on `load` and the heading's
 // hook, never `networkidle`.
 console.log("[position view: no chooser, the protocol line plain @1280]");
@@ -243,12 +276,13 @@ if (!trovePath) {
     .waitForSelector("[data-position-wallet-row] [data-wallet-trail-protocol]", { timeout: 30000 })
     .catch(() => {});
   // Decision 0052: the wallet heading frames a position page. The chooser is
-  // in the wallet panel (ui-jobs 503), whose glyph is drawn here once, in the rail.
+  // in the wallet panel (ui-jobs 503), whose glyph is drawn here once, at
+  // the column's top left.
   const posTrigger = await page.locator("button[data-search-launcher]:visible").count();
-  const posRail = await page.locator('aside[data-anatomy="H1"] button[data-search-launcher]:visible').count();
+  const posCorner = await page.locator("[data-brand-corner] button[data-search-launcher]:visible").count();
   check(
-    posTrigger === 1 && posRail === 1,
-    `a position view draws the panel's glyph once, in the rail, at 1280 (${posTrigger}, ${posRail})`,
+    posTrigger === 1 && posCorner === 1,
+    `a position view draws the panel's glyph once, at the top left, at 1280 (${posTrigger}, ${posCorner})`,
   );
   const posName = await page
     .locator("[data-position-wallet-row] [data-wallet-trail-protocol]")
@@ -272,7 +306,7 @@ if (!trovePath) {
 // matrix contains the explorer the reader is on.
 //
 // The chooser is in the wallet panel (ui-jobs 503), opened by the search's
-// glyph: in the rail from `md`, in the bar below it. It lists every shown
+// glyph: at the column's top left from `md`, in the bar below it. It lists every shown
 // explorer in one list (ui-jobs 1040), so a chain's rows are counted by path.
 // The chooser carries no coverage link (Miles, 5 Nov 2026): the count is of
 // the chain's explorer rows, and of coverage links, which must be none.
@@ -333,17 +367,16 @@ const mob = await browser.newPage({ viewport: { width: 390, height: 800 } });
 await mob.goto(BASE + "/ethereum/liquity-v2", { waitUntil: "networkidle" });
 const mBurger = await mob.locator('header button[aria-label="Toggle menu"]').count();
 check(mBurger === 0, `mobile header has no hamburger (${mBurger})`);
-// Below `md` the brand rail does not render: the bar is the sidebar toggle,
-// which opens the panel (H15.1), the Rails mark centred as a link home (every
-// page, home included), and H20 (rails-ops TO-DO-ui-jobs 67, 68, 507, 514).
-const mRail = await mob.locator('aside[aria-label="Rails"]').isVisible();
-check(mRail === false, `mobile draws no brand rail (${mRail})`);
+// Below `md` the bar is the Rails glyph at the left, which opens the panel
+// (H15.1), and H20 at the right (rails-ops TO-DO-ui-jobs 67, 68, 507, 1140).
+const mRail = await mob.locator('aside[aria-label="Rails"]').count();
+check(mRail === 0, `mobile draws no brand rail (${mRail})`);
 const mLauncher = await mob.locator('header button[data-anatomy="H15.1"]:visible').count();
 check(mLauncher === 1, `mobile header keeps the panel's launcher (${mLauncher})`);
 const mBookmarks = await mob.locator('header button[aria-label="Bookmarks"]').count();
 check(mBookmarks === 0, `mobile header carries no bookmarks button, retired 1 Nov 2026 (${mBookmarks})`);
 const mToggle = await mob.locator('header button[aria-label^="Switch to"]:visible').count();
-check(mToggle === 0, `mobile header carries no theme toggle, its switch is at the wallet panel's foot (${mToggle})`);
+check(mToggle === 0, `mobile header carries no theme toggle, it is in H20's menu (${mToggle})`);
 const mSwitcherAll = await mob.locator("button[data-chooser-trigger]").count();
 check(mSwitcherAll === 0, `mobile draws no grid glyph, ui-jobs 503 (${mSwitcherAll})`);
 const mOrder = await mob.evaluate(() => {
@@ -351,40 +384,32 @@ const mOrder = await mob.evaluate(() => {
   const f = document.querySelector('header [data-anatomy="H20"]');
   return !!c && !!f && c.getBoundingClientRect().right <= f.getBoundingClientRect().left && !!c.querySelector("svg");
 });
-check(mOrder, "mobile header: the sidebar toggle at the left, H20 at the right (ui-jobs 514)");
-const mHome = await mob.locator('header a[href="/"][data-home-brand]:visible').count();
-check(mHome === 1, `mobile header's centred brand links home (${mHome})`);
-const mHomeName = await mob.locator("header a[data-home-brand]").first().getAttribute("aria-label");
-check(mHomeName === "Rails home", `mobile header's home link is named "Rails home" (${mHomeName})`);
+check(mOrder, "mobile header: the Rails glyph at the left, H20 at the right (ui-jobs 1140)");
+const mCentre = await mob.locator('header a[href="/"]').count();
+check(mCentre === 0, `mobile header draws no centred home link; Home is in the panel (${mCentre})`);
 const mPill = await mob.locator("header [data-beta-pill]").count();
 check(mPill === 0, `mobile header draws no beta pill, retired in ui-jobs 1036 (${mPill})`);
-// The phone header on home (ui-jobs 514): the toggle on the left, H20 on the
-// right, the mark centred, no "Start here" (it is in H20's menu).
-// The panel's top row closes it from the toggle's place. The mark is at the
-// centre, as on every page.
+// The phone header on home (ui-jobs 514, 1140): the glyph on the left, H20 on
+// the right, no "Start here" (it is in H20's menu). The panel's top row closes
+// it from the glyph's place.
 const mHomePage = await browser.newPage({ viewport: { width: 390, height: 800 } });
 await mHomePage.goto(BASE + "/", { waitUntil: "networkidle" });
 const mStart = await mHomePage.locator('header[data-anatomy="H2"] a[href="/start"]').count();
 check(mStart === 0, `home @390: the header carries no Start here (${mStart})`);
-const mHomeBrand = await mHomePage.locator("header [data-home-brand]").count();
-check(mHomeBrand === 1, `home @390: the header draws the mark (${mHomeBrand})`);
+const mHomeBrand = await mHomePage.locator('header button[data-search-launcher="header"] svg').count();
+check(mHomeBrand >= 1, `home @390: the header's glyph draws the mark (${mHomeBrand})`);
 const launcher = mHomePage.locator('header button[data-search-launcher="header"]');
 const lBox = await launcher.boundingBox();
 await launcher.click();
 await mHomePage.waitForTimeout(500);
-// Below md the theme switch stands at the panel's foot (Miles 13 Nov 2026).
-const panelTheme = await mHomePage.evaluate(() => {
-  const p = document.querySelector('[data-anatomy="H16"]')?.getBoundingClientRect();
-  const g = document.querySelector('[data-theme-switch="panel"]');
-  const r = g?.getBoundingClientRect();
-  return {
-    label: g?.textContent.trim() ?? "",
-    atFoot: !!p && !!r && r.height > 0 && Math.round(p.bottom - r.bottom) <= 24,
-  };
-});
+// The panel carries Home and no theme switch (ui-jobs 1140).
+const panelParts = await mHomePage.evaluate(() => ({
+  home: document.querySelector("[data-wallet-panel-home]")?.getAttribute("href") ?? null,
+  theme: document.querySelectorAll('[data-anatomy="H16"] [data-theme-switch]').length,
+}));
 check(
-  /^Theme: (Light|Dark|Auto)$/.test(panelTheme.label) && panelTheme.atFoot,
-  `home @390: the wallet panel carries the theme switch at its foot (${JSON.stringify(panelTheme)})`,
+  panelParts.home === "/" && panelParts.theme === 0,
+  `home @390: the wallet panel links home and carries no theme switch (${JSON.stringify(panelParts)})`,
 );
 const panelRow = await mHomePage.evaluate(() => {
   const c = document.querySelector("[data-wallet-panel-close]")?.getBoundingClientRect();
@@ -402,8 +427,8 @@ check(!panelShut, "home @390: a second press on the launcher's place closes the 
 // mockup): a menu button; with nothing saved, Start here first, then two
 // sections, Saved views (its header a link with no toggle, the empty line
 // under its hairline) and Advanced
-// (closed until opened, the inspector switch inside), no other group and no
-// theme switch; a full-width sheet at the foot of the screen (ui-jobs 507)
+// (closed until opened, the inspector switch inside), no other group, then the
+// theme row (ui-jobs 1140); a full-width sheet at the foot of the screen (ui-jobs 507)
 // below md; Escape closes it and returns focus.
 const h20 = mHomePage.locator('header [data-anatomy="H20"]');
 check((await h20.getAttribute("aria-haspopup")) === "menu", "H20 is a menu button");
@@ -445,10 +470,10 @@ check(
     sheet.shut &&
     sheet.start &&
     sheet.scrim &&
-    sheet.themes === 0 &&
+    sheet.themes === 1 &&
     sheet.empty &&
     sheet.items === "/start,/saved-views,/saved-views",
-  `home @390: H20 opens a full-width sheet at the screen's foot over a dim: Start here first, then the sections Saved views (no toggle, the empty line and its learn more) and Advanced (closed), no other group, no theme switch (${JSON.stringify(sheet)})`,
+  `home @390: H20 opens a full-width sheet at the screen's foot over a dim: Start here first, then the sections Saved views (no toggle, the empty line and its learn more) and Advanced (closed), no other group, then the theme (${JSON.stringify(sheet)})`,
 );
 // Advanced opens on a press and shows the inspector switch.
 await mHomePage.locator('[data-profile-menu-group-toggle="advanced"]').click();
