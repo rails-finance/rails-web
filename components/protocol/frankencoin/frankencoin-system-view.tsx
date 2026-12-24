@@ -45,7 +45,7 @@ import {
 import { ppmToPct } from "@/lib/frankencoin/asset-catalog";
 import { fmtZchf } from "@/lib/frankencoin/figures";
 import { Stat } from "@/components/shared/stat";
-import { formatExact } from "@/lib/utils/format";
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import type { FrankencoinSystemChainResponse } from "@/lib/sources/chain/frankencoin-system";
 import type { FrankencoinBook } from "@/lib/sources/api/frankencoin-system-book";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -64,17 +64,29 @@ function FrancCard({ data, readBy }: { data: FrankencoinSystemChainResponse; rea
 
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
         <Stat label="ZCHF on Ethereum">
-          <Prov info={stampHeadRead(zchfSupplyProv(), readBy)} value={formatExact(data.zchfSupply)}>
+          <Prov {...readReceipt(stampHeadRead(zchfSupplyProv(), readBy), data.zchfSupply, data.exact?.zchfSupply)}>
             <AmountText value={data.zchfSupply} format="compact" /> ZCHF
           </Prov>
         </Stat>
         <Stat label="FPS outstanding">
-          <Prov info={stampHeadRead(fpsSupplyProv(data.reserveAddress), readBy)} value={formatExact(data.fpsSupply)}>
+          <Prov
+            {...readReceipt(
+              stampHeadRead(fpsSupplyProv(data.reserveAddress), readBy),
+              data.fpsSupply,
+              data.exact?.fpsSupply,
+            )}
+          >
             <AmountText value={data.fpsSupply} format="compact" /> FPS
           </Prov>
         </Stat>
         <Stat label="FPS price">
-          <Prov info={stampHeadRead(fpsPriceProv(data.reserveAddress), readBy)} value={formatExact(data.fpsPrice)}>
+          <Prov
+            {...readReceipt(
+              stampHeadRead(fpsPriceProv(data.reserveAddress), readBy),
+              data.fpsPrice,
+              data.exact?.fpsPrice,
+            )}
+          >
             <AmountText value={data.fpsPrice} /> ZCHF
           </Prov>
         </Stat>
@@ -104,17 +116,25 @@ function CapitalCard({ data, readBy }: { data: FrankencoinSystemChainResponse; r
 
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
         <Stat label="Equity (FCS holders)">
-          <Prov info={stampHeadRead(equityProv(), readBy)} value={formatExact(data.equity)}>
+          <Prov {...readReceipt(stampHeadRead(equityProv(), readBy), data.equity, data.exact?.equity)}>
             <AmountText value={data.equity} format="compact" /> ZCHF
           </Prov>
         </Stat>
         <Stat label="Borrowers' reserve">
-          <Prov info={stampHeadRead(minterReserveProv(), readBy)} value={formatExact(data.minterReserve)}>
+          <Prov
+            {...readReceipt(stampHeadRead(minterReserveProv(), readBy), data.minterReserve, data.exact?.minterReserve)}
+          >
             <AmountText value={data.minterReserve} format="compact" /> ZCHF
           </Prov>
         </Stat>
         <Stat label="Reserve pool, total">
-          <Prov info={stampHeadRead(reserveIdentityProv(data.reserveAddress), readBy)} value={formatExact(total)}>
+          <Prov
+            {...readReceipt(
+              stampHeadRead(reserveIdentityProv(data.reserveAddress), readBy),
+              total,
+              data.exact?.reserveBalance,
+            )}
+          >
             <AmountText value={total} format="compact" /> ZCHF
           </Prov>
         </Stat>
@@ -165,7 +185,9 @@ function RatesCard({ data, readBy }: { data: FrankencoinSystemChainResponse; rea
         </Stat>
         <Stat label="Opening fee">
           {data.openingFeeZchf != null ? (
-            <Prov info={stampHeadRead(openingFeeProv(), readBy)} value={formatExact(data.openingFeeZchf)}>
+            <Prov
+              {...readReceipt(stampHeadRead(openingFeeProv(), readBy), data.openingFeeZchf, data.exact?.openingFeeZchf)}
+            >
               <AmountText value={data.openingFeeZchf} format="compact" /> ZCHF
             </Prov>
           ) : (
@@ -225,7 +247,7 @@ function BookCard({ book, supply }: { book: FrankencoinBook; supply: number }) {
               </Prov>
             </Stat>
             <Stat label="Minted by the open book">
-              <Prov info={openMintedProv()} value={formatExact(book.openMintedZchf)}>
+              <Prov {...readReceipt(openMintedProv(), book.openMintedZchf, book.openMintedExact)}>
                 <AmountText value={book.openMintedZchf} format="compact" /> ZCHF
               </Prov>
             </Stat>

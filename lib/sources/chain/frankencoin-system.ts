@@ -31,6 +31,7 @@
 // SERVER-ONLY.
 
 import { parseAbi, getAddress } from "viem";
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
@@ -65,6 +66,8 @@ const RATE_ABI = parseAbi([
 const E18 = 1e18;
 
 export interface FrankencoinSystemChainResponse {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   blockNumber: number;
   /** rails-server's read of `blockNumber`, when it answered every read. */
   head?: PositionHeadStamp;
@@ -165,7 +168,17 @@ export async function loadFrankencoinSystemFromChain(): Promise<FrankencoinSyste
     const nextRate = rateAddr ? ok(4) : null;
     const nextChange = rateAddr ? ok(5) : null;
 
+    const wei = (x: bigint | number | null) => [x == null ? null : BigInt(x), 18] as const;
     return {
+      ...readDigits({
+        zchfSupply: wei(supply),
+        equity: wei(equity),
+        minterReserve: wei(minterReserve),
+        reserveBalance: wei(reserveBal),
+        fpsSupply: wei(fpsSupply),
+        fpsPrice: wei(fpsPrice),
+        openingFeeZchf: wei(openingFee),
+      }),
       blockNumber,
       head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
       zchfSupply: Number(supply) / E18,
