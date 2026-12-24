@@ -22,6 +22,7 @@
 // tripwire) for listing headers that were never written against it. Scoping
 // here keeps the driver's behaviour identical for every other protocol.
 
+import { whenRead } from "@/lib/shared/read-digits";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
@@ -51,12 +52,11 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
             const cat = MAPLE_POOL_BY_KEY[s.pool];
             const digits = maplePoolDigits(s);
             if (!cat) return null;
-            const pctLiquid = s.totalAssets > 0 ? (s.cash / s.totalAssets) * 100 : null;
-            const pctLoans = s.totalAssets > 0 ? (s.loansAum / s.totalAssets) * 100 : null;
+            const share = (part: number | null) =>
+              part != null && s.totalAssets != null && s.totalAssets > 0 ? (part / s.totalAssets) * 100 : null;
+            const pctLiquid = share(s.cash);
+            const pctLoans = share(s.loansAum);
             const queueValue = mapleExitAssets(s.raw.queueShares, s);
-            const cash = formatCompactTitled(s.cash);
-            const loans = formatCompactTitled(s.loansAum);
-            const queue = formatCompactTitled(queueValue);
             return (
               <div key={s.pool} className="rounded-xl bg-raised px-4 py-3">
                 <div className="flex items-center gap-2">
@@ -85,18 +85,22 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
                     label="Liquid now"
                     note={pctLiquid != null ? `${pctLiquid.toFixed(1)}% of pool value` : undefined}
                   >
-                    <Prov
-                      {...readReceipt(
-                        stampHeadRead(
-                          poolCashProv(cat.assetSymbol, s.blockNumber),
-                          serverReadAt(s.head, s.blockNumber),
-                        ),
-                        s.cash,
-                        digits.cash,
-                      )}
-                    >
-                      <span title={cash.title}>{`${cash.display} ${cat.assetSymbol}`}</span>
-                    </Prov>
+                    {whenRead(s.cash, (n) => (
+                      <Prov
+                        {...readReceipt(
+                          stampHeadRead(
+                            poolCashProv(cat.assetSymbol, s.blockNumber),
+                            serverReadAt(s.head, s.blockNumber),
+                          ),
+                          n,
+                          digits.cash,
+                        )}
+                      >
+                        <span
+                          title={formatCompactTitled(n).title}
+                        >{`${formatCompactTitled(n).display} ${cat.assetSymbol}`}</span>
+                      </Prov>
+                    ))}
                   </Stat>
                   <Stat
                     size="prominent"
@@ -109,18 +113,22 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
                       ) : undefined
                     }
                   >
-                    <Prov
-                      {...readReceipt(
-                        stampHeadRead(
-                          poolLoansAumProv(cat.assetSymbol, s.blockNumber),
-                          serverReadAt(s.head, s.blockNumber),
-                        ),
-                        s.loansAum,
-                        digits.loansAum,
-                      )}
-                    >
-                      <span title={loans.title}>{`${loans.display} ${cat.assetSymbol}`}</span>
-                    </Prov>
+                    {whenRead(s.loansAum, (n) => (
+                      <Prov
+                        {...readReceipt(
+                          stampHeadRead(
+                            poolLoansAumProv(cat.assetSymbol, s.blockNumber),
+                            serverReadAt(s.head, s.blockNumber),
+                          ),
+                          n,
+                          digits.loansAum,
+                        )}
+                      >
+                        <span
+                          title={formatCompactTitled(n).title}
+                        >{`${formatCompactTitled(n).display} ${cat.assetSymbol}`}</span>
+                      </Prov>
+                    ))}
                   </Stat>
                   <Stat
                     size="prominent"
@@ -128,27 +136,33 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
                     // "Queued by this wallet" is the wallet's own.
                     label="Pool queue"
                     note={
-                      s.queueShares > 0
-                        ? s.cash >= queueValue
-                          ? "coverable from liquid cash"
-                          : "exceeds liquid cash"
-                        : "empty"
+                      s.queueShares === 0
+                        ? "empty"
+                        : s.cash == null || queueValue == null
+                          ? undefined
+                          : s.cash >= queueValue
+                            ? "coverable from liquid cash"
+                            : "exceeds liquid cash"
                     }
                   >
-                    <Prov
-                      {...readReceipt(
-                        stampHeadRead(
-                          poolQueueSharesProv(cat.symbol, s.blockNumber),
-                          serverReadAt(s.head, s.blockNumber),
-                        ),
-                        queueValue,
-                      )}
-                    >
-                      <span title={queue.title}>{`${queue.display} ${cat.assetSymbol}`}</span>
-                    </Prov>
+                    {whenRead(queueValue, (n) => (
+                      <Prov
+                        {...readReceipt(
+                          stampHeadRead(
+                            poolQueueSharesProv(cat.symbol, s.blockNumber),
+                            serverReadAt(s.head, s.blockNumber),
+                          ),
+                          n,
+                        )}
+                      >
+                        <span
+                          title={formatCompactTitled(n).title}
+                        >{`${formatCompactTitled(n).display} ${cat.assetSymbol}`}</span>
+                      </Prov>
+                    ))}
                   </Stat>
                 </div>
-                {s.unrealizedLosses > 0 && (
+                {s.unrealizedLosses != null && s.unrealizedLosses > 0 && (
                   <div className="mt-2 text-xs text-rb-500">
                     <Prov
                       {...readReceipt(

@@ -45,6 +45,7 @@ import {
 import { ppmToPct } from "@/lib/frankencoin/asset-catalog";
 import { fmtZchf } from "@/lib/frankencoin/figures";
 import { Stat } from "@/components/shared/stat";
+import { whenRead } from "@/lib/shared/read-digits";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import type { FrankencoinSystemChainResponse } from "@/lib/sources/chain/frankencoin-system";
 import type { FrankencoinBook } from "@/lib/sources/api/frankencoin-system-book";
@@ -69,26 +70,18 @@ function FrancCard({ data, readBy }: { data: FrankencoinSystemChainResponse; rea
           </Prov>
         </Stat>
         <Stat label="FPS outstanding">
-          <Prov
-            {...readReceipt(
-              stampHeadRead(fpsSupplyProv(data.reserveAddress), readBy),
-              data.fpsSupply,
-              data.exact?.fpsSupply,
-            )}
-          >
-            <AmountText value={data.fpsSupply} format="compact" /> FPS
-          </Prov>
+          {whenRead(data.fpsSupply, (n) => (
+            <Prov {...readReceipt(stampHeadRead(fpsSupplyProv(data.reserveAddress), readBy), n, data.exact?.fpsSupply)}>
+              <AmountText value={n} format="compact" /> FPS
+            </Prov>
+          ))}
         </Stat>
         <Stat label="FPS price">
-          <Prov
-            {...readReceipt(
-              stampHeadRead(fpsPriceProv(data.reserveAddress), readBy),
-              data.fpsPrice,
-              data.exact?.fpsPrice,
-            )}
-          >
-            <AmountText value={data.fpsPrice} /> ZCHF
-          </Prov>
+          {whenRead(data.fpsPrice, (n) => (
+            <Prov {...readReceipt(stampHeadRead(fpsPriceProv(data.reserveAddress), readBy), n, data.exact?.fpsPrice)}>
+              <AmountText value={n} /> ZCHF
+            </Prov>
+          ))}
         </Stat>
       </div>
 
@@ -109,7 +102,7 @@ function FrancCard({ data, readBy }: { data: FrankencoinSystemChainResponse; rea
 /** The reserve's two accounts, as the identity the contract maintains. */
 function CapitalCard({ data, readBy }: { data: FrankencoinSystemChainResponse; readBy?: ServerRead | null }) {
   const total = data.reserveBalance;
-  const eqShare = total > 0 ? data.equity / total : 0;
+  const eqShare = total != null && total > 0 ? data.equity / total : 0;
   return (
     <div className="rounded-xl bg-raised px-4 py-3.5">
       <div className="text-xs font-semibold text-foreground">The capital behind it</div>
@@ -128,19 +121,21 @@ function CapitalCard({ data, readBy }: { data: FrankencoinSystemChainResponse; r
           </Prov>
         </Stat>
         <Stat label="Reserve pool, total">
-          <Prov
-            {...readReceipt(
-              stampHeadRead(reserveIdentityProv(data.reserveAddress), readBy),
-              total,
-              data.exact?.reserveBalance,
-            )}
-          >
-            <AmountText value={total} format="compact" /> ZCHF
-          </Prov>
+          {whenRead(total, (n) => (
+            <Prov
+              {...readReceipt(
+                stampHeadRead(reserveIdentityProv(data.reserveAddress), readBy),
+                n,
+                data.exact?.reserveBalance,
+              )}
+            >
+              <AmountText value={n} format="compact" /> ZCHF
+            </Prov>
+          ))}
         </Stat>
       </div>
 
-      {total > 0 && (
+      {total != null && total > 0 && (
         <>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-rb-200 dark:bg-rb-500/30">
             <div className="h-full rounded-l-full bg-blue-500" style={{ width: `${eqShare * 100}%` }} />

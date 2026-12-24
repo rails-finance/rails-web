@@ -9,6 +9,7 @@
 // is the pool delegate; the pool delegate's record (V14) closes the page,
 // after what protects it and the protocol underneath.
 
+import { whenRead } from "@/lib/shared/read-digits";
 import { ProvReceiptsScope, Prov, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { readStampProv, SectionReadStamp } from "@/components/shared/read-stamp";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
@@ -76,17 +77,22 @@ export function MaplePoolPage({
   const unit = p.assetSymbol;
   const d = p.decimals;
   const raw = (r: string): RawAmount => ({ raw: r, value: Number(r) / 10 ** d });
-  const total = BigInt(s.raw.totalAssets);
-  const supply = BigInt(s.raw.totalSupply);
-  const losses = BigInt(s.raw.unrealizedLosses);
-  const fraction = (part: string): number | null =>
-    total > ZERO ? Number((BigInt(part) * BigInt(1e9)) / total) / 1e9 : null;
+  const big = (r: string | null) => (r == null ? null : BigInt(r));
+  const inUnit = (r: string | null) => whenRead(r, (x) => `${assetText(raw(x), d)} ${unit}`);
+  const total = big(s.raw.totalAssets);
+  const supply = big(s.raw.totalSupply);
+  const losses = big(s.raw.unrealizedLosses);
+  const fraction = (part: string | null): number | null =>
+    part != null && total != null && total > ZERO ? Number((BigInt(part) * BigInt(1e9)) / total) / 1e9 : null;
   // The queue's shares at the pool's exit math, as the pool computes it.
-  const queueRaw = BigInt(s.raw.queueShares);
-  const queueValue = supply > ZERO ? raw(((queueRaw * (total - losses)) / supply).toString()) : null;
-  const cash = BigInt(s.raw.cash);
+  const queueRaw = big(s.raw.queueShares);
+  const queueValue =
+    queueRaw != null && total != null && losses != null && supply != null && supply > ZERO
+      ? raw(((queueRaw * (total - losses)) / supply).toString())
+      : null;
+  const cash = big(s.raw.cash);
   const delegate = s.poolDelegate;
-  const fig = (name: string, value: React.ReactNode, rawValue?: string) => (
+  const fig = (name: string, value: React.ReactNode, rawValue?: string | null) => (
     <span data-cell={name} data-raw={rawValue ?? ""}>
       {value}
     </span>
@@ -100,9 +106,11 @@ export function MaplePoolPage({
       sub: p.symbol,
       value: fig(
         "total-supply",
-        <Prov info={withRead(poolTotalSupplyProv(p.symbol, s.blockNumber))}>
-          <StatAmount amount={raw(s.raw.totalSupply)} decimals={d} shares />
-        </Prov>,
+        whenRead(s.raw.totalSupply, (r) => (
+          <Prov info={withRead(poolTotalSupplyProv(p.symbol, s.blockNumber))}>
+            <StatAmount amount={raw(r)} decimals={d} shares />
+          </Prov>
+        )),
         s.raw.totalSupply,
       ),
     },
@@ -127,13 +135,15 @@ export function MaplePoolPage({
         queueRaw === ZERO
           ? "empty"
           : queueValue
-            ? `${formatCompact(queueValue.value)} ${unit}, ${BigInt(queueValue.raw) <= cash ? "within" : "more than"} the cash`
+            ? `${formatCompact(queueValue.value)} ${unit}${cash == null ? "" : `, ${BigInt(queueValue.raw) <= cash ? "within" : "more than"} the cash`}`
             : undefined,
       value: fig(
         "queue-shares",
-        <Prov info={withRead(poolQueueSharesProv(p.symbol, s.blockNumber))}>
-          <StatAmount amount={raw(s.raw.queueShares)} decimals={d} shares />
-        </Prov>,
+        whenRead(s.raw.queueShares, (r) => (
+          <Prov info={withRead(poolQueueSharesProv(p.symbol, s.blockNumber))}>
+            <StatAmount amount={raw(r)} decimals={d} shares />
+          </Prov>
+        )),
         s.raw.queueShares,
       ),
     },
@@ -144,9 +154,11 @@ export function MaplePoolPage({
       asset: { symbol: unit, address: p.asset },
       value: fig(
         "unrealized-losses",
-        <Prov info={withRead(poolUnrealizedLossesProv(unit, s.blockNumber))}>
-          <StatAmount amount={raw(s.raw.unrealizedLosses)} decimals={d} symbol={unit} />
-        </Prov>,
+        whenRead(s.raw.unrealizedLosses, (r) => (
+          <Prov info={withRead(poolUnrealizedLossesProv(unit, s.blockNumber))}>
+            <StatAmount amount={raw(r)} decimals={d} symbol={unit} />
+          </Prov>
+        )),
         s.raw.unrealizedLosses,
       ),
     },
@@ -168,7 +180,7 @@ export function MaplePoolPage({
     },
   ];
 
-  const legs: { key: string; venue: string; sub: string; raw: string; prov: Provenance }[] = [
+  const legs: { key: string; venue: string; sub: string; raw: string | null; prov: Provenance }[] = [
     {
       key: "liquid",
       venue: "Liquid now",
@@ -202,26 +214,25 @@ export function MaplePoolPage({
     key: l.key,
     venue: l.venue,
     sub: l.sub,
-    amount: raw(l.raw),
+    amount: l.raw != null ? raw(l.raw) : null,
     amountProv: l.prov,
     amountFigure: `maple-${l.key}`,
     share: fraction(l.raw),
     shareProv: vaultVenueShareProv(v, l.venue, "the pool's total assets", readBy),
     hooks: { "data-maple-leg": l.key, "data-asset-row": l.key },
   }));
-  // Cash plus every strategy's assets is the pool's total; a gap of a
-  // hundredth of a percent or more means a leg did not answer, and the line
-  // says so.
-  const sum = legs.reduce((acc, l) => acc + BigInt(l.raw), ZERO);
-  const gap = total - sum;
-  const gapLarge = (gap < ZERO ? -gap : gap) * BigInt(10_000) >= total && gap !== ZERO;
+  // Cash plus every strategy's assets is the pool's total; the line states a
+  // gap of a hundredth of a percent or more.
+  const sum = legs.reduce<bigint | null>((acc, l) => (acc == null || l.raw == null ? null : acc + BigInt(l.raw)), ZERO);
+  const gap = total != null && sum != null ? total - sum : null;
+  const gapLarge = gap != null && total != null && (gap < ZERO ? -gap : gap) * BigInt(10_000) >= total && gap !== ZERO;
 
   const exportModel: VaultExportModel = {
     stats: [
-      ["Shares issued", shareText(raw(s.raw.totalSupply), d)],
+      ["Shares issued", whenRead(s.raw.totalSupply, (r) => shareText(raw(r), d))],
       ["Exit rate", `${assetText(raw(s.raw.exitRate), d)} ${unit}`],
-      ["Withdrawal queue", `${shareText(raw(s.raw.queueShares), d)} ${p.symbol}`],
-      ["Marked as impaired", `${assetText(raw(s.raw.unrealizedLosses), d)} ${unit}`],
+      ["Withdrawal queue", whenRead(s.raw.queueShares, (r) => `${shareText(raw(r), d)} ${p.symbol}`)],
+      ["Marked as impaired", inUnit(s.raw.unrealizedLosses)],
       ["Steward (pool delegate)", delegate ?? "not read"],
     ],
     rows: rows.map((r) => [
@@ -294,24 +305,16 @@ export function MaplePoolPage({
     },
   ];
 
-  const loansRaw = (BigInt(s.raw.fixedTermAum) + BigInt(s.raw.openTermAum)).toString();
+  const loansRaw =
+    s.raw.fixedTermAum != null && s.raw.openTermAum != null
+      ? (BigInt(s.raw.fixedTermAum) + BigInt(s.raw.openTermAum)).toString()
+      : null;
   const explanation = (
     <div data-vault-explanation="">
       <ExplainGroup title="Pool">
         <ExplainBullet>
-          This pool holds{" "}
-          <Fig>
-            {assetText(raw(s.raw.totalAssets), d)} {unit}
-          </Fig>
-          :{" "}
-          <Fig>
-            {assetText(raw(s.raw.cash), d)} {unit}
-          </Fig>{" "}
-          in the pool and{" "}
-          <Fig>
-            {assetText(raw(loansRaw), d)} {unit}
-          </Fig>{" "}
-          lent to Maple&rsquo;s borrowers.
+          This pool holds <Fig>{inUnit(s.raw.totalAssets)}</Fig>: <Fig>{inUnit(s.raw.cash)}</Fig> in the pool and{" "}
+          <Fig>{inUnit(loansRaw)}</Fig> lent to Maple&rsquo;s borrowers.
         </ExplainBullet>
         <ExplainBullet>
           The share price is{" "}
@@ -332,14 +335,16 @@ export function MaplePoolPage({
         </ExplainBullet>
         <ExplainBullet>
           Withdrawals wait in a queue and are paid from the cash in the pool, first in, first out
-          {queueRaw > ZERO && queueValue ? (
-            <>
-              ;{" "}
-              <Fig>
-                {assetText(queueValue, d)} {unit}
-              </Fig>{" "}
-              is waiting now
-            </>
+          {queueRaw == null ? null : queueRaw > ZERO ? (
+            queueValue && (
+              <>
+                ;{" "}
+                <Fig>
+                  {assetText(queueValue, d)} {unit}
+                </Fig>{" "}
+                is waiting now
+              </>
+            )
           ) : (
             <>; the queue is empty</>
           )}
@@ -348,12 +353,12 @@ export function MaplePoolPage({
       </ExplainGroup>
       <ExplainGroup title="Risk">
         <ExplainBullet>
-          {losses > ZERO ? (
+          {losses == null ? (
+            <>Whether a loan is marked as impaired could not be read.</>
+          ) : losses > ZERO ? (
             <>
-              <Fig>
-                {assetText(raw(s.raw.unrealizedLosses), d)} {unit}
-              </Fig>{" "}
-              of loans are marked as impaired; a lender who exits now takes a part of it.
+              <Fig>{inUnit(s.raw.unrealizedLosses)}</Fig> of loans are marked as impaired; a lender who exits now takes
+              a part of it.
             </>
           ) : (
             <>No loan is marked as impaired, so the exit rate equals the share price.</>
@@ -445,8 +450,10 @@ export function MaplePoolPage({
             <>
               The cash in the pool and what it lends. The rows read{" "}
               {assetText(raw((gap < ZERO ? -gap : gap).toString()), d)} {unit} {gap < ZERO ? "over" : "short of"} the
-              pool&rsquo;s total: a leg did not answer.
+              pool&rsquo;s total.
             </>
+          ) : gap == null ? (
+            <>The cash in the pool and what it lends.</>
           ) : (
             <>The cash in the pool and what it lends, which add up to its total assets.</>
           )

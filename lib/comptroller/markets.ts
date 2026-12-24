@@ -31,13 +31,14 @@ export interface ComptrollerMarket {
   decimals: number;
   /** Why the identity is the catalog's (cETH, SAI, MKR). */
   identityNote: string | null;
-  /** In the underlying. */
-  supplied: number;
+  /** In the underlying, as `borrowed`, `cash` and `reserves`; null where the
+   *  read did not answer. */
+  supplied: number | null;
   /** The digits of `supplied`, `borrowed`, `cash` and `priceUsd`. */
   exact?: ReadDigits;
-  borrowed: number;
-  cash: number;
-  reserves: number;
+  borrowed: number | null;
+  cash: number | null;
+  reserves: number | null;
   priceUsd: number | null;
   /** False where the oracle holds a fixed price with no feed (Compound V2). */
   priceHasFeed: boolean;

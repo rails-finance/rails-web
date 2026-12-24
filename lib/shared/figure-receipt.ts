@@ -76,7 +76,7 @@ export const approximateReceipt = (info: Provenance): Provenance =>
   info.summary.includes(DIFFERENCE_NOTE) ? info : { ...info, summary: `${info.summary} ${DIFFERENCE_NOTE}` };
 
 /** `<Prov>`'s info and value for `n`, a figure one read answers. `exact`: its
- *  digits (lib/shared/read-digits.ts). `percent`: a fraction the page states in
+ *  digits (lib/shared/read-digits.ts), stated where they are `n`'s. `percent`: a fraction the page states in
  *  percent. */
 export function readReceipt(
   info: Provenance,
@@ -85,5 +85,6 @@ export function readReceipt(
   o: { percent?: boolean } = {},
 ): { info: Provenance; value: string } {
   const digits = exact != null && o.percent ? decimalProduct([exact, "100"]) : exact;
-  return figureReceipt(info, o.percent ? n * 100 : n, digits != null ? { digits } : undefined);
+  const shown = o.percent ? n * 100 : n;
+  return figureReceipt(info, shown, digitsOf(shown, digits != null ? { digits } : undefined));
 }

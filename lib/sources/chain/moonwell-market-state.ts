@@ -23,7 +23,7 @@
 //
 // SERVER-ONLY — imported from /api/* route handlers only.
 
-import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
+import { type ReadDigits, readDigits, readSum } from "@/lib/shared/read-digits";
 import { getAddress, parseAbi, type PublicClient } from "viem";
 import { chainClient } from "./rpc";
 import { moonwellApy } from "@/lib/comptroller/apy";
@@ -281,10 +281,10 @@ export interface MoonwellMarketRow {
   underlyingDecimals: number;
 
   /** Supplied, borrowed and idle, in the market's OWN underlying token. */
-  totalSupplyUnderlying: number;
-  totalBorrowsUnderlying: number;
-  cashUnderlying: number;
-  totalReservesUnderlying: number;
+  totalSupplyUnderlying: number | null;
+  totalBorrowsUnderlying: number | null;
+  cashUnderlying: number | null;
+  totalReservesUnderlying: number | null;
 
   /** USD per whole underlying token from the Comptroller's own oracle — a
    *  Chainlink wrapper, so the grade is chain-derived. Null when it answers 0. */
@@ -546,13 +546,14 @@ async function readMarkets(client: PublicClient, deployment: MoonwellDeployment)
     // Supplied underlying = mTokens × exchangeRateStored / 1e18, where the
     // rate is scaled 1e(18 + ud − 8): the mToken's 8dp and the rate's excess
     // decimals cancel, leaving underlying at its own scale.
-    const totalSupplyUnderlying =
+    const suppliedRaw =
       totalSupplyMTokens != null && exchangeRate != null
-        ? scaleRaw((totalSupplyMTokens * exchangeRate) / BigInt("1000000000000000000"), underlyingDecimals)
-        : 0;
-    const totalBorrowsUnderlying = totalBorrowsRaw != null ? scaleRaw(totalBorrowsRaw, underlyingDecimals) : 0;
-    const cashUnderlying = cashRaw != null ? scaleRaw(cashRaw, underlyingDecimals) : 0;
-    const totalReservesUnderlying = reservesRaw != null ? scaleRaw(reservesRaw, underlyingDecimals) : 0;
+        ? (totalSupplyMTokens * exchangeRate) / BigInt("1000000000000000000")
+        : null;
+    const totalSupplyUnderlying = suppliedRaw != null ? scaleRaw(suppliedRaw, underlyingDecimals) : null;
+    const totalBorrowsUnderlying = totalBorrowsRaw != null ? scaleRaw(totalBorrowsRaw, underlyingDecimals) : null;
+    const cashUnderlying = cashRaw != null ? scaleRaw(cashRaw, underlyingDecimals) : null;
+    const totalReservesUnderlying = reservesRaw != null ? scaleRaw(reservesRaw, underlyingDecimals) : null;
 
     // Oracle scale is the fork's own convention: 1e(36 − underlyingDecimals).
     const priceRaw = ok<bigint>(results[base + 13]);
@@ -592,12 +593,7 @@ async function readMarkets(client: PublicClient, deployment: MoonwellDeployment)
 
     return {
       ...readDigits({
-        totalSupplyUnderlying: [
-          totalSupplyMTokens != null && exchangeRate != null
-            ? (totalSupplyMTokens * exchangeRate) / BigInt("1000000000000000000")
-            : null,
-          underlyingDecimals,
-        ],
+        totalSupplyUnderlying: [suppliedRaw, underlyingDecimals],
         totalBorrowsUnderlying: [totalBorrowsRaw, underlyingDecimals],
         cashUnderlying: [cashRaw, underlyingDecimals],
         priceUsd: [priceRaw != null && priceRaw > ZERO ? priceRaw : null, 36 - underlyingDecimals],
@@ -614,10 +610,13 @@ async function readMarkets(client: PublicClient, deployment: MoonwellDeployment)
       totalReservesUnderlying,
 
       priceUsd,
-      totalSupplyUsd: priceUsd != null ? totalSupplyUnderlying * priceUsd : null,
-      totalBorrowsUsd: priceUsd != null ? totalBorrowsUnderlying * priceUsd : null,
+      totalSupplyUsd: priceUsd != null && totalSupplyUnderlying != null ? totalSupplyUnderlying * priceUsd : null,
+      totalBorrowsUsd: priceUsd != null && totalBorrowsUnderlying != null ? totalBorrowsUnderlying * priceUsd : null,
 
-      utilisation: totalSupplyUnderlying > 0 ? totalBorrowsUnderlying / totalSupplyUnderlying : null,
+      utilisation:
+        totalBorrowsUnderlying != null && totalSupplyUnderlying != null && totalSupplyUnderlying > 0
+          ? totalBorrowsUnderlying / totalSupplyUnderlying
+          : null,
 
       collateralFactor,
       collateralDisabled,
@@ -625,8 +624,12 @@ async function readMarkets(client: PublicClient, deployment: MoonwellDeployment)
 
       supplyCap,
       borrowCap,
-      supplyCapUsed: supplyCap != null && supplyCap > 0 ? totalSupplyUnderlying / supplyCap : null,
-      borrowCapUsed: borrowCap != null && borrowCap > 0 ? totalBorrowsUnderlying / borrowCap : null,
+      supplyCapUsed:
+        totalSupplyUnderlying != null && supplyCap != null && supplyCap > 0 ? totalSupplyUnderlying / supplyCap : null,
+      borrowCapUsed:
+        totalBorrowsUnderlying != null && borrowCap != null && borrowCap > 0
+          ? totalBorrowsUnderlying / borrowCap
+          : null,
       supplyCapOneUnit,
       borrowCapOneUnit,
       mintPaused: ok<boolean>(results[base + 14]) === true,
@@ -659,9 +662,9 @@ async function readMarkets(client: PublicClient, deployment: MoonwellDeployment)
   // Largest first — the roster's own order is listing sequence.
   markets.sort((a, b) => (b.totalSupplyUsd ?? 0) - (a.totalSupplyUsd ?? 0));
 
-  const priced = markets.filter((m) => m.totalSupplyUsd != null);
-  const supplied = priced.length > 0 ? priced.reduce((t, r) => t + (r.totalSupplyUsd ?? 0), 0) : null;
-  const borrowed = priced.length > 0 ? priced.reduce((t, r) => t + (r.totalBorrowsUsd ?? 0), 0) : null;
+  const priced = markets.filter((m) => m.priceUsd != null);
+  const supplied = priced.length > 0 ? readSum(priced.map((m) => m.totalSupplyUsd)) : null;
+  const borrowed = priced.length > 0 ? readSum(priced.map((m) => m.totalBorrowsUsd)) : null;
   // The fullest real cap: one-base-unit caps are closed doors, not headroom,
   // so they sit in the closed counts and out of the max.
   const capUses = markets

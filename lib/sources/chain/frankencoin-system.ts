@@ -78,14 +78,15 @@ export interface FrankencoinSystemChainResponse {
   /** Borrowers' reserve contributions held back at mint — minterReserve(). */
   minterReserve: number;
   /** The reserve's actual ZCHF balance — balanceOf(reserve()); equals
-   *  equity + minterReserve by the contract's own accounting. */
-  reserveBalance: number;
+   *  equity + minterReserve by the contract's own accounting. Null, as every
+   *  nullable figure here, where its read did not answer. */
+  reserveBalance: number | null;
   /** The Equity contract (= reserve()) — discovered, shown on receipts. */
   reserveAddress: string | null;
   /** FPS outstanding — Equity.totalSupply(). */
-  fpsSupply: number;
+  fpsSupply: number | null;
   /** ZCHF per FPS — Equity.price(), the contract's own 3 × equity ÷ supply. */
-  fpsPrice: number;
+  fpsPrice: number | null;
   /** The Leadrate module — discovered via HubV2.rate(), never hardcoded. */
   leadrateAddress: string | null;
   /** The system base rate for new V2 minting, ppm. */
@@ -106,10 +107,10 @@ function stub(): FrankencoinSystemChainResponse {
     zchfSupply: 0,
     equity: 0,
     minterReserve: 0,
-    reserveBalance: 0,
+    reserveBalance: null,
     reserveAddress: null,
-    fpsSupply: 0,
-    fpsPrice: 0,
+    fpsSupply: null,
+    fpsPrice: null,
     leadrateAddress: null,
     leadratePPM: null,
     nextRatePPM: null,
@@ -184,10 +185,10 @@ export async function loadFrankencoinSystemFromChain(): Promise<FrankencoinSyste
       zchfSupply: Number(supply) / E18,
       equity: Number(equity) / E18,
       minterReserve: Number(minterReserve) / E18,
-      reserveBalance: reserveBal != null ? Number(reserveBal) / E18 : 0,
+      reserveBalance: reserveBal != null ? Number(reserveBal) / E18 : null,
       reserveAddress: reserveAddr,
-      fpsSupply: fpsSupply != null ? Number(fpsSupply) / E18 : 0,
-      fpsPrice: fpsPrice != null ? Number(fpsPrice) / E18 : 0,
+      fpsSupply: fpsSupply != null ? Number(fpsSupply) / E18 : null,
+      fpsPrice: fpsPrice != null ? Number(fpsPrice) / E18 : null,
       leadrateAddress: rateAddr,
       leadratePPM: leadrate != null ? Number(leadrate) : null,
       nextRatePPM: nextRate != null ? Number(nextRate) : null,

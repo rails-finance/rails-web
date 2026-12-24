@@ -52,11 +52,18 @@ const TOP = 10;
 const tokensOf = (raw: string, decimals: number | null): number | null =>
   decimals == null ? null : Number(shiftDecimal(raw, decimals));
 
-/** The receipt of a raw amount stated in whole tokens. */
-const rawReceipt = (info: Provenance, raw: string | null | undefined, decimals: number | null, n = 0) => {
-  const exact = raw != null && decimals != null ? shiftDecimal(raw, decimals) : null;
-  return readReceipt(info, exact != null ? Number(exact) : n, exact);
+/** The receipt of a raw amount stated in whole tokens, or as it is where its
+ *  decimals were not read. */
+const rawReceipt = (info: Provenance, raw: string, decimals: number | null) => {
+  const exact = decimals != null ? shiftDecimal(raw, decimals) : raw;
+  return readReceipt(info, Number(exact), exact);
 };
+
+/** The receipt of the outstanding deficit, approximate without its raw amount and decimals. */
+const outstandingReceipt = (info: Provenance, head: DeficitHead, decimals: number | null) =>
+  head.outstandingRaw != null && decimals != null
+    ? rawReceipt(info, head.outstandingRaw, decimals)
+    : readReceipt(info, head.outstanding);
 
 /** A token amount in words: grouped whole tokens from 100, two places from 1, compact below. */
 export function tokenWords(n: number): string {
@@ -199,7 +206,7 @@ export function ReserveDeficitBody({
         {head.outstanding > 0 ? (
           <>
             Liquidations have left{" "}
-            <Prov {...rawReceipt(deficitFigureProv(head.outstandingProv), head.outstandingRaw, dec, head.outstanding)}>
+            <Prov {...outstandingReceipt(deficitFigureProv(head.outstandingProv), head, dec)}>
               {tokenWords(head.outstanding)} {sym}
             </Prov>
             {usd && ` (${usd})`} of this reserve&apos;s loans with no borrower: suppliers are still owed it, and nobody
@@ -233,7 +240,7 @@ export function ReserveDeficitBody({
               <Prov
                 {...rawReceipt(
                   held ? coveredSumProv(sym, d, held) : coveredProv,
-                  held ? held.totals.covered : coveredRaw,
+                  held ? held.totals.covered : (coveredRaw as string),
                   dec,
                 )}
               >
@@ -255,9 +262,7 @@ export function ReserveDeficitBody({
           )}
         </Figure>
         <Figure label="Outstanding" hook="outstanding">
-          <Prov {...rawReceipt(head.outstandingProv, head.outstandingRaw, dec, head.outstanding)}>
-            {tokenWords(head.outstanding)}
-          </Prov>{" "}
+          <Prov {...outstandingReceipt(head.outstandingProv, head, dec)}>{tokenWords(head.outstanding)}</Prov>{" "}
           <span className="text-[12px] font-normal text-rb-500">{sym}</span>
         </Figure>
       </dl>
@@ -371,7 +376,8 @@ export function ReserveDeficitBody({
                       dec,
                     )}
                   >
-                    {tokenWords(tokensOf(identity.outstanding, dec) ?? 0)} {sym}
+                    {dec != null ? tokenWords(tokensOf(identity.outstanding, dec) as number) : identity.outstanding}{" "}
+                    {sym}
                   </Prov>{" "}
                   through block {identity.atBlock.toLocaleString("en-US")}; the Pool reports{" "}
                   {tokenWords(head.outstanding)} {sym}. A write-off or cover after that block is not in this record yet.

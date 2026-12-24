@@ -136,7 +136,8 @@ export type { MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 
 /** One ilk, as the Vat and its parameter contracts state it at head. */
 export interface MakerIlkRow {
-  /** The digits of the figures below, by field. */
+  /** The digits of the figures the page draws, by field; `debtDai`'s are
+   *  `debtRad`. There are some hundred rows, so nothing else is sent. */
   exact?: ReadDigits;
   ilk: string;
   collateralSymbol: string;
@@ -437,17 +438,17 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
       const ceilingState = ceilingStateOf(ilk, autoOn, line, Art, stusds);
 
       const room = line - debtRadIlk < lineRad - debtRad ? line - debtRadIlk : lineRad - debtRad;
+      // The page names a ceiling's figures only where one is in force.
+      const ceiling = ceilingState !== "dormant" && ceilingState !== "closed";
       rows.push({
         ...readDigits({
-          debtDai: [debtRadIlk, 45],
           art: [Art, 18],
-          lineDai: [line, 45],
-          availableDai: [room > ZERO ? room : ZERO, 45],
+          lineDai: [ceiling ? line : null, 45],
+          availableDai: [ceiling ? (room > ZERO ? room : ZERO) : null, 45],
           maxLineDai: [autoOn ? al[0] : null, 45],
           matRatio: [mat > ZERO ? mat : null, 27],
-          dustDai: [dust, 45],
+          dustDai: [dust > ZERO ? dust : null, 45],
           chop: [dogIlk && dogIlk[1] > ZERO ? dogIlk[1] : null, 18],
-          priceUsd: [mat > ZERO ? spot * par * mat : null, 81],
         }),
         ilk,
         collateralSymbol: ilkToCollateralSymbol(ilk),

@@ -13,7 +13,7 @@
 // - Available = min(hub liquidity, draw cap − what the spoke owes).
 
 import { digitsOf, digitsSum, negated } from "@/lib/shared/figure-receipt";
-import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
+import { type ReadDigits, readDigits, readSum } from "@/lib/shared/read-digits";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { aaveV4AssetName, type AaveV4PriceSource } from "@/lib/aave-v4/price-notes";
 import { HUB_ORDER, type AaveV4HubsResponse, type HubTierKey } from "@/lib/api/fetch-aave-v4-hubs";
@@ -60,9 +60,10 @@ export function capOf(whole: string | number | null | undefined): number | null 
   return n;
 }
 
-const tokens = (raw: string | null | undefined, decimals: number): number => {
-  const n = Number(raw ?? 0);
-  return Number.isFinite(n) ? n / 10 ** decimals : 0;
+/** A raw amount in whole tokens; null where the read did not answer. */
+const tokens = (raw: string | null | undefined, decimals: number): number | null => {
+  const n = raw == null || raw === "" ? NaN : Number(raw);
+  return Number.isFinite(n) ? n / 10 ** decimals : null;
 };
 
 /** One spoke reserve as stored: the hub's line for the spoke and the spoke's terms. */
@@ -85,9 +86,10 @@ export interface V4Line {
   drawCap: number | null;
   /** The digits of the figures below that one read answers, by field. */
   exact?: ReadDigits;
-  /** Token amounts: the hub's added assets and total owed for this spoke. */
-  supplied: number;
-  borrowed: number;
+  /** Token amounts: the hub's added assets and total owed for this spoke;
+   *  null where not read. */
+  supplied: number | null;
+  borrowed: number | null;
   active: boolean | null;
   halted: boolean | null;
   borrowable: boolean | null;
@@ -347,23 +349,23 @@ export interface V4ReserveFigures {
   /** The spoke oracle's price in USD; null where the oracle did not answer. */
   price: number | null;
   priceSource: string | null;
-  /** Token amounts. */
   /** The digits of the figures below that one read answers, by field. */
   exact?: ReadDigits;
-  spokeSupplied: number;
-  spokeBorrowed: number;
-  hubSupplied: number;
-  hubBorrowed: number;
-  hubDrawn: number;
-  hubPremium: number;
-  liquidity: number;
-  hubDeficit: number;
-  spokeDeficit: number;
+  /** Token amounts; null where not read. */
+  spokeSupplied: number | null;
+  spokeBorrowed: number | null;
+  hubSupplied: number | null;
+  hubBorrowed: number | null;
+  hubDrawn: number | null;
+  hubPremium: number | null;
+  liquidity: number | null;
+  hubDeficit: number | null;
+  spokeDeficit: number | null;
   /** Fractions a year. */
   drawnApr: number | null;
   supplyApr: number | null;
-  /** Premium owed ÷ drawn owed on the hub. */
-  premiumRatio: number;
+  /** Premium owed ÷ drawn owed on the hub; null where either was not read. */
+  premiumRatio: number | null;
   /** drawn ÷ (drawn + liquidity); null where both are 0. */
   utilisation: number | null;
   liquidityFee: number | null;
@@ -371,8 +373,9 @@ export interface V4ReserveFigures {
   drawCap: number | null;
   active: boolean | null;
   halted: boolean | null;
-  /** What the spoke can still draw: min(liquidity, draw cap − spoke owed). */
-  available: number;
+  /** What the spoke can still draw: min(liquidity, draw cap − spoke owed);
+   *  null where a part of it was not read. */
+  available: number | null;
   /** spoke owed ÷ draw cap; null where uncapped or the cap is 0. */
   creditUsed: number | null;
   collateralFactor: number | null;
@@ -392,19 +395,25 @@ export interface V4ReserveFigures {
 export function settleHead(h: V4ReserveHead): V4ReserveFigures {
   const dec = h.reserve.decimals;
   const t = (s: string | null | undefined) => tokens(s, dec);
+  const deficit = (ray: string | null | undefined) => {
+    const n = num(ray);
+    return n == null ? null : n / RAY / 10 ** dec;
+  };
   const drawn = t(h.hub.owedDrawn);
   const premium = t(h.hub.owedPremium);
   const liquidity = t(h.hub.liquidity);
   const spokeBorrowed = t(h.spokeLine.totalOwed);
   const drawnApr = h.hub.drawnRateRay != null ? Number(h.hub.drawnRateRay) / RAY : null;
   const fee = bps(h.hub.config?.liquidityFee);
-  const utilisation = drawn + liquidity > 0 ? drawn / (drawn + liquidity) : null;
-  const premiumRatio = drawn > 0 ? premium / drawn : 0;
+  const utilisation = drawn != null && liquidity != null && drawn + liquidity > 0 ? drawn / (drawn + liquidity) : null;
+  const premiumRatio = drawn == null || premium == null ? null : drawn > 0 ? premium / drawn : 0;
   const supplyApr =
-    drawnApr != null && utilisation != null ? drawnApr * utilisation * (1 + premiumRatio) * (1 - (fee ?? 0)) : null;
+    drawnApr != null && utilisation != null && premiumRatio != null
+      ? drawnApr * utilisation * (1 + premiumRatio) * (1 - (fee ?? 0))
+      : null;
   const addCap = capOf(h.spokeLine.config?.addCap);
   const drawCap = capOf(h.spokeLine.config?.drawCap);
-  const room = drawCap == null ? liquidity : Math.max(0, drawCap - spokeBorrowed);
+  const room = drawCap == null ? liquidity : spokeBorrowed == null ? null : Math.max(0, drawCap - spokeBorrowed);
   const priceDec = num(h.reserve.priceDecimals);
   const price = h.reserve.price != null && priceDec != null ? Number(h.reserve.price) / 10 ** priceDec : null;
   const ir = h.hub.interestRateData;
@@ -444,8 +453,8 @@ export function settleHead(h: V4ReserveHead): V4ReserveFigures {
     hubDrawn: drawn,
     hubPremium: premium,
     liquidity,
-    hubDeficit: (num(h.hub.deficitRay) ?? 0) / RAY / 10 ** dec,
-    spokeDeficit: (num(h.spokeLine.deficitRay) ?? 0) / RAY / 10 ** dec,
+    hubDeficit: deficit(h.hub.deficitRay),
+    spokeDeficit: deficit(h.spokeLine.deficitRay),
     drawnApr,
     supplyApr,
     premiumRatio,
@@ -455,8 +464,8 @@ export function settleHead(h: V4ReserveHead): V4ReserveFigures {
     drawCap,
     active: flag(h.spokeLine.config?.active),
     halted: flag(h.spokeLine.config?.halted),
-    available: Math.max(0, Math.min(liquidity, room)),
-    creditUsed: drawCap != null && drawCap > 0 ? spokeBorrowed / drawCap : null,
+    available: liquidity == null || room == null ? null : Math.max(0, Math.min(liquidity, room)),
+    creditUsed: drawCap != null && drawCap > 0 && spokeBorrowed != null ? spokeBorrowed / drawCap : null,
     collateralFactor: cf != null && cf > 0 ? cf : null,
     maxLiquidationBonus: bonus != null ? Math.max(0, bonus / 10_000 - 1) : null,
     liquidationFee: bps(h.reserve.dynamicConfig?.liquidationFee),
@@ -492,10 +501,11 @@ export interface V4HubAsset {
   cls: AssetClass;
   /** The digits of the figures below whose lines all have theirs, by field. */
   exact?: ReadDigits;
-  supplied: number;
-  borrowed: number;
+  /** Null where a spoke's line was not read. */
+  supplied: number | null;
+  borrowed: number | null;
   /** supplied − borrowed: what the hub holds undrawn. */
-  liquidity: number;
+  liquidity: number | null;
   /** borrowed ÷ supplied. */
   utilisation: number | null;
   drawnApr: number | null;
@@ -521,12 +531,12 @@ export function hubsOf(s: V4Stored): V4Hub[] {
     const by = new Map<string, V4Line[]>();
     for (const l of ls) by.set(l.underlying, [...(by.get(l.underlying) ?? []), l]);
     const assets: V4HubAsset[] = [...by.values()].map((g) => {
-      const supplied = g.reduce((a, l) => a + l.supplied, 0);
-      const borrowed = g.reduce((a, l) => a + l.borrowed, 0);
+      const supplied = readSum(g.map((l) => l.supplied));
+      const borrowed = readSum(g.map((l) => l.borrowed));
       const drawnApr = g.find((l) => l.drawnApr != null)?.drawnApr ?? null;
       const liquidityFee = g.find((l) => l.liquidityFee != null)?.liquidityFee ?? null;
-      const utilisation = supplied > 0 ? borrowed / supplied : null;
-      const liquidity = Math.max(0, supplied - borrowed);
+      const utilisation = supplied != null && borrowed != null && supplied > 0 ? borrowed / supplied : null;
+      const liquidity = supplied != null && borrowed != null ? Math.max(0, supplied - borrowed) : null;
       const sup = digitsSum(g.map((l) => l.exact?.supplied))?.digits;
       const bor = digitsSum(g.map((l) => l.exact?.borrowed))?.digits;
       return {
@@ -535,7 +545,11 @@ export function hubsOf(s: V4Stored): V4Hub[] {
         underlying: g[0].underlying,
         decimals: g[0].decimals,
         cls: g[0].cls,
-        exact: { supplied: sup, borrowed: bor, liquidity: digitsOf(liquidity, digitsSum([sup, negated(bor)]))?.digits },
+        exact: {
+          supplied: sup,
+          borrowed: bor,
+          liquidity: liquidity != null ? digitsOf(liquidity, digitsSum([sup, negated(bor)]))?.digits : undefined,
+        },
         supplied,
         borrowed,
         liquidity,
@@ -619,19 +633,22 @@ export function priceBook(
  *  shows them, to the cent, summed; or, where an asset has no on-chain
  *  price, no total and the assets to name. */
 export interface PricedSum {
-  /** Null where any held asset is unpriced. */
+  /** Null where any held asset is unpriced, or an amount was not read. */
   usd: number | null;
   rows: { underlying: string; symbol: string; tokens: number; price: V4Price }[];
+  /** An amount was not read. */
+  unread?: true;
   /** Held assets with no on-chain price, by symbol or, unresolved, address. */
   unpriced: string[];
 }
 
 export function pricedSum(
-  items: readonly { underlying: string; symbol: string; tokens: number }[],
+  items: readonly { underlying: string; symbol: string; tokens: number | null }[],
   book: V4PriceBook,
 ): PricedSum {
   const rows: PricedSum["rows"] = [];
   const unpriced: string[] = [];
+  if (items.some((it) => it.tokens == null)) return { usd: null, rows, unpriced, unread: true };
   let usd = 0;
   // One row per asset: a hub's lines for one asset over several spokes add
   // their tokens before the price, so each asset is one product on the receipt.
@@ -639,7 +656,7 @@ export function pricedSum(
   for (const it of items) {
     const k = it.underlying.toLowerCase();
     const cur = byAsset.get(k);
-    byAsset.set(k, cur ? { ...cur, tokens: cur.tokens + it.tokens } : { ...it, underlying: k });
+    byAsset.set(k, { ...it, underlying: k, tokens: (cur?.tokens ?? 0) + (it.tokens ?? 0) });
   }
   for (const it of byAsset.values()) {
     if (it.tokens <= 0) continue;

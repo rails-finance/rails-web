@@ -77,7 +77,7 @@ const IRM_ABI = parseAbi([
 
 export interface MorphoMarketRow {
   /** The digits of `totalSupply`, `totalBorrow` and `available`, on a
-   *  market's own page alone: the roster has too many markets to carry them. */
+   *  market's page alone: the roster has too many markets to carry them. */
   exact?: ReadDigits;
   /** 0x-prefixed market id — keccak256(abi.encode(params)). */
   id: string;

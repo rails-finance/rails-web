@@ -55,7 +55,7 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and the SSR page only.
 
-import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
+import { type ReadDigits, readDigits, readSum } from "@/lib/shared/read-digits";
 import { getAddress, parseAbi, type PublicClient } from "viem";
 import { withHeadSnapshot } from "@/lib/sources/api/head-snapshot";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -150,11 +150,12 @@ export interface CompoundV2MarketRow {
    *  answer — the reason, so a receipt can say why we named it. */
   identityNote: string | null;
 
-  /** Supplied, borrowed and idle, in the market's OWN underlying token. */
-  totalSupplyUnderlying: number;
-  totalBorrowsUnderlying: number;
-  cashUnderlying: number;
-  totalReservesUnderlying: number;
+  /** Supplied, borrowed, idle and reserves, in the market's OWN underlying
+   *  token; null where the read did not answer. */
+  totalSupplyUnderlying: number | null;
+  totalBorrowsUnderlying: number | null;
+  cashUnderlying: number | null;
+  totalReservesUnderlying: number | null;
 
   /** The protocol's own oracle price for one whole underlying token, in USD.
    *  Null when the oracle answers 0. */
@@ -447,13 +448,14 @@ async function readMarkets(client: PublicClient): Promise<CompoundV2MarketsRespo
     // Supplied underlying = cTokens × exchangeRateStored / 1e18, where the
     // rate is scaled 1e(18 + ud − 8): the cToken's 8dp and the rate's excess
     // decimals cancel, leaving underlying at its own scale.
-    const totalSupplyUnderlying =
+    const suppliedRaw =
       totalSupplyCTokens != null && exchangeRate != null
-        ? scaleRaw((totalSupplyCTokens * exchangeRate) / BigInt("1000000000000000000"), underlyingDecimals)
-        : 0;
-    const totalBorrowsUnderlying = totalBorrowsRaw != null ? scaleRaw(totalBorrowsRaw, underlyingDecimals) : 0;
-    const cashUnderlying = cashRaw != null ? scaleRaw(cashRaw, underlyingDecimals) : 0;
-    const totalReservesUnderlying = reservesRaw != null ? scaleRaw(reservesRaw, underlyingDecimals) : 0;
+        ? (totalSupplyCTokens * exchangeRate) / BigInt("1000000000000000000")
+        : null;
+    const totalSupplyUnderlying = suppliedRaw != null ? scaleRaw(suppliedRaw, underlyingDecimals) : null;
+    const totalBorrowsUnderlying = totalBorrowsRaw != null ? scaleRaw(totalBorrowsRaw, underlyingDecimals) : null;
+    const cashUnderlying = cashRaw != null ? scaleRaw(cashRaw, underlyingDecimals) : null;
+    const totalReservesUnderlying = reservesRaw != null ? scaleRaw(reservesRaw, underlyingDecimals) : null;
 
     const priceRaw = ok<bigint>(oracleRes[i * 2]);
     const cfg = ok<{ underlyingAssetDecimals: number; priceFeed: string; fixedPrice: bigint }>(oracleRes[i * 2 + 1]);
@@ -485,12 +487,7 @@ async function readMarkets(client: PublicClient): Promise<CompoundV2MarketsRespo
 
     return {
       ...readDigits({
-        totalSupplyUnderlying: [
-          totalSupplyCTokens != null && exchangeRate != null
-            ? (totalSupplyCTokens * exchangeRate) / BigInt("1000000000000000000")
-            : null,
-          underlyingDecimals,
-        ],
+        totalSupplyUnderlying: [suppliedRaw, underlyingDecimals],
         totalBorrowsUnderlying: [totalBorrowsRaw, underlyingDecimals],
         cashUnderlying: [cashRaw, underlyingDecimals],
         priceUsd: [priceRaw != null && priceRaw > ZERO ? priceRaw : null, 36 - underlyingDecimals],
@@ -510,10 +507,13 @@ async function readMarkets(client: PublicClient): Promise<CompoundV2MarketsRespo
       priceUsd,
       priceHasFeed,
       priceFeed,
-      totalSupplyUsd: priceUsd != null ? totalSupplyUnderlying * priceUsd : null,
-      totalBorrowsUsd: priceUsd != null ? totalBorrowsUnderlying * priceUsd : null,
+      totalSupplyUsd: priceUsd != null && totalSupplyUnderlying != null ? totalSupplyUnderlying * priceUsd : null,
+      totalBorrowsUsd: priceUsd != null && totalBorrowsUnderlying != null ? totalBorrowsUnderlying * priceUsd : null,
 
-      utilisation: totalSupplyUnderlying > 0 ? totalBorrowsUnderlying / totalSupplyUnderlying : null,
+      utilisation:
+        totalBorrowsUnderlying != null && totalSupplyUnderlying != null && totalSupplyUnderlying > 0
+          ? totalBorrowsUnderlying / totalSupplyUnderlying
+          : null,
 
       collateralFactor,
       collateralDisabled,
@@ -560,9 +560,8 @@ async function readMarkets(client: PublicClient): Promise<CompoundV2MarketsRespo
   // roster's own order (listing sequence) buries the answer.
   markets.sort((a, b) => (b.totalSupplyUsd ?? 0) - (a.totalSupplyUsd ?? 0));
 
-  const sum = (rows: CompoundV2MarketRow[], k: "totalSupplyUsd" | "totalBorrowsUsd") =>
-    rows.reduce((t, r) => t + (r[k] ?? 0), 0);
-  const priced = markets.filter((m) => m.totalSupplyUsd != null);
+  const sum = (rows: CompoundV2MarketRow[], k: "totalSupplyUsd" | "totalBorrowsUsd") => readSum(rows.map((r) => r[k]));
+  const priced = markets.filter((m) => m.priceUsd != null);
   const withFeed = priced.filter((m) => m.priceHasFeed);
   const supplied = priced.length > 0 ? sum(priced, "totalSupplyUsd") : null;
   const borrowed = priced.length > 0 ? sum(priced, "totalBorrowsUsd") : null;

@@ -175,8 +175,8 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
   // oracle dollars (getMarketPrice at the read's block), the amount an echo of
   // the dollar figure's receipt. Null where the cell keeps one line: no price
   // (dollars unknown) or a side at zero.
-  const pair = (n: number, v: number | null, info: Provenance, amount?: string) =>
-    v != null && n > 0
+  const pair = (n: number | null, v: number | null, info: Provenance, amount?: string) =>
+    v != null && n != null && n > 0
       ? {
           amount: (
             <Prov {...valueReceipt(info, v, amount, m.exact?.priceUsd)} echo>
@@ -246,7 +246,8 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
       },
       supplied: {
         sort: m.totalSupplyUsd ?? -1,
-        title: `${tokenAmount(m.totalSupplyUnderlying, m.symbol)} supplied`,
+        title:
+          m.totalSupplyUnderlying != null ? `${tokenAmount(m.totalSupplyUnderlying, m.symbol)} supplied` : undefined,
         node: amounts.supplied ? (
           <DataTableAmount {...amounts.supplied} />
         ) : (
@@ -255,7 +256,8 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
       },
       borrowed: {
         sort: m.totalBorrowUsd ?? -1,
-        title: `${tokenAmount(m.totalBorrowUnderlying, m.symbol)} borrowed`,
+        title:
+          m.totalBorrowUnderlying != null ? `${tokenAmount(m.totalBorrowUnderlying, m.symbol)} borrowed` : undefined,
         node: amounts.borrowed ? (
           <DataTableAmount {...amounts.borrowed} />
         ) : (

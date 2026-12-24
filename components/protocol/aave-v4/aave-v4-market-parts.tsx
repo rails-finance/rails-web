@@ -39,8 +39,13 @@ export function HubChip({ label }: { label: string }) {
   );
 }
 
-/** A token amount in USD at the reserve's price, or in tokens where there is none. */
-export function amountText(tokens: number, price: number | null, symbol: string): { display: string; title: string } {
+/** A token amount in USD at the reserve's price, or in tokens where there is none; a dash where it was not read. */
+export function amountText(
+  tokens: number | null,
+  price: number | null,
+  symbol: string,
+): { display: string; title: string } {
+  if (tokens == null) return { display: "—", title: "Not read" };
   if (tokens === 0) return { display: price != null ? "$0" : `0 ${symbol}`, title: "None" };
   // The amount × the price as the receipt shows them, to the cent.
   if (price != null) return fmtUsd(shownUsd(tokens, price));

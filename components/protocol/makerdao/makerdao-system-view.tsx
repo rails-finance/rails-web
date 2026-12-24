@@ -75,7 +75,7 @@ import {
 } from "@/lib/makerdao/system-provenance";
 import { Stat } from "@/components/shared/stat";
 import { ilkDebtMeta, type MakerIlkGroup } from "@/lib/makerdao/asset-catalog";
-import { decimalSub, formatExactFromString, formatTinyNonZero, formatUsdValue } from "@/lib/utils/format";
+import { decimalSub, formatExactFromString, formatTinyNonZero, formatUsdValue, shiftDecimal } from "@/lib/utils/format";
 import { priceDigits } from "@/lib/shared/price-operand";
 import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import type { MakerIlkRow, MakerSystemChainResponse, MakerCeilingState } from "@/lib/sources/chain/makerdao-system";
@@ -380,11 +380,11 @@ function IlkRow({
   readBy,
 }: {
   row: MakerIlkRow;
-  /** Vat.Line − Vat.debt, the room every ilk's Drawable is held to. */
-  /** The Vat's ceiling less its debt, as a receipt keys it. */
+  /** Vat.Line − Vat.debt, the room every ilk's Drawable is held to, as a receipt keys it. */
   globalRoom: string;
   readBy?: ServerRead | null;
 }) {
+  const debtDigits = shiftDecimal(row.debtRad, 45);
   const showPrice = row.priceUsd != null && (row.group === "vault" || row.group === "rwa");
 
   // A user vault type's whole row opens its ilk page (D4, ui-jobs 893).
@@ -419,7 +419,6 @@ function IlkRow({
                   {...readReceipt(
                     stampHeadRead(systemOsmPriceProv(row.ilk, row.collateralSymbol), readBy),
                     row.priceUsd as number,
-                    row.exact?.priceUsd,
                   )}
                 >
                   {priceUsd(row.priceUsd as number)}
@@ -454,7 +453,7 @@ function IlkRow({
             {...readReceipt(
               stampHeadRead(ilkDebtProv(row.ilk, priceDigits(row.art, row.exact?.art), row.rate, unit), readBy),
               row.debtDai,
-              row.exact?.debtDai,
+              debtDigits,
             )}
           >
             <AmountText value={row.debtDai} format="compact" />
@@ -487,7 +486,7 @@ function IlkRow({
                   availableProv(
                     row.ilk,
                     priceDigits(row.lineDai, row.exact?.lineDai),
-                    priceDigits(row.debtDai, row.exact?.debtDai),
+                    priceDigits(row.debtDai, debtDigits),
                     globalRoom,
                   ),
                   readBy,

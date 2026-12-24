@@ -22,6 +22,7 @@
 // from two hubs needs `?hub=`, and without it the page asks which.
 
 import { shiftDecimal } from "@/lib/utils/format";
+import { whenRead } from "@/lib/shared/read-digits";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
 import { useEffect, useMemo, useState } from "react";
@@ -115,7 +116,7 @@ function curveOf(f: V4ReserveFigures, names: V4Names): RateCurveModel | Missing 
   return {
     ...f.curve,
     reserveFactor: f.liquidityFee ?? 0,
-    premium: f.premiumRatio,
+    premium: f.premiumRatio ?? undefined,
     now: { utilisation: f.utilisation, borrow: f.drawnApr, supply: f.supplyApr ?? 0 },
     symbol: names.symbol,
     receipt: curveProv(f, names),
@@ -126,7 +127,7 @@ function curveOf(f: V4ReserveFigures, names: V4Names): RateCurveModel | Missing 
 }
 
 function ReserveExplainer({ f, names }: { f: V4ReserveFigures; names: V4Names }) {
-  const usd = (n: number) => amountText(n, f.price, names.symbol).display;
+  const usd = (n: number | null) => amountText(n, f.price, names.symbol).display;
   return (
     <>
       <ExplainGroup title="This reserve">
@@ -180,7 +181,7 @@ function ReserveExplainer({ f, names }: { f: V4ReserveFigures; names: V4Names })
 }
 
 function reserveMarkdown(d: V4Deployment, f: V4ReserveFigures, names: V4Names): string {
-  const usd = (n: number) => amountText(n, f.price, names.symbol).display;
+  const usd = (n: number | null) => amountText(n, f.price, names.symbol).display;
   return [
     `# ${names.symbol}, a reserve of the ${names.spoke} spoke, drawn from the ${names.hub} hub`,
     "",
@@ -250,7 +251,11 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
     ...(f.oracle ? [{ name: `${sp.name} oracle`, address: f.oracle, reads: "getReservePrice, getReserveSource" }] : []),
     ...(f.strategy ? [{ name: `${names.hub} rate strategy`, address: f.strategy, reads: "getInterestRateData" }] : []),
   ];
-  const deficit = f.hubSupplied > 0 && f.hubDeficit / f.hubSupplied >= DEFICIT_SHOWN_SHARE;
+  const deficit =
+    f.hubSupplied != null &&
+    f.hubDeficit != null &&
+    f.hubSupplied > 0 &&
+    f.hubDeficit / f.hubSupplied >= DEFICIT_SHOWN_SHARE;
   return {
     scope: "reserve-head",
     title: `${names.symbol} reserve`,
@@ -275,26 +280,18 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
         tip: sup.title,
         value: (
           <span data-vital="supplied">
-            <Prov
-              {...amountReceipt(
-                headValueProv(f, "spoke", "supplied", names),
-                f.spokeSupplied,
-                f.price,
-                f.exact?.spokeSupplied,
-              )}
-            >
-              {sup.display}
-            </Prov>
-            <Prov
-              {...amountReceipt(
-                headValueProv(f, "hub", "supplied", names),
-                f.hubSupplied,
-                f.price,
-                f.exact?.hubSupplied,
-              )}
-            >
-              {hubTotal(f, f.hubSupplied, names)}
-            </Prov>
+            {whenRead(f.spokeSupplied, (n) => (
+              <Prov
+                {...amountReceipt(headValueProv(f, "spoke", "supplied", names), n, f.price, f.exact?.spokeSupplied)}
+              >
+                {sup.display}
+              </Prov>
+            ))}
+            {whenRead(f.hubSupplied, (n) => (
+              <Prov {...amountReceipt(headValueProv(f, "hub", "supplied", names), n, f.price, f.exact?.hubSupplied)}>
+                {hubTotal(f, n, names)}
+              </Prov>
+            ))}
           </span>
         ),
       },
@@ -305,26 +302,18 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
         tip: bor.title,
         value: (
           <span data-vital="borrowed">
-            <Prov
-              {...amountReceipt(
-                headValueProv(f, "spoke", "borrowed", names),
-                f.spokeBorrowed,
-                f.price,
-                f.exact?.spokeBorrowed,
-              )}
-            >
-              {bor.display}
-            </Prov>
-            <Prov
-              {...amountReceipt(
-                headValueProv(f, "hub", "borrowed", names),
-                f.hubBorrowed,
-                f.price,
-                f.exact?.hubBorrowed,
-              )}
-            >
-              {hubTotal(f, f.hubBorrowed, names)}
-            </Prov>
+            {whenRead(f.spokeBorrowed, (n) => (
+              <Prov
+                {...amountReceipt(headValueProv(f, "spoke", "borrowed", names), n, f.price, f.exact?.spokeBorrowed)}
+              >
+                {bor.display}
+              </Prov>
+            ))}
+            {whenRead(f.hubBorrowed, (n) => (
+              <Prov {...amountReceipt(headValueProv(f, "hub", "borrowed", names), n, f.price, f.exact?.hubBorrowed)}>
+                {hubTotal(f, n, names)}
+              </Prov>
+            ))}
           </span>
         ),
       },
@@ -341,7 +330,9 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
                 –
               </span>
             ) : (
-              <Prov {...amountReceipt(availableProv(f, names), f.available, f.price)}>{avail.display}</Prov>
+              whenRead(f.available, (n) => (
+                <Prov {...amountReceipt(availableProv(f, names), n, f.price)}>{avail.display}</Prov>
+              ))
             )}
             {deficit && (
               <span className={SUB} data-reserve-deficit="">
@@ -566,7 +557,7 @@ function indexedSections(
                 unit={{ symbol: names.symbol, address: l.underlying }}
                 refreshedAt={hd.data.refreshedAt}
                 leftOut={hd.data.leftOut?.[side]?.length ?? 0}
-                shareTip={total > 0 ? `Each holder's ${names.symbol} over ${totalWhat}` : undefined}
+                shareTip={total != null && total > 0 ? `Each holder's ${names.symbol} over ${totalWhat}` : undefined}
                 rows={rows.map((r) => {
                   const amount = Number(r.amount) / 10 ** l.decimals;
                   const t = formatCompactTitled(amount);
@@ -576,7 +567,7 @@ function indexedSections(
                     href: `${d.root}/spoke/${sp.slug}/${r.wallet}`,
                     hooks: { "data-holder-amount": r.amount },
                     share:
-                      total > 0 ? (
+                      total != null && total > 0 ? (
                         <Prov
                           {...readReceipt(
                             holderShareProv({

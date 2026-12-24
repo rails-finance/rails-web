@@ -503,9 +503,10 @@ export function headValueProv(
 function headRows(
   f: V4ReserveFigures,
   symbol: string,
-  tokens: number,
+  tokens: number | null,
   amountNote: string,
 ): Pick<Provenance, "formula" | "inputs"> {
+  if (tokens == null) return {};
   const r = aaveV4UsdReceipt({
     what: "",
     rows: [
@@ -558,7 +559,7 @@ export function availableProv(f: V4ReserveFigures, o: { symbol: string; spoke: s
     inputs: [
       {
         label: "liquidity",
-        value: n(Math.round(f.liquidity)),
+        value: f.liquidity == null ? "not read" : n(Math.round(f.liquidity)),
         kind: "chain",
         pclass: "state",
         note: "hub getAssetLiquidity",
@@ -572,7 +573,7 @@ export function availableProv(f: V4ReserveFigures, o: { symbol: string; spoke: s
       },
       {
         label: "owed",
-        value: n(Math.round(f.spokeBorrowed)),
+        value: f.spokeBorrowed == null ? "not read" : n(Math.round(f.spokeBorrowed)),
         kind: "chain",
         pclass: "state",
         note: "hub getSpokeTotalOwed",

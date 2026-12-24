@@ -14,6 +14,7 @@
 // `/api/aave-v4-base/reserves`); receipts lib/aave-v4/market-provenance.ts.
 // Present, don't rank: hubs in their canonical order, one neutral shade.
 
+import { whenRead } from "@/lib/shared/read-digits";
 import { readReceipt } from "@/lib/shared/figure-receipt";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { useMemo, useState, type ReactNode } from "react";
@@ -219,8 +220,8 @@ function hubCsv(h: V4Hub): string {
         a.symbol,
         a.underlying,
         l.spokeKey,
-        l.supplied,
-        l.borrowed,
+        l.supplied ?? "",
+        l.borrowed ?? "",
         l.addCap ?? "",
         l.drawCap ?? "",
         l.drawnApr ?? "",
@@ -264,7 +265,7 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
           const scope = `${a.symbol} on ${l.spokeName}`;
           const sup = usd(l.supplied, price, a.symbol);
           const drawn = usd(l.borrowed, price, a.symbol);
-          const used = l.drawCap && l.drawCap > 0 ? l.borrowed / l.drawCap : null;
+          const used = l.borrowed != null && l.drawCap && l.drawCap > 0 ? l.borrowed / l.drawCap : null;
           return (
             <DataTableRow key={l.spokeKey} href={reserveHref(s.d, sp, l)} data-credit-line={l.spokeKey}>
               <DataTableCell rowHeader>
@@ -276,31 +277,35 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
                 <Prov info={storedAmountProv("add cap", scope, c)}>{capText(l.addCap, a.symbol)}</Prov>
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
-                <Prov
-                  {...amountReceipt(
-                    pricedAmountProv(storedAmountProv("supplied", scope, c), a.symbol, p, c, l.supplied),
-                    l.supplied,
-                    p?.usd ?? null,
-                    l.exact?.supplied,
-                  )}
-                >
-                  <span title={sup.title}>{sup.display}</span>
-                </Prov>
+                {whenRead(l.supplied, (n) => (
+                  <Prov
+                    {...amountReceipt(
+                      pricedAmountProv(storedAmountProv("supplied", scope, c), a.symbol, p, c, n),
+                      n,
+                      p?.usd ?? null,
+                      l.exact?.supplied,
+                    )}
+                  >
+                    <span title={sup.title}>{sup.display}</span>
+                  </Prov>
+                ))}
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
                 <Prov info={storedAmountProv("draw cap", scope, c)}>{capText(l.drawCap, a.symbol)}</Prov>
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
-                <Prov
-                  {...amountReceipt(
-                    pricedAmountProv(storedAmountProv("borrowed", scope, c), a.symbol, p, c, l.borrowed),
-                    l.borrowed,
-                    p?.usd ?? null,
-                    l.exact?.borrowed,
-                  )}
-                >
-                  <span title={drawn.title}>{drawn.display}</span>
-                </Prov>
+                {whenRead(l.borrowed, (n) => (
+                  <Prov
+                    {...amountReceipt(
+                      pricedAmountProv(storedAmountProv("borrowed", scope, c), a.symbol, p, c, n),
+                      n,
+                      p?.usd ?? null,
+                      l.exact?.borrowed,
+                    )}
+                  >
+                    <span title={drawn.title}>{drawn.display}</span>
+                  </Prov>
+                ))}
               </DataTableCell>
               <DataTableCell align="right" className={NUM}>
                 {used != null ? (
@@ -340,7 +345,8 @@ function AssetRow({ s, h, a, prices }: { s: V4Stored; h: V4Hub; a: V4HubAsset; p
       {node}
     </DataTableCell>
   );
-  const amount = (what: "supplied" | "borrowed" | "liquidity", tokens: number) => {
+  const amount = (what: "supplied" | "borrowed" | "liquidity", tokens: number | null) => {
+    if (tokens == null) return none;
     const v = usd(tokens, price, a.symbol);
     return (
       <Prov
@@ -447,7 +453,9 @@ function HubAssets({ s, h, prices }: { s: V4Stored; h: V4Hub; prices: Prices }) 
   const assets = useMemo(
     () =>
       [...h.assets].sort(
-        (x, y) => y.supplied * (priceOf(y.lines[0], prices) ?? 0) - x.supplied * (priceOf(x.lines[0], prices) ?? 0),
+        (x, y) =>
+          (y.supplied ?? 0) * (priceOf(y.lines[0], prices) ?? 0) -
+          (x.supplied ?? 0) * (priceOf(x.lines[0], prices) ?? 0),
       ),
     [h.assets, prices],
   );
@@ -484,7 +492,7 @@ function Matrix({ s }: { s: V4Stored }) {
   const spokes = [...s.spokes].sort((a, b) => a.name.localeCompare(b.name));
   const label = (h: string) => hubsOf(s).find((x) => x.key === h)?.label ?? h;
   const chip = (l: V4Line, slug: string) => {
-    const used = l.drawCap && l.drawCap > 0 ? Math.min(1, l.borrowed / l.drawCap) : null;
+    const used = l.borrowed != null && l.drawCap && l.drawCap > 0 ? Math.min(1, l.borrowed / l.drawCap) : null;
     const sp = s.spokes.find((x) => x.slug === slug)!;
     return (
       <Link
@@ -494,7 +502,7 @@ function Matrix({ s }: { s: V4Stored }) {
         style={{
           backgroundColor: `color-mix(in srgb, var(--foreground) ${used == null ? 4 : Math.round(6 + used * 34)}%, transparent)`,
         }}
-        title={`${l.symbol}: ${used == null ? "no borrow cap" : `${pct1(used)} of the borrow cap used`}`}
+        title={`${l.symbol}: ${l.borrowed == null ? "not read" : used == null ? "no borrow cap" : `${pct1(used)} of the borrow cap used`}`}
         data-matrix-line={`${l.hub}:${l.spokeKey}:${l.symbol}`}
       >
         {l.symbol}

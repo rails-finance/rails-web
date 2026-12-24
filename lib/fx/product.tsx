@@ -687,7 +687,6 @@ function Reconcile({ c }: { c: Ctx }) {
               {...readReceipt(
                 stamp(c, collOutsideLadderProv(label, p.address, p.normalizedSymbol)),
                 p.collOutsideLadder,
-                p.exact?.collOutsideLadder,
               )}
             >
               <span className="tabular-nums text-foreground">
@@ -752,13 +751,7 @@ function TickRow({ c, t, mine }: { c: Ctx; t: FxTickRow; mine: boolean }) {
       </DataTableCell>
       <DataTableCell label="Debt" align="right" className={`${cell} text-foreground`}>
         <span className="inline-flex items-center gap-1.5">
-          <Prov
-            {...readReceipt(
-              stamp(c, tickDebtProv(label, p.address, t.tick, t.debtSharesRaw)),
-              t.rawDebt,
-              t.exact?.rawDebt,
-            )}
-          >
+          <Prov {...readReceipt(stamp(c, tickDebtProv(label, p.address, t.tick, t.debtSharesRaw)), t.rawDebt)}>
             {t.rawDebt !== 0 && t.rawDebt < 0.01 ? formatTinyNonZero(t.rawDebt) : formatCompact(t.rawDebt)}
           </Prov>
           <AssetUnit symbol="fxUSD" address="" />
@@ -775,7 +768,6 @@ function TickRow({ c, t, mine }: { c: Ctx; t: FxTickRow; mine: boolean }) {
             {...readReceipt(
               stamp(c, tickCollProv(label, p.address, t.tick, t.collSharesRaw, p.normalizedSymbol)),
               t.rawColl,
-              t.exact?.rawColl,
             )}
           >
             {amt(t.rawColl)}

@@ -16,6 +16,7 @@
 // paused on all of Compound V2, every Base borrow cap closed) is said once on
 // the head; a row carries only what sets it apart.
 
+import { readSum, whenRead } from "@/lib/shared/read-digits";
 import { readReceipt, valueReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
 import Link from "next/link";
@@ -161,8 +162,11 @@ const FREEZE: Partial<Record<ComptrollerFamily["key"], string>> = { "moonwell-ba
 // ── Formats ──────────────────────────────────────────────────────────────────
 
 const pct = (f: number | null, dp = 1) => (f == null ? "—" : `${Number((f * 100).toFixed(dp))}%`);
-const usdText = (v: number) => fmtUsd(v).display;
-const tokens = (v: number, symbol: string) => `${formatCompact(v)} ${symbol}`;
+const usdText = (v: number | null) => (v == null ? "—" : fmtUsd(v).display);
+const tokens = (v: number | null, symbol: string) => (v == null ? "—" : `${formatCompact(v)} ${symbol}`);
+/** An amount in dollars at the oracle's price; null where either was not read. */
+const usdOf = (m: ComptrollerMarket, n: number | null) => (n != null && m.priceUsd != null ? n * m.priceUsd : null);
+const above = (n: number | null, floor = 0): n is number => n != null && n > floor;
 const NUM = "tabular-nums text-[13px]";
 const RATE = "whitespace-nowrap tabular-nums text-[13px] text-foreground/80";
 const NOTE = "text-[13px] text-rb-500";
@@ -207,15 +211,19 @@ const coordsOf = (x: Ctx, m?: ComptrollerMarket): ComptrollerCoords => ({
     : {}),
 });
 
-const utilisationOf = (m: ComptrollerMarket) =>
-  m.supplied > 0 ? modelUtilisation(m.rateModel ?? { reservesInUtil: true }, m.cash, m.borrowed, m.reserves) : null;
+const utilisationOf = (m: ComptrollerMarket, model = m.rateModel ?? { reservesInUtil: true }) =>
+  above(m.supplied) && m.cash != null && m.borrowed != null && m.reserves != null
+    ? modelUtilisation(model, m.cash, m.borrowed, m.reserves)
+    : null;
 
-/** One side's cap, as the Aave family's `CapState`. A pause is its own line. */
-function capOf(x: Ctx, m: ComptrollerMarket, side: "supply" | "borrow"): CapState {
+/** One side's cap, as the Aave family's `CapState`; null where the amount it
+ *  is measured against was not read. A pause is its own line. */
+function capOf(x: Ctx, m: ComptrollerMarket, side: "supply" | "borrow"): CapState | null {
   if (side === "supply" ? m.supplyCapOneUnit : m.borrowCapOneUnit) return { state: "closed", basis: "live" };
   const cap = side === "supply" ? (x.f.supplyCaps ? m.supplyCap : null) : m.borrowCap;
   if (cap == null || cap <= 0) return { state: "none", why: "zero", basis: "live" };
   const amount = side === "supply" ? m.supplied : m.borrowed;
+  if (amount == null) return null;
   return { state: "used", used: amount / cap, amount, cap, basis: "live", liveCap: null };
 }
 
@@ -232,6 +240,7 @@ function listingHref(x: Ctx, m: ComptrollerMarket, side: "supply" | "borrow"): s
 function Size({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "supplied" | "borrowed" }) {
   const c = coordsOf(x, m);
   const n = side === "supplied" ? m.supplied : m.borrowed;
+  if (n == null) return DASH;
   if (m.priceUsd == null)
     return <Prov {...readReceipt(cmAmountProv(x.v, c, side), n, m.exact?.[side])}>{tokens(n, m.symbol)}</Prov>;
   return (
@@ -243,8 +252,8 @@ function Size({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "supplied" |
 
 function figuresOf(x: Ctx, m: ComptrollerMarket) {
   const c = coordsOf(x, m);
-  const link = (side: "supply" | "borrow", body: ReactNode, n: number) => {
-    const href = n > 0 ? listingHref(x, m, side) : null;
+  const link = (side: "supply" | "borrow", body: ReactNode, n: number | null) => {
+    const href = above(n) ? listingHref(x, m, side) : null;
     return href ? (
       <Link
         href={href}
@@ -255,24 +264,25 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
         {body}
       </Link>
     ) : (
-      <span className={n > 0 ? "text-foreground/80" : "text-rb-500"}>{body}</span>
+      <span className={above(n) ? "text-foreground/80" : "text-rb-500"}>{body}</span>
     );
   };
   const supplied = link("supply", <Size x={x} m={m} side="supplied" />, m.supplied);
-  const borrowed = m.borrowed > 0 ? link("borrow", <Size x={x} m={m} side="borrowed" />, m.borrowed) : null;
-  const available = (
-    <span className={m.cash > 0 ? "text-foreground/80" : "text-rb-500"}>
+  const borrowed =
+    m.borrowed == null || m.borrowed > 0 ? link("borrow", <Size x={x} m={m} side="borrowed" />, m.borrowed) : null;
+  const available = whenRead(m.cash, (cash) => (
+    <span className={cash > 0 ? "text-foreground/80" : "text-rb-500"}>
       <Prov
         {...(m.priceUsd != null
-          ? valueReceipt(cmAvailableProv(x.v, c, true), m.cash * m.priceUsd, m.exact?.cash, m.exact?.priceUsd)
-          : readReceipt(cmAvailableProv(x.v, c, false), m.cash, m.exact?.cash))}
+          ? valueReceipt(cmAvailableProv(x.v, c, true), cash * m.priceUsd, m.exact?.cash, m.exact?.priceUsd)
+          : readReceipt(cmAvailableProv(x.v, c, false), cash, m.exact?.cash))}
       >
-        {m.priceUsd != null ? usdText(m.cash * m.priceUsd) : tokens(m.cash, m.symbol)}
+        {sizeText(m, cash)}
       </Prov>
     </span>
-  );
+  ));
   const supplyRate =
-    m.supplyApr != null && m.supplied > 0 ? (
+    m.supplyApr != null && above(m.supplied) ? (
       <Prov
         {...readReceipt(
           cmRateProv(x.v, c, "supply", {
@@ -290,7 +300,7 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
       DASH
     );
   const borrowRate =
-    m.borrowApr != null && m.borrowed > 0 ? (
+    m.borrowApr != null && above(m.borrowed) ? (
       <Prov
         {...readReceipt(
           cmRateProv(x.v, c, "borrow", {
@@ -358,7 +368,7 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
   const p = m.priceUsd;
   const pair = (key: "supplied" | "borrowed" | "cash", info: Provenance, side: "supply" | "borrow" | null) => {
     const n = m[key];
-    if (p == null || n <= 0) return null;
+    if (p == null || !above(n)) return null;
     const receipt = valueReceipt(info, n * p, m.exact?.[key], m.exact?.priceUsd);
     return { amount: amountOf(n, receipt, side), value: <Prov {...receipt}>{usdText(n * p)}</Prov> };
   };
@@ -389,7 +399,7 @@ function Collateral({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
 function CapPill({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "supply" | "borrow" }) {
   const c = capOf(x, m, side);
   if (side === "borrow" && (x.shared.borrowClosed || x.shared.borrowPaused)) return null;
-  if (!capShows(c)) return null;
+  if (c == null || !capShows(c)) return null;
   const co = coordsOf(x, m);
   if (c.state === "closed")
     return (
@@ -556,8 +566,8 @@ function marketsCsv(x: Ctx): string {
   return [head.join(","), ...rows].join("\n");
 }
 
-const sizeText = (m: ComptrollerMarket, n: number) =>
-  m.priceUsd != null ? usdText(n * m.priceUsd) : tokens(n, m.symbol);
+const sizeText = (m: ComptrollerMarket, n: number | null) =>
+  m.priceUsd != null ? usdText(usdOf(m, n)) : tokens(n, m.symbol);
 
 function marketsMarkdown(x: Ctx): string {
   const t = totals(x);
@@ -585,9 +595,10 @@ function marketsMarkdown(x: Ctx): string {
 
 function totals(x: Ctx) {
   const priced = x.read.markets.filter((m) => m.priceUsd != null);
-  const supplied = priced.reduce((s, m) => s + m.supplied * m.priceUsd!, 0);
-  const borrowed = priced.reduce((s, m) => s + m.borrowed * m.priceUsd!, 0);
-  return { supplied, borrowed, u: supplied > 0 ? borrowed / supplied : null };
+  // Missing where one market's amount was not read.
+  const supplied = readSum(priced.map((m) => usdOf(m, m.supplied)));
+  const borrowed = readSum(priced.map((m) => usdOf(m, m.borrowed)));
+  return { supplied, borrowed, u: borrowed != null && above(supplied) ? borrowed / supplied : null };
 }
 
 /** The counts the head's notes and (i) state. */
@@ -601,8 +612,12 @@ function counts(x: Ctx) {
     deprecated: n((m) => m.deprecatedSince != null),
     mintPaused: n((m) => m.mintPaused),
     borrowPaused: n((m) => m.borrowPaused),
-    closedToSupply: n((m) => m.supplyCapOneUnit || (m.supplyCap != null && m.supplied >= m.supplyCap)),
-    closedToBorrow: n((m) => m.borrowCapOneUnit || (m.borrowCap != null && m.borrowed >= m.borrowCap)),
+    closedToSupply: n(
+      (m) => m.supplyCapOneUnit || (m.supplyCap != null && m.supplied != null && m.supplied >= m.supplyCap),
+    ),
+    closedToBorrow: n(
+      (m) => m.borrowCapOneUnit || (m.borrowCap != null && m.borrowed != null && m.borrowed >= m.borrowCap),
+    ),
     fullReserveFactor: ms.length > 0 && ms.every((m) => (m.reserveFactor ?? 0) >= 0.9999),
   };
 }
@@ -880,12 +895,16 @@ function marketHead(x: Ctx): ProductHead {
       {
         slot: "sizeIn",
         label: "Supplied",
-        value: <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "supplied"), t.supplied)}>{usdText(t.supplied)}</Prov>,
+        value: whenRead(t.supplied, (n) => (
+          <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "supplied"), n)}>{usdText(n)}</Prov>
+        )),
       },
       {
         slot: "sizeOut",
         label: "Borrowed",
-        value: <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "borrowed"), t.borrowed)}>{usdText(t.borrowed)}</Prov>,
+        value: whenRead(t.borrowed, (n) => (
+          <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "borrowed"), n)}>{usdText(n)}</Prov>
+        )),
       },
       {
         slot: "usage",
@@ -917,7 +936,7 @@ function marketHead(x: Ctx): ProductHead {
 function marketRow(x: Ctx, m: ComptrollerMarket): ReserveRowModel {
   const z = figuresOf(x, m);
   const c = coordsOf(x, m);
-  const avail = m.priceUsd != null ? m.cash * m.priceUsd : m.cash;
+  const avail = m.priceUsd != null ? usdOf(m, m.cash) : m.cash;
   return {
     key: m.key,
     href: `${x.f.root}/markets/${m.key}`,
@@ -931,7 +950,7 @@ function marketRow(x: Ctx, m: ComptrollerMarket): ReserveRowModel {
     hooks: { "data-comptroller-market": m.market },
     cells: {
       supplied: {
-        sort: [m.priceUsd != null ? m.supplied * m.priceUsd : 0, m.supplied],
+        sort: [usdOf(m, m.supplied) ?? 0, m.supplied ?? 0],
         title: `${tokens(m.supplied, m.symbol)} supplied`,
         node: z.amounts.supplied ? (
           <DataTableAmount {...z.amounts.supplied} tag={<CapPill x={x} m={m} side="supply" />} />
@@ -943,7 +962,7 @@ function marketRow(x: Ctx, m: ComptrollerMarket): ReserveRowModel {
         ),
       },
       borrowed: {
-        sort: [m.priceUsd != null ? m.borrowed * m.priceUsd : 0, m.borrowed],
+        sort: [usdOf(m, m.borrowed) ?? 0, m.borrowed ?? 0],
         title: `${tokens(m.borrowed, m.symbol)} borrowed`,
         node: z.amounts.borrowed ? (
           <DataTableAmount {...z.amounts.borrowed} tag={<CapPill x={x} m={m} side="borrow" />} />
@@ -955,7 +974,7 @@ function marketRow(x: Ctx, m: ComptrollerMarket): ReserveRowModel {
         ),
       },
       available: {
-        sort: avail,
+        sort: avail ?? -1,
         title: `${tokens(m.cash, m.symbol)} the market holds`,
         node: z.amounts.available ? <DataTableAmount {...z.amounts.available} /> : z.available,
       },
@@ -1089,7 +1108,7 @@ function SizeVital({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "suppli
   return (
     <>
       {top}
-      {m.priceUsd != null && n > 0 && (
+      {m.priceUsd != null && above(n) && (
         <span className="block text-[11px] font-normal text-rb-500">
           {side === "available" ? (
             <Prov {...readReceipt(cmAvailableProv(x.v, c, false), n, m.exact?.cash)}>{tokens(n, m.symbol)}</Prov>
@@ -1103,7 +1122,7 @@ function SizeVital({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "suppli
 }
 
 function MarketExplainer({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
-  const size = (n: number) => sizeText(m, n);
+  const size = (n: number | null) => sizeText(m, n);
   const u = utilisationOf(m);
   const supplyCap = capOf(x, m, "supply");
   const borrowCap = capOf(x, m, "borrow");
@@ -1112,7 +1131,9 @@ function MarketExplainer({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
       <ExplainGroup title="This reserve">
         <ExplainBullet>
           The {m.symbol} market holds <Fig bold>{size(m.supplied)}</Fig>
-          {m.borrowed > 0 ? (
+          {m.borrowed == null ? (
+            "."
+          ) : m.borrowed > 0 ? (
             <>
               , and borrowers owe <Fig bold>{size(m.borrowed)}</Fig> of it.
             </>
@@ -1125,7 +1146,7 @@ function MarketExplainer({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
         </ExplainBullet>
       </ExplainGroup>
       <ExplainGroup title="Rates">
-        {m.supplyApr != null && m.supplied > 0 ? (
+        {m.supplyApr != null && above(m.supplied) ? (
           <ExplainBullet
             sub={
               m.reserveFactor != null && (
@@ -1148,7 +1169,7 @@ function MarketExplainer({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
             </ExplainBullet>
           )
         )}
-        {m.borrowApr != null && m.borrowed > 0 && (
+        {m.borrowApr != null && above(m.borrowed) && (
           <ExplainBullet>
             Borrowers pay <Fig bold>{ratePercentText(m.borrowApr)}</Fig> a year, as an APY {x.f.apy.compounding}.
           </ExplainBullet>
@@ -1178,10 +1199,10 @@ function MarketExplainer({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
             paused here; repaying and withdrawing still run.
           </ExplainBullet>
         )}
-        {supplyCap.state === "closed" && (
+        {supplyCap?.state === "closed" && (
           <ExplainBullet>The supply cap is one base unit, so no new supply is taken.</ExplainBullet>
         )}
-        {borrowCap.state === "closed" && (
+        {borrowCap?.state === "closed" && (
           <ExplainBullet>The borrow cap is one base unit, so no new borrowing is taken.</ExplainBullet>
         )}
         {m.deprecatedSince && <ExplainBullet>The market is deprecated: {DEPRECATED_CONSEQUENCE}.</ExplainBullet>}
@@ -1216,8 +1237,8 @@ function reserveHead(x: Ctx, m: ComptrollerMarket): ProductHead {
   const marketsHref = `${f.root}/markets`;
   const explorer = chainMeta(f.chainId).explorerName;
   const u = figuresOf(x, m);
-  const entry = (side: "supply" | "borrow", n: number) => {
-    const href = n > 0 ? listingHref(x, m, side) : null;
+  const entry = (side: "supply" | "borrow", n: number | null) => {
+    const href = above(n) ? listingHref(x, m, side) : null;
     return positionEntry({
       href,
       name: m.symbol,
@@ -1344,7 +1365,7 @@ function curveOf(x: Ctx, m: ComptrollerMarket): RateCurveModel | Missing {
     ...k,
     reserveFactor: m.reserveFactor ?? 0,
     now: {
-      utilisation: m.supplied > 0 ? modelUtilisation(model, m.cash, m.borrowed, m.reserves) : null,
+      utilisation: utilisationOf(m, model),
       borrow: yearOfApy(m.borrowApr ?? 0, steps),
       supply: yearOfApy(m.supplyApr ?? 0, steps),
     },
@@ -1417,6 +1438,8 @@ function RateTerms({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
 function CapLine({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "supply" | "borrow" }) {
   const c = capOf(x, m, side);
   const co = coordsOf(x, m);
+  if (c == null)
+    return <span className="text-rb-500">— of {tokens(side === "supply" ? m.supplyCap : m.borrowCap, m.symbol)}</span>;
   switch (c.state) {
     case "off":
     case "closed":

@@ -16,7 +16,7 @@
 //
 // The vault, oracle and resolver addresses sit in receipts and the ⋮s.
 
-import { readReceipt } from "@/lib/shared/figure-receipt";
+import { approximateReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import type { ReactNode } from "react";
 import { ExplainBullet, ExplainGroup, ExplainSub, Fig } from "@/components/shared/explain-groups";
 import { readStampProv, type ReadContract } from "@/components/shared/read-stamp";
@@ -153,10 +153,11 @@ function legProv(v: FluidVaultRow, side: "supply" | "borrow", c: FluidVaultCoord
   return tokens != null ? fluidSmartLegProv(side, c) : fluidVaultSizeProv(side, smart, c);
 }
 
-/** A leg stated as one amount has its digits; two token amounts state theirs. */
+/** A leg stated as one amount has its digits. Two token amounts are the leg's
+ *  shares worked through the pool's, so they are approximate. */
 const legReceipt = (v: FluidVaultRow, side: "supply" | "borrow", c: FluidVaultCoords) => {
   const info = legProv(v, side, c);
-  if ((side === "supply" ? v.supplyLegTokens : v.borrowLegTokens)?.length) return { info };
+  if ((side === "supply" ? v.supplyLegTokens : v.borrowLegTokens)?.length) return { info: approximateReceipt(info) };
   return side === "supply"
     ? readReceipt(info, v.totalSupply, v.exact?.totalSupply)
     : readReceipt(info, v.totalBorrow, v.exact?.totalBorrow);

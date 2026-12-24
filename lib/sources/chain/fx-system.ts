@@ -100,8 +100,6 @@ export interface FxTickRow {
   /** The tick node's raw share integers — the reconciliation's exact operands. */
   debtSharesRaw: string;
   collSharesRaw: string;
-  /** The digits of the figures below, by field. */
-  exact?: ReadDigits;
   /** Derived through the index identities: fxUSD / NORMALIZED 1e18 units. */
   rawDebt: number;
   rawColl: number;
@@ -355,10 +353,6 @@ async function loadPool(key: FxPoolKey, blockNumber: bigint): Promise<FxPoolSyst
     const debtRatio = rawColl > ZERO && minPrice > ZERO ? wad((rawDebt * E18 * E18) / (rawColl * minPrice)) : null;
     const dust = rawDebt < MIN_DEBT;
     return {
-      ...readDigits({
-        rawDebt: [rawDebt, 18],
-        rawColl: [rawColl, 18],
-      }),
       tick,
       debtSharesRaw: debtSh.toString(),
       collSharesRaw: collSh.toString(),
@@ -389,7 +383,6 @@ async function loadPool(key: FxPoolKey, blockNumber: bigint): Promise<FxPoolSyst
       collateralCapacityToken: [poolInfo[0], meta.tokenDecimals],
       collateralBalanceToken: [poolInfo[1], meta.tokenDecimals],
       debtCapacity: [poolInfo[3], 18],
-      collOutsideLadder: [(collOutsideShares * X96) / collIndex, 18],
     }),
     key,
     address: meta.address,
