@@ -162,8 +162,7 @@ function cellKey(label: string): string | null {
 export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timestamp }: FrankencoinCellsProps): {
   cells: EventCells;
   notes: ReactNode;
-  /** The balance sheet (ui-jobs 330) for the events that moved collateral or
-   *  debt; undefined where the cells stand. */
+  /** The balance sheet (ui-jobs 330); undefined where the cells stand. */
   sheet: EventSheet | undefined;
 } {
   const coords: FrankencoinCoords = { txHash, blockNumber, position: ctx.position, hub: ctx.hub };
@@ -647,24 +646,28 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
     }
   }
 
+  const held = eventId ? facts?.held?.[eventId] : undefined;
+  const sheet =
+    ledgerLanes || held
+      ? frankencoinSheet({
+          ctx,
+          coords,
+          eventId,
+          facts,
+          read,
+          held: ledgerLanes ? undefined : held,
+          forcedSettlement: (facts?.txKinds[txHash ?? ""] ?? []).includes("forced_sale"),
+        })
+      : undefined;
   const asCells: ChainTruthCellStat[] = [];
-  const asNotes: ChainTruthStat[] = [...numbered];
+  // Under a sheet of the position's balances the event's own figures are notes.
+  const asNotes: ChainTruthStat[] = !ledgerLanes && sheet ? [...stats.splice(0), ...numbered] : [...numbered];
   for (const st of stats) {
     const key = cellKey(st.label);
     if (key && !asCells.some((c) => c.key === key)) asCells.push({ ...st, key });
     else asNotes.push(st);
   }
   const cellList = useChainTruthCells(asCells);
-  const sheet = ledgerLanes
-    ? frankencoinSheet({
-        ctx,
-        coords,
-        eventId,
-        facts,
-        read,
-        forcedSettlement: (facts?.txKinds[txHash ?? ""] ?? []).includes("forced_sale"),
-      })
-    : undefined;
   // The debt cell's receipt split (what the wallet received or paid, the
   // reserve share) stands under the sheet as a note.
   const splitNote = sheet
