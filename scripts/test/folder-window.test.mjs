@@ -297,9 +297,16 @@ for (const sync of [false, true])
       const { at } = await read();
       await release();
       await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
-      const now = await read();
+      // Synced, the list draws down to the reader a batch at a time.
+      const now = await until((r) => r.at === at && (!sync || r.drawn === 900));
       assert.deepEqual([now.at, now.part, now.asked], [at, false, asked]);
-      assert.ok(Math.abs((await chosen()) - was) < 2, `moved from ${was} to ${await chosen()}`);
+      await page
+        .waitForFunction(
+          (y) => Math.abs(document.querySelector("[data-pane-at]").getBoundingClientRect().top - y) < 2,
+          was,
+          { timeout: 3000 },
+        )
+        .catch(async () => assert.fail(`moved from ${was} to ${await chosen()}`));
       await step(1);
       assert.equal((await until((r) => r.at === 1)).at, 1);
       await ctx.close();
