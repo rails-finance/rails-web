@@ -2,7 +2,7 @@
 // (`/timeline/place`; the rows and their gaps are lib/shared/timeline-place.ts).
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import type { PlaceAnswer, PlaceAsk, PlaceRow } from "@/lib/shared/timeline-place";
+import { rankRows, type PlaceAnswer, type PlaceAsk, type PlaceRow } from "@/lib/shared/timeline-place";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { fromTimelineWire, type WireTimeline } from "@/lib/shared/timeline-wire";
 import { fetchPatiently } from "@/lib/api/fetch-patiently";
@@ -14,23 +14,72 @@ export interface TimelinePlaceResult {
   tip: string | null;
   totalEvents: number;
   events: BaseActivityEvent[];
-  plan: ({ kind: "event"; ordinal: number } | { kind: "folder"; folder: ServedFolder })[];
+  plan: (
+    | { kind: "event"; ordinal: number }
+    | {
+        kind: "folder";
+        folder: ServedFolder;
+        /** Under a filter: how many of the group match, and the numbers of the
+         *  matches carried among the events. */
+        matched?: number;
+        members?: number[];
+        membersCut?: boolean;
+      }
+  )[];
+  /** Under a filter: the events that match, and how many are older than these
+   *  rows. */
+  matching?: { events: number; before: number };
+  /** Where the read asked: the whole history's events by type and assets. */
+  counts?: PlaceCount[];
   /** The history's ends, null where the rows reach them. */
   firstAt: number | null;
   lastAt: number | null;
 }
 
+/** Events of one type and one set of assets: in the whole history, and in the
+ *  dates the read was given. */
+export interface PlaceCount {
+  action: string;
+  assets: string[];
+  count: number;
+  inSpan: number;
+}
+
+/** What a read leaves out. */
+export interface PlaceFilter {
+  hideActions: string[];
+  hideAssets: string[];
+  /** Unix seconds, both ends included. */
+  dates: [number, number] | null;
+}
+
+const filterParams = (f: PlaceFilter | null): Record<string, string> => ({
+  ...(f?.hideActions.length ? { hideActions: f.hideActions.join(",") } : {}),
+  ...(f?.hideAssets.length ? { hideAssets: f.hideAssets.join(",") } : {}),
+  ...(f?.dates ? { from: String(f.dates[0]), to: String(f.dates[1]) } : {}),
+});
+
 export function placeAnswerOf(got: TimelinePlaceResult): PlaceAnswer<BaseActivityEvent> {
   let at = 0;
-  const rows = got.plan.flatMap((p): PlaceRow<BaseActivityEvent>[] => {
-    if (p.kind === "folder") return [p];
+  const all = got.plan.flatMap((p): PlaceRow<BaseActivityEvent>[] => {
+    if (p.kind === "folder") {
+      const { kind, folder, matched } = p;
+      if (matched == null) return [{ kind, folder }];
+      const members = (p.members ?? []).flatMap((ordinal) => {
+        const event = got.events[at++];
+        return event ? [{ ordinal, event }] : [];
+      });
+      return [{ kind, folder, matches: { matched, members: members.length === matched ? members : null } }];
+    }
     const event = got.events[at++];
     return event ? [{ ...p, event }] : [];
   });
+  const rows = got.matching ? rankRows(all, got.matching.before) : all;
   const [first, last] = [rows[0], rows[rows.length - 1]];
   return {
     tip: got.tip,
     totalEvents: got.totalEvents,
+    ...(got.matching ? { matching: got.matching.events } : {}),
     rows,
     firstAt: got.firstAt ?? (first?.kind === "event" ? first.event.timestamp : (first?.folder.firstAt ?? null)),
     lastAt: got.lastAt ?? (last?.kind === "event" ? last.event.timestamp : (last?.folder.lastAt ?? null)),
@@ -41,13 +90,14 @@ export function placeAnswerOf(got: TimelinePlaceResult): PlaceAnswer<BaseActivit
 const CHANGED = "HISTORY_CHANGED";
 const WAIT_MS = 15_000;
 
-/** The rows round `ask`, or null where the history does not hold its event. */
-export async function fetchTimelinePlace(
+/** The answer as it travels, or null where the history does not hold the event
+ *  asked for. */
+async function readPlaceWire(
   path: string,
   params: Record<string, string>,
   ask: PlaceAsk,
   again = true,
-): Promise<PlaceAnswer<BaseActivityEvent> | null> {
+): Promise<TimelinePlaceResult | null> {
   const qs = new URLSearchParams(params);
   for (const [k, v] of Object.entries(ask)) qs.set(k, String(v));
   const done = settleFetchMark("timeline-place");
@@ -58,15 +108,41 @@ export async function fetchTimelinePlace(
     if (res.ok) {
       const got = (await res.json()) as WireTimeline<TimelinePlaceResult>;
       done(true);
-      return placeAnswerOf(fromTimelineWire<TimelinePlaceResult>(got));
+      return fromTimelineWire<TimelinePlaceResult>(got);
     }
     const { code } = ((await res.json().catch(() => null)) ?? {}) as { code?: string };
     done(false);
     if (code === "UNKNOWN_EVENT") return null;
-    if (code === CHANGED && again) return fetchTimelinePlace(path, params, ask, false);
+    if (code === CHANGED && again) return readPlaceWire(path, params, ask, false);
     throw new Error(`fetchTimelinePlace failed: ${res.status} ${code ?? res.statusText}`);
   } catch (err) {
     done(false);
     throw err;
   }
+}
+
+/** The rows round `ask` that `filter` admits, or null where the history does
+ *  not hold its event. An answer to a filter with no `matching` is from a
+ *  backend that knows none, and its rows are unfiltered. */
+export async function fetchTimelinePlace(
+  path: string,
+  params: Record<string, string>,
+  ask: PlaceAsk,
+  filter: PlaceFilter | null = null,
+): Promise<PlaceAnswer<BaseActivityEvent> | null> {
+  const got = await readPlaceWire(path, { ...params, ...filterParams(filter) }, ask);
+  return got && placeAnswerOf(got);
+}
+
+/** The whole history's counts, with those in `dates` beside them; null from a
+ *  backend that has none. */
+export async function fetchPlaceCounts(
+  path: string,
+  params: Record<string, string>,
+  dates: [number, number] | null,
+): Promise<PlaceCount[] | null> {
+  const filter = { hideActions: [], hideAssets: [], dates };
+  const ask = { ordinal: 1, older: 0, newer: 0 };
+  const got = await readPlaceWire(path, { ...params, ...filterParams(filter), counts: "1" }, ask);
+  return got?.counts ?? null;
 }

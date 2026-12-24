@@ -192,6 +192,8 @@ export interface TimelineRunCardProps {
    *  called again: the provider caches the answer, so a second open is a map
    *  lookup. */
   onOpen?: () => void;
+  /** A line over an open group's members. */
+  membersNote?: ReactNode;
   /** The members read failed, or the route refused the key. The route's own
    *  sentence, drawn in the members' place — a refusal is a stated fact, never
    *  an empty area. */
@@ -255,6 +257,7 @@ export function TimelineRunCard({
   error,
   stale,
   forceOpen,
+  membersNote,
   summedByIndex,
   readingLine,
   eventRange,
@@ -737,7 +740,7 @@ export function TimelineRunCard({
         />
       }
       members={body}
-      membersLead={onOpen && !error && members ? staleLine : undefined}
+      membersLead={onOpen && !error && members ? (membersNote ?? staleLine) : undefined}
     />
   );
 }

@@ -2615,7 +2615,12 @@ function PlaceLine({
   const tab = useEventPaneState((s) => s.tab);
   const said = placeWords(at, tab, day, word, { after, start });
   const early = useEventPaneState((s) => s.before);
-  const note = early ? EARLY_NOTE[early] : said.note;
+  const noMatch = useEventPaneState((s) => s.noMatch);
+  const note = early
+    ? EARLY_NOTE[early]
+    : noMatch != null
+      ? `no match that day, showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
+      : said.note;
   const time = said.time != null ? formatTimestamp(said.time) : null;
   const line = (
     <div

@@ -389,7 +389,7 @@ export interface TimelineToolbarProps {
   projection?: React.ReactNode;
   /** The count an unapplied view would give (ChainTruthTimeline's
    *  `countDraft`); the editors read "Apply" without it. */
-  countDraft?: (view: TimelineAxesView) => { count: number; floor: boolean };
+  countDraft?: (view: TimelineAxesView) => DraftCount | Promise<DraftCount>;
   /** A title on the count line, for a family whose count is a true but
    *  surprising number (see ChainTruthTimelineProps.countTooltip). Unset
    *  renders identically to today. */
@@ -486,6 +486,12 @@ export type EventCountState = {
   shown: "exact" | "floor";
 };
 
+/** What an unapplied view would leave; `floor` where that is a lower bound. */
+export interface DraftCount {
+  count: number;
+  floor: boolean;
+}
+
 export function eventCountState(tl: TimelineEventsState): EventCountState {
   const windowed = tl.historyWindow.state !== "whole";
   const totalKnown = windowed ? lifetimeFiguresKnown(tl.historyWindow) : true;
@@ -545,7 +551,9 @@ export function eventCountLine(tl: TimelineEventsState): string {
   // A list read by place has gaps, so no one span says what is held.
   if (tl.gapped) {
     const of = `${n(tl.totalCount)} events`;
-    if (!tl.isFiltered) return of;
+    if (!tl.isFiltered || tl.reach === "failed") return of;
+    if (tl.reach === "reading") return `Filtering ${of}`;
+    if (tl.reach === "life") return `Showing ${n(tl.filteredCount)} of ${of}`;
     return `Showing ${tl.filteredCountIsFloor ? "at least " : ""}${n(tl.filteredCount)} of ${n(listed)} loaded · ${of}`;
   }
   const shown = `${tl.filteredCountIsFloor ? "at least " : ""}${n(tl.filteredCount)}`;
@@ -666,13 +674,17 @@ export function TimelineToolbar({
   // draft's by the applied count's rule (`countDraft`). "Apply" where a folder
   // the view splits is unread, so the figure would be a floor.
   const draftBase =
-    countDraft && !tl.filteredCountIsFloor
-      ? { total: tl.isFiltered ? tl.filteredCount : tl.servedEventCount, noun: "events" }
+    countDraft && !tl.filteredCountIsFloor && tl.reach !== "reading" && tl.reach !== "failed"
+      ? {
+          total: tl.isFiltered ? tl.filteredCount : tl.gapped ? tl.totalCount : tl.servedEventCount,
+          noun: "events",
+        }
       : undefined;
   const countFor = countDraft
     ? (draft: TimelineFilters) => {
         const r = countDraft(draftAxesView(tl, draft));
-        return r.floor ? Promise.reject(new Error("floor")) : r.count;
+        const said = (d: DraftCount) => (d.floor ? Promise.reject(new Error("floor")) : d.count);
+        return r instanceof Promise ? r.then(said) : said(r);
       }
     : undefined;
   const clearDate = () => {

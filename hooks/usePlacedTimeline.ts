@@ -5,17 +5,32 @@
 // or a scroll towards a gap reads the rows there. What the page states of the
 // whole history stays on the rows it opened with and their opening balance
 // (`record`); the list alone grows.
+//
+// A filter is read over the whole history too (`narrow`): its matches are a list
+// of their own, and the unfiltered rows wait under it for the filter to clear.
 
-import { useCallback, useMemo, useRef, useState } from "react";
-import { fetchTimelinePlace, placeAnswerOf, type TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  fetchPlaceCounts,
+  fetchTimelinePlace,
+  placeAnswerOf,
+  type PlaceCount,
+  type PlaceFilter,
+  type TimelinePlaceResult,
+} from "@/lib/api/fetch-timeline-place";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { GroupedTimelineFields, ServedTimelineRow } from "@/lib/shared/timeline-folder";
 import {
   cutAbove,
+  firstOf,
+  gapAt,
   gapsIn,
   heldEvents,
+  lastOf,
+  listTotal,
   withAnswer,
   type HeldRows,
+  type Numbers,
   type PlaceAsk,
   type PlaceGap,
   type PlaceRow,
@@ -31,9 +46,36 @@ export type GapStatus = "idle" | "reading" | "failed";
 export interface PlacedTimeline {
   /** Changes when the history does: a group's id holds while it stands. */
   tip: string | null;
-  /** Events in the whole history, and in the rows held. */
+  /** Events in the whole history. */
+  life: number;
+  /** The history's first and newest moments, which a filter can hide. */
+  firstAt: number | null;
+  lastAt: number | null;
+  /** The unfiltered rows have a gap, so a filter in the browser would miss
+   *  events. */
+  gapped: boolean;
+  /** Events the list stands for (the matches, under a filter), and those in the
+   *  rows held. */
   total: number;
   held: number;
+  /** The filter the rows were read under; null for the unfiltered rows. */
+  filterKey: string | null;
+  /** The filter whose read failed. */
+  failedKey: string | null;
+  /** The backend knows no filter: the browser narrows the rows held. */
+  unfiltered: boolean;
+  /** Reads the list a filter leaves, round the moments the page stands at;
+   *  null puts the unfiltered rows back, with the ones round them read first.
+   *  `again` reads a filter that stands. */
+  narrow: (filter: PlaceFilter | null, near: readonly number[], again?: boolean) => Promise<void>;
+  /** Asks again for the filter whose read failed. */
+  retryFilter: () => void;
+  /** The whole history's events by type and assets; null where the backend has
+   *  none. */
+  counts: (dates: [number, number] | null) => Promise<PlaceCount[] | null>;
+  /** Under a filter, each row's numbers among the matches, by its event's id or
+   *  its group's. */
+  ranks: ReadonlyMap<string, Numbers> | null;
   /** Each loose event's number in the whole history. */
   numbers: ReadonlyMap<string, number>;
   /** Newest first. */
@@ -46,15 +88,20 @@ export interface PlacedTimeline {
   readDay: (gap: PlaceGap, day: number) => Promise<boolean>;
   /** Asks again for what a gap did not answer. */
   retry: (gap: PlaceGap) => Promise<boolean>;
-  /** Reads the rows round an event; false where the history has none such. */
-  readEvent: (id: string) => Promise<boolean>;
+  /** Reads the unfiltered rows round an event: the event, "group" where it is
+   *  in one, or null where the history has none such. */
+  readEvent: (id: string) => Promise<BaseActivityEvent | "group" | null>;
   /** Run just before the rows change, so the page can keep its place. */
   beforeRows: { current: (() => void) | null };
 }
 
+export const filterKeyOf = (f: PlaceFilter | null): string | null => (f ? JSON.stringify(f) : null);
+
 const keyOf = (g: PlaceGap) => `${g.lo}-${g.hi}`;
 const served = (r: PlaceRow<BaseActivityEvent>): ServedTimelineRow<BaseActivityEvent> =>
-  r.kind === "event" ? { kind: "event", event: r.event } : r;
+  r.kind === "event"
+    ? { kind: "event", event: r.event }
+    : { kind: "folder", folder: r.folder, ...(r.matches ? { matches: r.matches } : {}) };
 const looseOf = (rows: readonly PlaceRow<BaseActivityEvent>[]) =>
   rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
 
@@ -86,13 +133,37 @@ export function usePlacedTimeline({
   seed: TimelinePlaceResult | null;
   path: string;
   params: Record<string, string>;
-}): { placed: PlacedTimeline; events: BaseActivityEvent[]; rows: ServedTimelineRow<BaseActivityEvent>[] } | null {
-  const [held, setHeld] = useState<HeldRows<BaseActivityEvent> | null>(() => (seed ? placeAnswerOf(seed) : null));
+}): {
+  placed: PlacedTimeline;
+  events: BaseActivityEvent[];
+  rows: ServedTimelineRow<BaseActivityEvent>[];
+  /** Every event read, filtered or not. */
+  known: BaseActivityEvent[];
+} | null {
+  const [base, setBase] = useState<HeldRows<BaseActivityEvent> | null>(() => (seed ? placeAnswerOf(seed) : null));
+  const [view, setView] = useState<{ key: string; filter: PlaceFilter; held: HeldRows<BaseActivityEvent> } | null>(
+    null,
+  );
+  const [failedKey, setFailedKey] = useState<string | null>(null);
+  const [unfiltered, setUnfiltered] = useState(false);
+  // What a read that lands compares itself with.
+  const now = useRef({ base, view });
+  useLayoutEffect(() => {
+    now.current = { base, view };
+  });
+  // The filter last asked for: an answer to an earlier one is dropped.
+  const wanted = useRef<{ key: string | null; filter: PlaceFilter | null; near: readonly number[]; n: number }>({
+    key: null,
+    filter: null,
+    near: [],
+    n: 0,
+  });
   // What each gap's read is at. A gap is named by its ends, so one that a read
   // narrowed is a new gap, and idle.
   const reads = useRef(new Map<string, { status: GapStatus; ask: PlaceAsk }>());
   const heard = useRef(new Set<() => void>());
   const out = useRef(new Map<string, Promise<boolean>>());
+  const counted = useRef(new Map<string, Promise<PlaceCount[] | null>>());
   const beforeRows = useRef<(() => void) | null>(null);
   const paramsKey = JSON.stringify(params);
 
@@ -101,34 +172,91 @@ export function usePlacedTimeline({
     else reads.current.set(key, { status, ask });
     for (const h of heard.current) h();
   }, []);
+  const ask = useCallback(
+    (near: PlaceAsk, filter: PlaceFilter | null) =>
+      fetchTimelinePlace(path, JSON.parse(paramsKey) as Record<string, string>, near, filter),
+    [path, paramsKey],
+  );
+  /** Puts an answer among the rows of the list it was read for. */
+  const land = useCallback((key: string | null, got: HeldRows<BaseActivityEvent>) => {
+    if (key === (now.current.view?.key ?? null)) beforeRows.current?.();
+    if (key == null) setBase((was) => (was ? withAnswer(was, got) : was));
+    else setView((was) => (was?.key === key ? { ...was, held: withAnswer(was.held, got) } : was));
+  }, []);
   const read = useCallback(
-    (key: string, ask: PlaceAsk): Promise<boolean> => {
+    (gap: string, near: PlaceAsk): Promise<boolean> => {
+      const { key, filter } = now.current.view ?? { key: null, filter: null };
       const go = async () => {
-        say(key, "reading", ask);
+        say(gap, "reading", near);
         try {
-          const got = await fetchTimelinePlace(path, JSON.parse(paramsKey) as Record<string, string>, ask);
-          if (got) {
-            beforeRows.current?.();
-            setHeld((was) => (was ? withAnswer(was, got) : was));
-          }
-          say(key, "idle", ask);
+          const got = await ask(near, filter);
+          if (got) land(key, got);
+          say(gap, "idle", near);
           return got != null;
         } catch (err) {
           console.warn("Timeline rows not read:", err);
-          say(key, "failed", ask);
+          say(gap, "failed", near);
           return false;
         }
       };
       // One read of a gap at a time: another waits for it.
-      const before = out.current.get(key);
+      const name = `${key ?? ""} ${gap}`;
+      const before = out.current.get(name);
       const mine = before ? before.then(go) : go();
-      out.current.set(key, mine);
-      void mine.then(() => out.current.get(key) === mine && out.current.delete(key));
+      out.current.set(name, mine);
+      void mine.then(() => out.current.get(name) === mine && out.current.delete(name));
       return mine;
     },
-    [path, paramsKey, say],
+    [ask, land, say],
   );
 
+  const narrow = useCallback(
+    async (filter: PlaceFilter | null, near: readonly number[], again = false) => {
+      const key = filterKeyOf(filter);
+      if (key === wanted.current.key && !again) return;
+      const n = wanted.current.n + 1;
+      wanted.current = { key, filter, near, n };
+      setFailedKey(null);
+      const swap = (next: typeof view) => {
+        beforeRows.current?.();
+        reads.current.clear();
+        setView(next);
+      };
+      /** The rows round each moment not among the ones `from` has. */
+      const round = async (from: HeldRows<BaseActivityEvent> | null) => {
+        let held = from;
+        for (const at of near) {
+          const to = Math.min(at, held?.lastAt ?? at);
+          if (held && gapAt(gapsIn(held), listTotal(held), to) == null) continue;
+          const got = await ask({ at, older: ROWS, newer: ROWS }, filter);
+          if (got) held = held ? withAnswer(held, got) : got;
+        }
+        return held;
+      };
+      if (!filter) {
+        if (!now.current.view) return;
+        const got = await round(now.current.base).catch(() => null);
+        if (wanted.current.n !== n) return;
+        if (got) setBase(got);
+        return swap(null);
+      }
+      try {
+        const got = await round(null);
+        if (wanted.current.n !== n || !got) return;
+        if (got.matching == null) {
+          setUnfiltered(true);
+          return swap(null);
+        }
+        swap({ key: key!, filter, held: got });
+      } catch (err) {
+        console.warn("Filtered timeline rows not read:", err);
+        if (wanted.current.n === n) setFailedKey(key);
+      }
+    },
+    [ask],
+  );
+
+  const tip = base?.tip ?? "";
   const actions = useMemo(
     () => ({
       statusOf: (g: PlaceGap) => reads.current.get(keyOf(g))?.status ?? "idle",
@@ -139,36 +267,77 @@ export function usePlacedTimeline({
       // The read opens on the row beside the gap, which says whether the
       // numbers still stand.
       readOn: (g: PlaceGap, from: "newer" | "older") =>
-        read(
-          keyOf(g),
-          from === "newer"
-            ? { ordinal: g.hi + 1, older: ROWS, newer: 0 }
-            : { ordinal: g.lo - 1, older: 0, newer: ROWS },
-        ),
+        from === "newer" && g.newer != null
+          ? read(keyOf(g), { ordinal: g.newer, older: ROWS, newer: 0 })
+          : g.older != null
+            ? read(keyOf(g), { ordinal: g.older, older: 0, newer: ROWS })
+            : Promise.resolve(false),
       readDay: (g: PlaceGap, day: number) => read(keyOf(g), { at: (day + 1) * DAY - 1, older: ROWS, newer: ROWS }),
       retry: (g: PlaceGap) => {
         const was = reads.current.get(keyOf(g));
         return was ? read(keyOf(g), was.ask) : Promise.resolve(false);
       },
-      readEvent: (id: string) => read(id, { event: id, older: ROWS, newer: ROWS }),
+      readEvent: async (id: string) => {
+        try {
+          const got = await ask({ event: id, older: ROWS, newer: ROWS }, null);
+          if (!got) return null;
+          land(null, got);
+          return got.rows.flatMap((r) => (r.kind === "event" && r.event.id === id ? [r.event] : []))[0] ?? "group";
+        } catch (err) {
+          console.warn("Timeline rows not read:", err);
+          return null;
+        }
+      },
+      narrow,
+      retryFilter: () => {
+        const { filter, near } = wanted.current;
+        void narrow(filter, near, true);
+      },
+      counts: (dates: [number, number] | null) => {
+        const name = `${tip} ${dates?.join("-") ?? ""}`;
+        const had = counted.current.get(name);
+        if (had) return had;
+        const got = fetchPlaceCounts(path, JSON.parse(paramsKey) as Record<string, string>, dates);
+        counted.current.set(name, got);
+        got.catch(() => counted.current.delete(name));
+        return got;
+      },
       beforeRows,
     }),
-    [read],
+    [read, ask, land, narrow, path, paramsKey, tip],
   );
 
   return useMemo(() => {
-    if (!held) return null;
+    if (!base) return null;
+    const held = view?.held ?? base;
+    const events = looseOf(held.rows);
     return {
       placed: {
         ...actions,
         tip: held.tip,
-        total: held.totalEvents,
+        life: held.totalEvents,
+        firstAt: base.firstAt,
+        lastAt: base.lastAt,
+        gapped: heldEvents(base) < base.totalEvents,
+        total: listTotal(held),
         held: heldEvents(held),
+        filterKey: view?.key ?? null,
+        failedKey,
+        unfiltered,
+        ranks: view
+          ? new Map(
+              held.rows.map((r) => [
+                r.kind === "event" ? r.event.id : r.folder.responseId,
+                { lo: firstOf(r), hi: lastOf(r) },
+              ]),
+            )
+          : null,
         numbers: new Map(held.rows.flatMap((r) => (r.kind === "event" ? [[r.event.id, r.ordinal] as const] : []))),
         gaps: gapsIn(held),
       },
-      events: looseOf(held.rows),
+      events,
       rows: held.rows.map(served),
+      known: view ? [...new Map([...looseOf(base.rows), ...events].map((e) => [e.id, e])).values()] : events,
     };
-  }, [held, actions]);
+  }, [base, view, failedKey, unfiltered, actions]);
 }

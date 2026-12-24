@@ -225,7 +225,17 @@ export interface ServedFolderCell {
 /** One row of a grouped timeline: an event that stands for itself, or a folder
  *  standing for a stretch. Ascending chain order on the wire; the page reverses
  *  it with the rest of the list. */
-export type ServedTimelineRow<E> = { kind: "event"; event: E } | { kind: "folder"; folder: ServedFolder };
+export type ServedTimelineRow<E> =
+  | { kind: "event"; event: E }
+  | { kind: "folder"; folder: ServedFolder; matches?: FolderMatches<E> };
+
+/** A group's events a filtered read admits (lib/shared/timeline-place.ts): how
+ *  many, and the ones the answer carries, ascending. Null where it carries fewer
+ *  than match: the group's own read has them. */
+export interface FolderMatches<E> {
+  matched: number;
+  members: { ordinal: number; event: E }[] | null;
+}
 
 /**
  * One entry of a grouped response's INTERLEAVING PLAN.

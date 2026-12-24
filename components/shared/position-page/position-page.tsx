@@ -101,15 +101,16 @@ export function PositionPage({
   still = false,
 }: PositionParts) {
   const flows = featureOn(flowsPart);
-  const { isFiltered, displayedEvents } = timeline.tl;
+  const { isFiltered, displayedEvents, gapped } = timeline.tl;
   const over = flows?.over;
   const drawn = flows?.timeline != null;
   const marks = useMemo(() => {
-    if (!isFiltered || !drawn || !over) return null;
+    // A list with gaps holds some of the matches: the scrubber keeps the life.
+    if (!isFiltered || gapped || !drawn || !over) return null;
     const left = over(new Set(displayedEvents.map((e) => e.id)));
     const m = left && left.days.length > 0 ? buildFlowModel(left) : null;
     return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
-  }, [isFiltered, drawn, over, displayedEvents]);
+  }, [isFiltered, gapped, drawn, over, displayedEvents]);
 
   const list = <ChainTruthTimeline {...timeline} still={still} />;
   // A position with no event has nothing to filter, scrub or select: the page

@@ -16,11 +16,11 @@ import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 /** How far from the window a gap starts to read. */
 const AHEAD = "1200px 0px";
 
-function gapWords({ lo, hi, from, to }: PlaceGap): string {
+function gapWords({ lo, hi, from, to }: PlaceGap, matching: boolean): string {
   const n = hi - lo + 1;
   const [a, b] = [from, to].map((t) => (t == null ? null : formatDate(t)));
   const when = a && b ? (a === b ? ` on ${a}` : ` between ${a} and ${b}`) : "";
-  return `${n.toLocaleString("en-US")} ${n === 1 ? "event" : "events"}${when}`;
+  return `${n.toLocaleString("en-US")} ${matching ? "matching " : ""}${n === 1 ? "event" : "events"}${when}`;
 }
 
 export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: PlacedTimeline; auto: boolean }) {
@@ -70,7 +70,7 @@ export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: P
       data-prov-exempt=""
     >
       <SpineBreakMark className="absolute left-[var(--spine-phone-x)] top-0 -translate-x-1/2 sm:left-[var(--spine-x)]" />
-      <span className="bg-[var(--spine-ground,var(--background))] px-2">{gapWords(gap)}</span>
+      <span className="bg-[var(--spine-ground,var(--background))] px-2">{gapWords(gap, placed.filterKey != null)}</span>
       <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
         {status === "reading" ? (
           "Loading…"
