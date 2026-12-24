@@ -144,7 +144,8 @@ export default function CompoundV2PositionView({
 }: CompoundV2PositionViewProps) {
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const eventId = useParams<{ eventId?: string }>()?.eventId;
+  const onEventPage = eventId != null;
   const [view, setView] = useState<CompoundV2PositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
@@ -319,6 +320,7 @@ export default function CompoundV2PositionView({
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
     wallet,
+    viewed: eventId && decodeURIComponent(eventId),
     chartsShown: asking.asked,
     fixturePrices,
   });

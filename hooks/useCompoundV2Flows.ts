@@ -45,6 +45,7 @@ import {
   compoundV2FlowRows,
   compoundV2PricePairs,
   compoundV2RowPrices,
+  priceKey,
 } from "@/lib/compound-v2/flows";
 import { compoundV2PricedRows } from "@/lib/compound-v2/flow-stretch";
 import {
@@ -102,6 +103,8 @@ export interface CompoundV2FlowsInput {
   fixedPrices: Record<string, boolean> | undefined;
   /** The account, for the health view's factor reads. */
   wallet: string;
+  /** The event an event page is about. */
+  viewed?: string;
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
@@ -270,6 +273,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     [source, rowPrices],
   );
   const pairsKey = pairs.join(",");
+  const { viewed } = p;
   const [read, setRead] = useState<{
     key: string;
     map: ReadonlyMap<string, number>;
@@ -286,7 +290,11 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       return;
     }
     const ac = new AbortController();
-    fetchCompoundV2EventPrices(pairs, ac.signal)
+    const tx = viewed && source.find((e) => e.id === viewed)?.txHash;
+    const own = tx
+      ? source.filter((e) => e.txHash === tx).map((e) => priceKey(e.blockNumber, e.context.data.market))
+      : [];
+    fetchCompoundV2EventPrices(pairs, new Set(own), ac.signal)
       .then(({ prices, none }) => setRead({ key: pairsKey, map: prices, none }))
       .catch((err) => {
         // A failed read leaves every row on the rows' own prices and the

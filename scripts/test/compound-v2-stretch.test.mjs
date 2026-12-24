@@ -334,14 +334,25 @@ test("the archive is asked only for the prices the server has not stored", async
     return Response.json({ prices: { [pairs[0]]: 1500 }, none: [] });
   };
   try {
-    const got = await fetchCompoundV2EventPrices(["15450323:eth", "15450323:dai", "15450324:eth"]);
+    const got = await fetchCompoundV2EventPrices(["15450323:eth", "15450323:dai", "15450324:eth"], new Set());
     assert.deepEqual([...got.none], ["15450323:eth"]);
     assert.deepEqual(Object.fromEntries(got.prices), { "15450323:dai": 1, "15450324:eth": 1500 });
     assert.deepEqual(asked, ["/api/compound-v2/prices-at", "/api/chain/compound-v2/prices-at", "15450324:eth"]);
     asked.length = 0;
     stored = { prices: { "15450323:eth": { raw: null, unit: "usd" } }, usdc: {}, missing: [] };
-    await fetchCompoundV2EventPrices(["15450323:eth"]);
+    await fetchCompoundV2EventPrices(["15450323:eth"], new Set(["15450323:eth"]));
     assert.deepEqual(asked, ["/api/compound-v2/prices-at"], "a stored answer of none asks the archive nothing");
+    // A failed stored read: the archive is asked for the viewed event alone.
+    const life = Array.from({ length: 400 }, (_, i) => `${15450000 + i}:eth`);
+    stored = null;
+    asked.length = 0;
+    const one = await fetchCompoundV2EventPrices(life, new Set([life[7]]));
+    assert.deepEqual(asked, ["/api/compound-v2/prices-at", "/api/chain/compound-v2/prices-at", life[7]]);
+    assert.deepEqual([...one.prices.keys()], [life[7]]);
+    asked.length = 0;
+    const none = await fetchCompoundV2EventPrices(life, new Set());
+    assert.deepEqual(asked, ["/api/compound-v2/prices-at"], "a position page asks it nothing");
+    assert.equal(none.prices.size + none.none.size, 0);
   } finally {
     globalThis.fetch = was;
   }

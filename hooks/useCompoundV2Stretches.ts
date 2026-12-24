@@ -136,10 +136,12 @@ export function useCompoundV2Stretches({
         if (!rows) throw new Error("the stretch holds other events than the page's");
         const pairs = readsPrices ? compoundV2UnpricedPairs(rows, event.txHash) : [];
         if (pairs.length === 0) return { state, rows };
-        const got = await fetchCompoundV2EventPrices(pairs, AbortSignal.timeout(PRICE_MS)).catch((err) => {
-          console.warn("The price at an event's block was not read:", err);
-          return { prices: new Map<string, number>(), none: new Set<string>() };
-        });
+        const got = await fetchCompoundV2EventPrices(pairs, new Set(pairs), AbortSignal.timeout(PRICE_MS)).catch(
+          (err) => {
+            console.warn("The price at an event's block was not read:", err);
+            return { prices: new Map<string, number>(), none: new Set<string>() };
+          },
+        );
         return { state, rows: compoundV2PricedRows(rows, new Set(pairs), got) };
       };
       load(round)
