@@ -21,7 +21,7 @@
 //   import { selectRow, openPaneTab, paneBody } from "./lib/event-pane.mjs";
 //   if ((await selectRow(page, id)) && (await openPaneTab(page, "figures")))
 //     await paneBody(page, "figures", id).locator("[data-sheet]").count();
-import { drawWholeList } from "../../lib/timeline-draw.mjs";
+import { drawWholeList, restoreNearRows } from "../../lib/timeline-draw.mjs";
 
 export const PANE = "[data-event-pane]";
 /** Whether an address opens on the shared page with a pane: a Liquity V2,
@@ -109,13 +109,27 @@ export async function selectRow(page, id, { tries = 8, timeout = 60_000 } = {}) 
   // A long list beside a pane draws only the rows near the window
   // (`data-timeline-rows-near`, components/shared/near-rows.tsx): a row far
   // from it is a stand-in that carries no id. Where the row is not drawn, the
-  // whole list is, and the row is looked for again.
+  // whole list is, the row is looked for again, and Sync timeline, which drew
+  // it, goes back off however the press ends.
   let there = await attached(Math.min(timeout, 5000));
-  if (!there && (await page.locator("[data-timeline-rows-near]").count()) > 0) {
-    await drawWholeList(page);
-    there = await attached(timeout);
-  } else if (!there) there = await attached(timeout);
-  return there && pressRow(page, row, () => isSelected(page, id), tries);
+  if (there || (await page.locator("[data-timeline-rows-near]").count()) === 0)
+    return (there || (await attached(timeout))) && pressRow(page, row, () => isSelected(page, id), tries);
+  let synced = false;
+  try {
+    synced = (await drawWholeList(page)).synced;
+    return (await attached(timeout)) && (await pressRow(page, row, () => isSelected(page, id), tries));
+  } catch {
+    return false;
+  } finally {
+    // A draw that threw after Sync went on left the marker gone.
+    if (!synced)
+      synced =
+        (await page
+          .locator("[data-timeline-rows-near]")
+          .count()
+          .catch(() => 1)) === 0;
+    await restoreNearRows(page, synced).catch(() => {});
+  }
 }
 
 /** Press `row` until `selected` answers true. */

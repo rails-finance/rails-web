@@ -391,11 +391,14 @@ for (const fx of FIXTURES) {
   // the account's total debt is zero and no reserve is borrowed. Figures then
   // stands no Debt tab (lib/shared/figure-tabs.ts, a tab only where the row
   // has figures for it). A read that failed or is incomplete is not this.
+  // big() reads a missing figure as 0, so each figure must be there first.
+  const read = (v) => typeof v === "string" || typeof v === "number" || typeof v === "bigint";
   const owesNothing =
     state.complete === true &&
     state.account != null &&
-    big(state.account.after?.totalDebtBase) === BigInt(0) &&
-    state.reserves.every((r) => big(r.debt?.after) === BigInt(0));
+    read(state.account.after?.totalDebtBase) &&
+    big(state.account.after.totalDebtBase) === BigInt(0) &&
+    state.reserves.every((r) => read(r.debt?.after) && big(r.debt.after) === BigInt(0));
   if (fx.minSupplied)
     check(`${fx.label}: ≥${fx.minSupplied} reserves supplied`, supplied.length >= fx.minSupplied, `${supplied.length}`);
   if (fx.minBorrowed)
@@ -467,13 +470,14 @@ for (const fx of FIXTURES) {
     for (const side of ["supply", "debt"]) {
       const name = side === "supply" ? "Collateral" : "Debt";
       if (side === "debt" && owesNothing) {
+        const lists = await page.locator('[data-event-pane] [role="tablist"][aria-label="Figures"]').count();
         const tabs = await page
           .locator('[data-event-pane] [role="tablist"][aria-label="Figures"] [data-card-tab="debt"]')
           .count();
         check(
           `${fx.label}: the position owes nothing after the event (total debt read as 0), and Figures stands no Debt tab`,
-          tabs === 0,
-          `${tabs} Debt tab(s)`,
+          lists > 0 && tabs === 0,
+          `${lists} Figures tab list(s), ${tabs} Debt tab(s)`,
         );
         continue;
       }

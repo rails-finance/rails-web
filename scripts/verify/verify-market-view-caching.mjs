@@ -153,12 +153,21 @@ for (const route of SHOWN_ROUTES) {
   const m = cc.match(/s-maxage=(\d+)/);
   if (res.headers.get("x-vercel-id")) {
     await res.arrayBuffer().catch(() => {});
-    const again = await hostFetch(`${base}${route}`);
-    const cache = again.headers.get("x-vercel-cache") ?? "";
+    const said = [res.headers.get("x-vercel-cache") || "absent"];
+    const cached = (r) => ["HIT", "STALE"].includes(r.headers.get("x-vercel-cache") ?? "");
+    let again = await hostFetch(`${base}${route}`);
+    said.push(again.headers.get("x-vercel-cache") || "absent");
+    // Two edges can each answer a MISS once: one more ask, a second later.
+    if (!cached(again)) {
+      await again.arrayBuffer().catch(() => {});
+      await new Promise((r) => setTimeout(r, 1000));
+      again = await hostFetch(`${base}${route}`);
+      said.push(again.headers.get("x-vercel-cache") || "absent");
+    }
     check(
-      `${route}: a second ask for the same address is answered from the shared cache`,
-      cache === "HIT" || cache === "STALE",
-      `x-vercel-cache ${cache || "absent"} on the second ask; Cache-Control "${cc}"`,
+      `${route}: a repeated ask for the same address is answered from the shared cache`,
+      cached(again),
+      `x-vercel-cache ${said.join(" → ")} over ${said.length} asks; Cache-Control "${cc}"`,
     );
     const body = await again.json();
     check(`${route}: the cached body carries a block`, typeof body.blockNumber === "number" && body.blockNumber > 0);

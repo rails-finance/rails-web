@@ -72,8 +72,7 @@ export async function drawnRows(page) {
  *  top, with "Show more" at its foot. Turns that on for this page, where the
  *  list's scroll then chooses the event the pane shows. The stored choice is
  *  put back, so the context's next page opens as it would have. */
-async function leaveNearRows(page) {
-  if ((await page.locator("[data-timeline-rows-near]").count()) === 0) return;
+async function pressSync(page) {
   const item = page.locator("button:visible", { hasText: "Sync timeline" }).first();
   if ((await item.count()) === 0) {
     await page.locator('button[title="Choose what the timeline shows"]:visible').first().click();
@@ -84,17 +83,36 @@ async function leaveNearRows(page) {
   await item.click();
   await page.keyboard.press("Escape");
   await page.evaluate(([k, v]) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)), [KEY, stored]);
+}
+
+/** True where it turned Sync on. */
+async function leaveNearRows(page) {
+  if ((await page.locator("[data-timeline-rows-near]").count()) === 0) return false;
+  await pressSync(page);
   await page.locator("[data-timeline-rows-near]").waitFor({ state: "detached", timeout: 5000 });
+  return true;
+}
+
+/** Turn Sync back off where drawWholeList turned it on (`synced`), so the
+ *  page's later checks see the list as a reader opening it would. Where Sync
+ *  goes off, the chosen event stays (components/shared/pane-select.tsx). */
+export async function restoreNearRows(page, synced) {
+  if (!synced) return;
+  await pressSync(page);
+  await page
+    .locator("[data-timeline-rows-near]")
+    .waitFor({ state: "attached", timeout: 5000 })
+    .catch(() => {});
 }
 
 /** Draw the whole loaded list, then say so. `{ complete, drawn, loaded,
- *  presses }` — `complete` false means the cap was hit or the markers never
+ *  presses, synced }` — `complete` false means the cap was hit or the markers never
  *  agreed, and a census taken on it counts a window. */
 export async function drawWholeList(page, opts) {
-  await leaveNearRows(page);
+  const synced = await leaveNearRows(page);
   const presses = await exhaustPaging(page, opts);
   const { drawn, loaded } = await drawnRows(page);
-  return { complete: presses >= 0 && drawn != null && drawn >= loaded, drawn, loaded, presses };
+  return { complete: presses >= 0 && drawn != null && drawn >= loaded, drawn, loaded, presses, synced };
 }
 
 /** Wait for the count line to state the position's lifetime figures. Returns

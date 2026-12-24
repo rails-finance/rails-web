@@ -83,7 +83,10 @@ check(
 // Explorers on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
 const shown = roster.filter((e) => shownRoute(e.href));
 const DAY = Math.floor(Date.now() / 86_400_000);
-const explorers = FULL ? shown : shown.filter((_, i) => (i + DAY) % 3 === 0);
+// By the explorer's id, so a roster change does not move the others' days.
+const idHash = (id) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const hashed = shown.filter((e) => (idHash(e.id) + DAY) % 3 === 0);
+const explorers = FULL ? shown : hashed.length ? hashed : [shown[DAY % shown.length]];
 if (explorers.length < shown.length)
   console.log(
     `SAMPLED: ${explorers.length} of ${shown.length} explorers today (${explorers.map((e) => e.id).join(", ")}); FULL=1 reads them all`,
@@ -169,9 +172,10 @@ const step = FULL || marketLinks.length <= room ? 1 : marketLinks.length / room;
 const queue = FULL
   ? [...marketLinks]
   : Array.from({ length: Math.min(room, marketLinks.length) }, (_, k) => marketLinks[Math.floor(k * step)]);
-if (queue.length < marketLinks.length)
+const queued = queue.length;
+if (queued < marketLinks.length)
   console.log(
-    `SAMPLED: ${queue.length} of ${marketLinks.length} "In <protocol>" links read; ${marketLinks.length - queue.length} left unread`,
+    `SAMPLED: ${queued} of ${marketLinks.length} "In <protocol>" links read; ${marketLinks.length - queued} left unread`,
   );
 await Promise.all(
   Array.from({ length: 4 }, async () => {
@@ -197,8 +201,8 @@ await Promise.all(
   }),
 );
 check(
-  `the "In <protocol>" links: ${queue.length} of ${marketLinks.length} distinct read, each a page that names its market, reserve, branch or listing`,
-  (FULL ? marketLinks.length > 100 : queue.length > 0) && bad.length === 0,
+  `the "In <protocol>" links: ${queued} of ${marketLinks.length} distinct read, each a page that names its market, reserve, branch or listing`,
+  (FULL ? marketLinks.length > 100 : queued > 0) && bad.length === 0,
   bad.slice(0, 8).join(" | ") + (bad.length > 8 ? ` | +${bad.length - 8} more` : ""),
 );
 

@@ -382,7 +382,13 @@ const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS ?? 300_000);
 
 async function forward(upstream, body, laneName) {
   const calls = Array.isArray(body) ? body : [body];
-  const methodOfId = new Map(calls.map((c) => [c?.id, c?.method ?? "?"]));
+  // An error is matched to its call by id, each call once, so two calls that
+  // share an id are both named; an id no call carries names "?".
+  const open = calls.map((c) => ({ id: c?.id, method: c?.method ?? "?" }));
+  const methodFor = (id) => {
+    const k = open.findIndex((c) => c.id === id);
+    return k < 0 ? (calls.length === 1 ? (calls[0]?.method ?? "?") : "?") : open.splice(k, 1)[0].method;
+  };
   const each = (key) => {
     for (const c of calls) outcome(laneName, `${c?.method ?? "?"} ${key}`);
   };
@@ -413,10 +419,7 @@ async function forward(upstream, body, laneName) {
   else
     for (const item of Array.isArray(json) ? json : [json])
       if (item?.error !== undefined)
-        outcome(
-          laneName,
-          `${methodOfId.get(item?.id) ?? (calls.length === 1 ? calls[0]?.method : "?")} 200/${item.error?.code} "${clip(item.error?.message)}"`,
-        );
+        outcome(laneName, `${methodFor(item?.id)} 200/${item.error?.code} "${clip(item.error?.message)}"`);
   return { status: res.status, text, json };
 }
 

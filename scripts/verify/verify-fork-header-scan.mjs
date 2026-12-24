@@ -107,9 +107,14 @@ async function scan(proto) {
   const mismatches = [];
   let scanned = 0;
   let validated = 0; // actionLabels actually compared — the count that must be > 0
+  let spent = false; // the read budget, not the sample size, stopped the scan
   for (const t of rows) {
     if (Object.values(found).every(Boolean)) break;
-    if (scanned >= SAMPLE || outOfReads()) break;
+    if (outOfReads()) {
+      spent = true;
+      break;
+    }
+    if (scanned >= SAMPLE) break;
     const ct = t.collateralType;
     const id = t.id ?? t.troveId;
     let tl;
@@ -168,13 +173,15 @@ async function scan(proto) {
       if (redRun >= 4 && !found.redemptionRun) found.redemptionRun = { ct, id, count: redRun };
     }
   }
-  return { found, mismatches, scanned, validated, listed: rows.length };
+  return { found, mismatches, scanned, validated, listed: rows.length, spent };
 }
 
 let totalValidated = 0;
+const short = []; // forks the sample did not finish: none scanned, or the reads ran out
 for (const proto of ["ebisu", "asymmetry"]) {
-  const { found, mismatches, scanned, validated, listed } = await scan(proto);
+  const { found, mismatches, scanned, validated, listed, spent } = await scan(proto);
   totalValidated += validated;
+  if (scanned === 0 || spent) short.push(`${proto} (${scanned} scanned${spent ? ", reads spent" : ""})`);
   console.log(`\n=== ${proto} (scanned ${scanned} troves · ${validated} actionLabels validated) ===`);
   if (scanned < listed)
     console.log(
@@ -185,6 +192,8 @@ for (const proto of ["ebisu", "asymmetry"]) {
     console.log(`  ❌ ${mismatches.length} LABEL MISMATCHES:`);
     mismatches.slice(0, 8).forEach((m) => console.log("    " + m));
     process.exitCode = 1;
+  } else if (scanned < listed) {
+    console.log(`  no mismatch among the ${validated} actionLabels of the ${scanned} troves sampled`);
   } else {
     console.log("  ✅ every derived actionLabel matched its deltas");
   }
@@ -200,6 +209,12 @@ if (totalValidated === 0) {
   console.log(`\nvalidated ${totalValidated} actionLabels across both forks`);
 }
 console.log(`${reads} hostFetch read(s)${FULL ? "" : ` of the sample's ${READS_MAX}`}`);
+// A fork the sample did not reach proves nothing about it, and the other
+// fork's count must not stand in for it: the row stops as incomplete (exit 2).
+if (short.length && process.exitCode !== 1) {
+  console.log(`\nINCOMPLETE — the sample did not finish: ${short.join("; ")}`);
+  process.exitCode = 2;
+}
 
 // The dictionary control. Every comparison above reads a label through the
 // envelope's table; if the table were gone, each one would compare `undefined`
