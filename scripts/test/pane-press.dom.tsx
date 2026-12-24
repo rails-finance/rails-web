@@ -5,7 +5,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { utcDay } from "@/components/shared/flow-day-mark";
 import { EventPaneRoot, useEventPane, type EventPane } from "@/components/shared/event-pane";
-import { usePaneScroll, type RowAnchor } from "@/components/shared/pane-scroll";
+import { usePaneScroll, useRowsAhead, type RowAnchor } from "@/components/shared/pane-scroll";
 
 const DAY = 86_400;
 const NEWEST = 1_700_000_000;
@@ -31,6 +31,7 @@ let setAbove: (px: number) => void = () => {};
 function List({ rows }: { rows: string[] }) {
   const [drawn, setDrawn] = useState(12);
   pane = useEventPane();
+  useRowsAhead(rows.length, drawn, setDrawn);
   usePaneScroll({ rows, rowAnchor: anchor, drawn, draw: setDrawn });
   return h(
     "div",

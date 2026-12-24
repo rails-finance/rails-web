@@ -598,11 +598,14 @@ export function usePaneScroll<R>({
   useLayoutEffect(() => {
     if (on) remeasure.current();
   }, [on, rows, drawn]);
+}
 
-  // The rows ahead are drawn while the page is idle, so a drag meets them.
+/** Draws the rows ahead while the page is idle, so a scroll or a drag meets
+ *  them drawn. */
+export function useRowsAhead(count: number, drawn: number, draw: (n: number) => void) {
   useEffect(() => {
-    if (!on || drawn >= Math.min(rows.length, DRAW_AHEAD)) return;
-    const go = () => draw(Math.min(rows.length, DRAW_AHEAD, drawn * 2));
+    if (drawn >= Math.min(count, DRAW_AHEAD)) return;
+    const go = () => draw(Math.min(count, DRAW_AHEAD, drawn * 2));
     if (!("requestIdleCallback" in window)) {
       const t = setTimeout(go, 500);
       return () => clearTimeout(t);
@@ -611,5 +614,5 @@ export function usePaneScroll<R>({
     return () => cancelIdleCallback(t);
     // `draw` is the caller's state setter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [on, rows.length, drawn]);
+  }, [count, drawn]);
 }

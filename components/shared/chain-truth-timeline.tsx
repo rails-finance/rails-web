@@ -80,7 +80,7 @@ import {
 } from "@/components/shared/flow-focus-context";
 import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
-import { usePaneScroll } from "@/components/shared/pane-scroll";
+import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneSelect } from "@/components/shared/pane-select";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
 import {
@@ -1889,6 +1889,7 @@ function ChainTruthTimelineBody({
     drawn: windowSize,
     draw: setWindowSize,
   };
+  useRowsAhead(paneRows.rows.length, windowSize, setWindowSize);
   usePaneScroll(byScroll ? paneRows : { ...paneRows, rows: NO_ROWS });
   usePaneSelect(byScroll ? { ...paneRows, rows: NO_ROWS } : paneRows);
 
