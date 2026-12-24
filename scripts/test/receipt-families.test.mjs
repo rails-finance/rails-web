@@ -1179,3 +1179,42 @@ test("a Liquity V2 redemption's profit or loss has a receipt: both amounts, both
     await browser.close();
   }
 });
+
+/** The families the shared lending page draws, and the cards of each read here. */
+const PANEL_FAMILIES = {
+  "aave-v3": ["aave-v3", "aave-v3-prev", "aave-v3-liquidation"],
+  "aave-v4": ["aave-v4", "aave-v4-liquidation"],
+  spark: ["spark"],
+  alchemix: ["alchemix-redemption"],
+  "compound-v3": ["compound-v3"],
+  "compound-v2": ["compound-v2", "compound-v2-liquidation"],
+  dolomite: ["dolomite"],
+  fluid: ["fluid", "fluid-liquidation"],
+  frankencoin: ["frankencoin", "frankencoin-challenge"],
+  fx: ["fx", "fx-cells"],
+  llamalend: ["llamalend"],
+  makerdao: ["makerdao"],
+  morpho: ["morpho"],
+};
+
+test("the panel offers a tab only where the row has figures for it, on every lending family", async (t) => {
+  const run = await familiesPage(t);
+  if (!run) return;
+  try {
+    const seen = new Set();
+    for (const card of Object.values(PANEL_FAMILIES).flat()) {
+      const r = await run.page.evaluate((k) => window.probe.panel(k), card);
+      assert.ok(r.card && r.held, `${card}: no figures drawn in the panel`);
+      for (const part of ["collateral", "debt", "risk"]) {
+        const { stands, drawn } = r.tabs[part];
+        assert.equal(stands, r.held.includes(part) ? part : "overview", `${card} ${part}`);
+        assert.equal(drawn.length > 0, r.held.includes(part), `${card} ${part} draws ${drawn}`);
+      }
+      seen.add(r.held.join(" "));
+    }
+    // Every kind of row is among them: the whole sheet, balances alone, no sheet.
+    assert.deepEqual([...seen].sort(), ["", "collateral debt", "collateral debt risk"]);
+  } finally {
+    await run.browser.close();
+  }
+});
