@@ -1369,8 +1369,11 @@ function ChainTruthTimelineBody({
   const pinnedEvent = pinnedServed ?? pinnedMember;
   // A member keeps the number it has in the position's history: the folder's
   // own first ordinal plus its place in it, as an open folder numbers it.
+  // An added row has none.
   const pinnedNumber = pinnedServed
-    ? tl.eventNumberOf(pinnedServed)
+    ? placed?.extras.has(pinnedServed.id)
+      ? 0
+      : tl.eventNumberOf(pinnedServed)
     : pinnedMember && pinnedFolder?.folder
       ? (pinnedFolder.pages?.ordinals[pinnedMemberIdx] ?? pinnedFolder.folder.ordinalFirst + pinnedMemberIdx)
       : 0;
@@ -2737,14 +2740,17 @@ function ChainTruthTimelineBody({
       const at = chrono.findIndex((e) => e.id === pinnedEvent.id);
       const previous = at > 0 ? chrono[at - 1] : undefined;
       const next = at >= 0 && at + 1 < chrono.length ? chrono[at + 1] : undefined;
-      const contract = eventPage({
-        event: pinnedEvent,
-        n: pinnedNumber || at + 1,
-        total: tl.totalCount,
-        previousHref: previous ? shareHrefFor(previous.id) : null,
-        nextHref: next ? shareHrefFor(next.id) : null,
-        timelineHref: viewInTimelineHref,
-      });
+      const contract: EventPageContract = {
+        ...eventPage({
+          event: pinnedEvent,
+          n: pinnedNumber || at + 1,
+          total: tl.totalCount,
+          previousHref: previous ? shareHrefFor(previous.id) : null,
+          nextHref: next ? shareHrefFor(next.id) : null,
+          timelineHref: viewInTimelineHref,
+        }),
+        ...(placed?.extras.has(pinnedEvent.id) ? { unnumbered: true } : {}),
+      };
       const shell = {
         contract,
         timestamp: pinnedEvent.timestamp,

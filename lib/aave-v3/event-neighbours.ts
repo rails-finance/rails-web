@@ -14,6 +14,9 @@ export interface AaveV3Neighbours<E extends NeighbourEvent = AaveV3TimelineEvent
   siblings: E[];
   /** The previous transaction, and its last row on the timeline. */
   previous?: { blockNumber: number; txHash: string; event?: E };
+  /** The number of the event before this one's transaction, where the page does
+   *  not hold it (`placedNeighbours`). */
+  before?: number;
 }
 
 /** What the neighbour walk reads of a row; SparkLend's rows walk the same way. */
@@ -49,7 +52,7 @@ export function aaveV3Neighbours<E extends NeighbourEvent = AaveV3TimelineEvent>
 
 /** The same on a list with rows left out between the ones it holds: `numbers`
  *  is each row's place in the history, and a row whose number does not follow
- *  the one before it has no `previous`. A row with no number (an e-mode change)
+ *  the one before it has no `previous`, and says so in `before`. A row with no number (an e-mode change)
  *  stands where its block puts it. */
 export function placedNeighbours<E extends NeighbourEvent>(
   events: readonly E[],
@@ -63,7 +66,8 @@ export function placedNeighbours<E extends NeighbourEvent>(
     let before = n.previous;
     while (before?.event && !numbers.has(before.event.id)) before = all.get(before.event.id)?.previous;
     const last = before?.event ? Math.max(...of(all.get(before.event.id)!.siblings)) : 0;
-    out.set(id, !numbers.has(id) || Math.min(...of(n.siblings)) === last + 1 ? n : { siblings: n.siblings });
+    const first = numbers.has(id) ? Math.min(...of(n.siblings)) : last + 1;
+    out.set(id, first === last + 1 ? n : { siblings: n.siblings, before: first - 1 });
   }
   return out;
 }

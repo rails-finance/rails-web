@@ -41,6 +41,8 @@ import {
 
 /** Rows one read takes on a side. */
 const ROWS = 60;
+/** Rows read for the one before an event. */
+const BEFORE_ROWS = 5;
 const DAY = 86_400;
 
 export type GapStatus = "idle" | "reading" | "failed";
@@ -104,6 +106,9 @@ export interface PlacedTimeline {
   /** Reads the unfiltered rows round an event: the event, "group" where it is
    *  in one, or null where the history has none such. */
   readEvent: (id: string) => Promise<BaseActivityEvent | "group" | null>;
+  /** Reads the few rows before one the page holds, by its number in the whole
+   *  history. */
+  readBefore: (number: number) => Promise<boolean>;
   /** The event is one the page adds, which the backend does not know. */
   adds: (id: string) => boolean;
   /** Run just before the rows change, so the page can keep its place. */
@@ -346,6 +351,16 @@ export function usePlacedTimeline({
         } catch (err) {
           console.warn("Timeline rows not read:", err);
           return null;
+        }
+      },
+      readBefore: async (number: number) => {
+        try {
+          const got = await ask({ ordinal: number, older: BEFORE_ROWS, newer: 0 }, null);
+          if (got) land(null, got);
+          return got != null;
+        } catch (err) {
+          console.warn("Timeline rows not read:", err);
+          return false;
         }
       },
       adds: (id: string) => added.current.extra?.owns(id) ?? false,

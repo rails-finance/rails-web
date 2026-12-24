@@ -177,6 +177,16 @@ test("an added row sharing a transaction does not hide the previous one", () => 
   assert.equal(near.get(two.event.id).previous?.txHash, "0xa");
 });
 
+test("an event whose one before is not held says which it is", () => {
+  const of = (n) => ({ ...row(`supply:0xe${n}:1`, n * 10), txHash: `0xe${n}` });
+  const events = [of(1), of(2), of(7)];
+  const got = placedNeighbours(events, new Map(events.map((e, i) => [e.id, [1, 2, 7][i]])));
+  assert.deepEqual(
+    events.map((e) => got.get(e.id).before),
+    [undefined, undefined, 6],
+  );
+});
+
 test("a day beside a gap is not whole", () => {
   const D = 86_400;
   const at = (d) => ({ timestamp: d * D + 5 });
