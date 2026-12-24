@@ -156,6 +156,27 @@ test("the interest since zero is the balance less what moved", () => {
   assert.equal(interestFromMoved(undefined, 90, 0.01), null);
 });
 
+test("an added row sharing a transaction does not hide the previous one", () => {
+  const tx = (r, hash) => ({ ...r, txHash: hash });
+  const one = { kind: "event", ordinal: 1, event: tx(row("supply:0xa:1", 10), "0xa") };
+  const two = { kind: "event", ordinal: 2, event: tx(row("supply:0xb:9", 20), "0xb") };
+  const change = tx(row("emode:0xb:1", 19.5), "0xb");
+  const h = held([one, two], 2);
+  const got = amongRows(h, among(h.rows, [change]));
+  assert.equal(got.extras.get(change.id).number, 1);
+  // As the SparkLend page builds it: every number held, the added rows' aside.
+  const numbers = new Map(
+    [...h.rows.map((r) => [r.event.id, r.ordinal]), ...[...got.extras].map(([id, { number }]) => [id, number])].filter(
+      ([id]) => !got.extras.has(id),
+    ),
+  );
+  const near = placedNeighbours(
+    got.rows.map((r) => r.event),
+    numbers,
+  );
+  assert.equal(near.get(two.event.id).previous?.txHash, "0xa");
+});
+
 test("a day beside a gap is not whole", () => {
   const D = 86_400;
   const at = (d) => ({ timestamp: d * D + 5 });

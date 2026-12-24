@@ -9,7 +9,7 @@
 // A filter is read over the whole history too (`narrow`): its matches are a list
 // of their own, and the unfiltered rows wait under it for the filter to clear.
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   fetchPlaceCounts,
   fetchTimelinePlace,
@@ -104,6 +104,8 @@ export interface PlacedTimeline {
   /** Reads the unfiltered rows round an event: the event, "group" where it is
    *  in one, or null where the history has none such. */
   readEvent: (id: string) => Promise<BaseActivityEvent | "group" | null>;
+  /** The event is one the page adds, which the backend does not know. */
+  adds: (id: string) => boolean;
   /** Run just before the rows change, so the page can keep its place. */
   beforeRows: { current: (() => void) | null };
 }
@@ -146,6 +148,10 @@ export interface ExtraRows {
     add: BaseActivityEvent[],
   ) => ServedTimelineRow<BaseActivityEvent>[];
   word: string;
+  /** Whether an id is one of these rows', known before they are read. */
+  owns: (id: string) => boolean;
+  /** Their read has ended, answered or not. */
+  settled: boolean;
 }
 
 export function usePlacedTimeline({
@@ -196,6 +202,11 @@ export function usePlacedTimeline({
   const counted = useRef(new Map<string, Promise<PlaceCount[] | null>>());
   const beforeRows = useRef<(() => void) | null>(null);
   const paramsKey = JSON.stringify(params);
+  const added = useRef({ extra, waiting: [] as (() => void)[] });
+  useEffect(() => {
+    added.current.extra = extra;
+    if (!extra || extra.settled) for (const go of added.current.waiting.splice(0)) go();
+  }, [extra]);
 
   const say = useCallback((key: string, status: GapStatus, ask: PlaceAsk) => {
     if (status === "idle") reads.current.delete(key);
@@ -319,15 +330,25 @@ export function usePlacedTimeline({
       },
       readEvent: async (id: string) => {
         try {
-          const got = await ask({ event: id, older: ROWS, newer: ROWS }, null);
+          // An added row is read for by its date, once its own read has ended.
+          let row: BaseActivityEvent | undefined;
+          if (added.current.extra?.owns(id)) {
+            if (!added.current.extra.settled) await new Promise<void>((go) => added.current.waiting.push(go));
+            row = added.current.extra?.events.find((e) => e.id === id);
+            if (!row) return null;
+          }
+          const near = row ? { at: row.timestamp } : { event: id };
+          const got = await ask({ ...near, older: ROWS, newer: ROWS }, null);
           if (!got) return null;
           land(null, got);
+          if (row) return row;
           return got.rows.flatMap((r) => (r.kind === "event" && r.event.id === id ? [r.event] : []))[0] ?? "group";
         } catch (err) {
           console.warn("Timeline rows not read:", err);
           return null;
         }
       },
+      adds: (id: string) => added.current.extra?.owns(id) ?? false,
       narrow,
       retryFilter: () => {
         const { filter, near } = wanted.current;

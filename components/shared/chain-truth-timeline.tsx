@@ -1343,12 +1343,17 @@ function ChainTruthTimelineBody({
   const pinnedServed = pinnedId ? tl.sortedEvents.find((e) => e.id === pinnedId) : undefined;
   // undefined: not asked yet, or in flight. null: the route refused the key.
   const [pinnedFolderId, setPinnedFolderId] = useState<FolderResponseId | null | undefined>(undefined);
-  const askFolderForPin = Boolean(pinnedId) && !pinnedServed && folders.enabled;
+  const pinAdded = pinnedId != null && placed?.adds(pinnedId) === true;
+  const askFolderForPin = Boolean(pinnedId) && !pinnedServed && (folders.enabled || pinAdded);
   useEffect(() => {
     if (!askFolderForPin || !pinnedId) return;
     let live = true;
     setPinnedFolderId(undefined);
-    void folders.resolveEventKey(pinnedId).then((id) => {
+    // A row the page adds is in no group: the rows round its date are read.
+    const asked = pinAdded
+      ? placed!.readEvent(pinnedId).then((found) => (found ? undefined : null))
+      : folders.resolveEventKey(pinnedId);
+    void asked.then((id) => {
       if (live) setPinnedFolderId(id);
     });
     return () => {
