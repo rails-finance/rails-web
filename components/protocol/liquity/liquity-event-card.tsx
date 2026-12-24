@@ -6,6 +6,7 @@ import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { liquitySpine } from "./liquity-spine";
 import { useLiquityHeadSpec } from "./liquity-head";
+import { RedemptionToday } from "./redemption-today";
 import { liquityT1Caption, liquityT1Words } from "@/lib/liquity/event-prose";
 import { useSurplusClaimFor } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { LiquityRedeemerNote, useLiquityCells } from "./liquity-cells";
@@ -14,7 +15,7 @@ import { isGroupedExplanation, LiquityEventExplainer, LiquityExplainerTeaser } f
 import { useLiquityEventMarkdown, useLiquityEventProse } from "./event-prose-render";
 import { EventMarkdownContext, EventPageContext } from "@/components/shared/event-page-aside";
 import { LearnMore } from "@/components/shared/learn-more-modal";
-import { eventGasProv, eventPriceProv } from "@/lib/liquity/event-provenance";
+import { claimableCollProv, eventGasProv, eventPriceProv, redemptionPlProv } from "@/lib/liquity/event-provenance";
 import { eventPriceTitle } from "@/lib/liquity/trove-page-words";
 import type { EventCardPrice } from "@/components/shared/event-price-row";
 import { LiquityLedgerProvider } from "@/components/protocol/liquity-family/liquity-ledger";
@@ -84,28 +85,43 @@ export function LiquityEventCard({
           ),
         }
       : null,
-    prices: l2
-      ? [
-          {
-            symbol: ctx.collateralType,
-            usd: l2.price,
-            info: priceP?.info,
-            value: priceP?.value,
-            title: eventPriceTitle(ctx.collateralType),
-          },
-          ...(boldChip ? [boldChip] : []),
-        ]
-      : boldChip
-        ? [boldChip]
-        : [],
+    prices:
+      l2 && priceP
+        ? [
+            {
+              symbol: ctx.collateralType,
+              usd: l2.price,
+              info: priceP.info,
+              value: priceP.value,
+              title: eventPriceTitle(ctx.collateralType),
+            },
+            ...(boldChip ? [boldChip] : []),
+          ]
+        : boldChip
+          ? [boldChip]
+          : [],
     outcome: redemption
       ? {
           claimable:
             redemption.claimable != null
-              ? { amount: redemption.claimable, symbol: ctx.collateralType, word: L2_WORDS.claimable }
+              ? {
+                  amount: redemption.claimable,
+                  symbol: ctx.collateralType,
+                  word: L2_WORDS.claimable,
+                  ...claimableCollProv(ctx, coords),
+                }
               : undefined,
-          pl: redemption.showPl ? { usd: redemption.plHistoric, word: L2_WORDS.pl } : undefined,
-          today: redemption.today,
+          pl: redemption.showPl
+            ? { usd: redemption.plHistoric, word: L2_WORDS.pl, ...redemptionPlProv(ctx, redemption, coords) }
+            : undefined,
+          today: redemption.todayFigures && (
+            <RedemptionToday
+              today={redemption.todayFigures}
+              coll={ctx.collateralType}
+              debt={ctx.assetType ?? "BOLD"}
+              coords={coords}
+            />
+          ),
         }
       : null,
   };

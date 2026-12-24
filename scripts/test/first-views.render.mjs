@@ -1712,6 +1712,7 @@ process.stdout.write(
     v2ClosedUnread: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null, {
       ...V2_UNREAD,
       read: "failed",
+      told: { read: "failed", life: null, endedInLiquidation: false, peaks: null, ask: () => {} },
     }),
     v2ClosedReading: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),

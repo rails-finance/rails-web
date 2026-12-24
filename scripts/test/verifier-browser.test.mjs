@@ -158,13 +158,16 @@ test("page views are counted across runs through the log, and the view over the 
   const run = async (env = {}) => {
     const { spawn } = await import("node:child_process");
     const child = spawn(process.execPath, ["--input-type=module", "-e", script], {
-      env: { ...process.env, BASE: site.origin, LOAD_LOG: log, LOAD_LIMIT: "2", ...env },
+      // No DEBUG: the table quotes a run's last line, and Playwright's log would be it.
+      env: { ...process.env, DEBUG: "", BASE: site.origin, LOAD_LOG: log, LOAD_LIMIT: "2", ...env },
     });
     let out = "";
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
-    const code = await new Promise((r) => child.on("close", r));
-    return classifyRun({ code, out, timeoutMs: 60_000 });
+    // The signal goes to the classifier as run-all passes it: a killed run is a CRASH by its signal,
+    // whatever it printed (Playwright's DEBUG log, say) before it died.
+    const [code, signal] = await new Promise((r) => child.on("close", (...a) => r(a)));
+    return classifyRun({ code, signal, out, timeoutMs: 60_000 });
   };
   // A view from two days ago is not this pass's, and a torn line is passed over.
   writeFileSync(

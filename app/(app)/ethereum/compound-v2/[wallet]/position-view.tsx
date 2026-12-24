@@ -68,7 +68,9 @@ import type { CompoundV2LiveRead } from "@/components/protocol/compound-v2/compo
 import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2-export-menu";
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
+import { compoundV2TotalsBalances, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -300,6 +302,7 @@ export default function CompoundV2PositionView({
     fetchAll: fetchForFlows,
     days: initialDays,
     open: view ? view.status === "open" : null,
+    tells: view != null && (view.status !== "open" || view.everLiquidated),
     chain,
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
@@ -307,6 +310,23 @@ export default function CompoundV2PositionView({
     chartsShown: asking.asked,
     fixturePrices,
   });
+  const { served } = flows.told;
+  const numbered = useNumberedEvents(list);
+  const stretches = useCompoundV2Stretches({
+    wallet,
+    on: initialDays != null && !onEventPage,
+    held: numbered.held,
+    flows,
+  });
+  const { keep } = numbered;
+  const readMembers = useCallback<typeof readFolderMembers>(
+    async (ask) => {
+      const got = await readFolderMembers(ask);
+      keep(got);
+      return got;
+    },
+    [readFolderMembers, keep],
+  );
   const levels = usePriceLevels(asking, levelsRead(flows));
 
   // What each liquidation did, and a closed card's peaks as each row's balance
@@ -315,15 +335,28 @@ export default function CompoundV2PositionView({
     if (!liveView) return liveView;
     // Each market's last borrow, repay or liquidation row: the block its
     // emitted debt stands at, named where the live read has not reached it.
-    // Only where the page holds every row: a folder or a window can hide the
+    // Only from the server's days or every row: a folder or a window can hide the
     // row the debt comes from, and then no block is named.
     const debtBlockByMarket: Record<string, number> = {};
+    for (const m of initialDays?.markets ?? [])
+      if (m.lastDebtBlock != null) debtBlockByMarket[m.market] = m.lastDebtBlock;
     for (const e of whole ?? []) {
       const d = e.context.data;
       if (d.side !== "debt" || d.debtAfter == null) continue;
       debtBlockByMarket[d.market] = Math.max(debtBlockByMarket[d.market] ?? 0, e.blockNumber);
     }
     const counted = { ...liveView, eventTotal: lifetimeKnown ? tl.totalCount : undefined, debtBlockByMarket };
+    if (served)
+      return {
+        ...counted,
+        liquidations: compoundV2TotalsStories(served),
+        ...(liveView.status === "open"
+          ? {}
+          : {
+              peakSupplies: withBalancePeaks(liveView.peakSupplies, compoundV2TotalsBalances(served), "supply"),
+              peakBorrows: withBalancePeaks(liveView.peakBorrows, compoundV2TotalsBalances(served), "debt"),
+            }),
+      };
     if (!whole) return counted;
     const liquidations = liquidationStories(
       whole.map((e) => {
@@ -331,7 +364,10 @@ export default function CompoundV2PositionView({
         return {
           timestamp: e.timestamp,
           txHash: e.txHash,
-          kind: d.eventType === "liquidation" ? "liquidation" : d.eventType === "repay" ? "repay" : "other",
+          kind:
+            d.eventType === "liquidation" || d.eventType === "repay" || d.eventType === "borrow"
+              ? d.eventType
+              : "other",
           market: d.market,
           symbol: d.marketSymbol,
           amount: d.assetsDelta != null ? Math.abs(Number(d.assetsDelta)) : undefined,
@@ -362,7 +398,7 @@ export default function CompoundV2PositionView({
       peakSupplies: withBalancePeaks(liveView.peakSupplies, peaks, "supply"),
       peakBorrows: withBalancePeaks(liveView.peakBorrows, peaks, "debt"),
     };
-  }, [liveView, whole, lifetimeKnown, tl.totalCount]);
+  }, [liveView, whole, served, initialDays, lifetimeKnown, tl.totalCount]);
 
   const captions = liveView ? computeCompoundV2CardCaptions(liveView, lifetimeEvents, precomputedLifetime) : null;
 
@@ -504,13 +540,14 @@ export default function CompoundV2PositionView({
       read={liveView != null}
       flows={flows}
       byDays={initialDays != null}
+      stretches={stretches}
       levels={levels}
       tl={tl}
       closed={closed}
       segments={segments}
       placed={list?.placed}
       tooLong={tooLong}
-      readFolderMembers={readFolderMembers}
+      readFolderMembers={readMembers}
       emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />
   );

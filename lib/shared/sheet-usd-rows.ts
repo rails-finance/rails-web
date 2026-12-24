@@ -11,6 +11,8 @@ import type { Provenance } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
+import { oldPriceLine, STALE_FLOOR_USD, type FlowSide, type OldPriceNote } from "@/lib/shared/flows-timeline";
+import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
 
 /** Dollars as the sheet prints them: cents under $10, whole dollars above;
@@ -36,7 +38,19 @@ export interface PricedAmount {
   priceNote?: string;
   /** A $1 face the protocol defines (crvUSD), not a read. */
   face?: boolean;
+  /** A balance the event left alone, grown to its block (`AssetBalance`). */
+  grown?: true;
 }
+
+/** What `grownNote` says of a side's balance. */
+export const grownNote = (side: FlowSide): string =>
+  `the market's ${side === "collateral" ? "supply" : "debt"} at its last event, with interest to this event's block`;
+
+/** The receipt of a balance the event left alone. */
+export const grownProv = (side: FlowSide, sym: string): Provenance => ({
+  kind: "chain-derived",
+  summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event, which left the market alone. The ${side === "collateral" ? "supply" : "debt"} at the market's last event, with the interest its index added by this block. The index is estimated between its readings either side of the block: the account's events in the market, and the latest read after the last of them.`,
+});
 
 /** A dollar cell: its text, its receipt, and its cents (null: no figure). */
 export interface UsdCell {
@@ -87,7 +101,7 @@ export const noFigureCell = (what: string, symbols: string[]): UsdCell => ({
 export function amountsUsd(
   what: string,
   xs: readonly PricedAmount[],
-  o: { amountNote: string; via: string; signed?: boolean },
+  o: { amountNote: string; via: string; signed?: boolean; grownNote?: string },
 ): UsdCell {
   // An amount not read is no figure, never "Nothing held".
   const unread = xs.filter((x) => !Number.isFinite(x.amount)).map((x) => x.symbol);
@@ -112,7 +126,7 @@ export function amountsUsd(
     legs: live.map((x) => ({
       token: x.symbol,
       amount: mixed ? x.amount : Math.abs(x.amount),
-      amountNote: o.amountNote,
+      amountNote: (x.grown && o.grownNote) || o.amountNote,
       price: x.price as number,
       priceNote: x.priceNote ?? (x.block != null ? `the price at block ${numberText(x.block)}` : "the price"),
       ...(x.face ? { face: true } : {}),
@@ -199,4 +213,13 @@ export function groupMoveUsd(after: UsdCell, before: UsdCell, moved: UsdCell, in
       ...(interest ? [{ label: "interest", cell: interest }] : []),
     ],
   );
+}
+
+/** What a side's dollars rest on, where a balance worth naming is at an old
+ *  price: the chart's label for that day, in the chart's words. */
+export function oldPriceOf(balances: readonly AssetBalance[]): OldPriceNote | null {
+  const old = balances.flatMap(({ symbol, amount, price, pricedAt }) =>
+    pricedAt != null && price != null && shownUsd(amount, price) >= STALE_FLOOR_USD ? [{ symbol, pricedAt }] : [],
+  );
+  return old.length > 0 ? { word: "Old price", lines: [oldPriceLine(old, true)] } : null;
 }

@@ -34,7 +34,8 @@ export async function fetchDailyAnswer(
   keys: readonly string[],
   opts: { from?: number; signal?: AbortSignal } = {},
 ): Promise<DailyAnswer | null> {
-  const unique = [...new Set(keys)];
+  // The same series make one address, whatever order the caller has them in.
+  const unique = [...new Set(keys)].sort();
   if (unique.length === 0) return null;
   const out: DailyAnswer = { series: {} };
   for (let i = 0; i < unique.length; i += MAX_SERIES) {

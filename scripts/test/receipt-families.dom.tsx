@@ -877,7 +877,7 @@ function LedgerTodayCard() {
     explainer: { body: null },
     learnMore: TEST_OFF,
     cells,
-    price: { prices: [{ symbol: "WETH", usd: 2400 }] },
+    price: { prices: [{ symbol: "WETH", usd: 2400, info: testProv("WETH price at this event.") }] },
   };
   return h(EventCard, { slots, avatar: null, detailOpen: true });
 }
@@ -1342,6 +1342,57 @@ CARDS["liquity-v2-close-redist"] = () =>
         },
       },
     }),
+  } as never);
+
+// A Liquity V2 redemption: 1,022 BOLD cleared for 0.4 WETH at $2,500, a profit of $22.
+CARDS["liquity-v2-redemption"] = () =>
+  h(LiquityEventCard, {
+    event: lqTrove(96, ["3000", "2"], ["1978", "1.6"], {
+      operation: "redeemCollateral",
+      troveOperation: {
+        annualInterestRate: 5,
+        debtIncreaseFromRedist: 0,
+        debtIncreaseFromUpfrontFee: 0,
+        debtChangeFromOperation: -1022,
+        collIncreaseFromRedist: 0,
+        collChangeFromOperation: -0.4,
+        raw: {
+          annualInterestRate: "50000000000000000",
+          debtIncreaseFromRedist: "0",
+          debtIncreaseFromUpfrontFee: "0",
+          debtChangeFromOperation: wad("-1022"),
+          collIncreaseFromRedist: "0",
+          collChangeFromOperation: wad("-0.4"),
+        },
+      },
+    }),
+  } as never);
+
+// A redemption that cleared the Trove's whole debt and left 1.234567890123456789 WETH, read with WETH at $2,000 today.
+CARDS["liquity-v2-redemption-zombie"] = () =>
+  h(LiquityEventCard, {
+    event: lqTrove(97, ["1022", "1.634567890123456789"], ["0", "1.234567890123456789"], {
+      operation: "redeemCollateral",
+      isZombieTrove: true,
+      redemption: { ETHSent: 0.4, actualBoldAmount: 1022 },
+      troveOperation: {
+        annualInterestRate: 5,
+        debtIncreaseFromRedist: 0,
+        debtIncreaseFromUpfrontFee: 0,
+        debtChangeFromOperation: -1022,
+        collIncreaseFromRedist: 0,
+        collChangeFromOperation: -0.4,
+        raw: {
+          annualInterestRate: "50000000000000000",
+          debtIncreaseFromRedist: "0",
+          debtIncreaseFromUpfrontFee: "0",
+          debtChangeFromOperation: wad("-1022"),
+          collIncreaseFromRedist: "0",
+          collChangeFromOperation: wad("-0.4"),
+        },
+      },
+    }),
+    currentPrice: 2000,
   } as never);
 
 /** A Liquity V2 fork's adjustment, in the forks' flat shape. */

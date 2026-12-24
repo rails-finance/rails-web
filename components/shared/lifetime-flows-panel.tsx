@@ -27,7 +27,7 @@ import {
   type FlowsKeyItems,
 } from "@/components/shared/lifetime-flows-scrubber";
 import type { FlowsLife } from "@/lib/shared/flows-combined";
-import { FlowsTotalsBullets } from "@/components/shared/lifetime-flows-busy";
+import { FlowsTotalsBullets, type FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
 import { ExplainBullet, ExplainGroup } from "@/components/shared/explain-groups";
 import {
   flowsBuildingLine,
@@ -91,6 +91,8 @@ export interface LifetimeFlowsPanelProps {
    *  drawn once the read is done. Unset, they are drawn from the history in
    *  hand. */
   standing?: StandingAsk;
+  /** The Lifetime totals, where the server adds them up; else the scrubber's. */
+  totals?: FlowsTotalsData | null;
   /** The "?" FAQ at the foot of the Explanation. */
   learnMore?: LearnMoreContent | null;
   /** Section heading. */
@@ -221,6 +223,7 @@ export function LifetimeFlowsPanel({
   building,
   explanation,
   standing: standingAsk,
+  totals: totalsGiven,
   learnMore,
   title = "Lifetime flows",
   collapseKey: collapseKeyProp,
@@ -288,6 +291,7 @@ export function LifetimeFlowsPanel({
         ))}
       </ExplainGroup>
     );
+  const totals = totalsGiven ?? flowsKey?.totals;
   const unread = pane && standingAsk && standingAsk.read !== "done" ? standingAsk : null;
   const infoTabs = (
     <ProvenanceInfoTabs
@@ -295,12 +299,12 @@ export function LifetimeFlowsPanel({
       explanation={
         unread ? (
           <StandingWait {...unread} />
-        ) : explanation == null && !outcome && !flowsKey?.totals && (pane || !chartWords) ? undefined : (
+        ) : explanation == null && !outcome && !totals && (pane || !chartWords) ? undefined : (
           <>
             {explanation}
-            {(flowsKey?.totals || outcome || (scrubber != null && againstHolding)) && (
+            {(totals || outcome || (scrubber != null && againstHolding)) && (
               <ExplainGroup title="Lifetime totals" data-flow-totals="">
-                {flowsKey?.totals && <FlowsTotalsBullets t={flowsKey.totals} />}
+                {totals && <FlowsTotalsBullets t={totals} />}
                 {outcome}
                 {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
               </ExplainGroup>

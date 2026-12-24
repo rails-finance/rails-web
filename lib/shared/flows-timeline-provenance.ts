@@ -26,7 +26,9 @@ function legLabels(legs: readonly FlowLeg[]): string[] {
   const seen = new Map<string, number>();
   return legs.map((l) => {
     const at = blockWords(l.block);
-    const base = `${l.symbol ?? "Token"} ${at ? `at ${at}` : "at a block this read does not name"}`;
+    const base = l.sumOf
+      ? `${l.symbol ?? "Token"} ${l.sumOf.which}`
+      : `${l.symbol ?? "Token"} ${at ? `at ${at}` : "at a block this read does not name"}`;
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
     return n > 1 ? `${base} (${n})` : base;
@@ -40,12 +42,15 @@ const signedCents = (v: number): string => `${v < 0 ? "−" : ""}${formatUsdValu
 function legsKey(legs: readonly FlowLeg[]): string {
   let h = 0x811c9dc5;
   for (const l of legs)
-    for (const ch of `${l.symbol ?? ""}|${l.amount ?? ""}|${l.price ?? ""}|${l.block ?? ""};`) {
+    for (const ch of `${l.symbol ?? ""}|${l.amount ?? ""}|${l.price ?? ""}|${l.block ?? (l.sumOf ? `${l.sumOf.which}|${l.usd}` : "")};`) {
       h ^= ch.charCodeAt(0);
       h = Math.imul(h, 0x01000193) >>> 0;
     }
   return `${legs.length}:${h.toString(16)}`;
 }
+
+const eventsWords = ({ events, whose }: NonNullable<FlowLeg["sumOf"]>): string =>
+  events === 1 ? "the amount its event moved" : `${whose} total of ${events.toLocaleString("en-US")} events`;
 
 /** A stated leg's rows: its amount, and the figure the chain states, with
  *  no price and no product. */
@@ -56,15 +61,13 @@ function statedLegRows(legs: readonly FlowLeg[], labels: string[]): ProvInput[] 
           {
             label: `${labels[i]} amount`,
             value: `${amountText(l.amount ?? 0)} ${l.symbol ?? ""}`.trim(),
-            kind: "chain",
-            pclass: "indexed",
-            note: "the amount its event moved",
+            ...(l.sumOf ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "indexed" as const }),
+            note: l.sumOf ? eventsWords(l.sumOf) : "the amount its event moved",
           },
           {
             label: `${labels[i]} value`,
             value: formatUsdValue(l.usd ?? 0),
-            kind: "chain",
-            pclass: "emitted",
+            ...(l.sumOf ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "emitted" as const }),
             note: l.priceNote,
           },
         ]
@@ -87,6 +90,41 @@ function lazyProv(base: Omit<Provenance, "inputs" | "key">, key: string, build: 
   const p = { ...base, key } as Provenance;
   Object.defineProperty(p, "inputs", { enumerable: true, get: () => (rows ??= build()) });
   return p;
+}
+
+/** A line's legs as receipt rows, and their sum. */
+function legRows(legs: readonly FlowLeg[], what: string): ProvInput[] {
+  const labels = legLabels(legs);
+  const priced = legs.filter((l) => !l.stated);
+  const statedRows = statedLegRows(legs, labels);
+  if (priced.length === 0) return [...statedRows, sumRow(legs)];
+  const { prov } = holderUsdReceipt({
+    what,
+    legs: priced.map((l) => ({
+      token: l.symbol ?? "Token",
+      label: labels[legs.indexOf(l)],
+      amount: l.amount ?? 0,
+      amountNote: "the amount its event moved",
+      price: l.price ?? 0,
+      priceNote: l.priceNote ?? "the price at its block",
+      ...(l.face ? { face: true } : {}),
+    })),
+    via: "",
+    byValue: true,
+    blocksPerRow: true,
+  });
+  // A stated leg's rows join the priced legs', and the sum is all of them.
+  const rows = statedRows.length
+    ? [...(prov.inputs ?? []).filter((r) => r.label !== "sum"), ...statedRows, sumRow(legs)]
+    : (prov.inputs ?? []);
+  // Past the first LEG_CAP legs (largest first), the rest sit behind the
+  // dust control with those under a cent.
+  const order: string[] = [];
+  return rows.map((r) => {
+    const leg = labels.find((l) => r.label.startsWith(`${l} `));
+    if (leg && !order.includes(leg)) order.push(leg);
+    return leg && order.indexOf(leg) >= LEG_CAP ? { ...r, dust: true as const } : r;
+  });
 }
 
 /** A line's receipt from its legs: each amount × price at its block, the
@@ -116,6 +154,18 @@ export function legsProv(
   }
   const key = legsKey(legs);
   const what = `${label} ${when}`;
+  if (legs.some((l) => l.sumOf))
+    return lazyProv(
+      {
+        kind: "chain-derived",
+        pclass: "oracle",
+        summary: `${what}. Each asset's totals, added up. A total names how many events are in it, each counted at its amount times the price at its block. ${FACE}`,
+        via: "the position's events · each at its price at its block · added up by the server",
+        formula: "Σ totals",
+      },
+      key,
+      () => legRows(legs, what),
+    );
   return lazyProv(
     {
       kind: "chain-derived",
@@ -125,39 +175,7 @@ export function legsProv(
       formula: legs.length > 1 ? "Σ amount × price" : "amount × price",
     },
     key,
-    () => {
-      const labels = legLabels(legs);
-      const priced = legs.filter((l) => !l.stated);
-      const statedRows = statedLegRows(legs, labels);
-      if (priced.length === 0) return [...statedRows, sumRow(legs)];
-      const { prov } = holderUsdReceipt({
-        what,
-        legs: priced.map((l) => ({
-          token: l.symbol ?? "Token",
-          label: labels[legs.indexOf(l)],
-          amount: l.amount ?? 0,
-          amountNote: "the amount its event moved",
-          price: l.price ?? 0,
-          priceNote: l.priceNote ?? "the price at its block",
-          ...(l.face ? { face: true } : {}),
-        })),
-        via: "",
-        byValue: true,
-        blocksPerRow: true,
-      });
-      // A stated leg's rows join the priced legs', and the sum is all of them.
-      const rows = statedRows.length
-        ? [...(prov.inputs ?? []).filter((r) => r.label !== "sum"), ...statedRows, sumRow(legs)]
-        : (prov.inputs ?? []);
-      // Past the first LEG_CAP legs (largest first), the rest sit behind the
-      // dust control with those under a cent.
-      const order: string[] = [];
-      return rows.map((r) => {
-        const leg = labels.find((l) => r.label.startsWith(`${l} `));
-        if (leg && !order.includes(leg)) order.push(leg);
-        return leg && order.indexOf(leg) >= LEG_CAP ? { ...r, dust: true as const } : r;
-      });
-    },
+    () => legRows(legs, what),
   );
 }
 

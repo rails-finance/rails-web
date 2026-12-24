@@ -292,6 +292,14 @@ const REPEATS = {
   "liquity-v1-two-draws-open-cells": [["The LUSD debt this operation moved", "2210.124074072957407406"]],
   "liquity-v1-two-draws-adjust-cells": [["The LUSD debt this operation moved", "1005.992592592704259259"]],
   // A close that applied a redistribution: the collateral's event row in dollars, in both of the sheet's columns.
+  "liquity-v2-redemption-zombie": [
+    ["Debt (BOLD) this event moved, in US dollars", "$1,022.00"],
+    ["WETH this event moved, in US dollars", "$1,000.00"],
+  ],
+  "liquity-v2-redemption": [
+    ["Debt (BOLD) this event moved, in US dollars", "$1,022.00"],
+    ["WETH this event moved, in US dollars", "$1,000.00"],
+  ],
   "liquity-v2-close-redist": [["WETH this event moved, in US dollars", "$4,058.64"]],
   // Recovery Mode: no fee logged, the debt added is the LUSD received.
   "liquity-v1-draw-recovery-cells": [["LUSD the owner received", "3456.789012345678901234"]],
@@ -974,6 +982,8 @@ test("Liquity V2's and the forks' sheets state each dollar figure under a dollar
       "liquity-v2",
       "liquity-v2-carry",
       "liquity-v2-close-redist",
+      "liquity-v2-redemption",
+      "liquity-v2-redemption-zombie",
     ]);
     assert.deepEqual([...redist], ["Debt (BOLD) redistributed to this Trove, in US dollars"]);
     // The upfront fee's dollars on Liquity V2 (liquity-v2-carry) and a fork (basedollar-operation).
@@ -1123,6 +1133,48 @@ test("every family's card registers one key per figure, on its event page and as
       for (const s of wholeDollarKeys(r.entries)) failures.push(`${card}: ${s}`);
     }
     assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a Liquity V2 redemption's profit or loss has a receipt: both amounts, both prices, the block", async (t) => {
+  const { bundle, launch, openPage } = await import("./dom-harness.mjs");
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("receipt-families.dom.tsx");
+    const html = `<!doctype html><html><head></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    const { page } = await openPage(browser, { html, js });
+    await page.evaluate(() => window.probe.arm());
+    const r = await collectFamilyCard(page, "liquity-v2-redemption|timeline");
+    assert.equal(r.error, undefined);
+    const [pl] = r.entries.filter((e) => /^Profit or loss/.test(e.label));
+    assert.ok(pl, r.entries.map((e) => e.label).join(" | "));
+    assert.equal(pl.display, "+$22");
+    assert.equal(eventScopedValue(pl.value), "22");
+    const input = Object.fromEntries(pl.inputs.map((i) => [i.label, i.value]));
+    assert.equal(input["debt cleared"], "1,022 BOLD");
+    assert.equal(input.face, "$1");
+    assert.equal(input["WETH taken"], "0.4 WETH");
+    assert.equal(input["WETH price"], "$2,500");
+    assert.match(input.block, /^\d+$/);
+
+    // Its debt all cleared: what is left to claim, and the line at today's price.
+    const z = await collectFamilyCard(page, "liquity-v2-redemption-zombie|timeline");
+    assert.equal(z.error, undefined);
+    const left = z.entries.find((e) => /left in the trove after this redemption/.test(e.label));
+    assert.equal(left.display, "1.2346");
+    assert.match(left.via, /TroveUpdated log · _coll: 1234567890123456789 · ÷10\^18/);
+    assert.ok(left.inputs.some((i) => i.label === "block" && /^\d+$/.test(i.value)));
+    const line = page.locator('[data-family-card="liquity-v2-redemption-zombie|timeline"] [data-redemption-today]');
+    assert.equal(
+      await line.innerText(),
+      "At the latest block’s price, $2,000, the redeemed WETH would be worth $222 less than the debt it paid off",
+    );
+    const vs = z.entries.find((e) => /^Gain or loss at the latest block/.test(e.label));
+    assert.equal(eventScopedValue(vs.value), "222");
+    assert.ok(z.entries.some((e) => /^WETH price at the latest block/.test(e.label)));
   } finally {
     await browser.close();
   }

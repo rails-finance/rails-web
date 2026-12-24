@@ -1,0 +1,125 @@
+// A stretch of a Compound V2 account's life replayed from where the server says
+// the account stood before it (`/api/compound-v2/timeline/state`), so an event's
+// Figures need the events round it and not the history before them
+// (lib/shared/ctoken-flows.ts `CTokenOpening`). Pure.
+
+import type { CTokenFlowRow, CTokenOpening, CTokenRead } from "@/lib/shared/ctoken-flows";
+import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { compoundV2FlowRows } from "@/lib/compound-v2/flows";
+import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { ETH_FACTOR, USDC_ETH } from "@/lib/compound-v2/at-block-prices";
+
+/** An ETH-year price's two parts, else null: the market's in ETH, and USDC's. */
+type EthParts = [market: number, usdc: number] | null;
+type Knot = [at: number, index: number];
+
+export interface CompoundV2State {
+  /** Events before the stretch. */
+  before: number;
+  /** Each market as the last event before the stretch left it. */
+  markets: [
+    market: string,
+    supply: number,
+    supplyIndex: number | null,
+    debt: number,
+    debtIndex: number,
+    price: number,
+    priceBlock: number,
+    supplyAt: number | null,
+    debtAt: number | null,
+    parts: EthParts,
+    own: [price: number, block: number, at: number, parts: EthParts] | null,
+  ][];
+  /** Each line's running total; the dollars leave out the events with no
+   *  price. */
+  lines: [line: string, market: string, tokens: number, usd: number, events: number, unpriced: number][];
+  next: Record<string, { supply: Knot | null; debt: Knot | null }>;
+  /** One per event of the stretch, in order; a price of 0 is none. */
+  prices: [event: string, price: number, block: number, parts: EthParts][];
+}
+
+const factorOf = (parts: EthParts) => (parts ? { factor: { eth: parts[0], usdcEth: parts[1] } } : {});
+const readOf = (usd: number, block: number, parts: EthParts): CTokenRead | null =>
+  usd > 0 ? { usd, block, ...factorOf(parts) } : null;
+const symbolOf = (market: string) => COMPOUND_V2_MARKET_BY_KEY[market]?.symbol ?? market.toUpperCase();
+
+/** The account before the stretch, of no events where it opens the life. */
+export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CTokenOpening {
+  return {
+    events: s.before,
+    ts: Math.max(0, ...s.markets.map((m) => Math.max(m[7] ?? 0, m[8] ?? 0))),
+    borrower,
+    markets: s.markets.map(
+      ([market, supply, supplyIndex, debt, debtIndex, price, block, supplyTs, debtTs, parts, own]) => ({
+        market,
+        symbol: symbolOf(market),
+        underlying: COMPOUND_V2_MARKET_BY_KEY[market]?.underlying ?? null,
+        supply,
+        supplyIndex,
+        supplyTs,
+        debt,
+        debtIndex,
+        debtTs,
+        price: readOf(price, block, parts),
+        own: own && { usd: own[0], block: own[1], ts: own[2], ...factorOf(own[3]) },
+      }),
+    ),
+    lines: s.lines.map(([line, market, amount, usd, events, unpriced]) => ({
+      bucket: `ct-${line}`,
+      symbol: symbolOf(market),
+      amount,
+      usd: unpriced > 0 ? null : usd,
+      events,
+    })),
+    next: s.next,
+  };
+}
+
+/** The stretch's events as the replay reads them, with the server's prices;
+ *  null where it holds other events than these. */
+export function compoundV2StretchRows(
+  events: readonly BaseActivityEvent[],
+  s: CompoundV2State,
+): CTokenFlowRow[] | null {
+  const at = new Map(s.prices.map((p) => [p[0], p]));
+  if (at.size !== events.length || events.some((e) => !at.has(e.id))) return null;
+  return compoundV2FlowRows(events, null).map((row) => {
+    const [, price, block, parts] = at.get(row.id)!;
+    if (!(price > 0)) return row;
+    if (block !== row.block) return { ...row, nearest: readOf(price, block, parts)! };
+    return { ...row, price, ...(parts ? { ethFactor: { eth: parts[0], usdcEth: parts[1] } } : {}) };
+  });
+}
+
+/** Each event's own price by `${block}:${market}`, as the price read keys it. */
+export function compoundV2StretchPrices(rows: readonly CTokenFlowRow[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of rows) {
+    if (r.price == null) continue;
+    out.set(`${r.block}:${r.market}`, r.price);
+    if (!r.ethFactor) continue;
+    out.set(`${r.block}:${r.market}${ETH_FACTOR}`, r.ethFactor.eth);
+    out.set(`${r.block}:${USDC_ETH}`, r.ethFactor.usdcEth);
+  }
+  return out;
+}
+
+/** Events read so far, by id, with their number in the life. */
+export type NumberedEvents = ReadonlyMap<number, BaseActivityEvent>;
+
+/** The most events a read takes on each side of the one asked for. */
+const ROUND = 60;
+
+/** The events round one, oldest first: those that follow on by number, whole
+ *  transactions at both ends. */
+export function eventsRound(held: NumberedEvents, n: number, round = ROUND): BaseActivityEvent[] {
+  const same = (a: number, b: number) => held.get(a)!.txHash === held.get(b)!.txHash;
+  const end = (dir: 1 | -1) => {
+    let i = n;
+    while (held.has(i + dir) && (Math.abs(i - n) < round || same(i, i + dir))) i += dir;
+    return i;
+  };
+  const out: BaseActivityEvent[] = [];
+  for (let i = end(-1), to = end(1); i <= to; i++) out.push(held.get(i)!);
+  return out;
+}

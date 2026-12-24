@@ -98,6 +98,12 @@ function useTodayPriceRead(symbol: string): TodayPrice | null {
   return useContext(TodayPricesContext)?.prices[symbol.toLowerCase()] ?? null;
 }
 
+/** The receipt of a symbol's price at the latest block: the page's read where
+ *  it publishes one. */
+export function useTodayPriceInfo(symbol: string): Provenance {
+  return todayChipProv(symbol, useTodayPriceRead(symbol)?.info);
+}
+
 const BasisContext = createContext<{ basis: PriceBasis; setBasis: (b: PriceBasis) => void } | null>(null);
 
 /** One card's choice, the event's prices to start. */
