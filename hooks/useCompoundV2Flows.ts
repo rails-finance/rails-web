@@ -292,7 +292,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     const ac = new AbortController();
     const tx = viewed && source.find((e) => e.id === viewed)?.txHash;
     const own = tx
-      ? source.filter((e) => e.txHash === tx).map((e) => priceKey(e.blockNumber, e.context.data.market))
+      ? compoundV2FlowRows(
+          source.filter((e) => e.txHash === tx),
+          null,
+        ).map((r) => priceKey(r.block, r.market))
       : [];
     fetchCompoundV2EventPrices(pairs, new Set(own), ac.signal)
       .then(({ prices, none }) => setRead({ key: pairsKey, map: prices, none }))
