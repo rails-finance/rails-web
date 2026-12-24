@@ -509,6 +509,8 @@ export interface InterestPart {
   symbol: string;
   /** Exact, in the reserve's units. */
   interest: string;
+  /** The balance once the previous transaction had run, exact. */
+  prevAfter: string;
 }
 
 /** Interest every held reserve accrued from the previous event's after-state
@@ -534,6 +536,7 @@ export function interestSincePrevious(
           reserve: r.reserve,
           symbol: r.symbol ?? `${r.reserve.slice(0, 6)}…${r.reserve.slice(-4)}`,
           interest: since.interest,
+          prevAfter: since.prevAfter,
         },
       ];
     });

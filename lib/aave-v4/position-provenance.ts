@@ -34,7 +34,11 @@
 // figure says "Aave's oracle", never "Chainlink", and a figure priced off
 // chain says it came from a market feed.
 
-import { APY_FORMULA, COMPOUNDED, rateFraction } from "@/lib/aave-v4/rates";
+import { interestRows } from "@/lib/shared/interest-rows";
+import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
+import { factorText } from "@/lib/shared/format-compact";
+import { amountText, priceText } from "@/lib/shared/shown-usd";
+import { APY_FORMULA, COMPOUNDED, rateFraction, v4Apy } from "@/lib/aave-v4/rates";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { AaveV4PriceSource } from "@/lib/shared/types/protocols/aave-v4";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
@@ -303,6 +307,15 @@ function premiumSentence(premium: AaveV4PremiumAt | undefined, asset: string | u
   return ` At the end of block ${premium.block} the position's risk premium was ${pct} (getUserAccountData), and it owed ${owed} on this reserve on top of this figure.`;
 }
 
+/** A whole number of the chain's state at the block, as the contract holds it. */
+const stateInput = (label: string, raw: string | null | undefined, note: string): ProvInput => ({
+  label,
+  ...(raw && /^\d+$/.test(raw) ? { value: raw.replace(/\B(?=(\d{3})+$)/g, ",") } : {}),
+  kind: "chain",
+  pclass: "state",
+  note,
+});
+
 /** A balance the chain held at this event (server migration 347): the spoke's
  *  running shares for the position, valued at the hub's state at the end of
  *  this block — the figure getUserSuppliedAssets / getUserDebt's drawn debt
@@ -332,7 +345,19 @@ export function chainBalanceProv(
     contract: { name: "Aave V4 hub" },
     via,
     formula: side === "supply" ? "shares × addedAssets ÷ addedShares" : "drawn shares × drawn index",
-    inputs: eventInputs(detail),
+    inputs: [
+      ...(side === "supply"
+        ? [
+            stateInput("shares", raw?.shares, "the position's supplied shares on the reserve"),
+            stateInput("addedAssets", raw?.a, "the hub's assets added for the reserve"),
+            stateInput("addedShares", raw?.b, "the hub's shares for them"),
+          ]
+        : [
+            stateInput("drawn shares", raw?.shares, "the position's drawn shares on the reserve"),
+            stateInput("drawn index", raw?.a, "the hub's index, ÷ 10^27"),
+          ]),
+      ...eventInputs(detail),
+    ],
   };
 }
 
@@ -340,7 +365,12 @@ export function chainBalanceProv(
  *  it and this one: this event's before-balance less that event's after-balance,
  *  both chain balances. No event moved the shares between them; the hub's
  *  price did. */
-export function interestSincePreviousProv(detail: EventProvDetail | undefined, side: "supply" | "debt"): Provenance {
+export function interestSincePreviousProv(
+  detail: EventProvDetail | undefined,
+  side: "supply" | "debt",
+  /** The interest and a balance either side of it, in token units. */
+  balance: Parameters<typeof interestRows>[0],
+): Provenance {
   const asset = detail?.asset ? ` (${detail.asset})` : "";
   return {
     kind: "chain-derived",
@@ -351,7 +381,7 @@ export function interestSincePreviousProv(detail: EventProvDetail | undefined, s
     contract: { name: "Aave V4 hub" },
     via: "balance before this event − balance after the previous event",
     formula: "before − previous after",
-    inputs: eventInputs(detail),
+    inputs: [...interestRows(balance), ...eventInputs(detail)],
   };
 }
 
@@ -436,15 +466,69 @@ export function accumProv(what: string, opts?: { formula?: string; inputs?: Prov
   };
 }
 
+/** The balances, prices and factors a position's calculated risk figures are
+ *  worked out from: the card's legs. */
+export interface AaveV4RiskLegs {
+  supplyLegs?: { symbol: string; amount: number; price: number; lt?: number; collateralEnabled: boolean }[];
+  debtLegs?: { symbol: string; amount: number; price: number }[];
+}
+
+/** The rows of `legs` a formula names: each collateral's balance, price and
+ *  factor, then each debt's balance and price. A token's price stands once. */
+function riskInputs(legs: AaveV4RiskLegs, sides: "both" | "collateral"): ProvInput[] {
+  const rows: ProvInput[] = [];
+  const add = (r: ProvInput) => {
+    if (!rows.some((x) => x.label === r.label)) rows.push(r);
+  };
+  const held = (side: "collateral" | "debt", sym: string, l: { amount: number; price: number }) => {
+    add({
+      label: `${sym} ${side}`,
+      value: `${amountText(l.amount)} ${sym}`,
+      kind: "chain",
+      pclass: "state",
+      note: "the spoke's read",
+    });
+    add({
+      label: `${sym} price`,
+      value: priceText(l.price),
+      kind: "chain",
+      pclass: "oracle",
+      note: "Aave's oracle (getReservePrice)",
+    });
+  };
+  for (const l of legs.supplyLegs ?? []) {
+    if (!l.collateralEnabled || !(l.amount > 0) || !((l.lt ?? 0) > 0)) continue;
+    const sym = aaveV4DisplaySymbol(l.symbol);
+    held("collateral", sym, l);
+    add({
+      label: `${sym} collateral factor`,
+      value: factorText(l.lt!),
+      kind: "chain",
+      pclass: "state",
+      note: "reported by the spoke",
+    });
+  }
+  if (sides === "both")
+    for (const l of legs.debtLegs ?? []) if (l.amount > 0) held("debt", aaveV4DisplaySymbol(l.symbol), l);
+  return rows;
+}
+
 /** Health factor — the spoke's calculation for this position, read live from
  *  getUserAccountData (the figure Aave's interface shows); falls back to a
  *  client-side calculation over the per-asset thresholds when the live read is
  *  unavailable. */
-export function healthFactorProv(basis: "calc" | "chain" = "chain"): Provenance {
-  if (basis === "calc")
+export function healthFactorProv(
+  spoke: AaveV4RiskLegs & {
+    healthFactorBasis?: "calc" | "chain";
+  },
+): Provenance {
+  if (spoke.healthFactorBasis === "calc")
     return calcProv(
       "Health factor, over the same balances and prices as the collateral and debt shown beside it (the spoke's getUserAccountData works it out the same way)",
-      { formula: "Σ(collateral × price × collateral factor) ÷ Σ(debt × price)" },
+      {
+        formula: "Σ(collateral × price × collateral factor) ÷ Σ(debt × price)",
+        inputs: riskInputs(spoke, "both"),
+      },
     );
   return {
     kind: "chain",
@@ -469,10 +553,12 @@ export function calcProv(what: string, opts?: { formula?: string; inputs?: ProvI
     summary: `${what} — worked out in the browser from the position's collateral and debt, each asset weighted by the collateral factor the spoke reports for it, and valued at the price Aave's oracle answers.`,
     via: "calculateAaveV4Position · the spoke's thresholds · Aave's oracle price",
     formula: opts?.formula,
-    inputs: [
-      { label: "asset price", kind: "chain", pclass: "oracle", note: "Aave's oracle (getReservePrice)" },
-      ...(opts?.inputs ?? []),
-    ],
+    inputs: opts?.inputs?.some((i) => i.pclass === "oracle")
+      ? opts.inputs
+      : [
+          { label: "asset price", kind: "chain", pclass: "oracle", note: "Aave's oracle (getReservePrice)" },
+          ...(opts?.inputs ?? []),
+        ],
   };
 }
 
@@ -485,41 +571,23 @@ export function calcProv(what: string, opts?: { formula?: string; inputs?: ProvI
  *  bespoke summary rather than the calcProv template: the receipt must say
  *  what the WEIGHTING means, which the generic calculation boilerplate
  *  doesn't. */
-export const BLENDED_LT_PROV: Provenance = {
+export const blendedLtProv = (spoke: AaveV4RiskLegs): Provenance => ({
   kind: "derived",
   summary:
     "The position's collateral factor — each collateral-enabled asset's collateral factor weighted by its dollar share of the basket, so a mixed basket reads as one figure; with one collateral asset it is that asset's factor. The balances are the spoke's read, each factor is what the spoke reports for that asset, and the dollar legs use the price Aave's oracle answers.",
   via: "Σ(collateral $ × collateral factor) ÷ Σ(collateral $) · spoke balances · Aave's oracle price",
-  formula: "Σ(collateral USD × collateral factor) ÷ Σ(collateral USD)",
-  inputs: [
-    {
-      label: "collateral",
-      kind: "chain",
-      pclass: "state",
-      note: "per-asset balances, collateral-enabled only (spoke read)",
-    },
-    {
-      label: "collateral factor",
-      kind: "chain",
-      pclass: "state",
-      note: "the collateral factor the spoke reports per asset",
-    },
-    { label: "asset price", kind: "chain", pclass: "oracle", note: "Aave's oracle (getReservePrice)" },
-  ],
-};
+  formula: "Σ(collateral × price × collateral factor) ÷ Σ(collateral × price)",
+  inputs: riskInputs(spoke, "collateral"),
+});
 
 /** What the position could still borrow before its health factor reaches 1. */
-export const BORROW_ROOM_PROV = calcProv("Room to borrow", {
-  formula: "Σ(collateral × price × collateral factor) − Σ(debt × price)",
-  inputs: [
-    {
-      label: "collateral factor",
-      kind: "chain",
-      pclass: "state",
-      note: "the collateral factor the spoke reports per asset",
-    },
-  ],
-});
+export const borrowRoomProv = (spoke: AaveV4RiskLegs): Provenance =>
+  calcProv("Room to borrow", {
+    formula: spoke.debtLegs?.some((l) => l.amount > 0)
+      ? "Σ(collateral × price × collateral factor) − Σ(debt × price)"
+      : "Σ(collateral × price × collateral factor)",
+    inputs: riskInputs(spoke, "both"),
+  });
 
 /** The most a liquidation of this position can pay over the debt it repays,
  *  per collateral asset. */
@@ -654,25 +722,46 @@ export const COLL_USD_PROV = usdProv("Current collateral", { amountLabel: "colla
 export const DEBT_USD_PROV = usdProv("Current debt", { amountLabel: "debt balance", amountKind: "chain" });
 export const SUPPLY_USD_PROV = usdProv("Currently supplied", { amountLabel: "supply balance", amountKind: "chain" });
 
-/** The latest borrow rate, accumulated over this spoke's indexed event stream. */
-export const BORROW_RATE_PROV: Provenance = {
+/** The latest borrow rate on this spoke, `apr` the drawn rate a year (0.05 = 5%). */
+export const borrowRateProv = (apr: number): Provenance => ({
   kind: "derived",
   summary: `The latest borrow APY recorded on this spoke — the hub's drawn rate at the position's most recent rate event, ${COMPOUNDED}.`,
   via: "added up across the position's events on this spoke · the latest event's drawn rate, compounded",
-  formula: `most recent on-chain drawn rate → ${APY_FORMULA}`,
+  formula: APY_FORMULA,
   inputs: [
-    { label: "drawn rate", kind: "chain", pclass: "emitted", note: "the hub's UpdateAsset drawnRate ÷ 10^27, a year" },
+    {
+      label: "drawn rate",
+      value: rateFraction(apr),
+      kind: "chain",
+      pclass: "emitted",
+      note: "the hub's UpdateAsset drawnRate ÷ 10^27, a year",
+    },
     { label: "seconds a year", value: "31,536,000", kind: "chain-derived", definition: true, note: "365 days" },
   ],
-};
+});
 
-/** What the debt costs in a year at the latest borrow APY. */
-export const YEARLY_COST_PROV: Provenance = {
-  kind: "derived",
-  summary:
-    "What the debt costs in a year at the latest borrow APY — the debt as it stands now times that APY. The rate moves with the hub, so this is today's pace.",
-  via: "debt balance × latest borrow APY",
-  formula: "debt × borrow APY",
+/** What the debt costs in a year at the latest borrow APY: the one debt held
+ *  (yearlyDebtCost), at `apr`. */
+export const yearlyCostProv = (spoke: AaveV4RiskLegs, apr: number): Provenance => {
+  const debt = spoke.debtLegs?.find((l) => l.amount > 0);
+  const sym = debt && aaveV4DisplaySymbol(debt.symbol);
+  return {
+    kind: "derived",
+    summary:
+      "What the debt costs in a year at the latest borrow APY — the debt as it stands now times that APY. The rate moves with the hub, so this is today's pace.",
+    via: "debt balance × latest borrow APY",
+    formula: "debt × borrow APY",
+    inputs: [
+      { label: "debt", value: debt && `${amountText(debt.amount)} ${sym}`, kind: "chain", pclass: "state" },
+      {
+        label: "borrow APY",
+        value: rateFraction(v4Apy(apr)),
+        kind: "derived",
+        pclass: "emitted",
+        note: "the hub's drawn rate, compounded",
+      },
+    ],
+  };
 };
 
 const PEAK_PRICE_INPUT: ProvInput = {

@@ -31,7 +31,7 @@ test("Aave V4: each borrow APY receipt's head drops Oracle, the year being the h
   const P = await import("../../lib/aave-v4/position-provenance.ts");
   const M = await import("../../lib/aave-v4/market-provenance.ts");
   const Y = "seconds a year";
-  heads(P.BORROW_RATE_PROV, Y, ["emitted", "oracle"], ["emitted"], "card Borrow APY");
+  heads(P.borrowRateProv(0.0215), Y, ["emitted", "oracle"], ["emitted"], "card Borrow APY");
   heads(
     P.heldDebtRateProv({ asset: "WETH", blockNumber: 24_000_000 }, 0.0215),
     Y,

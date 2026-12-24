@@ -1,0 +1,31 @@
+// How a transaction's gas cost is worked out, for its receipt: the gas used
+// times the effective gas price, each stated (components/shared/event-price-row.tsx,
+// lib/liquity/event-provenance.ts).
+
+import type { ProvInput } from "@/components/shared/provenance";
+import { numberText } from "../utils/format";
+
+/** The receipt's formula and rows. The index sends the cost and the gas used,
+ *  so the price is their quotient. A run's figure, and one with no gas used,
+ *  states its cost alone: there is no single price to multiply by. */
+export function gasWorking(gas: { eth: number; usd: number; gasUsed?: number; run?: number | null }): {
+  formula?: string;
+  inputs: ProvInput[];
+} {
+  const used = gas.run != null && gas.run > 1 ? 0 : (gas.gasUsed ?? 0);
+  const inputs: ProvInput[] = [];
+  if (used > 0)
+    inputs.push(
+      { label: "gas used", value: used.toLocaleString("en-US"), kind: "chain" },
+      {
+        label: "effective gas price",
+        value: `${numberText((gas.eth / used) * 1e9, { maximumSignificantDigits: 9 })} gwei`,
+        kind: "derived",
+        step: true,
+        note: "the gas cost ÷ the gas used",
+      },
+    );
+  inputs.push({ label: "gas cost", value: `${gas.eth} ETH`, kind: "chain" });
+  if (gas.usd > 0) inputs.push({ label: "USD", value: `$${gas.usd.toFixed(2)}`, kind: "chain-derived" });
+  return { ...(used > 0 ? { formula: "gas used × effective gas price" } : {}), inputs };
+}

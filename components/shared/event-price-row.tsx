@@ -6,6 +6,7 @@
 // press for all of them. The shell draws it from
 // the card's `price` slot; a family supplies figures and words.
 
+import { gasWorking } from "@/lib/shared/gas-working";
 import type { ReactNode } from "react";
 import { Fuel } from "lucide-react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -44,15 +45,8 @@ export function gasReceipt(gas: EventGas): Provenance {
     summary: run
       ? `Gas across the ${gas.run} transactions this row stands for. Each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
       : "Gas for this transaction. The gas used times the effective gas price, in ETH, and in USD at ETH's price at the block.",
-    formula: "gasUsed × effectiveGasPrice",
     via: "transaction receipt",
-    inputs: [
-      ...(gas.gasUsed != null && !run
-        ? [{ label: "gas used", value: gas.gasUsed.toLocaleString("en-US"), kind: "chain" as const }]
-        : []),
-      { label: "gas cost", value: `${gas.eth} ETH`, kind: "chain" as const },
-      ...(gas.usd > 0 ? [{ label: "USD", value: `$${gas.usd.toFixed(2)}`, kind: "chain-derived" as const }] : []),
-    ],
+    ...gasWorking(gas),
   };
 }
 

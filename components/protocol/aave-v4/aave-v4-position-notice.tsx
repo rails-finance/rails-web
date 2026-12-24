@@ -12,7 +12,7 @@ import { interestBullet } from "@/components/protocol/aave-v4/aave-v4-position-l
 import { Prov } from "@/components/shared/provenance";
 import { fmtUsd, hfProseV4 } from "@/lib/aave-v4/format";
 import { positionNodes } from "@/lib/aave-v4/position-nodes";
-import { BORROW_ROOM_PROV, LIQ_BONUS_PROV, healthFactorProv } from "@/lib/aave-v4/position-provenance";
+import { borrowRoomProv, LIQ_BONUS_PROV, healthFactorProv } from "@/lib/aave-v4/position-provenance";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { liquidationBuffer, type AaveSpokeCardInfo } from "@/lib/aave-v4/spoke-cards";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
@@ -24,7 +24,7 @@ import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 const hfLine = (spoke: AaveSpokeCardInfo): NoticeSentence => ({
   id: "hf",
   node: positionNodes("hf_only", {
-    hf: <Prov info={healthFactorProv(spoke.healthFactorBasis)}>{hfProseV4(spoke.healthFactor!)}</Prov>,
+    hf: <Prov info={healthFactorProv(spoke)}>{hfProseV4(spoke.healthFactor!)}</Prov>,
   }),
 });
 
@@ -114,7 +114,7 @@ export function AaveV4PositionNotice({
   // Room to borrow counts every debt, so none is stated while one has no
   // price.
   const room = read && priced && spoke.borrowingPowerUsd > 1 && aaveV4SpokeSideUsd(spoke, "debt")?.prov !== null;
-  const capacity = <Prov info={BORROW_ROOM_PROV}>{fmtUsd(spoke.borrowingPowerUsd).display}</Prov>;
+  const capacity = <Prov info={borrowRoomProv(spoke)}>{fmtUsd(spoke.borrowingPowerUsd).display}</Prov>;
   // The overview states the interest; a part no event explains is said here.
   const interest = spoke.interestPnl?.unattributed ? interestBullet(spoke.interestPnl) : null;
   const external = ext.external.toLocaleString("en-US");

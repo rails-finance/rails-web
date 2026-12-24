@@ -49,3 +49,73 @@ test("the Lifetime flows receipts trace their operands", () => {
       assert.deepEqual(untraced(p), []);
   }
 });
+
+test("a gas receipt states the gas used and the price the index's cost works out to", async () => {
+  const { gasWorking } = await import("../../lib/shared/gas-working.ts");
+  const one = gasWorking({ eth: 0.0045, usd: 12, gasUsed: 300_000 });
+  assert.deepEqual(untraced(one), []);
+  assert.equal(one.inputs.find((i) => i.label === "effective gas price").value, "15 gwei");
+  // No gas used, or a run of several transactions: the cost alone.
+  for (const g of [
+    { eth: 0.0045, usd: 0 },
+    { eth: 0.0045, usd: 0, gasUsed: 300_000, run: 3 },
+  ]) {
+    const p = gasWorking(g);
+    assert.equal(p.formula, undefined);
+    assert.deepEqual(
+      p.inputs.map((i) => i.label),
+      ["gas cost"],
+    );
+  }
+});
+
+test("interest since the previous event states the balance either side, in each family", async () => {
+  const V4 = await import("../../lib/aave-v4/position-provenance.ts");
+  const V3 = await import("../../lib/aave-v3/event-provenance.ts");
+  const FL = await import("../../lib/fluid/event-provenance.ts");
+  const C3 = await import("../../lib/compound/event-provenance.ts");
+  const held = { interest: "0.5", previousAfter: "1000.25" };
+  for (const p of [
+    V4.interestSincePreviousProv({}, "debt", held),
+    V3.prevEventInterestProv("USDC", "debt", {}, held),
+    FL.interestSincePreviousProv("debt", "USDC", {}, { interest: "0.5", before: "1000.75" }),
+    C3.baseInterestProv("USDC", "borrow", {}, held),
+  ]) {
+    assert.deepEqual(untraced(p), []);
+    assert.deepEqual(
+      p.inputs.slice(0, 2).map((i) => i.value),
+      ["1,000.75", "1,000.25"],
+    );
+  }
+});
+
+test("Aave V4's position receipts carry each leg's figures", async () => {
+  const P = await import("../../lib/aave-v4/position-provenance.ts");
+  const spoke = {
+    healthFactorBasis: "calc",
+    supplyLegs: [
+      { symbol: "WETH", amount: 2, price: 3000, lt: 0.83, collateralEnabled: true },
+      { symbol: "USDC", amount: 50, price: 1, lt: 0.78, collateralEnabled: false },
+    ],
+    debtLegs: [{ symbol: "USDC", amount: 1000, price: 1 }],
+  };
+  const rows = (p) => p.inputs.map((i) => `${i.label}: ${i.value}`);
+  const collateral = ["WETH collateral: 2 WETH", "WETH price: $3,000.00", "WETH collateral factor: 83%"];
+  const debt = ["USDC debt: 1,000 USDC", "USDC price: $1.00"];
+  for (const p of [P.healthFactorProv(spoke), P.borrowRoomProv(spoke)]) {
+    assert.deepEqual(untraced(p), []);
+    assert.deepEqual(rows(p), [...collateral, ...debt]);
+  }
+  assert.deepEqual(untraced(P.blendedLtProv(spoke)), []);
+  assert.deepEqual(rows(P.blendedLtProv(spoke)), collateral);
+  // A supply-only position names no debt.
+  assert.deepEqual(untraced(P.borrowRoomProv({ ...spoke, debtLegs: [] })), []);
+  assert.deepEqual(untraced(P.borrowRateProv(0.05)), []);
+  assert.deepEqual(untraced(P.yearlyCostProv(spoke, 0.05)), []);
+  assert.deepEqual(rows(P.yearlyCostProv(spoke, 0.05)), ["debt: 1,000 USDC", "borrow APY: 0.051271096334"]);
+  for (const side of ["supply", "debt"]) {
+    const p = P.chainBalanceProv("Balance after this event", {}, side, { shares: "1234567", a: "3", b: "2" });
+    assert.deepEqual(untraced(p), []);
+    assert.equal(p.inputs[0].value, "1,234,567");
+  }
+});

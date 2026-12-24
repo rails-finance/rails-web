@@ -263,7 +263,7 @@ export interface AaveSpokeCardInfo {
   debtLegs?: { symbol: string; address?: string; amount: number; price: number }[];
   /** The supplies held now, per asset, at the price the card values them: a
    *  side of one asset states its amount (ui-jobs 377). */
-  supplyLegs?: { symbol: string; amount: number; price: number; collateralEnabled: boolean }[];
+  supplyLegs?: { symbol: string; amount: number; price: number; lt?: number; collateralEnabled: boolean }[];
   /** The spoke reserves the position holds now, by reserve id, from the
    *  chain read: a collateral-enabled supply, a debt, or both. Absent before
    *  the chain read lands. */

@@ -1,0 +1,33 @@
+// The two balances an "interest since the previous event" figure is the
+// difference of, for its receipt (formula "before − previous after").
+
+import type { ProvInput } from "@/components/shared/provenance";
+import { decimalAdd, decimalSub, formatExactDecimal } from "../utils/format";
+
+/** The two rows, each balance as its receipt prints it. */
+export function balanceRows(before: string | null, previousAfter: string | null): ProvInput[] {
+  const row = (label: string, value: string | null, note: string): ProvInput => ({
+    label,
+    ...(value ? { value } : {}),
+    kind: "chain-derived",
+    pclass: "state",
+    note,
+  });
+  return [
+    row("before", before, "the balance just before this event"),
+    row("previous after", previousAfter, "the balance once the previous event had run"),
+  ];
+}
+
+/** The rows from plain decimals in token units. The page holds the interest
+ *  and one of the balances; the other is worked out from them. */
+export function interestRows(b: {
+  interest: string | null | undefined;
+  before?: string | null;
+  previousAfter?: string | null;
+}): ProvInput[] {
+  const { interest } = b;
+  const before = b.before ?? (interest && b.previousAfter ? decimalAdd(b.previousAfter, interest) : null);
+  const previousAfter = b.previousAfter ?? (interest && b.before ? decimalSub(b.before, interest) : null);
+  return balanceRows(before && formatExactDecimal(before), previousAfter && formatExactDecimal(previousAfter));
+}

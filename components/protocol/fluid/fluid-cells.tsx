@@ -221,7 +221,15 @@ export function useFluidCells({
   const interest = (side: "collateral" | "debt", sym: string): Pick<ChainTruthCellStat, "interestSincePrevious"> => {
     const value = side === "collateral" ? ctx.colInterestSincePrevious : ctx.debtInterestSincePrevious;
     return value != null
-      ? { interestSincePrevious: { value, prov: interestSincePreviousProv(side, sym, coords) } }
+      ? {
+          interestSincePrevious: {
+            value,
+            prov: interestSincePreviousProv(side, sym, coords, {
+              interest: value,
+              before: side === "collateral" ? ctx.colBefore : ctx.debtBefore,
+            }),
+          },
+        }
       : {};
   };
 

@@ -359,7 +359,7 @@ function sheetSide(args: {
         text: fig(interest),
         symbol: sym,
         address,
-        info: interestSincePreviousProv(side, sym, coords),
+        info: interestSincePreviousProv(side, sym, coords, { interest: interestStr, before: t?.beforeExact }),
         value: interestStr,
       },
       tip: TIPS.interest(side, sym),
