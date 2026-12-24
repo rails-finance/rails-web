@@ -54,6 +54,8 @@ const beforeNames = (s) =>
     // (`sheet-one`, app/globals.css); on an event's page they read as these did.
     .replaceAll("sheet-one:", "max-sm:")
     .replaceAll("sheet-two:", "sm:")
+    // A sheet's to-date panel wears its anatomy code.
+    .replaceAll(' data-anatomy="T2.4"', "")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter
     // stamp, and an LP share's placeholder draws "LP" where it drew "P".
     // No captured answer draws svpETH from 20px, whose disc the stamp also replaced.
