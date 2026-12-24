@@ -22,10 +22,9 @@ import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/comp
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
-import { fetchCompoundV2PricesAt } from "@/lib/api/fetch-compound-v2-prices-at";
-import { fetchStoredV2Prices } from "@/lib/api/fetch-compound-stored-prices";
+import { fetchCompoundV2EventPrices } from "@/lib/api/fetch-compound-v2-event-prices";
 import { dailyBlocksFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
-import { compoundV2DailyPrices, compoundV2SeriesKey, storedV2Prices } from "@/lib/compound-v2/at-block-prices";
+import { compoundV2DailyPrices, compoundV2SeriesKey } from "@/lib/compound-v2/at-block-prices";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import {
   ctokenEventStates,
@@ -47,7 +46,13 @@ import {
   compoundV2PricePairs,
   compoundV2RowPrices,
 } from "@/lib/compound-v2/flows";
-import { compoundV2DaysTimeline, type CompoundV2Days } from "@/lib/compound-v2/flow-days";
+import { compoundV2PricedRows } from "@/lib/compound-v2/flow-stretch";
+import {
+  compoundV2DaysTimeline,
+  compoundV2LifeOf,
+  type CompoundV2Days,
+  type CompoundV2Life,
+} from "@/lib/compound-v2/flow-days";
 import { fetchCompoundV2Totals, fetchCompoundV2Values } from "@/lib/api/fetch-compound-v2-daily";
 import { compoundV2ValuesTimeline } from "@/lib/compound-v2/flow-values";
 import {
@@ -82,6 +87,9 @@ export interface CompoundV2FlowsInput {
    *  once and the history waits to be asked for, and the life is added up by
    *  the server (`told`). */
   days: CompoundV2Days | null;
+  /** An event page's: with it a card's figures are read round their event and
+   *  the history waits to be asked for. */
+  life?: CompoundV2Life | null;
   open: boolean | null;
   /** The overview states what the life added up to: a closed account's, or one
    *  that was liquidated. It is read once the page is up; else when asked. */
@@ -188,27 +196,6 @@ function useServerRead<T>(wallet: string, load: (wallet: string) => Promise<T | 
   return useMemo(() => ({ ...read, asked: asks > 0, ask }), [read, asks, ask]);
 }
 
-/** The pairs' prices: the stored ones first, the archive for the pairs the
- *  server has not stored (or all of them, where the stored read failed). */
-async function pricesAt(pairs: string[], signal: AbortSignal): Promise<Map<string, number>> {
-  const out = new Map<string, number>();
-  const stored = await fetchStoredV2Prices(pairs, signal).catch((err) => {
-    if ((err as { name?: string })?.name === "AbortError") throw err;
-    return null;
-  });
-  let rest = pairs;
-  if (stored) {
-    for (const [k, v] of storedV2Prices(stored)) out.set(k, v);
-    const missing = new Set(stored.missing);
-    rest = pairs.filter((p) => missing.has(p));
-  }
-  if (rest.length > 0) {
-    const read = await fetchCompoundV2PricesAt(rest, signal);
-    for (const [k, v] of read?.prices ?? []) out.set(k, v);
-  }
-  return out;
-}
-
 export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   timeline: FlowTimeline | null;
   /** The scrubber's days while `timeline` is not in hand. */
@@ -283,7 +270,11 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     [source, rowPrices],
   );
   const pairsKey = pairs.join(",");
-  const [read, setRead] = useState<{ key: string; map: Map<string, number> } | null>(null);
+  const [read, setRead] = useState<{
+    key: string;
+    map: ReadonlyMap<string, number>;
+    none?: ReadonlySet<string>;
+  } | null>(null);
   useEffect(() => {
     if (source == null) return;
     if (fixturePrices) {
@@ -295,12 +286,13 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       return;
     }
     const ac = new AbortController();
-    pricesAt(pairs, ac.signal)
-      .then((m) => setRead({ key: pairsKey, map: m }))
+    fetchCompoundV2EventPrices(pairs, ac.signal)
+      .then(({ prices, none }) => setRead({ key: pairsKey, map: prices, none }))
       .catch((err) => {
         // A failed read leaves every row on the rows' own prices and the
         // nearest priced row's; the Explanation counts them.
-        if ((err as { name?: string })?.name !== "AbortError") setRead({ key: pairsKey, map: new Map() });
+        if ((err as { name?: string })?.name !== "AbortError")
+          setRead({ key: pairsKey, map: new Map(), none: new Set() });
       });
     return () => ac.abort();
     // `pairsKey` stands for the pairs.
@@ -310,7 +302,12 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     if (!rowPrices || read?.key !== pairsKey) return null;
     return new Map([...rowPrices, ...read.map]);
   }, [rowPrices, read, pairsKey]);
-  const rows = useMemo(() => (source && prices ? compoundV2FlowRows(source, prices) : null), [source, prices]);
+  const rows = useMemo(() => {
+    if (!source || !prices) return null;
+    const made = compoundV2FlowRows(source, prices);
+    // Each row the read had no price for says why.
+    return read?.none ? compoundV2PricedRows(made, new Set(pairs), { prices, none: read.none }) : made;
+  }, [source, prices, read, pairs]);
 
   // The daily store, one read per page: each market's series from its first
   // row's day, and USDC's for the oracle's ETH years. A failed or empty read

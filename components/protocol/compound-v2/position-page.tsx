@@ -46,13 +46,17 @@ export interface CompoundV2PositionPageProps extends LendingPageServed {
   stretches: CompoundV2Stretches | null;
 }
 
-/** A card with the account at its event, read when the pane shows its body. A
- *  page that holds its history hands every card one replay instead. */
+const UNREAD = "The account’s balances after this event were not read.";
+
+/** A card with the account at its event, read when the pane shows its body, or
+ *  at once on the event's own page. A page that holds its history hands every card one replay instead. */
 function AtEvent({ event, children }: { event: CompoundV2Event; children: ReactNode }) {
   const stretches = useCompoundV2StretchesHere();
   const page = useFlowFocus();
   const { id } = event;
-  const shown = useEventPaneState((s) => s.card?.endsWith(`:${id}`) === true && paneShowsBody(s));
+  const pane = useEventPane();
+  const picked = useEventPaneState((s) => s.card?.endsWith(`:${id}`) === true && paneShowsBody(s));
+  const shown = pane == null || picked;
   const read = stretches?.read;
   useEffect(() => {
     if (shown) read?.(event);
@@ -60,24 +64,29 @@ function AtEvent({ event, children }: { event: CompoundV2Event; children: ReactN
   const got = shown ? stretches?.at(id) : "reading";
   const unread = typeof got === "string" ? got : null;
   const store = page?.store;
+  const failed = got === "failed" && read != null;
+  const figuresWhy = useMemo(
+    () => (failed ? { why: UNREAD, again: () => read(event) } : undefined),
+    [failed, read, event],
+  );
   const waiting = useMemo<CardAccount | null>(
     () =>
       unread && store
-        ? { focus: { store, model: null, events: [], read: unread }, ledger: { states: null, brand: "Compound" } }
+        ? {
+            focus: { store, model: null, events: [], read: unread, unread: figuresWhy },
+            ledger: { states: null, brand: "Compound" },
+          }
         : null,
-    [unread, store],
+    [unread, store, figuresWhy],
   );
-  const pane = useEventPane();
-  const failed = got === "failed" && read != null;
   useEffect(() => {
-    if (!pane || !failed) return;
-    const figuresWhy = { why: "The account’s balances after this event were not read.", again: () => read(event) };
+    if (!pane || !figuresWhy) return;
     pane.set({ figuresWhy });
     // Another event's card can have put its own there since.
     return () => {
       if (pane.get().figuresWhy === figuresWhy) pane.set({ figuresWhy: null });
     };
-  }, [pane, failed, read, event]);
+  }, [pane, figuresWhy]);
   const account = !stretches ? null : typeof got === "object" ? got : waiting;
   const ledger = useContext(CTokenLedgerContext);
   return (
@@ -103,6 +112,14 @@ export function CompoundV2PositionPage({
     () => ({ states: flows.states, brand: "Compound", pricesAt: flows.prices }),
     [flows.states, flows.prices],
   );
+  // The event page's card says a failed history over its figures; the pane says
+  // its own.
+  const { focus: shared, askHistory } = flows;
+  const unread = page.onEventPage && stretches == null && shared.read === "failed";
+  const focus = useMemo(
+    () => (unread ? { ...shared, unread: { why: UNREAD, again: askHistory } } : shared),
+    [unread, shared, askHistory],
+  );
   const around = (list: ReactNode) => (
     <CompoundV2StretchesProvider value={stretches}>
       <CTokenLedgerContext.Provider value={ledger}>{list}</CTokenLedgerContext.Provider>
@@ -111,7 +128,7 @@ export function CompoundV2PositionPage({
   return (
     <LendingPositionPage
       {...page}
-      focus={flows.focus}
+      focus={focus}
       flows={
         read
           ? {

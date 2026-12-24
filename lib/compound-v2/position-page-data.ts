@@ -27,15 +27,17 @@ import {
   NO_ROUTE_MS,
   OPENING_READ_MS,
   placeLoader,
+  eventIn,
   withEventPlace,
   type OpeningPlace,
 } from "@/lib/shared/timeline-place-load";
 import { withReadDeadline } from "@/lib/sources/chain/read-scope";
-import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
+import { compoundV2LifeOf, type CompoundV2Days, type CompoundV2Life } from "@/lib/compound-v2/flow-days";
+import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 
-type PlacedTail = OpeningPlace & { days: CompoundV2Days | null };
+type PlacedTail = OpeningPlace & { days: CompoundV2Days | null; life?: CompoundV2Life | null };
 
 const places = placeLoader({
   label: "compound-v2-position-page-data",
@@ -83,8 +85,16 @@ async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail
  * "place" is the grouped answer read by place where the backend can: the
  * position page's, whose list grows from it.
  */
-export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: boolean | "place" = false) => {
-  const grouped = shape !== false;
+export const loadCompoundV2PositionTail = cache((wallet: string, shape: boolean | "place" = false) =>
+  readTail(wallet, shape !== false, shape === "place" ? (hop) => readOpeningPlace(wallet, hop) : null),
+);
+
+/** `readPlaced`: the timeline by place, tried before the older read. */
+async function readTail(
+  wallet: string,
+  grouped: boolean,
+  readPlaced: ((hop: SsrHop) => Promise<PlacedTail | "too long" | null>) | null,
+) {
   let tooLong = false;
   const tail = await loadPositionTail<
     CompoundV2PositionsResult,
@@ -98,7 +108,7 @@ export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: bo
         1,
       ),
     readTimeline: async (baseUrl, headers) => {
-      const placed = shape === "place" ? await readOpeningPlace(wallet, { baseUrl, headers }) : null;
+      const placed = readPlaced ? await readPlaced({ baseUrl, headers }) : null;
       tooLong = placed === "too long";
       if (placed && placed !== "too long") return placed;
       return answerTimeline<CompoundV2TimelineResult | CompoundV2GroupedTimelineResult>(
@@ -129,12 +139,34 @@ export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: bo
     days: tail.timeline && "days" in tail.timeline ? tail.timeline.days : null,
     // The flag alone does not prove a grouped answer arrived.
     grouped: tail.timeline && "grouped" in tail.timeline ? tail.timeline : null,
+    life: tail.timeline && "life" in tail.timeline ? (tail.timeline.life ?? null) : null,
   };
+}
+
+/** What an event's page opens on: the rows round the event, with what its
+ *  figures need of the life; where they are not read by place, the newest rows.
+ *  A page that names no folders (`?folders=0`) reads the newest rows first. */
+export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boolean, eventId: string) => {
+  if (!grouped) {
+    const tail = await loadCompoundV2PositionTail(wallet, false);
+    return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent(wallet, hop, eventId));
+  }
+  let failed = false;
+  const tail = await readTail(wallet, true, async (hop) => {
+    const [place, days] = await Promise.all([places.readRoundEvent(wallet, hop, eventId), readDays(wallet, hop)]);
+    failed = place === "failed";
+    if (!place || typeof place === "string") return null;
+    return { ...place, cutoffBlock: null, days: null, life: days && compoundV2LifeOf(days) };
+  });
+  const event = eventIn(tail.events, eventId);
+  return { ...tail, event, eventFailed: failed && !event };
 });
 
-/** What an event's page opens on: the newest rows, and where they do not hold
- *  the event, the rows round it as `place`. */
-export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boolean, eventId: string) => {
-  const tail = await loadCompoundV2PositionTail(wallet, grouped);
-  return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent(wallet, hop, eventId));
-});
+/** One event for its share card, by the smallest read that holds it. */
+export async function loadCompoundV2Event(wallet: string, eventId: string): Promise<BaseActivityEvent | null> {
+  const hop = await boxOnlyHop();
+  const place = hop ? await places.readRoundEvent(wallet, hop, eventId) : null;
+  const found = place && typeof place !== "string" ? eventIn(place.events, eventId) : null;
+  // A grouped event is not among them.
+  return (found ?? (await loadCompoundV2EventTail(wallet, false, eventId)).event)?.event ?? null;
+}
