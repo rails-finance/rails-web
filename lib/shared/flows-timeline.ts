@@ -119,6 +119,9 @@ export interface FlowLeg {
    *  usdValue), to the cent, with no price: `price` is null, `usd` that
    *  figure, `priceNote` names it. */
   stated?: true;
+  /** Events the leg stands for have no price, nor one near them: a total leaves
+   *  their dollars out and says so, and is no figure where it leaves out all. */
+  leftOut?: true;
   /** On a leg that stands for several: the price of the asset's last one. */
   last?: { price: number; block: number; priceNote: string };
   /** The leg stands for this many events of one asset: which, in words after
@@ -130,7 +133,7 @@ export interface FlowLeg {
  *  tokens and their dollars, each at the price of its block; `usd` null where
  *  one has no price. */
 export function sumLeg(
-  o: Pick<FlowLeg, "bucket" | "usd" | "accrual" | "last"> & {
+  o: Pick<FlowLeg, "bucket" | "usd" | "accrual" | "last" | "leftOut"> & {
     symbol: string;
     amount: number;
     sumOf: NonNullable<FlowLeg["sumOf"]>;
@@ -141,10 +144,11 @@ export function sumLeg(
     ...o,
     price: null,
     block: null,
-    priceNote:
+    priceNote: `${
       events === 1
         ? "one event, at the price at its block"
-        : `the total of ${events.toLocaleString("en-US")} events, each at the price at its block`,
+        : `the total of ${events.toLocaleString("en-US")} events, each at the price at its block`
+    }${o.leftOut ? "; those with no price are left out" : ""}`,
     ...(o.usd != null ? { stated: true as const } : {}),
   };
 }
@@ -162,6 +166,7 @@ export function flowLeg(o: {
   face?: boolean;
   basis?: string;
   accrual?: boolean;
+  leftOut?: true;
 }): FlowLeg & { amount: number; symbol: string; price: number | null } {
   const priced = o.price != null && Number.isFinite(o.price) && o.price > 0;
   const price = priced ? shownPrice(o.price as number) : null;
@@ -176,11 +181,20 @@ export function flowLeg(o: {
     ...(o.face ? { face: true } : {}),
     ...(o.basis ? { basis: o.basis } : {}),
     ...(o.accrual ? { accrual: true } : {}),
+    ...(o.leftOut ? { leftOut: true } : {}),
   };
 }
 
 /** Whether a leg carries its parts (`flowLeg`), not a raw figure. */
 export const hasParts = (l: Pick<FlowLeg, "price">): boolean => l.price !== undefined;
+
+/** Whether a leg leaves its line with no figure: it has no dollars, and no
+ *  total can leave it out. */
+export const isGap = (l: Pick<FlowLeg, "usd" | "leftOut">): boolean => l.usd == null && !l.leftOut;
+
+export const symbolsOf = (legs: readonly FlowLeg[]): string[] => [
+  ...new Set(legs.flatMap((l) => (l.symbol ? [l.symbol] : []))),
+];
 
 /** A sum of cents, kept to the cent. */
 export const addCents = (a: number, b: number): number => centsOf(a + b);
@@ -709,6 +723,8 @@ interface FlowRow {
   /** Through this row: the lines with legs, and each line's unpriced assets. */
   withLegs: string[];
   unpriced: Record<string, string[]>;
+  /** The lines with a leg left out of their dollars. */
+  left?: string[];
 }
 
 export interface FlowModel {
@@ -841,6 +857,8 @@ export interface FlowSegment {
    *  figure. */
   legs?: FlowLeg[];
   unpriced?: string[];
+  /** The line's dollars leave out events with no price. */
+  leftOut?: true;
   /** A line of a served series: the sentence its receipt states in place
    *  of the legs (`FlowWords.served`). */
   served?: string;
@@ -1109,14 +1127,23 @@ interface PriceAt {
 function markLegs(rows: FlowRow[]): void {
   const seen = new Set<string>();
   const gaps: Record<string, string[]> = {};
+  // The lines with a leg left out, and those with dollars.
+  const left = new Map<string, Set<string>>();
+  const counted = new Set<string>();
   for (const r of rows) {
     for (const l of r.legs) {
       if (!hasParts(l)) continue;
       seen.add(l.bucket);
-      if (l.usd == null && l.symbol && !(gaps[l.bucket] ??= []).includes(l.symbol)) gaps[l.bucket].push(l.symbol);
+      if (l.usd != null) counted.add(l.bucket);
+      if (l.leftOut) left.set(l.bucket, (left.get(l.bucket) ?? new Set()).add(l.symbol ?? ""));
+      if (isGap(l) && l.symbol && !(gaps[l.bucket] ??= []).includes(l.symbol)) gaps[l.bucket].push(l.symbol);
     }
     r.withLegs = [...seen];
     r.unpriced = Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, [...v]]));
+    if (left.size === 0) continue;
+    r.left = [...left.keys()];
+    for (const [k, symbols] of left)
+      if (!counted.has(k)) r.unpriced[k] = [...new Set([...(r.unpriced[k] ?? []), ...symbols])];
   }
 }
 
@@ -1716,6 +1743,8 @@ function sourcesFor(
 export interface BucketLegs {
   legs: Record<string, FlowLeg[]>;
   unpriced: Record<string, string[]>;
+  /** The lines with a leg left out of their dollars. */
+  left?: string[];
 }
 
 export function bucketLegs(legs: Iterable<FlowLeg>): BucketLegs {
@@ -1723,11 +1752,13 @@ export function bucketLegs(legs: Iterable<FlowLeg>): BucketLegs {
   for (const l of legs) {
     if (!hasParts(l)) continue;
     (out.legs[l.bucket] ??= []).push(l);
-    if (l.usd == null && l.symbol) {
+    if (l.leftOut && !out.left?.includes(l.bucket)) (out.left ??= []).push(l.bucket);
+    if (isGap(l) && l.symbol) {
       const list = (out.unpriced[l.bucket] ??= []);
       if (!list.includes(l.symbol)) list.push(l.symbol);
     }
   }
+  for (const k of out.left ?? []) if (out.legs[k].every((l) => l.usd == null)) out.unpriced[k] = symbolsOf(out.legs[k]);
   return out;
 }
 
@@ -1744,6 +1775,7 @@ export interface PartsSource {
   has: (key: string) => boolean;
   legs: (key: string) => FlowLeg[];
   unpriced: Record<string, string[]>;
+  left?: string[];
 }
 
 /** A BucketLegs as a parts source. */
@@ -1751,6 +1783,7 @@ export const partsFrom = (b: BucketLegs): PartsSource => ({
   has: (k) => b.legs[k] != null,
   legs: (k) => b.legs[k] ?? [],
   unpriced: b.unpriced,
+  ...(b.left ? { left: b.left } : {}),
 });
 
 /** The model's legs through row `i`, read only when a receipt asks. */
@@ -1763,6 +1796,7 @@ function rowParts(m: FlowModel, i: number): PartsSource | undefined {
     has: (k) => has.has(k),
     legs: (k) => (built ??= bucketLegs(rowLegs(m, i))).legs[k] ?? [],
     unpriced: row.unpriced,
+    ...(row.left ? { left: row.left } : {}),
   };
 }
 
@@ -1771,10 +1805,11 @@ const partsOf = (
   parts: PartsSource | undefined,
   key: string,
   served?: string,
-): Pick<FlowSegment, "unpriced" | "served"> => {
+): Pick<FlowSegment, "unpriced" | "served" | "leftOut"> => {
   if (served) return { served };
   const unpriced = parts?.unpriced[key];
-  return unpriced?.length ? { unpriced } : {};
+  if (unpriced?.length) return { unpriced };
+  return parts?.left?.includes(key) ? { leftOut: true } : {};
 };
 
 /** Each line's legs on its segment, read when asked: not enumerable, so a
@@ -1803,7 +1838,7 @@ function sideState(
   // A line holding an unpriced leg draws no bar: a gap, its figure "—"
   // (ui-jobs 743); beside it the balancing item has no width either.
   const gap = (k: string) => (parts?.unpriced[k]?.length ?? 0) > 0;
-  const anyGap = bs.some((b) => gap(b.key));
+  const anyGap = bs.some((b) => gap(b.key) || parts?.left?.includes(b.key));
   const out = outs.reduce((s, b) => s + (gap(b.key) ? 0 : Math.max(0, cum[b.key] ?? 0)), 0);
   const total = heldNow + out;
   const bar: FlowSegment[] = [

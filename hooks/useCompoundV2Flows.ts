@@ -46,6 +46,7 @@ import {
   compoundV2PricePairs,
   compoundV2RowPrices,
   priceKey,
+  COMPOUND_V2_PRICE_PAIRS,
 } from "@/lib/compound-v2/flows";
 import { compoundV2PricedRows } from "@/lib/compound-v2/flow-stretch";
 import {
@@ -509,7 +510,11 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       borrower: replay.borrower,
       priced: pricing.own,
       nearest: pricing.nearest,
-      nearestWhy: rows.some((r) => r.noPrice === "unread") ? "unread" : "cap",
+      nearestWhy: rows.some((r) => r.noPrice === "unread")
+        ? "unread"
+        : pairs.length >= COMPOUND_V2_PRICE_PAIRS
+          ? "cap"
+          : "stored",
       noFigure: pricing.none,
       ethEra: compoundV2EthEraRows(rows),
       liquidations: replay.replayed.filter((r) => r.ev.kind === "liquidation").length,
@@ -520,7 +525,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       fixed: [...fixed],
       between: dailyPrices ? "store" : "carried",
     };
-  }, [replay, rows, live, p.fixedPrices, dailyPrices]);
+  }, [replay, rows, pairs, live, p.fixedPrices, dailyPrices]);
   const history: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read

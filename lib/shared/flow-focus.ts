@@ -24,6 +24,8 @@ import {
   bucketLegs,
   DAY_MS,
   hasParts,
+  isGap,
+  symbolsOf,
   sideStateFor,
   unitOf,
   type BucketLegs,
@@ -155,7 +157,10 @@ interface ModelSums {
   firstMoved: Partial<Record<FlowSide, Map<string, number>>>;
   /** The day rows' legs that carry their parts, per bucket, by row; and
    *  each bucket's unpriced assets, by the row that first names them. */
-  rowParts: Map<string, { at: number[]; legs: FlowLeg[]; unpriced: { row: number; symbol: string }[] }> | null;
+  rowParts: Map<
+    string,
+    { at: number[]; legs: FlowLeg[]; unpriced: { row: number; symbol: string }[]; left: number; counted: number }
+  > | null;
 }
 
 const EVENT_INDEX = new WeakMap<FocusEvent[], EventIndex>();
@@ -254,10 +259,11 @@ function sideSums(model: FlowModel, events: FocusEvent[], side: FlowSide): SideS
     for (const l of events[i].legs) {
       const b = out.buckets.get(l.bucket);
       if (!b) continue;
-      if (l.amount == null || !l.symbol || l.usd == null) {
+      if (l.amount == null || !l.symbol || isGap(l)) {
         out.brokenAt = i;
         break walk;
       }
+      const moved = l.usd ?? 0;
       const parts = hasParts(l);
       let a = b.assets.get(l.symbol);
       if (!a) {
@@ -265,14 +271,14 @@ function sideSums(model: FlowModel, events: FocusEvent[], side: FlowSide): SideS
         b.assets.set(l.symbol, a);
       }
       step(a.amount, i, (a.amount.to[a.amount.to.length - 1] ?? 0) + l.amount);
-      step(b.usd, i, (b.usd.to[b.usd.to.length - 1] ?? 0) + l.usd);
+      step(b.usd, i, (b.usd.to[b.usd.to.length - 1] ?? 0) + moved);
       const usd = a.usd.to[a.usd.to.length - 1] ?? 0;
-      step(a.usd, i, parts ? addCents(usd, l.usd) : usd + l.usd);
+      step(a.usd, i, parts ? addCents(usd, moved) : usd + moved);
       if (parts) {
         a.legs.at.push(i);
         a.legs.legs.push(l);
       }
-      if (l.amount > 0) {
+      if (l.amount > 0 && l.usd != null) {
         let p = out.priceLeg.get(l.symbol);
         if (!p) out.priceLeg.set(l.symbol, (p = newSteps()));
         // A leg whose price was not read leaves an earlier flow's price standing.
@@ -337,10 +343,12 @@ function partsTo(model: FlowModel, sums: ModelSums, row: number, then: FlowLeg[]
       for (const l of r.legs) {
         if (!hasParts(l)) continue;
         let b = by.get(l.bucket);
-        if (!b) by.set(l.bucket, (b = { at: [], legs: [], unpriced: [] }));
+        if (!b) by.set(l.bucket, (b = { at: [], legs: [], unpriced: [], left: Infinity, counted: Infinity }));
         b.at.push(k);
         b.legs.push(l);
-        const symbol = l.usd == null ? l.symbol : undefined;
+        if (l.leftOut) b.left = Math.min(b.left, k);
+        if (l.usd != null) b.counted = Math.min(b.counted, k);
+        const symbol = isGap(l) ? l.symbol : undefined;
         if (symbol && !b.unpriced.some((u) => u.symbol === symbol)) b.unpriced.push({ row: k, symbol });
       }
     });
@@ -354,6 +362,16 @@ function partsTo(model: FlowModel, sums: ModelSums, row: number, then: FlowLeg[]
     if (unpriced.length > 0) out.unpriced[k] = unpriced;
   }
   const tail = bucketLegs(then);
+  // A line whose every leg is left out has no figure.
+  for (const k of new Set([...sums.rowParts.keys(), ...(tail.left ?? [])])) {
+    const b = sums.rowParts.get(k);
+    if (!((b && b.left <= row) || tail.left?.includes(k))) continue;
+    (out.left ??= []).push(k);
+    if ((b && b.counted <= row) || tail.legs[k]?.some((l) => l.usd != null)) {
+      if (tail.unpriced[k])
+        tail.unpriced[k] = tail.unpriced[k].filter((s) => tail.legs[k].some((l) => isGap(l) && l.symbol === s));
+    } else out.unpriced[k] = [...new Set([...(out.unpriced[k] ?? []), ...symbolsOf(out.legs[k] ?? [])])];
+  }
   for (const [k, legs] of Object.entries(tail.legs)) out.legs[k] = out.legs[k] ? out.legs[k].concat(legs) : legs;
   for (const [k, syms] of Object.entries(tail.unpriced))
     out.unpriced[k] = [...new Set([...(out.unpriced[k] ?? []), ...syms])];
@@ -469,7 +487,9 @@ export function eventSideSum(
     ...rows,
     lines: rows.lines.map((l) => {
       const hl = cum.buckets.has(l.key);
-      return { ...l, hl, before: hl ? wholeUsd(cum.before[l.key] ?? 0, unit) : null };
+      // The dollars before are the priced legs' alone: none, where there are none.
+      const none = l.seg.leftOut && !cum.before[l.key];
+      return { ...l, hl, before: hl && !none ? wholeUsd(cum.before[l.key] ?? 0, unit) : null };
     }),
   };
 }
@@ -640,8 +660,8 @@ export interface AssetBalance {
    *  receipts (ui-jobs 743). */
   block?: number | null;
   priceNote?: string;
-  /** With no price: it was not read. */
-  unread?: true;
+  /** With no price: the oracle gave none, or it was not read. */
+  noPrice?: "none" | "unread";
   /** The day of the price (Unix seconds), where it is an old one at the event
    *  (`STALE_DAYS`). */
   pricedAt?: number;

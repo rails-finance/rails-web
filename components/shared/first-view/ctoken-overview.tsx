@@ -90,18 +90,26 @@ export function ctokenClosedFigures(
   prov: LifeProv,
 ): FirstViewFigure[] {
   const { life } = r;
-  const figure = (label: string, tip: string, usd: CTokenTotal, info: Provenance): FirstViewFigure =>
-    usd === "unpriced"
+  const figure = (
+    label: string,
+    tip: string,
+    usd: CTokenTotal,
+    info: Provenance,
+    key: "paid" | "earned" | "seized",
+  ): FirstViewFigure => {
+    const left = life?.leftOut?.includes(key) ? " Events with no price are left out." : "";
+    return usd === "unpriced"
       ? { label, value: "—", tip: W.unpriced }
       : {
           label,
-          tip,
+          tip: `${tip}${left}`,
           value: (
-            <Prov info={info} value={formatUsdValue(usd)}>
+            <Prov info={left ? { ...info, summary: `${info.summary}${left}` } : info} value={formatUsdValue(usd)}>
               {formatCompactUsd(usd)}
             </Prov>
           ),
         };
+  };
   if (!life) {
     const cell = r.reading ? { value: null, pending: true } : { value: "—", tip: W.unread };
     return [
@@ -115,9 +123,9 @@ export function ctokenClosedFigures(
     life.to == null
       ? { label: W.openFor, value: "—", tip: W.dustLeft }
       : openForFigure([{ from: life.from, to: life.to }], { label: W.openFor, tip: W.openForTip, unread: W.unread }),
-    ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid)] : []),
-    figure(W.earned, W.earnedTip, life.earned, prov.earned),
-    ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized)] : []),
+    ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid, "paid")] : []),
+    figure(W.earned, W.earnedTip, life.earned, prov.earned, "earned"),
+    ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized, "seized")] : []),
   ];
 }
 

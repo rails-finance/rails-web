@@ -15,7 +15,7 @@
 // Pure, tested offline (scripts/verify/verify-liquity-flows.ts,
 // scripts/verify/verify-lifetime-flows-state.ts).
 
-import { apportionSigned, NO_FIGURE, noPriceWords, wholeUsd } from "@/lib/shared/flows-sum";
+import { apportionSigned, LEFT_OUT_REST, NO_FIGURE, noPriceWords, wholeUsd } from "@/lib/shared/flows-sum";
 import {
   assetTokenSumFor,
   signedShownUsd,
@@ -28,6 +28,7 @@ import {
 import {
   flowLeg,
   hasParts,
+  symbolsOf,
   unitOf,
   type FlowBucket,
   type FlowLeg,
@@ -132,6 +133,18 @@ function centsUsd(
 /** A row with no figure: "—", its unpriced assets or why. */
 function noFigure(extra: Omit<LedgerUsd, "dollars" | "text" | "cents">): LedgerUsd {
   return { dollars: 0, text: NO_FIGURE, ...extra };
+}
+
+/** The assets of legs that are all left out of the dollars (`FlowLeg.leftOut`),
+ *  so their sum is no figure; empty where one has dollars. */
+const allLeftOut = (legs: readonly FlowLeg[]): string[] =>
+  legs.every((l) => l.usd == null && l.leftOut) ? symbolsOf(legs) : [];
+
+/** A line's dollars before the event: the line's less the event's, or no
+ *  figure where the legs left have none. */
+function earlierUsd(cents: number, legs: FlowLeg[], unit?: FlowUnit): LedgerUsd {
+  const unpriced = allLeftOut(legs);
+  return unpriced.length > 0 ? noFigure({ unpriced, legs }) : centsUsd(toCents(cents), { legs }, unit);
 }
 
 /** The legs of a line less the event's: one match per event leg. */
@@ -353,7 +366,7 @@ export function tokenLedger({
         beforeUsd =
           lineUsd.cents == null
             ? noFigure({ unpriced: lineUsd.unpriced, legs: legsLess(lineUsd.legs ?? [], part.legs) })
-            : centsUsd(toCents(lineUsd.cents - evCents), { legs: legsLess(lineUsd.legs ?? [], part.legs) });
+            : earlierUsd(lineUsd.cents - evCents, legsLess(lineUsd.legs ?? [], part.legs));
       }
       if (beforeUnits !== 0) rows.push(row(l.key, l.key, words.before, "before", seg, beforeUnits, beforeUsd));
       else evUsd = lineUsd;
@@ -505,8 +518,8 @@ export function dollarLedger({
       if (whole.cents == null) {
         if (rest.length)
           row(l.key, l.key, words.before, "before", seg, noFigure({ unpriced: whole.unpriced, legs: rest }));
-      } else if (Math.abs(whole.cents - evCents) >= 0.005)
-        row(l.key, l.key, words.before, "before", seg, centsUsd(toCents(whole.cents - evCents), { legs: rest }, unit));
+      } else if (Math.abs(whole.cents - evCents) >= 0.005 || allLeftOut(rest).length > 0)
+        row(l.key, l.key, words.before, "before", seg, earlierUsd(whole.cents - evCents, rest, unit));
       row(`${l.key}#event`, l.key, words.event, "event", seg, evUsd);
     } else row(l.key, l.key, interest ? l.label : words.plain, interest ? "interest" : "flow", seg, whole);
   }
@@ -622,6 +635,7 @@ function assetLedgersInCents({
     let usd: { lines: UsdLine[]; dollars: number; before: number | null; cents: number } | null = null;
     if (assetCents != null && (!interest || Math.abs(interest.amount) <= 1e-12 || interest.price != null)) {
       const lines: UsdLine[] = [];
+      let left = false;
       for (const l of sum.lines) {
         if (!l.parts.some((p) => p.symbol === symbol)) continue;
         const sign = l.kind === "out" ? -1 : 1;
@@ -633,19 +647,22 @@ function assetLedgersInCents({
               ? signedShownUsd(interest.amount, interest.price)
               : 0
             : toCents(sign * (sum.usd[l.key]?.[symbol] ?? 0));
+        const unpriced = allLeftOut(legs);
+        left ||= legs.some((g) => g.leftOut);
         lines.push({
           key: l.key,
           label: l.label,
           kind: l.kind === "interest" ? "in" : l.kind,
           seg: { key: l.key, label: l.label, fill: "in", width: 0, value: cents, legs },
           dollars: roundAway(cents),
-          cents,
+          ...(unpriced.length > 0 ? { unpriced } : { cents }),
         });
       }
       const lineSum = toCents(lines.reduce((a, l) => a + (l.cents ?? 0), 0));
       const rest = toCents(assetCents - lineSum);
-      if (Math.abs(rest) >= 0.005) {
-        const key = `${side}-${symbol}-market`;
+      const key = `${side}-${symbol}-market`;
+      if (left) lines.push({ key, label: "Market move", kind: "rest", seg: null, dollars: 0, none: LEFT_OUT_REST });
+      else if (Math.abs(rest) >= 0.005) {
         lines.push({
           key,
           label: "Market move",
@@ -710,6 +727,8 @@ export function ledgerAtPrice(l: Ledger, price: number): Ledger | null {
     const market = toCents(cents - lineSum);
     if (blocked)
       rows.push(marketRow(noFigure({ market: { none: "No dollar figure: a line above has no price at its block." } })));
+    else if (rows.some((r) => r.usd?.legs?.some((g) => g.leftOut)))
+      rows.push(marketRow(noFigure({ market: { none: LEFT_OUT_REST } })));
     else if (Math.abs(market) >= 0.005)
       rows.push(marketRow(centsUsd(market, { market: { cents: market, held: cents, lines: lineSum } })));
     return {

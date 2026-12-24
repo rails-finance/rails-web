@@ -41,6 +41,13 @@ const { eventAssetSum, eventCum } = await import("../../lib/shared/flow-focus.ts
 const now = 1_790_000_000;
 const vocab = { brand: "Compound", receipt: "cToken" };
 
+/** The rows once the page has asked for each price and got none more. */
+const unread = (rows) =>
+  s.compoundV2PricedRows(rows, new Set(rows.map((r) => `${r.block}:${r.market}`)), {
+    prices: new Map(),
+    none: new Set(),
+  });
+
 function life({ rows: raw }) {
   const wallet = "0x00000000000000000000000000000000000000aa";
   const events = buildCompoundV2Timeline(raw, wallet, raw.length).events;
@@ -53,9 +60,25 @@ function life({ rows: raw }) {
     for (const [m, usd] of compoundV2UsdAtBlock(block, [r.market], read)) prices.set(`${block}:${m}`, usd);
   }
   // A quiet market's daily price, newer than its last event's.
-  const o = { vocab, now, live: null, dailyPrices: { eth: [[19109, 3100]], usdc: [[19109, 1.01]] } };
-  const rows = compoundV2FlowRows(events, prices);
-  return { events, prices, o, rows, replay: f.ctokenFlowReplay(rows, o) };
+  // Each day's closing block, which gives a price's block its day.
+  const closes = {};
+  for (const e of events) {
+    const day = Math.floor(e.timestamp / 86_400);
+    closes[day - 1] ??= e.blockNumber - 1;
+    closes[day] = Math.max(closes[day] ?? 0, e.blockNumber);
+  }
+  const o = {
+    vocab,
+    now,
+    live: null,
+    dailyPrices: { eth: [[19109, 3100]], usdc: [[19109, 1.01]] },
+    dailyBlocks: { days: closes },
+  };
+  // The page asked for each price; the server values an event with none at the
+  // nearest one on its market.
+  const plain = compoundV2FlowRows(events, prices);
+  const rows = unread(plain);
+  return { events, prices, o, rows, replay: f.ctokenFlowReplay(rows, o), served: f.ctokenFlowReplay(plain, o) };
 }
 
 const parts = (prices, block, market) => {
@@ -64,7 +87,8 @@ const parts = (prices, block, market) => {
 };
 
 /** The account before the event numbered `from`, as `/timeline/state` puts it. */
-function stateOf({ replay, prices }, from, to) {
+function stateOf({ served, replay: read, prices }, from, to) {
+  const replay = served ?? read;
   const markets = new Map();
   const lines = new Map();
   const at = (r) => (r.ownPrice ? r.ev.block : (r.priceBlock ?? 0));
@@ -160,7 +184,7 @@ test("an event's figures are the same from a stretch as from the whole life", ()
       for (let to = from; to < txs.length; to++) {
         if ((from > 0 && txs[from] === txs[from - 1]) || txs[to] === txs[to + 1]) continue;
         const state = stateOf(all, from, to);
-        const rows = s.compoundV2StretchRows(inOrder.slice(from, to + 1), state);
+        const rows = unread(s.compoundV2StretchRows(inOrder.slice(from, to + 1), state));
         const opening = s.compoundV2Opening(state, replay.borrower);
         const so = { ...o, opening };
         const part = f.ctokenFlowReplay(rows, so);
@@ -346,10 +370,10 @@ test("a past event whose price was not read is never valued at today's", async (
       if (balances[side].length === 0) continue;
       seen++;
       assert.equal(held[side], null);
-      assert.ok(balances[side].every((b) => b.price === null && b.unread));
+      assert.ok(balances[side].every((b) => b.price === null && b.noPrice === "unread"));
       const cell = amountsUsd("Total", balances[side], { amountNote: "as stated", via: "" });
       assert.equal(cell.text, "—");
-      assert.match(cell.info.summary, /not read, nor one near this event\.$/);
+      assert.match(cell.info.summary, /near this event w(as|ere) not read\.$/);
     }
   }
   assert.ok(seen > 0);
@@ -361,12 +385,13 @@ test("a past event whose price was not read is never valued at today's", async (
   assert.ok(model.valued.length > 0);
   for (const v of model.valued) assert.deepEqual([v.collateral, v.debt], [0, 0]);
 
-  // One price in hand stands for the events within 30 days of it alone.
+  // One price in hand stands for the events within 7 days of it alone.
   const one = rows.find((r) => r.price != null);
   const held = read(new Set([`${one.block}:${one.market}`])).replay.replayed;
   for (const r of held) {
     if (r.ownPrice) continue;
-    const close = r.ev.market === one.market && Math.abs(r.ev.ts - one.ts) <= 30 * 86_400;
+    const close =
+      r.ev.market === one.market && Math.abs(Math.floor(r.ev.ts / 86_400) - Math.floor(one.ts / 86_400)) <= 7;
     assert.equal(r.price, close ? one.price : 0);
   }
   // The day's stored close still values the balances.
@@ -376,6 +401,87 @@ test("a past event whose price was not read is never valued at today's", async (
   const closed = read(new Set(), stored);
   const all = Object.values(f.ctokenEventStates(closed.replay, closed.o).get(at.id).balances).flat();
   assert.ok(all.length > 0 && all.every((b) => b.price === 5));
+});
+
+test("an event the oracle gave no price is left out of the totals, which say so", async () => {
+  const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
+  const { events, prices, rows } = life(lives[0]);
+  const today = Object.fromEntries(rows.map((r) => [r.market, 777]));
+  const o = { vocab, now, live: null, todayPrices: today };
+  const pairs = new Set(rows.map((r) => `${r.block}:${r.market}`));
+  // Every event's price is a year from the first one's, which has none.
+  const seen = new Set();
+  const flows = compoundV2FlowRows(events, prices);
+  const first = flows.find((r) => r.price != null);
+  const gone = flows.filter((r) => r.market === first.market && Math.abs(r.ts - first.ts) <= 8 * 86_400);
+  const goneKeys = new Set(gone.map((r) => `${r.block}:${r.market}`));
+  const got = {
+    prices: new Map([...prices].filter(([k]) => !goneKeys.has(k.split("#")[0]))),
+    none: goneKeys,
+  };
+  const made = s.compoundV2PricedRows(compoundV2FlowRows(events, got.prices), pairs, got);
+  const replay = f.ctokenFlowReplay(made, o);
+  const without = replay.replayed.filter((r) => goneKeys.has(`${r.ev.block}:${r.ev.market}`) && !(r.price > 0));
+  assert.ok(without.length > 0);
+  for (const r of without) assert.equal(r.latestRead ?? false, false);
+  const id = replay.replayed.find((r) => r === without[0]).ev.id;
+  const b = Object.values(f.ctokenEventStates(replay, o).get(id).balances)
+    .flat()
+    .find((x) => x.noPrice);
+  assert.equal(b.noPrice, "none");
+  const cell = amountsUsd("Total", [b], { amountNote: "as stated", via: "" });
+  assert.equal(cell.text, "—");
+  assert.match(cell.info.summary, /the oracle gave no .* near this event\.$/);
+
+  // Each line sums the events with a price, and has a figure where one has.
+  const model = buildFlowModel(f.ctokenFlowTimeline(made, o));
+  const last = model.rows.at(-1);
+  for (const { key } of model.buckets) {
+    const legs = replay.replayed.flatMap((r) =>
+      r.legs.filter((l) => l.bucket === key).map((l) => ({ priced: r.price > 0, usd: l.amount * r.price })),
+    );
+    if (legs.length === 0) continue;
+    const priced = legs.filter((l) => l.priced);
+    assert.equal(!!last.left?.includes(key), priced.length < legs.length, key);
+    assert.equal(!!last.unpriced[key]?.length, priced.length === 0, key);
+    const sum = priced.reduce((a, l) => a + l.usd, 0);
+    assert.ok(
+      Math.abs(last.cum[key] - sum) <= 0.011 * legs.length + Math.abs(sum) * 1e-4,
+      `${key}: ${last.cum[key]} ${sum}`,
+    );
+    if (priced.length > 0) seen.add(priced.length < legs.length);
+  }
+  assert.ok(seen.has(true), "a line sums some of its events and leaves others out");
+  // The life's figures do the same.
+  const { lifeTotals } = await import("../../lib/shared/ctoken-life.ts");
+  const legs = [{ bucket: "a", amount: 2 }];
+  const keys = { paid: "a", earned: "b", seized: "c" };
+  assert.deepEqual(
+    lifeTotals(
+      [
+        { price: 3, legs },
+        { price: 0, legs, ev: { noPrice: "none" } },
+      ],
+      keys,
+    ),
+    {
+      paid: 6,
+      earned: 0,
+      seized: 0,
+      leftOut: ["paid"],
+    },
+  );
+  assert.equal(lifeTotals([{ price: 0, legs, ev: { noPrice: "none" } }], keys).paid, "unpriced");
+  assert.equal(
+    lifeTotals(
+      [
+        { price: 3, legs },
+        { price: 0, legs, ev: {} },
+      ],
+      keys,
+    ).paid,
+    "unpriced",
+  );
 });
 
 test("the archive is asked only for the prices the server has not stored", async () => {

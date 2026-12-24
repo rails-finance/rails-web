@@ -278,6 +278,8 @@ export type FlowsTotalsData = {
    *  (`FlowWords.throughput`, `throughputFormula`). */
   priced: string;
   formula: string;
+  /** Events with no price are left out of the dollars. */
+  leftOut?: true;
 };
 
 export function flowsTotals(model: FlowModel, since: string | null): FlowsTotalsData {
@@ -302,6 +304,9 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
     formula: model.words.throughputFormula ?? "Σ amount × price at block",
+    ...(model.buckets.some((b) => b.dir === "in" && model.rows.at(-1)?.left?.includes(b.key))
+      ? { leftOut: true as const }
+      : {}),
   };
 }
 
@@ -332,6 +337,7 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
       {t.turnover != null && (
         <ExplainBullet data-flow-turnover="">Turned over about {count(t.turnover)} times</ExplainBullet>
       )}
+      {t.leftOut && <ExplainBullet>Events with no price are left out of these dollars</ExplainBullet>}
       {t.turnoverWhy && <ExplainBullet data-flow-turnover="">{t.turnoverWhy}</ExplainBullet>}
     </>
   );

@@ -186,12 +186,21 @@ test("a line's receipt states each day's total, and adds up to the line", () => 
   );
 });
 
-test("a line holding an event with no price states no figure", () => {
+test("a line leaves out an event with no price and says so; with none priced it states no figure", () => {
   const l = life(lives[0]);
   const { values, strip } = valuesOf(l);
   const line = (d) => d[5].find((x) => x[0] === "supplied" && x[1] === "usdc");
-  for (const d of values.days) if (line(d)) line(d)[5] = 1;
-  const seg = barOf(v.compoundV2ValuesTimeline(values, strip, l.o), "ct-supplied");
-  assert.deepEqual(seg.unpriced, ["USDC"]);
-  assert.match(flowSegmentProv(seg, "collateral", "now", true).summary, /no price/);
+  const read = () => barOf(v.compoundV2ValuesTimeline(values, strip, l.o), "ct-supplied");
+  const { value } = read();
+  // One more event that day, with no price.
+  for (const d of values.days.filter(line)) [line(d)[4], line(d)[5]] = [2, 1];
+  const some = read();
+  assert.deepEqual([some.value, some.unpriced, some.leftOut], [value, undefined, true]);
+  const { summary, inputs } = flowSegmentProv(some, "collateral", "now", true);
+  assert.match(summary, /Events with no price are left out\./);
+  assert.ok(inputs.some((r) => /those with no price are left out/.test(r.note)));
+  for (const d of values.days) for (const x of d[5]) if (x[0] === "supplied") [x[2], x[5]] = [0, x[4]];
+  const none = read();
+  assert.deepEqual([...none.unpriced].sort(), ["USDC", "WBTC"]);
+  assert.match(flowSegmentProv(none, "collateral", "now", true).summary, /no price/);
 });

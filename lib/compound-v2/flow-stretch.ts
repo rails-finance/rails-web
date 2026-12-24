@@ -68,8 +68,9 @@ export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CToken
       bucket: `ct-${line}`,
       symbol: symbolOf(market),
       amount,
-      usd: unpriced > 0 ? null : usd,
+      usd: unpriced >= events ? null : usd,
       events,
+      ...(unpriced > 0 ? { leftOut: true as const } : {}),
     })),
     next: s.next,
   };
@@ -85,7 +86,8 @@ export function compoundV2StretchRows(
   if (at.size !== events.length || events.some((e) => !at.has(e.id))) return null;
   return compoundV2FlowRows(events, null).map((row) => {
     const [, price, block, parts] = at.get(row.id)!;
-    if (!(price > 0)) return row;
+    // The server has no price for the market at any event of the life.
+    if (!(price > 0)) return { ...row, noPrice: "unread" as const };
     if (block !== row.block) return { ...row, nearest: readOf(price, block, parts)! };
     return { ...row, price, ...(parts ? { ethFactor: { eth: parts[0], usdcEth: parts[1] } } : {}) };
   });

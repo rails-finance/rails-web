@@ -126,14 +126,17 @@ test("a liquidation's story carries what the owner borrowed before paying off th
   });
 });
 
-test("the totals add up each side's inflows, and an unpriced one leaves no figure", () => {
+test("the totals add up each side's inflows, leaving out one with no price; none priced is no figure", () => {
   const t = answer(closed);
   const o = { borrower: true, txs: 9, now: { usd: 0, unpriced: [] }, words: {} };
   const got = m.compoundV2TotalsData(t, o);
   assert.deepEqual([got.deposited, got.borrowed, got.txs, got.turnover], ["$10K", "$4.1K", 9, null]);
   assert.notEqual(m.compoundV2TotalsData({ ...t, collateralHigh: 2000 }, o).turnover, null);
-  const gap = t.lines.map((l) => (l[0] === "supplied" ? [...l.slice(0, 5), 1] : l));
-  assert.equal(m.compoundV2TotalsData({ ...t, lines: gap }, o).deposited, "—");
+  const gap = (n) => t.lines.map((l) => [...l.slice(0, 4), 2, n]);
+  assert.equal(got.leftOut, undefined);
+  const some = m.compoundV2TotalsData({ ...t, lines: gap(1) }, o);
+  assert.deepEqual([some.deposited, some.leftOut], ["$10K", true]);
+  assert.equal(m.compoundV2TotalsData({ ...t, lines: gap(2) }, o).deposited, "—");
   assert.equal(m.compoundV2TotalsData(t, { ...o, borrower: false }).borrowed, null);
 });
 

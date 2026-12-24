@@ -93,7 +93,26 @@ function lazyProv(base: Omit<Provenance, "inputs" | "key">, key: string, build: 
 }
 
 /** A line's legs as receipt rows, and their sum. */
-function legRows(legs: readonly FlowLeg[], what: string): ProvInput[] {
+function legRows(all: readonly FlowLeg[], what: string): ProvInput[] {
+  // A leg with no dollars is named after the sum it is left out of.
+  const out = all.filter((l) => l.leftOut && l.usd == null);
+  if (out.length > 0) {
+    const labels = legLabels(out);
+    const counted = all.filter((l) => !out.includes(l));
+    return [
+      ...(counted.length > 0 ? legRows(counted, what) : []),
+      ...out.map(
+        (l, i): ProvInput => ({
+          label: `${labels[i]}, left out`,
+          value: `${amountText(l.amount ?? 0)} ${l.symbol ?? ""}`.trim(),
+          kind: "chain",
+          pclass: "indexed",
+          note: l.priceNote,
+        }),
+      ),
+    ];
+  }
+  const legs = all;
   const labels = legLabels(legs);
   const priced = legs.filter((l) => !l.stated);
   const statedRows = statedLegRows(legs, labels);
@@ -154,12 +173,13 @@ export function legsProv(
   }
   const key = legsKey(legs);
   const what = `${label} ${when}`;
+  const left = legs.some((l) => l.leftOut) ? " Events with no price are left out." : "";
   if (legs.some((l) => l.sumOf))
     return lazyProv(
       {
         kind: "chain-derived",
         pclass: "oracle",
-        summary: `${what}. It adds up each asset's totals. A total names how many events are in it, each counted at its amount times the price at its block. ${FACE}`,
+        summary: `${what}. It adds up each asset's totals. A total names how many events are in it, each counted at its amount times the price at its block.${left} ${FACE}`,
         via: "the position's events · each at its price at its block · added up by the server",
         formula: "Σ totals",
       },
@@ -170,7 +190,7 @@ export function legsProv(
     {
       kind: "chain-derived",
       pclass: "oracle",
-      summary: `${what}: ${legs.length > 1 ? "each token's amount times its price, summed" : "the amount times the price"}, each price at the block its row names. ${FACE}`,
+      summary: `${what}: ${legs.length > 1 ? "each token's amount times its price, summed" : "the amount times the price"}, each price at the block its row names.${left} ${FACE}`,
       via: "the position's events · each leg × its price at its block · summed",
       formula: legs.length > 1 ? "Σ amount × price" : "amount × price",
     },

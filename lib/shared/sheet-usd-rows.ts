@@ -36,8 +36,8 @@ export interface PricedAmount {
   price: number | null;
   block?: number | null;
   priceNote?: string;
-  /** With no price: it was not read (`AssetBalance`). */
-  unread?: true;
+  /** With no price: why (`AssetBalance`). */
+  noPrice?: "none" | "unread";
   /** A $1 face the protocol defines (crvUSD), not a read. */
   face?: boolean;
   /** A balance the event left alone, grown to its block (`AssetBalance`). */
@@ -118,10 +118,15 @@ export function amountsUsd(
     };
   const live = xs.filter((x) => Math.abs(x.amount) > 1e-12);
   const unpriced = live.filter((x) => x.price == null || !(x.price > 0));
-  if (unpriced.length && unpriced.every((x) => x.unread)) {
+  const why = unpriced[0]?.noPrice;
+  if (why && unpriced.every((x) => x.noPrice === why)) {
     const names = [...new Set(unpriced.map((x) => x.symbol))];
-    const summary = `${what}. No dollar figure: the ${listWords(names)} ${names.length > 1 ? "prices were" : "price was"} not read, nor one near this event.`;
-    return { text: NO_FIGURE, info: { kind: "derived", summary }, usd: null };
+    const prices = `${listWords(names)} ${names.length > 1 ? "prices" : "price"}`;
+    const reason =
+      why === "none"
+        ? `the oracle gave no ${prices} near this event`
+        : `the ${prices} near this event ${names.length > 1 ? "were" : "was"} not read`;
+    return { text: NO_FIGURE, info: { kind: "derived", summary: `${what}. No dollar figure: ${reason}.` }, usd: null };
   }
   if (unpriced.length)
     return noFigureCell(

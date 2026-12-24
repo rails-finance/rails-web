@@ -36,6 +36,8 @@ export interface CTokenLife extends AccountLife {
   paid: CTokenTotal;
   earned: CTokenTotal;
   seized: CTokenTotal;
+  /** The totals that leave out events with no price. */
+  leftOut?: ("paid" | "earned" | "seized")[];
   /** Liquidations within the life, one per transaction. */
   liquidations: number;
 }
@@ -63,20 +65,34 @@ export function ctokenLives(replay: CTokenFlowReplay): AccountLifeRows[] {
 /** What the life's rows paid, earned and lost to liquidations, by the family's
  *  bucket keys. */
 export function lifeTotals(
-  rows: readonly { price: number; legs: readonly { bucket: string; amount: number }[] }[],
+  rows: readonly {
+    price: number;
+    legs: readonly { bucket: string; amount: number }[];
+    ev?: object;
+  }[],
   keys: { paid: string; earned: string; seized: string },
-): { paid: CTokenTotal; earned: CTokenTotal; seized: CTokenTotal } {
-  const total = (bucket: string): CTokenTotal => {
+): Pick<CTokenLife, "paid" | "earned" | "seized" | "leftOut"> {
+  const leftOut: NonNullable<CTokenLife["leftOut"]> = [];
+  const total = (key: "paid" | "earned" | "seized"): CTokenTotal => {
+    const bucket = keys[key];
     let sum = 0;
+    let counted = false;
+    let left = false;
     for (const r of rows)
       for (const l of r.legs) {
         if (l.bucket !== bucket) continue;
-        if (!(r.price > 0)) return "unpriced";
-        sum += l.amount * r.price;
+        if (r.price > 0) {
+          sum += l.amount * r.price;
+          counted = true;
+        } else if (r.ev && "noPrice" in r.ev && r.ev.noPrice) left = true;
+        else return "unpriced";
       }
+    if (left && !counted) return "unpriced";
+    if (left) leftOut.push(key);
     return sum;
   };
-  return { paid: total(keys.paid), earned: total(keys.earned), seized: total(keys.seized) };
+  const totals = { paid: total("paid"), earned: total("earned"), seized: total("seized") };
+  return { ...totals, ...(leftOut.length > 0 ? { leftOut } : {}) };
 }
 
 /** Whether the account's borrowing ended in a liquidation; false until the

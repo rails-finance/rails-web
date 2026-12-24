@@ -55,6 +55,9 @@ export interface SideSumRows {
 /** The figure a line draws where it has none. */
 export const NO_FIGURE = "—";
 
+/** Why a side whose lines leave events out has no market move. */
+export const LEFT_OUT_REST = "No dollar figure: the lines above leave out events with no price.";
+
 const toCents = centsOf;
 
 /** "$79,412": whole dollars with thousands separators, unsigned. */
@@ -152,17 +155,19 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
     const bases = [...new Set(raw.flatMap((l) => (l.seg.legs ?? []).map((g) => g.basis ?? heldBasis)))];
     const market: MarketMove = unpriced.length
       ? { none: `No dollar figure: ${noPriceWords(unpriced)}.` }
-      : bases.some((b) => b !== heldBasis)
-        ? {
-            none: differentBases(
-              bases.filter((b) => b !== heldBasis).join(" and ") || "another basis",
-              heldBasis || "another basis",
-            ),
-          }
-        : (() => {
-            const lines = toCents(raw.reduce((a, l) => a + (l.cents ?? 0), 0));
-            return { cents: toCents(total - lines), held: total, lines };
-          })();
+      : raw.some((l) => l.seg.leftOut)
+        ? { none: LEFT_OUT_REST }
+        : bases.some((b) => b !== heldBasis)
+          ? {
+              none: differentBases(
+                bases.filter((b) => b !== heldBasis).join(" and ") || "another basis",
+                heldBasis || "another basis",
+              ),
+            }
+          : (() => {
+              const lines = toCents(raw.reduce((a, l) => a + (l.cents ?? 0), 0));
+              return { cents: toCents(total - lines), held: total, lines };
+            })();
     const seg = { ...rest, market };
     if ("none" in market)
       raw.push({

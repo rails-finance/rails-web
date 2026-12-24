@@ -208,7 +208,9 @@ export function compoundV2TotalsData(
 ): FlowsTotalsData {
   const into = (side: FlowSide) => t.lines.filter((l) => IN[side].has(l[0]));
   const usd = (side: FlowSide) => into(side).reduce((sum, l) => sum + l[3], 0);
-  const gap = (side: FlowSide) => into(side).some((l) => l[5] > 0);
+  // Events with no price are left out; a side with no other has no figure.
+  const left = (["collateral", "debt"] as const).flatMap(into).some((l) => l[5] > 0);
+  const gap = (side: FlowSide) => into(side).some((l) => l[5] > 0) && into(side).every((l) => l[5] >= l[4]);
   const deposited = usd("collateral");
   const borrowed = usd("debt");
   const unpriced = o.now?.unpriced ?? [];
@@ -230,5 +232,6 @@ export function compoundV2TotalsData(
     since: null,
     priced: o.words.throughput ?? "each at the oracle price at its block",
     formula: o.words.throughputFormula ?? "Σ amount × price at block",
+    ...(left ? { leftOut: true as const } : {}),
   };
 }
