@@ -11,6 +11,7 @@
 // handed back) stand as notes under the grid. The index carries no gas for
 // Maker's rows, so the row states none. Each figure traces via <Prov>.
 
+import { priceDigits } from "@/lib/shared/price-operand";
 import type { ReactNode } from "react";
 import { collAmount, debtDigits, usdPrice } from "@/lib/makerdao/price-format";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
@@ -361,7 +362,7 @@ export function useMakerOpened(
           symbol: collSym,
           usd: price,
           info: isGrab ? atBlockPriceProv(collSym, coords, price) : eventPriceProv(collSym, coords, price),
-          value: String(price),
+          value: priceDigits(price, coords.priceExact),
           title: isGrab
             ? `OSM price at the liquidation's block${blockWords}`
             : atCap

@@ -9,6 +9,7 @@
 //
 // Every value replays from the chain-captured maker_* tables (the rails-server index).
 
+import { priceOperand } from "@/lib/shared/price-operand";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { MAKER_ADDRESSES } from "./asset-catalog";
 import { MAKER_PRICE_FORMULA, makerPriceNote } from "./price-notes";
@@ -27,6 +28,8 @@ const MAKER_VIA = "captured Vat LogNotes (maker_frob / maker_grab / maker_fork)"
 export interface MakerCoords {
   txHash?: string;
   blockNumber?: number;
+  /** The price at the event's block in every digit the row holds. */
+  priceExact?: string;
   urn?: string;
   ilk?: string;
 }
@@ -303,7 +306,11 @@ export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd:
   contract: SPOTTER,
   via: "Vat.ilks · spot × Spotter.par × Spotter.ilks · mat at the event's block",
   inputs: [
-    { label: `${collSym} price`, value: priceText(priceUsd), kind: "chain", note: makerPriceNote(coords.blockNumber) },
+    {
+      label: `${collSym} price`,
+      kind: "chain",
+      ...priceOperand(priceUsd, coords.priceExact, { note: makerPriceNote(coords.blockNumber) }),
+    },
     ...eventInputs(coords),
   ],
 });
@@ -825,7 +832,11 @@ export const eventPriceProv = (collSym: string, coords: MakerCoords, priceUsd: n
   contract: SPOTTER,
   via: "Vat.ilks · spot × Spotter.par × Spotter.ilks · mat, eth_call at the event's block",
   inputs: [
-    { label: `${collSym} price`, value: String(priceUsd), kind: "chain", note: "spot × par × mat" },
+    {
+      label: `${collSym} price`,
+      kind: "chain",
+      ...priceOperand(priceUsd, coords.priceExact, { note: "spot × par × mat" }),
+    },
     ...eventInputs(coords),
   ],
 });
