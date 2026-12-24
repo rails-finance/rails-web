@@ -24,6 +24,7 @@ import {
   sparkDebtPrincipalProv,
 } from "@/lib/spark/event-provenance";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
+import type { SinceZeroLane } from "@/lib/shared/interest-since-zero";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import {
@@ -113,6 +114,8 @@ export function computeSparkCardCaptions(
   rowEvents?: BaseActivityEvent[],
   /** The folders served beside the rows: a side they moved states no interest. */
   folders?: readonly ServedFolder[] | null,
+  /** What each balance has moved since zero, read from the whole history. */
+  moved?: readonly SinceZeroLane[] | null,
 ): SparkCardCaptions {
   // SparkLend states its rates as APY (ui-jobs 611): the borrow figure is
   // each reserve's rate compounded (lib/aave-family/apy.ts) before the
@@ -120,7 +123,15 @@ export function computeSparkCardCaptions(
   const apyChain = chain
     ? { ...chain, reserves: chain.reserves.map((r) => ({ ...r, borrowApr: aprToApy(r.borrowApr) ?? r.borrowApr })) }
     : chain;
-  return computeAaveV3CardCaptions(view, events, apyChain, lifetimeOf(events, precomputedLifetime), rowEvents, folders);
+  return computeAaveV3CardCaptions(
+    view,
+    events,
+    apyChain,
+    lifetimeOf(events, precomputedLifetime),
+    rowEvents,
+    folders,
+    moved,
+  );
 }
 
 export function computeSparkEconomics(

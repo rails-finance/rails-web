@@ -82,6 +82,8 @@ export type PaneSlot =
 export interface PanePlace {
   lo: number;
   hi: number;
+  /** A row the page adds to the list, which its count leaves out. */
+  uncounted?: true;
   tx: string | null;
   ts: number | null;
   href: string | null;
@@ -697,7 +699,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
 export function PlaceCount({ className }: { className?: string }) {
   const at = useEventPaneState((s) => s.at);
   const total = useEventPaneState((s) => s.total);
-  if (!at || at.lo <= 0 || total <= 0) return null;
+  if (!at || at.uncounted || at.lo <= 0 || total <= 0) return null;
   const n = (v: number) => v.toLocaleString("en-US");
   return (
     <span className={`whitespace-nowrap text-rb-500 ${className ?? ""}`} data-place-count="">

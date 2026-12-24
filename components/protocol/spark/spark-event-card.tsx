@@ -19,7 +19,7 @@ import { sparkHeadSpec, sparkT1Caption } from "./spark-event-header";
 import { useSparkEventBody } from "./spark-event-detail";
 import { SparkEventExplainer, sparkLearnMoreContent } from "./spark-event-explainer";
 import { AaveFamilyLedgers } from "@/components/protocol/aave-v3/aave-family-cells";
-import { useContext } from "react";
+import { useContext, type ReactNode } from "react";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { useCardActive } from "@/hooks/useCardActive";
 import { prefetchAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
@@ -39,6 +39,8 @@ export interface SparkEventCardProps {
   siblings?: SparkTimelineEvent[];
   /** The previous transaction, to say what moved the account between events. */
   previous?: AaveV3Neighbours<SparkTimelineEvent>["previous"];
+  /** Why there is no `previous`, where the page has not read it. */
+  beforeUnread?: ReactNode;
 }
 
 // direction "right" = token moves toward the protocol (deposit / repay),
@@ -57,7 +59,15 @@ const DIRECTION: Record<
   liquidation: "left",
 };
 
-export function SparkEventCard({ event, isLast, eventNumber, market, siblings, previous }: SparkEventCardProps) {
+export function SparkEventCard({
+  event,
+  isLast,
+  eventNumber,
+  market,
+  siblings,
+  previous,
+  beforeUnread,
+}: SparkEventCardProps) {
   const ctx = event.context.data;
   // A transfer to the Spark treasury in a liquidation's transaction is that
   // liquidation's fee (lib/spark/liquidation-fee.ts): it reads the
@@ -231,7 +241,14 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
             none: "Another of the owner's transactions shares this block, so the account is not read: the cells state the event's balances.",
             standard: "S129",
           },
-    notes: body.notes,
+    notes: beforeUnread ? (
+      <>
+        {beforeUnread}
+        {body.notes}
+      </>
+    ) : (
+      body.notes
+    ),
     // The index carries no gas for SparkLend's rows and the account read reads
     // none, so the row states no owner-paid gas.
     price: { gas: null, prices: body.prices },

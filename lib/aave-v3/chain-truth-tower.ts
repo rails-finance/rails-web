@@ -31,7 +31,13 @@ import { scaleV3ChainBalance } from "@/lib/api/fetch-aave-v3-position";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import { liquidationRead, type LiquidationRead } from "@/lib/aave-family/liquidation-read";
-import { interestSinceZero, numOrNull, type LaneRow } from "@/lib/shared/interest-since-zero";
+import {
+  interestFromMoved,
+  interestSinceZero,
+  numOrNull,
+  type LaneRow,
+  type SinceZeroLane,
+} from "@/lib/shared/interest-since-zero";
 import { shownUsd, shownPrice } from "@/lib/shared/holder-usd-receipt";
 import { shownHf } from "./usd-receipt";
 import {
@@ -710,8 +716,10 @@ function sideSinceZeroUsd(
   events: readonly BaseActivityEvent[] | undefined,
   usdOf: (address: string | undefined, amount: number) => number | null,
   folders?: readonly ServedFolder[] | null,
+  /** Read from the whole history in place of the rows. */
+  moved?: readonly SinceZeroLane[] | null,
 ): { usd: number; since: number; legs: InterestLeg[] } | null {
-  if (!events || events.length === 0) return null;
+  if (!moved && !events?.length) return null;
   const live = (side === "supply" ? view.supplies : view.borrows).filter((r) => r.amount > 0 && !r.decimalsUnread);
   if (live.length === 0) return null;
   let usd = 0;
@@ -721,10 +729,17 @@ function sideSinceZeroUsd(
     const unit = usdOf(r.address, 1);
     if (unit == null || unit <= 0) return null;
     // A balance worth under a cent counts as starting from zero.
-    const got = sinceZeroInterest(events, side, r.address, r.amount, 0.01 / unit);
-    if (!got) return null;
     const addr = r.address.toLowerCase();
-    if (folders?.some((f) => f.lastAt >= got.since && f.legs.some((l) => l.asset.toLowerCase() === addr))) return null;
+    const got = moved
+      ? interestFromMoved(
+          moved.find((m) => m.side === side && m.reserve === addr),
+          r.amount,
+          0.01 / unit,
+        )
+      : sinceZeroInterest(events ?? [], side, r.address, r.amount, 0.01 / unit);
+    if (!got) return null;
+    if (!moved && folders?.some((f) => f.lastAt >= got.since && f.legs.some((l) => l.asset.toLowerCase() === addr)))
+      return null;
     // The product of the amount and the price as the receipt shows them.
     usd += shownUsd(got.amount, unit);
     legs.push({ symbol: r.symbol, address: r.address, amount: got.amount });
@@ -748,6 +763,9 @@ export function computeAaveV3CardCaptions(
   /** The folders the index served beside `rowEvents`: their members are not
    *  rows, so a side they moved since its start states no interest. */
   folders?: readonly ServedFolder[] | null,
+  /** What each balance has moved since it last started from zero, where the api
+   *  says so: the interest then needs no rows. */
+  moved?: readonly SinceZeroLane[] | null,
 ): AaveV3CardCaptions {
   const prices = view.priceByAddress;
   const usdOf = (address: string | undefined, amount: number): number | null => {
@@ -781,8 +799,8 @@ export function computeAaveV3CardCaptions(
 
   // The interest inside today's balances: since each last started from zero.
   const rows = rowEvents ?? events;
-  const supplyInterest = sideSinceZeroUsd("supply", view, rows, usdOf, folders);
-  const debtInterest = sideSinceZeroUsd("debt", view, rows, usdOf, folders);
+  const supplyInterest = sideSinceZeroUsd("supply", view, rows, usdOf, folders, moved);
+  const debtInterest = sideSinceZeroUsd("debt", view, rows, usdOf, folders, moved);
   return {
     supplyInterestUsd: supplyInterest?.usd ?? null,
     debtInterestUsd: debtInterest?.usd ?? null,
