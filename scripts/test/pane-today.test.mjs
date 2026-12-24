@@ -159,6 +159,18 @@ test("the row for today stands under a filter, and alone where nothing matches",
   assert.deepEqual([(await read()).card, (await read()).marked], ["e4", ["e4"]]);
 });
 
+for (const sync of [false, true])
+  test(
+    `a page that opens on today shows no event first${sync ? ", with the timeline synced" : ""}`,
+    { skip },
+    async () => {
+      const { page } = await open({ sync });
+      assert.deepEqual(await page.evaluate(() => window.t.shown()), ["today"]);
+      const closed = await open({ sync, closed: true });
+      assert.deepEqual(await closed.page.evaluate(() => window.t.shown()), ["e0"]);
+    },
+  );
+
 test("a link's event is chosen over the row for today", { skip }, async () => {
   const { page, read } = await open({});
   await page.evaluate(() => window.t.land("e7"));

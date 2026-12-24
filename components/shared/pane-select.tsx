@@ -320,6 +320,8 @@ export function usePaneSelect<R>({
     };
     const standToday = () => {
       const el = todayRow();
+      // Its row is not mounted yet: the newest event would be read for nothing.
+      if (!el && pane.get().today) return;
       show(el ? { el, ids: [], place: null, day: today() } : cards()[0], null);
     };
     const atToday = () => {
