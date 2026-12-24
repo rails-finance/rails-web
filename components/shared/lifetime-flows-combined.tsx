@@ -2631,14 +2631,20 @@ function PlaceLine({
       ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
       : said.note;
   const time = said.time != null ? formatTimestamp(said.time) : null;
-  // The chart's cursor stands at today, past every event: globals.css puts
-  // the position's name for the event's word under it.
-  const cursorToday = day == null && (tab === "chart" || tab === "activity");
+  // The chart's cursor stands at today, past every event: the date is the
+  // pane's title.
+  const cursorToday = day == null && (tab === "chart" || tab === "activity") && !early && noMatch == null;
+  const today = cursorToday ? said.word : null;
+  const pane = useEventPane();
+  useLayoutEffect(() => {
+    pane?.set({ today });
+    return () => pane?.set({ today: null });
+  }, [pane, today]);
   const line = (
     <div
       className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-1 h-8" : "mt-3.5 h-9"}`}
       {...KEEP_PANEL}
-      data-strip-place={cursorToday ? "today" : ""}
+      data-strip-place=""
       data-anatomy="Z2.2"
       data-prov-exempt=""
     >
@@ -2646,7 +2652,7 @@ function PlaceLine({
       <div
         className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap lg:gap-x-3 ${side ? "" : "h-5 overflow-hidden"}`}
       >
-        <span className="shrink-0 font-semibold text-foreground" data-flow-cursor-word="">
+        <span hidden={cursorToday} className="shrink-0 font-semibold text-foreground" data-flow-cursor-word="">
           {said.word}
         </span>
         {time && (

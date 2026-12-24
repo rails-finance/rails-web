@@ -3892,6 +3892,13 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   --pane-duck: 4.5rem;
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
 }
+/* Beside the pane, the first row is level with its card, under the date and
+   the event's word (event-pane.tsx). */
+@media (min-width: 768px) {
+  :root {
+    --pane-duck: 5.5rem;
+  }
+}
 /* That room, whose height pane-scroll.tsx reads. */
 [data-pane-list]::before {
   content: "";
@@ -4122,10 +4129,6 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   height: 1px;
   background-color: var(--edge-raised);
   pointer-events: none;
-}
-[data-event-pane]:has([data-strip-place="today"]) [data-pane-title],
-[data-event-pane]:not(:has([data-strip-place="today"])) [data-pane-title-today] {
-  display: none;
 }
 /* Its parts stand on the pane, and an open breakdown a step off it. */
 [data-event-pane] [data-sheet] {
