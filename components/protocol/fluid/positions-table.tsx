@@ -4,7 +4,7 @@
 
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
-import { FLUID_ETH_SENTINEL, pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, pairLabel, poolShareLabel } from "@/lib/fluid/asset-catalog";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, NO_MEASURE, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
@@ -13,8 +13,7 @@ const held = (symbol: string | null, pool: [string, string] | null, exact: strin
     ? [
         {
           symbol: symbol ?? poolShareLabel(pool) ?? "DEX shares",
-          // A vault's "ETH" is native ETH: its WETH is named WETH.
-          address: symbol === "ETH" ? FLUID_ETH_SENTINEL : null,
+          address: fluidLegAddress(symbol) ?? null,
           amount: Number(exact),
         },
       ]

@@ -1,4 +1,4 @@
-// A listing row that holds native ETH draws the ETH mark, and one that holds
+// A listing row or a position card that holds native ETH draws the ETH mark, and one that holds
 // WETH the wrapped mark (components/shared/token-chip-icon.tsx).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -28,7 +28,10 @@ for (const [family, mark] of [
   ["compoundV2", "eth"],
   ["fluid", "eth"],
   ["fluidWeth", "weth"],
+  ["compoundV2Card", "eth"],
+  ["fluidCard", "eth"],
+  ["fluidWethCard", "weth"],
 ])
-  test(`${family}: open and ended rows draw ${mark}.png`, () => {
+  test(`${family}: open and ended draw ${mark}.png`, () => {
     assert.deepEqual(got[family], { open: [mark], closed: [mark] });
   });
