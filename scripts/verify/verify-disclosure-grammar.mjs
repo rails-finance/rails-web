@@ -698,7 +698,7 @@ if (shownRoute(BASEDOLLAR) && inPart(BASEDOLLAR)) {
 for (const { of, path, last, also } of [
   { of: "Trove", path: TROVE, last: /^Opened trove/, also: /^Repaid$/ },
   { of: "Ebisu Trove", path: EBISU, last: /^Opened trove/, also: /^Withdrew$/ },
-  { of: "Asymmetry Trove", path: ASYMMETRY, last: /^Opened trove/, also: /^(Redeemed|Redemptions)$/ },
+  { of: "Asymmetry Trove", path: ASYMMETRY, last: /^Opened trove/, also: /^(Redeemed|\d[\d,]* redemptions?)$/ },
   { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: /^Withdrew$/ },
   { of: "SparkLend account", path: SPARK, last: /^Supplied/, also: /^Withdrew$/ },
   { of: "Fluid position", path: FLUID, last: /^Opened position$/, also: /^Withdrew$/ },

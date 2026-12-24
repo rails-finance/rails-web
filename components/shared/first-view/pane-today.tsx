@@ -1,0 +1,87 @@
+"use client";
+
+// The pane while the timeline's row for today is chosen (today-row.tsx): the
+// page's overview figures, at the pane's size. A side of several assets has a
+// tab with each of them, as an event's sheet does.
+
+import { useId, useLayoutEffect } from "react";
+import { createPortal } from "react-dom";
+import {
+  TODAY_CARD,
+  useEventPane,
+  useEventPaneState,
+  useFigureTab,
+  useHeldFigures,
+} from "@/components/shared/event-pane";
+import { AssetsPartBody, Figure, Glance, Headline } from "@/components/shared/first-view/first-view";
+import type { FirstViewSlots } from "@/components/shared/first-view/slots";
+import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import type { FigurePart } from "@/lib/shared/figure-tabs";
+
+/** The headlines a part's tab opens, by their hooks. */
+const PART_OF: Record<string, FigurePart> = {
+  collateral: "collateral",
+  supplied: "collateral",
+  debt: "debt",
+  borrowed: "debt",
+};
+
+export function PaneToday({ slots }: { slots: FirstViewSlots }) {
+  const pane = useEventPane();
+  // A closed position has no reading of today: its last event stands first.
+  const open = !slots.outcome;
+  const has = pane != null && !pane.still && open;
+  useLayoutEffect(() => {
+    if (!has) return;
+    pane.set({ today: true });
+    return () => pane.set({ today: false });
+  }, [pane, has]);
+  const chosen = useEventPaneState((s) => s.card === TODAY_CARD);
+  return has && chosen ? <Drawn slots={slots} /> : null;
+}
+
+function Drawn({ slots: { headlines, glance, figures } }: { slots: FirstViewSlots }) {
+  const id = useId();
+  const registry = useReceiptRegistry();
+  const seats = useEventPaneState((s) => s.slots);
+  const tab = useFigureTab() ?? "overview";
+  const parts = headlines.flatMap((h) => {
+    const part = PART_OF[h.hook];
+    return part && h.assetsPart ? [{ part, body: h.assetsPart }] : [];
+  });
+  useHeldFigures([...new Set(parts.map((p) => p.part))]);
+  return (
+    <>
+      {seats.title && createPortal("Latest reading", seats.title)}
+      {seats.figures &&
+        createPortal(
+          <ProvReceiptsScope registry={registry}>
+            <div data-prov-scope="today" data-pane-body={TODAY_CARD}>
+              {tab === "overview" ? (
+                <div className="space-y-6 pt-1">
+                  <div className="flex flex-wrap items-start gap-x-6 gap-y-6">
+                    {headlines.map((h) => (
+                      <div key={h.hook} className="grow basis-[calc(50%-0.75rem)]">
+                        <Headline small headline={h} />
+                      </div>
+                    ))}
+                  </div>
+                  {glance && <Glance topline glance={glance} />}
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-6">
+                    {figures.map((f) => (
+                      <Figure topline key={f.label} figure={f} />
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                parts
+                  .filter((p) => p.part === tab)
+                  .map((p) => <AssetsPartBody key={p.body.label} id={`${id}-${p.part}`} part={p.body} />)
+              )}
+            </div>
+          </ProvReceiptsScope>,
+          seats.figures,
+        )}
+    </>
+  );
+}

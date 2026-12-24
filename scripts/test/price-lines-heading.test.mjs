@@ -32,11 +32,11 @@ test("a series with a band and no level names the band once the reads have answe
 
 test("the button asks for what the page's reads draw", () => {
   assert.match(got.unasked, /data-flow-level-toggle="ask"/);
-  assert.match(got.unasked, /aria-label="Show soft-liquidation bands"/);
+  assert.match(got.unasked, /Show soft-liquidation bands.*Not loaded until you ask/);
   assert.match(got.bandless, /No soft-liquidation bands to show/);
 });
 
 test("a page that names nothing asks for the liquidation price", () => {
-  assert.match(got.priceUnasked, /aria-label="Show liquidation price"/);
+  assert.match(got.priceUnasked, /Show liquidation price.*Not loaded until you ask/);
   assert.match(got.priceNone, /No liquidation price to show/);
 });

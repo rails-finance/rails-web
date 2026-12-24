@@ -123,7 +123,8 @@ export function folderPageQuery(sp: URLSearchParams, wallet: string, assetNames:
     if (v) qs.set(k, v);
   }
   const hidden = sp.get("hideAssets");
-  if (hidden) qs.set("hideAssets", assetNames(hidden));
+  const assets = hidden && assetNames(hidden);
+  if (assets) qs.set("hideAssets", assets);
   qs.set(SHAPE_RUNS_PARAM, "1");
   return qs;
 }

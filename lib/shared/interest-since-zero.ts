@@ -48,6 +48,29 @@ export function interestSinceZero(
   return { amount: Math.max(0, interest), since: rows[k].timestamp };
 }
 
+/** What a lane has moved since it last started from zero, as an api that walks
+ *  the whole history answers it: the balance now less it is the interest. */
+export interface SinceZeroLane {
+  reserve: string;
+  side: "supply" | "debt";
+  /** The start, in unix seconds. */
+  at: number;
+  /** In the reserve's token. */
+  moved: number;
+}
+
+/** `interestSinceZero` from that answer. */
+export function interestFromMoved(
+  lane: SinceZeroLane | undefined,
+  current: number,
+  dustAmount: number,
+): { amount: number; since: number } | null {
+  if (!lane) return null;
+  const interest = current - lane.moved;
+  if (interest < -Math.max(dustAmount, current * 1e-9)) return null;
+  return { amount: Math.max(0, interest), since: lane.at };
+}
+
 /** A decimal string as a number; null where absent or not a number. */
 export const numOrNull = (v: unknown): number | null =>
   typeof v === "string" && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null;

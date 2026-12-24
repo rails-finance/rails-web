@@ -49,6 +49,14 @@ test("a read that failed leaves the row, and the next press asks again", opts, a
   await ctx.close();
 });
 
+test("a read of the opening that leaves its gap as it was is made once a press", opts, async () => {
+  const { ctx, step, asked } = await open({ stuck: true });
+  await step("oldest", "6");
+  await step("oldest");
+  assert.deepEqual(await asked(), ["opening", "opening"]);
+  await ctx.close();
+});
+
 test("where no step reads on, the last row held is the oldest and the opening is still further", opts, async () => {
   const { ctx, step } = await open({ reads: false });
   for (const n of ["9 newest", "8", "7", "6 oldest"]) await step(-1, n);

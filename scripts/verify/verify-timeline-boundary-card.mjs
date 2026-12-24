@@ -551,6 +551,9 @@ const FIXTURES = [
 
 let passes = 0;
 let failures = 0;
+/** An open position's list starts at the row for today, or with the dot on its first row. */
+const tipHeld = (tip) =>
+  tip.today === 1 ? tip.dots === 0 : tip.today === 0 && tip.dots === 1 && tip.inEdge && tip.side === "above";
 const check = (name, cond, detail = "") => {
   console.log(`${cond ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   if (cond) passes++;
@@ -927,6 +930,9 @@ async function readPageTab(page) {
     ];
     const tip = {
       dots: tipDots.length,
+      // Beside a pane an open position's list starts with the row for today,
+      // which stands where the dot would.
+      today: root.querySelectorAll("[data-pane-today]").length,
       rows: tipRows.length,
       inEdge: tipDots[0] != null && tipRows[0] != null && tipRows[0].contains(tipDots[0]),
       // Never inside the boundary, in EITHER form: a boundary is not the tip,
@@ -1235,15 +1241,15 @@ for (const f of FIXTURES) {
       check(`5  ${f.id}: retired sentences absent`, r.retired.length === 0, r.retired.join("; "));
       check(`7  ${f.id}: no control past the cut`, r.capControls === 0, `${r.capControls} control(s)`);
       check(
-        `10 ${f.id}: ${r.tip.rows === 0 ? "no rows, so no dot" : r.tenure === "closed" ? "a closed position draws no dot at all" : "one dot, on the newest row"}`,
+        `10 ${f.id}: ${r.tip.rows === 0 ? "no rows, so no dot" : r.tenure === "closed" ? "a closed position draws no dot at all" : "one dot on the newest row, or the row for today"}`,
         r.tip.rows === 0
           ? r.tip.dots === 0
           : r.tenure == null && !noTenure
             ? false
             : r.tenure === "closed"
-              ? r.tip.dots === 0
-              : r.tip.dots === 1 && r.tip.inEdge && r.tip.side === "above",
-        `${r.tenure ?? "TENURE UNREADABLE"}: ${r.tip.dots} dot(s), ${r.tip.rows} rows, on the first row: ${r.tip.inEdge}`,
+              ? r.tip.dots === 0 && r.tip.today === 0
+              : tipHeld(r.tip),
+        `${r.tenure ?? "TENURE UNREADABLE"}: ${r.tip.dots} dot(s), ${r.tip.today} row(s) for today, ${r.tip.rows} rows, on the first row: ${r.tip.inEdge}`,
       );
       continue;
     }
@@ -1512,15 +1518,15 @@ for (const f of FIXTURES) {
     // 10 — the tip newest-first: one dot, above the first row, never on the
     // boundary in either of its forms.
     check(
-      `10 ${f.id}: ${r.tip.rows === 0 ? "no rows, so no dot" : r.tenure === "closed" ? "a closed position draws no dot at all" : "one dot, above the newest (first) row, none on the boundary"}`,
+      `10 ${f.id}: ${r.tip.rows === 0 ? "no rows, so no dot" : r.tenure === "closed" ? "a closed position draws no dot at all" : "one dot above the newest (first) row, or the row for today, none on the boundary"}`,
       r.tip.rows === 0
         ? r.tip.dots === 0 && !r.tip.inCard
         : r.tenure == null && !noTenure
           ? false
           : r.tenure === "closed"
-            ? r.tip.dots === 0
-            : r.tip.dots === 1 && r.tip.inEdge && r.tip.side === "above" && !r.tip.inCard,
-      `${r.tenure ?? "TENURE UNREADABLE"}: ${r.tip.dots} dot(s), ${r.tip.rows} rows, on the first row: ${r.tip.inEdge}, side ${r.tip.side}, on the boundary: ${r.tip.inCard}`,
+            ? r.tip.dots === 0 && r.tip.today === 0
+            : tipHeld(r.tip) && !r.tip.inCard,
+      `${r.tenure ?? "TENURE UNREADABLE"}: ${r.tip.dots} dot(s), ${r.tip.today} row(s) for today, ${r.tip.rows} rows, on the first row: ${r.tip.inEdge}, side ${r.tip.side}, on the boundary: ${r.tip.inCard}`,
     );
 
     // 3 — the state lines are the arm's own figures.

@@ -18,11 +18,13 @@ import { AlchemixPositionPage } from "@/components/protocol/alchemix/position-pa
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { DetailMenu } from "@/components/shared/position-card";
 import { useAlchemistPosition, type AlchemistPositionProps } from "@/hooks/useAlchemistPosition";
+import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
 import { alchemixLifeOf } from "@/lib/alchemix/life";
 import { linesForChain, v3PositionPath } from "@/lib/alchemix/lines";
 import { alchemixMarketWord } from "@/lib/alchemix/naming";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { levelsRead } from "@/lib/shared/health-read-gate";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -33,9 +35,11 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
-  const state = useAlchemistPosition(props);
+  const asking = useLevelsAsked();
+  const state = useAlchemistPosition({ ...props, levelsAsked: asking.asked });
   const { live, livePending, flows, sym, mytSymbol } = state;
   const ended = alchemixEnded(position, live);
+  const levels = usePriceLevels(asking, levelsRead(flows));
   const lifeRead = useMemo(() => alchemixLifeOf(flows.replay, !ended), [flows.replay, ended]);
   const readAt = live ? Date.parse(live.readAt) / 1000 : NaN;
   const now = Number.isFinite(readAt) ? readAt : state.alchemistEvents.reduce((t, e) => Math.max(t, e.timestamp), 0);
@@ -52,6 +56,7 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
       deployment={deployment}
       position={position}
       state={state}
+      levels={levels}
       ended={ended}
       onEventPage={onEventPage}
       heading={

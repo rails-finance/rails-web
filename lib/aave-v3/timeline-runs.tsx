@@ -96,6 +96,7 @@ export const AAVE_V3_TIMELINE_RUNS: TimelineRunSpec[] = [
           <TimelineRunCard
             key={folder.key}
             count={events.length}
+            named={{ n: liqs.length, other: offs.length }}
             memberNoun="liquidation"
             tone="critical"
             kindWord="Liquidations"

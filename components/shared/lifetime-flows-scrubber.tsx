@@ -24,6 +24,7 @@
 // width that takes comes off the largest segments, and the bar's total length
 // stays exact on the axis (`layoutStrip`).
 
+import { FlowsLevelsAskContext } from "@/components/shared/flows-charts-shown";
 import {
   createContext,
   useCallback,
@@ -664,9 +665,11 @@ export function LifetimeFlowsScrubber({
   // The health view (Aave V3 Ethereum) leads the list and has no unit.
   const priceUnit = prices.find((p) => !p.health)?.unitLabel;
   // The one-day rule: a life on one UTC day draws no scrubber; an open one
-  // begun before today keeps the price chart where it has one.
+  // begun before today keeps the price chart where it has one, or the button
+  // that asks for the liquidation line.
+  const levelsAsk = useContext(FlowsLevelsAskContext);
   const ruled = model ? flowsLife(model, timeline.today ?? Math.floor(Date.now() / DAY_MS)) : "full";
-  const life: FlowsLife = ruled === "price" && prices.length === 0 ? "none" : ruled;
+  const life: FlowsLife = ruled === "price" && prices.length === 0 && !levelsAsk ? "none" : ruled;
   const reportLife = useContext(FlowsLifeContext);
   useLayoutEffect(() => {
     reportLife?.(life);

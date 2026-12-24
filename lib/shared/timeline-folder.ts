@@ -369,7 +369,7 @@ export interface FolderRegisterEntry {
   byOwner?: boolean;
   muted?: boolean;
   /** A shape run's summary, drawn before its sums: "Deposit + share
-   *  transfer", or a cycle's "5 × Withdraw + repay". */
+   *  transfer", or a cycle's "5 × Withdrawal + repayment". */
   shapeLabel?: string;
   /** While an opened folder's members are read, say so in words ("Reading 12
    *  deposits…") above the skeleton. Unset draws the skeleton alone. */
@@ -389,6 +389,21 @@ export interface FolderRegisterEntry {
   /** The pairs summed over every row of the folder, where `countKey` counts one
    *  kind of them (`RunAggregate.overRows`). */
   legOverRows?: (leg: ServedFolderLeg) => boolean;
+}
+
+/** The two counts a folder's name states: the events of the kind it is named
+ *  for, and the rest. A family whose member is several rows (`countKey`)
+ *  counts one of them, so its rest is the wire's `other` alone. */
+export function folderNamed(
+  folder: Pick<ServedFolder, "count" | "counts" | "other">,
+  entry: Pick<FolderRegisterEntry, "memberNoun" | "countKey">,
+): { n: number; other: number } {
+  if (entry.memberNoun === "event") return { n: folder.count, other: 0 };
+  const of = (key: string | undefined) => folder.counts.find((c) => c.key === key)?.count;
+  const keyed = of(entry.countKey);
+  if (keyed) return { n: keyed, other: folder.other };
+  const n = of(entry.memberNoun) ?? folder.count - folder.other;
+  return n > 0 ? { n, other: folder.count - n } : { n: folder.count, other: 0 };
 }
 
 /** One family's whole folder register: served kind → how it draws. */
