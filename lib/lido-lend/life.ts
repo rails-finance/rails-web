@@ -11,11 +11,13 @@
 import type { Provenance } from "../../components/shared/provenance";
 import type { MorphoFlowEvent } from "../morpho/flows";
 import { endedInLiquidation } from "../shared/ended-borrowing";
+import { integerDigits } from "../shared/figure-receipt";
 import { latestLife, type LatestLife } from "../shared/latest-life";
 import type { LidoLendPositionSide, LidoLendTimelineRow } from "../shared/types/event-shape";
 import type { LidoLendMarket } from "./deployment";
 import { lidoLendFlowEvents, lidoLendInOrder, type LidoLendFlowRow } from "./flows";
 import { LIDO_DUST_SHARES } from "./live-view";
+import type { DecimalSum } from "../utils/format";
 import type { LidoLendPositionSummary, LidoLendStatus } from "./rows";
 import { big } from "./view";
 
@@ -80,6 +82,8 @@ export interface LidoLendSideLife {
   badDebt: number;
   /** Lend and vault: the wstETH settlements paid. */
   paidInCollateral: number;
+  /** The same figures in every digit. */
+  digits: Record<"interestPaid" | "taken" | "cleared" | "paidInCollateral", DecimalSum>;
 }
 
 const top = (ns: (number | null)[], partial: boolean): number | null => {
@@ -118,6 +122,10 @@ export function lidoLendSideLife(
   const bad = sum((r) => detail(r, "badDebtAssets"), liqs);
   const interest = sum(debt) - bad;
   const borrowed = own.some((f) => f.row.src === "borrow");
+  const takenColl = sum(coll, liqs) + (side === "borrow" ? sum(coll, settles) : ZERO);
+  const clearedDebt = sum(debt, liqs) - bad + (side === "borrow" ? sum(debt, settles) : ZERO);
+  const paidIn =
+    side === "borrow" ? ZERO : sum((r) => detail(r, r.src === "settle" ? "seizedAssets" : "collateralSeized"), settles);
   const values = flows.map((e) =>
     e.supplyBefore == null || e.supplyAfter == null ? null : e.supplyBefore - e.supplyAfter,
   );
@@ -173,21 +181,21 @@ export function lidoLendSideLife(
     netOut:
       side === "borrow" || values.some((n) => n == null) ? null : values.reduce<number>((t, n) => t + (n as number), 0),
     taken: {
-      collateral: human(sum(coll, liqs) + (side === "borrow" ? sum(coll, settles) : ZERO), C),
-      debt: human(sum(debt, liqs) - bad + (side === "borrow" ? sum(debt, settles) : ZERO), L),
+      collateral: human(takenColl, C),
+      debt: human(clearedDebt, L),
       settled: {
         collateral: side === "borrow" ? human(sum(coll, settles), C) : 0,
         debt: side === "borrow" ? human(sum(debt, settles), L) : 0,
       },
     },
     badDebt: human(bad, L),
-    paidInCollateral:
-      side === "borrow"
-        ? 0
-        : human(
-            sum((r) => detail(r, r.src === "settle" ? "seizedAssets" : "collateralSeized"), settles),
-            C,
-          ),
+    paidInCollateral: human(paidIn, C),
+    digits: {
+      interestPaid: integerDigits(interest, L),
+      taken: integerDigits(takenColl, C),
+      cleared: integerDigits(clearedDebt, L),
+      paidInCollateral: integerDigits(paidIn, C),
+    },
   };
 }
 

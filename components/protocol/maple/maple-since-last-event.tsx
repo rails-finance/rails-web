@@ -17,7 +17,8 @@
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { AmountText } from "@/components/shared/amount-text";
-import { formatExact } from "@/lib/utils/format";
+import { digitsOf, digitsSum, figureReceipt, negated } from "@/lib/shared/figure-receipt";
+import { priceOperand, unitsHeld } from "@/lib/shared/price-operand";
 import { formatDate, formatDayMonth, formatDuration } from "@/lib/date";
 import type { MapleSinceLastEvent } from "@/lib/maple/row-times";
 import { positionCurrentValueProv } from "@/lib/maple/event-provenance";
@@ -32,6 +33,10 @@ const thenProv = (s: MapleSinceLastEvent): Provenance => ({
   inputs: [{ label: "claim after the newest event", value: s.claimThenExact, kind: "chain-derived", pclass: "state" }],
 });
 
+/** The claim now in every digit, where a number holds them. */
+const claimNowDigits = (s: MapleSinceLastEvent) =>
+  s.assetDecimals != null && unitsHeld(s.claimNow, s.assetDecimals) ? s.claimNow.toFixed(s.assetDecimals) : undefined;
+
 const interestProv = (s: MapleSinceLastEvent): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
@@ -40,10 +45,18 @@ const interestProv = (s: MapleSinceLastEvent): Provenance => ({
   via: "claim now − claim after the newest event",
   formula: "claim now − claim then",
   inputs: [
-    { label: "claim now", value: formatExact(s.claimNow), kind: "chain-derived", pclass: "state" },
+    { label: "claim now", kind: "chain-derived", pclass: "state", ...priceOperand(s.claimNow, claimNowDigits(s)) },
     { label: "claim then", value: s.claimThenExact, kind: "chain-derived", pclass: "state" },
   ],
 });
+
+/** The interest in every digit where the claim now is held whole. */
+const interestReceipt = (s: MapleSinceLastEvent) =>
+  figureReceipt(
+    interestProv(s),
+    s.interest,
+    digitsOf(s.interest, digitsSum([claimNowDigits(s), negated(s.claimThenExact)])),
+  );
 
 // One rounding rule, the rows' and the card's: in full to three decimals.
 const Amount = ({ value, symbol, signed = false }: { value: number; symbol: string; signed?: boolean }) => (
@@ -79,7 +92,7 @@ export function MapleSinceLastEventRow({
         <>
           <span className="text-sm text-foreground">Since the last event</span>
           {lines.map((s) => (
-            <Prov key={s.pool} echo info={interestProv(s)} value={formatExact(s.interest)}>
+            <Prov key={s.pool} echo {...interestReceipt(s)}>
               <span className="text-sm">
                 <Amount value={s.interest} symbol={s.assetSymbol} signed />
               </span>
@@ -101,16 +114,13 @@ export function MapleSinceLastEventRow({
               </Prov>
             </Line>
             <Line label={`Claim now, block ${s.blockNow.toLocaleString("en-US")}`}>
-              <Prov
-                info={positionCurrentValueProv(s.assetSymbol, s.poolSymbol, s.blockNow)}
-                value={formatExact(s.claimNow)}
-              >
+              <Prov {...figureReceipt(positionCurrentValueProv(s.assetSymbol, s.poolSymbol, s.blockNow), s.claimNow)}>
                 <Amount value={s.claimNow} symbol={s.assetSymbol} />
               </Prov>
             </Line>
             <div className="border-t border-rb-300/40 pt-1 dark:border-rb-700/40">
               <Line label="Interest, the difference">
-                <Prov info={interestProv(s)} value={formatExact(s.interest)}>
+                <Prov {...interestReceipt(s)}>
                   <Amount value={s.interest} symbol={s.assetSymbol} signed />
                 </Prov>
               </Line>

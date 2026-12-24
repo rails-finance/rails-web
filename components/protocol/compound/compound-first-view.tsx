@@ -7,6 +7,8 @@
 // closed account's lifetime figures come from the page's Lifetime flows
 // (`compoundLife`).
 
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { cvCollateralFactorProv } from "@/lib/compound/markets-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import type { ReactNode } from "react";
@@ -114,8 +116,8 @@ function glanceOf(chain: CompoundMarketChainResponse | null): FirstViewGlance {
   };
 }
 
-const amount = (n: number, sym: string, info: Provenance) => (
-  <Prov info={info} value={formatExact(n)} symbol={sym}>
+const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) => (
+  <Prov {...figureReceipt(info, n, digits)} symbol={sym}>
     {formatHeadlineAmount(n, sym)} {sym}
   </Prov>
 );
@@ -159,14 +161,20 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
       ...(v.peak.lentBase > 0 ? [dash(W.earned, W.unread)] : []),
       ...(absorbed ? [dash(W.seized, W.unread), dash(W.cleared, W.unread)] : []),
     ];
-  const interest = (label: string, n: number | null, info: Provenance, tip: string): FirstViewFigure =>
-    n == null ? dash(label, W.interestUnstated) : { label, value: amount(n, sym, info), tip };
+  const interest = (
+    label: string,
+    n: number | null,
+    info: Provenance,
+    tip: string,
+    digits?: DecimalSum,
+  ): FirstViewFigure =>
+    n == null ? dash(label, W.interestUnstated) : { label, value: amount(n, sym, info, digits), tip };
   return [
     life.to == null
       ? dash(W.openFor, W.dustLeft)
       : openForFigure([{ from: life.from, to: life.to }], { label: W.openFor, tip: W.openForTip, unread: W.unread }),
-    ...(life.borrowed ? [interest(W.paid, life.paid, PAID_PROV, W.paidTip(sym))] : []),
-    ...(life.lent ? [interest(W.earned, life.earned, EARNED_PROV, W.earnedTip(sym))] : []),
+    ...(life.borrowed ? [interest(W.paid, life.paid, PAID_PROV, W.paidTip(sym), life.digits.paid)] : []),
+    ...(life.lent ? [interest(W.earned, life.earned, EARNED_PROV, W.earnedTip(sym), life.digits.earned)] : []),
     ...(life.absorbs > 0
       ? [
           {
@@ -177,12 +185,12 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
                 : life.seized.map((s, i) => (
                     <Fragment key={s.token}>
                       {i > 0 && ", "}
-                      {amount(s.amount, s.symbol, SEIZED_PROV)}
+                      {amount(s.amount, s.symbol, SEIZED_PROV, s.digits)}
                     </Fragment>
                   )),
             tip: W.seizedTip,
           },
-          { label: W.cleared, value: amount(life.cleared, sym, CLEARED_PROV), tip: W.clearedTip },
+          { label: W.cleared, value: amount(life.cleared, sym, CLEARED_PROV, life.digits.cleared), tip: W.clearedTip },
         ]
       : []),
   ];

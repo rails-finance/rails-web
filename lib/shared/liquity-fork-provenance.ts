@@ -26,6 +26,7 @@
 // TroveUpdated has a different signature and interest story (a cousin, not a
 // clone). Editorial judgment stays per-protocol where the chains differ.
 
+import { priceOperand } from "@/lib/shared/price-operand";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -36,6 +37,8 @@ import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 export interface LiquityForkCoords {
   txHash?: string;
   blockNumber?: number;
+  /** The price at the event's block in every digit the row holds. */
+  priceExact?: string;
   /** Branch symbol or key — selects the TroveManager for the provenance contract. */
   collateralType?: string;
   troveId?: string;
@@ -514,9 +517,8 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       inputs: [
         {
           label: `${collSym(coords)} price`,
-          value: formatExact(priceUsd),
           kind: "chain",
-          note: gradeNote(coords, "lastGoodPrice, at block"),
+          ...priceOperand(priceUsd, coords.priceExact, { note: gradeNote(coords, "lastGoodPrice, at block") }),
         },
         ...eventInputs(coords),
       ],
@@ -664,10 +666,9 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
     inputs: [
       {
         label: `${collSym(coords)} price`,
-        value: formatExact(priceUsd),
         kind: "chain",
         pclass: "emitted",
-        note: gradeNote(coords, "emitted with the redemption", true),
+        ...priceOperand(priceUsd, coords.priceExact, { note: gradeNote(coords, "emitted with the redemption", true) }),
       },
       ...eventInputs(coords),
     ],
@@ -691,9 +692,8 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
       },
       {
         label: "price at block",
-        value: formatExact(vals.priceUsd),
         kind: "chain",
-        note: "PriceFeed.lastGoodPrice",
+        ...priceOperand(vals.priceUsd, coords.priceExact, { note: "PriceFeed.lastGoodPrice" }),
       },
       ...eventInputs(coords),
     ],
@@ -1052,10 +1052,9 @@ export function makeLiquityForkVocabulary(cfg: LiquityForkVocabularyConfig) {
 
   const priceInput = (coords: LiquityForkCoords, priceUsd: number): ProvInput => ({
     label: `${collSym(coords)} price`,
-    value: formatExact(priceUsd),
     kind: "chain",
     pclass: "oracle",
-    note: "PriceFeed.lastGoodPrice at this block",
+    ...priceOperand(priceUsd, coords.priceExact, { note: "PriceFeed.lastGoodPrice at this block" }),
   });
 
   /** The collateral valued at the branch price at the block. */

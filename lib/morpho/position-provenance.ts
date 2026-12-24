@@ -19,7 +19,9 @@ import type { Provenance } from "@/components/shared/provenance";
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { publishedText } from "./oracle-age";
 import { MORPHO_APY_FORMULA } from "./terms";
-import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { formatUnitsExact } from "@/lib/utils/format";
+import { priceOperand } from "@/lib/shared/price-operand";
+import type { MorphoPositionDigits } from "@/lib/morpho/position-digits";
 import type { MorphoOracleFeed } from "@/lib/api/fetch-morpho-position";
 
 const MORPHO = { name: "Morpho Blue", address: MORPHO_ADDRESSES.MORPHO_BLUE };
@@ -67,7 +69,14 @@ export const morphoLtvProv = (c?: MorphoChainCoords, readBy?: ServerRead | null)
  *  LTV & Health"): the collateral's value at the market's oracle times the
  *  LLTV, over the debt. Below 1 the position can be liquidated. */
 export const morphoHealthFactorProv = (
-  v: { collateralValue: number; lltv: number; debt: number; healthFactor: number; loanSymbol: string },
+  v: {
+    collateralValue: number;
+    lltv: number;
+    debt: number;
+    healthFactor: number;
+    loanSymbol: string;
+    digits?: MorphoPositionDigits;
+  },
   c?: MorphoChainCoords,
   readBy?: ServerRead | null,
 ): Provenance =>
@@ -82,16 +91,20 @@ export const morphoHealthFactorProv = (
       inputs: [
         {
           label: "collateral value",
-          value: `${formatExact(v.collateralValue)} ${v.loanSymbol}`,
           kind: "chain-derived",
-          note: "collateral × oracle price",
+          ...priceOperand(v.collateralValue, v.digits?.collateralValue?.digits, {
+            unit: v.loanSymbol,
+            note: "collateral × oracle price",
+          }),
         },
         { label: "LLTV", value: String(v.lltv), kind: "chain", note: "market params" },
         {
           label: "debt",
-          value: `${formatExact(v.debt)} ${v.loanSymbol}`,
           kind: "chain-derived",
-          note: "borrow shares at the market's totals",
+          ...priceOperand(v.debt, v.digits?.debt?.digits, {
+            unit: v.loanSymbol,
+            note: "borrow shares at the market's totals",
+          }),
         },
         {
           label: "health factor",

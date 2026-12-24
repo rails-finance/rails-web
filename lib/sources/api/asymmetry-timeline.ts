@@ -220,10 +220,10 @@ function originVal(event: string, param: string, scale: number, v: string | null
 function priceOf(
   usd: string | null | undefined,
   source: string | null | undefined,
-): { usd: number; source: "pricefeed-lastgoodprice" } | undefined {
+): { usd: number; source: "pricefeed-lastgoodprice"; exact: string } | undefined {
   if (usd == null || source !== "pricefeed-lastgoodprice") return undefined;
   const n = Number(usd);
-  return Number.isFinite(n) && n > 0 ? { usd: n, source } : undefined;
+  return Number.isFinite(n) && n > 0 ? { usd: n, source, exact: usd } : undefined;
 }
 
 /** The TroveOperation decomposition → ctx shape. Undefined when the MV carried
@@ -306,14 +306,15 @@ function liquidationOf(r: MvRow, collDecimals: number): LiquityForkLiquidationFa
 function forkPriceOf(
   r: MvRow,
   collDecimals: number,
-): { usd: number; source: "pricefeed-lastgoodprice" | "redemption-event-price" } | undefined {
+): { usd: number; source: "pricefeed-lastgoodprice" | "redemption-event-price"; exact: string } | undefined {
   if (r.redemption_branch_price != null) {
     // The Liquity-fork price scale is 1e(36 − collateral decimals). Every
     // Asymmetry branch is 18, so this divides by 1e18 today — but it is read off
     // the branch, not written as a constant, because the same expression has to
     // stay right for a branch that isn't.
-    const n = Number(fmtUnits(bigintOf(r.redemption_branch_price), 36 - collDecimals));
-    if (Number.isFinite(n) && n > 0) return { usd: n, source: "redemption-event-price" };
+    const exact = fmtUnits(bigintOf(r.redemption_branch_price), 36 - collDecimals);
+    const n = Number(exact);
+    if (Number.isFinite(n) && n > 0) return { usd: n, source: "redemption-event-price", exact };
   }
   return priceOf(r.price_usd, r.price_source);
 }

@@ -13,7 +13,7 @@
 // Recovery Mode is the position page's notice (liquity-v1-position-notice.tsx);
 // the redemption fees live on the system view.
 
-import { formatExact } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { Prov } from "@/components/shared/provenance";
 import { pct } from "@/components/shared/ratio-bar";
 import { AmountText } from "@/components/shared/amount-text";
@@ -83,8 +83,7 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
                 <>
                   <TokenFigure symbol={DEBT_SYMBOL} figure={`${fmtLusd(chain.debtInFront)} ${DEBT_SYMBOL}`}>
                     <Prov
-                      value={formatExact(chain.debtInFront)}
-                      info={stampServerRead(debtInFrontProv(), serverReadOf(chain))}
+                      {...figureReceipt(stampServerRead(debtInFrontProv(), serverReadOf(chain)), chain.debtInFront)}
                     >
                       <AmountText value={chain.debtInFront} format="compact" />
                     </Prov>
@@ -153,10 +152,7 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
         label: "Room to borrow",
         tip: `The LUSD this Trove could still owe before its ratio falls to the ${activeLabel} minimum${chain.recoveryMode ? " that Recovery Mode applies" : ""}, from its collateral at the PriceFeed price at the latest block.`,
         value: (
-          <Prov
-            value={formatExact(headroomLusd)}
-            info={stampServerRead(borrowHeadroomProv(activeLabel), serverReadOf(chain))}
-          >
+          <Prov {...figureReceipt(stampServerRead(borrowHeadroomProv(activeLabel), serverReadOf(chain)), headroomLusd)}>
             <AmountText value={headroomLusd} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         ),

@@ -5,12 +5,14 @@
 // an auction handed back, put into the emptied vault and taken out again, is
 // the end of the life the liquidation closed.
 
+import { digitsAbs, digitsOf, digitsSum } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { MAKER_STATUS_DUST } from "@/lib/makerdao/asset-catalog";
 import type { MakerAuctionOutcome, MakerAuctionRead } from "@/lib/makerdao/chain-history-types";
 import { MK, type MakerReplayed } from "@/lib/makerdao/flows";
 import type { Provenance } from "@/components/shared/provenance";
 import { lastLife } from "@/lib/shared/last-life";
-import { formatExact } from "@/lib/utils/format";
+import { priceOperand } from "@/lib/shared/price-operand";
 
 /** A liquidation (grab) as the overview dates it. */
 export interface MakerGrab {
@@ -40,6 +42,8 @@ export interface MakerLife {
   peakInk: number;
   peakDebt: number;
   rows: number;
+  /** What was seized in every digit; undefined where a row's are not known. */
+  seizedDigits?: DecimalSum;
 }
 
 type AuctionReads = ReadonlyMap<string, MakerAuctionRead>;
@@ -86,11 +90,14 @@ export function makerLife(replayed: readonly MakerReplayed[], auctions?: Auction
   if (span.start > 0 && onlyReturned(replayed, span.start, span.end, auctions))
     return makerLife(replayed.slice(0, span.start), auctions);
   const life = replayed.slice(span.start, span.end + 1);
+  const seized = sum(life, MK.seized);
+  const took = life.flatMap((r) => (r.ev.kind === "grab" ? [r.ev.dinkExact] : []));
   return {
     from: life[0].ev.ts,
     to: span.emptied ? life[life.length - 1].ev.ts : null,
     fee: sum(life, MK.fee),
-    seized: sum(life, MK.seized),
+    seized,
+    seizedDigits: digitsOf(seized, digitsAbs(digitsSum(took))),
     cleared: sum(life, MK.cleared),
     grabs: grabsOf(life),
     earlier: grabsOf(replayed.slice(0, span.start)),
@@ -193,6 +200,8 @@ export interface MakerLifeAuctions {
   /** What they sold and raised; null until every one has settled. */
   sold: number | null;
   raised: number | null;
+  /** The shortfall and what was returned, in every digit. */
+  digits: Partial<Record<"shortfall" | "returned", DecimalSum>>;
 }
 
 /** The life's auctions from the page's reads (by transaction). "unread" where
@@ -219,6 +228,10 @@ export function makerLifeAuctions(
     returned: settled ? total((a) => a.leftoverInk) : null,
     sold: settled ? total((a) => a.soldInk) : null,
     raised: settled ? total((a) => a.raisedDai) : null,
+    digits: {
+      shortfall: digitsSum(auctions.map((a) => a.shortfallDai)),
+      returned: digitsSum(auctions.map((a) => a.leftoverInk)),
+    },
   };
 }
 
@@ -261,9 +274,11 @@ export const clearedProv = (
   inputs: [
     {
       label: "Stability fee built",
-      value: `${formatExact(fee)} ${sym.debt}`,
       kind: "derived" as const,
-      note: "Σ (art × rate at the row − debt after the row before)",
+      ...priceOperand(fee, null, {
+        unit: sym.debt,
+        note: "Σ (art × rate at the row − debt after the row before)",
+      }),
     },
     ...auctions.flatMap((a) => [
       {

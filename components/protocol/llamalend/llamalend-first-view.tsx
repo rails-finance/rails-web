@@ -6,6 +6,8 @@
 // closed position's figures, status and summary are its latest loan's
 // (lib/llamalend/life.ts), and an earlier loan's liquidations are the note's.
 
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { priceFallText } from "@/lib/shared/price-fall";
 import { Fragment, useMemo, type ComponentProps, type ReactNode } from "react";
 import { Check, Hash } from "lucide-react";
@@ -66,8 +68,8 @@ const FIGURES: CardFigure[] = [
 
 const said = (n: number, sym: string) => (n === 0 ? `0 ${sym}` : `${formatHeadlineAmount(n, sym)} ${sym}`);
 
-const amount = (n: number, sym: string, info: Provenance) => (
-  <Prov info={info} value={formatExact(n)} symbol={sym}>
+const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) => (
+  <Prov {...figureReceipt(info, n, digits)} symbol={sym}>
     {said(n, sym)}
   </Prov>
 );
@@ -188,8 +190,8 @@ function closedFigures(
   if (!life) return [dash(W.openFor), dash(W.paid), ...(liquidated ? [dash(W.seized), dash(W.cleared)] : [])];
   const P = LLAMALEND_LIFE_PROV;
   const taken = [
-    { n: life.seized, sym: v.collateralSymbol },
-    { n: llamalendConverted(life.convertedTaken), sym: v.borrowedSymbol },
+    { n: life.seized, sym: v.collateralSymbol, digits: life.digits.seized },
+    { n: llamalendConverted(life.convertedTaken), sym: v.borrowedSymbol, digits: life.digits.convertedTaken },
   ].filter((t) => t.n > 0);
   return [
     openForFigure([life], {
@@ -199,7 +201,11 @@ function closedFigures(
     }),
     life.interest == null
       ? dash(W.paid)
-      : { label: W.paid, value: amount(life.interest, v.borrowedSymbol, P.interest), tip: W.paidTip },
+      : {
+          label: W.paid,
+          value: amount(life.interest, v.borrowedSymbol, P.interest, life.digits.interest),
+          tip: W.paidTip,
+        },
     ...(life.liquidations.length > 0
       ? [
           {
@@ -210,12 +216,16 @@ function closedFigures(
                 : taken.map((t, i) => (
                     <Fragment key={t.sym}>
                       {i > 0 && ", "}
-                      {amount(t.n, t.sym, P.seized)}
+                      {amount(t.n, t.sym, P.seized, t.digits)}
                     </Fragment>
                   )),
             tip: W.seizedTip,
           },
-          { label: W.cleared, value: amount(life.cleared, v.borrowedSymbol, P.cleared), tip: W.clearedTip },
+          {
+            label: W.cleared,
+            value: amount(life.cleared, v.borrowedSymbol, P.cleared, life.digits.cleared),
+            tip: W.clearedTip,
+          },
         ]
       : []),
   ];

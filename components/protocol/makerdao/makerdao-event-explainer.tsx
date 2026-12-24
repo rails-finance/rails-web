@@ -119,7 +119,7 @@ function echoFor(key: MakerEchoKey, ctx: MakerDAOContext, coords: MakerCoords): 
 /** The Explanation's first sentence as printed (the first run's first), for
  *  the event page's title. */
 export function MakerExplainerLead({ ctx, eventId, txHash, blockNumber }: MakerDAOEventExplainerProps) {
-  const coords: MakerCoords = { txHash, blockNumber, urn: ctx.urn, ilk: ctx.ilk };
+  const coords: MakerCoords = { txHash, blockNumber, urn: ctx.urn, ilk: ctx.ilk, priceExact: ctx.priceAtBlock?.exact };
   const extras = useMakerRowExtras(ctx, eventId, txHash, blockNumber);
   const lead = makerExplanationRuns(makerEventProse({ ctx, extras }))[0]?.sentences[0];
   return lead ? (
@@ -134,7 +134,7 @@ export function MakerDAOEventExplainer({
   blockNumber,
   leadOnTitle,
 }: MakerDAOEventExplainerProps) {
-  const coords: MakerCoords = { txHash, blockNumber, urn: ctx.urn, ilk: ctx.ilk };
+  const coords: MakerCoords = { txHash, blockNumber, urn: ctx.urn, ilk: ctx.ilk, priceExact: ctx.priceAtBlock?.exact };
   const extras = useMakerRowExtras(ctx, eventId, txHash, blockNumber);
   const prose = makerEventProse({ ctx, extras });
   const echo = (key: MakerEchoKey) => echoFor(key, ctx, coords);

@@ -363,11 +363,13 @@ export interface LidoLendAtBlockResponse {
   fixture?: true;
 }
 
-/** price() at the oracle's scale (1e36 + loan decimals − collateral decimals)
- *  as WETH per wstETH. */
+/** The places of the oracle's price(): 1e36 + loan decimals − collateral decimals. */
+export const oraclePlaces = (m: LidoLendMarket): number => 36 + m.loan.decimals - m.collateral.decimals;
+
+/** price() at the oracle's scale as WETH per wstETH. */
 export function oraclePriceOf(priceRaw: string, m: LidoLendMarket): number {
   const p = big(priceRaw);
-  return p > ZERO ? Number(p) / 10 ** (36 + m.loan.decimals - m.collateral.decimals) : 0;
+  return p > ZERO ? Number(p) / 10 ** oraclePlaces(m) : 0;
 }
 
 /** The position's LTV at an event: debt ÷ (collateral × price); null without

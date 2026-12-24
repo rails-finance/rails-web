@@ -219,10 +219,10 @@ function flowsFor(dink: bigint, dart: bigint, collateralSymbol: string, ilk: str
 function priceOf(
   usd: string | null | undefined,
   source: string | null | undefined,
-): { usd: number; source: "maker-spotter" } | undefined {
+): { usd: number; source: "maker-spotter"; exact: string } | undefined {
   if (usd == null || source !== "maker-spotter") return undefined;
   const n = Number(usd);
-  return Number.isFinite(n) && n > 0 ? { usd: n, source } : undefined;
+  return Number.isFinite(n) && n > 0 ? { usd: n, source, exact: usd } : undefined;
 }
 
 /** Build the vault timeline from the rails route's raw delta rows. */
