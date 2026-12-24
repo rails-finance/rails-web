@@ -4,7 +4,8 @@
 // (components/shared/position-page/lending-position-page.tsx): its parts, from what
 // the page has read; and one event of it at the event's address.
 
-import { useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { TryAgain } from "@/components/shared/try-again";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
@@ -36,9 +37,12 @@ export interface SparkPositionPageProps extends LendingPageServed {
   listed: BaseActivityEvent[];
   /** The read of the history that a page opened on its newest rows makes when a
    *  card's Figures ask for it; null where the page holds those events. */
-  history: Pick<AskedRead<unknown>, "read" | "ask"> | null;
+  history: Pick<AskedRead<unknown>, "read" | "ask" | "retry"> | null;
   /** The events whose running totals the page can state. */
   counted: ReadonlySet<string>;
+  /** Reads the rows before an event the page holds, by its number; null where
+   *  that event is in a group, which the reader opens. */
+  readBefore: (number: number) => (() => Promise<boolean>) | null;
   /** `events` is the account's whole history. */
   wholeHistory: boolean;
   neighbours: ReturnType<typeof aaveV3Neighbours<SparkTimelineEvent>>;
@@ -55,6 +59,41 @@ export interface SparkPositionPageProps extends LendingPageServed {
   levels: FlowsLevelsAsk;
 }
 
+const useCardShown = (id: string) => useEventPaneState((s) => s.card?.endsWith(`:${id}`) === true && paneShowsBody(s));
+
+/** A card whose event before it the page does not hold: opened, it reads that
+ *  one, and says so where it cannot. `read` is null where it is in a group. */
+function BeforeUnread({ id, read }: { id: string; read: (() => Promise<boolean>) | null }) {
+  const shown = useCardShown(id);
+  const [failed, setFailed] = useState(false);
+  const [tries, setTries] = useState(0);
+  const inGroup = read == null;
+  // `read` is a new function every render; the event is what it is made for.
+  useEffect(() => {
+    if (!shown || inGroup) return;
+    let live = true;
+    setFailed(false);
+    void read!().then((ok) => live && setFailed(!ok));
+    return () => {
+      live = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, inGroup, id, tries]);
+  return (
+    <p className="text-sm text-rb-500" data-before-unread={inGroup ? "group" : failed ? "failed" : "reading"}>
+      {inGroup ? (
+        "The event before this one is in a group and is not loaded, so what changed since it is left out."
+      ) : failed ? (
+        <TryAgain ask={() => setTries((n) => n + 1)}>
+          The event before this one was not read, so what changed since it is left out.
+        </TryAgain>
+      ) : (
+        <span role="status">Reading the event before this one…</span>
+      )}
+    </p>
+  );
+}
+
 /** A card whose Figures need events the page has not read: opened, it asks for
  *  the history, and waits. `history` is null for a card that needs none. */
 function AfterHistory({
@@ -67,7 +106,7 @@ function AfterHistory({
   children: ReactNode;
 }) {
   const page = useFlowFocus();
-  const shown = useEventPaneState((s) => s.card?.endsWith(`:${id}`) === true && paneShowsBody(s));
+  const shown = useCardShown(id);
   const { read = "done", ask } = history ?? {};
   useEffect(() => {
     if (shown) ask?.();
@@ -89,6 +128,7 @@ export function SparkPositionPage({
   listed,
   history,
   counted,
+  readBefore,
   wholeHistory,
   neighbours,
   sharedBlocks,
@@ -124,6 +164,8 @@ export function SparkPositionPage({
                 wholeHistory ? events : null,
                 heldDebts,
               ),
+              // The Explanation names what only the events state.
+              standing: history ? { read: history.read, ask: history.retry } : undefined,
               learnMore: sparkEconomicsContent(tower),
               againstHolding: { off: "No against-holding line is stated for this position yet.", standard: "S86" },
             }
@@ -141,6 +183,7 @@ export function SparkPositionPage({
         // A fixture page makes no account read, so its cards state their rows.
         const market = fixture || sharedBlocks.has(event.blockNumber) ? undefined : "spark";
         const sw = event.context.data.emodeSwitch;
+        const near = neighbours.get(event.id);
         return sw ? (
           <AaveFamilyEmodeSwitchCard
             event={event}
@@ -158,8 +201,11 @@ export function SparkPositionPage({
               eventNumber={meta.eventNumber}
               isLast={meta.isLast}
               market={market}
-              siblings={neighbours.get(event.id)?.siblings}
-              previous={neighbours.get(event.id)?.previous}
+              siblings={near?.siblings}
+              previous={near?.previous}
+              beforeUnread={
+                near?.before ? <BeforeUnread id={event.id} read={readBefore(near.before + 1)} /> : undefined
+              }
             />
           </AfterHistory>
         );

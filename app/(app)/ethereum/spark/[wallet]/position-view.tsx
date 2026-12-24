@@ -346,6 +346,10 @@ export default function SparkPositionDetail({
     const counted = [...numbers].filter(([id]) => !extras?.has(id));
     return placedNeighbours(all, new Map([...inGroups, ...counted]));
   }, [drawn, memberEvents, numbers, extras]);
+  const readBefore = (number: number) => {
+    const missing = list?.unread.some((g) => g.lo <= number - 1 && number - 1 <= g.hi);
+    return missing ? () => list!.placed.readBefore(number) : null;
+  };
   const sharedBlocks = useMemo(() => blocksSharedByTransactions(drawn), [drawn]);
 
   // The served list as ROWS. `sparkEvents` holds the grouped answer's own
@@ -392,25 +396,17 @@ export default function SparkPositionDetail({
     return inChainOrder([...(told?.events ?? []), ...days.filter((e) => !have.has(e.id))]);
   }, [partial, list, told, sparkEvents]);
   const countedIds = useMemo(() => new Set(counted.map((e) => e.id)), [counted]);
-  // Each liquidation's date, loaded or inside a served folder: the last is a
-  // liquidated card's Outcome date.
-  const liquidations = useMemo(
-    () => liquidationDates(told?.events ?? sparkEvents, told?.folders ?? servedFolders),
-    [told, sparkEvents, servedFolders],
-  );
-  // Asked for by the page: rows past the opening ones, whose notes it holds; an
-  // answer that did not say what stood before them; a closed account short
-  // enough to tell its last life; a liquidation with no date among them.
-  const wanted =
-    partial &&
-    ((known?.length ?? 0) > openedWith ||
-      !earlier ||
-      !sinceZero ||
-      (view != null &&
-        view.status !== "open" &&
-        !servedFolders?.length &&
-        initialPlace!.totalEvents <= TIMELINE_WINDOW_ROWS) ||
-      ((view?.liquidationCount ?? 0) > 0 && liquidations.length === 0));
+  // Each liquidation's date, loaded or inside a served folder, else the newest
+  // by the index: the last is a liquidated card's Outcome date. Read from the
+  // opening rows, so the words never change when more are read.
+  const lastLiquidationAt = view?.lastLiquidationAt;
+  const liquidations = useMemo(() => {
+    const dates = liquidationDates(sparkEvents, servedFolders);
+    return dates.length === 0 && lastLiquidationAt ? [{ at: lastLiquidationAt }] : dates;
+  }, [sparkEvents, servedFolders, lastLiquidationAt]);
+  // Asked for by the page: rows past the opening ones, whose notes it holds,
+  // and an answer that did not say what stood before them.
+  const wanted = partial && ((known?.length ?? 0) > openedWith || !earlier || !sinceZero);
   useEffect(() => {
     if (wanted) askHistory();
   }, [wanted, askHistory]);
@@ -689,13 +685,13 @@ export default function SparkPositionDetail({
     (partial ? told.cutoffBlock == null : historyWindow.state === "whole") &&
     (told.folders?.length ?? 0) === 0;
   const lived = told?.events ?? sparkEvents;
-  // How a closed account's last life went, where the page holds its every
+  // How a closed account's last life went, where the page opened on its every
   // event, else its first event's date where the page knows it.
   const lives = useMemo(
-    () => (wholeHistory && statesChainBalances(lived) ? sparkLives(lived) : null),
-    [wholeHistory, lived],
+    () => (wholeHistory && !partial && statesChainBalances(sparkEvents) ? sparkLives(sparkEvents) : null),
+    [wholeHistory, partial, sparkEvents],
   );
-  const life = useMemo(() => aaveFamilyLastLife(lives, lived), [lives, lived]);
+  const life = useMemo(() => aaveFamilyLastLife(lives, sparkEvents), [lives, sparkEvents]);
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, sparkEvents, servedFolders),
     [historyWindow, sparkEvents, servedFolders],
@@ -828,9 +824,9 @@ export default function SparkPositionDetail({
       lastLifeView(
         flowSeries ? { ...liveView, eventTotal: flowSeries.totalEvents } : liveView,
         life,
-        lastLifeLiquidated(lives, lived),
+        lastLifeLiquidated(lives, sparkEvents),
       ),
-    [liveView, flowSeries, life, lives, lived],
+    [liveView, flowSeries, life, lives, sparkEvents],
   );
 
   // The top row's price dropdown: the on-chain oracle
@@ -952,6 +948,7 @@ export default function SparkPositionDetail({
       listed={known ?? sparkEvents}
       history={partial ? history : null}
       counted={countedIds}
+      readBefore={readBefore}
       wholeHistory={wholeHistory}
       neighbours={neighbours}
       sharedBlocks={sharedBlocks}

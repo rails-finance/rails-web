@@ -59,6 +59,19 @@ const places = placeLoader({
  * position page's, whose list grows from it.
  */
 export const loadSparkPositionTail = cache(async (wallet: string, shape: boolean | "place" = false) => {
+  const tail = await readTail(wallet, shape);
+  const status = tail.position?.status;
+  // A closed account is told by its last life, which takes its every event: one
+  // the older read holds whole opens on that read, so its words never change
+  // under a reader.
+  if (tail.place && !tail.whole && status && status !== "open" && tail.place.totalEvents <= TIMELINE_WINDOW_ROWS) {
+    const read = await readTail(wallet, true);
+    if (read.events) return read;
+  }
+  return tail;
+});
+
+async function readTail(wallet: string, shape: boolean | "place") {
   const grouped = shape !== false;
   let tooLong = false;
   const tail = await loadPositionTail<
@@ -117,7 +130,7 @@ export const loadSparkPositionTail = cache(async (wallet: string, shape: boolean
     // The lifetime interest per lane (decision 0033), from either shape.
     laneInterest: (tail.timeline as { laneInterest?: AaveLaneInterest[] | null } | null)?.laneInterest ?? null,
   };
-});
+}
 
 /** What an event's page opens on: the newest rows, and where they do not hold
  *  the event, the rows round it as `place`. */
