@@ -48,7 +48,8 @@ import {
   compoundV2RowPrices,
 } from "@/lib/compound-v2/flows";
 import { compoundV2DaysTimeline, type CompoundV2Days } from "@/lib/compound-v2/flow-days";
-import { fetchCompoundV2Totals } from "@/lib/api/fetch-compound-v2-totals";
+import { fetchCompoundV2Totals, fetchCompoundV2Values } from "@/lib/api/fetch-compound-v2-daily";
+import { compoundV2ValuesTimeline } from "@/lib/compound-v2/flow-values";
 import {
   compoundV2TotalsData,
   compoundV2TotalsFacts,
@@ -154,6 +155,38 @@ export interface CompoundV2Told {
   ask: () => void;
 }
 
+/** One of the server's sums over the life, read when asked and again only after
+ *  a failure; "none" from a backend that has no such read, where `instead` runs. */
+function useServerRead<T>(wallet: string, load: (wallet: string) => Promise<T | null>, instead: () => void) {
+  const [read, setRead] = useState<{ state: "idle" | "reading" | "failed" | "done" | "none"; got: T | null }>({
+    state: "idle",
+    got: null,
+  });
+  const [asks, setAsks] = useState(0);
+  const failed = useRef(false);
+  failed.current = read.state === "failed";
+  const ask = useCallback(() => setAsks((n) => (n === 0 || failed.current ? n + 1 : n)), []);
+  useEffect(() => {
+    if (asks === 0) return;
+    let cancelled = false;
+    setRead({ state: "reading", got: null });
+    load(wallet)
+      .then((got) => {
+        if (cancelled) return;
+        setRead(got ? { state: "done", got } : { state: "none", got: null });
+        if (!got) instead();
+      })
+      .catch((err) => {
+        console.warn("Lifetime flows not read:", err);
+        if (!cancelled) setRead({ state: "failed", got: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [asks, wallet, load, instead]);
+  return useMemo(() => ({ ...read, asked: asks > 0, ask }), [read, asks, ask]);
+}
+
 /** The pairs' prices: the stored ones first, the archive for the pairs the
  *  server has not stored (or all of them, where the stored read failed). */
 async function pricesAt(pairs: string[], signal: AbortSignal): Promise<Map<string, number>> {
@@ -180,9 +213,11 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   /** The scrubber's days while `timeline` is not in hand. */
   days: FlowTimeline | null;
   read: FlowsRead;
-  /** Starts the history's read; `asked` once it has. */
+  /** Starts the charts' read: the life by day on a page that opened on its
+   *  days, else the history. */
   ask: () => void;
-  asked: boolean;
+  /** Starts the history's read. */
+  askHistory: () => void;
   focus: FlowFocusValue;
   told: CompoundV2Told;
   /** What a stretch of the life is replayed with (hooks/useCompoundV2Stretches.ts):
@@ -194,8 +229,9 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   prices: ReadonlyMap<string, number> | null;
   /** The replay behind the timeline: the overview's lives. */
   replay: CTokenFlowReplay | null;
-  /** The flow history over these events alone, for the strip's marks. */
-  over: (only: ReadonlySet<string>) => FlowTimeline | null;
+  /** The flow history over these events alone, for the strip's marks;
+   *  undefined without the history. */
+  over: (only: ReadonlySet<string>) => FlowTimeline | null | undefined;
   /** The health view makes no read: a page fixture stands in. */
   noReader: boolean;
 } {
@@ -210,39 +246,15 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   failed.current = fetched.read === "failed";
   // Asking again reads again only where the read failed.
   const ask = useCallback(() => setAsks((n) => (n === 0 || failed.current ? n + 1 : n)), []);
-  // The life as the server adds it up; "none" from a backend that does not,
-  // where the history is read for it.
-  const [sum, setSum] = useState<{
-    state: "idle" | "reading" | "failed" | "done" | "none";
-    got: CompoundV2Totals | null;
-  }>({ state: "idle", got: null });
-  const [sumAsks, setSumAsks] = useState(0);
-  const sumFailed = useRef(false);
-  sumFailed.current = sum.state === "failed";
-  const askSum = useCallback(() => setSumAsks((n) => (n === 0 || sumFailed.current ? n + 1 : n)), []);
-  const summed = p.days != null && sum.state !== "none";
   const { tells, wallet } = p;
+  const totals = useServerRead(wallet, fetchCompoundV2Totals, ask);
+  const values = useServerRead(wallet, fetchCompoundV2Values, ask);
+  const summed = p.days != null && totals.state !== "none";
+  const byDay = p.days != null && values.state !== "none";
+  const { ask: askSum } = totals;
   useEffect(() => {
     if (summed && tells) askSum();
   }, [summed, tells, askSum]);
-  useEffect(() => {
-    if (sumAsks === 0) return;
-    let cancelled = false;
-    setSum({ state: "reading", got: null });
-    fetchCompoundV2Totals(wallet)
-      .then((got) => {
-        if (cancelled) return;
-        setSum(got ? { state: "done", got } : { state: "none", got: null });
-        if (!got) ask();
-      })
-      .catch((err) => {
-        console.warn("Lifetime totals not read:", err);
-        if (!cancelled) setSum({ state: "failed", got: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [sumAsks, wallet, ask]);
   const asked = asks > 0 || p.days == null;
   useEffect(() => {
     if (!needRead || !asked) return;
@@ -384,16 +396,24 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? ctokenFlowReplay(rows, opts) : null), [rows, opts]);
   const over = useCallback(
-    (only: ReadonlySet<string>) => (replay && opts ? ctokenFlowMarks(replay, opts, only) : null),
+    (only: ReadonlySet<string>) => (replay && opts ? ctokenFlowMarks(replay, opts, only) : undefined),
     [replay, opts],
   );
-  const replayed = useMemo(
-    () => (rows && opts && (dailySettled || rows.length === 0) ? ctokenFlowTimeline(rows, opts) : null),
-    [rows, opts, dailySettled],
-  );
+  const valued = byDay ? values.got : null;
+  const replayed = useMemo(() => {
+    if (!opts || !(dailySettled || rows?.length === 0)) return null;
+    if (valued && p.days) return compoundV2ValuesTimeline(valued, p.days, opts);
+    return rows && !byDay ? ctokenFlowTimeline(rows, opts) : null;
+  }, [rows, opts, dailySettled, valued, byDay, p.days]);
   // The health view (ui-jobs 328, ruling 15): the Comptroller's collateral
   // factors and the entered markets at the day's last event, the card's read today.
-  const healthEvents = useMemo(() => (rows ?? []).map((r) => ({ blockNumber: r.block, timestamp: r.ts })), [rows]);
+  const healthEvents = useMemo(
+    () =>
+      valued
+        ? valued.days.map(([, , blockNumber, timestamp]) => ({ blockNumber, timestamp }))
+        : (rows ?? []).map((r) => ({ blockNumber: r.block, timestamp: r.ts })),
+    [valued, rows],
+  );
   const marketsKey = want?.key ?? "";
   const reader = useMemo(
     () => (fixturePrices ? null : ctokenHealthReader("compound-v2", p.wallet, marketsKey ? marketsKey.split(",") : [])),
@@ -484,17 +504,24 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       between: dailyPrices ? "store" : "carried",
     };
   }, [replay, rows, live, p.fixedPrices, dailyPrices]);
-  const state: FlowsRead =
+  const history: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
       : now == null || (source != null && prices == null) || (rows != null && rows.length > 0 && !dailySettled)
         ? "reading"
         : "done";
+  const state: FlowsRead = !byDay
+    ? history
+    : values.state === "failed"
+      ? "failed"
+      : valued && now != null && dailySettled
+        ? "done"
+        : "reading";
   const told = useMemo<CompoundV2Told>(() => {
     if (!summed || !counted) {
-      const flows = { read: state, replay };
+      const flows = { read: history, replay };
       return {
-        read: state,
+        read: history,
         life: ctokenLife(flows),
         endedInLiquidation: ctokenEndedInLiquidation(flows),
         facts,
@@ -504,10 +531,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
         ask,
       };
     }
-    const { got } = sum;
+    const { got } = totals;
     const borrower = counted.markets.some((m) => m.lastDebtBlock != null);
     return {
-      read: sum.state === "failed" ? "failed" : got && now != null ? "done" : "reading",
+      read: totals.state === "failed" ? "failed" : got && now != null ? "done" : "reading",
       life: got && compoundV2TotalsLife(got),
       endedInLiquidation: counted.endedInLiquidation,
       facts: got && compoundV2TotalsFacts(got, { borrower, live: live != null, fixed: p.fixedPrices }),
@@ -521,10 +548,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
         }),
       peaks: got && compoundV2TotalsPeaks(got),
       served: got,
-      asked: sumAsks > 0,
-      ask: askSum,
+      asked: totals.asked,
+      ask: totals.ask,
     };
-  }, [summed, counted, state, replay, facts, asked, ask, sum, now, live, p.fixedPrices, sumAsks, askSum]);
+  }, [summed, counted, history, replay, facts, asked, ask, totals, now, live, p.fixedPrices]);
   const basis = useMemo(
     () => ({
       opts,
@@ -534,13 +561,19 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     }),
     [opts, dailySettled, counted, askDaily],
   );
+  const { ask: askValues } = values;
+  const askCharts = useCallback(() => {
+    if (!byDay) return ask();
+    askDaily();
+    askValues();
+  }, [byDay, ask, askDaily, askValues]);
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state, days);
   return {
     timeline,
     days,
     read: state,
-    ask,
-    asked,
+    ask: askCharts,
+    askHistory: ask,
     focus,
     told,
     basis,

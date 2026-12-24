@@ -5,7 +5,7 @@ import { readCompoundV2FlowsPart } from "@/lib/compound-v2/proxy-reads";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // A Compound V2 wallet's life as the server adds it up: `?part=totals`, each
-// line over the life. The read lives in lib/compound-v2/proxy-reads.ts, beside
+// line over the life; `?part=values`, by day. The read lives in lib/compound-v2/proxy-reads.ts, beside
 // the days (`part=strip`), which the position page's loader reads.
 // Node runtime.
 

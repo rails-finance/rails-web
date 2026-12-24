@@ -118,6 +118,32 @@ export interface FlowLeg {
   stated?: true;
   /** On a leg that stands for several: the price of the asset's last one. */
   last?: { price: number; block: number; priceNote: string };
+  /** The leg stands for this many events of one asset: which, in words after
+   *  the asset ("on 4 Jul 2022"), and what the total is of ("the day's"). */
+  sumOf?: { events: number; which: string; whose: string };
+}
+
+/** Several events' flow of one asset on a line, as a server adds it up: their
+ *  tokens and their dollars, each at the price of its block; `usd` null where
+ *  one has no price. */
+export function sumLeg(
+  o: Pick<FlowLeg, "bucket" | "usd" | "accrual" | "last"> & {
+    symbol: string;
+    amount: number;
+    sumOf: NonNullable<FlowLeg["sumOf"]>;
+  },
+): FlowLeg {
+  const { events } = o.sumOf;
+  return {
+    ...o,
+    price: null,
+    block: null,
+    priceNote:
+      events === 1
+        ? "one event, at the price at its block"
+        : `the total of ${events.toLocaleString("en-US")} events, each at the price at its block`,
+    ...(o.usd != null ? { stated: true as const } : {}),
+  };
 }
 
 /** A leg that carries its parts: the price as shown, and its dollars the

@@ -94,7 +94,7 @@ export function useCompoundV2Stretches({
   held: ReturnType<typeof useNumberedEvents>["held"];
   flows: Flows;
 }): CompoundV2Stretches | null {
-  const { basis, ask, focus } = flows;
+  const { basis, askHistory: ask, focus } = flows;
   const { store } = focus;
   const [none, setNone] = useState(false);
   // Read anew when an answer lands: the cards ask again by event.

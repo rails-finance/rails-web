@@ -29,6 +29,25 @@ export interface CompoundV2Days {
   endedInLiquidation: boolean;
 }
 
+/** A day's marks, with no amount. */
+export const compoundV2DayRow = ([day, events, tick, txs, byOther, moves]: CompoundV2Day): FlowDayRow => {
+  const [collateralIn, collateralOut, borrowed, repaid] = moves;
+  return {
+    day,
+    events,
+    tick,
+    txs,
+    ...(byOther ? { byOther: true as const } : {}),
+    cum: {},
+    balances: [],
+    prices: [],
+    moves: {
+      into: { collateral: collateralIn, debt: repaid },
+      out: { collateral: collateralOut, debt: borrowed },
+    },
+  };
+};
+
 /** The days as a flow history that carries no amount; null where they fall on
  *  one day, which the page draws by its prices. `now` in seconds. */
 export function compoundV2DaysTimeline(
@@ -40,22 +59,7 @@ export function compoundV2DaysTimeline(
   return {
     daysOnly: { open: o.open },
     buckets: [],
-    days: got.days.map(
-      ([day, events, tick, txs, byOther, [collateralIn, collateralOut, borrowed, repaid]]): FlowDayRow => ({
-        day,
-        events,
-        tick,
-        txs,
-        ...(byOther ? { byOther: true as const } : {}),
-        cum: {},
-        balances: [],
-        prices: [],
-        moves: {
-          into: { collateral: collateralIn, debt: repaid },
-          out: { collateral: collateralOut, debt: borrowed },
-        },
-      }),
-    ),
+    days: got.days.map(compoundV2DayRow),
     live: { collateralUsd: 0, debtUsd: 0 },
     today: o.open ? Math.max(Math.floor(o.now / 86_400), last + 1) : last + 1,
     totalEvents: got.totalEvents,

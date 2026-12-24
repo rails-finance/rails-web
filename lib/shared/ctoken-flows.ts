@@ -43,6 +43,7 @@ import type { LedgerKind } from "@/lib/shared/ctoken-ledger";
 import type { AssetBalance, FocusEvent } from "@/lib/shared/flow-focus";
 import type {
   FlowBucket,
+  FlowDayRow,
   FlowEvent,
   FlowIndexes,
   FlowLeg,
@@ -50,12 +51,12 @@ import type {
   FlowTimeline,
   FlowWords,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced, sumLeg } from "@/lib/shared/flows-timeline";
 import { indexAt, type IndexKnot } from "@/lib/shared/ctoken-index";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
 
 /** A row valued at another row's price, both blocks named. */
-const nearestPriceNote = (priceBlock: number, rowBlock: number): string =>
+export const nearestPriceNote = (priceBlock: number, rowBlock: number): string =>
   `price at block ${priceBlock.toLocaleString("en-US")}, the nearest read on this market; this row is at block ${rowBlock.toLocaleString("en-US")}`;
 const cents = (v: number): number => Math.round(v * 100) / 100;
 const DAY_S = 86_400;
@@ -86,7 +87,7 @@ const SUPPLY_KEYS = new Set<string>([
   CT.seized,
 ]);
 const OUT_KEYS = new Set<string>([CT.withdrawn, CT.sent, CT.seized, CT.repaid, CT.liquidated]);
-const ACCRUAL_KEYS = new Set<string>([CT.earned, CT.accrued]);
+export const ACCRUAL_KEYS: ReadonlySet<string> = new Set<string>([CT.earned, CT.accrued]);
 
 /** The family's words: "cToken" / "mToken", and its brand. */
 export interface CTokenVocab {
@@ -439,49 +440,48 @@ export function ctokenIndexes(
     list.push(k);
     map.set(m, list);
   };
-  const lastSupply = new Map<string, { ts: number }>();
-  const lastDebt = new Map<string, { ts: number; debt: number; debtIndex: number }>();
+  const owed = new Map<string, number>();
   for (const m of o.opening?.markets ?? []) {
-    if (m.supplyTs != null && m.supplyIndex != null) {
-      push(supply, m.market, [m.supplyTs, m.supplyIndex]);
-      lastSupply.set(m.market, { ts: m.supplyTs });
-    }
+    if (m.supplyTs != null && m.supplyIndex != null) push(supply, m.market, [m.supplyTs, m.supplyIndex]);
     if (m.debtTs != null) {
       push(debt, m.market, [m.debtTs, m.debtIndex]);
-      lastDebt.set(m.market, { ts: m.debtTs, debt: m.debt, debtIndex: m.debtIndex });
+      owed.set(m.market, m.debt);
     }
   }
   for (const r of replayed) {
     const m = r.ev.market;
     const { ts } = r.ev;
-    if (r.ev.supplyAfter != null && r.supplyIndex != null) {
-      push(supply, m, [ts, r.supplyIndex]);
-      lastSupply.set(m, { ts });
-    }
+    if (r.ev.supplyAfter != null && r.supplyIndex != null) push(supply, m, [ts, r.supplyIndex]);
     if (r.ev.debtAfter != null) {
       push(debt, m, [ts, r.debtIndex]);
-      lastDebt.set(m, { ts, debt: r.debt, debtIndex: r.debtIndex });
+      owed.set(m, r.debt);
     }
   }
-  // An event after the stretch states the index before the live read does.
   for (const [m, next] of Object.entries(o.opening?.next ?? {})) {
-    if (next.supply) {
-      push(supply, m, next.supply);
-      lastSupply.delete(m);
-    }
-    if (next.debt) {
-      push(debt, m, next.debt);
-      lastDebt.delete(m);
-    }
+    if (next.supply) push(supply, m, next.supply);
+    if (next.debt) push(debt, m, next.debt);
   }
-  // Now: the live read, where it states the market.
-  for (const [m, r] of lastSupply) {
+  return indexesToNow(supply, debt, (m) => owed.get(m) ?? 0, o);
+}
+
+/** The knots with the live read's, where it states the market and no event
+ *  follows a stretch; `owed` is each market's debt at its last. */
+export function indexesToNow(
+  supply: Map<string, Knot[]>,
+  debt: Map<string, Knot[]>,
+  owed: (market: string) => number,
+  o: Pick<CTokenFlowOptions, "now" | "live" | "opening">,
+): CTokenIndexes {
+  for (const [m, knots] of supply) {
     const l = o.live?.[m];
-    if (l?.exchangeRate != null && l.exchangeRate > 0 && o.now > r.ts) push(supply, m, [o.now, l.exchangeRate]);
+    if (o.opening?.next[m]?.supply || l?.exchangeRate == null) continue;
+    if (l.exchangeRate > 0 && o.now > knots[knots.length - 1][0]) knots.push([o.now, l.exchangeRate]);
   }
-  for (const [m, r] of lastDebt) {
+  for (const [m, knots] of debt) {
     const l = o.live?.[m];
-    if (l && r.debt > DUST && l.debt > 0 && o.now > r.ts) push(debt, m, [o.now, (r.debtIndex * l.debt) / r.debt]);
+    if (o.opening?.next[m]?.debt || !l) continue;
+    const [ts, index] = knots[knots.length - 1];
+    if (owed(m) > DUST && l.debt > 0 && o.now > ts) knots.push([o.now, (index * l.debt) / owed(m)]);
   }
   const supplyApr = new Map<string, number | null>();
   const borrowApr = new Map<string, number | null>();
@@ -540,7 +540,7 @@ const DAY_WORDS = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-const dayWords = (day: number): string => DAY_WORDS.format(new Date(day * 86_400_000));
+export const dayWords = (day: number): string => DAY_WORDS.format(new Date(day * 86_400_000));
 
 /** A price in Compound's ETH years: the market's price in ETH ÷ USDC's,
  *  both from the Comptroller's oracle, each as shown. */
@@ -584,43 +584,65 @@ function ctokenLeg(brand: string, r: CTokenReplayed, l: { bucket: string; amount
   });
 }
 
+/** A life as its chart reads it, from a replay of its rows or from the days a
+ *  server adds up (lib/compound-v2/flow-values.ts). */
+export interface CTokenLifeDays {
+  /** One a day with events. */
+  days: FlowDayRow[];
+  buckets: FlowBucket[];
+  borrower: boolean;
+  indexes: CTokenIndexes;
+  /** Each market as its last event left it, in the order the account entered
+   *  them. */
+  last: {
+    market: string;
+    symbol: string;
+    supply: number;
+    supplyIndex: number | null;
+    debt: number;
+    debtIndex: number;
+  }[];
+  /** Each market's first day, the first price read on it, and its last by day. */
+  priced: Map<string, { firstDay: number; first: number | null; byDay: ReadonlyMap<number, number> }>;
+  /** Unix seconds of the last event. */
+  endTs: number;
+  /** Each asset's underlying by symbol, for the icons. */
+  addresses: Record<string, string>;
+}
+
 /** What is held and owed now per market: the live read where it states the
  *  market, else the last row's balance grown by the index. */
-function nowBalances(rp: CTokenFlowReplay, o: CTokenFlowOptions) {
-  const last = new Map<string, CTokenReplayed>();
-  const lastSupply = new Map<string, CTokenReplayed>();
-  const lastDebt = new Map<string, CTokenReplayed>();
-  for (const r of rp.replayed) {
-    last.set(r.ev.market, r);
-    if (r.ev.supplyAfter != null) lastSupply.set(r.ev.market, r);
-    if (r.ev.debtAfter != null) lastDebt.set(r.ev.market, r);
-  }
-  const out: { market: string; symbol: string; supply: number; debt: number }[] = [];
-  for (const [m, r] of last) {
-    const s = lastSupply.get(m);
-    const d = lastDebt.get(m);
-    const l = o.live?.[m];
-    const supply =
-      s && s.supply > DUST
-        ? l && l.supply > 0
-          ? l.supply
-          : grownAt(rp.indexes, m, "collateral", s.supply, s.supplyIndex, o.now)
-        : 0;
-    const debt =
-      d && d.debt > DUST ? (l && l.debt > 0 ? l.debt : grownAt(rp.indexes, m, "debt", d.debt, d.debtIndex, o.now)) : 0;
-    out.push({ market: m, symbol: r.ev.symbol, supply, debt });
-  }
-  return out;
+function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
+  return l.last.map((r) => {
+    const { market, symbol } = r;
+    const live = o.live?.[market];
+    const now = (side: FlowSide, was: number, index: number | null, read: number | undefined) =>
+      !(was > DUST) ? 0 : read && read > 0 ? read : grownAt(l.indexes, market, side, was, index, o.now);
+    return {
+      market,
+      symbol,
+      supply: now("collateral", r.supply, r.supplyIndex, live?.supply),
+      debt: now("debt", r.debt, r.debtIndex, live?.debt),
+    };
+  });
 }
 
 /** The lines the account's chart draws. */
 function bucketsOf(rp: CTokenFlowReplay, vocab: CTokenVocab): FlowBucket[] {
-  const used = new Set(rp.replayed.flatMap((r) => r.legs.map((l) => l.bucket)));
-  for (const l of rp.opening?.lines ?? []) used.add(l.bucket);
+  return ctokenBucketsUsed(
+    [...rp.replayed.flatMap((r) => r.legs), ...(rp.opening?.lines ?? [])].map((l) => l.bucket),
+    rp.borrower,
+    vocab,
+  );
+}
+
+/** The lines a life's chart draws, of those its events filled. */
+export function ctokenBucketsUsed(filled: Iterable<string>, borrower: boolean, vocab: CTokenVocab): FlowBucket[] {
+  const used = new Set(filled);
   // The supply and withdraw lines always; the debt's four where the account
   // borrowed; every other line where a row filled it.
   const base = new Set<string>([CT.supplied, CT.withdrawn, CT.earned]);
-  if (rp.borrower) for (const k of [CT.borrowed, CT.accrued, CT.repaid]) base.add(k);
+  if (borrower) for (const k of [CT.borrowed, CT.accrued, CT.repaid]) base.add(k);
   return ctokenFlowBuckets(vocab).filter((b) => base.has(b.key) || used.has(b.key));
 }
 
@@ -710,21 +732,14 @@ function openingLegs(o: CTokenOpening, brand: string): FlowLeg[] {
       priceNote: own?.block === block ? `${read} at block ${n}` : `${read}, price at block ${n}`,
     });
   }
-  return o.lines.map((l) => ({
-    bucket: l.bucket,
-    amount: l.amount,
-    symbol: l.symbol,
-    price: null,
-    usd: l.usd,
-    block: null,
-    priceNote:
-      l.events === 1
-        ? "one earlier event, at the price of its block"
-        : `the total of ${l.events.toLocaleString("en-US")} earlier events, each at the price of its block`,
-    ...(l.usd != null ? { stated: true as const } : {}),
-    ...(last.has(l.symbol) ? { last: last.get(l.symbol) } : {}),
-    ...(ACCRUAL_KEYS.has(l.bucket) ? { accrual: true } : {}),
-  }));
+  return o.lines.map(({ events, ...l }) =>
+    sumLeg({
+      ...l,
+      sumOf: { events, which: `in ${events === 1 ? "an earlier event" : "earlier events"}`, whose: "the" },
+      ...(last.has(l.symbol) ? { last: last.get(l.symbol) } : {}),
+      ...(ACCRUAL_KEYS.has(l.bucket) ? { accrual: true } : {}),
+    }),
+  );
 }
 
 /** A stretch of the life as the event cards' ledgers read it: its events after
@@ -774,40 +789,60 @@ export function ctokenFlowTimeline(rows: CTokenFlowRow[], o: CTokenFlowOptions):
   const rp = ctokenFlowReplay(rows, o);
   const { replayed } = rp;
   const buckets = bucketsOf(rp, o.vocab);
-  const flowEvents = flowRows(rp);
-  const days = daysFromEvents(
-    buckets.map((b) => b.key),
-    flowEvents,
+  const last = new Map<string, CTokenLifeDays["last"][number]>();
+  const priced = new Map<string, { firstDay: number; first: number | null; byDay: Map<number, number> }>();
+  for (const r of replayed) {
+    const { market, symbol, ts } = r.ev;
+    const { supply, supplyIndex, debt, debtIndex } = r;
+    last.set(market, { market, symbol, supply, supplyIndex, debt, debtIndex });
+    const day = Math.floor(ts / DAY_S);
+    const p = priced.get(market) ?? { firstDay: day, first: null, byDay: new Map<number, number>() };
+    priced.set(market, p);
+    if (!(r.price > 0)) continue;
+    p.first ??= r.price;
+    if (r.ownPrice) p.byDay.set(day, r.price);
+  }
+  const addresses: Record<string, string> = {};
+  for (const r of rows) if (r.underlying && !addresses[r.symbol]) addresses[r.symbol] = r.underlying;
+  return ctokenLifeTimeline(
+    {
+      days: daysFromEvents(
+        buckets.map((b) => b.key),
+        flowRows(rp),
+      ),
+      buckets,
+      borrower: rp.borrower,
+      indexes: rp.indexes,
+      last: [...last.values()],
+      priced,
+      endTs: replayed[replayed.length - 1].ev.ts,
+      addresses,
+    },
+    o,
   );
+}
 
+/** A life's days as the panel's timeline: what is held now, and each market's
+ *  price and index between its events. */
+export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): FlowTimeline {
+  const { days, buckets, addresses } = l;
   const today = Math.floor(o.now / DAY_S);
-  const held = nowBalances(rp, o);
+  const held = nowBalances(l, o);
   const open = held.some((h) => h.supply > DUST || h.debt > DUST);
-  const lastTs = replayed[replayed.length - 1].ev.ts;
-  const endDay = open ? Math.max(today, Math.floor(lastTs / DAY_S) + 1) : Math.floor(lastTs / DAY_S) + 1;
+  const lastDay = Math.floor(l.endTs / DAY_S);
+  const endDay = open ? Math.max(today, lastDay + 1) : lastDay + 1;
 
   // Prices by day: each market's reads at its blocks, the first read standing for the
   // days before it, and today's live price.
   const todayPrice = (m: string) => o.live?.[m]?.price ?? o.todayPrices?.[m] ?? null;
   const dailyPrices: Record<string, [number, number][]> = {};
   const byMarket = new Map<string, Map<number, number>>();
-  const firstDayOf = new Map<string, number>();
-  const firstPriceOf = new Map<string, number>();
-  for (const r of replayed) {
-    const m = r.ev.market;
-    const obs = byMarket.get(m) ?? new Map<number, number>();
+  for (const [m, { firstDay, first, byDay }] of l.priced) {
+    const obs = new Map(byDay);
     byMarket.set(m, obs);
-    if (!firstDayOf.has(m)) firstDayOf.set(m, Math.floor(r.ev.ts / DAY_S));
-    if (!(r.price > 0)) continue;
-    if (!firstPriceOf.has(m)) firstPriceOf.set(m, r.price);
-    if (r.ownPrice) obs.set(Math.floor(r.ev.ts / DAY_S), r.price);
-  }
-  // The days before a market's first read take the price its first row is
-  // valued at, as its flows do.
-  for (const [m, obs] of byMarket) {
-    const d0 = firstDayOf.get(m)!;
-    const p0 = firstPriceOf.get(m);
-    if (p0 != null && ![...obs.keys()].some((d) => d <= d0)) obs.set(d0, p0);
+    // The days before a market's first read take the price its first row is
+    // valued at, as its flows do.
+    if (first != null && ![...obs.keys()].some((d) => d <= firstDay)) obs.set(firstDay, first);
   }
   // The daily store's prices, where the family has them: a day a row priced
   // keeps the row's (the cards and the bars agree on an event's day).
@@ -824,16 +859,16 @@ export function ctokenFlowTimeline(rows: CTokenFlowRow[], o: CTokenFlowOptions):
   // Each market's indexes at each day's close, from its first row to the end.
   const indexes: FlowIndexes = { basis: "ctoken-rows", assets: {} };
   for (const m of byMarket.keys()) {
-    const sKnots = rp.indexes.supply.get(m) ?? [];
-    const dKnots = rp.indexes.debt.get(m) ?? [];
+    const sKnots = l.indexes.supply.get(m) ?? [];
+    const dKnots = l.indexes.debt.get(m) ?? [];
     if (sKnots.length === 0 && dKnots.length === 0) continue;
     const list: [number, number | null, number | null][] = [];
-    for (let d = firstDayOf.get(m)!; d <= endDay; d++) {
+    for (let d = l.priced.get(m)!.firstDay; d <= endDay; d++) {
       const close = Math.min((d + 1) * DAY_S, o.now);
       list.push([
         d,
-        indexAt(sKnots, close, rp.indexes.supplyApr.get(m) ?? null),
-        indexAt(dKnots, close, rp.indexes.borrowApr.get(m) ?? null),
+        indexAt(sKnots, close, l.indexes.supplyApr.get(m) ?? null),
+        indexAt(dKnots, close, l.indexes.borrowApr.get(m) ?? null),
       ]);
     }
     indexes.assets[m] = list;
@@ -882,9 +917,6 @@ export function ctokenFlowTimeline(rows: CTokenFlowRow[], o: CTokenFlowOptions):
       debtUsd += usd;
     }
   }
-  // Each asset's underlying by symbol, for the icons.
-  const addresses: Record<string, string> = {};
-  for (const r of rows) if (r.underlying && !addresses[r.symbol]) addresses[r.symbol] = r.underlying;
   const todayPrices: Record<string, number> = {};
   for (const m of byMarket.keys()) {
     const p = todayPrice(m) ?? dailyPrices[m]?.at(-1)?.[1];
@@ -906,7 +938,7 @@ export function ctokenFlowTimeline(rows: CTokenFlowRow[], o: CTokenFlowOptions):
     ),
     indexes,
     today: open ? today : endDay,
-    words: ctokenFlowWords(o.vocab, rp.borrower),
+    words: ctokenFlowWords(o.vocab, l.borrower),
     ...(Object.keys(addresses).length > 0 ? { addresses } : {}),
   };
 }

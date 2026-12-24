@@ -331,9 +331,10 @@ export async function readCompoundV2State(sp: URLSearchParams, hop: SsrHop): Pro
 }
 
 /** The parts of `/api/compound-v2/flows/daily` the browser reads. */
-const FLOWS_PARTS = new Set(["totals"]);
+const FLOWS_PARTS = new Set(["totals", "values"]);
 
-/** `/api/compound-v2/flows/daily?part=totals`: the account's life added up. */
+/** `/api/compound-v2/flows/daily`: the account's life added up (`part=totals`),
+ *  and by day (`part=values`). */
 export async function readCompoundV2FlowsPart(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
   const wallet = sp.get("wallet");
   const part = sp.get("part");

@@ -49,11 +49,13 @@ export interface PositionFlows
    *  (`daysOnly`) while the page reads the rest. */
   timeline: FlowTimeline | null;
   /** Starts the read behind the charts, where the page opens without it: once
-   *  the page shows, or on a phone once the sheet is opened. Safe to repeat. */
+   *  the page shows with its Chart tab open, or once that is opened. Safe to
+   *  repeat. */
   ask?: () => void;
   /** The same history over these events alone, by event id: the strip marks
-   *  what the timeline's filters leave. Memoised by the page. */
-  over: (events: ReadonlySet<string>) => FlowTimeline | null;
+   *  what the timeline's filters leave. Undefined where the page holds no
+   *  event to tell by, and the strip keeps the life. Memoised by the page. */
+  over: (events: ReadonlySet<string>) => FlowTimeline | null | undefined;
   /** The route a day's legs are read from, where the history holds sums. */
   series?: FlowSeriesSource;
   /** The liquidation prices, where the page reads them once asked. */
@@ -118,6 +120,7 @@ export function PositionPage({
     // A list with gaps holds some of the matches: the scrubber keeps the life.
     if (!isFiltered || gapped || !drawn || !over) return null;
     const left = over(new Set(displayedEvents.map((e) => e.id)));
+    if (left === undefined) return null;
     const m = left && left.days.length > 0 ? buildFlowModel(left) : null;
     return m ? m.ticks.map((t) => ({ ...t, day: t.day + m.start / DAY_MS })) : [];
   }, [isFiltered, gapped, drawn, over, displayedEvents]);
@@ -223,7 +226,7 @@ const PageWaitingContext = createContext(true);
 /** Starts the charts' read after the page has shown, where they show. */
 function AskWhenShown({ ask }: { ask: () => void }) {
   const waiting = useContext(PageWaitingContext);
-  const seen = useEventPaneState((s) => s.place === "side" || s.open);
+  const seen = useEventPaneState((s) => (s.place === "side" || s.open) && s.tab === "chart");
   useEffect(() => {
     if (waiting || !seen) return;
     // After the frame that shows the page.
