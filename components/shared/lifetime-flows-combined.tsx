@@ -2636,7 +2636,7 @@ function PlaceLine({
   const cursorToday = day == null && (tab === "chart" || tab === "activity");
   const line = (
     <div
-      className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-1 h-[3.25rem]" : "mt-4 h-11"}`}
+      className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-2 h-12" : "mt-4 h-11"}`}
       {...KEEP_PANEL}
       data-strip-place={cursorToday ? "today" : ""}
       data-anatomy="Z2.2"

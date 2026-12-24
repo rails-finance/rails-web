@@ -617,7 +617,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
             </div>
           </div>
         ) : (
-          <div className="h-16">
+          <div className="h-15">
             <Slot name="place" pane={pane} />
           </div>
         )}
