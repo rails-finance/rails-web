@@ -271,6 +271,7 @@ export function WalletPanel() {
             position pages with a pane draw no footer (ui-jobs 1140). */}
         <div
           className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-t border-rb-200 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-xs text-rb-500 dark:border-rb-700"
+          data-anatomy="H16.3"
           data-wallet-panel-legal=""
         >
           <span>© {new Date().getUTCFullYear()} Rails</span>
