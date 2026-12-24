@@ -13,8 +13,10 @@ export interface AmountDigits {
   price?: string | null;
 }
 
-/** The product's digits; null where either is missing or is not the number's. */
+/** The product's digits; null where either is missing or is not the number's.
+ *  No tokens are worth 0. */
 export function productDigits(amount: number, price: number, d?: AmountDigits): string | null {
+  if (amount === 0) return "0";
   const digits = d?.amount != null && d.price != null ? decimalProduct([d.amount, d.price]) : null;
   return digits != null && digitsOf(amount * price, { digits }) ? digits : null;
 }
