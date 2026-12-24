@@ -713,7 +713,7 @@ export function TimelineToolbar({
       data-timeline-unit={countState.unit}
       data-timeline-shown={countState.shown}
       data-anatomy="L1.2"
-      className={`inline-flex items-center gap-2 whitespace-nowrap ${still ? CARD_INSET_START : ""}`}
+      className={`inline-flex items-center gap-2 sm:whitespace-nowrap ${still ? CARD_INSET_START : ""}`}
     >
       {countTooltip ? (
         <RevealTip tip={countTooltip} className={`text-sm tabular-nums ${PILL_MUTED}`}>
@@ -917,7 +917,7 @@ export function TimelineToolbar({
             )}
           </div>
           <div
-            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "shrink-0 sm:flex-1" : "flex-1"} ${PANEL_OPEN_DIM}`}
+            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "max-w-full shrink-0 sm:flex-1" : "flex-1"} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
             {/* As the listings draw it (N1.13): from sm "Clear all" once two
