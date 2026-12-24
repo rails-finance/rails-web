@@ -17,7 +17,8 @@ export function TryAgain({
 }: {
   ask: () => void;
   /** On one line of small text: the button keeps the line's height, and is
-   *  pressed above and below it. */
+   *  pressed above it too, over the line it stands under (timeline-toolbar.tsx,
+   *  `CountNote`): 40px in all by touch, the height of their row. */
   inLine?: boolean;
   children: ReactNode;
 }) {
@@ -48,7 +49,7 @@ export function TryAgain({
         ref={button}
         type="button"
         onClick={ask}
-        className={`cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${inLine ? "relative after:absolute after:-inset-x-2 after:-inset-y-2 pointer-coarse:after:-inset-y-3.5" : "min-h-8 pointer-coarse:min-h-11"}`}
+        className={`cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${inLine ? "relative after:absolute after:-inset-x-2 after:-top-2 after:bottom-0 pointer-coarse:after:-top-6" : "min-h-8 pointer-coarse:min-h-11"}`}
       >
         Try again
       </button>

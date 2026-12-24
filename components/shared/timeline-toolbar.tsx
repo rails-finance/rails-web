@@ -612,13 +612,15 @@ export function dateRangeLabel(range: [number, number]): string {
     : `${formatDayMonth(range[0])} – ${formatDayMonth(range[1])}`;
 }
 
-/** A line under the count, in the room the row has there: it comes, goes and
- *  changes its words without moving the row or the list. One short line, which
- *  a 320px page holds. `end`: the count stands at the row's right on a phone too. */
+/** A line under the count, at the foot of the count's row, which keeps its height
+ *  and raises the count to make the room: the line comes, goes and changes its
+ *  words over nothing below the row and without moving the strip or the list.
+ *  One short line, which a 320px page holds. `end`: the count stands at the row's
+ *  right on a phone too. */
 export function CountNote({ end, children }: { end: boolean; children: ReactNode }) {
   return (
     <span
-      className={`absolute top-full whitespace-nowrap rounded-sm bg-background text-xs leading-4 text-rb-500 ${end ? "right-0" : "left-0 sm:left-auto sm:right-0"}`}
+      className={`absolute bottom-0 whitespace-nowrap text-xs leading-4 text-rb-500 ${end ? "right-0" : "left-0 sm:left-auto sm:right-0"}`}
       data-count-note=""
     >
       {children}
@@ -939,7 +941,7 @@ export function TimelineToolbar({
             )}
           </div>
           <div
-            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "max-w-full shrink-0 sm:flex-1" : "flex-1"} ${PANEL_OPEN_DIM}`}
+            className={`flex min-h-11 min-w-0 items-center gap-3 sm:min-h-10 ${oneRow ? "max-w-full shrink-0 sm:flex-1" : "flex-1"} ${countNote ? "relative pb-4" : ""} ${PANEL_OPEN_DIM}`}
             inert={panelOpen}
           >
             {/* As the listings draw it (N1.13): from sm "Clear all" once two
@@ -956,10 +958,8 @@ export function TimelineToolbar({
                 <span className="max-sm:hidden">Clear all</span>
               </button>
             )}
-            <span className={countHidden ? "sr-only" : "relative min-w-0 sm:ml-auto"}>
-              {countNode}
-              {countNote && <CountNote end={oneRow}>{countNote}</CountNote>}
-            </span>
+            <span className={countHidden ? "sr-only" : "min-w-0 sm:ml-auto"}>{countNode}</span>
+            {countNote && <CountNote end={oneRow}>{countNote}</CountNote>}
           </div>
           {!oneRow && <div ref={setSheetSlot} className="basis-full empty:hidden" data-filter-sheet-slot="" />}
         </div>
