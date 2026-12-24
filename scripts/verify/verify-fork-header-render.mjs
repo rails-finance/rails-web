@@ -2,6 +2,7 @@ import { chromium } from "./lib/browser.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, groupCount, openGroup } from "./lib/group-rows.mjs";
 import { openFigureTab, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { hostFetch } from "./lib/host.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const SPECIMENS = {
@@ -39,7 +40,11 @@ async function load(page, url) {
   for (let i = 0; i < 3; i++) {
     await page.goto(BASE + url, { waitUntil: "networkidle" });
     await page.waitForTimeout(1500);
-    if ((await page.locator("[data-pane-card] [data-pane-title]").count()) > 0) return true;
+    if ((await page.locator("[data-pane-card] [data-pane-title]").count()) > 0) {
+      // Beside a pane the list draws only the rows near the window, and the
+      // specimen's pill can sit on its oldest row: every row is drawn first.
+      return (await drawWholeList(page)).complete;
+    }
   }
   return false;
 }
@@ -117,7 +122,7 @@ async function run(name, fn) {
 await run("fork delegate pill", async (page) => {
   console.log("\n[fork delegate pill — openTroveAndJoinBatch, batched (asymmetry specimen)]");
   const ok = await load(page, SPECIMENS.forkDelegate.url);
-  assert(ok, "page rendered cards");
+  assert(ok, "page rendered cards, every row drawn");
   const ps = await pills(page);
   console.log("    pills:", JSON.stringify(ps.slice(0, 6)));
   // The lozenge is the inline-flex span carrying a background (RatePillShell /
@@ -158,7 +163,7 @@ await run("fork delegate pill", async (page) => {
 await run("ebisu individual pill + detail", async (page) => {
   console.log("\n[ebisu individual rate pill — unbatched Adjusted rate]");
   const ok = await load(page, SPECIMENS.ebisuIndividual.url);
-  assert(ok, "page rendered cards");
+  assert(ok, "page rendered cards, every row drawn");
   const ps = await pills(page);
   const indiv = ps.find((p) => p.text === SPECIMENS.ebisuIndividual.pill);
   assert(indiv, `individual pill "${SPECIMENS.ebisuIndividual.pill}" present (2dp)`);
@@ -206,7 +211,7 @@ await run("ebisu individual pill + detail", async (page) => {
 await run("asymmetry run folder", async (page) => {
   console.log("\n[asymmetry redemption run folder — header Σ against the grouped answer]");
   const ok = await load(page, SPECIMENS.asymRun.url);
-  assert(ok, "page rendered cards");
+  assert(ok, "page rendered cards, every row drawn");
 
   // Read the history AFTER the page has it, so both sides see the same head.
   const [, , , branch, troveId] = SPECIMENS.asymRun.url.split("/");

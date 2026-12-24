@@ -100,13 +100,41 @@ const FIXTURES = (process.env.FIXTURES ?? "")
   .split(",")
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
-const wants = (name) => FIXTURES.length === 0 || FIXTURES.some((f) => name.toLowerCase().includes(f));
+/** A sample by default, so a pass against a deployment does not spend its read
+ *  budget here (the whole file took 172 hostFetch reads on 24 Dec 2026):
+ *  Liquity V2, the reference, and about one section in five, a different set
+ *  each UTC day, with READS_MAX API reads in all. FULL=1 runs every section and
+ *  `FIXTURES=` the ones it names; the sections a sample left out are printed
+ *  at the end. */
+const FULL = process.env.FULL === "1";
+const READS_MAX = FULL || FIXTURES.length > 0 ? Infinity : 40;
+const DAY = Math.floor(Date.now() / 86_400_000);
+const nameHash = (name) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const leftOut = new Set();
+const sampled = (name) => name === "Liquity V2" || (nameHash(name) + DAY) % 5 === 0;
+const wants = (name) => {
+  if (FIXTURES.length > 0) return FIXTURES.some((f) => name.toLowerCase().includes(f));
+  if (FULL || sampled(name)) return true;
+  leftOut.add(name);
+  return false;
+};
 if (FIXTURES.length > 0) console.log(`FIXTURES=${FIXTURES.join(",")} — only the matching sections run\n`);
+else if (!FULL)
+  console.log(
+    `A sample: Liquity V2 and today's share of the sections, ${READS_MAX} API reads at most (FULL=1 runs all)\n`,
+  );
+let reads = 0;
 
 /** One API read, retried — the dev server compiles a route on first hit. */
 async function api(path_, tries = 4) {
   let last;
   for (let i = 0; i < tries; i += 1) {
+    if (reads >= READS_MAX) {
+      console.log(`INCOMPLETE — the sample's ${READS_MAX} API reads are spent; ${path_} was not read`);
+      if (leftOut.size) console.log(`SAMPLED: not run today: ${[...leftOut].join(", ")}`);
+      process.exit(2);
+    }
+    reads += 1;
     const res = await hostFetch(`${BASE}${path_}`, { cache: "no-store" }).catch((e) => {
       last = e;
       return null;
@@ -486,10 +514,19 @@ if (wants("Liquity V2")) {
   // ── 5. a search that names a holder relaxes the view ─────────────────────
   if (holder) {
     await search(bare, holder, ROWS);
+    // The search opens the holder's wallet page (5c), whose rows are wallet
+    // cards (components/wallet/wallet-position-card.tsx), not the listing
+    // table's: the holder's Liquity V2 positions are read there.
+    const WALLET_ROWS = '[data-wallet-position][data-family="liquity-v2"]';
+    await bare
+      .locator(WALLET_ROWS)
+      .first()
+      .waitFor({ state: "attached", timeout: 30000 })
+      .catch(() => {});
     const searchUrl = await bare.evaluate(() => window.location.search);
-    const searchPills = await readPills(bare, ROWS);
+    const searchPills = await readPills(bare, WALLET_ROWS);
     const searchChips = await readChips(bare);
-    const searchTotal = await readTotal(bare, ROWS, PER_PAGE);
+    const searchTotal = await readTotal(bare, WALLET_ROWS, PER_PAGE);
     info(label("5. after typing the holder"), `location.search "${searchUrl}"`);
     check(
       label("5a. the holder's ended trove renders"),
@@ -1599,6 +1636,9 @@ if (wants("PWN")) {
   await picked.close();
 }
 
+if (leftOut.size)
+  console.log(`SAMPLED: ${leftOut.size} section(s) not run today: ${[...leftOut].join(", ")} (FULL=1 runs them)`);
+console.log(`${reads} API read(s)${READS_MAX === Infinity ? "" : ` of the sample's ${READS_MAX}`}`);
 await context.close();
 await browser.close();
 

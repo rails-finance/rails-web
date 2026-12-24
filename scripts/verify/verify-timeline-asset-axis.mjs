@@ -75,8 +75,8 @@ const TROVE = "/ethereum/liquity-v1/0x56356afabaa06b555029a1f1fee3fcecf21d3692?e
 // sorts them into. New reserves would be a real change worth seeing, and the
 // check has now seen one: RLUSD, a single event, arrived by 2026-09-25 and is
 // added here rather than left as a standing red. It is the wallet moving, not
-// the page.
-const EXPECTED = ["USDT", "USDS", "USDC", "DAI", "PYUSD", "WETH", "RLUSD"];
+// the page. USDG (3 events) arrived by 24 Dec 2026, likewise.
+const EXPECTED = ["USDT", "USDS", "USDC", "DAI", "PYUSD", "WETH", "RLUSD", "USDG"];
 /** Its event count on 2026-08-28. The index only grows, so this is a floor. */
 const FLOOR = 28065;
 

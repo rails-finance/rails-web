@@ -81,16 +81,16 @@ const call = (method) =>
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] }),
   });
 
-test("a 429, a JSON-RPC error in a 200 and a timeout are each counted, with the host and no key", async () => {
+test("a 429, a JSON-RPC error in a 200 and a timeout are each counted by method, with the host and no key", async () => {
   assert.equal((await call("x_refuse")).status, 429);
   assert.equal((await call("x_rpcerror")).status, 200);
   assert.equal((await call("x_rpcerror")).status, 200);
   assert.equal((await call("x_hang")).status, 502);
   const count = await (await fetch(`http://127.0.0.1:${port}/__count`)).json();
   const o = count.lanesCount.upstream.outcomes;
-  assert.equal(o["429"], 1);
-  assert.equal(o[`200/-32602 "${LONG.slice(0, 80)}…"`], 2);
-  assert.equal(o.timeout, 1);
+  assert.equal(o["x_refuse 429"], 1);
+  assert.equal(o[`x_rpcerror 200/-32602 "${LONG.slice(0, 80)}…"`], 2);
+  assert.equal(o["x_hang timeout"], 1);
   assert.equal(count.hosts.upstream, `127.0.0.1:${stubPort}`);
   assert.ok(!JSON.stringify(count).includes("secret-key-abc123"), "the key never appears in the count");
 });

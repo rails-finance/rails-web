@@ -302,9 +302,10 @@ function laneCounters(name) {
     cached: 0,
     errors: 0,
     byMethod: {},
-    /** What the upstream answered, by outcome: a bare HTTP status for a refusal,
-     *  `200/<code> "<first 80 characters of the message>"` for a JSON-RPC error
-     *  inside a 200, `timeout`, or `network <code>`. */
+    /** What the upstream answered, by method and outcome: `<method> <status>`
+     *  for a refusal, `<method> 200/<code> "<first 80 characters of the
+     *  message>"` for a JSON-RPC error inside a 200, `<method> timeout`, or
+     *  `<method> network <code>`. A batch counts each of its calls. */
     outcomes: {},
   });
 }
@@ -380,6 +381,11 @@ function summaryLines() {
 const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS ?? 300_000);
 
 async function forward(upstream, body, laneName) {
+  const calls = Array.isArray(body) ? body : [body];
+  const methodOfId = new Map(calls.map((c) => [c?.id, c?.method ?? "?"]));
+  const each = (key) => {
+    for (const c of calls) outcome(laneName, `${c?.method ?? "?"} ${key}`);
+  };
   let res;
   let text;
   try {
@@ -393,7 +399,7 @@ async function forward(upstream, body, laneName) {
   } catch (err) {
     const code = err?.cause?.code ?? err?.code ?? "";
     const timedOut = err?.name === "TimeoutError" || /TIMEOUT/.test(String(code));
-    outcome(laneName, timedOut ? "timeout" : `network ${code || clip(err?.message, 40)}`);
+    each(timedOut ? "timeout" : `network ${code || clip(err?.message, 40)}`);
     throw err;
   }
   let json;
@@ -402,11 +408,15 @@ async function forward(upstream, body, laneName) {
   } catch {
     json = undefined;
   }
-  if (res.status !== 200) outcome(laneName, String(res.status));
-  else if (json === undefined) outcome(laneName, "200 not JSON");
+  if (res.status !== 200) each(String(res.status));
+  else if (json === undefined) each("200 not JSON");
   else
     for (const item of Array.isArray(json) ? json : [json])
-      if (item?.error !== undefined) outcome(laneName, `200/${item.error?.code} "${clip(item.error?.message)}"`);
+      if (item?.error !== undefined)
+        outcome(
+          laneName,
+          `${methodOfId.get(item?.id) ?? (calls.length === 1 ? calls[0]?.method : "?")} 200/${item.error?.code} "${clip(item.error?.message)}"`,
+        );
   return { status: res.status, text, json };
 }
 

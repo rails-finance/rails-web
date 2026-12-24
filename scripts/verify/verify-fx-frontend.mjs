@@ -159,11 +159,21 @@ const wholeText = (pg) =>
   });
 const oneLine = (t) => (t ?? "").replace(/\s+/g, " ").trim();
 
-/** A page with no pane: every button that opens something pressed, then read. */
+/** The most cards one page view opens (rails-ops verifier-suite: a page view
+ *  asks for 30 /api requests at most). */
+const OPEN_MAX = 5;
+
+/** A page with no pane: up to OPEN_MAX buttons that open something pressed, then read. */
 async function readPage(path) {
   const { pg, errors } = await newPage(path);
   await pg.waitForTimeout(9000);
-  for (const b of await pg.$$('button[aria-expanded="false"]')) await b.click({ timeout: 800 }).catch(() => {});
+  // Each card opened reads its own state at its block
+  // (/api/chain/fx/event-state), so a page opens at most OPEN_MAX of them,
+  // the newest first, and says how many it left shut.
+  const shut = await pg.$$('button[aria-expanded="false"]');
+  for (const b of shut.slice(0, OPEN_MAX)) await b.click({ timeout: 800 }).catch(() => {});
+  if (shut.length > OPEN_MAX)
+    console.log(`  · ${path}: opened ${OPEN_MAX} of ${shut.length} shut controls; ${shut.length - OPEN_MAX} left shut`);
   await pg.waitForTimeout(4000);
   const text = `${await pg.evaluate(() => document.body.innerText)}\n${await wholeText(pg)}`;
   await pg.close();
@@ -176,7 +186,10 @@ async function readPage(path) {
  *  Chart, where the flows stand, with the position today in full. `wanted`
  *  picks the event ids to select, all of them unless given. A row the page
  *  never selected, or whose explanation stayed empty, is in `missed`. */
-async function readPosition(path, wanted = () => true) {
+/** Read a position page: its overview, its chart, and up to OPEN_MAX of its
+ *  rows in the pane, those whose head matches `first` before the rest. Each
+ *  row selected reads its own state at its block, so the rows left are named. */
+async function readPosition(path, wanted = () => true, first = null) {
   const { pg, errors } = await newPage(path);
   await firstPaneRow(pg);
   await pg.waitForTimeout(6000);
@@ -215,7 +228,26 @@ async function readPosition(path, wanted = () => true) {
   ]);
   const rows = {};
   const missed = [];
-  for (const id of ids.filter(wanted)) {
+  const heads = await pg.evaluate(
+    (list) =>
+      Object.fromEntries(
+        list.map((id) => [
+          id,
+          document.querySelector(`[data-event-id="${CSS.escape(id)}"] [data-pane-title]`)?.textContent ?? "",
+        ]),
+      ),
+    ids,
+  );
+  const candidates = ids.filter(wanted);
+  const ordered = first
+    ? [...candidates.filter((id) => first.test(heads[id])), ...candidates.filter((id) => !first.test(heads[id]))]
+    : candidates;
+  const chosen = ordered.slice(0, OPEN_MAX);
+  if (ordered.length > chosen.length)
+    console.log(
+      `  · ${path}: selected ${chosen.length} of ${ordered.length} rows; ${ordered.length - chosen.length} left unread`,
+    );
+  for (const id of chosen) {
     if (!(await selectRow(pg, id))) {
       missed.push(id);
       continue;
@@ -275,7 +307,7 @@ const fallsAgree = (overview, t) => {
   };
 };
 
-const p249 = await readPosition("/ethereum/fx/wsteth-249");
+const p249 = await readPosition("/ethereum/fx/wsteth-249", () => true, /Deposit|Borrow|Repa/);
 sound("249", p249);
 check("249: the run row says what it holds", /6 tick rebalances/.test(p249.closed));
 // Each member's Explanation states this position's own change.
@@ -373,7 +405,7 @@ check(
   }
   check("the pool-wide Liquidate is a row on its twelve positions", got.length === 12, got.join(","));
 }
-const p154 = await readPosition("/ethereum/fx/wsteth-154");
+const p154 = await readPosition("/ethereum/fx/wsteth-154", () => true, /Liquidat|written off/i);
 sound("154", p154);
 check(
   "154: the 19 Mar 2025 pool-wide liquidation wrote off 287.882 fxUSD",
@@ -417,7 +449,7 @@ const want243 = new Set(
     .filter((e) => e.context.data.eventType !== "tickRebalance" || e.blockNumber === shared243)
     .map((e) => e.id),
 );
-const p243 = await readPosition("/ethereum/fx/wsteth-243", (id) => want243.has(id));
+const p243 = await readPosition("/ethereum/fx/wsteth-243", (id) => want243.has(id), /Liquidat|Rebalanced/);
 sound("243", p243);
 check(
   "243 r3: two liquidations counted, the rule in the tip",
@@ -512,7 +544,7 @@ const pList = await readPage("/ethereum/fx");
   check("177: the March 2025 redemptions are rows", red.length === 3, `${red.length}`);
 }
 
-const p137 = await readPosition("/ethereum/fx/wsteth-137");
+const p137 = await readPosition("/ethereum/fx/wsteth-137", () => true, /Liquidat|Reopened/);
 sound("137", p137);
 check(
   "137: the liquidation says wstETH to the keeper, its stETH worth and the protocol's share",
@@ -645,7 +677,7 @@ check(
     `${rd.tick}, ${rd.ticksAbove} above`,
   );
 
-  const p = await readPosition("/ethereum/fx/wsteth-1801");
+  const p = await readPosition("/ethereum/fx/wsteth-1801", () => true, /Transferred|Borrow|Repa/);
   sound("1801 r4", p);
   const took = Number(/the pool took ([\d.]+) stETH of its collateral\./.exec(p.overview)?.[1]);
   check(

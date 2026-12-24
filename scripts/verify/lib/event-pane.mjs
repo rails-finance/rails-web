@@ -21,6 +21,7 @@
 //   import { selectRow, openPaneTab, paneBody } from "./lib/event-pane.mjs";
 //   if ((await selectRow(page, id)) && (await openPaneTab(page, "figures")))
 //     await paneBody(page, "figures", id).locator("[data-sheet]").count();
+import { drawWholeList } from "../../lib/timeline-draw.mjs";
 
 export const PANE = "[data-event-pane]";
 /** Whether an address opens on the shared page with a pane: a Liquity V2,
@@ -98,12 +99,22 @@ export const isSelected = (page, id) =>
  *  draws no such row, or the press never selected it. */
 export async function selectRow(page, id, { tries = 8, timeout = 60_000 } = {}) {
   const row = rowById(page, id);
-  const there = await row
-    .locator(PANE_ROW)
-    .first()
-    .waitFor({ state: "attached", timeout })
-    .then(() => true)
-    .catch(() => false);
+  const attached = (ms) =>
+    row
+      .locator(PANE_ROW)
+      .first()
+      .waitFor({ state: "attached", timeout: ms })
+      .then(() => true)
+      .catch(() => false);
+  // A long list beside a pane draws only the rows near the window
+  // (`data-timeline-rows-near`, components/shared/near-rows.tsx): a row far
+  // from it is a stand-in that carries no id. Where the row is not drawn, the
+  // whole list is, and the row is looked for again.
+  let there = await attached(Math.min(timeout, 5000));
+  if (!there && (await page.locator("[data-timeline-rows-near]").count()) > 0) {
+    await drawWholeList(page);
+    there = await attached(timeout);
+  } else if (!there) there = await attached(timeout);
   return there && pressRow(page, row, () => isSelected(page, id), tries);
 }
 

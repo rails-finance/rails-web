@@ -62,6 +62,7 @@ import { chromium } from "./lib/browser.mjs";
 import { RECENT_QS } from "./_timeline-window.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const FLOOR_STUBBED = process.env.FLOOR_STUBBED === "1";
@@ -927,6 +928,9 @@ for (const p of PAGES) {
 {
   const whale = PAGES[0];
   const page = pages[whale.key];
+  // Beside a pane the list draws only the rows near the window, and hiding the
+  // notes moves which rows those are: the rows are counted on the whole list.
+  const drawnBefore = await drawWholeList(page);
   const rowsBefore = await page.locator("[data-event-id]").count();
   const countBefore = (await countLine(page).textContent())?.trim();
   const NOTES = "[data-market-note], [data-note-marker]";
@@ -934,6 +938,7 @@ for (const p of PAGES) {
   const offered = await setMarketNotes(page, false);
   await page.waitForTimeout(400);
   const notesAfter = await page.locator(NOTES).count();
+  const drawnAfter = await drawWholeList(page);
   const rowsAfter = await page.locator("[data-event-id]").count();
   const countAfter = (await countLine(page).textContent())?.trim();
   check(
@@ -943,8 +948,8 @@ for (const p of PAGES) {
   );
   check(
     "7a. every count on the page is identical with notes on and off (a note is never counted)",
-    rowsBefore === rowsAfter && countBefore === countAfter,
-    `${rowsBefore}/${countBefore} → ${rowsAfter}/${countAfter}`,
+    drawnBefore.complete && drawnAfter.complete && rowsBefore === rowsAfter && countBefore === countAfter,
+    `${rowsBefore}/${countBefore} → ${rowsAfter}/${countAfter}${drawnBefore.complete && drawnAfter.complete ? "" : " (the whole list was not drawn)"}`,
   );
   await setMarketNotes(page, true);
   await page.waitForTimeout(400);

@@ -16,7 +16,8 @@
 //      block on its hook (`data-read-block`) and in its receipt;
 //   B. the figures render — the page's own table is on the page and the
 //      "Couldn't read the market from chain" state is not;
-//   C. the four Aave-family market routes answer with a shared-cache TTL, and
+//   C. the four Aave-family market routes answer with a shared-cache TTL (on a
+//      deployment: a second ask is a shared-cache HIT), and
 //      the browser's own request for them carries no header that would order a
 //      shared cache to skip it.
 
@@ -141,10 +142,28 @@ for (const view of SHOWN_VIEWS) {
 }
 
 // ── C — the market routes declare a shared-cache TTL ─────────────────────────
+// Vercel's CDN takes `s-maxage` and `stale-while-revalidate` for itself and
+// forwards "public" alone, so on a deployment the header cannot show the TTL.
+// There the same address is asked for twice and the second answer must come
+// from the shared cache (`x-vercel-cache` HIT or STALE); a local server's
+// header still states the TTL.
 for (const route of SHOWN_ROUTES) {
   const res = await hostFetch(`${base}${route}`);
   const cc = res.headers.get("cache-control") ?? "";
   const m = cc.match(/s-maxage=(\d+)/);
+  if (res.headers.get("x-vercel-id")) {
+    await res.arrayBuffer().catch(() => {});
+    const again = await hostFetch(`${base}${route}`);
+    const cache = again.headers.get("x-vercel-cache") ?? "";
+    check(
+      `${route}: a second ask for the same address is answered from the shared cache`,
+      cache === "HIT" || cache === "STALE",
+      `x-vercel-cache ${cache || "absent"} on the second ask; Cache-Control "${cc}"`,
+    );
+    const body = await again.json();
+    check(`${route}: the cached body carries a block`, typeof body.blockNumber === "number" && body.blockNumber > 0);
+    continue;
+  }
   check(`${route}: declares a shared-cache TTL`, m !== null && Number(m[1]) >= 300, cc || "no Cache-Control");
 
   const body = await res.json();

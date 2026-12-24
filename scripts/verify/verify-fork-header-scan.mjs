@@ -20,10 +20,22 @@ import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
+// A sample by default: SAMPLE troves per fork and READS_MAX hostFetch reads
+// in all, so a pass against a deployment does not spend its read budget here
+// (the whole scan took 273 reads on 24 Dec 2026). FULL=1 scans every trove the
+// list returns. What the sample left out is printed with the verdict.
+const FULL = process.env.FULL === "1";
+const SAMPLE = FULL ? Infinity : 3;
+const READS_MAX = FULL ? Infinity : 40;
+let reads = 0;
+const outOfReads = () => reads >= READS_MAX;
+
 async function j(url, tries = 4) {
   let last;
   for (let i = 0; i < tries; i++) {
+    if (outOfReads()) throw new Error(`the sample's ${READS_MAX} reads are spent`);
     try {
+      reads++;
       const r = await hostFetch(url);
       if (r.ok) {
         const body = await r.json();
@@ -97,6 +109,7 @@ async function scan(proto) {
   let validated = 0; // actionLabels actually compared — the count that must be > 0
   for (const t of rows) {
     if (Object.values(found).every(Boolean)) break;
+    if (scanned >= SAMPLE || outOfReads()) break;
     const ct = t.collateralType;
     const id = t.id ?? t.troveId;
     let tl;
@@ -155,14 +168,18 @@ async function scan(proto) {
       if (redRun >= 4 && !found.redemptionRun) found.redemptionRun = { ct, id, count: redRun };
     }
   }
-  return { found, mismatches, scanned, validated };
+  return { found, mismatches, scanned, validated, listed: rows.length };
 }
 
 let totalValidated = 0;
 for (const proto of ["ebisu", "asymmetry"]) {
-  const { found, mismatches, scanned, validated } = await scan(proto);
+  const { found, mismatches, scanned, validated, listed } = await scan(proto);
   totalValidated += validated;
   console.log(`\n=== ${proto} (scanned ${scanned} troves · ${validated} actionLabels validated) ===`);
+  if (scanned < listed)
+    console.log(
+      `  SAMPLED: ${scanned} of the ${listed} troves listed; ${listed - scanned} left unscanned${FULL ? "" : " (FULL=1 scans them all)"}`,
+    );
   for (const [k, v] of Object.entries(found)) console.log(`  ${k}: ${v ? JSON.stringify(v) : "NOT FOUND in sample"}`);
   if (mismatches.length) {
     console.log(`  ❌ ${mismatches.length} LABEL MISMATCHES:`);
@@ -182,6 +199,7 @@ if (totalValidated === 0) {
 } else {
   console.log(`\nvalidated ${totalValidated} actionLabels across both forks`);
 }
+console.log(`${reads} hostFetch read(s)${FULL ? "" : ` of the sample's ${READS_MAX}`}`);
 
 // The dictionary control. Every comparison above reads a label through the
 // envelope's table; if the table were gone, each one would compare `undefined`

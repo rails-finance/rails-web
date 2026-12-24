@@ -239,7 +239,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { RECENT_QS, TIMELINE_WINDOW_ROWS } from "./_timeline-window.mjs";
-import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP } from "../lib/timeline-draw.mjs";
+import { parseCountLine, LOADED_SPAN, NAMES_THE_CAP, drawWholeList } from "../lib/timeline-draw.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { drawsPane, paneEndNumbers, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { shownRoute, shownChain, pausedReason } from "./lib/shown-chains.mjs";
@@ -809,14 +809,24 @@ async function readPageTab(page) {
     // "2 dot(s)" against a page that was perfectly correct. A scoping fallback
     // is a check quietly changing its subject.
     const anchor = card ?? cutRows[0] ?? null;
-    const root = anchor?.parentElement?.parentElement ?? document;
+    // The boundary's own timeline: the marker div wraps that timeline's toolbar
+    // and rows. Two levels up stopped reaching the toolbar once the rows were
+    // drawn inside near-rows' list (components/shared/near-rows.tsx).
+    const root = anchor?.closest("[data-timeline-rows-loaded]") ?? anchor?.parentElement?.parentElement ?? document;
     // ⚠️ THE LINE IS TAKEN WHOLE and judged afterwards — never captured with a
     // regex for the form the check is about to assert. That is how eight
     // verifiers read a CHANGED line as a MISSING one when decision 0019's
     // amendment landed (TO-DO-ui-jobs §58). This reader was already whole; the
     // two row grains beside it were not on the page at all until the amendment
     // moved them off the count line and onto the timeline root.
-    const line = root.querySelector('[data-anatomy~="L1.2"]')?.textContent ?? "";
+    // Beside a pane the toolbar is drawn in the pane page's filter slot, out of
+    // the timeline's div (chain-truth-timeline.tsx, `createPortal(toolbar,
+    // filtersSlot)`); that page holds one timeline, so its one line is the line.
+    const lines = document.querySelectorAll('[data-anatomy~="L1.2"]');
+    const lineEl =
+      root.querySelector('[data-anatomy~="L1.2"]') ??
+      (document.querySelector("[data-event-pane]") && lines.length === 1 ? lines[0] : null);
+    const line = lineEl?.textContent ?? "";
     // ⚠️ SCOPED BY CLIMBING, NOT BY FALLING BACK. The marker div wraps the
     // toolbar AND the rows (`chain-truth-timeline.tsx`), so it is an ANCESTOR
     // of the boundary, never a descendant — a `root.querySelector` finds
@@ -1206,6 +1216,9 @@ for (const f of FIXTURES) {
   try {
     await page.goto(`${BASE}${f.path}`, { waitUntil: "domcontentloaded" });
     const presses = await settle(page);
+    // A grouped page's folders are counted against the answer's: beside a pane
+    // a long list draws only the rows near the window, so it is drawn whole.
+    if (f.arm === "grouped") await drawWholeList(page);
     const r = await readPage(page);
     // Beside a pane no row draws its number: the pane states the one selected,
     // so the two ends of the list are selected and read. A grouped page's
