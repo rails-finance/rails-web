@@ -88,6 +88,10 @@ export function placeAnswerOf(got: TimelinePlaceResult): PlaceAnswer<BaseActivit
 
 /** The history changed while the backend read it: ask again. */
 const CHANGED = "HISTORY_CHANGED";
+/** The history is past the length the backend reads by place, by day or under a
+ *  filter, so asking again cannot answer. */
+export const HISTORY_TOO_LONG = "HISTORY_TOO_LONG";
+export class HistoryTooLong extends Error {}
 const WAIT_MS = 15_000;
 
 /** The answer as it travels, or null where the history does not hold the event
@@ -114,6 +118,7 @@ async function readPlaceWire(
     done(false);
     if (code === "UNKNOWN_EVENT") return null;
     if (code === CHANGED && again) return readPlaceWire(path, params, ask, false);
+    if (code === HISTORY_TOO_LONG) throw new HistoryTooLong("fetchTimelinePlace: the history is too long");
     throw new Error(`fetchTimelinePlace failed: ${res.status} ${code ?? res.statusText}`);
   } catch (err) {
     done(false);
@@ -135,7 +140,7 @@ export async function fetchTimelinePlace(
 }
 
 /** The whole history's counts, with those in `dates` beside them; null from a
- *  backend that has none. */
+ *  backend that has none, or for a history too long for it. */
 export async function fetchPlaceCounts(
   path: string,
   params: Record<string, string>,
@@ -143,6 +148,9 @@ export async function fetchPlaceCounts(
 ): Promise<PlaceCount[] | null> {
   const filter = { hideActions: [], hideAssets: [], dates };
   const ask = { ordinal: 1, older: 0, newer: 0 };
-  const got = await readPlaceWire(path, { ...params, ...filterParams(filter), counts: "1" }, ask);
+  const got = await readPlaceWire(path, { ...params, ...filterParams(filter), counts: "1" }, ask).catch((err) => {
+    if (err instanceof HistoryTooLong) return null;
+    throw err;
+  });
   return got?.counts ?? null;
 }

@@ -53,6 +53,7 @@ import {
   viewFromSummary,
   type CompoundV2PositionView,
 } from "@/components/protocol/compound-v2/compound-v2-position-card";
+import { TimelineTooLong } from "@/components/shared/timeline-too-long";
 import { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";
 import {
   CompoundV2FirstView,
@@ -106,6 +107,8 @@ interface CompoundV2PositionViewProps {
    *  the scrubber is drawn from them, and the history is read after the page
    *  shows. */
   initialDays?: CompoundV2Days | null;
+  /** The history is too long for the backend to read by place. */
+  tooLong?: boolean;
   /** The server's positions read failed beside a timeline that answered
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
@@ -126,6 +129,7 @@ export default function CompoundV2PositionView({
   initialGrouped,
   initialPlace = null,
   initialDays = null,
+  tooLong = false,
   initialPositionsFailed = false,
   fixtureChain,
   fixturePrices,
@@ -506,6 +510,7 @@ export default function CompoundV2PositionView({
       closed={closed}
       segments={segments}
       placed={list?.placed}
+      notice={(tooLong || list?.placed.tooLong) && <TimelineTooLong />}
       readFolderMembers={readFolderMembers}
       emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />

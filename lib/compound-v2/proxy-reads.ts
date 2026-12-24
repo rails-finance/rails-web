@@ -255,7 +255,8 @@ export async function readCompoundV2Place(sp: URLSearchParams, hop: SsrHop): Pro
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { code?: string } | null;
-    if (response.status !== 404) console.error(`Backend API error: ${response.status} ${response.statusText}`);
+    if (response.status !== 404 && !body?.code)
+      console.error(`Backend API error: ${response.status} ${response.statusText}`);
     return proxyFail(
       response.status,
       { error: `Backend error: ${response.statusText}`, ...(body?.code ? { code: body.code } : {}) },

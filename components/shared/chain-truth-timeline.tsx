@@ -2028,7 +2028,7 @@ function ChainTruthTimelineBody({
             key={`gap ${g.lo}`}
             gap={g}
             placed={placed}
-            auto={tl.reach !== "loaded" && tl.reach !== "reading" && !still}
+            auto={tl.reach !== "loaded" && tl.reach !== "reading" && !still && !placed.tooLong}
           />
         ))
       : null;
