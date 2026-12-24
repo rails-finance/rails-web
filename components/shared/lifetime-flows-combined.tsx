@@ -2503,6 +2503,8 @@ function LoupeRail({
       // The life's first and last UTC day, for the verifiers.
       data-flow-life={`${startDay}-${today}`}
       data-anatomy="F4.1"
+      // Safari would select the page's text under a drag.
+      onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => {
         if (e.pointerType === "mouse" && e.button !== 0) return;
         setDragging(true);

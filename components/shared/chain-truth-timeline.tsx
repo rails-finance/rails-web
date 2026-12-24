@@ -82,6 +82,7 @@ import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneSelect } from "@/components/shared/pane-select";
+import { NearRows, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
 import {
   DATES_WAIT_MS,
@@ -290,6 +291,9 @@ const PINNED_SKELETON_HEIGHT = 96;
 const MOMENT_FLASH = "flow-moment";
 const WINDOW_CHUNK = TIMELINE_PAGE_ROWS;
 const NO_ROWS: never[] = [];
+/** From this many rows a list beside a pane draws only the ones near the
+ *  window (near-rows.tsx). */
+const NEAR_FROM = 80;
 const NO_IDS: string[] = [];
 
 /** Stable empties for the notes path, so a page that passes none re-renders
@@ -871,6 +875,8 @@ function ChainTruthTimelineBody({
   const events = useMemo(() => rewindEvents(allEvents, cut), [allEvents, cut]);
   const cutOff = allEvents.length - events.length;
   const [windowSize, setWindowSize] = useState(WINDOW_CHUNK);
+  const nearHandle = useRef<NearRowsHandle>(null);
+  const nearHere = useRef(false);
   const folders = useFolderMembers();
   // A SERVED list arrives already grouped, so there is nothing to detect and
   // the run memo below is skipped. Both halves have to be present: a register
@@ -1390,7 +1396,12 @@ function ChainTruthTimelineBody({
       return r.folder.responseId === landedFolderId;
     });
     if (idx === -1) return;
-    if (idx >= windowSize) {
+    if (nearHandle.current?.isDrawn(idx) === false && nearHere.current) {
+      nearHandle.current.draw(idx);
+      const t = setTimeout(() => setLandingTries((n) => n + 1), 50);
+      return () => clearTimeout(t);
+    }
+    if (!nearHere.current && idx >= windowSize) {
       setWindowSize(Math.min(rows.length, idx + 1));
       return;
     }
@@ -1830,6 +1841,8 @@ function ChainTruthTimelineBody({
   // Beside a pane a row chosen, or with "Sync timeline" on the list's scroll,
   // is the page's date (pane-select.tsx, pane-scroll.tsx).
   const byScroll = syncTimeline || pane?.still === true;
+  const near = useHydrated() && pane != null && !byScroll && rows.length >= NEAR_FROM;
+  nearHere.current = near;
   const paneRows: Parameters<typeof usePaneSelect<(typeof rows)[number]>>[0] = {
     rows: pane ? rows : NO_ROWS,
     rowAnchor: (row) => {
@@ -1888,12 +1901,13 @@ function ChainTruthTimelineBody({
     },
     drawn: windowSize,
     draw: setWindowSize,
+    near: near ? nearHandle : undefined,
   };
-  useRowsAhead(paneRows.rows.length, windowSize, setWindowSize);
+  useRowsAhead(near ? 0 : paneRows.rows.length, windowSize, setWindowSize);
   usePaneScroll(byScroll ? paneRows : { ...paneRows, rows: NO_ROWS });
   usePaneSelect(byScroll ? { ...paneRows, rows: NO_ROWS } : paneRows);
 
-  const hasMore = windowSize < rows.length;
+  const hasMore = !near && windowSize < rows.length;
   const growWindow = () => setWindowSize((s) => Math.min(s + WINDOW_CHUNK, rows.length));
 
   // THE TIP — the newest event, and the one node that carries the pulsing
@@ -2266,6 +2280,128 @@ function ChainTruthTimelineBody({
     </EventDateContext.Provider>
   );
 
+  /** A row for `NearRows`: what stands round it, its words, and how it draws. */
+  const nearRow = (rowIdx: number): NearRow => {
+    const row = windowed[rowIdx];
+    // Below is older, so a note FOLLOWS the event it is known to have happened
+    // before.
+    const rowNotes = notesFor(row);
+    const lead = row.kind === "event" ? [row.event] : row.kind === "run" ? row.events : NO_ROWS;
+    const symbols = new Set(lead.flatMap((e) => e.flows.map((f) => f.tokenSymbol)));
+    const day = row.kind === "folder" ? row.folder.lastAt : lead[0].timestamp;
+    return {
+      key:
+        row.kind === "event"
+          ? `evt_${row.event.id}`
+          : row.kind === "folder"
+            ? `folderrow_${row.folder.responseId}`
+            : `runrow_${row.events[0].id}`,
+      kind: row.kind === "event" ? "event" : `${row.kind} ${symbols.size}`,
+      words: [...new Set(lead.map((e) => e.actionLabel)), ...symbols, `${shortDate(day)} ${shortDateYear(day)}`].join(
+        " ",
+      ),
+      over: hiddenAbove(rowIdx) ? <SpineBreakRow /> : null,
+      under: rowNotes.length > 0 ? <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} /> : null,
+      draw: () => {
+        const marked = opensDay(rowIdx);
+        return row.kind === "event" ? (
+          renderEventRow(row.event, row.flatIdx, {
+            mark: marked,
+            // Measured against the row drawn above. A folder or a
+            // run above spans a range of days, so the row under
+            // it carries the date.
+            datePrefix: dateOnce(
+              row.event.timestamp,
+              rowIdx > 0 && windowed[rowIdx - 1].kind === "event" ? rowSpan(windowed[rowIdx - 1]).bottom : null,
+            ),
+          })
+        ) : row.kind === "folder" ? (
+          <SpineTipContext.Provider
+            key={`folder_${row.folder.responseId}`}
+            // The folder's own node is the tip when the folder IS the
+            // newest row; its members re-provide null, so one dot.
+            value={!liveHoldsTip && rowIdx === tipRowIdx ? tipSide : null}
+          >
+            {/* The folder's newest moment (see `data-row-at`). */}
+            <div
+              data-row-at={row.folder.lastAt}
+              data-flow-folder={dayMarks || pane ? row.folder.responseId : undefined}
+            >
+              <ServedFolderRow
+                folder={row.folder}
+                register={folderRegister as ServedFolderRegister}
+                forceOpen={
+                  splitByFilter(row) ||
+                  row.folder.responseId === landedFolderId ||
+                  row.folder.responseId === revealFolderId ||
+                  (cut != null && row.folder.lastAt > cut)
+                }
+                memberPasses={
+                  cut != null
+                    ? (e) => e.timestamp <= cut && (!tl.isFiltered || tl.memberPasses(e))
+                    : tl.isFiltered
+                      ? tl.memberPasses
+                      : null
+                }
+                onlyDates={
+                  tl.dateRange !== null &&
+                  tl.visibleActionKeys.size === tl.eventOptions.length &&
+                  tl.visibleAssetKeys.size === tl.assetOptions.length &&
+                  tl.visibleCounterpartyKeys.size === tl.counterpartyOptions.length &&
+                  tl.visibleVersionKeys.size === tl.versionOptions.length &&
+                  tl.visiblePlaceKeys.size === tl.placeOptions.length
+                }
+                // A served folder has no run around it to scope its
+                // spine terminus to, so its place in the displayed list
+                // is the whole answer — suppressed where the boundary
+                // now sits below it.
+                isLast={folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken}
+                renderMember={(event, eventNumber, isLastMember, isNewest, above) =>
+                  renderEventRow(event, row.flatIdx, {
+                    inRun: true,
+                    eventNumber,
+                    // Against the member above: `datePrefixAt` indexes
+                    // the flat displayed list, and a folder's members
+                    // are not in it. The first member carries the date.
+                    datePrefix: dateOnce(event.timestamp, above ? above.timestamp : null),
+                    mark: marked && isNewest && utcDay(event.timestamp) === utcDay(rowSpan(row).top),
+                    isLastMember: isLastMember && folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken,
+                  })
+                }
+              />
+            </div>
+          </SpineTipContext.Provider>
+        ) : (
+          <SpineTipContext.Provider
+            key={`run_${row.events[0].id}`}
+            // The run's own folder node is the tip when the newest
+            // event is among its members; the members re-provide null.
+            value={!liveHoldsTip && row.events.some((e) => e.id === tipEventId) ? tipSide : null}
+          >
+            <UnreadTokensProvider tokens={unreadTokensIn(row.events)}>
+              {wrapRunRow(
+                row,
+                row.spec.render(row.events, {
+                  isLast: row.flatIdx + row.events.length === events.length && !bottomTerminusTaken,
+                  children: row.events.map((e, k) =>
+                    renderEventRow(e, row.flatIdx + k, {
+                      inRun: true,
+                      mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
+                    }),
+                  ),
+                  eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),
+                  landingId: landingRunMember ?? undefined,
+                }),
+                marked,
+              )}
+            </UnreadTokensProvider>
+          </SpineTipContext.Provider>
+        );
+      },
+      find: () => paneRows.rowAnchor(row).find(),
+    };
+  };
+
   // ── Pinned mode: `/…/event/<id>` renders ONE event, standalone ─────────
   // Drawn after every hook above has run (so hook order stays identical
   // regardless of the route), but before the ordinary multi-event body below
@@ -2479,7 +2615,7 @@ function ChainTruthTimelineBody({
         <div
           className="space-y-3"
           data-anatomy="P3"
-          data-timeline-rows-drawn={Math.min(windowSize, rows.length)}
+          data-timeline-rows-drawn={near ? rows.length : Math.min(windowSize, rows.length)}
           data-timeline-rows-loaded={rows.length}
           data-market-notes={marketNoteCount || undefined}
           data-protocol-changes={placedChanges.count || undefined}
@@ -2561,137 +2697,13 @@ function ChainTruthTimelineBody({
                   {/* A landing inside a group draws the group's members down to
                 its event (`GroupFrame`'s member window). */}
                   <MemberRevealContext.Provider value={pendingLandingId}>
-                    {windowed.map((row, rowIdx) => {
-                      const marked = opensDay(rowIdx);
-                      const rowNode =
-                        row.kind === "event" ? (
-                          renderEventRow(row.event, row.flatIdx, {
-                            mark: marked,
-                            // Measured against the row drawn above. A folder or a
-                            // run above spans a range of days, so the row under
-                            // it carries the date.
-                            datePrefix: dateOnce(
-                              row.event.timestamp,
-                              rowIdx > 0 && windowed[rowIdx - 1].kind === "event"
-                                ? rowSpan(windowed[rowIdx - 1]).bottom
-                                : null,
-                            ),
-                          })
-                        ) : row.kind === "folder" ? (
-                          <SpineTipContext.Provider
-                            key={`folder_${row.folder.responseId}`}
-                            // The folder's own node is the tip when the folder IS the
-                            // newest row; its members re-provide null, so one dot.
-                            value={!liveHoldsTip && rowIdx === tipRowIdx ? tipSide : null}
-                          >
-                            {/* The folder's newest moment (see `data-row-at`). */}
-                            <div
-                              data-row-at={row.folder.lastAt}
-                              data-flow-folder={dayMarks || pane ? row.folder.responseId : undefined}
-                            >
-                              <ServedFolderRow
-                                folder={row.folder}
-                                register={folderRegister as ServedFolderRegister}
-                                forceOpen={
-                                  splitByFilter(row) ||
-                                  row.folder.responseId === landedFolderId ||
-                                  row.folder.responseId === revealFolderId ||
-                                  (cut != null && row.folder.lastAt > cut)
-                                }
-                                memberPasses={
-                                  cut != null
-                                    ? (e) => e.timestamp <= cut && (!tl.isFiltered || tl.memberPasses(e))
-                                    : tl.isFiltered
-                                      ? tl.memberPasses
-                                      : null
-                                }
-                                onlyDates={
-                                  tl.dateRange !== null &&
-                                  tl.visibleActionKeys.size === tl.eventOptions.length &&
-                                  tl.visibleAssetKeys.size === tl.assetOptions.length &&
-                                  tl.visibleCounterpartyKeys.size === tl.counterpartyOptions.length &&
-                                  tl.visibleVersionKeys.size === tl.versionOptions.length &&
-                                  tl.visiblePlaceKeys.size === tl.placeOptions.length
-                                }
-                                // A served folder has no run around it to scope its
-                                // spine terminus to, so its place in the displayed list
-                                // is the whole answer — suppressed where the boundary
-                                // now sits below it.
-                                isLast={folderTerminus(rowIdx, rows.length).isLast && !bottomTerminusTaken}
-                                renderMember={(event, eventNumber, isLastMember, isNewest, above) =>
-                                  renderEventRow(event, row.flatIdx, {
-                                    inRun: true,
-                                    eventNumber,
-                                    // Against the member above: `datePrefixAt` indexes
-                                    // the flat displayed list, and a folder's members
-                                    // are not in it. The first member carries the date.
-                                    datePrefix: dateOnce(event.timestamp, above ? above.timestamp : null),
-                                    mark: marked && isNewest && utcDay(event.timestamp) === utcDay(rowSpan(row).top),
-                                    isLastMember:
-                                      isLastMember &&
-                                      folderTerminus(rowIdx, rows.length).isLast &&
-                                      !bottomTerminusTaken,
-                                  })
-                                }
-                              />
-                            </div>
-                          </SpineTipContext.Provider>
-                        ) : (
-                          <SpineTipContext.Provider
-                            key={`run_${row.events[0].id}`}
-                            // The run's own folder node is the tip when the newest
-                            // event is among its members; the members re-provide null.
-                            value={!liveHoldsTip && row.events.some((e) => e.id === tipEventId) ? tipSide : null}
-                          >
-                            <UnreadTokensProvider tokens={unreadTokensIn(row.events)}>
-                              {wrapRunRow(
-                                row,
-                                row.spec.render(row.events, {
-                                  isLast: row.flatIdx + row.events.length === events.length && !bottomTerminusTaken,
-                                  children: row.events.map((e, k) =>
-                                    renderEventRow(e, row.flatIdx + k, {
-                                      inRun: true,
-                                      mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
-                                    }),
-                                  ),
-                                  eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),
-                                  landingId: landingRunMember ?? undefined,
-                                }),
-                                marked,
-                              )}
-                            </UnreadTokensProvider>
-                          </SpineTipContext.Provider>
-                        );
-                      const rowNotes = notesFor(row);
-                      const rowKey =
-                        row.kind === "event"
-                          ? `evt_${row.event.id}`
-                          : row.kind === "folder"
-                            ? `folderrow_${row.folder.responseId}`
-                            : `runrow_${row.events[0].id}`;
-                      const gap = hiddenAbove(rowIdx) ? <SpineBreakRow /> : null;
-                      if (rowNotes.length === 0)
-                        return gap ? (
-                          <Fragment key={rowKey}>
-                            {gap}
-                            {rowNode}
-                          </Fragment>
-                        ) : (
-                          rowNode
-                        );
-                      // Below is older, so a note FOLLOWS the event it is known to
-                      // have happened before. The row itself is untouched — this only
-                      // wraps it.
-                      // Markers in the gap below, at both widths.
-                      const noteRows = <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} />;
-                      return (
-                        <Fragment key={rowKey}>
-                          {gap}
-                          {rowNode}
-                          {noteRows}
-                        </Fragment>
-                      );
-                    })}
+                    <NearRows
+                      count={rows.length}
+                      row={nearRow}
+                      on={near}
+                      upTo={Math.min(windowSize, rows.length)}
+                      handle={nearHandle}
+                    />
                   </MemberRevealContext.Provider>
                   {/* The bottom is the OLDER end, so the omission here is the
                 CUT's or — where there is no cut — the VIEW's. The two are

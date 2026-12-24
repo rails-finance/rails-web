@@ -7,9 +7,10 @@
 // chosen row into view. With "Sync timeline" on in
 // Display the scroll chooses instead (pane-scroll.tsx).
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, type PanePlace } from "@/components/shared/event-pane";
+import type { NearRowsHandle } from "@/components/shared/near-rows";
 import type { RowAnchor } from "@/components/shared/pane-scroll";
 
 /** The strip's rest before the pane draws a dragged-to row's body. */
@@ -30,16 +31,20 @@ export function usePaneSelect<R>({
   rowAnchor,
   drawn,
   draw,
+  near,
 }: {
   rows: R[];
   rowAnchor: (row: R) => RowAnchor;
   drawn: number;
   draw: (n: number) => void;
+  /** The list draws only its rows near the window (near-rows.tsx). */
+  near?: RefObject<NearRowsHandle | null>;
 }) {
   const pane = useEventPane();
-  const live = useRef({ rows, rowAnchor, drawn, draw });
-  live.current = { rows, rowAnchor, drawn, draw };
+  const live = useRef({ rows, rowAnchor, drawn, draw, near });
+  live.current = { rows, rowAnchor, drawn, draw, near };
   const changed = useRef<() => void>(() => {});
+  const drawnNear = useRef<() => void>(() => {});
   const on = pane != null && !pane.still && rows.length > 0;
   // Where "Sync timeline" goes off, the event the scroll had chosen stays.
   const was = useRef(false);
@@ -90,8 +95,15 @@ export function usePaneSelect<R>({
           day: utcDay(ts ?? a.top),
         };
       });
-    const cards = () =>
-      live.current.rows.slice(0, live.current.drawn).flatMap((r) => cardsOf(live.current.rowAnchor(r)));
+    const drawnRows = () => {
+      const { rows, drawn, near } = live.current;
+      return near?.current ? near.current.drawn().flatMap((i) => rows[i] ?? []) : rows.slice(0, drawn);
+    };
+    const isDrawn = (i: number) => {
+      const { drawn, near } = live.current;
+      return near?.current ? near.current.isDrawn(i) : i < drawn;
+    };
+    const cards = () => drawnRows().flatMap((r) => cardsOf(live.current.rowAnchor(r)));
     /** The chosen event's place among `list`: a member before its group. */
     const indexIn = (list: Card[]) => {
       if (chosen == null) return -1;
@@ -101,12 +113,16 @@ export function usePaneSelect<R>({
 
     /** Runs `then` once the row holding what `is` answers for is drawn. */
     const whenDrawn = (is: (a: RowAnchor) => boolean, then: () => void) => {
-      const { rows, rowAnchor, drawn, draw } = live.current;
-      const i = rows.findIndex((r) => is(rowAnchor(r)));
-      const need = i < 0 ? rows.length : i + 1;
-      if (need <= drawn) return then();
+      const { rows, rowAnchor, draw, near } = live.current;
+      const found = rows.findIndex((r) => is(rowAnchor(r)));
+      const i = found < 0 ? rows.length - 1 : found;
+      if (isDrawn(i)) {
+        waiting = null;
+        return then();
+      }
       waiting = then;
-      draw(Math.min(rows.length, need + 10));
+      if (near?.current) near.current.draw(i);
+      else draw(Math.min(rows.length, i + 11));
     };
 
     /** The part of the window the list shows in: under the docked strip, over
@@ -218,7 +234,7 @@ export function usePaneSelect<R>({
         if (undock() <= 1) reveal("instant");
       };
       if (day == null) return settle();
-      const { rows, rowAnchor, drawn } = live.current;
+      const { rows, rowAnchor, near } = live.current;
       const i = endsOf().findIndex((d) => d <= day);
       if (i < 0 && rows.length > 0) {
         waiting = null;
@@ -227,7 +243,7 @@ export function usePaneSelect<R>({
         goAlone(day, null);
         return pane.set({ before: true, card: null, events: [] });
       }
-      if (how === "drag" && down && i >= drawn) {
+      if (how === "drag" && down && !near?.current && !isDrawn(i)) {
         ahead = day;
         before = null;
         if (pane.get().before) pane.set({ before: false });
@@ -256,6 +272,16 @@ export function usePaneSelect<R>({
         if (dir === 1) pane.step("oldest");
         return;
       }
+      const { near, rows, rowAnchor } = live.current;
+      if (near?.current && at) {
+        // The rows either side of the chosen one may not be drawn.
+        const own = near.current.drawn().find((i) => rowAnchor(rows[i]).find()?.contains(at));
+        const next = own == null ? null : own - dir;
+        if (next != null && next >= 0 && next < rows.length && !isDrawn(next)) {
+          waiting = () => pane.step(dir);
+          return near.current.draw(next);
+        }
+      }
       const list = cards();
       const i = indexIn(list);
       if (dir === 1) {
@@ -267,8 +293,8 @@ export function usePaneSelect<R>({
         choose(list[between ? i : i + 1]);
         return reveal();
       }
-      const { rows, drawn, draw } = live.current;
-      if (drawn >= rows.length) return;
+      const { drawn, draw } = live.current;
+      if (near?.current || drawn >= rows.length) return;
       waiting = () => {
         choose(cards()[i + 1]);
         reveal();
@@ -299,10 +325,27 @@ export function usePaneSelect<R>({
         if (landed) reveal("instant");
         return;
       }
-      const { rows, rowAnchor } = live.current;
-      if (rows.some((r) => rowAnchor(r).ids.includes(chosen!))) return;
+      const { rows, rowAnchor, near } = live.current;
+      const own = rows.findIndex((r) => rowAnchor(r).ids.includes(chosen!));
+      if (own >= 0) {
+        // Its row is in the new list, out of the rows drawn.
+        if (near?.current && !isDrawn(own)) {
+          waiting = () => {
+            changed.current();
+            if (hiding) reveal();
+            hiding = false;
+          };
+          near.current.draw(own);
+        }
+        return;
+      }
       // Its row is hidden: the last before it, else the oldest left.
       const day = pane.glide().day ?? today();
+      const row = endsOf().findIndex((d) => d <= day);
+      if (near?.current && row >= 0 && !isDrawn(row)) {
+        waiting = () => changed.current();
+        return near.current.draw(row);
+      }
       choose(list.find((c) => c.day <= day) ?? list.at(-1));
       if (!hiding) return;
       hiding = false;
@@ -310,6 +353,12 @@ export function usePaneSelect<R>({
       [...(at?.querySelectorAll<HTMLElement>("[aria-controls='event-pane-panel']") ?? [])]
         .find((c) => c.getClientRects().length > 0)
         ?.focus({ preventScroll: true });
+    };
+
+    // Rows near the window were drawn or left: what waited for one goes on.
+    drawnNear.current = () => {
+      if (waiting) return changed.current();
+      if (chosen != null && ahead == null && before == null && !at?.isConnected) changed.current();
     };
 
     const root = document.documentElement;
@@ -376,6 +425,7 @@ export function usePaneSelect<R>({
       window.removeEventListener("pointerup", onUp, true);
       window.removeEventListener("pointercancel", onUp, true);
       changed.current = () => {};
+      drawnNear.current = () => {};
       at?.removeAttribute("data-pane-at");
       root.removeAttribute("data-pane-docked");
       pane.seek = () => {};
@@ -391,4 +441,12 @@ export function usePaneSelect<R>({
   useLayoutEffect(() => {
     if (on) changed.current();
   }, [on, rows, drawn]);
+  useEffect(() => {
+    const h = on ? near?.current : null;
+    if (!h) return;
+    h.onDrawn = () => drawnNear.current();
+    return () => {
+      h.onDrawn = null;
+    };
+  }, [on, near]);
 }
