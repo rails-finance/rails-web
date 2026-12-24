@@ -21,7 +21,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { ChevronLeft, ChevronRight, Pause, Play, SkipBack, SkipForward } from "lucide-react";
+import { Pause, Play } from "lucide-react";
+import { EventSteps } from "@/components/shared/event-steps";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import {
@@ -226,26 +227,26 @@ export function BusyFlows({ model }: BusyFlowsProps) {
           data-anatomy="F5"
           {...KEEP_PANEL}
         >
-          <button type="button" className={btn} aria-label="Jump to opening" onClick={() => go(0)}>
-            <SkipBack size={16} aria-hidden />
-          </button>
-          <button type="button" className={btn} aria-label={`Previous ${per}`} onClick={() => go(at - 1)}>
-            <ChevronLeft size={18} aria-hidden />
-          </button>
-          <button type="button" className={btn} aria-label={playing ? "Pause" : "Play"} onClick={play}>
-            {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
-          </button>
-          <button type="button" className={btn} aria-label={`Next ${per}`} onClick={() => go(at + 1)}>
-            <ChevronRight size={18} aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={btn}
-            aria-label={closed ? "Jump to close" : "Jump to today"}
-            onClick={() => go(last)}
+          <EventSteps
+            back={{
+              name: `Previous ${per}`,
+              end: "the opening",
+              more: at > 0,
+              step: () => go(at - 1),
+              toEnd: () => go(0),
+            }}
+            on={{
+              name: `Next ${per}`,
+              end: closed ? "the close" : "today",
+              more: at < last,
+              step: () => go(at + 1),
+              toEnd: () => go(last),
+            }}
           >
-            <SkipForward size={16} aria-hidden />
-          </button>
+            <button type="button" className={btn} aria-label={playing ? "Pause" : "Play"} onClick={play}>
+              {playing ? <Pause size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+            </button>
+          </EventSteps>
         </div>
       </div>
     </FlowCursorContext.Provider>

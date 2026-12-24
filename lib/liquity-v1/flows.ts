@@ -37,10 +37,15 @@ import type { BaseActivityEvent, LiquityV1Context } from "@/lib/shared/types/eve
 import { isLiquityV1Event } from "@/lib/shared/types/event-shape";
 import type { LiquityFlowEvent } from "@/lib/shared/liquity-flows";
 import { LIQUITY_V1_RESERVE, redemptionSplit } from "@/lib/liquity-v1/event-figures";
+import { digitsSum, negated } from "@/lib/shared/figure-receipt";
+import { formatUnitsExact, toPlainDecimal } from "@/lib/utils/format";
 import type { DayObs } from "@/lib/shared/price-series";
 
 const DAY_S = 86_400;
 const EPS = 1e-9;
+
+/** `a` less `b`, in every digit. */
+const less = (a: string | undefined, b: string | undefined) => digitsSum([a, negated(b)])?.digits;
 
 /** What a receipt read adds to an owner's event. */
 export interface LiquityV1FlowRead {
@@ -120,6 +125,10 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
   let coll = 0;
   let debt = 0;
   let gain = { coll: 0, debt: 0 };
+  // The same in every digit.
+  let collExact: string | undefined = "0";
+  let debtExact: string | undefined = "0";
+  let gainExact: { coll?: string; debt?: string } = { coll: "0", debt: "0" };
   const feeTaken = new Set<string>();
   for (const e of input.events) {
     if (!isLiquityV1Event(e)) continue;
@@ -129,6 +138,7 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     // The index's `accrue` row: the TroveManager's applyPendingRewards.
     if ((c.eventType as string) === "accrue") {
       gain = { coll: collAfter - coll, debt: debtAfter - debt };
+      gainExact = { coll: less(c.collAfter, collExact), debt: less(c.debtAfter, debtExact) };
       continue;
     }
     const tx = (e.txHash ?? "").toLowerCase();
@@ -160,21 +170,28 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     else if (closes && (c.eventType === "closeTrove" || c.eventType === "redemption"))
       reserve = -Math.min(LIQUITY_V1_RESERVE, debt + redistDebt);
     let fee = 0;
+    let feeExact: string | undefined = "0";
     if (kind === "owner" && moved - reserve > EPS) {
       if (read == null) feesUnread++;
       else if (read.borrowingFee != null && !feeTaken.has(tx)) {
         fee = Math.min(Math.max(0, num(read.borrowingFee)), moved - reserve);
+        feeExact = read.borrowingFee;
         feeTaken.add(tx);
       }
     }
     let surplus = 0;
+    let surplusExact: string | undefined = "0";
     if (closes && (kind === "liquidation" || kind === "redemption")) {
       const credit = input.surplus && input.surplus.tx.toLowerCase() === tx ? input.surplus : null;
       if (kind === "redemption") {
         const split = credit?.raw ? redemptionSplit(c, credit.raw) : credit ? null : redemptionSplit(c);
         if (split?.ethFrom === "price") surplusOnBlockPrice = true;
         surplus = split?.ethSurplus ?? credit?.eth ?? 0;
-      } else if (credit) surplus = credit.eth;
+        surplusExact = split?.ethSurplusExact ?? undefined;
+      } else if (credit) {
+        surplus = credit.eth;
+        surplusExact = credit.raw && /^\d+$/.test(credit.raw) ? formatUnitsExact(credit.raw, 18) : undefined;
+      }
     }
     out.push({
       id: e.id,
@@ -192,6 +209,19 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
       collFromRedist: redistColl,
       debtFromRedist: redistDebt,
       surplus,
+      exact: {
+        collAfter: c.collAfter,
+        debtOp: digitsSum([
+          c.debtAfter,
+          negated(debtExact),
+          redistDebt > 0 ? negated(gainExact.debt) : "0",
+          negated(feeExact),
+          negated(toPlainDecimal(reserve)),
+        ])?.digits,
+        collFromRedist: redistColl > 0 ? gainExact.coll : "0",
+        upfrontFee: feeExact,
+        surplus: surplusExact,
+      },
       price: price != null && price > 0 ? price : null,
       // A day V1 has no read for takes Liquity V2's WETH close: the
       // day-close basis, its block and the event's named (ui-jobs 743).
@@ -211,6 +241,9 @@ export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEve
     coll = collAfter;
     debt = debtAfter;
     gain = { coll: 0, debt: 0 };
+    collExact = c.collAfter;
+    debtExact = c.debtAfter;
+    gainExact = { coll: "0", debt: "0" };
   }
   return { events: out, prices, feesUnread, redistributions, gas, surplusOnBlockPrice };
 }

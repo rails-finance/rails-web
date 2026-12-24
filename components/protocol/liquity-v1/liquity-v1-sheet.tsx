@@ -73,7 +73,7 @@ import {
 } from "@/lib/liquity-v1/event-figures";
 import { useLiquityV1EventReadState, useLiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import { V1_WORDS } from "@/lib/liquity-v1/event-templates";
-import { liquityV1EventPrice } from "./liquity-v1-event-detail";
+import { liquityV1EventPrice, liquityV1EventPriceExact } from "./liquity-v1-event-detail";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 import { exactAbs, numberText } from "@/lib/utils/format";
 
@@ -107,7 +107,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
   const price = liquityV1EventPrice(ctx, read);
   if (!active || (price == null && pending)) return null;
 
-  const coords: LiquityV1Coords = { txHash, blockNumber, wallet };
+  const coords: LiquityV1Coords = { txHash, blockNumber, wallet, priceExact: liquityV1EventPriceExact(ctx, read) };
   const ethUsd = (what: "move" | "before" | "after", amount: number) =>
     liquityV1EthUsdCell(what, amount, price ?? null, blockNumber ?? null);
   const s = sidesOf(ctx);

@@ -99,6 +99,7 @@ export function LiquityForkEventExplainer({
     blockNumber,
     collateralType: ctx.collateralSymbol,
     isBatched: ctx.isBatched,
+    priceExact: ctx.priceAtBlock?.exact,
     ...(ctx.eventType === "transferTrove" ? { carried: true } : {}),
   };
   const figures = useCollFigures();

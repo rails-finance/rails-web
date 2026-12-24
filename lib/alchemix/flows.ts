@@ -32,6 +32,7 @@
 //
 // Pure: tested offline in scripts/verify/verify-alchemix-flows.ts.
 
+import { digitsSum, integerDigits, negated } from "@/lib/shared/figure-receipt";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline, FlowUnsure } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import { repayTakenRaw } from "@/lib/alchemix/repay-credit";
@@ -197,7 +198,17 @@ export function alchemixFlowBuckets(): FlowBucket[] {
 export interface AlchemixFlowReading {
   shares: number;
   debt: number;
+  /** `debt` in every digit. */
+  debtExact?: string;
   sharePrice: number | null;
+}
+
+/** One move, in tokens. `exact`: its amount in every digit, where the row's
+ *  integers give it. */
+export interface AlchemixLeg {
+  bucket: string;
+  amount: number;
+  exact?: string;
 }
 
 /** One row of the position, in tokens, as the replay reads it. */
@@ -213,7 +224,7 @@ export interface AlchemixFlowEvent {
   reading: AlchemixFlowReading | null;
   /** The legs the row's log (or the readings either side, for a redemption)
    *  states, in tokens: shares on the collateral, the synthetic on the debt. */
-  legs: { bucket: string; amount: number }[];
+  legs: AlchemixLeg[];
   /** Figures the row could not state, and why. */
   unstated: { side: "collateral" | "debt"; why: string }[];
   /** The shares a repay paid in from the caller's wallet: not a leg. */
@@ -224,6 +235,18 @@ const num = (raw: string | null | undefined, div = WAD): number => {
   if (raw == null) return 0;
   const n = Number(String(raw).split(".")[0]);
   return Number.isFinite(n) ? n / div : 0;
+};
+
+/** Integers of 18 decimals summed, in every digit; undefined where one is no
+ *  integer. A null counts as none, as `num` reads it. */
+const exactOf = (raws: readonly (string | null | undefined)[]): string | undefined => {
+  const whole = raws.map((r) => String(r ?? "0").split(".")[0]);
+  return whole.every((r) => /^-?\d+$/.test(r))
+    ? integerDigits(
+        whole.reduce((t, r) => t + BigInt(r), BigInt(0)),
+        18,
+      ).digits
+    : undefined;
 };
 
 const logIndex = (id: string): number => {
@@ -253,13 +276,15 @@ export function alchemixFlowEvents(events: BaseActivityEvent[], underlyingDecima
         ? {
             shares: num(s.collateralRaw),
             debt: num(s.debtRaw),
+            debtExact: exactOf([s.debtRaw]),
             sharePrice: s.sharePriceRaw != null && Number(s.sharePriceRaw) > 0 ? num(s.sharePriceRaw, priceDiv) : null,
           }
         : null;
-    const legs: { bucket: string; amount: number }[] = [];
+    const legs: AlchemixLeg[] = [];
     const unstated: AlchemixFlowEvent["unstated"] = [];
-    const add = (bucket: string, amount: number) => {
-      if (amount > DUST) legs.push({ bucket, amount });
+    const add = (bucket: string, ...raws: (string | null | undefined)[]) => {
+      const amount = raws.reduce((t, r) => t + num(r), 0);
+      if (amount > DUST) legs.push({ bucket, amount, exact: exactOf(raws) });
     };
     let outsideShares = 0;
     const raw = c.raw;
@@ -267,9 +292,9 @@ export function alchemixFlowEvents(events: BaseActivityEvent[], underlyingDecima
       if (c.eventType === "redemption") {
         const cleared = c.debtClearedFromReadings;
         if (cleared?.status === "stated" && cleared.amountRaw != null) {
-          add(AX.redeemedDebt, num(cleared.amountRaw));
+          add(AX.redeemedDebt, cleared.amountRaw);
           const taken = collateralTakenRaw(e, before.get(e.blockNumber) ?? null);
-          if (taken != null) add(AX.redeemedColl, num(taken));
+          if (taken != null) add(AX.redeemedColl, String(taken));
           else if (num(cleared.amountRaw) > 0)
             unstated.push({
               side: "collateral",
@@ -290,24 +315,24 @@ export function alchemixFlowEvents(events: BaseActivityEvent[], underlyingDecima
     } else
       switch (c.eventType) {
         case "deposit":
-          add(AX.deposited, num(raw.amount));
+          add(AX.deposited, raw.amount);
           break;
         case "withdraw":
-          add(AX.withdrawn, num(raw.amount));
+          add(AX.withdrawn, raw.amount);
           break;
         case "mint":
-          add(AX.minted, num(raw.amount));
+          add(AX.minted, raw.amount);
           break;
         case "burn":
-          add(AX.burned, num(raw.amount));
+          add(AX.burned, raw.amount);
           break;
         case "repay": {
           outsideShares = num(repayTakenRaw(raw));
           const credit = c.resolvedAtCapture?.debtCredit ?? null;
           if (credit == null)
             unstated.push({ side: "debt", why: "a repay's cleared debt was not resolved when its log was captured." });
-          else add(AX.repaid, num(credit));
-          add(AX.repayFee, num(c.resolvedAtCapture?.collateralFee ?? null));
+          else add(AX.repaid, credit);
+          add(AX.repayFee, c.resolvedAtCapture?.collateralFee);
           break;
         }
         case "force_repay": {
@@ -315,28 +340,28 @@ export function alchemixFlowEvents(events: BaseActivityEvent[], underlyingDecima
             (x) => x.context.data.eventType === "self_liquidated" && x.context.data.tokenId === c.tokenId,
           );
           if (inClose) break;
-          add(AX.forcedColl, num(raw.credit_to_yield) + num(raw.protocol_fee_total));
+          add(AX.forcedColl, raw.credit_to_yield, raw.protocol_fee_total);
           const credit = c.resolvedAtCapture?.debtCredit ?? null;
           if (credit == null)
             unstated.push({
               side: "debt",
               why: "a force repay's cleared debt was not resolved when its log was captured.",
             });
-          else add(AX.forcedDebt, num(credit));
+          else add(AX.forcedDebt, credit);
           break;
         }
         case "self_liquidated": {
           const block = s?.blockNumber ?? e.blockNumber;
           const split = selfLiquidationSplit(e, byTx.get(e.txHash) ?? [e], before.get(block) ?? null);
           if (!split) break;
-          add(AX.closedColl, Number(split.totalRaw + split.feeRaw) / WAD);
-          if (split.returnedRaw != null) add(AX.returned, Number(split.returnedRaw) / WAD);
+          add(AX.closedColl, String(split.totalRaw + split.feeRaw));
+          if (split.returnedRaw != null) add(AX.returned, String(split.returnedRaw));
           else
             unstated.push({
               side: "collateral",
               why: "the collateral a close returned is not stated: no reading before the close is on the timeline.",
             });
-          if (split.debtBeforeRaw != null) add(AX.closedDebt, Number(split.debtBeforeRaw) / WAD);
+          if (split.debtBeforeRaw != null) add(AX.closedDebt, String(split.debtBeforeRaw));
           else
             unstated.push({
               side: "debt",
@@ -345,7 +370,7 @@ export function alchemixFlowEvents(events: BaseActivityEvent[], underlyingDecima
           break;
         }
         case "liquidated":
-          add(AX.liquidatedColl, num(raw.amount) + num(raw.fee_in_yield));
+          add(AX.liquidatedColl, raw.amount, raw.fee_in_yield);
           break;
         default:
           break;
@@ -369,7 +394,7 @@ export function alchemixFlowEvents(events: BaseActivityEvent[], underlyingDecima
  *  balances after it. */
 export interface AlchemixReplayed {
   ev: AlchemixFlowEvent;
-  legs: { bucket: string; amount: number }[];
+  legs: AlchemixLeg[];
   /** The share price the row's collateral legs are valued at (the reading's,
    *  else the last before it), and whether it was the row's. */
   sharePrice: number;
@@ -386,28 +411,34 @@ export function replayAlchemix(rows: AlchemixFlowEvent[]): AlchemixReplayed[] {
   let price = rows.find((r) => r.reading?.sharePrice != null)?.reading?.sharePrice ?? 0;
   // A liquidation's debt leg: the readings' fall over the block, less the
   // block's other debt legs.
-  const prevDebtAt = new Map<number, number>();
-  let lastRead: { block: number; debt: number } | null = null;
+  const prevDebtAt = new Map<number, AlchemixFlowReading>();
+  let lastRead: { block: number; reading: AlchemixFlowReading } | null = null;
   for (const r of rows) {
     if (!r.reading) continue;
-    if (lastRead && lastRead.block !== r.block) prevDebtAt.set(r.block, lastRead.debt);
-    lastRead = { block: r.block, debt: r.reading.debt };
+    if (lastRead && lastRead.block !== r.block) prevDebtAt.set(r.block, lastRead.reading);
+    lastRead = { block: r.block, reading: r.reading };
   }
   const debtLegsInBlock = new Map<number, number>();
+  const debtExactInBlock = new Map<number, (string | undefined)[]>();
   for (const r of rows)
     for (const l of r.legs)
-      if (!COLL_KEYS.has(l.bucket))
-        debtLegsInBlock.set(
-          r.block,
-          (debtLegsInBlock.get(r.block) ?? 0) + (OUT_KEYS.has(l.bucket) ? l.amount : -l.amount),
-        );
+      if (!COLL_KEYS.has(l.bucket)) {
+        const out = OUT_KEYS.has(l.bucket);
+        debtLegsInBlock.set(r.block, (debtLegsInBlock.get(r.block) ?? 0) + (out ? l.amount : -l.amount));
+        debtExactInBlock.set(r.block, [...(debtExactInBlock.get(r.block) ?? []), out ? negated(l.exact) : l.exact]);
+      }
   for (const r of rows) {
     const legs = [...r.legs];
     if (r.kind === "liquidated" && r.reading) {
       const prev = prevDebtAt.get(r.block);
       if (prev != null) {
-        const fell = prev - r.reading.debt - (debtLegsInBlock.get(r.block) ?? 0);
-        if (fell > DUST) legs.push({ bucket: AX.liquidatedDebt, amount: fell });
+        const fell = prev.debt - r.reading.debt - (debtLegsInBlock.get(r.block) ?? 0);
+        const exact = digitsSum([
+          prev.debtExact,
+          negated(r.reading.debtExact),
+          ...(debtExactInBlock.get(r.block) ?? []),
+        ])?.digits;
+        if (fell > DUST) legs.push({ bucket: AX.liquidatedDebt, amount: fell, exact });
       }
     }
     const own = r.reading?.sharePrice != null;

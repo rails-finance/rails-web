@@ -14,7 +14,9 @@ import { forkLiveVocab, FORK_DEBT_SYMBOL, forkReadBy } from "@/lib/shared/liquit
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { pct } from "@/components/shared/ratio-bar";
-import { formatExact } from "@/lib/utils/format";
+import { formatUnitsExact } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import { priceOperand } from "@/lib/shared/price-operand";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { fmtLtv, liquityFamilyTerms } from "@/lib/liquity/ltv";
@@ -44,7 +46,7 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
       id: "debt-in-front",
       label: "Debt in front",
       value: amount(
-        <Prov info={vocab.debtInFrontProv(chain.symbol)} value={formatExact(chain.debtInFront)} symbol={debtSym}>
+        <Prov {...figureReceipt(vocab.debtInFrontProv(chain.symbol), chain.debtInFront)} symbol={debtSym}>
           {formatCompact(chain.debtInFront)}
         </Prov>,
         debtSym,
@@ -73,13 +75,12 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
       inputs: [
         {
           label: "recorded debt",
-          value: `${formatExact(chain.recordedDebt)} ${debtSym}`,
+          ...priceOperand(chain.recordedDebt, null, { unit: debtSym, note: "TroveManager.getLatestTroveData()" }),
           kind: "chain",
-          note: "TroveManager.getLatestTroveData()",
         },
         {
           label: "rate",
-          value: `${formatExact(chain.annualInterestRatePct)}%`,
+          value: `${formatUnitsExact(chain.annualInterestRateRaw, 16)}%`,
           kind: "chain",
           note: "TroveManager.getLatestTroveData()",
         },
@@ -88,12 +89,7 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
     right.push({
       id: "costs",
       label: "Costs per year",
-      value: amount(
-        <Prov info={costsProv} value={formatExact(annualCost)}>
-          ~{formatCompact(annualCost)}
-        </Prov>,
-        debtSym,
-      ),
+      value: amount(<Prov {...figureReceipt(costsProv, annualCost)}>~{formatCompact(annualCost)}</Prov>, debtSym),
     });
   }
 
@@ -108,16 +104,23 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
       inputs: [
         {
           label: "collateral",
-          value: `${formatExact(chain.entireColl)} ${chain.symbol}`,
+          ...priceOperand(chain.entireColl, formatUnitsExact(chain.entireCollRaw, chain.collDecimals), {
+            unit: chain.symbol,
+          }),
           kind: "chain",
           pclass: "state",
         },
-        { label: "price", value: `$${formatExact(chain.priceUsd)}`, kind: "chain", pclass: "oracle" },
+        { label: "price", ...priceOperand(chain.priceUsd, null, { before: "$" }), kind: "chain", pclass: "oracle" },
         ...(terms.ltv
           ? [{ label: "Max LTV", value: fmtLtv(100 / chain.mcr, 2), kind: "derived" as const, note: "1 ÷ MCR" }]
           : []),
         { label: "MCR", value: pct(chain.mcr), kind: "chain", pclass: "indexed", note: "branch constant" },
-        { label: "debt", value: `${formatExact(chain.entireDebt)} ${debtSym}`, kind: "chain", pclass: "state" },
+        {
+          label: "debt",
+          ...priceOperand(chain.entireDebt, formatUnitsExact(chain.entireDebtRaw, 18), { unit: debtSym }),
+          kind: "chain",
+          pclass: "state",
+        },
       ],
     };
     right.push({
@@ -127,7 +130,7 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
         ? `How much more ${debtSym} this Trove could borrow before its LTV rises to the branch's ${fmtLtv(100 / chain.mcr, 2)} Max LTV, at today's price. Above that Max LTV it can be liquidated.`
         : `How much more ${debtSym} this Trove could borrow before its ${terms.ratioText} falls to the branch's ${pct(chain.mcr)} ${terms.limitText}, at today's price. Below that ${terms.limitShort} it can be liquidated.`,
       value: amount(
-        <Prov info={roomProv} value={formatExact(room)} symbol={debtSym}>
+        <Prov {...figureReceipt(roomProv, room)} symbol={debtSym}>
           {formatCompact(room)}
         </Prov>,
         debtSym,

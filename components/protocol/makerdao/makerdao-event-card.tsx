@@ -59,7 +59,13 @@ export function MakerDAOEventCard({ event, isLast, eventNumber }: MakerDAOEventC
     ? null
     : externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.txTo }, ctx.ownerAt ?? event.wallet);
 
-  const coords: MakerCoords = { txHash: event.txHash, blockNumber: event.blockNumber, urn: ctx.urn, ilk: ctx.ilk };
+  const coords: MakerCoords = {
+    txHash: event.txHash,
+    blockNumber: event.blockNumber,
+    urn: ctx.urn,
+    ilk: ctx.ilk,
+    priceExact: ctx.priceAtBlock?.exact,
+  };
   const debt = debtDeltaOf(ctx, ilkDebtSymbol(ctx.ilk), coords);
   // The closed card reads only what the page holds (no chain call per row).
   const extras = useMakerRowExtras(ctx, event.id, event.txHash, event.blockNumber, false);

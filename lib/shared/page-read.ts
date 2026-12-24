@@ -44,3 +44,29 @@ export function pageRead<T>(ask: (url: string) => Promise<T | null>): PageRead<T
     },
   };
 }
+
+/** Calls `start` once the reader has stood on one place for `ms`: each move
+ *  of `at` (a row the scroll reaches) starts the wait again, so passing rows
+ *  without resting starts nothing. Returns the stop, which cancels the wait. */
+export function startAtRest(
+  place: { at: () => unknown; subscribe: (heard: () => void) => () => void },
+  start: () => void,
+  ms: number,
+): () => void {
+  let at = place.at();
+  let timer = setTimeout(fire, ms);
+  const leave = place.subscribe(() => {
+    if (place.at() === at) return;
+    at = place.at();
+    clearTimeout(timer);
+    timer = setTimeout(fire, ms);
+  });
+  function fire() {
+    leave();
+    start();
+  }
+  return () => {
+    leave();
+    clearTimeout(timer);
+  };
+}

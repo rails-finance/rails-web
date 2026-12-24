@@ -303,11 +303,11 @@ async function main() {
       // appears in a dozen places on a three-year position, and a body-wide
       // `includes` would pass on any of them while the tenure said 2026.
       // Beside a pane no eyebrow is drawn: the strip's first button names the
-      // day the life starts ("Jump to opening, 4 Aug '26"), the day of the
+      // day the life starts ("Alt-click: the opening, 4 Aug '26"), the day of the
       // position's first event.
       const eyebrow = pane
         ? ((await page
-            .locator('[data-flow-jump="start"]')
+            .locator('[data-flow-step="back"]')
             .first()
             .getAttribute("aria-label", { timeout: 30_000 })
             .catch(() => null)) ?? "")

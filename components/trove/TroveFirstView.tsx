@@ -65,7 +65,9 @@ import {
 import { collChangeProv, debtChangeProv, liquidationSurplusProv, rateAfterProv } from "@/lib/liquity/event-provenance";
 import { liveFromTroveState, viewFromTroveSummary } from "@/lib/liquity/trove-card-view";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
-import { formatExact } from "@/lib/utils/format";
+import { type DecimalSum, formatExact } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
 
 const usd = (v: number) => `$${v.toLocaleString("en-US", { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
 // "$" and the figure as two text nodes, as the headline drew them.
@@ -420,7 +422,12 @@ export function TroveFirstView({
         </>
       ) : null;
     slots.history = {
-      facts: historyFacts(history, { collSymbol, debtSymbol, open }),
+      facts: historyFacts(history, {
+        collSymbol,
+        debtSymbol,
+        open,
+        digits: econ?.digits ?? {},
+      }),
       close: (
         <>
           {closed ? closed.ending : <FirstViewSummary slots={slots} following />}
@@ -474,8 +481,14 @@ const times = (n: number) =>
  *  receipt: an echo where the figure stands beside the summary too. */
 function historyFacts(
   h: TroveHistory<MinimalEvent>,
-  { collSymbol, debtSymbol, open }: { collSymbol: string; debtSymbol: string; open: boolean },
+  {
+    collSymbol,
+    debtSymbol,
+    open,
+    digits,
+  }: { collSymbol: string; debtSymbol: string; open: boolean; digits: TroveLifeDigits },
 ): FirstViewHistoryFact[] {
+  const redeemedDebt = h.redeemed.debtCleared;
   const ctx = isLiquityMinimal(h.opened.event) ? h.opened.event.context.data : null;
   const coords = coordsOf(h.opened.event);
   const collOpen = ctx ? collChangeProv(ctx, coords) : undefined;
@@ -490,11 +503,11 @@ function historyFacts(
   const rateTimes = timesNode(h.rateChanges.count, troveRateChangesProv);
   const joinTimes = timesNode(h.delegateJoins.count, troveDelegateJoinsProv);
   const interestNode = open ? (
-    <Prov info={troveInterestToDateProv} value={formatExact(h.interest.amount)} symbol={debtSymbol}>
+    <Prov {...figureReceipt(troveInterestToDateProv, h.interest.amount)} symbol={debtSymbol}>
       {sum(h.interest.amount, debtSymbol)}
     </Prov>
   ) : (
-    <Prov info={troveInterestPaidProv} value={formatExact(h.interest.amount)} symbol={debtSymbol} echo>
+    <Prov {...figureReceipt(troveInterestPaidProv, h.interest.amount)} symbol={debtSymbol} echo>
       {sum(h.interest.amount, debtSymbol)}
     </Prov>
   );
@@ -527,12 +540,12 @@ function historyFacts(
       // A closed Trove's peaks are its headlines.
       said: troveNodes("first_view_history_peak", {
         coll_peak: (
-          <Prov info={trovePeakCollProv} value={formatExact(h.peak.coll)} symbol={collSymbol} echo={!open}>
+          <Prov {...figureReceipt(trovePeakCollProv, h.peak.coll)} symbol={collSymbol} echo={!open}>
             {sum(h.peak.coll, collSymbol)}
           </Prov>
         ),
         debt_peak: (
-          <Prov info={trovePeakDebtProv} value={formatExact(h.peak.debt)} symbol={debtSymbol} echo={!open}>
+          <Prov {...figureReceipt(trovePeakDebtProv, h.peak.debt)} symbol={debtSymbol} echo={!open}>
             {sum(h.peak.debt, debtSymbol)}
           </Prov>
         ),
@@ -544,8 +557,8 @@ function historyFacts(
       said: troveNodes("first_view_history_redeemed", {
         times: timesNode(h.redeemed.count, troveRedemptionCountProv),
         debt_cleared: (
-          <Prov info={troveRedemptionDebtProv} value={formatExact(h.redeemed.debtCleared)} symbol={debtSymbol}>
-            {sum(h.redeemed.debtCleared, debtSymbol)}
+          <Prov {...figureReceipt(troveRedemptionDebtProv, redeemedDebt, digits.redeemed)} symbol={debtSymbol}>
+            {sum(redeemedDebt, debtSymbol)}
           </Prov>
         ),
       }),
@@ -609,8 +622,10 @@ function closedSlots({
   const last = whole ? lastRate(events) : null;
   const rateP = last ? rateAfterProv(last.ctx, { txHash: last.txHash, blockNumber: last.blockNumber }) : undefined;
   const redemptions = trove.activity.redemptionCount;
+  const digits = econ?.digits ?? {};
   const cleared = econ?.redemption?.totalDebtCleared ?? null;
   const seized = econ?.liquidation?.totalCollateralSeized ?? null;
+  const liquidatedDebt = econ?.liquidation?.totalDebtCleared ?? 0;
   const surplus = econ?.liquidation?.totalCollateralSurplus ?? 0;
   const interest = econ ? econ.costs.totalInterestPaid + econ.costs.totalUpfrontFees : null;
   const closedOn = endCoords ? (
@@ -622,13 +637,13 @@ function closedSlots({
   );
   const liquidation = econ?.liquidation;
   const liqDebt = liquidation && (
-    <Prov info={debtLiquidatedProv} value={formatExact(liquidation.totalDebtCleared)} symbol={debtSymbol}>
-      {formatHeadlineAmount(liquidation.totalDebtCleared, debtSymbol)} {debtSymbol}
+    <Prov {...figureReceipt(debtLiquidatedProv, liquidatedDebt, digits.liquidated)} symbol={debtSymbol}>
+      {formatHeadlineAmount(liquidatedDebt, debtSymbol)} {debtSymbol}
     </Prov>
   );
-  const liqSeized = liquidation && (
-    <Prov info={troveCollSeizedProv} value={formatExact(liquidation.totalCollateralSeized)} symbol={collSymbol} echo>
-      {formatHeadlineAmount(liquidation.totalCollateralSeized, collSymbol)} {collSymbol}
+  const liqSeized = seized != null && (
+    <Prov {...figureReceipt(troveCollSeizedProv, seized, digits.seized)} symbol={collSymbol} echo>
+      {formatHeadlineAmount(seized, collSymbol)} {collSymbol}
     </Prov>
   );
   // Null where the page holds no liquidation to tell: the history then
@@ -644,8 +659,11 @@ function closedSlots({
             coll_seized: liqSeized,
             surplus: (
               <Prov
-                info={liquidationSurplusProv(endEvent.context.data, endCoords ?? undefined)}
-                value={formatExact(surplus)}
+                {...figureReceipt(
+                  liquidationSurplusProv(endEvent.context.data, endCoords ?? undefined),
+                  surplus,
+                  digits.surplus,
+                )}
                 symbol={collSymbol}
               >
                 {formatHeadlineAmount(surplus, collSymbol)} {collSymbol}
@@ -676,7 +694,7 @@ function closedSlots({
         label: troveWords("first_view_peak_collateral"),
         tip: troveWords("first_view_tip_peak_collateral", { coll_peak: amount(collPeak), coll_symbol: collSymbol }),
         value: (
-          <Prov info={trovePeakCollProv} value={formatExact(collPeak)} symbol={collSymbol}>
+          <Prov {...figureReceipt(trovePeakCollProv, collPeak)} symbol={collSymbol}>
             {formatHeadlineAmount(collPeak, collSymbol)}
           </Prov>
         ),
@@ -689,7 +707,7 @@ function closedSlots({
         label: troveWords("first_view_peak_debt"),
         tip: troveWords("first_view_tip_peak_debt", { debt_peak: amount(debtPeak), debt_symbol: debtSymbol }),
         value: (
-          <Prov info={trovePeakDebtProv} value={formatExact(debtPeak)} symbol={debtSymbol}>
+          <Prov {...figureReceipt(trovePeakDebtProv, debtPeak)} symbol={debtSymbol}>
             {formatHeadlineAmount(debtPeak, debtSymbol)}
           </Prov>
         ),
@@ -723,7 +741,7 @@ function closedSlots({
             label: troveWords("first_view_seized"),
             value:
               seized != null ? (
-                <Prov info={troveCollSeizedProv} value={formatExact(seized)} symbol={collSymbol}>
+                <Prov {...figureReceipt(troveCollSeizedProv, seized, digits.seized)} symbol={collSymbol}>
                   {amount(seized)} {collSymbol}
                 </Prov>
               ) : (
@@ -757,7 +775,7 @@ function closedSlots({
         label: troveWords("first_view_interest_paid"),
         value:
           interest != null ? (
-            <Prov info={troveInterestPaidProv} value={formatExact(interest)} symbol={debtSymbol}>
+            <Prov {...figureReceipt(troveInterestPaidProv, interest)} symbol={debtSymbol}>
               {amount(interest)} {debtSymbol}
             </Prov>
           ) : (

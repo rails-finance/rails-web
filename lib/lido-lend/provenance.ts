@@ -435,7 +435,7 @@ export const atBlockPriceProv = (
 export const ltvAtEventProv = (
   m: LidoLendMarket,
   c: LidoLendCoords,
-  v: { debt: string; collateral: string; price: number; priceBlock: number },
+  v: { debt: string; collateral: string; price: string; priceBlock: number },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",

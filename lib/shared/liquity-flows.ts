@@ -56,6 +56,14 @@ const DUST = 1e-9;
 
 /** One Trove event, as every Liquity-family lane can state it. Amounts are
  *  human units; rates are annual percentages. */
+export interface LiquityFlowExact {
+  collAfter?: string;
+  debtOp?: string;
+  collFromRedist?: string;
+  upfrontFee?: string;
+  surplus?: string;
+}
+
 export interface LiquityFlowEvent {
   id: string;
   /** Unix seconds. */
@@ -101,6 +109,9 @@ export interface LiquityFlowEvent {
   /** A rate change, and who set it: the owner (adjustTroveInterestRate) or
    *  the Trove's batch manager (setBatchManagerAnnualInterestRate). */
   rateBy?: "owner" | "delegate";
+  /** The event's figures in every digit, as its row states them (the forks
+   *  and Liquity V1). */
+  exact?: LiquityFlowExact;
   /** The Trove joined a delegate's batch (a fork's setInterestBatchManager
    *  or openTroveAndJoinBatch), where the lane names it. */
   joinsBatch?: true;
@@ -1249,6 +1260,13 @@ export function liquityForkFlowEvents(
       collFromRedist: op ? num(op.collFromRedist) : 0,
       debtFromRedist: op ? num(op.debtFromRedist) : 0,
       surplus: c.liquidation ? num(c.liquidation.collSurplus) : 0,
+      exact: {
+        collAfter: c.collAfter,
+        debtOp: op?.debtFromOperation,
+        collFromRedist: op ? op.collFromRedist : "0",
+        upfrontFee: op ? op.debtUpfrontFee : "0",
+        surplus: c.liquidation ? c.liquidation.collSurplus : "0",
+      },
       price: c.priceAtBlock?.usd != null && c.priceAtBlock.usd > 0 ? c.priceAtBlock.usd : null,
       ...(c.priceAtBlock?.source === "redemption-event-price"
         ? { priceFrom: { source: "redemption-log" as const } }

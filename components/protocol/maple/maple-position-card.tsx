@@ -31,6 +31,7 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { Prov } from "@/components/shared/provenance";
 import {
@@ -218,7 +219,7 @@ function PeakDepositedLines({ lines }: { lines: MaplePeakAmount[] }) {
     <>
       {deposited.map((p) => (
         <div key={p.pool}>
-          <Prov value={formatExact(p.peakDeposited, p.assetDecimals)} info={peakDepositedProv(p.assetSymbol)}>
+          <Prov {...figureReceipt(peakDepositedProv(p.assetSymbol), p.peakDeposited, undefined, p.assetDecimals)}>
             <span>
               peak deposited <AmountText value={p.peakDeposited} format="compact" /> {p.assetSymbol}
             </span>
@@ -256,8 +257,12 @@ function interestRows(captions?: MapleCardCaptions, readBy?: ServerRead): Positi
       label: "Interest earned",
       value: (
         <Prov
-          value={formatExact(it.amount, it.decimals)}
-          info={stampHeadRead(interestEarnedProv(it.symbol, readBy), readBy)}
+          {...figureReceipt(
+            stampHeadRead(interestEarnedProv(it.symbol, readBy), readBy),
+            it.amount,
+            undefined,
+            it.decimals,
+          )}
         >
           <span>
             <AmountText value={it.amount} format="compact" />
@@ -274,7 +279,7 @@ function interestRows(captions?: MapleCardCaptions, readBy?: ServerRead): Positi
       value: (
         <>
           <PanelAmount symbol={e.symbol} exact={formatExact(e.amount, e.decimals)}>
-            <Prov value={formatExact(e.amount, e.decimals)} info={interestEarnedLifetimeProv(e.symbol)}>
+            <Prov {...figureReceipt(interestEarnedLifetimeProv(e.symbol), e.amount, undefined, e.decimals)}>
               <span>
                 <AmountText value={e.amount} format="compact" />
               </span>

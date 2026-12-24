@@ -436,7 +436,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   const bare = [...line.matchAll(/(?:^|[^$\d.,])([\d][\d.,]*[KMBT]?)(?![\d.,KMBT%])/g)].map((m) => m[1]);
   check(`${name} page: every figure in the bar's sum is in dollars`, /\$/.test(line) && bare.length === 0, line);
   const stops = [await lineAt()];
-  await page.getByRole("button", { name: "Previous event", exact: true }).click();
+  await page.locator('[data-flow-step="back"]').click();
   // The list glides to the row, and the bars follow it.
   await settledDate(page);
   stops.push(await lineAt());

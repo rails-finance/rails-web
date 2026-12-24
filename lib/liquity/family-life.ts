@@ -6,6 +6,8 @@
 // and delegate fees the replay finds between the Trove's recorded events.
 // A Liquity V1 wallet can open again after a close; the life is the last.
 
+import { digitsOf, digitsSum, negated } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { lastLife } from "@/lib/shared/last-life";
 import { LQ, replayLiquity, type LiquityFlowEvent, type LiquityReplayed } from "@/lib/shared/liquity-flows";
 
@@ -37,6 +39,8 @@ export interface FamilyLife {
   total: number;
   /** An earlier life came before this one. */
   reopened: boolean;
+  /** The figures in every digit, where the rows hold them. */
+  digits: Partial<Record<"redeemed" | "cleared" | "seized" | "surplus" | "fees", DecimalSum>>;
 }
 
 const DUST = 1e-9;
@@ -70,11 +74,22 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
   let lastRate = null as FamilyLife["lastRate"];
   let rateChanges = 0;
   let delegateJoins = 0;
+  // Each figure's terms in every digit; one that is not known leaves its sum
+  // with none.
+  const exact: Record<keyof FamilyLife["digits"], (string | undefined)[]> = {
+    redeemed: [],
+    cleared: [],
+    seized: [],
+    surplus: [],
+    fees: [],
+  };
+  let prevColl = start > 0 ? replayed[start - 1].ev.exact?.collAfter : "0";
   let prevDebt = start > 0 ? replayed[start - 1].ev.debtAfter : 0;
   life.forEach((r, i) => {
     const e = r.ev;
     interest += leg(r, LQ.interest) + leg(r, LQ.batchFee);
     fees += leg(r, LQ.upfront);
+    exact.fees.push(e.exact?.upfrontFee);
     // The replay counts a debt move with no operation row as interest, the
     // opening's included.
     if (e.debtOp == null && Math.abs(e.debtAfter - prevDebt) > DUST) unsplit = true;
@@ -85,9 +100,13 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     const cleared = e.debtOp != null ? Math.max(0, -e.debtOp) : null;
     if (e.kind === "redemption") {
       redeemedCount += 1;
+      exact.redeemed.push(negated(e.exact?.debtOp));
       redeemedDebt = redeemedDebt != null && cleared != null ? redeemedDebt + cleared : null;
     } else if (e.kind === "liquidation") {
       const was = liquidated;
+      exact.cleared.push(negated(e.exact?.debtOp));
+      exact.surplus.push(e.exact?.surplus);
+      exact.seized.push(prevColl, e.exact?.collFromRedist, negated(e.exact?.collAfter), negated(e.exact?.surplus));
       liquidated = {
         event: e,
         debtCleared:
@@ -96,8 +115,11 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
         surplus: (was?.surplus ?? 0) + leg(r, LQ.surplus),
       };
     }
+    prevColl = e.exact?.collAfter;
   });
   const opened = life[0].ev;
+  const digits = (n: number | null | undefined, terms: (string | undefined)[]) =>
+    n == null ? undefined : digitsOf(n, digitsSum(terms));
   return {
     opened: { event: opened, coll: opened.collAfter, debt: opened.debtAfter },
     emptied: emptied ? replayed[end].ev : null,
@@ -113,5 +135,12 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     events: life.length,
     total: replayed.length,
     reopened: replayed.slice(0, start).some((r) => !empty(r.ev)),
+    digits: {
+      redeemed: digits(redeemedDebt, exact.redeemed),
+      cleared: digits(liquidated?.debtCleared, exact.cleared),
+      seized: digits(liquidated?.collSeized, exact.seized),
+      surplus: digits(liquidated?.surplus, exact.surplus),
+      fees: digits(fees, exact.fees),
+    },
   };
 }
