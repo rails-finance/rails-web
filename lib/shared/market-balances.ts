@@ -3,6 +3,7 @@
 // market's price. The asset has no price while a market it is in has none.
 
 import type { AssetBalance, MarketAmount, MarketBalance } from "@/lib/shared/flow-focus";
+import type { FlowLeg } from "@/lib/shared/flows-timeline";
 import type { PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import type { TxLine } from "@/lib/shared/tx-lines";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
@@ -34,7 +35,7 @@ export const pricesText = (b: AssetBalance): string | undefined =>
     : [...new Set((pricedApart(b) ?? [b]).map((m) => priceText(m.price as number)))].join(" and ");
 
 export function assetBalance(symbol: string, markets: MarketBalance[]): AssetBalance {
-  const { market: _, since: __, ...first } = markets[0];
+  const { market: _, ...first } = markets[0];
   if (markets.length === 1) return { symbol, ...first };
   const sum = (pick: BalancePick) => markets.reduce((a, m) => a + pick(m), 0);
   const all = {
@@ -50,8 +51,9 @@ export function assetBalance(symbol: string, markets: MarketBalance[]): AssetBal
     return { ...all, price: first.price, block: first.block, priceNote: first.priceNote };
   // Two prices: what they come to a token, for the figures' thresholds. No
   // receipt states it; each lists the markets.
-  const by: BalancePick = all.amount > DUST ? (m) => m.amount : (m) => m.before;
-  return { ...all, price: markets.reduce((a, m) => a + by(m) * (m.price as number), 0) / sum(by), block: null };
+  const by = (m: MarketBalance) => Math.abs(markets.some((x) => Math.abs(x.amount) > DUST) ? m.amount : m.before);
+  const weight = markets.reduce((a, m) => a + by(m), 0);
+  return { ...all, price: markets.reduce((a, m) => a + by(m) * (m.price as number), 0) / weight, block: null };
 }
 
 /** A balance in dollars, each amount × price as shown; null with no price. */
@@ -68,35 +70,60 @@ export const balanceAt = (b: AssetBalance, pick: BalancePick): AssetBalance => (
   ...(b.markets ? { markets: b.markets.map((m) => ({ ...m, amount: pick(m) })) } : {}),
 });
 
-/** What a line of the transaction moved: at the asset's price, or each market's
- *  part at its price, as the line's events have it. */
+/** What a line of the transaction moved: at the asset's price, or where the
+ *  position has held it in several markets, each market's part at its events'
+ *  price. */
 export function movedAt(b: AssetBalance, line: Pick<TxLine, "amount" | "legs">): PricedAmount {
-  const apart = pricedApart(b);
-  const { markets: _, ...one } = b;
-  if (!apart) return { ...one, amount: line.amount };
-  return {
-    ...one,
-    amount: line.amount,
-    markets: apart
-      .map((m) => ({
-        ...m,
-        amount: line.legs
-          .filter((l) => l.price != null && priceText(l.price) === priceText(m.price as number))
-          .reduce((a, l) => a + l.amount, 0),
-      }))
-      .filter((m) => m.amount !== 0),
-  };
+  const { markets: held, ...one } = b;
+  if (line.legs.some((l) => l.market == null)) return { ...one, amount: line.amount };
+  const by = new Map<string, MarketBalance>();
+  for (const l of line.legs) {
+    const market = l.market as string;
+    const noPrice = (held?.find((m) => m.market === market) ?? b).noPrice;
+    const at = by.get(market) ?? {
+      market,
+      before: 0,
+      amount: 0,
+      price: l.price ?? null,
+      ...(l.price != null ? { block: l.block, priceNote: l.priceNote } : { noPrice }),
+    };
+    by.set(market, { ...at, amount: at.amount + (l.amount ?? 0) });
+  }
+  const markets = [...by.values()];
+  return { ...assetBalance(b.symbol, markets), markets };
 }
 
-/** The interest since each market's last event, by market, where two prices
- *  value it; null where one does. Undefined: the parts do not add to it. */
-export function interestApart(b: AssetBalance, amount: number): MarketAmount[] | null | undefined {
-  const apart = pricedApart(b);
-  if (!apart) return null;
-  const parts = apart.map((m) => ({ ...m, amount: m.since ?? 0 }));
-  const sum = parts.reduce((a, m) => a + m.amount, 0);
-  if (Math.abs(sum - amount) > Math.max(DUST, Math.abs(b.amount) * 1e-9)) return undefined;
-  return parts.filter((m) => m.amount !== 0);
+/** An asset's interest by market: what each holds less its net flows (a cToken's
+ *  carry the interest up to its last event), at its price, or at its latest
+ *  flow's where it holds none. Null where `price` values it whole; undefined
+ *  where a part has no price. */
+export function interestApart(
+  b: AssetBalance | undefined,
+  price: number | null,
+  flows: readonly { sign: 1 | -1; leg: FlowLeg }[],
+): MarketAmount[] | null | undefined {
+  if (!flows.some(({ leg }) => leg.market != null)) return null;
+  const by = new Map<string, { net: number; gross: number; last?: FlowLeg }>();
+  for (const { sign, leg } of flows) {
+    if (leg.market == null) return undefined;
+    const at = by.get(leg.market) ?? { net: 0, gross: 0 };
+    by.set(leg.market, at);
+    at.net += sign * (leg.amount ?? 0);
+    at.gross += Math.abs(leg.amount ?? 0);
+    if (leg.price != null && !((at.last?.ts ?? -Infinity) > (leg.ts ?? 0))) at.last = leg;
+  }
+  const held = b?.markets ?? (b?.market != null ? [{ ...b, market: b.market }] : []);
+  for (const m of held) if (!by.has(m.market)) by.set(m.market, { net: 0, gross: 0 });
+  const parts: MarketAmount[] = [];
+  for (const [market, { net, gross, last }] of by) {
+    const now = held.find((m) => m.market === market);
+    const amount = (now?.amount ?? 0) - net;
+    if (!(Math.abs(amount) > Math.max(DUST, gross * 1e-12))) continue;
+    const at = now ?? last;
+    parts.push({ market, amount, price: at?.price ?? null, block: at?.block, priceNote: at?.priceNote });
+  }
+  if (parts.some((m) => m.price == null)) return undefined;
+  return parts.every((m) => price != null && priceText(m.price as number) === priceText(price)) ? null : parts;
 }
 
 /** What the balance grew by between the last event and this one. */

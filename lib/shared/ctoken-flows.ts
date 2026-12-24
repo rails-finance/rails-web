@@ -1121,15 +1121,29 @@ export function ctokenFlowWords(v: CTokenVocab, borrower: boolean): FlowWords {
 
 // ── The cards ───────────────────────────────────────────────────────────────
 
+/** The assets the account has held in more than one market. */
+function severalMarkets({ replayed, opening }: CTokenFlowReplay): ReadonlySet<string> {
+  const first = new Map<string, string>();
+  const several = new Set<string>();
+  for (const { market, symbol } of [...(opening?.markets ?? []), ...replayed.map((r) => r.ev)])
+    if (first.has(symbol) && first.get(symbol) !== market) several.add(symbol);
+    else first.set(symbol, market);
+  return several;
+}
+
 /** The rows as the event cards' sums read them (lib/shared/flow-focus.ts):
  *  each row's legs in USD at the row's price and in tokens, ascending; the
  *  interest legs are accruals, not the event's act. */
 export function ctokenFocusEvents(rp: CTokenFlowReplay): FocusEvent[] {
+  const several = severalMarkets(rp);
   const own = rp.replayed.map((r) => ({
     id: r.ev.id,
     ts: r.ev.ts,
     ...(r.ev.tx ? { tx: r.ev.tx } : {}),
-    legs: r.legs.map((l) => ctokenLeg(rp.brand, r, l)),
+    legs: r.legs.map((l) => ({
+      ...ctokenLeg(rp.brand, r, l),
+      ...(several.has(r.ev.symbol) ? { market: rp.marketName?.(r.ev.market) ?? r.ev.market } : {}),
+    })),
   }));
   const { opening } = rp;
   return opening?.events
@@ -1170,6 +1184,7 @@ function latestBy<T extends { t: number }>(list: T[], t: number): T | undefined 
  *  from those lists alone, so the order of asking changes nothing. */
 export function ctokenEventStates(rp: CTokenFlowReplay): CTokenEventStates {
   const { replayed, indexes } = rp;
+  const several = severalMarkets(rp);
   // Each transaction's first and last row, and the transaction of each event.
   const txs: { from: number; to: number; state?: CTokenEventState }[] = [];
   const txOf = new Map<string, number>();
@@ -1302,7 +1317,6 @@ export function ctokenEventStates(rp: CTokenFlowReplay): CTokenEventStates {
         const list = bySym[side].get(symbol) ?? [];
         bySym[side].set(symbol, list);
         list.push({
-          ...(grown ? { since: after - (side === "collateral" ? c.s : c.d) } : {}),
           market: rp.marketName?.(m) ?? m,
           amount: Math.max(0, after),
           before: Math.max(0, prior),
@@ -1316,9 +1330,13 @@ export function ctokenEventStates(rp: CTokenFlowReplay): CTokenEventStates {
         });
       }
     }
+    const named = ([symbol, list]: [string, MarketBalance[]]): AssetBalance => ({
+      ...assetBalance(symbol, list),
+      ...(list.length === 1 && several.has(symbol) ? { market: list[0].market } : {}),
+    });
     const balances = {
-      collateral: [...bySym.collateral].map(([symbol, list]) => assetBalance(symbol, list)),
-      debt: [...bySym.debt].map(([symbol, list]) => assetBalance(symbol, list)),
+      collateral: [...bySym.collateral].map(named),
+      debt: [...bySym.debt].map(named),
     };
     const usdOf = (side: FlowSide, pick: BalancePick): number | null =>
       balances[side].reduce<number | null>((sum, b) => {

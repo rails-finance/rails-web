@@ -40,7 +40,7 @@ import {
   type FlowUnit,
 } from "@/lib/shared/flows-timeline";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
-import { balanceUsd, onePrice } from "@/lib/shared/market-balances";
+import { balanceUsd, onePrice, pricedApart } from "@/lib/shared/market-balances";
 import { centsOf, roundAway, shownPrice, shownUsd } from "@/lib/shared/shown-usd";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 
@@ -545,6 +545,10 @@ export function dollarLedger({
   };
 }
 
+/** Amounts times their prices, summed: one, or a part a market. */
+const productOf = (xs: readonly { amount: number; price: number | null }[]): number =>
+  xs.reduce((a, x) => a + x.amount * (x.price ?? 0), 0);
+
 /** A side holding several assets: one ledger per asset in its token, each
  *  with its dollars where the asset has a price (each flow at its block's
  *  price, its interest at the block's, Market move the asset's dollars less
@@ -574,7 +578,7 @@ export function assetLedgers({
   const values = sum.symbols.map((s) => {
     const b = sum.balances.find((x) => x.symbol === s);
     if (!b || !(b.amount > 0)) return 0;
-    return b.price == null ? null : b.amount * b.price;
+    return b.price == null ? null : productOf(pricedApart(b) ?? [b]);
   });
   const priced = values.every((v) => v != null);
   const shares = priced
@@ -591,7 +595,7 @@ export function assetLedgers({
         if (!l.parts.some((p) => p.symbol === symbol)) continue;
         const d =
           l.kind === "interest"
-            ? Math.round((interest?.amount ?? 0) * (interest?.price ?? 0))
+            ? Math.round(interest ? productOf(interestParts(interest)) : 0)
             : (l.kind === "out" ? -1 : 1) * Math.round(sum.usd[l.key]?.[symbol] ?? 0);
         lines.push({ key: l.key, label: l.label, kind: l.kind === "interest" ? "in" : l.kind, seg: null, dollars: d });
       }
@@ -600,7 +604,7 @@ export function assetLedgers({
         lines.push({ key: `${side}-${symbol}-market`, label: "Market move", kind: "rest", seg: null, dollars: rest });
       usd = { lines, dollars: assetUsd, before: null };
     }
-    const price = sum.balances.find((x) => x.symbol === symbol)?.price ?? null;
+    const price = onePrice(sum.balances.find((x) => x.symbol === symbol));
     return tokenLedger({ model, side, ev, sum: t, usd, symbolFilter: symbol, price });
   });
   return { assets, usd: usdTotal(total, heldBefore) };

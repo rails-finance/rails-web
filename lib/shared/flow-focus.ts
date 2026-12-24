@@ -669,17 +669,17 @@ export interface AssetBalance {
   /** Where the asset is held in more than one market: each one's balance and
    *  price (lib/shared/market-balances.ts). `price` is one figure for them all. */
   markets?: MarketBalance[];
+  /** The market that holds it, where the position has held it in several. */
+  market?: string;
 }
 
 /** One market's part of an asset's balance, by the market's name. */
-export type MarketBalance = Omit<AssetBalance, "symbol" | "pricedAt" | "markets"> & {
+export type MarketBalance = Omit<AssetBalance, "symbol" | "pricedAt" | "market" | "markets"> & {
   market: string;
-  /** The interest in `amount` since the market's last event. */
-  since?: number;
 };
 
 /** A market's part of an amount, at the market's price. */
-export type MarketAmount = Omit<MarketBalance, "before" | "since">;
+export type MarketAmount = Omit<MarketBalance, "before">;
 
 export interface AssetSumLine {
   key: string;
@@ -806,6 +806,13 @@ export function eventAssetSum(
       .map((s) => ({ symbol: s, amount: after[b.key][s] }));
     if (parts.length > 0) lines.push({ key: b.key, label: b.label, kind: b.dir, parts, hl: cum.buckets.has(b.key) });
   }
+  const flowsOf = (s: string) =>
+    order.flatMap((b) => {
+      const x = run.buckets.get(b.key)?.assets.get(s)?.legs;
+      if (x?.legs[0]?.market == null) return [];
+      const sign = b.dir === "out" ? (-1 as const) : (1 as const);
+      return legsTo(x, events, last).map((leg) => ({ sign, leg }));
+    });
   // Each asset's interest: its balance less every flow in it.
   const interest = symbols.map((s) => {
     let net = 0;
@@ -813,12 +820,13 @@ export function eventAssetSum(
     const bal = balances.find((x) => x.symbol === s);
     const amount = (bal?.amount ?? 0) - net;
     // At the balance read's price; an asset no longer held at its latest flow's.
-    // At two markets' prices, each market's part; none where they do not add to it.
-    const apart = bal && interestApart(bal, amount);
-    if (apart === undefined && bal) return { symbol: s, amount, price: null };
-    if (bal?.price != null && apart) return { symbol: s, amount, price: bal.price, markets: apart };
-    if (bal?.price != null) return { symbol: s, amount, price: bal.price, block: bal.block, priceNote: bal.priceNote };
+    // Of an asset held in several markets, each market's part.
     const f = flowPrice(s);
+    const price = bal?.price ?? f?.price ?? null;
+    const apart = interestApart(bal, price, flowsOf(s));
+    if (apart === undefined) return { symbol: s, amount, price: null };
+    if (apart) return { symbol: s, amount, price: price ?? apart[0].price, markets: apart };
+    if (bal?.price != null) return { symbol: s, amount, price: bal.price, block: bal.block, priceNote: bal.priceNote };
     return f ? { symbol: s, amount, ...f } : { symbol: s, amount, price: null };
   });
   const rel = opts.relDust ?? 0;
