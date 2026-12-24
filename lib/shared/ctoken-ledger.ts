@@ -37,16 +37,33 @@ export type LedgerKind =
   /** Collateral this account received as a liquidator. */
   | "seize_in";
 
-/** Oldest first, by block and then by the log index the event id ends with
- *  ("mint:<tx>:3", "<tx>-12"); ties keep the order they arrived in. */
-export function sortByLog<T extends { id: string; blockNumber: number }>(events: readonly T[]): T[] {
+/** Oldest first, in the chain's order: block, transaction, log. The number an
+ *  event id ends with ("mint:<tx>:3", "<tx>-12") is the log's place within its
+ *  transaction (lib/shared/event-order.ts), so it orders one transaction's
+ *  events and says nothing of two transactions in a block. Those go by the
+ *  events' `txIndex`. Where an event of the list has none (an answer cached
+ *  before the field), a block's transactions keep the order they arrived in,
+ *  which the timeline routes give as the chain's, read from the list's older
+ *  end. */
+export function inChainOrder<T extends { id: string; blockNumber: number; txHash: string; txIndex?: number }>(
+  events: readonly T[],
+): T[] {
+  const newestFirst = events.length > 1 && events[0].blockNumber > events[events.length - 1].blockNumber;
+  const list = newestFirst ? [...events].reverse() : events;
   const logOf = (id: string) => {
     const m = /[:-](\d+)$/.exec(id);
     return m ? Number(m[1]) : 0;
   };
-  return events
+  const known = list.every((e) => e.txIndex != null);
+  const arrived = new Map<string, number>();
+  for (const e of list) if (!arrived.has(e.txHash)) arrived.set(e.txHash, arrived.size);
+  const txOf = (e: T) => (known ? e.txIndex! : arrived.get(e.txHash)!);
+  return list
     .map((e, i) => ({ e, i }))
-    .sort((a, b) => a.e.blockNumber - b.e.blockNumber || logOf(a.e.id) - logOf(b.e.id) || a.i - b.i)
+    .sort(
+      (a, b) =>
+        a.e.blockNumber - b.e.blockNumber || txOf(a.e) - txOf(b.e) || logOf(a.e.id) - logOf(b.e.id) || a.i - b.i,
+    )
     .map((x) => x.e);
 }
 

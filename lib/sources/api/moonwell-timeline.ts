@@ -203,6 +203,7 @@ export function buildMoonwellTimeline(
       id: `${tx}-${r.log_index}`,
       txHash: tx,
       blockNumber: Number(r.block_number),
+      ...(r.tx_index != null ? { txIndex: Number(r.tx_index) } : {}),
       timestamp: Number(r.block_timestamp),
       wallet,
       etherscanUrl: explorerUrl(chainId, "tx-logs", tx),
