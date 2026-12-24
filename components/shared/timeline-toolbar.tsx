@@ -620,7 +620,7 @@ export function dateRangeLabel(range: [number, number]): string {
 export function CountNote({ end, children }: { end: boolean; children: ReactNode }) {
   return (
     <span
-      className={`absolute bottom-0 whitespace-nowrap text-xs leading-4 text-rb-500 ${end ? "right-0" : "left-0 sm:left-auto sm:right-0"}`}
+      className={`absolute bottom-0 whitespace-nowrap rounded-sm bg-background text-xs leading-4 text-rb-500 ${end ? "right-0" : "left-0 sm:left-auto sm:right-0"}`}
       data-count-note=""
     >
       {children}
