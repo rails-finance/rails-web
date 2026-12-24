@@ -381,7 +381,7 @@ export function MaplePoolPage({
   );
 
   const status =
-    losses > ZERO
+    losses != null && losses > ZERO
       ? {
           word: "Impaired",
           tone: "caution" as const,

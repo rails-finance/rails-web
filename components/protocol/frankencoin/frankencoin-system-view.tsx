@@ -399,7 +399,10 @@ export function FrankencoinSystemStamp({ data }: { data: FrankencoinSystemChainR
       Chain snapshot · <BlockRef block={data.blockNumber} chainId={MAINNET_CHAIN_ID} />
       {" · "}
       <AmountText value={data.zchfSupply} format="compact" /> ZCHF outstanding against{" "}
-      <AmountText value={data.reserveBalance} format="compact" /> ZCHF of reserve capital
+      {whenRead(data.reserveBalance, (n) => (
+        <AmountText value={n} format="compact" />
+      ))}{" "}
+      ZCHF of reserve capital
     </p>
   );
 }

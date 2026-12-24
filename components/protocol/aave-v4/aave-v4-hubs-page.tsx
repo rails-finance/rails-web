@@ -239,6 +239,8 @@ function hubCsv(h: V4Hub): string {
 const capText = (cap: number | null, symbol: string) =>
   cap == null ? "no cap" : cap === 0 ? "closed" : `${formatCompact(cap)} ${symbol}`;
 
+const UsdText = ({ v }: { v: { display: string; title: string } }) => <span title={v.title}>{v.display}</span>;
+
 function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Prices }) {
   const c: StoredCoords = { chainId: s.d.chainId, block: s.block };
   const p = prices(a.underlying);
@@ -263,8 +265,6 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
         {a.lines.map((l) => {
           const sp = s.spokes.find((x) => x.key === l.spokeKey)!;
           const scope = `${a.symbol} on ${l.spokeName}`;
-          const sup = usd(l.supplied, price, a.symbol);
-          const drawn = usd(l.borrowed, price, a.symbol);
           const used = l.borrowed != null && l.drawCap && l.drawCap > 0 ? l.borrowed / l.drawCap : null;
           return (
             <DataTableRow key={l.spokeKey} href={reserveHref(s.d, sp, l)} data-credit-line={l.spokeKey}>
@@ -286,7 +286,7 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
                       l.exact?.supplied,
                     )}
                   >
-                    <span title={sup.title}>{sup.display}</span>
+                    <UsdText v={usd(n, price, a.symbol)} />
                   </Prov>
                 ))}
               </DataTableCell>
@@ -303,7 +303,7 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
                       l.exact?.borrowed,
                     )}
                   >
-                    <span title={drawn.title}>{drawn.display}</span>
+                    <UsdText v={usd(n, price, a.symbol)} />
                   </Prov>
                 ))}
               </DataTableCell>
