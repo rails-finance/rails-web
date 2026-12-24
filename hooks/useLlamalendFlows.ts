@@ -277,15 +277,11 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
     [replay, opts],
   );
   const plain = useMemo(() => (rows && opts ? llamalendFlowTimeline(rows, opts) : null), [rows, opts]);
-  // The band and health reads, after the timeline's own and once the price
-  // chart can be seen (lib/shared/health-read-gate.ts): the panel draws first
+  // The band and health reads, after the timeline's own and once the
+  // reader asks (lib/shared/health-read-gate.ts): the panel draws first
   // and the view joins when every read has settled. Once started they are kept.
   const wantedKey = got && bandBlocks ? `${p.controller}:${p.user}:${bandBlocks.join(",")}` : null;
-  const wanted = healthReadsWanted({
-    chartsShown: p.chartsShown,
-    eventTimes: bare?.map((e) => e.ts) ?? [],
-    timeline: plain,
-  });
+  const wanted = healthReadsWanted(p.chartsShown);
   const [startedFor, setStartedFor] = useState<string | null>(null);
   if (wantedKey && wanted && startedFor !== wantedKey) setStartedFor(wantedKey);
   const bandKey = wantedKey && (wanted || startedFor === wantedKey) ? wantedKey : null;

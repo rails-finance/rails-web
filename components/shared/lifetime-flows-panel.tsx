@@ -270,7 +270,9 @@ export function LifetimeFlowsPanel({
     pane?.set({ parts });
   }, [pane, parts]);
   const reportChartsShown = useContext(FlowsChartsShownContext);
-  useEffect(() => reportChartsShown?.(!compact), [reportChartsShown, compact]);
+  // A life of one day draws its price chart without the toggle.
+  const chartsShown = !compact || life === "price";
+  useEffect(() => reportChartsShown?.(chartsShown), [reportChartsShown, chartsShown]);
   // The line against holding goes with the figures; the Explanation's bullet
   // stands in both views.
   const figuresHidden = compact && sections && life === "full";
