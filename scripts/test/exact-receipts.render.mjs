@@ -248,4 +248,40 @@ const add = (family, event, what, raw, decimals, drawn) =>
   add("llamalend", e.id, "first band", prices.top, 18, valuesOf(sheet));
 }
 
+// ── Morpho: the oracle's price ── Saved as a float, so a saved liquidation is
+// read at a price of 36 places; without its digits the receipt says so.
+{
+  const { morphoHealthMove } = await import("@/lib/morpho/use-market-at-block");
+  const { morphoSheet } = await import("@/components/protocol/morpho/morpho-sheet");
+  const e = saved("morpho-flows")
+    .fixtures.flatMap((f) => f.events)
+    .find((x) => data(x).eventType === "liquidation");
+  const raw = "897590180510844712345678";
+  const sheetAt = (priceExact) => {
+    const end = { price: 0.8975901805108447, borrowApr: 0.02, ...(priceExact ? { priceExact } : {}) };
+    const market = {
+      status: "ok",
+      marketId: data(e).marketId,
+      lltv: 0.86,
+      lif: 1.05,
+      prev: { ...end, block: e.blockNumber - 1 },
+      at: { ...end, block: e.blockNumber },
+    };
+    return morphoSheet({
+      ctx: data(e),
+      coords: { txHash: e.txHash, blockNumber: e.blockNumber, chainId: 1 },
+      flows: e.flows,
+      label: "Liquidation",
+      read: market,
+      move: morphoHealthMove(data(e), market, e.blockNumber),
+    });
+  };
+  const exact = sheetAt(formatUnitsExact(raw, 24));
+  add("morpho", e.id, "price", raw, 24, valuesOf(exact));
+  add("morpho", e.id, "price as an input", raw, 24, inputsOf(exact));
+  const said = (x) =>
+    JSON.stringify(x, (k, v) => (k === "_owner" ? undefined : v)).includes("last digits are approximate");
+  out.morphoSays = { exact: said(exact), rounded: said(sheetAt()) };
+}
+
 console.log(JSON.stringify(out));

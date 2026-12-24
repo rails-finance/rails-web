@@ -69,8 +69,8 @@ function echoFor(
     case "seized_value": {
       const seized = Number(values.seized);
       const value = Number(values.seized_value);
-      const price = Number(values.price_used);
-      if (!(seized > 0) || !(price > 0)) return null;
+      const price = values.price_used;
+      if (price == null || !(seized > 0) || !(Number(price) > 0)) return null;
       return {
         info: liqSeizedValueProv(collSym, loanSym, coords, { amount: formatNumber(seized), price }),
         value: `${formatNumber(value)} ${loanSym}`,

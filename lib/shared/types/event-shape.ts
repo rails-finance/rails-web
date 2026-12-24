@@ -998,7 +998,13 @@ export interface MorphoContext {
    *  that read is the one the call saw; absent on a row the filler has not
    *  settled. Absent until the filler prices the block; the forensics stay
    *  token-only meanwhile. */
-  oraclePriceAtBlock?: { loanPerCollateral: number; source: "morpho-oracle"; block?: number };
+  oraclePriceAtBlock?: {
+    loanPerCollateral: number;
+    source: "morpho-oracle";
+    block?: number;
+    /** The price in every digit the index holds. */
+    exact?: string;
+  };
 }
 
 // ───────────────────────── Lido Lend ─────────────────────────
