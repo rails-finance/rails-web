@@ -1294,6 +1294,9 @@ const dayOfWord = (w) => {
  *  (components/shared/event-pane.tsx): the steps, a key and a press there
  *  go through the list, which the cursor follows. A one-day life has the price
  *  chart there and no strip. */
+// The events' marks: the row under the charts, or beside a pane the upright
+// rail (event-pane.tsx `data-pane-rail`), which stands outside the pane.
+const MARKS = ":is([data-flows-combined], [data-event-pane], [data-pane-rail])";
 const inPane = async (page) => (await page.locator(`${PANE} [data-pane-charts]`).count()) > 0;
 /** The options of the open picker; the asset's name where there is no picker.
  *  A pane's heading names its asset beside the picker as well. */
@@ -1509,7 +1512,7 @@ async function checkHealth(page, tag, pg, listedAll) {
   const blocks = new Set((tl.events ?? []).map((e) => e.blockNumber));
   // A factor read at a protocol change's block (ui-jobs 328 step 8) is a
   // point's block too.
-  for (const b of await page.$$eval(`${FLOWS} [data-flow-change]`, (ms) =>
+  for (const b of await page.$$eval(`${MARKS} [data-flow-change]`, (ms) =>
     ms.flatMap((m) => (m.getAttribute("data-flow-change-blocks") ?? "").split(",").filter(Boolean).map(Number)),
   ))
     blocks.add(b);
@@ -2328,24 +2331,33 @@ async function checkChanges(page, tag, pg, width) {
   const pane = await inPane(page);
   const read = () =>
     page.evaluate((FLOWS) => {
-      const row = document.querySelector(`${FLOWS} [data-flow-pips]`);
+      const row = document.querySelector(`${MARKS} [data-flow-pips]`);
       const w = document.querySelector(`${FLOWS} [data-flow-chart-engine=lw]`);
+      // On the upright rail a marker's place is how far down the rail it stands.
+      const upright = !!row?.closest("[data-pane-rail]");
+      const top = row?.getBoundingClientRect().top ?? 0;
       return {
-        rowW: row?.clientWidth ?? 0,
+        upright,
+        rowW: (upright ? row?.clientHeight : row?.clientWidth) ?? 0,
         life: (row?.getAttribute("data-flow-life") ?? "").split("-").map(Number),
         from: Number(w?.getAttribute("data-flow-lw-from")),
         to: Number(w?.getAttribute("data-flow-lw-to")),
         plotW: Number(w?.getAttribute("data-flow-lw-plot-w") || 0),
         cursorX: Number(w?.getAttribute("data-flow-lw-cursor-x") || NaN),
-        markers: [...document.querySelectorAll(`${FLOWS} [data-flow-change]`)].map((m) => ({
+        markers: [...document.querySelectorAll(`${MARKS} [data-flow-change]`)].map((m) => ({
           days: (m.getAttribute("data-flow-change-days") ?? "").split(",").map(Number),
-          x: Number(m.getAttribute("data-flow-change-x")),
+          x: upright
+            ? Math.round(m.getBoundingClientRect().top + 7 - top)
+            : Number(m.getAttribute("data-flow-change-x")),
           label: m.querySelector("button")?.getAttribute("aria-label") ?? "",
         })),
       };
     }, FLOWS);
-  // Where the chart's equal-time axis places a day's close, within a cell.
+  // Where the chart's equal-time axis places a day's close, within a cell. On
+  // the upright rail, whose look is still being drawn, a marker is held to
+  // the rail and to the order of its days (below), not to a pixel.
   const placed = (st, m) => {
+    if (st.upright) return m.x >= -1 && m.x <= st.rowW + 1;
     const lifeDays = st.life[1] - st.life[0] + 1;
     const [from, to, plotW] = pane
       ? [(st.life[0] - Math.max(1, Math.round(lifeDays * 0.06))) * DAY, (st.life[1] + 1) * DAY, st.rowW]
@@ -2364,6 +2376,10 @@ async function checkChanges(page, tag, pg, width) {
     .catch(() => {});
   await page.waitForTimeout(700);
   const all = await read();
+  if (pane && !all.upright && all.rowW === 0) {
+    console.log(`  NOTE ${tag}: beside a pane with fewer events than the rail needs, no event marks are drawn`);
+    return;
+  }
   const m = all.markers.find((k) => k.days.includes(want.day));
   if (
     !check(
@@ -2382,6 +2398,14 @@ async function checkChanges(page, tag, pg, width) {
       .map((k) => `${k.days[0]}@${k.x}`)
       .join(" "),
   );
+  if (all.upright) {
+    const down = all.markers.toSorted((a, b) => b.days[0] - a.days[0]).map((k) => k.x);
+    check(
+      `${tag}: down the rail the markers run from the newest day to the oldest`,
+      down.every((y, i) => i === 0 || y >= down[i - 1]),
+      down.join(","),
+    );
+  }
   const [lifeFrom, lifeTo] = all.life;
   const days = all.markers.flatMap((k) => k.days);
   check(
@@ -2420,12 +2444,12 @@ async function checkChanges(page, tag, pg, width) {
   // The tip: the change's name, its values and its block, in a receipt. A
   // scoped <Prov> wears `.prov-locate-box` in every build; `data-prov-covered`
   // is stamped in development only, so a deployment is read by the class.
-  const btn = page.locator(`${FLOWS} [data-flow-change="${m.days[0]}"] button`).first();
+  const btn = page.locator(`${MARKS} [data-flow-change="${m.days[0]}"] button`).first();
   await btn.scrollIntoViewIfNeeded();
   if (width < 640) await btn.tap();
   else await btn.hover();
   await page.waitForTimeout(300);
-  const items = await page.$$eval(`${FLOWS} [data-flow-change-tip] [data-flow-change-item]`, (els) =>
+  const items = await page.$$eval(`${MARKS} [data-flow-change-tip] [data-flow-change-item]`, (els) =>
     els.map((e) => ({
       day: Number(e.closest("[data-flow-change-day]")?.getAttribute("data-flow-change-day")),
       name: e.getAttribute("data-flow-change-name"),
@@ -2454,7 +2478,7 @@ async function checkChanges(page, tag, pg, width) {
     await page.evaluate(() => document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })));
   else await page.mouse.move(2, 2);
   await page.waitForTimeout(200);
-  check(`${tag}: the tip closes`, (await page.locator(`${FLOWS} [data-flow-change-tip]`).count()) === 0);
+  check(`${tag}: the tip closes`, (await page.locator(`${MARKS} [data-flow-change-tip]`).count()) === 0);
   // Zoomed and panned, the markers move with the chart.
   const ranges = await page.$$eval(`${FLOWS} [data-flow-range]`, (bs) =>
     bs.map((b) => b.getAttribute("data-flow-range")),
@@ -2539,7 +2563,7 @@ async function checkChangeRows(page, tag, pg, width) {
   const st = await page.evaluate((FLOWS) => {
     const root = document.querySelector("[data-timeline-rows-loaded]");
     return {
-      markers: [...document.querySelectorAll(`${FLOWS} [data-flow-change]`)].map((m) => ({
+      markers: [...document.querySelectorAll(`${MARKS} [data-flow-change]`)].map((m) => ({
         days: (m.getAttribute("data-flow-change-days") ?? "").split(",").filter(Boolean).map(Number),
         blocks: (m.getAttribute("data-flow-change-blocks") ?? "").split(",").filter(Boolean).map(Number),
         label: m.querySelector("button")?.getAttribute("aria-label") ?? "",
@@ -2693,7 +2717,7 @@ async function checkChangeRows(page, tag, pg, width) {
  *  names the price feed's diamonds; on a life with none, no feed marker and no
  *  such sentence. */
 async function checkFeedChanges(page, tag, pg) {
-  const labels = await page.$$eval(`${FLOWS} [data-flow-change] button`, (bs) =>
+  const labels = await page.$$eval(`${MARKS} [data-flow-change] button`, (bs) =>
     bs.map((b) => b.getAttribute("aria-label") ?? ""),
   );
   const all = labels.join(" | ");
@@ -2712,7 +2736,7 @@ async function checkFeedChanges(page, tag, pg) {
 /** A life no protocol change falls in (ui-jobs 328 step 8, `noChanges`):
  *  no marker on the row, and the how-to-read names no change diamonds. */
 async function checkNoChanges(page, tag) {
-  const n = await page.locator(`${FLOWS} [data-flow-change]`).count();
+  const n = await page.locator(`${MARKS} [data-flow-change]`).count();
   check(`${tag}: no protocol-change marker in a life with no change`, n === 0, `${n} markers`);
   const help = await howToRead(page);
   check(`${tag}: the how-to-read names no change diamonds`, !help.includes("The pink diamonds"), help.slice(0, 200));
@@ -4335,14 +4359,23 @@ async function checkLwOpen(page, tag, priceOnly = false) {
       overflow: document.documentElement.scrollWidth - innerWidth,
       first: ts.length ? Math.min(...ts) : 0,
       last: ts.length ? Math.max(...ts) : 0,
-      pips: [...document.querySelectorAll(":is([data-flows-combined], [data-event-pane]) [data-flow-pip]")].map((p) =>
-        parseFloat(p.style.left),
-      ),
-      // Beside a pane the events row stands over the page, on an axis of its
-      // own that is the row's width.
-      rowW: w.closest("[data-event-pane]")
-        ? (document.querySelector("[data-flow-pips]")?.getBoundingClientRect().width ?? 0)
-        : null,
+      // Beside a pane the events stand on the upright rail, down its height
+      // (none where the life is too short for the rail); else on the row under
+      // the plot.
+      ...(w.closest("[data-event-pane]")
+        ? (() => {
+            const rail = document.querySelector("[data-pane-rail] [data-flow-pips]");
+            return {
+              pips: [...(rail?.querySelectorAll("[data-flow-pip]") ?? [])].map((p) => parseFloat(p.style.top)),
+              rowW: rail ? rail.clientHeight : 0,
+            };
+          })()
+        : {
+            pips: [...document.querySelectorAll("[data-flows-combined] [data-flow-pip]")].map((p) =>
+              parseFloat(p.style.left),
+            ),
+            rowW: null,
+          }),
     };
   }, priceOnly);
   check(
@@ -4361,10 +4394,10 @@ async function checkLwOpen(page, tag, priceOnly = false) {
     s.now === s.max && atRight(s),
     lwShow(s),
   );
-  if (priceOnly) return;
+  if (priceOnly || r.rowW === 0) return;
   const across = r.rowW ?? s.plotW;
   check(
-    `${tag}: the events row spreads its pips over ${r.rowW == null ? "the plot" : "its own width"}`,
+    `${tag}: the events ${r.rowW == null ? "row spreads its pips over the plot" : "rail spreads its pips down its height"}`,
     r.pips.length > 1 && r.pips.every((x) => x >= -1 && x <= across + 1) && r.pips.filter((x) => x <= 1).length <= 1,
     `${r.pips.length} pips, ${r.pips.filter((x) => x <= 1).length} at x 0`,
   );
@@ -5002,8 +5035,9 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     const lw =
       (await page.locator(":is([data-flows-combined], [data-event-pane]) [data-flow-chart-engine=lw]").count()) > 0;
     if (lw) {
-      // The attribution is the site footer's (Miles, 26 Oct 2026): no logo
-      // or notice on the chart.
+      // No logo or notice on the chart (Miles, 26 Oct 2026): the attribution
+      // is the site footer's, and beside a pane the notice under the pane's
+      // charts (event-pane.tsx `data-lw-attribution="pane"`).
       const drawn = await page.evaluate(() => ({
         canvases: document.querySelectorAll("[data-flow-lw-box] canvas").length,
         notice: document.querySelector(":is([data-flows-combined], [data-event-pane]) [data-flow-lw-notice]") != null,
@@ -5085,11 +5119,19 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
             .join("|"),
       );
     const pips = () =>
-      page.$$eval(":is([data-flows-combined], [data-event-pane]) [data-flow-pips]", (rows) =>
-        rows.map((r) => [...r.querySelectorAll("[data-flow-pip]")].map((p) => p.style.left).join(",")),
+      page.$$eval(`${MARKS} [data-flow-pips]`, (rows) =>
+        rows.map((r) => [...r.querySelectorAll("[data-flow-pip]")].map((p) => p.style.left || p.style.top).join(",")),
       );
     const before = { line: await valueLine(), pips: await pips() };
-    check(`${tag}: one pip row under the charts`, before.pips.length === 1, `${before.pips.length} rows`);
+    // Beside a pane the one row is the upright rail, which a life too short
+    // for it does without (event-pane.tsx RAIL_FROM).
+    const railed = (await page.locator("[data-pane-railed]").count()) > 0;
+    const besidePane = await inPane(page);
+    check(
+      `${tag}: one events row${besidePane ? ", the upright rail beside the list" : " under the charts"}`,
+      before.pips.length === (besidePane && !railed ? 0 : 1),
+      `${before.pips.length} rows${besidePane ? `, ${railed ? "railed" : "no rail"}` : ""}`,
+    );
 
     // The picker: each held asset with a series.
     // The heading's list (several assets: open it to read its options) or
