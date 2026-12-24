@@ -2163,7 +2163,7 @@ function ChainTruthTimelineBody({
     placed,
     filtered: tl.isFiltered,
     gapPast: (i, dir) => {
-      if (!placed || tl.reach === "loaded" || !rows[i]) return null;
+      if (!placed || placed.tooLong || tl.reach === "loaded" || !rows[i]) return null;
       const { lo, hi } = listNumbersOf(rows[i]);
       return placed.gaps.find((g) => (dir === -1 ? g.hi === lo - 1 : g.lo === hi + 1)) ?? null;
     },

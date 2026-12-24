@@ -7,6 +7,7 @@ import { PaneToday } from "@/components/shared/first-view/pane-today";
 import type { FirstViewSlots } from "@/components/shared/first-view/slots";
 import { usePaneScroll, type RowAnchor } from "@/components/shared/pane-scroll";
 import { usePaneSelect } from "@/components/shared/pane-select";
+import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { TodayRow } from "@/components/shared/today-row";
 
 const DAY = 86_400;
@@ -33,15 +34,33 @@ const slots = (closed: boolean) =>
   }) as unknown as FirstViewSlots;
 
 let pane: EventPane | null = null;
+// Events newer than the list, which a step back from today reads.
+let unread: { tooLong: boolean } | null = null;
+const asked: string[] = [];
 let setRows: (ids: string[]) => void = () => {};
 function List({ sync }: { sync: boolean }) {
   const [drawn, draw] = useState(ROWS.length);
-  const [all, show] = useState(ROWS);
+  const [all, show] = useState(unread ? ROWS.slice(3) : ROWS);
   setRows = show;
   const today = useEventPaneState((s) => s.today);
   pane = useEventPane();
-  usePaneScroll({ rows: sync ? all : NONE, rowAnchor: anchor, drawn, draw });
-  usePaneSelect({ rows: sync ? NONE : all, rowAnchor: anchor, drawn, draw });
+  const [placed, setPlaced] = useState(() =>
+    unread
+      ? ({
+          total: 20,
+          tooLong: unread.tooLong,
+          gaps: [{ lo: 18, hi: 20, from: null, to: null }],
+          readOn: async (_: unknown, from: string) => {
+            asked.push(from);
+            show(ROWS);
+            setPlaced(undefined);
+            return true;
+          },
+        } as unknown as PlacedTimeline)
+      : undefined,
+  );
+  usePaneScroll({ rows: sync ? all : NONE, rowAnchor: anchor, drawn, draw, placed });
+  usePaneSelect({ rows: sync ? NONE : all, rowAnchor: anchor, drawn, draw, placed });
   return h(
     "div",
     { "data-pane-list": sync ? "sync" : "free" },
@@ -56,7 +75,8 @@ function List({ sync }: { sync: boolean }) {
   );
 }
 (window as unknown as { t: unknown }).t = {
-  mount(o: { closed?: boolean; sync?: boolean }) {
+  mount(o: { closed?: boolean; sync?: boolean; unread?: { tooLong: boolean } }) {
+    unread = o.unread ?? null;
     createRoot(document.getElementById("root")!).render(
       h(
         EventPaneRoot,
@@ -78,6 +98,7 @@ function List({ sync }: { sync: boolean }) {
   land: (id: string) => pane!.land(id),
   step: (dir: -1 | 1) => pane!.step(dir),
   drag: (day: number | null) => pane!.seek(day, "drag"),
+  asked: () => asked,
   read: () => ({
     card: pane!.get().card,
     at: pane!.get().at?.lo ?? null,

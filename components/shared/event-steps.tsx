@@ -120,7 +120,7 @@ function Step({
     const p = press.current;
     if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > HOLD_SLOP) release();
   };
-  const said = `${name}. ${gesture}: ${end}`;
+  const said = `${name}${!more && moreEnd ? " (none loaded)" : ""}. ${gesture}: ${end}`;
   const ends = alt || held;
   const goes = ends ? moreEnd : more;
   const Icon = dir === "back" ? (ends ? SkipBack : ChevronLeft) : ends ? SkipForward : ChevronRight;

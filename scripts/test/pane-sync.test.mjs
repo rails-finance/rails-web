@@ -1,0 +1,63 @@
+// The scrubber's steps where the list's scroll chooses the row, with "Sync
+// timeline" on (components/shared/pane-scroll.tsx): a step past the rows held
+// reads on, and is no step where nothing can be read.
+// Run: npm test
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+
+const [browser, js] = await Promise.all([launch(), bundle("pane-sync.dom.tsx")]);
+after(() => browser?.close());
+const opts = { skip: browser ? false : "Chromium did not start" };
+const open = async (how = {}) => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  await page.evaluate((o) => window.t.mount(o), how);
+  await page.waitForTimeout(100);
+  const ends = () => page.evaluate(() => window.t.ends());
+  const step = async (dir, to) => {
+    await page.evaluate((d) => window.t.step(d), dir);
+    if (to) await page.waitForFunction((t) => window.t.ends() === t, to, { timeout: 5000 });
+    else await page.waitForTimeout(700);
+    return ends();
+  };
+  const asked = () => page.evaluate(() => window.t.asked);
+  return { ctx, ends, step, asked };
+};
+
+test("a step back from the last row held reads the next ones and goes on", opts, async () => {
+  const { ctx, step, asked } = await open();
+  await step(-1, "9 newest");
+  for (const n of ["8", "7", "6"]) await step(-1, n);
+  assert.deepEqual(await asked(), []);
+  await step(-1, "5");
+  assert.deepEqual(await asked(), ["next"]);
+  await ctx.close();
+});
+
+test("the end reads the opening and goes to it", opts, async () => {
+  const { ctx, step, asked } = await open();
+  await step("oldest", "1 oldest opening");
+  assert.deepEqual(await asked(), ["opening"]);
+  await ctx.close();
+});
+
+test("a read that failed leaves the row, and the next press asks again", opts, async () => {
+  const { ctx, step, asked } = await open({ fails: true });
+  assert.equal(await step("oldest"), "9 newest");
+  await step("oldest");
+  assert.deepEqual(await asked(), ["opening", "opening"]);
+  await ctx.close();
+});
+
+test("where no step reads on, the last row held is the oldest and the opening is still further", opts, async () => {
+  const { ctx, step } = await open({ reads: false });
+  for (const n of ["9 newest", "8", "7", "6 oldest"]) await step(-1, n);
+  await ctx.close();
+});
+
+test("a history too long to read by place ends at its last row held", opts, async () => {
+  const { ctx, step, asked } = await open({ tooLong: true });
+  await step("oldest", "6 oldest opening");
+  assert.deepEqual(await asked(), []);
+  await ctx.close();
+});
