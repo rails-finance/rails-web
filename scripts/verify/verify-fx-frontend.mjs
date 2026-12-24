@@ -210,7 +210,10 @@ async function readPage(path) {
 /** Read a position page: its overview, its chart, and up to OPEN_MAX of its
  *  rows in the pane, those whose head matches `first` before the rest. Each
  *  row selected reads its own state at its block, so the rows left are named. */
-async function readPosition(path, wanted = () => true, first = null) {
+/** `first`: a pattern, or patterns in order, for the row heads to select
+ *  before the rest; `max`: the rows selected (OPEN_MAX unless a check needs
+ *  more). */
+async function readPosition(path, wanted = () => true, first = null, max = OPEN_MAX) {
   const { pg, errors } = await newPage(path);
   await firstPaneRow(pg);
   await pg.waitForTimeout(6000);
@@ -263,11 +266,12 @@ async function readPosition(path, wanted = () => true, first = null) {
     ids,
   );
   const candidates = ids.filter(wanted);
-  const ordered = first
-    ? [...candidates.filter((id) => first.test(heads[id])), ...candidates.filter((id) => !first.test(heads[id]))]
-    : candidates;
-  const chosen = ordered.slice(0, OPEN_MAX);
-  const unread = ordered.slice(OPEN_MAX);
+  const ordered = [];
+  for (const re of [first ?? []].flat())
+    ordered.push(...candidates.filter((id) => !ordered.includes(id) && re.test(heads[id])));
+  ordered.push(...candidates.filter((id) => !ordered.includes(id)));
+  const chosen = ordered.slice(0, max);
+  const unread = ordered.slice(max);
   if (ordered.length > chosen.length)
     console.log(
       `  · ${path}: selected ${chosen.length} of ${ordered.length} rows; ${ordered.length - chosen.length} left unread`,
@@ -333,7 +337,10 @@ const fallsAgree = (overview, t) => {
   };
 };
 
-const p249 = await readPosition("/ethereum/fx/wsteth-249", () => true, /Deposit|Borrow|Repa/);
+// 249's checks read its six rebalances and two deposits (the open and a 2026
+// one): eight rows, its own cap. Its view read 10 /api before any row and 27
+// with every row opened on 24 Dec 2026, so eight stay inside the 30.
+const p249 = await readPosition("/ethereum/fx/wsteth-249", () => true, [/Rebalanc/, /Deposit/, /Borrow|Repa/], 8);
 sound("249", p249);
 check("249: the run row says what it holds", /6 tick rebalances/.test(p249.closed));
 // Each member's Explanation states this position's own change.
