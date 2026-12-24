@@ -2,7 +2,10 @@
 // other dormant (Zombie) Trove (liquity/bold TroveManager.redeemCollateral). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { settleBranch, settleTrove } from "../../lib/sources/chain/liquity-fork-settle.ts";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+const { settleBranch, settleTrove } = await import("../../lib/sources/chain/liquity-fork-settle.ts");
 
 const E18 = 10n ** 18n;
 const b = {

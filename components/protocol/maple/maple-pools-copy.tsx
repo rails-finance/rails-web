@@ -17,14 +17,13 @@ export function MapleLoansNote() {
   );
 }
 
-/** The residual line under a pool card's split, shown only when a strategy leg
- *  did not resolve. `over` — the split reads over (true) or
+/** The residual line under a pool card's split, shown only when its parts do
+ *  not add up to the pool's total. `over` — the split reads over (true) or
  *  short of (false) the pool's stated value. */
 export function MapleResidualNote({ display, symbol, over }: { display: string; symbol: string; over: boolean }) {
   return (
     <div className="mt-1.5 text-[11px] text-rb-500">
-      the split above reads {display} {symbol} {over ? "over" : "short of"} the pool&rsquo;s stated value: a strategy
-      leg did not resolve
+      the split above reads {display} {symbol} {over ? "over" : "short of"} the pool&rsquo;s stated value
     </div>
   );
 }

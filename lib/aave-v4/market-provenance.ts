@@ -107,10 +107,11 @@ const sumRows = (sum: PricedSum, amountNote: string): AaveV4UsdRow[] =>
     amount: r.tokens,
     amountNote,
     price: { usd: r.price.usd, source: r.price.source, block: r.price.block, oracle: r.price.oracle },
+    exact: { amount: r.digits, price: r.price.digits },
   }));
 
 /** A USD total's receipt: the scope's words, then each asset's tokens × its
- *  on-chain price as shown, to the cent, summed (lib/aave-v4/usd-receipt.ts);
+ *  on-chain price, summed (lib/aave-v4/usd-receipt.ts);
  *  where an asset has no on-chain price, no figure and the asset named. Long
  *  sums list every asset by value, those under a cent behind the dust control. */
 function sumReceipt(
@@ -487,11 +488,11 @@ export function headValueProv(
           o.symbol,
           side === "spoke"
             ? what === "supplied"
-              ? f.spokeSupplied
-              : f.spokeBorrowed
+              ? "spokeSupplied"
+              : "spokeBorrowed"
             : what === "supplied"
-              ? f.hubSupplied
-              : f.hubBorrowed,
+              ? "hubSupplied"
+              : "hubBorrowed",
           `hub ${call}`,
         )
       : {}),
@@ -499,13 +500,15 @@ export function headValueProv(
 }
 
 /** A head amount's rows: the tokens × the spoke oracle's price at the same
- *  block, as shown, to the cent (lib/aave-v4/usd-receipt.ts). */
+ *  block (lib/aave-v4/usd-receipt.ts). */
 function headRows(
   f: V4ReserveFigures,
   symbol: string,
-  tokens: number,
+  amount: "spokeSupplied" | "spokeBorrowed" | "hubSupplied" | "hubBorrowed" | "available",
   amountNote: string,
 ): Pick<Provenance, "formula" | "inputs"> {
+  const tokens = f[amount];
+  if (tokens == null) return {};
   const r = aaveV4UsdReceipt({
     what: "",
     rows: [
@@ -514,6 +517,7 @@ function headRows(
         amount: tokens,
         amountNote,
         price: { usd: f.price as number, source: "reserve", block: f.block, oracle: f.oracle },
+        exact: { amount: f.exact?.[amount], price: f.exact?.price },
       },
     ],
     face: "compact",
@@ -558,7 +562,7 @@ export function availableProv(f: V4ReserveFigures, o: { symbol: string; spoke: s
     inputs: [
       {
         label: "liquidity",
-        value: n(Math.round(f.liquidity)),
+        value: f.liquidity == null ? "not read" : n(Math.round(f.liquidity)),
         kind: "chain",
         pclass: "state",
         note: "hub getAssetLiquidity",
@@ -572,12 +576,12 @@ export function availableProv(f: V4ReserveFigures, o: { symbol: string; spoke: s
       },
       {
         label: "owed",
-        value: n(Math.round(f.spokeBorrowed)),
+        value: f.spokeBorrowed == null ? "not read" : n(Math.round(f.spokeBorrowed)),
         kind: "chain",
         pclass: "state",
         note: "hub getSpokeTotalOwed",
       },
-      ...(priced ? (headRows(f, o.symbol, f.available, "min(liquidity, draw cap − owed)").inputs ?? []) : []),
+      ...(priced ? (headRows(f, o.symbol, "available", "min(liquidity, draw cap − owed)").inputs ?? []) : []),
     ],
   };
 }

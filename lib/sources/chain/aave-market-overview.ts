@@ -29,6 +29,7 @@
 // SERVER-ONLY — imported from /api/chain/* route handlers only (it calls
 // Alchemy via lib/sources/chain/rpc).
 
+import { readDigits } from "@/lib/shared/read-digits";
 import { parseAbi, getAddress, type PublicClient } from "viem";
 import { chainClient } from "./rpc";
 import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -488,6 +489,7 @@ async function readMarket(src: AaveMarketSource, clientOf: () => PublicClient): 
 
     const data = new Map<string, ReserveData>();
     const priceOf = new Map<string, number>();
+    const priceRawOf = new Map<string, bigint>();
     const incomeOf = new Map<string, bigint>();
     const virtualOf = new Map<string, bigint>();
     const deficitOf = new Map<string, bigint>();
@@ -506,7 +508,10 @@ async function readMarket(src: AaveMarketSource, clientOf: () => PublicClient): 
       const pRes = mixed[n + i];
       if (pRes?.status === "success" && pRes.result != null) {
         const usd = Number(pRes.result as bigint) / PRICE_SCALE;
-        if (usd > 0) priceOf.set(addr, usd);
+        if (usd > 0) {
+          priceOf.set(addr, usd);
+          priceRawOf.set(addr, pRes.result as bigint);
+        }
       }
       const iRes = mixed[2 * n + i];
       if (iRes?.status === "success" && iRes.result != null) incomeOf.set(addr, iRes.result as bigint);
@@ -613,6 +618,12 @@ async function readMarket(src: AaveMarketSource, clientOf: () => PublicClient): 
       const virtualRaw = virtualOf.get(addr);
 
       out.push({
+        ...readDigits({
+          supplied: [totals[i * 2], decimals],
+          borrowed: [totals[i * 2 + 1], decimals],
+          virtualBalance: [virtualRaw, decimals],
+          priceUsd: [priceRawOf.get(addr), 8],
+        }),
         address: addr,
         symbol: src.symbolByAddr?.[addr] ?? meta?.symbol ?? `${addr.slice(0, 6)}…${addr.slice(-4)}`,
         decimals,

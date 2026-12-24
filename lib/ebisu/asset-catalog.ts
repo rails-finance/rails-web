@@ -80,7 +80,7 @@ export interface EbisuBranch {
 /** The admin Safe 0x25b85831…ed07's shutdown of all five branches: tx
  *  0xcf1dc077…4514a, block 25,799,370, 20 Aug 2026 22:37:59 UTC; every
  *  ActivePool's `shutdownTime()` returns its block time (ui-jobs 608). */
-const EBISU_SHUTDOWN = {
+export const EBISU_SHUTDOWN = {
   at: 1_787_265_479,
   tx: "0xcf1dc077db5a5139e9b0c58ef0726882260e3d1f1c0dfb43b84deaf55894514a",
   block: 25_799_370,

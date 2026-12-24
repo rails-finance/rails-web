@@ -9,6 +9,7 @@
 // SERVER-ONLY (reads through lib/sources/api/head-reads-client).
 
 import { parseAbi, getAddress, hexToString, stringToHex } from "viem";
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
@@ -64,6 +65,8 @@ const rad = (x: bigint): number => Number(x) / 1e45;
 
 /** One ilk at one head block. */
 export interface MakerIlkHead {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   ilk: string;
   blockNumber: number;
   head?: PositionHeadStamp;
@@ -196,6 +199,13 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
     return {
       state: "ok",
       ilk: {
+        ...readDigits({
+          debtDai: [debtRad, 45],
+          lineDai: [line, 45],
+          availableDai: [room > ZERO ? room : ZERO, 45],
+          globalRoomDai: [globalRoom, 45],
+          maxLineDai: [autoOn ? al[0] : null, 45],
+        }),
         ilk,
         blockNumber,
         head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),

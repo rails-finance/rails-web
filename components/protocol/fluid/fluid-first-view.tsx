@@ -40,6 +40,7 @@ import { pct } from "@/components/shared/ratio-bar";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { formatDate } from "@/lib/date";
 import { actedByOther } from "@/lib/shared/external-actor";
+import { fluidLegAddress } from "@/lib/fluid/asset-catalog";
 import { fluidLegHolds } from "@/lib/fluid/explainer-clauses";
 import { FLUID_FIRST_VIEW as W } from "@/lib/fluid/first-view-words";
 import { FLUID_LIFE_PROV, fluidLifeOf, type FluidLife } from "@/lib/fluid/life";
@@ -154,7 +155,7 @@ function overviewCard(
       value:
         n == null ? null : (
           <Prov info={info}>
-            <AssetAmount value={n} symbol={sym} />
+            <AssetAmount value={n} symbol={sym} address={fluidLegAddress(sym)} />
           </Prov>
         ),
     });

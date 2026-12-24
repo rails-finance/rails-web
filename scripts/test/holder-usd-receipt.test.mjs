@@ -107,6 +107,23 @@ test("the rows rebuild the figure, with awkward numbers", () => {
   assert.equal(val("pETH price"), "$0.987654");
 });
 
+test("with every leg's digits the rows and the figure are in full; one leg without them keeps the cents", () => {
+  const leg = (token, amount, price, exact) => ({ token, amount, price, exact, amountNote: "Σ", priceNote: "feed" });
+  const weth = leg("WETH", 12.3456789, 3456.789, { amount: "12.34567890123456789", price: "3456.789" });
+  const dai = (exact) => leg("DAI", 2, 1.5, exact);
+  const of = (legs) => holderUsdReceipt({ what: "x", legs, via: "v", shownAs: () => "$42.7K" });
+  const val = ({ prov }, label) => prov.inputs.find((i) => i.label === label).value;
+  const full = of([weth, dai({ amount: "2.000000000000000001", price: "1.5" })]);
+  assert.equal(full.digits, "42679.40702331974070190671");
+  assert.equal(val(full, "WETH amount"), "12.34567890123456789 WETH");
+  assert.equal(val(full, "WETH amount × price"), "$42,676.40702331974070190521");
+  assert.equal(full.prov.inputs.at(-1).note, "shown as $42.7K");
+  const part = of([weth, dai()]);
+  assert.equal(part.digits, null);
+  assert.equal(val(part, "WETH amount"), "12.345679 WETH");
+  assert.equal(part.prov.inputs.at(-1).note, "to the cent, shown as $42.7K");
+});
+
 test("a negative amount and its product lead with a minus sign (ui-jobs 743)", () => {
   const { prov, usd } = holderUsdReceipt({
     what: "A change",
