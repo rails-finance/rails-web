@@ -7,6 +7,8 @@
 // The ratio and the vault's limits stand at the price its oracle gives
 // liquidations, in the debt leg's unit.
 
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { useMemo, type ReactNode } from "react";
 import {
   fluidCardSlots,
@@ -76,8 +78,8 @@ const limit = (f: number) => pct(f).replace(/\.0%$/, "%");
 
 const said = (n: number, sym: string) => (n === 0 ? `0 ${sym}` : `${formatHeadlineAmount(n, sym)} ${sym}`);
 
-const amount = (n: number, sym: string, info: Provenance) => (
-  <Prov info={info} value={formatExact(n)} symbol={sym}>
+const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) => (
+  <Prov {...figureReceipt(info, n, digits)} symbol={sym}>
     {said(n, sym)}
   </Prov>
 );
@@ -121,7 +123,7 @@ function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] 
         fall <= 0 ? (
           W.pastLine
         ) : (
-          <Prov info={info} value={formatExact(r.liqPriceDebtPerCol)}>
+          <Prov {...figureReceipt(info, r.liqPriceDebtPerCol)}>
             {shares ? drop : `${said(r.liqPriceDebtPerCol, debt)} (${drop})`}
           </Prov>
         ),
@@ -240,12 +242,16 @@ function closedFigures(
       : [
           life.interest == null
             ? dash(W.interest, W.balancesUnread)
-            : { label: W.interest, value: amount(life.interest, debt, P.interest), tip: W.interestTip },
+            : {
+                label: W.interest,
+                value: amount(life.interest, debt, P.interest, life.digits.interest),
+                tip: W.interestTip,
+              },
         ]),
     ...(life.liquidations > 0
       ? [
-          { label: W.seized, value: amount(life.seized, coll, P.seized), tip: W.seizedTip },
-          { label: W.cleared, value: amount(life.cleared, debt, P.cleared), tip: W.clearedTip },
+          { label: W.seized, value: amount(life.seized, coll, P.seized, life.digits.seized), tip: W.seizedTip },
+          { label: W.cleared, value: amount(life.cleared, debt, P.cleared, life.digits.cleared), tip: W.clearedTip },
         ]
       : []),
   ];
