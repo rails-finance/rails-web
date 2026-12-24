@@ -129,6 +129,8 @@ export interface CompoundFlowsInput {
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
+  /** `chartsShown` is the older panel's state (lib/shared/health-read-gate.ts). */
+  chartsByPanel?: boolean;
   /** A page fixture's prices, in place of every read this hook makes. */
   fixturePrices?: CompoundFixturePrices;
 }
@@ -404,6 +406,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     todayRead,
     also,
     chartsShown: p.chartsShown,
+    chartsByPanel: p.chartsByPanel,
   });
   const timeline = useMemo(
     () => withChanges(healthTimeline, changes, changesUnavailable),

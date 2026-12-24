@@ -20,6 +20,8 @@
 // borrowed. No-opinionated-colour rule: asset classes are distinguished by
 // label and grouping colour, and the one caution tint marks a closed door.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
+import { decimalSub } from "@/lib/utils/format";
 import { useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
@@ -32,7 +34,7 @@ import { fmtUsd } from "@/lib/aave-v4/format";
 import { type AssetClass, ASSET_CLASS_COLOR } from "@/lib/aave-v4/asset-class";
 import { capShows, type AaveMarketView, type CapState, type MarketReserveRow } from "@/lib/shared/aave-market-view";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { aaveMarketUsd, type AaveMarketVocab } from "@/lib/shared/aave-market-provenance";
+import { aaveMarketUsd, marketUsdReceipt, pricedRow, type AaveMarketVocab } from "@/lib/shared/aave-market-provenance";
 import type { AaveFamilyTerms } from "@/lib/aave-family/terms";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { ratePercentText } from "@/lib/shared/rate-percent";
@@ -187,13 +189,18 @@ export function CapPill({
     >
       cap{" "}
       <Prov
-        info={vocab.capUsedProv(side, r.symbol, {
-          amount: c.amount,
-          cap: c.cap,
-          basis: c.basis,
-          liveCap: c.liveCap,
-          treasury: side === "supply" ? (r.accruedToTreasury ?? 0) : undefined,
-        })}
+        {...readReceipt(
+          vocab.capUsedProv(side, r.symbol, {
+            amount: c.amount,
+            cap: c.cap,
+            basis: c.basis,
+            liveCap: c.liveCap,
+            treasury: side === "supply" ? (r.accruedToTreasury ?? 0) : undefined,
+          }),
+          c.used,
+          undefined,
+          { percent: true },
+        )}
       >
         {usedText(c.used)}
       </Prov>
@@ -275,6 +282,14 @@ export function UtilBar({ r, terms }: { r: MarketReserveRow; terms: AaveFamilyTe
  *  where it has one, else supplied less borrowed. */
 export const availableTokens = (r: MarketReserveRow) => r.virtualBalance ?? Math.max(0, r.supplied - r.borrowed);
 
+/** Its digits: the virtual balance's, else supplied less borrowed. */
+export const availableDigits = (r: MarketReserveRow): string | null | undefined =>
+  r.virtualBalance != null
+    ? r.exact?.virtualBalance
+    : r.exact?.supplied != null && r.exact.borrowed != null
+      ? decimalSub(r.exact.supplied, r.exact.borrowed)
+      : null;
+
 type RowProps = {
   r: MarketReserveRow;
   vocab: AaveMarketVocab;
@@ -295,58 +310,34 @@ export function reserveFigures({ r, vocab, assetHref }: RowProps) {
       <AssetUnit symbol={r.symbol} address={r.address} />
     </span>
   );
+  const valueOf = (side: "supplied" | "borrowed") => {
+    const row = pricedRow(r, r[side], r.exact?.[side]);
+    return marketUsdReceipt(vocab.reserveValueProv(side, r.symbol, row), [row]);
+  };
+  const suppliedReceipt = valueOf("supplied");
+  const borrowedReceipt = valueOf("borrowed");
   const supplied =
     fixed && r.supplied > 0 ? (
-      <Prov info={vocab.reserveTokensProv(r.symbol)}>{inTokens(r.supplied)}</Prov>
+      <Prov {...readReceipt(vocab.reserveTokensProv(r.symbol), r.supplied, r.exact?.supplied)}>
+        {inTokens(r.supplied)}
+      </Prov>
     ) : supplyLink ? (
       <Link href={supplyLink} className={INLINE_LINK}>
-        <Prov
-          info={vocab.reserveValueProv("supplied", r.symbol, {
-            symbol: r.symbol,
-            tokens: r.supplied,
-            price: r.priceUsd,
-          })}
-        >
-          {sUsd.display}
-        </Prov>
+        <Prov {...suppliedReceipt}>{sUsd.display}</Prov>
       </Link>
     ) : (
       <span className={r.suppliedUsd > 0 ? "text-foreground/80" : "text-rb-500"}>
-        <Prov
-          info={vocab.reserveValueProv("supplied", r.symbol, {
-            symbol: r.symbol,
-            tokens: r.supplied,
-            price: r.priceUsd,
-          })}
-        >
-          {sUsd.display}
-        </Prov>
+        <Prov {...suppliedReceipt}>{sUsd.display}</Prov>
       </span>
     );
   const borrowed = hasBorrow ? (
     borrowLink ? (
       <Link href={borrowLink} className={INLINE_LINK}>
-        <Prov
-          info={vocab.reserveValueProv("borrowed", r.symbol, {
-            symbol: r.symbol,
-            tokens: r.borrowed,
-            price: r.priceUsd,
-          })}
-        >
-          {bUsd.display}
-        </Prov>
+        <Prov {...borrowedReceipt}>{bUsd.display}</Prov>
       </Link>
     ) : (
       <span className="text-foreground/80">
-        <Prov
-          info={vocab.reserveValueProv("borrowed", r.symbol, {
-            symbol: r.symbol,
-            tokens: r.borrowed,
-            price: r.priceUsd,
-          })}
-        >
-          {bUsd.display}
-        </Prov>
+        <Prov {...borrowedReceipt}>{bUsd.display}</Prov>
       </span>
     )
   ) : null;
@@ -354,30 +345,50 @@ export function reserveFigures({ r, vocab, assetHref }: RowProps) {
   // supplied less borrowed, in the unit the row's sizes are in.
   const availTokens = availableTokens(r);
   const basis = r.virtualBalance != null ? "virtual" : "difference";
-  const availRow = { symbol: r.symbol, tokens: availTokens, price: r.priceUsd };
+  const availRow = pricedRow(r, availTokens, availableDigits(r));
+  const availableReceipt = marketUsdReceipt(
+    vocab.reserveAvailableProv(r.symbol, { priced: true, basis, deficit: r.deficit, row: availRow }),
+    [availRow],
+  );
   const availUsd = aaveMarketUsd([availRow]);
   const available =
     fixed && r.supplied > 0 ? (
       <span data-available-basis={basis}>
-        <Prov info={vocab.reserveAvailableProv(r.symbol, { priced: false, basis, deficit: r.deficit })}>
+        <Prov
+          {...readReceipt(
+            vocab.reserveAvailableProv(r.symbol, { priced: false, basis, deficit: r.deficit }),
+            availTokens,
+            availableDigits(r),
+          )}
+        >
           {inTokens(availTokens)}
         </Prov>
       </span>
     ) : (
       <span className={availUsd > 0 ? "text-foreground/80" : "text-rb-500"} data-available-basis={basis}>
-        <Prov info={vocab.reserveAvailableProv(r.symbol, { priced: true, basis, deficit: r.deficit, row: availRow })}>
-          {fmtUsd(availUsd).display}
-        </Prov>
+        <Prov {...availableReceipt}>{fmtUsd(availUsd).display}</Prov>
       </span>
     );
   const supplyRate =
     r.supplied > 0 ? (
-      <Prov info={vocab.reserveRateProv("supply", r.symbol, r.supplyApr)}>{ratePercentText(r.supplyRate)}</Prov>
+      <Prov
+        {...readReceipt(vocab.reserveRateProv("supply", r.symbol, r.supplyApr), r.supplyRate, undefined, {
+          percent: true,
+        })}
+      >
+        {ratePercentText(r.supplyRate)}
+      </Prov>
     ) : (
       <span className="text-rb-500">—</span>
     );
   const borrowRate = hasBorrow ? (
-    <Prov info={vocab.reserveRateProv("borrow", r.symbol, r.borrowApr)}>{ratePercentText(r.borrowRate)}</Prov>
+    <Prov
+      {...readReceipt(vocab.reserveRateProv("borrow", r.symbol, r.borrowApr), r.borrowRate, undefined, {
+        percent: true,
+      })}
+    >
+      {ratePercentText(r.borrowRate)}
+    </Prov>
   ) : (
     <span className="text-rb-500">—</span>
   );
@@ -401,7 +412,7 @@ export function reserveFigures({ r, vocab, assetHref }: RowProps) {
     : priceProv;
   const price =
     r.priceUsd != null ? (
-      <Prov info={priceInfo}>{fmtPrice(r.priceUsd)}</Prov>
+      <Prov {...readReceipt(priceInfo, r.priceUsd, r.exact?.priceUsd)}>{fmtPrice(r.priceUsd)}</Prov>
     ) : fixed ? (
       <RevealTip
         tip={`No market price. The oracle returns a fixed ${fmtPrice(fixed.usd)} for ${r.symbol}, so ${r.symbol} is left out of the dollar totals. It is not collateral, so the figure moves no health factor.`}
@@ -421,9 +432,9 @@ export function reserveFigures({ r, vocab, assetHref }: RowProps) {
   // names the token total and the price it is valued at; the amount carries
   // the row's side link. Null where the cell keeps one line: a fixed-price
   // reserve (tokens only) or a side at zero.
-  const tokenAmount = (n: number, info: Provenance, href: string | null) => {
+  const tokenAmount = (n: number, receipt: { info: Provenance; value: string }, href: string | null) => {
     const figure = (
-      <Prov info={info} echo>
+      <Prov {...receipt} echo>
         <span className="inline-flex items-center gap-1.5">
           {formatCompact(n)}
           <AssetUnit symbol={r.symbol} address={r.address} />
@@ -438,43 +449,27 @@ export function reserveFigures({ r, vocab, assetHref }: RowProps) {
       figure
     );
   };
-  const suppliedInfo = vocab.reserveValueProv("supplied", r.symbol, {
-    symbol: r.symbol,
-    tokens: r.supplied,
-    price: r.priceUsd,
-  });
-  const borrowedInfo = vocab.reserveValueProv("borrowed", r.symbol, {
-    symbol: r.symbol,
-    tokens: r.borrowed,
-    price: r.priceUsd,
-  });
-  const availableInfo = vocab.reserveAvailableProv(r.symbol, {
-    priced: true,
-    basis,
-    deficit: r.deficit,
-    row: availRow,
-  });
   const priced = !fixed && r.priceUsd != null;
   const amounts = {
     supplied:
       priced && r.supplied > 0
         ? {
-            amount: tokenAmount(r.supplied, suppliedInfo, supplyLink),
-            value: <Prov info={suppliedInfo}>{sUsd.display}</Prov>,
+            amount: tokenAmount(r.supplied, suppliedReceipt, supplyLink),
+            value: <Prov {...suppliedReceipt}>{sUsd.display}</Prov>,
           }
         : null,
     borrowed:
       priced && r.borrowed > 0
         ? {
-            amount: tokenAmount(r.borrowed, borrowedInfo, borrowLink),
-            value: <Prov info={borrowedInfo}>{bUsd.display}</Prov>,
+            amount: tokenAmount(r.borrowed, borrowedReceipt, borrowLink),
+            value: <Prov {...borrowedReceipt}>{bUsd.display}</Prov>,
           }
         : null,
     available:
       priced && availTokens > 0
         ? {
-            amount: tokenAmount(availTokens, availableInfo, null),
-            value: <Prov info={availableInfo}>{fmtUsd(availUsd).display}</Prov>,
+            amount: tokenAmount(availTokens, availableReceipt, null),
+            value: <Prov {...availableReceipt}>{fmtUsd(availUsd).display}</Prov>,
           }
         : null,
   };
@@ -521,13 +516,18 @@ function CapLine({
       return (
         <span title={`${tokens(c.amount)} of ${tokens(c.cap)} ${r.symbol}`}>
           <Prov
-            info={vocab.capUsedProv(side, r.symbol, {
-              amount: c.amount,
-              cap: c.cap,
-              basis: c.basis,
-              liveCap: c.liveCap,
-              treasury: side === "supply" ? (r.accruedToTreasury ?? 0) : undefined,
-            })}
+            {...readReceipt(
+              vocab.capUsedProv(side, r.symbol, {
+                amount: c.amount,
+                cap: c.cap,
+                basis: c.basis,
+                liveCap: c.liveCap,
+                treasury: side === "supply" ? (r.accruedToTreasury ?? 0) : undefined,
+              }),
+              c.used,
+              undefined,
+              { percent: true },
+            )}
           >
             {usedText(c.used)}
           </Prov>{" "}

@@ -31,6 +31,15 @@ test("health reads wait for the charts, then go once", opts, async () => {
   assert.deepEqual(await page.evaluate(() => window.t.health(false)), [10, 20, 30]);
 });
 
+test("with no stored prices they wait for the button, and on the older panel they go", opts, async () => {
+  const { page } = await open();
+  const ask = (...a) => page.evaluate((x) => window.t.health(...x), a);
+  await ask(false, { bare: true });
+  assert.deepEqual(await ask(false, { bare: true }), []);
+  await ask(false, { bare: true, chartsByPanel: true });
+  assert.deepEqual(await ask(false, { bare: true, chartsByPanel: true }), [10, 20, 30]);
+});
+
 test("a page that does not say reads at once", opts, async () => {
   const { page } = await open();
   await page.evaluate(() => window.t.health());

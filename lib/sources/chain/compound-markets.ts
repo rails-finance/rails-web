@@ -55,6 +55,7 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and the SSR page only.
 
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { parseAbi, type ContractFunctionParameters, type PublicClient } from "viem";
 import { chainClient } from "./rpc";
 import { withHeadSnapshot } from "@/lib/sources/api/head-snapshot";
@@ -100,6 +101,8 @@ const PRICE = 1e8; // getPrice returns 8-decimal values in the market's quote un
 const SECONDS_PER_YEAR = 31_536_000; // Comet rates are per second
 
 export interface CompoundV3CollateralRow {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   /** The collateral token address (lowercased). */
   asset: string;
   symbol: string;
@@ -126,6 +129,8 @@ export interface CompoundV3CollateralRow {
 }
 
 export interface CompoundV3MarketRow {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   /** The catalog slug — matches the backend `market` column. */
   key: string;
   /** Display label, e.g. "cUSDCv3". */
@@ -330,6 +335,11 @@ async function readMarkets(client: PublicClient, deployment: CometDeployment): P
     const totalSupplyBase = Number(p1[b] as bigint) / baseScale;
     const totalBorrowBase = Number(p1[b + 1] as bigint) / baseScale;
     const basePrice = Number(p2[off2[i] + 2] as bigint) / PRICE;
+    const raw = (at: number) => p1[b + at] as bigint;
+    const basePriceRaw = p2[off2[i] + 2] as bigint;
+    const perYear = (perSecond: unknown) => (perSecond as bigint) * BigInt(SECONDS_PER_YEAR);
+    /** The collateral's value over 18 token and 8 price places. */
+    let collateralValueRaw = BigInt(0);
 
     const collateral: CompoundV3CollateralRow[] = infos[i].map((a, ai) => {
       // totalsCollateral is a two-field return; viem decodes it positionally.
@@ -337,10 +347,17 @@ async function readMarkets(client: PublicClient, deployment: CometDeployment): P
       const price = Number(p3[off3[i] + ai * 2 + 1] as bigint) / PRICE;
       const scale = Number(a.scale);
       const totalSupplied = Number(totalSuppliedRaw) / scale;
+      const decimals = a.scale.toString().length - 1;
+      const priceRaw = p3[off3[i] + ai * 2 + 1] as bigint;
+      collateralValueRaw += totalSuppliedRaw * priceRaw * BigInt(10) ** BigInt(18 - decimals);
       const supplyCap = Number(a.supplyCap) / scale;
       const addr = a.asset.toLowerCase();
       const meta = metas.get(addr);
       return {
+        ...readDigits({
+          totalSupplied: [totalSuppliedRaw, decimals],
+          suppliedValue: [totalSuppliedRaw * priceRaw, decimals + 8],
+        }),
         asset: addr,
         symbol: meta?.symbol ?? `${addr.slice(0, 6)}…${addr.slice(-4)}`,
         totalSupplied,
@@ -356,6 +373,19 @@ async function readMarkets(client: PublicClient, deployment: CometDeployment): P
     collateral.sort((x, y) => y.suppliedValue - x.suppliedValue);
 
     return {
+      ...readDigits({
+        totalSupplyBase: [raw(0), m.baseDecimals],
+        totalBorrowBase: [raw(1), m.baseDecimals],
+        totalSupplyValue: [raw(0) * basePriceRaw, m.baseDecimals + 8],
+        totalBorrowValue: [raw(1) * basePriceRaw, m.baseDecimals + 8],
+        utilization: [utilization[i], 18],
+        supplyApr: [perYear(p2[off2[i]]), 18],
+        borrowApr: [perYear(p2[off2[i] + 1]), 18],
+        reservesBase: [raw(5), m.baseDecimals],
+        targetReservesBase: [raw(6), m.baseDecimals],
+        baseBorrowMin: [raw(8), m.baseDecimals],
+        totalCollateralValue: [collateralValueRaw, 26],
+      }),
       key: m.key,
       label: m.label,
       comet: m.comet,

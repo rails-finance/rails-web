@@ -1,11 +1,13 @@
 // Aave V4's dollar figures and their receipts (ui-jobs 743): each amount ×
-// its on-chain price as the rows show them, each product to the cent, the
-// figure their sum (lib/shared/holder-usd-receipt.ts). A row with no on-chain
+// its on-chain price, in full where every integer was read, else as the rows
+// show them, each product to the cent, the figure their sum
+// (lib/shared/holder-usd-receipt.ts). A row with no on-chain
 // price leaves the figure undrawn and is named instead: there are no partial
 // totals. Pure, so scripts/test/aave-v4-usd-receipt.test.mjs asserts it.
 
 import type { Provenance } from "@/components/shared/provenance";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
+import { type AmountDigits, productDigits, WHOLE_FACE_NOTE } from "@/lib/shared/token-dollars";
 import { formatUsdValue } from "@/lib/utils/format";
 import {
   aaveV4PeakPriceNote,
@@ -33,6 +35,8 @@ export interface AaveV4UsdRow {
   amount: number;
   amountNote: string;
   price: AaveV4RowPrice | null;
+  /** The digits of the amount and its price, where both were read. */
+  exact?: AmountDigits;
   /** The rows' name where the symbol alone does not tell two rows apart. */
   label?: string;
   /** The amount row's class where it is worked out rather than read. */
@@ -64,6 +68,7 @@ export function aaveV4UsdReceipt(o: {
     ...new Set(live.filter((r) => !(r.price && r.price.usd > 0)).map((r) => aaveV4AssetName(r.symbol, r.address))),
   ];
   if (missing.length > 0) return { prov: null, usd: null, missing };
+  const whole = live.every((r) => productDigits(r.amount, r.price?.usd ?? 0, r.exact) != null);
   const legs: UsdLeg[] = live.map((r) => {
     const p = r.price as AaveV4RowPrice;
     return {
@@ -73,6 +78,7 @@ export function aaveV4UsdReceipt(o: {
       amountNote: r.amountNote,
       ...(r.amountKind ? { amountKind: r.amountKind } : {}),
       price: p.usd,
+      ...(whole ? { exact: r.exact as { amount: string; price: string } } : {}),
       priceNote: p.note ?? aaveV4PriceNote(p.source, r.symbol, p.block),
       ...(p.oracle ? { priceContract: { name: "Aave V4 spoke oracle", address: p.oracle } } : {}),
     };
@@ -89,7 +95,9 @@ export function aaveV4UsdReceipt(o: {
         : priceBlock != null && o.balanceBlock !== priceBlock
           ? `The balances stand at block ${o.balanceBlock.toLocaleString("en-US")} and the prices at block ${priceBlock.toLocaleString("en-US")}.`
           : "";
-  const caveat = [o.caveat, both, AAVE_V4_FACE_NOTE[o.face]].filter(Boolean).join(" ");
+  const caveat = [o.caveat, both, whole && o.face === "compact" ? WHOLE_FACE_NOTE : AAVE_V4_FACE_NOTE[o.face]]
+    .filter(Boolean)
+    .join(" ");
   const { prov, usd } = holderUsdReceipt({
     what: o.what,
     legs,

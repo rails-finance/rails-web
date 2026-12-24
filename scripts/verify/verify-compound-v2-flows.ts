@@ -300,7 +300,14 @@ for (const name of NAMES) {
       for (const side of ["collateral", "debt"] as const) {
         if (side === "debt" && !rp.borrower) continue;
         const held = st.held[side];
-        assert.ok(held != null, `${name} ${fe.id} ${side}: priced`);
+        // With no daily price in the fixture, a market the event left alone more
+        // than 7 days after its last price has none, and the side no total.
+        const far = st.balances[side].filter((b) => typeof b.noPrice === "object");
+        assert.equal(held == null, far.length > 0, `${name} ${fe.id} ${side}: priced`);
+        assert.ok(
+          far.every((b) => b.price == null && b.amount > 0),
+          `${name} ${fe.id} ${side}: its tokens stand`,
+        );
         const sum = eventAssetSum(m, focus, side, cum, fe.id, st.balances[side], {
           interestLabel: "Interest since the last event",
           relDust: 1e-9,
@@ -315,6 +322,7 @@ for (const name of NAMES) {
           );
           assert.equal(t.total.units, Math.round(b.amount * 10 ** t.decimals), `${name} ${fe.id}: the balance`);
         }
+        if (held == null) continue;
         const single = assetTokenSum(sum);
         const lgs = single
           ? [
@@ -348,7 +356,8 @@ for (const name of NAMES) {
       if (lastOfDay && day - startDay < m.liveStop) {
         const bars = stateAt(m, day - startDay);
         for (const side of ["collateral", "debt"] as const) {
-          const card = st.held[side] ?? 0;
+          const card = st.held[side];
+          if (card == null) continue;
           const bar = bars[side].now;
           assert.ok(
             Math.abs(card - bar) <= Math.max(1, bar * 1e-3),

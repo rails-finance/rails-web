@@ -230,7 +230,7 @@ const eventsOf = (name) => {
   const b = { key: "susde", symbol: "sUSDe", decimals: 18, mcr: 1.15, ccr: 1.2, scr: 1.1 };
   const chain = settleTrove({ protocol: "ebisu", debtSymbol: "ebUSD", branches: { susde: b } }, b, "7", {
     blockNumber: 1,
-    fetched: [n("1218500000000000000"), false],
+    fetched: [n("1218500000000000001"), false],
     lastGood: null,
     data: {
       entireDebt: n("1234567890123450000123"),

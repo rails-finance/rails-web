@@ -108,6 +108,8 @@ export interface LiquityForkTroveChainResponse {
   redistDebtGain: number;
   redistCollGain: number;
   recordedDebt: number;
+  /** Its digits; absent on an answer kept from before they were sent. */
+  recordedDebtExact?: string;
   /** Annual interest rate (percent). For an unbatched trove this is the rate
    *  the owner set; for a batch member getLatestTroveData serves the BATCH's
    *  current rate — the manager's choice, not the owner's. */
@@ -116,6 +118,8 @@ export interface LiquityForkTroveChainResponse {
   annualInterestRateRaw: string;
   /** The branch's own oracle price, USD per whole collateral token. */
   priceUsd: number | null;
+  /** Its digits, absent likewise. */
+  priceExact?: string;
   /** True when the simulated fetchPrice failed and lastGoodPrice (which lags
    *  between user ops) is shown instead. */
   priceStale: boolean;

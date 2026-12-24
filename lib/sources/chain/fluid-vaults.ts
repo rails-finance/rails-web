@@ -48,6 +48,7 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and the SSR page only.
 
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { getAddress, type ReadContractReturnType } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -91,6 +92,8 @@ export interface LegToken {
 }
 
 export interface FluidVaultRow {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   vault: string;
   vaultId: number;
   vaultType: number;
@@ -487,6 +490,15 @@ async function vaultRowsAt(
     const aggregateRatio = !smartEither && colValue != null && colValue > 0 ? totalBorrow / colValue : null;
 
     return {
+      ...readDigits({
+        oraclePriceLiquidate: [
+          priceLiquidate != null ? c.oraclePriceLiquidate : null,
+          27 + borrowDecimals - supplyDecimals,
+        ],
+        totalSupply: [vd.totalSupplyAndBorrow.totalSupplyVault, supplyDecimals],
+        totalBorrow: [vd.totalSupplyAndBorrow.totalBorrowVault, borrowDecimals],
+        borrowable: [smartDebt ? null : vd.limitsAndAvailability.borrowable, borrowDecimals],
+      }),
       vault: getAddress(vd.vault).toLowerCase(),
       vaultId: Number(vd.constantVariables.vaultId),
       vaultType,

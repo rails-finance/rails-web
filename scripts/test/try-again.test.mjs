@@ -22,5 +22,12 @@ test("the focus goes to what the button stood in", opts, async () => {
   await page.keyboard.press("Enter");
   await page.getByText("Reading it…").waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.id), "part");
+  // Only while it holds it.
+  const left = await page.evaluate(() => {
+    document.activeElement.blur();
+    const part = document.getElementById("part");
+    return [part.hasAttribute("tabindex"), part.style.outline];
+  });
+  assert.deepEqual(left, [false, ""]);
   await ctx.close();
 });

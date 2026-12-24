@@ -185,6 +185,9 @@ export interface AlchemistPositionProps {
   /** A page fixture's reads stand in for the client's: the current figures
    *  are not asked for again, and the lower bound at any block is this one. */
   fixtureBound?: number;
+  /** The reader asked for the liquidation threshold's reads; undefined reads
+   *  them at once (Base's page). */
+  levelsAsked?: boolean;
 }
 
 export function useAlchemistPosition({
@@ -198,6 +201,7 @@ export function useAlchemistPosition({
   initialLiveState,
   v2History = null,
   fixtureBound,
+  levelsAsked,
 }: AlchemistPositionProps) {
   const chainId = deployment.chainId;
   const sym = position.syntheticSymbol;
@@ -383,6 +387,7 @@ export function useAlchemistPosition({
     live: flowLive,
     bound: live?.health ? Number(live.health.collateralizationLowerBoundRaw) / 1e18 : null,
     fixtureBound,
+    chartsShown: levelsAsked,
     collateralisation:
       live?.health?.collateralizationRaw != null ? Number(live.health.collateralizationRaw) / 1e18 : null,
   });

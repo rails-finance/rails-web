@@ -16,6 +16,7 @@
 //
 // SERVER-ONLY.
 
+import { shiftDecimal } from "@/lib/utils/format";
 import { getAddress, parseAbi, type PublicClient } from "viem";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 
@@ -29,6 +30,8 @@ const CLIP_ABI = parseAbi(["function stopped() view returns (uint256)"]);
 export interface MakerPriceCap {
   /** The wrapper's cap, USD. */
   capUsd: number;
+  /** Its digits; absent on an answer kept from before they were sent. */
+  capExact?: string;
   /** The OSM price behind the cap, USD; null when the peek did not answer. */
   oracleUsd: number | null;
 }
@@ -63,7 +66,7 @@ export async function readPriceCap(
   } catch {
     /* stated as not read */
   }
-  return { capUsd: Number(cap) / 1e18, oracleUsd };
+  return { capUsd: Number(cap) / 1e18, capExact: shiftDecimal(cap.toString(), 18), oracleUsd };
 }
 
 export interface MakerAuctionTerms {

@@ -7,6 +7,7 @@
 // sorted by debt, each card adding its share of the ilk's debt at that block.
 // On the ilk stUSDS sets, the stUSDS strip sits between them (ui-jobs 902).
 
+import { priceDigits } from "@/lib/shared/price-operand";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { MarketPage } from "@/components/shared/product/market-page";
@@ -35,7 +36,8 @@ import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 import { serverReadAt, stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
-import { formatExact, formatExactDecimal } from "@/lib/utils/format";
+import { formatExactDecimal, formatUnitsExact } from "@/lib/utils/format";
+import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
 import type { MakerCeilingState } from "@/lib/makerdao/ceiling-state";
@@ -125,7 +127,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         tip: `The most ${sym} this collateral type may owe now: the Vat's line`,
         value: (
           <span data-vital="line">
-            <Prov info={stampHeadRead(ilkLineProv(r.ilk, sym, via), readBy)} value={formatExact(r.lineDai)}>
+            <Prov {...readReceipt(stampHeadRead(ilkLineProv(r.ilk, sym, via), readBy), r.lineDai, r.exact?.lineDai)}>
               {amount(r.lineDai)}
             </Prov>
           </span>
@@ -138,8 +140,11 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         value: (
           <span data-vital="debt">
             <Prov
-              info={stampHeadRead(ilkDebtProv(r.ilk, formatExact(Number(r.artRaw) / 1e18), r.rate, sym, via), readBy)}
-              value={formatExact(r.debtDai)}
+              {...readReceipt(
+                stampHeadRead(ilkDebtProv(r.ilk, formatUnitsExact(r.artRaw, 18), r.rate, sym, via), readBy),
+                r.debtDai,
+                r.exact?.debtDai,
+              )}
             >
               {amount(r.debtDai)}
             </Prov>
@@ -153,17 +158,20 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         value: (
           <span data-vital="drawable">
             <Prov
-              info={stampHeadRead(
-                ilkDrawableProv({
-                  ilk: r.ilk,
-                  via,
-                  lineDai: formatExact(r.lineDai),
-                  debtDai: formatExact(r.debtDai),
-                  globalRoomDai: formatExact(r.globalRoomDai),
-                }),
-                readBy,
+              {...readReceipt(
+                stampHeadRead(
+                  ilkDrawableProv({
+                    ilk: r.ilk,
+                    via,
+                    lineDai: priceDigits(r.lineDai, r.exact?.lineDai),
+                    debtDai: priceDigits(r.debtDai, r.exact?.debtDai),
+                    globalRoomDai: priceDigits(r.globalRoomDai, r.exact?.globalRoomDai),
+                  }),
+                  readBy,
+                ),
+                r.availableDai,
+                r.exact?.availableDai,
               )}
-              value={formatExact(r.availableDai)}
             >
               {amount(drawable)}
             </Prov>
@@ -177,10 +185,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         value: (
           <span data-vital="fee">
             {r.stabilityFeeApr != null ? (
-              <Prov
-                info={stampHeadRead(systemFeeProv(r.ilk, via), readBy)}
-                value={formatExact(r.stabilityFeeApr * 100)}
-              >
+              <Prov {...figureReceipt(stampHeadRead(systemFeeProv(r.ilk, via), readBy), r.stabilityFeeApr * 100)}>
                 {pct(r.stabilityFeeApr)}
               </Prov>
             ) : (
@@ -195,7 +200,14 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         <span>
           The autoline can lift the ceiling to{" "}
           <span className="text-foreground">
-            <Prov info={stampHeadRead(ceilingProv(r.ilk, "auto", via), readBy)} value={formatExact(r.maxLineDai)} echo>
+            <Prov
+              {...readReceipt(
+                stampHeadRead(ceilingProv(r.ilk, "auto", via), readBy),
+                r.maxLineDai,
+                r.exact?.maxLineDai,
+              )}
+              echo
+            >
               {amount(r.maxLineDai)}
             </Prov>
           </span>
@@ -337,8 +349,10 @@ function stusdsSection(d: MakerIlkHeadData, readBy: ServerRead | undefined): Pro
               <span data-vital="stusds-rate">
                 {st.savingsRate != null ? (
                   <Prov
-                    info={stampHeadRead(stusdsRateProv({ address: st.address, via, str: st.strRaw }), readBy)}
-                    value={formatExact(st.savingsRate * 100)}
+                    {...figureReceipt(
+                      stampHeadRead(stusdsRateProv({ address: st.address, via, str: st.strRaw }), readBy),
+                      st.savingsRate * 100,
+                    )}
                   >
                     {pct(st.savingsRate)}
                   </Prov>

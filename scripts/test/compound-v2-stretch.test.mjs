@@ -269,8 +269,8 @@ test("a read takes the events that follow on by number, and whole transactions",
   assert.equal(ids(3, 0), "e2 e3");
 });
 
-test("an event's dollars at an old price say so, whichever way it is read", async () => {
-  const { oldPriceOf } = await import("../../lib/shared/sheet-usd-rows.ts");
+test("a market the event left alone has no dollars from a price over 7 days old, whichever way it is read", async () => {
+  const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
   // The last event, 60 days after the ones that priced the other markets.
   const raw = structuredClone(lives[0].rows);
   raw.at(-1).block_timestamp = String(Number(raw.at(-1).block_timestamp) + 60 * 86_400);
@@ -282,19 +282,23 @@ test("an event's dollars at an old price say so, whichever way it is read", asyn
     const state = stateOf({ replay, prices }, rows.length - 2, rows.length - 1);
     const so = { ...at, opening: s.compoundV2Opening(state, true) };
     const stretch = f.ctokenFlowReplay(s.compoundV2StretchRows(events.slice(-2), state), so);
-    return [f.ctokenEventStates(replay, at).get(id), f.ctokenEventStates(stretch, so).get(id)].map(({ balances }) => [
-      oldPriceOf(balances.collateral),
-      oldPriceOf(balances.debt),
-    ]);
+    return [f.ctokenEventStates(replay, at).get(id), f.ctokenEventStates(stretch, so).get(id)].map((got) =>
+      ["collateral", "debt"].map((side) => {
+        const { text, info } = amountsUsd("Total", got.balances[side], { amountNote: "as stated", via: "" });
+        assert.equal(got.held[side] == null, text === "—");
+        assert.ok(got.balances[side].every((b) => b.amount > 0));
+        return text === "—" ? info.summary : null;
+      }),
+    );
   };
-  // The daily prices refused: each other market is at its last event's.
-  const refused = [
-    { word: "Old price", lines: ["No newer price recorded: WBTC from 16 Nov '23."] },
-    { word: "Old price", lines: ["No newer price recorded: DAI from 23 Nov '23."] },
-  ];
+  // No daily price in hand, or one 8 days old: the last one stands too far off.
+  const far = (symbol, when) =>
+    `Total. No dollar figure: the nearest ${symbol} price is from ${when}, more than 7 days from this event.`;
+  const refused = [far("WBTC", "16 Nov 2023"), far("DAI", "23 Nov 2023")];
   assert.deepEqual(notes(undefined), [refused, refused]);
-  // In hand, for the day before the event: none is old.
-  const read = { wbtc: [[day - 1, 40_000]], dai: [[day - 1, 1]] };
+  assert.deepEqual(notes({ wbtc: [[day - 8, 40_000]], dai: [[day - 8, 1]] }), [refused, refused]);
+  // A close within 7 days of the event: every balance has its dollars.
+  const read = { wbtc: [[day - 7, 40_000]], dai: [[day - 1, 1]] };
   assert.deepEqual(notes(read), [
     [null, null],
     [null, null],
@@ -394,12 +398,12 @@ test("a past event whose price was not read is never valued at today's", async (
     return { made, o, replay: f.ctokenFlowReplay(made, o) };
   };
   const { made, o, replay } = read(new Set());
-  assert.ok(replay.replayed.every((r) => r.price === 0 && !r.latestRead));
+  assert.ok(replay.replayed.every((r) => r.price === 0));
   for (const e of f.ctokenFocusEvents(replay))
     for (const l of e.legs) {
       assert.equal(l.price ?? null, null);
       assert.ok(l.amount !== 0, "its tokens stand");
-      assert.match(l.priceNote, /was not read, nor one near it$/);
+      assert.match(l.priceNote, /was not read, nor one within 7 days of it$/);
     }
   assert.deepEqual(f.ctokenPricing(replay).nearest, 0);
   const states = f.ctokenEventStates(replay, o);
@@ -463,7 +467,6 @@ test("an event the oracle gave no price is left out of the totals, which say so"
   const replay = f.ctokenFlowReplay(made, o);
   const without = replay.replayed.filter((r) => goneKeys.has(`${r.ev.block}:${r.ev.market}`) && !(r.price > 0));
   assert.ok(without.length > 0);
-  for (const r of without) assert.equal(r.latestRead ?? false, false);
   const id = replay.replayed.find((r) => r === without[0]).ev.id;
   const b = Object.values(f.ctokenEventStates(replay, o).get(id).balances)
     .flat()
@@ -500,7 +503,7 @@ test("an event the oracle gave no price is left out of the totals, which say so"
     lifeTotals(
       [
         { price: 3, legs },
-        { price: 0, legs, ev: { noPrice: "none" } },
+        { price: 0, legs, leftOut: "WBTC" },
       ],
       keys,
     ),
@@ -508,20 +511,41 @@ test("an event the oracle gave no price is left out of the totals, which say so"
       paid: 6,
       earned: 0,
       seized: 0,
-      leftOut: ["paid"],
+      leftOut: { paid: [{ symbol: "WBTC", events: 1 }] },
     },
   );
-  assert.equal(lifeTotals([{ price: 0, legs, ev: { noPrice: "none" } }], keys).paid, "unpriced");
+  assert.equal(lifeTotals([{ price: 0, legs, leftOut: "WBTC" }], keys).paid, "unpriced");
   assert.equal(
     lifeTotals(
       [
         { price: 3, legs },
-        { price: 0, legs, ev: {} },
+        { price: 0, legs },
       ],
       keys,
     ).paid,
     "unpriced",
   );
+});
+
+test("a row the page never asked for keeps to a price within 7 days, and none is today's", () => {
+  const { events, prices, rows } = life(lives[0]);
+  const today = Object.fromEntries(rows.map((r) => [r.market, 777]));
+  const o = { vocab, now, live: null, todayPrices: today };
+  // Past the 400 pairs, a row is handed on with no word on its price.
+  const none = f.ctokenFlowReplay(compoundV2FlowRows(events, new Map()), o);
+  assert.ok(none.replayed.every((r) => r.price === 0));
+  const one = rows.find((r) => r.price != null);
+  const held = new Map([...prices].filter(([k]) => k.split("#")[0] === `${one.block}:${one.market}`));
+  const { replayed } = f.ctokenFlowReplay(compoundV2FlowRows(events, held), o);
+  const days = (r) => Math.abs(Math.floor(r.ev.ts / 86_400) - Math.floor(one.ts / 86_400));
+  const far = replayed.filter((r) => r.ev.market === one.market && days(r) > 7);
+  for (const r of replayed)
+    if (!r.ownPrice) assert.equal(r.price, r.ev.market === one.market && days(r) <= 7 ? one.price : 0);
+  // The note names the day of the price that stands too far off.
+  assert.ok(far.length > 0);
+  const legs = f.ctokenFocusEvents({ ...none, replayed: far }).flatMap((e) => e.legs);
+  for (const l of legs)
+    assert.match(l.priceNote, /the nearest one read for the \w+ market is from \d+ \w+ \d{4}, more/);
 });
 
 test("the archive is asked only for the prices the server has not stored", async () => {

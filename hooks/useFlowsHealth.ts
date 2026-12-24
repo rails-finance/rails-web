@@ -6,9 +6,9 @@
 // days with events, read through the family's reader, and the timeline with
 // its health series and each asset's level added (lib/shared/flows-health.ts).
 // Where the page has the card's read, its factors stand for today. A family
-// may hand its reads whole (`given`) in place of a reader. A page that says
-// whether the panel's charts are open (`chartsShown`) starts the reads when the
-// price chart can be seen (lib/shared/health-read-gate.ts). Until every
+// may hand its reads whole (`given`) in place of a reader. A page that passes
+// `chartsShown` starts the reads when its reader asks for them
+// (lib/shared/health-read-gate.ts). Until every
 // read has settled, and where no read lands or the view has no point, the
 // timeline comes back as given.
 
@@ -62,10 +62,12 @@ export interface FlowsHealthInput {
    *  One is read only after the first pick and where no pick on its day
    *  stands at or after it, so the line steps on its day. */
   also?: readonly HealthPick[] | null;
-  /** The Lifetime flows panel's charts are open (FlowsChartsShownContext): a
-   *  page that passes it defers the reader's reads until the price chart can
-   *  be seen. Undefined reads at once. */
+  /** The reader asked for the liquidation prices, or opened the Lifetime flows
+   *  panel's charts: a page that passes it defers the reads until then.
+   *  Undefined reads at once. */
   chartsShown?: boolean;
+  /** `chartsShown` is the older panel's state (lib/shared/health-read-gate.ts). */
+  chartsByPanel?: boolean;
 }
 
 /** The blocks of `also` the picks do not cover: after the first pick, and
@@ -85,7 +87,12 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
   const { events, source, liveHf, liveLevels, todayRead, liveLine, given, also, chartsShown } = p;
   // Held until the price chart can be seen; once started, kept for this
   // reader.
-  const wanted = healthReadsWanted({ chartsShown, eventTimes: events.map((e) => e.timestamp), timeline: t });
+  const wanted = healthReadsWanted({
+    chartsShown,
+    byPanel: p.chartsByPanel,
+    eventTimes: events.map((e) => e.timestamp),
+    timeline: t,
+  });
   const [startedFor, setStartedFor] = useState<string | null>(null);
   if (p.reader && wanted && startedFor !== p.reader.key) setStartedFor(p.reader.key);
   const reader = p.reader && (wanted || startedFor === p.reader.key) ? p.reader : null;

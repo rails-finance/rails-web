@@ -37,7 +37,7 @@ export interface PricedAmount {
   block?: number | null;
   priceNote?: string;
   /** With no price: why (`AssetBalance`). */
-  noPrice?: "none" | "unread";
+  noPrice?: AssetBalance["noPrice"];
   /** A $1 face the protocol defines (crvUSD), not a read. */
   face?: boolean;
   /** A balance the event left alone, grown to its block (`AssetBalance`). */
@@ -119,6 +119,20 @@ export function amountsUsd(
   const live = xs.filter((x) => Math.abs(x.amount) > 1e-12);
   const unpriced = live.filter((x) => x.price == null || !(x.price > 0));
   const why = unpriced[0]?.noPrice;
+  if (unpriced.some((x) => typeof x.noPrice === "object")) {
+    const far = unpriced.map((x) =>
+      typeof x.noPrice === "object"
+        ? `the nearest ${x.symbol} price is ${x.noPrice.far}, more than 7 days from this event`
+        : x.noPrice === "none"
+          ? `the oracle gave no ${x.symbol} price near this event`
+          : `the ${x.symbol} price near this event was not read`,
+    );
+    return {
+      text: NO_FIGURE,
+      info: { kind: "derived", summary: `${what}. No dollar figure: ${[...new Set(far)].join("; ")}.` },
+      usd: null,
+    };
+  }
   if (why && unpriced.every((x) => x.noPrice === why)) {
     const names = [...new Set(unpriced.map((x) => x.symbol))];
     const prices = `${listWords(names)} ${names.length > 1 ? "prices" : "price"}`;

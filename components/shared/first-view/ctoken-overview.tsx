@@ -15,6 +15,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import type { CTokenLife, CTokenTotal, LifeProv } from "@/lib/shared/ctoken-life";
+import { leftOutWords } from "@/lib/shared/flows-sum";
 import type { FlowsRead } from "@/lib/shared/flows-read";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -97,18 +98,26 @@ export function ctokenClosedFigures(
     info: Provenance,
     key: "paid" | "earned" | "seized",
   ): FirstViewFigure => {
-    const left = life?.leftOut?.includes(key) ? " Events with no price are left out." : "";
-    return usd === "unpriced"
-      ? { label, value: "—", tip: W.unpriced }
-      : {
-          label,
-          tip: `${tip}${left}`,
-          value: (
-            <Prov info={left ? { ...info, summary: `${info.summary}${left}` } : info} value={formatUsdValue(usd)}>
-              {formatCompactUsd(usd)}
-            </Prov>
-          ),
-        };
+    const words = leftOutWords(life?.leftOut?.[key] ?? []);
+    const left = words ? ` ${words}.` : "";
+    if (usd === "unpriced") return { label, value: "—", tip: W.unpriced };
+    const value = (
+      <Prov info={left ? { ...info, summary: `${info.summary}${left}` } : info} value={formatUsdValue(usd)}>
+        {formatCompactUsd(usd)}
+      </Prov>
+    );
+    if (!words) return { label, tip, value };
+    return {
+      label,
+      tip: `${tip}${left}`,
+      value: (
+        <>
+          {value}
+          <span className="block text-xs font-normal text-rb-500">{words}</span>
+        </>
+      ),
+      said: value,
+    };
   };
   if (!life) {
     const cell = r.reading ? { value: null, pending: true } : { value: "—", tip: W.unread };

@@ -27,6 +27,15 @@ export function TryAgain({ ask, children }: { ask: () => void; children: ReactNo
       if (!home.hasAttribute("tabindex")) {
         home.tabIndex = -1;
         home.style.outline = "none";
+        // For this focus alone.
+        home.addEventListener(
+          "blur",
+          () => {
+            home.removeAttribute("tabindex");
+            home.style.outline = "";
+          },
+          { once: true },
+        );
       }
       home.focus({ preventScroll: true });
     };

@@ -133,9 +133,13 @@ test("the totals add up each side's inflows, leaving out one with no price; none
   assert.deepEqual([got.deposited, got.borrowed, got.txs, got.turnover], ["$10K", "$4.1K", 9, null]);
   assert.notEqual(m.compoundV2TotalsData({ ...t, collateralHigh: 2000 }, o).turnover, null);
   const gap = (n) => t.lines.map((l) => [...l.slice(0, 4), 2, n]);
-  assert.equal(got.leftOut, undefined);
+  assert.deepEqual([got.depositedLeft, got.borrowedLeft], [undefined, undefined]);
   const some = m.compoundV2TotalsData({ ...t, lines: gap(1) }, o);
-  assert.deepEqual([some.deposited, some.leftOut], ["$10K", true]);
+  assert.equal(some.deposited, "$10K");
+  assert.match(some.depositedLeft, /^\d+ \w+ events? .*with no price left out$/);
+  const over = m.compoundV2TotalsData({ ...t, collateralHigh: 2000, lines: gap(1) }, o);
+  assert.equal(over.turnover, null, "worked out from the deposits, it is not stated");
+  assert.match(over.turnoverWhy, /a deposit with no price is left out/);
   assert.equal(m.compoundV2TotalsData({ ...t, lines: gap(2) }, o).deposited, "—");
   assert.equal(m.compoundV2TotalsData(t, { ...o, borrower: false }).borrowed, null);
 });

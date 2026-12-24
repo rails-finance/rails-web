@@ -18,6 +18,7 @@
 // Sizes are in the borrowed token. The controller, AMM, policy and vault
 // addresses sit in receipts and the ⋮s.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import type { ReactNode } from "react";
 import { ExplainBullet, ExplainGroup, ExplainSub, Fig } from "@/components/shared/explain-groups";
 import { readStampProv, type ReadContract } from "@/components/shared/read-stamp";
@@ -298,7 +299,9 @@ function rosterRow(m: LlamalendMarketRow, block: number, readBy?: ServerRead): G
   const c = coordsOf(m, block, readBy);
   const util =
     m.utilisation != null ? (
-      <Prov info={llamaUtilisationProv(c)}>{pctText(m.utilisation)}</Prov>
+      <Prov {...readReceipt(llamaUtilisationProv(c), m.utilisation, undefined, { percent: true })}>
+        {pctText(m.utilisation)}
+      </Prov>
     ) : utilisationUnread(m) ? (
       notRead
     ) : (
@@ -323,7 +326,7 @@ function rosterRow(m: LlamalendMarketRow, block: number, readBy?: ServerRead): G
           m.totalDebt == null ? (
             notRead
           ) : (
-            <Prov info={llamaDebtProv(c)}>
+            <Prov {...readReceipt(llamaDebtProv(c), m.totalDebt, m.exact?.totalDebt)}>
               <span className="inline-flex items-center gap-1.5 text-foreground/80">
                 {amount(m.totalDebt)}
                 <AssetUnit symbol={m.borrowedSymbol} address={m.borrowedToken} />
@@ -335,7 +338,9 @@ function rosterRow(m: LlamalendMarketRow, block: number, readBy?: ServerRead): G
       borrowRate: {
         node:
           m.borrowAprPct != null ? (
-            <Prov info={llamaBorrowRateProv(c)}>{ratePercentText(m.borrowAprPct / 100)}</Prov>
+            <Prov {...readReceipt(llamaBorrowRateProv(c), m.borrowAprPct, m.exact?.borrowAprPct)}>
+              {ratePercentText(m.borrowAprPct / 100)}
+            </Prov>
           ) : (
             notRead
           ),
@@ -450,7 +455,9 @@ export function LlamalendRosterPage({
         value: (
           <span data-vital="borrowed">
             {s.totalDebtCrvusd != null ? (
-              <Prov info={llamaSummaryDebtProv(sc)}>{amount(s.totalDebtCrvusd)} crvUSD</Prov>
+              <Prov {...readReceipt(llamaSummaryDebtProv(sc), s.totalDebtCrvusd)}>
+                {amount(s.totalDebtCrvusd)} crvUSD
+              </Prov>
             ) : (
               notRead
             )}
@@ -567,7 +574,7 @@ export function LlamalendRosterPage({
               {debt != null ? (
                 <>
                   <span className="text-foreground">
-                    <Prov info={llamaGroupDebtProv(GROUP_NAME[g], gc)}>{amount(debt)} crvUSD</Prov>
+                    <Prov {...readReceipt(llamaGroupDebtProv(GROUP_NAME[g], gc), debt)}>{amount(debt)} crvUSD</Prov>
                   </span>{" "}
                   borrowed
                 </>
@@ -864,7 +871,13 @@ function headOf(x: Ctx): ProductHead {
             tip: "The most crvUSD this market may have out",
             value: (
               <span data-vital="debt-ceiling">
-                {m.debtCeiling != null ? <Prov info={llamaCeilingProv(c)}>{sym(x, m.debtCeiling)}</Prov> : notRead}
+                {m.debtCeiling != null ? (
+                  <Prov {...readReceipt(llamaCeilingProv(c), m.debtCeiling, m.exact?.debtCeiling)}>
+                    {sym(x, m.debtCeiling)}
+                  </Prov>
+                ) : (
+                  notRead
+                )}
               </span>
             ),
           }
@@ -874,7 +887,7 @@ function headOf(x: Ctx): ProductHead {
             tip: "Lenders' deposits: what is lent plus what is available",
             value: (
               <span data-vital="supplied">
-                {s != null ? <Prov info={llamaSuppliedProv(c)}>{sym(x, s)}</Prov> : notRead}
+                {s != null ? <Prov {...readReceipt(llamaSuppliedProv(c), s)}>{sym(x, s)}</Prov> : notRead}
               </span>
             ),
           },
@@ -884,7 +897,11 @@ function headOf(x: Ctx): ProductHead {
         tip: TIP.borrowed,
         value: (
           <span data-vital="borrowed">
-            {m.totalDebt != null ? <Prov info={llamaDebtProv(c)}>{sym(x, m.totalDebt)}</Prov> : notRead}
+            {m.totalDebt != null ? (
+              <Prov {...readReceipt(llamaDebtProv(c), m.totalDebt, m.exact?.totalDebt)}>{sym(x, m.totalDebt)}</Prov>
+            ) : (
+              notRead
+            )}
           </span>
         ),
       },
@@ -894,7 +911,13 @@ function headOf(x: Ctx): ProductHead {
         tip: TIP.available,
         value: (
           <span data-vital="available">
-            {m.available != null ? <Prov info={llamaAvailableProv(c)}>{sym(x, m.available)}</Prov> : notRead}
+            {m.available != null ? (
+              <Prov {...readReceipt(llamaAvailableProv(c), m.available, m.exact?.available)}>
+                {sym(x, m.available)}
+              </Prov>
+            ) : (
+              notRead
+            )}
           </span>
         ),
       },
@@ -905,7 +928,9 @@ function headOf(x: Ctx): ProductHead {
         value: (
           <span data-vital="supply-rate">
             {x.d.lendAprPct != null ? (
-              <Prov info={llamaSupplyRateProv(x.d.vault, c)}>{ratePercentText(x.d.lendAprPct / 100)}</Prov>
+              <Prov {...readReceipt(llamaSupplyRateProv(x.d.vault, c), x.d.lendAprPct, x.d.exact?.lendAprPct)}>
+                {ratePercentText(x.d.lendAprPct / 100)}
+              </Prov>
             ) : x.mint ? (
               none("A mint market has no lenders")
             ) : (
@@ -921,14 +946,18 @@ function headOf(x: Ctx): ProductHead {
         value: (
           <span data-vital="borrow-rate">
             {m.borrowAprPct != null ? (
-              <Prov info={llamaBorrowRateProv(c)}>{ratePercentText(m.borrowAprPct / 100)}</Prov>
+              <Prov {...readReceipt(llamaBorrowRateProv(c), m.borrowAprPct, m.exact?.borrowAprPct)}>
+                {ratePercentText(m.borrowAprPct / 100)}
+              </Prov>
             ) : (
               notRead
             )}
             {x.charged != null && (
               <span className="block text-[11px] font-normal text-rb-500" data-llamalend-charged="">
-                <Prov info={llamaChargedRateProv(c)}>{ratePercentText(x.charged / 100)}</Prov> until the next loan
-                action
+                <Prov {...readReceipt(llamaChargedRateProv(c), x.charged, x.d.exact?.chargedAprPct)}>
+                  {ratePercentText(x.charged / 100)}
+                </Prov>{" "}
+                until the next loan action
               </span>
             )}
           </span>
@@ -941,7 +970,9 @@ function headOf(x: Ctx): ProductHead {
         value: (
           <span data-vital="utilisation">
             {m.utilisation != null ? (
-              <Prov info={llamaUtilisationProv(c)}>{pctText(m.utilisation)}</Prov>
+              <Prov {...readReceipt(llamaUtilisationProv(c), m.utilisation, undefined, { percent: true })}>
+                {pctText(m.utilisation)}
+              </Prov>
             ) : utilisationUnread(m) ? (
               notRead
             ) : (
@@ -1098,10 +1129,14 @@ function CurveTerms({ x }: { x: Ctx }) {
   return (
     <dl className="mt-4 grid max-w-md grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]" data-rate-terms="">
       <Term term="Minimum rate" title="The borrow rate with nothing lent">
-        <Prov info={llamaCurveProv(x.c)}>{ratePercentText(p.min)} a year</Prov>
+        <Prov {...readReceipt(llamaCurveProv(x.c), p.min, undefined, { percent: true })}>
+          {ratePercentText(p.min)} a year
+        </Prov>
       </Term>
       <Term term="Maximum rate" title="The borrow rate with everything lent">
-        <Prov info={llamaCurveProv(x.c)}>{ratePercentText(p.max)} a year</Prov>
+        <Prov {...readReceipt(llamaCurveProv(x.c), p.max, undefined, { percent: true })}>
+          {ratePercentText(p.max)} a year
+        </Prov>
       </Term>
     </dl>
   );
@@ -1121,7 +1156,7 @@ function Parameters({ x }: { x: Ctx }) {
         </Term>
         <Term term="Oracle price" title="The price the market's AMM uses for the collateral, in the borrowed token">
           {m.priceOracle != null ? (
-            <Prov info={llamaPriceOracleProv(c)}>
+            <Prov {...readReceipt(llamaPriceOracleProv(c), m.priceOracle, m.exact?.priceOracle)}>
               {m.priceOracle.toLocaleString("en-US", { maximumFractionDigits: m.priceOracle < 10 ? 4 : 2 })}{" "}
               {m.borrowedSymbol}
             </Prov>
@@ -1140,7 +1175,13 @@ function Parameters({ x }: { x: Ctx }) {
         </Term>
         {x.mint && (
           <Term term="Debt ceiling">
-            {m.debtCeiling != null ? <Prov info={llamaCeilingProv(c)}>{sym(x, m.debtCeiling)}</Prov> : notRead}
+            {m.debtCeiling != null ? (
+              <Prov {...readReceipt(llamaCeilingProv(c), m.debtCeiling, m.exact?.debtCeiling)}>
+                {sym(x, m.debtCeiling)}
+              </Prov>
+            ) : (
+              notRead
+            )}
           </Term>
         )}
         <Term term="Interest goes to">{x.mint ? "Curve: scrvUSD savers and veCRV holders" : "the lenders"}</Term>

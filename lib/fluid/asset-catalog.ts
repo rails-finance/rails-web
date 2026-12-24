@@ -98,3 +98,8 @@ export function isFluidEthSentinel(addr: string | undefined | null): boolean {
 export function fluidOraclePriceScale(colDecimals: number, debtDecimals: number): number {
   return 10 ** (27 + debtDecimals - colDecimals);
 }
+
+/** A leg's token address for its icon, where its name gives one: a vault's
+ *  "ETH" is native ETH, and its WETH is named WETH. */
+export const fluidLegAddress = (symbol: string | null): string | undefined =>
+  symbol === "ETH" ? FLUID_ETH_SENTINEL : undefined;

@@ -1475,6 +1475,23 @@ async function askLevels(page, tag, pg) {
   return true;
 }
 
+/** Beside a pane an Alchemist's threshold is read once the reader asks: the
+ *  chart opens on the share price with the button and its words. The press
+ *  gives the LTV, which the checks after it read. */
+async function askThreshold(page, tag, pg) {
+  const ask = page.locator(`${PANE} [data-flow-level-toggle="ask"]`);
+  await ask.waitFor({ timeout: 30000 }).catch(() => {});
+  const waits = await page.$eval(`${PANE} [data-flow-level-waits]`, (e) => e.textContent ?? "").catch(() => "");
+  if (!check(`${tag}: the threshold waits for its button, and says so`, waits.length > 0, waits || "no button")) return;
+  await ask.click();
+  await page
+    .waitForSelector(`${PANE} [data-flow-level-toggle="on"], ${PANE} [data-flow-level-none]`, { timeout: 120000 })
+    .catch(() => {});
+  await page.locator("button[data-price-picker]").click();
+  await page.locator(`[role="listbox"] [data-price-asset="${pg.ratio.label}"]`).click();
+  await page.waitForTimeout(500);
+}
+
 /** The health view on an Aave V3 page (ruling 7): listed first and shown
  *  first; its line is 1; each point it draws rests on a block of one of the
  *  account's events; today's figure is the card's health factor; where the
@@ -5032,6 +5049,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     // as it opens.
     const asks = !!pg.health && (await inPane(page));
     if (pg.health && !asks) await waitForHealth(page, healthView(pg).label);
+    if (pg.alchemix && (await inPane(page))) await askThreshold(page, tag, pg);
     if (pg.ratio) await waitForHealth(page, pg.ratio.label);
     if (pg.band && !(await inPane(page))) await waitForHealth(page, "Health");
     // The protocol activity panel lands with its own read; beside a pane it

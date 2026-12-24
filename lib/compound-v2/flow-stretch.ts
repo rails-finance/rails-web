@@ -70,7 +70,7 @@ export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CToken
       amount,
       usd: unpriced >= events ? null : usd,
       events,
-      ...(unpriced > 0 ? { leftOut: true as const } : {}),
+      ...(unpriced > 0 ? { leftOut: unpriced } : {}),
     })),
     next: s.next,
   };

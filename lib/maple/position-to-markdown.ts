@@ -167,9 +167,11 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
       if (st != null)
         lines.push(
           `- **NAV vs exit rate:** ${num(st.navRate, 6)} / ${num(st.exitRate, 6)} ${
-            st.unrealizedLosses > 0
-              ? `— they DIFFER: an impairment of ${amt(st.unrealizedLosses)} ${p.assetSymbol} is live, and the exit rate is what an exiter actually gets`
-              : `— equal, so no impairment is currently posted on this pool`
+            st.unrealizedLosses == null
+              ? "— whether an impairment is posted could not be read"
+              : st.unrealizedLosses > 0
+                ? `— they DIFFER: an impairment of ${amt(st.unrealizedLosses)} ${p.assetSymbol} is live, and the exit rate is what an exiter actually gets`
+                : `— equal, so no impairment is currently posted on this pool`
           }`,
         );
       if (cat) lines.push(`- **Pool contract:** ${cat.pool} (ERC-4626 share token; the funds asset is ${cat.asset})`);
@@ -206,11 +208,12 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
     for (const s of states) {
       const cat = MAPLE_POOL_BY_KEY[s.pool];
       if (!cat) continue;
-      const pct = s.totalAssets > 0 ? (s.cash / s.totalAssets) * 100 : 0;
+      const pct = s.cash != null && s.totalAssets != null && s.totalAssets > 0 ? (s.cash / s.totalAssets) * 100 : null;
+      const read = (n: number | null) => (n == null ? "not read" : amt(n));
       const queueValue = mapleExitAssets(s.raw.queueShares, s);
       lines.push(
-        `| ${cat.symbol} | ${amt(s.cash)} ${cat.assetSymbol} (${num(pct, 2)}%) | ${amt(s.loansAum)} | ` +
-          `${amt(s.totalAssets)} | ${amt(queueValue)} | ${num(s.exitRate, 6)} |`,
+        `| ${cat.symbol} | ${read(s.cash)} ${cat.assetSymbol}${pct != null ? ` (${num(pct, 2)}%)` : ""} | ${read(s.loansAum)} | ` +
+          `${read(s.totalAssets)} | ${read(queueValue)} | ${num(s.exitRate, 6)} |`,
       );
     }
     lines.push("");
@@ -218,6 +221,7 @@ export function maplePositionToMarkdown(args: MaplePositionMarkdownArgs): string
       const cat = MAPLE_POOL_BY_KEY[s.pool];
       if (!cat) continue;
       const queueValue = mapleExitAssets(s.raw.queueShares, s);
+      if (queueValue == null || s.cash == null || s.loansAum == null) continue;
       lines.push(
         `- **${cat.symbol}:** the queue wants ${amt(queueValue)} ${cat.assetSymbol} against ${amt(s.cash)} liquid — ` +
           `${queueValue <= s.cash ? "coverable from cash today" : "**more than the pool holds in cash**, so fills wait on loan repayments"}. ` +
