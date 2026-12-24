@@ -450,6 +450,18 @@ export function PaneSplit({
     ro.observe(el);
     return () => ro.disconnect();
   }, [still]);
+  // A synced list has more room over its first row (globals.css, `--pane-duck`).
+  // Where that room has scrolled past, turning the switch moves no row.
+  const room = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const list = split.current?.querySelector("[data-spine-list]");
+    if (!list || still) return;
+    const was = room.current;
+    room.current = parseFloat(getComputedStyle(list).marginTop) || 0;
+    const strip = document.querySelector("[data-pane-strip]")?.getBoundingClientRect().bottom ?? 0;
+    const by = room.current - (was ?? room.current);
+    if (by && list.getBoundingClientRect().top - by < strip) window.scrollBy({ top: by, behavior: "instant" });
+  }, [synced, still]);
   return (
     <div
       ref={split}
