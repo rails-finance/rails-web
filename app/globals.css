@@ -2116,7 +2116,9 @@ label[for] {
   min-width: 0;
   padding-top: 0.125rem;
 }
-.prov-eq > * + * {
+/* `* + *` would have the browser restyle every element after one that comes or
+   goes anywhere on the page. */
+.prov-eq > :where(:not(:first-child)) {
   margin-top: 0.7rem;
   padding-top: 0.7rem;
   border-top: 1px solid var(--color-rb-300);
@@ -2513,7 +2515,7 @@ label[for] {
 .prov-receipt-embed .prov-note {
   margin-top: 0.25rem;
 }
-.dark .prov-receipt-embed .prov-eq > * + * {
+.dark .prov-receipt-embed .prov-eq > :where(:not(:first-child)) {
   border-top-color: var(--color-rb-600);
 }
 
