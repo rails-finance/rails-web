@@ -66,6 +66,7 @@ export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CToken
     ),
     lines: s.lines.map(([line, market, amount, usd, events, unpriced]) => ({
       bucket: `ct-${line}`,
+      market,
       symbol: symbolOf(market),
       amount,
       usd: unpriced >= events ? null : usd,

@@ -124,6 +124,14 @@ const opts = (f: Fixture, store = true): CTokenFlowOptions => ({
   live: live(f),
   ...(store ? { dailyPrices: daily(f) } : {}),
 });
+/** What the run could not check: it then ends INCOMPLETE, exit 2. */
+const unchecked: string[] = [];
+process.on("exit", (code) => {
+  if (unchecked.length === 0) return;
+  console.log(["INCOMPLETE", ...unchecked.map((x) => `NOT CHECKED: ${x}`)].join("\n"));
+  if (!code) process.exitCode = 2;
+});
+
 /** The card's balances at the bars' prices that day, and whether each is the card's
  *  price too: the card takes the price nearest the event, the bars the day's. Null
  *  where the bars have no price for one. */
@@ -322,8 +330,8 @@ for (const name of NAMES) {
     const states = ctokenEventStates(rp);
     const startDay = m.start / 86_400_000;
     const daily = ctokenFlowTimeline(rows(f), opts(f))!.dailyPrices ?? {};
-    // Per side: the days it held a balance, and those where the card met the bars.
-    const met = { collateral: { held: 0, compared: 0, alike: 0 }, debt: { held: 0, compared: 0, alike: 0 } };
+    // Per side: the days examined, those with a dollar held, and those the two price alike.
+    const met = { collateral: { days: 0, held: 0, alike: 0 }, debt: { days: 0, held: 0, alike: 0 } };
     let ledgers = 0;
     for (let i = 0; i < focus.length; i++) {
       const fe = focus[i];
@@ -383,11 +391,14 @@ for (const name of NAMES) {
         for (const side of ["collateral", "debt"] as const) {
           const bar = bars[side].now;
           const card = atBarPrices(rp, daily, day, st.balances[side]);
+          if (!card) {
+            unchecked.push(`${name} ${fe.id} ${side}: the bars have no price for a balance`);
+            continue;
+          }
+          met[side].days++;
           // An empty side, or dust, checks nothing.
-          if (bar < 1 && (card?.usd ?? 0) < 1) continue;
+          if (bar < 1 && card.usd < 1) continue;
           met[side].held++;
-          if (!card) continue;
-          met[side].compared++;
           const near = (usd: number) => Math.abs(usd - bar) <= Math.max(1, bar * 1e-3);
           assert.ok(near(card.usd), `${name} ${fe.id} ${side}: card ${card.usd} vs bars ${bar}`);
           if (!card.alike) continue;
@@ -398,9 +409,11 @@ for (const name of NAMES) {
     }
     assert.ok(ledgers > 0);
     for (const side of ["collateral", "debt"] as const) {
-      const { held, compared, alike } = met[side];
-      t.diagnostic(`${name} ${side}: the card met the bars on ${compared} of ${held} days, ${alike} at one price`);
-      assert.ok(compared > 0, `NOT CHECKED: ${name} ${side}, no day compared`);
+      const { days, held, alike } = met[side];
+      t.diagnostic(
+        `${name} ${side}: the card met the bars on ${days} days, ${held} with a dollar held, ${alike} at one price`,
+      );
+      if (held === 0) unchecked.push(`${name} ${side}: no day with a dollar held`);
     }
   });
 }

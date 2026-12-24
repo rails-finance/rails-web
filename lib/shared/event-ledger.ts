@@ -22,6 +22,7 @@ import {
   fmtTokens,
   interestLine,
   interestParts,
+  NO_INTEREST_REST,
   type AssetSum,
   type FocusEvent,
   type TokenSum,
@@ -649,11 +650,20 @@ function assetLedgersInCents({
     const interest = sum.interest.find((x) => x.symbol === symbol);
     const bal = sum.balances.find((x) => x.symbol === symbol);
     let usd: { lines: UsdLine[]; dollars: number; before: number | null; cents: number } | null = null;
-    if (assetCents != null && (!interest || Math.abs(interest.amount) <= 1e-12 || interest.price != null)) {
+    if (
+      assetCents != null &&
+      (!interest || Math.abs(interest.amount) <= 1e-12 || interest.price != null || interest.none)
+    ) {
       const lines: UsdLine[] = [];
       let left = false;
+      let noInterest = false;
       for (const l of sum.lines) {
         if (!l.parts.some((p) => p.symbol === symbol)) continue;
+        if (l.kind === "interest" && interest?.none) {
+          noInterest = true;
+          lines.push({ key: l.key, label: l.label, kind: "in", seg: null, dollars: 0, none: interest.none });
+          continue;
+        }
         const sign = l.kind === "out" ? -1 : 1;
         const legs =
           l.kind === "interest" && interest ? interestLegs(side, interest) : (sum.legs[l.key]?.[symbol] ?? []);
@@ -677,7 +687,15 @@ function assetLedgersInCents({
       const lineSum = toCents(lines.reduce((a, l) => a + (l.cents ?? 0), 0));
       const rest = toCents(assetCents - lineSum);
       const key = `${side}-${symbol}-market`;
-      if (left) lines.push({ key, label: "Market move", kind: "rest", seg: null, dollars: 0, none: LEFT_OUT_REST });
+      if (left || noInterest)
+        lines.push({
+          key,
+          label: "Market move",
+          kind: "rest",
+          seg: null,
+          dollars: 0,
+          none: left ? LEFT_OUT_REST : NO_INTEREST_REST,
+        });
       else if (Math.abs(rest) >= 0.005) {
         lines.push({
           key,
