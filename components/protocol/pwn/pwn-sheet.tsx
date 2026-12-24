@@ -39,7 +39,7 @@ import {
   type PwnCoords,
 } from "@/lib/pwn/event-provenance";
 import { aprText, fixedInterestRate, interestRateText, minutesText } from "@/lib/pwn/economics";
-import { decimalSub, formatNumber } from "@/lib/utils/format";
+import { decimalSub, formatExactDecimal, formatNumber } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import type { PwnSheetSide } from "./pwn-ledger";
@@ -187,7 +187,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
               symbol: cs,
               address: ctx.collateralAsset,
               info: beforeProv("collateral", cs),
-              value: String(coll.before),
+              value: formatExactDecimal(coll.exact.before),
             },
             tip: TIPS.collateralBefore,
           }
@@ -197,7 +197,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
       symbol: cs,
       address: ctx.collateralAsset,
       info: flowCellProv("collateral", cs, coords),
-      value: String(coll.after),
+      value: formatExactDecimal(coll.exact.after),
     };
 
     // ── Debt ──
@@ -259,7 +259,8 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
     // The debt just before the event's act: a closing row's replay figure
     // leaves out the interest built since the row before, which the repayment or
     // the claim states.
-    const debtBefore = (kind === "paid_back" || seized) && repay ? Number(repay.amount) : debt.before;
+    const debtBeforeExact = (kind === "paid_back" || seized) && repay ? repay.amount : debt.exact.before;
+    const debtBefore = Number(debtBeforeExact);
     if (debt.last != null && (debt.last > EPS || debtBefore > EPS)) {
       // "Last event" and the interest since stand only where interest built;
       // otherwise the debt before the event is the debt the last event left.
@@ -268,7 +269,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
         debtCarry.push({
           key: "last",
           label: SHEET_WORDS.last,
-          amount: debtFig(fmt(debt.last), lastProv("debt", ds), String(debt.last)),
+          amount: debtFig(fmt(debt.last), lastProv("debt", ds), formatExactDecimal(debt.exact.last!)),
           tip: TIPS.debtLast,
         });
         debtCarry.push({
@@ -282,7 +283,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
               summary: `Interest since the loan's previous event (${ds}). The debt just before this event less the debt once the previous event had run, what the terms' APR added by the minute, stopped at the deadline.`,
               formula: "debt before − debt after the previous event",
             },
-            String(built),
+            decimalSub(debtBeforeExact, debt.exact.last!) ?? undefined,
           ),
           tip: TIPS.interest,
         });
@@ -290,7 +291,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
       debtBeforeRow = {
         key: "before",
         label: SHEET_WORDS.before,
-        amount: debtFig(fmt(debtBefore), beforeProv("debt", ds), String(debtBefore)),
+        amount: debtFig(fmt(debtBefore), beforeProv("debt", ds), formatExactDecimal(debtBeforeExact)),
         tip: TIPS.debtBefore,
       };
     }
@@ -312,7 +313,7 @@ export function pwnSheet({ ctx, coords, sides, timestamp, creation }: PwnSheetAr
       before: debtBeforeRow,
       rows: debtRows,
       total: SHEET_NO_USD,
-      totalAmount: debtFig(fmt(debt.after), flowCellProv("debt", ds, coords), String(debt.after)),
+      totalAmount: debtFig(fmt(debt.after), flowCellProv("debt", ds, coords), formatExactDecimal(debt.exact.after)),
       totalTip: TIPS.debtTotal,
     };
 

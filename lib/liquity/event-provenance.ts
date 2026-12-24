@@ -13,7 +13,7 @@ import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
-import { exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
 import { exactCollAfter, exactDebtAfter, exactDebtBefore } from "@/lib/liquity/utils/interest-calculator";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { gasEscrowReceipt, LIQUIDATION_RESERVE_TERMS, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
@@ -207,7 +207,7 @@ export function upfrontFeeProv(
       info: {
         kind: "chain-derived",
         verify: changeVerify(coords),
-        summary: `Upfront Borrowing Fee (${debtSym}) charged by this rate change — the delegate changed the batch's rate within 7 days of its previous change, so the protocol added a one-off fee to every Trove in the batch. No log states it per trove: it is the rest of the debt's move once the interest and management fee since the previous event are taken out.`,
+        summary: `Upfront Borrowing Fee (${debtSym}) charged by this rate change — the delegate changed the batch's rate within 7 days of its previous change, so the protocol added a one-off fee to every Trove in the batch. No log states it per trove: it is the rest of the debt's move once the interest and management fee since the previous event are taken out. ${DIFFERENCE_NOTE}`,
         formula: "debt after − debt before − interest − management fee",
         inputs: eventInputs({ ...coords, asset: debtSym }),
       },
@@ -218,7 +218,7 @@ export function upfrontFeeProv(
   if (!troveOperation || fee <= 0) return undefined;
   const debtSym = ctx.assetType ?? "BOLD";
   return {
-    value: formatExact(fee),
+    value: rawSum([troveOperation.raw?.debtIncreaseFromUpfrontFee]) ?? formatExact(fee),
     info: {
       kind: "chain",
       pclass: "emitted",
@@ -404,7 +404,8 @@ export function redistArrivalProv(
   const f = leg === "debt" ? "_debtIncreaseFromRedist" : "_collIncreaseFromRedist";
   return {
     change,
-    value: formatExact(change),
+    value:
+      rawSum([leg === "debt" ? op.raw?.debtIncreaseFromRedist : op.raw?.collIncreaseFromRedist]) ?? formatExact(change),
     symbol: sym,
     info: {
       kind: "chain",
@@ -426,6 +427,14 @@ export function redistArrivalProv(
       inputs: eventInputs({ ...coords, asset: sym }),
     },
   };
+}
+
+/** The magnitude of a sum of the logs' 18-decimal integers, in every digit
+ *  (`rest` −1 takes the others from the first); null where one is not held. */
+function rawSum(parts: (string | null | undefined)[], rest: 1 | -1 = 1): string | null {
+  if (!parts.every((p): p is string => p != null && /^-?\d+$/.test(p))) return null;
+  const sum = parts.reduce((a, p, i) => (i > 0 && rest < 0 ? a - BigInt(p) : a + BigInt(p)), BigInt(0));
+  return exactAbs(formatUnitsExact(sum.toString(), 18));
 }
 
 /** The header's collateral-change receipt identity. `opts.actOnly`: the
@@ -450,17 +459,10 @@ export function collChangeProv(
   const parts = troveOperation
     ? [raw?.collChangeFromOperation, ...(actOnly ? [] : [raw?.collIncreaseFromRedist])]
     : [stateAfter.raw?.coll, stateBefore.raw?.coll];
-  const exact = parts.every((p) => p != null && /^-?\d+$/.test(p))
-    ? troveOperation
-      ? parts.reduce((a, p) => a + BigInt(p!), BigInt(0))
-      : BigInt(parts[0]!) - BigInt(parts[1]!)
-    : null;
+  const exact = rawSum(parts, troveOperation ? 1 : -1);
   return {
     change,
-    value:
-      exact != null
-        ? exactAbs(formatUnitsExact((exact < BigInt(0) ? -exact : exact).toString(), 18))
-        : formatExact(Math.abs(change)),
+    value: exact ?? formatExact(Math.abs(change)),
     symbol: collSym,
     info: {
       // The prose says what the value MEANS; the via line is the log anatomy —
@@ -511,9 +513,17 @@ export function debtChangeProv(ctx: LiquityContext, coords?: EventCoords): Chang
       (actOnly ? 0 : troveOperation.debtIncreaseFromRedist) +
       troveOperation.debtIncreaseFromUpfrontFee
     : exactDebtAfter(ctx) - exactDebtBefore(ctx);
+  const raw = troveOperation?.raw;
+  const exact = troveOperation
+    ? rawSum([
+        raw?.debtChangeFromOperation,
+        ...(actOnly ? [] : [raw?.debtIncreaseFromRedist]),
+        raw?.debtIncreaseFromUpfrontFee,
+      ])
+    : rawSum([stateAfter.raw?.debt, stateBefore.raw?.debt], -1);
   return {
     change,
-    value: formatExact(Math.abs(change)),
+    value: exact ?? formatExact(Math.abs(change)),
     symbol: debtSym,
     info: {
       kind: troveOperation ? "chain" : "chain-derived",

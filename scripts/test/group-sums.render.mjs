@@ -145,6 +145,8 @@ const out = {};
 const fxCards = [];
 const fxBetween = {};
 const fxExport = [];
+/** Cards of made-up or picked events, by what they show. */
+const made = {};
 const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
 
 // ── Maple ──
@@ -517,17 +519,17 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
     // The copied Markdown's "Moved since previous" beside the card's line, and
     // the plain cells a card draws where its own read missed.
     // It lists the latest rows, each at its number.
-    const exported = (map) => {
+    const exported = (map, events_ = events) => {
       const text = fxPositionToMarkdown({
         view: viewFromSummary(built.position),
-        events,
+        events: events_,
         reads: f.reads,
         before: map,
         generatedAt: new Date(0),
       });
       const rows = text.split("\n").filter((l) => /^\| \d+ \|/.test(l));
       const at = new Map(rows.map((l) => [Number(/\d+/.exec(l)[0]), l.split(" | ")[7].trim()]));
-      return events.map((_, i) => at.get(i + 1) ?? null);
+      return events_.map((_, i) => at.get(i + 1) ?? null);
     };
     const cellsOf = (e, map) => {
       const opened = read(
@@ -564,7 +566,6 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
         card: move ? { text: move.amount.text, label: move.label } : null,
         exported: column[i],
         cells: cellsOf(e, before),
-        stated: data(e).debtSincePrevious ?? null,
       });
       drawnBlocks.add(e.blockNumber);
     });
@@ -582,6 +583,12 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
       const unread = fxEventsBefore(events, null, booked);
       fxBetween.exportUnread = events.map((x, i) => [data(x).eventType, exported(unread)[i]]);
       fxBetween.exportNone = exported(undefined);
+      // The row that opens the loan with a second one in its block, after an
+      // event whose balances are held.
+      const [open, next] = events.filter((x) => data(x).eventType === "operate");
+      const pair = [open, { ...next, blockNumber: open.blockNumber }];
+      const held = { ...before.get(events.at(-1).id), badDebt: false, debtExact: "1", debt: 1, debtNow: "3" };
+      fxBetween.exportOpened = exported(new Map(pair.map((x) => [x.id, held])), pair);
       // A position the pool never moved: nothing is read at its blocks, so
       // none is waited for, also after a row that states no balance.
       const alone = events.filter((x) => data(x).eventType === "operate").slice(0, 3);
@@ -639,6 +646,68 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
 {
   const { alchemixSheet } = await import("@/components/protocol/alchemix/alchemix-event-sheet");
   const { readingsBefore } = await import("@/lib/alchemix/readings");
+  const sheetAt = (f, events, block) => {
+    const e = events.find((x) => x.blockNumber === block);
+    return alchemixSheet({
+      legs: [e],
+      state: data(e).stateAtBlockFromReading,
+      before: readingsBefore(events).get(block) ?? null,
+      mytSymbol: f.mytSymbol,
+      syntheticSymbol: f.syntheticSymbol,
+      unit: { symbol: f.underlyingSymbol, decimals: f.underlyingDecimals },
+      ratios: null,
+      coords: {},
+    });
+  };
+  const row = (r) => r && [r.key, r.amount.text, r.amount.value ?? null, r.amount.info.summary];
+  const grouped = (f, events, blocks) =>
+    mergeGroupSheet(
+      blocks.map((b) => ({ id: String(b), timestamp: 1, sheet: sheetAt(f, events, b) })),
+      "Group",
+    )?.sides.map((s) => [...s.carry, ...s.rows].map((r) => [r.key, r.amount?.text ?? null])) ?? null;
+  /** What a card's sheet states around its event, from the events given. */
+  const cardAt = (f, events, block) => {
+    const sheet = sheetAt(f, events, block);
+    return {
+      sides: sheet.sides.map((s) => ({
+        carry: s.carry.map(row),
+        before: row(s.before) ?? null,
+        rows: s.rows.map(row),
+      })),
+      ltvChange: sheet.panels.flatMap((x) => x.rows).find((r) => r.key === "ltv").change?.text ?? null,
+    };
+  };
+  {
+    const f = saved("alchemix-flows").fixtures.find((x) => x.events.some((e) => e.blockNumber === 24903259));
+    const UNREAD = { status: "unavailable", blockNumber: null, reason: "no-reading-at-block" };
+    const unreadAt = (block, eventType, stateAtBlockFromReading = UNREAD) =>
+      f.events.map((e) =>
+        e.blockNumber !== block
+          ? e
+          : {
+              ...e,
+              context: {
+                ...e.context,
+                data: {
+                  ...data(e),
+                  eventType: eventType ?? data(e).eventType,
+                  stateAtBlockFromReading,
+                },
+              },
+            },
+      );
+    made.alchemix = {
+      group: grouped(f, f.events, [25114017, 25133291]),
+      transfer: cardAt(f, f.events, 25114017),
+      next: cardAt(f, f.events, 25133291),
+      // The same event as a deposit the sweep did not read.
+      unread: cardAt(f, unreadAt(24903259, "deposit"), 25114017),
+      // The same deposit on a row that names no reading at all.
+      unnamed: cardAt(f, unreadAt(24903259, "deposit", null), 25114017),
+      // The transfer, after a mint the sweep did not read.
+      transferAfterUnread: cardAt(f, unreadAt(24892544), 25114017),
+    };
+  }
   for (const f of saved("alchemix-flows").fixtures) {
     const at = readingsBefore(f.events);
     const before = (e) => at.get(e.blockNumber) ?? null;
@@ -764,7 +833,6 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
 
 // ── Made-up events, for what no saved history holds ──
 const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} ${r.amount?.text ?? r.usd?.text}`));
-const made = {};
 {
   const row = ({ move, ...amount }) => ({
     key: "event",
@@ -1015,6 +1083,61 @@ const made = {};
         "Group",
       ),
     ),
+  };
+}
+
+// ── Aave V4, an event with no snapshot (made up: every saved one has it) ──
+{
+  const { aaveV4Sheet } = await import("@/components/protocol/aave-v4/aave-v4-event-sheet");
+  const { aaveV4PreviousEvents } = await import("@/lib/aave-v4/previous-events");
+  const price = { usd: 1, source: "iaave-oracle" };
+  const event = (id, before, after, debt, snapshot = true) => ({
+    id,
+    blockNumber: Number(id),
+    context: {
+      data: {
+        eventType: "supply",
+        reserveSymbol: "USDC",
+        supplyBefore: before,
+        supplyAfter: after,
+        price,
+        ...(snapshot
+          ? {
+              allSupplies: [{ symbol: "USDC", amount: after, price }],
+              allDebts: [{ symbol: "GHO", amount: debt, price }],
+            }
+          : {}),
+      },
+    },
+  });
+  const cards = (events) => {
+    const previous = aaveV4PreviousEvents(events);
+    return events.map((e) => {
+      const prev = previous.get(e.id);
+      const sheet = aaveV4Sheet({
+        ctx: data(e),
+        prev: prev && data(prev),
+        prevBlock: prev?.blockNumber,
+        coord: { blockNumber: e.blockNumber },
+        label: "Supply",
+        hf: { status: "unavailable" },
+      });
+      return {
+        previous: prev?.id ?? null,
+        carry: sheet.sides.map((s) => s.carry.map((r) => [r.key, r.usd?.text ?? null])),
+        before: sheet.sides.map((s) => s.before?.usd.text ?? null),
+        total: sheet.sides.map((s) => s.total.text ?? s.total.none),
+        ltvChange: sheet.panels.flatMap((x) => x.rows).find((r) => r.key === "ltv").change?.text ?? null,
+      };
+    });
+  };
+  made.aaveV4 = {
+    read: cards([event("1", "0", "1000", "400"), event("2", "1010", "1510", "404"), event("3", "1520", "2020", "410")]),
+    unread: cards([
+      event("1", "0", "1000", "400"),
+      event("2", "1010", "1510", "404", false),
+      event("3", "1520", "2020", "410"),
+    ]),
   };
 }
 

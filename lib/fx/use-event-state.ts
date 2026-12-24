@@ -12,6 +12,7 @@ import { useFxFixtureReads } from "@/lib/fx/fixture-reads";
 import type { FxEventState, FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import type { FxContext } from "@/lib/shared/types/event-shape";
 import type { FxPoolTerms } from "@/lib/sources/chain/fx-terms";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { isFxPoolKey } from "@/lib/fx/asset-catalog";
 
 export type { FxEventState, FxStateAt };
@@ -177,6 +178,9 @@ const num = (s: string | null | undefined): number | null => (s == null ? null :
 export interface FxSide {
   colls: number | null;
   debts: number | null;
+  /** The same two in every digit the read holds. */
+  collsExact: string | null;
+  debtsExact: string | null;
   ratio: number | null;
   /** stETH per wstETH at the block (wstETH pool). */
   rate: number | null;
@@ -193,6 +197,8 @@ export function fxSide(s: FxStateAt | undefined): FxSide | null {
   return {
     colls: num(s.colls),
     debts: num(s.debts),
+    collsExact: s.colls == null ? null : formatUnitsExact(s.colls, 18),
+    debtsExact: s.debts == null ? null : formatUnitsExact(s.debts, 18),
     ratio: num(s.ratio),
     rate: num(s.rate),
     rebalanceLine: num(s.rebalanceLine),

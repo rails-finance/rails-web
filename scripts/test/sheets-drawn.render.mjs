@@ -39,7 +39,13 @@ const fluidOf = (e, over = {}) =>
 const borrow = fluid.events.find((e) => e.context.data.eventType === "borrow");
 
 const event = { txHash: "0x1", blockNumber: 20_000_000 };
-const side = (symbol, before, after) => ({ symbol, before, after, last: before });
+const side = (symbol, before, after) => ({
+  symbol,
+  before,
+  after,
+  last: before,
+  exact: { before: String(before), after: String(after), last: String(before) },
+});
 const loan = (eventType, sides, over = {}) =>
   drawn(
     pwnSheet({
