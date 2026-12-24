@@ -127,6 +127,8 @@ interface PaneState {
   oldest: boolean;
   /** That row is where the history opens. */
   opening: boolean;
+  /** Past the newest event loaded stand newer ones the page cannot load. */
+  stopped: boolean;
   /** The list stands at today, or on its first event where it has no row for
    *  today. */
   newest: boolean;
@@ -205,6 +207,7 @@ function createPane(still = false): EventPane {
     before: false,
     oldest: false,
     opening: false,
+    stopped: false,
     newest: true,
     noMatch: null,
     total: 0,

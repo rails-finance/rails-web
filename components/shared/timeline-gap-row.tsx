@@ -83,7 +83,7 @@ export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: P
       </span>
       <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
         {placed.tooLong ? (
-          "This account has too many events to load them here."
+          "The full history is too long to load here."
         ) : status === "reading" ? (
           "Loading…"
         ) : (

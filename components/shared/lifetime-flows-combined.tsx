@@ -631,6 +631,7 @@ export function CombinedFlows({
   const railSlot = useEventPaneState((s) => s.slots.rail);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
   const atNewest = useEventPaneState((s) => s.newest);
+  const stopped = useEventPaneState((s) => s.stopped);
   const atOldest = useEventPaneState((s) => s.oldest || s.before !== false);
   const atOpening = useEventPaneState((s) => s.opening || s.before === "earlier");
   const dayUnread = useEventPaneState((s) => s.before === "reading" || s.before === "failed");
@@ -1009,7 +1010,7 @@ export function CombinedFlows({
         on={{
           name: "Next event",
           end: closed ? `${closeWord.toLowerCase()}, ${closeDay}` : "today",
-          more: split ? !(cur.live && atNewest) && !dayUnread : !cur.live || frozen,
+          more: split ? !(cur.live && atNewest) && !dayUnread && !stopped : !cur.live || frozen,
           moreEnd: split ? !(cur.live && atNewest) : undefined,
           // Frozen on the last stop, the step lets it go.
           step: !split && cur.live ? () => setFrozen(false) : stepOn,

@@ -6,7 +6,7 @@ import { EventPaneRoot, useEventPane, useEventPaneState, type EventPane } from "
 import { PaneToday } from "@/components/shared/first-view/pane-today";
 import type { FirstViewSlots } from "@/components/shared/first-view/slots";
 import { usePaneScroll, type RowAnchor } from "@/components/shared/pane-scroll";
-import { usePaneSelect } from "@/components/shared/pane-select";
+import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { TodayRow } from "@/components/shared/today-row";
 
@@ -61,6 +61,7 @@ function List({ sync }: { sync: boolean }) {
   );
   usePaneScroll({ rows: sync ? all : NONE, rowAnchor: anchor, drawn, draw, placed });
   usePaneSelect({ rows: sync ? NONE : all, rowAnchor: anchor, drawn, draw, placed });
+  usePaneEmpty(all.length === 0);
   return h(
     "div",
     { "data-pane-list": sync ? "sync" : "free" },
@@ -98,6 +99,7 @@ function List({ sync }: { sync: boolean }) {
   land: (id: string) => pane!.land(id),
   step: (dir: -1 | 1) => pane!.step(dir),
   drag: (day: number | null) => pane!.seek(day, "drag"),
+  seek: (day: number | null) => pane!.seek(day, "scroll"),
   asked: () => asked,
   read: () => ({
     card: pane!.get().card,
@@ -108,6 +110,8 @@ function List({ sync }: { sync: boolean }) {
     ),
     newest: pane!.get().newest,
     oldest: pane!.get().oldest,
+    opening: pane!.get().opening,
+    stopped: pane!.get().stopped,
     open: pane!.get().open,
     title: document.querySelector("h3")!.textContent,
     text: document.querySelector("b")!.textContent,

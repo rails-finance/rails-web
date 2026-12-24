@@ -202,10 +202,10 @@ export function usePaneScroll<R>({
       const { placed } = live.current;
       return placed && !placed.tooLong ? (placed.gaps.find((g) => g.lo === 1) ?? null) : null;
     };
-    /** Events newer than the list stand unread under today's row, and cannot be. */
+    /** Events newer than the list are not loaded, and cannot be. */
     const shut = () => {
       const { placed } = live.current;
-      return todayRow() != null && placed?.tooLong === true && placed.gaps.some((g) => g.hi === placed.total);
+      return placed?.tooLong === true && placed.gaps.some((g) => g.hi === placed.total);
     };
     const mark = (row: number) => {
       const next = (row < 0 ? todayRow() : cards[row]) ?? null;
@@ -228,8 +228,9 @@ export function usePaneScroll<R>({
       const older = openingGap() != null;
       pane.set({
         // Back from today stands a gap that cannot be read.
-        oldest: (row < 0 && shut()) || (end && !(older && gapPast?.(all.length - 1, -1))),
+        oldest: (row < 0 && todayRow() != null && shut()) || (end && !(older && gapPast?.(all.length - 1, -1))),
         opening: end && !older,
+        stopped: row === 0 && shut(),
         newest: row < 0 || (row === 0 && !todayRow()),
       });
       window.clearTimeout(rest);
@@ -424,6 +425,12 @@ export function usePaneScroll<R>({
         if (shut()) return;
         const newer = placed.gaps.find((g) => g.hi === placed.total);
         if (newer) return after(placed.readOn(newer, "newer"));
+      }
+      // On to today, too.
+      if (dir === 1 && placed && (from == null ? to < 0 && at != null && at === cards[0] : from === 0)) {
+        if (shut()) return;
+        const newer = placed.gaps.find((g) => g.hi === placed.total);
+        if (newer) return after(placed.readOn(newer, "older"));
       }
       // Past the last row drawn, more are drawn or read first.
       if (dir === -1 && (from ?? (own >= 0 ? own : at ? cards.indexOf(at) : -1)) === last) {
@@ -661,7 +668,16 @@ export function usePaneScroll<R>({
       goOn.current = () => {};
       // A list with no rows holds no place: the page is at today.
       pane.setGlide(null, "scroll");
-      pane.set({ card: null, tx: null, events: [], at: null, oldest: false, opening: false, newest: true });
+      pane.set({
+        card: null,
+        tx: null,
+        events: [],
+        at: null,
+        oldest: false,
+        opening: false,
+        stopped: false,
+        newest: true,
+      });
     };
   }, [pane, on]);
 

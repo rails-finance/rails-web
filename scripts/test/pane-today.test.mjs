@@ -69,6 +69,30 @@ for (const sync of [false, true])
     },
   );
 
+for (const sync of [false, true])
+  test(
+    `a step on from the newest event loaded reads the newer ones, and goes nowhere where they cannot be read${sync ? ", with the timeline synced" : ""}`,
+    { skip },
+    async () => {
+      for (const [tooLong, card, asked] of [
+        [false, "e2", ["older"]],
+        [true, "e3", []],
+      ]) {
+        const { page, read, step } = await open({ sync, unread: { tooLong } });
+        await page.evaluate(() => window.t.land("e3"));
+        await page.waitForTimeout(900);
+        assert.deepEqual([(await read()).card, (await read()).stopped], ["e3", tooLong]);
+        await step(1);
+        assert.equal((await read()).card, card);
+        assert.deepEqual(await page.evaluate(() => window.t.asked()), asked);
+        // The jump to today is not a step: it goes there.
+        await page.evaluate(() => window.t.seek(null));
+        await page.waitForTimeout(900);
+        assert.deepEqual([(await read()).card, (await read()).stopped], ["today", false]);
+      }
+    },
+  );
+
 test("a drag to today chooses its row, with the timeline synced", { skip }, async () => {
   const { page, read, step } = await open({ sync: true });
   await step(-1);
@@ -100,6 +124,7 @@ test("the row for today stands under a filter, and alone where nothing matches",
   await only([]);
   const alone = await read();
   assert.deepEqual([alone.card, alone.day, alone.marked, alone.newest], ["today", null, ["today"], true]);
+  assert.deepEqual([alone.oldest, alone.opening], [true, true]);
   await only(["e4", "e9"]);
   assert.deepEqual([(await read()).card, (await read()).marked], ["e4", ["e4"]]);
 });
