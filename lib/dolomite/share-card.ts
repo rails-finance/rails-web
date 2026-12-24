@@ -3,6 +3,7 @@
 // itself awaits) and the shared card renderer — no second read; the live
 // per-account core read (the risk layer) stays client-side.
 
+import { legUnread } from "@/lib/dolomite/leg-unread";
 import type {
   DolomitePositionSummary,
   DolomitePositionStatus,
@@ -29,7 +30,7 @@ function totalUsd(lines: DolomiteBalanceAmount[], priceByMarket: Record<string, 
   let sum = 0;
   let any = false;
   for (const l of lines) {
-    if (l.decimalsUnread) return null;
+    if (legUnread(l)) return null;
     const amount = legAmount(l);
     if (amount <= 0) continue;
     const price = priceByMarket[String(l.marketId)];
@@ -47,7 +48,7 @@ function totalUsd(lines: DolomiteBalanceAmount[], priceByMarket: Record<string, 
 function largestLeg(lines: DolomiteBalanceAmount[]): { symbol: string; amount: number } | null {
   let best: { symbol: string; amount: number } | null = null;
   for (const l of lines) {
-    if (l.decimalsUnread) continue;
+    if (legUnread(l)) continue;
     const amount = legAmount(l);
     if (amount <= 0) continue;
     if (!best || amount > best.amount) best = { symbol: l.symbol, amount };

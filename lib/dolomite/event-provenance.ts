@@ -588,6 +588,16 @@ export const positionParProv = (sym: string, side: "supply" | "debt"): Provenanc
   via: `${DOLOMITE_VIA} · latest newPar at this balance grain (= the getAccountPar slot)`,
 });
 
+/** Position-card balance whose market index was not read. */
+export const positionIndexUnreadProv = (sym: string, side: "supply" | "debt"): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  summary: `The ${sym} ${side === "supply" ? "balance" : "debt"} is not known now. The ${sym} market's interest index was not read, and the ${side === "supply" ? "balance" : "debt"} is the account's par × that index.`,
+  contract: MARGIN,
+  via: "getMarketCurrentIndex (eth_call at head): no answer",
+  formula: "par × current index",
+});
+
 /** Oracle USD for a card/tower total — balance × getMarketPrice. `oracle`. */
 export const dolomiteUsdProv = (what: string, readBy?: ServerRead | null): Provenance =>
   stampServerRead(

@@ -14,6 +14,7 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isDolomiteEvent } from "@/lib/shared/types/event-shape";
 import type { DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
+import { legUnread } from "@/lib/dolomite/leg-unread";
 import type { DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
 import { num, amt, usd, fmtUtc, actionCell, txHead, txRule, txTail } from "@/lib/shared/position-markdown";
 import {
@@ -58,6 +59,8 @@ function legUsd(view: DolomitePositionView, marketId: number, amount: number): n
 function notLoaded(symbol: string, marketId: number): string {
   return `not loaded ${symbol} (the chain didn't answer for this token's decimals, Dolomite market ${marketId})`;
 }
+
+const indexNotRead = (symbol: string): string => `— ${symbol} (the market's interest index was not read)`;
 
 function tokenWithUsd(
   view: DolomitePositionView,
@@ -133,7 +136,7 @@ export function dolomitePositionToMarkdown(args: DolomitePositionMarkdownArgs): 
             ? "par × current index, interest included"
             : "par — the scaled balance; multiply by the market's index for tokens";
         lines.push(
-          `- **${r.symbol} (market ${r.marketId}):** ${tokenWithUsd(view, r.marketId, amount, r.symbol, r.decimalsUnread)}${r.decimalsUnread ? "" : ` (${basis})`}`,
+          `- **${r.symbol} (market ${r.marketId}):** ${r.indexUnread ? indexNotRead(r.symbol) : tokenWithUsd(view, r.marketId, amount, r.symbol, r.decimalsUnread)}${legUnread(r) ? "" : ` (${basis})`}`,
         );
       }
       lines.push("");
@@ -148,7 +151,7 @@ export function dolomitePositionToMarkdown(args: DolomitePositionMarkdownArgs): 
             ? "par × current index, interest included"
             : "par — the scaled balance; multiply by the market's index for tokens";
         lines.push(
-          `- **${r.symbol} (market ${r.marketId}):** ${tokenWithUsd(view, r.marketId, amount, r.symbol, r.decimalsUnread)}${r.decimalsUnread ? "" : ` (${basis})`}`,
+          `- **${r.symbol} (market ${r.marketId}):** ${r.indexUnread ? indexNotRead(r.symbol) : tokenWithUsd(view, r.marketId, amount, r.symbol, r.decimalsUnread)}${legUnread(r) ? "" : ` (${basis})`}`,
         );
       }
       lines.push("");

@@ -13,7 +13,8 @@
 //     so no stored figure is current) — the `current` on each leg.
 //   • the core's own oracle USD (getMarketPrice) and live rates.
 // When RPC is down the state map is empty: `current`/USD stay null and callers
-// degrade to par-only (never a partial total).
+// degrade to par-only (never a partial total). A market whose index alone was not
+// read has `indexUnread` on its legs, which show no amount.
 //
 // The GRAIN IS THE PAIR: one row per Account.Info, never per owner — accounts
 // are independently liquidated, and a per-owner row would assert a single
@@ -62,6 +63,9 @@ export interface DolomiteBalanceAmount {
    *  decimals, so `par` / `current` are scaled by a stand-in and the card
    *  states "Not loaded" for the leg. */
   decimalsUnread?: true;
+  /** The market-state read answered, and this market's index was not in it:
+   *  the token amount is not known, and neither is a total it feeds. */
+  indexUnread?: true;
 }
 
 export interface DolomitePositionSummary {
@@ -243,7 +247,8 @@ export async function buildDolomitePositionRows(
       // supply legs 1 wei short; verify-dolomite-chain.mjs check F). The
       // chain lane's getAccountBalances reproduces this integer exactly at
       // ITS head; this one is at the market-state snapshot's.
-      const indexRaw = st != null ? bigintOf(par > ZERO ? st.supplyIndexRaw : st.borrowIndexRaw) : null;
+      const index = par > ZERO ? st?.supplyIndexRaw : st?.borrowIndexRaw;
+      const indexRaw = index != null ? bigintOf(index) : null;
       const token = stored && b.tokenRaw ? bigintOf(b.tokenRaw) : null;
       const currentRaw =
         token != null
@@ -262,6 +267,7 @@ export async function buildDolomitePositionRows(
         current: currentRaw != null ? scale(currentRaw, decimals) : null,
         currentRaw: currentRaw != null ? currentRaw.toString() : null,
         ...(stored ? { rateBlock: b.rateBlock } : {}),
+        ...(currentRaw == null && state.size > 0 ? { indexUnread: true as const } : {}),
         ...(b.decimals == null && st?.decimals == null ? { decimalsUnread: true as const } : {}),
       };
       if (par > ZERO) supplies.push(leg);

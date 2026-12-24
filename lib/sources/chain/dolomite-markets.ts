@@ -90,14 +90,14 @@ export interface DolomiteMarketRow {
   totalSupplyUnderlying: number | null;
   totalBorrowUnderlying: number | null;
   /** Raw par totals (uint128 strings) — the slot figures behind the above. */
-  totalSupplyParRaw: string;
-  totalBorrowParRaw: string;
+  totalSupplyParRaw: string | null;
+  totalBorrowParRaw: string | null;
   /** The CURRENT interest index legs (1e18 raw strings; accrue on read).
-   *  par × index ÷ 1e18 = wei, each side on its own leg. */
-  supplyIndexRaw: string;
-  borrowIndexRaw: string;
+   *  par × index ÷ 1e18 = wei, each side on its own leg. Null where not read. */
+  supplyIndexRaw: string | null;
+  borrowIndexRaw: string | null;
   /** Index.lastUpdate — a unix TIMESTAMP: interest is per-second. */
-  indexLastUpdate: number;
+  indexLastUpdate: number | null;
 
   /** The core's own oracle price for one whole token, USD (getMarketPrice,
    *  scale 1e(36 − decimals)). Null when the oracle answers 0. */
@@ -299,11 +299,11 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
         decimals,
         totalSupplyUnderlying,
         totalBorrowUnderlying,
-        totalSupplyParRaw: (totalPar?.supply ?? ZERO).toString(),
-        totalBorrowParRaw: (totalPar?.borrow ?? ZERO).toString(),
-        supplyIndexRaw: (index?.supply ?? BASE).toString(),
-        borrowIndexRaw: (index?.borrow ?? BASE).toString(),
-        indexLastUpdate: index?.lastUpdate ?? 0,
+        totalSupplyParRaw: totalPar?.supply.toString() ?? null,
+        totalBorrowParRaw: totalPar?.borrow.toString() ?? null,
+        supplyIndexRaw: index?.supply.toString() ?? null,
+        borrowIndexRaw: index?.borrow.toString() ?? null,
+        indexLastUpdate: index?.lastUpdate ?? null,
         priceUsd,
         totalSupplyUsd: priceUsd != null && totalSupplyUnderlying != null ? totalSupplyUnderlying * priceUsd : null,
         totalBorrowUsd: priceUsd != null && totalBorrowUnderlying != null ? totalBorrowUnderlying * priceUsd : null,
@@ -388,9 +388,9 @@ export interface DolomiteMarketState {
   token: string;
   symbol: string;
   decimals: number;
-  /** Current index legs (1e18 raw strings) — par × index ÷ 1e18 = wei. */
-  supplyIndexRaw: string;
-  borrowIndexRaw: string;
+  /** Current index legs (1e18 raw strings) — par × index ÷ 1e18 = wei. Null where not read. */
+  supplyIndexRaw: string | null;
+  borrowIndexRaw: string | null;
   priceUsd: number | null;
   borrowAprPct: number | null;
   supplyAprPct: number | null;
