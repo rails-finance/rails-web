@@ -4,8 +4,11 @@ import {
   Fragment,
   createContext,
   isValidElement,
+  useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -13,7 +16,11 @@ import {
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { GroupHideContext } from "@/components/shared/event-card-menu";
 import { useRowColumns } from "@/components/shared/event-number-pill";
+import { useEventPane } from "@/components/shared/event-pane";
+import { GROUP_LIST_EVENT, registerGroupList } from "@/components/shared/group-list";
+import { NearRows, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
+import { useHydrated } from "@/hooks/useHydrated";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 
 // A group on the timeline (rails-ops decision 0039; standards/
@@ -54,26 +61,61 @@ export function membersDrawn(total: number, shown: number, revealAt: number): nu
   return Math.min(total, Math.max(shown, reveal));
 }
 
+/** One member of an open group, drawn when it is mounted: a group of thousands
+ *  is a list of these, and only the ones near the window are drawn. */
+export function MemberRow({ draw, over }: MemberRowProps) {
+  return (
+    <>
+      {over}
+      {draw()}
+    </>
+  );
+}
+export interface MemberRowProps {
+  /** The event's moment. */
+  at: number;
+  /** What a stand-in holds of the row, for find in page. */
+  words: string;
+  /** What stands over the row. */
+  over?: ReactNode;
+  draw: () => ReactNode;
+}
+/** A list's oldest and newest members, whichever way it runs. */
+export function endMembers(list: readonly ReactNode[]): { first: ReactNode; last: ReactNode } {
+  const [top, foot] = [list[0], list[list.length - 1]];
+  const upward = (asMember(top)?.at ?? 0) < (asMember(foot)?.at ?? 0);
+  return upward ? { first: top, last: foot } : { first: foot, last: top };
+}
+const asMember = (n: ReactNode): (MemberRowProps & { key: string }) | null =>
+  isValidElement<MemberRowProps>(n) && n.type === MemberRow ? { ...n.props, key: String(n.key) } : null;
+
 /**
  * An open group's members, drawn a batch at a time: the first
  * `GROUP_MEMBER_BATCH`, then the next as the sentinel below them comes within
  * 600px of the viewport, or on its button. A prefix of the list, so each
  * member keeps its number and its place, and keyboard and reading order stay
- * the document's. The page's row window works the same way
- * (`chain-truth-timeline.tsx`, WINDOWING). Closing the group unmounts this, so
- * a reopen starts at one batch.
+ * the document's. In the page, a list longer than a batch draws the members
+ * near the window alone (near-rows.tsx), but where the scroll chooses the row
+ * ("Sync timeline"), which reads each row's place. Closing the group unmounts
+ * this, so a reopen starts at one batch.
  */
 function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNode; lead?: ReactNode }) {
-  const list = flatMembers(members);
+  const list = useMemo(() => flatMembers(members), [members]);
   const [shown, setShown] = useState(GROUP_MEMBER_BATCH);
+  const [near, setNear] = useState(0);
+  const pane = useEventPane();
+  const { syncTimeline } = useTimelineDisplay();
+  const windowed = useHydrated() && list.length > GROUP_MEMBER_BATCH && !syncTimeline && pane?.still !== true;
   const revealId = useContext(MemberRevealContext);
-  const revealAt = revealId == null ? -1 : list.findIndex((m) => isValidElement(m) && m.key === revealId);
+  const [landed, setLanded] = useState(revealId);
+  if (revealId != null && revealId !== landed) setLanded(revealId);
+  const revealAt = landed == null ? -1 : list.findIndex((m) => isValidElement(m) && m.key === landed);
   const drawn = membersDrawn(list.length, shown, revealAt);
   // A landing's reveal stays drawn once the landing is done.
   useEffect(() => {
     if (drawn > shown) setShown(drawn);
   }, [drawn, shown]);
-  const hasMore = drawn < list.length;
+  const hasMore = !windowed && drawn < list.length;
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const el = sentinelRef.current;
@@ -88,10 +130,80 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
     return () => obs.disconnect();
   }, [hasMore, drawn]);
   const next = Math.min(GROUP_MEMBER_BATCH, list.length - drawn);
+
+  const box = useRef<HTMLDivElement>(null);
+  const handle = useRef<NearRowsHandle>(null);
+  const keyAt = (n: ReactNode) => (isValidElement(n) ? n.key : null);
+  const ends = `${list.length} ${keyAt(list[0])} ${keyAt(list[list.length - 1])}`;
+  const live = useRef({ list, windowed, drawn });
+  live.current = { list, windowed, drawn };
+  const tell = useCallback(() => box.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true })), []);
+  useEffect(() => {
+    if (!box.current) return;
+    return registerGroupList(box.current, {
+      draw: (i) => {
+        if (live.current.windowed) handle.current?.draw(i);
+        else setShown((s) => Math.max(s + 1, i + 1));
+      },
+      isDrawn: (i) => (live.current.windowed ? handle.current?.isDrawn(i) === true : i < live.current.drawn),
+      times: () => live.current.list.map((n) => asMember(n)?.at ?? null),
+    });
+  }, []);
+  // What waits for a group that closes goes on.
+  useEffect(() => () => void document.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT)), []);
+  useLayoutEffect(() => {
+    if (windowed && handle.current) handle.current.onDrawn = tell;
+    tell();
+  }, [windowed, tell, drawn, ends]);
+  const row = useCallback(
+    (i: number): NearRow => {
+      const n = list[i];
+      const m = asMember(n);
+      const key = m?.key ?? (isValidElement(n) && n.key != null ? String(n.key) : `row ${i}`);
+      return {
+        key,
+        // A row that is no event keeps its order.
+        at: m?.at ?? -i,
+        kind: m ? "event" : "other",
+        words: m?.words ?? "",
+        over: m?.over ?? null,
+        under: null,
+        draw: () => (m ? m.draw() : n),
+        // The page can hold the event's card out of sight too (group-sheet.tsx).
+        find: () =>
+          box.current?.querySelector<HTMLElement>(
+            `:scope > [data-event-id="${CSS.escape(key)}"], :scope > [data-group-page-side="${CSS.escape(key)}"]`,
+          ) ?? null,
+      };
+    },
+    [list],
+  );
   return (
-    <div id={id} className="flex flex-col gap-2" data-group-members={list.length} data-group-members-drawn={drawn}>
+    <div
+      ref={box}
+      id={id}
+      className="flex flex-col gap-2"
+      data-group-members={list.length}
+      data-group-members-drawn={windowed ? near : drawn}
+    >
       {lead}
-      {hasMore ? list.slice(0, drawn) : list}
+      {windowed ? (
+        <NearRows
+          count={list.length}
+          row={row}
+          on
+          upTo={Math.min(GROUP_MEMBER_BATCH, list.length)}
+          start={revealAt < 0 ? 0 : Math.max(0, revealAt - 8)}
+          must={revealAt}
+          handle={handle}
+          onCount={setNear}
+          inGroup
+        />
+      ) : hasMore ? (
+        list.slice(0, drawn)
+      ) : (
+        list
+      )}
       {hasMore && (
         <div ref={sentinelRef} data-group-more="" className="flex justify-center pl-5">
           <button

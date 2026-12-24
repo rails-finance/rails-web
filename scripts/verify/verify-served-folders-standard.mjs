@@ -17,8 +17,8 @@
 //   S2  the default page: zero `/timeline/folder` reads through load and
 //       settle, and no folder drawn open
 //   S3  opening one folder by click makes exactly one folder read and draws
-//       that folder's first window of members: min(count, GROUP_MEMBER_BATCH =
-//       50), the rest paged on scroll (decision 0039 rule 5, web 55e1919e), with
+//       that folder's members: every one up to GROUP_MEMBER_BATCH (50), and of
+//       a larger folder the ones near the window, at most twice as many, with
 //       the frame stating the whole count in `data-group-members`
 // and a list with folders is never empty (rails-ops TO-DO-ui-jobs §13):
 //   E1  SparkLend 0xb137…ece5, every event inside a folder: folder rows drawn,
@@ -235,25 +235,25 @@ async function runServed(f) {
     const handle = await frame.elementHandle();
     const label = (await frame.locator(HEADER_IN_GROUP).first().getAttribute("aria-label")) ?? "";
     const count = groupCount(label);
-    const cardsBefore = await page.locator("[data-event-id]").count();
     const answered = page.waitForResponse((r) => FOLDER_READ.test(r.url()), { timeout: 240_000 }).catch(() => null);
-    // The first window only: the members arrive after the frame reads open,
+    // As it opens: the members arrive after the frame reads open,
     // so openGroup's draw-all would find no next-batch button yet.
     const expanded = await openGroup(page, frame, { allMembers: false });
     const response = expanded ? await answered : null;
-    const window = Math.min(count, GROUP_MEMBER_BATCH);
+    const members = handle ? () => handle.$$(":scope > [data-group-members] > [data-event-id]") : async () => [];
+    const small = count <= GROUP_MEMBER_BATCH;
     const grew = response
       ? await page
           .waitForFunction(
-            ([sel, n]) => document.querySelectorAll(sel).length >= n,
-            ["[data-event-id]", cardsBefore + window],
+            ([el, n]) => el.querySelectorAll(":scope > [data-group-members] > [data-event-id]").length >= n,
+            [handle, small ? count : 1],
             { timeout: 120_000 },
           )
           .then(() => true)
           .catch(() => false)
       : false;
     await page.waitForTimeout(SETTLE_MS);
-    const cardsAfter = await page.locator("[data-event-id]").count();
+    const drawn = (await members()).length;
     const stated = handle
       ? await handle.evaluate((el) =>
           Number(el.querySelector("[data-group-members]")?.getAttribute("data-group-members")),
@@ -261,9 +261,14 @@ async function runServed(f) {
       : NaN;
     const clickReads = reads.length - before;
     check(
-      id("S3 opening one folder makes exactly one folder read and draws its first window of members"),
-      before === 0 && expanded && clickReads === 1 && grew && cardsAfter - cardsBefore === window && stated === count,
-      `${before} read(s) before the click, ${clickReads} on it; folder of ${count}, ${cardsAfter - cardsBefore} card(s) drawn of a window of ${window}, the frame states ${stated}${
+      id("S3 opening one folder makes exactly one folder read and draws the members near the window"),
+      before === 0 &&
+        expanded &&
+        clickReads === 1 &&
+        grew &&
+        (small ? drawn === count : drawn > 0 && drawn <= 2 * GROUP_MEMBER_BATCH) &&
+        stated === count,
+      `${before} read(s) before the click, ${clickReads} on it; folder of ${count}, ${drawn} card(s) drawn, the frame states ${stated}${
         expanded ? "" : "; the folder never opened"
       }`,
     );

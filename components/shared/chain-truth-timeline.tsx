@@ -150,7 +150,9 @@ import { noteDayStamp } from "@/components/shared/market-note-row";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { folderTerminus } from "@/lib/shared/run-folders";
 import { GROUP_MIN_TRANSACTIONS, settleRunRows } from "@/lib/shared/timeline-chunks";
-import { MemberRevealContext, WholeRunContext } from "@/components/shared/group-frame";
+import { GROUP_LIST_EVENT } from "@/components/shared/group-list";
+import { folderEnds, GROUP_SHEET_MOST } from "@/lib/shared/group-ends";
+import { MemberRevealContext, MemberRow, WholeRunContext } from "@/components/shared/group-frame";
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
 import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
@@ -802,29 +804,50 @@ function ServedFolderRow({
           </p>,
         ]
       : shown?.map((m, i) => {
-          const row = renderMember(
-            m.event,
-            m.eventNumber,
-            i === shown.length - 1,
-            i === newest,
-            i > 0 ? shown[i - 1].event : null,
-          );
-          // Members the filter hides, as rows are between the list's own.
-          return matched != null && i > 0 && shown[i - 1].eventNumber > m.eventNumber + 1 ? (
-            <Fragment key={m.event.id}>
-              <SpineBreakRow />
-              {row}
-            </Fragment>
-          ) : (
-            row
+          return (
+            <MemberRow
+              key={m.event.id}
+              at={m.event.timestamp}
+              words={memberWords(m.event)}
+              // Members the filter hides, as rows are between the list's own.
+              over={
+                matched != null && i > 0 && shown[i - 1].eventNumber > m.eventNumber + 1 ? <SpineBreakRow /> : undefined
+              }
+              draw={() =>
+                renderMember(
+                  m.event,
+                  m.eventNumber,
+                  i === shown.length - 1,
+                  i === newest,
+                  i > 0 ? shown[i - 1].event : null,
+                )
+              }
+            />
           );
         });
   // A long group is read in pages (lib/shared/folder-members.tsx).
   const pages = given ? undefined : state?.pages;
+  // The Figures tab reads every member, whatever a filter hides.
+  const held = state?.status === "ready" ? state.events : undefined;
+  const part = given != null || state?.pages?.older != null || state?.pages?.newer != null;
+  const cardOf = (event: BaseActivityEvent, i: number) => (
+    <MemberRow
+      key={event.id}
+      at={event.timestamp}
+      words=""
+      draw={() => renderMember(event, state?.pages?.ordinals[i] ?? folder.ordinalFirst + i, false, false, null)}
+    />
+  );
+  const endCards =
+    held && !part && held.length > GROUP_SHEET_MOST
+      ? { first: cardOf(held[0], 0), last: cardOf(held[held.length - 1], held.length - 1) }
+      : null;
   const further = (side: "older" | "newer") =>
     pages?.[side] != null && members ? (
       <GroupPageRow
         key={side}
+        side={side}
+        name={`${folder.responseId} ${side}`}
         left={pages.count - pages.ordinals.length}
         status={state?.more?.side !== side ? "idle" : state.more.failed ? "failed" : "reading"}
         onRead={() => folders.more(folder, side)}
@@ -884,6 +907,9 @@ function ServedFolderRow({
       effectivePrice={entry.effectivePrice}
       forceOpen={forceOpen}
       onOpen={() => !given && folders.open(folder)}
+      sheetMembers={part ? null : held && held.length <= GROUP_SHEET_MOST ? held.map(cardOf) : undefined}
+      ends={folderEnds(folder)}
+      endCards={endCards}
       membersNote={
         matched != null ? (
           <p
@@ -906,22 +932,58 @@ function ServedFolderRow({
   );
 }
 
+/** A group's members by id, made once for each list of them. */
+const membersIndex = new WeakMap<
+  readonly BaseActivityEvent[],
+  { times: Map<string, number>; at: Map<string, number> }
+>();
+function membersById(list: readonly BaseActivityEvent[]) {
+  let got = membersIndex.get(list);
+  if (!got) {
+    got = { times: new Map(list.map((e) => [e.id, e.timestamp])), at: new Map(list.map((e, i) => [e.id, i])) };
+    membersIndex.set(list, got);
+  }
+  return got;
+}
+
+/** What a member not drawn holds of its card. */
+const memberWords = (e: BaseActivityEvent): string =>
+  [
+    e.actionLabel,
+    ...new Set(e.flows.map((f) => f.tokenSymbol)),
+    `${shortDate(e.timestamp)} ${shortDateYear(e.timestamp)}`,
+  ].join(" ");
+
 /** The members of a long group not read yet, at the end they stand at. */
 function GroupPageRow({
+  side,
+  name,
   left,
   status,
   onRead,
 }: {
+  side: "older" | "newer";
+  /** Names these members to a step or a jump that needs them (group-list.ts). */
+  name: string;
   left: number;
   status: "idle" | "reading" | "failed";
   onRead: () => void;
 }) {
+  const row = useRef<HTMLParagraphElement>(null);
+  // A step or a jump can wait for these members.
+  useLayoutEffect(() => {
+    row.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true }));
+  }, [status, left]);
   return (
     <p
+      ref={row}
       className="relative z-10 py-2 text-center text-sm text-rb-500 sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-prov-exempt=""
       data-group-page={status}
+      data-group-page-side={side}
+      data-group-page-of={name}
+      data-group-page-left={left}
     >
       <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
         {status === "reading" ? (
@@ -2159,17 +2221,23 @@ function ChainTruthTimelineBody({
         row.kind === "run"
           ? `[data-flow-run="${CSS.escape(row.events[0].id)}"]`
           : `[data-flow-folder="${CSS.escape(String(row.folder.responseId))}"]`;
-      const times = row.kind === "run" ? new Map(row.events.map((e) => [e.id, e.timestamp])) : undefined;
-      const members = row.kind === "run" ? row.events : [];
+      const got = row.kind === "folder" ? folders.stateOf(row.folder.responseId) : undefined;
+      const members: readonly BaseActivityEvent[] =
+        row.kind === "run" ? row.events : (row.members?.map((m) => m.event) ?? got?.events ?? []);
+      const byId = membersById(members);
+      const numbers = got?.pages?.ordinals;
       return {
         top,
         bottom,
         ids,
         place,
-        times,
+        times: byId.times,
         placeOf: (id) => {
-          const e = members.find((m) => m.id === id);
-          return e ? placeOf(e) : place;
+          const i = byId.at.get(id);
+          if (i == null) return place;
+          if (row.kind === "run") return placeOf(members[i]);
+          const n = row.members?.[i].ordinal ?? numbers?.[i] ?? row.folder.ordinalFirst + i;
+          return { ...placeOf(members[i]), lo: n, hi: n };
         },
         find: () => document.querySelector<HTMLElement>(sel),
       };
@@ -2703,12 +2771,19 @@ function ChainTruthTimelineBody({
                 row,
                 row.spec.render(row.events, {
                   isLast: row.flatIdx + row.events.length === events.length && !bottomTerminusTaken,
-                  children: row.events.map((e, k) =>
-                    renderEventRow(e, row.flatIdx + k, {
-                      inRun: true,
-                      mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
-                    }),
-                  ),
+                  children: row.events.map((e, k) => (
+                    <MemberRow
+                      key={e.id}
+                      at={e.timestamp}
+                      words={memberWords(e)}
+                      draw={() =>
+                        renderEventRow(e, row.flatIdx + k, {
+                          inRun: true,
+                          mark: marked && !row.spec.asOneEvent && e === row.events[newestOf(row.events)],
+                        })
+                      }
+                    />
+                  )),
                   eventNumbers: row.events.map((e) => tl.eventNumberOf(e)),
                   landingId: landingRunMember ?? undefined,
                 }),

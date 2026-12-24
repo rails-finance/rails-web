@@ -45,15 +45,16 @@ export function groupNoun(label) {
   return /^[\d,]+ ([^,]+),/.exec(label ?? "")?.[1] ?? null;
 }
 
-/** An open group draws its members a batch at a time (decision 0039, rule 5;
- *  `GROUP_MEMBER_BATCH` in group-frame.tsx): the next batch's button, under
- *  the drawn members, while more remain. */
+/** An open group past `GROUP_MEMBER_BATCH` members (group-frame.tsx) draws the
+ *  ones near the window, each other a stand-in (`data-row-stand`). With "Sync
+ *  timeline" on it draws a batch at a time (decision 0039, rule 5): the next
+ *  batch's button, under the drawn members, while more remain. */
 export const GROUP_MORE = "[data-group-more] button";
 
-/** Press an open group's next-batch button from inside the page until every
- *  member is drawn (`data-group-members-drawn` reaches `data-group-members`).
- *  A Playwright click would scroll the button into view and trip the
- *  window's sentinel under it. */
+/** Draw every member of an open group: as a print does, up to 400 of them,
+ *  where it draws the ones near the window, else by its next-batch button.
+ *  False where some are still not drawn. A Playwright click would scroll the
+ *  button into view and trip the window's sentinel under it. */
 export async function drawAllMembers(page, frameHandle, { max = 200 } = {}) {
   for (let i = 0; i < max; i++) {
     const pressed = await frameHandle.evaluate((el) => {
@@ -62,7 +63,17 @@ export async function drawAllMembers(page, frameHandle, { max = 200 } = {}) {
       b.click();
       return true;
     });
-    if (!pressed) return true;
+    if (!pressed) {
+      const whole = () =>
+        frameHandle.evaluate((el) => {
+          const list = el.querySelector(":scope > [data-group-members]");
+          return !list || Number(list.dataset.groupMembersDrawn) >= Number(list.dataset.groupMembers);
+        });
+      if (await whole()) return true;
+      await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+      await page.waitForTimeout(100);
+      return whole();
+    }
     await page.waitForTimeout(50);
   }
   return false;
