@@ -13,7 +13,7 @@ import type { SidePeakResult } from "@/lib/shared/flows-peak";
 import { formatFlowUsd, type FlowSide, type FlowWords } from "@/lib/shared/flows-timeline";
 import { roundTurnover } from "@/lib/shared/flows-busy";
 import { shownUsd } from "@/lib/shared/shown-usd";
-import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
+import { leftOutWords, listWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 
 type Line =
@@ -209,8 +209,9 @@ export function compoundV2TotalsData(
   const into = (side: FlowSide) => t.lines.filter((l) => IN[side].has(l[0]));
   const usd = (side: FlowSide) => into(side).reduce((sum, l) => sum + l[3], 0);
   // Events with no price are left out; a side with no other has no figure.
-  const left = (["collateral", "debt"] as const).flatMap(into).some((l) => l[5] > 0);
-  const gap = (side: FlowSide) => into(side).some((l) => l[5] > 0) && into(side).every((l) => l[5] >= l[4]);
+  const left = (side: FlowSide) => leftOutWords(into(side).map((l) => ({ symbol: symbolOf(l[1]), events: l[5] })));
+  const gap = (side: FlowSide) => left(side) !== "" && into(side).every((l) => l[5] >= l[4]);
+  const beside = (side: FlowSide) => (gap(side) ? "" : left(side));
   const deposited = usd("collateral");
   const borrowed = usd("debt");
   const unpriced = o.now?.unpriced ?? [];
@@ -221,17 +222,20 @@ export function compoundV2TotalsData(
     borrowed: !o.borrower ? null : gap("debt") ? NO_FIGURE : borrowed > 0.5 ? formatFlowUsd(borrowed) : null,
     txs: o.txs,
     unit: "transaction",
-    turnover: ratio >= 2 ? roundTurnover(ratio) : null,
+    turnover: left("collateral") === "" && ratio >= 2 ? roundTurnover(ratio) : null,
     ...(!o.now
       ? { turnoverWhy: "How many times it turned over is not stated until today’s balances are read." }
       : unpriced.length > 0
         ? {
             turnoverWhy: `How many times it turned over is not stated: ${listWords(unpriced)} ${unpriced.length > 1 ? "have" : "has"} no price today.`,
           }
-        : {}),
+        : left("collateral") !== ""
+          ? { turnoverWhy: TURNOVER_LEFT_OUT }
+          : {}),
     since: null,
     priced: o.words.throughput ?? "each at the oracle price at its block",
     formula: o.words.throughputFormula ?? "Σ amount × price at block",
-    ...(left ? { leftOut: true as const } : {}),
+    ...(beside("collateral") ? { depositedLeft: beside("collateral") } : {}),
+    ...(o.borrower && beside("debt") ? { borrowedLeft: beside("debt") } : {}),
   };
 }

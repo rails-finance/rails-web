@@ -17,6 +17,7 @@
 import { centsOf, faceAmount, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import {
   differentBases,
+  type FlowLeg,
   type FlowSegment,
   type FlowSideState,
   type FlowUnit,
@@ -39,6 +40,8 @@ export interface SumLine {
   amount: string;
   /** A line of legs with their parts: signed, the sum of their cents. */
   cents?: number;
+  /** The events with no price the line's dollars leave out (`leftOutWords`). */
+  leftOut?: string;
   /** The assets of an unpriced leg: the line draws no figure. */
   unpriced?: string[];
   /** The balancing item has no figure, and why. */
@@ -57,6 +60,25 @@ export const NO_FIGURE = "—";
 
 /** Why a side whose lines leave events out has no market move. */
 export const LEFT_OUT_REST = "No dollar figure: the lines above leave out events with no price.";
+
+/** Why a turnover worked out from such a sum is not stated. */
+export const TURNOVER_LEFT_OUT = "How many times it turned over is not stated: a deposit with no price is left out.";
+
+/** The events a sum leaves out for want of a price, by asset. */
+export type LeftOut = { symbol: string; events: number }[];
+
+/** "2 WBTC events and 1 ETH event with no price left out": the note beside a
+ *  sum that leaves events out; "" where it leaves out none. */
+export function leftOutWords(of: LeftOut): string {
+  const by = new Map<string, number>();
+  for (const { symbol, events } of of) if (events > 0) by.set(symbol, (by.get(symbol) ?? 0) + events);
+  if (by.size === 0) return "";
+  const each = [...by].map(([s, n]) => `${n.toLocaleString("en-US")} ${s} event${n === 1 ? "" : "s"}`);
+  return `${listWords(each)} with no price left out`;
+}
+
+export const leftOutOf = (legs: readonly FlowLeg[]): LeftOut =>
+  legs.flatMap((l) => (l.leftOut ? [{ symbol: l.symbol ?? "", events: l.leftOut }] : []));
 
 const toCents = centsOf;
 
@@ -143,7 +165,18 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
     }
     const cents = sign * toCents(seg.value);
     if (Math.abs(cents) < 0.005) return;
-    raw.push({ key: seg.key, label: seg.label, kind, seg, dollars: roundAway(cents), sign: "", amount: "", cents });
+    const leftOut = seg.leftOut ? leftOutWords(leftOutOf(seg.legs ?? [])) : "";
+    raw.push({
+      key: seg.key,
+      label: seg.label,
+      kind,
+      seg,
+      dollars: roundAway(cents),
+      sign: "",
+      amount: "",
+      cents,
+      ...(leftOut ? { leftOut } : {}),
+    });
   };
   for (const seg of st.sources) if (seg.fill === "in") push(seg, seg.key.endsWith("-opening") ? "opening" : "in", 1);
   for (const seg of st.bar) if (seg.fill === "out") push(seg, "out", -1);

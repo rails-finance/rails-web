@@ -82,6 +82,8 @@ export interface MoonwellFlowsFacts {
    *  priced row's. */
   priced: number;
   nearest: number;
+  /** Rows with a flow and no dollar figure: no price within 7 days of them. */
+  noFigure: number;
   liquidations: number;
   transfersIn: number;
   transfersOut: number;
@@ -301,6 +303,7 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
       borrower: replay.borrower,
       priced: pricing.own,
       nearest: pricing.nearest,
+      noFigure: pricing.none,
       liquidations: replay.replayed.filter((r) => r.ev.kind === "liquidation" && r.legs.length > 0).length,
       transfersIn: has(CT.received),
       transfersOut: has(CT.sent),

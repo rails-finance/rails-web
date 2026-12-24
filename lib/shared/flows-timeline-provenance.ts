@@ -5,7 +5,7 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMove } from "@/lib/shared/flows-timeline";
 import { FACE_WORDS as FACE, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
-import { listWords, noPriceWords } from "@/lib/shared/flows-sum";
+import { leftOutOf, leftOutWords, listWords, noPriceWords } from "@/lib/shared/flows-sum";
 import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
 
@@ -173,7 +173,8 @@ export function legsProv(
   }
   const key = legsKey(legs);
   const what = `${label} ${when}`;
-  const left = legs.some((l) => l.leftOut) ? " Events with no price are left out." : "";
+  const out = leftOutWords(leftOutOf(legs));
+  const left = out ? ` ${out}.` : "";
   if (legs.some((l) => l.sumOf))
     return lazyProv(
       {

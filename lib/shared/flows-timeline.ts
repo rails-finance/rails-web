@@ -119,9 +119,10 @@ export interface FlowLeg {
    *  usdValue), to the cent, with no price: `price` is null, `usd` that
    *  figure, `priceNote` names it. */
   stated?: true;
-  /** Events the leg stands for have no price, nor one near them: a total leaves
-   *  their dollars out and says so, and is no figure where it leaves out all. */
-  leftOut?: true;
+  /** How many of the events the leg stands for have no price, nor one near
+   *  them: a total leaves their dollars out and says so (`leftOutWords`), and is
+   *  no figure where it leaves out all. */
+  leftOut?: number;
   /** On a leg that stands for several: the price of the asset's last one. */
   last?: { price: number; block: number; priceNote: string };
   /** The leg stands for this many events of one asset: which, in words after
@@ -166,7 +167,7 @@ export function flowLeg(o: {
   face?: boolean;
   basis?: string;
   accrual?: boolean;
-  leftOut?: true;
+  leftOut?: number;
 }): FlowLeg & { amount: number; symbol: string; price: number | null } {
   const priced = o.price != null && Number.isFinite(o.price) && o.price > 0;
   const price = priced ? shownPrice(o.price as number) : null;
@@ -181,7 +182,7 @@ export function flowLeg(o: {
     ...(o.face ? { face: true } : {}),
     ...(o.basis ? { basis: o.basis } : {}),
     ...(o.accrual ? { accrual: true } : {}),
-    ...(o.leftOut ? { leftOut: true } : {}),
+    ...(o.leftOut ? { leftOut: o.leftOut } : {}),
   };
 }
 

@@ -34,6 +34,7 @@ const { compoundV2UsdAtBlock, compoundV2EthFactor } = await import("../../lib/co
 const v = await import("../../lib/compound-v2/flow-values.ts");
 const f = await import("../../lib/shared/ctoken-flows.ts");
 const { addCents, buildFlowModel, stateAt } = await import("../../lib/shared/flows-timeline.ts");
+const { sideSumRows } = await import("../../lib/shared/flows-sum.ts");
 const { shownUsd } = await import("../../lib/shared/shown-usd.ts");
 const { flowSegmentProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
 
@@ -102,7 +103,7 @@ function valuesOf({ replay }) {
       if (after == null) continue;
       d[6].set(`${m}|${side}`, [m, side, held, index]);
       if (index != null) ix[key].push([ts, index]);
-      if (!r.ownPrice && r.legs.length) d[8].push([m, side, block, r.latestRead ? 0 : (r.priceBlock ?? 0)]);
+      if (!r.ownPrice && r.legs.length) d[8].push([m, side, block, r.priceBlock ?? 0]);
     }
     if (r.ownPrice) d[7].set(m, [m, r.price, block, ts]);
     for (const l of r.legs) {
@@ -196,8 +197,15 @@ test("a line leaves out an event with no price and says so; with none priced it 
   for (const d of values.days.filter(line)) [line(d)[4], line(d)[5]] = [2, 1];
   const some = read();
   assert.deepEqual([some.value, some.unpriced, some.leftOut], [value, undefined, true]);
+  const model = buildFlowModel(v.compoundV2ValuesTimeline(values, strip, l.o));
+  const { lines } = sideSumRows(stateAt(model, model.lastDay).collateral);
+  const drawn = lines.find((x) => x.key === "ct-supplied");
+  assert.match(drawn.leftOut, /^\d+ USDC events? with no price left out$/);
+  // What is worked out from the lines is not stated.
+  const move = lines.find((x) => x.kind === "rest");
+  if (move) assert.equal(move.amount, "—");
   const { summary, inputs } = flowSegmentProv(some, "collateral", "now", true);
-  assert.match(summary, /Events with no price are left out\./);
+  assert.match(summary, /\d+ USDC events? with no price left out\./);
   assert.ok(inputs.some((r) => /those with no price are left out/.test(r.note)));
   for (const d of values.days) for (const x of d[5]) if (x[0] === "supplied") [x[2], x[5]] = [0, x[4]];
   const none = read();

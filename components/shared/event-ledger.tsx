@@ -41,7 +41,7 @@ import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { todayUsdProv, useTodayBasisPrice, useTodayBasisPrices } from "@/components/shared/price-basis";
 import { OFF_PAR_BAND, OffParFigure } from "@/components/shared/usd-figure";
 import { eventPriceText, offPar, todayPriceText, type OffPar } from "@/lib/shared/usd-display";
-import { wholeUsd } from "@/lib/shared/flows-sum";
+import { leftOutOf, leftOutWords, wholeUsd } from "@/lib/shared/flows-sum";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import { eventCum, type EventCum } from "@/lib/shared/flow-focus";
@@ -678,6 +678,7 @@ function LedgerRows({
       {ledger.rows.map((r) => {
         // The price's effect has no token amount: it goes with the USD column.
         const hideRow = two && r.tokens == null ? hideUsd : "";
+        const leftOut = r.usd?.cents != null && ledger.usd ? leftOutWords(leftOutOf(r.usd.legs ?? [])) : "";
         return (
           <div
             key={r.key}
@@ -690,8 +691,9 @@ function LedgerRows({
             <span className={`flex items-center py-1 ${hideRow}`}>
               <Swatch side={side} row={r} />
             </span>
-            <span className={`truncate py-1 ${tone(r)} ${hideRow}`} title={r.label}>
+            <span className={`${leftOut ? "min-w-0" : "truncate"} py-1 ${tone(r)} ${hideRow}`} title={r.label}>
               {r.label}
+              {leftOut && <span className="block text-xs font-normal text-rb-500">{leftOut}</span>}
             </span>
             {cols.tokens && (
               <span className={`whitespace-nowrap py-1 text-right ${tone(r)} ${hideTok} ${hideRow}`}>
