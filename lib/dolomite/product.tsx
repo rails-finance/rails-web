@@ -213,25 +213,28 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
     hooks: { "data-dolomite-market": String(m.marketId) },
     cells: {
       collateral: {
-        sort: m.minCollateralization,
-        node: (
-          <>
-            <Prov info={dolMinCollatProv(coords)}>{pctText(m.minCollateralization, 1)}</Prov>
-            <div className="mt-1 flex items-center gap-1.5">
-              <MiniBar
-                frac={m.minCollateralization / axisMax}
-                title={`${pctText(m.minCollateralization, 1)} minimum collateralisation, on one axis for every market`}
-              />
-              <span className="whitespace-nowrap text-[10px] font-normal text-rb-500">
-                {m.marginPremium > 0 ? (
-                  <Prov info={dolMarginPremiumProv(coords)}>+{premiumText(m.marginPremium)} margin premium</Prov>
-                ) : (
-                  "no margin premium"
-                )}
-              </span>
-            </div>
-          </>
-        ),
+        sort: m.minCollateralization ?? -1,
+        node:
+          m.minCollateralization == null ? (
+            DASH
+          ) : (
+            <>
+              <Prov info={dolMinCollatProv(coords)}>{pctText(m.minCollateralization, 1)}</Prov>
+              <div className="mt-1 flex items-center gap-1.5">
+                <MiniBar
+                  frac={m.minCollateralization / axisMax}
+                  title={`${pctText(m.minCollateralization, 1)} minimum collateralisation, on one axis for every market`}
+                />
+                <span className="whitespace-nowrap text-[10px] font-normal text-rb-500">
+                  {m.marginPremium != null && m.marginPremium > 0 ? (
+                    <Prov info={dolMarginPremiumProv(coords)}>+{premiumText(m.marginPremium)} margin premium</Prov>
+                  ) : (
+                    "no margin premium"
+                  )}
+                </span>
+              </div>
+            </>
+          ),
       },
       price: {
         sort: m.priceUsd ?? -1,
@@ -287,19 +290,22 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
           ),
       },
       spread: {
-        sort: m.liquidationSpread,
-        node: (
-          <>
-            <Prov info={dolMarketSpreadProv(coords)}>{pctText(m.liquidationSpread, 1)}</Prov>
-            <div className={SUB}>
-              {m.spreadPremium > 0 ? (
-                <Prov info={dolSpreadPremiumProv(coords)}>+{premiumText(m.spreadPremium)} spread premium</Prov>
-              ) : (
-                "no spread premium"
-              )}
-            </div>
-          </>
-        ),
+        sort: m.liquidationSpread ?? -1,
+        node:
+          m.liquidationSpread == null ? (
+            DASH
+          ) : (
+            <>
+              <Prov info={dolMarketSpreadProv(coords)}>{pctText(m.liquidationSpread, 1)}</Prov>
+              <div className={SUB}>
+                {m.spreadPremium != null && m.spreadPremium > 0 ? (
+                  <Prov info={dolSpreadPremiumProv(coords)}>+{premiumText(m.spreadPremium)} spread premium</Prov>
+                ) : (
+                  "no spread premium"
+                )}
+              </div>
+            </>
+          ),
       },
       util: { sort: m.utilisation ?? -1, node: <UtilMini m={m} /> },
     },
@@ -351,7 +357,7 @@ function marketsCsv(data: DolomiteMarketsResponse): string {
       m.liquidationSpread,
       m.spreadPremium,
       m.utilisation,
-      m.isClosing ? "yes" : "",
+      m.isClosing == null ? "not read" : m.isClosing ? "yes" : "",
       m.priceAliasOf?.symbol ?? "",
     ]
       .map(csvCell)
@@ -372,9 +378,9 @@ function marketsMarkdown(data: DolomiteMarketsResponse): string {
     `- Supplied: ${usd(s.totalSuppliedUsd)}`,
     `- Borrowed: ${usd(s.totalBorrowedUsd)}`,
     `- Utilisation: ${pctText(s.utilisation)}`,
-    `- Markets with a margin premium: ${s.withPremium}`,
-    ...(s.closing > 0 ? [`- Markets closed to new borrowing: ${s.closing}`] : []),
-    `- Global minimum collateralisation: ${pctText(1 + r.marginRatio, 2)}`,
+    `- Markets with a margin premium: ${s.withPremium ?? "—"}`,
+    ...(s.closing !== 0 ? [`- Markets closed to new borrowing: ${s.closing ?? "—"}`] : []),
+    `- Global minimum collateralisation: ${pctText(r.marginRatio != null ? 1 + r.marginRatio : null, 2)}`,
     `- Global liquidation spread: ${pctText(r.liquidationSpread, 0)}`,
     "",
     "| Asset | Min collateralisation | Price | Supplied | Borrowed | Borrow rate | Supply rate | Spread | Utilisation |",
@@ -416,11 +422,13 @@ function MarketsExplainer({ data, coords }: { data: DolomiteMarketsResponse; coo
         <ExplainBullet>
           An account needs collateral worth{" "}
           <Fig bold>
-            <Prov info={dolGlobalMinProv(coords)}>{pctText(1 + data.risk.marginRatio, 2)}</Prov>
+            <Prov info={dolGlobalMinProv(coords)}>
+              {pctText(data.risk.marginRatio != null ? 1 + data.risk.marginRatio : null, 2)}
+            </Prov>
           </Fig>{" "}
           of its debt.
         </ExplainBullet>
-        {s.withPremium > 0 && (
+        {s.withPremium != null && s.withPremium > 0 && (
           <ExplainBullet>
             <Fig bold>{s.withPremium}</Fig> markets carry a margin premium, which raises the minimum collateral for any
             loan that uses them.
@@ -443,7 +451,7 @@ function MarketsExplainer({ data, coords }: { data: DolomiteMarketsResponse; coo
           A market&rsquo;s spread premium raises the liquidation penalty when its collateral is taken.
         </ExplainBullet>
       </ExplainGroup>
-      {s.closing > 0 && (
+      {s.closing != null && s.closing > 0 && (
         <ExplainGroup title="Closing">
           <ExplainBullet>
             <Fig bold>{s.closing}</Fig> {s.closing === 1 ? "market is" : "markets are"} closed to new borrowing;
@@ -561,11 +569,11 @@ function head(data: DolomiteMarketsResponse, readBy: ServerRead | undefined): Pr
     notes: (
       <>
         <span data-prov-exempt="" title={TIP.premiums}>
-          <span className="text-foreground">{s.withPremium}</span> carry a margin premium
+          <span className="text-foreground">{s.withPremium ?? "—"}</span> carry a margin premium
         </span>
-        {s.closing > 0 && (
+        {s.closing !== 0 && (
           <span data-prov-exempt="" title={TIP.closing}>
-            <span className="text-foreground">{s.closing}</span> closed to new borrowing
+            <span className="text-foreground">{s.closing ?? "—"}</span> closed to new borrowing
           </span>
         )}
       </>
@@ -591,8 +599,8 @@ function head(data: DolomiteMarketsResponse, readBy: ServerRead | undefined): Pr
 // ── The table ────────────────────────────────────────────────────────────────
 
 function table(data: DolomiteMarketsResponse, readBy: ServerRead | undefined): ReserveTableModel {
-  const baseline = 1 + data.risk.marginRatio;
-  const axisMax = Math.max(baseline, ...data.markets.map((m) => m.minCollateralization), 1);
+  const baseline = 1 + (data.risk.marginRatio ?? 0);
+  const axisMax = Math.max(baseline, ...data.markets.map((m) => m.minCollateralization ?? 0), 1);
   const R = "right" as const;
   return {
     scope: "markets-dolomite",

@@ -1,7 +1,7 @@
 // A Dolomite market whose interest index was not read: its balance and debt
 // are a dash whose receipt says so, and every total they feed is missing. A
-// read that answered states par × index, and one that did not answer at all
-// leaves the par, labelled as par.
+// read that did not answer at all is the same; rows built with no read asked for
+// keep the par, labelled as par.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -66,8 +66,22 @@ test("the account's live balance replaces the dash", () => {
   assert.deepEqual(failed.live, [["12500000000000000000", false]]);
 });
 
-test("a market read with no answer at all leaves the par, labelled as par", () => {
-  assert.deepEqual(down.legs, Array(4).fill([null, false]));
-  assert.match(words(down.single.text), /10 \(par\) AAA/);
-  assert.equal(says(down.single), 0);
+test("a market read with no answer at all is a dash on every line, and the share image has no figure", () => {
+  assert.deepEqual(down.legs, Array(4).fill([null, true]));
+  assert.match(words(down.single.text), /Collateral — AAA /);
+  assert.doesNotMatch(down.single.text, /10\.00|\(par\)|\$/);
+  assert.ok(says(down.single) >= 1);
+  assert.deepEqual(down.share, []);
+});
+
+test("one leg unread, the share image states no figure for its side", () => {
+  assert.deepEqual(failed.shareTwo, []);
+  assert.deepEqual(
+    read.shareTwo.map((s) => s.label),
+    ["Collateral", "Debt"],
+  );
+});
+
+test("rows built with no read asked for keep the par", () => {
+  assert.deepEqual(read.unasked, [[null, false]]);
 });

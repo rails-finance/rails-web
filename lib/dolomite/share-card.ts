@@ -46,9 +46,10 @@ function totalUsd(lines: DolomiteBalanceAmount[], priceByMarket: Record<string, 
  *  unpriced side falls back to its biggest holding, the same judgement the
  *  aave-v3 mapper makes for a multi-reserve wallet. */
 function largestLeg(lines: DolomiteBalanceAmount[]): { symbol: string; amount: number } | null {
+  // An unread leg may be the largest.
+  if (lines.some(legUnread)) return null;
   let best: { symbol: string; amount: number } | null = null;
   for (const l of lines) {
-    if (legUnread(l)) continue;
     const amount = legAmount(l);
     if (amount <= 0) continue;
     if (!best || amount > best.amount) best = { symbol: l.symbol, amount };

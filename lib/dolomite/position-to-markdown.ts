@@ -24,6 +24,9 @@ import {
 } from "@/lib/shared/markdown-history";
 
 import type { LatestLife } from "@/lib/shared/latest-life";
+import { whenRead } from "@/lib/shared/read-digits";
+
+const pctRead = (f: number | null, dp: number) => whenRead(f, (x) => `${num(x * 100, dp)}%`);
 
 export interface DolomitePositionMarkdownArgs {
   /** What `events` covers, when the page drew a window over a longer history.
@@ -170,13 +173,14 @@ export function dolomitePositionToMarkdown(args: DolomitePositionMarkdownArgs): 
       );
       if (live.override.active) {
         lines.push(
-          `- **Account risk override (getAccountRiskOverrideByAccount):** ACTIVE — minimum collateralisation ${num(live.requiredCollateralization * 100, 2)}% (instead of the global ${num((1 + live.marginRatio) * 100, 2)}%), liquidation spread ${
-            live.override.liquidationSpread != null ? num(live.override.liquidationSpread * 100, 0) : "—"
-          }% (instead of ${num(live.liquidationSpread * 100, 0)}%), per-market premiums skipped`,
+          `- **Account risk override (getAccountRiskOverrideByAccount):** ACTIVE — minimum collateralisation ${pctRead(live.requiredCollateralization, 2)} (instead of the global ${pctRead(live.marginRatio != null ? 1 + live.marginRatio : null, 2)}), liquidation spread ${pctRead(
+            live.override.liquidationSpread,
+            0,
+          )} (instead of ${pctRead(live.liquidationSpread, 0)}), per-market premiums skipped`,
         );
       } else {
         lines.push(
-          `- **Margin requirement (1 + getMarginRatioForAccount):** ${num(live.requiredCollateralization * 100, 2)}% minimum collateralisation — the global ratio; no account override applies`,
+          `- **Margin requirement (1 + getMarginRatioForAccount):** ${pctRead(live.requiredCollateralization, 2)} minimum collateralisation${live.override.active == null ? "; whether an account override applies was not read" : " — the global ratio; no account override applies"}`,
         );
       }
       if (live.collateralization != null) {
@@ -184,14 +188,14 @@ export function dolomitePositionToMarkdown(args: DolomitePositionMarkdownArgs): 
           `- **Collateralisation:** ${num(live.collateralization * 100, 2)}% (adjusted supply ÷ adjusted borrow — both legs the core's own figures; liquidatable below the requirement)`,
         );
       }
-      lines.push(`- **Stored account status (getAccountStatus):** ${live.accountStatusLabel}`);
+      lines.push(`- **Stored account status (getAccountStatus):** ${live.accountStatusLabel ?? "— (not read)"}`);
       for (const b of live.balances) {
         const rates =
           b.supplyAprPct != null && b.borrowAprPct != null
             ? `supply ${num(b.supplyAprPct, 2)}% APR, borrow ${num(b.borrowAprPct, 2)}% APR (per-second accrual, annualized)`
             : "rates unavailable";
         lines.push(
-          `- **${b.symbol} market (${b.marketId}):** ${rates}, margin premium ${num(b.marginPremium * 100, 1)}%${
+          `- **${b.symbol} market (${b.marketId}):** ${rates}, margin premium ${pctRead(b.marginPremium, 1)}${
             live.override.active ? " (skipped under the override)" : ""
           }${b.priceUsd != null ? `, oracle price ${usd(b.priceUsd)}` : ""}${b.isClosing ? ", closed to new borrowing" : ""}`,
         );

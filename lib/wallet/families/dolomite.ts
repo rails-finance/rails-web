@@ -13,7 +13,6 @@
 import {
   buildDolomitePositionRows,
   type DolomiteBalanceAmount,
-  type DolomiteMarketRead,
   type DolomitePositionSummary,
   type RawDolomiteAccountRow,
 } from "@/lib/sources/api/dolomite-positions";
@@ -24,9 +23,6 @@ import { amountText, historyBase, plural, storeStamp } from "@/lib/wallet/summar
 import type { FamilyModule, HeadResult } from "./module";
 
 const USD_SOURCE = "Dolomite's getMarketPrice at the head block";
-
-/** A market read with nothing in it: the stored card, built with no chain read. */
-const NO_READ: DolomiteMarketRead = { state: new Map(), blockNumber: 0 };
 
 /** "76.1 WETH +2": the largest peak by amount and how many more. */
 function peakText(legs: { symbol: string; amount: number }[]): string | undefined {
@@ -56,7 +52,7 @@ export const dolomite: FamilyModule = {
   async shape(rows) {
     const cards = await buildDolomitePositionRows(
       rows.map((r) => r.card as RawDolomiteAccountRow),
-      NO_READ,
+      "unasked",
     );
     return rows.map((r, i): WalletPosition => {
       const s = cards[i];
@@ -93,8 +89,6 @@ export const dolomite: FamilyModule = {
     signal.throwIfAborted();
     // The block, the core's constants and the markets' Multicall.
     const reads = 3;
-    if (market.state.size === 0 || market.blockNumber === 0)
-      return { reads, positions: open.map((p) => ({ ...p, headRead: "failed" })) };
     const raw = new Map(rows.map((r) => [r.positionId, r.card as RawDolomiteAccountRow]));
     const cards = await buildDolomitePositionRows(
       open.map((p) => raw.get(p.positionId)!),
@@ -105,8 +99,9 @@ export const dolomite: FamilyModule = {
       reads,
       positions: open.map((p, i): WalletPosition => {
         const s = cards[i];
-        // A leg whose market the read did not answer stays in par.
-        if ([...s.supplies, ...s.borrows].some((l) => l.current == null)) return { ...p, headRead: "failed" };
+        // A leg whose market the read did not answer is a dash on the card.
+        if (market.blockNumber === 0 || [...s.supplies, ...s.borrows].some((l) => l.current == null))
+          return { ...p, card: { kind: "dolomite", row: s }, headRead: "failed" };
         const coll = sideUsd(s, s.supplies);
         const debt = sideUsd(s, s.borrows);
         const priced = coll != null && debt != null;

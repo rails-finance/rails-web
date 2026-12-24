@@ -109,17 +109,18 @@ export interface DolomiteMarketRow {
   utilisation: number | null;
 
   /** Per-market margin premium (getMarketMarginPremium, 1e18 → fraction).
-   *  MULTIPLICATIVE with the global ratio — see minCollateralization. */
-  marginPremium: number;
+   *  MULTIPLICATIVE with the global ratio — see minCollateralization. Null where not
+   *  read, as is every figure below that needs it. */
+  marginPremium: number | null;
   /** The market's effective minimum collateralisation AS COLLATERAL:
    *  (1 + global marginRatio) × (1 + marginPremium). The ladder's rung. A
    *  borrowed market's premium multiplies in the same way on the debt side. */
-  minCollateralization: number;
+  minCollateralization: number | null;
   /** Per-market liquidation-spread premium (multiplies the global 5% spread). */
-  spreadPremium: number;
+  spreadPremium: number | null;
   /** The liquidation spread for seizing this market's collateral (against a
    *  zero-premium debt market): global spread × (1 + spreadPremium). */
-  liquidationSpread: number;
+  liquidationSpread: number | null;
 
   /** Borrow APR (%): getMarketInterestRate (per second, 1e18) × seconds/year.
    *  The protocol's own rate at head — the index accrues on read. */
@@ -129,8 +130,8 @@ export interface DolomiteMarketRow {
   supplyAprPct: number | null;
 
   /** getMarketIsClosing — governance has switched NEW BORROWING off; existing
-   *  debt still runs. 11 of 21 markets at last verification. */
-  isClosing: boolean;
+   *  debt still runs. 11 of 21 markets at last verification. Null where not read. */
+  isClosing: boolean | null;
   /** Markets whose getMarketPrice equals another market's answer to the wei —
    *  a shared-oracle alias (wsrUSD reuses srUSD's price). Names the sibling. */
   priceAliasOf: { marketId: number; symbol: string } | null;
@@ -144,11 +145,12 @@ export interface DolomiteMarketsResponse {
   /** Global risk constants, the core's own. */
   risk: {
     /** getMarginRatio (fraction, e.g. 0.17647). Minimum = 1 + this. */
-    marginRatio: number;
-    /** getLiquidationSpread (fraction, e.g. 0.05). */
-    liquidationSpread: number;
-    /** getEarningsRate — the share of borrow interest suppliers earn (0.8). */
-    earningsRate: number;
+    marginRatio: number | null;
+    /** getLiquidationSpread (fraction, e.g. 0.05). Null where not read. */
+    liquidationSpread: number | null;
+    /** getEarningsRate — the share of borrow interest suppliers earn (0.8). Null where
+     *  not read. */
+    earningsRate: number | null;
     /** The DefaultAccountRiskOverrideSetter the core names — the carve-out:
      *  overridden accounts get this marginRatio/spread and SKIP the premiums. */
     overrideSetter: string | null;
@@ -158,10 +160,11 @@ export interface DolomiteMarketsResponse {
     totalSuppliedUsd: number | null;
     totalBorrowedUsd: number | null;
     utilisation: number | null;
-    /** Markets with new borrowing switched off (isClosing). */
-    closing: number;
-    /** Markets carrying a nonzero margin premium. */
-    withPremium: number;
+    /** Markets with new borrowing switched off (isClosing). Null where one was not
+     *  read. */
+    closing: number | null;
+    /** Markets carrying a nonzero margin premium. Null where one was not read. */
+    withPremium: number | null;
   };
   chainStale: boolean;
 }
@@ -170,14 +173,14 @@ function empty(): DolomiteMarketsResponse {
   return {
     blockNumber: 0,
     markets: [],
-    risk: { marginRatio: 0, liquidationSpread: 0, earningsRate: 0, overrideSetter: null },
+    risk: { marginRatio: null, liquidationSpread: null, earningsRate: null, overrideSetter: null },
     summary: {
       total: 0,
       totalSuppliedUsd: null,
       totalBorrowedUsd: null,
       utilisation: null,
-      closing: 0,
-      withPremium: 0,
+      closing: null,
+      withPremium: null,
     },
     chainStale: true,
   };
@@ -185,6 +188,13 @@ function empty(): DolomiteMarketsResponse {
 
 type Res = { status: string; result?: unknown };
 const ok = <T>(r: Res | undefined): T | null => (r?.status === "success" && r.result != null ? (r.result as T) : null);
+
+/** A 1e18 fraction, null where not read. */
+const fraction = (raw: { value: bigint } | null | undefined): number | null =>
+  raw != null ? Number(raw.value) / DOLOMITE_BASE : null;
+/** How many of `of` hold, null where one of them was not read. */
+const countRead = (of: (boolean | null)[]): number | null =>
+  of.some((x) => x == null) ? null : of.filter(Boolean).length;
 
 const MARGIN = DOLOMITE_ADDRESSES.MARGIN as `0x${string}`;
 
@@ -212,8 +222,8 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
     if (numMarkets == null || marginRatioRaw == null) return empty();
     const n = Number(numMarkets);
     const marginRatio = Number(marginRatioRaw.value) / DOLOMITE_BASE;
-    const liquidationSpread = Number(ok<{ value: bigint }>(head[2])?.value ?? ZERO) / DOLOMITE_BASE;
-    const earningsRate = Number(ok<{ value: bigint }>(head[3])?.value ?? ZERO) / DOLOMITE_BASE;
+    const liquidationSpread = fraction(ok<{ value: bigint }>(head[2]));
+    const earningsRate = fraction(ok<{ value: bigint }>(head[3]));
     const setter = ok<string>(head[4]);
 
     const PER_MARKET = 8;
@@ -262,7 +272,7 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
       const totalPar = ok<{ borrow: bigint; supply: bigint }>(results[base + 4]);
       const index = ok<{ borrow: bigint; supply: bigint; lastUpdate: number }>(results[base + 5]);
       const rateRaw = ok<{ value: bigint }>(results[base + 6]);
-      const isClosing = ok<boolean>(results[base + 7]) ?? false;
+      const isClosing = ok<boolean>(results[base + 7]);
 
       // wei = par × index ÷ 1e18, each side on its own index leg. The index
       // accrues on read, so this is the current total, not a stored one.
@@ -275,8 +285,8 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
       const priceUsd =
         priceRaw != null && priceRaw.value > ZERO ? Number(priceRaw.value) / 10 ** (36 - decimals) : null;
 
-      const marginPremium = premiumRaw != null ? Number(premiumRaw.value) / DOLOMITE_BASE : 0;
-      const spreadPremium = spreadPremRaw != null ? Number(spreadPremRaw.value) / DOLOMITE_BASE : 0;
+      const marginPremium = fraction(premiumRaw);
+      const spreadPremium = fraction(spreadPremRaw);
 
       const borrowAprPct = rateRaw != null ? (Number(rateRaw.value) / DOLOMITE_BASE) * SECONDS_PER_YEAR * 100 : null;
       const utilisation =
@@ -284,7 +294,9 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
           ? totalBorrowUnderlying / totalSupplyUnderlying
           : null;
       const supplyAprPct =
-        borrowAprPct != null && utilisation != null ? borrowAprPct * utilisation * earningsRate : null;
+        borrowAprPct != null && utilisation != null && earningsRate != null
+          ? borrowAprPct * utilisation * earningsRate
+          : null;
 
       markets.push({
         ...readDigits({
@@ -311,9 +323,10 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
         marginPremium,
         // MULTIPLICATIVE (Solo semantics): 1.17647 × (1 + premium). WLFI's
         // 27.5% premium → ≈150.0%, not the additive 145.15%.
-        minCollateralization: (1 + marginRatio) * (1 + marginPremium),
+        minCollateralization: marginPremium != null ? (1 + marginRatio) * (1 + marginPremium) : null,
         spreadPremium,
-        liquidationSpread: liquidationSpread * (1 + spreadPremium),
+        liquidationSpread:
+          liquidationSpread != null && spreadPremium != null ? liquidationSpread * (1 + spreadPremium) : null,
         borrowAprPct,
         supplyAprPct,
         isClosing,
@@ -364,8 +377,8 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
         totalSuppliedUsd: supplied,
         totalBorrowedUsd: borrowed,
         utilisation: supplied != null && borrowed != null && supplied > 0 ? borrowed / supplied : null,
-        closing: markets.filter((m) => m.isClosing).length,
-        withPremium: markets.filter((m) => m.marginPremium > 0).length,
+        closing: countRead(markets.map((m) => m.isClosing)),
+        withPremium: countRead(markets.map((m) => (m.marginPremium != null ? m.marginPremium > 0 : null))),
       },
       chainStale: false,
     };
@@ -394,9 +407,9 @@ export interface DolomiteMarketState {
   priceUsd: number | null;
   borrowAprPct: number | null;
   supplyAprPct: number | null;
-  marginPremium: number;
-  minCollateralization: number;
-  isClosing: boolean;
+  marginPremium: number | null;
+  minCollateralization: number | null;
+  isClosing: boolean | null;
 }
 
 export type DolomiteMarketStateMap = Map<number, DolomiteMarketState>;

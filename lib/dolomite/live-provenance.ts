@@ -124,6 +124,15 @@ export function dolomiteDropProv(readBy?: ServerRead | null): Provenance {
   );
 }
 
+/** A figure whose read did not answer. `method`: the core's getter. */
+export const dolomiteUnreadProv = (what: string, method: string): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  summary: `${what} was not read. The core's \`${method}\` gave no answer at the latest block.`,
+  contract: MARGIN,
+  via: `${LANE_VIA} · ${method} @ head: no answer`,
+});
+
 /** The core's global minimum, where the account's override sets another. */
 export function dolomiteGlobalLineProv(readBy?: ServerRead | null): Provenance {
   return stampServerRead(

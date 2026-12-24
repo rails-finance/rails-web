@@ -205,19 +205,20 @@ export type DolomiteMarketRead = Awaited<ReturnType<typeof resolveDolomiteMarket
 
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
  *  sorting and pagination already happened server-side — order is preserved.
- *  `given`: a market read already in hand (the wallet page's head read), or an
- *  empty one for rows built from the store with no chain read, or "stored" for
+ *  `given`: a market read already in hand (the wallet page's head read),
+ *  "unasked" for rows built from the store with no chain read, or "stored" for
  *  the listing's stored values, with no chain read either. */
 export async function buildDolomitePositionRows(
   raw: RawDolomiteAccountRow[],
-  given?: DolomiteMarketRead | "stored",
+  given?: DolomiteMarketRead | "stored" | "unasked",
 ): Promise<DolomitePositionSummary[]> {
   // ONE O(markets) multicall covers every row: par is exact from the index,
   // and current wei needs only each market's index (+ price + rates).
   const stored = given === "stored";
+  const asked = !stored && given !== "unasked";
   const market =
-    (stored ? null : given) ??
-    (!stored && raw.length > 0
+    (stored || given === "unasked" ? null : given) ??
+    (asked && raw.length > 0
       ? await resolveDolomiteMarketState()
       : { state: new Map() as DolomiteMarketStateMap, blockNumber: 0, head: undefined });
   const { state } = market;
@@ -267,7 +268,7 @@ export async function buildDolomitePositionRows(
         current: currentRaw != null ? scale(currentRaw, decimals) : null,
         currentRaw: currentRaw != null ? currentRaw.toString() : null,
         ...(stored ? { rateBlock: b.rateBlock } : {}),
-        ...(currentRaw == null && state.size > 0 ? { indexUnread: true as const } : {}),
+        ...(currentRaw == null && asked ? { indexUnread: true as const } : {}),
         ...(b.decimals == null && st?.decimals == null ? { decimalsUnread: true as const } : {}),
       };
       if (par > ZERO) supplies.push(leg);

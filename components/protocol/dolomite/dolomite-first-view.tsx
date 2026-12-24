@@ -151,7 +151,10 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
             ? {
                 totalCollateralUsd: chain.adjSupplyValueUsd,
                 totalDebtUsd: chain.adjBorrowValueUsd,
-                avgLiquidationThreshold: dolomiteHasRisk(chain) ? 1 / chain.requiredCollateralization : 0,
+                avgLiquidationThreshold:
+                  dolomiteHasRisk(chain) && chain.requiredCollateralization != null
+                    ? 1 / chain.requiredCollateralization
+                    : 0,
                 blockNumber: chain.blockNumber,
               }
             : null,

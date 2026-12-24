@@ -80,6 +80,11 @@ for (const [k, first] of [
       generatedAt: new Date(0),
     }),
     share: dolomiteShareCardModel(one, "x").stats,
+    shareTwo: dolomiteShareCardModel(two, "x").stats,
+    unasked: (await buildDolomitePositionRows([ONE], "unasked"))[0].supplies.map((l) => [
+      l.currentRaw,
+      l.indexUnread ?? false,
+    ]),
     rate: computeDolomiteCardCaptions(view).borrowRate,
     live: dolomiteLiveView(single, live, 0).supplies.map((l) => [l.currentRaw, l.indexUnread ?? false]),
   };
