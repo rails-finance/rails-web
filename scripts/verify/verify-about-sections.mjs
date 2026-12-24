@@ -43,6 +43,17 @@ for (const [width, tag] of [
     const res = await page.goto(BASE + path, { waitUntil: "networkidle" }).catch((e) => e);
     const status = res instanceof Error ? res.message.split("\n")[0] : res?.status();
     if (!check(typeof status === "number" && status < 400, `${tag} ${path}: loads (${status})`)) continue;
+    // A chain in PAUSED_CHAINS (lib/shared/chains.ts) serves its paused page (H28)
+    // in place of every page it has.
+    const paused = page.locator(`[data-anatomy="H28"]`);
+    if (await paused.count()) {
+      const said = (await paused.locator("h1").textContent()) ?? "";
+      check(
+        /^Rails has paused its .+ explorers\.$/.test(said.trim()),
+        `${tag} ${path}: its chain is paused, and the paused page says so ("${said.trim()}")`,
+      );
+      continue;
+    }
     const got = await page.evaluate(() => {
       const menu = [
         ...document.querySelectorAll("[data-sections-menu] [role=menuitem]:not([data-sections-chain])"),
