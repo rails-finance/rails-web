@@ -274,7 +274,11 @@ export function WalletPanel() {
           data-wallet-panel-legal=""
         >
           <span>© {new Date().getUTCFullYear()} Rails</span>
-          <Link href="/privacy" onClick={close} className="rounded-sm transition-colors hover:text-foreground focus-ring">
+          <Link
+            href="/privacy"
+            onClick={close}
+            className="rounded-sm transition-colors hover:text-foreground focus-ring"
+          >
             Privacy Policy
           </Link>
           <Link href="/terms" onClick={close} className="rounded-sm transition-colors hover:text-foreground focus-ring">
