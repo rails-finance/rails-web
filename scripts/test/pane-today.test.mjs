@@ -53,15 +53,15 @@ for (const sync of [false, true])
 
 for (const sync of [false, true])
   test(
-    `a step back from today reads the events newer than the list${sync ? ", with the timeline synced" : ""}`,
+    `a step back from today reads the events newer than the list, and goes nowhere where they cannot be read${sync ? ", with the timeline synced" : ""}`,
     { skip },
     async () => {
       for (const [tooLong, card, asked] of [
         [false, "e0", ["newer"]],
-        [true, "e3", []],
+        [true, "today", []],
       ]) {
         const { page, read, step } = await open({ sync, unread: { tooLong } });
-        assert.equal((await read()).card, "today");
+        assert.deepEqual([(await read()).card, (await read()).oldest], ["today", tooLong]);
         await step(-1);
         assert.equal((await read()).card, card);
         assert.deepEqual(await page.evaluate(() => window.t.asked()), asked);

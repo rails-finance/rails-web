@@ -242,8 +242,10 @@ export function usePaneSelect<R>({
       const end = chosen != null && !between && is(last, -1);
       const reads = placed && !placed.tooLong ? placed : null;
       const older = reads?.gaps.some((g) => g.lo === 1) === true;
+      const back = c.el === todayRow() && placed?.tooLong && placed.gaps.some((g) => g.hi === placed.total);
       return {
-        oldest: end && !(older && gapPast?.(last, -1)),
+        // Back from today stands a gap that cannot be read.
+        oldest: back || (end && !(older && gapPast?.(last, -1))),
         opening: end && !older,
         // The row for today is a step past the first event.
         newest: chosen == null || (!todayRow() && !reads?.gaps.some((g) => g.hi === reads.total) && is(0, 0)),
@@ -418,7 +420,8 @@ export function usePaneSelect<R>({
       }
       if (chosen == null && at != null && at === todayRow()) {
         if (dir === 1) return reveal();
-        const newer = placed?.tooLong ? undefined : placed?.gaps.find((g) => g.hi === placed.total);
+        const newer = placed?.gaps.find((g) => g.hi === placed.total);
+        if (newer && placed?.tooLong) return;
         if (placed && newer) {
           const on = () => pane.step(dir);
           waiting = on;

@@ -51,6 +51,7 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { spokenAmount } from "@/components/shared/mobile-spine";
 import { formatDate, formatDaySpan } from "@/lib/date";
+import { groupName, pluralNoun } from "@/lib/shared/plural";
 import type { Tone } from "@/lib/shared/tone";
 
 /**
@@ -154,6 +155,9 @@ export interface TimelineRunCardProps {
   /** The kind's word T1 states ("Redemptions"), in the run's tone. Unset:
    *  the member noun, plural. */
   kindWord?: string;
+  /** The name's two counts, where it holds events besides the kind it counts:
+   *  "3 liquidations + 2 other". */
+  named?: { n: number; other: number };
   /** Its name beside a pane. Unset: its count and the member noun. */
   groupWord?: string;
   /** Whether the members are the owner's actions. Unset: not where the run is
@@ -285,6 +289,7 @@ export function TimelineRunCard({
   explain,
   effectivePrice = true,
   mergeSheet,
+  named,
 }: TimelineRunCardProps) {
   const [ownOpen, setOwnOpen] = useState(false);
   const open = ownOpen || !!forceOpen;
@@ -322,7 +327,7 @@ export function TimelineRunCard({
 
   const toggle = () => setOwnOpen((v) => !v);
 
-  const memberPlural = memberPluralProp ?? `${memberNoun}s`;
+  const memberPlural = memberPluralProp ?? pluralNoun(memberNoun);
 
   // The summed figures are chain-derived aggregates: every addend is a member
   // event's own chain delta, each carrying its own receipt once the run is
@@ -520,6 +525,8 @@ export function TimelineRunCard({
   for (let i = 0; i < saidLegs.length; i += 2) pairs.push(saidLegs.slice(i, i + 2));
   const bullets: ReactNode[] = [];
   const countText = `${count.toLocaleString("en-US")} ${count === 1 ? memberNoun : memberPlural}`;
+  // The group's name counts every event it holds: its own kind, then the rest.
+  const nameText = groupName(named ?? { n: count, other: 0 }, memberNoun, memberPlural);
   const span = spanWords(fromTs, toTs);
   // Who: the holder on an owner's run, a third party where the caller says
   // the members are another party's acts (`byOwner` false on an external
@@ -716,7 +723,7 @@ export function TimelineRunCard({
           avatar={null}
           groupMenu={showMenu}
           groupPill={groupPill}
-          groupWord={groupWord ?? countText}
+          groupWord={groupWord ?? nameText}
           numberSlot={numberRange ? <GroupEndNumber n={Math.max(numberRange[0], numberRange[1])} at="hi" /> : undefined}
           slots={{
             spine: legsColumn,
@@ -739,7 +746,7 @@ export function TimelineRunCard({
             </>
           }
           spokenCaption={`${kindWord}, ${spokenRange}`}
-          label={`${countText}, ${spokenRange}${spokenSums.length ? `: ${spokenSums.join(", ")}` : ""}`}
+          label={`${nameText}, ${spokenRange}${spokenSums.length ? `: ${spokenSums.join(", ")}` : ""}`}
           group="summary"
           nameKey={nameKey}
           muted={muted}

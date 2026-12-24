@@ -107,6 +107,7 @@ function List({ sync }: { sync: boolean }) {
       (e) => e.getAttribute("data-pane-card") ?? (e.hasAttribute("data-pane-today") ? "today" : "?"),
     ),
     newest: pane!.get().newest,
+    oldest: pane!.get().oldest,
     open: pane!.get().open,
     title: document.querySelector("h3")!.textContent,
     text: document.querySelector("b")!.textContent,

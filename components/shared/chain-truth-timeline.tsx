@@ -160,6 +160,7 @@ import {
   type FolderResponseId,
   type ServedFolder,
   type ServedFolderRegister,
+  folderNamed,
 } from "@/lib/shared/timeline-folder";
 import { TimelineRunCard } from "@/components/shared/timeline-run-card";
 import { EventDateContext, EventDayMarkContext } from "@/components/shared/event-time";
@@ -849,6 +850,7 @@ function ServedFolderRow({
       count={folder.counts.find((c) => c.key === entry.countKey)?.count || folder.count}
       rows={folder.count}
       memberNoun={entry.memberNoun}
+      named={folderNamed(folder, entry)}
       aggregates={folderAggregates(folder, entry)}
       tone={entry.tone}
       spineIcon={entry.spineIcon}
@@ -2246,7 +2248,7 @@ function ChainTruthTimelineBody({
   const tipBoundaryAtTop = tipIsStale;
   // Beside a pane the row for today stands at the line's top and takes the
   // dot's place (today-row.tsx).
-  const hasToday = useEventPaneState((s) => s.today) && !closed;
+  const hasToday = useEventPaneState((s) => s.today);
   const tipSide: SpineTip | null = tipIsStale || hasToday ? null : "above";
   // ── AND THE SAME THING AT THE OLDER END ────────────────────────────────
   // A page hides older events two ways, and only one of them is the window

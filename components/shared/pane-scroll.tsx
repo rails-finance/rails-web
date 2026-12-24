@@ -202,6 +202,11 @@ export function usePaneScroll<R>({
       const { placed } = live.current;
       return placed && !placed.tooLong ? (placed.gaps.find((g) => g.lo === 1) ?? null) : null;
     };
+    /** Events newer than the list stand unread under today's row, and cannot be. */
+    const shut = () => {
+      const { placed } = live.current;
+      return todayRow() != null && placed?.tooLong === true && placed.gaps.some((g) => g.hi === placed.total);
+    };
     const mark = (row: number) => {
       const next = (row < 0 ? todayRow() : cards[row]) ?? null;
       const ducks = over[row] ?? [];
@@ -222,7 +227,8 @@ export function usePaneScroll<R>({
       const end = row >= 0 && row === cards.length - 1 && drawn >= all.length;
       const older = openingGap() != null;
       pane.set({
-        oldest: end && !(older && gapPast?.(all.length - 1, -1)),
+        // Back from today stands a gap that cannot be read.
+        oldest: (row < 0 && shut()) || (end && !(older && gapPast?.(all.length - 1, -1))),
         opening: end && !older,
         newest: row < 0 || (row === 0 && !todayRow()),
       });
@@ -414,7 +420,8 @@ export function usePaneScroll<R>({
       const to =
         from != null ? from - dir : dir < 0 ? (below < 0 ? last : below) : rows.findLastIndex((r) => r.y < y - 2);
       // Back from today, the events newer than the list are read first.
-      if (dir === -1 && from == null && at != null && at === todayRow() && placed && !placed.tooLong) {
+      if (dir === -1 && from == null && at != null && at === todayRow() && placed) {
+        if (shut()) return;
         const newer = placed.gaps.find((g) => g.hi === placed.total);
         if (newer) return after(placed.readOn(newer, "newer"));
       }

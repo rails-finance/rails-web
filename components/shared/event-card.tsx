@@ -1433,7 +1433,9 @@ function EventCardView(props: EventCardProps) {
                 data-pane-title=""
                 {...(whole ? {} : { "data-prov-exempt": "" })}
               >
-                {whole ? wholeTitle(groupWord ?? whole.words, props.slots.spine) : (wordEl ?? phoneCaption ?? kind)}
+                {(groupWord ?? whole)
+                  ? wholeTitle(groupWord ?? whole!.words, props.slots.spine)
+                  : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}
             <div className={page ? "flex min-w-0 grow flex-col gap-3" : "spine-content"}>
