@@ -55,6 +55,7 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and the SSR page only.
 
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { getAddress, parseAbi, type PublicClient } from "viem";
 import { withHeadSnapshot } from "@/lib/sources/api/head-snapshot";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -130,6 +131,8 @@ const ORACLE_ABI = parseAbi([
 ]);
 
 export interface CompoundV2MarketRow {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   /** The cToken address — THE key. Never key a market on its symbol: 20
    *  markets carry 18 distinct symbols (see the catalog). */
   cToken: string;
@@ -481,6 +484,17 @@ async function readMarkets(client: PublicClient): Promise<CompoundV2MarketsRespo
     const rawOf = (r: Res | undefined): string | null => ok<bigint>(r)?.toString() ?? null;
 
     return {
+      ...readDigits({
+        totalSupplyUnderlying: [
+          totalSupplyCTokens != null && exchangeRate != null
+            ? (totalSupplyCTokens * exchangeRate) / BigInt("1000000000000000000")
+            : null,
+          underlyingDecimals,
+        ],
+        totalBorrowsUnderlying: [totalBorrowsRaw, underlyingDecimals],
+        cashUnderlying: [cashRaw, underlyingDecimals],
+        priceUsd: [priceRaw != null && priceRaw > ZERO ? priceRaw : null, 36 - underlyingDecimals],
+      }),
       cToken,
       cTokenSymbol: cMeta?.named ? cMeta.symbol : "—",
       underlying,

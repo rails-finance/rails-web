@@ -16,6 +16,7 @@
 // paused on all of Compound V2, every Base borrow cap closed) is said once on
 // the head; a row carries only what sets it apart.
 
+import { readReceipt, valueReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -231,8 +232,13 @@ function listingHref(x: Ctx, m: ComptrollerMarket, side: "supply" | "borrow"): s
 function Size({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "supplied" | "borrowed" }) {
   const c = coordsOf(x, m);
   const n = side === "supplied" ? m.supplied : m.borrowed;
-  if (m.priceUsd == null) return <Prov info={cmAmountProv(x.v, c, side)}>{tokens(n, m.symbol)}</Prov>;
-  return <Prov info={cmValueProv(x.v, c, side)}>{usdText(n * m.priceUsd)}</Prov>;
+  if (m.priceUsd == null)
+    return <Prov {...readReceipt(cmAmountProv(x.v, c, side), n, m.exact?.[side])}>{tokens(n, m.symbol)}</Prov>;
+  return (
+    <Prov {...valueReceipt(cmValueProv(x.v, c, side), n * m.priceUsd, m.exact?.[side], m.exact?.priceUsd)}>
+      {usdText(n * m.priceUsd)}
+    </Prov>
+  );
 }
 
 function figuresOf(x: Ctx, m: ComptrollerMarket) {
@@ -256,7 +262,11 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
   const borrowed = m.borrowed > 0 ? link("borrow", <Size x={x} m={m} side="borrowed" />, m.borrowed) : null;
   const available = (
     <span className={m.cash > 0 ? "text-foreground/80" : "text-rb-500"}>
-      <Prov info={cmAvailableProv(x.v, c, m.priceUsd != null)}>
+      <Prov
+        {...(m.priceUsd != null
+          ? valueReceipt(cmAvailableProv(x.v, c, true), m.cash * m.priceUsd, m.exact?.cash, m.exact?.priceUsd)
+          : readReceipt(cmAvailableProv(x.v, c, false), m.cash, m.exact?.cash))}
+      >
         {m.priceUsd != null ? usdText(m.cash * m.priceUsd) : tokens(m.cash, m.symbol)}
       </Prov>
     </span>
@@ -264,10 +274,15 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
   const supplyRate =
     m.supplyApr != null && m.supplied > 0 ? (
       <Prov
-        info={cmRateProv(x.v, c, "supply", {
-          perPeriodRaw: m.supplyRatePerPeriodRaw,
-          modelPeriodsPerYear: m.modelPeriodsPerYear,
-        })}
+        {...readReceipt(
+          cmRateProv(x.v, c, "supply", {
+            perPeriodRaw: m.supplyRatePerPeriodRaw,
+            modelPeriodsPerYear: m.modelPeriodsPerYear,
+          }),
+          m.supplyApr as number,
+          undefined,
+          { percent: true },
+        )}
       >
         {ratePercentText(m.supplyApr)}
       </Prov>
@@ -277,10 +292,15 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
   const borrowRate =
     m.borrowApr != null && m.borrowed > 0 ? (
       <Prov
-        info={cmRateProv(x.v, c, "borrow", {
-          perPeriodRaw: m.borrowRatePerPeriodRaw,
-          modelPeriodsPerYear: m.modelPeriodsPerYear,
-        })}
+        {...readReceipt(
+          cmRateProv(x.v, c, "borrow", {
+            perPeriodRaw: m.borrowRatePerPeriodRaw,
+            modelPeriodsPerYear: m.modelPeriodsPerYear,
+          }),
+          m.borrowApr as number,
+          undefined,
+          { percent: true },
+        )}
       >
         {ratePercentText(m.borrowApr)}
       </Prov>
@@ -290,15 +310,17 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
   const u = utilisationOf(m);
   const utilization =
     u != null && m.rateModel ? (
-      <Prov info={cmUtilisationProv(x.v, c, m.rateModel)}>{pct(u, 0)}</Prov>
+      <Prov {...readReceipt(cmUtilisationProv(x.v, c, m.rateModel), u, undefined, { percent: true })}>{pct(u, 0)}</Prov>
     ) : u != null ? (
-      <Prov info={cmUtilisationProv(x.v, c, { reservesInUtil: true })}>{pct(u, 0)}</Prov>
+      <Prov {...readReceipt(cmUtilisationProv(x.v, c, { reservesInUtil: true }), u, undefined, { percent: true })}>
+        {pct(u, 0)}
+      </Prov>
     ) : (
       "—"
     );
   const price =
     m.priceUsd != null ? (
-      <Prov info={cmPriceProv(x.v, c, m.priceHasFeed)}>
+      <Prov {...readReceipt(cmPriceProv(x.v, c, m.priceHasFeed), m.priceUsd, m.exact?.priceUsd)}>
         {/* The position pages' price grain (ui-jobs 908): a stablecoin at
             $0.999987 and a price of $999.95 read as they are. */}
         {priceText(m.priceUsd)}
@@ -310,9 +332,9 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
   // oracle dollars, the amount an echo of the dollar figure's receipt and the
   // carrier of the side's link. Null where the cell keeps one line: no oracle
   // price (tokens only) or a side at zero.
-  const amountOf = (n: number, info: Provenance, side: "supply" | "borrow" | null) => {
+  const amountOf = (n: number, receipt: { info: Provenance; value: string }, side: "supply" | "borrow" | null) => {
     const figure = (
-      <Prov info={info} echo>
+      <Prov {...receipt} echo>
         <span className="inline-flex items-center gap-1.5">
           {formatCompact(n)}
           <AssetUnit symbol={m.symbol} address={m.underlying ?? m.market} />
@@ -334,12 +356,16 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
     );
   };
   const p = m.priceUsd;
-  const pair = (n: number, info: Provenance, side: "supply" | "borrow" | null) =>
-    p != null && n > 0 ? { amount: amountOf(n, info, side), value: <Prov info={info}>{usdText(n * p)}</Prov> } : null;
+  const pair = (key: "supplied" | "borrowed" | "cash", info: Provenance, side: "supply" | "borrow" | null) => {
+    const n = m[key];
+    if (p == null || n <= 0) return null;
+    const receipt = valueReceipt(info, n * p, m.exact?.[key], m.exact?.priceUsd);
+    return { amount: amountOf(n, receipt, side), value: <Prov {...receipt}>{usdText(n * p)}</Prov> };
+  };
   const amounts = {
-    supplied: pair(m.supplied, cmValueProv(x.v, c, "supplied"), "supply"),
-    borrowed: pair(m.borrowed, cmValueProv(x.v, c, "borrowed"), "borrow"),
-    available: pair(m.cash, cmAvailableProv(x.v, c, true), null),
+    supplied: pair("supplied", cmValueProv(x.v, c, "supplied"), "supply"),
+    borrowed: pair("borrowed", cmValueProv(x.v, c, "borrowed"), "borrow"),
+    available: pair("cash", cmAvailableProv(x.v, c, true), null),
   };
   return { supplied, borrowed, available, amounts, supplyRate, borrowRate, utilization, price, u };
 }
@@ -392,7 +418,14 @@ function CapPill({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "supply" 
       title={`${tokens(c.amount, m.symbol)} of a ${tokens(c.cap, m.symbol)} ${side} cap`}
       data-caps={side}
     >
-      cap <Prov info={cmCapProv(x.v, co, side, "used", { amount: c.amount, cap: c.cap })}>{pct(c.used, 0)}</Prov>
+      cap{" "}
+      <Prov
+        {...readReceipt(cmCapProv(x.v, co, side, "used", { amount: c.amount, cap: c.cap }), c.used, undefined, {
+          percent: true,
+        })}
+      >
+        {pct(c.used, 0)}
+      </Prov>
     </span>
   );
 }
@@ -847,12 +880,12 @@ function marketHead(x: Ctx): ProductHead {
       {
         slot: "sizeIn",
         label: "Supplied",
-        value: <Prov info={cmSummaryValueProv(x.v, c, "supplied")}>{usdText(t.supplied)}</Prov>,
+        value: <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "supplied"), t.supplied)}>{usdText(t.supplied)}</Prov>,
       },
       {
         slot: "sizeOut",
         label: "Borrowed",
-        value: <Prov info={cmSummaryValueProv(x.v, c, "borrowed")}>{usdText(t.borrowed)}</Prov>,
+        value: <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "borrowed"), t.borrowed)}>{usdText(t.borrowed)}</Prov>,
       },
       {
         slot: "usage",
@@ -1059,9 +1092,9 @@ function SizeVital({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "suppli
       {m.priceUsd != null && n > 0 && (
         <span className="block text-[11px] font-normal text-rb-500">
           {side === "available" ? (
-            <Prov info={cmAvailableProv(x.v, c, false)}>{tokens(n, m.symbol)}</Prov>
+            <Prov {...readReceipt(cmAvailableProv(x.v, c, false), n, m.exact?.cash)}>{tokens(n, m.symbol)}</Prov>
           ) : (
-            <Prov info={cmAmountProv(x.v, c, side)}>{tokens(n, m.symbol)}</Prov>
+            <Prov {...readReceipt(cmAmountProv(x.v, c, side), n, m.exact?.[side])}>{tokens(n, m.symbol)}</Prov>
           )}
         </span>
       )}
@@ -1345,10 +1378,18 @@ function RateTerms({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
   return (
     <dl className="mt-4 grid max-w-md grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[13px]" data-rate-terms="">
       <Term term="Base rate" title="The borrow rate at zero utilization">
-        <Prov info={cmRateTermProv(x.v, c, "base", wp, read)}>{year(model.base)}</Prov>
+        <Prov {...readReceipt(cmRateTermProv(x.v, c, "base", wp, read), model.base, undefined, { percent: true })}>
+          {year(model.base)}
+        </Prov>
       </Term>
       <Term term="Multiplier" title="How much the borrow rate climbs per unit of utilization, up to the kink">
-        <Prov info={cmRateTermProv(x.v, c, "multiplier", wp, read)}>{year(model.multiplier)}</Prov>
+        <Prov
+          {...readReceipt(cmRateTermProv(x.v, c, "multiplier", wp, read), model.multiplier, undefined, {
+            percent: true,
+          })}
+        >
+          {year(model.multiplier)}
+        </Prov>
       </Term>
       {model.kink != null ? (
         <>
@@ -1356,7 +1397,11 @@ function RateTerms({ x, m }: { x: Ctx; m: ComptrollerMarket }) {
             <Prov info={cmRateTermProv(x.v, c, "kink", wp, read)}>{pct(model.kink)}</Prov>
           </Term>
           <Term term="Jump multiplier" title="How much the borrow rate climbs per unit of utilization past the kink">
-            <Prov info={cmRateTermProv(x.v, c, "jump", wp, read)}>{year(model.jump ?? 0)}</Prov>
+            <Prov
+              {...readReceipt(cmRateTermProv(x.v, c, "jump", wp, read), model.jump ?? 0, undefined, { percent: true })}
+            >
+              {year(model.jump ?? 0)}
+            </Prov>
           </Term>
         </>
       ) : (
@@ -1381,7 +1426,13 @@ function CapLine({ x, m, side }: { x: Ctx; m: ComptrollerMarket; side: "supply" 
     case "used":
       return (
         <span title={`${tokens(c.amount, m.symbol)} of ${tokens(c.cap, m.symbol)}`}>
-          <Prov info={cmCapProv(x.v, co, side, "used", { amount: c.amount, cap: c.cap })}>{pct(c.used)}</Prov>
+          <Prov
+            {...readReceipt(cmCapProv(x.v, co, side, "used", { amount: c.amount, cap: c.cap }), c.used, undefined, {
+              percent: true,
+            })}
+          >
+            {pct(c.used)}
+          </Prov>
           <span className="text-rb-500"> of {tokens(c.cap, m.symbol)}</span>
         </span>
       );

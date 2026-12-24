@@ -23,6 +23,7 @@
 //
 // SERVER-ONLY — imported from /api/* route handlers only.
 
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { getAddress, parseAbi, type PublicClient } from "viem";
 import { chainClient } from "./rpc";
 import { moonwellApy } from "@/lib/comptroller/apy";
@@ -265,6 +266,8 @@ const ROSTER_IRM_CALLS = [
 ] as const;
 
 export interface MoonwellMarketRow {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   /** The mToken address — the key. */
   mToken: string;
   /** The mToken's own symbol(). NOT unique: Base lists both the bridged and
@@ -588,6 +591,17 @@ async function readMarkets(client: PublicClient, deployment: MoonwellDeployment)
     };
 
     return {
+      ...readDigits({
+        totalSupplyUnderlying: [
+          totalSupplyMTokens != null && exchangeRate != null
+            ? (totalSupplyMTokens * exchangeRate) / BigInt("1000000000000000000")
+            : null,
+          underlyingDecimals,
+        ],
+        totalBorrowsUnderlying: [totalBorrowsRaw, underlyingDecimals],
+        cashUnderlying: [cashRaw, underlyingDecimals],
+        priceUsd: [priceRaw != null && priceRaw > ZERO ? priceRaw : null, 36 - underlyingDecimals],
+      }),
       mToken,
       mTokenSymbol: mMeta?.named ? mMeta.symbol : "—",
       underlying,
