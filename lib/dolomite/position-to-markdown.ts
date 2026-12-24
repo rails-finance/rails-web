@@ -197,7 +197,7 @@ export function dolomitePositionToMarkdown(args: DolomitePositionMarkdownArgs): 
         lines.push(
           `- **${b.symbol} market (${b.marketId}):** ${rates}, margin premium ${pctRead(b.marginPremium, 1)}${
             live.override.active ? " (skipped under the override)" : ""
-          }${b.priceUsd != null ? `, oracle price ${usd(b.priceUsd)}` : ""}${b.isClosing ? ", closed to new borrowing" : ""}`,
+          }${b.priceUsd != null ? `, oracle price ${usd(b.priceUsd)}` : ""}${b.isClosing == null ? ", closing: not read" : b.isClosing ? ", closed to new borrowing" : ""}`,
         );
       }
       lines.push("");

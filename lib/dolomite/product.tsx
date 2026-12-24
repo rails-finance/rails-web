@@ -156,6 +156,15 @@ function Tags({ m }: { m: DolomiteMarketRow }) {
           closing
         </span>
       )}
+      {m.isClosing == null && (
+        <span
+          className={`${DATA_TABLE_PILL} whitespace-nowrap px-1 py-px text-[10px] font-normal`}
+          title="Whether this market is closed to new borrowing was not read. Reload to try again."
+          data-dolomite-closing="unread"
+        >
+          closing: not read
+        </span>
+      )}
       {m.priceAliasOf && (
         <span
           className={`${DATA_TABLE_PILL} whitespace-nowrap px-1 py-px text-[10px] font-normal`}
@@ -366,7 +375,7 @@ function marketsCsv(data: DolomiteMarketsResponse): string {
   return [head.join(","), ...rows].join("\n");
 }
 
-function marketsMarkdown(data: DolomiteMarketsResponse): string {
+export function marketsMarkdown(data: DolomiteMarketsResponse): string {
   const s = data.summary;
   const r = data.risk;
   return [
@@ -387,7 +396,7 @@ function marketsMarkdown(data: DolomiteMarketsResponse): string {
     "|---|---|---|---|---|---|---|---|---|",
     ...data.markets.map(
       (m) =>
-        `| ${m.symbol}${m.priceAliasOf ? ` (priced as ${m.priceAliasOf.symbol})` : ""}${m.isClosing ? " (closing)" : ""} | ${pctText(m.minCollateralization)} | ${m.priceUsd != null ? fmtPrice(m.priceUsd) : "—"} | ${usd(m.totalSupplyUsd)} | ${usd(m.totalBorrowUsd)} | ${m.borrowAprPct != null ? `${m.borrowAprPct.toFixed(2)}%` : "—"} | ${m.supplyAprPct != null ? `${m.supplyAprPct.toFixed(2)}%` : "—"} | ${pctText(m.liquidationSpread)} | ${pctText(m.utilisation, 0)} |`,
+        `| ${m.symbol}${m.priceAliasOf ? ` (priced as ${m.priceAliasOf.symbol})` : ""}${m.isClosing == null ? " (closing: not read)" : m.isClosing ? " (closing)" : ""} | ${pctText(m.minCollateralization)} | ${m.priceUsd != null ? fmtPrice(m.priceUsd) : "—"} | ${usd(m.totalSupplyUsd)} | ${usd(m.totalBorrowUsd)} | ${m.borrowAprPct != null ? `${m.borrowAprPct.toFixed(2)}%` : "—"} | ${m.supplyAprPct != null ? `${m.supplyAprPct.toFixed(2)}%` : "—"} | ${pctText(m.liquidationSpread)} | ${pctText(m.utilisation, 0)} |`,
     ),
     "",
     `Read from Ethereum at block ${data.blockNumber.toLocaleString("en-US")}. Rates are APRs.`,

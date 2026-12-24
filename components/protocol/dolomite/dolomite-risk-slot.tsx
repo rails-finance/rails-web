@@ -64,6 +64,9 @@ function spreadWords(chain: DolomiteChainResponse): string {
   return overridden ? pct : `at least ${pct}`;
 }
 
+const DEBT_TIP =
+  "The debt, in dollars, at which the account can be liquidated: the supplies' value after Dolomite's risk adjustments divided by the liquidation line.";
+
 /** The rows the overview of an account with debt holds before the read
  *  answers: a bar while it is out, a dash where it failed. */
 export function dolomiteHeldRows(pending: boolean): PositionPanelRow[] {
@@ -71,6 +74,7 @@ export function dolomiteHeldRows(pending: boolean): PositionPanelRow[] {
   return [
     { id: "liquidates-on-drop", label: "Liquidates on a drop of", tip: DROP_TIP, ...cell },
     { id: "liquidation-line", label: "Liquidation line", tip: LINE_TIP, ...cell },
+    { id: "liquidation-debt", label: "Liquidates at a debt of", tip: DEBT_TIP, ...cell },
   ];
 }
 
@@ -121,7 +125,7 @@ export function dolomiteRiskRows(chain: DolomiteChainResponse): PositionPanelRow
       value: (
         <Prov info={dolomiteDebtLineProv(serverReadOf(chain))}>{formatCompactUsd(chain.adjSupplyValueUsd / req)}</Prov>
       ),
-      tip: `The debt, in dollars, at which the account can be liquidated: the supplies' value after Dolomite's risk adjustments divided by the liquidation line. The debt after the same adjustments is ${formatUsd(chain.adjBorrowValueUsd)}.`,
+      tip: `${DEBT_TIP} The debt after the same adjustments is ${formatUsd(chain.adjBorrowValueUsd)}.`,
     },
   ];
 }

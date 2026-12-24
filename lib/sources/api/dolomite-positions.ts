@@ -63,8 +63,8 @@ export interface DolomiteBalanceAmount {
    *  decimals, so `par` / `current` are scaled by a stand-in and the card
    *  states "Not loaded" for the leg. */
   decimalsUnread?: true;
-  /** The market-state read answered, and this market's index was not in it:
-   *  the token amount is not known, and neither is a total it feeds. */
+  /** No read gave this market's index, or the stored token amount: the token
+   *  amount is not known, and neither is a total it feeds. */
   indexUnread?: true;
 }
 
@@ -268,7 +268,7 @@ export async function buildDolomitePositionRows(
         current: currentRaw != null ? scale(currentRaw, decimals) : null,
         currentRaw: currentRaw != null ? currentRaw.toString() : null,
         ...(stored ? { rateBlock: b.rateBlock } : {}),
-        ...(currentRaw == null && asked ? { indexUnread: true as const } : {}),
+        ...(currentRaw == null ? { indexUnread: true as const } : {}),
         ...(b.decimals == null && st?.decimals == null ? { decimalsUnread: true as const } : {}),
       };
       if (par > ZERO) supplies.push(leg);

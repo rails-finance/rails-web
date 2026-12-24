@@ -7,7 +7,7 @@ const { loadDolomiteMarkets } = await import("@/lib/sources/chain/dolomite-marke
 const { dolomiteRiskRows, dolomiteHasRisk } = await import("@/components/protocol/dolomite/dolomite-risk-slot");
 const { DolomiteAccountNotice } = await import("@/components/protocol/dolomite/dolomite-account-notice");
 const { dolomitePositionToMarkdown } = await import("@/lib/dolomite/position-to-markdown");
-const { DolomiteMarketsPage } = await import("@/lib/dolomite/product");
+const { DolomiteMarketsPage, marketsMarkdown } = await import("@/lib/dolomite/product");
 
 const fail = () => {
   throw new Error("no answer");
@@ -112,6 +112,7 @@ for (const [k, over] of Object.entries(cases)) {
     }),
     markets: { stale: markets.chainStale, summary: markets.summary, risk: markets.risk, rows: markets.markets },
     page: text(h(DolomiteMarketsPage, { data: markets })),
+    marketsMarkdown: marketsMarkdown(markets),
   };
 }
 process.stdout.write(`${JSON.stringify(out)}\n`, () => process.exit(0));

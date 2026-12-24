@@ -162,9 +162,11 @@ export function DolomiteAccountNotice({
   if (view.status !== "open" || live === null) return null;
   const chain = dolomiteLiveAnswer(live);
   const owes = chain ? chain.balances.some((b) => b.wei < 0) : view.borrows.length > 0;
+  const held = (chain?.balances ?? []).filter((b) => b.wei > 0);
+  const rateUnread = held.filter((b) => b.supplyAprPct == null).map((b) => b.symbol);
   // The supply that earns the most.
-  const top = (chain?.balances ?? [])
-    .filter((b) => b.wei > 0 && (b.supplyAprPct ?? 0) > 0)
+  const top = held
+    .filter((b) => (b.supplyAprPct ?? 0) > 0)
     .sort((a, b) => b.supplyAprPct! - a.supplyAprPct!)
     .at(0);
   const unpriced = [
@@ -206,7 +208,15 @@ export function DolomiteAccountNotice({
         ]
       : []),
     ...(chain && owes ? riskTerms(chain) : []),
-    ...(chain && top
+    ...(rateUnread.length > 0
+      ? [
+          {
+            id: "rate-unread",
+            node: `${rateUnread.length === 1 ? "The supply rate" : "The supply rates"} of ${listWords(rateUnread)} ${rateUnread.length === 1 ? "was" : "were"} not read, so what the supplied markets earn is not stated.`,
+          },
+        ]
+      : []),
+    ...(chain && top && rateUnread.length === 0
       ? [
           {
             id: "earns",

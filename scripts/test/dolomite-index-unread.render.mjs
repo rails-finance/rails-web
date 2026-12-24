@@ -51,6 +51,11 @@ const drawn = (view) => {
   const node = h(DolomitePositionCard, { v: view, surface: "detail" });
   return { receipts: summaries(node), text: markup(node).replace(/<[^>]*>/g, " ") };
 };
+const built = async (given, more) => {
+  const raw = { ...ONE, balances: ONE.balances.map((b) => ({ ...b, ...more })) };
+  const [row] = await buildDolomitePositionRows([raw], given);
+  return row.supplies.map((l) => [l.currentRaw, l.indexUnread ?? false]);
+};
 const out = {};
 for (const [k, first] of [
   ["read", index],
@@ -81,10 +86,9 @@ for (const [k, first] of [
     }),
     share: dolomiteShareCardModel(one, "x").stats,
     shareTwo: dolomiteShareCardModel(two, "x").stats,
-    unasked: (await buildDolomitePositionRows([ONE], "unasked"))[0].supplies.map((l) => [
-      l.currentRaw,
-      l.indexUnread ?? false,
-    ]),
+    unasked: await built("unasked"),
+    storedWithout: await built("stored"),
+    storedWith: await built("stored", { tokenRaw: `11${E18}`, rateBlock: 1 }),
     rate: computeDolomiteCardCaptions(view).borrowRate,
     live: dolomiteLiveView(single, live, 0).supplies.map((l) => [l.currentRaw, l.indexUnread ?? false]),
   };

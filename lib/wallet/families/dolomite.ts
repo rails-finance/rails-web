@@ -1,7 +1,7 @@
 // Dolomite on Ethereum, for the wallet view (decision 0071; SERVER-ONLY). One
 // row per account, (owner, account number) (mig 522): the card is the
 // listing's raw row, built with the listing's builder. Shaping reads no chain,
-// so an open card's legs state par, which the card labels so. The head read is
+// so an open card's legs are dashes until the head read answers. That read is
 // the listing's: one read of every market's index, price and rates at a head
 // block (resolveDolomiteMarketState, through rails-server's head reads), and
 // each leg's tokens now are its par times the market's index, its dollars at

@@ -49,7 +49,7 @@ test("the account's line: the core's getter, else the override or the global one
   assert.equal(x.chain.requiredCollateralization, null);
   assert.equal(x.chain.override.active, null);
   assert.ok(x.hasRisk, "the ratio was read, so it is still stated");
-  assert.match(x.rows, /Liquidates on a drop of — Liquidation line — /);
+  assert.match(x.rows, /Liquidates on a drop of — Liquidation line — Liquidates at a debt of — /);
   assert.ok(x.receipts.every((s) => /`getMarginRatioForAccount` gave no answer/.test(s)));
   assert.match(x.notice, PART);
   assert.match(x.markdown, /— minimum collateralisation; whether an account override applies was not read/);
@@ -75,7 +75,12 @@ test("the earnings rate: no supply rate", () => {
   assert.ok(at.read.chain.balances[0].supplyAprPct > 0);
   assert.ok(at.earnings.chain.balances.every((b) => b.supplyAprPct === null));
   assert.ok(at.earnings.markets.rows.every((m) => m.supplyAprPct === null && m.borrowAprPct > 0));
+  assert.match(at.read.notice, /earn up to/);
   assert.doesNotMatch(at.earnings.notice, /earn up to/);
+  assert.match(
+    at.earnings.notice,
+    /The supply rate of TKN was not read, so what the supplied markets earn is not stated\./,
+  );
 });
 
 test("the premiums, and whether a market is closing", () => {
@@ -91,4 +96,8 @@ test("the premiums, and whether a market is closing", () => {
   assert.doesNotMatch(at.spreadPremium.page, /no spread premium/);
   assert.equal(at.closing.markets.summary.closing, null);
   assert.match(at.closing.page, /— closed to new borrowing/);
+  assert.match(at.closing.page, /closing: not read/);
+  assert.match(at.closing.marketsMarkdown, /\(closing: not read\)/);
+  assert.match(at.closing.markdown, /closing: not read/);
+  assert.doesNotMatch(at.read.page + at.read.markdown + at.read.marketsMarkdown, /closing: not read/);
 });

@@ -575,19 +575,6 @@ export const positionCurrentProv = (sym: string, side: "supply" | "debt", readBy
     readBy,
   );
 
-/** Position-card PAR figure — the replayed emitted absolute (= the slot). */
-export const positionParProv = (sym: string, side: "supply" | "debt"): Provenance => ({
-  kind: "chain",
-  pclass: "state",
-  verify: {
-    kind: "recompute",
-    text: "Re-run the core's getAccountPar eth_call — the emitted newPar IS the stored slot, so the read reproduces this figure exactly.",
-  },
-  summary: `${sym} PAR ${side === "supply" ? "balance" : "debt"} — the account's latest emitted \`newPar\` absolute, which equals the core's stored slot (getAccountPar re-reads exactly it). Par is the SCALED balance: multiply by the market's per-second interest index for tokens — interest lives in the index, never in this figure.`,
-  contract: MARGIN,
-  via: `${DOLOMITE_VIA} · latest newPar at this balance grain (= the getAccountPar slot)`,
-});
-
 /** Position-card balance whose market index was not read. */
 export const positionIndexUnreadProv = (sym: string, side: "supply" | "debt"): Provenance => ({
   kind: "chain-derived",

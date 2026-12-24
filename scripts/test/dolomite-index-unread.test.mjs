@@ -1,7 +1,7 @@
 // A Dolomite market whose interest index was not read: its balance and debt
 // are a dash whose receipt says so, and every total they feed is missing. A
-// read that did not answer at all is the same; rows built with no read asked for
-// keep the par, labelled as par.
+// read that did not answer at all is the same, and so are rows built with no read
+// asked for: none draws the par in the balance's place.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -82,6 +82,8 @@ test("one leg unread, the share image states no figure for its side", () => {
   );
 });
 
-test("rows built with no read asked for keep the par", () => {
-  assert.deepEqual(read.unasked, [[null, false]]);
+test("rows built with no read asked for are dashes, and never the par", () => {
+  assert.deepEqual(read.unasked, [[null, true]]);
+  assert.deepEqual(read.storedWithout, [[null, true]]);
+  assert.deepEqual(read.storedWith, [[`11${"0".repeat(18)}`, false]]);
 });
