@@ -38,6 +38,11 @@ export const TX_TROVES_CAP = 5;
 /** A transaction hash: 0x and 64 hex digits. */
 export const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 
+/** Whether a transaction's Troves are read: a hash, on a page that is not a
+ *  fixture's. A fixture page reads nothing live (components/shared/page-fixture.tsx),
+ *  and its transactions are made up, so the card draws no "In this transaction" line. */
+export const readsTxTroves = (hash: string, onFixture: boolean): boolean => !onFixture && TX_HASH.test(hash);
+
 // Every TroveOperation the TroveManager logs (types/api/troveHistory.ts
 // TroveOperationType; rails-server's trove_operations holds these ten), in
 // the app's words for them (LIQUITY_OP_LABELS).
