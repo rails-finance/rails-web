@@ -65,7 +65,7 @@ export function usePaneSelect<R>({
   // Where "Sync timeline" goes off, the event the scroll had chosen stays.
   const was = useRef(false);
   const kept = useRef<string | null>(null);
-  if (on && !was.current) kept.current = pane.glide().day == null ? null : (pane.get().events[0] ?? null);
+  if (on && !was.current) kept.current = pane.glide().day == null && !hasToday ? null : (pane.get().events[0] ?? null);
   was.current = on;
   // What was chosen when a filter emptied the list, for the rows it gets back.
   const gone = useRef<{ id: string; day: number } | null>(null);
@@ -228,6 +228,19 @@ export function usePaneSelect<R>({
       });
     };
 
+    const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
+    /** Which end of the list a card is: a step past it goes nowhere. An end
+     *  the list has not read, or not drawn, is not reached. */
+    const endOf = (c: Card) => {
+      const { rows, rowAnchor, placed } = live.current;
+      const last = rows.length - 1;
+      const is = (i: number, n: number) => isDrawn(i) && cardsOf(rowAnchor(rows[i])).at(n)?.el === c.el;
+      return {
+        oldest: chosen != null && !between && !placed?.gaps.some((g) => g.lo === 1) && is(last, -1),
+        // The row for today is a step past the first event.
+        newest: chosen == null || (!todayRow() && !placed?.gaps.some((g) => g.hi === placed.total) && is(0, 0)),
+      };
+    };
     /** Shows a card in the pane, the strip and the charts. `day` where the
      *  moment is not the card's (null: today). */
     const show = (c: Card | undefined, day: number | null | undefined, soon = false) => {
@@ -248,6 +261,7 @@ export function usePaneSelect<R>({
       pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
       const was = pane.get().at;
       if (c.place?.lo !== was?.lo || c.place?.hi !== was?.hi || c.place?.tx !== was?.tx) pane.set({ at: c.place });
+      pane.set(endOf(c));
       window.clearTimeout(rest);
       const card = c.el.hasAttribute("data-pane-today") ? TODAY_CARD : (c.el.dataset.paneCard ?? null);
       const body = () => pane.set({ card, events: c.ids });
@@ -261,7 +275,7 @@ export function usePaneSelect<R>({
       at = null;
       window.clearTimeout(rest);
       pane.setGlide(day, "drag");
-      pane.set({ at: place, noMatch: null });
+      pane.set({ at: place, noMatch: null, oldest: false, newest: false });
     };
     const choose = (c: Card | undefined, soon = false) => {
       if (!c) return;
@@ -270,7 +284,6 @@ export function usePaneSelect<R>({
       hidden = false;
       show(c, undefined, soon);
     };
-    const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
     const standToday = () => {
       const el = todayRow();
       show(el ? { el, ids: [], place: null, day: today() } : cards()[0], null);
@@ -389,6 +402,15 @@ export function usePaneSelect<R>({
       }
       if (chosen == null && at != null && at === todayRow()) {
         if (dir === 1) return reveal();
+        const newer = placed?.gaps.find((g) => g.hi === placed.total);
+        if (placed && newer) {
+          const on = () => pane.step(dir);
+          waiting = on;
+          void placed.readOn(newer, "newer").then((ok) => {
+            if (!ok && waiting === on) waiting = null;
+          });
+          return;
+        }
         return whenDrawn(
           () => true,
           () => {
@@ -605,7 +627,16 @@ export function usePaneSelect<R>({
       pane.land = () => {};
       pane.keepRow = () => {};
       pane.setGlide(null, "scroll");
-      pane.set({ card: null, tx: null, events: [], at: null, before: false, noMatch: null });
+      pane.set({
+        card: null,
+        tx: null,
+        events: [],
+        at: null,
+        before: false,
+        noMatch: null,
+        oldest: false,
+        newest: true,
+      });
     };
   }, [pane, on]);
 

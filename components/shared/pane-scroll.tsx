@@ -197,6 +197,10 @@ export function usePaneScroll<R>({
       const place = places[row] ?? null;
       const was = pane.get().at;
       if (place?.lo !== was?.lo || place?.hi !== was?.hi || place?.tx !== was?.tx) pane.set({ at: place });
+      pane.set({
+        oldest: row >= 0 && row === cards.length - 1 && live.current.drawn >= live.current.rows.length,
+        newest: row < 0 || (row === 0 && !todayRow()),
+      });
       window.clearTimeout(rest);
       const id = row < 0 ? TODAY_CARD : next?.dataset.paneCard;
       if (id && pane.get().card !== id)
@@ -590,7 +594,7 @@ export function usePaneScroll<R>({
       pane.keepRow = () => {};
       // A list with no rows holds no place: the page is at today.
       pane.setGlide(null, "scroll");
-      pane.set({ card: null, tx: null, events: [], at: null });
+      pane.set({ card: null, tx: null, events: [], at: null, oldest: false, newest: true });
     };
   }, [pane, on]);
 

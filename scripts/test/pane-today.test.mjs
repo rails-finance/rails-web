@@ -36,6 +36,8 @@ for (const sync of [false, true])
         assert.equal(r.title, "Latest reading");
         assert.match(r.text, /120\.75.*44\.3%/);
         assert.equal(r.counted, 0);
+        assert.equal(r.newest, true);
+        assert.equal(r.open, false);
       };
       isToday(await read());
       await step(-1);
@@ -43,6 +45,7 @@ for (const sync of [false, true])
       assert.deepEqual([newest.card, newest.at, newest.marked], ["e0", 20, ["e0"]]);
       assert.notEqual(newest.day, null);
       assert.equal(newest.text, "");
+      assert.equal(newest.newest, false);
       await step(1);
       isToday(await read());
     },
@@ -64,6 +67,30 @@ test("a press chooses the row for today from down the list", { skip }, async () 
   await page.locator("[data-pane-today] button").click();
   await page.waitForTimeout(300);
   assert.equal((await read()).card, "today");
+});
+
+test("the row for today stands under a filter, and alone where nothing matches", { skip }, async () => {
+  const { page, read, step } = await open({});
+  const only = async (ids) => {
+    await page.evaluate((x) => window.t.only(x), ids);
+    await page.waitForTimeout(300);
+  };
+  await only(["e4", "e9"]);
+  assert.equal((await read()).card, "today");
+  await step(-1);
+  assert.equal((await read()).card, "e4");
+  await only([]);
+  const alone = await read();
+  assert.deepEqual([alone.card, alone.day, alone.marked, alone.newest], ["today", null, ["today"], true]);
+  await only(["e4", "e9"]);
+  assert.deepEqual([(await read()).card, (await read()).marked], ["e4", ["e4"]]);
+});
+
+test("a link's event is chosen over the row for today", { skip }, async () => {
+  const { page, read } = await open({});
+  await page.evaluate(() => window.t.land("e7"));
+  await page.waitForTimeout(300);
+  assert.deepEqual([(await read()).card, (await read()).marked], ["e7", ["e7"]]);
 });
 
 test("a closed position has no row for today, and opens on its last event", { skip }, async () => {

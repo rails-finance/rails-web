@@ -18,7 +18,8 @@
 // opens the bars grey out at the window's first day and say so. Under the
 // events, the cursor's date, which opens the timeline's two buttons (show the
 // timeline to that day, the timeline following the chart); under that the
-// steps: the start, the previous and next day with events, today.
+// steps: the previous and next day with events, or with Alt the start and today
+// (components/shared/event-steps.tsx).
 
 import {
   createContext,
@@ -37,7 +38,8 @@ import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { beforeStart, placeWords } from "@/lib/shared/place-line";
 import { PlaceCount, TODAY_CARD, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
-import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
+import { EventSteps } from "@/components/shared/event-steps";
+import { Activity, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -628,6 +630,8 @@ export function CombinedFlows({
   const paneSlot = useEventPaneState((s) => s.slots.chart);
   const railSlot = useEventPaneState((s) => s.slots.rail);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
+  const atNewest = useEventPaneState((s) => s.newest);
+  const atOldest = useEventPaneState((s) => s.oldest || s.before === "earlier");
   // The days the events row marks: the timeline's filters narrow them beside
   // a pane, and the steps go by them.
   const ticks = useMemo(
@@ -807,7 +811,6 @@ export function CombinedFlows({
   // Outside the window the bars hold the window's first day, greyed.
   const barStop = barOn ?? 0;
   const barAssets = useMemo(() => assetsAt(bars, barStop), [bars, barStop]);
-  const btn = `${CTRL_GHOST} ${CTRL_OFF} size-9 shrink-0 rounded-md sm:size-7 pointer-coarse:size-9${split ? " max-[359.98px]:w-7 pointer-coarse:max-[359.98px]:w-7" : ""}`;
   const tickHere = !cur.live ? ticks.find((t) => t.day === cur.stop) : undefined;
   // What an open segment panel reads: the date in words and the cursor's
   // steps, so the panel restates its figures as the cursor moves.
@@ -988,37 +991,29 @@ export function CombinedFlows({
     byDays,
     follow,
   };
-  // The steps, on the date over the events row: the opening, the previous
-  // and next day with events, today.
+  // The steps, on the date over the events row: the previous and next day with
+  // events, or the opening and today.
   const steps = (
     <span className="pointer-events-auto flex items-center" data-flow-controls="" data-anatomy="F5">
-      <button
-        type="button"
-        className={btn}
-        aria-label={`Jump to opening, ${dayStamp(dayStart(model, 0))}`}
-        onClick={() => (split ? pane.step("oldest") : step(0))}
-        data-flow-jump="start"
-      >
-        <SkipBack size={14} aria-hidden />
-      </button>
-      <button type="button" className={btn} aria-label="Previous event" onClick={stepBack}>
-        <ChevronLeft size={16} aria-hidden />
-      </button>
-      <button type="button" className={btn} aria-label="Next event" onClick={stepOn}>
-        <ChevronRight size={16} aria-hidden />
-      </button>
-      <button
-        type="button"
-        className={btn}
-        aria-label={closed ? `Jump to ${closeWord.toLowerCase()}, ${closeDay}` : "Jump to today"}
-        onClick={() => {
-          step(last);
-          setFrozen(false);
+      <EventSteps
+        back={{
+          name: "Previous event",
+          end: `the opening, ${dayStamp(dayStart(model, 0))}`,
+          more: split ? !atOldest : eventStep(stepStops, at, -1) !== at,
+          step: stepBack,
+          toEnd: () => (split ? pane.step("oldest") : step(0)),
         }}
-        data-flow-jump="end"
-      >
-        <SkipForward size={14} aria-hidden />
-      </button>
+        on={{
+          name: "Next event",
+          end: closed ? `${closeWord.toLowerCase()}, ${closeDay}` : "today",
+          more: split ? !(cur.live && atNewest) : !cur.live,
+          step: stepOn,
+          toEnd: () => {
+            step(last);
+            setFrozen(false);
+          },
+        }}
+      />
     </span>
   );
   // Each side's headline, on its own line over its bar, the bars' "?" at the

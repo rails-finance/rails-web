@@ -3095,6 +3095,12 @@ function ChainTruthTimelineBody({
                   </div>
                 ) : (
                   <>
+                    {hasToday && tl.isFiltered && (
+                      <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`} data-spine-list="">
+                        <SpineLine />
+                        <TodayRow alone />
+                      </div>
+                    )}
                     {/* The notes stay when a filter hides every event (item 118):
                     they describe the market, not the account. */}
                     {tl.isFiltered && topNotes.length > 0 && (

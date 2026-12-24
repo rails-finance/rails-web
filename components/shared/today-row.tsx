@@ -5,12 +5,22 @@
 // (first-view/pane-today.tsx). It is no event: it takes no number, no filter
 // hides it, and it stands outside the list's rows (near-rows.tsx).
 
+import { useEffect, useRef } from "react";
 import { TODAY_CARD, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { useRowTarget } from "@/components/shared/row-target";
 
-export function TodayRow() {
+/** `alone` where a filter hides every event: the row is then the list. */
+export function TodayRow({ alone = false }: { alone?: boolean }) {
   const pane = useEventPane();
   const chosen = useEventPaneState((s) => s.card === TODAY_CARD);
+  const row = useRef<HTMLDivElement>(null);
+  // A list with no rows holds no place, so the row chooses itself.
+  useEffect(() => {
+    if (!pane || !alone) return;
+    row.current?.setAttribute("data-pane-at", "");
+    pane.setGlide(null, "drag");
+    pane.set({ card: TODAY_CARD, tx: null, events: [], at: null });
+  }, [pane, alone]);
   const choose = () => {
     pane?.seek(null, "scroll");
     // Where the pane is a sheet, the row raises it.
@@ -20,6 +30,7 @@ export function TodayRow() {
   if (!pane) return null;
   return (
     <div
+      ref={row}
       className="spine-row evt-row evt-row-target spine-seg pane-row relative"
       data-pane-today=""
       data-anatomy="Z4.2"

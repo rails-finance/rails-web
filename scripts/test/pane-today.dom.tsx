@@ -33,17 +33,20 @@ const slots = (closed: boolean) =>
   }) as unknown as FirstViewSlots;
 
 let pane: EventPane | null = null;
+let setRows: (ids: string[]) => void = () => {};
 function List({ sync }: { sync: boolean }) {
   const [drawn, draw] = useState(ROWS.length);
+  const [all, show] = useState(ROWS);
+  setRows = show;
   const today = useEventPaneState((s) => s.today);
   pane = useEventPane();
-  usePaneScroll({ rows: sync ? ROWS : NONE, rowAnchor: anchor, drawn, draw });
-  usePaneSelect({ rows: sync ? NONE : ROWS, rowAnchor: anchor, drawn, draw });
+  usePaneScroll({ rows: sync ? all : NONE, rowAnchor: anchor, drawn, draw });
+  usePaneSelect({ rows: sync ? NONE : all, rowAnchor: anchor, drawn, draw });
   return h(
     "div",
     { "data-pane-list": sync ? "sync" : "free" },
-    today && h(TodayRow),
-    ROWS.map((id) =>
+    today && h(TodayRow, { key: all.length > 0 ? "list" : "alone", alone: all.length === 0 }),
+    all.map((id) =>
       h(
         "div",
         { key: id, "data-event-id": id },
@@ -71,6 +74,8 @@ function List({ sync }: { sync: boolean }) {
   seat() {
     pane!.set({ slots: { title: document.querySelector("h3"), figures: document.querySelector("b") } });
   },
+  only: (ids: string[]) => setRows(ids),
+  land: (id: string) => pane!.land(id),
   step: (dir: -1 | 1) => pane!.step(dir),
   drag: (day: number | null) => pane!.seek(day, "drag"),
   read: () => ({
@@ -80,6 +85,8 @@ function List({ sync }: { sync: boolean }) {
     marked: [...document.querySelectorAll("[data-pane-at]")].map(
       (e) => e.getAttribute("data-pane-card") ?? (e.hasAttribute("data-pane-today") ? "today" : "?"),
     ),
+    newest: pane!.get().newest,
+    open: pane!.get().open,
     title: document.querySelector("h3")!.textContent,
     text: document.querySelector("b")!.textContent,
     counted: document.querySelectorAll("[data-pane-today][data-pane-card], [data-pane-today][data-event-number]")

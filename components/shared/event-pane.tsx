@@ -120,6 +120,11 @@ interface PaneState {
   /** The strip stands on a day whose events the list does not hold: one older
    *  than every row, or one being read, or whose read failed. */
   before: false | "earlier" | "reading" | "failed";
+  /** The list's last event is the one chosen: no step goes further back. */
+  oldest: boolean;
+  /** The list stands at today, or on its first event where it has no row for
+   *  today. */
+  newest: boolean;
   /** Under a filter, on a day with no match: the moment of the match shown. */
   noMatch: number | null;
   /** How many events the timeline holds. */
@@ -193,6 +198,8 @@ function createPane(still = false): EventPane {
     events: [],
     at: null,
     before: false,
+    oldest: false,
+    newest: true,
     noMatch: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
