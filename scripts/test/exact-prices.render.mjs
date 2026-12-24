@@ -75,10 +75,10 @@ const add = (family, event, exact, node) =>
   (out[family] ??= []).push({
     event: event.id,
     exact,
-    prices: pricesOf(node).filter((p) => !p.dollars || PRICE_NOTE.test(p.note)),
+    prices: pricesOf(node).filter((p) => !p.dollars || (family !== "makerdaoRead" && PRICE_NOTE.test(p.note))),
   });
 
-// The saved Ebisu rows hold the index's own strings.
+// The saved Ebisu rows hold the index's strings.
 {
   const { buildEbisuTimeline } = await import("@/lib/sources/api/ebisu-timeline");
   const { EbisuEventCard } = await import("@/components/protocol/ebisu/ebisu-event-card");
@@ -131,6 +131,25 @@ const eventsOf = (name) => {
       add(`${family}Number`, e, null, h(Opened, { use: () => use(e) }));
     }
 }
+// A vault row that holds no price takes the at-block read's.
+{
+  const { useMakerOpened } = await import("@/components/protocol/makerdao/makerdao-cells");
+  const { MakerVaultHistoryProvider, useMakerVaultHistory } = await import("@/lib/makerdao/vault-history");
+  const exact = "2641.651865286482714412345678";
+  const AtBlock = ({ block, children }) => {
+    const ilkAt = new Map([[block, { block, priceUsd: Number(exact), priceExact: exact, mat: 1.5, dustDai: 7500 }]]);
+    return h(MakerVaultHistoryProvider, { value: { ...useMakerVaultHistory(), ilkAt } }, children);
+  };
+  for (const e of eventsOf("makerdao-flows")
+    .filter((x) => data(x).eventType === "frob")
+    .slice(0, 20)) {
+    const { urn, ilk } = data(e);
+    const coords = { txHash: e.txHash, blockNumber: e.blockNumber, urn, ilk };
+    const use = () => useMakerOpened(data(e), coords, e.id, undefined);
+    // Its dollar receipts multiply by the price as shown; the price's receipt has every digit.
+    add("makerdaoRead", e, exact, h(AtBlock, { block: e.blockNumber }, h(Opened, { use })));
+  }
+}
 {
   const { fluidOraclePriceOf } = await import("@/lib/sources/api/fluid-timeline");
   const { FluidEventCard } = await import("@/components/protocol/fluid/fluid-event-card");
@@ -153,6 +172,44 @@ const eventsOf = (name) => {
     add("fluid", e, at.exact, h(FluidEventCard, { event, isLast: false, eventNumber: 1 }));
   }
 }
+// Lido Lend's oracle read, and the two families' at-block reads for a row that holds no price.
+{
+  const { useLidoLendOpened } = await import("@/components/protocol/lido-lend/lido-lend-event-card");
+  const { LidoLendPricesContext } = await import("@/lib/lido-lend/use-at-block");
+  const { buildLidoLendTimeline } = await import("@/lib/lido-lend/rows");
+  const { FIXTURE_ACCOUNTS, fixtureTimeline } = await import("@/lib/lido-lend/fixtures");
+  const { WETH_WSTETH_MARKET: m } = await import("@/lib/lido-lend/deployment");
+  const { lidoLendView } = await import("@/lib/lido-lend/view");
+  const raw = "1204567891234567891234567891234567891";
+  for (const e of buildLidoLendTimeline(fixtureTimeline(FIXTURE_ACCOUNTS.borrower)).events) {
+    const c = lidoLendView(data(e), m);
+    if (!(Number(c.debtAfter) > 0) || !(Number(c.collateralAfter) > 0)) continue;
+    const block = e.blockNumber;
+    const coords = { txHash: e.txHash, blockNumber: block, marketId: m.id, account: e.wallet };
+    const read = { marketId: m.id, block, priceBlock: block - 1, priceRaw: raw, price: Number(raw) / 1e36 };
+    let chip;
+    const use = () => {
+      const opened = useLidoLendOpened(c, m, coords, []);
+      chip = opened.price.prices[0].value;
+      return opened;
+    };
+    const exact = shiftDecimal(raw, 36);
+    add("lidoLend", e, exact, h(LidoLendPricesContext, { value: { [block]: read } }, h(Opened, { use })));
+    (out.lidoChips ??= []).push([chip, exact]);
+  }
+}
+{
+  const { liquityV1EventPriceExact: exactOf } = await import(
+    "@/components/protocol/liquity-v1/liquity-v1-event-detail"
+  );
+  const read = { priceUsd: 2641.6518652864827, priceExact: "2641.6518652864827144" };
+  out.v1Read = {
+    read: exactOf({}, read),
+    row: exactOf({ priceAtBlock: { usd: 2700.5, exact: "2700.5" } }, read),
+    rowNumber: exactOf({ priceAtBlock: { usd: 2700.5 } }, read) ?? null,
+    kept: exactOf({}, { priceUsd: 2641.6 }) ?? null,
+  };
+}
 {
   const { priceOperand } = await import("@/lib/shared/price-operand");
   const price = 2641.6518652864827;
@@ -161,6 +218,7 @@ const eventsOf = (name) => {
     exact: priceOperand(price, exact, { note: "at block", unit: "USDC" }),
     number: priceOperand(price, undefined, { note: "at block" }),
     other: priceOperand(2700.5, exact),
+    derived: priceOperand(12.5, null, { note: "a difference", derived: true }),
   };
 }
 console.log(JSON.stringify(out));

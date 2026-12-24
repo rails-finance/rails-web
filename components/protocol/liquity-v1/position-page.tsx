@@ -21,6 +21,7 @@ import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import { CollSurplusClaimCard } from "@/components/protocol/liquity-family/coll-surplus-claim-card";
 import { CollSurplusCtx } from "@/components/protocol/liquity-family/coll-surplus-context";
 import { LiquityV1EventCard } from "@/components/protocol/liquity-v1/liquity-v1-event-card";
+import { liquityV1EventPriceExact } from "@/components/protocol/liquity-v1/liquity-v1-event-detail";
 import { liquityV1Exports } from "@/components/protocol/liquity-v1/liquity-v1-export-menu";
 import { LiquityV1FirstView } from "@/components/protocol/liquity-v1/liquity-v1-first-view";
 import { LiquityV1TroveLinkRow } from "@/components/protocol/liquity-v1/liquity-v1-position-card";
@@ -79,7 +80,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
                   {
                     txHash: row.txHash,
                     blockNumber: row.blockNumber,
-                    priceExact: row.context.data.priceAtBlock?.exact,
+                    priceExact: liquityV1EventPriceExact(row.context.data, read),
                   },
                   usd,
                 ),

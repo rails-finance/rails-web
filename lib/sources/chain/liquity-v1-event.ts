@@ -60,6 +60,8 @@ export interface LiquityV1EventRead {
   blockNumber: number;
   /** PriceFeed.lastGoodPrice at the end of the event's block (USD per ETH). */
   priceUsd: number | null;
+  /** `priceUsd` in every digit; absent on an answer kept from before the server sent it. */
+  priceExact?: string;
   /** The transaction's sender — who paid its gas and, on a liquidation, who
    *  called it. */
   sender: string;

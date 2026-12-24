@@ -277,11 +277,11 @@ export function useMakerCells(ctx: MakerDAOContext, coords: MakerCoords, eventId
  *  the OSM price; a give's owner and a liquidation's auction stand as notes. */
 export function useMakerOpened(
   ctx: MakerDAOContext,
-  coords: MakerCoords,
+  rowCoords: MakerCoords,
   eventId: string,
   price0: EventCardPrice | undefined,
 ): EventCardOpened {
-  const { txHash, blockNumber } = coords;
+  const { txHash, blockNumber } = rowCoords;
   const debtSym = ilkDebtSymbol(ctx.ilk);
   const collSym = ctx.collateralSymbol;
   const history = useMakerVaultHistory();
@@ -289,6 +289,8 @@ export function useMakerOpened(
   const ilkAt = useIlkAtRow(ctx, blockNumber);
   // A grab carries its price (the index's, the Dog's test); a frob reads it.
   const price = isGrab ? (ctx.priceAtBlock?.usd ?? ilkAt?.priceUsd ?? null) : (ilkAt?.priceUsd ?? null);
+  const captured = isGrab && ctx.priceAtBlock?.usd != null;
+  const coords = { ...rowCoords, priceExact: captured ? rowCoords.priceExact : ilkAt?.priceExact };
   const mat = ilkAt?.mat ?? null;
   const ratios = ctx.eventType === "frob" ? rowRatios(ctx, price) : null;
   const stats = useMakerStats(ctx, coords, eventId, price, ilkAt?.priceCap ?? null);

@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { fluidScale, operand, ...families } = JSON.parse(
+const { fluidScale, operand, lidoChips, v1Read, ...families } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -28,7 +28,9 @@ const HELD = {
   liquityV1Number: [5, 5],
   makerdao: [9, 9],
   makerdaoNumber: [9, 9],
+  makerdaoRead: [20, 20],
   fluid: [318, 264],
+  lidoLend: [3, 3],
 };
 
 test("every family's priced events are drawn", () => {
@@ -60,5 +62,15 @@ test("a price known as a number says so, and another block's digits do not stand
     exact: { value: "2,641.6518652864827144 USDC", note: "at block" },
     number: { value: "2,641.65186528648", note: "at block; last digits approximate" },
     other: { value: "2,700.5" },
+    derived: { value: "12.5", note: "a difference; last digits approximate" },
   });
+});
+
+test("Lido Lend's price chip has the oracle read's digits", () => {
+  assert.ok(lidoChips.length > 0);
+  for (const [chip, exact] of lidoChips) assert.equal(chip, exact);
+});
+
+test("a Liquity V1 row without a price takes its read's digits, and a kept read without them has none", () => {
+  assert.deepEqual(v1Read, { read: "2641.6518652864827144", row: "2700.5", rowNumber: null, kept: null });
 });
