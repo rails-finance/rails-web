@@ -1,6 +1,6 @@
 // The browser entry pane-today.test.mjs bundles: a list beside a pane, as
 // `usePaneSelect` and `usePaneScroll` read one, under the row for today.
-import { createElement as h, useState } from "react";
+import { createElement as h, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { EventPaneRoot, useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
@@ -38,6 +38,7 @@ type Unread = { tooLong: boolean; stuck?: boolean };
 // Events newer than the list, which a step back from today reads.
 let unread: Unread | null = null;
 const asked: string[] = [];
+const shown: string[] = [];
 let setRows: (ids: string[]) => void = () => {};
 function List({ sync }: { sync: boolean }) {
   const [drawn, draw] = useState(ROWS.length);
@@ -69,6 +70,11 @@ function List({ sync }: { sync: boolean }) {
   usePaneScroll({ rows: sync ? all : NONE, rowAnchor: anchor, drawn, draw, placed });
   usePaneSelect({ rows: sync ? NONE : all, rowAnchor: anchor, drawn, draw, placed });
   usePaneEmpty(all.length === 0);
+  // Each card the pane shows, as an effect that reads for it sees them.
+  const card = useEventPaneState((s) => s.card);
+  useEffect(() => {
+    if (card) shown.push(card);
+  }, [card]);
   return h(
     "div",
     { "data-pane-list": sync ? "sync" : "free" },
@@ -109,6 +115,7 @@ function List({ sync }: { sync: boolean }) {
   drag: (day: number | null) => pane!.seek(day, "drag"),
   seek: (day: number | null) => pane!.seek(day, "scroll"),
   asked: () => asked,
+  shown: () => shown,
   read: () => ({
     card: pane!.get().card,
     at: pane!.get().at?.lo ?? null,
