@@ -202,7 +202,7 @@ export function Headline({
     </span>
   ) : (
     <span className="flex flex-col items-start">
-      <span className={`flex items-center gap-x-2.5 ${small ? "flex-wrap gap-y-1" : ""}`}>
+      <span className={`flex items-center gap-x-2.5 ${small ? "flex-wrap gap-y-1" : "max-[359px]:flex-wrap max-[359px]:gap-y-1"}`}>
         <span
           className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
         >
