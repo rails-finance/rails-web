@@ -88,7 +88,7 @@ import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
-import { firstPaneRow, isSelected, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { firstPaneRow, isSelected, openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import {
   exhaustPaging,
   waitForCountSettled,
@@ -496,10 +496,12 @@ async function waitForCardInViewport(page, eventId) {
 // Liquity V2 and Aave V3 are held to every check. A later family states what
 // its sheet does not draw as a flag set false, its reason in `why`, and the
 // check it would fail prints a SKIP line: `swaps` (no value swaps to its
-// change), `carry` (no carry-forward layer), `usd` (no dollar column, so the
+// change), `carry` (no carry-forward layer; `{ debt: false }`, none on that side), `usd` (no dollar column, so the
 // phone's asset | USD toggle has nothing to swap), `panels` (no Risk or Limits
 // panel, checked absent). `oneSided` is a lender's or holder's sheet: one
-// side, named by the family (`SheetSide.name`).
+// side, named by the family (`SheetSide.name`). `figureTabs` is a family with a
+// tab for each part under Figures and no breakdown switch
+// (lib/shared/figure-tabs.ts).
 const SHEET_SUBJECTS = {
   "liquity-v2": [
     {
@@ -522,6 +524,7 @@ const SHEET_SUBJECTS = {
       second:
         "withdraw:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x790a10a9b287a9ad6ee5ed4582bcd1dde5a129e7784bd6b412c540683de7ed04:4",
       pane: true,
+      figureTabs: true,
     },
     {
       label: "0x9ff6…0de5",
@@ -533,6 +536,7 @@ const SHEET_SUBJECTS = {
       first:
         "supply:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x1e69dafd5a2ca3310edf6fa7f9e39cf48edd998396fdb40063b16935c21ac222:6",
       pane: true,
+      figureTabs: true,
     },
   ],
   // ── The families that followed (330's overnight sprint). A flag set false
@@ -807,16 +811,18 @@ const sheetSel = (id) =>
 /** The card's breakdown switch: on its tab strip while Figures is open
  *  (decision 0044), on the sheet's controls row where the card has no strip. */
 const switchSel = (id) => `${panelScope(id)} [data-sheet-switch]`;
-/** One switch, in its place: on the strip and none in the sheet on a tabbed
+/** One switch, in its place, or none where Figures has tabs: on the strip and none in the sheet on a tabbed
  *  card, in the sheet on an untabbed one. A pane has it on its strip, and
  *  under its strip where the pane is a sheet over the page. */
-const switchPlaced = (at) =>
+const switchPlaced = (at, s) =>
   !!at &&
-  (at.pane
-    ? at.switches === 0 && at.allSwitches === 1 && at.stripSwitches === (at.pane === "sheet" ? 0 : 1)
-    : at.tabbed
-      ? at.stripSwitches === 1 && at.switches === 0
-      : at.switches === 1 && at.allSwitches === 1);
+  (s.figureTabs
+    ? at.allSwitches === 0
+    : at.pane
+      ? at.switches === 0 && at.allSwitches === 1 && at.stripSwitches === (at.pane === "sheet" ? 0 : 1)
+      : at.tabbed
+        ? at.stripSwitches === 1 && at.switches === 0
+        : at.switches === 1 && at.allSwitches === 1);
 /** A press by the element's click(): a Playwright click times out on an
  *  element a layer hides, and the sheet's controls sit in the card's body. */
 const press = (page, sel) =>
@@ -972,6 +978,64 @@ const waitBreakdown = (page, id, want) =>
     .then(() => true)
     .catch(() => false);
 
+/** The tabs under Figures: a part's tab draws that part with its breakdown,
+ *  the tab holds on the next event, and Overview draws the sheet closed. */
+async function verifyFigureTabs(page, tag, s, second, skip) {
+  const read = {};
+  const figs = [];
+  for (const tab of ["collateral", "debt", "risk"]) {
+    const opened = await openFigureTab(page, tab);
+    read[tab] = opened ? await readSheet(page, s.event) : null;
+    if (opened) figs.push(...(await sheetFigures(page, s.event)));
+  }
+  const drawn = Object.values(read).map((r) => r && [...r.sides.map((x) => x.side), ...r.panels.map((x) => x.panel)]);
+  check(
+    `${tag} @1280: each tab under Figures draws its part, the breakdown on`,
+    JSON.stringify(drawn) === JSON.stringify([["collateral"], ["debt"], ["risk", "limits"]]) &&
+      Object.values(read).every((r) => r?.breakdown === "on"),
+    JSON.stringify(drawn),
+  );
+  for (const [t, name] of [
+    ["collateral", "Collateral"],
+    ["debt", "Debt"],
+  ])
+    if (s.carry === false || s.carry?.[t] === false)
+      skip(`the ${name} tab draws the carry layer`, s.why?.carry ?? "nothing stood on the side before the event");
+    else
+      check(
+        `${tag} @1280: the ${name} tab draws the carry layer`,
+        !!read[t]?.layers.includes("carry"),
+        JSON.stringify(read[t]?.layers),
+      );
+  check(
+    `${tag} @1280: a Market move row, where drawn, carries a receipt`,
+    Object.values(read).every((r) => !!r && r.marketReceipt >= r.market),
+  );
+  const bare = figs.filter((f) => !f.receipt);
+  check(
+    `${tag} @1280: every figure under the tabs carries a receipt (${figs.length})`,
+    figs.length > 0 && bare.length === 0,
+    JSON.stringify(bare.slice(0, 4)),
+  );
+  if (second) {
+    await openFigureTab(page, "debt");
+    const next = (await waitSheet(page, second, 60000)) ? await readSheet(page, second) : null;
+    check(
+      `${tag} @1280: the Debt tab holds on the next event`,
+      next?.breakdown === "on" && JSON.stringify(next.sides.map((x) => x.side)) === JSON.stringify(["debt"]),
+      JSON.stringify(next && { breakdown: next.breakdown, sides: next.sides.map((x) => x.side) }),
+    );
+    await waitSheet(page, s.event, 60000);
+  }
+  await openFigureTab(page, "overview");
+  const back = await readSheet(page, s.event);
+  check(
+    `${tag} @1280: Overview draws both sides closed, no layer`,
+    back?.breakdown === "off" && back.layers.length === 0 && back.sides.length === 2,
+    JSON.stringify(back && { breakdown: back.breakdown, layers: back.layers, sides: back.sides.length }),
+  );
+}
+
 /** One subject's sheet checks. */
 async function verifySheetSubject(name, s) {
   const tag = `${name} sheet ${s.label}`;
@@ -1009,8 +1073,8 @@ async function verifySheetSubject(name, s) {
     check(`${tag} @1280: the breakdown is off on open`, at?.breakdown === "off", at?.breakdown);
     check(`${tag} @1280: no data-sheet-layer is drawn off`, at?.layers.length === 0, JSON.stringify(at?.layers));
     check(
-      `${tag} @1280: one data-sheet-switch, on the tab strip (a tabbed card) or the controls row`,
-      at?.controls === 1 && switchPlaced(at),
+      `${tag} @1280: ${s.figureTabs ? "no data-sheet-switch" : "one data-sheet-switch, on the tab strip (a tabbed card) or the controls row"}`,
+      at?.controls === 1 && switchPlaced(at, s),
       JSON.stringify({
         controls: at?.controls,
         tabbed: at?.tabbed,
@@ -1096,60 +1160,63 @@ async function verifySheetSubject(name, s) {
     if (pane)
       check(`${tag} @1280: the first event selected again draws its sheet`, await waitSheet(page, s.event, 60000));
 
-    // The switch: on, the layers drawn, the second card unchanged; off again.
-    await press(page, switchSel(s.event));
-    const on = await waitBreakdown(page, s.event, "on");
-    const atOn = await readSheet(page, s.event);
-    check(`${tag} @1280: a press on the switch turns the breakdown on`, on, atOn?.breakdown);
-    if (flag("carry"))
-      check(
-        `${tag} @1280: with the breakdown on, its layers are drawn`,
-        (atOn?.layers.length ?? 0) > 0 && atOn.layers.includes("carry"),
-        JSON.stringify(atOn?.layers),
-      );
-    else skip("with the breakdown on, the carry layer is drawn", s.why.carry);
-    if (secondOpen) {
-      if (pane) await waitSheet(page, second, 60000);
-      const other = await readSheet(page, second);
-      check(
-        `${tag} @1280: only that card changed (the second stays off, no layer)`,
-        other?.breakdown === "off" && other.layers.length === 0,
-        JSON.stringify({ breakdown: other?.breakdown, layers: other?.layers }),
-      );
-      if (pane) {
-        // A sheet opens with its breakdown off: turned on again for the figures.
-        await waitSheet(page, s.event, 60000);
-        const again = await readSheet(page, s.event);
+    if (s.figureTabs) await verifyFigureTabs(page, tag, s, secondOpen ? second : null, skip);
+    else {
+      // The switch: on, the layers drawn, the second card unchanged; off again.
+      await press(page, switchSel(s.event));
+      const on = await waitBreakdown(page, s.event, "on");
+      const atOn = await readSheet(page, s.event);
+      check(`${tag} @1280: a press on the switch turns the breakdown on`, on, atOn?.breakdown);
+      if (flag("carry"))
         check(
-          `${tag} @1280: selected again, the event's breakdown is off`,
-          again?.breakdown === "off" && again.layers.length === 0,
-          JSON.stringify({ breakdown: again?.breakdown, layers: again?.layers }),
+          `${tag} @1280: with the breakdown on, its layers are drawn`,
+          (atOn?.layers.length ?? 0) > 0 && atOn.layers.includes("carry"),
+          JSON.stringify(atOn?.layers),
         );
-        await press(page, switchSel(s.event));
-        await waitBreakdown(page, s.event, "on");
+      else skip("with the breakdown on, the carry layer is drawn", s.why.carry);
+      if (secondOpen) {
+        if (pane) await waitSheet(page, second, 60000);
+        const other = await readSheet(page, second);
+        check(
+          `${tag} @1280: only that card changed (the second stays off, no layer)`,
+          other?.breakdown === "off" && other.layers.length === 0,
+          JSON.stringify({ breakdown: other?.breakdown, layers: other?.layers }),
+        );
+        if (pane) {
+          // A sheet opens with its breakdown off: turned on again for the figures.
+          await waitSheet(page, s.event, 60000);
+          const again = await readSheet(page, s.event);
+          check(
+            `${tag} @1280: selected again, the event's breakdown is off`,
+            again?.breakdown === "off" && again.layers.length === 0,
+            JSON.stringify({ breakdown: again?.breakdown, layers: again?.layers }),
+          );
+          await press(page, switchSel(s.event));
+          await waitBreakdown(page, s.event, "on");
+        }
       }
+      check(
+        // A sheet leaves the row out where the prices moved nothing.
+        `${tag} @1280: a Market move row, where drawn, carries a receipt`,
+        !!atOn && atOn.marketReceipt >= atOn.market,
+        `${atOn?.market} row, ${atOn?.marketReceipt} receipt`,
+      );
+      const figs = await sheetFigures(page, s.event);
+      const bare = figs.filter((f) => !f.receipt);
+      check(
+        `${tag} @1280: every figure in the sheet carries a receipt (${figs.length})`,
+        figs.length > 0 && bare.length === 0,
+        JSON.stringify(bare.slice(0, 4)),
+      );
+      await press(page, switchSel(s.event));
+      const off = await waitBreakdown(page, s.event, "off");
+      const atOff = await readSheet(page, s.event);
+      check(
+        `${tag} @1280: a second press turns it off, no layer drawn`,
+        off && atOff?.layers.length === 0,
+        JSON.stringify({ breakdown: atOff?.breakdown, layers: atOff?.layers }),
+      );
     }
-    check(
-      // A sheet leaves the row out where the prices moved nothing.
-      `${tag} @1280: a Market move row, where drawn, carries a receipt`,
-      !!atOn && atOn.marketReceipt >= atOn.market,
-      `${atOn?.market} row, ${atOn?.marketReceipt} receipt`,
-    );
-    const figs = await sheetFigures(page, s.event);
-    const bare = figs.filter((f) => !f.receipt);
-    check(
-      `${tag} @1280: every figure in the sheet carries a receipt (${figs.length})`,
-      figs.length > 0 && bare.length === 0,
-      JSON.stringify(bare.slice(0, 4)),
-    );
-    await press(page, switchSel(s.event));
-    const off = await waitBreakdown(page, s.event, "off");
-    const atOff = await readSheet(page, s.event);
-    check(
-      `${tag} @1280: a second press turns it off, no layer drawn`,
-      off && atOff?.layers.length === 0,
-      JSON.stringify({ breakdown: atOff?.breakdown, layers: atOff?.layers }),
-    );
 
     // The swap: a press shows the change, a second the level again.
     const swap = `${sheetSel(s.event)} button[data-swap-value]`;
@@ -1235,7 +1302,7 @@ async function verifySheetSubject(name, s) {
       else if (
         check(
           `${tag} @390: the controls row holds the asset | USD group, the switch its place (strip or row)`,
-          before.pressed.length === 2 && idle >= 0 && switchPlaced(at),
+          before.pressed.length === 2 && idle >= 0 && switchPlaced(at, s),
           JSON.stringify({
             group: before.pressed,
             tabbed: at?.tabbed,
@@ -1255,7 +1322,8 @@ async function verifySheetSubject(name, s) {
       }
       const width = () => page.evaluate(() => document.documentElement.scrollWidth);
       const offWidth = await width();
-      await press(page, switchSel(s.event));
+      if (s.figureTabs) await openFigureTab(page, "debt");
+      else await press(page, switchSel(s.event));
       await waitBreakdown(page, s.event, "on");
       await page.waitForTimeout(300);
       const onWidth = await width();

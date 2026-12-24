@@ -86,7 +86,7 @@ import {
 } from "@/components/shared/liquidation-forensics";
 import { signedAmountRaw } from "./aave-v3-ct-event-header";
 import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
-import { aaveFamilySheet, aaveGroupLanes, aaveRowSheet } from "./aave-family-sheet";
+import { aaveFamilySheet, aaveGroupLanes, aaveRowSheet, balanceUnknown } from "./aave-family-sheet";
 import type { GroupLane } from "@/components/shared/group-sheet";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
@@ -824,17 +824,26 @@ export function useAaveV3EventBody({
   const lines = [...stats.filter((st) => !sideOf.has(st)), ...extras];
 
   // The sheet (ui-jobs 330), on the read lane once the read has landed. The
-  // assets repaid in full: the debt assets the page's flows moved up to this
-  // event that the account owes none of after it.
+  // assets each side once held: those the page's flows moved up to this event
+  // that the account holds none of after it.
   // A fixture page makes no read (`state` null), so its card is the row's cells.
   const readLane = !!market && !feeOf && !(active && state == null);
   let sheet: EventSheet | null | undefined = readLane ? null : undefined;
   if (readLane && ready && risk) {
-    let repaid: string[] | undefined;
+    const past: Partial<Record<FlowSide, string[]>> = {};
+    const order: Record<FlowSide, string[]> = { collateral: [], debt: [] };
     const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
     if (focus?.model && at >= 0) {
-      const owes = new Set(ready.reserves.filter((r) => BigInt(r.debt.after || "0") > BigInt(0)).map(reserveSymbol));
-      repaid = assetsMovedTo(focus.model, focus.events, "debt", at).filter((s) => !owes.has(s));
+      for (const side of ["collateral", "debt"] as const) {
+        const leg = side === "debt" ? "debt" : "supply";
+        const holds = new Set(
+          ready.reserves
+            .filter((r) => BigInt(r[leg].after || "0") > BigInt(0) || balanceUnknown(ready, r, leg))
+            .map(reserveSymbol),
+        );
+        past[side] = assetsMovedTo(focus.model, focus.events, side, at).filter((s) => !holds.has(s));
+        order[side] = assetsMovedTo(focus.model, focus.events, side, focus.events.length - 1);
+      }
     }
     sheet = aaveFamilySheet({
       state: ready,
@@ -843,7 +852,9 @@ export function useAaveV3EventBody({
       label: aaveV3CtLabel(ctx, false, coords.chainId, wallet),
       eventType: ctx.eventType,
       eventTs,
-      repaid,
+      repaid: past.debt,
+      gone: past.collateral,
+      order,
       balancesOnly,
     });
   } else if (!readLane && !waiting && !unread && balanceStats.length > 0) {

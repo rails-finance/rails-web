@@ -85,6 +85,9 @@ const WORDS = {
   max_ltv: "Max LTV",
   threshold: "Liquidation threshold",
   unread: "Not available at this block",
+  no_balance: "Balance not known",
+  no_price: "Price unavailable",
+  price_unread: "Price not read",
   /** A side's rows when the event's word names the other side. */
   moved: {
     collateral: { up: "Supply", down: "Withdraw" },
@@ -106,13 +109,14 @@ const TIPS = {
     `The change the oracle's prices made to the dollar value of the ${side === "collateral" ? "collateral" : "debt"} held between the previous event and this one.`,
   before: (side: FlowSide) =>
     `The ${side === "collateral" ? "collateral" : "debt"}'s total in dollars just before this transaction, read from the Pool at the oracle's prices at this block.`,
-  asset: (sym: string) =>
-    `The ${sym} owed after this transaction, read from the Pool, at the oracle's ${sym} price at this block.`,
+  asset: (sym: string, side: FlowSide) =>
+    `The ${sym} ${side === "collateral" ? "supplied" : "owed"} after this transaction, read from the Pool, at the oracle's ${sym} price at this block.`,
   rowAsset: (sym: string, side: FlowSide) =>
     `The ${sym} ${side === "collateral" ? "supplied" : "owed"} after this transaction, as the event's row states it, at the oracle's ${sym} price at this block.`,
   rowTotal:
     "The side's total in dollars needs the position read at this block, which this row does not make: it states the reserve it moved.",
   repaid: "The assets this position once borrowed and owes none of after this event.",
+  gone: "The assets this position once supplied and holds none of after this event.",
   total: (side: FlowSide) =>
     `The ${side === "collateral" ? "collateral" : "debt"}'s total in dollars after this transaction, read from the Pool at the oracle's prices at this block; where the side holds one reserve, its amount beside the dollars.`,
   health:
@@ -195,6 +199,15 @@ const ltvOf = (a: AaveV3AccountSide): number | null => {
   return coll > 0 ? (baseToUsd(a.totalDebtBase) / coll) * 100 : null;
 };
 
+/** A balance the read could not state: its recorded changes sum below zero, or
+ *  the token's decimals are not known. */
+export function balanceUnknown(state: AaveV3PositionState, r: AaveV3PositionStateReserve, leg: Leg): boolean {
+  const l = legOf(r, leg);
+  if (r.decimals == null) return big(l.after) > ZERO;
+  const note = `negative_scaled_sum:${r.reserve}:${leg}`.toLowerCase();
+  return big(l.after) <= ZERO && state.notes.some((n) => n.toLowerCase() === note);
+}
+
 /** One side's panel. */
 function sheetSide(
   state: AaveV3PositionState,
@@ -206,6 +219,9 @@ function sheetSide(
   eventType: string | undefined,
   eventTs: number | undefined,
   repaid: string[] | undefined,
+  /** The side's assets in the order the account first held them; unset, the
+   *  Debt side alone lists its assets, in the read's order. */
+  order: readonly string[] | undefined,
 ): SheetSide {
   const leg: Leg = side === "collateral" ? "supply" : "debt";
   const reserves = state.reserves.filter((r) => r.decimals != null);
@@ -214,6 +230,7 @@ function sheetSide(
 
   // The transaction's rows: each reserve it moved on this side.
   const moved = reserves.filter((r) => legChange(legOf(r, leg), r.decimals!).sign !== 0);
+  const holdsOther = reserves.some((r) => big(legOf(r, leg).after) > ZERO && !isDustRow(r, leg));
   const rows: SheetRow[] = moved.map((r) => {
     const sym = reserveSymbol(r);
     const l = legOf(r, leg);
@@ -224,7 +241,8 @@ function sheetSide(
     const word = sheetRowWord(label, eventType, side, c.sign, WORDS.moved);
     return {
       key: `event-${sym}`,
-      label: moved.length > 1 ? `${word} · ${sym}` : word,
+      // An asset the event emptied has no row in the list below to name it.
+      label: moved.length > 1 || (order && big(l.after) === ZERO && holdsOther) ? `${word} · ${sym}` : word,
       amount: {
         text: signed,
         symbol: sym,
@@ -354,48 +372,92 @@ function sheetSide(
       tip: TIPS.before(side),
     };
 
-  // With the breakdown, the Debt side lists every reserve it owes.
+  // With the breakdown, the side lists every reserve it holds.
   const owed = reserves.filter((r) => big(legOf(r, leg).after) > ZERO);
-  const assets: SheetRow[] | undefined =
-    side === "debt"
-      ? owed
-          .filter((r) => moved.includes(r) || !isDustRow(r, leg))
-          .map((r) => {
-            const sym = reserveSymbol(r);
-            const after = humanOf(legOf(r, leg).after, r.decimals!);
-            return {
-              key: `asset-${sym}`,
-              label: sym,
-              note: priceWords(r, [legOf(r, leg).after]) ?? undefined,
-              amount: {
-                text: fmtPositionAmount(after),
-                symbol: sym,
-                address: r.reserve,
-                info: exactBalanceProv(
-                  sym,
-                  leg,
-                  "after",
-                  coords,
-                  exactLeg(legOf(r, leg), "after", r.decimals!, state.blockTimestamp),
-                ),
-                value: groupExact(after),
-              },
-              usd: cellOf(
-                amountsUsd(`The ${sym} owed after this event, in USD`, [pricedOf(state, r, sym, Number(after))], {
-                  amountNote: "the debt after the transaction, read from the Pool",
-                  via: VIA,
-                }),
-              ),
-              tip: TIPS.asset(sym),
-            };
-          })
-      : undefined;
   const shown = owed.filter((r) => moved.includes(r) || !isDustRow(r, leg));
+  const assetRow = (r: AaveV3PositionStateReserve): SheetRow => {
+    const sym = reserveSymbol(r);
+    const after = humanOf(legOf(r, leg).after, r.decimals!);
+    return {
+      key: `asset-${sym}`,
+      label: sym,
+      note: priceWords(r, [legOf(r, leg).after]) ?? undefined,
+      amount: {
+        text: fmtPositionAmount(after),
+        symbol: sym,
+        address: r.reserve,
+        info: exactBalanceProv(
+          sym,
+          leg,
+          "after",
+          coords,
+          exactLeg(legOf(r, leg), "after", r.decimals!, state.blockTimestamp),
+        ),
+        value: groupExact(after),
+      },
+      usd:
+        order && r.priceBase == null
+          ? { text: state.sources.market ? WORDS.no_price : WORDS.price_unread }
+          : cellOf(
+              amountsUsd(
+                `The ${sym} ${side === "debt" ? "owed" : "supplied"} after this event, in USD`,
+                [pricedOf(state, r, sym, Number(after))],
+                {
+                  amountNote: `the ${side === "debt" ? "debt" : "supplied balance"} after the transaction, read from the Pool`,
+                  via: VIA,
+                },
+              ),
+            ),
+      tip: TIPS.asset(sym, side),
+    };
+  };
+  const unknown = state.reserves.filter((r) => balanceUnknown(state, r, leg));
+  let assets: SheetSide["assets"] = side === "debt" ? shown.map(assetRow) : undefined;
+  if (order) {
+    const rank = (r: AaveV3PositionStateReserve) => {
+      const i = order.indexOf(reserveSymbol(r));
+      return i < 0 ? order.length : i;
+    };
+    const held = [...shown, ...unknown].sort((x, y) => rank(x) - rank(y) || (x.reserve < y.reserve ? -1 : 1));
+    // One asset is the total's.
+    assets =
+      held.length < 2 && unknown.length === 0
+        ? []
+        : held.map((r) => {
+            const sym = reserveSymbol(r);
+            if (unknown.includes(r)) return { key: `asset-${sym}`, label: sym, amount: { text: WORDS.no_balance } };
+            const row = rows.find((x) => x.key === `event-${sym}`);
+            return {
+              ...assetRow(r),
+              ...(row && moved.includes(r)
+                ? {
+                    change: {
+                      ...row,
+                      label: sheetRowWord(
+                        label,
+                        eventType,
+                        side,
+                        legChange(legOf(r, leg), r.decimals!).sign,
+                        WORDS.moved,
+                      ),
+                    },
+                  }
+                : {}),
+            };
+          });
+  }
   const icons = shown.map(reserveSymbol);
   // One reserve held after the transaction (dust under a cent aside), or none
   // after it emptied the one it moved: the total states its amount (decision
   // 0042, point 9).
-  const sole = shown.length === 1 ? shown[0] : owed.length === 0 && moved.length === 1 ? moved[0] : undefined;
+  const sole =
+    order && unknown.length > 0
+      ? undefined
+      : shown.length === 1
+        ? shown[0]
+        : owed.length === 0 && moved.length === 1
+          ? moved[0]
+          : undefined;
   const soleAfter = sole && humanOf(legOf(sole, leg).after, sole.decimals!);
 
   return {
@@ -404,7 +466,9 @@ function sheetSide(
     carry,
     before: beforeRow,
     rows,
-    ...(side === "debt" ? { assets, repaid, repaidTip: TIPS.repaid } : {}),
+    assets,
+    ...(order ? { assetsMuted: true } : {}),
+    ...(side === "debt" || order ? { repaid, repaidTip: side === "debt" ? TIPS.repaid : TIPS.gone } : {}),
     total: usd ? { text: usd.after.text, info: usd.after.prov, value: usd.after.value } : { none: WORDS.unread },
     totalAmount:
       sole && soleAfter != null
@@ -435,6 +499,8 @@ export function aaveFamilySheet({
   eventType,
   eventTs,
   repaid,
+  gone,
+  order,
   balancesOnly = false,
 }: {
   state: AaveV3PositionState;
@@ -447,6 +513,11 @@ export function aaveFamilySheet({
   eventTs?: number;
   /** The assets the account once owed and owes none of after the event. */
   repaid?: string[];
+  /** The assets the account once supplied and holds none of after it. */
+  gone?: string[];
+  /** Each side's assets in the order the account first held them, the same at
+   *  every event: both sides list what they hold, in it. */
+  order?: Record<FlowSide, readonly string[]>;
   /** A block shared with another of the owner's transactions: the sides
    *  alone, no Risk or Limits panel (`blocksSharedByTransactions`). */
   balancesOnly?: boolean;
@@ -454,7 +525,18 @@ export function aaveFamilySheet({
   const fresh = !!prev && prev.txHash.toLowerCase() !== state.txHash.toLowerCase();
   const prevCoords: V3Coords = { ...coords, txHash: prev?.txHash, blockNumber: prev?.block };
   const sides = (["collateral", "debt"] as const).map((side) =>
-    sheetSide(state, prev, coords, prevCoords, side, label, eventType, eventTs, side === "debt" ? repaid : undefined),
+    sheetSide(
+      state,
+      prev,
+      coords,
+      prevCoords,
+      side,
+      label,
+      eventType,
+      eventTs,
+      side === "debt" ? repaid : gone,
+      order?.[side],
+    ),
   );
 
   const acc = state.account;

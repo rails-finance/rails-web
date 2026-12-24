@@ -12,7 +12,8 @@
 // carry-forward layer stands above the event's rows ("Last event", "Interest
 // since last event" with a sub-row per asset, "Market move", then "Before this
 // event" under a dashed rule) and the Debt side lists every asset and the
-// repaid ones. Beneath the sides, the Risk and Limits panels: label and value
+// repaid ones; a family that states both sides lists the Collateral side too,
+// each asset the event moved with its change under it and the rest muted. Beneath the sides, the Risk and Limits panels: label and value
 // rows, each value a level that swaps to its change since the previous event
 // (change-swap-value.tsx), the protocol's parameters as muted rows with the
 // breakdown on, and under them the lines a family keeps for the breakdown (a
@@ -32,7 +33,7 @@
 // (`SheetSide.totalAmount`), and the carry layer draws "Before this event" only
 // where it adds something to "Last event": decision 0042, points 9 and 10.
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HeadingTip } from "@/components/shared/tip-label";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -43,6 +44,8 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { useFlowFocus, useFlowMark } from "@/components/shared/flow-focus-context";
 import { ChangeSwapValue, type SwapFigure } from "@/components/shared/change-swap-value";
 import { ListChevronsIcon } from "@/components/shared/list-chevrons-icon";
+import { useFigureTab } from "@/components/shared/event-pane";
+import { NO_PART } from "@/lib/shared/figure-tabs";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
@@ -102,8 +105,12 @@ export interface SheetSide {
   before?: SheetRow;
   /** The event's rows on this side, bold; none where it did not touch it. */
   rows: SheetRow[];
-  /** With the breakdown on, every asset the side holds after the event. */
-  assets?: SheetRow[];
+  /** With the breakdown on, every asset the side holds after the event.
+   *  `change`: what the event moved of it, drawn under its balance in place
+   *  of the event's row of the same `key`. */
+  assets?: (SheetRow & { change?: SheetRow })[];
+  /** The assets the event did not move are muted. */
+  assetsMuted?: boolean;
   /** With the breakdown on, the assets the side once held and holds none of. */
   repaid?: string[];
   /** The side's total after the event, in dollars; `none` names why there is
@@ -216,6 +223,7 @@ const WORDS = {
   tipRisk: "How far the position stands from liquidation after this event.",
   tipLimits: "The protocol's limits on the position and the room left inside them after this event.",
   repaid: (n: number) => `${n} repaid ${n === 1 ? "asset" : "assets"}`,
+  gone: (n: number) => `${n} ${n === 1 ? "asset" : "assets"} no longer held`,
   column: "Column shown",
   show: "Show breakdown",
   hide: "Hide breakdown",
@@ -432,13 +440,23 @@ function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; co
             )}
           </>
         )}
-        {s.rows.map((r) => (
-          <Row key={r.key} r={r} tone="event" col={col} pad="py-2" />
-        ))}
+        {s.rows
+          .filter((r) => !listed || !s.assets?.some((a) => a.change?.key === r.key))
+          .map((r) => (
+            <Row key={r.key} r={r} tone="event" col={col} pad="py-2" />
+          ))}
         {listed && (
           <div className={`${SUB} ${TINT} -mx-2 mt-1 rounded-md px-2`} data-sheet-layer="assets">
             {s.assets?.map((r) => (
-              <Row key={r.key} r={r} tone="plain" col={col} />
+              <Fragment key={r.key}>
+                <Row
+                  r={r}
+                  tone={r.change ? "event" : s.assetsMuted ? "muted" : "plain"}
+                  col={col}
+                  pad={r.change ? "pt-1.5 pb-0.5" : undefined}
+                />
+                {r.change && <Row r={r.change} tone="plain" col={col} pad="pb-1.5" indent />}
+              </Fragment>
             ))}
             {/* The repaid row's 0.00 and $0 are drawn by the sheet for every
                 asset the side holds none of: exempt from the coverage
@@ -448,7 +466,7 @@ function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; co
                 <Row
                   r={{
                     key: "repaid",
-                    label: WORDS.repaid(s.repaid!.length),
+                    label: (s.side === "debt" ? WORDS.repaid : WORDS.gone)(s.repaid!.length),
                     note: s.repaid!.join(", "),
                     amount: { text: "0.00" },
                     usd: { text: "$0" },
@@ -575,13 +593,19 @@ function Footnote({ n }: { n: SheetFootnote }) {
  *  (the first as a side the event moved: a row and the total; the rest the
  *  total alone) and its Risk and Limits pair, each line at the loaded line's
  *  height with a bar where its figure will stand, so the swap moves nothing. */
-export function SheetSkeleton({ sides = 2, panels = 2 }: { sides?: number; panels?: number }) {
+export function SheetSkeleton({ sides: allSides = 2, panels: allPanels = 2 }: { sides?: number; panels?: number }) {
+  const tab = useFigureTab();
+  const part = tab === "overview" ? null : tab;
+  const sides = part ? (part === "risk" ? 0 : 1) : allSides;
+  const panels = part && part !== "risk" ? 0 : allPanels;
   const bar = (w: string) => <SkeletonBar width={w} wait={false} />;
   return (
     <div className="skel-wait px-5 py-2" aria-busy="true" data-sheet-skeleton="">
-      <div className="mb-2 flex justify-end">
-        <span className="block size-7 rounded-md bg-sunken" />
-      </div>
+      {!tab && (
+        <div className="mb-2 flex justify-end">
+          <span className="block size-7 rounded-md bg-sunken" />
+        </div>
+      )}
       <div className="@container flex flex-col gap-2.5">
         {Array.from({ length: sides }, (_, i) => (
           <div key={i} className="rounded-xl bg-[var(--event-cell,var(--background))] px-4 pb-2 pt-3 text-sm">
@@ -627,6 +651,8 @@ export const SheetSwitchSlotContext = createContext<HTMLElement | null | undefin
 /** The sheet, drawn from the `sheet` slot. `breakdown`: the breakdown stands
  *  with no switch (an event's page); else the card's switch, off at first,
  *  shows it, drawn in `SheetSwitchSlotContext`'s slot where one is provided.
+ *  Under a tab of Figures (`useFigureTab`) there is no switch: Overview draws
+ *  the sheet closed, and a part's tab that part with its breakdown.
  *  `data` marks the sheet (the state of the read its figures come from). */
 export function EventSheetView({
   sheet,
@@ -640,8 +666,14 @@ export function EventSheetView({
   const [col, setCol] = useState<Col>("usd");
   const [shown, setShown] = useState(false);
   const slot = useContext(SheetSwitchSlotContext);
-  const on = breakdown || shown;
-  const switchButton = !breakdown && (
+  const tab = useFigureTab();
+  const part = tab === "overview" ? null : tab;
+  const on = breakdown || shown || part != null;
+  const sides = part ? sheet.sides.filter((s) => s.side === part) : sheet.sides;
+  const panels = !part ? sheet.panels : part === "risk" ? sheet.panels.filter((p) => p.panel !== "to-date") : [];
+  // The rows behind a swap go with the sides it moved.
+  const notes = on && (!part || sides.some((s) => s.rows.length > 0)) ? sheet.breakdownNotes : null;
+  const switchButton = !breakdown && !tab && (
     <button
       type="button"
       aria-label={shown ? WORDS.hide : WORDS.show}
@@ -658,17 +690,18 @@ export function EventSheetView({
   );
   // A strip over the sheet holds the switch; the controls line keeps the lead
   // and the phone's column toggle.
-  const switchOut = slot !== undefined;
+  const switchOut = slot !== undefined || tab != null;
+  const lead = part ? null : sheet.lead;
   return (
     <div className="px-5 py-2" data-sheet="" data-sheet-breakdown={on ? "on" : "off"} {...data}>
       {switchOut && slot && switchButton && createPortal(switchButton, slot)}
       <div
-        className={`mb-2 flex items-center justify-end gap-3 ${(breakdown || switchOut) && !sheet.lead ? "sm:hidden" : ""}`}
+        className={`mb-2 flex items-center justify-end gap-3 ${part === "risk" ? "hidden" : (breakdown || switchOut) && !lead ? "sm:hidden" : ""}`}
         data-sheet-controls=""
       >
-        {sheet.lead && (
+        {lead && (
           <div className="mr-auto min-w-0" data-sheet-lead="">
-            {sheet.lead}
+            {lead}
           </div>
         )}
         <div
@@ -695,28 +728,33 @@ export function EventSheetView({
         {!switchOut && switchButton}
       </div>
       <div className="@container flex flex-col gap-2.5">
-        {sheet.sides.map((s) => (
+        {part && sides.length + panels.length === 0 && (
+          <p className="py-6 text-sm text-rb-500" data-sheet-none="">
+            {NO_PART[part]}
+          </p>
+        )}
+        {sides.map((s) => (
           <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} />
         ))}
-        {sheet.panels.length > 0 && (
+        {panels.length > 0 && (
           <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
-            {sheet.panels.map((p) => (
+            {panels.map((p) => (
               <StatPanel key={p.panel} p={p} breakdown={on} />
             ))}
           </div>
         )}
       </div>
-      {on && sheet.breakdownNotes && (
+      {notes && (
         <div className="-mx-5 pt-2" data-sheet-layer="notes">
-          {sheet.breakdownNotes}
+          {notes}
         </div>
       )}
-      {sheet.note && (
+      {!part && sheet.note && (
         <p className="px-4 pt-2.5 text-xs leading-relaxed text-rb-500" data-sheet-note="note">
           {sheet.note}
         </p>
       )}
-      {(sheet.footnotes?.length ?? 0) > 0 && (
+      {!part && (sheet.footnotes?.length ?? 0) > 0 && (
         <div className="flex flex-col gap-1 pt-2.5">
           {sheet.footnotes!.map((n) => (
             <Footnote key={n.key} n={n} />

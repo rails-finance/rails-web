@@ -51,7 +51,7 @@ import { chromium } from "./lib/browser.mjs";
 import { PRESS_SHOW_MORE } from "../lib/timeline-draw.mjs";
 
 import { BASE } from "./lib/host.mjs";
-import { openPaneTab, paneBody, PANE, selectRow } from "./lib/event-pane.mjs";
+import { openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 // CoW's chip draws its mono glyph (data-party-icon="glyph:cow"), no image.
 const COW_ICON = "glyph:cow";
 const COW_VENUE = { text: "via CoW", icon: COW_ICON };
@@ -377,8 +377,10 @@ for (const fx of FIXTURES) {
     const ids = await candidates.evaluateAll((els) => els.map((e) => e.getAttribute("data-event-id") ?? ""));
     for (const id of ids.slice(0, n)) {
       // The event's sheet stands in the pane's Figures tab, drawn for the row
-      // selected, the switch on the pane's strip.
+      // selected: closed under Overview, a part and its breakdown under each
+      // tab after it. The tab chosen holds from the event before.
       if (!(await selectRow(page, id)) || !(await openPaneTab(page, "figures"))) continue;
+      if (!(await openFigureTab(page, "overview"))) continue;
       const body = paneBody(page, "figures", id);
       // The balances are read when the tab opens: wait for that answer, not for
       // text the pane draws before it.
@@ -389,20 +391,15 @@ for (const fx of FIXTURES) {
         .catch(() => {});
       const textOf = async () => ((await body.innerText().catch(() => "")) || "").replace(/\s+/g, " ");
       // A swap's gross legs stand only with the breakdown on (decision 0042,
-      // the 15 Oct ruling): read the sheet off, then on.
+      // the 15 Oct ruling): read Overview, then the tabs after it.
+      const read = [await textOf()];
       if (fx.grossLegs) {
-        const off = await textOf();
-        const shown = fx.grossLegs.filter((g) => off.includes(g));
-        if (shown.length === 0) ok(`${fx.label}: with the breakdown off, no gross leg stands`);
-        else bad(`${fx.label}: with the breakdown off, ${shown.join(" and ")} stand`);
+        const shown = fx.grossLegs.filter((g) => read[0].includes(g));
+        if (shown.length === 0) ok(`${fx.label}: under Overview no gross leg stands`);
+        else bad(`${fx.label}: under Overview ${shown.join(" and ")} stand`);
       }
-      await page
-        .locator(`${PANE} [data-sheet-switch]`)
-        .first()
-        .evaluate((el) => el.click())
-        .catch(() => {});
-      await page.waitForTimeout(500);
-      opened.push(await textOf());
+      for (const tab of ["collateral", "debt", "risk"]) if (await openFigureTab(page, tab)) read.push(await textOf());
+      opened.push(read.join(" "));
     }
     if (opened.some((t) => fx.readsWhenOpen.every((want) => reads(t, want))))
       ok(`${fx.label}: an open "${fx.kind}" card reads ${wanted}`);

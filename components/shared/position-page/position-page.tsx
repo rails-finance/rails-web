@@ -24,6 +24,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { WalletToolsInShare } from "@/components/shared/wallet-menu";
 import { featureOn, isOff, type Feature } from "@/lib/shared/feature-off";
 import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import type { FigurePart } from "@/lib/shared/figure-tabs";
 import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 
 /** What the strip and the Chart and Flows tabs draw. */
@@ -67,6 +68,9 @@ export interface PositionParts {
    *  (Liquity V2's redemptions). Undefined where this position has none. */
   activity: Feature<PaneActivity | undefined>;
   timeline: PositionTimeline;
+  /** The parts Figures gives a tab each, with its breakdown always drawn; left
+   *  out, the sheet is one scroll with a switch. A constant. */
+  figureTabs?: readonly FigurePart[];
   /** The contexts the family's cards read, worn around the timeline; null
    *  where they read none. */
   around: ((timeline: ReactNode) => ReactNode) | null;
@@ -85,6 +89,7 @@ export function PositionPage({
   map,
   activity,
   timeline,
+  figureTabs,
   around,
   focus,
   still = false,
@@ -143,6 +148,7 @@ export function PositionPage({
                   flows={flows ? null : isOff(flowsPart) ? FLOWS_PARTS.none : FLOWS_PARTS.unread}
                   map={featureOn(map)}
                   activity={featureOn(activity)}
+                  figureParts={figureTabs}
                 >
                   {around ? around(list) : list}
                 </PaneSplit>

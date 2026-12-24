@@ -486,6 +486,9 @@ export interface CardTabStripProps {
    *  tab's breakdown switch, rails-ops decision 0044). */
   end?: React.ReactNode;
   className?: string;
+  /** A second row under another strip: small, with a ground in place of the
+   *  underline, scrolling sideways where it does not fit. `label` names it. */
+  light?: { label: string; anatomy: string };
 }
 
 /**
@@ -495,7 +498,7 @@ export interface CardTabStripProps {
  * with one always open. Each button carries `data-card-tab="<key>"`; the host
  * draws the panel under `${idBase}-panel` with `data-card-tab-open`.
  */
-export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, className }: CardTabStripProps) {
+export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, className, light }: CardTabStripProps) {
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const move = (from: number, step: number) => {
     const next = tabs[(from + step + tabs.length) % tabs.length];
@@ -503,7 +506,12 @@ export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, clas
     refs.current.get(next.key)?.focus();
   };
   return (
-    <div role="tablist" className={`flex items-center gap-4${className ? ` ${className}` : ""}`}>
+    <div
+      role="tablist"
+      aria-label={light?.label}
+      data-anatomy={light?.anatomy}
+      className={`flex items-center ${light ? "overflow-x-auto [scrollbar-width:none]" : "gap-4"}${className ? ` ${className}` : ""}`}
+    >
       {tabs.map((t, i) => {
         const active = t.key === openTab;
         return (
@@ -523,6 +531,7 @@ export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, clas
             onClick={(e) => {
               e.stopPropagation();
               onOpenTabChange(t.key);
+              if (light) e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
             }}
             onKeyDown={(e) => {
               if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -531,13 +540,15 @@ export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, clas
                 move(i, e.key === "ArrowRight" ? 1 : -1);
               }
             }}
-            className={`relative cursor-pointer rounded-md py-1 text-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
-              active
-                ? "font-medium text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-foreground"
-                : "text-rb-500 hover:text-foreground"
+            className={`relative cursor-pointer rounded-md ${light ? "shrink-0 whitespace-nowrap py-1 text-xs" : "py-1 text-sm"} transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
+              active && light
+                ? "text-foreground"
+                : active
+                  ? "font-medium text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-foreground"
+                  : "text-rb-500 hover:text-foreground"
             }`}
           >
-            {t.label}
+            {light ? <span className={`rounded-md px-2 py-1 ${active ? "bg-sunken" : ""}`}>{t.label}</span> : t.label}
           </button>
         );
       })}

@@ -178,7 +178,8 @@ const NA = {
 
 /** The families whose page has a pane beside its timeline, and the codes it
  *  draws there: Z1 page, Z2 docked strip, Z3 pane, Z3.1 its tabs, Z3.2 its
- *  foot, Z4 a row's title, and under 768px Z3.3, the sheet's handle. */
+ *  foot, Z4 a row's title, under 768px Z3.3, the sheet's handle, and on the
+ *  families of FIGURE_TAB_FAMILIES Z3.4, the tabs under Figures. */
 const PANE_FAMILIES = new Set([
   "liquity-v2",
   "liquity-v1",
@@ -202,7 +203,12 @@ const PANE_FAMILIES = new Set([
 /** A pinned position whose first row draws cells and no sheet, and the label
  *  of one: Frankencoin's is a Challenge Started row. */
 const FIRST_ROW_CELL = { frankencoin: "Collateral challenged" };
-const paneCodes = (width) => ["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4", ...(width < 768 ? ["Z3.3"] : [])];
+const FIGURE_TAB_FAMILIES = new Set(["aave-v3"]);
+const paneCodes = (width, family) => [
+  ...["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4"],
+  ...(width < 768 ? ["Z3.3"] : []),
+  ...(FIGURE_TAB_FAMILIES.has(family) ? ["Z3.4"] : []),
+];
 
 // ── the walk ─────────────────────────────────────────────────────────────────
 
@@ -484,8 +490,8 @@ for (const f of FAMILIES) {
       const { sheet, prose, page: drawn } = byWidth[w].opened;
       check(`${f.key} @${w}: the pane's Figures tab draws the selected event's sheet`, sheet);
       check(`${f.key} @${w}: the pane's Explanation tab draws the selected event's explanation`, prose);
-      const lost = paneCodes(w).filter((c) => !drawn.includes(c));
-      check(`${f.key} @${w}: the page draws ${paneCodes(w).join(", ")}`, lost.length === 0, lost.join(", "));
+      const lost = paneCodes(w, f.key).filter((c) => !drawn.includes(c));
+      check(`${f.key} @${w}: the page draws ${paneCodes(w, f.key).join(", ")}`, lost.length === 0, lost.join(", "));
     }
   }
   const na = { ...(NA[f.key] ?? {}) };

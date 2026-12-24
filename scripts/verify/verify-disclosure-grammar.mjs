@@ -49,7 +49,7 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
-import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { figureTabWords, openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
@@ -899,6 +899,7 @@ const SHEET_WORDS_SUBJECTS = [
     name: "Aave V3 0x9ff6…0de5 Borrow",
     path: "/ethereum/aave-v3/0x9ff679ef5e663a223c5ef07fd191e9e7eda90de5",
     pane: true,
+    figureTabs: true,
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x2b82089ec595c4609440e634572811db526179653f67dea0bb4c324b0511f417:4",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
@@ -909,6 +910,7 @@ const SHEET_WORDS_SUBJECTS = [
     name: "Aave V3 0xc593…5948 Repay with collateral",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     pane: true,
+    figureTabs: true,
     id: "transfer_out:0x4d5f47fa6a74757f35c14fd3a6ef8e3c9bc514e8:0x7e796baa18541a2018cb7c06f7079bcea2b9591f0ffd00232bad7cc847c4da2e:28",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
@@ -1198,11 +1200,21 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
     continue;
   }
   const off = await sheetWords(sheet).catch(() => null);
-  check(
-    `6a. ${s.name}: the switch reads Show breakdown (label and title)`,
-    off?.switch?.label === "Show breakdown" && off.switch.title === "Show breakdown",
-    JSON.stringify(off?.switch),
-  );
+  // `figureTabs`: a second row of tabs under Figures in place of the switch,
+  // each part's tab drawing it with its breakdown (lib/shared/figure-tabs.ts).
+  if (s.figureTabs) {
+    const words = await figureTabWords(page);
+    check(
+      `6a. ${s.name}: the tabs under Figures read Overview, Collateral, Debt, Risk and limits, and no switch stands`,
+      words?.join() === "Overview,Collateral,Debt,Risk and limits" && !!off && off.switch === null,
+      JSON.stringify({ words, switch: off?.switch }),
+    );
+  } else
+    check(
+      `6a. ${s.name}: the switch reads Show breakdown (label and title)`,
+      off?.switch?.label === "Show breakdown" && off.switch.title === "Show breakdown",
+      JSON.stringify(off?.switch),
+    );
   // `headings`: a family that draws an amount held beside the two sides as a
   // panel of its own (Liquity V1's reserve).
   const headings = s.headings ?? ["Collateral", "Debt"];
@@ -1244,22 +1256,39 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
     skip(`6d. ${s.name}: Risk's rows`, s.why);
     skip(`6e. ${s.name}: Limits' rows`, s.why);
   }
-  await row
-    .locator("[data-sheet-switch]")
-    .first()
-    .evaluate((el) => el.click())
-    .catch(() => {});
-  await page
-    .waitForFunction((el) => el?.getAttribute("data-sheet-breakdown") === "on", await sheet.elementHandle(), {
-      timeout: 10000,
-    })
-    .catch(() => {});
-  const on = await sheetWords(sheet).catch(() => null);
-  check(
-    `6f. ${s.name}: pressed, the switch reads Hide breakdown (label and title)`,
-    on?.switch?.label === "Hide breakdown" && on.switch.title === "Hide breakdown",
-    JSON.stringify(on?.switch),
-  );
+  let on = null;
+  if (s.figureTabs) {
+    const parts = {};
+    for (const tab of ["collateral", "debt", "risk"])
+      parts[tab] = (await openFigureTab(page, tab)) ? await sheetWords(sheet).catch(() => null) : null;
+    const headed = Object.values(parts).map((p) => p && [...p.sides, ...p.panels].map((x) => x.heading).join());
+    check(
+      `6f. ${s.name}: Collateral and Debt draw their side alone, Risk and limits the two panels`,
+      JSON.stringify(headed) === JSON.stringify(["Collateral", "Debt", "Risk,Limits"]),
+      JSON.stringify(headed),
+    );
+    on = {
+      sides: [...(parts.collateral?.sides ?? []), ...(parts.debt?.sides ?? [])],
+      panels: parts.risk?.panels ?? [],
+    };
+  } else {
+    await row
+      .locator("[data-sheet-switch]")
+      .first()
+      .evaluate((el) => el.click())
+      .catch(() => {});
+    await page
+      .waitForFunction((el) => el?.getAttribute("data-sheet-breakdown") === "on", await sheet.elementHandle(), {
+        timeout: 10000,
+      })
+      .catch(() => {});
+    on = await sheetWords(sheet).catch(() => null);
+    check(
+      `6f. ${s.name}: pressed, the switch reads Hide breakdown (label and title)`,
+      on?.switch?.label === "Hide breakdown" && on.switch.title === "Hide breakdown",
+      JSON.stringify(on?.switch),
+    );
+  }
   const onLimits = on?.panels.find((p) => p.panel === "limits");
   if (s.panels !== false)
     check(

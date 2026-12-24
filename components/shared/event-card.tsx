@@ -48,7 +48,8 @@ import { usePositionCardIdentity } from "@/components/shared/position-card-edge"
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
-import { paneShowsBody, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { paneShowsBody, useEventPane, useEventPaneState, useFigureTab } from "@/components/shared/event-pane";
+import { NOT_SPLIT } from "@/lib/shared/figure-tabs";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import {
@@ -229,6 +230,26 @@ export type EventCardSlots = EventCardSlotsCommon & (EventCardSlotsOfEvent | Eve
 /** The slots `useOpened` returns once the body opens. */
 export type EventCardOpened = Partial<Pick<EventCardSlots, "cells" | "sheet" | "notes" | "price">>;
 
+/** What stands under the sheet, or in its place: shown under Overview alone
+ *  where Figures has tabs (lib/shared/figure-tabs.ts), and mounted under every
+ *  tab, since a group reads its members' sheets from its notes. `unsplit`: the
+ *  card has figures and no sheet to draw a part of, and a part's tab says so.
+ *  `always`: a card with neither, whose notes are all it has. */
+function UnderOverview({ children, unsplit, always }: { children: ReactNode; unsplit?: boolean; always?: boolean }) {
+  const tab = useFigureTab();
+  if (tab == null) return children;
+  const part = tab !== "overview" && !always;
+  return (
+    <>
+      <div hidden={part}>{children}</div>
+      {part && unsplit && <p className="py-6 text-sm text-rb-500">{NOT_SPLIT}</p>}
+    </>
+  );
+}
+
+/** A card with no figures but its notes: a group while its sheet is read. */
+const notesAlone = (sheet: EventSheet | null | undefined, cells: EventCells) => sheet === undefined && "none" in cells;
+
 /** The body of a card whose slots wait on `useOpened`: mounted with the open
  *  panel, so its read starts when the card opens. */
 function OpenedBody({
@@ -250,10 +271,14 @@ function OpenedBody({
       ) : sheet === null ? (
         <PendingSheet cells={opened.cells ?? slots.cells} />
       ) : (
-        <EventCellGrid cells={opened.cells ?? slots.cells} />
+        <UnderOverview unsplit always={notesAlone(sheet, opened.cells ?? slots.cells)}>
+          <EventCellGrid cells={opened.cells ?? slots.cells} />
+        </UnderOverview>
       )}
-      {opened.notes ?? slots.notes}
-      {hasPriceRow(price) && <EventPriceRow price={price} />}
+      <UnderOverview always={notesAlone(sheet, opened.cells ?? slots.cells)}>
+        {opened.notes ?? slots.notes}
+        {hasPriceRow(price) && <EventPriceRow price={price} />}
+      </UnderOverview>
     </>
   );
 }
@@ -439,9 +464,11 @@ function drawnOf(
         ) : slots.sheet === null ? (
           <PendingSheet cells={slots.cells} />
         ) : (
-          <EventCellGrid cells={slots.cells} data={slots.cellsData} />
+          <UnderOverview unsplit always={notesAlone(slots.sheet, slots.cells)}>
+            <EventCellGrid cells={slots.cells} data={slots.cellsData} />
+          </UnderOverview>
         )}
-        {slots.notes}
+        <UnderOverview always={notesAlone(slots.sheet, slots.cells)}>{slots.notes}</UnderOverview>
       </>
     ),
     // A card read on open draws its price row inside `OpenedBody`.
@@ -863,7 +890,11 @@ function EventCardView(props: EventCardProps) {
         </h2>
       )}
       {detail}
-      {hasPriceRow(price) && <EventPriceRow price={price} />}
+      {hasPriceRow(price) && (
+        <UnderOverview>
+          <EventPriceRow price={price} />
+        </UnderOverview>
+      )}
     </>
   ) : null;
 

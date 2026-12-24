@@ -26,12 +26,22 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type PointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 import Link from "next/link";
 import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type PaneTab } from "@/lib/shared/pane-tabs";
+import {
+  figureTabSearch,
+  figureTabsOf,
+  heldFigureTab,
+  holdFigureTab,
+  linkedFigureTab,
+  type FigurePart,
+  type FigureTab,
+} from "@/lib/shared/figure-tabs";
 import { ArrowUpRight } from "lucide-react";
 import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
@@ -93,6 +103,10 @@ interface PaneState {
   parts: PaneParts;
   /** A part of the strip is open in it: the filters, Display or the dates. */
   stripOpen: boolean;
+  /** The parts Figures has tabs for, and the open one; null where
+   *  the sheet is drawn whole (lib/shared/figure-tabs.ts). */
+  figureParts: readonly FigurePart[] | null;
+  figureTab: FigureTab;
   /** Whether the pane's foot states the transaction (Display). */
   showTx: boolean;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
@@ -149,6 +163,8 @@ function createPane(still = false): EventPane {
     before: false,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
+    figureParts: null,
+    figureTab: "overview",
     showTx: true,
     synced: false,
     stripOpen: false,
@@ -205,6 +221,37 @@ export function useEventPaneState<T>(select: (s: PaneState) => T): T {
   const pane = useContext(PaneContext) ?? IDLE;
   const read = () => select(pane.get());
   return useSyncExternalStore(pane.subscribe, read, read);
+}
+
+/** The open tab under Figures; null where the sheet is drawn whole. */
+export const useFigureTab = (): FigureTab | null => useEventPaneState((s) => (s.figureParts ? s.figureTab : null));
+
+/** Opens Figures on the tab the link asks for, or the visit's last, then keeps
+ *  both to what is open. */
+function useFigureParts(pane: EventPane | null, parts: readonly FigurePart[] | undefined): void {
+  useLayoutEffect(() => {
+    if (!pane || !parts || pane.still) return;
+    const linked = linkedFigureTab(window.location.search, parts);
+    pane.set({
+      figureParts: parts,
+      figureTab: linked ?? heldFigureTab(parts) ?? "overview",
+      ...(linked ? { tab: "figures" as const } : {}),
+    });
+    let written = "";
+    const write = () => {
+      const { tab, figureTab } = pane.get();
+      // The pane is set as the page scrolls too.
+      if (written === `${tab} ${figureTab}`) return;
+      written = `${tab} ${figureTab}`;
+      holdFigureTab(figureTab);
+      const { pathname, search, hash } = window.location;
+      const next = figureTabSearch(search, tab === "figures" ? figureTab : null);
+      // The query is written again only where the tab in it changed.
+      if (linkedFigureTab(search, parts) !== linkedFigureTab(next, parts))
+        window.history.replaceState(window.history.state, "", `${pathname}${next}${hash}`);
+    };
+    return pane.subscribe(write);
+  }, [pane, parts]);
 }
 
 /** Gives the page under it a pane, and says where it stands. */
@@ -301,6 +348,7 @@ export function PaneSplit({
   flows,
   map,
   activity,
+  figureParts,
 }: {
   children: ReactNode;
   /** What the Chart and Flows tabs have where no flows panel is on the page to
@@ -308,8 +356,11 @@ export function PaneSplit({
   flows: PaneParts | null;
   map?: ReactNode;
   activity?: PaneActivity;
+  /** The parts Figures gives a tab each; a constant. */
+  figureParts?: readonly FigurePart[];
 }) {
   const pane = useEventPane();
+  useFigureParts(pane, figureParts);
   const side = useEventPaneState((s) => s.place === "side");
   const synced = useEventPaneState((s) => s.synced) || pane?.still === true;
   // The rail's column is kept while the history is read.
@@ -369,6 +420,8 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const parts = useEventPaneState((s) => s.parts);
   const before = useEventPaneState((s) => s.before);
   const none = paneWhy(tab, parts) ?? (before && (tab === "explanation" || tab === "figures") ? BEFORE_LIST : null);
+  const figureParts = useEventPaneState((s) => s.figureParts);
+  const figureTab = useEventPaneState((s) => s.figureTab);
   const shut = sheet && !open;
   const hasMap = map != null;
   const activityWord = activity?.label;
@@ -407,7 +460,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   // A new place or tab opens at its top.
   useEffect(() => {
     if (box.current) box.current.scrollTop = 0;
-  }, [card, tab, shut]);
+  }, [card, tab, figureTab, shut]);
   useEffect(() => {
     if (!sheet || !open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -451,6 +504,16 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
             onOpenTabChange={(k) => pane.set({ tab: k as PaneTab, open: true })}
             end={sheet ? undefined : <Slot name="switch" pane={pane} hidden={show("figures")} />}
           />
+          {figureParts && tab === "figures" && !none && !shut && (
+            <CardTabStrip
+              className={sheet ? "-ml-2 -mt-3" : "-ml-2 pb-2"}
+              idBase="event-figures"
+              light={{ label: "Figures", anatomy: "Z3.4" }}
+              tabs={figureTabsOf(figureParts)}
+              openTab={figureTab}
+              onOpenTabChange={(k) => pane.set({ figureTab: k as FigureTab })}
+            />
+          )}
         </div>
       </div>
       <div
@@ -495,7 +558,14 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           <Slot name="foot" pane={pane} />
         </div>
         <Slot name="explanation" pane={pane} hidden={show("explanation")} />
-        <Slot name="figures" pane={pane} hidden={show("figures")} />
+        <Slot
+          name="figures"
+          pane={pane}
+          hidden={show("figures")}
+          {...(figureParts
+            ? { id: "event-figures-panel", role: "tabpanel", "aria-labelledby": `event-figures-tab-${figureTab}` }
+            : {})}
+        />
         {tab === "map" && map}
       </div>
       {sheet && <PaneFoot inert={shut} />}
@@ -517,8 +587,6 @@ export function PlaceCount({ className }: { className?: string }) {
   );
 }
 
-/** The pane's foot, the same under every tab: the event's transaction and its
- *  page at the left, which a run has none of, and its number at the right. */
 /** TradingView's notice under a chart the pane draws (H8.2's words). */
 function PaneLwNotice() {
   return (
@@ -528,6 +596,8 @@ function PaneLwNotice() {
   );
 }
 
+/** The pane's foot, the same under every tab: the event's transaction and its
+ *  page at the left, which a run has none of, and its number at the right. */
 function PaneFoot({ inert }: { inert?: boolean }) {
   const at = useEventPaneState((s) => s.at);
   const showTx = useEventPaneState((s) => s.showTx);
@@ -612,10 +682,14 @@ function SheetHandle({
   );
 }
 
-function Slot({ name, pane, hidden }: { name: PaneSlot; pane: EventPane; hidden?: boolean }) {
+function Slot({
+  name,
+  pane,
+  ...rest
+}: { name: PaneSlot; pane: EventPane } & Pick<ComponentProps<"div">, "hidden" | "id" | "role" | "aria-labelledby">) {
   const ref = useCallback(
     (el: HTMLDivElement | null) => pane.set({ slots: { ...pane.get().slots, [name]: el } }),
     [pane, name],
   );
-  return <div ref={ref} hidden={hidden} data-pane-slot={name} />;
+  return <div ref={ref} {...rest} data-pane-slot={name} />;
 }

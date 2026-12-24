@@ -3,9 +3,10 @@
 // draws it as the event
 // sheet (decision 0042, the `data-sheet-*` hooks): each reserve the
 // transaction moved as an event row on its side, each side's total, the
-// health factor, the LTV and what can still be borrowed; with the breakdown
-// on, every reserve owed (a sub-cent one only where the transaction touched
-// it, §52), the max LTV, the liquidation threshold and eMode.
+// health factor, the LTV and what can still be borrowed; under the Debt tab
+// every reserve owed (a sub-cent one only where the transaction touched
+// it, §52), under Risk and limits the max LTV, the liquidation threshold and
+// eMode.
 //
 // The rendered card is checked against the SAME answer the page reads —
 // /api/aave-v3/position-state through this server — so no balance is
@@ -41,7 +42,7 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
-import { isSelected, openPaneTab, PANE, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { isSelected, openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROUTE = "/api/aave-v3/position-state";
@@ -444,47 +445,47 @@ for (const fx of FIXTURES) {
       );
     }
 
-    // The breakdown: the Debt side lists every reserve owed after the
-    // transaction (a sub-cent one only where the transaction touched it, §52),
-    // and the Limits panel its parameters. The switch stands on the pane's
-    // strip while Figures is shown.
-    await page
-      .locator(`${PANE} [data-sheet-switch]`)
-      .first()
-      .evaluate((el) => el.click())
-      .catch(() => {});
-    await page
-      .waitForFunction((el) => el?.getAttribute("data-sheet-breakdown") === "on", await sheet.elementHandle(), {
-        timeout: 10000,
-      })
-      .catch(() => {});
-    check(
-      `${fx.label}: the breakdown switch turns the breakdown on`,
-      (await sheet.getAttribute("data-sheet-breakdown")) === "on",
-    );
-    {
-      const touched = new Set(fx.moved.filter((m) => m.side === "debt").map((m) => m.reserve));
-      const want = borrowed.filter(
-        (r) => big(r.debt.after) > BigInt(0) && (touched.has(r.reserve) || !isDustRow(r, "debt")),
+    // The Collateral and Debt tabs each list every reserve held on the side
+    // after the transaction (a sub-cent one only where the transaction touched
+    // it, §52), the moved ones with their change; one reserve is the total's.
+    for (const side of ["supply", "debt"]) {
+      const name = side === "supply" ? "Collateral" : "Debt";
+      const tab = await openFigureTab(page, name.toLowerCase());
+      check(
+        `${fx.label}: the ${name} tab draws the ${name} side alone, with its breakdown`,
+        tab &&
+          (await sheet.getAttribute("data-sheet-breakdown")) === "on" &&
+          (await sheet.locator("[data-sheet-side], [data-sheet-panel]").count()) === 1 &&
+          (await sideEl(side).count()) === 1,
       );
-      const keys = await sideEl("debt")
+      const touched = new Set(fx.moved.filter((m) => m.side === side).map((m) => m.reserve));
+      const want = (side === "supply" ? supplied : borrowed).filter(
+        (r) => big(r[side].after) > BigInt(0) && (touched.has(r.reserve) || !isDustRow(r, side)),
+      );
+      const listed = want.length > 1 ? want : [];
+      const keys = await sideEl(side)
         .locator('[data-sheet-layer="assets"] [data-sheet-row^="asset-"]')
         .evaluateAll((els) => els.map((e) => e.getAttribute("data-sheet-row")));
       check(
-        `${fx.label}: the Debt side's breakdown lists ${want.length} owed reserve(s)`,
-        keys.length === want.length,
+        `${fx.label}: the ${name} side lists ${listed.length} of ${want.length} held reserve(s)`,
+        [...keys].sort().join() ===
+          listed
+            .map((r) => `asset-${r.symbol}`)
+            .sort()
+            .join(),
         keys.join(" | "),
       );
       for (const r of want) {
-        const amount = fmtAmount(humanOf(r.debt.after, r.decimals));
-        const drawn = await cell(sideEl("debt"), `asset-${r.symbol}`, "amount");
-        check(`${fx.label}: the Debt side's ${r.symbol} row reads ${amount}`, drawn === amount, drawn);
+        const amount = fmtAmount(humanOf(r[side].after, r.decimals));
+        const drawn = await cell(sideEl(side), listed.length ? `asset-${r.symbol}` : "total", "amount");
+        check(`${fx.label}: the ${name} side's ${r.symbol} balance reads ${amount}`, drawn === amount, drawn);
       }
     }
 
-    // Account figures (§213): each side's total, the health factor, the LTV
-    // and what can still be borrowed; the max LTV and liquidation threshold
-    // with the breakdown on.
+    // Account figures (§213): each side's total under Overview; the health
+    // factor, the LTV, what can still be borrowed, the max LTV and the
+    // liquidation threshold under Risk and limits.
+    await openFigureTab(page, "overview");
     const a = state.account;
     if (a) {
       const usdOf = (base) => (baseToUsd(base) < 0.005 ? "$0" : fmtUsd(baseToUsd(base)));
@@ -502,6 +503,9 @@ for (const fx of FIXTURES) {
         (await totalOf("debt")) === usdOf(a.after.totalDebtBase),
         await totalOf("debt"),
       );
+    }
+    await openFigureTab(page, "risk");
+    if (a) {
       const hf = await stat("health-factor");
       check(
         `${fx.label}: health factor reads ${hfLabel(a.after.healthFactor)}`,
@@ -572,13 +576,7 @@ for (const fx of FIXTURES) {
       const sheet = body.locator("[data-sheet]").first();
       await sheet.waitFor({ timeout: 120000 }).catch(() => {});
       check(`${fx.label}: the event reopened draws the sheet`, (await sheet.count()) === 1);
-      // With the breakdown on the Debt side lists every asset.
-      if ((await sheet.getAttribute("data-sheet-breakdown").catch(() => null)) === "off")
-        await page
-          .locator(`${PANE} [data-sheet-switch]`)
-          .first()
-          .click()
-          .catch(() => {});
+      check(`${fx.label}: Risk and limits opens for the health factor`, await openFigureTab(page, "risk"));
       const a = state.account;
       const hfRow = sheet.locator('[data-sheet-panel] [data-sheet-row="health-factor"]');
       if (a) {
@@ -588,12 +586,16 @@ for (const fx of FIXTURES) {
           !!hfReceipt && hfReceipt.includes("collateral × threshold ÷ debt"),
         );
       }
-      const r0 = borrowed.find((r) => big(r.debt.after) > BigInt(0));
+      await openFigureTab(page, "debt");
+      const owes = borrowed.filter((r) => big(r.debt.after) > BigInt(0));
+      const r0 = owes[0];
       if (r0) {
         const amount = fmtAmount(humanOf(r0.debt.after, r0.decimals));
         const balReceipt = await receiptText(
           page,
-          sheet.locator(`[data-sheet-row="asset-${r0.symbol}"] [data-sheet-col="amount"]`),
+          sheet.locator(
+            `[data-sheet-row="${owes.length > 1 ? `asset-${r0.symbol}` : "total"}"] [data-sheet-col="amount"]`,
+          ),
           amount,
         );
         check(
@@ -602,9 +604,14 @@ for (const fx of FIXTURES) {
           balReceipt?.slice(0, 120) ?? "no receipt",
         );
       }
+      const said = [];
+      for (const tab of ["overview", "collateral", "debt", "risk"]) {
+        await openFigureTab(page, tab);
+        said.push(await body.innerText());
+      }
       check(
         `${fx.label}: the event's figures have no "Untraced input" caution`,
-        !(await body.innerText()).includes("Untraced input"),
+        !said.join(" ").includes("Untraced input"),
       );
     }
   } catch (err) {
