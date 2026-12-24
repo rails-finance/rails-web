@@ -236,3 +236,34 @@ test("an event's dollars at an old price say so, whichever way it is read", asyn
     [null, null],
   ]);
 });
+
+test("a balance the event left alone says its interest, on the page's live read or none", async () => {
+  const { amountsUsd, grownNote } = await import("../../lib/shared/sheet-usd-rows.ts");
+  const { events, replay, o } = life(lives[0]);
+  // The first event after the DAI debt was opened that is not on DAI.
+  const at = replay.replayed.findIndex((r, i) => i > 1 && r.ev.market !== "dai" && r.debt === 0);
+  const { id, ts } = replay.replayed[at].ev;
+  const cut = replay.replayed.slice(0, at + 1).map((r) => r.ev.id);
+  const rows = life({ ...lives[0], rows: lives[0].rows.slice(0, cut.length) });
+  const debtAt = (live) => {
+    const opts = { ...o, now: ts + 86_400, live };
+    const again = f.ctokenFlowReplay(rows.rows, opts);
+    return f
+      .ctokenEventStates(again, opts)
+      .get(id)
+      .balances.debt.find((b) => b.symbol === "DAI");
+  };
+  const stated = rows.replay.replayed.findLast((r) => r.ev.market === "dai").debt;
+  const none = debtAt(null);
+  assert.equal(none.amount, stated);
+  assert.equal(none.grown, undefined);
+  const live = { supply: 0, debt: stated * 1.1, exchangeRate: null, price: 1, block: 1, supplyApr: 0, borrowApr: 0 };
+  const grown = debtAt({ dai: live });
+  assert.ok(grown.amount > stated && grown.amount < stated * 1.1);
+  assert.equal(grown.grown, true);
+  const note = (b) =>
+    JSON.stringify(amountsUsd("Debt", [b], { amountNote: "as stated", grownNote: grownNote("debt"), via: "" }).info);
+  assert.match(note(grown), /at its last event, with interest to this event's block/);
+  assert.match(note(none), /as stated/);
+  assert.ok(events.length > at);
+});
