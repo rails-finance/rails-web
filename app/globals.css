@@ -3284,6 +3284,56 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
 }
 
+/* A figure too long for its flank on a timeline row (spine-column.tsx
+   `PillFlank`): the amount stays whole and in view. The token's name goes under
+   the amount where the two do not fit on one line. A left figure may reach 1rem
+   past the row's edge first, inside the page's margin; from 640px a right one
+   widens its own row's drawing, so the word stands clear of it. */
+.spine-row > .spine-cell .spine-pill-grid > :not(:nth-child(3n + 2)) > span {
+  min-width: 0;
+}
+.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap:has(> .text-xs) {
+  display: block;
+  line-height: 0.875rem;
+  white-space: normal;
+}
+.spine-row > .spine-cell .spine-pill-grid .whitespace-nowrap > .text-xs {
+  display: inline-block;
+  line-height: inherit;
+}
+.spine-row > .spine-cell .spine-pill-grid > :nth-child(3n + 1) > span {
+  margin-left: -1rem;
+}
+/* Past that its line to the spine shortens. */
+.spine-row > .spine-cell .spine-pill-grid > :nth-child(3n + 1) [data-pill-stub] {
+  flex-shrink: 1;
+  min-width: 0;
+}
+.spine-row > .spine-cell .spine-pill-grid > :nth-child(3n + 1) .whitespace-nowrap {
+  text-align: right;
+}
+@media (min-width: 640px) {
+  .spine-row > .spine-cell .spine-pill-grid {
+    grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) minmax(
+        var(--spine-flank-r),
+        max-content
+      );
+  }
+  .spine-row > .spine-cell .spine-pill-grid > :nth-child(3n) {
+    padding-right: 0.25rem;
+  }
+}
+/* Beside a pane the word stands next to the drawing on a phone too: there the
+   drawing widens for an amount alone. */
+@media (max-width: 639.98px) {
+  .pane-row > .spine-cell .spine-pill-grid {
+    grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) minmax(
+        var(--spine-flank-r),
+        min-content
+      );
+  }
+}
+
 /* The Trove page's mini timeline (MiniTimeline): its spine's sides cut to
    the amounts they hold, an amount on the left and a chip on the right, so
    its labels keep their room at 390px. */
