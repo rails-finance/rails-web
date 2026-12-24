@@ -96,7 +96,7 @@ export function CoversTable({
                       {n == null ? r.amount.raw : words(n)}
                     </span>
                   </Prov>{" "}
-                  <span className="text-rb-500">{symbol}</span>
+                  <span className="text-rb-500">{dec == null ? "base units" : symbol}</span>
                 </span>
               </DataTableCell>
               <DataTableCell label="Paid by">
@@ -230,7 +230,9 @@ export function DeficitStepChart({
   const [cursor, setCursor] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const steps = useMemo(() => deficitSteps(d, c), [d, c]);
-  const dec = d.asset.decimals ?? 18;
+  // Drawn in base units where the token's decimals were not read.
+  const dec = d.asset.decimals ?? 0;
+  const unit = d.asset.decimals == null ? "base units" : symbol;
   const tok = (raw: bigint) => Number(shiftDecimal(raw.toString(), dec));
 
   useEffect(() => {
@@ -374,16 +376,16 @@ export function DeficitStepChart({
                   0
                 </span>
               )}{" "}
-              {symbol}
+              {unit}
             </span>
             {day.writtenOff > BigInt(0) && (
               <span>
-                Written off that day <span className="text-foreground">+{words(tok(day.writtenOff))}</span> {symbol}
+                Written off that day <span className="text-foreground">+{words(tok(day.writtenOff))}</span> {unit}
               </span>
             )}
             {day.covered > BigInt(0) && (
               <span>
-                Covered that day <span className="text-foreground">−{words(tok(day.covered))}</span> {symbol}
+                Covered that day <span className="text-foreground">−{words(tok(day.covered))}</span> {unit}
               </span>
             )}
           </>

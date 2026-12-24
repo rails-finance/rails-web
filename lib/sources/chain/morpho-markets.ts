@@ -28,6 +28,8 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and the SSR page only.
 
+import { shiftDecimal } from "@/lib/utils/format";
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { parseAbi } from "viem";
 import { chainClient } from "./rpc";
 import type { ChainId } from "@/lib/shared/chains";
@@ -74,6 +76,9 @@ const IRM_ABI = parseAbi([
 // than smoothing away.
 
 export interface MorphoMarketRow {
+  /** The digits of `totalSupply`, `totalBorrow` and `available`, on a
+   *  market's page alone: the roster has too many markets to carry them. */
+  exact?: ReadDigits;
   /** 0x-prefixed market id — keccak256(abi.encode(params)). */
   id: string;
   loanToken: string;
@@ -516,6 +521,8 @@ export interface MorphoMarketChainResponse {
   /** 1 whole collateral token in whole loan tokens, from the market's own oracle at
    *  `blockNumber`. Null on a market with no oracle, or one whose price() did not answer. */
   oraclePrice: number | null;
+  /** Its digits; absent on an answer kept from before they were sent. */
+  oraclePriceExact?: string;
   /** The feeds the oracle names and their latest rounds at `blockNumber` — null when there is
    *  no age to state (readOracle's rule). */
   oracleFeeds: MorphoOracleFeed[] | null;
@@ -622,6 +629,7 @@ export async function loadMorphoMarketFromChain(
       : null;
 
     const market = marketRow(params, state as MarketTuple, ratePerSec, meta, trust);
+    const [supplyRaw, , borrowRaw] = state as MarketTuple;
     const loanDecimals = market.loanDecimals;
     const collateralDecimals = meta.get(params.collateralToken)?.decimals ?? 18;
     const price = oracle?.price ?? ZERO;
@@ -632,7 +640,14 @@ export async function loadMorphoMarketFromChain(
       blockNumber: Number(block.number),
       timestamp: Number(block.timestamp),
       totalsSource: stored ? "sieve" : "chain",
-      market,
+      market: {
+        ...market,
+        ...readDigits({
+          totalSupply: [market.loanDecimalsUnread ? null : supplyRaw, loanDecimals],
+          totalBorrow: [market.loanDecimalsUnread ? null : borrowRaw, loanDecimals],
+          available: [market.loanDecimalsUnread ? null : supplyRaw - borrowRaw, loanDecimals],
+        }),
+      },
       loanNamed: Boolean(meta.get(params.loanToken)?.named),
       collateralDecimals,
       // Scaled 1e(36 + loan decimals − collateral decimals) per whole collateral token, as the
@@ -642,6 +657,9 @@ export async function loadMorphoMarketFromChain(
         price > ZERO && !market.loanDecimalsUnread && !meta.get(params.collateralToken)?.unresolved
           ? Number(price) / 10 ** (36 + loanDecimals - collateralDecimals)
           : null,
+      ...(price > ZERO && !market.loanDecimalsUnread && !meta.get(params.collateralToken)?.unresolved
+        ? { oraclePriceExact: shiftDecimal(price.toString(), 36 + loanDecimals - collateralDecimals) }
+        : {}),
       oracleFeeds: feeds,
       oraclePublishedAt: feeds ? Math.min(...feeds.map((f) => f.updatedAt)) : null,
       rateAtTarget,

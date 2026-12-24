@@ -15,7 +15,7 @@
 // multiplies and adds the rows lands on it.
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
-import { formatUsdValue, numberText } from "@/lib/utils/format";
+import { decimalAdd, decimalProduct, formatExactDecimal, formatUsdValue, numberText } from "@/lib/utils/format";
 import { centsOf, shownUsd, shownEth, amountText, priceText } from "@/lib/shared/shown-usd";
 
 export interface UsdLeg {
@@ -29,6 +29,9 @@ export interface UsdLeg {
   amountNote: string;
   /** USD per token. */
   price: number;
+  /** The digits of `amount` and `price`. Where every leg has them, the rows
+   *  and the figure are stated in full. */
+  exact?: { amount: string; price: string };
   /** Whose price and how it is composed, in a phrase. */
   priceNote: string;
   /** A $1 face the protocol defines, not a read. */
@@ -77,7 +80,7 @@ export function holderUsdReceipt(opts: {
   /** The face the figure prints as ("$51K"), given its cents: the last row
    *  says the figure is to the cent, shown as that face (ui-jobs 743). */
   shownAs?: (usd: number) => string;
-}): { prov: Provenance; usd: number } {
+}): { prov: Provenance; usd: number; digits: string | null } {
   const eth = opts.numeraire === "ETH" || opts.numeraire === "WETH";
   const unit = opts.numeraire === "WETH" ? "WETH" : "ETH";
   const product = eth ? shownEth : shownUsd;
@@ -91,16 +94,24 @@ export function holderUsdReceipt(opts: {
   const legs = opts.byValue
     ? [...opts.legs].sort((a, b) => product(b.amount, b.price) - product(a.amount, a.price))
     : opts.legs;
+  const wholes = legs.map((l) => (l.exact && !eth ? decimalProduct([l.exact.amount, l.exact.price]) : null));
+  const digits =
+    legs.length > 0 ? wholes.reduce<string | null>((s, w) => (s && w ? decimalAdd(s, w) : null), "0") : null;
+  const whole = (t: string) => `$${formatExactDecimal(t)}`;
   const products = legs.map((l) => product(l.amount, l.price));
   const total = products.reduce((s, p) => s + p, 0);
-  const usd = eth ? Math.round(total * 1e6) / 1e6 : cents(total);
+  const usd = digits != null ? Number(digits) : eth ? Math.round(total * 1e6) / 1e6 : cents(total);
   const many = legs.length > 1;
+  const shownNote = opts.shownAs && `${digits != null ? "" : "to the cent, "}shown as ${opts.shownAs(usd)}`;
   const inputs: ProvInput[] = legs.flatMap((l, i) => {
     const rows: ProvInput[] = [
       ...(l.before ?? []),
       {
         label: `${l.label ?? l.token} amount`,
-        value: `${minus(l.amount)}${amountText(Math.abs(l.amount))} ${l.token}`,
+        value:
+          digits != null
+            ? `${formatExactDecimal(l.exact!.amount)} ${l.token}`
+            : `${minus(l.amount)}${amountText(Math.abs(l.amount))} ${l.token}`,
         kind: l.amountKind?.kind ?? "chain",
         pclass: l.amountKind ? l.amountKind.pclass : "indexed",
         note: l.amountNote,
@@ -108,27 +119,27 @@ export function holderUsdReceipt(opts: {
       l.face
         ? {
             label: `${l.label ?? l.token} price`,
-            value: priceOf(l.price),
+            value: digits != null ? whole(l.exact!.price) : priceOf(l.price),
             kind: "derived",
             definition: true,
             note: l.priceNote,
           }
         : {
             label: `${l.label ?? l.token} price`,
-            value: priceOf(l.price),
+            value: digits != null ? whole(l.exact!.price) : priceOf(l.price),
             kind: "chain-derived",
             pclass: "oracle",
             note: l.priceNote,
             contract: l.priceContract,
           },
     ];
-    // Each leg's product, to the cent: the rows multiply out to the figure.
+    // Each leg's product, in full or to the cent: the rows multiply out to the figure.
     rows.push({
       label: `${l.label ?? l.token} amount × price`,
-      value: valueText(products[i]),
+      value: digits != null ? whole(wholes[i]!) : valueText(products[i]),
       kind: "derived",
       step: true,
-      ...(!many && opts.shownAs ? { note: `to the cent, shown as ${opts.shownAs(usd)}` } : {}),
+      ...(!many && shownNote ? { note: shownNote } : {}),
     });
     return opts.byValue && Math.abs(products[i]) < 0.01 ? rows.map((r) => ({ ...r, dust: true as const })) : rows;
   });
@@ -148,6 +159,7 @@ export function holderUsdReceipt(opts: {
   const faces = legs.filter((l) => l.face).map((l) => `1 ${l.token} is counted as $1`);
   return {
     usd,
+    digits,
     prov: {
       kind: allFaces ? "derived" : "chain-derived",
       pclass: allFaces ? undefined : "oracle",
@@ -155,7 +167,7 @@ export function holderUsdReceipt(opts: {
         `${opts.what}: ${many ? "each token's amount times its price, summed" : "the amount times the price"}${at}.`,
         faces.length ? `${faces.join("; ")}, a face the protocol defines.` : "",
         // The last row says the face where `shownAs` is set: said once.
-        (opts.shownAs ? opts.caveat?.replace(FACE_WORDS, "").trim() : opts.caveat) ?? "",
+        (shownNote ? opts.caveat?.replace(FACE_WORDS, "").trim() : opts.caveat) ?? "",
       ]
         .filter(Boolean)
         .join(" "),
@@ -167,10 +179,10 @@ export function holderUsdReceipt(opts: {
           ? [
               {
                 label: "sum",
-                value: valueText(usd),
+                value: digits != null ? whole(digits) : valueText(usd),
                 kind: "derived" as const,
                 step: true as const,
-                ...(opts.shownAs ? { note: `to the cent, shown as ${opts.shownAs(usd)}` } : {}),
+                ...(shownNote ? { note: shownNote } : {}),
               },
             ]
           : []),

@@ -14,6 +14,7 @@
 // and the ⋮s, off the surface. Morpho has no caps, and its fee stands where a
 // reserve factor would.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ExplainBullet, ExplainGroup, ExplainSub, Fig } from "@/components/shared/explain-groups";
@@ -200,7 +201,13 @@ function Size({ x, side }: { x: Ctx; side: "supplied" | "borrowed" | "available"
       ? morphoMarketLiquidityProv(x.c)
       : morphoMarketSizeProv(side === "supplied" ? "supplied" : "borrowed", x.c);
   return (
-    <Prov info={info}>
+    <Prov
+      {...readReceipt(
+        info,
+        n,
+        m.exact?.[side === "supplied" ? "totalSupply" : side === "borrowed" ? "totalBorrow" : "available"],
+      )}
+    >
       {amount(n)} {m.loanSymbol}
     </Prov>
   );
@@ -462,7 +469,9 @@ function headOf(x: Ctx, positions: { href: string; label: string } | null): Mark
         value: (
           <span data-vital="supply-rate">
             {m.supplyApr != null ? (
-              <Prov info={supplyProv(x)}>{ratePercentText(morphoApy(m.supplyApr))}</Prov>
+              <Prov {...readReceipt(supplyProv(x), morphoApy(m.supplyApr), undefined, { percent: true })}>
+                {ratePercentText(morphoApy(m.supplyApr))}
+              </Prov>
             ) : (
               noRate(m)
             )}
@@ -476,7 +485,13 @@ function headOf(x: Ctx, positions: { href: string; label: string } | null): Mark
         value: (
           <span data-vital="borrow-rate">
             {m.borrowApr != null ? (
-              <Prov info={morphoBorrowRateProv(x.c, m.borrowApr)}>{ratePercentText(morphoApy(m.borrowApr))}</Prov>
+              <Prov
+                {...readReceipt(morphoBorrowRateProv(x.c, m.borrowApr), morphoApy(m.borrowApr), undefined, {
+                  percent: true,
+                })}
+              >
+                {ratePercentText(morphoApy(m.borrowApr))}
+              </Prov>
             ) : (
               noRate(m)
             )}
@@ -490,7 +505,9 @@ function headOf(x: Ctx, positions: { href: string; label: string } | null): Mark
         value: (
           <span data-vital="utilisation">
             {m.utilization != null ? (
-              <Prov info={morphoUtilizationProv(x.c)}>{pctText(m.utilization)}</Prov>
+              <Prov {...readReceipt(morphoUtilizationProv(x.c), m.utilization, undefined, { percent: true })}>
+                {pctText(m.utilization)}
+              </Prov>
             ) : (
               <span className="text-rb-500">no supply</span>
             )}
@@ -583,11 +600,16 @@ function CurveTerms({ x }: { x: Ctx }) {
         title="The borrow rate at the target utilization, as the model holds it now: a year, before compounding"
       >
         <Prov
-          info={morphoRateAtTargetProv(x.c, {
-            stored: x.d.rateAtTarget,
-            settledUtilisation: k.u,
-            elapsed: k.elapsed,
-          })}
+          {...readReceipt(
+            morphoRateAtTargetProv(x.c, {
+              stored: x.d.rateAtTarget,
+              settledUtilisation: k.u,
+              elapsed: k.elapsed,
+            }),
+            k.rat,
+            undefined,
+            { percent: true },
+          )}
         >
           {ratePercentText(k.rat)} a year
         </Prov>
@@ -628,19 +650,23 @@ function OraclePrice({ x }: { x: Ctx }) {
         1 {x.coll} ={" "}
         <span className="text-[15px] font-semibold text-foreground">
           <Prov
-            info={oraclePriceProv(
-              {
-                collSym: x.coll,
-                loanSym: m.loanSymbol,
-                oracle: m.oracle,
-                block: x.d.blockNumber,
-                lane: MORPHO_MARKETS_LANE,
-                surface: "market",
-              },
-              coords,
+            {...readReceipt(
+              oraclePriceProv(
+                {
+                  collSym: x.coll,
+                  loanSym: m.loanSymbol,
+                  oracle: m.oracle,
+                  block: x.d.blockNumber,
+                  lane: MORPHO_MARKETS_LANE,
+                  surface: "market",
+                },
+                coords,
+              ),
+              x.d.oraclePrice,
+              x.d.oraclePriceExact,
             )}
           >
-            <AmountText value={x.d.oraclePrice} /> {m.loanSymbol}
+            <AmountText value={x.d.oraclePrice} exact={x.d.oraclePriceExact} /> {m.loanSymbol}
           </Prov>
         </span>
       </p>

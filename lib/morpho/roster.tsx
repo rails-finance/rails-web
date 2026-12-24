@@ -33,6 +33,7 @@
 // at one block (lib/sources/chain/morpho-markets.ts); the market id and the
 // oracle sit in the collateral cell's receipt.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import Link from "next/link";
 import { Fragment, Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -321,7 +322,7 @@ function MarketRow({
         <DataTableCell label="Supplied" align="right" className={NUM}>
           {m.amountsTrusted ? (
             <span className="inline-flex items-center gap-1.5">
-              <Prov info={morphoMarketSizeProv("supplied", c)}>{amount(m.totalSupply)}</Prov>
+              <Prov {...readReceipt(morphoMarketSizeProv("supplied", c), m.totalSupply)}>{amount(m.totalSupply)}</Prov>
               <AssetUnit symbol={m.loanSymbol} address={m.loanToken} />
             </span>
           ) : (
@@ -335,7 +336,9 @@ function MarketRow({
         </DataTableCell>
         <DataTableCell label={MORPHO_TERMS.supplyRate} align="right" className={NUM}>
           {m.supplyApr != null ? (
-            <Prov info={supplyRateProvOf(c, m)}>{ratePercentText(morphoApy(m.supplyApr))}</Prov>
+            <Prov {...readReceipt(supplyRateProvOf(c, m), morphoApy(m.supplyApr), undefined, { percent: true })}>
+              {ratePercentText(morphoApy(m.supplyApr))}
+            </Prov>
           ) : (
             <span className="text-rb-500">none</span>
           )}
@@ -344,7 +347,13 @@ function MarketRow({
           <span className="inline-flex items-center gap-1.5">
             <CeilingTag m={m} c={c} />
             {m.borrowApr != null ? (
-              <Prov info={morphoBorrowRateProv(c, m.borrowApr)}>{ratePercentText(morphoApy(m.borrowApr))}</Prov>
+              <Prov
+                {...readReceipt(morphoBorrowRateProv(c, m.borrowApr), morphoApy(m.borrowApr), undefined, {
+                  percent: true,
+                })}
+              >
+                {ratePercentText(morphoApy(m.borrowApr))}
+              </Prov>
             ) : (
               <span className="text-rb-500">none</span>
             )}
@@ -352,7 +361,9 @@ function MarketRow({
         </DataTableCell>
         <DataTableCell label={MORPHO_TERMS.utilization} align="right" className={NUM}>
           {m.utilization != null ? (
-            <Prov info={morphoUtilizationProv(c)}>{pctText(m.utilization)}</Prov>
+            <Prov {...readReceipt(morphoUtilizationProv(c), m.utilization, undefined, { percent: true })}>
+              {pctText(m.utilization)}
+            </Prov>
           ) : (
             <span className="text-rb-500">no supply</span>
           )}
@@ -445,11 +456,16 @@ function PairRow({ p, r, open, onToggle }: { p: Pair; r: Read; open: boolean; on
               {top.amountsTrusted ? (
                 <span className="inline-flex flex-col items-start sm:items-end">
                   <span className="inline-flex items-center gap-1.5">
-                    <Prov info={morphoPairTotalProv("supplied", c, n)}>{amount(p.totalSupply)}</Prov>
+                    <Prov {...readReceipt(morphoPairTotalProv("supplied", c, n), p.totalSupply)}>
+                      {amount(p.totalSupply)}
+                    </Prov>
                     <AssetUnit symbol={top.loanSymbol} address={top.loanToken} />
                   </span>
                   <span className="text-[11px] text-rb-500">
-                    <Prov info={morphoPairTotalProv("borrowed", c, n)}>{amount(p.totalBorrow)}</Prov> borrowed
+                    <Prov {...readReceipt(morphoPairTotalProv("borrowed", c, n), p.totalBorrow)}>
+                      {amount(p.totalBorrow)}
+                    </Prov>{" "}
+                    borrowed
                   </span>
                 </span>
               ) : (
@@ -458,7 +474,11 @@ function PairRow({ p, r, open, onToggle }: { p: Pair; r: Read; open: boolean; on
             </DataTableCell>
             <DataTableCell label={MORPHO_TERMS.supplyRate} align="right" className={NUM}>
               {top.supplyApr != null ? (
-                <Prov info={supplyRateProvOf(c, top)}>{ratePercentText(morphoApy(top.supplyApr))}</Prov>
+                <Prov
+                  {...readReceipt(supplyRateProvOf(c, top), morphoApy(top.supplyApr), undefined, { percent: true })}
+                >
+                  {ratePercentText(morphoApy(top.supplyApr))}
+                </Prov>
               ) : (
                 <span className="text-rb-500">none</span>
               )}
@@ -467,7 +487,13 @@ function PairRow({ p, r, open, onToggle }: { p: Pair; r: Read; open: boolean; on
               <span className="inline-flex items-center gap-1.5">
                 <CeilingTag m={top} c={c} />
                 {top.borrowApr != null ? (
-                  <Prov info={morphoBorrowRateProv(c, top.borrowApr)}>{ratePercentText(morphoApy(top.borrowApr))}</Prov>
+                  <Prov
+                    {...readReceipt(morphoBorrowRateProv(c, top.borrowApr), morphoApy(top.borrowApr), undefined, {
+                      percent: true,
+                    })}
+                  >
+                    {ratePercentText(morphoApy(top.borrowApr))}
+                  </Prov>
                 ) : (
                   <span className="text-rb-500">none</span>
                 )}
@@ -475,7 +501,9 @@ function PairRow({ p, r, open, onToggle }: { p: Pair; r: Read; open: boolean; on
             </DataTableCell>
             <DataTableCell label={MORPHO_TERMS.utilization} align="right" className={NUM}>
               {top.utilization != null ? (
-                <Prov info={morphoUtilizationProv(c)}>{pctText(top.utilization)}</Prov>
+                <Prov {...readReceipt(morphoUtilizationProv(c), top.utilization, undefined, { percent: true })}>
+                  {pctText(top.utilization)}
+                </Prov>
               ) : (
                 <span className="text-rb-500">no supply</span>
               )}
@@ -743,11 +771,15 @@ function Group({
           {g.amountsTrusted ? (
             <>
               <span className="text-foreground">
-                <Prov info={morphoGroupTotalProv("supplied", c, over)}>{amount(v.totalSupply)}</Prov>
+                <Prov {...readReceipt(morphoGroupTotalProv("supplied", c, over), v.totalSupply)}>
+                  {amount(v.totalSupply)}
+                </Prov>
               </span>{" "}
               supplied ·{" "}
               <span className="text-foreground">
-                <Prov info={morphoGroupTotalProv("borrowed", c, over)}>{amount(v.totalBorrow)}</Prov>
+                <Prov {...readReceipt(morphoGroupTotalProv("borrowed", c, over), v.totalBorrow)}>
+                  {amount(v.totalBorrow)}
+                </Prov>
               </span>{" "}
               borrowed
               {util != null && (
@@ -755,7 +787,9 @@ function Group({
                   {" "}
                   ·{" "}
                   <span className="text-foreground">
-                    <Prov info={morphoGroupUtilizationProv(c, over)}>{pctText(util, 0)}</Prov>
+                    <Prov {...readReceipt(morphoGroupUtilizationProv(c, over), util, undefined, { percent: true })}>
+                      {pctText(util, 0)}
+                    </Prov>
                   </span>{" "}
                   utilized
                 </>
@@ -1189,11 +1223,15 @@ function FamilyBlock({
       </p>
       <p className="mt-1 text-[12px] tabular-nums text-rb-500">
         <span className="text-foreground">
-          <Prov info={morphoFamilyTotalProv("supplied", c, f.markets.length)}>{amount(f.totalSupply)}</Prov>
+          <Prov {...readReceipt(morphoFamilyTotalProv("supplied", c, f.markets.length), f.totalSupply)}>
+            {amount(f.totalSupply)}
+          </Prov>
         </span>{" "}
         supplied ·{" "}
         <span className="text-foreground">
-          <Prov info={morphoFamilyTotalProv("borrowed", c, f.markets.length)}>{amount(f.totalBorrow)}</Prov>
+          <Prov {...readReceipt(morphoFamilyTotalProv("borrowed", c, f.markets.length), f.totalBorrow)}>
+            {amount(f.totalBorrow)}
+          </Prov>
         </span>{" "}
         borrowed{f.allPinned ? ", every one fully borrowed" : ""}
       </p>
@@ -1256,7 +1294,7 @@ function LoanTokenBody({ g, block, fromLogs, chainId }: LoanTokenProps) {
     g.amountsTrusted && g.loanTokenSupply != null && g.loanTokenSupply > 0 && g.totalSupply > g.loanTokenSupply * 1.001;
   const size = (n: number, info: ReturnType<typeof morphoGroupTotalProv>) =>
     g.amountsTrusted ? (
-      <Prov info={info}>
+      <Prov {...readReceipt(info, n)}>
         {amount(n)} {g.loanSymbol}
       </Prov>
     ) : (
@@ -1301,7 +1339,9 @@ function LoanTokenBody({ g, block, fromLogs, chainId }: LoanTokenProps) {
         tip: "Borrowed ÷ supplied across these markets",
         value:
           util != null ? (
-            <Prov info={morphoGroupUtilizationProv(c)}>{pctText(util)}</Prov>
+            <Prov {...readReceipt(morphoGroupUtilizationProv(c), util, undefined, { percent: true })}>
+              {pctText(util)}
+            </Prov>
           ) : (
             <span className="text-rb-500">no supply</span>
           ),
@@ -1315,7 +1355,7 @@ function LoanTokenBody({ g, block, fromLogs, chainId }: LoanTokenProps) {
         {g.amountsTrusted && g.loanTokenSupply != null && (
           <span className={overIssued ? "text-caution-500" : undefined}>
             <span className={overIssued ? undefined : "text-foreground"}>
-              <Prov info={morphoLoanTokenSupplyProv(c)}>{amount(g.loanTokenSupply)}</Prov>
+              <Prov {...readReceipt(morphoLoanTokenSupplyProv(c), g.loanTokenSupply)}>{amount(g.loanTokenSupply)}</Prov>
             </span>{" "}
             {g.loanSymbol} exists{overIssued ? ", less than these books" : ""}
           </span>

@@ -6,13 +6,14 @@
 // the hub chip, the state tags, a spoke reserve's parameters (the spoke's and the
 // hub's, each labelled) and the Details panel that opens them in a row.
 
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { readReceipt } from "@/lib/shared/figure-receipt";
+import { type AmountDigits, dollarReceipt, productDigits, tokenUsd } from "@/lib/shared/token-dollars";
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { HeadingTip } from "@/components/shared/tip-label";
 import { v4ParameterTips } from "@/lib/aave-v4/learn-more-parameters";
 import { ChevronDown } from "lucide-react";
 import { AnchoredPanel } from "@/components/shared/asset-popover";
-import { Prov } from "@/components/shared/provenance";
+import { Prov, type Provenance } from "@/components/shared/provenance";
 import { DATA_TABLE_PILL } from "@/components/shared/data-table/data-table";
 import { fmtUsd } from "@/lib/aave-v4/format";
 import { formatCompact, formatCompactTitled } from "@/lib/shared/format-compact";
@@ -38,14 +39,36 @@ export function HubChip({ label }: { label: string }) {
   );
 }
 
-/** A token amount in USD at the reserve's price, or in tokens where there is none. */
-export function amountText(tokens: number, price: number | null, symbol: string): { display: string; title: string } {
+/** A token amount in USD at the reserve's price, or in tokens where there is none; a dash where it was not read. */
+export function amountText(
+  tokens: number | null,
+  price: number | null,
+  symbol: string,
+  digits?: AmountDigits,
+): { display: string; title: string } {
+  if (tokens == null) return { display: "—", title: "Not read" };
   if (tokens === 0) return { display: price != null ? "$0" : `0 ${symbol}`, title: "None" };
-  // The amount × the price as the receipt shows them, to the cent.
-  if (price != null) return fmtUsd(shownUsd(tokens, price));
+  if (price != null) return fmtUsd(tokenUsd(tokens, price, digits));
   const t = formatCompactTitled(tokens);
   return { display: `${t.display} ${symbol}`, title: `${t.title} ${symbol}` };
 }
+
+/** The receipt of `amountText`'s figure. */
+export const amountReceipt = (info: Provenance, tokens: number, price: number | null, digits?: AmountDigits) =>
+  price != null
+    ? dollarReceipt(info, tokenUsd(tokens, price, digits), productDigits(tokens, price, digits))
+    : readReceipt(info, tokens, digits?.amount);
+
+export type HeadAmount = "spokeSupplied" | "spokeBorrowed" | "hubSupplied" | "hubBorrowed" | "available";
+/** A head amount's digits and its price's. `price`: the row's, where it is not the head read's. */
+export const headDigits = (f: V4ReserveFigures, k: HeadAmount, price = f.exact?.price): AmountDigits => ({
+  amount: f.exact?.[k],
+  price,
+});
+
+/** A head amount at the head read's price. */
+export const headText = (f: V4ReserveFigures, k: HeadAmount, names: { symbol: string }) =>
+  amountText(f[k], f.price, names.symbol, headDigits(f, k));
 
 /** Who the reserve's figures name in their receipts. */
 export interface V4Names {
@@ -140,7 +163,11 @@ function SpokeTerms({ f, line, names }: { f: V4ReserveFigures; line: V4Line; nam
       <Line term="Oracle price" title="The price the spoke's oracle gives this asset, in USD">
         {f.price != null ? (
           <Prov
-            info={p("oracle price", "getReservePrice(reserveId)", "the price the spoke values the asset at", "oracle")}
+            {...readReceipt(
+              p("oracle price", "getReservePrice(reserveId)", "the price the spoke values the asset at", "oracle"),
+              f.price,
+              f.exact?.price,
+            )}
           >
             ${f.price.toLocaleString("en-US", { maximumFractionDigits: f.price < 10 ? 4 : 2 })}
           </Prov>

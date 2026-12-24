@@ -1,0 +1,37 @@
+// A listing row or a position card that holds native ETH draws the ETH mark, and one that holds
+// WETH the wrapped mark (components/shared/token-chip-icon.tsx).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const got = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/listing-native-eth.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+  )
+    .trim()
+    .split("\n")
+    .at(-1),
+);
+
+for (const [family, mark] of [
+  ["liquityV1", "eth"],
+  ["compoundV2", "eth"],
+  ["fluid", "eth"],
+  ["fluidWeth", "weth"],
+  ["compoundV2Card", "eth"],
+  ["fluidCard", "eth"],
+  ["fluidWethCard", "weth"],
+])
+  test(`${family}: open and ended draw ${mark}.png`, () => {
+    assert.deepEqual(got[family], { open: [mark], closed: [mark] });
+  });

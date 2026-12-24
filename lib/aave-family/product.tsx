@@ -45,7 +45,10 @@ import {
   aaveMarketReadContracts,
   aaveMarketVocab,
   type AaveMarketVocab,
+  marketUsdReceipt,
+  pricedRow,
 } from "@/lib/shared/aave-market-provenance";
+import { centsOf } from "@/lib/shared/shown-usd";
 import { marketSummaryText, type AaveMarketView } from "@/lib/shared/aave-market-view";
 import { reserveHref, type AaveMarketConfig } from "@/lib/shared/aave-market-configs";
 import { chainMeta, explorerUrl } from "@/lib/shared/chains";
@@ -225,9 +228,9 @@ function reservesCsv(view: AaveMarketView): string {
       r.symbol,
       r.address,
       r.supplied,
-      r.priceUsd != null ? r.suppliedUsd : "",
+      r.priceUsd != null ? centsOf(r.suppliedUsd) : "",
       r.borrowed,
-      r.priceUsd != null ? r.borrowedUsd : "",
+      r.priceUsd != null ? centsOf(r.borrowedUsd) : "",
       availableTokens(r),
       r.supplyApr,
       r.borrowApr,
@@ -245,6 +248,8 @@ function reservesCsv(view: AaveMarketView): string {
 function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketView, overview: boolean) {
   const vocab = vocabOf(m, read)!;
   const hasListing = hasListingOf(m);
+  const suppliedRows = view.rows.map((r) => pricedRow(r, r.supplied, r.exact?.supplied));
+  const borrowedRows = view.rows.map((r) => pricedRow(r, r.borrowed, r.exact?.borrowed));
   const supplied = fmtUsd(view.suppliedUsd);
   const borrowed = fmtUsd(view.borrowedUsd);
   const summary = marketSummaryText(view);
@@ -313,12 +318,7 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
         slot: "sizeIn" as const,
         label: "Supplied",
         value: (
-          <Prov
-            info={vocab.marketTotalProv(
-              "supplied",
-              view.rows.map((r) => ({ symbol: r.symbol, tokens: r.supplied, price: r.priceUsd })),
-            )}
-          >
+          <Prov {...marketUsdReceipt(vocab.marketTotalProv("supplied", suppliedRows), suppliedRows)}>
             {supplied.display}
           </Prov>
         ),
@@ -328,12 +328,7 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
         slot: "sizeOut" as const,
         label: "Borrowed",
         value: (
-          <Prov
-            info={vocab.marketTotalProv(
-              "borrowed",
-              view.rows.map((r) => ({ symbol: r.symbol, tokens: r.borrowed, price: r.priceUsd })),
-            )}
-          >
+          <Prov {...marketUsdReceipt(vocab.marketTotalProv("borrowed", borrowedRows), borrowedRows)}>
             {borrowed.display}
           </Prov>
         ),

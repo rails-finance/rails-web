@@ -15,6 +15,7 @@
 // on-chain-only gate. There is no second source to reconcile: this IS the
 // Pool's own statement of its reserves at the named block.
 
+import type { ReadDigits } from "@/lib/shared/read-digits";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import type { StoredHeadRead } from "@/lib/shared/server-head-read";
 
@@ -23,6 +24,8 @@ export interface AaveMarketReserve {
   address: string;
   symbol: string;
   decimals: number;
+  /** The digits of `supplied`, `borrowed`, `virtualBalance` and `priceUsd`. */
+  exact?: ReadDigits;
   /** Total supplied (aToken totalSupply), token units. */
   supplied: number;
   /** Total variable debt (variableDebtToken totalSupply), token units. */

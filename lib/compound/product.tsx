@@ -16,6 +16,7 @@
 // names and explorer links live in receipts and the ⋮; the contracts Rails
 // reads are on the info page ("How Rails reads it").
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import { rowAssetKeys } from "@/lib/shared/focus-row-keys";
 import type { ReactNode } from "react";
 import { AssetUnit } from "@/components/shared/asset-unit";
@@ -226,11 +227,11 @@ function structureOf({ m, coords }: Ctx): CometStructure {
       tip: "The market's reserves of its base asset. By Compound's docs, reserves are a balance of the base or collateral asset that protects users from bad debt. Below the target the market sells collateral taken in liquidations; at or above it, those sales stop. The line can run negative.",
       value: (
         <>
-          <Prov info={cvReservesProv("line", coords)}>
+          <Prov {...readReceipt(cvReservesProv("line", coords), m.reservesBase, m.exact?.reservesBase)}>
             {qty(m.reservesBase)} {sym}
           </Prov>{" "}
           of{" "}
-          <Prov info={cvReservesProv("target", coords)}>
+          <Prov {...readReceipt(cvReservesProv("target", coords), m.targetReservesBase, m.exact?.targetReservesBase)}>
             {qty(m.targetReservesBase)} {sym}
           </Prov>{" "}
           target
@@ -244,7 +245,7 @@ function structureOf({ m, coords }: Ctx): CometStructure {
       tip: "The smallest borrow balance a borrow may leave: a borrow that would leave less reverts, a first borrow or a later one. A repayment may leave less.",
       value: (
         <>
-          <Prov info={cvBaseBorrowMinProv(coords)}>
+          <Prov {...readReceipt(cvBaseBorrowMinProv(coords), m.baseBorrowMin, m.exact?.baseBorrowMin)}>
             {qty(m.baseBorrowMin)} {sym}
           </Prov>
           {nominalMin(m) && " (no practical minimum)"}
@@ -484,10 +485,24 @@ function head(c: Ctx, overview: boolean): ProductHead {
     return (
       <>
         <div>
-          <Prov info={cvMarketValueProv(side, coords)}>{val(value, m.quoteUnit)}</Prov>
+          <Prov
+            {...readReceipt(
+              cvMarketValueProv(side, coords),
+              value,
+              m.exact?.[side === "supplied" ? "totalSupplyValue" : "totalBorrowValue"],
+            )}
+          >
+            {val(value, m.quoteUnit)}
+          </Prov>
         </div>
         <div className="text-[11px] font-normal text-rb-500">
-          <Prov info={cvMarketBaseProv(side, coords)}>
+          <Prov
+            {...readReceipt(
+              cvMarketBaseProv(side, coords),
+              base,
+              m.exact?.[side === "supplied" ? "totalSupplyBase" : "totalBorrowBase"],
+            )}
+          >
             {qty(base)} {sym}
           </Prov>
         </div>
@@ -514,19 +529,31 @@ function head(c: Ctx, overview: boolean): ProductHead {
         slot: "rateIn",
         label: "Supply APR",
         tip: `What suppliers of ${sym} earn now, a year, without compounding`,
-        value: <Prov info={cvRateProv("supply", coords)}>{pctText(m.supplyApr, 2)}</Prov>,
+        value: (
+          <Prov {...readReceipt(cvRateProv("supply", coords), m.supplyApr, m.exact?.supplyApr, { percent: true })}>
+            {pctText(m.supplyApr, 2)}
+          </Prov>
+        ),
       },
       {
         slot: "rateOut",
         label: "Borrow APR",
         tip: `What borrowers of ${sym} pay now, a year, without compounding`,
-        value: <Prov info={cvRateProv("borrow", coords)}>{pctText(m.borrowApr, 2)}</Prov>,
+        value: (
+          <Prov {...readReceipt(cvRateProv("borrow", coords), m.borrowApr, m.exact?.borrowApr, { percent: true })}>
+            {pctText(m.borrowApr, 2)}
+          </Prov>
+        ),
       },
       {
         slot: "usage",
         label: "Utilization",
         tip: `Borrowed ÷ supplied, both in ${sym}`,
-        value: <Prov info={cvUtilizationProv(coords)}>{pctText(m.utilization)}</Prov>,
+        value: (
+          <Prov {...readReceipt(cvUtilizationProv(coords), m.utilization, m.exact?.utilization, { percent: true })}>
+            {pctText(m.utilization)}
+          </Prov>
+        ),
       },
     ],
     aside: <UtilisationBar m={m} />,
@@ -632,7 +659,7 @@ function CollateralRow({ x, c }: { x: CompoundV3CollateralRow; c: Ctx }) {
       </DataTableCell>
 
       <DataTableCell align="right" className={`${FIGURE_CELL} text-foreground`} label="Supplied">
-        <Prov info={cvCollateralSuppliedProv(cc)}>
+        <Prov {...readReceipt(cvCollateralSuppliedProv(cc), x.totalSupplied, x.exact?.totalSupplied)}>
           <span className="inline-flex items-center gap-1">
             {qty(x.totalSupplied)} <AssetUnit symbol={x.symbol} address={x.asset} />
           </span>
@@ -640,7 +667,9 @@ function CollateralRow({ x, c }: { x: CompoundV3CollateralRow; c: Ctx }) {
       </DataTableCell>
 
       <DataTableCell align="right" className={`${FIGURE_CELL} text-rb-500`} label="Value">
-        <Prov info={cvCollateralValueProv(cc)}>{val(x.suppliedValue, unit)}</Prov>
+        <Prov {...readReceipt(cvCollateralValueProv(cc), x.suppliedValue, x.exact?.suppliedValue)}>
+          {val(x.suppliedValue, unit)}
+        </Prov>
       </DataTableCell>
 
       {/* Cap used: supplied ÷ supply cap, both in the asset's own units, one
@@ -738,11 +767,11 @@ function CollateralBody({ c }: { c: Ctx }) {
           {m.collateral.length}
         </span>{" "}
         assets,{" "}
-        <Prov info={cvCollateralBackingProv(coords)}>
+        <Prov {...readReceipt(cvCollateralBackingProv(coords), m.totalCollateralValue, m.exact?.totalCollateralValue)}>
           <span className="text-foreground">{val(m.totalCollateralValue, m.quoteUnit)}</span>
         </Prov>{" "}
         backing{" "}
-        <Prov info={cvMarketValueProv("borrowed", coords)}>
+        <Prov {...readReceipt(cvMarketValueProv("borrowed", coords), m.totalBorrowValue, m.exact?.totalBorrowValue)}>
           <span className="text-foreground">{val(m.totalBorrowValue, m.quoteUnit)}</span>
         </Prov>{" "}
         borrowed. Each bar is supplied against the asset&rsquo;s supply cap.

@@ -76,11 +76,11 @@ test("a Liquity V1 row without a price takes its read's digits, and a kept read 
   assert.deepEqual(v1Read, { read: "2641.6518652864827144", row: "2700.5", rowNumber: null, kept: null });
 });
 
-test("a Trove panel's inputs have every digit of the integers read, and a price known as a number says so", () => {
+test("a Trove panel's inputs have every digit of the integers read", () => {
   const read = "TroveManager.getLatestTroveData()";
   assert.deepEqual(trovePanel["debt"], ["1,234.567890123450000123 ebUSD", ""]);
   assert.deepEqual(trovePanel["collateral"], ["2,000.000000000000000001 sUSDe", ""]);
   assert.deepEqual(trovePanel["rate"], ["4.1000000000000001%", read]);
-  assert.match(trovePanel["recorded debt"][1], /approximate/);
-  assert.match(trovePanel["price"][1], /approximate/);
+  assert.deepEqual(trovePanel["recorded debt"], ["1,230.000000000000000001 ebUSD", read]);
+  assert.deepEqual(trovePanel["price"], ["$1.218500000000000001", ""]);
 });
