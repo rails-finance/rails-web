@@ -6,18 +6,20 @@
 
 import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
+import {
+  aaveFamilyLaneTokens,
+  aaveFamilyPlaceOf,
+  WHOLE_ROWS,
+  type AaveFamilyPlaceFields,
+} from "@/lib/aave-v3/family-place";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildSparkPositionRows, type RawSparkWalletRow } from "@/lib/sources/api/spark-positions";
 import {
   buildSparkTimeline,
-  sparkEarlierOf,
   sparkRowTokens,
   sparkRowsToEvents,
-  sparkSinceZeroOf,
   withoutBaskets,
   type MvRow,
-  type UpstreamEarlier,
-  type UpstreamSinceZero,
 } from "@/lib/sources/api/spark-timeline";
 import { placeBody, placeEventRows, readUpstreamPlace, type UpstreamPlace } from "@/lib/shared/timeline-place-wire";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
@@ -255,24 +257,6 @@ export async function readSparkTimeline(sp: URLSearchParams, hop: SsrHop): Promi
   );
 }
 
-/** What SparkLend's place answer carries beside its rows. */
-type SparkUpstreamPlace = UpstreamPlace<MvRow> & {
-  laneInterest?: AaveLaneInterest[];
-  /** What the account held before the rows; absent from an api that predates
-   *  it, and where it could not be read. */
-  earlier?: UpstreamEarlier;
-  /** What each lane has moved since zero; absent as `earlier` is. */
-  sinceZero?: UpstreamSinceZero[];
-  /** The rows are the whole history. */
-  whole?: boolean;
-};
-
-/** Histories of this many rows or fewer open in one read. The read takes the
- *  time of the 60 rows a longer one opens on (at 150 rows, 21 ms against 26
- *  for the older read), so a second read would only add time. The api
- *  answers no more rows a side. */
-const WHOLE_ROWS = 200;
-
 /** `/api/spark/timeline/place`: the grouped rows round one place in the history.
  *  `opening` is a page's first read, which also takes the lifetime interest
  *  and, where the history is short, all of it. */
@@ -284,14 +268,13 @@ export async function readSparkPlace(sp: URLSearchParams, hop: SsrHop, opening =
   });
   if ("refused" in got) return got.refused;
   const { response } = got;
-  const upstream = got.upstream as SparkUpstreamPlace;
-  const { earlier, sinceZero } = upstream;
+  const upstream = got.upstream as UpstreamPlace<MvRow> & AaveFamilyPlaceFields;
+  const { earlier } = upstream;
   const rows = placeEventRows(upstream);
   const metas = await resolveErc20Meta([
     ...rows.flatMap(sparkRowTokens),
     ...folderLegAddresses(upstream.rows),
-    ...(earlier ? [...earlier.held, ...(earlier.touch?.held ?? [])].map((l) => l.reserve) : []),
-    ...(sinceZero ?? []).map((l) => l.reserve),
+    ...aaveFamilyLaneTokens(upstream),
     ...(upstream.counts ?? []).flatMap((c) => c.assets),
   ]);
   const built = sparkRowsToEvents(rows, sp.get("wallet")!, metas, earlier?.held);
@@ -308,10 +291,7 @@ export async function readSparkPlace(sp: URLSearchParams, hop: SsrHop, opening =
     // The balances held beside an event are counted up from the first row: with
     // none before it stated, or rows left out, they would miss some.
     ...(filtered || (!earlier && upstream.before.events > 0) ? { events: built.events.map(withoutBaskets) } : {}),
-    laneInterest: upstream.laneInterest ?? null,
-    earlier: earlier ? sparkEarlierOf(earlier, sp.get("wallet")!, metas) : null,
-    sinceZero: sinceZero ? sparkSinceZeroOf(sinceZero, metas) : null,
-    whole: upstream.whole ?? null,
+    ...aaveFamilyPlaceOf(upstream, sp.get("wallet")!, metas),
   };
   return proxyOk(
     toTimelineWire(body, MAINNET_CHAIN_ID),

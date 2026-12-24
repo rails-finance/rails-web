@@ -69,7 +69,7 @@ async function readDays(wallet: string, hop: SsrHop): Promise<CompoundV2Days | n
 
 /** The page's opening rows by place, with the account's days beside them. */
 async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail | "too long" | null> {
-  const [place, days] = await Promise.all([places.readOpening(wallet, hop), readDays(wallet, hop)]);
+  const [place, days] = await Promise.all([places.readOpening({ wallet }, hop), readDays(wallet, hop)]);
   if (!place || place === "too long") return place;
   // Rows that reach the first event are the history: the page replays them.
   return { ...place, days: place.firstAt == null ? null : days };
@@ -149,11 +149,11 @@ async function readTail(
 export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boolean, eventId: string) => {
   if (!grouped) {
     const tail = await loadCompoundV2PositionTail(wallet, false);
-    return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent(wallet, hop, eventId));
+    return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent({ wallet }, hop, eventId));
   }
   let failed = false;
   const tail = await readTail(wallet, true, async (hop) => {
-    const [place, days] = await Promise.all([places.readRoundEvent(wallet, hop, eventId), readDays(wallet, hop)]);
+    const [place, days] = await Promise.all([places.readRoundEvent({ wallet }, hop, eventId), readDays(wallet, hop)]);
     failed = place === "failed";
     if (!place || typeof place === "string") return null;
     return { ...place, cutoffBlock: null, days: null, life: days && compoundV2LifeOf(days) };
@@ -165,7 +165,7 @@ export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boo
 /** One event for its share card, by the smallest read that holds it. */
 export async function loadCompoundV2Event(wallet: string, eventId: string): Promise<BaseActivityEvent | null> {
   const hop = await boxOnlyHop();
-  const place = hop ? await places.readRoundEvent(wallet, hop, eventId) : null;
+  const place = hop ? await places.readRoundEvent({ wallet }, hop, eventId) : null;
   const found = place && typeof place !== "string" ? eventIn(place.events, eventId) : null;
   // A grouped event is not among them.
   return (found ?? (await loadCompoundV2EventTail(wallet, false, eventId)).event)?.event ?? null;

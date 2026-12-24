@@ -12,6 +12,7 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadSparkRail } from "@/lib/spark/rail-map-load";
 import { sparkBoxFilter } from "@/lib/spark/rail-map-page";
 import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
+import { aaveFamilySeed, NO_PLACE } from "@/lib/aave-v3/family-place";
 import SparkPositionDetail from "./position-view";
 import { fullMapShown } from "@/lib/shared/position-maps";
 
@@ -78,11 +79,7 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
           ...fixture,
           opening: null,
           grouped: null,
-          place: null,
-          whole: null,
-          earlier: null,
-          sinceZero: null,
-          tooLong: false,
+          ...NO_PLACE,
           laneInterest: null,
           positionsFailed: false,
         }
@@ -112,17 +109,7 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
           key={`${wallet}:${grouped ? "rows" : "events"}`}
           wallet={wallet}
           initialPosition={tail.position}
-          initialEvents={tail.events}
-          initialCutoffBlock={tail.cutoffBlock}
-          initialOpening={tail.opening}
-          initialGrouped={tail.grouped}
-          initialPlace={tail.place}
-          whole={tail.whole}
-          earlier={tail.earlier}
-          sinceZero={tail.sinceZero}
-          tooLong={tail.tooLong}
-          initialPositionsFailed={tail.positionsFailed}
-          initialLaneInterest={tail.laneInterest}
+          seed={aaveFamilySeed(tail)}
           boxFilter={boxFilter}
           boxAsked={boxAsked(sp)}
           fixtureChain={fixture ? fixture.chain : undefined}
