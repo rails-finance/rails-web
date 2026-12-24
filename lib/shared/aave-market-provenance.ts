@@ -30,7 +30,8 @@
 // stored read and why; `readBy: null` (the web read the chain) names the block
 // alone. A caller that passes no `readBy` keeps "@ head".
 
-import { aaveMarketConfig } from "@/lib/shared/aave-market-configs";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { aaveMarketConfig, type AaveMarketKey } from "@/lib/shared/aave-market-configs";
 import type { Provenance } from "@/components/shared/provenance";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { aaveFamilyTerms, type AaveFamilyTerms } from "@/lib/aave-family/terms";
@@ -157,6 +158,26 @@ export function aaveMarketUsd(rows: readonly PricedTokens[]): number {
   return Math.round(sum * 100) / 100;
 }
 
+const EVERY_RESERVE = "Σ over every reserve on the Pool";
+
+/** What a dollar total leaves out: the reserves holding an amount with no
+ *  oracle price. */
+export const aaveMarketUnpriced = (rows: readonly PricedTokens[]): string[] =>
+  rows.filter((r) => r.tokens > 0 && !(r.price != null && r.price > 0)).map((r) => r.symbol);
+
+const named = (xs: readonly string[]) =>
+  xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : (xs[0] ?? "");
+
+/** The words beside a total that leaves reserves out: up to three by name. */
+export const withoutWords = (symbols: readonly string[]): string =>
+  symbols.length > 3
+    ? `without ${symbols.slice(0, 2).join(", ")} and ${symbols.length - 2} more`
+    : `without ${named(symbols)}`;
+
+/** The same said in full, each reserve named. */
+export const noPriceWords = (symbols: readonly string[]): string =>
+  `No oracle price was read for ${named(symbols)}, so the dollar total leaves ${symbols.length > 1 ? "them" : "it"} out.`;
+
 /** What a cap-used receipt states: the amount counted, the ceiling, where the
  *  ceiling came from, and (supply side) the treasury's unminted share. */
 export interface CapUsedInput {
@@ -215,7 +236,7 @@ function makeVocab(cfg: AaveMarketConfig): (coords: AaveMarketCoords) => AaveMar
       kind: "chain-derived",
       pclass: "oracle",
       source: { block: coords.blockNumber },
-      summary: `Market ${side}. Σ over every reserve on the Pool of its ${side} value in USD${atBlock(coords)}; each reserve's ${side === "supplied" ? "aToken totalSupply" : "variable-debt totalSupply"} × the market's IAaveOracle price, each leg read at that block.`,
+      summary: `Market ${side}. ${EVERY_RESERVE} of its ${side} value in USD${atBlock(coords)}; each reserve's ${side === "supplied" ? "aToken totalSupply" : "variable-debt totalSupply"} × the market's IAaveOracle price, each leg read at that block.`,
       contract: poolContract(coords),
       via: `${cfg.lane} · Σ per-reserve ${side} × oracle price @ head`,
       formula: `Σ (reserve ${side} × oracle price)`,
@@ -708,6 +729,10 @@ const CONFIGS: Record<string, AaveMarketConfig> = {
   },
 };
 
+/** Whether a market's total names the reserves it leaves out: Ethereum's do. */
+export const totalNamesUnpriced = (protocol: string): boolean =>
+  aaveMarketConfig(protocol as AaveMarketKey).chainId === MAINNET_CHAIN_ID;
+
 /** The dollar receipts with their rows: where the caller hands the tokens
  *  and prices, each receipt keeps its words and its rows become each
  *  reserve's amount × price, to the cent, and their sum. */
@@ -716,7 +741,9 @@ function withUsdRows(cfg: AaveMarketConfig, coords: AaveMarketCoords, v: AaveMar
   const rowsOf = (base: Provenance, legs: readonly PricedTokens[], amountNote: string, byValue = false): Provenance => {
     const priced = legs.filter((l) => l.price != null && l.price > 0 && l.tokens > 0);
     if (priced.length === 0) return base;
-    const unpriced = legs.filter((l) => (l.price == null || l.price <= 0) && l.tokens > 0).length;
+    const unpriced = aaveMarketUnpriced(legs);
+    // A total with reserves left out is the sum of the ones it has a price for.
+    const partial = byValue && unpriced.length > 0 && totalNamesUnpriced(cfg.protocol);
     const { prov } = holderUsdReceipt({
       what: "",
       legs: priced.map((l) => ({
@@ -731,12 +758,17 @@ function withUsdRows(cfg: AaveMarketConfig, coords: AaveMarketCoords, v: AaveMar
       via: "",
       byValue,
     });
-    const left =
-      unpriced > 0
-        ? `The oracle gives no price for ${unpriced === 1 ? "one reserve" : `${unpriced} reserves`}, so ${unpriced === 1 ? "it adds" : "they add"} $0.`
+    const n = unpriced.length;
+    const left = partial
+      ? noPriceWords(unpriced)
+      : n > 0
+        ? `The oracle gives no price for ${n === 1 ? "one reserve" : `${n} reserves`}, so ${n === 1 ? "it adds" : "they add"} $0.`
         : "";
     // The base receipt's words, then what the rows add.
-    const summary = [base.summary, left, AAVE_V3_FACE_NOTE.compact].filter(Boolean).join(" ");
+    const words = partial
+      ? base.summary.replace(EVERY_RESERVE, "Σ over each reserve with an oracle price,")
+      : base.summary;
+    const summary = [words, left, AAVE_V3_FACE_NOTE.compact].filter(Boolean).join(" ");
     return {
       ...base,
       summary,

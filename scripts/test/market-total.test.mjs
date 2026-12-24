@@ -1,0 +1,74 @@
+// A market's total that leaves out a reserve with no oracle price names it
+// beside the figure, in the receipt and in the export, on Ethereum's Aave V3
+// and SparkLend (lib/aave-family/product.tsx, lib/shared/aave-market-view.ts).
+// Run: npm test
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+
+const [browser, js] = await Promise.all([launch(), bundle("market-total.dom.tsx")]);
+after(() => browser?.close());
+const opts = { skip: browser ? false : "Chromium did not start" };
+
+const WETH = ["WETH", 1000, 500, 3000];
+const USDC = ["USDC", 1_000_000, 400_000, 1];
+const show = async (market, rows) => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  const said = await page.evaluate(([m, r]) => window.t.mount(m, r), [market, rows]);
+  await page.getByText("Supplied").first().waitFor();
+  const beside = await page.$$eval("[data-total-unpriced]", (a) => a.map((e) => e.textContent));
+  const text = await page.evaluate(() => document.body.innerText);
+  await ctx.close();
+  return { ...said, beside, text };
+};
+
+for (const market of ["aave-v3", "spark"])
+  test(`${market}: the total stays, and names the reserve it leaves out`, opts, async () => {
+    const got = await show(market, [WETH, USDC, ["OLD", 50, 0, null]]);
+    // OLD is supplied and not borrowed, so the borrowed total is whole.
+    assert.deepEqual(got.beside, ["without OLD"]);
+    assert.match(got.text, /\$4\.0M/);
+    assert.match(got.markdown, /- Supplied: \$4\.0M \(without OLD: no oracle price\)\n- Borrowed: \$1\.9M\n/);
+    assert.match(got.supplied, /over each reserve with an oracle price, of its supplied/);
+    assert.match(got.supplied, /No oracle price was read for OLD, so the dollar total leaves it out\./);
+    assert.doesNotMatch(got.supplied, /every reserve/);
+    assert.match(got.borrowed, /over every reserve on the Pool/);
+  });
+
+test("a market whose reserves all have a price says nothing more", opts, async () => {
+  // A reserve with nothing in it leaves nothing out.
+  const got = await show("aave-v3", [WETH, USDC, ["EMPTY", 0, 0, null]]);
+  assert.deepEqual(got.beside, []);
+  assert.match(got.supplied, /over every reserve on the Pool/);
+  assert.doesNotMatch(got.supplied + got.text, /No oracle price/);
+});
+
+test("more than three are counted beside the figure and named in the receipt", opts, async () => {
+  const out = ["A1", "A2", "A3", "A4"].map((s) => [s, 5, 5, null]);
+  const got = await show("aave-v3", [WETH, ...out]);
+  assert.deepEqual(got.beside, ["without A1, A2 and 2 more", "without A1, A2 and 2 more"]);
+  assert.match(got.supplied, /A1, A2, A3 and A4, so the dollar total leaves them out/);
+});
+
+test("with no price read at all there is no dollar total", opts, async () => {
+  const got = await show("aave-v3", [["WETH", 1000, 500, null]]);
+  assert.deepEqual(got.beside, ["without WETH", "without WETH"]);
+  assert.doesNotMatch(got.text, /\$/);
+  assert.match(got.markdown, /- Supplied: — \(without WETH: no oracle price\)/);
+});
+
+test("Base's market reads as it did", opts, async () => {
+  const got = await show("aave-v3-base", [WETH, ["OLD", 50, 0, null]]);
+  assert.deepEqual(got.beside, []);
+  assert.match(got.supplied, /over every reserve on the Pool.*no price for one reserve, so it adds \$0/s);
+});
+
+test("a side with no dollar total gives no utilization", opts, async () => {
+  const got = await show("aave-v3", [
+    ["WETH", 1000, 0, 3000],
+    ["OLD", 50, 20, null],
+  ]);
+  assert.deepEqual(got.beside, ["without OLD", "without OLD"]);
+  assert.match(got.text, /Borrowed\s+—/);
+  assert.doesNotMatch(got.text + got.markdown, /Utili[sz]ation:? *\s*0/i);
+});

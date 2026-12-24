@@ -44,6 +44,8 @@ import {
   aaveMarketContractNames,
   aaveMarketReadContracts,
   aaveMarketVocab,
+  noPriceWords,
+  withoutWords,
   type AaveMarketVocab,
 } from "@/lib/shared/aave-market-provenance";
 import { marketSummaryText, type AaveMarketView } from "@/lib/shared/aave-market-view";
@@ -136,12 +138,45 @@ export const sentenceName = (label: string) => label.replace(" · ", " on ");
 /** Whether the explorer has a listing to send "View all … positions" to. */
 const hasListingOf = (m: AaveMarketConfig) => !EXPLORERS_WITHOUT_LISTING.has(m.key);
 
+// ── A total that leaves a reserve out ────────────────────────────────────────
+
+/** A side's total: "—" where the oracle priced none of the reserves in it,
+ *  and the reserves it leaves out. */
+function totalOf(view: AaveMarketView, side: "supplied" | "borrowed") {
+  const usd = side === "supplied" ? view.suppliedUsd : view.borrowedUsd;
+  const out = view.leftOut[side];
+  const none = usd === 0 && out.length > 0;
+  const { display, title } = none ? { display: "—", title: "No dollar total" } : fmtUsd(usd);
+  return {
+    none,
+    display,
+    title: out.length > 0 ? `${title}. ${noPriceWords(out)}` : title,
+    without: out.length > 0 ? withoutWords(out) : null,
+    text: out.length > 0 ? `${display} (${withoutWords(out)}: no oracle price)` : display,
+  };
+}
+
+/** Borrowed over supplied, both in dollars: null (rather than 0%) where nothing
+ *  is supplied to measure against, or a side has no dollar total. */
+const usageOf = (view: AaveMarketView): number | null =>
+  view.suppliedUsd > 0 && !totalOf(view, "borrowed").none ? view.borrowedUsd / view.suppliedUsd : null;
+
+/** The reserves a total leaves out, under it. */
+const Without = ({ words }: { words: string | null }) =>
+  words && (
+    <span className="text-[11px] font-normal leading-4 text-rb-500" data-total-unpriced="">
+      {words}
+    </span>
+  );
+
 // ── The head ─────────────────────────────────────────────────────────────────
 
 /** The market head's (i): what the market is, its size and use, how it works. */
 function MarketExplainer({ view, terms }: { view: AaveMarketView; terms: AaveFamilyTerms }) {
-  const supplied = fmtUsd(view.suppliedUsd).display;
-  const borrowed = fmtUsd(view.borrowedUsd).display;
+  const supplied = totalOf(view, "supplied").display;
+  const borrowed = totalOf(view, "borrowed").display;
+  const usage = usageOf(view);
+  const out = [...new Set([...view.leftOut.supplied, ...view.leftOut.borrowed])];
   const closed = view.rows.filter((r) => r.closed.length > 0).length;
   return (
     <>
@@ -152,10 +187,10 @@ function MarketExplainer({ view, terms }: { view: AaveMarketView; terms: AaveFam
         <ExplainBullet>
           Suppliers have put in <Fig bold>{supplied}</Fig> and borrowers owe <Fig bold>{borrowed}</Fig>.
         </ExplainBullet>
-        {view.suppliedUsd > 0 && (
+        {out.length > 0 && <ExplainBullet>{noPriceWords(out)}</ExplainBullet>}
+        {usage != null && (
           <ExplainBullet>
-            {terms.utilization} <Fig bold>{pct(view.borrowedUsd / view.suppliedUsd)}</Fig> is the share of the supply on
-            loan.
+            {terms.utilization} <Fig bold>{pct(usage)}</Fig> is the share of the supply on loan.
           </ExplainBullet>
         )}
         {closed > 0 && (
@@ -180,15 +215,16 @@ function MarketExplainer({ view, terms }: { view: AaveMarketView; terms: AaveFam
 
 function marketMarkdown(m: AaveMarketConfig, view: AaveMarketView): string {
   const terms = aaveFamilyTerms(m.key);
+  const usage = usageOf(view);
   const lines = [
     `# ${view.label}`,
     "",
     view.purpose,
     "",
     `- Reserves: ${view.reserveCount}`,
-    `- Supplied: ${fmtUsd(view.suppliedUsd).display}`,
-    `- Borrowed: ${fmtUsd(view.borrowedUsd).display}`,
-    ...(view.suppliedUsd > 0 ? [`- ${terms.utilization}: ${pct(view.borrowedUsd / view.suppliedUsd)}`] : []),
+    `- Supplied: ${totalOf(view, "supplied").text}`,
+    `- Borrowed: ${totalOf(view, "borrowed").text}`,
+    ...(usage != null ? [`- ${terms.utilization}: ${pct(usage)}`] : []),
     ...(view.composition.length
       ? [`- Supply mix: ${view.composition.map((c) => `${c.label} ${c.pct}%`).join(", ")}`]
       : []),
@@ -245,11 +281,10 @@ function reservesCsv(view: AaveMarketView): string {
 function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketView, overview: boolean) {
   const vocab = vocabOf(m, read)!;
   const hasListing = hasListingOf(m);
-  const supplied = fmtUsd(view.suppliedUsd);
-  const borrowed = fmtUsd(view.borrowedUsd);
+  const supplied = totalOf(view, "supplied");
+  const borrowed = totalOf(view, "borrowed");
   const summary = marketSummaryText(view);
-  // Absent (rather than 0%) when nothing is supplied to measure against.
-  const usage = view.suppliedUsd > 0 ? view.borrowedUsd / view.suppliedUsd : null;
+  const usage = usageOf(view);
   const entries = [
     overview
       ? { label: `View ${view.label} reserves`, href: m.reservesHref, hooks: { "data-market-reserves-link": "" } }
@@ -313,14 +348,21 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
         slot: "sizeIn" as const,
         label: "Supplied",
         value: (
-          <Prov
-            info={vocab.marketTotalProv(
-              "supplied",
-              view.rows.map((r) => ({ symbol: r.symbol, tokens: r.supplied, price: r.priceUsd })),
+          <span className="flex min-w-0 flex-col items-start">
+            {supplied.none ? (
+              supplied.display
+            ) : (
+              <Prov
+                info={vocab.marketTotalProv(
+                  "supplied",
+                  view.rows.map((r) => ({ symbol: r.symbol, tokens: r.supplied, price: r.priceUsd })),
+                )}
+              >
+                {supplied.display}
+              </Prov>
             )}
-          >
-            {supplied.display}
-          </Prov>
+            <Without words={supplied.without} />
+          </span>
         ),
         tip: supplied.title,
       },
@@ -328,14 +370,21 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
         slot: "sizeOut" as const,
         label: "Borrowed",
         value: (
-          <Prov
-            info={vocab.marketTotalProv(
-              "borrowed",
-              view.rows.map((r) => ({ symbol: r.symbol, tokens: r.borrowed, price: r.priceUsd })),
+          <span className="flex min-w-0 flex-col items-start">
+            {borrowed.none ? (
+              borrowed.display
+            ) : (
+              <Prov
+                info={vocab.marketTotalProv(
+                  "borrowed",
+                  view.rows.map((r) => ({ symbol: r.symbol, tokens: r.borrowed, price: r.priceUsd })),
+                )}
+              >
+                {borrowed.display}
+              </Prov>
             )}
-          >
-            {borrowed.display}
-          </Prov>
+            <Without words={borrowed.without} />
+          </span>
         ),
         tip: borrowed.title,
       },

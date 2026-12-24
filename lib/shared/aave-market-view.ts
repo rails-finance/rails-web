@@ -15,7 +15,12 @@ import type { ServerRead } from "@/lib/shared/server-head-read";
 import { assetClass, ASSET_CLASS_TITLE, type AssetClass } from "@/lib/aave-v4/asset-class";
 import type { AaveMarketKey } from "@/lib/shared/aave-market-configs";
 import { aaveFamilyTerms, familyRate } from "@/lib/aave-family/terms";
-import { aaveMarketUsd } from "@/lib/shared/aave-market-provenance";
+import {
+  aaveMarketUnpriced,
+  aaveMarketUsd,
+  totalNamesUnpriced,
+  withoutWords,
+} from "@/lib/shared/aave-market-provenance";
 
 export interface MarketReserveRow extends AaveMarketReserve {
   cls: AssetClass;
@@ -159,6 +164,9 @@ export interface AaveMarketView {
   capAutomator?: string;
   suppliedUsd: number;
   borrowedUsd: number;
+  /** The reserves each total leaves out for want of an oracle price, on the
+   *  markets whose totals name them (Ethereum's). */
+  leftOut: { supplied: string[]; borrowed: string[] };
   reserveCount: number;
   /** Supply composition by asset class, descending, ≥1% only. */
   composition: { cls: AssetClass; label: string; pct: number }[];
@@ -208,6 +216,11 @@ export function buildAaveMarketView(
   const suppliedUsd = Math.round(rows.reduce((s, r) => s + r.suppliedUsd, 0) * 100) / 100;
   const borrowedUsd = Math.round(rows.reduce((s, r) => s + r.borrowedUsd, 0) * 100) / 100;
 
+  const without = (side: "supplied" | "borrowed") =>
+    totalNamesUnpriced(identity.protocol)
+      ? aaveMarketUnpriced(rows.map((r) => ({ symbol: r.symbol, tokens: r[side], price: r.priceUsd })))
+      : [];
+
   // Composition by class, weighted by supplied USD.
   const byClass = new Map<AssetClass, number>();
   for (const r of rows) byClass.set(r.cls, (byClass.get(r.cls) ?? 0) + r.suppliedUsd);
@@ -230,6 +243,7 @@ export function buildAaveMarketView(
     capAutomator: identity.capAutomator,
     suppliedUsd,
     borrowedUsd,
+    leftOut: { supplied: without("supplied"), borrowed: without("borrowed") },
     reserveCount: rows.length,
     composition,
     rows,
@@ -251,7 +265,8 @@ export function marketSummaryText(view: AaveMarketView): string | null {
     c1 && c1.pct >= 15
       ? `${c0.pct}% ${c0.label.toLowerCase()}, ${c1.pct}% ${c1.label.toLowerCase()}`
       : `${c0.pct}% ${c0.label.toLowerCase()}`;
-  const parts = [`Supply is ${classClause}.`];
+  const out = view.leftOut.supplied;
+  const parts = [`Supply${out.length > 0 ? ` ${withoutWords(out)}` : ""} is ${classClause}.`];
 
   // Concentration — the smallest set of top reserves covering ≥80% of supply.
   const supplied = view.rows.filter((r) => r.suppliedUsd > 0);
@@ -267,7 +282,7 @@ export function marketSummaryText(view: AaveMarketView): string | null {
     // is fewer than the reserves the Pool lists.
     const pool =
       supplied.length < view.rows.length
-        ? `the ${supplied.length} reserves with a supply`
+        ? `the ${supplied.length} reserves with a ${out.length > 0 ? "priced " : ""}supply`
         : `${supplied.length} reserves`;
     parts.push(`Top ${k} of ${pool} hold ${Math.round((cum / view.suppliedUsd) * 100)}% of it.`);
   }
