@@ -101,9 +101,9 @@ export interface AaveFamilyHealthInput {
   /** The account's e-mode switches in this market, once the page has read
    *  them; until then (null) no governance change is drawn. */
   emode?: readonly AaveFamilyEmodeSwitch[] | null;
-  /** The Lifetime flows panel's charts are open (FlowsChartsShownContext): a
-   *  page that passes it defers the block reads until the price chart can be
-   *  seen (lib/shared/health-read-gate.ts). Undefined reads at once. */
+  /** The reader asked for the liquidation prices: a page that passes it defers
+   *  the block reads until then (lib/shared/health-read-gate.ts). Undefined
+   *  reads at once. */
   chartsShown?: boolean;
 }
 
