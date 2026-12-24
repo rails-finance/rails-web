@@ -141,6 +141,11 @@ await page.waitForTimeout(300);
 console.log("[S free scrolling]");
 const list = () => page.evaluate(() => document.querySelector("[data-pane-list]")?.getAttribute("data-pane-list"));
 check("S the list beside the pane is free by default", (await list()) === "free", String(await list()));
+// The page opens on the row for today, which is no event: choose the newest.
+await page.locator("[data-event-id] [data-pane-card] [data-pane-title]").first().click();
+await page
+  .waitForFunction(() => document.querySelector("[data-pane-foot] [data-place-event-page]"), null, { timeout: 30_000 })
+  .catch(() => {});
 const s0 = await shown();
 const y0 = await still();
 const y1 = await wheel(1600);

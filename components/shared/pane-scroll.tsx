@@ -17,7 +17,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
 import { utcDay } from "@/components/shared/flow-day-mark";
-import { useEventPane, type PanePlace } from "@/components/shared/event-pane";
+import { TODAY_CARD, useEventPane, type PanePlace } from "@/components/shared/event-pane";
 import { paneAt, paneMap, paneY, type PaneMap, type PaneRow } from "@/lib/shared/pane-scroll";
 
 /** The scroll's rest before the pane draws the row's body. */
@@ -195,13 +195,20 @@ export function usePaneScroll<R>({
       if (Math.abs(want - had) >= 1) list.style.setProperty("--pane-tail", `${want}px`);
     };
 
+    // Over the first row the list is at today, which has a row of its own.
+    const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
     /** The gap the history opens in, where it can be read. */
     const openingGap = () => {
       const { placed } = live.current;
       return placed && !placed.tooLong ? (placed.gaps.find((g) => g.lo === 1) ?? null) : null;
     };
+    /** Events newer than the list are not loaded, and cannot be. */
+    const shut = () => {
+      const { placed } = live.current;
+      return placed?.tooLong === true && placed.gaps.some((g) => g.hi === placed.total);
+    };
     const mark = (row: number) => {
-      const next = cards[row] ?? null;
+      const next = (row < 0 ? todayRow() : cards[row]) ?? null;
       const ducks = over[row] ?? [];
       if (ducks.length !== above.length || ducks.some((el, i) => el !== above[i])) {
         above.forEach((el) => el.removeAttribute("data-pane-above"));
@@ -219,9 +226,15 @@ export function usePaneScroll<R>({
       const { drawn, rows: all, gapPast } = live.current;
       const end = row >= 0 && row === cards.length - 1 && drawn >= all.length;
       const older = openingGap() != null;
-      pane.set({ oldest: end && !(older && gapPast?.(all.length - 1, -1)), opening: end && !older, newest: row <= 0 });
+      pane.set({
+        // Back from today stands a gap that cannot be read.
+        oldest: (row < 0 && todayRow() != null && shut()) || (end && !(older && gapPast?.(all.length - 1, -1))),
+        opening: end && !older,
+        stopped: row === 0 && shut(),
+        newest: row < 0 || (row === 0 && !todayRow()),
+      });
       window.clearTimeout(rest);
-      const id = next?.dataset.paneCard;
+      const id = row < 0 ? TODAY_CARD : next?.dataset.paneCard;
       if (id && pane.get().card !== id)
         rest = window.setTimeout(() => pane.set({ card: id, events: events[row] ?? [] }), REST_MS);
     };
@@ -242,7 +255,7 @@ export function usePaneScroll<R>({
       if (!map || lead === "drag" || strayed()) return;
       const got = paneAt(map, window.scrollY + offset);
       pane.setGlide(got && got.day < map.today ? got.day : null, "scroll");
-      mark(got?.row ?? 0);
+      mark(got?.row ?? (todayRow() ? -1 : 0));
     };
     const later = () => {
       if (!frame) frame = requestAnimationFrame(read);
@@ -343,9 +356,10 @@ export function usePaneScroll<R>({
       flags();
       // A key on the slider holds nothing.
       held = down;
-      pane.setGlide(day != null && day < map.today ? day : null, "drag");
+      const now = day == null || day >= map.today;
+      pane.setGlide(now ? null : day, "drag");
       if (!reach(day)) return;
-      mark(to.row);
+      mark(now && todayRow() ? -1 : to.row);
       if (docked() || !held) goTo(to.y, false);
       else owed = day ?? map.today;
       if (!held) release();
@@ -406,6 +420,18 @@ export function usePaneScroll<R>({
       const from = aim ?? (stay?.moving && own >= 0 ? own : null);
       const to =
         from != null ? from - dir : dir < 0 ? (below < 0 ? last : below) : rows.findLastIndex((r) => r.y < y - 2);
+      // Back from today, the events newer than the list are read first.
+      if (dir === -1 && from == null && at != null && at === todayRow() && placed) {
+        if (shut()) return;
+        const newer = placed.gaps.find((g) => g.hi === placed.total);
+        if (newer) return after(placed.readOn(newer, "newer"));
+      }
+      // On to today, too.
+      if (dir === 1 && placed && (from == null ? to < 0 && at != null && at === cards[0] : from === 0)) {
+        if (shut()) return;
+        const newer = placed.gaps.find((g) => g.hi === placed.total);
+        if (newer) return after(placed.readOn(newer, "older"));
+      }
       // Past the last row drawn, more are drawn or read first.
       if (dir === -1 && (from ?? (own >= 0 ? own : at ? cards.indexOf(at) : -1)) === last) {
         if (drawn < all.length) {
@@ -642,7 +668,16 @@ export function usePaneScroll<R>({
       goOn.current = () => {};
       // A list with no rows holds no place: the page is at today.
       pane.setGlide(null, "scroll");
-      pane.set({ card: null, tx: null, events: [], at: null, oldest: false, opening: false, newest: true });
+      pane.set({
+        card: null,
+        tx: null,
+        events: [],
+        at: null,
+        oldest: false,
+        opening: false,
+        stopped: false,
+        newest: true,
+      });
     };
   }, [pane, on]);
 

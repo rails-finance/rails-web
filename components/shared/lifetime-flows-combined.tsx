@@ -37,7 +37,7 @@ import {
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { beforeStart, placeWords } from "@/lib/shared/place-line";
-import { PlaceCount, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { PlaceCount, TODAY_CARD, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
 import { Activity, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
@@ -631,6 +631,7 @@ export function CombinedFlows({
   const railSlot = useEventPaneState((s) => s.slots.rail);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
   const atNewest = useEventPaneState((s) => s.newest);
+  const stopped = useEventPaneState((s) => s.stopped);
   const atOldest = useEventPaneState((s) => s.oldest || s.before !== false);
   const atOpening = useEventPaneState((s) => s.opening || s.before === "earlier");
   const dayUnread = useEventPaneState((s) => s.before === "reading" || s.before === "failed");
@@ -1009,7 +1010,7 @@ export function CombinedFlows({
         on={{
           name: "Next event",
           end: closed ? `${closeWord.toLowerCase()}, ${closeDay}` : "today",
-          more: split ? !(cur.live && atNewest) && !dayUnread : !cur.live || frozen,
+          more: split ? !(cur.live && atNewest) && !dayUnread && !stopped : !cur.live || frozen,
           moreEnd: split ? !(cur.live && atNewest) : undefined,
           // Frozen on the last stop, the step lets it go.
           step: !split && cur.live ? () => setFrozen(false) : stepOn,
@@ -2631,6 +2632,7 @@ function PlaceLine({
       ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
       : said.note;
   const time = said.time != null ? formatTimestamp(said.time) : null;
+  const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
   const line = (
     <div
       className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-1 h-8" : "mt-3.5 h-9"}`}
@@ -2644,8 +2646,9 @@ function PlaceLine({
         className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap lg:gap-x-3 ${side ? "" : "h-5 overflow-hidden"}`}
       >
         <span className="shrink-0 font-semibold text-foreground" data-flow-cursor-word="">
-          {said.word}
+          {now ? `${said.word},` : said.word}
         </span>
+        {now && <span className="text-rb-500">now</span>}
         {time && (
           <span className="min-w-[2.25rem] text-rb-500" data-strip-time="">
             {time}

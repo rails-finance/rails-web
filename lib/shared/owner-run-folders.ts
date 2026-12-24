@@ -24,17 +24,18 @@
 // sequence of transactions repeated whole (a withdraw transaction then a
 // repay transaction, five times). The index sends `shape` as the kinds of one
 // cycle and `cycles` as its repeats, and the label leads with the repeats:
-// "5 × Withdraw + repay".
+// "5 × Withdrawal + repayment".
 
 import type { FolderRegisterEntry, ServedFolder } from "@/lib/shared/timeline-folder";
+import { pluralNoun } from "@/lib/shared/plural";
 
 /** The wire kind of an owner-run folder. */
 export const OWNER_RUN_KIND = "owner_run";
 
 /**
  * The register entry for an owner-run folder. `nounOf` names one member from
- * the family's own action key (`counts[0].key`, the one action the run holds);
- * the card pluralises it with an "s", so a noun is chosen that takes one.
+ * the family's own action key (`counts[0].key`, the one action the run holds):
+ * a noun ("repayment"), which the card puts in the plural.
  */
 export function ownerRunEntry(folder: ServedFolder, nounOf: (action: string) => string): FolderRegisterEntry {
   if (folder.shape && folder.shape.length > 0) {
@@ -63,6 +64,6 @@ export function ownerShapeLabel(shape: string[], nounOf: (action: string) => str
     if (last?.noun === noun) last.n++;
     else runs.push({ noun, n: 1 });
   }
-  const words = runs.map((r) => (r.n > 1 ? `${r.n} ${r.noun}s` : r.noun)).join(" + ");
+  const words = runs.map((r) => (r.n > 1 ? `${r.n} ${pluralNoun(r.noun)}` : r.noun)).join(" + ");
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }

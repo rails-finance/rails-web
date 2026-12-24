@@ -87,7 +87,7 @@ export function MakerdaoPositionPage({
       eventPage={(slot) => makerdaoExplorer.eventPage({ ...slot, vault, ilk: ilk ?? "", owner: view?.owner ?? null })}
       runs={MAKERDAO_LIQUIDATION_RUNS}
       folderRegister={MAKERDAO_FOLDER_REGISTER}
-      notice={<MakerMarksKey />}
+      marksKey={<MakerMarksKey />}
       renderCard={(event, meta) =>
         isMakerDAOEvent(event) ? (
           <MakerDAOEventCard event={event} eventNumber={meta.eventNumber} isLast={meta.isLast} />
@@ -97,13 +97,11 @@ export function MakerdaoPositionPage({
   );
 }
 
-/** What the timeline's governance and "now" marks mean, once, above the first
- *  row. The spine draws no direction key (rails-ops decision 0077). */
+/** What the timeline's governance mark means, once, under the last row drawn. The spine draws no direction key (rails-ops decision 0077). */
 function MakerMarksKey() {
   return (
     <p className="hidden px-1 text-xs text-rb-500 sm:block">
-      Key: <span aria-hidden>&#9671;</span> governance changed the stability fee (click for the note) ·{" "}
-      <span className="inline-block size-2 rounded-full bg-green-500 align-middle" aria-hidden /> now
+      Key: <span aria-hidden>&#9671;</span> governance changed the stability fee (click for the note)
     </p>
   );
 }

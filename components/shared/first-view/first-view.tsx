@@ -21,6 +21,7 @@ import { FirstViewDiscContext, FirstViewHueContext } from "@/components/shared/f
 import { hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
+import { PaneToday } from "@/components/shared/first-view/pane-today";
 import { StandingSlot } from "@/components/shared/event-pane";
 import { Prov, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
@@ -120,11 +121,11 @@ export function Tipped({
 
 /** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
  *  scale, the first the whole track, and a mark on the second's row. */
-function Glance({ glance }: { glance: FirstViewGlance }) {
+export function Glance({ glance, topline }: { glance: FirstViewGlance; topline?: boolean }) {
   const { share, mark, pending, unavailable } = glance;
   const track = "h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60";
   return (
-    <div data-first-view-eyeball="" data-anatomy="Z1.2">
+    <div {...(topline ? { "data-topline-glance": "" } : { "data-first-view-eyeball": "", "data-anatomy": "Z1.2" })}>
       <div className="text-sm text-rb-500">
         <Tipped tip={glance.tip} figures={glance.tipFigures} label={glance.label}>
           {glance.label}
@@ -264,7 +265,7 @@ export function Headline({
 
 /** The dropdown's body: the side's assets, then its rows under their
  *  labels with their figures. */
-function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssetsPart }) {
+export function AssetsPartBody({ id, part }: { id: string; part: FirstViewAssetsPart }) {
   return (
     <div className="flex flex-col gap-4" data-first-view-assets-part="">
       {part.list ? (
@@ -540,6 +541,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
             {/* The map, with what is pressed on it at the right. */}
             {map}
           </div>
+          <PaneToday slots={slots} />
         </FirstViewDiscContext.Provider>
       </FirstViewHueContext.Provider>
     </PlainSectionsContext.Provider>

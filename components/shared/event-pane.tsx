@@ -65,6 +65,10 @@ const PANE_QUERY = "(min-width: 768px)";
 /** A list this long has the rail beside it. */
 const RAIL_FROM = 12;
 
+/** The pane's `card` while the row over the timeline is chosen, the position
+ *  as it stands today (today-row.tsx). */
+export const TODAY_CARD = "today";
+
 /** Where a part of the pane is drawn, by portal. */
 export type PaneSlot =
   | "filters"
@@ -108,6 +112,9 @@ interface PaneState {
    *  transaction (null for a group, which holds several). */
   card: string | null;
   tx: string | null;
+  /** The page draws the position as it stands today in the pane
+   *  (first-view/pane-today.tsx), so the timeline has a row for it. */
+  today: boolean;
   /** The events at the place: the row's, a run's all of them. */
   events: readonly string[];
   /** The row at the line, set as it is reached. */
@@ -120,7 +127,10 @@ interface PaneState {
   oldest: boolean;
   /** That row is where the history opens. */
   opening: boolean;
-  /** The list stands at today or on its first event. */
+  /** Past the newest event loaded stand newer ones the page cannot load. */
+  stopped: boolean;
+  /** The list stands at today, or on its first event where it has no row for
+   *  today. */
   newest: boolean;
   /** Under a filter, on a day with no match: the moment of the match shown. */
   noMatch: number | null;
@@ -191,11 +201,13 @@ function createPane(still = false): EventPane {
     asked: "figures",
     card: null,
     tx: null,
+    today: false,
     events: [],
     at: null,
     before: false,
     oldest: false,
     opening: false,
+    stopped: false,
     newest: true,
     noMatch: null,
     total: 0,
@@ -441,6 +453,18 @@ export function PaneSplit({
     ro.observe(el);
     return () => ro.disconnect();
   }, [still]);
+  // A synced list has more room over its first row (globals.css, `--pane-duck`).
+  // Where that room has scrolled past, turning the switch moves no row.
+  const room = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const list = split.current?.querySelector("[data-spine-list]");
+    if (!list || still) return;
+    const was = room.current;
+    room.current = parseFloat(getComputedStyle(list).marginTop) || 0;
+    const strip = document.querySelector("[data-pane-strip]")?.getBoundingClientRect().bottom ?? 0;
+    const by = room.current - (was ?? room.current);
+    if (by && list.getBoundingClientRect().top - by < strip) window.scrollBy({ top: by, behavior: "instant" });
+  }, [synced, still]);
   return (
     <div
       ref={split}
