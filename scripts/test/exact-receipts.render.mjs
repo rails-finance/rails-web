@@ -89,4 +89,50 @@ const add = (family, event, what, raw, decimals, drawn) =>
     }
 }
 
+// ── f(x) ──
+{
+  const { buildFxTimeline } = await import("@/lib/sources/api/fx-timeline");
+  const { useFxSheet } = await import("@/components/protocol/fx/fx-sheet");
+  const { useFxOpened } = await import("@/components/protocol/fx/fx-cells");
+  const { FxFixtureReadsProvider } = await import("@/lib/fx/fixture-reads");
+  const { FX_POOLS } = await import("@/lib/fx/asset-catalog");
+  const { fxEventsBefore } = await import("@/lib/fx/event-before");
+  for (const f of saved("fx-flows").fixtures) {
+    const events = buildFxTimeline(f.resp).events;
+    const before = fxEventsBefore(events, f.reads, new Set());
+    for (const e of events) {
+      if (data(e).eventType === "transfer") continue;
+      const now = f.reads[e.blockNumber];
+      const was = f.reads[e.blockNumber - 1];
+      if (!now || !was) continue;
+      const args = {
+        ctx: data(e),
+        txHash: e.txHash,
+        blockNumber: e.blockNumber,
+        normalizedSymbol: FX_POOLS[data(e).pool].normalizedSymbol,
+        before: before.get(e.id),
+      };
+      const under = (x) => h(FxFixtureReadsProvider, { value: { reads: f.reads } }, x);
+      const sheet = valuesOf(read(() => useFxSheet({ ...args, active: true }), under));
+      const cells = valuesOf(read(() => useFxOpened(args), under));
+      const moved = (a, b) => (a > b ? a - b : b - a);
+      for (const [side, key] of [
+        ["collateral", "colls"],
+        ["debt", "debts"],
+      ]) {
+        const [a, b] = [BigInt(now[key]), BigInt(was[key])];
+        for (const [where, drawn] of [
+          ["sheet", sheet],
+          ["cells", cells],
+        ]) {
+          add("fx", e.id, `${where} ${side} after`, a, 18, drawn);
+          // An opening starts from nothing; a dust move draws no row.
+          if (!data(e).isOpen && moved(a, b) > 10n ** 12n)
+            add("fx", e.id, `${where} ${side} moved`, moved(a, b), 18, drawn);
+        }
+      }
+    }
+  }
+}
+
 console.log(JSON.stringify(out));

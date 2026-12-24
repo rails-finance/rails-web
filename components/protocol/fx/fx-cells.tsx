@@ -61,7 +61,8 @@ import {
   type FxCoords,
 } from "@/lib/fx/event-provenance";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
-import { differenceValue, formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { fxKeptExact, fxLess, fxUnpaidExact } from "@/lib/fx/exact-figures";
+import { formatExact, formatExactDecimal, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
 import { FX_MOVED_LABEL, fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fxBeforeAfter, useFxEventStateRead, type FxSide } from "@/lib/fx/use-event-state";
@@ -96,9 +97,6 @@ const impliedDebtBeforeProv = (coords: FxCoords): Provenance => ({
     "Event-implied fxUSD debt before this event. The implied debt after it minus this event's debt delta. Funding and rebalances move the real debt between events with no per-position log, so this is the replay lane.",
   formula: "implied debt after − debt change",
 });
-
-/** formatExact's figure without its thousands separators: the form reconstructTransition parses. */
-const plainExact = (n: number): string => formatExact(n).replace(/,/g, "");
 
 /** Collateral worth less than this at the row's price is dust: what a
  *  liquidation leaves behind. A debt ratio over it (131.7% on 0.006 stETH
@@ -152,17 +150,18 @@ function readStat(
         : undefined;
     return { label, value: formatExact(a * 100), display: pct(a), symbol: "", prov: afterProv, transition };
   }
+  const exactOf = (s: FxSide | null) => (side === "coll" ? s?.collsExact : s?.debtsExact);
   return {
     label,
-    value: String(a),
+    value: exactOf(after) ?? String(a),
     ...(a === 0 ? { display: "0" } : {}),
     symbol,
     prov: afterProv,
     transition:
       b != null
         ? reconstructTransition({
-            after: String(a),
-            change: String(a - b),
+            after: exactOf(after),
+            change: fxLess(exactOf(after), exactOf(before)),
             changeProv: rowChangeProv(side, symbol, coords),
             beforeProv,
           })
@@ -302,10 +301,11 @@ export function useFxOpened({
     const sentNorm = tokenSym === normalizedSymbol ? sent : rate != null ? sent * rate : null;
     if (before?.colls != null && after?.colls != null && sentNorm != null) {
       const kept = before.colls - after.colls - sentNorm;
-      if (kept > DUST)
+      if (kept > DUST) {
+        const share = fxKeptExact(kept, before, after, ctx, tokenSym === normalizedSymbol);
         notes.push(
           <NoteLine key="kept" label="Kept by the protocol">
-            <Prov info={protocolShareProv(normalizedSymbol, coords)} value={String(kept)}>
+            <Prov info={protocolShareProv(normalizedSymbol, coords, share.exact)} value={share.value}>
               {formatTinyNonZero(kept)} {normalizedSymbol}
             </Prov>
             {state?.expenseRatio != null && (
@@ -316,6 +316,7 @@ export function useFxOpened({
             )}
           </NoteLine>,
         );
+      }
     }
     notes.push(
       <NoteLine key="fxusd" label="fxUSD debt repaid">
@@ -338,7 +339,7 @@ export function useFxOpened({
     if (ctx.emptiesPosition && debtBefore != null && debtBefore - repaid > 1e-9)
       notes.push(
         <NoteLine key="unpaid" label="Debt left unpaid · spread over other positions">
-          <Prov info={unpaidDebtProv(coords)} value={String(debtBefore - repaid)}>
+          <Prov info={unpaidDebtProv(coords)} value={fxUnpaidExact(before, ctx) ?? String(debtBefore - repaid)}>
             {formatNumber(debtBefore - repaid)} fxUSD
           </Prov>
         </NoteLine>,
@@ -379,6 +380,9 @@ export function useFxOpened({
   const debtAfter = after?.debts ?? (ctx.debtAfter != null ? Number(ctx.debtAfter) : null);
   if (collAfter != null && debtAfter != null) {
     const collBefore = before?.colls ?? (ctx.collBefore != null ? Number(ctx.collBefore) : null);
+    // The balances after, in every digit held.
+    const collExact = after?.collsExact ?? ctx.collAfter;
+    const debtExact = after?.debtsExact ?? ctx.debtAfter;
     const coll = Number(ctx.collDelta ?? "0") || 0;
     // Funding the pool booked at the start of this transaction lands in the
     // row's before → after (lib/fx/in-tx-funding.ts).
@@ -409,7 +413,7 @@ export function useFxOpened({
     stats.push({
       key: "collateral",
       label: "Collateral",
-      value: String(collAfter),
+      value: collExact ?? String(collAfter),
       symbol: normalizedSymbol,
       prov: after
         ? rowStateProv("coll", "after", normalizedSymbol, coords)
@@ -418,10 +422,8 @@ export function useFxOpened({
       transition:
         collBefore != null
           ? reconstructTransition({
-              after: String(collAfter),
-              // The float difference at 15 significant digits, ungrouped for the parse;
-              // the transition groups it again, as the sheet's row keys it.
-              change: plainExact(collAfter - collBefore),
+              after: collExact,
+              change: fxLess(collExact, before?.collsExact ?? ctx.collBefore),
               changeProv: before
                 ? rowChangeProv("coll", normalizedSymbol, coords)
                 : chainChangeProv("coll", normalizedSymbol, coords),
@@ -436,12 +438,12 @@ export function useFxOpened({
     const debtBefore = before?.debts ?? (ctx.debtBefore != null ? Number(ctx.debtBefore) : null);
     // What the pool moved since the event before, as the sheet states it.
     const from = ctx.isOpen || prior === "reading" ? undefined : prior;
-    const debtNow = before?.debts ?? from?.debtNow ?? null;
+    const debtNow = before?.debtsExact ?? from?.debtNow ?? null;
     const debtMove = from ? fxDebtMove(from, debtNow) : null;
     stats.push({
       key: "debt",
       label: "Debt",
-      value: String(debtAfter),
+      value: debtExact ?? String(debtAfter),
       symbol: "fxUSD",
       prov: after
         ? rowStateProv("debt", "after", normalizedSymbol, coords)
@@ -450,8 +452,8 @@ export function useFxOpened({
       transition:
         debtBefore != null
           ? reconstructTransition({
-              after: String(debtAfter),
-              change: plainExact(debtAfter - debtBefore),
+              after: debtExact,
+              change: fxLess(debtExact, before?.debtsExact ?? ctx.debtBefore),
               changeProv: before
                 ? rowChangeProv("debt", normalizedSymbol, coords)
                 : ctx.eventType === "liquidation"
@@ -465,8 +467,8 @@ export function useFxOpened({
       ...(debtMove
         ? {
             interestSincePrevious: {
-              value: differenceValue(debtMove.amount, debtNow!).value,
-              prov: debtMovedProv(debtMove.cause, from!.debt!, debtNow!, from!.block, coords),
+              value: formatExactDecimal(debtMove.exact),
+              prov: debtMovedProv(debtMove.cause, from!.debtExact!, debtNow!, from!.block, coords),
               label: debtMove.label,
             },
           }

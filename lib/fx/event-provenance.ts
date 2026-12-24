@@ -36,7 +36,7 @@
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import { DIFFERENCE_NOTE, formatExact } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, formatExactDecimal } from "@/lib/utils/format";
 import { FX_POOLS, type FxPoolKey } from "./asset-catalog";
 
 /** The position's AaveFundingPool, with its address (lib/fx/asset-catalog.ts). */
@@ -386,19 +386,24 @@ export const chainChangeProv = (side: "coll" | "debt", sym: string, coords: FxCo
  *  `last` the debt after that event, `before` the debt just before this one. */
 export const debtMovedProv = (
   cause: string,
-  last: number,
-  before: number,
+  last: string,
+  before: string,
   lastBlock: number | null,
   coords: FxCoords,
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `fxUSD the pool moved on the position's debt between its previous event${lastBlock != null ? ` (block ${lastBlock.toLocaleString("en-US")})` : ""} and this one. ${cause} ${DIFFERENCE_NOTE}`,
+  summary: `fxUSD the pool moved on the position's debt between its previous event${lastBlock != null ? ` (block ${lastBlock.toLocaleString("en-US")})` : ""} and this one. ${cause}`,
   formula: "debt just before this event − debt at the previous event",
   contract: poolContract(coords),
   inputs: [
-    { label: "debt just before this event", value: `${formatExact(before)} fxUSD`, kind: "chain", pclass: "state" },
-    { label: "debt at the previous event", value: `${formatExact(last)} fxUSD`, kind: "chain", pclass: "state" },
+    {
+      label: "debt just before this event",
+      value: `${formatExactDecimal(before)} fxUSD`,
+      kind: "chain",
+      pclass: "state",
+    },
+    { label: "debt at the previous event", value: `${formatExactDecimal(last)} fxUSD`, kind: "chain", pclass: "state" },
   ],
 });
 
@@ -533,7 +538,7 @@ export const wstethRateProv = (coords: FxCoords): Provenance => ({
 export const stethEquivalentProv = (what: string, coords: FxCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `${what} in stETH — the wstETH amount times stEthPerToken at this block, the conversion the pool applies to every wstETH amount.`,
+  summary: `${what} in stETH — the wstETH amount times stEthPerToken at this block, the conversion the pool applies to every wstETH amount. ${DIFFERENCE_NOTE}`,
   contract: { name: "wstETH", address: "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0" },
   via: "wstETH amount × stEthPerToken",
   formula: "wstETH × rate",
@@ -542,10 +547,10 @@ export const stethEquivalentProv = (what: string, coords: FxCoords): Provenance 
 
 /** What the protocol kept of a seizure: the position's collateral change less
  *  what reached the keeper. */
-export const protocolShareProv = (sym: string, coords: FxCoords): Provenance => ({
+export const protocolShareProv = (sym: string, coords: FxCoords, exact: boolean): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `The protocol's share of the bounty — the collateral the position lost (getPosition at block − 1 less at the block) minus what reached the keeper, both in ${sym}. The manager keeps getLiquidationExpenseRatio of the bounty.`,
+  summary: `The protocol's share of the bounty — the collateral the position lost (getPosition at block − 1 less at the block) minus what reached the keeper, both in ${sym}. The manager keeps getLiquidationExpenseRatio of the bounty.${exact ? "" : ` ${DIFFERENCE_NOTE}`}`,
   contract: poolContract(coords),
   via: "collateral lost − collateral sent to the keeper",
   formula: "(before − after) − sent",
@@ -571,7 +576,7 @@ export const feeScheduleProv = (caller: string, coords: FxCoords): Provenance =>
     kind: "recompute",
     text: `Re-run PoolConfiguration.getPoolFeeRatio(pool, ${caller})${coords.blockNumber != null ? ` at block ${coords.blockNumber - 1}` : ""}`,
   },
-  summary: `Fees the pool charged this caller — PoolConfiguration.getPoolFeeRatio(pool, ${caller}) at the block before, the caller being the account that called the PoolManager (the transaction's sender when it called the manager, else read from the transaction's call trace), and the fee the ratio times the amount on each leg. getPoolFeeRatio falls back to the pool's default schedule when the caller has none set; getPoolFeeRatio(pool, 0x0) at the same block is that default.`,
+  summary: `Fees the pool charged this caller — PoolConfiguration.getPoolFeeRatio(pool, ${caller}) at the block before, the caller being the account that called the PoolManager (the transaction's sender when it called the manager, else read from the transaction's call trace), and the fee the ratio times the amount on each leg. getPoolFeeRatio falls back to the pool's default schedule when the caller has none set; getPoolFeeRatio(pool, 0x0) at the same block is that default. ${DIFFERENCE_NOTE}`,
   contract: poolContract(coords),
   via: "archive eth_call · PoolConfiguration.getPoolFeeRatio",
   inputs: eventInputs(coords),
@@ -602,7 +607,7 @@ export const inTxFundingProv = (sym: string, coords: FxCoords): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: rowReadVerify(coords.blockNumber),
-  summary: `Collateral (${sym}) the pool took as funding at the start of this transaction — getPosition at the block less the same read at the block before, less what the transaction deposited or withdrew (converted to ${sym} at the block's rate). getPosition at the block before uses the collateral index as it was last written; the first call into the pool in a later block (AaveFundingPool._updateCollAndDebtIndex) writes the funding accrued since, and it lands in this row.`,
+  summary: `Collateral (${sym}) the pool took as funding at the start of this transaction — getPosition at the block less the same read at the block before, less what the transaction deposited or withdrew (converted to ${sym} at the block's rate). getPosition at the block before uses the collateral index as it was last written; the first call into the pool in a later block (AaveFundingPool._updateCollAndDebtIndex) writes the funding accrued since, and it lands in this row. ${DIFFERENCE_NOTE}`,
   contract: poolContract(coords),
   via: "(read at block − read at block − 1) − the row's collateral moved",
   formula: "after − before − moved",
