@@ -1145,10 +1145,8 @@ const sheetWords = (sheet) =>
         carry: [...e.querySelectorAll('[data-sheet-layer="carry"] [data-sheet-row]')].map(label),
         before: [...e.querySelectorAll('[data-sheet-row="before"]')].map(label),
       })),
-      headlines: [...s.querySelectorAll("[data-sheet-topline] [data-first-view-headline]")].map((e) =>
-        e.getAttribute("data-first-view-headline"),
-      ),
-      figures: s.querySelectorAll("[data-sheet-topline] [data-first-view-figure]").length,
+      headlines: [...s.querySelectorAll("[data-topline-headline]")].map((e) => e.getAttribute("data-topline-headline")),
+      figures: s.querySelectorAll("[data-topline-figure]").length,
       breakdown: s.getAttribute("data-sheet-breakdown"),
       notes: [...s.querySelectorAll("[data-sheet-note]")].map(seen),
       panels: [...s.querySelectorAll("[data-sheet-panel]")].map((e) => ({

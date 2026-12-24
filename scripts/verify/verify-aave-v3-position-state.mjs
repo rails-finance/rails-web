@@ -505,9 +505,9 @@ for (const fx of FIXTURES) {
         );
         check(`${fx.label}: the ${name} total reads ${want}`, total === want, total);
         await openFigureTab(page, "overview");
-        const headline = await text(
-          sheet.locator(`[data-sheet-topline] [data-first-view-headline="${name.toLowerCase()}"]`).first(),
-        ).catch(() => "");
+        const headline = await text(sheet.locator(`[data-topline-headline="${name.toLowerCase()}"]`).first()).catch(
+          () => "",
+        );
         check(
           `${fx.label}: under Overview ${name} reads the same total`,
           total !== "" && (headline === total || headline.endsWith(` ${total}`)),
