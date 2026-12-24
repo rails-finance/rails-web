@@ -392,9 +392,10 @@ add("moonwell", MOONWELL_ACTIVITY_RUNS, eventsOf("moonwell-flows"), ({ context: 
   ];
   const card = { count: 4, memberNoun: "repayment", aggregates, firstTimestamp: 1, lastTimestamp: 2 };
   const { MAKERDAO_LIQUIDATION_RUNS } = await import("@/lib/makerdao/timeline-runs");
+  // Two liquidations of one collateral.
   const grabs = eventsOf("makerdao-flows")
     .flat()
-    .filter((e) => data(e).eventType === "grab")
+    .filter((e) => data(e).eventType === "grab" && data(e).collateralSymbol === "BAT")
     .slice(0, 2);
   // The same group with one event's collateral not read.
   const short = grabs.map((e, i) =>
