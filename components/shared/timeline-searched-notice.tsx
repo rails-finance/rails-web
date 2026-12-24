@@ -37,9 +37,11 @@ export function timelineSearched(tl: TimelineEventsState): SearchedNotice | null
 
 export function TimelineSearchedNotice({
   notice,
+  tooLong,
   loadOlder,
 }: {
   notice: SearchedNotice;
+  tooLong?: boolean;
   loadOlder?: TimelineLoadOlder;
 }) {
   return (
@@ -50,7 +52,7 @@ export function TimelineSearchedNotice({
       data-timeline-not-searched={notice.older ?? "unknown"}
       data-prov-exempt=""
     >
-      <span>{searchedNoticeText(notice)}</span>
+      <span>{searchedNoticeText(notice, tooLong)}</span>
       {loadOlder &&
         (loadOlder.state === "loading" ? (
           <span role="status">Loading the older events…</span>
@@ -64,6 +66,16 @@ export function TimelineSearchedNotice({
             {loadOlder.state === "failed" ? "They did not load. Try again" : "Load the older events"}
           </button>
         ))}
+    </p>
+  );
+}
+
+/** The same line with no filter on, where the backend refuses to read the
+ *  whole history by place or under a filter. */
+export function TimelineTooLong() {
+  return (
+    <p className={`text-sm text-rb-500 ${CARD_INSET_START}`} data-timeline-too-long="">
+      This account has too many events for the filters to cover them all: they cover the events loaded here.
     </p>
   );
 }
