@@ -82,6 +82,11 @@ const MAPLE = "/ethereum/maple/0x9ec2d8dd95ee25975ba2a5bb4e9d50dd57b7c87a";
 const AAVE_V4 = "/ethereum/aave-v4/spoke/main/0x1111111111111111111111111111111111111111?fixture=sample";
 const FLUID = "/ethereum/fluid/19428";
 const STORE = "rails-open-cards-v1";
+/** `PARTS=fixtures` reads only the fixture pages, `PARTS=live` only the live
+ *  ones; unset, both. run-all.mjs runs the two as separate rows, so a live page
+ *  that is slow to answer cannot run the fixtures out of time. */
+const PARTS = process.env.PARTS ? process.env.PARTS.split(",").map((x) => x.trim()) : null;
+const inPart = (path) => !PARTS || PARTS.includes(path.includes("fixture=") ? "fixtures" : "live");
 
 let checked = 0;
 let failures = 0;
@@ -98,7 +103,7 @@ function check(name, ok, detail = "") {
   return ok;
 }
 
-if (!shownRoute(BASEDOLLAR))
+if (!shownRoute(BASEDOLLAR) && inPart(BASEDOLLAR))
   notChecked("a fork's cards opened in place: the head's words (5a, 5c, 5d, 5e) and a redemption's (5b, 5b2)");
 
 const browser = await chromium.launch();
@@ -198,7 +203,7 @@ const headerLayout = (card) =>
 // The page draws no position card; the card's ⋮ (C17)
 // opens from the position heading's ⋯. The card's parts are read on Aave V3
 // in section 4: 1a by 4f, 1c and 1h as 4h and 4i.
-{
+if (inPart(TROVE)) {
   const { ctx, page, errors } = await open(1280, TROVE);
   check("1280 reports a pointer that hovers", await page.evaluate(() => matchMedia("(hover: hover)").matches));
   const headingMenu = page.locator("[data-position-heading-menu] [data-card-menu]").first();
@@ -257,7 +262,7 @@ const headerLayout = (card) =>
 }
 
 // ── 2. PWN: Lifetime flows and the first card, 1280 ──────────
-{
+if (inPart(PWN)) {
   const { ctx, page, errors } = await open(1280, PWN);
   const f1 = page.locator('[data-anatomy="F1"]').first();
   await f1.waitFor({ timeout: 120000 }).catch(() => {});
@@ -422,7 +427,7 @@ const drawsFirstView =
 for (const [name, path, ready] of [
   ["first view", TROVE_FIRST, "[data-first-view-headline], [data-first-view-outcome]"],
   ["Trove page", TROVE, "[data-event-id]"],
-]) {
+].filter(([, path]) => inPart(path))) {
   const { ctx, page, errors } = await open(390, path, { touch: true });
   check(`390 ${name} reports no hover`, await page.evaluate(() => !matchMedia("(hover: hover)").matches));
   const drawn = await page
@@ -448,7 +453,7 @@ for (const [name, path, ready] of [
 }
 
 // ── 4. Maple: the event ⋮ in the header ──────────────────────────────
-{
+if (inPart(MAPLE)) {
   const { ctx, page, errors } = await open(1280, MAPLE);
   const pill = page.locator("[data-event-id] [data-event-number]").first();
   await pill.waitFor({ timeout: 120000 }).catch(() => {});
@@ -546,7 +551,7 @@ for (const [name, path, ready] of [
 
 // 4i. Aave V4: 1h moved here from Liquity V2. An overview that states its
 // health factor carries the drop that brings it to 1 (aave-v4-first-view.tsx).
-{
+if (inPart(AAVE_V4)) {
   const { ctx, page, errors } = await open(1280, AAVE_V4);
   const figures = page.locator(`[data-first-view-figure]${OVERVIEW_ONLY}`);
   await page
@@ -638,7 +643,7 @@ const ONE_LEG = ["Added collateral", "Withdrew collateral", "Borrowed", "Repaid"
 // words, a past participle and at most one clause, with the chevron after the
 // last. A timeline row's word is drawn twice in T1, as the
 // spine's node and first on T1's line.
-if (shownRoute(BASEDOLLAR)) {
+if (shownRoute(BASEDOLLAR) && inPart(BASEDOLLAR)) {
   const { ctx, page, errors } = await open(1280, BASEDOLLAR);
   await waitHeads(page);
   const heads = await allHeads(page);
@@ -665,7 +670,7 @@ if (shownRoute(BASEDOLLAR)) {
   check("5e. no page error", errors.length === 0, errors.join("; "));
   await ctx.close();
 }
-if (shownRoute(BASEDOLLAR)) {
+if (shownRoute(BASEDOLLAR) && inPart(BASEDOLLAR)) {
   const { ctx, page, errors } = await open(1280, BASEDOLLAR);
   await waitHeads(page);
   await openFolder(page);
@@ -697,7 +702,7 @@ for (const { of, path, last, also } of [
   { of: "Aave V3 account", path: AAVE, last: /^Supplied/, also: /^Withdrew$/ },
   { of: "SparkLend account", path: SPARK, last: /^Supplied/, also: /^Withdrew$/ },
   { of: "Fluid position", path: FLUID, last: /^Opened position$/, also: /^Withdrew$/ },
-]) {
+].filter((s) => inPart(s.path))) {
   const { ctx, page, errors } = await open(1280, path);
   await page
     .locator("[data-event-id] [data-pane-title]")
@@ -761,7 +766,7 @@ for (const { of, path, last, also } of [
 // Values no longer exists, so 5a and 5d cover the one head.
 
 // 5c. Liquity V2 at 390: a phone row's caption carries no chevron.
-{
+if (inPart(TROVE)) {
   const { ctx, page, errors } = await open(390, TROVE);
   await page
     .locator("[data-event-id]")
@@ -795,7 +800,7 @@ for (const { of, path, last, also } of [
 // 5d. Chain-truth families at 1280, values on: no icon beside a hidden amount,
 // the chevron last. Maple's head is words since ui-jobs 367 (a transfer's
 // amount on the spine's flank), so it holds no icon either.
-for (const [name, path, strict] of [["Maple", MAPLE, true]]) {
+for (const [name, path, strict] of [["Maple", MAPLE, true]].filter(([, path]) => inPart(path))) {
   const { ctx, page, errors } = await open(1280, path);
   await waitHeads(page);
   const heads = await allHeads(page);
@@ -821,7 +826,7 @@ for (const [name, path, strict] of [["Maple", MAPLE, true]]) {
 // 5e. The reveal: a timeline row's tools show while the row is hovered and
 // hide on leave, a 150 ms fade each way; instant on keyboard
 // focus.
-{
+if (inPart(MAPLE)) {
   const { ctx, page, errors } = await open(1280, MAPLE);
   await waitHeads(page);
   const { card } = await firstCard(page);
@@ -1178,7 +1183,7 @@ const SHEET = (process.env.SHEET ?? "")
   .map((x) => x.trim())
   .filter(Boolean);
 const sheetPicked = (s) => SHEET.length === 0 || SHEET.some((x) => s.name.startsWith(x));
-for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPicked(s))) {
+for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPicked(s) && inPart(s.path))) {
   // A path may carry its subject's query (PWN's `?loan=`); `at` joins it.
   const { ctx, page, errors } = await open(
     1280,
