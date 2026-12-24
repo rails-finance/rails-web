@@ -14,7 +14,7 @@ import { isGroupedExplanation, LiquityEventExplainer, LiquityExplainerTeaser } f
 import { useLiquityEventMarkdown, useLiquityEventProse } from "./event-prose-render";
 import { EventMarkdownContext, EventPageContext } from "@/components/shared/event-page-aside";
 import { LearnMore } from "@/components/shared/learn-more-modal";
-import { eventGasProv, eventPriceProv } from "@/lib/liquity/event-provenance";
+import { eventGasProv, eventPriceProv, redemptionPlProv } from "@/lib/liquity/event-provenance";
 import { eventPriceTitle } from "@/lib/liquity/trove-page-words";
 import type { EventCardPrice } from "@/components/shared/event-price-row";
 import { LiquityLedgerProvider } from "@/components/protocol/liquity-family/liquity-ledger";
@@ -104,7 +104,9 @@ export function LiquityEventCard({
             redemption.claimable != null
               ? { amount: redemption.claimable, symbol: ctx.collateralType, word: L2_WORDS.claimable }
               : undefined,
-          pl: redemption.showPl ? { usd: redemption.plHistoric, word: L2_WORDS.pl } : undefined,
+          pl: redemption.showPl
+            ? { usd: redemption.plHistoric, word: L2_WORDS.pl, ...redemptionPlProv(ctx, redemption, coords) }
+            : undefined,
           today: redemption.today,
         }
       : null,

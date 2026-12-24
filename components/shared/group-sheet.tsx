@@ -26,7 +26,7 @@ import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, groupMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { centsOf } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
-import { exactNumber, numberText } from "@/lib/utils/format";
+import { exactNumber, formatExact, numberText } from "@/lib/utils/format";
 
 const WORDS = {
   before: "Before the group",
@@ -664,13 +664,35 @@ export function mergeLanePrice(cards: CollectedCard[]): EventCardPrice | undefin
   return seen.size > 0 ? { gas: null, prices: [...seen.values()].reverse() } : undefined;
 }
 
+type ProfitOrLoss = NonNullable<NonNullable<EventCardPrice["outcome"]>["pl"]>;
+
+/** The members' profit or loss summed, its receipt a line for each. */
+function sumPl(pls: ProfitOrLoss[]): ProfitOrLoss | undefined {
+  if (pls.length < 2) return pls[0];
+  const usd = pls.reduce((a, p) => a + p.usd, 0);
+  return {
+    usd,
+    word: pls[0].word,
+    value: formatExact(usd),
+    info: {
+      kind: "derived",
+      summary: `Profit or loss across ${pls.length} events in this group, each at the price at its block, added up.`,
+      formula: "Σ profit or loss",
+      inputs: pls.map((p, i) => ({
+        label: p.info.source?.block != null ? `event at block ${p.info.source.block}` : `event ${i + 1}`,
+        value: `${p.usd < 0 ? "−" : ""}$${p.value.replace(/^[-−]/, "")}`,
+        kind: "derived",
+      })),
+    },
+  };
+}
+
 /** The group's price row: the last member's prices, its claimable, and the
  *  members' P/L summed where every member that states one reads. */
 export function mergeGroupPrice(cards: CollectedCard[]): EventCardPrice | undefined {
   const last = cards[cards.length - 1]?.price;
   if (!last) return undefined;
-  const pls = cards.map((c) => c.price?.outcome?.pl).filter((p) => p != null);
-  const pl = pls.length > 0 ? { usd: pls.reduce((a, p) => a + p!.usd, 0), word: pls[0]!.word } : undefined;
+  const pl = sumPl(cards.flatMap((c) => c.price?.outcome?.pl ?? []));
   return {
     gas: null,
     prices: last.prices,

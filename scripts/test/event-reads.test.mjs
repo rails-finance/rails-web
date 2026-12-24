@@ -195,3 +195,24 @@ test("the overview's totals and their icons never overlap or leave the card", op
       await page.close();
     }
 });
+
+test("a group's profit or loss is its members' summed, a receipt line for each", opts, async () => {
+  const { page } = await openPage(browser, { html: shell(CSS), js });
+  const of = (m) => page.evaluate((m) => window.t.groupPl(m), m);
+  const pl = await of([
+    [22, 100],
+    [-5.5, 200],
+  ]);
+  assert.equal(pl.usd, 16.5);
+  assert.equal(pl.value, "16.5");
+  assert.deepEqual(
+    pl.info.inputs.map((i) => [i.label, i.value]),
+    [
+      ["event at block 100", "$22"],
+      ["event at block 200", "−$5.5"],
+    ],
+  );
+  assert.equal((await of([[22, 100]])).info.source.block, 100);
+  assert.equal(await of([]), null);
+  await page.close();
+});

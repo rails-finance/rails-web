@@ -14,7 +14,7 @@ import { usePaneScroll, useRowsAhead, type RowAnchor } from "@/components/shared
 import { CompoundRateNote } from "@/components/protocol/compound/compound-rate-note";
 import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import { SheetTopline } from "@/components/shared/event-sheet-topline";
-import { GroupSheetCollector } from "@/components/shared/group-sheet";
+import { GroupSheetCollector, mergeGroupPrice } from "@/components/shared/group-sheet";
 import { AaveV4EventCard } from "@/components/protocol/aave-v4/aave-v4-event-card";
 import type { AaveV4Event } from "@/lib/aave-v4/event-prose";
 import type { EventSheet } from "@/components/shared/event-sheet";
@@ -176,6 +176,18 @@ function List({ family }: { family: Family }) {
     }
     flushSync(() => createRoot(document.getElementById("root")!).render(h(Group)));
   },
+  /** A group's profit or loss from its members' `[usd, block]`. */
+  groupPl: (members: [number, number][]) =>
+    mergeGroupPrice(
+      members.map(([usd, block]) => ({
+        price: {
+          prices: [],
+          outcome: {
+            pl: { usd, word: "P/L", value: String(usd), info: { kind: "derived", summary: "", source: { block } } },
+          },
+        },
+      })) as unknown as Parameters<typeof mergeGroupPrice>[0],
+    )?.outcome?.pl ?? null,
   press: (id: string) => find(id)?.querySelector("button")?.click(),
   card: () => pane?.get().card ?? null,
   /** The row the pane draws, set without a scroll. */
