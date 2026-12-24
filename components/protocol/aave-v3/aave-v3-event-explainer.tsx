@@ -11,6 +11,7 @@
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
+import { exactAbs } from "@/lib/utils/format";
 import { chainTruthDeltaValue, signedDecimal } from "@/components/shared/chain-truth-event";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
 import {
@@ -191,7 +192,7 @@ function echoFor(key: AaveV3EchoKey, ctx: AaveV3Context, coords: V3Coords): Pros
           back.raw,
           back.origin,
         ),
-        value: String(Math.abs(Number(back.amount ?? "0"))),
+        value: exactAbs(back.amount ?? "0"),
         symbol: back.symbol,
       };
     }
