@@ -13,7 +13,8 @@
 //     so no stored figure is current) — the `current` on each leg.
 //   • the core's own oracle USD (getMarketPrice) and live rates.
 // When RPC is down the state map is empty: `current`/USD stay null and callers
-// degrade to par-only (never a partial total).
+// degrade to par-only (never a partial total). A market whose index alone was not
+// read has `indexUnread` on its legs, which show no amount.
 //
 // The GRAIN IS THE PAIR: one row per Account.Info, never per owner — accounts
 // are independently liquidated, and a per-owner row would assert a single
@@ -62,6 +63,9 @@ export interface DolomiteBalanceAmount {
    *  decimals, so `par` / `current` are scaled by a stand-in and the card
    *  states "Not loaded" for the leg. */
   decimalsUnread?: true;
+  /** No read gave this market's index, or the stored token amount: the token
+   *  amount is not known, and neither is a total it feeds. */
+  indexUnread?: true;
 }
 
 export interface DolomitePositionSummary {
@@ -201,19 +205,20 @@ export type DolomiteMarketRead = Awaited<ReturnType<typeof resolveDolomiteMarket
 
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
  *  sorting and pagination already happened server-side — order is preserved.
- *  `given`: a market read already in hand (the wallet page's head read), or an
- *  empty one for rows built from the store with no chain read, or "stored" for
+ *  `given`: a market read already in hand (the wallet page's head read),
+ *  "unasked" for rows built from the store with no chain read, or "stored" for
  *  the listing's stored values, with no chain read either. */
 export async function buildDolomitePositionRows(
   raw: RawDolomiteAccountRow[],
-  given?: DolomiteMarketRead | "stored",
+  given?: DolomiteMarketRead | "stored" | "unasked",
 ): Promise<DolomitePositionSummary[]> {
   // ONE O(markets) multicall covers every row: par is exact from the index,
   // and current wei needs only each market's index (+ price + rates).
   const stored = given === "stored";
+  const asked = !stored && given !== "unasked";
   const market =
-    (stored ? null : given) ??
-    (!stored && raw.length > 0
+    (stored || given === "unasked" ? null : given) ??
+    (asked && raw.length > 0
       ? await resolveDolomiteMarketState()
       : { state: new Map() as DolomiteMarketStateMap, blockNumber: 0, head: undefined });
   const { state } = market;
@@ -243,7 +248,8 @@ export async function buildDolomitePositionRows(
       // supply legs 1 wei short; verify-dolomite-chain.mjs check F). The
       // chain lane's getAccountBalances reproduces this integer exactly at
       // ITS head; this one is at the market-state snapshot's.
-      const indexRaw = st != null ? bigintOf(par > ZERO ? st.supplyIndexRaw : st.borrowIndexRaw) : null;
+      const index = par > ZERO ? st?.supplyIndexRaw : st?.borrowIndexRaw;
+      const indexRaw = index != null ? bigintOf(index) : null;
       const token = stored && b.tokenRaw ? bigintOf(b.tokenRaw) : null;
       const currentRaw =
         token != null
@@ -262,6 +268,7 @@ export async function buildDolomitePositionRows(
         current: currentRaw != null ? scale(currentRaw, decimals) : null,
         currentRaw: currentRaw != null ? currentRaw.toString() : null,
         ...(stored ? { rateBlock: b.rateBlock } : {}),
+        ...(currentRaw == null ? { indexUnread: true as const } : {}),
         ...(b.decimals == null && st?.decimals == null ? { decimalsUnread: true as const } : {}),
       };
       if (par > ZERO) supplies.push(leg);

@@ -130,5 +130,11 @@ export const receipts = (node) => {
     .filter((el) => el.type === Prov && el.props.value != null)
     .map((el) => [el.props.value, el.props.info.summary.includes(DIFFERENCE_NOTE)]);
 };
+/** What each receipt a page draws says. */
+export const summaries = (node) => {
+  made = [];
+  markup(node);
+  return made.filter((el) => el.type === Prov).map((el) => el.props.info.summary);
+};
 /** An answer as one kept from before the digits were sent. */
 export const bare = (x) => JSON.parse(JSON.stringify(x, (k, v) => (/^exact$|Exact$/.test(k) ? undefined : v)));

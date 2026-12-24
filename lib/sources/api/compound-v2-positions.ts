@@ -55,8 +55,11 @@ export interface CompoundV2SupplyAmount {
    *  Can be 0 on a real position that arrived by transfer or seizure. */
   principal: number;
   /** cTokens × exchangeRateStored — current underlying value INCLUDING accrued
-   *  interest (chain-derived). Null when RPC is down. */
+   *  interest (chain-derived). Null where the rate was not read. */
   current: number | null;
+  /** The market's exchange rate was asked for and gave no answer: the supply is
+   *  a dash, and `principal` is not its balance. */
+  unread?: true;
   /** The block of the stored rate behind `current`, on a stored-values row. */
   rateBlock?: number | null;
 }
@@ -75,6 +78,9 @@ export interface CompoundV2BorrowAmount {
   amountRaw: string;
   /** True when `amount` is the live borrowBalanceStored read at head. */
   live?: boolean;
+  /** The live read answered and this market's borrowBalanceStored did not:
+   *  `amount` stands at the last event, and the page states no debt now. */
+  unread?: true;
 }
 
 /** One lifetime-peak line (per market lane's own MAX, replayed). */
@@ -183,16 +189,17 @@ function statusOf(s: string): CompoundV2PositionStatus {
 /** Assemble the listing rows from the rails route's raw page slice. Filtering,
  *  sorting and pagination already happened server-side — order is preserved.
  *  `given`: a market state already read (the wallet page reads it once for its
- *  open rows, and passes an empty map for rows that need none), or "stored" for
- *  the listing's stored values, with no chain read. */
+ *  open rows), "unasked" for rows drawn with no read of it, or "stored" for the
+ *  listing's stored values, with no chain read. */
 export async function buildCompoundV2PositionRows(
   raw: RawCompoundV2WalletRow[],
-  given?: CompoundV2MarketStateMap | "stored",
+  given?: CompoundV2MarketStateMap | "stored" | "unasked",
 ): Promise<CompoundV2PositionSummary[]> {
   // Batched multicalls for the twenty markets' exchange rates + oracle prices
   // (with feed config) + rates; empty map when RPC is down (amounts-only).
   const stored = given === "stored";
-  const state: CompoundV2MarketStateMap = stored
+  const asked = !stored && given !== "unasked";
+  const state: CompoundV2MarketStateMap = !asked
     ? new Map()
     : (given ?? (raw.length > 0 ? await resolveCompoundV2MarketState() : new Map()));
 
@@ -234,7 +241,10 @@ export async function buildCompoundV2PositionRows(
           principal: scale(bigintOf(r.supplyPrincipalRaw), m.decimals),
           ...(stored
             ? { current: r.supplyRaw ? scale(bigintOf(r.supplyRaw), m.decimals) : null, rateBlock: r.rateBlock }
-            : { current: st != null ? cTokens * st.exchangeRate : null }),
+            : {
+                current: st != null ? cTokens * st.exchangeRate : null,
+                ...(asked && st == null ? { unread: true as const } : {}),
+              }),
         });
       }
       if (debtRaw > ZERO) {

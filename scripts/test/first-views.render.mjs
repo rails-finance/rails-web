@@ -1110,6 +1110,12 @@ const dl = (v, live, flows = DL_UNREAD) =>
       menu: null,
     }),
   );
+/** Two markets on each side, every line changed by `o`. */
+const dlTwo = (o) => ({
+  supplies: [dlLine(0, "WETH", 18, 2), dlLine(17, "USDC", 6, 40)].map((l) => ({ ...l, ...o })),
+  borrows: [dlLine(3, "USDT", 6, 20), dlLine(5, "USD1", 18, 10)].map((l) => ({ ...l, ...o })),
+  priceByMarket: { 0: 1500, 17: 1, 3: 1, 5: 1 },
+});
 const dlLiqRows = dlRows("liquidated-closed");
 const dlRepaidRows = dlRows("closed-repaid");
 const dlSay = (x) => ({ text: JSON.stringify(x), html: "" });
@@ -1411,6 +1417,9 @@ process.stdout.write(
       }),
     ),
     dlReading: dl(dlView("crossings"), null),
+    dlTwoUnread: dl(dlView("crossings", dlTwo({ current: null, currentRaw: null, indexUnread: true })), "failed"),
+    dlTwoUnpriced: dl(dlView("crossings", { ...dlTwo({}), priceByMarket: {} }), "failed"),
+    dlTwoPriced: dl(dlView("crossings", dlTwo({})), "failed"),
     dlFailed: dl(dlView("crossings"), "failed"),
     dlSupplier: dl(dlView("crossings", { borrows: [] }), null),
     dlSurvivor: dl(

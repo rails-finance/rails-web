@@ -27,7 +27,7 @@ export function computeDolomiteCardCaptions(view: DolomitePositionView): Dolomit
     let wSum = 0;
     let rSum = 0;
     for (const b of borrowed) {
-      const w = usdOf(b.marketId, b.current ?? b.par);
+      const w = b.indexUnread ? null : usdOf(b.marketId, b.current ?? b.par);
       if (w == null || w <= 0) {
         wSum = 0;
         break;

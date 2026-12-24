@@ -70,12 +70,18 @@ export function ctokenLifeRead(
 /** The sides with an asset the oracle gives no price, an entered supply or a
  *  debt: the read's totals leave it out. */
 export function ctokenUnpriced(
-  markets: readonly { entered: boolean; supplyUnderlying: number; borrowUnderlying: number; priceUsd: number | null }[],
+  markets: readonly {
+    entered: boolean;
+    supplyUnderlying: number | null;
+    borrowUnderlying: number | null;
+    priceUsd: number | null;
+    priceUnread?: true;
+  }[],
 ): { held: boolean; owed: boolean } {
-  const unpriced = markets.filter((m) => m.priceUsd == null);
+  const unpriced = markets.filter((m) => m.priceUsd == null && !m.priceUnread);
   return {
-    held: unpriced.some((m) => m.entered && m.supplyUnderlying > 0),
-    owed: unpriced.some((m) => m.borrowUnderlying > 0),
+    held: unpriced.some((m) => m.entered && (m.supplyUnderlying ?? 0) > 0),
+    owed: unpriced.some((m) => (m.borrowUnderlying ?? 0) > 0),
   };
 }
 

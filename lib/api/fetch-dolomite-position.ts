@@ -50,14 +50,15 @@ export interface DolomiteChainBalance {
   /** |wei| × price — this leg's USD value at the core's own oracle. */
   valueUsd: number | null;
   /** This market's margin premium (fraction; SKIPPED when the account carries
-   *  the risk override). */
-  marginPremium: number;
+   *  the risk override). Null where not read. */
+  marginPremium: number | null;
   /** Borrow APR (%) — getMarketInterestRate × seconds/year, at head. */
   borrowAprPct: number | null;
   /** Supply APR (%) — borrow × utilisation × earningsRate. */
   supplyAprPct: number | null;
-  /** New borrowing switched off for this market (getMarketIsClosing). */
-  isClosing: boolean;
+  /** New borrowing switched off for this market (getMarketIsClosing). Null where not
+   *  read. */
+  isClosing: boolean | null;
 }
 
 export interface DolomiteChainResponse {
@@ -79,25 +80,27 @@ export interface DolomiteChainResponse {
   /** The four raw 1e36 integers behind the figures above. */
   rawValues: { supply: string; borrow: string; adjSupply: string; adjBorrow: string };
 
+  // Below, a figure whose call did not answer is null.
+
   /** Global getMarginRatio (fraction, e.g. 0.17647). */
-  marginRatio: number;
+  marginRatio: number | null;
   /** Global getLiquidationSpread (fraction, e.g. 0.05). */
-  liquidationSpread: number;
+  liquidationSpread: number | null;
   /** ⚠️ The carve-out: getAccountRiskOverrideByAccount. `active` when nonzero —
    *  the account's threshold is the override and the premiums are skipped. */
-  override: { active: boolean; marginRatio: number | null; liquidationSpread: number | null };
+  override: { active: boolean | null; marginRatio: number | null; liquidationSpread: number | null };
   /** getMarginRatioForAccount — the core's OWN effective ratio for exactly
    *  this account (the override when set, the global otherwise). */
-  marginRatioForAccount: number;
+  marginRatioForAccount: number | null;
   /** 1 + marginRatioForAccount — the minimum adjustedSupply ÷ adjustedBorrow
    *  this account must keep. The protocol's own line. */
-  requiredCollateralization: number;
+  requiredCollateralization: number | null;
   /** adjustedSupply ÷ adjustedBorrow — both legs the core's own getters; the
    *  division is arithmetic over them. Null when nothing is borrowed. */
   collateralization: number | null;
   /** getAccountStatus — the core's stored status. */
-  accountStatus: number;
-  accountStatusLabel: "Normal" | "Liquid" | "Vapor";
+  accountStatus: number | null;
+  accountStatusLabel: "Normal" | "Liquid" | "Vapor" | null;
 
   /** True when the chain RPC read failed and we returned an empty stub. */
   chainStale: boolean;
