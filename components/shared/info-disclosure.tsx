@@ -496,7 +496,8 @@ export interface CardTabStripProps {
 }
 
 const PILL_ROW = {
-  track: "bg-[var(--pill-track)] w-fit max-w-full gap-0.5 overflow-x-auto rounded-full p-1 [scrollbar-width:none]",
+  track:
+    "bg-[var(--pill-track)] w-fit max-w-full overflow-x-auto rounded-full p-1 @lg/pills:gap-0.5 [scrollbar-width:none]",
   chips: "gap-2 overflow-x-auto [scrollbar-width:none]",
 };
 const PILL = {
