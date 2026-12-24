@@ -48,7 +48,7 @@ import { formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import {
   positionCurrentProv,
-  positionParProv,
+  positionIndexUnreadProv,
   dolomiteUsdProv,
   dolomitePeakParProv,
   dolomitePeakTokenProv,
@@ -67,13 +67,16 @@ import type { DolomiteChainResponse } from "@/lib/api/fetch-dolomite-position";
 import { ExactSpan } from "@/components/shared/amount-text";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { accountNumberId, dolomiteNameParts } from "@/lib/dolomite/asset-catalog";
+import { legUnread } from "@/lib/dolomite/leg-unread";
 import { splitDust, useDustLines } from "@/components/shared/dust-reserves";
 import {
   DolomiteMarginRatio,
   dolomiteHasRisk,
+  dolomiteHeldRows,
   dolomiteRiskRows,
 } from "@/components/protocol/dolomite/dolomite-risk-slot";
-import { formatCompact, formatCompactUsd } from "@/lib/shared/format-compact";
+import { listWords } from "@/lib/shared/flows-sum";
+import { formatCompact, formatCompactUsd, formatHeadlineAmount } from "@/lib/shared/format-compact";
 
 export interface DolomitePositionView {
   owner: string;
@@ -119,11 +122,11 @@ function lineUsd(v: DolomitePositionView, marketId: number, amount: number): num
 }
 
 /** A line's oracle USD for the dust rule (components/shared/dust-reserves);
- *  null (held) where unpriced or its decimals were not read. */
+ *  null (held) where unpriced or its amount was not read. */
 const dustUsdOf =
   (v: DolomitePositionView) =>
   (r: DolomiteBalanceAmount): number | null =>
-    r.decimalsUnread ? null : lineUsd(v, r.marketId, legAmount(r));
+    legUnread(r) ? null : lineUsd(v, r.marketId, legAmount(r));
 
 /** Total USD across one side, with the STRICT guard: null the moment any
  *  contributing market is unpriced, so a partial total is never asserted. */
@@ -131,7 +134,7 @@ function totalUsd(v: DolomitePositionView, lines: DolomiteBalanceAmount[]): numb
   let sum = 0;
   let any = false;
   for (const l of lines) {
-    if (l.decimalsUnread) return null;
+    if (legUnread(l)) return null;
     const amount = legAmount(l);
     if (amount <= 0) continue;
     const u = lineUsd(v, l.marketId, amount);
@@ -143,13 +146,21 @@ function totalUsd(v: DolomitePositionView, lines: DolomiteBalanceAmount[]): numb
 }
 
 const legProv = (r: DolomiteBalanceAmount, side: "supply" | "debt") =>
-  r.current != null ? positionCurrentProv(r.symbol, side, r.readBy) : positionParProv(r.symbol, side);
+  r.indexUnread ? positionIndexUnreadProv(r.symbol, side) : positionCurrentProv(r.symbol, side, r.readBy);
 
 /** The exact hover figure — the lane the line's provenance asserts. */
 const legExact = (r: DolomiteBalanceAmount): string =>
   r.current != null && r.currentRaw != null
     ? formatUnitsExact(r.currentRaw, r.decimals)
     : `${formatUnitsExact(r.parRaw.replace("-", ""), r.decimals)} (par)`;
+
+/** A line's amount with its token, a dash where the market's index was not read. */
+const legFigure = (r: DolomiteBalanceAmount) =>
+  r.indexUnread ? (
+    <span data-index-unread="">— {r.symbol}</span>
+  ) : (
+    <AssetAmount value={legAmount(r)} symbol={r.symbol} exact={legExact(r)} address={r.token} />
+  );
 
 /** One side's balances as lines in the figure type, each traced, for a head whose
  *  USD total is not stated (a market on the side is unpriced). Keyed by MARKET ID
@@ -159,14 +170,24 @@ function LegLines({ lines, side }: { lines: DolomiteBalanceAmount[]; side: "supp
     <span className="flex flex-col gap-1">
       {lines.map((r) => (
         <Prov key={r.marketId} info={legProv(r, side)}>
-          {r.decimalsUnread ? (
-            <TokenAmountNotLoaded label={r.symbol} />
-          ) : (
-            <AssetAmount value={legAmount(r)} symbol={r.symbol} exact={legExact(r)} address={r.token} />
-          )}
+          {r.decimalsUnread ? <TokenAmountNotLoaded label={r.symbol} /> : legFigure(r)}
         </Prov>
       ))}
     </span>
+  );
+}
+
+/** The lines `LegLines` stacks, as the overview's summary says them: in words,
+ *  in one run. The headline carries the receipts. */
+export function dolomiteSaidLines(v: DolomitePositionView, lines: DolomiteBalanceAmount[]): string | null {
+  const stacked = lines.length > 1 || lines[0]?.decimalsUnread;
+  if (!stacked || totalUsd(v, lines) != null) return null;
+  return listWords(
+    splitDust(lines, dustUsdOf(v)).shown.map((r) =>
+      r.indexUnread || r.decimalsUnread
+        ? `— ${r.symbol}`
+        : `${formatHeadlineAmount(legAmount(r), r.symbol)} ${r.symbol}`,
+    ),
   );
 }
 
@@ -227,6 +248,9 @@ export interface DolomitePositionCardProps {
   chain?: DolomiteChainResponse | null;
   /** The core read is still in flight: the margin ratio waits behind a pulsing bar. */
   chainPending?: boolean;
+  /** With no answer to that read, the liquidation rows of an account with debt
+   *  hold their places: a bar while it is out, a dash where it failed. */
+  holdsRisk?: boolean;
   /** Detail-page captions (borrow rate), from the market-state read. */
   captions?: DolomiteCardCaptions;
   /** The page's Lifetime flows timeline and its read: a closed card's peak
@@ -242,6 +266,7 @@ export function useDolomiteCardSlots({
   surface,
   chain,
   chainPending = false,
+  holdsRisk = false,
   captions,
   flows,
 }: DolomitePositionCardProps): PositionCardSlots {
@@ -398,11 +423,7 @@ export function useDolomiteCardSlots({
       if (!r) return;
       heads[i] = {
         ...heads[i],
-        value: (
-          <Prov info={legProv(r, side)}>
-            <AssetAmount value={legAmount(r)} symbol={r.symbol} exact={legExact(r)} address={r.token} />
-          </Prov>
-        ),
+        value: <Prov info={legProv(r, side)}>{legFigure(r)}</Prov>,
         assets: undefined,
         usd:
           usd != null ? (
@@ -488,7 +509,13 @@ export function useDolomiteCardSlots({
               },
             ]
           : []),
-        ...(chain && v.status === "open" && dolomiteHasRisk(chain) ? dolomiteRiskRows(chain) : []),
+        ...(chain
+          ? v.status === "open" && dolomiteHasRisk(chain)
+            ? dolomiteRiskRows(chain)
+            : []
+          : holdsRisk && v.borrows.length > 0
+            ? dolomiteHeldRows(chainPending)
+            : []),
       ],
     ],
   };
@@ -518,9 +545,13 @@ function marketBreakdown(
           <TokenAmountNotLoaded label={r.symbol} />
         ) : (
           <Prov info={legProv(r, side)}>
-            <ExactSpan exact={legExact(r)} symbol={r.symbol}>
-              {formatCompact(legAmount(r))}
-            </ExactSpan>
+            {r.indexUnread ? (
+              <span data-index-unread="">—</span>
+            ) : (
+              <ExactSpan exact={legExact(r)} symbol={r.symbol}>
+                {formatCompact(legAmount(r))}
+              </ExactSpan>
+            )}
           </Prov>
         ),
         usdText:

@@ -31,7 +31,7 @@ export function dolomiteLiveView(
         // Upgrade only when the live leg sits on the SAME side of zero — a
         // sign flip since the index snapshot is a real state change the
         // replayed row should keep narrating until the index catches up.
-        return m && Math.sign(m.wei) === side ? { ...l, ...live(m) } : l;
+        return m && Math.sign(m.wei) === side ? { ...l, ...live(m), indexUnread: undefined } : l;
       });
     return { ...view, supplies: upgrade(view.supplies, 1), borrows: upgrade(view.borrows, -1) };
   }
