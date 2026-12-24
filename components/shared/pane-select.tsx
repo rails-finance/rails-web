@@ -89,6 +89,8 @@ export function usePaneSelect<R>({
     let owed = false;
     // What waits for rows not yet drawn.
     let waiting: (() => void) | null = null;
+    // A filter hides the events of the chosen day: with it off, they are chosen.
+    let hidden = false;
     // A link's event, kept in view until the reader moves the page.
     let landed = false;
     // A row's control is hiding rows: the row it leaves takes the focus.
@@ -238,6 +240,7 @@ export function usePaneSelect<R>({
       if (pane.get().before) pane.set({ before: false });
       const moment = day === undefined ? c.day : day;
       const none = live.current.filtered && between && moment != null ? c.place.to : null;
+      if (none != null) hidden = true;
       if (pane.get().noMatch !== none) pane.set({ noMatch: none });
       pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
       const was = pane.get().at;
@@ -261,6 +264,7 @@ export function usePaneSelect<R>({
       if (!c) return;
       chosen = c.ids[0] ?? c.el.dataset.paneCard ?? null;
       between = false;
+      hidden = false;
       show(c, undefined, soon);
     };
     const atToday = () => {
@@ -431,6 +435,11 @@ export function usePaneSelect<R>({
       if (ahead != null || before != null) return;
       const list = cards();
       if (chosen == null) return show(list[0], null);
+      const day = pane.glide().day;
+      if (hidden && day != null && !live.current.filtered && endsOf().includes(day)) {
+        hidden = false;
+        return pane.seek(day, "scroll");
+      }
       const i = indexIn(list);
       if (i >= 0) {
         // The moment stays where a drag left it.
@@ -453,13 +462,13 @@ export function usePaneSelect<R>({
         return;
       }
       // Its row is hidden: the last before it, else the oldest left.
-      const day = pane.glide().day ?? today();
-      const row = endsOf().findIndex((d) => d <= day);
+      const by = day ?? today();
+      const row = endsOf().findIndex((d) => d <= by);
       if (near?.current && row >= 0 && !isDrawn(row)) {
         waiting = () => changed.current();
         return near.current.draw(row);
       }
-      choose(list.find((c) => c.day <= day) ?? list.at(-1));
+      choose(list.find((c) => c.day <= by) ?? list.at(-1));
       if (!hiding) return;
       hiding = false;
       reveal();
