@@ -120,6 +120,36 @@ const page = (m, over = {}) => {
 const perSecond = (pct) => String(Math.round((pct / 100 / 31_536_000) * 1e18));
 const semilog = { minRateRaw: perSecond(1), maxRateRaw: perSecond(25), borrowAprPct: 5 };
 
+const { llamalendRowSheet } = await import("@/components/protocol/llamalend/llamalend-sheet");
+/** A repayment's sheet with its position read missed: `over` replaces what its
+ *  logs state. */
+const rowSheet = (over) => {
+  const s = llamalendRowSheet({
+    ctx: {
+      eventType: "repay",
+      collateralSymbol: "WETH",
+      borrowedSymbol: "crvUSD",
+      borrowedIsCrvusd: true,
+      debtDelta: "-3000",
+      collateralDelta: "0",
+      ...over,
+    },
+    coords: { txHash: "0x1", blockNumber: 1 },
+  });
+  return s
+    ? s.sides.map((x) => ({
+        rows: x.rows.map((r) => r.amount?.text),
+        none: x.total?.none ?? null,
+        amount: x.totalAmount?.text ?? null,
+        tip: x.totalTip,
+      }))
+    : null;
+};
+const rowSheets = {
+  noBalance: rowSheet({}),
+  logged: rowSheet({ collateralAfter: "2", debtAfter: "500" }),
+  nothing: rowSheet({ debtDelta: "0" }),
+};
 process.stdout.write(
   JSON.stringify({
     read: roster([row(0), row(1), row(3)], { live: 3, totalLoans: 21, totalDebtCrvusd: 1500 }),
@@ -135,6 +165,7 @@ process.stdout.write(
     lendEmpty: page(row(0, { ...ZERO, utilisation: null, available: 0 })),
     mintUnread: page(row(3, UNREAD), { lendAprPct: null, chargedAprPct: null, policySharers: null }),
     curve: page(row(0, semilog)),
+    rowSheets,
     curveUnread: page(row(0, semilog), { lendAprPct: null }),
   }),
 );

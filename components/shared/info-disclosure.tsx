@@ -488,7 +488,8 @@ export interface CardTabStripProps {
   className?: string;
   /** Drawn as pills: `track`, on one rounded ground with the open tab filled;
    *  `chips`, a second row under it, each outlined and the open one filled.
-   *  Either scrolls sideways where it does not fit. */
+   *  Either scrolls sideways where it does not fit, fading at the side with
+   *  more. */
   pills?: "track" | "chips";
   /** The row's name, where it stands under another. */
   label?: string;
@@ -548,12 +549,37 @@ export function CardTabStrip({
     if (at.left < view.left) el.scrollLeft -= view.left - at.left + 8;
     else if (at.right > view.right) el.scrollLeft += at.right - view.right + 8;
   }, [pills, openTab, tabs.length]);
+  // A side with pills out of view fades, so the row reads as one that scrolls.
+  const [more, setMore] = useState({ start: false, end: false });
+  useEffect(() => {
+    const el = box.current;
+    if (!pills || !el) return;
+    const read = () => {
+      const start = el.scrollLeft > 1;
+      const end = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+      setMore((m) => (m.start === start && m.end === end ? m : { start, end }));
+    };
+    read();
+    el.addEventListener("scroll", read, { passive: true });
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener("scroll", read);
+      ro.disconnect();
+    };
+  }, [pills, tabs.length]);
+  const fade =
+    more.start || more.end
+      ? `linear-gradient(to right, ${more.start ? "transparent, black 40px" : "black"}, ${more.end ? "black calc(100% - 40px), transparent" : "black"})`
+      : undefined;
   const row = (
     <div
       ref={box}
       role="tablist"
       aria-label={label}
       data-anatomy={anatomy}
+      data-tabs-more={more.end ? "end" : more.start ? "start" : undefined}
+      style={fade ? { maskImage: fade, WebkitMaskImage: fade } : undefined}
       className={`flex items-center ${pills ? PILL_ROW[pills] : `gap-4${className ? ` ${className}` : ""}`}`}
     >
       {tabs.map((t, i) => {

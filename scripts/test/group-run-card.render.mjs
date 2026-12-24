@@ -82,8 +82,9 @@ const row = (rowStamp, txHash, extra = {}) =>
           ledgers: { none: "none" },
           explainer: { body: h("p", null, "A repayment.") },
           learnMore: { none: "none" },
+          ...extra.slots,
         },
-        ...extra,
+        ...extra.card,
       }),
     ),
   );
@@ -96,11 +97,16 @@ const stamps = {
   byDefault: row(undefined, HASHES[0]),
   noHash: row("tx", undefined),
   // A slot of its members' range.
-  slotted: row("date", HASHES[0], { numberSlot: h("span", null, "7–8") }),
+  slotted: row("date", HASHES[0], { card: { numberSlot: h("span", null, "7–8") } }),
   servedTx: folder("tx", null, { folder: true, count: 1234 }),
   servedOne: folder("tx", null, { folder: true, count: 1 }),
   clientTx: folder("tx", HASHES),
 };
+// A card open on its one sentence, which it gives as the teaser with no body.
+const oneSentence = row(undefined, HASHES[0], {
+  slots: { explainer: { first: "The market was resumed.", body: null }, learnMore: null },
+  card: { detailOpen: true },
+});
 const migrated = [
   {},
   { showTxHashes: true },
@@ -113,6 +119,7 @@ const migrated = [
 process.stdout.write(
   JSON.stringify({
     stamps,
+    oneSentence,
     migrated,
     runs,
     dayMark: renderToString(h(FlowDayMark, { ts: 1_765_000_000, flash: true })),
