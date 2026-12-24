@@ -33,6 +33,10 @@ const thenProv = (s: MapleSinceLastEvent): Provenance => ({
   inputs: [{ label: "claim after the newest event", value: s.claimThenExact, kind: "chain-derived", pclass: "state" }],
 });
 
+/** The claim now in every digit, where a number holds them. */
+const claimNowDigits = (s: MapleSinceLastEvent) =>
+  s.assetDecimals != null && unitsHeld(s.claimNow, s.assetDecimals) ? s.claimNow.toFixed(s.assetDecimals) : undefined;
+
 const interestProv = (s: MapleSinceLastEvent): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
@@ -41,7 +45,7 @@ const interestProv = (s: MapleSinceLastEvent): Provenance => ({
   via: "claim now − claim after the newest event",
   formula: "claim now − claim then",
   inputs: [
-    { label: "claim now", kind: "chain-derived", pclass: "state", ...priceOperand(s.claimNow) },
+    { label: "claim now", kind: "chain-derived", pclass: "state", ...priceOperand(s.claimNow, claimNowDigits(s)) },
     { label: "claim then", value: s.claimThenExact, kind: "chain-derived", pclass: "state" },
   ],
 });
@@ -51,9 +55,7 @@ const interestReceipt = (s: MapleSinceLastEvent) =>
   figureReceipt(
     interestProv(s),
     s.interest,
-    s.assetDecimals != null && unitsHeld(s.claimNow, s.assetDecimals)
-      ? digitsOf(s.interest, digitsSum([s.claimNow.toFixed(s.assetDecimals), negated(s.claimThenExact)]))
-      : undefined,
+    digitsOf(s.interest, digitsSum([claimNowDigits(s), negated(s.claimThenExact)])),
   );
 
 // One rounding rule, the rows' and the card's: in full to three decimals.

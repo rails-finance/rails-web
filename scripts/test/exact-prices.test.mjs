@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { fluidScale, operand, lidoChips, v1Read, ...families } = JSON.parse(
+const { fluidScale, operand, lidoChips, v1Read, trovePanel, ...families } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -45,7 +45,7 @@ for (const [family, events] of Object.entries(families))
     for (const { event, exact, prices } of events)
       for (const p of prices) {
         if (exact != null) assert.equal(p.value, exact.replace(/\.?0+$/, ""), `${event} ${p.label}`);
-        assert.doesNotMatch(p.note, /approximate/, `${event} ${p.label}`);
+        (exact != null ? assert.doesNotMatch : assert.match)(p.note, /approximate/, `${event} ${p.label}`);
       }
   });
 
@@ -61,8 +61,9 @@ test("a price known as a number says so, and another block's digits do not stand
   assert.deepEqual(operand, {
     exact: { value: "2,641.6518652864827144 USDC", note: "at block" },
     number: { value: "2,641.65186528648", note: "at block; last digits approximate" },
-    other: { value: "2,700.5" },
-    derived: { value: "12.5", note: "a difference; last digits approximate" },
+    other: { value: "2,700.5", note: "last digits approximate" },
+    short: { value: "12.5", note: "at block; last digits approximate" },
+    zero: { value: "0" },
   });
 });
 
@@ -73,4 +74,13 @@ test("Lido Lend's price chip has the oracle read's digits", () => {
 
 test("a Liquity V1 row without a price takes its read's digits, and a kept read without them has none", () => {
   assert.deepEqual(v1Read, { read: "2641.6518652864827144", row: "2700.5", rowNumber: null, kept: null });
+});
+
+test("a Trove panel's inputs have every digit of the integers read, and a price known as a number says so", () => {
+  const read = "TroveManager.getLatestTroveData()";
+  assert.deepEqual(trovePanel["debt"], ["1,234.567890123450000123 ebUSD", ""]);
+  assert.deepEqual(trovePanel["collateral"], ["2,000.000000000000000001 sUSDe", ""]);
+  assert.deepEqual(trovePanel["rate"], ["4.1000000000000001%", read]);
+  assert.match(trovePanel["recorded debt"][1], /approximate/);
+  assert.match(trovePanel["price"][1], /approximate/);
 });

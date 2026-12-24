@@ -218,7 +218,46 @@ const eventsOf = (name) => {
     exact: priceOperand(price, exact, { note: "at block", unit: "USDC" }),
     number: priceOperand(price, undefined, { note: "at block" }),
     other: priceOperand(2700.5, exact),
-    derived: priceOperand(12.5, null, { note: "a difference", derived: true }),
+    short: priceOperand(12.5, null, { note: "at block" }),
+    zero: priceOperand(0),
   };
+}
+{
+  // A Trove's panel inputs, from integers whose doubles print fewer digits.
+  const { settleTrove } = await import("@/lib/sources/chain/liquity-fork-settle");
+  const { liquityForkPanelColumns } = await import("@/components/protocol/liquity-fork/liquity-fork-risk-slot");
+  const n = BigInt;
+  const b = { key: "susde", symbol: "sUSDe", decimals: 18, mcr: 1.15, ccr: 1.2, scr: 1.1 };
+  const chain = settleTrove({ protocol: "ebisu", debtSymbol: "ebUSD", branches: { susde: b } }, b, "7", {
+    blockNumber: 1,
+    fetched: [n("1218500000000000000"), false],
+    lastGood: null,
+    data: {
+      entireDebt: n("1234567890123450000123"),
+      entireColl: n("2000000000000000000001"),
+      redistBoldDebtGain: n(0),
+      redistCollGain: n(0),
+      accruedInterest: n(0),
+      recordedDebt: n("1230000000000000000001"),
+      annualInterestRate: n("41000000000000001"),
+      accruedBatchManagementFee: n(0),
+    },
+    statusNum: 1,
+    branchDebtRaw: null,
+    branchCollRaw: null,
+    icrRaw: n("2000000000000000000"),
+    walk: null,
+    entireDebtOf: () => null,
+    lastZombieId: null,
+  });
+  const inputs = {};
+  const walk = (x) => {
+    if (x == null || typeof x !== "object") return;
+    if (Array.isArray(x.info?.inputs)) for (const i of x.info.inputs) inputs[i.label] = [i.value, i.note ?? ""];
+    if (Array.isArray(x)) x.forEach(walk);
+    else for (const k of ["props", "children", "value"]) walk(x[k]);
+  };
+  walk(liquityForkPanelColumns(chain));
+  out.trovePanel = inputs;
 }
 console.log(JSON.stringify(out));

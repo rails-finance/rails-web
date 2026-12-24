@@ -94,7 +94,6 @@ export const morphoHealthFactorProv = (
           kind: "chain-derived",
           ...priceOperand(v.collateralValue, v.digits?.collateralValue?.digits, {
             unit: v.loanSymbol,
-            derived: true,
             note: "collateral × oracle price",
           }),
         },
@@ -104,7 +103,6 @@ export const morphoHealthFactorProv = (
           kind: "chain-derived",
           ...priceOperand(v.debt, v.digits?.debt?.digits, {
             unit: v.loanSymbol,
-            derived: true,
             note: "borrow shares at the market's totals",
           }),
         },

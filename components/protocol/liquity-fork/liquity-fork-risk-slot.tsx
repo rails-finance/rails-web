@@ -14,7 +14,7 @@ import { forkLiveVocab, FORK_DEBT_SYMBOL, forkReadBy } from "@/lib/shared/liquit
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { pct } from "@/components/shared/ratio-bar";
-import { formatExact } from "@/lib/utils/format";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { priceOperand } from "@/lib/shared/price-operand";
 import type { LiquityForkTroveChainResponse } from "@/lib/api/fetch-liquity-fork-position";
@@ -80,9 +80,9 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
         },
         {
           label: "rate",
-          value: `${formatExact(chain.annualInterestRatePct)}%`,
+          value: `${formatUnitsExact(chain.annualInterestRateRaw, 16)}%`,
           kind: "chain",
-          note: priceOperand(chain.annualInterestRatePct, null, { note: "TroveManager.getLatestTroveData()" }).note,
+          note: "TroveManager.getLatestTroveData()",
         },
       ],
     };
@@ -104,7 +104,9 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
       inputs: [
         {
           label: "collateral",
-          ...priceOperand(chain.entireColl, null, { unit: chain.symbol }),
+          ...priceOperand(chain.entireColl, formatUnitsExact(chain.entireCollRaw, chain.collDecimals), {
+            unit: chain.symbol,
+          }),
           kind: "chain",
           pclass: "state",
         },
@@ -113,7 +115,12 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
           ? [{ label: "Max LTV", value: fmtLtv(100 / chain.mcr, 2), kind: "derived" as const, note: "1 ÷ MCR" }]
           : []),
         { label: "MCR", value: pct(chain.mcr), kind: "chain", pclass: "indexed", note: "branch constant" },
-        { label: "debt", ...priceOperand(chain.entireDebt, null, { unit: debtSym }), kind: "chain", pclass: "state" },
+        {
+          label: "debt",
+          ...priceOperand(chain.entireDebt, formatUnitsExact(chain.entireDebtRaw, 18), { unit: debtSym }),
+          kind: "chain",
+          pclass: "state",
+        },
       ],
     };
     right.push({

@@ -97,8 +97,7 @@ export function liquityRedemptionOutcome(
   if (!redemption) return undefined;
   const { digits } = economics;
   /** A sum as an input: the logs' digits, else the number, its note saying so. */
-  const sum = (n: number, held: DecimalSum | undefined, note: string) =>
-    priceOperand(n, held?.digits, { note, derived: true });
+  const sum = (n: number, held: DecimalSum | undefined, note: string) => priceOperand(n, held?.digits, { note });
   const realizedPLProv: Provenance = {
     kind: "derived",
     summary:
