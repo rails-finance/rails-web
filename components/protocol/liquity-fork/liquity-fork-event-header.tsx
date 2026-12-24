@@ -138,6 +138,7 @@ export function liquityForkHeadSpec({
     blockNumber,
     collateralType: ctx.collateralSymbol,
     isBatched: ctx.isBatched,
+    priceExact: ctx.priceAtBlock?.exact,
   };
   const words = liquityForkT1Words(ctx, { noChange, minDebt: builders.minDebt, surplusClaimed });
   const et = ctx.eventType;

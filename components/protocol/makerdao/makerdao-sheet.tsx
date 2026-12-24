@@ -115,13 +115,17 @@ function changeProv(what: string, formula: string): Provenance {
  *  one reads that block while its card is open (`open`, the card's opened
  *  read; the event page's card is always open), null while that read is on
  *  its way. A closed row makes no read. */
-export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = false): EventSheet | null | undefined {
+export function useMakerSheet(
+  ctx: MakerDAOContext,
+  rowCoords: MakerCoords,
+  open = false,
+): EventSheet | null | undefined {
   const history = useMakerVaultHistory();
   const pathname = usePathname();
   const ownPage = useEventShareHref()?.split("?")[0];
   const pinned = useContext(EventPageContext) != null || (ownPage != null && pathname === ownPage);
   const reads = pinned || open;
-  const block = coords.blockNumber;
+  const block = rowCoords.blockNumber;
   const changes = useFlowFocus()?.model?.changes;
   const heldPage = block != null ? history.ilkAt.get(block) : undefined;
   const own = useMakerIlkAt(heldPage || block == null || !reads ? null : ctx.ilk, block != null ? [block] : []);
@@ -130,6 +134,8 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
   const stated = isGrab || ctx.eventType === "frob" || ctx.eventType === "fork-in" || ctx.eventType === "fork-out";
   if (!stated || ctx.inkAfter == null || ctx.debtAfter == null) return undefined;
   const price = isGrab ? (ctx.priceAtBlock?.usd ?? held?.priceUsd ?? null) : (held?.priceUsd ?? null);
+  const captured = isGrab && ctx.priceAtBlock?.usd != null;
+  const coords = { ...rowCoords, priceExact: captured ? rowCoords.priceExact : held?.priceExact };
   if (!held && !(isGrab && price != null)) return reads && block != null && own == null ? null : undefined;
   return sheetOnRead(() => {
     const mat = held?.mat ?? null;

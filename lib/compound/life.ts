@@ -4,6 +4,8 @@
 // seized and cleared. An account that emptied can fill again; the life is
 // the last.
 
+import { digitsSum } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import { CV3, holds, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
@@ -25,7 +27,7 @@ export interface CompoundLife {
   paid: number | null;
   /** What the life's absorptions seized, per collateral token, and the debt
    *  they cleared, in the base. */
-  seized: { token: string; symbol: string; amount: number }[];
+  seized: { token: string; symbol: string; amount: number; digits?: DecimalSum }[];
   cleared: number;
   absorbs: number;
   /** Unix seconds of the last of them; null with none. */
@@ -35,10 +37,20 @@ export interface CompoundLife {
   /** A row before the life left the account holding something: it emptied
    *  and filled again. */
   reopened: boolean;
+  /** The base figures in every digit. */
+  digits: Partial<Record<"earned" | "paid" | "cleared", DecimalSum>>;
 }
 
 const sum = (rows: readonly CompoundReplayed[], bucket: string) =>
   rows.reduce((t, r) => t + r.legs.filter((l) => l.bucket === bucket).reduce((a, l) => a + l.amount, 0), 0);
+
+/** A bucket's legs in every digit; undefined where one's are not known. */
+const digits = (rows: readonly CompoundReplayed[], bucket: string, token?: string) =>
+  digitsSum(
+    rows.flatMap((r) =>
+      r.legs.flatMap((l) => (l.bucket === bucket && (token == null || l.token === token) ? [l.digits?.digits] : [])),
+    ),
+  );
 
 export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
   const { replayed, dust } = replay;
@@ -64,12 +76,17 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
     borrowed: life.some((r) => r.base < -dust),
     earned: stated ? sum(life, CV3.earned) : null,
     paid: stated ? sum(life, CV3.accrued) : null,
-    seized: [...seized.values()],
+    seized: [...seized.values()].map((s) => ({ ...s, digits: digits(life, CV3.seized, s.token) })),
     cleared: sum(life, CV3.cleared),
     absorbs: absorbs.length,
     absorbedAt: absorbs.at(-1)?.ev.ts ?? null,
     endedInAbsorb: span.emptied && /^absorb_/.test(life[life.length - 1].ev.kind),
     reopened: replayed.slice(0, span.start).some(held),
+    digits: {
+      earned: digits(life, CV3.earned),
+      paid: digits(life, CV3.accrued),
+      cleared: digits(life, CV3.cleared),
+    },
   };
 }
 

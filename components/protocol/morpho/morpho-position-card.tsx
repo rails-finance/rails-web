@@ -58,6 +58,8 @@ import {
 import { capacityProv, morphoHealthFactorProv, type MorphoChainCoords } from "@/lib/morpho/position-provenance";
 import { HEALTH_FACTOR_TIP, morphoApy, MORPHO_TERMS } from "@/lib/morpho/terms";
 import { formatNumber, formatExact } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import { morphoPositionDigits } from "@/lib/morpho/position-digits";
 import { formatDate } from "@/lib/date";
 import { CARD_VOCAB, notRecordedNote } from "@/lib/shared/card-vocab";
 import { pct } from "@/components/shared/ratio-bar";
@@ -446,12 +448,13 @@ export function useMorphoCardSlots({
         <RevealTip tip={ORACLE_LINE_TIP} wrap>
           <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1">
             <Prov
-              info={
+              {...figureReceipt(
                 listed
                   ? listed.R.collateralValue(collSym, v.loanSymbol, listed.L.block)
-                  : capacityProv("Collateral value", "collateral × oracle price", chainCoords, readBy)
-              }
-              value={formatExact(collValue)}
+                  : capacityProv("Collateral value", "collateral × oracle price", chainCoords, readBy),
+                collValue,
+                chain && !listed ? morphoPositionDigits(chain).collateralValue : undefined,
+              )}
             >
               <span className="font-bold text-green-400">
                 {collValue.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -558,6 +561,7 @@ export function useMorphoCardSlots({
                   debt: ltvUsable.currentDebt,
                   healthFactor: hf,
                   loanSymbol: v.loanSymbol,
+                  digits: morphoPositionDigits(ltvUsable),
                 },
                 chainCoords,
                 readBy,
@@ -635,8 +639,11 @@ export function useMorphoCardSlots({
           label: "Room to borrow",
           value: (
             <Prov
-              info={capacityProv("Available to borrow", "collateral value × lltv − live debt", chainCoords, readBy)}
-              value={formatExact(Math.max(0, chain.maxBorrow - chain.currentDebt))}
+              {...figureReceipt(
+                capacityProv("Available to borrow", "collateral value × lltv − live debt", chainCoords, readBy),
+                Math.max(0, chain.maxBorrow - chain.currentDebt),
+                morphoPositionDigits(chain).room,
+              )}
             >
               <AmountText value={Math.max(0, chain.maxBorrow - chain.currentDebt)} format="compact" />
             </Prov>

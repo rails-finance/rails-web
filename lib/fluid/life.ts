@@ -7,6 +7,8 @@
 //
 // Client-safe.
 
+import { digitsAbs, digitsOf, digitsSum } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import { fluidLegHolds, type FluidEvent } from "@/lib/fluid/explainer-clauses";
 import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
@@ -35,6 +37,8 @@ export interface FluidLife {
   endedBy: "owner" | "liquidated" | "absorbed" | null;
   /** Borrowed and not repaid by the owner. */
   kept: number;
+  /** The same figures in every digit the rows hold. */
+  digits: Partial<Record<"interest" | "seized" | "cleared", DecimalSum>>;
 }
 
 export interface FluidLifeRead {
@@ -77,6 +81,10 @@ export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: bool
   const end = last.to != null ? ds[ds.length - 1].eventType : null;
   // The first row's gap runs from the life before it.
   const interest = ds.slice(1).reduce((t, d) => t + Math.max(0, num(d.debtInterestSincePrevious)), 0);
+  const seized = sum((d) => (isLiquidation(d) ? -num(d.colDelta) : 0));
+  const cleared = sum((d) => (isLiquidation(d) ? -num(d.debtDelta) : 0));
+  const took = (of: (d: Data) => string | undefined) => digitsAbs(digitsSum(taken.map((e) => of(e.context.data))));
+  const built = ds.slice(1).flatMap((d) => (num(d.debtInterestSincePrevious) > 0 ? [d.debtInterestSincePrevious] : []));
   return {
     life: {
       from: last.from,
@@ -87,10 +95,21 @@ export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: bool
       interest: read ? interest : null,
       liquidations: taken.length,
       liquidatedAt: taken.at(-1)?.timestamp || null,
-      seized: sum((d) => (isLiquidation(d) ? -num(d.colDelta) : 0)),
-      cleared: sum((d) => (isLiquidation(d) ? -num(d.debtDelta) : 0)),
+      seized,
+      cleared,
       endedBy: end == null ? null : end === "liquidated" || end === "absorbed" ? end : "owner",
       kept: sum((d) => (isLiquidation(d) ? 0 : num(d.debtDelta))),
+      digits: {
+        interest: digitsOf(interest, digitsSum(built)),
+        seized: digitsOf(
+          seized,
+          took((d) => d.colDelta),
+        ),
+        cleared: digitsOf(
+          cleared,
+          took((d) => d.debtDelta),
+        ),
+      },
     },
     earlier: last.earlier,
   };

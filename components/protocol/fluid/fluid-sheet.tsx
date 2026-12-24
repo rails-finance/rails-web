@@ -22,6 +22,7 @@
 // row's previous event through `FluidSheetProvider`; of the terms, the event
 // rows carry only the penalty read at their block.
 
+import { priceOperand } from "@/lib/shared/price-operand";
 import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { createContext, useContext, type ReactNode } from "react";
@@ -223,10 +224,12 @@ const ratioProv = (
     { label: "collateral", value: `${vals.col} ${colSym}`, kind: "chain", pclass: "state", note: "after this event" },
     {
       label: "oracle price",
-      value: `${vals.price} ${debtSym}`,
       kind: "chain",
       pclass: "oracle",
-      note: `vault oracle${coords.blockNumber != null ? ` at block ${coords.blockNumber}` : ""}`,
+      ...priceOperand(vals.price, coords.priceExact, {
+        unit: debtSym,
+        note: `vault oracle${coords.blockNumber != null ? ` at block ${coords.blockNumber}` : ""}`,
+      }),
     },
   ],
 });
@@ -318,7 +321,12 @@ function sheetSide(args: {
   // The carry layer: the previous row's after figure and the interest since.
   const carry: SheetSide["carry"] = [];
   if (!opening && prev) {
-    const prevCoords: FluidCoords = { ...coords, txHash: prev.txHash, blockNumber: prev.blockNumber };
+    const prevCoords: FluidCoords = {
+      ...coords,
+      txHash: prev.txHash,
+      blockNumber: prev.blockNumber,
+      priceExact: prev.ctx.oraclePriceAtBlock?.exact,
+    };
     const pc = prev.ctx;
     const pChain = pc.balanceBasis === "chain";
     const pStr = side === "collateral" ? afterOf(pc).col : afterOf(pc).debt;
@@ -554,10 +562,9 @@ export function fluidSheet({
                     },
                     {
                       label: "oracle price",
-                      value: `${price} ${debtSym}`,
                       kind: "chain",
                       pclass: "oracle",
-                      note: "at this block",
+                      ...priceOperand(price, coords.priceExact, { unit: debtSym, note: "at this block" }),
                     },
                     {
                       label: "collateral factor",

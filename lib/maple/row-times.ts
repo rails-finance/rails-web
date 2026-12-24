@@ -222,6 +222,7 @@ export interface MapleSinceLastEvent {
   pool: string;
   poolSymbol: string;
   assetSymbol: string;
+  assetDecimals?: number;
   /** Unix seconds and block of the newest row in the pool. */
   lastAt: number;
   lastBlock: number;
@@ -247,6 +248,7 @@ export function mapleSinceLastEvent(
     pool: string;
     symbol: string;
     assetSymbol: string;
+    assetDecimals?: number;
     currentValue: number | null;
     shares: number;
     escrowedShares: number;
@@ -272,6 +274,7 @@ export function mapleSinceLastEvent(
       pool: p.pool,
       poolSymbol: p.symbol,
       assetSymbol: p.assetSymbol,
+      assetDecimals: p.assetDecimals,
       lastAt: newest.timestamp,
       lastBlock,
       claimThen,
