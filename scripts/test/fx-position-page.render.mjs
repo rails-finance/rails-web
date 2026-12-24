@@ -17,6 +17,9 @@ const { fxPositionToMarkdown } = await import("@/lib/fx/position-to-markdown");
 const { FX_FIXTURE_NAMES, fxFixturePath, readFxFixture } = await import("@/lib/fx/position-page-fixture");
 const { FxFundingLine, FxHolderLine, FxPoolMovedLine } = await import("@/components/protocol/fx/fx-overview-lines");
 const { FxRebalanceCostLine } = await import("@/components/protocol/fx/fx-rebalance-cost-line");
+const { useFxSheet } = await import("@/components/protocol/fx/fx-sheet");
+const { SheetCollectContext, mergeGroupSheet } = await import("@/components/shared/group-sheet");
+const { FxSocializedReadsContext } = await import("@/lib/fx/socialized-reads");
 const { FxOverview } = await import("@/components/protocol/fx/fx-first-view");
 
 const h = React.createElement;
@@ -185,6 +188,49 @@ const overview = (prices) =>
 const md = (m) =>
   fxPositionToMarkdown({ view: sample.position, events: sample.events, moved: m, generatedAt: new Date(0) });
 
+/** A rebalance run's member sheets: closed cards inside a group's collector,
+ *  on the page's read of the pool's events. */
+const RUN = sample.events.filter((e) => e.context.data.eventType === "tickRebalance").slice(0, 4);
+const memberSheet = (e, { reads, collect }) => {
+  let out;
+  const Row = () => {
+    out = useFxSheet({
+      ctx: e.context.data,
+      txHash: e.txHash,
+      blockNumber: e.blockNumber,
+      normalizedSymbol: "stETH",
+      active: false,
+    });
+    return null;
+  };
+  renderToStaticMarkup(
+    h(
+      SheetCollectContext.Provider,
+      { value: collect ? () => () => {} : null },
+      h(FxSocializedReadsContext.Provider, { value: { reads, leads: new Set() } }, h(Row)),
+    ),
+  );
+  return out;
+};
+const run = [...RUN].sort((a, b) => a.blockNumber - b.blockNumber);
+const card = (e, i) => ({
+  id: e.id,
+  timestamp: e.timestamp,
+  blockNumber: e.blockNumber,
+  number: i + 1,
+  sheet: memberSheet(e, { reads: sample.reads.reads, collect: true }),
+});
+const last = sample.reads.reads[String(run.at(-1).blockNumber)];
+const group = mergeGroupSheet(run.map(card), "Rebalance");
+const runSheet = {
+  members: run.length,
+  after: group?.sides.map((s) => Number(s.totalAmount.value.replace(/,/g, ""))),
+  read: [wad(last.colls), wad(last.debts)],
+  panels: group?.panels.map((p) => p.panel),
+  alone: memberSheet(run[0], { reads: sample.reads.reads, collect: false }),
+  unread: memberSheet(run[0], { reads: {}, collect: true }),
+};
+
 process.stdout.write(
   JSON.stringify({
     totals,
@@ -192,6 +238,7 @@ process.stdout.write(
     marks,
     lines,
     fixtures,
+    runSheet,
     off: [fxFixturePath("sample", { NODE_ENV: "production" }, cwd), fxFixturePath("other", dev, cwd)],
     overview: { top: overview({ ...px, ticksAbove: 0 }), above: overview(px), unread: overview(null) },
     markdown: { read: md(moved), unread: md(null) },

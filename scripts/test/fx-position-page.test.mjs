@@ -136,3 +136,13 @@ test("the fixtures are read for their position alone, and never in production", 
   for (const f of Object.values(got.fixtures)) assert.ok(f.events > 0 && f.other === null);
   assert.deepEqual(got.off, [null, null]);
 });
+
+test("a rebalance run's sheet states the position after its last block, on the page's read", () => {
+  const { members, after, read, panels, alone, unread } = got.runSheet;
+  assert.equal(members, 4);
+  assert.deepEqual(panels, ["risk", "limits"]);
+  read.forEach((v, i) => assert.ok(Math.abs(after[i] - v) < 1e-9, `${after[i]} is not ${v}`));
+  // A closed card outside a group reads nothing, and a missed block waits.
+  assert.equal(alone, null);
+  assert.equal(unread, null);
+});
