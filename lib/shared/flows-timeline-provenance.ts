@@ -5,7 +5,7 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMove } from "@/lib/shared/flows-timeline";
 import { FACE_WORDS as FACE, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
-import { listWords, noHeldWords, noPriceWords } from "@/lib/shared/flows-sum";
+import { listWords, noHeldWords, noPriceWords, noUnitFigure } from "@/lib/shared/flows-sum";
 import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
 
@@ -340,6 +340,11 @@ export function flowSegmentProv(
   shownAs?: (usd: number) => string,
 ): Provenance {
   const held = side === "collateral" ? "held" : "owed";
+  if (unit && s.unpriced?.length)
+    return {
+      kind: "derived",
+      summary: `${s.label} ${isLive ? "now" : `${s.fill === "held" ? "at" : "up to"} ${when}`}. ${noUnitFigure(s.unpriced, unit, s.notRead)}`,
+    };
   if (s.legs && (s.fill === "in" || s.fill === "out"))
     return legsProv(s.label, isLive ? "now" : `up to ${when}`, s.legs, s.unpriced);
   if (s.market) return marketMoveProv(s.label, side, isLive ? "now" : `at ${when}`, s.market);
@@ -438,6 +443,11 @@ export function flowAssetProv(
   /** The side's token on a unit model: its figures carry no dollar rows. */
   unit?: FlowUnit,
 ): Provenance {
+  if (unit && s.unpriced?.includes(symbol))
+    return {
+      kind: "derived",
+      summary: `${symbol} ${isLive ? "now" : `at ${when}`}. ${noUnitFigure([symbol], unit, s.notRead)}`,
+    };
   // A figure in cents states its rows: the asset's legs on a line, or its
   // balance × the day's price on a past day's held figure (ui-jobs 743).
   if (s.fill === "held" && !unit) {

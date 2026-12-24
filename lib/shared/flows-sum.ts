@@ -14,6 +14,7 @@
 //
 // Pure, tested offline (scripts/verify/verify-lifetime-flows-state.ts).
 
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { centsOf, faceAmount, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import {
   differentBases,
@@ -74,6 +75,7 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
   const held = st.bar.find((s) => s.fill === "held") as FlowSegment;
   // A held asset with no price that day: no held figure, and no remainder
   // worked out from one (ui-jobs 743).
+  if (unit && [...st.sources, ...st.bar].some((x) => x.unpriced?.length)) return unitGapRows(st, held, unit);
   if (!unit && held.unpriced?.length) return heldUnpricedRows(st, held);
   // A side whose lines carry their legs (ui-jobs 743) sums in cents.
   if (!unit && [...st.sources, ...st.bar].some((x) => x.legs)) return centsSumRows(st, held);
@@ -247,6 +249,50 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
   }));
   return { lines, total: { dollars: 0, amount: NO_FIGURE, seg: held, none } };
 }
+/** The same in a token's units, where the held figure or a line has no price:
+ *  the figures that stand, "—" on each that does not, and on the rest. */
+function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): SideSumRows {
+  const segs = [...st.sources.filter((x) => x.fill === "in"), ...st.bar.filter((x) => x.fill === "out")];
+  const gaps = [...new Set([held, ...segs].flatMap((x) => x.unpriced ?? []))];
+  const none = noUnitFigure(gaps, unit, held.notRead && !segs.some((x) => x.unpriced?.length));
+  const lines: SumLine[] = [];
+  for (const seg of segs) {
+    const kind = seg.fill === "out" ? "out" : seg.key.endsWith("-opening") ? "opening" : "in";
+    const dollars = (kind === "out" ? -1 : 1) * Math.round(seg.value);
+    const line = { key: seg.key, label: seg.label, kind, seg } as const;
+    if (seg.unpriced?.length) lines.push({ ...line, dollars: 0, sign: "", amount: NO_FIGURE, unpriced: seg.unpriced });
+    else if (dollars !== 0)
+      lines.push({
+        ...line,
+        dollars,
+        sign: lines.length === 0 && dollars > 0 ? "" : dollars < 0 ? "−" : "+",
+        amount: wholeUsd(dollars, unit),
+      });
+  }
+  const rest = st.sources.find((x) => x.fill === "estimate");
+  if (rest) {
+    const seg = { ...rest, market: { none } };
+    lines.push({ key: rest.key, label: rest.label, kind: "rest", seg, dollars: 0, sign: "", amount: NO_FIGURE, none });
+  }
+  const gone = held.unpriced?.length;
+  const total = gone ? 0 : Math.round(st.now);
+  return {
+    lines,
+    total: {
+      dollars: total,
+      amount: gone ? NO_FIGURE : wholeUsd(total, unit),
+      seg: held,
+      ...(gone ? { none: noUnitFigure(held.unpriced!, unit, held.notRead) } : {}),
+    },
+  };
+}
+
+/** Why a figure in a token's units is "—"; `notRead`, today's. */
+export const noUnitFigure = (xs: readonly string[], unit: FlowUnit, notRead = false): string =>
+  notRead
+    ? `No ${unit.symbol} figure: ${listWords(xs.map((x) => `${x}'s`))} current ${xs.length > 1 ? "prices were" : "price was"} not read.`
+    : `No ${unit.symbol} figure: ${listWords([...xs])} ${xs.length > 1 ? "have" : "has"} no price within ${NEAR_DAYS} days.`;
+
 const seg_amount = (l: SumLine) => (l.seg.unpriced?.length ? NO_FIGURE : wholeUsd(l.dollars));
 
 /** A past day's held figure from its rows: each asset's balance times that
