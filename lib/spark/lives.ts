@@ -5,20 +5,16 @@
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isSparkEvent } from "@/lib/shared/types/event-shape";
-import { logOf } from "@/lib/aave-v3/account-switches";
+import { inChainOrder } from "@/lib/shared/event-order";
 import { accountLives, type AccountLife } from "@/lib/aave-family/account-lives";
 
 /** The account's lives. `events` must be the whole history. */
 export function sparkLives(events: readonly BaseActivityEvent[]): AccountLife[] {
   return accountLives(
-    events
-      .filter(isSparkEvent)
-      .filter((e) => e.context.data.eventType !== "emode")
-      .sort((a, b) => a.blockNumber - b.blockNumber || logOf(a) - logOf(b))
-      .map((e) => {
-        const d = e.context.data;
-        // The basket leaves out dust already (lib/sources/api/spark-timeline.ts).
-        return { timestamp: e.timestamp, holds: (d.allSupplies?.length ?? 0) + (d.allDebts?.length ?? 0) > 0 };
-      }),
+    inChainOrder(events.filter(isSparkEvent).filter((e) => e.context.data.eventType !== "emode")).map((e) => {
+      const d = e.context.data;
+      // The basket leaves out dust already (lib/sources/api/spark-timeline.ts).
+      return { timestamp: e.timestamp, holds: (d.allSupplies?.length ?? 0) + (d.allDebts?.length ?? 0) > 0 };
+    }),
   );
 }

@@ -22,7 +22,8 @@
 import { compoundV2EthFactor } from "@/lib/compound-v2/at-block-prices";
 import type { BaseActivityEvent, CompoundV2Context } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
-import { inChainOrder, type LedgerKind } from "@/lib/shared/ctoken-ledger";
+import type { LedgerKind } from "@/lib/shared/ctoken-ledger";
+import { inChainOrder } from "@/lib/shared/event-order";
 import type { CTokenFlowRow } from "@/lib/shared/ctoken-flows";
 import { externalActor } from "@/lib/shared/external-actor";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";

@@ -1170,6 +1170,7 @@ export function replayAaveV3Rows(p: AaveV3ReplayInput): AaveV3ChainTimelineResul
       id: `${d.txHash}-${d.logIndex}`,
       txHash: d.txHash,
       blockNumber: d.blockNumber,
+      txIndex: d.txIndex,
       // Never absent on a RENDERED row — `render` requires the timestamp to
       // exist. Rows that are not rendered build this object and discard it, so
       // their zero never reaches a page.

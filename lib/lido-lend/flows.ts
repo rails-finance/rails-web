@@ -8,6 +8,7 @@
 // else at its UTC day's price (lib/morpho/price-days.ts).
 // Relative imports only, so the unit tests read it.
 
+import { byChainPlace } from "../shared/event-order";
 import type { MorphoFlowEvent } from "../morpho/flows";
 import type { LidoLendTimelineRow } from "../shared/types/event-shape";
 import { VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
@@ -30,6 +31,10 @@ export interface LidoLendFlowRow {
   owner: string;
   row: LidoLendTimelineRow;
 }
+
+/** The rows oldest first, in the chain's order. */
+export const lidoLendInOrder = (rows: readonly LidoLendFlowRow[]): LidoLendFlowRow[] =>
+  byChainPlace(rows, (f) => ({ block: f.block, tx: f.tx, txIndex: f.row.tx_index, log: f.row.log_index }));
 
 const human = (raw: bigint | null, decimals: number): number | null =>
   raw == null ? null : Number(raw) / 10 ** decimals;
@@ -62,7 +67,7 @@ export function lidoLendFlowEvents(
 ): MorphoFlowEvent[] {
   const L = m.loan.decimals;
   const C = m.collateral.decimals;
-  const sorted = [...rows].sort((a, b) => a.block - b.block || a.row.log_index - b.row.log_index);
+  const sorted = lidoLendInOrder(rows);
   // The shares a fallback exit settled, by transaction: they leave in the
   // transaction's burn, and the replay states them as settled.
   const settledShares = new Map<string, bigint>();

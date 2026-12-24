@@ -54,6 +54,7 @@
 // helpers are exported for scripts/verify/verify-aave-family-rate-step.mjs,
 // which restates the rule rather than importing it.
 
+import { inChainOrder } from "@/lib/shared/event-order";
 import { unreadToken } from "@/lib/shared/decimals-unread";
 import { aprToApy } from "@/lib/aave-family/apy";
 import type { AaveV3ChainReserve } from "@/lib/api/fetch-aave-v3-position";
@@ -122,9 +123,6 @@ export function aaveFamilyLogIndex(id: string): number {
   return Number.isFinite(n) ? n : -1;
 }
 
-const byChainOrder = (a: BaseActivityEvent, b: BaseActivityEvent): number =>
-  a.blockNumber - b.blockNumber || aaveFamilyLogIndex(a.id) - aaveFamilyLogIndex(b.id);
-
 /** What the account held at one of its own touches, and the touch itself. */
 export interface AaveFamilyTouch {
   event: BaseActivityEvent;
@@ -161,7 +159,7 @@ const num = (v: string | undefined): number | null => {
  * chain order.
  */
 export function aaveFamilyHoldings(events: readonly BaseActivityEvent[]): AaveFamilyTouch[] {
-  const rows = [...events].sort(byChainOrder);
+  const rows = inChainOrder(events);
   const held = new Map<string, { supply: number; debt: number }>();
   const atHeld = (reserve: string) => {
     const cur = held.get(reserve) ?? { supply: 0, debt: 0 };
