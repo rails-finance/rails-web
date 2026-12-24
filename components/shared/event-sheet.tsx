@@ -139,11 +139,14 @@ export interface SheetSide {
   repaidTip?: string;
 }
 
+/** A figure whose chain read has not landed: a bar stands in its place. */
+export const SHEET_PENDING = { pending: true } as const;
+
 /** A label and value row of the Risk or Limits panel. */
 export interface SheetStat {
   key: string;
   label: ReactNode;
-  value: SwapFigure | { none: string };
+  value: SwapFigure | { none: string } | typeof SHEET_PENDING;
   /** The change since the previous event, which the value swaps to. */
   change?: SwapFigure | null;
   /** The level's tone, where it carries one (a ratio's zone colour). */
@@ -544,6 +547,14 @@ function SidePanel({
   );
 }
 
+/** The bar a pending figure stands as, at the figure's line height. */
+export const StatPending = () => (
+  <span className="inline-flex h-5 w-16 items-center align-middle" data-pending-bar="">
+    <SkeletonBar width="100%" />
+    <span className="sr-only">Reading</span>
+  </span>
+);
+
 function StatRows({ rows, muted, name }: { rows: SheetStat[]; muted?: boolean; name: string }) {
   return (
     <>
@@ -553,7 +564,9 @@ function StatRows({ rows, muted, name }: { rows: SheetStat[]; muted?: boolean; n
             <HeadingTip text={r.label} tip={r.tip} name={nameOf(r.label, r.key)} />
           </span>
           <span className={`py-1.5 text-right ${muted ? "text-rb-500" : "text-foreground"}`}>
-            {"none" in r.value ? (
+            {"pending" in r.value ? (
+              <StatPending />
+            ) : "none" in r.value ? (
               <span className="text-rb-500">{r.value.none}</span>
             ) : (
               <ChangeSwapValue

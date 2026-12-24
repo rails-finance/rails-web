@@ -1,0 +1,142 @@
+// An event's chain read waits for the reader (hooks/usePageRead.ts): passing
+// over rows starts none, a second's rest starts one, and an answer is kept.
+// A queued Aave V3 read whose card the reader has left never starts
+// (hooks/useAaveV3PositionState.ts).
+// Run: npm test
+import { after, describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+
+const [browser, js] = await Promise.all([launch(), bundle("event-reads.dom.tsx")]);
+after(() => browser?.close());
+const opts = { skip: browser ? false : "Chromium did not start" };
+
+const CSS = `body{margin:0}
+[data-pane-strip]{position:sticky;top:0;height:100px;z-index:2}
+[data-event-pane]{position:fixed;right:0;top:120px;width:300px;height:300px}
+[data-pane-list]{padding-bottom:var(--pane-tail,0px)}
+[data-pane-list]::before{content:"";display:block;height:72px}
+.pane-row{height:90px}`;
+
+const RATE = { utilization: 0.5, supply: 0.01, borrow: 0.02 };
+const ANSWERS = {
+  "health-factor": { before: { block: 1, wad: null }, after: { block: 2, wad: null } },
+  "at-block": { prev: {}, at: {}, priceRaw: "1" },
+  rates: { rates: new Proxy({}, { get: () => RATE }) },
+  "position-state": { reserves: [] },
+};
+
+/** The page for one family, its reads answered after `ms`. */
+async function open(family, ms = 20) {
+  const { page } = await openPage(browser, { html: shell(CSS), js });
+  const reads = [];
+  await page.route("**/api/**", async (r) => {
+    const url = new URL(r.request().url());
+    const leaf = url.pathname.split("/").at(-1);
+    reads.push(url.pathname + url.search);
+    await new Promise((go) => setTimeout(go, ms));
+    const blocks = url.searchParams.get("blocks")?.split(",") ?? [];
+    const json = leaf === "rates" ? { rates: Object.fromEntries(blocks.map((b) => [b, RATE])) } : ANSWERS[leaf];
+    return r.fulfill({ json }).catch(() => {});
+  });
+  await page.evaluate((f) => window.t.mount(f), family);
+  // The page opens on its first event, whose own read is set aside here.
+  await page.waitForTimeout(300 + ms);
+  await page.evaluate(() => window.t.show(null));
+  await page.waitForTimeout(100);
+  reads.length = 0;
+  const show = (id) => page.evaluate((id) => window.t.show(id), id);
+  return { page, reads, show, wait: (t) => page.waitForTimeout(t) };
+}
+
+describe("a read waits for the reader to rest", opts, () => {
+  for (const family of ["aave-v4", "morpho", "lido-lend"]) {
+    test(`${family}: rows passed over read nothing, a rest reads once, a return reads nothing`, async () => {
+      const p = await open(family);
+      for (const id of ["e1", "e2", "e3", "e4"]) {
+        await p.show(id);
+        await p.wait(250);
+      }
+      assert.deepEqual(p.reads, []);
+      assert.equal(await p.page.evaluate(() => window.t.read("e4")), "loading");
+      await p.wait(1100);
+      assert.equal(p.reads.length, 1);
+      assert.match(p.reads[0], /block=996/);
+      assert.equal(await p.page.evaluate(() => window.t.read("e4")), "ok");
+      await p.show("e5");
+      await p.wait(300);
+      await p.show("e4");
+      assert.equal(await p.page.evaluate(() => window.t.read("e4")), "ok");
+      await p.wait(1200);
+      assert.equal(p.reads.length, 1);
+      await p.page.close();
+    });
+  }
+
+  test("the chart in the card's place starts no read, and coming back waits again", async () => {
+    const p = await open("aave-v4");
+    await p.show("e2");
+    await p.page.evaluate(() => window.t.seen(false));
+    await p.wait(1300);
+    assert.deepEqual(p.reads, []);
+    await p.page.evaluate(() => window.t.seen(true));
+    await p.wait(1200);
+    assert.equal(p.reads.length, 1);
+    await p.page.close();
+  });
+
+  test("a scroll through the list starts no read until it stops", async () => {
+    const p = await open("morpho");
+    await p.page.evaluate(() => window.t.press("e2"));
+    await p.wait(500);
+    for (let i = 0; i < 12; i++) {
+      await p.page.mouse.wheel(0, 45);
+      await p.wait(80);
+    }
+    assert.deepEqual(p.reads, []);
+    await p.wait(1600);
+    assert.equal(p.reads.length, 1);
+    await p.page.close();
+  });
+});
+
+test("compound: a row read once is kept, and a read under way outlives its card", opts, async () => {
+  const p = await open("compound", 200);
+  await p.show("e1");
+  await p.wait(50);
+  await p.show("e2");
+  await p.wait(400);
+  await p.show("e1");
+  await p.wait(300);
+  assert.equal(p.reads.length, 2);
+  assert.equal(await p.page.locator("[data-rate-note]").count(), 1);
+  await p.page.close();
+});
+
+test("aave-v3: a queued read is dropped with its card, and asked for again on a return", opts, async () => {
+  const p = await open("aave-v3", 600);
+  for (const id of ["e1", "e2", "e3", "e4", "e5", "e6"]) {
+    await p.show(id);
+    await p.wait(30);
+  }
+  await p.wait(1500);
+  const blocks = () => p.reads.map((r) => new URLSearchParams(r.split("?")[1]).get("block"));
+  assert.deepEqual(blocks(), ["999", "998", "997", "994"]);
+  await p.show("e5");
+  await p.wait(900);
+  assert.deepEqual(blocks(), ["999", "998", "997", "994", "995"]);
+  assert.equal(await p.page.evaluate(() => window.t.read("e5")), "ready");
+  await p.page.close();
+});
+
+test("a sheet draws its stored figures while the read is out, a bar for each figure it gives", opts, async () => {
+  const { page } = await openPage(browser, { html: shell(CSS), js });
+  await page.evaluate(() => window.t.overview());
+  const top = page.locator("[data-sheet-topline]");
+  const text = await top.innerText();
+  assert.match(text, /6,000/);
+  assert.match(text, /1,500/);
+  assert.match(text, /25\.00%/);
+  assert.equal(await top.locator("[data-pending-bar]").count(), 1);
+  await page.close();
+});

@@ -23,8 +23,9 @@ import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
 import { useAaveV3EventBody } from "./aave-v3-ct-event-detail";
 import { AaveFamilyLedgers } from "./aave-family-cells";
 import { AaveV3EventExplainer, aaveV3LearnMoreContent } from "./aave-v3-event-explainer";
-import { useCallback, useContext, useState } from "react";
+import { useContext } from "react";
 import { LearnMore } from "@/components/shared/learn-more-modal";
+import { useCardActive } from "@/hooks/useCardActive";
 import { prefetchAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
@@ -326,9 +327,8 @@ export function AaveV3CtEventCard({
     flows: event.flows,
     feeOf,
   });
-  // The reads start when the card first opens.
-  const [active, setActive] = useState(false);
-  const onOpen = useCallback(() => setActive(true), []);
+  // The reads start when the card opens.
+  const { active, onOpen } = useCardActive(`aave-v3:${event.id}`);
   const body = useAaveV3EventBody({
     active,
     ctx: indexed,

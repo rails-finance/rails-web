@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { usePageRead } from "@/hooks/usePageRead";
+import { fetchParsed, pageRead } from "@/lib/shared/page-read";
 import { healthFactorFromWad } from "@/lib/aave-family/health";
 
 /** One end of an event's health-factor read: the spoke's figure at the end of a
@@ -42,28 +44,17 @@ type Loaded = {
 
 // One request per (spoke, wallet, block): the opened card's grid and its
 // explanation both read the figure, and a past block's answer never changes.
-const cache = new Map<string, Promise<Loaded | null>>();
+const reads = pageRead<Loaded>(
+  fetchParsed((body) => {
+    const d = body as Partial<Loaded>;
+    return d.before && d.after
+      ? { before: d.before, after: d.after, collateral: d.collateral, premiumDebt: d.premiumDebt }
+      : null;
+  }),
+);
 
-function load(spoke: string, wallet: string, block: number, asset?: string) {
-  const url = `/api/chain/aave-v4/health-factor?spoke=${spoke}&wallet=${wallet}&block=${block}${asset ? `&asset=${encodeURIComponent(asset)}` : ""}`;
-  let p = cache.get(url);
-  if (!p) {
-    p = fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) =>
-        d?.before && d?.after
-          ? ({ before: d.before, after: d.after, collateral: d.collateral, premiumDebt: d.premiumDebt } as Loaded)
-          : null,
-      )
-      .catch(() => null);
-    p.then((v) => {
-      // A miss is not remembered, so a later open can try again.
-      if (v == null) cache.delete(url);
-    });
-    cache.set(url, p);
-  }
-  return p;
-}
+const urlOf = (spoke: string, wallet: string, block: number, asset?: string) =>
+  `/api/chain/aave-v4/health-factor?spoke=${spoke}&wallet=${wallet}&block=${block}${asset ? `&asset=${encodeURIComponent(asset)}` : ""}`;
 
 /** Start the read a card will make when it opens (pointer-over or focus of
  *  its row), so the opened grid finds it in the cache. */
@@ -74,12 +65,12 @@ export function prefetchHealthFactorAround(
   asset?: string,
 ): void {
   if (!spoke || !wallet || blockNumber == null) return;
-  void load(spoke, wallet, blockNumber, asset);
+  void reads.load(urlOf(spoke, wallet, blockNumber, asset));
 }
 
 /** The health factor at the end of the block before an event and of its own
- *  block, read from the spoke, with the position's risk premium. Fetched when
- *  `enabled`: the card passes it once it opens. `asset` (the event's reserve symbol) also reads its
+ *  block, read from the spoke, with the position's risk premium. Read when
+ *  `enabled`, once the reader has rested on the event (hooks/usePageRead.ts). `asset` (the event's reserve symbol) also reads its
  *  collateral flag and premium debt; the grid and the explanation pass the same
  *  one so they share the request. */
 export function useHealthFactorAround(
@@ -91,22 +82,10 @@ export function useHealthFactorAround(
 ): HealthFactorAround {
   // A page fixture reads nothing live.
   const fixture = usePageFixture() != null;
-  const [state, setState] = useState<HealthFactorAround>({ status: "loading" });
-  useEffect(() => {
-    if (fixture || !enabled || !spoke || !wallet || blockNumber == null) {
-      setState({ status: "miss" });
-      return;
-    }
-    let live = true;
-    setState({ status: "loading" });
-    load(spoke, wallet, blockNumber, asset).then((v) => {
-      if (live) setState(v ? { status: "ok", ...v } : { status: "miss" });
-    });
-    return () => {
-      live = false;
-    };
-  }, [fixture, enabled, spoke, wallet, blockNumber, asset]);
-  return state;
+  const url =
+    fixture || !enabled || !spoke || !wallet || blockNumber == null ? null : urlOf(spoke, wallet, blockNumber, asset);
+  const state = usePageRead(reads, url, true);
+  return useMemo(() => (state.status === "ok" ? { status: "ok", ...state.value } : state), [state]);
 }
 
 export const hfOf = (wad: string | null): number | null => (wad == null ? null : healthFactorFromWad(BigInt(wad)));

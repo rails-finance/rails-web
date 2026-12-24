@@ -4,7 +4,7 @@
 // drawn with the parts of the page's overview (first-view/first-view.tsx) from
 // the event's sheet: each side's total, and the figures the family leads with (`EventSheet.topline`).
 
-import type { EventSheet, SheetFigure, SheetSide } from "@/components/shared/event-sheet";
+import { StatPending, type EventSheet, type SheetFigure, type SheetSide } from "@/components/shared/event-sheet";
 import { ChangeSwapValue } from "@/components/shared/change-swap-value";
 import { Figure, Headline } from "@/components/shared/first-view/first-view";
 import { useFlowMark } from "@/components/shared/flow-focus-context";
@@ -85,7 +85,9 @@ export function SheetTopline({ sheet }: { sheet: EventSheet }) {
                 label: typeof r.label === "string" ? r.label : r.key,
                 tip: r.tip,
                 value:
-                  "none" in r.value ? (
+                  "pending" in r.value ? (
+                    <StatPending />
+                  ) : "none" in r.value ? (
                     <span className="text-rb-500">{r.value.none}</span>
                   ) : (
                     <ChangeSwapValue

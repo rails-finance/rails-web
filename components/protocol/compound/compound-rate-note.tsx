@@ -6,7 +6,9 @@
 // between two events is an average of the rates in between, and these two
 // reads bracket it (app/api/chain/compound/rates).
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { usePageRead } from "@/hooks/usePageRead";
+import { fetchParsed, pageRead } from "@/lib/shared/page-read";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { compoundDeploymentOfChain } from "@/lib/compound/deployments";
 import { createReadStore } from "./read-store";
@@ -26,6 +28,10 @@ export interface CompoundRates {
   /** The block before this event, where `now` is read. */
   readBlock: number;
 }
+
+const rateReads = pageRead<Record<number, Rate>>(
+  fetchParsed((d) => (d as { rates?: Record<number, Rate> }).rates ?? null),
+);
 
 const store = createReadStore<CompoundRates>();
 const keyOf = (chainId: number | undefined, marketKey: string, prevBlock: number, block: number) =>
@@ -58,25 +64,15 @@ export function CompoundRateNote({
   /** This event's block: the rate is read at the block before it. */
   block: number;
 }) {
-  const [rates, setRates] = useState<Record<number, Rate> | null>(null);
   const readBlock = block - 1;
   const fixture = usePageFixture() != null;
-
-  useEffect(() => {
-    if (fixture || !(prevBlock > 0) || !(readBlock >= prevBlock)) return;
-    const ac = new AbortController();
-    const deployment = compoundDeploymentOfChain(chainId);
-    fetch(`/api/chain/compound/rates?deployment=${deployment}&market=${marketKey}&blocks=${prevBlock},${readBlock}`, {
-      signal: ac.signal,
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { rates?: Record<number, Rate> } | null) => {
-        if (!d?.rates) return;
-        setRates(d.rates);
-      })
-      .catch(() => {});
-    return () => ac.abort();
-  }, [fixture, chainId, marketKey, prevBlock, readBlock]);
+  const read = usePageRead(
+    rateReads,
+    fixture || !(prevBlock > 0) || !(readBlock >= prevBlock)
+      ? null
+      : `/api/chain/compound/rates?deployment=${compoundDeploymentOfChain(chainId)}&market=${marketKey}&blocks=${prevBlock},${readBlock}`,
+  );
+  const rates = read.status === "ok" ? read.value : null;
 
   const then = rates?.[prevBlock];
   const now = rates?.[readBlock];
