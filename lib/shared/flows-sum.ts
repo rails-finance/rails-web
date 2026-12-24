@@ -82,6 +82,12 @@ export const leftOutOf = (legs: readonly FlowLeg[]): LeftOut =>
 
 const toCents = centsOf;
 
+/** A line's note of what its dollars leave out; none where they leave out none. */
+const leftOutOn = (seg: FlowSegment): Pick<SumLine, "leftOut"> => {
+  const leftOut = seg.leftOut ? leftOutWords(leftOutOf(seg.legs ?? [])) : "";
+  return leftOut ? { leftOut } : {};
+};
+
 /** "$79,412": whole dollars with thousands separators, unsigned. */
 export function wholeUsd(v: number, unit?: FlowUnit): string {
   // A figure with no price (not a number) prints no figure (ui-jobs 743).
@@ -165,7 +171,6 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
     }
     const cents = sign * toCents(seg.value);
     if (Math.abs(cents) < 0.005) return;
-    const leftOut = seg.leftOut ? leftOutWords(leftOutOf(seg.legs ?? [])) : "";
     raw.push({
       key: seg.key,
       label: seg.label,
@@ -175,7 +180,7 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
       sign: "",
       amount: "",
       cents,
-      ...(leftOut ? { leftOut } : {}),
+      ...leftOutOn(seg),
     });
   };
   for (const seg of st.sources) if (seg.fill === "in") push(seg, seg.key.endsWith("-opening") ? "opening" : "in", 1);
@@ -253,6 +258,7 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
         dollars: roundAway(toCents(seg.value)),
         sign: "",
         amount: "",
+        ...leftOutOn(seg),
       });
   for (const seg of st.bar)
     if (seg.fill === "out" && seg.value)
@@ -264,6 +270,7 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
         dollars: -roundAway(toCents(seg.value)),
         sign: "",
         amount: "",
+        ...leftOutOn(seg),
       });
   const lines = raw.map((l, i) => ({
     ...l,

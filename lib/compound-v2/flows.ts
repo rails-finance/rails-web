@@ -16,8 +16,9 @@
 // oracle at the block; before the switch the oracle priced in ETH, and the
 // route turns that into dollars with the same oracle's USDC price at the
 // block). At most `COMPOUND_V2_PRICE_PAIRS` pairs are read per page, spread
-// over each market's history; a row not read takes the nearest priced row's
-// price on its market.
+// over each market's history; a row not read takes one within 7 days on
+// its market, the nearest priced row's or else the daily store's close, and has
+// no dollars where there is none.
 
 import { compoundV2EthFactor } from "@/lib/compound-v2/at-block-prices";
 import type { BaseActivityEvent, CompoundV2Context } from "@/lib/shared/types/event-shape";

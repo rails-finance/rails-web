@@ -172,6 +172,8 @@ export function exportScopeNote(
   events: BaseActivityEvent[],
   figuresCover: string,
   folders?: readonly ServedFolder[] | null,
+  /** The rows are a stretch of the history round one event. */
+  round = false,
 ): string | undefined {
   const scope = markdownHistoryScope(window, events, folders);
   if (!scope) return undefined;
@@ -180,6 +182,11 @@ export function exportScopeNote(
   // SparkLend `0xb137…ece5` every event is inside a folder, so the bound is 50
   // and the snapshot lists none of them.
   const listed = Math.min(MARKDOWN_EVENT_ROWS, events.length).toLocaleString("en-US");
+  if (round)
+    return (
+      `The figures cover the ${events.length.toLocaleString("en-US")} events this page holds round its event. ` +
+      `The Markdown snapshot lists the most recent ${listed} of them; the CSV downloads every event.`
+    );
   if (scope.totalEvents == null) {
     return (
       `The summary of everything before this page's window did not load, so the figures cover only the ` +

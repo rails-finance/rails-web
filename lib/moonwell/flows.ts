@@ -19,8 +19,9 @@
 //     matched to the liquidation that seized its market.
 //
 // Prices: every row carries its market's oracle price at its block (server
-// migs 195 on Base, 325 on Ethereum); a row without one takes the nearest
-// priced row's on its market, and the Explanation counts them.
+// migs 195 on Base, 325 on Ethereum); a row without one takes one within 7
+// days on its market, the nearest priced row's or else the daily store's close,
+// and has no dollars where there is none. The Explanation counts them.
 
 import type { BaseActivityEvent, MoonwellContext } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
