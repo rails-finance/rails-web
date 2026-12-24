@@ -377,8 +377,25 @@ export function PaneSplit({
   }, [pane, flows]);
   // The rail is sized by the window, which a picture of the page has none of.
   const railed = rail && pane?.still !== true;
+  // The rail and the pane run on to the page's end, past the list and what
+  // stands under it, so the end of the list never carries them up.
+  const split = useRef<HTMLDivElement>(null);
+  const still = pane?.still === true;
+  useLayoutEffect(() => {
+    const el = split.current;
+    const main = el?.closest("main");
+    if (!el || !main || still) return;
+    const ro = new ResizeObserver(() => {
+      const run = main.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+      el.style.setProperty("--pane-run", `${Math.max(0, run)}px`);
+    });
+    ro.observe(main);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [still]);
   return (
     <div
+      ref={split}
       className={
         pane && side
           ? "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-x-6 lg:grid-cols-2 lg:gap-x-10"
@@ -391,7 +408,7 @@ export function PaneSplit({
       {pane && side && (
         // The foot sticks to the bottom of the window, under every tab, and
         // never over the pane's place line and tabs.
-        <div className="relative order-last min-w-0 self-stretch">
+        <div className="relative order-last mb-[calc(-1*var(--pane-run,0px))] min-w-0 self-stretch">
           <Pane pane={pane} map={map} activity={activity} />
           {!pane.still && (
             <div data-pane-foot-rail="">
