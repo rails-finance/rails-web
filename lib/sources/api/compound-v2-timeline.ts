@@ -214,6 +214,7 @@ export function buildCompoundV2Timeline(
       id: r.event_key || `${tx}-${r.log_index}`,
       txHash: tx,
       blockNumber: Number(r.block_number),
+      ...(r.tx_index != null ? { txIndex: Number(r.tx_index) } : {}),
       timestamp: Number(r.block_timestamp),
       wallet,
       etherscanUrl: explorerUrl(MAINNET_CHAIN_ID, "tx-logs", tx),

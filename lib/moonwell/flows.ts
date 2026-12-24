@@ -24,7 +24,7 @@
 
 import type { BaseActivityEvent, MoonwellContext } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
-import { sortByLog, type LedgerKind } from "@/lib/shared/ctoken-ledger";
+import { inChainOrder, type LedgerKind } from "@/lib/shared/ctoken-ledger";
 import type { CTokenFlowRow } from "@/lib/shared/ctoken-flows";
 import { externalActor } from "@/lib/shared/external-actor";
 
@@ -98,7 +98,7 @@ export function moonwellFlowRows(
   mtokenOf: (market: string) => string,
   underlyingOf: (market: string) => string | null,
 ): CTokenFlowRow[] {
-  const rows = sortByLog(events.filter(isMoonwellEvent));
+  const rows = inChainOrder(events.filter(isMoonwellEvent));
   const roles = liquidationRoles(rows, mtokenOf);
   // Each market's decimals, from any of its rows.
   const decimals = new Map<string, number>();

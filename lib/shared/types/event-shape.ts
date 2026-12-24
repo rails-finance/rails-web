@@ -3678,6 +3678,9 @@ export interface BaseActivityEvent {
   // ── On-chain coordinates ──
   txHash: string;
   blockNumber: number;
+  /** The transaction's index in its block, where the family's rows carry one
+   *  onto the event: what orders two transactions of one block. */
+  txIndex?: number;
   /** Unix timestamp in seconds. */
   timestamp: number;
 

@@ -303,7 +303,7 @@ export function LifetimeFlowsPanel({
       }
       learnMore={learnMore}
       anatomy={FLOWS_ANATOMY}
-      label={`${title} explanation`}
+      label={pane ? "the position today in full" : `${title} explanation`}
       onExplanationToggle={(open) => {
         setInfoOpen(open);
         if (open && unread?.read === "idle") unread.ask();

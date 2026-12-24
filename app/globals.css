@@ -3650,6 +3650,9 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   position: sticky;
   top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
   height: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - var(--pane-foot-h));
+  /* A row's band and a figure's box run past the pane's edge: they are cut there,
+     and the pane never moves sideways. */
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: auto;
   scrollbar-width: thin;
