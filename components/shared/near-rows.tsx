@@ -41,8 +41,8 @@ export interface NearRowsHandle {
   draw: (i: number) => void;
   /** The first row in the window. */
   first: () => number;
-  /** Before rows go in or out: the page stays on the row it shows, or, once
-   *  that one is gone, on the newest row left that is no later. */
+  /** Before rows go in or out: the page stays on the chosen row where it is in
+   *  the window, else on the first row there, or, once that one is gone, on the newest row left that is no later. */
   hold: () => void;
   onDrawn: (() => void) | null;
 }
@@ -292,7 +292,13 @@ export function NearRows({
       if (learnt) setSizes(learnt);
       if (stay.size !== kept.size || [...stay].some((k) => !kept.has(k))) setKept(stay);
     };
-    return { rectOf, seen, note };
+    /** The chosen row, where it is in the window. */
+    const chosen = (): number | null => {
+      const at = document.querySelector("[data-spine-list] [data-pane-at]")?.getBoundingClientRect();
+      if (!at || at.bottom <= 0 || at.top >= window.innerHeight) return null;
+      return live.current.real.find((i) => elOf(i)?.querySelector("[data-pane-at]") != null) ?? null;
+    };
+    return { rectOf, seen, chosen, note };
   }, []);
 
   useImperativeHandle(
@@ -306,7 +312,7 @@ export function NearRows({
       },
       first: () => tools.seen().from,
       hold: () => {
-        tools.note(live.current.span, tools.seen().from);
+        tools.note(live.current.span, tools.chosen() ?? tools.seen().from);
         const a = anchor.current;
         if (a) setHeld({ i: a.i, key: a.key, at: a.at });
       },

@@ -36,6 +36,7 @@ export interface CombinedStop {
  *  after which nothing is held), or null while anything is held. The chart
  *  ends there (rails-ops reference/lifetime-price-chart.md, ruling 14). */
 export function closeStop(model: FlowModel): number | null {
+  if (model.daysOnly) return model.daysOnly.open ? null : model.lastDay;
   const held = model.heldAt[model.heldAt.length - 1] ?? [];
   return held.some((h) => (h.amount ?? 0) > 0) ? null : model.lastDay;
 }

@@ -13,13 +13,19 @@
 // compiling until it is answered. A tab with no part does not show. Nothing
 // here asks which protocol it is drawing.
 
-import { useMemo, useRef, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from "react";
 import {
   ChainTruthTimeline,
   lifeCountOf,
   type ChainTruthTimelineProps,
 } from "@/components/shared/chain-truth-timeline";
-import { EventPaneRoot, PaneSplit, PaneStrip, type PaneActivity } from "@/components/shared/event-pane";
+import {
+  EventPaneRoot,
+  PaneSplit,
+  PaneStrip,
+  useEventPaneState,
+  type PaneActivity,
+} from "@/components/shared/event-pane";
 import { FlowFocusContext, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
@@ -39,8 +45,12 @@ export interface PositionFlows
     LifetimeFlowsPanelProps,
     "read" | "building" | "explanation" | "standing" | "learnMore" | "outcome" | "againstHolding"
   > {
-  /** The flow history, or null while it is not in hand. */
+  /** The flow history, or null while it is not in hand; its days alone
+   *  (`daysOnly`) while the page reads the rest. */
   timeline: FlowTimeline | null;
+  /** Starts the read behind the charts, where the page opens without it: once
+   *  the page shows, or on a phone once the sheet is opened. Safe to repeat. */
+  ask?: () => void;
   /** The same history over these events alone, by event id: the strip marks
    *  what the timeline's filters leave. Memoised by the page. */
   over: (events: ReadonlySet<string>) => FlowTimeline | null;
@@ -102,7 +112,7 @@ export function PositionPage({
 }: PositionParts) {
   const flows = featureOn(flowsPart);
   const { isFiltered, displayedEvents, gapped } = timeline.tl;
-  const over = flows?.over;
+  const over = flows?.timeline?.daysOnly ? undefined : flows?.over;
   const drawn = flows?.timeline != null;
   const marks = useMemo(() => {
     // A list with gaps holds some of the matches: the scrubber keeps the life.
@@ -132,10 +142,12 @@ export function PositionPage({
             ) : (
               <>
                 <PaneStrip>
+                  {flows?.ask && <AskWhenShown ask={flows.ask} />}
                   {flows && (
                     <FlowsLevelsAskContext.Provider value={flows.levels ?? null}>
                       <LifetimeFlowsPanel
                         read={flows.read}
+                        daysOnly={flows.timeline?.daysOnly != null}
                         building={flows.building}
                         explanation={flows.explanation}
                         standing={flows.standing}
@@ -199,10 +211,25 @@ function PageBody({
       >
         {heading}
         {waiting && <PageCover has={has} count={count} />}
-        {children}
+        <PageWaitingContext.Provider value={waiting}>{children}</PageWaitingContext.Provider>
       </div>
     </>
   );
+}
+
+const PageWaitingContext = createContext(true);
+
+/** Starts the charts' read after the page has shown, where they show. */
+function AskWhenShown({ ask }: { ask: () => void }) {
+  const waiting = useContext(PageWaitingContext);
+  const seen = useEventPaneState((s) => s.place === "side" || s.open);
+  useEffect(() => {
+    if (waiting || !seen) return;
+    // After the frame that shows the page.
+    const t = setTimeout(ask, 0);
+    return () => clearTimeout(t);
+  }, [waiting, seen, ask]);
+  return null;
 }
 
 /** One event of the position at its address: its card, opened, under the

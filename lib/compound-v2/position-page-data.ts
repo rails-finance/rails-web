@@ -17,12 +17,14 @@ import type { CompoundV2PositionsResult } from "@/lib/api/fetch-compound-v2-posi
 import type { CompoundV2GroupedTimelineResult } from "@/lib/api/fetch-compound-v2-timeline";
 import type { CompoundV2TimelineResult } from "@/lib/sources/api/compound-v2-timeline";
 import {
+  readCompoundV2Days,
   readCompoundV2OpeningBalance,
   readCompoundV2Place,
   readCompoundV2Positions,
   readCompoundV2Timeline,
 } from "@/lib/compound-v2/proxy-reads";
 import { placeAnswerOf, type TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
+import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { cutAbove } from "@/lib/shared/timeline-place";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -30,7 +32,7 @@ import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 
 /** The newest rows of the whole history's grouping, and the block the opening
  *  balance ends at. */
-type PlacedTail = TimelinePlaceResult & { cutoffBlock: number | null };
+type PlacedTail = TimelinePlaceResult & { cutoffBlock: number | null; days: CompoundV2Days | null };
 
 /** Rows the page opens on. */
 const OPENING_ROWS = 60;
@@ -58,11 +60,30 @@ async function readPlace(
   return null;
 }
 
+let noDaysUntil = 0;
+
+/** The account's days with events, or null where the backend does not answer:
+ *  the scrubber then waits for the whole history. */
+async function readDays(wallet: string, hop: SsrHop): Promise<CompoundV2Days | null> {
+  if (Date.now() < noDaysUntil) return null;
+  try {
+    const answer = await readCompoundV2Days(wallet, hop);
+    if (answer.ok) return answer.body;
+    if (answer.status === 404) noDaysUntil = Date.now() + NO_PLACE_MS;
+  } catch (err) {
+    console.error("compound-v2-position-page-data: the days read failed", err);
+  }
+  return null;
+}
+
 /** The page's opening rows by place; without them the page reads its newest
  *  rows the older way. */
 async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail | null> {
   const at = String(Math.floor(Date.now() / 1000));
-  const place = await readPlace(wallet, hop, { at, older: String(OPENING_ROWS), newer: "0" });
+  const [place, days] = await Promise.all([
+    readPlace(wallet, hop, { at, older: String(OPENING_ROWS), newer: "0" }),
+    readDays(wallet, hop),
+  ]);
   if (!place) return null;
   const { rows, totalEvents } = placeAnswerOf(place);
   const cut = cutAbove(rows);
@@ -70,7 +91,8 @@ async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail
   // state them.
   if (!cut && rows.length > 0 && rows[0].kind === "folder" && rows[0].folder.ordinalFirst > 1) return null;
   if (!cut && rows.length === 0 && totalEvents > 0) return null;
-  return { ...place, cutoffBlock: cut?.cutoffBlock ?? null };
+  // Rows that reach the first event are the history: the page replays them.
+  return { ...place, cutoffBlock: cut?.cutoffBlock ?? null, days: place.firstAt == null ? null : days };
 }
 
 /**
@@ -119,6 +141,7 @@ export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: bo
     ...tail,
     position: tail.positions?.data[0] ?? null,
     place: tail.timeline && "plan" in tail.timeline ? tail.timeline : null,
+    days: tail.timeline && "days" in tail.timeline ? tail.timeline.days : null,
     // The flag alone does not prove a grouped answer arrived.
     grouped: tail.timeline && "grouped" in tail.timeline ? tail.timeline : null,
   };
