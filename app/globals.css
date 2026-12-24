@@ -4104,6 +4104,12 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   line-height: 1.25rem;
   color: var(--pane-quiet);
 }
+/* On the narrowest phones a long word would run under the rail. */
+@media (max-width: 359.98px) {
+  [data-pane-railed="right"] .pane-row-title {
+    font-size: 0.75rem;
+  }
+}
 /* The spine carries the tone; the word's ink says which row is the place. */
 .pane-row-title [data-t1-word] {
   color: inherit;
