@@ -445,33 +445,40 @@ for (const fx of FIXTURES) {
       );
     }
 
-    // The Debt tab lists every reserve owed after the transaction (a sub-cent
-    // one only where the transaction touched it, §52).
-    const debtTab = await openFigureTab(page, "debt");
-    check(
-      `${fx.label}: the Debt tab draws the Debt side alone, with its breakdown`,
-      debtTab &&
-        (await sheet.getAttribute("data-sheet-breakdown")) === "on" &&
-        (await sheet.locator("[data-sheet-side], [data-sheet-panel]").count()) === 1 &&
-        (await sideEl("debt").count()) === 1,
-    );
-    {
-      const touched = new Set(fx.moved.filter((m) => m.side === "debt").map((m) => m.reserve));
-      const want = borrowed.filter(
-        (r) => big(r.debt.after) > BigInt(0) && (touched.has(r.reserve) || !isDustRow(r, "debt")),
+    // The Collateral and Debt tabs each list every reserve held on the side
+    // after the transaction (a sub-cent one only where the transaction touched
+    // it, §52), the moved ones with their change; one reserve is the total's.
+    for (const side of ["supply", "debt"]) {
+      const name = side === "supply" ? "Collateral" : "Debt";
+      const tab = await openFigureTab(page, name.toLowerCase());
+      check(
+        `${fx.label}: the ${name} tab draws the ${name} side alone, with its breakdown`,
+        tab &&
+          (await sheet.getAttribute("data-sheet-breakdown")) === "on" &&
+          (await sheet.locator("[data-sheet-side], [data-sheet-panel]").count()) === 1 &&
+          (await sideEl(side).count()) === 1,
       );
-      const keys = await sideEl("debt")
+      const touched = new Set(fx.moved.filter((m) => m.side === side).map((m) => m.reserve));
+      const want = (side === "supply" ? supplied : borrowed).filter(
+        (r) => big(r[side].after) > BigInt(0) && (touched.has(r.reserve) || !isDustRow(r, side)),
+      );
+      const listed = want.length > 1 ? want : [];
+      const keys = await sideEl(side)
         .locator('[data-sheet-layer="assets"] [data-sheet-row^="asset-"]')
         .evaluateAll((els) => els.map((e) => e.getAttribute("data-sheet-row")));
       check(
-        `${fx.label}: the Debt side's breakdown lists ${want.length} owed reserve(s)`,
-        keys.length === want.length,
+        `${fx.label}: the ${name} side lists ${listed.length} of ${want.length} held reserve(s)`,
+        [...keys].sort().join() ===
+          listed
+            .map((r) => `asset-${r.symbol}`)
+            .sort()
+            .join(),
         keys.join(" | "),
       );
       for (const r of want) {
-        const amount = fmtAmount(humanOf(r.debt.after, r.decimals));
-        const drawn = await cell(sideEl("debt"), `asset-${r.symbol}`, "amount");
-        check(`${fx.label}: the Debt side's ${r.symbol} row reads ${amount}`, drawn === amount, drawn);
+        const amount = fmtAmount(humanOf(r[side].after, r.decimals));
+        const drawn = await cell(sideEl(side), listed.length ? `asset-${r.symbol}` : "total", "amount");
+        check(`${fx.label}: the ${name} side's ${r.symbol} balance reads ${amount}`, drawn === amount, drawn);
       }
     }
 
@@ -580,12 +587,15 @@ for (const fx of FIXTURES) {
         );
       }
       await openFigureTab(page, "debt");
-      const r0 = borrowed.find((r) => big(r.debt.after) > BigInt(0));
+      const owes = borrowed.filter((r) => big(r.debt.after) > BigInt(0));
+      const r0 = owes[0];
       if (r0) {
         const amount = fmtAmount(humanOf(r0.debt.after, r0.decimals));
         const balReceipt = await receiptText(
           page,
-          sheet.locator(`[data-sheet-row="asset-${r0.symbol}"] [data-sheet-col="amount"]`),
+          sheet.locator(
+            `[data-sheet-row="${owes.length > 1 ? `asset-${r0.symbol}` : "total"}"] [data-sheet-col="amount"]`,
+          ),
           amount,
         );
         check(

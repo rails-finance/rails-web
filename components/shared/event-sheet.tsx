@@ -12,7 +12,8 @@
 // carry-forward layer stands above the event's rows ("Last event", "Interest
 // since last event" with a sub-row per asset, "Market move", then "Before this
 // event" under a dashed rule) and the Debt side lists every asset and the
-// repaid ones. Beneath the sides, the Risk and Limits panels: label and value
+// repaid ones; a family that states both sides lists the Collateral side too,
+// each asset the event moved with its change under it and the rest muted. Beneath the sides, the Risk and Limits panels: label and value
 // rows, each value a level that swaps to its change since the previous event
 // (change-swap-value.tsx), the protocol's parameters as muted rows with the
 // breakdown on, and under them the lines a family keeps for the breakdown (a
@@ -32,7 +33,7 @@
 // (`SheetSide.totalAmount`), and the carry layer draws "Before this event" only
 // where it adds something to "Last event": decision 0042, points 9 and 10.
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, Fragment, useContext, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { HeadingTip } from "@/components/shared/tip-label";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -104,8 +105,12 @@ export interface SheetSide {
   before?: SheetRow;
   /** The event's rows on this side, bold; none where it did not touch it. */
   rows: SheetRow[];
-  /** With the breakdown on, every asset the side holds after the event. */
-  assets?: SheetRow[];
+  /** With the breakdown on, every asset the side holds after the event.
+   *  `change`: what the event moved of it, drawn under its balance in place
+   *  of the event's row of the same `key`. */
+  assets?: (SheetRow & { change?: SheetRow })[];
+  /** The assets the event did not move are muted. */
+  assetsMuted?: boolean;
   /** With the breakdown on, the assets the side once held and holds none of. */
   repaid?: string[];
   /** The side's total after the event, in dollars; `none` names why there is
@@ -218,6 +223,7 @@ const WORDS = {
   tipRisk: "How far the position stands from liquidation after this event.",
   tipLimits: "The protocol's limits on the position and the room left inside them after this event.",
   repaid: (n: number) => `${n} repaid ${n === 1 ? "asset" : "assets"}`,
+  gone: (n: number) => `${n} ${n === 1 ? "asset" : "assets"} no longer held`,
   column: "Column shown",
   show: "Show breakdown",
   hide: "Hide breakdown",
@@ -434,13 +440,23 @@ function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; co
             )}
           </>
         )}
-        {s.rows.map((r) => (
-          <Row key={r.key} r={r} tone="event" col={col} pad="py-2" />
-        ))}
+        {s.rows
+          .filter((r) => !listed || !s.assets?.some((a) => a.change?.key === r.key))
+          .map((r) => (
+            <Row key={r.key} r={r} tone="event" col={col} pad="py-2" />
+          ))}
         {listed && (
           <div className={`${SUB} ${TINT} -mx-2 mt-1 rounded-md px-2`} data-sheet-layer="assets">
             {s.assets?.map((r) => (
-              <Row key={r.key} r={r} tone="plain" col={col} />
+              <Fragment key={r.key}>
+                <Row
+                  r={r}
+                  tone={r.change ? "event" : s.assetsMuted ? "muted" : "plain"}
+                  col={col}
+                  pad={r.change ? "pt-1.5 pb-0.5" : undefined}
+                />
+                {r.change && <Row r={r.change} tone="plain" col={col} pad="pb-1.5" indent />}
+              </Fragment>
             ))}
             {/* The repaid row's 0.00 and $0 are drawn by the sheet for every
                 asset the side holds none of: exempt from the coverage
@@ -450,7 +466,7 @@ function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; co
                 <Row
                   r={{
                     key: "repaid",
-                    label: WORDS.repaid(s.repaid!.length),
+                    label: (s.side === "debt" ? WORDS.repaid : WORDS.gone)(s.repaid!.length),
                     note: s.repaid!.join(", "),
                     amount: { text: "0.00" },
                     usd: { text: "$0" },

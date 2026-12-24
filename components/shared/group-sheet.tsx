@@ -277,6 +277,7 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
         : s.before && { ...s.before, label: WORDS.before },
       rows: [...carried, ...rows],
       assets: legs,
+      assetsMuted: undefined,
       repaid: undefined,
       total: lastSide.total,
       // The last member's amount, where every member's side holds that one asset.
