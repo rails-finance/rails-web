@@ -13,6 +13,7 @@
 // time in the head's stamp with the block and contracts in its receipt, the
 // Pool and oracle pages in the head's ⋮.
 
+import { centsReceipt } from "@/lib/shared/figure-receipt";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
 import { readStampProv } from "@/components/shared/read-stamp";
 import { Prov } from "@/components/shared/provenance";
@@ -314,9 +315,12 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
         label: "Supplied",
         value: (
           <Prov
-            info={vocab.marketTotalProv(
-              "supplied",
-              view.rows.map((r) => ({ symbol: r.symbol, tokens: r.supplied, price: r.priceUsd })),
+            {...centsReceipt(
+              vocab.marketTotalProv(
+                "supplied",
+                view.rows.map((r) => ({ symbol: r.symbol, tokens: r.supplied, price: r.priceUsd })),
+              ),
+              view.suppliedUsd,
             )}
           >
             {supplied.display}
@@ -329,9 +333,12 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
         label: "Borrowed",
         value: (
           <Prov
-            info={vocab.marketTotalProv(
-              "borrowed",
-              view.rows.map((r) => ({ symbol: r.symbol, tokens: r.borrowed, price: r.priceUsd })),
+            {...centsReceipt(
+              vocab.marketTotalProv(
+                "borrowed",
+                view.rows.map((r) => ({ symbol: r.symbol, tokens: r.borrowed, price: r.priceUsd })),
+              ),
+              view.borrowedUsd,
             )}
           >
             {borrowed.display}

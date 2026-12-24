@@ -13,6 +13,7 @@
 // Aave governance carried out (GOVERNANCE_LIQUIDATIONS) gets one line naming
 // the proposal, its payloads and sources in the receipt.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import { useState, type ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { AssetUnit } from "@/components/shared/asset-unit";
@@ -51,6 +52,12 @@ const TOP = 10;
 const tokensOf = (raw: string, decimals: number | null): number | null =>
   decimals == null ? null : Number(shiftDecimal(raw, decimals));
 
+/** The receipt of a raw amount stated in whole tokens. */
+const rawReceipt = (info: Provenance, raw: string | null | undefined, decimals: number | null, n = 0) => {
+  const exact = raw != null && decimals != null ? shiftDecimal(raw, decimals) : null;
+  return readReceipt(info, exact != null ? Number(exact) : n, exact);
+};
+
 /** A token amount in words: grouped whole tokens from 100, two places from 1, compact below. */
 export function tokenWords(n: number): string {
   const a = Math.abs(n);
@@ -71,7 +78,7 @@ function Amount({ raw, token, info }: { raw: string; token: DeficitToken; info: 
     );
   return (
     <span className="inline-flex items-center justify-end gap-1.5 whitespace-nowrap tabular-nums">
-      {info ? <Prov info={info}>{text}</Prov> : text}
+      {info ? <Prov {...rawReceipt(info, raw, token.decimals)}>{text}</Prov> : text}
       <AssetUnit symbol={sym} address={token.address} named={token.symbol != null} />
     </span>
   );
@@ -192,7 +199,7 @@ export function ReserveDeficitBody({
         {head.outstanding > 0 ? (
           <>
             Liquidations have left{" "}
-            <Prov info={deficitFigureProv(head.outstandingProv)}>
+            <Prov {...rawReceipt(deficitFigureProv(head.outstandingProv), head.outstandingRaw, dec, head.outstanding)}>
               {tokenWords(head.outstanding)} {sym}
             </Prov>
             {usd && ` (${usd})`} of this reserve&apos;s loans with no borrower: suppliers are still owed it, and nobody
@@ -209,7 +216,13 @@ export function ReserveDeficitBody({
 
       <dl className="mt-4 grid max-w-xl grid-cols-3 gap-4">
         <Figure label="Written off" hook="written-off">
-          <Prov info={writtenOffSumProv(sym, d, { raw: d.totals.writtenOff, count: d.totals.count, label: "all" })}>
+          <Prov
+            {...rawReceipt(
+              writtenOffSumProv(sym, d, { raw: d.totals.writtenOff, count: d.totals.count, label: "all" }),
+              d.totals.writtenOff,
+              dec,
+            )}
+          >
             {writtenOff != null ? tokenWords(writtenOff) : d.totals.writtenOff}
           </Prov>{" "}
           <span className="text-[12px] font-normal text-rb-500">{sym}</span>
@@ -217,7 +230,15 @@ export function ReserveDeficitBody({
         <Figure label="Covered" hook="covered">
           {covered != null ? (
             <>
-              <Prov info={held ? coveredSumProv(sym, d, held) : coveredProv}>{tokenWords(covered)}</Prov>{" "}
+              <Prov
+                {...rawReceipt(
+                  held ? coveredSumProv(sym, d, held) : coveredProv,
+                  held ? held.totals.covered : coveredRaw,
+                  dec,
+                )}
+              >
+                {tokenWords(covered)}
+              </Prov>{" "}
               <span className="text-[12px] font-normal text-rb-500">{sym}</span>
             </>
           ) : (
@@ -234,7 +255,9 @@ export function ReserveDeficitBody({
           )}
         </Figure>
         <Figure label="Outstanding" hook="outstanding">
-          <Prov info={head.outstandingProv}>{tokenWords(head.outstanding)}</Prov>{" "}
+          <Prov {...rawReceipt(head.outstandingProv, head.outstandingRaw, dec, head.outstanding)}>
+            {tokenWords(head.outstanding)}
+          </Prov>{" "}
           <span className="text-[12px] font-normal text-rb-500">{sym}</span>
         </Figure>
       </dl>
@@ -282,7 +305,13 @@ export function ReserveDeficitBody({
                   {rest.length.toLocaleString("en-US")} smaller write-off{rest.length === 1 ? "" : "s"}
                 </button>
                 ,{" "}
-                <Prov info={writtenOffSumProv(sym, d, { raw: restRaw, count: rest.length, label: "smaller" })}>
+                <Prov
+                  {...rawReceipt(
+                    writtenOffSumProv(sym, d, { raw: restRaw, count: rest.length, label: "smaller" }),
+                    restRaw,
+                    dec,
+                  )}
+                >
                   {restTokens != null ? tokenWords(restTokens) : restRaw}
                 </Prov>{" "}
                 {sym}
@@ -335,7 +364,13 @@ export function ReserveDeficitBody({
               ) : (
                 <>
                   Written off less covered is{" "}
-                  <Prov info={deficitIdentityProv(sym, d, identity, { raw: head.outstandingRaw, block: head.block })}>
+                  <Prov
+                    {...rawReceipt(
+                      deficitIdentityProv(sym, d, identity, { raw: head.outstandingRaw, block: head.block }),
+                      identity.outstanding,
+                      dec,
+                    )}
+                  >
                     {tokenWords(tokensOf(identity.outstanding, dec) ?? 0)} {sym}
                   </Prov>{" "}
                   through block {identity.atBlock.toLocaleString("en-US")}; the Pool reports{" "}

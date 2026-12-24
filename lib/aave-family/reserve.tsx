@@ -20,6 +20,9 @@
 // (lib/api/fetch-aave-reserve-reads.ts), started with the page and apart from
 // the head read; a read that fails leaves its section one muted line.
 
+import type { Provenance } from "@/components/shared/provenance";
+import { shiftDecimal } from "@/lib/utils/format";
+import { centsReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -69,6 +72,11 @@ const RAY = 1e27;
 const usdOf = (r: MarketReserveRow, tokens: number): number =>
   aaveMarketUsd([{ symbol: r.symbol, tokens, price: r.priceUsd }]);
 
+/** The receipt of `tokens` as the page states them: in dollars, or in the
+ *  token where it has no price. */
+const amountReceipt = (r: MarketReserveRow, info: Provenance, tokens: number, exact?: string | null) =>
+  r.priceUsd != null ? centsReceipt(info, usdOf(r, tokens)) : readReceipt(info, tokens, exact);
+
 /** Available, with the lines that qualify it under it. */
 function AvailableVital({
   r,
@@ -89,11 +97,16 @@ function AvailableVital({
         <span className="block text-[11px] font-normal text-rb-500" data-reserve-deficit="">
           deficit{" "}
           <Prov
-            info={vocab.reserveDeficitProv(r.symbol, r.priceUsd != null, {
-              symbol: r.symbol,
-              tokens: r.deficit ?? 0,
-              price: r.priceUsd,
-            })}
+            {...amountReceipt(
+              r,
+              vocab.reserveDeficitProv(r.symbol, r.priceUsd != null, {
+                symbol: r.symbol,
+                tokens: r.deficit ?? 0,
+                price: r.priceUsd,
+              }),
+              r.deficit ?? 0,
+              r.deficitRaw != null ? shiftDecimal(r.deficitRaw, r.decimals) : null,
+            )}
           >
             {usd(r.deficit ?? 0)}
           </Prov>
@@ -103,11 +116,15 @@ function AvailableVital({
         <span className="block text-[11px] font-normal text-rb-500" data-reserve-capacity="">
           borrow capacity{" "}
           <Prov
-            info={vocab.reserveBorrowRoomProv(r.symbol, c.cap, {
-              symbol: r.symbol,
-              tokens: Math.max(0, c.cap - r.borrowed),
-              price: r.priceUsd,
-            })}
+            {...amountReceipt(
+              r,
+              vocab.reserveBorrowRoomProv(r.symbol, c.cap, {
+                symbol: r.symbol,
+                tokens: Math.max(0, c.cap - r.borrowed),
+                price: r.priceUsd,
+              }),
+              Math.max(0, c.cap - r.borrowed),
+            )}
           >
             {usd(Math.max(0, c.cap - r.borrowed))}
           </Prov>
@@ -222,12 +239,17 @@ function ReserveExplainer({ r, label, vocab }: { r: MarketReserveRow; label: str
                   <ExplainBullet data-explain-deficit="">
                     Deficit{" "}
                     <Prov
-                      info={deficitFigureProv(
-                        vocab.reserveDeficitProv(r.symbol, r.priceUsd != null, {
-                          symbol: r.symbol,
-                          tokens: r.deficit ?? 0,
-                          price: r.priceUsd,
-                        }),
+                      {...amountReceipt(
+                        r,
+                        deficitFigureProv(
+                          vocab.reserveDeficitProv(r.symbol, r.priceUsd != null, {
+                            symbol: r.symbol,
+                            tokens: r.deficit ?? 0,
+                            price: r.priceUsd,
+                          }),
+                        ),
+                        r.deficit ?? 0,
+                        r.deficitRaw != null ? shiftDecimal(r.deficitRaw, r.decimals) : null,
                       )}
                     >
                       <Fig bold>{usd(r.deficit ?? 0)}</Fig>
@@ -706,28 +728,37 @@ function indexedSections(
                     share:
                       total > 0 ? (
                         <Prov
-                          info={holderShareProv({
-                            symbol: r.symbol,
-                            side: side === "suppliers" ? "supplied" : "borrowed",
-                            wallet: x.wallet,
-                            amount,
-                            total,
-                            totalWhat,
-                            block: headBlock,
-                          })}
+                          {...readReceipt(
+                            holderShareProv({
+                              symbol: r.symbol,
+                              side: side === "suppliers" ? "supplied" : "borrowed",
+                              wallet: x.wallet,
+                              amount,
+                              total,
+                              totalWhat,
+                              block: headBlock,
+                            }),
+                            amount / total,
+                            undefined,
+                            { percent: true },
+                          )}
                         >
                           {pctText(amount / total)}
                         </Prov>
                       ) : undefined,
                     amount: (
                       <Prov
-                        info={holderAmountProv(
-                          side === "suppliers" ? "supplied" : "borrowed",
-                          r.symbol,
-                          r.decimals,
-                          x.wallet,
-                          x.amount,
-                          hd.data,
+                        {...readReceipt(
+                          holderAmountProv(
+                            side === "suppliers" ? "supplied" : "borrowed",
+                            r.symbol,
+                            r.decimals,
+                            x.wallet,
+                            x.amount,
+                            hd.data,
+                          ),
+                          amount,
+                          shiftDecimal(x.amount, r.decimals),
                         )}
                       >
                         <span title={t.title}>{t.display}</span>
