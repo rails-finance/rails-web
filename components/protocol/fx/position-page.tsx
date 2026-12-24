@@ -17,6 +17,7 @@ import { FxEventCard } from "@/components/protocol/fx/fx-event-card";
 import { FxFlowsNote, fxFlowsContent } from "@/components/protocol/fx/fx-flows-note";
 import type { FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import type { FxFlowsNoteFacts } from "@/hooks/useFxFlows";
+import type { FxBefore } from "@/lib/fx/event-before";
 import { FX_POOLS, type FxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxExplorer } from "@/lib/fx/explorer";
 import { FxSocializedReadsContext, type FxSocializedReads } from "@/lib/fx/socialized-reads";
@@ -30,8 +31,8 @@ export interface FxPositionPageProps extends LendingPageServed {
   view: FxPositionView | null;
   /** The position at each block the pool moved it in. */
   socialized: FxSocializedReads;
-  /** Each event's previous one with a read position, by id. */
-  previousById: ReadonlyMap<string, Extract<Parameters<typeof FxEventCard>[0]["previousEvent"], object>>;
+  /** What the position held at the event before each event, by id. */
+  beforeById: ReadonlyMap<string, FxBefore | "reading">;
   /** How many rebalances, and how many of the position's transactions, share
    *  a block. */
   rebalancesAt: ReadonlyMap<number, number>;
@@ -46,7 +47,7 @@ export function FxPositionPage({
   positionId,
   view,
   socialized,
-  previousById,
+  beforeById,
   rebalancesAt,
   operatesAt,
   facts,
@@ -95,7 +96,7 @@ export function FxPositionPage({
             event={event}
             eventNumber={meta.eventNumber}
             isLast={meta.isLast}
-            previousEvent={previousById.get(event.id)}
+            before={beforeById.get(event.id)}
             blockPeers={peers?.get(event.blockNumber)}
           />
         );

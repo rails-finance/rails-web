@@ -20,7 +20,7 @@ import { Image as ImageIcon } from "lucide-react";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
-import { previousEventById } from "@/lib/shared/event-order";
+import { fxBadDebtBlocks, fxEventsBefore } from "@/lib/fx/event-before";
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import { FX_POOLS, parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
@@ -147,14 +147,6 @@ export default function FxPositionView({
     () => withHolderSpans(events.filter(isFxEvent), view?.openedBy).filter(isFxEvent),
     [events, view?.openedBy],
   );
-  // Each card's previous event with a read position: a transfer moves nothing,
-  // and the earlier row of a shared block carries no read.
-  const previousById = useMemo(
-    () =>
-      previousEventById(fxEvents, (e) => e.context.data.eventType !== "transfer" && e.context.data.collAfter != null),
-    [fxEvents],
-  );
-
   // Rebalance rows sharing a block: the row's getPosition read (block − 1 to
   // the block) covers them together, and the row says so.
   const blockPeers = useMemo(() => {
@@ -331,6 +323,13 @@ export default function FxPositionView({
     enabled: view != null,
     risk: flowRisk,
   });
+
+  // What the position held at the event before each: its row's read, or the
+  // one made above at the pool's own events.
+  const beforeById = useMemo(
+    () => fxEventsBefore(fxEvents, socializedReadsMap, fxBadDebtBlocks(flows.replayed), cutoffBlock),
+    [fxEvents, socializedReadsMap, flows.replayed, cutoffBlock],
+  );
 
   // What the pool moved with no transaction of the owner's, over the latest
   // loan: the same replay's rows, and what has moved since the last of them.
@@ -511,7 +510,7 @@ export default function FxPositionView({
       overview={overview}
       onEventPage={onEventPage}
       socialized={socializedReads}
-      previousById={previousById}
+      beforeById={beforeById}
       rebalancesAt={blockPeers}
       operatesAt={ownPeers}
       facts={flows.facts}

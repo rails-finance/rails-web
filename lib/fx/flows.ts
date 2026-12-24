@@ -103,6 +103,10 @@ export const FX_OUT_KEYS = new Set<string>([
  *  event's act. */
 const ACCRUAL_KEYS = new Set<string>([FXF.funding, FXF.badDebt]);
 
+/** The words for a debt rise between the position's events, wherever the
+ *  replay books it. */
+export const FX_BAD_DEBT_LABEL = "Others' bad debt added";
+
 /** Every bucket, in drawing order. Each side's in-lines, then its out-lines;
  *  each outflow's hatch differs from the side's others. */
 const ALL_BUCKETS: FlowBucket[] = [
@@ -157,7 +161,7 @@ const ALL_BUCKETS: FlowBucket[] = [
   { key: FXF.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
   {
     key: FXF.badDebt,
-    label: "Others' bad debt added",
+    label: FX_BAD_DEBT_LABEL,
     event: "",
     side: "debt",
     dir: "in",

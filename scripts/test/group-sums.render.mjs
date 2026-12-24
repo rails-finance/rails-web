@@ -131,7 +131,9 @@ const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
       sheet &&
       sheet.sides.flatMap((s) =>
         s.rows
-          .filter((r) => r.amount && !/^group-(interest|market|moved|yield)$|^interest-/.test(r.key))
+          .filter(
+            (r) => r.amount && !/^group-(interest|market|moved|bad-debt|debt-added|yield)$|^interest-/.test(r.key),
+          )
           .map((r) => ({ side: s.side, symbol: r.amount.symbol, text: r.amount.text, label: r.label })),
       ),
     moves: movesOf(evs).filter((m) => m.amount !== 0),
@@ -140,6 +142,8 @@ const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
 };
 const groups = (runs, how) => runs.map((r) => group(r, how)).filter(Boolean);
 const out = {};
+const fxCards = [];
+const fxBetween = {};
 const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
 
 // ── Maple ──
@@ -467,25 +471,60 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
   const { FxFixtureReadsProvider } = await import("@/lib/fx/fixture-reads");
   const { fxBlocksChange } = await import("@/lib/fx/socialized-reads");
   const { FX_POOLS } = await import("@/lib/fx/asset-catalog");
+  const { fxBadDebtBlocks, fxEventsBefore } = await import("@/lib/fx/event-before");
+  const { fxFlowRows, replayFx } = await import("@/lib/fx/flows");
+  const drawn = (rows) => rows.map((r) => [r.key, r.label, r.amount?.text ?? null, r.usd?.text ?? null]);
   for (const f of saved("fx-flows").fixtures) {
     const events = buildFxTimeline(f.resp)
       .events.slice()
       .sort((a, b) => a.blockNumber - b.blockNumber);
     const sym = (e) => FX_POOLS[data(e).pool].normalizedSymbol;
+    // As the position page hands it down.
+    const replay = replayFx(fxFlowRows(events), f.reads, {
+      normalizes: sym(events[0]) !== FX_POOLS[data(events[0]).pool].tokenSymbol,
+      livePrice: null,
+      now: f.now,
+    });
+    const booked = fxBadDebtBlocks(replay.ok ? replay.replayed : null);
+    const sheetOf = (e, before) =>
+      read(
+        () =>
+          useFxSheet({
+            ctx: data(e),
+            txHash: e.txHash,
+            blockNumber: e.blockNumber,
+            normalizedSymbol: sym(e),
+            active: true,
+            before: before.get(e.id),
+          }),
+        (x) => h(FxFixtureReadsProvider, { value: { reads: f.reads } }, x),
+      );
+    const before = fxEventsBefore(events, f.reads, booked);
+    // Every card's lines from the event before to just before it.
+    for (const e of events)
+      for (const s of sheetOf(e, before)?.sides ?? [])
+        if (s.carry.length > 0)
+          fxCards.push({
+            position: f.id,
+            block: e.blockNumber,
+            side: s.side,
+            carry: drawn(s.carry),
+            before: s.before?.amount.text ?? "0",
+          });
+    if (String(f.id) === "249") {
+      const e = events.find((x) => x.blockNumber === 21763553);
+      const without = { ...f.reads };
+      delete without["21763346"];
+      const lines = (b) => sheetOf(e, b)?.sides.map((s) => drawn(s.carry)) ?? null;
+      fxBetween.read = lines(before);
+      fxBetween.unnamed = lines(fxEventsBefore(events, f.reads, new Set()));
+      fxBetween.unread = lines(fxEventsBefore(events, without, booked));
+      fxBetween.reading = lines(fxEventsBefore(events, null, booked));
+      fxBetween.cut = lines(fxEventsBefore(events, f.reads, booked, 21763400));
+      fxBetween.names = [...booked];
+    }
     const how = {
-      cardFor: (e) => ({
-        sheet: read(
-          () =>
-            useFxSheet({
-              ctx: data(e),
-              txHash: e.txHash,
-              blockNumber: e.blockNumber,
-              normalizedSymbol: sym(e),
-              active: true,
-            }),
-          (x) => h(FxFixtureReadsProvider, { value: { reads: f.reads } }, x),
-        ),
-      }),
+      cardFor: (e) => ({ sheet: sheetOf(e, before) }),
       // A member states its block: the block's change once.
       movesOf: (evs) =>
         [...new Set(evs.map((e) => e.blockNumber))].flatMap((b) => {
@@ -899,4 +938,4 @@ const made = {};
   };
 }
 
-process.stdout.write(JSON.stringify({ families: out, made }));
+process.stdout.write(JSON.stringify({ families: out, made, fxCards, fxBetween }));

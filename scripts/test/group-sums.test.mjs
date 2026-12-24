@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { differenceValue } from "../../lib/utils/format.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { families, made } = JSON.parse(
+const { families, made, fxCards, fxBetween } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -43,9 +43,6 @@ const GROUPS = {
   aaveV3: [51, 10, 0, 0, 0],
   sparkLend: [14, 5, 0, 0, 0],
 };
-/** The sides whose rows do not reach the balance after: one f(x) group's debt
- *  grew 2.03 fxUSD between two rebalances, which neither event's row states. */
-const SHORT = { fx: 1 };
 /** These read their members' balances (`GroupLane`), and state an asset moved
  *  both ways as its net under both words ("Borrow + repay"). */
 const NET = new Set(["morpho", "aaveV3", "sparkLend"]);
@@ -114,9 +111,40 @@ for (const [family, [count, mixed, headed, accruals, walked]] of Object.entries(
         assert.ok(near || value <= dust, `${symbol}: the header's ${value}, the card's ${sides.map((x) => x.all)}`);
       }
     }
-    assert.equal(short, SHORT[family] ?? 0, "a side's rows lead from before the group to after it");
+    assert.equal(short, 0, "a side's rows lead from before the group to after it");
     assert.deepEqual([both, headers, interest, walks], [mixed, headed, accruals, walked]);
   });
+
+test("f(x): every card's last event and what the pool moved since lead to the balance before it", () => {
+  assert.ok(fxCards.length > 400, `${fxCards.length} sides read`);
+  for (const { position, block, side, carry, before } of fxCards) {
+    const texts = carry.filter(([key]) => key !== "market").map((r) => r[2]);
+    const sum = texts.reduce((a, t) => a + num(t), 0);
+    const slack = [...texts, before].reduce((a, t) => a + half(t), side === "debt" ? 0.005 : 1e-5);
+    assert.ok(Math.abs(sum - num(before)) <= slack, `${position} at ${block}, ${side}: ${texts} to ${before}`);
+  }
+});
+
+test("f(x): a rebalance reads the event just before it, and names bad debt only where the replay books it", () => {
+  const [coll, debt] = fxBetween.read;
+  assert.deepEqual(
+    coll.map((r) => r[0]),
+    ["last", "market"],
+  );
+  assert.equal(num(coll[0][2]).toFixed(3), "1.305");
+  assert.deepEqual(
+    debt.map((r) => r[1]),
+    ["Last event", "Others' bad debt added"],
+  );
+  assert.equal(num(debt[1][2]).toFixed(2), "2.02");
+  assert.equal(fxBetween.unnamed[1][1][1], "Debt added by the pool");
+});
+
+test("f(x): an event before with no reading is said, and no older one stands in", () => {
+  for (const lines of [fxBetween.unread, fxBetween.cut])
+    for (const side of lines) assert.deepEqual([...new Set(side.flatMap((r) => r.slice(2)))], ["—"]);
+  assert.equal(fxBetween.reading, null);
+});
 
 test("f(x): a block two rebalances share counts once", () => {
   const shared = families.fx.filter((g) => g.blocks < g.txs);

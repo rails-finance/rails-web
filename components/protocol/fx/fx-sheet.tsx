@@ -5,13 +5,11 @@
 // getPositionDebtRatio at block − 1 and at the block (/api/chain/fx/event-state).
 //
 // Collateral is in the pool's normalized unit (stETH / WBTC) at the oracle's
-// price at the block; Debt is fxUSD counted at $1. The page has the previous
-// event's debt as the move since it (`debtSincePrevious`), so the Debt
-// breakdown holds "Last event", the pool's move since it and "Before this
-// event". Where the page hands down the previous event (`prev`), Collateral
-// holds "Last event" at that event's price, what the pool moved since, the
-// "Market move" between the two prices and "Before this event"; the price to
-// the tick swaps to its change since. Neither side draws "Interest since last
+// price at the block; Debt is fxUSD counted at $1. The page hands down what the
+// position held at the event before (lib/fx/event-before.ts). Debt holds "Last
+// event", what the pool moved since and "Before this event"; Collateral holds
+// the same at that event's price, with the "Market move" between the two
+// prices; the price to the tick swaps to its change since. Neither side draws "Interest since last
 // event" (a position's debt accrues no interest: the pool moves it through
 // rebalances and shared bad debt).
 //
@@ -23,10 +21,12 @@
 // lands, and undefined where the row has no balance to state (the cells stand).
 
 import { fxCollateralUsd, fxMarketMove } from "@/lib/fx/usd-receipt";
+import type { FxBefore } from "@/lib/fx/event-before";
+import { FX_BAD_DEBT_LABEL } from "@/lib/fx/flows";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
 import { amountText, priceText, shownUsd } from "@/lib/shared/shown-usd";
 import { NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
-import { FX_MIN_ONLY_NOTE } from "@/lib/fx/price-notes";
+import { FX_MIN_ONLY_NOTE, fxPriceNote } from "@/lib/fx/price-notes";
 import type { FxContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import {
@@ -42,7 +42,6 @@ import { changeText } from "@/components/shared/change-swap-value";
 import {
   chainBeforeProv,
   chainChangeProv,
-  debtSincePreviousProv,
   minTriggerPriceProv,
   poolLineProv,
   rowChangeProv,
@@ -53,7 +52,7 @@ import {
 } from "@/lib/fx/event-provenance";
 import { FX_POOLS, FXUSD_META, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxBeforeAfter, useFxEventStateRead } from "@/lib/fx/use-event-state";
-import { formatExact, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, differenceValue, formatExact, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { FX_DUST_USD } from "./fx-cells";
 import { centsParts, faceParts } from "@/lib/shared/sheet-usd-rows";
 
@@ -73,14 +72,14 @@ const TIPS = {
   collTotal: "The collateral held after this event, and its dollars at the oracle's price at this block.",
   collLast: "The collateral the position held after its previous event, in dollars at the oracle's price then.",
   collMoved:
-    "The collateral the pool moved on this position since the previous event, through funding and rebalances, at the oracle's price at this block.",
+    "The collateral the pool moved on this position since the previous event, through funding, at the oracle's price at this block.",
   collMarket:
     "The change the oracle's price made to the dollar value of the collateral held between the previous event and this one.",
-  debtLast: "The debt at the previous event: the debt just before this event less what the pool moved since.",
-  debtLastRead:
-    "The debt after the previous event, from the pool at that event's block, counting one fxUSD as one dollar.",
-  debtMoved:
-    "The debt the pool moved since the previous event through rebalances, redemptions and bad debt shared across the pool.",
+  debtLast: "The debt after the previous event, from the pool at that event's block, counting one fxUSD as one dollar.",
+  debtMoved: "The debt the pool moved since the previous event: the debt just before this event less the debt then.",
+  debtBad:
+    "The part of other positions' bad debt the pool added to this one since the previous event: the debt just before this event less the debt then.",
+  debtAdded: "The debt the pool added since the previous event: the debt just before this event less the debt then.",
   debtBefore: "The debt just before this event, from the pool at the block before, counting one fxUSD as one dollar.",
   debtOperate: "The debt this event drew or repaid, the pool's debt after less the debt before.",
   debtRebalance: "The debt a keeper's rebalance cleared from the position's tick, the pool's debt before less after.",
@@ -144,6 +143,12 @@ const collUsdAt = (
           : {}),
       });
 
+/** A price input's leg and block. */
+const legNote = (leg: SheetLeg, block: number | null | undefined): string =>
+  leg === "anchor"
+    ? fxPriceNote("anchor", block)
+    : `${FX_MIN_ONLY_NOTE}${block != null ? `, block ${block.toLocaleString("en-US")}` : ", at a block this read does not name"}`;
+
 /** A sheet cell from a receipt, signed where the amount is. */
 const usdCell = (r: { prov: Provenance; usd: number } | null | undefined, sign = 1) =>
   r ? { text: sheetUsd(sign < 0 ? -r.usd : r.usd), info: r.prov, cents: sign < 0 ? -r.usd : r.usd } : undefined;
@@ -157,14 +162,63 @@ const prevCollProv = (sym: string, amount: number, coords: FxCoords, pool: FxPoo
   inputs: [{ label: "collateral", value: `${formatExact(amount)} ${sym}`, kind: "chain", pclass: "state" }],
 });
 
-const debtLastProv = (coords: FxCoords, pool: FxPoolKey | undefined): Provenance => ({
+const atBlockText = (block: number | null): string =>
+  block != null ? ` (block ${block.toLocaleString("en-US")})` : "";
+
+const debtLastProv = (
+  amount: number,
+  coords: FxCoords,
+  pool: FxPoolKey | undefined,
+  block: number | null,
+): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  summary: `Debt at the previous event (fxUSD). getPosition's debt at that event's block${atBlockText(block)}.`,
+  contract: fxPoolContract(coords, pool),
+  inputs: [{ label: "debt", value: `${formatExact(amount)} fxUSD`, kind: "chain", pclass: "state" }],
+});
+
+/** What the pool moved on the debt between two of the position's events. */
+const debtMovedProv = (
+  cause: string,
+  last: number,
+  before: number,
+  coords: FxCoords,
+  pool: FxPoolKey | undefined,
+  block: number | null,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `fxUSD debt at the position's previous event. getPosition's debt just before this event${coords.blockNumber != null ? ` (block ${coords.blockNumber - 1})` : ""} less the debt the pool moved since.`,
-  formula: "debt before − moved since the previous event",
+  summary: `fxUSD the pool moved on the position's debt between its previous event${atBlockText(block)} and this one. ${cause} ${DIFFERENCE_NOTE}`,
+  formula: "debt just before this event − debt at the previous event",
   contract: fxPoolContract(coords, pool),
-  inputs: [{ label: "moved since the previous event", kind: "chain-derived", pclass: "state" }],
+  inputs: [
+    { label: "debt just before this event", value: `${formatExact(before)} fxUSD`, kind: "chain", pclass: "state" },
+    { label: "debt at the previous event", value: `${formatExact(last)} fxUSD`, kind: "chain", pclass: "state" },
+  ],
 });
+
+const MOVED = "Moved by the pool since last event";
+
+/** The debt's move since the event before, by its cause. A rise is other
+ *  positions' bad debt where the Lifetime flows replay books it so, and is
+ *  named only as the pool's until then. */
+const debtDrift = (since: number, badDebt: boolean) =>
+  since < 0
+    ? { key: "moved", label: MOVED, tip: TIPS.debtMoved, cause: "No event of the position's in between." }
+    : badDebt
+      ? {
+          key: "bad-debt",
+          label: FX_BAD_DEBT_LABEL,
+          tip: TIPS.debtBad,
+          cause: "The Lifetime flows count it as other positions' bad debt, which the pool shares over its debt.",
+        }
+      : {
+          key: "debt-added",
+          label: "Debt added by the pool",
+          tip: TIPS.debtAdded,
+          cause: "This page does not hold what caused it.",
+        };
 
 export interface FxSheetArgs {
   ctx: FxContext;
@@ -176,10 +230,8 @@ export interface FxSheetArgs {
   blockPeers?: number;
   /** The card is open: the read starts. */
   active: boolean;
-  /** The position's previous event with a read position. */
-  prev?: FxContext;
-  /** That event's block, which its stored price was read at. */
-  prevBlock?: number;
+  /** What the position held at the event before this one; absent on its first. */
+  before?: FxBefore | "reading";
 }
 
 /** The card's sheet: null while the position's read is on its way, undefined
@@ -192,12 +244,11 @@ export function useFxSheet({
   normalizedSymbol,
   blockPeers,
   active,
-  prev,
-  prevBlock,
+  before: prior,
 }: FxSheetArgs): EventSheet | null | undefined {
   const { value: state, settled } = useFxEventStateRead(ctx, active ? blockNumber : undefined, txHash);
   if (ctx.eventType === "transfer") return undefined;
-  if (!active || !settled) return null;
+  if (!active || !settled || prior === "reading") return null;
   const { before, after } = fxBeforeAfter(state, blockNumber);
   const meta = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool] : undefined;
   const pool = meta?.key;
@@ -221,7 +272,25 @@ export function useFxSheet({
   const anchorAt = after?.anchorPrice ?? null;
   const leg: SheetLeg = anchorAt != null ? "anchor" : "min-only";
   const price = anchorAt ?? (ctx.oraclePrice != null ? Number(ctx.oraclePrice) : (after?.minPrice ?? null));
-  const since = ctx.debtSincePrevious != null ? Number(ctx.debtSincePrevious) : null;
+  // The event before: its balances, what the pool moved since, and the leg its
+  // price stands on, this block's where that one holds it too.
+  const from = opened ? undefined : prior;
+  const prevColl = from?.coll ?? null;
+  const prevDebt = from?.debt ?? null;
+  const prevBlock = from?.block ?? null;
+  const unreadBefore = from != null && (prevColl == null || prevDebt == null);
+  const thenLeg: SheetLeg = leg === "anchor" && from?.anchor != null ? "anchor" : "min-only";
+  const prevPrice = (thenLeg === "anchor" ? from?.anchor : from?.min) ?? null;
+  const gap = prevDebt != null ? debtBefore - prevDebt : 0;
+  const since = Math.abs(gap) > Math.max(1e-12, debtBefore * 1e-9) ? gap : null;
+  const drift = since != null ? debtDrift(since, from!.badDebt) : null;
+  const notRead = (what: string) => {
+    const info: Provenance = {
+      kind: "derived",
+      summary: `${what}. Not stated: the position was not read at the event before this one${atBlockText(prevBlock)}.`,
+    };
+    return { amount: { text: NO_FIGURE, info }, usd: { text: NO_FIGURE, info } };
+  };
 
   const kind: "operate" | "liquidation" | "rebalance" | "redemption" =
     ctx.eventType === "tickRebalance"
@@ -305,8 +374,6 @@ export function useFxSheet({
   const collAfterR = collUsdAt(pool, "Collateral after this event, in USD", collAfter, price, blockNumber, leg);
   const collAfterUsd = collAfterR?.usd ?? null;
   // The carry layer from the previous event's position and price.
-  const prevColl = !opened && prev?.collAfter != null ? Number(prev.collAfter) : null;
-  const prevPrice = prev?.oraclePrice != null ? Number(prev.oraclePrice) : null;
   const collCarry: SheetSide["carry"] = [];
   // Set where the "Last" row and this block's rows stand on different legs.
   let legsNote: string | null = null;
@@ -316,7 +383,17 @@ export function useFxSheet({
     text: NO_FIGURE,
     info: { kind: "derived" as const, summary: `${what}. No dollar figure: ${noPriceWords([normalizedSymbol])}.` },
   });
-  if (prevColl != null && prevColl > DUST_COLL) {
+  if (unreadBefore)
+    collCarry.push(
+      { key: "last", label: SHEET_WORDS.last, ...notRead("The collateral"), tip: TIPS.collLast },
+      {
+        key: "moved",
+        label: MOVED,
+        ...notRead("What moved the collateral since the event before"),
+        tip: TIPS.collMoved,
+      },
+    );
+  else if (prevColl != null && prevColl > DUST_COLL) {
     const pricedThen = prevPrice != null && prevPrice > 0;
     const pricedNow = price != null && price > 0;
     collCarry.push({
@@ -330,9 +407,7 @@ export function useFxSheet({
         value: formatExact(prevColl),
       },
       usd: pricedThen
-        ? usdCell(
-            collUsdAt(pool, "Collateral at the previous event, in USD", prevColl, prevPrice, prevBlock, "min-only"),
-          )
+        ? usdCell(collUsdAt(pool, "Collateral at the previous event, in USD", prevColl, prevPrice, prevBlock, thenLeg))
         : noFig("Collateral at the previous event, in USD"),
       tip: TIPS.collLast,
     });
@@ -340,7 +415,7 @@ export function useFxSheet({
     if (Math.abs(movedColl) >= DUST_COLL)
       collCarry.push({
         key: "moved",
-        label: "Moved by the pool since last event",
+        label: MOVED,
         amount: {
           text: signedNum(movedColl),
           symbol: normalizedSymbol,
@@ -348,11 +423,11 @@ export function useFxSheet({
           info: {
             kind: "chain-derived",
             pclass: "state",
-            summary: `Collateral moved by the pool (${normalizedSymbol}). Funding and rebalances since the previous event; the collateral just before this event less the collateral after the previous one.`,
+            summary: `Collateral moved by the pool (${normalizedSymbol}). Funding since the previous event; the collateral just before this event less the collateral after the previous one.`,
             formula: "collateral before − collateral at the previous event",
             contract: fxPoolContract(coords, pool),
           },
-          value: formatExact(movedColl),
+          ...differenceValue(movedColl, collBefore),
         },
         usd: pricedNow
           ? usdCell(
@@ -375,7 +450,7 @@ export function useFxSheet({
       pricedNow && pricedThen
         ? fxMarketMove(
             prevColl,
-            { price: prevPrice as number, leg: "min" },
+            { price: prevPrice as number, leg: thenLeg === "anchor" ? "anchor" : "min" },
             { price: price as number, leg: leg === "anchor" ? "anchor" : "min" },
           )
         : null;
@@ -406,7 +481,7 @@ export function useFxSheet({
             info: {
               kind: "chain-derived",
               pclass: "oracle",
-              summary: `Market move on the collateral since the last event. The ${normalizedSymbol} held at the previous event times the oracle's min leg at this block, less the same amount times its min leg at the previous event, the only leg stored at each, each product as shown. No token moved.`,
+              summary: `Market move on the collateral since the last event. The ${normalizedSymbol} held at the previous event times the oracle's ${leg === "anchor" ? "anchor" : "min"} leg at this block, less the same amount times that leg at the previous event, each product as shown. No token moved.`,
               formula: "collateral × price now − collateral × price then",
               inputs: [
                 { label: "collateral", value: `${amountText(prevColl)} ${normalizedSymbol}`, kind: "chain" },
@@ -415,14 +490,14 @@ export function useFxSheet({
                   value: priceText(prevPrice as number),
                   kind: "chain-derived",
                   pclass: "oracle",
-                  note: `${FX_MIN_ONLY_NOTE}${prevBlock != null ? `, block ${prevBlock.toLocaleString("en-US")}` : ", at a block this read does not name"}`,
+                  note: legNote(thenLeg, prevBlock),
                 },
                 {
                   label: "price at this event",
                   value: priceText(price),
                   kind: "chain-derived",
                   pclass: "oracle",
-                  note: `${FX_MIN_ONLY_NOTE}${blockNumber != null ? `, block ${blockNumber.toLocaleString("en-US")}` : ", at a block this read does not name"}`,
+                  note: legNote(leg, blockNumber),
                 },
                 {
                   label: "collateral × price now",
@@ -512,55 +587,39 @@ export function useFxSheet({
       tip: debtTip,
     });
   const debtCarry: SheetSide["carry"] = [];
-  if (since != null && !opened && since !== 0) {
-    const last = debtBefore - since;
+  if (unreadBefore)
+    debtCarry.push(
+      { key: "last", label: SHEET_WORDS.last, ...notRead("The debt"), tip: TIPS.debtLast },
+      { key: "moved", label: MOVED, ...notRead("What moved the debt since the event before"), tip: TIPS.debtMoved },
+    );
+  else if (prevDebt != null && prevDebt > 0) {
     debtCarry.push({
       key: "last",
       label: SHEET_WORDS.last,
       amount: {
-        text: formatNumber(last),
+        text: formatNumber(prevDebt),
         symbol: FXUSD_META.symbol,
         address: FXUSD_META.address,
-        info: debtLastProv(coords, pool),
-        value: formatExact(last),
+        info: debtLastProv(prevDebt, coords, pool, prevBlock),
+        value: formatExact(prevDebt),
       },
-      usd: { ...faceParts(last), info: faceProv("The debt at the previous event", coords) },
+      usd: { ...faceParts(prevDebt), info: faceProv("The debt at the previous event", coords) },
       tip: TIPS.debtLast,
     });
-    debtCarry.push({
-      key: "moved",
-      label: "Moved by the pool since last event",
-      amount: {
-        text: signedNum(since),
-        symbol: FXUSD_META.symbol,
-        address: FXUSD_META.address,
-        info: debtSincePreviousProv(coords),
-        value: formatExact(since),
-      },
-      usd: { ...faceParts(since), info: faceProv("The debt the pool moved", coords) },
-      tip: TIPS.debtMoved,
-    });
-  } else if (!opened && prev?.debtAfter != null && Number(prev.debtAfter) > 0) {
-    const last = Number(prev.debtAfter);
-    debtCarry.push({
-      key: "last",
-      label: SHEET_WORDS.last,
-      amount: {
-        text: formatNumber(last),
-        symbol: FXUSD_META.symbol,
-        address: FXUSD_META.address,
-        info: {
-          kind: "chain",
-          pclass: "state",
-          summary: "Debt at the previous event (fxUSD). getPosition's debt at that event's block.",
-          contract: fxPoolContract(coords, pool),
-          inputs: [{ label: "debt", value: `${formatExact(last)} fxUSD`, kind: "chain", pclass: "state" }],
+    if (since != null)
+      debtCarry.push({
+        key: drift!.key,
+        label: drift!.label,
+        amount: {
+          text: signedNum(since),
+          symbol: FXUSD_META.symbol,
+          address: FXUSD_META.address,
+          info: debtMovedProv(drift!.cause, prevDebt, debtBefore, coords, pool, prevBlock),
+          ...differenceValue(since, debtBefore),
         },
-        value: formatExact(last),
-      },
-      usd: { ...faceParts(last), info: faceProv("The debt at the previous event", coords) },
-      tip: TIPS.debtLastRead,
-    });
+        usd: { ...faceParts(since), info: faceProv("The debt the pool moved", coords) },
+        tip: drift!.tip,
+      });
   }
   const debtSide: SheetSide = {
     side: "debt",
@@ -632,7 +691,6 @@ export function useFxSheet({
   const liqLine = after?.liquidateLine ?? null;
   const tickPrice =
     collAfter > 0 && debtAfter > 0 && rebLine != null && rebLine > 0 ? debtAfter / (collAfter * rebLine) : null;
-  const prevDebt = prev?.debtAfter != null ? Number(prev.debtAfter) : null;
   const prevTick =
     prevColl != null && prevColl > 0 && prevDebt != null && prevDebt > 0 && rebLine != null && rebLine > 0
       ? prevDebt / (prevColl * rebLine)
@@ -677,15 +735,17 @@ export function useFxSheet({
       key: "pool-drift",
       label: "Pool drift",
       value:
-        since != null && since !== 0
+        since != null
           ? {
               text: `${signedNum(since)} ${FXUSD_META.symbol}`,
-              info: debtSincePreviousProv(coords),
-              value: formatExact(since),
+              info: debtMovedProv(drift!.cause, prevDebt!, debtBefore, coords, pool, prevBlock),
+              ...differenceValue(since, debtBefore),
             }
           : opened
             ? { none: "First event" }
-            : { none: "None stated" },
+            : unreadBefore
+              ? { none: UNREAD }
+              : { none: "None stated" },
       tip: TIPS.drift,
     },
   ];
