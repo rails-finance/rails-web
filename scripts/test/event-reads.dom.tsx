@@ -1,6 +1,6 @@
 // The browser entry event-reads.test.mjs bundles: a list beside a pane, each
 // row's body mounted as the event card mounts it, with the families' reads.
-import { createElement as h, useEffect, useState } from "react";
+import { createElement as h, useCallback, useEffect, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import {
@@ -14,6 +14,11 @@ import { usePaneScroll, useRowsAhead, type RowAnchor } from "@/components/shared
 import { CompoundRateNote } from "@/components/protocol/compound/compound-rate-note";
 import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import { SheetTopline } from "@/components/shared/event-sheet-topline";
+import { GroupSheetCollector } from "@/components/shared/group-sheet";
+import { AaveV4EventCard } from "@/components/protocol/aave-v4/aave-v4-event-card";
+import type { AaveV4Event } from "@/lib/aave-v4/event-prose";
+import type { EventSheet } from "@/components/shared/event-sheet";
+import HUBS from "../fixtures/aave-v4-position-page/two-hubs.json";
 import { aaveV4Sheet } from "@/components/protocol/aave-v4/aave-v4-event-sheet";
 import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 import { useCardActive } from "@/hooks/useCardActive";
@@ -135,6 +140,26 @@ function List({ family }: { family: Family }) {
     flushSync(() =>
       createRoot(document.getElementById("root")!).render(sheet ? h(SheetTopline, { sheet }) : "no sheet"),
     );
+  },
+  /** The sheet of a group of `n` Aave V4 supplies, as its card draws it. */
+  group: (n: number) => {
+    const one = (HUBS.timeline.events as unknown as AaveV4Event[]).find((e) => e.context.data.eventType === "supply")!;
+    const events = Array.from({ length: n }, (_, i) => ({ ...one, id: `g${i}`, blockNumber: 1000 + i }));
+    function Group() {
+      const [sheet, setSheet] = useState<EventSheet | null>(null);
+      return h(
+        "div",
+        null,
+        h(GroupSheetCollector, {
+          count: n,
+          label: "Supplies",
+          members: events.map((event, i) => h(AaveV4EventCard, { key: event.id, event, eventNumber: i + 1 })),
+          onSheet: useCallback((m: { sheet: EventSheet } | null | undefined) => setSheet(m?.sheet ?? null), []),
+        }),
+        sheet && h(SheetTopline, { sheet }),
+      );
+    }
+    flushSync(() => createRoot(document.getElementById("root")!).render(h(Group)));
   },
   press: (id: string) => find(id)?.querySelector("button")?.click(),
   card: () => pane?.get().card ?? null,

@@ -140,3 +140,27 @@ test("a sheet draws its stored figures while the read is out, a bar for each fig
   assert.equal(await top.locator("[data-pending-bar]").count(), 1);
   await page.close();
 });
+
+for (const n of [2, 20])
+  test(`aave-v4: a group of ${n} reads its newest member alone, its sums drawn from what is stored`, opts, async () => {
+    const { page } = await openPage(browser, { html: shell(CSS), js });
+    const reads = [];
+    let answer;
+    const held = new Promise((go) => (answer = go));
+    await page.route("**/api/**", async (r) => {
+      reads.push(new URL(r.request().url()).searchParams.get("block"));
+      await held;
+      return r.fulfill({ json: ANSWERS["health-factor"] }).catch(() => {});
+    });
+    await page.evaluate((n) => window.t.group(n), n);
+    const top = page.locator("[data-sheet-topline]");
+    await top.waitFor();
+    await page.waitForTimeout(300);
+    assert.deepEqual(reads, [String(1000 + n - 1)]);
+    assert.match(await top.innerText(), /\d/);
+    assert.equal(await top.locator("[data-pending-bar]").count(), 1);
+    answer();
+    await top.locator("[data-pending-bar]").waitFor({ state: "detached" });
+    assert.equal(reads.length, 1);
+    await page.close();
+  });

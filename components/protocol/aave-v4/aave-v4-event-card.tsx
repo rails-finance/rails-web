@@ -13,7 +13,7 @@ import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-
 import type { SpineColumnProps, SpineWarningLeg } from "@/components/shared/spine-column";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import { usePageFixture } from "@/components/shared/page-fixture";
-import { SheetCollectContext } from "@/components/shared/group-sheet";
+import { SheetLastContext } from "@/components/shared/group-sheet";
 import { useContext } from "react";
 import { useCardActive } from "@/hooks/useCardActive";
 import { prefetchHealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
@@ -197,10 +197,9 @@ export function AaveV4EventCard({
     externalBy: extBy ?? undefined,
     forOwner: aaveV4OtherOwner(event) ?? undefined,
   });
-  // The health-factor read waits for the card to be open, or at mount for
-  // a member of a group whose sheet is shown: the collector mounts members
-  // only then.
-  const collected = useContext(SheetCollectContext) != null;
+  // The health-factor read waits for the card to be open; a shown group makes
+  // one, its newest member's.
+  const readsForGroup = useContext(SheetLastContext) === event.id;
   const { active, onOpen } = useCardActive(`aave-v4:${event.id}`);
   const fixture = usePageFixture() != null;
   const prefetch = () => {
@@ -219,7 +218,7 @@ export function AaveV4EventCard({
     previousBlock: previousEvent?.blockNumber,
     repaid,
     address: symAddress,
-    active: active || collected,
+    active: active || readsForGroup,
   });
 
   const cow = ctx.swap ? aaveV4CowView(ctx.swap) : null;

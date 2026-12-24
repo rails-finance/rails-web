@@ -83,6 +83,18 @@ export interface CollectedCard {
  *  nothing. */
 export const SheetCollectContext = createContext<((card: CollectedCard) => () => void) | null>(null);
 
+/** The id of a group's newest member once every one is in: the group's risk
+ *  and limits are that member's (`mergeGroupSheet`), so it alone reads the
+ *  chain for the group. A member reads its own when it is opened. */
+export const SheetLastContext = createContext<string | null>(null);
+
+/** A group's cards, oldest first. */
+const inOrder = (cards: Iterable<CollectedCard>): CollectedCard[] =>
+  [...cards].sort(
+    (a, b) =>
+      (a.number ?? 0) - (b.number ?? 0) || (a.blockNumber ?? 0) - (b.blockNumber ?? 0) || a.timestamp - b.timestamp,
+  );
+
 /** A figure as the sheet states it ("−3.6626", "$11,945", "+$1.20"), as a
  *  number; null for anything else. */
 export function parseSheetNumber(text: unknown): number | null {
@@ -701,10 +713,7 @@ export function GroupSheetCollector({
   }, []);
   const merged = useMemo(() => {
     if (cards.size !== count) return null;
-    const ordered = [...cards.values()].sort(
-      (a, b) =>
-        (a.number ?? 0) - (b.number ?? 0) || (a.blockNumber ?? 0) - (b.blockNumber ?? 0) || a.timestamp - b.timestamp,
-    );
+    const ordered = inOrder(cards.values());
     if (!merge && ordered.every((c) => c.lanes)) {
       const sheet = mergeLaneSheet(ordered, label);
       return sheet ? { sheet, price: mergeLanePrice(ordered) } : null;
@@ -713,6 +722,7 @@ export function GroupSheetCollector({
     return sheet ? { sheet, price: mergeGroupPrice(ordered) } : null;
   }, [cards, count, label, merge]);
   const complete = cards.size === count;
+  const last = complete ? (inOrder(cards.values()).at(-1)?.id ?? null) : null;
   useEffect(() => onSheet(complete ? merged : undefined), [complete, merged, onSheet]);
   return (
     <SheetCollectContext.Provider value={collect}>
@@ -721,7 +731,7 @@ export function GroupSheetCollector({
         data-group-collected={cards.size}
         data-group-sheets={[...cards.values()].filter((c) => c.sheet).length}
       >
-        {members}
+        <SheetLastContext.Provider value={last}>{members}</SheetLastContext.Provider>
       </div>
     </SheetCollectContext.Provider>
   );
