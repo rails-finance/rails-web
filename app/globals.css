@@ -3969,8 +3969,9 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 [data-pane-list] [data-spine-list] {
   margin-top: var(--pane-duck);
 }
-/* A list that scrolls free has no line to clear: its first row is level with
-   the rail's loupe, which stands this far over the rail at today. */
+/* A list that scrolls free has no line to clear: the frame of its first row,
+   5px over the row, is level with the rail's loupe, which stands 5.5px over
+   the rail at today. */
 [data-pane-list="free"]::before {
   display: none;
 }
@@ -3978,7 +3979,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   margin-top: 0;
 }
 [data-pane-list="free"] [data-spine-list]:first-child {
-  margin-top: -5.5px;
+  margin-top: -0.5px;
 }
 [data-pane-snap] {
   scroll-snap-type: y proximity;
