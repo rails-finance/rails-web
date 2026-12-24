@@ -89,6 +89,7 @@ import {
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { flowLinePoints, type FlowBinSeries } from "@/lib/shared/flows-series";
 import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
+import { BIN_PX, binShare, crowded, railBins, sum } from "@/lib/shared/rail-bins";
 import { changesByDay, changeWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { ChangeValues } from "@/components/shared/protocol-change-row";
 import {
@@ -173,16 +174,36 @@ function visiblePips<T extends { day: number; tick: FlowTick }>(ticks: T[], x: (
 /** A day's movement bar on the events row: above the line for what moved into
  *  the position, below it for what went out to the wallet, in the side's hue
  *  (both hues side by side where both sides moved that way). */
-function FlowBar({ sides, up, left, opacity }: { sides: FlowSide[]; up: boolean; left: number; opacity: number }) {
+function FlowBar({
+  sides,
+  up,
+  left,
+  top,
+  opacity,
+}: {
+  sides: FlowSide[];
+  up: boolean;
+  left: number | string;
+  top?: number;
+  opacity: number;
+}) {
   const hue = (s: FlowSide) => FLOW_TICK[s];
+  // On the upright rail: in at the right of the line, out at its left.
+  const upright = top != null;
+  const place = upright
+    ? `h-[3px] w-[9px] -translate-y-1/2 ${up ? "ml-[2.5px]" : "-ml-[11.5px]"}`
+    : `h-[9px] w-1 -translate-x-1/2 ${up ? "bottom-1/2 mb-px" : "top-1/2 mt-px"}`;
   return (
     <i
-      className={`pointer-events-none absolute h-[9px] w-1 -translate-x-1/2 rounded-full ${up ? "bottom-1/2 mb-px" : "top-1/2 mt-px"}`}
+      className={`pointer-events-none absolute rounded-full ${place}`}
       style={{
         left,
+        top,
         opacity,
         background:
-          sides.length > 1 ? `linear-gradient(to right, ${hue(sides[0])} 50%, ${hue(sides[1])} 50%)` : hue(sides[0]),
+          sides.length > 1
+            ? `linear-gradient(to ${upright ? "bottom" : "right"}, ${hue(sides[0])} 50%, ${hue(sides[1])} 50%)`
+            : hue(sides[0]),
       }}
       data-flow-pip={sides.length > 1 ? "both" : sides[0]}
       data-flow-dir={up ? "into" : "out"}
@@ -198,12 +219,15 @@ function FlowBar({ sides, up, left, opacity }: { sides: FlowSide[]; up: boolean;
 export function FlowPip({
   tick,
   left,
+  top,
   opacity,
   flow,
   byOther,
 }: {
   tick: FlowTick;
-  left: number;
+  left: number | string;
+  /** Its place down the upright rail; on a row it stands on the middle. */
+  top?: number;
   opacity: number;
   flow?: { into: FlowSide[]; out: FlowSide[] };
   /** The day's movement was another account's act: the pink diamond. */
@@ -216,7 +240,7 @@ export function FlowPip({
         width={PIP_TRIANGLE}
         height={PIP_TRIANGLE}
         viewBox="1.5 2.5 21 19"
-        style={{ left, opacity }}
+        style={{ left, top, opacity }}
         data-flow-pip={tick}
       >
         <path d={WARNING_TRIANGLE_PATH} fill={FLOW_TICK[tick]} />
@@ -227,7 +251,7 @@ export function FlowPip({
     return (
       <span
         className="pointer-events-none absolute top-1/2 flex -translate-x-1/2 -translate-y-1/2"
-        style={{ left, opacity }}
+        style={{ left, top, opacity }}
         data-flow-pip={tick}
         {...(byOther && moved ? { "data-flow-by-other": "" } : {})}
       >
@@ -238,8 +262,8 @@ export function FlowPip({
   if (!ring && flow && (flow.into.length || flow.out.length))
     return (
       <>
-        {flow.into.length > 0 && <FlowBar sides={flow.into} up left={left} opacity={opacity} />}
-        {flow.out.length > 0 && <FlowBar sides={flow.out} up={false} left={left} opacity={opacity} />}
+        {flow.into.length > 0 && <FlowBar sides={flow.into} up left={left} top={top} opacity={opacity} />}
+        {flow.out.length > 0 && <FlowBar sides={flow.out} up={false} left={left} top={top} opacity={opacity} />}
       </>
     );
   return (
@@ -247,6 +271,7 @@ export function FlowPip({
       className={`pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full ${ring ? "size-[6px] border-[1.5px]" : "size-[5px]"}`}
       style={{
         left,
+        top,
         opacity,
         ...(ring ? { borderColor: FLOW_TICK[tick] } : { background: FLOW_TICK[tick] }),
       }}
@@ -283,7 +308,21 @@ function changeClusters(days: ChangeDay[], x: (day: number) => number): { x: num
  *  the day a change took effect. Hover, focus or a tap opens its tip: each
  *  change's name, its value before and after with the receipt, and the day.
  *  A press on it does not move the cursor. */
-function ChangeMarker({ days, left, w, faded }: { days: ChangeDay[]; left: number; w: number; faded: boolean }) {
+function ChangeMarker({
+  days,
+  left,
+  w,
+  faded,
+  rail,
+}: {
+  days: ChangeDay[];
+  left: number;
+  w: number;
+  faded: boolean;
+  /** On the upright rail: how far down it, the rail's height, and the side of
+   *  the list it stands on. */
+  rail?: { y: number; h: number; side: "left" | "right" };
+}) {
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -310,7 +349,7 @@ function ChangeMarker({ days, left, w, faded }: { days: ChangeDay[]; left: numbe
     <span
       ref={wrapRef}
       className="absolute top-0 z-[5]"
-      style={{ left }}
+      style={rail ? { top: rail.y - 7, ...(rail.side === "left" ? { right: 4 } : { left: 4 }) } : { left }}
       data-flow-change={days[0].day}
       data-flow-change-days={days.map((d) => d.day).join(",")}
       data-flow-change-blocks={[...new Set(days.flatMap((d) => d.changes.map((c) => c.block)))].join(",")}
@@ -348,7 +387,17 @@ function ChangeMarker({ days, left, w, faded }: { days: ChangeDay[]; left: numbe
           id={tipId}
           role="tooltip"
           className={`absolute bottom-full mb-1.5 block overflow-y-auto overscroll-contain rounded-lg border px-2 py-1.5 text-xs font-medium leading-4 text-foreground ${CURSOR_SKIN}`}
-          style={{ left: tipLeft, width: tipW, maxHeight: CHANGE_TIP_H }}
+          style={{
+            width: tipW,
+            maxHeight: CHANGE_TIP_H,
+            ...(rail
+              ? {
+                  bottom: "auto",
+                  top: Math.max(7 - rail.y, Math.min(rail.h - rail.y - CHANGE_TIP_H, -14)),
+                  [rail.side]: 14,
+                }
+              : { left: tipLeft }),
+          }}
           data-flow-change-tip=""
         >
           {days.map((d) => (
@@ -583,6 +632,7 @@ export function CombinedFlows({
   const step = (i: number) => (split ? pane.seek(paneDay(i), "scroll") : go(i));
   const paneSlot = useEventPaneState((s) => s.slots.chart);
   const flowsSlot = useEventPaneState((s) => s.slots.flows);
+  const railSlot = useEventPaneState((s) => s.slots.rail);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
   // The days the events row marks: the timeline's filters narrow them beside
   // a pane, and the steps go by them.
@@ -833,12 +883,6 @@ export function CombinedFlows({
   const lineReady = lineScale.points.length > 0;
   const ready = lineReady || showPrice;
   const cx = ready && atStop ? xStop(atStop) : rowW;
-  // Split, the strip keeps the whole life's axis over its own width.
-  const stripX = split ? (day: number) => wholeAxis(Math.min(day, today)) : xClose;
-  // An event older than the first day drawn has no place on the strip: no line,
-  // and every mark is still to come.
-  const early = useEventPaneState((s) => split && beforeStart(s.at, startDay));
-  const stripCx = early ? 0 : !split ? cx : atStop ? stripX(atStop.live ? today : startDay + atStop.stop) : w;
   const dim = ready && atStop != null && !atStop.live;
   const cursorDay = cur.live ? today : startDay + cur.stop;
   const cursorPrice = priced ? (priceReadout(priced, cursorDay, model.gapDays)?.point[1] ?? null) : null;
@@ -852,10 +896,9 @@ export function CombinedFlows({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cursorDay, chartAxis != null]);
   // Beside a pane the cursor runs with the list's scroll (pane-scroll.tsx).
-  // Each frame writes the light parts to the page: the strip's line, ground
-  // and date, the chart's cursor, dots and labels. The figures, the bars and the
+  // Each frame writes the light parts to the page: the chart's cursor, dots and
+  // labels. The figures, the bars and the
   // words follow in a render, COMMIT_MS apart at most.
-  const stripBox = useRef<HTMLDivElement>(null);
   const valuesAt = useMemo(() => {
     const seen = new Map<number, FlowsLwDots>();
     return (day: number): FlowsLwDots => {
@@ -881,14 +924,6 @@ export function CombinedFlows({
     if (!split) return;
     const { day: g, by } = pane.glide();
     const day = g ?? today;
-    const x = early ? 0 : stripX(day);
-    const strip = stripBox.current;
-    if (strip && w > 0) {
-      const line = strip.querySelector<HTMLElement>("[data-strip-cursor]");
-      if (line) line.style.left = `${x - 0.5}px`;
-      const ground = strip.querySelector<HTMLElement>("[data-flow-pips-elapsed]");
-      if (ground) ground.style.width = `${Math.max(0, Math.min(w, x))}px`;
-    }
     const was = drawnDay.current;
     drawnDay.current = day;
     if (!chartAxis || !lwApi.current) return;
@@ -964,7 +999,7 @@ export function CombinedFlows({
   // The steps, on the date over the events row: the opening, the previous
   // and next day with events, today.
   const steps = (
-    <span className="flex items-center" data-flow-controls="" data-anatomy="F5">
+    <span className="pointer-events-auto flex items-center" data-flow-controls="" data-anatomy="F5">
       <button
         type="button"
         className={btn}
@@ -1317,8 +1352,30 @@ export function CombinedFlows({
                   </div>
                 )}
                 {chartsNode}
+                {model.changesUnavailable && !priceOnly && (
+                  <p className="mt-2 text-xs text-rb-500" data-flow-changes-unavailable="">
+                    {CHANGES_UNAVAILABLE_NOTE}
+                  </p>
+                )}
               </div>,
               paneSlot,
+            )}
+          {split &&
+            !priceOnly &&
+            railSlot &&
+            createPortal(
+              <LoupeRail
+                ticks={ticks}
+                startDay={startDay}
+                today={today}
+                stops={stepStops}
+                day={cur.live ? null : cursorDay}
+                word={cursorWord}
+                after={after?.ts ?? null}
+                onPick={go}
+                changeDays={changeDays}
+              />,
+              railSlot,
             )}
           {split &&
             !priceOnly &&
@@ -1352,42 +1409,37 @@ export function CombinedFlows({
                 {!split && chartsNode}
                 {/* The events: a row of pips on the time axis, the price
                     chart's cursor line running on down to the date over it. */}
-                <div
-                  className={priceOnly ? "hidden" : compact ? "mt-2" : undefined}
-                  data-flow-events-section=""
-                  ref={stripBox}
-                >
-                  {split ? (
-                    <StripMonths x={stripX} from={startDay} to={today} w={w} cx={early ? null : stripCx} />
-                  ) : (
-                    shown && <Stem x={cx} w={rowW} />
+                <div className={priceOnly ? "hidden" : compact ? "mt-2" : undefined} data-flow-events-section="">
+                  {!split && (
+                    <>
+                      {shown && <Stem x={cx} w={rowW} />}
+                      <PipRow
+                        model={model}
+                        ticks={ticks}
+                        xClose={xClose}
+                        clip={chartAxis != null}
+                        w={rowW}
+                        today={today}
+                        stops={stops}
+                        at={Math.min(at, last)}
+                        cx={cx}
+                        dim={dim}
+                        onPick={go}
+                        date={dateProps}
+                        steps={steps}
+                        changeDays={changeDays}
+                      />
+                    </>
                   )}
-                  <PipRow
-                    model={model}
-                    ticks={ticks}
-                    xClose={stripX}
-                    clip={!split && chartAxis != null}
-                    place={priceOnly ? null : placeLine}
-                    w={split ? w : rowW}
-                    today={today}
-                    stops={stops}
-                    at={Math.min(at, last)}
-                    cx={stripCx}
-                    dim={dim}
-                    onPick={go}
-                    date={dateProps}
-                    steps={steps}
-                    changeDays={changeDays}
-                  />
-                  {model.changesUnavailable && !priceOnly && (
+                  {model.changesUnavailable && !priceOnly && !split && (
                     <p className="mt-1 text-xs text-rb-500" data-flow-changes-unavailable="">
                       {CHANGES_UNAVAILABLE_NOTE}
                     </p>
                   )}
                 </div>
                 {!split && activityNode}
-                {/* With the events row hidden, the cursor's date stands alone. */}
-                {priceOnly && placeLine}
+                {/* Beside a pane the cursor's date and the steps stand in it. */}
+                {placeLine}
                 {priceOnly && !split && (
                   <>
                     <Stem x={cx} w={rowW} />
@@ -2325,79 +2377,213 @@ function Stem({ x, w }: { x: number; w: number }) {
   );
 }
 
-/** The least room a month's name takes over the strip, less on a phone's, and
- *  a month's before its fifteenth is named too. */
-const MONTH_ROOM = 80;
-const PHONE_MONTH_ROOM = 60;
-const FIFTEENTH_ROOM = 160;
+/** The loupe's height round one event; a run's adds the stretch it covers. */
+const LOUPE_H = 20;
 
-/** The months over the strip where it stands apart from the chart, the
- *  cursor's line running down through them to the row. January reads as its
- *  year; in a life with no January the first month carries the year. The
- *  fifteenths show where a month is wide enough. */
-function StripMonths({
-  x,
-  from,
-  to,
-  w,
-  cx,
+/** The longest bar each way from the line. */
+const BIN_LONG = 15;
+const BIN_LEAST = 2;
+
+/** The rail of a busy life: a bar each way for every short stretch, its length
+ *  the movements in it, the collateral's next to the line. */
+function RailBins({ ticks, h, seat }: { ticks: FlowModel["ticks"]; h: number; seat: (day: number) => number }) {
+  const paths = useMemo(() => {
+    const { bins, most } = railBins(ticks, seat);
+    const byHue: Record<FlowSide, string> = { collateral: "", debt: "" };
+    for (const b of bins)
+      for (const to of ["into", "out"] as const) {
+        const n = sum(b[to]);
+        if (n === 0) continue;
+        const long = Math.max(BIN_LEAST, BIN_LONG * binShare(n, most));
+        let from = 2.5;
+        for (const s of ["collateral", "debt"] as const) {
+          const w = (long * b[to][s]) / n;
+          if (w === 0) continue;
+          const x = to === "into" ? 20 + from : 20 - from - w;
+          byHue[s] += `M${x.toFixed(1)} ${b.y}h${w.toFixed(1)}v${BIN_PX - 1}h${(-w).toFixed(1)}z`;
+          from += w;
+        }
+      }
+    return byHue;
+    // `seat` follows the height and the days, which `ticks` and `h` carry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ticks, h]);
+  return (
+    <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-rail-bins="">
+      {(["collateral", "debt"] as const).map((s) => (
+        <path key={s} d={paths[s]} fill={FLOW_TICK[s]} opacity={0.85} />
+      ))}
+    </svg>
+  );
+}
+
+/** The rail beside the list (rails-ops reference/lifetime-flows-scrubber.md):
+ *  the whole life upright, newest at the top as the list has it, every event a
+ *  small mark on the side its row's drawing takes, and the selected one in a
+ *  loupe. It stands left of the list, or at the screen's right edge where the
+ *  pane is a sheet. A press or a drag goes to the nearest event, with its date
+ *  beside the loupe while the drag lasts. */
+function LoupeRail({
+  ticks,
+  startDay,
+  today,
+  stops,
+  day,
+  word,
+  after,
+  onPick,
+  changeDays,
 }: {
-  x: (day: number) => number;
-  from: number;
-  to: number;
-  w: number;
-  /** The cursor's x; null where the event has no place on the strip. */
-  cx: number | null;
+  ticks: FlowModel["ticks"];
+  startDay: number;
+  today: number;
+  stops: CombinedStop[];
+  /** The cursor's day; null at today. */
+  day: number | null;
+  word: string;
+  after: number | null;
+  onPick: (i: number) => void;
+  changeDays: ChangeDay[];
 }) {
-  const marks: { day: number; x: number; word: string; year: string | null }[] = [];
-  const first = new Date(from * DAY_MS);
-  const perMonth = w > 0 && to > from ? ((x(to) - x(from)) / (to - from)) * 30 : 0;
-  // A long life names every second, third, sixth or twelfth month.
-  const step = [1, 2, 3, 6, 12].find((n) => n * perMonth >= (w < 480 ? PHONE_MONTH_ROOM : MONTH_ROOM)) ?? 12;
-  const add = (day: number, word: string, year: string | null) => {
-    const at = x(day - 1);
-    if (day > from && at >= 20 && at <= w - 20) marks.push({ day, x: at, word, year });
+  const at = useEventPaneState((s) => s.at);
+  const tab = useEventPaneState((s) => s.tab);
+  const side = useEventPaneState((s) => (s.place === "side" ? "left" : "right"));
+  const row = useRef<HTMLDivElement>(null);
+  const [h, setH] = useState(0);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setH(el.clientHeight));
+    ro.observe(el);
+    setH(el.clientHeight);
+    return () => ro.disconnect();
+  }, []);
+  const [dragging, setDragging] = useState(false);
+  const axis = useMemo(() => lifeAxis(h, startDay, axisSpanDays(startDay, today)), [h, startDay, today]);
+  const y = (d: number) => h - axis(Math.min(d, today));
+  const seat = (d: number) => pipX(y(Math.max(startDay, d)), h);
+  const pickAt = (clientY: number) => {
+    const top = row.current?.getBoundingClientRect().top;
+    if (top == null) return;
+    let best: number | null = null;
+    let near = Infinity;
+    stops.forEach((s, i) => {
+      if (!s.event && !s.live) return;
+      const d = Math.abs(seat(s.live ? today : startDay + s.stop) - (clientY - top));
+      if (d <= near) [best, near] = [i, d];
+    });
+    if (best != null) onPick(best);
   };
-  for (let y = first.getUTCFullYear(), m = first.getUTCMonth(); perMonth > 0; m++) {
-    const at = Date.UTC(y, m, 1);
-    if (at / DAY_MS > to) break;
-    const d = new Date(at);
-    const month = d.toLocaleString("en-GB", { month: "short", timeZone: "UTC" });
-    const year = String(d.getUTCFullYear());
-    if (d.getUTCMonth() % step === 0) add(at / DAY_MS, d.getUTCMonth() === 0 ? year : month, year);
-    if (perMonth >= FIFTEENTH_ROOM) add(at / DAY_MS + 14, `15 ${month}`, null);
-  }
-  const months = marks.filter((k) => k.year != null);
-  if (months.length > 0 && !months.some((k) => k.word === k.year)) months[0].word += ` ${months[0].year}`;
+  // An event older than the first day drawn has no place here.
+  const box =
+    h <= 0 || (day != null && beforeStart(at, startDay))
+      ? null
+      : day == null
+        ? { a: seat(today), b: seat(today), range: null }
+        : at
+          ? {
+              a: seat(Math.floor(at.to / 86_400)),
+              b: seat(Math.floor(at.from / 86_400)),
+              range: at.lo === at.hi ? null : `${at.lo}-${at.hi}`,
+            }
+          : { a: seat(day), b: seat(day), range: null };
+  const inLoupe = (t: number) => !!box && t >= box.a - LOUPE_H / 2 && t <= box.b + LOUPE_H / 2;
+  // A busy life is counted a stretch at a time, under its warnings.
+  const busy = crowded(ticks.length, h);
+  const marks = busy
+    ? ticks.filter((t) => t.tick === "liquidation" || t.tick === "redemption" || t.tick === "caution")
+    : ticks;
+  const end = () => setDragging(false);
+  const cx = "50%";
   return (
     <div
-      aria-hidden
-      className="relative h-9 text-xs text-rb-500 tabular-nums"
-      data-strip-months=""
-      data-anatomy="Z2.1"
-      data-prov-exempt=""
+      ref={row}
+      className="relative h-full w-10 cursor-pointer touch-none select-none active:cursor-grabbing"
+      data-flow-pips=""
+      // The life's first and last UTC day, for the verifiers.
+      data-flow-life={`${startDay}-${today}`}
+      data-anatomy="F4.1"
+      onPointerDown={(e) => {
+        if (e.pointerType === "mouse" && e.button !== 0) return;
+        setDragging(true);
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        pickAt(e.clientY);
+      }}
+      onPointerMove={(e) => dragging && pickAt(e.clientY)}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
     >
-      {marks.map((k) => (
+      <div
+        aria-hidden
+        className="pointer-events-none absolute w-px -translate-x-1/2 bg-foreground/20"
+        // From today down to the oldest mark.
+        style={{
+          left: cx,
+          top: seat(today),
+          bottom: h - seat(startDay + Math.min(...ticks.map((t) => t.day), today - startDay)),
+        }}
+      />
+      {box && (
         <span
-          key={k.day}
-          className={`absolute top-1 -translate-x-1/2 whitespace-nowrap ${k.year != null ? "font-semibold" : ""} ${k.word === k.year ? "text-foreground" : ""}`}
-          style={{ left: Math.max(k.word.length > 6 ? 30 : 0, k.x) }}
+          aria-hidden
+          className={`pointer-events-none absolute ${busy ? "w-9" : "w-7"} -translate-x-1/2 rounded-lg border-[1.5px] border-foreground/60 bg-background transition-[top,height] duration-200 ease-out motion-reduce:transition-none`}
+          style={{ left: cx, top: box.a - LOUPE_H / 2, height: box.b - box.a + LOUPE_H }}
+          data-anatomy="Z2.3"
+          data-strip-loupe={day == null ? "today" : "event"}
+          {...(box.range ? { "data-strip-range": box.range } : {})}
         >
-          {k.word}
+          {/* Today holds no mark: the line's end stands in it. */}
+          {day == null && !ticks.some((t) => inLoupe(seat(startDay + t.day))) && (
+            <i className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" />
+          )}
         </span>
-      ))}
-      {w > 0 && cx != null && (
-        <span className="absolute inset-y-0 w-px bg-foreground" style={{ left: cx - 0.5 }} data-strip-cursor="" />
       )}
+      {box && dragging && (
+        <span
+          className={`pointer-events-none absolute -translate-y-1/2 whitespace-nowrap rounded-lg border px-2 py-1 text-xs font-semibold tabular-nums text-foreground ${CURSOR_SKIN} ${side === "left" ? "left-full ml-2" : "right-full mr-3"}`}
+          style={{ top: Math.max(14, Math.min(h - 14, (box.a + box.b) / 2)) }}
+          data-loupe-date=""
+          data-prov-exempt=""
+        >
+          {placeWords(at, tab, day, word, { after, start: startDay }).word}
+        </span>
+      )}
+      {busy && <RailBins ticks={ticks} h={h} seat={(d) => seat(startDay + d)} />}
+      <div aria-hidden>
+        {h > 0 &&
+          visiblePips(marks, (d) => -y(startDay + d)).map((t) => (
+            <FlowPip
+              key={t.day}
+              tick={t.tick}
+              flow={t.flow}
+              byOther={t.byOther}
+              left={cx}
+              top={seat(startDay + t.day)}
+              opacity={inLoupe(seat(startDay + t.day)) ? 1 : 0.7}
+            />
+          ))}
+      </div>
+      {h > 0 &&
+        changeClusters(changeDays, (d) => -y(d)).map((m) => (
+          <ChangeMarker
+            key={m.days[0].day}
+            days={m.days}
+            left={0}
+            w={CHANGE_TIP_W}
+            faded={false}
+            rail={{ y: -m.x, h, side }}
+          />
+        ))}
     </div>
   );
 }
 
 /** The place in words (`placeWords`): the cursor's day on the Chart and Flows
  *  tabs, the event at the reading line with its time on the others, a run's
- *  first and last date, and the steps at the right. Beside the
- *  timeline it is the pane's first row, over its tabs; with a sheet it stands
- *  under the strip, and states the event's number while the sheet is shut.
+ *  first and last date, and the steps at the right. It is the pane's
+ *  first row, over its tabs; on a sheet it shares the handle's band, and states
+ *  the event's number while the sheet is shut.
  *  The pane's foot states the rest. */
 function PlaceLine({
   word,
@@ -2423,13 +2609,16 @@ function PlaceLine({
   const time = said.time != null ? formatTimestamp(said.time) : null;
   const line = (
     <div
-      className={`flex min-h-11 items-center justify-between gap-2 text-xs tabular-nums sm:min-h-9 ${side ? "mt-4" : "mt-1"}`}
+      className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-4 min-h-11 sm:min-h-9" : "mt-3.5 h-9"}`}
       {...KEEP_PANEL}
       data-strip-place=""
       data-anatomy="Z2.2"
       data-prov-exempt=""
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 whitespace-nowrap">
+      {/* On a sheet what does not fit the one line is cut whole. */}
+      <div
+        className={`flex min-w-0 flex-wrap items-center gap-x-3 whitespace-nowrap ${side ? "" : "h-4 overflow-hidden"}`}
+      >
         <span className="min-w-[4.25rem] font-semibold text-foreground" data-flow-cursor-word="">
           {said.word}
         </span>
@@ -2448,25 +2637,7 @@ function PlaceLine({
       {steps}
     </div>
   );
-  return side ? seat && createPortal(line, seat) : line;
-}
-
-/** The stretch of the strip a run's events cover, while its row is at the
- *  line. */
-function PlaceRange({ start, xClose }: { start: number; xClose: (day: number) => number }) {
-  const at = useEventPaneState((s) => s.at);
-  if (!at || at.lo === at.hi || beforeStart(at, start)) return null;
-  const a = xClose(Math.max(start, Math.floor(at.from / 86_400)));
-  const b = xClose(Math.floor(at.to / 86_400));
-  return (
-    <span
-      aria-hidden
-      className="pointer-events-none absolute inset-y-1 rounded-sm border border-foreground/60 bg-foreground/15"
-      style={{ left: a - 5, width: b - a + 10 }}
-      data-anatomy="Z2.3"
-      data-strip-range={`${at.lo}-${at.hi}`}
-    />
-  );
+  return seat && createPortal(line, seat);
 }
 
 interface CursorDateProps {
@@ -2485,7 +2656,6 @@ function PipRow({
   ticks,
   xClose,
   clip,
-  place = null,
   w,
   today,
   stops,
@@ -2504,9 +2674,6 @@ function PipRow({
   xClose: (day: number) => number;
   /** The axis pans (Lightweight Charts): a day outside the row is not drawn. */
   clip: boolean;
-  /** The line under the row beside a pane, in place of the date that moves
-   *  with the cursor. */
-  place?: ReactNode;
   w: number;
   today: number;
   stops: CombinedStop[];
@@ -2582,7 +2749,7 @@ function PipRow({
           {/* No cursor line here: the dots are pressed, and the line stands on
             the charts above. The stretch up to the cursor takes a second
             ground, so the row shows where the scrubber stands. */}
-          {(dim || place) && w > 0 && (
+          {dim && w > 0 && (
             <span
               aria-hidden
               // Following the chart, it takes the "Follows chart" button's ground.
@@ -2591,7 +2758,6 @@ function PipRow({
               data-flow-pips-elapsed=""
             />
           )}
-          {place && w > 0 && <PlaceRange start={startDay} xClose={(day) => pipX(xClose(day), w)} />}
           <div aria-hidden>
             {w > 0 &&
               visiblePips(
@@ -2633,15 +2799,13 @@ function PipRow({
           />
         </div>
         {/* The date's place in the layout, under the row; the frame draws it. */}
-        {place ?? (
-          <div
-            className="mt-2 h-11 sm:h-9"
-            data-flow-cursor-date={date.follow ? "following" : date.byDays ? "cut" : "plain"}
-          />
-        )}
+        <div
+          className="mt-2 h-11 sm:h-9"
+          data-flow-cursor-date={date.follow ? "following" : date.byDays ? "cut" : "plain"}
+        />
         {open && <div style={{ height: EVENTS_H + 1 }} />}
         {/* Over the pips, under the asset list that opens down over it. */}
-        {!place && w > 0 && (
+        {w > 0 && (
           <div
             className="pointer-events-none absolute inset-y-0 z-10"
             style={{ left, width: PAIR_W }}

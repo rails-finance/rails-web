@@ -42,7 +42,7 @@ export function SiteFooter() {
             {/* Rails Info */}
             <div>
               <div className="flex items-center gap-2 mb-3 text-foreground">
-                {/* The glyph at the rail's size (H1). */}
+                {/* The glyph at the chrome's size (H15.1). */}
                 <RailsGlyph className="h-auto w-[28px]" />
                 <h3 className="text-xl font-semibold tracking-wide">Rails</h3>
               </div>

@@ -1,0 +1,394 @@
+"use client";
+
+// The timeline beside a pane where the reader's scroll is free: the row the
+// pane, the strip and the charts show is the one chosen, by a press, a step or
+// the strip, and scrolling changes none of them. The row wears a border
+// (globals.css, `[data-pane-list="free"]`). The list moves only to bring a
+// chosen row into view. With "Sync timeline" on in
+// Display the scroll chooses instead (pane-scroll.tsx).
+
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { utcDay } from "@/components/shared/flow-day-mark";
+import { useEventPane, type PanePlace } from "@/components/shared/event-pane";
+import type { RowAnchor } from "@/components/shared/pane-scroll";
+
+/** The strip's rest before the pane draws a dragged-to row's body. */
+const REST_MS = 120;
+/** The room kept between a row brought into view and the window's edges. */
+const MARGIN = 24;
+
+/** A row, or a member of an open group. */
+interface Card {
+  el: HTMLElement;
+  ids: readonly string[];
+  place: PanePlace;
+  day: number;
+}
+
+export function usePaneSelect<R>({
+  rows,
+  rowAnchor,
+  drawn,
+  draw,
+}: {
+  rows: R[];
+  rowAnchor: (row: R) => RowAnchor;
+  drawn: number;
+  draw: (n: number) => void;
+}) {
+  const pane = useEventPane();
+  const live = useRef({ rows, rowAnchor, drawn, draw });
+  live.current = { rows, rowAnchor, drawn, draw };
+  const changed = useRef<() => void>(() => {});
+  const on = pane != null && !pane.still && rows.length > 0;
+  // Where "Sync timeline" goes off, the event the scroll had chosen stays.
+  const was = useRef(false);
+  const kept = useRef<string | null>(null);
+  if (on && !was.current) kept.current = pane.glide().day == null ? null : (pane.get().events[0] ?? null);
+  was.current = on;
+
+  useEffect(() => {
+    if (!pane || !on) return;
+    // The chosen event; null at today, where the pane shows the newest row.
+    let chosen: string | null = kept.current;
+    // A moment after the chosen row's and before the next one's.
+    let between = false;
+    let at: HTMLElement | null = null;
+    let rest = 0;
+    let frame = 0;
+    // A drag begun before the strip docks brings its row into view when it is
+    // let go.
+    let down = false;
+    let owed = false;
+    // What waits for rows not yet drawn.
+    let waiting: (() => void) | null = null;
+    // A link's event, kept in view until the reader moves the page.
+    let landed = false;
+    // A row's control is hiding rows: the row it leaves takes the focus.
+    let hiding = false;
+    // A drag past the rows drawn: the day its row waits for, until it is let go.
+    let ahead: number | null = null;
+    // A day older than every row in the list, where the strip stands alone.
+    let before: number | null = null;
+    // Each row's oldest day, read once per list.
+    let ends: { rows: R[]; days: number[] } | null = null;
+    const endsOf = () => {
+      const { rows, rowAnchor } = live.current;
+      if (ends?.rows !== rows) ends = { rows, days: rows.map((r) => utcDay(rowAnchor(r).bottom)) };
+      return ends.days;
+    };
+
+    const today = () => utcDay(Date.now() / 1000);
+    const cardsOf = (a: RowAnchor): Card[] =>
+      [...(a.find()?.querySelectorAll<HTMLElement>("[data-pane-card]") ?? [])].map((el, i) => {
+        const id = i > 0 ? el.closest<HTMLElement>("[data-event-id]")?.dataset.eventId : undefined;
+        const ts = id != null ? a.times?.get(id) : undefined;
+        return {
+          el,
+          ids: id != null ? [id] : a.ids,
+          place: (id != null && a.placeOf?.(id)) || a.place,
+          day: utcDay(ts ?? a.top),
+        };
+      });
+    const cards = () =>
+      live.current.rows.slice(0, live.current.drawn).flatMap((r) => cardsOf(live.current.rowAnchor(r)));
+    /** The chosen event's place among `list`: a member before its group. */
+    const indexIn = (list: Card[]) => {
+      if (chosen == null) return -1;
+      const own = list.findLastIndex((c) => c.ids.includes(chosen!));
+      return own >= 0 ? own : list.findIndex((c) => c.el.dataset.paneCard === chosen);
+    };
+
+    /** Runs `then` once the row holding what `is` answers for is drawn. */
+    const whenDrawn = (is: (a: RowAnchor) => boolean, then: () => void) => {
+      const { rows, rowAnchor, drawn, draw } = live.current;
+      const i = rows.findIndex((r) => is(rowAnchor(r)));
+      const need = i < 0 ? rows.length : i + 1;
+      if (need <= drawn) return then();
+      waiting = then;
+      draw(Math.min(rows.length, need + 10));
+    };
+
+    /** The part of the window the list shows in: under the docked strip, over
+     *  the sheet where the pane is one. */
+    const view = () => {
+      const strip = document.querySelector<HTMLElement>("[data-pane-strip]");
+      const stick = strip ? parseFloat(getComputedStyle(strip).top) || 0 : 0;
+      const sheet = document.querySelector<HTMLElement>("[data-pane-sheet]");
+      const peek = pane.get().open
+        ? (sheet?.offsetHeight ?? 0)
+        : parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
+      return { top: stick + (strip?.offsetHeight ?? 0), bottom: window.innerHeight - (sheet ? peek : 0) };
+    };
+    /** How far the page may go back up with the strip still docked. */
+    const undock = () => {
+      const seat = document.querySelector<HTMLElement>("[data-pane-dock]");
+      const strip = document.querySelector<HTMLElement>("[data-pane-strip]");
+      if (!seat || !strip) return 0;
+      return seat.getBoundingClientRect().top - (parseFloat(getComputedStyle(strip).top) || 0);
+    };
+    /** How far it may go on before the list's end carries the rail up. */
+    const leave = () => {
+      const rail = document.querySelector<HTMLElement>("[data-pane-rail]");
+      const column = rail?.parentElement;
+      if (!rail || !column) return Infinity;
+      return Math.max(0, column.getBoundingClientRect().bottom - rail.getBoundingClientRect().bottom);
+    };
+    const reveal = (how: "smooth" | "instant" = "smooth") => {
+      if (!at?.isConnected) return;
+      const { top, bottom } = view();
+      const r = at.getBoundingClientRect();
+      if (r.top >= top && r.bottom <= bottom) return;
+      const room = bottom - top;
+      const by =
+        r.top < top - room / 2 || r.bottom > bottom + room / 2
+          ? r.top - top - (room - r.height) / 2
+          : r.top < top
+            ? r.top - top - MARGIN
+            : r.bottom - bottom + MARGIN;
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const far = Math.abs(by) > 4 * window.innerHeight;
+      // Under a drag the rail stays docked, beneath the pointer.
+      window.scrollBy({
+        top: down ? Math.min(Math.max(by, undock()), leave()) : by,
+        behavior: still || far ? "instant" : how,
+      });
+    };
+
+    /** Shows a card in the pane, the strip and the charts. `day` where the
+     *  moment is not the card's (null: today). */
+    const show = (c: Card | undefined, day: number | null | undefined, soon = false) => {
+      if (!c) return;
+      if (at !== c.el) {
+        at?.removeAttribute("data-pane-at");
+        c.el.setAttribute("data-pane-at", "");
+        at = c.el;
+      }
+      ahead = null;
+      before = null;
+      if (pane.get().before) pane.set({ before: false });
+      const moment = day === undefined ? c.day : day;
+      pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
+      const was = pane.get().at;
+      if (c.place.lo !== was?.lo || c.place.hi !== was?.hi || c.place.tx !== was?.tx) pane.set({ at: c.place });
+      window.clearTimeout(rest);
+      const card = c.el.dataset.paneCard ?? null;
+      const body = () => pane.set({ card, events: c.ids });
+      if (pane.get().card === card) return;
+      if (soon) rest = window.setTimeout(body, REST_MS);
+      else body();
+    };
+    /** The strip and the charts go to a day; no row takes the border. */
+    const goAlone = (day: number, place: PanePlace | null) => {
+      at?.removeAttribute("data-pane-at");
+      at = null;
+      window.clearTimeout(rest);
+      pane.setGlide(day, "drag");
+      pane.set({ at: place });
+    };
+    const choose = (c: Card | undefined, soon = false) => {
+      if (!c) return;
+      chosen = c.ids[0] ?? c.el.dataset.paneCard ?? null;
+      between = false;
+      show(c, undefined, soon);
+    };
+    const atToday = () => {
+      chosen = null;
+      between = false;
+      show(cards()[0], null);
+    };
+
+    pane.seek = (day, how) => {
+      landed = false;
+      const settle = () => {
+        if (day == null || day >= today()) atToday();
+        else {
+          const list = cards();
+          // The newest row of that day, or the last before it.
+          const c = list.find((x) => x.day <= day) ?? list.at(-1);
+          choose(c, how === "drag");
+          if (c && c.day !== day) {
+            between = c.day < day;
+            show(c, day, how === "drag");
+          }
+        }
+        if (how !== "drag" || !down) return reveal();
+        owed = true;
+        // Docked, the list keeps up with the drag.
+        if (undock() <= 1) reveal("instant");
+      };
+      if (day == null) return settle();
+      const { rows, rowAnchor, drawn } = live.current;
+      const i = endsOf().findIndex((d) => d <= day);
+      if (i < 0 && rows.length > 0) {
+        waiting = null;
+        ahead = null;
+        before = day;
+        goAlone(day, null);
+        return pane.set({ before: true, card: null, events: [] });
+      }
+      if (how === "drag" && down && i >= drawn) {
+        ahead = day;
+        before = null;
+        if (pane.get().before) pane.set({ before: false });
+        return goAlone(day, rowAnchor(rows[i]).place);
+      }
+      whenDrawn((a) => utcDay(a.bottom) <= day, settle);
+    };
+    pane.seekCard = (id) => {
+      landed = false;
+      choose(cards().find((c) => c.el.dataset.paneCard === id));
+      // Where the pane is a sheet, the press raises it over the row.
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => reveal());
+    };
+    pane.step = (dir) => {
+      landed = false;
+      if (dir === "oldest")
+        return whenDrawn(
+          () => false,
+          () => {
+            choose(cards().at(-1));
+            reveal();
+          },
+        );
+      if (before != null) {
+        if (dir === 1) pane.step("oldest");
+        return;
+      }
+      const list = cards();
+      const i = indexIn(list);
+      if (dir === 1) {
+        if (i <= 0) atToday();
+        else choose(list[i - 1]);
+        return reveal();
+      }
+      if (i + 1 < list.length || between) {
+        choose(list[between ? i : i + 1]);
+        return reveal();
+      }
+      const { rows, drawn, draw } = live.current;
+      if (drawn >= rows.length) return;
+      waiting = () => {
+        choose(cards()[i + 1]);
+        reveal();
+      };
+      draw(Math.min(rows.length, drawn + 10));
+    };
+    pane.land = (id) => {
+      choose(cards().findLast((c) => c.ids.includes(id)));
+      landed = true;
+      reveal("instant");
+    };
+    pane.keepRow = () => {
+      hiding = true;
+    };
+
+    // The list's rows changed (a filter, a group opened, more rows drawn).
+    changed.current = () => {
+      const then = waiting;
+      waiting = null;
+      if (then) return then();
+      if (ahead != null || before != null) return;
+      const list = cards();
+      if (chosen == null) return show(list[0], null);
+      const i = indexIn(list);
+      if (i >= 0) {
+        // The moment stays where a drag left it.
+        show(list[i], between ? pane.glide().day : undefined);
+        if (landed) reveal("instant");
+        return;
+      }
+      const { rows, rowAnchor } = live.current;
+      if (rows.some((r) => rowAnchor(r).ids.includes(chosen!))) return;
+      // Its row is hidden: the last before it, else the oldest left.
+      const day = pane.glide().day ?? today();
+      choose(list.find((c) => c.day <= day) ?? list.at(-1));
+      if (!hiding) return;
+      hiding = false;
+      reveal();
+      [...(at?.querySelectorAll<HTMLElement>("[aria-controls='event-pane-panel']") ?? [])]
+        .find((c) => c.getClientRects().length > 0)
+        ?.focus({ preventScroll: true });
+    };
+
+    const root = document.documentElement;
+    const dock = () => {
+      const seat = document.querySelector<HTMLElement>("[data-pane-dock]");
+      const strip = document.querySelector<HTMLElement>("[data-pane-strip]");
+      if (!seat || !strip) return;
+      const docked = seat.getBoundingClientRect().top <= (parseFloat(getComputedStyle(strip).top) || 0) + 1;
+      if (root.hasAttribute("data-pane-docked") !== docked) root.toggleAttribute("data-pane-docked", docked);
+    };
+    let docking = 0;
+    const onScroll = () => {
+      if (docking) return;
+      docking = requestAnimationFrame(() => {
+        docking = 0;
+        dock();
+      });
+    };
+    const onHand = () => {
+      landed = false;
+    };
+    const onDown = () => {
+      down = true;
+      landed = false;
+    };
+    const onUp = () => {
+      down = false;
+      if (ahead != null) {
+        const day = ahead;
+        ahead = null;
+        owed = false;
+        return pane.seek(day, "scroll");
+      }
+      if (!owed) return;
+      owed = false;
+      reveal();
+    };
+
+    changed.current();
+    dock();
+    // The page above a row a link landed on is still settling.
+    const ro = new ResizeObserver(() => {
+      dock();
+      if (landed) reveal("instant");
+    });
+    ro.observe(document.body);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("wheel", onHand, { passive: true });
+    window.addEventListener("touchmove", onHand, { passive: true });
+    window.addEventListener("keydown", onHand, true);
+    window.addEventListener("pointerdown", onDown, true);
+    window.addEventListener("pointerup", onUp, true);
+    window.addEventListener("pointercancel", onUp, true);
+    return () => {
+      window.clearTimeout(rest);
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(docking);
+      ro.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("wheel", onHand);
+      window.removeEventListener("touchmove", onHand);
+      window.removeEventListener("keydown", onHand, true);
+      window.removeEventListener("pointerdown", onDown, true);
+      window.removeEventListener("pointerup", onUp, true);
+      window.removeEventListener("pointercancel", onUp, true);
+      changed.current = () => {};
+      at?.removeAttribute("data-pane-at");
+      root.removeAttribute("data-pane-docked");
+      pane.seek = () => {};
+      pane.seekCard = () => {};
+      pane.step = () => {};
+      pane.land = () => {};
+      pane.keepRow = () => {};
+      pane.setGlide(null, "scroll");
+      pane.set({ card: null, tx: null, events: [], at: null, before: false });
+    };
+  }, [pane, on]);
+
+  useLayoutEffect(() => {
+    if (on) changed.current();
+  }, [on, rows, drawn]);
+}

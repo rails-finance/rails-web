@@ -202,12 +202,12 @@ check("L Escape closes the modal", (await page.locator(LIQUITY_DIALOG).count()) 
 // the count is compared against the home directory's tiles, the same list.
 await page.goto(`${BASE}/ethereum/dolomite`, { waitUntil: "networkidle" });
 const CHOOSER = "[data-search-launcher-panel] [data-explorer-chooser]";
-// `:visible`: from `md` up the rail's glyph is drawn and the header bar's is
+// `:visible`: from `md` up the column's glyph is drawn and the header bar's is
 // in the tree but hidden with the bar.
 const switcherTrigger = page.locator("button[data-search-launcher]:visible").first();
 check(
-  "S the rail's search glyph opens the chooser; no grid glyph",
-  (await switcherTrigger.getAttribute("data-search-launcher")) === "rail" &&
+  "S the Rails glyph opens the chooser; no grid glyph",
+  (await switcherTrigger.getAttribute("data-search-launcher")) === "corner" &&
     (await page.locator("button[data-chooser-trigger]").count()) === 0,
   (await switcherTrigger.getAttribute("aria-label")) ?? "",
 );
@@ -256,10 +256,10 @@ try {
   check("S explorer row section ran without throwing", false, String(e).slice(0, 200));
 }
 check("S explorer row navigates to its listing", navigated);
-// On the home page the rail's glyph opens the SAME panel: the site pages stand
-// in the rail shell (ui-jobs 498). Its rows are the home directory's tiles.
+// On the home page the Rails glyph opens the SAME panel: the site pages stand
+// in the page shell (ui-jobs 498, 1140). Its rows are the home directory's tiles.
 await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
-check("S home's rail glyph opens the chooser", await openChooser());
+check("S home's Rails glyph opens the chooser", await openChooser());
 {
   const homeTiles = await page.locator("[data-home-tiles] a").count();
   const rows = await page.locator(`${CHOOSER} a[data-switcher-explorer]`).count();
@@ -511,7 +511,7 @@ await phone.close();
   // The drawer's search (Miles, 5 Nov 2026): focused on open with the list
   // shut and the chooser uncovered; ArrowDown opens the saved wallets; typing
   // opens the list and clearing the field shuts it. No saved-wallets link.
-  await bp.locator('aside[data-anatomy="H1"] button[data-search-launcher]').click();
+  await bp.locator("[data-brand-corner] button[data-search-launcher]").click();
   const field = bp.locator("[data-search-launcher-panel] input");
   await field.waitFor();
   await bp.waitForTimeout(300);

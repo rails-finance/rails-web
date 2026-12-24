@@ -1,11 +1,12 @@
 "use client";
 
 import { Fragment, useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Check } from "lucide-react";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, COUNT_BADGE, RESET_LINK, OVERLAY_HEADING } from "@/lib/shared/ui-grammar";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
-import { PILL_NEUTRAL } from "@/components/shared/filter-bar/filter-pill";
+import { PILL_NEUTRAL, STRIP_BUTTON } from "@/components/shared/filter-bar/filter-pill";
 import {
   isOptionSearchable,
   narrowOptions,
@@ -144,6 +145,9 @@ interface FilterDropdownProps {
   sheetStatus?: React.ReactNode;
   /** App-anatomy code for the control (rails-ops reference/app-anatomy.md). */
   anatomy?: string;
+  /** The options open as a part of a docked strip (strip-part.tsx), at every
+   *  width, and the strip says whether they are open. */
+  strip?: { slot: HTMLElement | null; open: boolean; onOpenChange: (open: boolean) => void };
 }
 
 /** The options in order, each either/or group's together. */
@@ -177,13 +181,19 @@ export function FilterDropdown({
   verbatimLabels = false,
   sheetStatus,
   anatomy,
+  strip,
 }: FilterDropdownProps) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = strip ? strip.open : ownOpen;
+  const setOpen = strip ? strip.onOpenChange : setOwnOpen;
+  const slot = strip?.slot;
   // Type-to-filter text for a long option list (see filter-bar/option-search).
   // Menu-local, cleared on every open/close so the menu always opens whole.
   const [query, setQuery] = useState("");
   const ref = useRef<HTMLDivElement>(null);
-  const isPhone = useMediaQuery(PHONE_QUERY);
+  const isPhone = useMediaQuery(PHONE_QUERY) && !strip;
+  const setOpenRef = useRef(setOpen);
+  setOpenRef.current = setOpen;
 
   useEffect(() => {
     setQuery("");
@@ -196,14 +206,17 @@ export function FilterDropdown({
   useEffect(() => {
     if (!open || isPhone) return;
     function handle(e: MouseEvent) {
-      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+      const t = e.target as Node;
+      if (ref.current && !ref.current.contains(t) && !slot?.contains(t)) setOpenRef.current(false);
     }
     // Escape closes it too, wherever focus sits, and hands focus back to the
     // trigger when it was inside the menu.
     function esc(e: KeyboardEvent) {
       if (e.key !== "Escape") return;
-      setOpen(false);
-      if (ref.current?.contains(document.activeElement)) ref.current.querySelector<HTMLElement>("button")?.focus();
+      setOpenRef.current(false);
+      const held = document.activeElement;
+      if (ref.current?.contains(held) || slot?.contains(held))
+        ref.current?.querySelector<HTMLElement>("button")?.focus();
     }
     document.addEventListener("pointerdown", handle);
     document.addEventListener("keydown", esc);
@@ -211,7 +224,7 @@ export function FilterDropdown({
       document.removeEventListener("pointerdown", handle);
       document.removeEventListener("keydown", esc);
     };
-  }, [open, isPhone]);
+  }, [open, isPhone, slot]);
 
   // Normalize selected into a set for rendering
   const selectedSet = selected instanceof Set ? selected : selected ? new Set([selected]) : new Set<string>();
@@ -284,7 +297,7 @@ export function FilterDropdown({
               variant === "pill"
                 ? // The listings' neutral pill (N1.10's sort and Filters), for the
                   // timeline's Display menu (ui-jobs 735).
-                  `${PILL_NEUTRAL} inline-flex shrink-0 cursor-pointer items-center h-11 sm:h-10 gap-1.5 px-3.5 rounded-full text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`
+                  `${PILL_NEUTRAL} ${strip ? STRIP_BUTTON : ""} inline-flex shrink-0 cursor-pointer items-center h-11 sm:h-10 gap-1.5 px-3.5 rounded-full text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`
                 : `${CTRL_GHOST} ${open || (!isAll && !minimal) ? CTRL_ON : CTRL_OFF} ${
                     variant === "button" ? "h-7 gap-2 px-2.5 rounded-md text-xs" : "gap-1.5 px-2 py-1 rounded text-xs"
                   }`
@@ -334,7 +347,9 @@ export function FilterDropdown({
       )}
 
       {open &&
-        (isPhone ? (
+        (strip ? (
+          slot && createPortal(renderPart(), slot)
+        ) : isPhone ? (
           // A live sheet, not a modal one: the list behind re-settles on every
           // tap and must stay legible, so no blur, a faint scrim, half the
           // viewport at most. The shared sheet heading (label, Reset, the
@@ -372,6 +387,15 @@ export function FilterDropdown({
             Reset
           </button>
         )}
+      </div>
+    );
+  }
+
+  // The options side by side on the strip's ground.
+  function renderPart() {
+    return (
+      <div role="group" aria-label={label} className="-mx-3 grid pb-3 sm:grid-cols-2 lg:grid-cols-3">
+        {options.map((opt) => renderOption({ ...opt, separatorBefore: false }))}
       </div>
     );
   }

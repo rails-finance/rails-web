@@ -1,7 +1,7 @@
 // The Rails glyph (Miles, 23 Dec 2026): an R of three slanted bars, red, blue
 // and green, each drawn as stacked faces, some translucent. It is the mark
-// everywhere: the home hero (S1), the rail's home link (H1), the phone header
-// (H2), the site footer (H9), the share cards, the feedback window's avatar and
+// everywhere: the home hero (S1), the chrome's toggle for the wallet panel
+// (H15.1) and the panel's close, the site footer (H9), the share cards, the feedback window's avatar and
 // the pulse timeline's spine. The favicon, the apple icon, the X avatar and the
 // static OG cards (scripts/generate-og.mjs) draw the same markup as files.
 // Source: ~/Documents/rails-logo/rails-glyph-r-3d.svg, its markup kept, the

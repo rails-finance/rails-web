@@ -236,8 +236,8 @@ export function DepthMatrix({ comingSoon, chainId }: DepthMatrixProps) {
   // when opened, on the grounds that every note already ships once in the HTML
   // from here. Render this table conditionally and the notes leave the source
   // at every viewport, with nothing in the mobile path to notice. From lg,
-  // not md: beside the brand rail (ui-jobs 498) the nine columns' headers
-  // overlap below 1024px, so the card stack runs to lg.
+  // not md: the nine columns' headers overlap below 1024px, so the card
+  // stack runs to lg (ui-jobs 498).
   return (
     <section className="max-w-7xl mx-auto px-4 md:px-6 pb-6 hidden lg:block">
       {/* Visually silent — no visible section heading here (the copy read as

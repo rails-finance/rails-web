@@ -80,7 +80,8 @@ import {
 } from "@/components/shared/flow-focus-context";
 import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
-import { usePaneScroll } from "@/components/shared/pane-scroll";
+import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
+import { usePaneSelect } from "@/components/shared/pane-select";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
 import {
   DATES_WAIT_MS,
@@ -846,7 +847,7 @@ function ChainTruthTimelineBody({
 }: ChainTruthTimelineProps) {
   const liveWindow = featureOn(liveWindowFeature);
   const loadOlder = featureOn(loadOlderFeature);
-  const { showMarketNotes, showTxHash, groupEvents } = useTimelineDisplay();
+  const { showMarketNotes, showTxHash, groupEvents, syncTimeline } = useTimelineDisplay();
   const activeRuns = runs;
   // The cut (lib/shared/flow-focus.ts): once the Lifetime flows chart's
   // "Sync to chart" is pressed, the list holds every event up to that
@@ -1823,11 +1824,13 @@ function ChainTruthTimelineBody({
     return { lo: Math.min(...ns), hi: Math.max(...ns) };
   };
   useEffect(() => {
-    pane?.set({ total: tl.totalCount, showTx: showTxHash });
-  }, [pane, tl.totalCount, showTxHash]);
+    pane?.set({ total: tl.totalCount, showTx: showTxHash, synced: syncTimeline });
+  }, [pane, tl.totalCount, showTxHash, syncTimeline]);
 
-  // Beside a pane the list's scroll is the page's date (pane-scroll.tsx).
-  usePaneScroll({
+  // Beside a pane a row chosen, or with "Sync timeline" on the list's scroll,
+  // is the page's date (pane-select.tsx, pane-scroll.tsx).
+  const byScroll = syncTimeline || pane?.still === true;
+  const paneRows: Parameters<typeof usePaneSelect<(typeof rows)[number]>>[0] = {
     rows: pane ? rows : NO_ROWS,
     rowAnchor: (row) => {
       const { top, bottom } = rowSpan(row);
@@ -1885,7 +1888,10 @@ function ChainTruthTimelineBody({
     },
     drawn: windowSize,
     draw: setWindowSize,
-  });
+  };
+  useRowsAhead(paneRows.rows.length, windowSize, setWindowSize);
+  usePaneScroll(byScroll ? paneRows : { ...paneRows, rows: NO_ROWS });
+  usePaneSelect(byScroll ? { ...paneRows, rows: NO_ROWS } : paneRows);
 
   const hasMore = windowSize < rows.length;
   const growWindow = () => setWindowSize((s) => Math.min(s + WINDOW_CHUNK, rows.length));

@@ -2,7 +2,7 @@
 // reader's saved wallets, positions and views, reached from the profile
 // control (H20). The list is in this browser's storage, so the page draws in
 // the browser and is kept out of the index. It stands in the app shell (the
-// brand rail, the app footer), as the wallet view does.
+// header row's corners, the app footer), as the wallet view does.
 
 import type { Metadata } from "next";
 import { BookmarksPage } from "@/components/bookmarks/bookmarks-page";

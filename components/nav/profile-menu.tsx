@@ -26,9 +26,11 @@
 // is kept in this browser (`OPEN_KEY`). Its chevron follows the dropdown rule
 // for collapsible groups (lib/shared/ui-grammar.ts `disclosureChevron`): down
 // and always shown while closed; up while open, shown on the header's hover
-// or keyboard focus and always on a touch screen. The theme is set at the
-// brand rail's foot from md and at the wallet panel's foot below md
-// (components/nav/theme-switch.tsx).
+// or keyboard focus and always on a touch screen.
+//
+// 3. A hairline across the whole panel, then the theme: Light, Dark and Auto
+//    (components/nav/theme-switch.tsx), its one place at every width since
+//    the brand rail went (ui-jobs 1140).
 //
 // A kind is drawn when it holds something starred; Focus views also while a
 // view is in use. Stars alone decide the entries under it (ui-jobs 652): Focus
@@ -52,10 +54,10 @@
 // The menu is a portal positioned against the control, so it stands over the
 // page wherever the control sits; from md it is placed in page coordinates and
 // scrolls with the page as one piece with the control (ui-jobs 602) (H2 below md, the column's corner from md;
-// components/nav/rail-shell.tsx). Escape, a press outside and a lookup close
+// components/nav/page-shell.tsx). Escape, a press outside and a lookup close
 // it, and focus returns to the control; the arrow keys, Home and End move
 // through its items in order (Start here, Saved views, learn more or each
-// kind and its rows, Advanced, the switch), Advanced's rows left out while it is closed; on
+// kind and its rows, Advanced, the switch, the theme's three choices), Advanced's rows left out while it is closed; on
 // Advanced ArrowRight opens it and ArrowLeft closes it.
 
 import { CHROME_HOVER, CHROME_HOVER_ON } from "@/components/nav/chrome-hover";
@@ -92,6 +94,7 @@ import { setProvPreference, useProvPreference } from "@/lib/shared/prov-preferen
 import { setIncludeTestnets, useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { ProvInspectorIndicator, putDownInspector } from "@/components/shared/prov-inspector";
 import { menuEntries } from "@/lib/shared/sessions";
+import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SAVED_NAME, SAVED_PATH } from "@/components/shared/bookmarks-name";
 
 /** The control's and the menu's accessible name: what the menu holds as a whole. */
@@ -333,14 +336,11 @@ function ProvInspectorSwitch({ onDone }: { onDone: () => void }) {
       // turn teal, the switch's on colour (ui-jobs 651; Miles 13 Nov 2026).
       // The (?) stands over the switch's hit area, so hovering it turns
       // neither. The focus ring answers the keyboard.
-      className="group/prov relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
+      data-menu-switch=""
+      className="relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
       data-anatomy="H20.1"
     >
-      <Crosshair
-        className="size-5 shrink-0 transition-colors group-has-[[role=menuitemcheckbox]:hover]/prov:text-teal-600 dark:group-has-[[role=menuitemcheckbox]:hover]/prov:text-teal-400"
-        strokeWidth={1.75}
-        aria-hidden="true"
-      />
+      <Crosshair className="size-5 shrink-0 transition-colors menu-switch-mark" strokeWidth={1.75} aria-hidden="true" />
       <button
         type="button"
         role="menuitemcheckbox"
@@ -396,11 +396,12 @@ function TestnetsSwitch() {
   const descId = useId();
   return (
     <div
-      className="group/net relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
+      data-menu-switch=""
+      className="relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
       data-anatomy="H20.2"
     >
       <FlaskConical
-        className="size-5 shrink-0 transition-colors group-has-[[role=menuitemcheckbox]:hover]/net:text-teal-600 dark:group-has-[[role=menuitemcheckbox]:hover]/net:text-teal-400"
+        className="size-5 shrink-0 transition-colors menu-switch-mark"
         strokeWidth={1.75}
         aria-hidden="true"
       />
@@ -778,6 +779,8 @@ export function ProfileMenu() {
                 <ProvInspectorSwitch onDone={done} />
                 <TestnetsSwitch />
               </MenuSection>
+              <div aria-hidden="true" className={`-mx-3 mt-2 mb-2 ${HAIRLINE}`} data-profile-menu-rule="theme" />
+              <ThemeSwitch />
             </div>
           </>,
           document.body,

@@ -10,7 +10,8 @@ export type TimelineDisplayKey =
   | "figuresFirst"
   | "showPethAccountLinks"
   | "showTxHash"
-  | "groupEvents";
+  | "groupEvents"
+  | "syncTimeline";
 
 /** What a timeline row states at its right end, one of three: its event
  *  number, its date and time, or its transaction hash. */
@@ -54,6 +55,10 @@ export interface TimelineDisplayState {
   /** "Group like events" in Display beside a pane: a run of like events is one
    *  row. Off, each event is a row. On by default. */
   groupEvents: boolean;
+  /** "Sync timeline" in Display beside a pane: the list's scroll chooses the
+   *  event the pane and the strip show (pane-scroll.tsx). Off, a press does
+   *  (pane-select.tsx). Off by default. */
+  syncTimeline: boolean;
   toggle: (key: TimelineDisplayKey) => void;
   set: (key: TimelineDisplayKey, value: boolean) => void;
   setRowStamp: (stamp: RowStamp) => void;
@@ -69,6 +74,7 @@ const DEFAULTS = {
   showPethAccountLinks: true,
   showTxHash: true,
   groupEvents: true,
+  syncTimeline: false,
 };
 // A NEW key with a default needs no bump: the provider restores by spreading
 // the stored object over DEFAULTS, so a reader whose stored preferences

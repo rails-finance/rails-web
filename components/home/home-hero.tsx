@@ -18,7 +18,7 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
  * verified) (Miles, 15 Dec 2026). The way into /start
  * is in the profile control's menu (H20, ui-jobs 509). The explorer directory
  * lives further down the page under "Protocols on Rails"
- * (ProtocolRow), and the rail's chooser (H4) reaches it too.
+ * (ProtocolRow), and the wallet panel's chooser (H4) reaches it too.
  *
  * Entrance animation runs once per browser via the `data-hero-seen` flag set
  * on <html> by the inline blocking script in app/layout.tsx (matching CSS in

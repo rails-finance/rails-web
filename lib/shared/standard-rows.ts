@@ -9,7 +9,7 @@ export const STANDARD_ROWS = {
   S5: "Inspector switch and indicator",
   S6: "Feedback button and form",
   S7: "App footer and chart attribution",
-  S8: "Rail, header bar and wallet panel",
+  S8: "Header, Rails glyph and wallet panel",
   S9: "Server first paint of the rows",
   S10: "Listing toolbar",
   S11: "Search by wallet, ENS name or Trove ID; a whole address opens the wallet page",

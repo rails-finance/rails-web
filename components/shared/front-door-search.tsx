@@ -1,7 +1,7 @@
 "use client";
 
 // The search (rails-ops decision 0051, app anatomy H15): one control for the
-// home hero, the brand rail, the header bar below 768px, a position-first
+// home hero, the wallet panel the Rails glyph opens, a position-first
 // explorer's front door (N5) and the listing toolbar (N1.1).
 //
 // - `SearchBox` is the shared look: the glyph and the field. The listing
@@ -13,13 +13,11 @@
 //   With `suggest` (the home hero and the wallet panel, ui-jobs 482) the field
 //   is a combobox over suggestions (H15.2) matched in the browser against
 //   /api/search/index (lib/search/suggest.ts).
-// - `SearchLauncher` is the glyph that opens it from the chrome (H15.1): the
-//   wallet panel (components/nav/wallet-panel.tsx), from the brand rail or the
-//   header bar.
+// - The wallet panel (components/nav/wallet-panel.tsx) carries it from the
+//   chrome; the Rails glyph opens the panel (components/nav/brand-toggle.tsx).
 // - `useSlashToSearch` puts `/` on it from any page: the page's own search
 //   where one is drawn, else the wallet panel.
 
-import { CHROME_HOVER } from "@/components/nav/chrome-hover";
 import {
   useCallback,
   useEffect,
@@ -33,9 +31,9 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
-import { NAV_BUTTON, RAIL, ctrlWaking } from "@/lib/shared/ui-grammar";
+import { NAV_BUTTON, ctrlWaking } from "@/lib/shared/ui-grammar";
 import { useHydrated } from "@/hooks/useHydrated";
-import { toggleWalletPanel, useWalletPanelOpen } from "@/components/nav/wallet-panel";
+import { useWalletPanelOpen } from "@/components/nav/wallet-panel";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { loadBookmarks, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
 import { Facehash } from "@/components/shared/facehash";
@@ -785,145 +783,4 @@ export function useSlashToSearch() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-}
-
-/** lucide's `layout-grid` with its four squares filled (Miles, 4 Nov 2026). */
-function FilledLayoutGrid() {
-  return (
-    <svg
-      width={18}
-      height={18}
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <rect width="7" height="7" x="3" y="3" rx="1" />
-      <rect width="7" height="7" x="14" y="3" rx="1" />
-      <rect width="7" height="7" x="14" y="14" rx="1" />
-      <rect width="7" height="7" x="3" y="14" rx="1" />
-    </svg>
-  );
-}
-
-/** The two glyphs of the rail's toggle, cross-faded: two lines (shut) and
- *  the sidebar, a rounded square with a bar down its left (open), whose bar
- *  turns into a chevron pointing left while the button is hovered or focused
- *  (the button carries `group`). */
-export function SidebarToggleGlyph({ open }: { open: boolean }) {
-  const glyph = "absolute inset-0 m-auto transition-[opacity,transform] duration-200";
-  return (
-    <>
-      <svg
-        width={20}
-        height={20}
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        aria-hidden="true"
-        className={glyph}
-        style={{ opacity: open ? 0 : 1, transform: open ? "scale(0.8)" : "none" }}
-      >
-        <path d="M3.5 7.25h13M3.5 12.75h13" />
-      </svg>
-      <svg
-        width={20}
-        height={20}
-        viewBox="0 0 20 20"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={1.6}
-        strokeLinecap="round"
-        aria-hidden="true"
-        className={glyph}
-        style={{ opacity: open ? 1 : 0, transform: open ? "none" : "scale(0.8)" }}
-      >
-        <rect x="3" y="3" width="14" height="14" rx="3.5" />
-        <path
-          d="M7 6.5v7"
-          className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0"
-        />
-        <path
-          d="M10.75 7.5 8.25 10l2.5 2.5"
-          strokeLinejoin="round"
-          className="opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-        />
-      </svg>
-    </>
-  );
-}
-
-/** The control in the chrome that opens the wallet panel (H15.1). In the
- *  brand rail (from md) the sidebar toggle under the Rails mark, which closes
- *  the panel from the same place (ui-jobs 514). In the header bar (below md) the Rails mark with a
- *  chevron pointing right, at the bar's left; the panel opens over it and its
- *  top row draws the mark with the chevron pointing left in the same place,
- *  which closes it (ui-jobs 509).
- *  `at="chooser"` is the grid glyph (ui-jobs 497), a second way in that opens
- *  the same panel with the focus on the explorer chooser; it is not drawn
- *  since 503, and putting it back is one more launcher in the rail. */
-export function SearchLauncher({
-  placement,
-  at = "search",
-}: {
-  placement: "rail" | "header";
-  at?: "search" | "chooser";
-}) {
-  const open = useWalletPanelOpen();
-  if (at === "chooser")
-    return (
-      <button
-        type="button"
-        onClick={(e) => toggleWalletPanel(e.currentTarget, "chooser")}
-        className={`cursor-pointer rounded-lg p-2.5 transition-colors duration-150 hover:text-blue-600 dark:hover:text-[var(--text-link)] focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-          open ? "text-blue-600 dark:text-[var(--text-link)]" : "text-rb-700 dark:text-rb-300"
-        }`}
-        aria-label="Open an explorer"
-        aria-expanded={open}
-        title="Open an explorer"
-        data-chooser-trigger={placement}
-      >
-        <FilledLayoutGrid />
-      </button>
-    );
-  // The header's toggle (below md, ui-jobs 514): two lines at the bar's
-  // left; the panel opens over it and its top row draws the open glyph in the
-  // same place, which closes it.
-  if (placement === "header")
-    return (
-      <button
-        type="button"
-        onClick={(e) => toggleWalletPanel(e.currentTarget)}
-        className={`relative flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-foreground transition-colors focus-ring ${CHROME_HOVER}`}
-        aria-label="Open search and explorers"
-        aria-expanded={open}
-        aria-keyshortcuts="/ Meta+K"
-        data-anatomy="H15.1"
-        data-search-launcher={placement}
-      >
-        <SidebarToggleGlyph open={false} />
-      </button>
-    );
-  // The rail's toggle (ui-jobs 514): two lines while the panel is shut, the
-  // sidebar glyph while it is open, in the same place, so one spot opens and
-  // closes it. No tooltip.
-  return (
-    <button
-      type="button"
-      onClick={(e) => toggleWalletPanel(e.currentTarget)}
-      className={`group relative flex cursor-pointer items-center justify-center rounded-lg text-rb-600 transition-colors hover:text-foreground focus-ring dark:text-rb-300 ${CHROME_HOVER}`}
-      style={{ width: RAIL.toggle, height: RAIL.toggle }}
-      aria-label={open ? "Close search and explorers" : "Open search and explorers"}
-      aria-expanded={open}
-      aria-keyshortcuts="/ Meta+K"
-      data-anatomy="H15.1"
-      data-search-launcher={placement}
-    >
-      <SidebarToggleGlyph open={open} />
-    </button>
-  );
 }

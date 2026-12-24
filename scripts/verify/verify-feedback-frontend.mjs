@@ -144,8 +144,8 @@ check("4. honeypot is hidden from assistive tech", trap.ariaHidden);
 
 // ── 10. Names, the face, and focus held inside the form (ui-jobs 769) ─────────
 check("10. the button is named Send feedback", (await siteTrigger.getAttribute("aria-label")) === "Send feedback");
-const railHomeName = await page.locator("aside a[data-rail-home]").getAttribute("aria-label");
-check("10. the rail's home link is named Rails home", railHomeName === "Rails home", `${railHomeName}`);
+const glyphName = await page.locator("[data-brand-corner] button[data-search-launcher]").getAttribute("aria-label");
+check("10. the Rails glyph is named for the panel it opens", glyphName === "Open search and explorers", `${glyphName}`);
 const faceAlt = await page.locator(`${DIALOG} [data-feedback-faces] img`).getAttribute("alt");
 check("10. the form header's face reads Miles", faceAlt === "Miles", `alt="${faceAlt}"`);
 const ends = await page.evaluate((sel) => {

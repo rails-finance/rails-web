@@ -11,9 +11,13 @@
 // place in the page until it meets the group, and docks there on a line of
 // its own (`--header-title-gap` closes from `HEADER_SCROLL.titleGap` to 0).
 // Docked, the heading's root takes `data-header-compact`, which draws the
-// band's shadow, and every element keeps its size (Miles, 22 Dec 2026);
+// band's glass, and every element keeps its size (Miles, 22 Dec 2026);
 // coming back, the root lets it go `HEADER_SCROLL.slack` px before the
 // heading leaves the group.
+// On a page whose timeline has a strip that docks (event-pane.tsx) the strip
+// pushes the band off the top and takes its place (Miles, 23 Dec 2026). The
+// band is then sticky in a run that ends where the strip begins, and so is the
+// profile control (app/globals.css), so the browser moves them with the scroll.
 // The band's place and the flag are written to the DOM in one animation
 // frame per scroll, with no render. `?header=full|1|compact` holds one
 // static stage instead.
@@ -27,7 +31,7 @@
 // and the profile control holds its place over it (`html[data-header-fixed]`
 // in app/globals.css). A phone has no band: the heading scrolls as before.
 
-import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import {
   HEADER_BAND,
   HEADER_SCROLL,
@@ -39,7 +43,7 @@ import {
 /** The query parameter naming the stage. */
 const PARAM = "header";
 
-/** The width the band stands from, the rail's breakpoint. */
+/** The width the band stands from, md. */
 const WIDE = "(min-width: 768px)";
 
 /** The heading's root, which carries the compact flag. */
@@ -75,6 +79,20 @@ function useWide(): boolean {
   return wide;
 }
 
+/** The root's mark of a page whose strip docks, which PaneStrip sets. */
+const PANE_PAGE = "data-pane-page";
+const watchPanePage = (fn: () => void) => {
+  const seen = new MutationObserver(fn);
+  seen.observe(document.documentElement, { attributeFilter: [PANE_PAGE] });
+  return () => seen.disconnect();
+};
+const usePanePage = () =>
+  useSyncExternalStore(
+    watchPanePage,
+    () => document.documentElement.hasAttribute(PANE_PAGE),
+    () => false,
+  );
+
 interface Box {
   /** The spacer's left edge, less the band's, and its width. */
   left: number;
@@ -84,9 +102,11 @@ interface Box {
 export function HeaderBand({ stage, children }: { stage: HeaderStage; children: ReactNode }) {
   const v = HEADER_STAGES[stage];
   const wide = useWide();
+  const panePage = usePanePage();
   const on = v.fixed && wide;
   const moving = stage === "scroll";
   const spacer = useRef<HTMLDivElement>(null);
+  const run = useRef<HTMLDivElement>(null);
   const band = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<Box | null>(null);
@@ -101,6 +121,26 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     }
     const root = document.documentElement;
     const row = b.closest<HTMLElement>(ROOT);
+    // The run ends where the strip stands before it docks.
+    let ends = NaN;
+    const end = () => {
+      const r = run.current;
+      const dock = panePage ? document.querySelector("[data-pane-dock]") : null;
+      const strip = dock?.nextElementSibling;
+      const from = r?.offsetParent;
+      if (!r || !dock || !strip || !from) return;
+      const y = window.scrollY;
+      const to = dock.getBoundingClientRect().bottom + y + (parseFloat(getComputedStyle(strip).marginTop) || 0);
+      const { left, top } = from.getBoundingClientRect();
+      r.style.left = `${-left}px`;
+      r.style.width = `${root.clientWidth}px`;
+      if (Math.abs(to - ends) < 0.5) return;
+      ends = to;
+      r.style.top = `${-(top + y)}px`;
+      r.style.height = `${to}px`;
+      const main = document.querySelector("[data-profile-frame]")?.parentElement;
+      if (main) root.style.setProperty("--profile-run", `${to - main.getBoundingClientRect().top - y}px`);
+    };
     const heightOf = (selector: string) => n.querySelector(selector)?.getBoundingClientRect().height ?? 0;
     const measure = () => {
       const r = s.getBoundingClientRect();
@@ -112,14 +152,14 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
         const title = heightOf(TITLE);
         s.style.setProperty("--header-full-h", `${group + (title && HEADER_SCROLL.titleGap + title)}px`);
         root.style.setProperty(
-          "--header-compact-h",
+          "--header-stuck-h",
           `${HEADER_SCROLL.stuckTop + group + title + HEADER_SCROLL.bottom}px`,
         );
       } else {
         const height = b.getBoundingClientRect().height;
         const top = r.top + window.scrollY;
         s.style.setProperty("--header-full-h", `${Math.max(0, height - top)}px`);
-        root.style.setProperty("--header-compact-h", `${height}px`);
+        root.style.setProperty("--header-stuck-h", `${height}px`);
       }
       setBox((was) => (was && was.left === left && was.width === r.width ? was : { left, width: r.width }));
       // A heading that has arrived moves the docking: judge the flag again.
@@ -128,6 +168,7 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
     let frame = 0;
     const place = () => {
       frame = 0;
+      end();
       if (!moving) return;
       const past = window.scrollY - HEADER_SCROLL.travel;
       n.style.paddingTop = `${HEADER_SCROLL.stuckTop + Math.max(0, -past)}px`;
@@ -165,27 +206,35 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       n.style.removeProperty("padding-top");
       n.style.removeProperty("padding-bottom");
       n.style.removeProperty("--header-title-gap");
-      root.style.removeProperty("--header-compact-h");
+      root.style.removeProperty("--header-stuck-h");
+      root.style.removeProperty("--profile-run");
+      run.current?.removeAttribute("style");
     };
-  }, [on, moving]);
+  }, [on, moving, panePage]);
 
   if (!on) return <div data-header-band="flow">{children}</div>;
   return (
     <>
       <div ref={spacer} className="h-[var(--header-full-h)]" aria-hidden="true" data-header-spacer="" />
-      <div ref={band} className={`${HEADER_BAND.band} ${v.bottom} ${v.shadow}`} data-header-band="fixed">
+      <div ref={run} className={panePage ? HEADER_BAND.run : "contents"}>
         <div
-          ref={inner}
-          style={
-            {
-              // `scroll` places the band per frame.
-              ...(moving ? {} : { paddingTop: v.top }),
-              marginLeft: box?.left ?? 0,
-              width: box?.width ?? "100%",
-            } as CSSProperties
-          }
+          ref={band}
+          className={`${panePage ? HEADER_BAND.pushed : HEADER_BAND.band} ${v.bottom} ${v.ground}`}
+          data-header-band="fixed"
         >
-          {children}
+          <div
+            ref={inner}
+            style={
+              {
+                // `scroll` places the band per frame.
+                ...(moving ? {} : { paddingTop: v.top }),
+                marginLeft: box?.left ?? 0,
+                width: box?.width ?? "100%",
+              } as CSSProperties
+            }
+          >
+            {children}
+          </div>
         </div>
       </div>
     </>

@@ -1,22 +1,21 @@
 "use client";
 
-// The theme switch: one button that shows the theme in force and steps to
-// the next on each press, Light → Dark → Auto (the system's) → Light, with a
-// sun, a moon and a sun-moon (Miles 13 Nov 2026, in place of the three-way
-// radio group). It stands on the chrome's left side: from md at the brand
-// rail's foot, the icon alone (`placement="rail"`,
-// components/nav/brand-rail.tsx); below md at the foot of the wallet panel,
-// the slide-out the header's sidebar toggle opens, the icon and the word
-// (`placement="panel"`, components/nav/wallet-panel.tsx).
+// The theme, a row in the profile control's menu (H20, ui-jobs 1140): the
+// word "Theme" and three choices, Light, Dark and Auto (the system's), each a
+// sun, a moon and a sun-moon, the one in force filled. It has one place at
+// every width since the brand rail went (Miles, 24 Dec 2026); it stood at the
+// rail's foot from md and at the wallet panel's foot below.
 //
-// Until the stored theme is read on the client the button holds its place
-// with no icon, so the server's render and the first client render agree.
+// The choices are menu radios, so the menu's arrow keys step through them
+// with its other items, and a choice leaves the menu open, so the reader sees
+// the page change under it.
+//
+// Until the stored theme is read on the client no choice is marked, so the
+// server's render and the first client render agree.
 
 import { useEffect, useState } from "react";
 import { Moon, Sun, SunMoon } from "lucide-react";
 import { useTheme } from "next-themes";
-
-import { CHROME_HOVER } from "@/components/nav/chrome-hover";
 
 const THEMES = [
   { value: "light", label: "Light", Icon: Sun },
@@ -24,43 +23,44 @@ const THEMES = [
   { value: "system", label: "Auto", Icon: SunMoon },
 ] as const;
 
-type Placement = "rail" | "panel";
-
-export function ThemeSwitch({ placement }: { placement: Placement }) {
+export function ThemeSwitch() {
   const { theme, setTheme } = useTheme();
   const [read, setRead] = useState(false);
   useEffect(() => setRead(true), []);
-  const rail = placement === "rail";
-
-  const at = read
-    ? Math.max(
-        0,
-        THEMES.findIndex((t) => t.value === (theme ?? "system")),
-      )
-    : -1;
-  const now = at < 0 ? null : THEMES[at];
-  const next = THEMES[(Math.max(at, 0) + 1) % THEMES.length];
-  const name = now ? `Theme: ${now.label}. Press for ${next.label}` : "Theme";
+  const now = read ? (theme ?? "system") : null;
 
   return (
-    <button
-      type="button"
-      aria-label={name}
-      title={now ? name : undefined}
-      onClick={() => now && setTheme(next.value)}
-      className={`flex cursor-pointer items-center rounded-lg text-rb-500 transition-colors hover:text-foreground focus-ring ${CHROME_HOVER} ${
-        rail ? "size-8 justify-center" : "min-h-10 gap-2 px-2 text-sm"
-      }`}
-      data-theme-switch={placement}
-      data-theme-current={now?.value}
-      data-anatomy={rail ? "H1.1" : undefined}
+    <div
+      role="group"
+      aria-label="Theme"
+      className="flex min-h-11 w-full items-center gap-3 px-3 text-[15px] text-foreground"
+      data-theme-switch=""
+      data-theme-current={now ?? undefined}
+      data-anatomy="H20.3"
     >
-      {now ? (
-        <now.Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-      ) : (
-        <span className="size-4 shrink-0" aria-hidden="true" />
-      )}
-      {!rail && <span>{now ? `Theme: ${now.label}` : "Theme"}</span>}
-    </button>
+      <span aria-hidden="true">Theme</span>
+      <span className="ml-auto flex items-center gap-0.5 rounded-lg bg-rb-100 p-0.5 dark:bg-rb-800">
+        {THEMES.map(({ value, label, Icon }) => {
+          const on = now === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="menuitemradio"
+              aria-checked={on}
+              aria-label={`Theme: ${label}`}
+              title={label}
+              onClick={() => setTheme(value)}
+              className={`flex size-8 cursor-pointer items-center justify-center rounded-md outline-none transition-colors focus-visible:ring-[1.5px] focus-visible:ring-blue-500 ${
+                on ? "bg-background text-foreground shadow-sm dark:bg-rb-600" : "text-rb-500 hover:text-foreground"
+              }`}
+              data-theme-choice={value}
+            >
+              <Icon className="size-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          );
+        })}
+      </span>
+    </div>
   );
 }

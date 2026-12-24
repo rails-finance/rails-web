@@ -1,5 +1,5 @@
-// A map that takes the whole page (ui-jobs 1000): no brand rail, header
-// column, Focus strip or footer from app/(app)'s RailShell; the map draws its
+// A map that takes the whole page (ui-jobs 1000): no app column, corners,
+// Focus strip or footer from app/(app)'s PageShell; the map draws its
 // own floating controls. The providers a map's sheet and receipts read stay.
 import { TodayPricesProvider } from "@/components/shared/price-basis";
 import { PositionCardStripProvider } from "@/components/shared/position-card-strip";

@@ -3,13 +3,13 @@
 
 import Link from "next/link";
 import { StartHereLine } from "@/components/start/start-here-line";
-import { RailShell } from "@/components/nav/rail-shell";
+import { PageShell } from "@/components/nav/page-shell";
 import { SiteFooter } from "@/components/site/SiteFooter";
 
 export default function NotFound() {
   return (
     // In neither route group, so it draws the site shell itself (ui-jobs 498).
-    <RailShell column="site" footer={<SiteFooter />}>
+    <PageShell column="site" footer={<SiteFooter />}>
       <div className="mx-auto max-w-3xl px-4 pt-32 pb-24 text-center text-rb-500">
         <h1 className="mb-2 text-lg font-medium text-rb-900 dark:text-rb-100">Page not found</h1>
         <p className="mx-auto mb-6 max-w-md text-sm">There is no page at this address.</p>
@@ -18,6 +18,6 @@ export default function NotFound() {
         </Link>
         <StartHereLine className="mt-4" />
       </div>
-    </RailShell>
+    </PageShell>
   );
 }
