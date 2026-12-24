@@ -135,9 +135,10 @@ function atBarPrices(
 ): { usd: number; alike: boolean } | null {
   let usd = 0;
   let alike = true;
-  for (const b of balances) {
-    const market = rp.replayed.find((r) => r.ev.symbol === b.symbol)!.ev.market;
-    const price = daily[market]?.findLast(([d]) => d <= day)?.[1];
+  const marketOf = (symbol: string) => rp.replayed.find((r) => r.ev.symbol === symbol)?.ev.market ?? "";
+  // The fixtures name no market, so a market's name is its key.
+  for (const b of balances.flatMap((x) => x.markets ?? [{ ...x, market: x.market ?? marketOf(x.symbol) }])) {
+    const price = daily[b.market]?.findLast(([d]) => d <= day)?.[1];
     if (price == null || Number.isNaN(price)) return null;
     usd += b.amount * price;
     alike &&= b.price != null && Math.abs(price - b.price) <= price * 1e-6;
@@ -398,11 +399,8 @@ for (const name of NAMES) {
     assert.ok(ledgers > 0);
     for (const side of ["collateral", "debt"] as const) {
       const { held, compared, alike } = met[side];
-      if (held === 0) t.diagnostic(`NOT CHECKED: ${name} holds no ${side} worth a dollar at any day's last event`);
-      else {
-        t.diagnostic(`${name} ${side}: the card met the bars on ${compared} of ${held} days, ${alike} at one price`);
-        assert.ok(compared > 0, `${name} ${side}: no day compared`);
-      }
+      t.diagnostic(`${name} ${side}: the card met the bars on ${compared} of ${held} days, ${alike} at one price`);
+      assert.ok(compared > 0, `NOT CHECKED: ${name} ${side}, no day compared`);
     }
   });
 }

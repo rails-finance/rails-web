@@ -98,6 +98,8 @@ export interface FlowLeg {
   /** The token's contract, lowercased, where the family's events name it (the
    *  Aave family): two tokens can share a symbol, and one can have none. */
   address?: string;
+  /** The market's name, where the position has held the asset in several. */
+  market?: string;
   amount?: number;
   /** USD per token as shown (`shownPrice`); null where the leg has none. */
   price?: number | null;
