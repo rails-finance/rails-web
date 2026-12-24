@@ -416,7 +416,6 @@ export function usePaneSelect<R>({
     };
     pane.step = (dir) => {
       landed = false;
-      if (dir === -1 && onNewest()) chosen = cards()[0]?.ids[0] ?? null;
       const { placed, gapPast } = live.current;
       const first = placed?.tooLong ? undefined : placed?.gaps.find((g) => g.lo === 1);
       /** Reads into a gap, then takes the step again. A gap that a read left
@@ -496,7 +495,9 @@ export function usePaneSelect<R>({
         }
       }
       const list = cards();
-      const i = indexIn(list);
+      // From the card shown: a group's card holds its members' ids, and their cards stand after it.
+      const shown = list.findIndex((c) => c.el === at);
+      const i = shown >= 0 ? shown : indexIn(list);
       if (dir === 1) {
         // On to today, the events newer than the list are read first.
         const newer = i <= 0 && chosen != null ? placed?.gaps.find((g) => g.hi === placed.total) : undefined;

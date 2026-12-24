@@ -15,6 +15,7 @@ import {
   type EventPane,
 } from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
+import { dayStamp } from "@/components/shared/flow-day-mark";
 import { KEEP_PANEL } from "@/components/shared/lifetime-flows-tip";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { placeWords } from "@/lib/shared/place-line";
@@ -104,16 +105,18 @@ export function PlaceLine({
   return seat && createPortal(line, seat);
 }
 
-/** The line where no strip draws it. */
-export function ListPlaceLine() {
+/** The line where no strip draws it. `last` is the newest row's moment: a
+ *  closed position, which has no row for today, ends there. */
+export function ListPlaceLine({ last }: { last: number | null }) {
   const pane = useEventPane();
   const strip = useEventPaneState((s) => s.placeBy === "strip");
-  return pane && !pane.still && !strip ? <ListLine pane={pane} /> : null;
+  return pane && !pane.still && !strip ? <ListLine pane={pane} last={last} /> : null;
 }
 
-function ListLine({ pane }: { pane: EventPane }) {
+function ListLine({ pane, last }: { pane: EventPane; last: number | null }) {
   const readDay = () => pane.glide().day;
   const day = useSyncExternalStore(pane.onGlide, readDay, readDay);
+  const today = useEventPaneState((s) => s.today);
   const newest = useEventPaneState((s) => s.newest);
   const stopped = useEventPaneState((s) => s.stopped);
   const unread = useEventPaneState((s) => s.before === "reading" || s.before === "failed");
@@ -138,7 +141,7 @@ function ListLine({ pane }: { pane: EventPane }) {
             }}
             on={{
               name: "Next event",
-              end: "today",
+              end: today ? "today" : last != null ? `close, ${dayStamp(last)}` : "close",
               more: !newest && !unread && !stopped,
               moreEnd: !newest,
               step: () => pane.step(1),

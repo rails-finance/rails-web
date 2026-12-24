@@ -44,6 +44,23 @@ test("a closed position starts on its last event, and the first step back leaves
   assert.deepEqual(only.off, ["back", "on"]);
 });
 
+test("Next says where it ends: today, or a closed position's close", opts, async () => {
+  const [open] = await walk([["e0"]]);
+  assert.match(open.next, /^Next event\. .+: today$/);
+  const [closed] = await walk([["e0"], false]);
+  assert.match(closed.next, /^Next event\. .+: close, 15 Nov '23$/);
+});
+
+test("a step from a group's row goes to its first event, each way", opts, async () => {
+  const [open, one, two, back, group] = await walk([["g1", "e3"], false], ["back", "back", "on", "on"]);
+  assert.deepEqual([open.at, one.at, two.at, back.at, group.at], ["g1", "e1", "e2", "e1", "g1"]);
+  const from = await walk([["e0", "g1", "e3"], false], ["back", "back", "back", "back"]);
+  assert.deepEqual(
+    from.map((r) => r.at),
+    ["e0", "g1", "e1", "e2", "e3"],
+  );
+});
+
 test("a strip that draws the line has the pane's only one", opts, async () => {
   const [read] = await walk([["e0"], true, true]);
   assert.equal(read.lines, 1);
