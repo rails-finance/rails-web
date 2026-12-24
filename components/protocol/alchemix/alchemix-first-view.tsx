@@ -7,6 +7,8 @@
 // owner's own act, which Alchemix calls a self-liquidation: it reads Closed,
 // and Liquidated is kept for a liquidator's.
 
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import type { ComponentProps, ReactNode } from "react";
 import { alchemixChip } from "@/components/protocol/alchemix/alchemix-position-card";
 import {
@@ -58,8 +60,8 @@ export const said = (n: number, sym: string): string =>
   n === 0 ? `0 ${sym}` : `${formatHeadlineAmount(n, sym)} ${sym}`;
 
 /** The same with its receipt. */
-export const receipted = (n: number, sym: string, info: Provenance): ReactNode => (
-  <Prov info={info} value={formatExact(n)} symbol={sym}>
+export const receipted = (n: number, sym: string, info: Provenance, digits?: DecimalSum): ReactNode => (
+  <Prov {...figureReceipt(info, n, digits)} symbol={sym}>
     {said(n, sym)}
   </Prov>
 );
@@ -95,7 +97,7 @@ function redeemedRow(life: AlchemixLife | null, sym: string, now: number): Posit
   const value =
     life?.redeemed == null ? null : (
       <>
-        {receipted(life.redeemed, sym, P.redeemed)} in {spanWords(now - life.from)}
+        {receipted(life.redeemed, sym, P.redeemed, life.digits.redeemed)} in {spanWords(now - life.from)}
       </>
     );
   return { id: "redeemed", label: W.redeemed, value, tip: value ? W.redeemedTip : life ? W.redeemedUnread : W.unread };
@@ -191,28 +193,34 @@ function overviewCard(
 
 /** A headline's amount, its asset beside it as an icon. */
 const receiptedBare = (n: number, sym: string, info: Provenance): ReactNode => (
-  <Prov info={info} value={formatExact(n)} symbol={sym}>
+  <Prov {...figureReceipt(info, n)} symbol={sym}>
     <span className="tabular-nums">{n === 0 ? "0" : formatHeadlineAmount(n, sym)}</span>
   </Prov>
 );
 
 function endedFigures(life: AlchemixLife | null, sym: string): FirstViewFigure[] {
-  const row = (label: string, tip: string, n: number | null | undefined, info: Provenance): FirstViewFigure =>
+  const row = (
+    label: string,
+    tip: string,
+    n: number | null | undefined,
+    info: Provenance,
+    digits?: DecimalSum,
+  ): FirstViewFigure =>
     n == null
       ? { label, value: "—", tip: life ? W.unstated : W.unread }
-      : { label, tip, value: receipted(n, sym, info) };
+      : { label, tip, value: receipted(n, sym, info, digits) };
   return [
     openForFigure(life ? [life] : null, {
       label: W.openFor,
       tip: life?.reopenedAfter != null ? W.openForLastTip : W.openForTip,
       unread: W.unread,
     }),
-    row(W.minted, W.mintedTip, life?.minted, P.minted),
-    row(W.paid, W.paidTip, life?.paid, P.paid),
+    row(W.minted, W.mintedTip, life?.minted, P.minted, life?.digits.minted),
+    row(W.paid, W.paidTip, life?.paid, P.paid, life?.digits.paid),
     // The note tells the redemptions of a position that was liquidated.
     life?.liquidations.length
-      ? row(W.liquidated, W.liquidatedTip, life.liquidated, P.liquidated)
-      : row(W.redeemed, W.redeemedTip, life?.redeemed, P.redeemed),
+      ? row(W.liquidated, W.liquidatedTip, life.liquidated, P.liquidated, life.digits.liquidated)
+      : row(W.redeemed, W.redeemedTip, life?.redeemed, P.redeemed, life?.digits.redeemed),
   ];
 }
 
@@ -359,7 +367,7 @@ function openSummary({
         ) : (
           "—"
         ),
-      amount: receipted(redeemed, sym, P.redeemed),
+      amount: receipted(redeemed, sym, P.redeemed, life?.digits.redeemed),
       span: life ? spanWords(now - life.from) : "—",
     },
     NAME,
