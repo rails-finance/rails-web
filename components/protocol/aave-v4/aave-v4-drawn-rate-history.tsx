@@ -9,6 +9,7 @@
 // the route for the asset's whole history. Utilization is not held for past
 // days, so the page says so under the chart.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import { useEffect, useRef, useState } from "react";
 import type { IChartApi, ISeriesApi, Time, UTCTimestamp } from "lightweight-charts";
 import { Prov } from "@/components/shared/provenance";
@@ -160,7 +161,7 @@ export function AaveV4DrawnRateHistory({
           {cursor == null && <span>latest</span>}
           <span className="inline-flex items-center gap-1.5">
             Borrow APY
-            <Prov info={historyRateProv(symbol, hub, p)}>
+            <Prov {...readReceipt(historyRateProv(symbol, hub, p), v4Apy(p.drawnApr), undefined, { percent: true })}>
               <span className="text-foreground" data-history-borrow="">
                 {v4ApyText(p.drawnApr)}
               </span>

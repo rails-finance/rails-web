@@ -660,8 +660,9 @@ export interface AssetBalance {
    *  receipts (ui-jobs 743). */
   block?: number | null;
   priceNote?: string;
-  /** With no price: the oracle gave none, or it was not read. */
-  noPrice?: "none" | "unread";
+  /** With no price: the oracle gave none, it was not read, or the nearest one
+   *  stands too far from the event, `far` naming where ("from 3 Sep 2022"). */
+  noPrice?: "none" | "unread" | { far: string };
   /** The day of the price (Unix seconds), where it is an old one at the event
    *  (`STALE_DAYS`). */
   pricedAt?: number;

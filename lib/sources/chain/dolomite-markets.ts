@@ -44,6 +44,7 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and the SSR page only.
 
+import { type ReadDigits, readDigits, readSum } from "@/lib/shared/read-digits";
 import { getAddress, parseAbi } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -73,6 +74,8 @@ const MARGIN_ABI = parseAbi([
 ]);
 
 export interface DolomiteMarketRow {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   /** Dolomite's own market key — THE identity. Symbols collide by design on
    *  this roster; nothing keys on them. */
   marketId: number;
@@ -84,8 +87,8 @@ export interface DolomiteMarketRow {
 
   /** Supplied / borrowed in the market's own token — totalPar × the market's
    *  CURRENT index (which accrues on read; per-second interest). */
-  totalSupplyUnderlying: number;
-  totalBorrowUnderlying: number;
+  totalSupplyUnderlying: number | null;
+  totalBorrowUnderlying: number | null;
   /** Raw par totals (uint128 strings) — the slot figures behind the above. */
   totalSupplyParRaw: string;
   totalBorrowParRaw: string;
@@ -263,10 +266,10 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
 
       // wei = par × index ÷ 1e18, each side on its own index leg. The index
       // accrues on read, so this is the current total, not a stored one.
-      const supplyWeiRaw = totalPar != null && index != null ? (totalPar.supply * index.supply) / BASE : ZERO;
-      const borrowWeiRaw = totalPar != null && index != null ? (totalPar.borrow * index.borrow) / BASE : ZERO;
-      const totalSupplyUnderlying = scaleRaw(supplyWeiRaw, decimals);
-      const totalBorrowUnderlying = scaleRaw(borrowWeiRaw, decimals);
+      const supplyWeiRaw = totalPar != null && index != null ? (totalPar.supply * index.supply) / BASE : null;
+      const borrowWeiRaw = totalPar != null && index != null ? (totalPar.borrow * index.borrow) / BASE : null;
+      const totalSupplyUnderlying = supplyWeiRaw != null ? scaleRaw(supplyWeiRaw, decimals) : null;
+      const totalBorrowUnderlying = borrowWeiRaw != null ? scaleRaw(borrowWeiRaw, decimals) : null;
 
       // getMarketPrice scale is the protocol's own: 1e(36 − decimals).
       const priceUsd =
@@ -276,11 +279,20 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
       const spreadPremium = spreadPremRaw != null ? Number(spreadPremRaw.value) / DOLOMITE_BASE : 0;
 
       const borrowAprPct = rateRaw != null ? (Number(rateRaw.value) / DOLOMITE_BASE) * SECONDS_PER_YEAR * 100 : null;
-      const utilisation = totalSupplyUnderlying > 0 ? totalBorrowUnderlying / totalSupplyUnderlying : null;
+      const utilisation =
+        totalBorrowUnderlying != null && totalSupplyUnderlying != null && totalSupplyUnderlying > 0
+          ? totalBorrowUnderlying / totalSupplyUnderlying
+          : null;
       const supplyAprPct =
         borrowAprPct != null && utilisation != null ? borrowAprPct * utilisation * earningsRate : null;
 
       markets.push({
+        ...readDigits({
+          totalSupplyUnderlying: [supplyWeiRaw, decimals],
+          totalBorrowUnderlying: [borrowWeiRaw, decimals],
+          priceUsd: [priceUsd != null ? priceRaw?.value : null, 36 - decimals],
+          borrowAprPct: [rateRaw != null ? rateRaw.value * BigInt(SECONDS_PER_YEAR) : null, 16],
+        }),
         marketId: i,
         token,
         symbol,
@@ -293,8 +305,8 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
         borrowIndexRaw: (index?.borrow ?? BASE).toString(),
         indexLastUpdate: index?.lastUpdate ?? 0,
         priceUsd,
-        totalSupplyUsd: priceUsd != null ? totalSupplyUnderlying * priceUsd : null,
-        totalBorrowUsd: priceUsd != null ? totalBorrowUnderlying * priceUsd : null,
+        totalSupplyUsd: priceUsd != null && totalSupplyUnderlying != null ? totalSupplyUnderlying * priceUsd : null,
+        totalBorrowUsd: priceUsd != null && totalBorrowUnderlying != null ? totalBorrowUnderlying * priceUsd : null,
         utilisation,
         marginPremium,
         // MULTIPLICATIVE (Solo semantics): 1.17647 × (1 + premium). WLFI's
@@ -333,9 +345,9 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
 
     // Canonical order = market ID, Dolomite's own key. Sorting the ladder by
     // premium would be Rails ranking by risk; the ID order is the protocol's.
-    const priced = markets.filter((m) => m.totalSupplyUsd != null);
-    const supplied = priced.length > 0 ? priced.reduce((t, m) => t + (m.totalSupplyUsd ?? 0), 0) : null;
-    const borrowed = priced.length > 0 ? priced.reduce((t, m) => t + (m.totalBorrowUsd ?? 0), 0) : null;
+    const priced = markets.filter((m) => m.priceUsd != null);
+    const supplied = priced.length > 0 ? readSum(priced.map((m) => m.totalSupplyUsd)) : null;
+    const borrowed = priced.length > 0 ? readSum(priced.map((m) => m.totalBorrowUsd)) : null;
 
     return {
       blockNumber,

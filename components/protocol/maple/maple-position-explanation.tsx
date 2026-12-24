@@ -16,6 +16,7 @@
 // card-chrome twins (claim, shares, exit rate, interest, escrow, counts); the
 // pool band's figures stay muted.
 
+import { readSum } from "@/lib/shared/read-digits";
 import type { MaplePositionView } from "@/components/protocol/maple/maple-position-card";
 import type { MapleCardCaptions } from "@/lib/maple/economics";
 import type { MaplePoolAmount } from "@/lib/sources/api/maple-positions";
@@ -376,14 +377,17 @@ export function MaplePositionExplanation({
     const poolLabel = multi ? `the ${p.assetSymbol} pool` : "the pool";
 
     const queueValue = mapleExitAssets(st.raw.queueShares, st);
-    if (st.queueShares > 0) {
+    if (st.queueShares == null) {
+      // Not read: nothing to say of the queue.
+    } else if (st.queueShares > 0 && queueValue != null) {
       bullets.push(
         <span key={`queue-${p.pool}`}>
           Withdrawals leave {poolLabel} through a first-in-first-out queue: {bandCompact(queueValue).display}{" "}
-          {p.assetSymbol} is waiting pool-wide,{" "}
-          {st.cash >= queueValue
-            ? "coverable from the liquid cash on hand"
-            : "more than the liquid cash on hand can fill at once"}
+          {p.assetSymbol} is waiting pool-wide
+          {st.cash != null &&
+            (st.cash >= queueValue
+              ? ", coverable from the liquid cash on hand"
+              : ", more than the liquid cash on hand can fill at once")}
           .
         </span>,
       );
@@ -398,8 +402,8 @@ export function MaplePositionExplanation({
 
     // cash + Σ strategy AUM equals the pool's whole value (proven exact by the
     // chain-state verifier), so the split's denominator is their sum.
-    const poolValue = st.cash + st.loansAum + st.strategiesAum;
-    if (poolValue > 0) {
+    const poolValue = readSum([st.cash, st.loansAum, st.strategiesAum]);
+    if (st.cash != null && st.loansAum != null && poolValue != null && poolValue > 0) {
       const pctLiquid = ((st.cash / poolValue) * 100).toFixed(1);
       const pctLoans = ((st.loansAum / poolValue) * 100).toFixed(1);
       bullets.push(
@@ -411,7 +415,7 @@ export function MaplePositionExplanation({
       );
     }
 
-    if (st.unrealizedLosses > 0) {
+    if (st.unrealizedLosses != null && st.unrealizedLosses > 0) {
       bullets.push(
         <span key={`impair-${p.pool}`}>
           An impairment is live on {poolLabel}: {bandCompact(st.unrealizedLosses).display} {p.assetSymbol} is marked as

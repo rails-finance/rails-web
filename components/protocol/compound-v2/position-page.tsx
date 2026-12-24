@@ -49,14 +49,23 @@ export interface CompoundV2PositionPageProps extends LendingPageServed {
 const UNREAD = "The account’s balances after this event were not read.";
 
 /** A card with the account at its event, read when the pane shows its body, or
- *  at once on the event's own page. A page that holds its history hands every card one replay instead. */
-function AtEvent({ event, children }: { event: CompoundV2Event; children: ReactNode }) {
+ *  at once on the event page, which has no pane. A page that holds its history
+ *  hands every card one replay instead. */
+function AtEvent({
+  event,
+  onEventPage,
+  children,
+}: {
+  event: CompoundV2Event;
+  onEventPage: boolean;
+  children: ReactNode;
+}) {
   const stretches = useCompoundV2StretchesHere();
   const page = useFlowFocus();
   const { id } = event;
   const pane = useEventPane();
   const picked = useEventPaneState((s) => s.card?.endsWith(`:${id}`) === true && paneShowsBody(s));
-  const shown = pane == null || picked;
+  const shown = (onEventPage && pane == null) || picked;
   const read = stretches?.read;
   useEffect(() => {
     if (shown) read?.(event);
@@ -158,7 +167,7 @@ export function CompoundV2PositionPage({
       folderRegister={COMPOUND_V2_FOLDER_REGISTER}
       renderCard={(event, meta) =>
         isCompoundV2Event(event) ? (
-          <AtEvent event={event}>
+          <AtEvent event={event} onEventPage={page.onEventPage}>
             <CompoundV2EventCard
               event={event}
               eventNumber={meta.eventNumber}

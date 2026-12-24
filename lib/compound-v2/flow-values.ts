@@ -76,7 +76,7 @@ function dayRows(v: CompoundV2Values, keys: readonly string[], strip: CompoundV2
           symbol,
           amount: tokens - tokens0,
           usd: count > unpriced - unpriced0 ? moved : null,
-          ...(unpriced > unpriced0 ? { leftOut: true as const } : {}),
+          ...(unpriced > unpriced0 ? { leftOut: unpriced - unpriced0 } : {}),
           sumOf: { events: count, which: `on ${dayWords(day)}`, whose: "the day's" },
           ...(ACCRUAL_KEYS.has(bucket) ? { accrual: true } : {}),
         }),

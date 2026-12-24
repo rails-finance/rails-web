@@ -76,6 +76,8 @@ export interface CompoundFlowsInput {
   /** The event an event page is about: its block alone is asked of the archive
    *  where the stored prices were not read. */
   viewed?: string;
+  /** `chartsShown` is the older panel's state (lib/shared/health-read-gate.ts). */
+  chartsByPanel?: boolean;
   /** A page fixture's prices, in place of every read this hook makes. */
   fixturePrices?: CompoundFixturePrices;
 }
@@ -174,10 +176,8 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   const factors = prices?.key === blocksKey ? prices.factors : null;
   const rows = useMemo(
     () =>
-      source && priced
-        ? compoundFlowEvents(source, market.baseToken, market.baseDecimals, priced, factors, new Set(blocks))
-        : null,
-    [source, priced, factors, blocks, market.baseToken, market.baseDecimals],
+      source && priced ? compoundFlowEvents(source, market.baseToken, market.baseDecimals, priced, factors) : null,
+    [source, priced, factors, market.baseToken, market.baseDecimals],
   );
 
   // The daily store, one read per page: each asset's series (the base's
@@ -330,6 +330,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     todayRead,
     also,
     chartsShown: p.chartsShown,
+    chartsByPanel: p.chartsByPanel,
   });
   const timeline = useMemo(
     () => withChanges(healthTimeline, changes, changesUnavailable),

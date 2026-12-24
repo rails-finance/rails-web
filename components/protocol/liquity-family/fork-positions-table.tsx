@@ -6,6 +6,7 @@
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { liquityFamilyTerms } from "@/lib/liquity/ltv";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
+import { shutdownDay } from "@/lib/shared/liquity-family-shutdown";
 import { listingTagId } from "@/lib/shared/position-name";
 import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
@@ -31,6 +32,8 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
   family: "asymmetry" | "ebisu";
   name: string;
   stable: string;
+  /** Unix seconds every branch was shut down, where the fork was. */
+  shutDownAt?: number;
   /** An open Trove under the minimum debt. */
   dormant: (t: T) => boolean;
 }): PositionsTableParts<T> {
@@ -51,7 +54,10 @@ export function forkPositionsTable<T extends ForkTrove>(fork: {
             t.priceBlock == null
               ? "At the branch's last stored price."
               : `At the branch's price at block ${t.priceBlock.toLocaleString("en-US")}, as last stored.`,
-          missing: "No price stored for this branch in the last two days.",
+          missing:
+            fork.shutDownAt != null
+              ? `${fork.name} was shut down on ${shutdownDay(fork.shutDownAt)}, so this branch has no recent price.`
+              : "No price stored for this branch in the last two days.",
         },
         peak: { label: CARD_VOCAB.peakCollateral, held: (t) => held(t.collateralType, t.peakCollateral) },
       },

@@ -68,7 +68,7 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
               ? ""
               : "Every row is valued at the oracle price at its block. "}
           {facts.noFigure
-            ? `${n(facts.noFigure, "One row has", "rows have")} no dollar figure: the page has no price within 7 days of ${facts.noFigure === 1 ? "it" : "them"}. The totals leave ${facts.noFigure === 1 ? "it" : "them"} out. `
+            ? `${n(facts.noFigure, "One row has", "rows have")} no dollar figure: the page has no price within 7 days of ${facts.noFigure === 1 ? "it" : "them"}. The totals the page works out leave ${facts.noFigure === 1 ? "it" : "them"} out; the server's running totals can still value ${facts.noFigure === 1 ? "it" : "them"} at an older price. `
             : ""}
           {facts.ethEra > 0
             ? `Before 17 Aug 2020 Compound's oracle priced every market in ETH: ${n(facts.ethEra, "one row", "rows")} from then ${facts.ethEra === 1 ? "is" : "are"} turned into dollars with the same oracle's USDC price at the block. `

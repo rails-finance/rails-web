@@ -74,7 +74,7 @@ export function useNumberedEvents(
   );
   const known = list?.known;
   const numbers = list?.placed.numbers;
-  // Ahead of a card's own effect, which reads the events round it.
+  // Ahead of a card's effect, which reads the events round it.
   useLayoutEffect(() => {
     for (const e of known ?? []) {
       const n = numbers?.get(e.id);

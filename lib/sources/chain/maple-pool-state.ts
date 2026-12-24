@@ -29,6 +29,7 @@ import { alchemyClient } from "./rpc";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { readSum } from "@/lib/shared/read-digits";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { MAPLE_POOLS } from "@/lib/maple/asset-catalog";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
@@ -64,40 +65,41 @@ export interface MaplePoolState {
   navRate: number;
   /** Shares → assets at the EXIT rate (deducts unrealizedLosses). */
   exitRate: number;
-  /** Pool accounting aggregates (whole asset units). */
-  totalAssets: number;
-  totalSupply: number;
-  unrealizedLosses: number;
+  /** Pool accounting aggregates (whole asset units). These, and every figure
+   *  below, are null where their read did not answer. */
+  totalAssets: number | null;
+  totalSupply: number | null;
+  unrealizedLosses: number | null;
   /** Liquid funds asset actually in the pool contract (whole units). */
-  cash: number;
+  cash: number | null;
   /** Σ LoanManager AUM — principal + accrued interest of the loan book
    *  (whole units). The off-chain-custodied leg. */
-  loansAum: number;
+  loansAum: number | null;
   /** The fixed-term LoanManager's own AUM (whole units) — loans that run to a
    *  maturity date. One leg of loansAum. */
-  fixedTermAum: number;
+  fixedTermAum: number | null;
   /** The open-term LoanManager's own AUM (whole units) — loans with no
    *  maturity, callable by the delegate. The other leg of loansAum. */
-  openTermAum: number;
+  openTermAum: number | null;
   /** Σ non-LoanManager strategy AUM (on-chain yield strategies; ~0 since
    *  Maple's 2026-04 DeFi unwind). */
-  strategiesAum: number;
+  strategiesAum: number | null;
   /** Shares waiting in the withdrawal queue (whole units). */
-  queueShares: number;
+  queueShares: number | null;
   /** The PoolManager's `poolDelegate()`, lowercased; null where it did not answer. */
   poolDelegate: string | null;
   /** Raw twins for receipts. */
   raw: {
     navRate: string;
     exitRate: string;
-    totalAssets: string;
-    totalSupply: string;
-    unrealizedLosses: string;
-    cash: string;
-    queueShares: string;
-    fixedTermAum: string;
-    openTermAum: string;
-    strategiesAum: string;
+    totalAssets: string | null;
+    totalSupply: string | null;
+    unrealizedLosses: string | null;
+    cash: string | null;
+    queueShares: string | null;
+    fixedTermAum: string | null;
+    openTermAum: string | null;
+    strategiesAum: string | null;
   };
 }
 
@@ -147,9 +149,12 @@ export async function resolveMaplePoolState(): Promise<MaplePoolStateMap> {
     const listCalls: { address: `0x${string}`; abi: typeof PM_ABI; functionName: "strategyList"; args: [bigint] }[] =
       [];
     const listOwners: { poolIdx: number }[] = [];
+    // The pools with a strategy that could not be named: none of their legs is whole.
+    const unlisted = new Set<number>();
     MAPLE_POOLS.forEach((p, i) => {
       const lenRes = r1[i * STRIDE + 7];
-      const len = lenRes?.status === "success" && lenRes.result != null ? Number(lenRes.result as bigint) : 0;
+      const len = lenRes?.status === "success" && lenRes.result != null ? Number(lenRes.result as bigint) : null;
+      if (len == null) return void unlisted.add(i);
       for (let s = 0; s < len; s++) {
         listCalls.push({
           address: p.poolManager as `0x${string}`,
@@ -171,7 +176,7 @@ export async function resolveMaplePoolState(): Promise<MaplePoolStateMap> {
     const aumCalls: { address: `0x${string}`; abi: typeof STRAT_ABI; functionName: "assetsUnderManagement" }[] = [];
     const aumOwners: { poolIdx: number; strategy: string }[] = [];
     r2.forEach((res, j) => {
-      if (res.status !== "success" || res.result == null) return;
+      if (res.status !== "success" || res.result == null) return void unlisted.add(listOwners[j].poolIdx);
       const strategy = (res.result as string).toLowerCase();
       aumCalls.push({ address: strategy as `0x${string}`, abi: STRAT_ABI, functionName: "assetsUnderManagement" });
       aumOwners.push({ poolIdx: listOwners[j].poolIdx, strategy });
@@ -190,24 +195,25 @@ export async function resolveMaplePoolState(): Promise<MaplePoolStateMap> {
         (i + 1) * STRIDE,
       );
       if (nav?.status !== "success" || nav.result == null || exit?.status !== "success" || exit.result == null) return; // no rate → skip pool entirely
-      let fixedRaw = BigInt(0);
-      let openRaw = BigInt(0);
-      let otherRaw = BigInt(0);
-      r3.forEach((res, j) => {
-        if (aumOwners[j].poolIdx !== i || res.status !== "success" || res.result == null) return;
-        const aum = res.result as bigint;
-        if (aumOwners[j].strategy === p.fixedTermLoanManager) fixedRaw += aum;
-        else if (aumOwners[j].strategy === p.openTermLoanManager) openRaw += aum;
-        else otherRaw += aum;
-      });
-      const fixedTermAum = toNum(fixedRaw, p.decimals);
-      const openTermAum = toNum(openRaw, p.decimals);
-      const strategiesAum = toNum(otherRaw, p.decimals);
-      const loansAum = fixedTermAum + openTermAum;
-      const delegateAddress =
-        delegate?.status === "success" && typeof delegate.result === "string" ? delegate.result.toLowerCase() : null;
       const val = (r: { status: string; result?: unknown } | undefined): bigint | null =>
         r?.status === "success" && r.result != null ? (r.result as bigint) : null;
+      // A leg's strategies added up; null where one of them did not answer.
+      const leg = (is: (strategy: string) => boolean): bigint | null =>
+        unlisted.has(i)
+          ? null
+          : aumOwners.reduce<bigint | null>((sum, o, j) => {
+              if (o.poolIdx !== i || !is(o.strategy)) return sum;
+              const aum = val(r3[j]);
+              return sum == null || aum == null ? null : sum + aum;
+            }, BigInt(0));
+      const fixedRaw = leg((x) => x === p.fixedTermLoanManager);
+      const openRaw = leg((x) => x === p.openTermLoanManager);
+      const otherRaw = leg((x) => x !== p.fixedTermLoanManager && x !== p.openTermLoanManager);
+      const num = (v: bigint | null): number | null => (v == null ? null : toNum(v, p.decimals));
+      const fixedTermAum = num(fixedRaw);
+      const openTermAum = num(openRaw);
+      const delegateAddress =
+        delegate?.status === "success" && typeof delegate.result === "string" ? delegate.result.toLowerCase() : null;
       const ta = val(totalAssets);
       const ts = val(totalSupply);
       const ul = val(unrealizedLosses);
@@ -219,27 +225,27 @@ export async function resolveMaplePoolState(): Promise<MaplePoolStateMap> {
         head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
         navRate: toNum(nav.result as bigint, p.decimals),
         exitRate: toNum(exit.result as bigint, p.decimals),
-        totalAssets: ta != null ? toNum(ta, p.decimals) : 0,
-        totalSupply: ts != null ? toNum(ts, p.decimals) : 0,
-        unrealizedLosses: ul != null ? toNum(ul, p.decimals) : 0,
-        cash: ca != null ? toNum(ca, p.decimals) : 0,
-        loansAum,
+        totalAssets: num(ta),
+        totalSupply: num(ts),
+        unrealizedLosses: num(ul),
+        cash: num(ca),
+        loansAum: readSum([fixedTermAum, openTermAum]),
         fixedTermAum,
         openTermAum,
-        strategiesAum,
-        queueShares: qs != null ? toNum(qs, p.decimals) : 0,
+        strategiesAum: num(otherRaw),
+        queueShares: num(qs),
         poolDelegate: delegateAddress,
         raw: {
           navRate: (nav.result as bigint).toString(),
           exitRate: (exit.result as bigint).toString(),
-          totalAssets: ta?.toString() ?? "0",
-          totalSupply: ts?.toString() ?? "0",
-          unrealizedLosses: ul?.toString() ?? "0",
-          cash: ca?.toString() ?? "0",
-          queueShares: qs?.toString() ?? "0",
-          fixedTermAum: fixedRaw.toString(),
-          openTermAum: openRaw.toString(),
-          strategiesAum: otherRaw.toString(),
+          totalAssets: ta?.toString() ?? null,
+          totalSupply: ts?.toString() ?? null,
+          unrealizedLosses: ul?.toString() ?? null,
+          cash: ca?.toString() ?? null,
+          queueShares: qs?.toString() ?? null,
+          fixedTermAum: fixedRaw?.toString() ?? null,
+          openTermAum: openRaw?.toString() ?? null,
+          strategiesAum: otherRaw?.toString() ?? null,
         },
       });
     });
