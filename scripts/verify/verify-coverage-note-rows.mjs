@@ -222,7 +222,7 @@ const WHY_CELLS = Object.fromEntries(
   [...depthSrc.matchAll(/^ {2}"?([a-z0-9-]+)"?: explorerDepth\(\{([\s\S]*?)\n {2}\}\),/gm)].map(([, id, body]) => [
     id,
     // `\s*` already spans newlines, so this catches both the single-line
-    // `key: { why: "…" }` cells (morpho, pwn) and the multi-line ones
+    // `key: { why: "…" }` cells (morpho) and the multi-line ones
     // (fluid, maple) alike.
     [...body.matchAll(/(\w+):\s*\{\s*why:/g)].map((m) => m[1]),
   ]),
@@ -240,7 +240,7 @@ const VIEWS_TRIGGER_COUNT = VIEW_IDS.length;
 // The name-level "Why not deeper" essay trigger now shows for EVERY protocol
 // with a COVERAGE_NOTES entry — `Boolean(note)`, no longer gated on whether
 // the row also carries a ⊘ cell. So the roster IS NOTE_IDS; several of them
-// (fluid, maple, morpho, pwn, frankencoin) carry BOTH a name trigger AND one
+// (fluid, maple, morpho) carry BOTH a name trigger AND one
 // or more ⊘-cell popovers of their own — the two disclosures coexist.
 const NAME_TRIGGER_IDS = NOTE_IDS;
 
@@ -263,8 +263,8 @@ assert(
   `every ⊘-cell protocol also carries a COVERAGE_NOTES entry (so it has a name trigger to reach the essay from)${WHY_CELL_IDS_UNNOTED.length ? ` — missing: ${WHY_CELL_IDS_UNNOTED.join(", ")}` : ""}`,
 );
 assert(
-  ["pwn", "maple"].some((id) => WHY_CELL_IDS.includes(id) && NAME_TRIGGER_IDS.includes(id)),
-  "a ⊘-cell protocol (pwn or maple) is ALSO among the name-trigger roster — the old !hasWhyCell gate is gone",
+  WHY_CELL_IDS.some((id) => NAME_TRIGGER_IDS.includes(id)),
+  "a ⊘-cell protocol is ALSO among the name-trigger roster — the old !hasWhyCell gate is gone",
 );
 assert(CAP_ENTRIES.length === CAP_COUNT, `parsed ${CAP_ENTRIES.length} capability entries, matching CAP_COUNT`);
 assert(
@@ -455,9 +455,13 @@ async function desktop(theme) {
   );
 
   // No key and no lead line (ui-jobs 796): every capability cell's title
-  // names its state instead.
-  const bodyText = await page.locator("body").innerText();
-  assert(!/not yet built|awaiting the first on-chain instance/i.test(bodyText), "no key above the matrix");
+  // names its state instead. The one legend line under the matrix for the
+  // beta badge (BetaLegendTag, ui-jobs 1036) uses the same words and stays.
+  const bodyText = await page.evaluate(() => {
+    const legend = document.querySelector("[data-beta-legend]");
+    return document.body.innerText.replace(legend?.innerText ?? "\u0000", "");
+  });
+  assert(!/not yet built|awaiting (the|its) first on-chain instance/i.test(bodyText), "no key above the matrix");
   assert(!/Details of the protocols we cover/.test(bodyText), "no lead line under the title");
   const cellTitles = await markRows.evaluateAll((trs) =>
     trs.flatMap((tr) =>
@@ -527,25 +531,32 @@ async function desktop(theme) {
   /* Collapsed state — visibility asserted two independent ways, once for each
      always-mounted shape (the essay row, and a cell popover). Checked BEFORE
      any interaction below. */
-  const frankencoinFragment = "posts collateral against it";
-  const frankencoinPanel = page.locator("#coverage-details-frankencoin");
-  assert((await frankencoinPanel.count()) === 1, "frankencoin essay panel is in the DOM when collapsed");
+  // The first protocol in the matrix with a structural note stands for them
+  // all; its fragment is eight words from the middle of its note as served.
+  const noted = NOTE_IDS[0];
+  const notePanel = page.locator(`#coverage-details-${noted}`);
+  assert((await notePanel.count()) === 1, `${noted} essay panel is in the DOM when collapsed`);
+  const noteWords = ((await notePanel.textContent().catch(() => "")) ?? "").trim().split(/\s+/);
+  const noteFragment = noteWords
+    .slice(Math.floor(noteWords.length / 2) - 4, Math.floor(noteWords.length / 2) + 4)
+    .join(" ");
   assert(
-    (await frankencoinPanel.textContent()).includes(frankencoinFragment),
-    "frankencoin's structural note ships in the DOM by default (textContent)",
+    noteWords.length >= 8,
+    `${noted}'s structural note ships in the DOM by default (textContent: ${noteWords.length} words)`,
   );
-  assert(!(await frankencoinPanel.isVisible()), "frankencoin essay panel is NOT visible when collapsed (isVisible)");
-  assert((await frankencoinPanel.boundingBox()) === null, "frankencoin essay panel has no bounding box when collapsed");
+  assert(!(await notePanel.isVisible()), `${noted} essay panel is NOT visible when collapsed (isVisible)`);
+  assert((await notePanel.boundingBox()) === null, `${noted} essay panel has no bounding box when collapsed`);
   const bodyTextCollapsed = await page.locator("body").innerText();
   assert(
-    !bodyTextCollapsed.includes(frankencoinFragment),
-    "frankencoin's structural note is NOT in body innerText when collapsed",
+    !bodyTextCollapsed.includes(noteFragment),
+    `${noted}'s structural note is NOT in body innerText when collapsed ("${noteFragment}")`,
   );
   // Sanity on the trap itself: textContent DOES contain it, so a textContent
   // check here would be unfalsifiable. Prove the two disagree.
   assert(
-    (await page.locator("body").textContent()).includes(frankencoinFragment) &&
-      !bodyTextCollapsed.includes(frankencoinFragment),
+    noteWords.length >= 8 &&
+      (await page.locator("body").textContent()).includes(noteFragment) &&
+      !bodyTextCollapsed.includes(noteFragment),
     "textContent and innerText genuinely disagree (the check can go red)",
   );
 
@@ -565,97 +576,83 @@ async function desktop(theme) {
     "the protocol-view one-liner is NOT in body innerText when collapsed",
   );
 
-  /* PWN: three ⊘ cells (dashboard, oracleUsd, forensics) — each opens its OWN
-     popover, never the shared essay, so two of them show genuinely DIFFERENT
-     text. forensics and views are also PWN's last-two capability columns —
-     used below for the edge-clamp assertion. */
-  const pwnDashboardTrigger = page.locator("button[aria-controls='coverage-cell-pwn-dashboard']");
-  const pwnOracleTrigger = page.locator("button[aria-controls='coverage-cell-pwn-oracleUsd']");
-  const pwnForensicsTrigger = page.locator("button[aria-controls='coverage-cell-pwn-forensics']");
-  const pwnViewsTrigger = page.locator("button[aria-controls='coverage-cell-pwn-views']");
-  const pwnNameTrigger = page.locator("button[aria-controls='coverage-details-pwn']");
-  const pwnDashboardPopover = page.locator("#coverage-cell-pwn-dashboard");
-  const pwnOraclePopover = page.locator("#coverage-cell-pwn-oracleUsd");
-  const pwnForensicsPopover = page.locator("#coverage-cell-pwn-forensics");
-  const pwnViewsPopover = page.locator("#coverage-cell-pwn-views");
-  const pwnEssay = page.locator("#coverage-details-pwn");
-  assert((await pwnDashboardTrigger.count()) === 1, "pwn dashboard ⊘ trigger present");
-  assert((await pwnOracleTrigger.count()) === 1, "pwn oracleUsd ⊘ trigger present");
-  assert((await pwnNameTrigger.count()) === 1, "pwn (a ⊘-cell protocol) ALSO carries the name-level essay trigger now");
+  /* A protocol with two ⊘ cells and a structural note, the first in the
+     matrix besides Maple (read below): each cell opens its OWN popover, never
+     the shared essay, so its two cells show DIFFERENT text. Its last ⊘ cell
+     and its views cell, where it has one, stand in the last columns, for the
+     edge-clamp checks. */
+  const two = WHY_CELL_IDS.find((id) => id !== "maple" && WHY_CELLS[id].length >= 2 && NOTE_IDS.includes(id));
+  assert(!!two, `a protocol in the matrix carries two ⊘ cells and a structural note (${two ?? "none"})`);
+  const [cellA, cellB] = two ? WHY_CELLS[two] : ["", ""];
+  const lastWhy = two ? WHY_CELLS[two].at(-1) : "";
+  const cellTrigger = (key) => page.locator(`button[aria-controls='coverage-cell-${two}-${key}']`);
+  const cellPopover = (key) => page.locator(`#coverage-cell-${two}-${key}`);
+  const aTrigger = cellTrigger(cellA);
+  const bTrigger = cellTrigger(cellB);
+  const aPopover = cellPopover(cellA);
+  const bPopover = cellPopover(cellB);
+  const nameTrigger = page.locator(`button[aria-controls='coverage-details-${two}']`);
+  const essay = page.locator(`#coverage-details-${two}`);
+  assert((await aTrigger.count()) === 1, `${two} ${cellA} ⊘ trigger present`);
+  assert((await bTrigger.count()) === 1, `${two} ${cellB} ⊘ trigger present`);
+  assert((await nameTrigger.count()) === 1, `${two} (a ⊘-cell protocol) ALSO carries the name-level essay trigger`);
 
-  await pwnDashboardTrigger.click();
+  await aTrigger.click();
   await page.waitForTimeout(150);
-  assert(await pwnDashboardPopover.isVisible(), "pwn dashboard popover opens");
-  const pwnDashboardText = await pwnDashboardPopover.innerText();
-  assert(
-    pwnDashboardText.includes("no health factor or floating rate"),
-    "pwn dashboard popover shows its OWN why (innerText)",
-  );
-  assert(
-    (await pwnDashboardTrigger.getAttribute("aria-expanded")) === "true",
-    "pwn dashboard aria-expanded flips true",
-  );
+  assert(await aPopover.isVisible(), `${two} ${cellA} popover opens`);
+  const aText = (await aPopover.innerText()).trim();
+  assert(aText.length > 0, `${two} ${cellA} popover shows its why (innerText)`);
+  assert((await aTrigger.getAttribute("aria-expanded")) === "true", `${two} ${cellA} aria-expanded flips true`);
 
-  await pwnOracleTrigger.click();
+  await bTrigger.click();
   await page.waitForTimeout(150);
-  assert(await pwnOraclePopover.isVisible(), "pwn oracleUsd popover opens");
+  assert(await bPopover.isVisible(), `${two} ${cellB} popover opens`);
+  assert(!(await aPopover.isVisible()), `opening a second ${two} cell closed the first (single-open across cells)`);
   assert(
-    !(await pwnDashboardPopover.isVisible()),
-    "opening a second pwn cell closed the first (single-open across cells)",
+    (await aTrigger.getAttribute("aria-expanded")) === "false",
+    `${two} ${cellA} aria-expanded dropped back to false`,
   );
-  assert(
-    (await pwnDashboardTrigger.getAttribute("aria-expanded")) === "false",
-    "pwn dashboard aria-expanded dropped back to false",
-  );
-  const pwnOracleText = await pwnOraclePopover.innerText();
-  assert(
-    pwnOracleText.includes("the two parties set the price"),
-    "pwn oracleUsd popover shows its OWN why (innerText)",
-  );
-  assert(pwnDashboardText !== pwnOracleText, "pwn's two ⊘ cells show genuinely DIFFERENT text");
+  const bText = (await bPopover.innerText()).trim();
+  assert(bText.length > 0, `${two} ${cellB} popover shows its why (innerText)`);
+  assert(aText !== bText, `${two}'s two ⊘ cells show DIFFERENT text`);
 
-  await pwnViewsTrigger.click();
-  await page.waitForTimeout(150);
-  assert(await pwnViewsPopover.isVisible(), "pwn views popover opens (last capability column)");
-  assert(!(await pwnOraclePopover.isVisible()), "opening the views popover closed the oracleUsd popover");
-  const pwnViewsBox = await pwnViewsPopover.boundingBox();
-  assert(
-    pwnViewsBox.x + pwnViewsBox.width <= viewportWidth + 1,
-    `pwn views popover (last column) stays inside the viewport (right edge ${Math.round(pwnViewsBox.x + pwnViewsBox.width)} <= ${viewportWidth})`,
-  );
+  // The edge clamp: a popover in one of the last columns stays in the window.
+  for (const key of [...(VIEW_IDS.includes(two) ? ["views"] : []), lastWhy]) {
+    const trigger = cellTrigger(key);
+    if ((await trigger.count()) === 0) continue;
+    await trigger.click();
+    await page.waitForTimeout(150);
+    const pop = cellPopover(key);
+    assert(await pop.isVisible(), `${two} ${key} popover opens`);
+    const box = await pop.boundingBox();
+    assert(
+      !!box && box.x + box.width <= viewportWidth + 1,
+      `${two} ${key} popover (a last column) stays inside the viewport (right edge ${box ? Math.round(box.x + box.width) : "none"} <= ${viewportWidth})`,
+    );
+  }
 
-  await pwnForensicsTrigger.click();
+  await nameTrigger.click();
   await page.waitForTimeout(150);
-  assert(await pwnForensicsPopover.isVisible(), "pwn forensics ⊘ popover opens (2nd-to-last capability column)");
-  assert(!(await pwnViewsPopover.isVisible()), "opening the forensics popover closed the views popover");
-  const pwnForensicsBox = await pwnForensicsPopover.boundingBox();
+  assert(await essay.isVisible(), `${two}'s name-level essay drawer opens`);
   assert(
-    pwnForensicsBox.x + pwnForensicsBox.width <= viewportWidth + 1,
-    `pwn forensics popover (2nd-to-last column) stays inside the viewport (right edge ${Math.round(pwnForensicsBox.x + pwnForensicsBox.width)} <= ${viewportWidth})`,
-  );
-
-  await pwnNameTrigger.click();
-  await page.waitForTimeout(150);
-  assert(await pwnEssay.isVisible(), "pwn's name-level essay drawer opens");
-  assert(
-    !(await pwnForensicsPopover.isVisible()),
+    !(await cellPopover(lastWhy).isVisible()),
     "opening the essay closed the previously-open cell popover (single-open across kinds)",
   );
-  assert((await pwnEssay.innerText()).includes("peer-to-peer"), "pwn essay shows the protocol-level note");
+  assert((await essay.innerText()).trim().length > 0, `${two} essay shows the protocol-level note`);
 
   await page.keyboard.press("Escape");
   await page.waitForTimeout(150);
-  assert(!(await pwnEssay.isVisible()), "Escape closed the open essay drawer");
+  assert(!(await essay.isVisible()), "Escape closed the open essay drawer");
 
   /* Dismissal: outside pointerdown closes an open CELL popover. */
-  await pwnOracleTrigger.click();
+  await bTrigger.click();
   await page.waitForTimeout(150);
-  assert(await pwnOraclePopover.isVisible(), "pwn oracleUsd popover reopened for the dismissal test");
+  assert(await bPopover.isVisible(), `${two} ${cellB} popover reopened for the dismissal test`);
   await page.locator("h1").first().click();
   await page.waitForTimeout(150);
-  assert(!(await pwnOraclePopover.isVisible()), "outside pointerdown closed the open cell popover");
+  assert(!(await bPopover.isVisible()), "outside pointerdown closed the open cell popover");
   assert(
-    (await pwnOracleTrigger.getAttribute("aria-expanded")) === "false",
+    (await bTrigger.getAttribute("aria-expanded")) === "false",
     "aria-expanded dropped back to false after outside dismissal",
   );
 

@@ -20,15 +20,23 @@ const TABS: { key: FigureTab; label: string }[] = [
 export const figureTabsOf = (parts: readonly FigurePart[]) =>
   TABS.filter((t) => t.key === "overview" || parts.includes(t.key));
 
-/** What a tab says of a row whose sheet holds nothing for it. */
-export const NO_PART: Record<FigurePart, string> = {
-  collateral: "This row has no collateral figures.",
-  debt: "This row has no debt figures.",
-  risk: "This row has no risk or limit figures.",
-};
+/** The parts a row's sheet has something to say of: a side it states, and its
+ *  risk or limits. */
+export function heldParts(sheet: {
+  sides: readonly { side: "collateral" | "debt" }[];
+  panels: readonly { panel: string; rows: readonly unknown[] }[];
+}): FigurePart[] {
+  return FIGURE_PARTS.filter((p) =>
+    p === "risk"
+      ? sheet.panels.some((x) => x.panel !== "to-date" && x.rows.length > 0)
+      : sheet.sides.some((s) => s.side === p),
+  );
+}
 
-/** What a part's tab says of a row whose figures are not a sheet. */
-export const NOT_SPLIT = "This row’s figures are under Overview.";
+/** The tab that stands open: the reader's, or Overview on a row that has no
+ *  figures for it. `held` is null until the row's figures are drawn. */
+export const shownFigureTab = (tab: FigureTab, held: readonly FigurePart[] | null): FigureTab =>
+  tab === "overview" || held == null || held.includes(tab) ? tab : "overview";
 
 const PARAM = "figures";
 const HELD = "rails:figure-tab";

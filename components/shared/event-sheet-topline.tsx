@@ -85,6 +85,7 @@ export function SheetTopline({ sheet }: { sheet: EventSheet }) {
         <div className="grid grid-cols-2 gap-x-6 gap-y-6">
           {figures.map((r) => (
             <Figure
+              topline
               key={r.key}
               figure={{
                 label: typeof r.label === "string" ? r.label : r.key,

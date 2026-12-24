@@ -218,7 +218,7 @@ export function Headline({
   );
   const part = h.assetsPart;
   return (
-    <div className="min-w-0" data-first-view-headline={h.hook}>
+    <div className="min-w-0" {...{ [small ? "data-topline-headline" : "data-first-view-headline"]: h.hook }}>
       <div className="text-sm text-rb-500">
         <Tipped tip={h.tip} figures={h.tipFigures} label={h.label}>
           {h.label}
@@ -354,9 +354,10 @@ function Headlines({ headlines }: { headlines: FirstViewHeadline[] }) {
   );
 }
 
-export function Figure({ figure: f }: { figure: FirstViewFigure }) {
+/** `topline`: the panel's copy, under a hook of its own. */
+export function Figure({ figure: f, topline }: { figure: FirstViewFigure; topline?: boolean }) {
   return (
-    <div className="min-w-0" data-first-view-figure={f.label}>
+    <div className="min-w-0" {...{ [topline ? "data-topline-figure" : "data-first-view-figure"]: f.label }}>
       <div className="text-xs text-rb-500">
         <Tipped tip={f.tip} figures={f.tipFigures} label={f.label}>
           {f.label}

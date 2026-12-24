@@ -730,7 +730,7 @@ function sumPl(pls: ProfitOrLoss[]): ProfitOrLoss | undefined {
     value: formatExact(usd),
     info: {
       kind: "derived",
-      summary: `Profit or loss across ${pls.length} events. Each one at the price at its block, added up.`,
+      summary: `Profit or loss across ${pls.length} events. The total of their figures, each at the price at its block.`,
       formula: "Σ profit or loss",
       inputs: pls.map((p, i) => ({
         label: p.info.source?.block != null ? `event at block ${p.info.source.block}` : `event ${i + 1}`,
