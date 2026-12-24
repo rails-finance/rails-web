@@ -256,13 +256,16 @@ export function usePaneSelect<R>({
       });
     };
     const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
+    /** With no row for today (a closed position), the pane at today shows the
+     *  newest event, and a step back starts from it. */
+    const onNewest = () => chosen == null && !todayRow();
     /** Which end of the list a card is: a step past it goes nowhere. An end
      *  the list has not read, or not drawn, is not reached. */
     const endOf = (c: Card) => {
       const { rows, rowAnchor, placed, gapPast } = live.current;
       const last = rows.length - 1;
       const is = (i: number, n: number) => isDrawn(i) && cardsOf(rowAnchor(rows[i])).at(n)?.el === c.el;
-      const end = chosen != null && !between && is(last, -1);
+      const end = (chosen != null || onNewest()) && !between && is(last, -1);
       const reads = placed && !placed.tooLong ? placed : null;
       const older = reads?.gaps.some((g) => g.lo === 1) === true;
       const shut = placed?.tooLong === true && placed.gaps.some((g) => g.hi === placed.total);
@@ -494,7 +497,9 @@ export function usePaneSelect<R>({
         }
       }
       const list = cards();
-      const i = indexIn(list);
+      // From the card shown: a group's card holds its members' ids, and their cards stand after it.
+      const shown = list.findIndex((c) => c.el === at);
+      const i = shown >= 0 ? shown : indexIn(list);
       if (dir === 1) {
         // On to today, the events newer than the list are read first.
         const newer = i <= 0 && chosen != null ? placed?.gaps.find((g) => g.hi === placed.total) : undefined;
