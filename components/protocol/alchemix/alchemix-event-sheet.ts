@@ -21,6 +21,7 @@
 // force, or say why there is none). With no reading before, only the log's
 // amounts on deposit, withdraw, mint and burn make the event's rows.
 
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
@@ -39,6 +40,7 @@ import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { AlchemixStateAtBlockFromReading } from "@/lib/shared/types/event-shape";
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
 import {
+  carriedReadingProv,
   emittedAmountProv,
   lineRatioProv,
   readingChangeProv,
@@ -96,6 +98,8 @@ const TIPS = {
     `What the vault earned on those shares since the previous event, in ${under}: the shares times the rise in the share price between the two readings.`,
   before_coll:
     "The vault shares held just before this event, from the reading at the previous event, valued at the share price read at this block.",
+  over_transfer: (block: number) =>
+    ` The previous event, a transfer, moved neither debt nor collateral: the reading at block ${block} holds after it.`,
   last_debt: "The debt once the previous event on this timeline had run, read from the Alchemist at that block.",
   before_debt:
     "The debt just before this event: debt moves only at the position's events and the market's redemptions, each an event on this timeline, so it is the reading at the previous event.",
@@ -132,6 +136,16 @@ const sinceProv = (what: string): Provenance => ({
   kind: "derived",
   summary: `${what} since the previous event. The figure at this event's reading, less the figure at the previous event's reading.`,
   formula: "after − after the previous event",
+});
+
+/** A figure that needs a reading at the event before, where the last event that
+ *  may have moved the position has none. */
+const notRead = (what: string, block: number): SheetRow["amount"] => ({
+  text: NO_FIGURE,
+  info: {
+    kind: "derived",
+    summary: `${what}. Not stated: the page has no reading for the event at block ${block}.`,
+  },
 });
 
 /** A synthetic amount at its $1 face. */
@@ -262,7 +276,8 @@ export function alchemixSheet({
     state.debtRaw == null
   )
     return undefined;
-  if (!before && !legs.every((l) => LOG_TYPES.has(l.context.data.eventType))) return undefined;
+  const logsState = legs.every((l) => LOG_TYPES.has(l.context.data.eventType));
+  if (!before && !logsState) return undefined;
 
   const { blockNumber: atBlock, collateralRaw, debtRaw } = state;
   return sheetOnRead(() => {
@@ -288,6 +303,13 @@ export function alchemixSheet({
       return { text: sheetUsd(cents), info: faceProv(what, sym, formatUnitsExact(raw.toString(), DECIMALS)), cents };
     };
 
+    // A figure at the event before, with the reading it rests on.
+    const prevProv = (label: string, symbol: string, raw: string) =>
+      before!.transferAt != null
+        ? carriedReadingProv(label, symbol, raw, before!.blockNumber, before!.transferAt, coords)
+        : stateAtBlockFromReadingProv(label, symbol, raw, before!.blockNumber, 0, coords);
+    const tipOver = before?.transferAt != null ? TIPS.over_transfer(before.blockNumber) : "";
+
     // ── The event's rows ──
     const collRows: SheetRow[] = [];
     const debtRows: SheetRow[] = [];
@@ -307,7 +329,9 @@ export function alchemixSheet({
             info: readingChangeProv("Collateral", mytSymbol, before.blockNumber, atBlock, coords),
             value: signedExact(dColl),
           },
-          tip: beyond ? TIPS.block(state.positionEventsInBlock) : isRedemption ? TIPS.coll_redemption : TIPS.coll_event,
+          tip:
+            (beyond ? TIPS.block(state.positionEventsInBlock) : isRedemption ? TIPS.coll_redemption : TIPS.coll_event) +
+            tipOver,
         });
       if (abs(dDebt) > ONE_WEI)
         debtRows.push({
@@ -327,11 +351,28 @@ export function alchemixSheet({
                 info: faceProv("The debt this event moved", sym, formatUnitsExact(abs(dDebt).toString(), DECIMALS)),
               }
             : undefined,
-          tip: beyond
-            ? TIPS.block(state.positionEventsInBlock)
-            : isRedemption
-              ? TIPS.debt_redemption
-              : TIPS.debt_event(sym, face),
+          tip:
+            (beyond
+              ? TIPS.block(state.positionEventsInBlock)
+              : isRedemption
+                ? TIPS.debt_redemption
+                : TIPS.debt_event(sym, face)) + tipOver,
+        });
+    } else if (before?.unread && !logsState) {
+      const word = (types: Set<string>) => sideWord(legs, types);
+      if (legs.some((l) => COLL_TYPES.has(l.context.data.eventType)))
+        collRows.push({
+          key: "event",
+          label: word(COLL_TYPES),
+          amount: notRead("What this event moved on the collateral", before.blockNumber),
+          tip: isRedemption ? TIPS.coll_redemption : TIPS.coll_event,
+        });
+      if (legs.some((l) => DEBT_TYPES.has(l.context.data.eventType)))
+        debtRows.push({
+          key: "event",
+          label: word(DEBT_TYPES),
+          amount: notRead("What this event moved on the debt", before.blockNumber),
+          tip: isRedemption ? TIPS.debt_redemption : TIPS.debt_event(sym, face),
         });
     } else {
       // No reading before: the log's amounts.
@@ -384,7 +425,28 @@ export function alchemixSheet({
     let collBefore: SheetRow | undefined;
     const debtCarry: SheetSide["carry"] = [];
     let debtBefore: SheetRow | undefined;
-    if (before && before.collateralRaw != null && before.debtRaw != null) {
+    if (before?.unread) {
+      collCarry.push(
+        {
+          key: "last",
+          label: SHEET_WORDS.last,
+          amount: notRead("The collateral at the previous event", before.blockNumber),
+          tip: TIPS.last_coll,
+        },
+        {
+          key: "yield",
+          label: WORDS.yield(under),
+          amount: notRead("The vault's yield since the previous event", before.blockNumber),
+          tip: TIPS.yield(under),
+        },
+      );
+      debtCarry.push({
+        key: "last",
+        label: SHEET_WORDS.last,
+        amount: notRead("The debt at the previous event", before.blockNumber),
+        tip: TIPS.last_debt,
+      });
+    } else if (before && before.collateralRaw != null && before.debtRaw != null) {
       const prevColl = BigInt(before.collateralRaw);
       const prevDebt = BigInt(before.debtRaw);
       const spThen = spOf(before.sharePriceRaw);
@@ -395,17 +457,10 @@ export function alchemixSheet({
         amount: {
           text: fmtPositionAmount(units(prevColl)),
           symbol: mytSymbol,
-          info: stateAtBlockFromReadingProv(
-            "Collateral",
-            mytSymbol,
-            before.collateralRaw,
-            before.blockNumber,
-            0,
-            coords,
-          ),
+          info: prevProv("Collateral", mytSymbol, before.collateralRaw),
           value: prevShares,
         },
-        tip: TIPS.last_coll,
+        tip: TIPS.last_coll + tipOver,
       });
       const earned = spThen != null && sp != null && prevColl > ZERO ? units(prevColl) * (sp - spThen) : null;
       // Left out where the share price did not move between the two readings.
@@ -433,6 +488,19 @@ export function alchemixSheet({
           tip: TIPS.yield(unit.symbol),
         });
       }
+      if (before.transferAt != null && prevColl > ZERO)
+        collCarry.push({
+          key: "yield",
+          label: WORDS.yield(under),
+          amount: {
+            text: NO_FIGURE,
+            info: {
+              kind: "derived",
+              summary: `The vault's yield since the previous event. Not stated: the page has no share price at that event, a transfer at block ${before.transferAt}.`,
+            },
+          },
+          tip: TIPS.yield(under),
+        });
       collBefore = {
         key: "before",
         label: SHEET_WORDS.before,
@@ -440,20 +508,13 @@ export function alchemixSheet({
         amount: {
           text: fmtPositionAmount(units(prevColl)),
           symbol: mytSymbol,
-          info: stateAtBlockFromReadingProv(
-            "Collateral",
-            mytSymbol,
-            before.collateralRaw,
-            before.blockNumber,
-            0,
-            coords,
-          ),
+          info: prevProv("Collateral", mytSymbol, before.collateralRaw),
           value: prevShares,
         },
-        tip: TIPS.before_coll,
+        tip: TIPS.before_coll + tipOver,
       };
       const prevDebtExact = formatUnitsExact(prevDebt.toString(), DECIMALS);
-      const prevDebtProv = stateAtBlockFromReadingProv("Debt", sym, before.debtRaw, before.blockNumber, 0, coords);
+      const prevDebtProv = prevProv("Debt", sym, before.debtRaw);
       debtCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
@@ -465,7 +526,7 @@ export function alchemixSheet({
           value: prevDebtExact,
         },
         usd: faceUsd("Debt at the previous event", prevDebt),
-        tip: TIPS.last_debt,
+        tip: TIPS.last_debt + tipOver,
       });
       debtBefore = {
         key: "before",
@@ -478,7 +539,7 @@ export function alchemixSheet({
           value: prevDebtExact,
         },
         usd: faceUsd("Debt before this event", prevDebt),
-        tip: TIPS.before_debt,
+        tip: TIPS.before_debt + tipOver,
       };
     }
 
@@ -718,7 +779,7 @@ export function alchemixSheet({
       // Between two readings the rows are the block's: two of a group's
       // redemptions in one block state one change. With none before, each
       // sheet's rows are its events' logs.
-      ...(before ? { tx: String(atBlock), txIs: "block" as const } : {}),
+      ...(before && !(before.unread && logsState) ? { tx: String(atBlock), txIs: "block" as const } : {}),
       panels: [
         { panel: "risk", rows: risk, caption: fall != null && fall > 0 ? WORDS.fall_caption : undefined },
         { panel: "limits", rows: limits, breakdown: params },

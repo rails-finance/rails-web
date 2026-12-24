@@ -2354,8 +2354,9 @@ async function checkChanges(page, tag, pg, width) {
       };
     }, FLOWS);
   // Where the chart's equal-time axis places a day's close, within a cell. On
-  // the upright rail, whose look is still being drawn, a marker is held to
-  // the rail and to the order of its days (below), not to a pixel.
+  // the upright rail a marker is held to the rail and to the order of its days
+  // (below), not to a pixel. TEMPORARY while Miles draws the rail's look
+  // (24 Dec 2026): once it is settled, hold its markers to their days' places.
   const placed = (st, m) => {
     if (st.upright) return m.x >= -1 && m.x <= st.rowW + 1;
     const lifeDays = st.life[1] - st.life[0] + 1;
@@ -2377,7 +2378,13 @@ async function checkChanges(page, tag, pg, width) {
   await page.waitForTimeout(700);
   const all = await read();
   if (pane && !all.upright && all.rowW === 0) {
-    console.log(`  NOTE ${tag}: beside a pane with fewer events than the rail needs, no event marks are drawn`);
+    // No rail stands: right only where the page draws no rail column (a life
+    // under RAIL_FROM events). A rail column with no marks in it fails.
+    check(
+      `${tag}: beside a pane with no rail, the page draws no rail column (too few events for it)`,
+      (await page.locator("[data-pane-railed]").count()) === 0,
+      "a rail column with no events row",
+    );
     return;
   }
   const m = all.markers.find((k) => k.days.includes(want.day));
@@ -4394,7 +4401,15 @@ async function checkLwOpen(page, tag, priceOnly = false) {
     s.now === s.max && atRight(s),
     lwShow(s),
   );
-  if (priceOnly || r.rowW === 0) return;
+  if (priceOnly) return;
+  if (r.rowW === 0) {
+    check(
+      `${tag}: beside a pane with no rail, the page draws no rail column (too few events for it)`,
+      (await page.locator("[data-pane-railed]").count()) === 0,
+      "a rail column with no events row",
+    );
+    return;
+  }
   const across = r.rowW ?? s.plotW;
   check(
     `${tag}: the events ${r.rowW == null ? "row spreads its pips over the plot" : "rail spreads its pips down its height"}`,

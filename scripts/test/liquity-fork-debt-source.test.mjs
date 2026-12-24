@@ -56,7 +56,7 @@ test("an unmatched event's receipt names after − before and says no TroveOpera
 
 test("a redemption run with one fallback among its events says so, with the count", () => {
   const { mixed } = OUT.run;
-  assert.equal(mixed.totalDebt, 150);
+  assert.equal(mixed.totalDebt.value, 150);
   assert.equal(mixed.debtNetCount, 1);
   assert.match(
     mixed.note,

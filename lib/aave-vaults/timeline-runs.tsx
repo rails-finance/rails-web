@@ -79,6 +79,8 @@
 
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline-run-card";
+import { addToSum, NO_SUM, type RunSum } from "@/lib/shared/run-aggregates";
+import { shiftDecimal } from "@/lib/utils/format";
 import { renderRunFolders } from "@/lib/shared/run-folders";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -107,9 +109,8 @@ export function vaultEventToActivity(event: VaultHolderEvent, chainId: ChainId, 
 const RUN_KINDS = new Set(["deposit", "withdrawal", "transfer-in", "transfer-out"]);
 
 /** Σ of a run's own share deltas, wei-exact, then scaled once. */
-const scaledAbsSum = (raws: string[], decimals: number): number =>
-  Number(raws.reduce((acc, raw) => acc + (BigInt(raw) < BigInt(0) ? -BigInt(raw) : BigInt(raw)), BigInt(0))) /
-  Math.pow(10, decimals);
+const scaledAbsSum = (raws: string[], decimals: number): RunSum =>
+  raws.reduce((sum, raw) => addToSum(sum, shiftDecimal(raw, decimals)), NO_SUM);
 
 /** The verbs a run's two summed pairs wear — the share leg first, because it is
  *  the leg every member has. Both are the contract's own words for what
@@ -183,7 +184,7 @@ export function aaveVaultTimelineRuns(
           const aggregates: RunAggregate[] = [
             {
               verb: verbs.shares,
-              value: scaledAbsSum(
+              ...scaledAbsSum(
                 members.map((m) => m.sharesDelta),
                 shareDecimals,
               ),
@@ -198,7 +199,7 @@ export function aaveVaultTimelineRuns(
           if (verbs.assets && legs.length === members.length && legs.length > 0)
             aggregates.push({
               verb: verbs.assets,
-              value: scaledAbsSum(legs, assetDecimals),
+              ...scaledAbsSum(legs, assetDecimals),
               symbol: assetSymbol,
               provWhat: `${assetSymbol} ${verbs.assets.toLowerCase()}`,
             });

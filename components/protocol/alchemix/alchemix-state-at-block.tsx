@@ -289,7 +289,7 @@ export function useAlchemixReadingCells({
       ? "this transaction"
       : "this event";
   // Rule 2, in each cell's tip: the reading belongs to the block.
-  const tip = `${before ? `Before and after ${subjectWord}` : `After ${subjectWord}`}: getCDP read at block ${block(atBlock)}${before ? ` and at block ${block(before.blockNumber)}` : ""}`;
+  const tip = `${before && !before.unread ? `Before and after ${subjectWord}` : `After ${subjectWord}`}: getCDP read at block ${block(atBlock)}${before && !before.unread ? ` and at block ${block(before.blockNumber)}` : ""}`;
   const cell = (s: ChainTruthStat | null, key: string, inputs?: string[]): EventCellSpec | null =>
     s ? { ...toCells([{ ...s, key, inputs }])[0], tip } : null;
   const ratioCell = cell(ratioStat, "ratio", ["debt", "collateral"]);

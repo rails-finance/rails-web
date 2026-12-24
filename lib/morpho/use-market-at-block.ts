@@ -63,6 +63,8 @@ export interface MorphoHealthMove {
    *  block before the event; on a liquidation, the price the liquidation call
    *  ran on (morphoLiquidationPrice). */
   price: number;
+  /** The price in every digit, where the read holds them. */
+  priceExact?: string;
   /** Set on a liquidation valued at the price its call ran on. */
   liquidationPrice?: boolean;
   priceBlock: number;
@@ -108,6 +110,7 @@ export function morphoHealthMove(
   if (![collAfter, collBefore, debtBefore, debtAfter].every(Number.isFinite)) return null;
   const used = ctx.eventType === "liquidation" ? morphoLiquidationPrice(ctx, read, eventBlock) : null;
   const price = used && used.price > 0 ? used.price : read.prev.price;
+  const priceExact = used && used.price > 0 ? used.exact : read.prev.priceExact;
   const priceBlock = used && used.price > 0 && used.block != null ? used.block : read.prev.block;
   const priceBlockTime = used && used.price > 0 && used.block != null ? used.time : read.prev.timestamp;
   const lltv = read.lltv;
@@ -117,6 +120,7 @@ export function morphoHealthMove(
   const liq = (c: number, d: number) => (d > 1e-6 && c > 0 ? morphoLiqPrice(c, d, lltv) : null);
   return {
     price,
+    priceExact,
     ...(used && used.price > 0 ? { liquidationPrice: true } : {}),
     priceBlock,
     priceBlockTime,
@@ -145,7 +149,7 @@ export function morphoLiquidationPrice(
   ctx: MorphoContext,
   read: MorphoAtBlock,
   eventBlock: number | undefined,
-): { price: number; block: number | undefined; time?: number; lif: number | null } | null {
+): { price: number; exact?: string; block: number | undefined; time?: number; lif: number | null } | null {
   const seized = Math.abs(Number(ctx.assetsDelta));
   const repaid = Number(ctx.loanRepaid);
   if (read.status === "ok" && seized > 0 && repaid > 0) {
@@ -153,9 +157,15 @@ export function morphoLiquidationPrice(
     const off = (p: number) => Math.abs(p / implied - 1);
     const best = [read.prev, read.at].filter((r) => r.price > 0).sort((a, b) => off(a.price) - off(b.price))[0];
     if (best && off(best.price) < 0.002)
-      return { price: best.price, block: best.block, time: best.timestamp, lif: read.lif };
+      return { price: best.price, exact: best.priceExact, block: best.block, time: best.timestamp, lif: read.lif };
     if (read.at.price > 0)
-      return { price: read.at.price, block: read.at.block, time: read.at.timestamp, lif: read.lif };
+      return {
+        price: read.at.price,
+        exact: read.at.priceExact,
+        block: read.at.block,
+        time: read.at.timestamp,
+        lif: read.lif,
+      };
   }
   const stored = ctx.oraclePriceAtBlock?.loanPerCollateral;
   if (read.status === "loading") return null;
@@ -163,6 +173,7 @@ export function morphoLiquidationPrice(
   return stored
     ? {
         price: stored,
+        exact: ctx.oraclePriceAtBlock?.exact,
         block: storedBlock,
         time:
           read.status === "ok" && read.at.block === storedBlock

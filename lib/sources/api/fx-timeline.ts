@@ -35,32 +35,22 @@ export interface FxTimelineResult {
   cutoffBlock?: number | null;
 }
 
-const SHARE_ROUNDING_WEI = BigInt(100_000);
-
 /** The row's position on chain (getPosition at its block): collateral and
  *  debt after; the debt before (the read at block − 1 on a liquidation, else
  *  the after less the event's own debt delta, which the stored pairs match to
- *  within share rounding); and the debt's change since the previous event
- *  block's read — funding, rebalances and any bad-debt share, which carry no
- *  event of the position's own. */
+ *  within share rounding). */
 function chainFigures(
   r: RawFxTimelineRow,
   debtDelta: bigint,
-): Pick<FxContext, "collAfter" | "collBefore" | "debtAfter" | "debtBefore" | "debtSincePrevious"> {
+): Pick<FxContext, "collAfter" | "collBefore" | "debtAfter" | "debtBefore"> {
   if (r.chain_debts_after == null || r.chain_colls_after == null) return {};
   const after = BigInt(r.chain_debts_after);
   const before = r.chain_debts_before != null ? BigInt(r.chain_debts_before) : after - debtDelta;
-  const since = r.chain_prev_debts_after != null && !r.is_open_event ? before - BigInt(r.chain_prev_debts_after) : null;
   return {
     collAfter: fmtUnits(r.chain_colls_after, 18),
     ...(r.chain_colls_before != null ? { collBefore: fmtUnits(r.chain_colls_before, 18) } : {}),
     debtAfter: fmtUnits(after.toString(), 18),
     debtBefore: fmtUnits(before.toString(), 18),
-    // An operate's before carries the pool's share rounding (up to 16,799 wei
-    // over the stored pairs), so a move inside that is not stated.
-    ...(since != null && (since < ZERO ? -since : since) > SHARE_ROUNDING_WEI
-      ? { debtSincePrevious: fmtUnits(since.toString(), 18) }
-      : {}),
   };
 }
 
@@ -91,13 +81,11 @@ export interface RawFxTimelineRow {
   /** getPosition at the row's block (NORMALIZED collateral, fxUSD debt, 1e18):
    *  the position after the block's last event for it, so null on an earlier
    *  row of a block with two. `_before` is the read at block − 1, served on a
-   *  liquidation; `chain_prev_debts_after` the read at the position's previous
-   *  event block. All absent on a payload from before the route sent them. */
+   *  liquidation. All absent on a payload from before the route sent them. */
   chain_colls_after?: string | null;
   chain_debts_after?: string | null;
   chain_colls_before?: string | null;
   chain_debts_before?: string | null;
-  chain_prev_debts_after?: string | null;
 }
 
 /** One ownership-lane row (pool ERC721 Transfer; fx_v2_transfer). */
