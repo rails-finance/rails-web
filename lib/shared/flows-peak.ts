@@ -97,6 +97,7 @@ export function sidePeaks(
     const rows: Record<FlowSide, FlowAssetHeld[]> = { collateral: [], debt: [] };
     let none: Record<FlowSide, boolean> = { collateral: false, debt: false };
     for (const r of heldAt[stop]) {
+      if (r.unread) none = { ...none, [r.side]: true };
       if (!((r.amount ?? 0) > 0)) continue;
       const k = keep[r.side];
       if (k && !k(r)) {

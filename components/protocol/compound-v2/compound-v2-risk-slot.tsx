@@ -19,7 +19,11 @@ import { Prov } from "@/components/shared/provenance";
 import type { PositionCardHead, PositionPanelRow } from "@/components/shared/position-card";
 import { capacityShare } from "@/lib/shared/capacity-share";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
-import { compoundV2CapacityProv, comptrollerVerdictProv } from "@/lib/compound-v2/position-provenance";
+import {
+  compoundV2CapacityProv,
+  compoundV2UnreadProv,
+  comptrollerVerdictProv,
+} from "@/lib/compound-v2/position-provenance";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 
 // "Liquidation line used" is Rails's name: Compound's docs give the account
@@ -41,6 +45,9 @@ const ROOM_TIP =
 const DROP_TIP =
   "How far the collateral can fall in value, with the debt held, before the account reaches the liquidation line. Client arithmetic over the Comptroller's reads (a replica of its walk).";
 
+/** A figure one of whose reads did not answer. */
+const unreadCell = (what: string) => <Prov info={compoundV2UnreadProv(what)}>—</Prov>;
+
 /** The risk headline for an account with debt; null without debt (a
  *  supply-only account has no line to stand against). Pending while the
  *  Comptroller read is out, a dash where it failed. */
@@ -49,9 +56,11 @@ export function compoundV2RiskHead(live: CompoundV2LiveRead, hasDebt: boolean): 
   const head = { id: "liquidation-line-used", label: "Liquidation line used", labelTip: LINE_TIP };
   if (live === null) return { ...head, value: null, pending: true };
   const chain = compoundV2LiveAnswer(live);
-  // A failed read, or debt with nothing counting toward the line: no share
-  // to state.
-  if (!chain || chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return { ...head, value: null };
+  if (!chain) return { ...head, value: null };
+  if (chain.debtValueUsd == null || chain.collateralCapacityUsd == null)
+    return { ...head, value: unreadCell("The share of the liquidation line used") };
+  // Debt with nothing counting toward the line: no share to state.
+  if (chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return { ...head, value: null };
   const share = capacityShare(chain.debtValueUsd, chain.collateralCapacityUsd);
   return {
     ...head,
@@ -93,27 +102,33 @@ export function compoundV2LineRows(
   });
   const chain = compoundV2LiveAnswer(live);
   if (!chain) return !hasDebt ? none : live === null ? held({ value: null, pending: true }) : held({ value: "—" });
-  if (chain.debtValueUsd <= 0 || chain.collateralCapacityUsd <= 0) return none;
+  const { debtValueUsd: debt, collateralCapacityUsd: capacity } = chain;
+  const unread = debt == null || capacity == null;
+  if (unread ? !hasDebt : debt <= 0 || capacity <= 0) return none;
   const hf = chain.healthReplica;
   // Past the line is the Comptroller's word: the replica can sit a hair from it.
   const past = chain.shortfallUsd > 0;
   const drop = past ? "Past the line" : hf == null ? null : (priceFallText(hf, 1) ?? "0%");
+  const showDrop = drop != null || unread;
   return {
     collateral: [
       {
         id: "liquidation-line",
         label: "Liquidation line",
-        value: (
-          <Prov
-            info={compoundV2CapacityProv(
-              "Liquidation line",
-              "Σ entered supply × price × collateral factor (replica)",
-              serverReadOf(chain),
-            )}
-          >
-            {formatCompactUsd(chain.collateralCapacityUsd)}
-          </Prov>
-        ),
+        value:
+          capacity == null ? (
+            unreadCell("The liquidation line")
+          ) : (
+            <Prov
+              info={compoundV2CapacityProv(
+                "Liquidation line",
+                "Σ entered supply × price × collateral factor (replica)",
+                serverReadOf(chain),
+              )}
+            >
+              {formatCompactUsd(capacity)}
+            </Prov>
+          ),
         tip: "The debt, in dollars, at which the account can be liquidated: each entered market's supply times its price times its collateral factor, added up from the Comptroller's reads.",
       },
     ],
@@ -128,26 +143,29 @@ export function compoundV2LineRows(
         ),
         tip: ROOM_TIP,
       },
-      ...(drop != null
+      ...(showDrop
         ? [
             {
               id: "liquidation-drop",
               label: "Liquidates on a drop of",
-              value: (
-                <Prov
-                  info={
-                    past
-                      ? comptrollerVerdictProv("Past the line", serverReadOf(chain))
-                      : compoundV2CapacityProv(
-                          "Drop to liquidation",
-                          "1 − debt value ÷ CF-weighted capacity (replica)",
-                          serverReadOf(chain),
-                        )
-                  }
-                >
-                  {drop}
-                </Prov>
-              ),
+              value:
+                drop == null ? (
+                  unreadCell("The drop to liquidation")
+                ) : (
+                  <Prov
+                    info={
+                      past
+                        ? comptrollerVerdictProv("Past the line", serverReadOf(chain))
+                        : compoundV2CapacityProv(
+                            "Drop to liquidation",
+                            "1 − debt value ÷ CF-weighted capacity (replica)",
+                            serverReadOf(chain),
+                          )
+                    }
+                  >
+                    {drop}
+                  </Prov>
+                ),
               tip: DROP_TIP,
             },
           ]
