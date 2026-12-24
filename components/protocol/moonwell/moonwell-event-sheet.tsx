@@ -27,7 +27,7 @@ import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
-import { actedOn, txTwoWays, type TxLine, type TxTwoWay } from "@/lib/shared/tx-lines";
+import { actedOn, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { sheetRowWord, type SideVerbs } from "@/lib/shared/sheet-row-word";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
@@ -92,7 +92,11 @@ const changeProv = (side: FlowSide, sym: string): Provenance => ({
 /** What one of the transaction's lines moved, where it moved the market both ways. */
 const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provenance => ({
   kind: "chain-derived",
-  summary: `${sym} moved by ${word} in this transaction. ${n > 1 ? `The sum of its ${n} events` : "Its event"}, each the market's ${side === "collateral" ? "supply" : "debt"} after the event less before it, as its row states them.`,
+  summary: `${sym} moved by ${word} in this transaction. ${
+    n > 1
+      ? `The sum of its ${n} events, each the market's ${side === "collateral" ? "supply" : "debt"} after the event less before it, as its row states them.`
+      : `The market's ${side === "collateral" ? "supply" : "debt"} after its event less before it, as its row states it.`
+  }`,
   formula: "Σ (after − before)",
 });
 
@@ -157,7 +161,7 @@ function sheetSide(
   label: string,
   addresses: Record<string, string> | undefined,
   repaid: string[] | undefined,
-  both: ReadonlyMap<string, TxTwoWay>,
+  moves: ReadonlyMap<string, TxMoves>,
   eventId: string,
 ): SheetSide {
   const balances = state.balances[side];
@@ -175,7 +179,7 @@ function sheetSide(
   const heldCell = total(balances, (b) => b.amount, "after this event");
   const beforeCell = total(balances, (b) => b.before, "before this event");
 
-  const acted = actedOn(balances, moved, both);
+  const acted = actedOn(balances, moved, moves);
   const named = (word: string, sym: string) => (acted.length > 1 ? `${word} · ${sym}` : word);
   // A market the transaction moved both ways draws each line under its word
   // and sign; the balances before and after stay the transaction's.
@@ -186,7 +190,7 @@ function sheetSide(
     return {
       key: `event-${b.symbol}-${l.bucket}`,
       label: named(word, b.symbol),
-      ...(own ? {} : { apart: word }),
+      move: { word: l.word, amount: l.amount, own },
       amount: {
         text: `${l.amount < 0 ? "−" : "+"}${fmtPositionAmount(Math.abs(l.amount))}`,
         symbol: b.symbol,
@@ -205,14 +209,17 @@ function sheetSide(
     };
   };
   const rows: SheetRow[] = acted.flatMap((b) => {
-    const lines = both.get(b.symbol)?.lines;
-    if (lines) return lines.map((l) => lineRow(b, l));
+    const m = moves.get(b.symbol);
+    if (m?.both) return m.lines.map((l) => lineRow(b, l));
     const c = b.amount - b.before;
     const exact = rowChange(ctx, side, b.symbol, c, coords);
-    const word = sheetRowWord(label, ctx.eventType, side, c, MOVED);
+    // Another market the transaction moved takes its line's word.
+    const other = b.symbol !== ctx.marketSymbol && m?.lines.length === 1;
+    const word = other ? m.lines[0].word : sheetRowWord(label, ctx.eventType, side, c, MOVED);
     return {
       key: `event-${b.symbol}`,
       label: named(word, b.symbol),
+      move: moveOf(m, eventId, word, c),
       amount: {
         text: `${c < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(c))}`,
         symbol: b.symbol,
@@ -403,13 +410,13 @@ export function useMoonwellSheet({
         label,
         addresses,
         side === "debt" ? repaid : undefined,
-        txTwoWays(model.buckets, tx?.events ?? [], side),
+        txMoves(model.buckets, tx?.events ?? [], side),
         eventId,
       ),
     );
 
     // Risk and Limits need the Comptroller at the event's block, which the page
     // does not read: the sheet states the two sides alone.
-    return { sides, panels: [] };
+    return { sides, tx: tx?.events[0].tx, panels: [] };
   });
 }
