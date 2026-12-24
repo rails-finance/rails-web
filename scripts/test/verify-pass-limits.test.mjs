@@ -138,6 +138,30 @@ console.log("ALL READ");`,
   assert.equal(stub.asked(), 5);
 });
 
+test("FETCH_LIMIT=0 allows no read", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "fetch-zero-test-"));
+  try {
+    const r = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import { hostFetch } from ${JSON.stringify(join(VERIFY, "lib", "host.mjs"))};
+await hostFetch("http://127.0.0.1:1/x").then(() => console.log("SENT"), () => console.log("SENT"));`,
+      ],
+      {
+        env: { PATH: process.env.PATH, BASE: "http://127.0.0.1:1", LOAD_LOG: join(dir, "l.jsonl"), FETCH_LIMIT: "0" },
+        encoding: "utf8",
+      },
+    );
+    assert.equal(r.status, 2);
+    assert.match(r.stdout, /the run's 0 hostFetch reads are spent/);
+    assert.doesNotMatch(r.stdout, /SENT/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("FETCH_LIMIT without LOAD_LOG is refused", () => {
   const r = spawnSync(
     process.execPath,

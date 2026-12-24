@@ -52,7 +52,10 @@
 // hosts, or to BASE, adds a JSON line naming the script and the path, beside
 // the page views. FETCH_LIMIT=<n> caps those reads in the last 24 hours across
 // every run that shares the log: the next is not sent, and the run ends
-// INCOMPLETE (exit 2), which run-all.mjs reads as SKIP. No limit unless set.
+// INCOMPLETE (exit 2), which run-all.mjs reads as SKIP. No limit unless set;
+// FETCH_LIMIT=0 allows none. A read is logged and counted before it is sent,
+// so one that then fails still counts. The log is re-read at each read, which
+// is cheap at a pass's few hundred lines and grows with a day's log.
 // Direct fetch calls, the browser's requests and the server's own reads are
 // not hostFetch reads.
 
@@ -372,8 +375,8 @@ function fetchLimit() {
   if (v == null || v === "") return Infinity;
   const n = Number(v);
   if (!Number.isInteger(n) || n < 0) throw new Error(`FETCH_LIMIT=${v} is not a whole number`);
-  if (n && !process.env.LOAD_LOG) throw new Error("FETCH_LIMIT counts the reads in LOAD_LOG: set both");
-  return n || Infinity;
+  if (!process.env.LOAD_LOG) throw new Error("FETCH_LIMIT counts the reads in LOAD_LOG: set both");
+  return n;
 }
 
 /** The hostFetch reads the log holds from the last 24 hours, by id, less the

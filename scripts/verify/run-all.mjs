@@ -42,7 +42,7 @@
 // caps the calls the proxy sends upstream; once it is spent, or a verifier
 // reports that the run's page views or hostFetch reads are spent (LOAD_LIMIT,
 // FETCH_LIMIT), the rows left are not run and read SKIP, and the run says
-// INCOMPLETE. A script that parses .env.local for its own chain URLs reads
+// INCOMPLETE and exits 2 (1 still, if a row was red). A script that parses .env.local for its own chain URLs reads
 // around the proxy and its limit.
 //
 // The `.ts` verifiers run through `tsx` (`tsx --test` for the node:test ones).
@@ -1082,5 +1082,6 @@ if (serverDeaths.length) {
 console.log(`\n${rpcLines.join("\n")}`);
 if (spent) console.log(`\nINCOMPLETE — ${spent}; ${tally("SKIP")} row(s) read SKIP`);
 
+// A spent limit is not a pass: exit 2, as a verifier that stops on one does.
 const red = tally("FAIL") + tally("CRASH");
-process.exit(red ? 1 : 0);
+process.exit(red ? 1 : spent ? 2 : 0);
