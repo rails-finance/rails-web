@@ -25,6 +25,7 @@
 import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { createContext, useContext, type ReactNode } from "react";
+import { inChainOrder, type PlacedEvent } from "@/lib/shared/event-order";
 import type { FluidContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import {
@@ -101,22 +102,11 @@ const isNftMove = (c: FluidContext) => c.eventType === "mint" || c.eventType ===
 const afterOf = (c: FluidContext) =>
   isLiq(c) ? { col: c.liqSupplyAfter, debt: c.liqBorrowAfter } : { col: c.colAfter, debt: c.debtAfter };
 
-/** Each row's previous balance-bearing row, from the page's rows in any order:
- *  ordered by block, then by the log index the id ends with. */
-export function previousRows(
-  events: { id: string; txHash: string; blockNumber: number; context: { data: FluidContext } }[],
-): Map<string, PreviousRow> {
-  // An id reads "kind:txHash:logIndex:nft".
-  const logIndex = (id: string) => {
-    const parts = id.split(":");
-    const at = parts.findIndex((p) => /^(0x)?[0-9a-f]{64}$/i.test(p));
-    const n = at >= 0 ? Number(parts[at + 1]) : NaN;
-    return Number.isFinite(n) ? n : 0;
-  };
-  const sorted = [...events].sort((a, b) => a.blockNumber - b.blockNumber || logIndex(a.id) - logIndex(b.id));
+/** Each row's previous balance-bearing row, in the chain's order. */
+export function previousRows(events: (PlacedEvent & { context: { data: FluidContext } })[]): Map<string, PreviousRow> {
   const out = new Map<string, PreviousRow>();
   let last: PreviousRow | null = null;
-  for (const e of sorted) {
+  for (const e of inChainOrder(events)) {
     const c = e.context.data;
     if (isNftMove(c)) continue;
     if (last) out.set(e.id, last);
