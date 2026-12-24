@@ -145,6 +145,8 @@ const out = {};
 const fxCards = [];
 const fxBetween = {};
 const fxExport = [];
+/** Cards of made-up or picked events, by what they show. */
+const made = {};
 const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
 
 // ── Maple ──
@@ -639,6 +641,65 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
 {
   const { alchemixSheet } = await import("@/components/protocol/alchemix/alchemix-event-sheet");
   const { readingsBefore } = await import("@/lib/alchemix/readings");
+  const sheetAt = (f, events, block) => {
+    const e = events.find((x) => x.blockNumber === block);
+    return alchemixSheet({
+      legs: [e],
+      state: data(e).stateAtBlockFromReading,
+      before: readingsBefore(events).get(block) ?? null,
+      mytSymbol: f.mytSymbol,
+      syntheticSymbol: f.syntheticSymbol,
+      unit: { symbol: f.underlyingSymbol, decimals: f.underlyingDecimals },
+      ratios: null,
+      coords: {},
+    });
+  };
+  const row = (r) => r && [r.key, r.amount.text, r.amount.value ?? null, r.amount.info.summary];
+  const grouped = (f, events, blocks) =>
+    mergeGroupSheet(
+      blocks.map((b) => ({ id: String(b), timestamp: 1, sheet: sheetAt(f, events, b) })),
+      "Group",
+    )?.sides.map((s) => [...s.carry, ...s.rows].map((r) => [r.key, r.amount?.text ?? null])) ?? null;
+  /** What a card's sheet states around its event, from the events given. */
+  const cardAt = (f, events, block) => {
+    const sheet = sheetAt(f, events, block);
+    return {
+      sides: sheet.sides.map((s) => ({
+        carry: s.carry.map(row),
+        before: row(s.before) ?? null,
+        rows: s.rows.map(row),
+      })),
+      ltvChange: sheet.panels.flatMap((x) => x.rows).find((r) => r.key === "ltv").change?.text ?? null,
+    };
+  };
+  {
+    const f = saved("alchemix-flows").fixtures.find((x) => x.events.some((e) => e.blockNumber === 24903259));
+    const unreadAt = (block, eventType) =>
+      f.events.map((e) =>
+        e.blockNumber !== block
+          ? e
+          : {
+              ...e,
+              context: {
+                ...e.context,
+                data: {
+                  ...data(e),
+                  eventType: eventType ?? data(e).eventType,
+                  stateAtBlockFromReading: { status: "unavailable", blockNumber: null, reason: "no-reading-at-block" },
+                },
+              },
+            },
+      );
+    made.alchemix = {
+      group: grouped(f, f.events, [25114017, 25133291]),
+      transfer: cardAt(f, f.events, 25114017),
+      next: cardAt(f, f.events, 25133291),
+      // The same event as a deposit the sweep did not read.
+      unread: cardAt(f, unreadAt(24903259, "deposit"), 25114017),
+      // The transfer, after a mint the sweep did not read.
+      transferAfterUnread: cardAt(f, unreadAt(24892544), 25114017),
+    };
+  }
   for (const f of saved("alchemix-flows").fixtures) {
     const at = readingsBefore(f.events);
     const before = (e) => at.get(e.blockNumber) ?? null;
@@ -764,7 +825,6 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
 
 // ── Made-up events, for what no saved history holds ──
 const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} ${r.amount?.text ?? r.usd?.text}`));
-const made = {};
 {
   const row = ({ move, ...amount }) => ({
     key: "event",
