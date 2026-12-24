@@ -121,6 +121,7 @@ export function NearRows({
   on,
   upTo,
   handle,
+  onCount,
 }: {
   count: number;
   /** A new function each time the rows could draw differently. */
@@ -129,6 +130,8 @@ export function NearRows({
   on: boolean;
   upTo: number;
   handle: Ref<NearRowsHandle>;
+  /** How many rows are drawn, each time they change while `on`. */
+  onCount: (n: number) => void;
 }) {
   const [span, setSpan] = useState<Span>({ from: 0, to: upTo });
   const [printing, setPrinting] = useState(false);
@@ -245,6 +248,11 @@ export function NearRows({
   useLayoutEffect(() => {
     live.current = { count, rowAt, placeOf, real, span, kept, sizes, printing };
   });
+
+  const drawnNow = real.length;
+  useEffect(() => {
+    if (on) onCount(drawnNow);
+  }, [on, onCount, drawnNow]);
 
   const tools = useMemo(() => {
     /** A drawn row's element in the list. */

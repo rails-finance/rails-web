@@ -34,7 +34,16 @@ import {
   type RefObject,
 } from "react";
 import Link from "next/link";
-import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type PaneTab } from "@/lib/shared/pane-tabs";
+import { TryAgain } from "@/components/shared/try-again";
+import {
+  FLOWS_PARTS,
+  hasPaneTab,
+  paneWhy,
+  shownPaneTab,
+  type PaneParts,
+  type PaneTab,
+  type PaneWhy,
+} from "@/lib/shared/pane-tabs";
 import {
   figureTabSearch,
   figureTabsOf,
@@ -110,6 +119,9 @@ interface PaneState {
   total: number;
   /** What the Chart tab, and the flows over its chart, have to draw (lib/shared/pane-tabs.ts). */
   parts: PaneParts;
+  /** Why the chosen event's account is not stated, where a read of it alone
+   *  failed, and what reads it again. */
+  figuresWhy: PaneWhy | null;
   /** A part of the strip is open in it: the filters, Display or the dates. */
   stripOpen: boolean;
   /** The parts Figures has tabs for, and the open one; null where
@@ -183,6 +195,7 @@ function createPane(still = false): EventPane {
     eventSeen: true,
     synced: false,
     stripOpen: false,
+    figuresWhy: null,
     slots: {},
   };
   const subs = new Set<() => void>();
@@ -502,6 +515,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const sheet = useEventPaneState((s) => s.place === "sheet");
   const open = useEventPaneState((s) => s.open);
   const parts = useEventPaneState((s) => s.parts);
+  const figuresWhy = useEventPaneState((s) => s.figuresWhy);
   const before = useEventPaneState((s) => s.before);
   const figureParts = useEventPaneState((s) => s.figureParts);
   const figureHeld = useEventPaneState((s) => s.figureHeld);
@@ -550,11 +564,12 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
     [pane],
   );
   const why = (t: PaneTab) => {
-    const none = paneWhy(t, parts) ?? (before && t === "figures" ? BEFORE_LIST[before] : null);
+    const none: PaneWhy | null =
+      paneWhy(t, parts) ?? (t !== "figures" ? null : before ? { why: BEFORE_LIST[before] } : figuresWhy);
     return (
       none && (
-        <p className="py-6 text-sm text-rb-500" data-pane-none="">
-          {none}
+        <p className={`${t === "figures" && !before ? "pb-3" : "py-6"} text-sm text-rb-500`} data-pane-none="">
+          {none.again ? <TryAgain ask={none.again}>{none.why}</TryAgain> : none.why}
         </p>
       )
     );

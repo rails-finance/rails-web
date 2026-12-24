@@ -6,7 +6,8 @@
 // transaction's Troves do not change, so a read with rows is kept for the page.
 
 import { useEffect, useState } from "react";
-import { TX_HASH, type TxTrovesResponse } from "./tx-troves-words";
+import { usePageFixture } from "@/components/shared/page-fixture";
+import { readsTxTroves, type TxTrovesResponse } from "./tx-troves-words";
 
 const reads = new Map<string, Promise<TxTrovesResponse | null>>();
 
@@ -36,7 +37,7 @@ function readTxTroves(hash: string): Promise<TxTrovesResponse | null> {
 
 /** The transaction's Trove operations: undefined while read, null on failure. */
 export function useTxTroves(hash: string): TxTrovesResponse | null | undefined {
-  const valid = TX_HASH.test(hash);
+  const valid = readsTxTroves(hash, usePageFixture() != null);
   const [got, setGot] = useState<{ hash: string; res: TxTrovesResponse | null } | null>(null);
   useEffect(() => {
     if (!valid) return;

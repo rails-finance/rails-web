@@ -2,7 +2,7 @@
 // and says so (lib/shared/pane-tabs.ts). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab } from "../../lib/shared/pane-tabs.ts";
+import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab, withRetry } from "../../lib/shared/pane-tabs.ts";
 
 const ALL = ["figures", "chart", "activity", "map"];
 const drawn = { chart: "drawn", flows: "drawn" };
@@ -31,4 +31,17 @@ test("a history being read, failed or unread keeps every tab and says so", () =>
 
 test("a drawn tab says nothing", () => {
   for (const t of ALL) assert.equal(paneWhy(t, drawn), null);
+});
+
+test("a failed history the page can read again keeps its tab and hands over the ask", () => {
+  let asks = 0;
+  const parts = withRetry(FLOWS_PARTS.failed, () => asks++);
+  const said = paneWhy("chart", parts);
+  said.again();
+  assert.equal(asks, 1);
+  assert.doesNotMatch(said.why, /Reload/);
+  assert.equal(
+    withRetry(drawn, () => {}),
+    drawn,
+  );
 });
