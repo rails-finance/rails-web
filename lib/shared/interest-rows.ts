@@ -4,18 +4,29 @@
 import type { ProvInput } from "@/components/shared/provenance";
 import { decimalAdd, decimalSub, formatExactDecimal } from "../utils/format";
 
-/** The two rows, each balance as its receipt prints it. */
-export function balanceRows(before: string | null, previousAfter: string | null): ProvInput[] {
-  const row = (label: string, value: string | null, note: string): ProvInput => ({
+/** The two rows, each balance as its receipt prints it. `worked` names the one
+ *  worked out from the other and the interest. */
+export function balanceRows(
+  before: string | null,
+  previousAfter: string | null,
+  worked?: "before" | "previous after",
+): ProvInput[] {
+  const row = (label: "before" | "previous after", value: string | null, note: string, from: string): ProvInput => ({
     label,
     ...(value ? { value } : {}),
     kind: "chain-derived",
     pclass: "state",
-    note,
+    note: label === worked ? `${note}: ${from}` : note,
+    ...(label === worked ? { step: true as const } : {}),
   });
   return [
-    row("before", before, "the balance just before this event"),
-    row("previous after", previousAfter, "the balance once the previous event had run"),
+    row("before", before, "the balance just before this event", "the previous balance plus the interest"),
+    row(
+      "previous after",
+      previousAfter,
+      "the balance once the previous event had run",
+      "the balance before this event less the interest",
+    ),
   ];
 }
 
@@ -31,5 +42,6 @@ export function interestRows(b: {
   const previousAfter = b.previousAfter ?? (interest && b.before ? decimalSub(b.before, interest) : null);
   // A balance that comes already grouped ("1,234.5") stands as it is.
   const shown = (s: string | null) => (s && /^-?\d+(\.\d+)?$/.test(s) ? formatExactDecimal(s) : s);
-  return balanceRows(shown(before), shown(previousAfter));
+  const worked = b.before == null ? "before" : b.previousAfter == null ? "previous after" : undefined;
+  return balanceRows(shown(before), shown(previousAfter), worked);
 }

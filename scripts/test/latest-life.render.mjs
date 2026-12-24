@@ -213,9 +213,26 @@ const reserve = (supplyBalanceRaw) => ({
   supplyBalanceRaw,
   debtBalanceRaw: "0",
   isCollateral: true,
-  liquidationThreshold: 0.8,
+  lt: 0.8,
 });
 const chainOf = (raw) => ({ chainStale: false, blockNumber: 1, healthFactor: null, reserves: [reserve(raw)] });
+/** The holding as the spoke reads it: 10 WETH against 1,000 USDC. */
+const HOLDING_READ = {
+  ...chainOf("10000000000000000000"),
+  reserves: [
+    reserve("10000000000000000000"),
+    {
+      reserveId: 1,
+      symbol: "USDC",
+      address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      decimals: 6,
+      supplyBalanceRaw: "0",
+      debtBalanceRaw: "1000000000",
+      isCollateral: false,
+      lt: 0,
+    },
+  ],
+};
 const holding = [supply(0), debt(1, "borrow", "1000")];
 const bare = (e) => ({ ...e, context: { ...e.context, data: { ...e.context.data, raw: undefined } } });
 const snap = (e, allSupplies, allDebts) => ({
@@ -368,8 +385,9 @@ console.log(
       open: {
         pricesOut: v4Open(holding),
         pricesFailed: v4Open(holding, { read: FAILED }),
-        debtUnpriced: v4Open(holding, { prices: WETH_ONLY, read: { ...FAILED, failed: false } }),
-        debtPriced: v4Open(holding, { prices: BOTH, read: { ...FAILED, failed: false } }),
+        debtUnpriced: v4Open(holding, { chain: HOLDING_READ, prices: WETH_ONLY, read: { ...FAILED, failed: false } }),
+        debtPriced: v4Open(holding, { chain: HOLDING_READ, prices: BOTH, read: { ...FAILED, failed: false } }),
+        factorUnread: v4Open(holding, { prices: BOTH, read: { ...FAILED, failed: false } }),
         emptied: v4Open(repaid(0)),
         emptiedFailed: v4Open(repaid(0), { read: FAILED }),
         chainHolds: v4Open(repaid(0), { chain: chainOf("5000000000000000000") }),

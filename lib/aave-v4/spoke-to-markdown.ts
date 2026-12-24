@@ -172,6 +172,8 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   // Health factor — Aave's own liquidation trigger (liquidates at 1.0).
   if (card.healthFactor != null) {
     out.push(`- **Health factor:** ${num(card.healthFactor, 2)} (liquidatable below 1.0)`);
+  } else if (card.factorUnread && card.owes) {
+    out.push("- **Health factor:** no figure, the collateral factor was not read");
   }
 
   // Liquidation buffer — single collateral → concrete liq price; multi → the

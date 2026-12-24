@@ -54,7 +54,13 @@ test("a gas receipt states the gas used and the price the index's cost works out
   const { gasWorking } = await import("../../lib/shared/gas-working.ts");
   const one = gasWorking({ eth: 0.0045, usd: 12, gasUsed: 300_000 });
   assert.deepEqual(untraced(one), []);
-  assert.equal(one.inputs.find((i) => i.label === "effective gas price").value, "15 gwei");
+  const price = (g) => g.inputs.find((i) => i.label === "effective gas price");
+  assert.equal(price(one).value, "≈ 15 gwei");
+  assert.ok(price(one).step && one.approximate);
+  // The read price stands in every digit.
+  const read = gasWorking({ eth: 0.0037, usd: 0, gasUsed: 300_000, gasPriceWei: "12345678901" });
+  assert.equal(price(read).value, "12.345678901 gwei");
+  assert.ok(!price(read).step && !read.approximate);
   // No gas used, or a run of several transactions: the cost alone.
   for (const g of [
     { eth: 0.0045, usd: 0 },
@@ -86,6 +92,8 @@ test("interest since the previous event states the balance either side, in each 
       p.inputs.slice(0, 2).map((i) => i.value),
       ["1,000.75", "1,000.25"],
     );
+    // The balance the page did not read is marked as worked out.
+    assert.equal(p.inputs.slice(0, 2).filter((i) => i.step).length, 1);
   }
 });
 
@@ -114,6 +122,19 @@ test("Aave V4's position receipts carry each leg's figures", async () => {
     assert.deepEqual(untraced(p), []);
     assert.deepEqual(rows(p), [...collateral, ...debt]);
   }
+  assert.match(P.healthFactorProv(spoke).summary, /does not count and is not listed/);
+  // One token in two reserves: each is listed, named by its hub.
+  const leg = (amount, lt, hub) => ({ symbol: "WETH", amount, price: 3000, lt, hub, collateralEnabled: true });
+  const two = { ...spoke, supplyLegs: [leg(1, 0.83, "core"), leg(2, 0.8, "prime")] };
+  assert.deepEqual(rows(P.healthFactorProv(two)).slice(0, 5), [
+    "WETH collateral (Core hub): 1 WETH",
+    "WETH price: $3,000.00",
+    "WETH collateral factor (Core hub): 83%",
+    "WETH collateral (Prime hub): 2 WETH",
+    "WETH collateral factor (Prime hub): 80%",
+  ]);
+  assert.deepEqual(untraced(P.healthFactorProv(two)), []);
+  assert.doesNotMatch(P.healthFactorProv(two).summary, /not listed/);
   assert.deepEqual(untraced(P.blendedLtProv(spoke)), []);
   assert.deepEqual(rows(P.blendedLtProv(spoke)), collateral);
   // A supply-only position names no debt.

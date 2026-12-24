@@ -142,6 +142,15 @@ test("Aave V4: no room to borrow is stated while a debt has no price", () => {
   assert.doesNotMatch(debtUnpriced.md, /Borrowing power remaining/);
 });
 
+test("Aave V4: with the collateral factor unread, nothing weighed by it is stated", () => {
+  const { factorUnread, debtPriced } = v4.open;
+  assert.match(factorUnread.card, /Health factor —/);
+  assert.match(factorUnread.card, /Collateral factor, explain —/);
+  assert.match(factorUnread.card, /Liquidation, explain —/);
+  assert.doesNotMatch(factorUnread.card, /could be borrowed|70%/);
+  assert.match(debtPriced.card, /Collateral factor, explain 80%/);
+});
+
 test("Aave V4: the chain read decides over the shares, and dust it states is held", () => {
   const { chainHolds, chainDust, chainEmpty, sharesDust } = v4.open;
   for (const s of [chainHolds, chainDust, sharesDust])

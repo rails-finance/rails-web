@@ -6,6 +6,7 @@
 // press for all of them. The shell draws it from
 // the card's `price` slot; a family supplies figures and words.
 
+import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import { gasWorking } from "@/lib/shared/gas-working";
 import type { ReactNode } from "react";
 import { Fuel } from "lucide-react";
@@ -28,6 +29,8 @@ export interface EventGas {
   run?: number | null;
   /** The transaction receipt's gas used, where the index sends it. */
   gasUsed?: number;
+  /** Its gas price as read, in wei. */
+  gasPriceWei?: string;
   /** The figure's receipt; where a family gives none, the transaction
    *  receipt's own (gasReceipt). */
   info?: Provenance;
@@ -38,16 +41,18 @@ export interface EventGas {
  *  gas used times the effective gas price, in ETH, and in USD at ETH's price
  *  at the block; a run's figure sums its transactions. */
 export function gasReceipt(gas: EventGas): Provenance {
+  const { approximate, ...working } = gasWorking(gas);
   const run = gas.run != null && gas.run > 1;
-  return {
+  const info: Provenance = {
     kind: "chain-derived",
     pclass: "emitted",
     summary: run
       ? `Gas across the ${gas.run} transactions this row stands for. Each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
       : "Gas for this transaction. The gas used times the effective gas price, in ETH, and in USD at ETH's price at the block.",
     via: "transaction receipt",
-    ...gasWorking(gas),
+    ...working,
   };
+  return approximate ? approximateReceipt(info) : info;
 }
 
 /** A symbol's price at the event, as a then/today chip the row's clock
@@ -125,7 +130,9 @@ export interface EventCardPrice {
 /** An index's or a receipt's gas, as the row states it; none where nothing
  *  was paid. */
 export function eventGas(gas: GasCost | null | undefined): EventGas | undefined {
-  return gas && gas.gasCostEth > 0 ? { eth: gas.gasCostEth, usd: gas.gasCostUsd, gasUsed: gas.gasUsed } : undefined;
+  return gas && gas.gasCostEth > 0
+    ? { eth: gas.gasCostEth, usd: gas.gasCostUsd, gasUsed: gas.gasUsed, gasPriceWei: gas.gasPriceWei }
+    : undefined;
 }
 
 /** The slot for a card whose row states gas alone; none without gas. */

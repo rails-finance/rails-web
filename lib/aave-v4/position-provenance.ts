@@ -36,6 +36,7 @@
 
 import { interestRows } from "@/lib/shared/interest-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
+import { hubLabel } from "@/components/protocol/aave-v4/aave-v4-spoke-constants";
 import { factorText } from "@/lib/shared/format-compact";
 import { amountText, priceText } from "@/lib/shared/shown-usd";
 import { APY_FORMULA, COMPOUNDED, rateFraction, v4Apy } from "@/lib/aave-v4/rates";
@@ -466,52 +467,90 @@ export function accumProv(what: string, opts?: { formula?: string; inputs?: Prov
   };
 }
 
+/** One reserve the position holds. A spoke can list a token in two reserves,
+ *  one per hub. */
+interface RiskLeg {
+  symbol: string;
+  amount: number;
+  price: number;
+  hub?: string | null;
+}
+
 /** The balances, prices and factors a position's calculated risk figures are
  *  worked out from: the card's legs. */
 export interface AaveV4RiskLegs {
-  supplyLegs?: { symbol: string; amount: number; price: number; lt?: number; collateralEnabled: boolean }[];
-  debtLegs?: { symbol: string; amount: number; price: number }[];
+  supplyLegs?: (RiskLeg & { lt?: number; collateralEnabled: boolean })[];
+  debtLegs?: RiskLeg[];
 }
 
-/** The rows of `legs` a formula names: each collateral's balance, price and
- *  factor, then each debt's balance and price. A token's price stands once. */
+/** The rows a formula names: each collateral reserve's balance, price and
+ *  factor, then each debt's balance and price. Two reserves of one token are
+ *  told apart by their hub, and the token's price stands once. */
 function riskInputs(legs: AaveV4RiskLegs, sides: "both" | "collateral"): ProvInput[] {
   const rows: ProvInput[] = [];
-  const add = (r: ProvInput) => {
-    if (!rows.some((x) => x.label === r.label)) rows.push(r);
-  };
-  const held = (side: "collateral" | "debt", sym: string, l: { amount: number; price: number }) => {
-    add({
-      label: `${sym} ${side}`,
-      value: `${amountText(l.amount)} ${sym}`,
-      kind: "chain",
-      pclass: "state",
-      note: "the spoke's read",
+  const side = <L extends RiskLeg>(
+    all: readonly L[],
+    what: "collateral" | "debt",
+    more: (l: L, sym: string, at: string) => ProvInput[],
+  ) => {
+    all.forEach((l, i) => {
+      const sym = aaveV4DisplaySymbol(l.symbol);
+      const twins = all.filter((x) => x.symbol === l.symbol);
+      const at =
+        twins.length < 2
+          ? ""
+          : ` (${hubLabel(l.hub) ?? `reserve ${all.slice(0, i + 1).filter((x) => x.symbol === l.symbol).length}`})`;
+      rows.push({
+        label: `${sym} ${what}${at}`,
+        value: `${amountText(l.amount)} ${sym}`,
+        kind: "chain",
+        pclass: "state",
+        note: "the spoke's read",
+      });
+      if (!rows.some((r) => r.label === `${sym} price`))
+        rows.push({
+          label: `${sym} price`,
+          value: priceText(l.price),
+          kind: "chain",
+          pclass: "oracle",
+          note: "Aave's oracle (getReservePrice)",
+        });
+      rows.push(...more(l, sym, at));
     });
-    add({
-      label: `${sym} price`,
-      value: priceText(l.price),
-      kind: "chain",
-      pclass: "oracle",
-      note: "Aave's oracle (getReservePrice)",
-    });
   };
-  for (const l of legs.supplyLegs ?? []) {
-    if (!l.collateralEnabled || !(l.amount > 0) || !((l.lt ?? 0) > 0)) continue;
-    const sym = aaveV4DisplaySymbol(l.symbol);
-    held("collateral", sym, l);
-    add({
-      label: `${sym} collateral factor`,
+  side(countedLegs(legs), "collateral", (l, sym, at) => [
+    {
+      label: `${sym} collateral factor${at}`,
       value: factorText(l.lt!),
       kind: "chain",
       pclass: "state",
       note: "reported by the spoke",
-    });
-  }
+    },
+  ]);
   if (sides === "both")
-    for (const l of legs.debtLegs ?? []) if (l.amount > 0) held("debt", aaveV4DisplaySymbol(l.symbol), l);
+    side(
+      (legs.debtLegs ?? []).filter((l) => l.amount > 0),
+      "debt",
+      () => [],
+    );
   return rows;
 }
+
+/** The supplies the health factor counts. */
+const countedLegs = (legs: AaveV4RiskLegs) =>
+  (legs.supplyLegs ?? []).filter((l) => l.collateralEnabled && l.amount > 0 && (l.lt ?? 0) > 0);
+
+/** Said where a supply is held that the figure leaves out. */
+const leftOut = (legs: AaveV4RiskLegs): string =>
+  (legs.supplyLegs ?? []).filter((l) => l.amount > 0).length > countedLegs(legs).length
+    ? " A supply that is not collateral, or whose collateral factor is 0, does not count and is not listed."
+    : "";
+
+/** A figure worked out from a collateral factor that was not read. */
+export const factorUnreadProv = (what: string): Provenance => ({
+  kind: "derived",
+  summary: `${what}. No figure: the collateral factor the spoke applies to this position was not read.`,
+});
 
 /** Health factor — the spoke's calculation for this position, read live from
  *  getUserAccountData (the figure Aave's interface shows); falls back to a
@@ -526,6 +565,7 @@ export function healthFactorProv(
     return calcProv(
       "Health factor, over the same balances and prices as the collateral and debt shown beside it (the spoke's getUserAccountData works it out the same way)",
       {
+        after: leftOut(spoke),
         formula: "Σ(collateral × price × collateral factor) ÷ Σ(debt × price)",
         inputs: riskInputs(spoke, "both"),
       },
@@ -546,11 +586,11 @@ export function healthFactorProv(
  *  values the position at, so the number tracks what Aave would liquidate on.
  *  An off-chain market price backstops an asset the oracle registry leaves
  *  out. (The hand-maintained LT table is gone — see
- *  lib/aave-v4/liquidation-thresholds.ts.) */
-export function calcProv(what: string, opts?: { formula?: string; inputs?: ProvInput[] }): Provenance {
+ *  lib/aave-v4/apply-chain-truth.ts.) */
+export function calcProv(what: string, opts?: { formula?: string; inputs?: ProvInput[]; after?: string }): Provenance {
   return {
     kind: "derived",
-    summary: `${what} — worked out in the browser from the position's collateral and debt, each asset weighted by the collateral factor the spoke reports for it, and valued at the price Aave's oracle answers.`,
+    summary: `${what} — worked out in the browser from the position's collateral and debt, each asset weighted by the collateral factor the spoke reports for it, and valued at the price Aave's oracle answers.${opts?.after ?? ""}`,
     via: "calculateAaveV4Position · the spoke's thresholds · Aave's oracle price",
     formula: opts?.formula,
     inputs: opts?.inputs?.some((i) => i.pclass === "oracle")
@@ -573,8 +613,7 @@ export function calcProv(what: string, opts?: { formula?: string; inputs?: ProvI
  *  doesn't. */
 export const blendedLtProv = (spoke: AaveV4RiskLegs): Provenance => ({
   kind: "derived",
-  summary:
-    "The position's collateral factor — each collateral-enabled asset's collateral factor weighted by its dollar share of the basket, so a mixed basket reads as one figure; with one collateral asset it is that asset's factor. The balances are the spoke's read, each factor is what the spoke reports for that asset, and the dollar legs use the price Aave's oracle answers.",
+  summary: `The position's collateral factor — each collateral-enabled asset's collateral factor weighted by its dollar share of the basket, so a mixed basket reads as one figure; with one collateral asset it is that asset's factor. The balances are the spoke's read, each factor is what the spoke reports for that asset, and the dollar legs use the price Aave's oracle answers.${leftOut(spoke)}`,
   via: "Σ(collateral $ × collateral factor) ÷ Σ(collateral $) · spoke balances · Aave's oracle price",
   formula: "Σ(collateral × price × collateral factor) ÷ Σ(collateral × price)",
   inputs: riskInputs(spoke, "collateral"),
@@ -587,6 +626,7 @@ export const borrowRoomProv = (spoke: AaveV4RiskLegs): Provenance =>
       ? "Σ(collateral × price × collateral factor) − Σ(debt × price)"
       : "Σ(collateral × price × collateral factor)",
     inputs: riskInputs(spoke, "both"),
+    after: leftOut(spoke),
   });
 
 /** The most a liquidation of this position can pay over the debt it repays,

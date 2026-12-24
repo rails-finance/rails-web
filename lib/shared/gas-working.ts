@@ -3,29 +3,44 @@
 // lib/liquity/event-provenance.ts).
 
 import type { ProvInput } from "@/components/shared/provenance";
-import { numberText } from "../utils/format";
+import { formatExactDecimal, numberText, shiftDecimal } from "../utils/format";
 
-/** The receipt's formula and rows. The index sends the cost and the gas used,
- *  so the price is their quotient. A run's figure, and one with no gas used,
- *  states its cost alone: there is no single price to multiply by. */
-export function gasWorking(gas: { eth: number; usd: number; gasUsed?: number; run?: number | null }): {
-  formula?: string;
-  inputs: ProvInput[];
-} {
+/** The receipt's formula and rows. The gas price is the read one; where the
+ *  source sends the cost and the gas used alone it is their quotient, and the
+ *  receipt is `approximate`. A run's figure, and one with no gas used, states
+ *  its cost alone: there is no single price to multiply by. */
+export function gasWorking(gas: {
+  eth: number;
+  usd: number;
+  gasUsed?: number;
+  gasPriceWei?: string;
+  run?: number | null;
+}): { formula?: string; inputs: ProvInput[]; approximate?: true } {
   const used = gas.run != null && gas.run > 1 ? 0 : (gas.gasUsed ?? 0);
+  const wei = gas.gasPriceWei != null && /^\d+$/.test(gas.gasPriceWei) ? gas.gasPriceWei : null;
   const inputs: ProvInput[] = [];
   if (used > 0)
     inputs.push(
       { label: "gas used", value: used.toLocaleString("en-US"), kind: "chain" },
-      {
-        label: "effective gas price",
-        value: `${numberText((gas.eth / used) * 1e9, { maximumSignificantDigits: 9 })} gwei`,
-        kind: "derived",
-        step: true,
-        note: "the gas cost ÷ the gas used",
-      },
+      wei != null
+        ? {
+            label: "effective gas price",
+            value: `${formatExactDecimal(shiftDecimal(wei, 9))} gwei`,
+            kind: "chain",
+          }
+        : {
+            label: "effective gas price",
+            value: `≈ ${numberText((gas.eth / used) * 1e9, { maximumSignificantDigits: 9 })} gwei`,
+            kind: "derived",
+            step: true,
+            note: "worked out: the gas cost ÷ the gas used",
+          },
     );
   inputs.push({ label: "gas cost", value: `${gas.eth} ETH`, kind: "chain" });
   if (gas.usd > 0) inputs.push({ label: "USD", value: `$${gas.usd.toFixed(2)}`, kind: "chain-derived" });
-  return { ...(used > 0 ? { formula: "gas used × effective gas price" } : {}), inputs };
+  return {
+    ...(used > 0 ? { formula: "gas used × effective gas price" } : {}),
+    inputs,
+    ...(used > 0 && wei == null ? { approximate: true as const } : {}),
+  };
 }
