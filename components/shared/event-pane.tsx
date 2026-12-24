@@ -1,18 +1,18 @@
 "use client";
 
-// The position page split under the Events strip (rails-ops
+// The position page split under its docked filter row (rails-ops
 // decisions/0080-the-lifetime-flows-panel-opens-as-the-events-row.md; on
 // Liquity V2 first). From `PANE_QUERY` the timeline stands at the left and one
 // pane at the right; below it the timeline takes the page and the pane is a
 // sheet at the foot of the screen, its tabs always in view and its body raised
 // by one of them, by a row or by its handle. Its tabs are all about the row at
-// the reading line, just under the docked strip (pane-scroll.tsx): the chart
+// the place (pane-select.tsx, pane-scroll.tsx): the chart
 // at that day, the flows' bars there, the protocol's activity on the same
-// axis, and the selected event's explanation, figures and place on the map. The timeline's filters stand over the strip and dock with it, since
-// they narrow both.
+// axis, and the selected event's explanation, figures and place on the map. The events' rail stands
+// at the list's left, or at the screen's right edge over the sheet, where the
+// list is long enough to want one; the timeline's filters narrow both.
 // The selected row hands its body to the pane (event-card.tsx); the Lifetime
-// flows panel draws its strip in place and hands its bars and charts to the
-// pane (lifetime-flows-combined.tsx). On a page with no provider, and in the
+// flows panel hands its bars and charts to the pane, and its events to the rail (lifetime-flows-combined.tsx). On a page with no provider, and in the
 // server's render, `useEventPane` is null and each draws as before.
 
 import { otherLayerOpen } from "@/components/shared/use-escape-close";
@@ -31,16 +31,20 @@ import {
   type RefObject,
 } from "react";
 import Link from "next/link";
-import { hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type PaneTab } from "@/lib/shared/pane-tabs";
+import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type PaneTab } from "@/lib/shared/pane-tabs";
 import { ArrowUpRight } from "lucide-react";
 import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
 
 const PANE_QUERY = "(min-width: 768px)";
 
+/** A list this long has the rail beside it. */
+const RAIL_FROM = 12;
+
 /** Where a part of the pane is drawn, by portal. */
 export type PaneSlot =
   | "filters"
+  | "rail"
   | "place"
   | "chart"
   | "flows"
@@ -215,7 +219,7 @@ export function EventPaneRoot({ children, still = false }: { children: ReactNode
   return <PaneContext.Provider value={on ? pane : null}>{children}</PaneContext.Provider>;
 }
 
-/** The Events strip's seat: it docks at the window's top, and states its
+/** The filter row's seat: it docks at the window's top, and states its
  *  height for the pane under it. A part that opens in it (`stripOpen`,
  *  strip-part.tsx) makes the strip's ground taller over the rows and is no part
  *  of that height, so nothing on the page moves. */
@@ -304,9 +308,15 @@ export function PaneSplit({
   const pane = useEventPane();
   const side = useEventPaneState((s) => s.place === "side");
   const synced = useEventPaneState((s) => s.synced) || pane?.still === true;
+  // The rail's column is kept while the history is read.
+  const rail = useEventPaneState(
+    (s) => s.total >= RAIL_FROM && (s.parts.flows === "drawn" || s.parts.flows === FLOWS_PARTS.reading.flows),
+  );
   useLayoutEffect(() => {
     if (flows) pane?.set({ parts: flows });
   }, [pane, flows]);
+  // The rail is sized by the window, which a picture of the page has none of.
+  const railed = rail && pane?.still !== true;
   return (
     <div
       className={
@@ -314,6 +324,7 @@ export function PaneSplit({
           ? "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-x-6 lg:grid-cols-2 lg:gap-x-10"
           : undefined
       }
+      {...(pane && railed ? { "data-pane-railed": side ? "left" : "right" } : {})}
     >
       {/* The pane stands before the list for the Tab key, which reaches the
           steps from the strip, and is drawn after it. */}
@@ -332,6 +343,13 @@ export function PaneSplit({
       <div className="min-w-0" {...(pane ? { "data-pane-list": synced ? "sync" : "free" } : {})}>
         {children}
       </div>
+      {pane && railed && (
+        <div data-pane-rail-column="">
+          <div data-pane-rail="" data-anatomy="Z2">
+            <Slot name="rail" pane={pane} />
+          </div>
+        </div>
+      )}
       {pane && !side && <Pane pane={pane} map={map} activity={activity} />}
     </div>
   );
@@ -365,10 +383,19 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   useLayoutEffect(() => {
     const el = head.current;
     const column = box.current?.parentElement;
-    if (sheet || !el || !column) return;
-    const ro = new ResizeObserver(() => column.style.setProperty("--pane-head-h", `${el.offsetHeight}px`));
+    if (!el || !column) return;
+    const root = document.documentElement;
+    // Shut, the sheet shows its head.
+    const ro = new ResizeObserver(() =>
+      sheet
+        ? root.style.setProperty("--pane-peek", `calc(${el.offsetHeight}px + env(safe-area-inset-bottom, 0px))`)
+        : column.style.setProperty("--pane-head-h", `${el.offsetHeight}px`),
+    );
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--pane-peek");
+    };
   }, [sheet]);
   // A new place or tab opens at its top.
   useEffect(() => {
@@ -400,7 +427,15 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           data-pane-head=""
           data-anatomy="Z3.1"
         >
-          {sheet && <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />}
+          {sheet && (
+            <div className="relative min-h-6">
+              <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />
+              {/* The date and the steps, over the handle's band. */}
+              <div className="pointer-events-none relative flow-root">
+                <Slot name="place" pane={pane} />
+              </div>
+            </div>
+          )}
           <CardTabStrip
             className="pb-3 pt-1"
             idBase="event-pane"
@@ -527,7 +562,7 @@ function SheetHandle({
       aria-expanded={open}
       aria-controls="event-pane-panel"
       aria-label={open ? "Hide event details" : "Show event details"}
-      className="flex h-6 w-full cursor-pointer touch-none items-center justify-center rounded-t-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+      className="absolute inset-0 flex w-full cursor-pointer touch-none items-start justify-center rounded-t-2xl pt-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
       data-pane-handle=""
       data-anatomy="Z3.3"
       onPointerDown={(e) => {

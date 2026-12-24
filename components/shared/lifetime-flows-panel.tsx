@@ -220,7 +220,6 @@ export function LifetimeFlowsPanel({
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
   const parts = scrubber == null ? READ_PARTS[read] : LIFE_PARTS[life];
-  const paneSide = useEventPaneState((s) => s.place === "side");
   useLayoutEffect(() => {
     pane?.set({ parts });
   }, [pane, parts]);
@@ -294,12 +293,11 @@ export function LifetimeFlowsPanel({
           data-flows-life={scrubber != null ? life : undefined}
           hidden={none || undefined}
           aria-label={title}
-          className={life === "price" ? undefined : paneSide ? "min-h-[3.875rem]" : "min-h-[5.75rem]"}
         >
           {scrubber != null ? (
             drawn
           ) : (
-            <p className="pt-12 text-sm text-rb-500" role="status" data-flows-read={read}>
+            <p className="sr-only" role="status" data-flows-read={read}>
               {read === "failed"
                 ? "The flow history was not read. Reload to try again."
                 : building

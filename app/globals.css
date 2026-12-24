@@ -3574,6 +3574,60 @@ body:has([data-pane-sheet]) [data-feedback-button] {
     transition: none;
   }
 }
+/* The rail stands beside the list under the docked strip: at its left, in the
+   page's margin where that has the room, or at the screen's right edge, clear
+   of the sheet and of the feedback button. */
+[data-pane-railed] {
+  position: relative;
+}
+[data-pane-railed="left"] {
+  padding-left: 2.5rem;
+}
+[data-pane-railed="right"] {
+  padding-right: 1.5rem;
+}
+[data-pane-rail-column] {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+}
+[data-pane-railed="left"] > [data-pane-rail-column] {
+  left: -0.5rem;
+}
+[data-pane-railed="right"] > [data-pane-rail-column] {
+  right: -1rem;
+}
+[data-pane-rail] {
+  --rail-foot: 0.75rem;
+  position: sticky;
+  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + 0.75rem);
+  height: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - 0.75rem - var(--rail-foot));
+}
+[data-pane-slot="rail"] {
+  height: 100%;
+}
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  [data-pane-railed="left"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1400px) {
+  [data-pane-railed="left"] {
+    padding-left: 0;
+  }
+  [data-pane-railed="left"] > [data-pane-rail-column] {
+    left: -3rem;
+  }
+}
+@media (max-width: 767.98px) {
+  [data-pane-rail] {
+    --rail-foot: calc(var(--pane-peek) + 4.5rem);
+    height: calc(100dvh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - 0.75rem - var(--rail-foot));
+  }
+  body:has([data-pane-sheet="open"]) [data-pane-rail] {
+    --rail-foot: calc(50dvh + 0.75rem);
+  }
+}
 /* The line stands one closed row under the docked strip, and the row before
    the place stands whole between them. */
 :root {

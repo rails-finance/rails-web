@@ -4,7 +4,7 @@
 // pane, the strip and the charts show is the one chosen, by a press, a step or
 // the strip, and scrolling changes none of them. The row wears a border
 // (globals.css, `[data-pane-list="free"]`). The list moves only to bring a
-// chosen row into view, once a drag is let go. With "Sync timeline" on in
+// chosen row into view. With "Sync timeline" on in
 // Display the scroll chooses instead (pane-scroll.tsx).
 
 import { useEffect, useLayoutEffect, useRef } from "react";
@@ -56,7 +56,8 @@ export function usePaneSelect<R>({
     let at: HTMLElement | null = null;
     let rest = 0;
     let frame = 0;
-    // A drag brings its row into view when it is let go.
+    // A drag begun before the strip docks brings its row into view when it is
+    // let go.
     let down = false;
     let owed = false;
     // What waits for rows not yet drawn.
@@ -108,6 +109,13 @@ export function usePaneSelect<R>({
         : parseFloat(getComputedStyle(document.body).paddingBottom) || 0;
       return { top: stick + (strip?.offsetHeight ?? 0), bottom: window.innerHeight - (sheet ? peek : 0) };
     };
+    /** How far the page may go back up with the strip still docked. */
+    const undock = () => {
+      const seat = document.querySelector<HTMLElement>("[data-pane-dock]");
+      const strip = document.querySelector<HTMLElement>("[data-pane-strip]");
+      if (!seat || !strip) return 0;
+      return seat.getBoundingClientRect().top - (parseFloat(getComputedStyle(strip).top) || 0);
+    };
     const reveal = (how: "smooth" | "instant" = "smooth") => {
       if (!at?.isConnected) return;
       const { top, bottom } = view();
@@ -122,7 +130,8 @@ export function usePaneSelect<R>({
             : r.bottom - bottom + MARGIN;
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const far = Math.abs(by) > 4 * window.innerHeight;
-      window.scrollBy({ top: by, behavior: still || far ? "instant" : how });
+      // Under a drag the rail stays docked, beneath the pointer.
+      window.scrollBy({ top: down ? Math.max(by, undock()) : by, behavior: still || far ? "instant" : how });
     };
 
     /** Shows a card in the pane, the strip and the charts. `day` where the
@@ -171,8 +180,10 @@ export function usePaneSelect<R>({
             show(c, day, how === "drag");
           }
         }
-        if (how === "drag" && down) owed = true;
-        else reveal();
+        if (how !== "drag" || !down) return reveal();
+        owed = true;
+        // Docked, the list keeps up with the drag.
+        if (undock() <= 1) reveal("instant");
       };
       if (day == null) return settle();
       whenDrawn((a) => utcDay(a.bottom) <= day, settle);
