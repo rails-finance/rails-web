@@ -5,7 +5,15 @@
 
 import type { EventSheet } from "@/components/shared/event-sheet";
 
-const KEYS = ["sides", "panels", "footnotes", "breakdownNotes", "lead", "note"] as const satisfies (keyof EventSheet)[];
+const KEYS = [
+  "sides",
+  "tx",
+  "panels",
+  "footnotes",
+  "breakdownNotes",
+  "lead",
+  "note",
+] as const satisfies (keyof EventSheet)[];
 // A part `KEYS` leaves out fails here.
 type Missing = Exclude<keyof EventSheet, (typeof KEYS)[number]>;
 const complete: [Missing] extends [never] ? true : Missing = true;
