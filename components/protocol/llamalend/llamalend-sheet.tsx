@@ -86,6 +86,7 @@ const WORDS = {
   unread: "Not read on this page",
   reading: "Reading…",
   noPrice: "No price read at this block",
+  noBalance: "Balance not read at this block",
 };
 
 /** Each row's read-more: what the figure is and where it is read. */
@@ -110,6 +111,8 @@ const TIPS = {
   debtTotal: (b: string) => `The ${b} owed after this transaction, read from the Controller at this block.`,
   rowColl: (c: string) => `The ${c} collateral after this transaction, from the position's UserState log in it.`,
   rowDebt: (b: string) => `The ${b} owed after this transaction, from the position's UserState log in it.`,
+  rowUnread: (s: string) =>
+    `The ${s} after this transaction. Its log states no balance, and the position was not read at this block.`,
   rowBands: "The band ticks the position's collateral spreads over after this transaction, from its UserState log.",
   health:
     "The Controller's health for the position after this transaction, with the AMM's holdings counted; below 0 anyone may liquidate it.",
@@ -147,8 +150,9 @@ const inBorrowedProv = (what: string, b: string, parts: { label: string; value: 
 });
 
 /** The sheet of a row whose position read did not answer: the balances the
- *  event's own logs state after it, what it moved and its band ticks. Undefined
- *  where the logs state no balance. */
+ *  event's own logs state after it, what it moved and its band ticks. A side
+ *  whose logs state no balance says so. Undefined where the logs state neither
+ *  a balance nor a move. */
 export function llamalendRowSheet({
   ctx,
   coords,
@@ -161,7 +165,6 @@ export function llamalendRowSheet({
   borrowedAddress?: string;
 }): EventSheet | undefined {
   const { collateralAfter, debtAfter, collateralSymbol: c, borrowedSymbol: b, n1, n2 } = ctx;
-  if (collateralAfter == null || debtAfter == null) return undefined;
   const isLiq = ctx.eventType === "liquidation";
   const crv = (what: string, amount: number) =>
     ctx.borrowedIsCrvusd
@@ -181,13 +184,14 @@ export function llamalendRowSheet({
   };
   const coll = move(ctx.collateralDelta);
   const debt = move(ctx.debtDelta);
+  if ((collateralAfter == null || debtAfter == null) && !coll && !debt) return undefined;
   const liqWord = ctx.role === "self" || ctx.selfLiquidation ? WORDS.selfLiq : null;
-  const bands = n1 != null && n2 != null && Number(debtAfter) > 0;
+  const bands = n1 != null && n2 != null && (debtAfter == null || Number(debtAfter) > 0);
   return {
     sides: [
       {
         side: "collateral",
-        icons: Number(collateralAfter) > 0 ? [c] : [],
+        icons: coll || Number(collateralAfter ?? 0) > 0 ? [c] : [],
         carry: [],
         rows: coll
           ? [
@@ -205,19 +209,22 @@ export function llamalendRowSheet({
               },
             ]
           : [],
-        total: { none: WORDS.noPrice },
-        totalAmount: {
-          text: fmtColl(Number(collateralAfter)),
-          symbol: c,
-          address: collateralAddress,
-          info: afterImageProv(c, "collateral", coords, ctx.raw?.collateralAfter),
-          value: exactAbs(collateralAfter),
-        },
-        totalTip: TIPS.rowColl(c),
+        total: { none: collateralAfter == null ? WORDS.noBalance : WORDS.noPrice },
+        totalAmount:
+          collateralAfter == null
+            ? undefined
+            : {
+                text: fmtColl(Number(collateralAfter)),
+                symbol: c,
+                address: collateralAddress,
+                info: afterImageProv(c, "collateral", coords, ctx.raw?.collateralAfter),
+                value: exactAbs(collateralAfter),
+              },
+        totalTip: collateralAfter == null ? TIPS.rowUnread(c) : TIPS.rowColl(c),
       },
       {
         side: "debt",
-        icons: Number(debtAfter) > 0 ? [b] : [],
+        icons: debt || Number(debtAfter ?? 0) > 0 ? [b] : [],
         carry: [],
         rows: debt
           ? [
@@ -236,15 +243,21 @@ export function llamalendRowSheet({
               },
             ]
           : [],
-        total: crv("The debt after this transaction", Number(debtAfter)) ?? SHEET_NO_USD,
-        totalAmount: {
-          text: formatNumber(Number(debtAfter)),
-          symbol: b,
-          address: borrowedAddress,
-          info: afterImageProv(b, "debt", coords, ctx.raw?.debtAfter),
-          value: exactAbs(debtAfter),
-        },
-        totalTip: TIPS.rowDebt(b),
+        total:
+          debtAfter == null
+            ? { none: WORDS.noBalance }
+            : (crv("The debt after this transaction", Number(debtAfter)) ?? SHEET_NO_USD),
+        totalAmount:
+          debtAfter == null
+            ? undefined
+            : {
+                text: formatNumber(Number(debtAfter)),
+                symbol: b,
+                address: borrowedAddress,
+                info: afterImageProv(b, "debt", coords, ctx.raw?.debtAfter),
+                value: exactAbs(debtAfter),
+              },
+        totalTip: debtAfter == null ? TIPS.rowUnread(b) : TIPS.rowDebt(b),
       },
     ],
     panels: bands

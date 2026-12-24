@@ -578,15 +578,22 @@ async function desktop(theme) {
 
   /* A protocol with two ⊘ cells and a structural note, the first in the
      matrix besides Maple (read below): each cell opens its OWN popover, never
-     the shared essay, so its two cells show DIFFERENT text. Its last ⊘ cell
-     and its views cell, where it has one, stand in the last columns, for the
-     edge-clamp checks. */
+     the shared essay, so its two cells show DIFFERENT text. The edge-clamp
+     check reads its ⊘ cell drawn furthest right, and its views cell where it
+     has one. */
   const two = WHY_CELL_IDS.find((id) => id !== "maple" && WHY_CELLS[id].length >= 2 && NOTE_IDS.includes(id));
   assert(!!two, `a protocol in the matrix carries two ⊘ cells and a structural note (${two ?? "none"})`);
   const [cellA, cellB] = two ? WHY_CELLS[two] : ["", ""];
-  const lastWhy = two ? WHY_CELLS[two].at(-1) : "";
   const cellTrigger = (key) => page.locator(`button[aria-controls='coverage-cell-${two}-${key}']`);
   const cellPopover = (key) => page.locator(`#coverage-cell-${two}-${key}`);
+  // The ⊘ cell drawn furthest right, whatever order the matrix lists them in.
+  let lastWhy = "";
+  let lastAt = -Infinity;
+  for (const key of two ? WHY_CELLS[two] : []) {
+    const at = (await cellTrigger(key).count()) === 1 ? await cellTrigger(key).boundingBox() : null;
+    if (at && at.x > lastAt) [lastWhy, lastAt] = [key, at.x];
+  }
+  assert(!!lastWhy, `${two} has a ⊘ cell with a place in the matrix, for the edge clamp`);
   const aTrigger = cellTrigger(cellA);
   const bTrigger = cellTrigger(cellB);
   const aPopover = cellPopover(cellA);
@@ -616,18 +623,20 @@ async function desktop(theme) {
   assert(bText.length > 0, `${two} ${cellB} popover shows its why (innerText)`);
   assert(aText !== bText, `${two}'s two ⊘ cells show DIFFERENT text`);
 
-  // The edge clamp: a popover in one of the last columns stays in the window.
+  // The edge clamp: a popover in a right-hand column stays in the window.
   for (const key of [...(VIEW_IDS.includes(two) ? ["views"] : []), lastWhy]) {
     const trigger = cellTrigger(key);
-    if ((await trigger.count()) === 0) continue;
-    await trigger.click();
+    const found = (await trigger.count()) === 1;
+    assert(found, `${two} ${key} trigger is in the matrix, for the edge clamp`);
+    if (!found) continue;
+    if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click();
     await page.waitForTimeout(150);
     const pop = cellPopover(key);
     assert(await pop.isVisible(), `${two} ${key} popover opens`);
     const box = await pop.boundingBox();
     assert(
       !!box && box.x + box.width <= viewportWidth + 1,
-      `${two} ${key} popover (a last column) stays inside the viewport (right edge ${box ? Math.round(box.x + box.width) : "none"} <= ${viewportWidth})`,
+      `${two} ${key} popover (a right-hand column) stays inside the viewport (right edge ${box ? Math.round(box.x + box.width) : "none"} <= ${viewportWidth})`,
     );
   }
 

@@ -93,6 +93,36 @@ for (const sync of [false, true])
     },
   );
 
+for (const sync of [false, true])
+  test(
+    `a read of the newer events that leaves their gap as it was is made once a press${sync ? ", with the timeline synced" : ""}`,
+    { skip },
+    async () => {
+      for (const [from, dir, card, asked] of [
+        ["e3", 1, "e3", "older"],
+        [null, -1, "today", "newer"],
+      ]) {
+        const { page, read, step } = await open({ sync, unread: { tooLong: false, stuck: true } });
+        if (from) await page.evaluate((id) => window.t.land(id), from);
+        await page.waitForTimeout(900);
+        // Without the sync the page may stand anywhere: here, past the gap.
+        if (!sync) await page.evaluate(() => window.scrollTo(0, 1e6));
+        if (!sync) assert.equal((await read()).gap, false);
+        await step(dir);
+        // The gap's row, which says the events were not read, is in view.
+        assert.deepEqual([(await read()).card, (await read()).gap], [card, true]);
+        assert.deepEqual(await page.evaluate(() => window.t.asked()), [asked]);
+        await step(dir);
+        assert.deepEqual(await page.evaluate(() => window.t.asked()), [asked, asked]);
+        assert.deepEqual([(await read()).card, (await read()).gap], [card, true]);
+        // The jump to today still goes there.
+        await page.evaluate(() => window.t.seek(null));
+        await page.waitForTimeout(900);
+        assert.equal((await read()).card, "today");
+      }
+    },
+  );
+
 test("a drag to today chooses its row, with the timeline synced", { skip }, async () => {
   const { page, read, step } = await open({ sync: true });
   await step(-1);

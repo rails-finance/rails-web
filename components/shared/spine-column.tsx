@@ -859,9 +859,33 @@ function UserIcon({ size, color = "var(--color-rb-500)" }: { size: number; color
   );
 }
 
-/** Who acted, overlaid top-left of the node (ui-jobs 408): the person glyph
- *  for a third party and the gavel for governance on party pink, the test
- *  tube for the protocol on the spine's neutral ink. The owner draws none.
+/** Who acted, as a disc `size` across: the person glyph for a third party and
+ *  the gavel for governance on party pink, the cog for the protocol on the
+ *  spine's neutral ink. A page's key draws the same disc in its words. */
+export function ActorMark({ size, actor }: { size: number; actor: Exclude<SpineActor, "owner"> }) {
+  const g = Math.round(size * 0.6);
+  return (
+    <span
+      className="flex items-center justify-center rounded-full text-white"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: actor === "protocol" ? "var(--color-rb-500)" : "var(--color-pink-500)",
+      }}
+    >
+      {actor === "third-party" ? (
+        <UserGlyph size={g} />
+      ) : actor === "governance" ? (
+        <GavelGlyph size={g} />
+      ) : (
+        <Settings2 size={g + 1} strokeWidth={2.5} aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
+/** Who acted, overlaid top-left of the node (ui-jobs 408), as `ActorMark`. The
+ *  owner draws none.
  *  The top-left corner is the actor's alone; check / cross / send / swap keep
  *  the bottom-right. The badge sits off the node, 12px to the left and 2px
  *  up, so the node's own glyph stays whole under it. */
@@ -875,28 +899,13 @@ function ActorBadge({
   at?: { top: number; left: number | string };
 }) {
   if (actor === "owner") return null;
-  const r = Math.round(size * 0.5);
-  const g = Math.round(r * 0.6);
   return (
     <div
-      className="absolute rounded-full flex items-center justify-center text-white"
-      style={{
-        ...at,
-        width: r,
-        height: r,
-        backgroundColor:
-          actor === "third-party" || actor === "governance" ? "var(--color-pink-500)" : "var(--color-rb-500)",
-        boxShadow: "0 0 0 2px var(--spine-ground, var(--background))",
-      }}
+      className="absolute rounded-full"
+      style={{ ...at, boxShadow: "0 0 0 2px var(--spine-ground, var(--background))" }}
       data-spine-actor-badge={actor}
     >
-      {actor === "third-party" ? (
-        <UserGlyph size={g} />
-      ) : actor === "governance" ? (
-        <GavelGlyph size={g} />
-      ) : (
-        <Settings2 size={g + 1} strokeWidth={2.5} aria-hidden="true" />
-      )}
+      <ActorMark size={Math.round(size * 0.5)} actor={actor} />
     </div>
   );
 }
@@ -1305,8 +1314,10 @@ export function SpineColumn({
   );
   const T = scale.tokenSize;
   /** A node row: the glyph on the spine, and what stands on its right flank
-   *  (two empty cells unless given). The grid is `.spine-grid`. */
-  const nodeRow = (glyph: ReactNode, right?: ReactNode) => <NodeRow glyph={withBadge(glyph)} right={right} />;
+   *  (two empty cells unless given). The grid is `.spine-grid`; a row with a
+   *  word has its flanks in the pill grid, so its node is the glyph alone. */
+  const nodeRow = (glyph: ReactNode, right?: ReactNode) =>
+    pill ? withBadge(glyph) : <NodeRow glyph={withBadge(glyph)} right={right} />;
   /** The right flank of a rate node: the rate after, to two decimals, at the
    *  leg values' x (`SpineVal`'s pl-5); the arrow column points up or down
    *  where the rate moved from a prior rate, and stays empty with none.
@@ -1351,6 +1362,173 @@ export function SpineColumn({
       </>
     );
   };
+  // The node: a glyph that states why there is no flow, else the token rows.
+  const node: ReactNode = (() => {
+    switch (effectiveIcon) {
+      case undefined:
+        return null;
+      case "warning": {
+        // The legs as nodes; the triangle only where the event names none.
+        const legs = adverseLegs?.length ? (
+          <WarningLegNodes legs={adverseLegs} tone={warningTone} filterable={!rowTarget} actor={shownActor} />
+        ) : (
+          nodeRow(<WarningIcon size={T} color={SPINE_COLORS[warningTone]} />)
+        );
+        return warningTip ? <RevealTip tip={warningTip}>{legs}</RevealTip> : legs;
+      }
+      case "rate-change": {
+        if (rateSpan) return nodeRow(<RateIcon size={T} />, rateFlank(rateSpan));
+        return nodeRow(
+          <RateIcon size={T} />,
+          iconDirection ? (
+            <>
+              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
+              <span />
+            </>
+          ) : undefined,
+        );
+      }
+      case "emode":
+        return nodeRow(
+          <Layers size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />,
+          iconDirection ? (
+            <>
+              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
+              <span />
+            </>
+          ) : undefined,
+        );
+      case "delegate": {
+        // A delegation is a people event, not a rate tweak: iconDirection up
+        // = join (setInterestBatchManager), down = leave (removeFromBatch).
+        // A join's `rateSpan` puts the delegate's rate on the right flank.
+        const Person = iconDirection === "down" ? UserMinus : UserPlus;
+        return nodeRow(
+          <Person size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />,
+          rateSpan ? rateFlank(rateSpan) : undefined,
+        );
+      }
+      case "handover":
+        return nodeRow(<KeyRound size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
+      case "external":
+        // A third-party action with NOTHING TO DRAW: the person glyph in the
+        // pink external-party tint (color-grammar.md §4b) stands alone, with
+        // no join/leave badge. Where the event moved tokens, the flow renders
+        // and the person glyph rides it as the actor badge instead.
+        return nodeRow(<UserIcon size={T} color="var(--color-pink-500)" />);
+      case "mint":
+        return nodeRow(<MintIcon size={T} />);
+      case "burn":
+        return nodeRow(<BurnIcon size={T} />);
+      case "extend":
+        return nodeRow(<Hourglass size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
+      case "no-change":
+        return nodeRow(<CircleEqual size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
+      case "touch":
+        return nodeRow(<TouchIcon size={T} />);
+      case "custody":
+        return nodeRow(<CustodyIcon size={T} />);
+      case "swap":
+        return nodeRow(
+          <SwapIcon size={T} axis={swapAxis} />,
+          swapLegs?.length ? <SwapLegs legs={swapLegs} /> : undefined,
+        );
+      case "market": {
+        // A market note's node, among the quietest marks on the column: the
+        // glyph of what moved, thin, in the spine's neutral ink, no fill, no
+        // party colour, no pulse. Nothing happened to the ACCOUNT here.
+        // A rate note (ui-jobs 399) puts the rate after on the flank, as a
+        // rate change does.
+        const Glyph = noteGlyph === "terms" ? ScrollText : noteGlyph === "share" ? ChartPie : ChartLine;
+        return nodeRow(
+          <Glyph
+            size={T}
+            strokeWidth={1.25}
+            absoluteStrokeWidth
+            color={SPINE_COLORS.default}
+            aria-hidden="true"
+            data-spine-note-glyph={noteGlyph}
+          />,
+          rateSpan ? rateFlank(rateSpan) : undefined,
+        );
+      }
+      case "protocol-change": {
+        // A protocol change's node: a setting moved, in the spine's neutral
+        // ink, or the warning tone where the change stopped something.
+        // Nothing happened to the account here either.
+        const ink = changeTone ? SPINE_COLORS[changeTone] : "var(--color-rb-500)";
+        const Glyph = CHANGE_GLYPHS[changeGlyph];
+        const glyph = Glyph ? (
+          <Glyph
+            size={T}
+            strokeWidth={1.25}
+            absoluteStrokeWidth
+            color={ink}
+            aria-hidden="true"
+            data-spine-change-glyph={changeGlyph}
+          />
+        ) : (
+          <RateIcon size={T} color={ink} />
+        );
+        return nodeRow(
+          glyph,
+          iconDirection ? (
+            <>
+              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
+              <span />
+            </>
+          ) : undefined,
+        );
+      }
+      case "cooldown":
+        return nodeRow(
+          <Hourglass
+            size={T}
+            strokeWidth={1.25}
+            absoluteStrokeWidth
+            color={SPINE_COLORS.default}
+            aria-hidden="true"
+            data-spine-cooldown-glyph=""
+          />,
+        );
+      case "live-window":
+        // The live window's node: the notes' register (the account did
+        // nothing here), its own glyph.
+        return nodeRow(
+          <Timer size={T} strokeWidth={1.25} absoluteStrokeWidth color={SPINE_COLORS.default} aria-hidden="true" />,
+        );
+      case "close":
+        return nodeRow(
+          <LogOut size={T} strokeWidth={1.5} absoluteStrokeWidth color="var(--color-rb-500)" aria-hidden="true" />,
+        );
+      case "dead-end":
+        return nodeRow(
+          <ArrowRightToLine
+            size={T}
+            strokeWidth={1.5}
+            absoluteStrokeWidth
+            color="var(--color-rb-500)"
+            aria-hidden="true"
+          />,
+        );
+      case "moment":
+        // The state card's node: a clock in the boundary's neutral ink. The
+        // card states a moment, which no transaction made.
+        return nodeRow(
+          <Clock size={T} strokeWidth={1.25} absoluteStrokeWidth color="var(--color-rb-500)" aria-hidden="true" />,
+        );
+      case "boundary":
+        // The boundary row's node: a stack (lucide `layers`) standing for the
+        // events before the oldest drawn row. Neutral ink, no pulse.
+        return nodeRow(
+          <Layers size={T} strokeWidth={1.25} absoluteStrokeWidth color="var(--color-rb-500)" aria-hidden="true" />,
+        );
+      case "none":
+        // A group with no asset legs, or the boundary card: no node.
+        return null;
+    }
+  })();
+
   // ── A row with a word ────────────────────────────────────
   // Each flow runs out to its flank on a plain line from a junction node on
   // the unbroken spine: what went to the wallet on the left, what went into
@@ -1574,15 +1752,28 @@ export function SpineColumn({
           {warningTip ? <RevealTip tip={warningTip}>{word}</RevealTip> : word}
         </>
       );
+    // A row that moves nothing and sets nothing keeps its glyph on the spine.
+    const glyph = left.length || right.length || markEl ? null : node;
     const pillEl = (
       <div className="relative z-10 flex h-7 shrink-0 items-center justify-center" style={{ width: 2 * PILL_SPINE_X }}>
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-y-0 w-px"
-          style={{ left: PILL_SPINE_X }}
-          data-spine-node=""
-          {...nodeAttrs}
-        />
+        {glyph ? (
+          <div
+            className="flex"
+            data-spine-node=""
+            {...nodeAttrs}
+            style={{ backgroundColor: ground, boxShadow: `0 0 0 4px ${ground}` }}
+          >
+            {glyph}
+          </div>
+        ) : (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 w-px"
+            style={{ left: PILL_SPINE_X }}
+            data-spine-node=""
+            {...nodeAttrs}
+          />
+        )}
         {leadInPill}
         {markRow === 0 && markEl}
       </div>
@@ -1657,173 +1848,6 @@ export function SpineColumn({
       </div>
     );
   }
-
-  // The node: a glyph that states why there is no flow, else the token rows.
-  const node: ReactNode = (() => {
-    switch (effectiveIcon) {
-      case undefined:
-        return null;
-      case "warning": {
-        // The legs as nodes; the triangle only where the event names none.
-        const legs = adverseLegs?.length ? (
-          <WarningLegNodes legs={adverseLegs} tone={warningTone} filterable={!rowTarget} actor={shownActor} />
-        ) : (
-          nodeRow(<WarningIcon size={T} color={SPINE_COLORS[warningTone]} />)
-        );
-        return warningTip ? <RevealTip tip={warningTip}>{legs}</RevealTip> : legs;
-      }
-      case "rate-change": {
-        if (rateSpan) return nodeRow(<RateIcon size={T} />, rateFlank(rateSpan));
-        return nodeRow(
-          <RateIcon size={T} />,
-          iconDirection ? (
-            <>
-              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
-              <span />
-            </>
-          ) : undefined,
-        );
-      }
-      case "emode":
-        return nodeRow(
-          <Layers size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />,
-          iconDirection ? (
-            <>
-              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
-              <span />
-            </>
-          ) : undefined,
-        );
-      case "delegate": {
-        // A delegation is a people event, not a rate tweak: iconDirection up
-        // = join (setInterestBatchManager), down = leave (removeFromBatch).
-        // A join's `rateSpan` puts the delegate's rate on the right flank.
-        const Person = iconDirection === "down" ? UserMinus : UserPlus;
-        return nodeRow(
-          <Person size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />,
-          rateSpan ? rateFlank(rateSpan) : undefined,
-        );
-      }
-      case "handover":
-        return nodeRow(<KeyRound size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
-      case "external":
-        // A third-party action with NOTHING TO DRAW: the person glyph in the
-        // pink external-party tint (color-grammar.md §4b) stands alone, with
-        // no join/leave badge. Where the event moved tokens, the flow renders
-        // and the person glyph rides it as the actor badge instead.
-        return nodeRow(<UserIcon size={T} color="var(--color-pink-500)" />);
-      case "mint":
-        return nodeRow(<MintIcon size={T} />);
-      case "burn":
-        return nodeRow(<BurnIcon size={T} />);
-      case "extend":
-        return nodeRow(<Hourglass size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
-      case "no-change":
-        return nodeRow(<CircleEqual size={T} strokeWidth={2} color="var(--color-rb-500)" aria-hidden="true" />);
-      case "touch":
-        return nodeRow(<TouchIcon size={T} />);
-      case "custody":
-        return nodeRow(<CustodyIcon size={T} />);
-      case "swap":
-        return nodeRow(
-          <SwapIcon size={T} axis={swapAxis} />,
-          swapLegs?.length ? <SwapLegs legs={swapLegs} /> : undefined,
-        );
-      case "market": {
-        // A market note's node, among the quietest marks on the column: the
-        // glyph of what moved, thin, in the spine's neutral ink, no fill, no
-        // party colour, no pulse. Nothing happened to the ACCOUNT here.
-        // A rate note (ui-jobs 399) puts the rate after on the flank, as a
-        // rate change does.
-        const Glyph = noteGlyph === "terms" ? ScrollText : noteGlyph === "share" ? ChartPie : ChartLine;
-        return nodeRow(
-          <Glyph
-            size={T}
-            strokeWidth={1.25}
-            absoluteStrokeWidth
-            color={SPINE_COLORS.default}
-            aria-hidden="true"
-            data-spine-note-glyph={noteGlyph}
-          />,
-          rateSpan ? rateFlank(rateSpan) : undefined,
-        );
-      }
-      case "protocol-change": {
-        // A protocol change's node: a setting moved, in the spine's neutral
-        // ink, or the warning tone where the change stopped something.
-        // Nothing happened to the account here either.
-        const ink = changeTone ? SPINE_COLORS[changeTone] : "var(--color-rb-500)";
-        const Glyph = CHANGE_GLYPHS[changeGlyph];
-        const glyph = Glyph ? (
-          <Glyph
-            size={T}
-            strokeWidth={1.25}
-            absoluteStrokeWidth
-            color={ink}
-            aria-hidden="true"
-            data-spine-change-glyph={changeGlyph}
-          />
-        ) : (
-          <RateIcon size={T} color={ink} />
-        );
-        return nodeRow(
-          glyph,
-          iconDirection ? (
-            <>
-              <DirectionArrow direction={iconDirection} size={Math.round(scale.arrowSize * 0.7)} />
-              <span />
-            </>
-          ) : undefined,
-        );
-      }
-      case "cooldown":
-        return nodeRow(
-          <Hourglass
-            size={T}
-            strokeWidth={1.25}
-            absoluteStrokeWidth
-            color={SPINE_COLORS.default}
-            aria-hidden="true"
-            data-spine-cooldown-glyph=""
-          />,
-        );
-      case "live-window":
-        // The live window's node: the notes' register (the account did
-        // nothing here), its own glyph.
-        return nodeRow(
-          <Timer size={T} strokeWidth={1.25} absoluteStrokeWidth color={SPINE_COLORS.default} aria-hidden="true" />,
-        );
-      case "close":
-        return nodeRow(
-          <LogOut size={T} strokeWidth={1.5} absoluteStrokeWidth color="var(--color-rb-500)" aria-hidden="true" />,
-        );
-      case "dead-end":
-        return nodeRow(
-          <ArrowRightToLine
-            size={T}
-            strokeWidth={1.5}
-            absoluteStrokeWidth
-            color="var(--color-rb-500)"
-            aria-hidden="true"
-          />,
-        );
-      case "moment":
-        // The state card's node: a clock in the boundary's neutral ink. The
-        // card states a moment, which no transaction made.
-        return nodeRow(
-          <Clock size={T} strokeWidth={1.25} absoluteStrokeWidth color="var(--color-rb-500)" aria-hidden="true" />,
-        );
-      case "boundary":
-        // The boundary row's node: a stack (lucide `layers`) standing for the
-        // events before the oldest drawn row. Neutral ink, no pulse.
-        return nodeRow(
-          <Layers size={T} strokeWidth={1.25} absoluteStrokeWidth color="var(--color-rb-500)" aria-hidden="true" />,
-        );
-      case "none":
-        // A group with no asset legs, or the boundary card: no node.
-        return null;
-    }
-  })();
 
   // Token flow mode — 1 or 2 rows of token icons with directional arrows.
   // A market node may carry token rows beneath it: the share a protocol-wide
