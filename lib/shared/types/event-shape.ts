@@ -3063,9 +3063,6 @@ export interface FxContext {
   /** fxUSD debt just before this event: the read at block − 1 on a
    *  liquidation, else debtAfter less this event's own debt delta. */
   debtBefore?: string;
-  /** Signed fxUSD the debt moved between the previous event and this one
-   *  (funding, rebalances, a bad-debt share). Absent when zero or unknown. */
-  debtSincePrevious?: string;
   /** True for the position's first event (open). */
   isOpen?: boolean;
   /** True when the same-tx snapshot shows zero collateral shares — this touch

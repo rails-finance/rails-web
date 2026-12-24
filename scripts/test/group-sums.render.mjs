@@ -566,7 +566,6 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
         card: move ? { text: move.amount.text, label: move.label } : null,
         exported: column[i],
         cells: cellsOf(e, before),
-        stated: data(e).debtSincePrevious ?? null,
       });
       drawnBlocks.add(e.blockNumber);
     });
