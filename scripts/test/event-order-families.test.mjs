@@ -5,6 +5,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
@@ -142,4 +143,38 @@ test("an e-mode change sits in its own transaction's place", () => {
     "borrow 4",
     "borrow 1",
   ]);
+});
+
+// ── Fluid, read through tsx (event-order-families.render.mjs) ──
+const fluidOperate = (tx, txIndex, log, col, debt) =>
+  event(`operate:${tx.slice(2)}:${log}:9041`, tx, txIndex, "fluid", {
+    eventType: "operate",
+    colAfter: col,
+    debtAfter: debt,
+  });
+const fluidRows = [
+  { ...fluidOperate(`0x${"c3".repeat(32)}`, 1, 5, "10", "0"), blockNumber: BLOCK - 100 },
+  fluidOperate(TX1, 4, 9, "10", "4000"),
+  fluidOperate(TX2, 7, 2, "10", "6000"),
+  { ...fluidOperate(`0x${"d4".repeat(32)}`, 3, 1, "10", "5000"), blockNumber: BLOCK + 100 },
+];
+const rendered = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      "--import",
+      "tsx",
+      "scripts/test/event-order-families.render.mjs",
+      JSON.stringify({ fluid: [fluidRows, [...fluidRows].reverse()] }),
+    ],
+    { cwd: new URL("../../", import.meta.url), encoding: "utf8" },
+  ),
+);
+
+test("Fluid: each row's previous balances are the ones the chain left", () => {
+  for (const pairs of rendered.fluid)
+    assert.deepEqual(
+      fluidRows.map((e) => pairs.find(([id]) => id === e.id)?.[3] ?? null),
+      [null, "0", "4000", "6000"],
+    );
 });
