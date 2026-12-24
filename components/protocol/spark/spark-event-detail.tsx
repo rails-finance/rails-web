@@ -465,35 +465,12 @@ export function useSparkEventBody({
     </>
   );
 
-  // The sheet (ui-jobs 330), on the read lane once the read has landed: the
-  // Aave family's builder over the same position reads. The assets repaid in
-  // full: the debt assets the page's flows moved up to this event that the
-  // account owes none of after it.
   const isTransferRow = ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out";
   const word = isGatewayWithdrawal(ctx)
     ? "Withdraw"
     : isTransferRow
       ? TRANSFER_LABEL[ctx.eventType as keyof typeof TRANSFER_LABEL]
       : (label ?? ctx.eventType);
-  let sheet: EventSheet | null | undefined = market ? null : undefined;
-  if (market && ready && risk) {
-    let repaid: string[] | undefined;
-    const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
-    if (focus?.model && at >= 0) {
-      const owes = new Set(ready.reserves.filter((r) => BigInt(r.debt.after || "0") > BigInt(0)).map(reserveSymbol));
-      repaid = assetsMovedTo(focus.model, focus.events, "debt", at).filter((s) => !owes.has(s));
-    }
-    sheet = aaveFamilySheet({
-      state: ready,
-      prev: read.prevRaw,
-      coords: v3Coords,
-      label: word,
-      eventType: ctx.eventType,
-      eventTs,
-      repaid,
-    });
-  }
-
   // The row's balances for its group's sheet: each lane's before and after
   // as the row states them.
   const lane = (
@@ -568,6 +545,35 @@ export function useSparkEventBody({
             "price_usd",
           ),
         ];
+  // The sheet (ui-jobs 330), on the read lane once the read has landed: the
+  // Aave family's builder over the same position reads. The assets repaid in
+  // full: the debt assets the page's flows moved up to this event that the
+  // account owes none of after it.
+  let sheet: EventSheet | null | undefined = market ? null : undefined;
+  if (market && ready && risk) {
+    let repaid: string[] | undefined;
+    const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
+    if (focus?.model && at >= 0) {
+      const owes = new Set(ready.reserves.filter((r) => BigInt(r.debt.after || "0") > BigInt(0)).map(reserveSymbol));
+      repaid = assetsMovedTo(focus.model, focus.events, "debt", at).filter((s) => !owes.has(s));
+    }
+    // A block the owner has other transactions in is not read (`market` is unset
+    // there, components/protocol/spark/position-page.tsx), so the sheet never
+    // states one.
+    sheet = aaveFamilySheet({
+      state: ready,
+      prev: read.prevRaw,
+      coords: v3Coords,
+      label: word,
+      eventType: ctx.eventType,
+      eventTs,
+      repaid,
+      focus,
+      eventId,
+      own: lanes.filter((l) => l != null),
+    });
+  }
+
   const groupLanes = lanes.every((l) => l != null) ? aaveGroupLanes(lanes as AaveRowLane[], word) : undefined;
 
   return {

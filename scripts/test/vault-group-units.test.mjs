@@ -1,6 +1,6 @@
 // A vault holder's group of like events states one sum three ways: in its
-// header, in its opened card and in its members' rows. Made-up deposits and
-// withdrawals, in a 6-decimal asset and an 18-decimal one.
+// header, in its opened card and in its members' rows. Made-up deposits,
+// withdrawals and share transfers, in a 6-decimal asset and an 18-decimal one.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -51,6 +51,8 @@ const CASES = [
   { ...usdc, kind: "withdrawal" },
   { ...weth, kind: "deposit" },
   { ...weth, kind: "withdrawal" },
+  { ...usdc, kind: "transfer-in" },
+  { ...weth, kind: "transfer-out" },
   { ...usdc, kind: "deposit", withheld: "The decimals disagree." },
 ];
 const out = render(CASES);
@@ -62,6 +64,8 @@ const EXPECTED = [
   { USDC: "−19.25", vUSDC: "−19" },
   { WETH: "17.50", vWETH: "15" },
   { WETH: "−17.50", vWETH: "−15" },
+  { vUSDC: "19" },
+  { vWETH: "−15" },
 ];
 for (const [i, want] of EXPECTED.entries()) {
   const { kind, asset } = CASES[i];
@@ -83,7 +87,7 @@ test("a row's exact figure is in whole tokens", () => {
 });
 
 test("an asset whose decimals disagree is summed in no card, and its receipt keeps the raw integer", () => {
-  assert.equal(out[4].group, null);
-  assert.equal(of(out[4].members[0], "USDC").text, "—");
-  assert.equal(of(out[4].members[0], "USDC").value, "5000000");
+  assert.equal(out[6].group, null);
+  assert.equal(of(out[6].members[0], "USDC").text, "—");
+  assert.equal(of(out[6].members[0], "USDC").value, "5000000");
 });

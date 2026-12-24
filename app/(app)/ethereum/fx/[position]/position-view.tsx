@@ -20,7 +20,7 @@ import { Image as ImageIcon } from "lucide-react";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isFxEvent } from "@/lib/shared/types/event-shape";
-import { previousEventById } from "@/lib/shared/event-order";
+import { fxBadDebtBlocks, fxEventsBefore, fxPoolRow } from "@/lib/fx/event-before";
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import { FX_POOLS, parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { fetchFxTimeline } from "@/lib/api/fetch-fx-timeline";
@@ -147,14 +147,6 @@ export default function FxPositionView({
     () => withHolderSpans(events.filter(isFxEvent), view?.openedBy).filter(isFxEvent),
     [events, view?.openedBy],
   );
-  // Each card's previous event with a read position: a transfer moves nothing,
-  // and the earlier row of a shared block carries no read.
-  const previousById = useMemo(
-    () =>
-      previousEventById(fxEvents, (e) => e.context.data.eventType !== "transfer" && e.context.data.collAfter != null),
-    [fxEvents],
-  );
-
   // Rebalance rows sharing a block: the row's getPosition read (block − 1 to
   // the block) covers them together, and the row says so.
   const blockPeers = useMemo(() => {
@@ -168,15 +160,7 @@ export default function FxPositionView({
   // The socialized rows (rebalances, pool-wide liquidations): the position is
   // read at each of their blocks once, for the card's split, each row's own
   // change in its header and each run's total (lib/fx/socialized-reads.tsx).
-  const socializedRows = useMemo(
-    () =>
-      fxEvents.filter(
-        (e) =>
-          e.context.data.eventType === "tickRebalance" ||
-          (e.context.data.eventType === "liquidation" && e.context.data.poolWide === true),
-      ),
-    [fxEvents],
-  );
+  const socializedRows = useMemo(() => fxEvents.filter((e) => fxPoolRow(e.context.data)), [fxEvents]);
   const socializedBlocks = useMemo(() => socializedRows.map((e) => e.blockNumber), [socializedRows]);
   // With the oracle's legs at each block and the one before: the card values
   // what rebalances and redemptions took at the min price they were paid at.
@@ -332,6 +316,13 @@ export default function FxPositionView({
     risk: flowRisk,
   });
 
+  // What the position held at the event before each: its row's read, or the
+  // one made above at the pool's events.
+  const beforeById = useMemo(
+    () => fxEventsBefore(fxEvents, socializedReadsMap, fxBadDebtBlocks(flows.replayed), cutoffBlock),
+    [fxEvents, socializedReadsMap, flows.replayed, cutoffBlock],
+  );
+
   // What the pool moved with no transaction of the owner's, over the latest
   // loan: the same replay's rows, and what has moved since the last of them.
   const { life } = useMemo(() => fxLifeOf(fxEvents, view?.status ?? "unknown"), [fxEvents, view?.status]);
@@ -385,6 +376,7 @@ export default function FxPositionView({
                 ? fxPoolMoved(flows.replayed, cardView.status === "open" ? cardView.settled : null)
                 : null,
             reads: historyWindow.state === "whole" ? socializedReadsMap : undefined,
+            before: beforeById,
             parts: noTxParts,
             history: markdownHistoryScope(historyWindow, fxEvents),
             generatedAt: new Date(),
@@ -511,7 +503,7 @@ export default function FxPositionView({
       overview={overview}
       onEventPage={onEventPage}
       socialized={socializedReads}
-      previousById={previousById}
+      beforeById={beforeById}
       rebalancesAt={blockPeers}
       operatesAt={ownPeers}
       facts={flows.facts}

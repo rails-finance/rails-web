@@ -37,6 +37,7 @@ import { fxEndedLiquidated } from "@/lib/fx/loans";
 import type { FxPositionView } from "@/components/protocol/fx/fx-position-card";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import { FX_POOLS } from "@/lib/fx/asset-catalog";
+import { fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
 import type { FxPoolMoved } from "@/lib/fx/pool-moved";
 import { fxBlockChange } from "@/lib/fx/socialized-reads";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
@@ -63,6 +64,9 @@ export interface FxPositionMarkdownArgs {
   /** What moved the debt without a transaction, part by part
    *  (lib/fx/no-tx-parts.ts). */
   parts?: FxNoTxParts | null;
+  /** What the position held at the event before each event, by id
+   *  (lib/fx/event-before.ts), as the page's cards read it. */
+  before?: ReadonlyMap<string, FxBefore | "reading">;
   /** When the snapshot was taken (copy time) — passed in so the serializer
    *  stays pure. */
   generatedAt: Date;
@@ -235,7 +239,9 @@ export function fxPositionToMarkdown(args: FxPositionMarkdownArgs): string {
     lines.push("");
   }
 
-  lines.push(...timelineTable(events.filter(isFxEvent), colSym, tokenSym, rateDiffers, args.history, reads));
+  lines.push(
+    ...timelineTable(events.filter(isFxEvent), colSym, tokenSym, rateDiffers, args.history, reads, args.before),
+  );
   return lines.join("\n");
 }
 
@@ -328,6 +334,7 @@ function timelineTable(
   rateDiffers: boolean,
   history: MarkdownHistoryScope | undefined,
   reads: Record<string, FxStateAt> | null,
+  before: FxPositionMarkdownArgs["before"],
 ): string[] {
   const out: string[] = [];
   const { rows, heading, firstIndex } = markdownTimelineSlice(events, history, { unit: "row" });
@@ -353,6 +360,22 @@ function timelineTable(
       poolRowsPerBlock.set(e.blockNumber, (poolRowsPerBlock.get(e.blockNumber) ?? 0) + 1);
   }
   const statedBlocks = new Set<number>();
+  // What moved the debt from the event before to this one's block, stated on
+  // the block's first row: "0" for nothing, "—" where a side is not held.
+  const movedBlocks = new Set<number>();
+  const movedCell = (e: BaseActivityEvent): string => {
+    if (!isFxEvent(e) || e.context.data.eventType === "transfer") return "";
+    if (e.context.data.isOpen) return "";
+    if (movedBlocks.has(e.blockNumber)) return "included above";
+    movedBlocks.add(e.blockNumber);
+    const from = before?.get(e.id);
+    // The history's first event has none before it; without the page's readings
+    // no row can say.
+    if (from == null) return before ? "" : "—";
+    if (from === "reading" || from.debt == null || from.debtNow == null) return "—";
+    const m = fxDebtMove(from, from.debtNow);
+    return m ? `${m.amount > 0 ? "+" : "−"}${amt(Math.abs(m.amount))}${m.key === "moved" ? "" : ` (${m.label})`}` : "0";
+  };
   const ownChange = (e: BaseActivityEvent): { coll: string; debt: string } | null => {
     if (e.blockNumber == null) return null;
     const peers = poolRowsPerBlock.get(e.blockNumber) ?? 1;
@@ -439,7 +462,7 @@ function timelineTable(
       }
     }
     out.push(
-      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, action)} | ${colD} | ${debtD} | ${d.collAfter != null ? amt(Number(d.collAfter)) : "—"} | ${d.debtAfter != null ? amt(Number(d.debtAfter)) : "—"} | ${d.debtSincePrevious != null ? sign(d.debtSincePrevious) : ""} | ${impliedCell} |${txTail(e)}`,
+      `| ${firstIndex + i} | ${fmtUtc(e.timestamp)} | ${actionCell(e, action)} | ${colD} | ${debtD} | ${d.collAfter != null ? amt(Number(d.collAfter)) : "—"} | ${d.debtAfter != null ? amt(Number(d.debtAfter)) : "—"} | ${movedCell(e)} | ${impliedCell} |${txTail(e)}`,
     );
   });
   out.push("");
@@ -452,8 +475,9 @@ function timelineTable(
       `the row's block — the position's own change; a block holding several such rows is read once and its first row ` +
       `states it. The "tick" and "pool" amounts beside it are what the WHOLE TICK or pool gave up, not this position's ` +
       `slice. "Collateral after" and "Debt after" are the pool's getPosition at the row's block; "Moved since ` +
-      `previous" is what the debt moved between the previous event and this one with no transaction of the owner's ` +
-      `(funding, rebalances, bad debt). "Implied debt after" is the running Σ of this position's own deltas._`,
+      `previous" is what the pool moved on the debt between the event just before and this one, in fxUSD: a rise is ` +
+      `other positions' bad debt where the row says so. "0" is no move; "—" means the page did not hold the debt ` +
+      `on one side when this was copied; a block holding several rows states it on the first. "Implied debt after" is the running Σ of this position's own deltas._`,
   );
   out.push("");
   return out;

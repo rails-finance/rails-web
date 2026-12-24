@@ -26,9 +26,10 @@ const figures = (sheet) =>
     .map((r) => ({ symbol: r.amount.symbol, text: r.amount.text, value: r.amount.value }));
 
 const out = JSON.parse(process.argv[2]).map(({ kind, asset, share, shareDecimals, assetDecimals, rows, withheld }) => {
-  let held = kind === "deposit" ? 0n : rows.reduce((a, r) => a + BigInt(r.shares), 0n);
+  const comesIn = kind === "deposit" || kind === "transfer-in";
+  let held = comesIn ? 0n : rows.reduce((a, r) => a + BigInt(r.shares), 0n);
   const events = rows.map((r, i) => {
-    const shares = kind === "deposit" ? BigInt(r.shares) : -BigInt(r.shares);
+    const shares = comesIn ? BigInt(r.shares) : -BigInt(r.shares);
     held += shares;
     return {
       id: `0x${i}:1`,
@@ -37,10 +38,10 @@ const out = JSON.parse(process.argv[2]).map(({ kind, asset, share, shareDecimals
       blockNumber: 100 + i,
       timestamp: 1_760_000_000 + i,
       logIndex: 1,
-      counterparty: null,
+      counterparty: kind.startsWith("transfer") ? "0x2" : null,
       sharesDelta: String(shares),
       balanceAfter: String(held),
-      assets: r.assets,
+      assets: kind.startsWith("transfer") ? null : r.assets,
       shareDecimals,
       assetDecimals,
       sharePriceAtBlock: String(10n ** BigInt(assetDecimals)),

@@ -95,6 +95,9 @@ export interface FlowLeg {
   bucket: string;
   usd: number | null;
   symbol?: string;
+  /** The token's contract, lowercased, where the family's events name it (the
+   *  Aave family): two tokens can share a symbol, and one can have none. */
+  address?: string;
   amount?: number;
   /** USD per token as shown (`shownPrice`); null where the leg has none. */
   price?: number | null;

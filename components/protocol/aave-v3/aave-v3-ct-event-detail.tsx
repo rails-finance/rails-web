@@ -91,7 +91,7 @@ import type { GroupLane } from "@/components/shared/group-sheet";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { exactLeg, exactUsd, reserveSymbol, statePricePills, type TouchedLeg } from "./aave-v3-position-state";
-import { exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
+import { exactAbs, exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
@@ -619,7 +619,7 @@ export function useAaveV3EventBody({
             : SWAP_ROW_LABEL[e.action],
         // The precision the position block's rows use, so one figure reads the
         // same in T1, T2 and T3 (0.0614).
-        value: String(Math.abs(Number(e.amount ?? "0"))),
+        value: exactAbs(e.amount ?? "0"),
         display: fmtPositionAmount(Math.abs(Number(e.amount ?? "0"))),
         symbol: eSym,
         address: e.asset,
@@ -856,6 +856,11 @@ export function useAaveV3EventBody({
       gone: past.collateral,
       order,
       balancesOnly,
+      focus,
+      eventId,
+      own: unread
+        ? undefined
+        : axes.flatMap((a) => (a.change == null ? [] : [{ ...a, change: a.change, address: a.reserve }])),
     });
   } else if (!readLane && !waiting && !unread && balanceStats.length > 0) {
     // A row with no read (a shared block, a fee's row): the row's own figures.

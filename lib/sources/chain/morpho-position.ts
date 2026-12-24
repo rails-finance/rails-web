@@ -27,6 +27,7 @@ import { chainClient } from "./rpc";
 import { resolveErc20Meta, scaleRaw, assertDecimalsRead } from "./erc20-meta";
 import { MORPHO_DEPLOYMENT, type MorphoDeployment } from "./morpho-deployments";
 import type { MorphoChainPositionResponse, MorphoOracleFeed } from "@/lib/api/fetch-morpho-position";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { withServerHead } from "@/lib/sources/api/lender-position-head";
 import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 
@@ -399,6 +400,9 @@ export interface MorphoMarketBlockRead {
   /** Loan token per one collateral token (human units), 0 where the oracle
    *  did not answer. */
   price: number;
+  /** The same price in every digit the oracle gave; absent from an answer kept
+   *  before the read carried it. */
+  priceExact?: string;
   /** The IRM's borrowRateView over the market's slots at this block, as an
    *  APR (rate per second × seconds per year). Null where the IRM is unset or
    *  did not answer. */
@@ -491,6 +495,9 @@ export async function loadMorphoMarketAtBlock(
     return {
       block,
       price: priceRaw > ZERO ? Number(priceRaw) / 10 ** (36 + loanDecimals - collateralDecimals) : 0,
+      ...(priceRaw > ZERO
+        ? { priceExact: formatUnitsExact(priceRaw.toString(), 36 + loanDecimals - collateralDecimals) }
+        : {}),
       borrowApr,
       ...(totals ?? {}),
       ...(header ? { timestamp: Number(header.timestamp) } : {}),

@@ -13,6 +13,7 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchAaveV4Timeline, type AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
+import { aaveV4PreviousEvents } from "@/lib/aave-v4/previous-events";
 import { expandAaveV4Swaps } from "@/lib/aave-v4/swaps";
 import {
   fetchAaveV4SpokePosition,
@@ -439,21 +440,18 @@ export function useAaveV4SpokePosition({
   // spoke, whose snapshot the carry layer reads, and the debt assets the
   // position owed at some earlier point on the spoke and owes none of after it.
   const { previousEvents, repaidAssets } = useMemo(() => {
-    const previousEvents = new Map<string, AaveV4Event>();
+    const previousEvents = aaveV4PreviousEvents(positionEvents.filter(isAaveV4Event) as AaveV4Event[]);
     const repaidAssets = new Map<string, string[]>();
-    let last: AaveV4Event | undefined;
     const once = new Set<string>();
     for (const e of positionEvents) {
       if (!isAaveV4Event(e)) continue;
       const c = e.context.data;
-      if (last) previousEvents.set(e.id, last);
       for (const d of c.allDebts ?? []) once.add(d.symbol);
       if ((c.eventType === "borrow" || c.eventType === "repay" || c.eventType === "liquidation") && c.reserveSymbol)
         once.add(c.reserveSymbol);
       const owes = new Set((c.allDebts ?? []).filter((d) => Number(d.amount) > 0).map((d) => d.symbol));
       const gone = [...once].filter((s) => !owes.has(s)).map(aaveV4DisplaySymbol);
       if (gone.length > 0) repaidAssets.set(e.id, gone);
-      if (c.allSupplies || c.allDebts) last = e as AaveV4Event;
     }
     return { previousEvents, repaidAssets };
   }, [positionEvents]);

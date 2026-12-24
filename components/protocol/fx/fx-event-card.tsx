@@ -37,6 +37,7 @@ import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxLiquidationMoved } from "@/lib/fx/row-figures";
 import { useFxHeadSpec, useFxRowChange } from "./fx-event-header";
 import { FX_HEADS, useFxOpened } from "./fx-cells";
+import type { FxBefore } from "@/lib/fx/event-before";
 import { useFxSheet } from "./fx-sheet";
 import { FxEventExplainer, fxLearnMoreContent } from "./fx-event-explainer";
 import { useFxPoolTerms } from "@/lib/fx/use-event-state";
@@ -50,10 +51,9 @@ export interface FxEventCardProps {
   /** tickRebalance rows only — how many of the position's rebalance rows share
    *  this block (the row's getPosition read then covers them together). */
   blockPeers?: number;
-  /** The position's previous event with a read position (not a transfer):
-   *  its collateral, debt and price are what the sheet's Last event, Market
-   *  move and changes read. */
-  previousEvent?: BaseActivityEvent & { context: { protocol: "fx"; data: FxContext } };
+  /** What the position held at the event before this one: the sheet's Last
+   *  event, Market move and changes read it. */
+  before?: FxBefore | "reading";
 }
 
 // The two-fact f(x) external-actor verdict now lives in lib/fx/external-actor.ts
@@ -61,7 +61,7 @@ export interface FxEventCardProps {
 // SAME predicate over the whole history for the Explanation's operator bullet,
 // so it cannot stay a file-local helper here.
 
-export function FxEventCard({ event, isLast, eventNumber, blockPeers, previousEvent }: FxEventCardProps) {
+export function FxEventCard({ event, isLast, eventNumber, blockPeers, before }: FxEventCardProps) {
   const ctx = event.context.data;
   const isLiq = ctx.eventType === "liquidation";
   const isTransfer = ctx.eventType === "transfer";
@@ -241,8 +241,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, previousEv
     normalizedSymbol,
     blockPeers,
     active,
-    prev: previousEvent?.context.data,
-    prevBlock: previousEvent?.blockNumber,
+    before,
   });
 
   const slots: EventCardSlots = {
@@ -286,6 +285,7 @@ export function FxEventCard({ event, isLast, eventNumber, blockPeers, previousEv
         blockNumber: event.blockNumber,
         normalizedSymbol,
         blockPeers,
+        before,
         price,
       });
       return sheet === null ? { ...opened, cells: { pending: FX_HEADS } } : opened;

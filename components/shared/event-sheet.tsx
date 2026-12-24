@@ -58,6 +58,10 @@ export interface SheetFigure {
   info?: Provenance;
   /** The exact value the receipt keys on; unset on a dollar figure with `cents`, which keys on them. */
   value?: string;
+  /** Set where `value` is approximate in its last digits: the places after
+   *  the point it holds. Its receipt says so (`DIFFERENCE_NOTE`), and a group's
+   *  sum is cut to them and says so too. */
+  approx?: number;
   /** The token the figure is in, which the receipt keys on with the value (an asset figure's symbol, whose icon
    *  follows it); unset on a dollar figure. */
   symbol?: string;
@@ -71,9 +75,10 @@ export interface SheetRow {
   /** Unique within the side; `data-sheet-row` on the row. */
   key: string;
   label: ReactNode;
-  /** On a sheet that states its transaction whole (`EventSheet.tx`): the word
-   *  of what moved, its signed amount unrounded, and whether this event moved
-   *  it. A group sums by it. */
+  /** The word of what moved, its signed amount unrounded, and whether this
+   *  event moved it (false on a row from the rest of the transaction or block
+   *  `EventSheet.tx` names). A group sums by it: an asset that went both ways
+   *  has a line per word. */
   move?: { word: string; amount: number; own: boolean };
   /** Muted words after the label: an asset's price ("· $0.9997"). */
   note?: ReactNode;
@@ -190,9 +195,14 @@ export interface SheetFootnote {
 /** The `sheet` slot. */
 export interface EventSheet {
   sides: SheetSide[];
-  /** The transaction's hash, set where the sheet states its whole transaction:
-   *  a group counts its members of one hash once. */
+  /** What the sheet states whole, set where that is more than its event: a
+   *  group counts its members of one key once. A transaction's hash, or with
+   *  `txIs` "block" the block's number, on a sheet read before and after its
+   *  block (f(x), Alchemix, the Aave family where the block holds more than
+   *  the transaction). A key to compare, never a hash to print. */
   tx?: string;
+  /** What `tx` names, where it is not a transaction. */
+  txIs?: "block";
   panels: SheetPanel[];
   /** Lines under Risk and Limits (the gas compensation escrow). */
   footnotes?: SheetFootnote[];
