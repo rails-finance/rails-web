@@ -242,13 +242,16 @@ export function usePaneSelect<R>({
     };
 
     const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
+    /** With no row for today, and the steps the list's (no strip), today is the newest event, and
+     *  a step back starts from it. */
+    const onNewest = () => chosen == null && !todayRow() && pane.get().placeBy === "list";
     /** Which end of the list a card is: a step past it goes nowhere. An end
      *  the list has not read, or not drawn, is not reached. */
     const endOf = (c: Card) => {
       const { rows, rowAnchor, placed, gapPast } = live.current;
       const last = rows.length - 1;
       const is = (i: number, n: number) => isDrawn(i) && cardsOf(rowAnchor(rows[i])).at(n)?.el === c.el;
-      const end = chosen != null && !between && is(last, -1);
+      const end = (chosen != null || onNewest()) && !between && is(last, -1);
       const reads = placed && !placed.tooLong ? placed : null;
       const older = reads?.gaps.some((g) => g.lo === 1) === true;
       const shut = placed?.tooLong === true && placed.gaps.some((g) => g.hi === placed.total);
@@ -399,6 +402,7 @@ export function usePaneSelect<R>({
     };
     pane.step = (dir) => {
       landed = false;
+      if (dir === -1 && onNewest()) chosen = cards()[0]?.ids[0] ?? null;
       const { placed, gapPast } = live.current;
       const first = placed?.tooLong ? undefined : placed?.gaps.find((g) => g.lo === 1);
       // A gap that a read left as it was is not read again on its own.

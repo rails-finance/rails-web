@@ -37,8 +37,9 @@ import {
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { beforeStart, placeWords } from "@/lib/shared/place-line";
-import { PlaceCount, TODAY_CARD, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
+import { PlaceLine } from "@/components/shared/pane-place-line";
 import { Activity, ChevronDown, Link2 } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -70,7 +71,7 @@ import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries }
 import { viewWord } from "@/lib/utils/format";
 import { bandAt, levelFormulaAt, levelReceiptText, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
-import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
   assetsAt,
   DAY_MS,
@@ -1262,7 +1263,7 @@ export function CombinedFlows({
   // Protocol activity: its own chart on the chart's time axis, while the
   // charts are shown.
   const placeLine = split ? (
-    <PlaceLine word={cursorWord} day={cur.live ? null : cursorDay} start={startDay} steps={steps} />
+    <PlaceLine drawnBy="strip" word={cursorWord} day={cur.live ? null : cursorDay} start={startDay} steps={steps} />
   ) : null;
   const activityNode = model.activity && shown && !priceOnly && (
     <ProtocolActivityChart
@@ -2650,80 +2651,6 @@ function LoupeRail({
         ))}
     </div>
   );
-}
-
-/** The place in words (`placeWords`): the cursor's day on the Chart
- *  tab, the event at the reading line with its time on the others, a run's
- *  first and last date, and the steps at the right. It is the pane's
- *  first row, over its tabs; on a sheet it shares the handle's band, and states
- *  the event's number while the sheet is shut.
- *  The pane's foot states the rest. */
-const EARLY_NOTE = {
-  earlier: "earlier than the list",
-  reading: "loading its events",
-  failed: "its events did not load",
-};
-
-function PlaceLine({
-  word,
-  day,
-  start,
-  steps,
-}: {
-  word: string;
-  day: number | null;
-  /** The first day drawn. */
-  start: number;
-  steps: ReactNode;
-}) {
-  const at = useEventPaneState((s) => s.at);
-  const side = useEventPaneState((s) => s.place === "side");
-  const seat = useEventPaneState((s) => s.slots.place);
-  const shut = useEventPaneState((s) => s.place === "sheet" && !s.open);
-  const tab = useEventPaneState((s) => s.tab);
-  const said = placeWords(at, tab, day, word, { start });
-  const early = useEventPaneState((s) => s.before);
-  const noMatch = useEventPaneState((s) => s.noMatch);
-  const note = early
-    ? EARLY_NOTE[early]
-    : noMatch != null
-      ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
-      : said.note;
-  const time = said.time != null ? formatTimestamp(said.time) : null;
-  const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
-  const line = (
-    <div
-      className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-1 h-8" : "mt-3.5 h-9"}`}
-      {...KEEP_PANEL}
-      data-strip-place=""
-      data-anatomy="Z2.2"
-      data-prov-exempt=""
-    >
-      {/* On a sheet what does not fit the one line is cut whole. */}
-      <div
-        className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap lg:gap-x-3 ${side ? "" : "h-5 overflow-hidden"}`}
-      >
-        <span className="shrink-0 font-semibold text-foreground" data-flow-cursor-word="">
-          {now ? `${said.word},` : said.word}
-        </span>
-        {now && <span className="text-rb-500">now</span>}
-        {time && (
-          <span className="min-w-[2.25rem] text-rb-500" data-strip-time="">
-            {time}
-          </span>
-        )}
-        {note && (early || noMatch != null || !shut) && (
-          <span className="min-w-0 truncate text-rb-500" data-strip-note="">
-            {side && !early && noMatch != null && <span className="max-lg:hidden">no match that day, </span>}
-            {note}
-          </span>
-        )}
-        {shut && !early && noMatch == null && <PlaceCount />}
-      </div>
-      {steps}
-    </div>
-  );
-  return seat && createPortal(line, seat);
 }
 
 interface CursorDateProps {
