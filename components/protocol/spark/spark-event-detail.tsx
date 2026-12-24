@@ -557,6 +557,9 @@ export function useSparkEventBody({
       const owes = new Set(ready.reserves.filter((r) => BigInt(r.debt.after || "0") > BigInt(0)).map(reserveSymbol));
       repaid = assetsMovedTo(focus.model, focus.events, "debt", at).filter((s) => !owes.has(s));
     }
+    // A block the owner has other transactions in is not read (`market` is unset
+    // there, components/protocol/spark/position-page.tsx), so the sheet never
+    // states one.
     sheet = aaveFamilySheet({
       state: ready,
       prev: read.prevRaw,

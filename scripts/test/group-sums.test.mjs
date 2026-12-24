@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { formatDifference } from "../../lib/utils/format.ts";
+import { differenceValue } from "../../lib/utils/format.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const { families, made } = JSON.parse(
@@ -136,7 +136,7 @@ test("Alchemix: two deposits in a position's first block both count", () => {
   assert.deepEqual(made.firstBlock[0], ["Deposits 42"]);
 });
 
-test("Aave V3 and SparkLend: a read of a block with other transactions keeps its net", () => {
+test("Aave V3: a read of a block with other transactions keeps its net", () => {
   assert.deepEqual(made.aave.ofBlock, [["Supply 20"], []]);
 });
 
@@ -166,7 +166,7 @@ test("Aave V3 and SparkLend: one move keeps its row, with the page's flow lines 
 });
 
 const { sums: of } = made;
-const rowOf = (g, key = "group-WETH") => g.rows.find(([k]) => k === key)?.slice(1);
+const rowOf = (g, key = "group-WETH") => g.rows.find(([k]) => k === key)?.slice(1, 3);
 
 test("amounts under the smallest printed are summed at their exact values", () => {
   assert.deepEqual(rowOf(of.adds), ["0.000002", "0.0000015"]);
@@ -174,6 +174,20 @@ test("amounts under the smallest printed are summed at their exact values", () =
   assert.deepEqual(rowOf(of.takenOut), ["−0.000002", "−0.0000015"]);
   assert.deepEqual(rowOf(of.interest, "group-interest"), ["0.001", "0.0010004002"]);
   assert.deepEqual(rowOf(of.interest), ["−3.75", "−3.75"]);
+});
+
+test("a sum with an approximate member is approximate, at the places that member holds", () => {
+  assert.deepEqual(of.approximate.rows[0], ["group-interest", "0.001001", "0.0010005002", true]);
+  assert.deepEqual(of.approximate.rows[1], ["group-WETH", "3.00", "3", false]);
+});
+
+test("a member that gives only its move is approximate: a move is a double", () => {
+  assert.deepEqual(of.moves.rows[0], ["group-WETH", "0.43", "0.433333333333333", true]);
+});
+
+test("a member with no amount is passed over", () => {
+  assert.deepEqual(of.noAmount.rows[0].slice(1, 3), ["1.00", "1"]);
+  assert.deepEqual(of.noAmountFirst.rows[0].slice(1, 3), ["1.00", "1"]);
 });
 
 test("a sum under the smallest amount printed reads as under it, and its receipt states it", () => {
@@ -207,7 +221,7 @@ test("an unknown amount leaves its group with no summed card", () => {
 });
 
 test("a difference of two balances states the places their size holds", () => {
-  assert.equal(formatDifference(123456.1234567891 - 123456, 123456), "0.123456789");
-  assert.equal(formatDifference(0.3 - 0.1, 0.3), "0.2");
-  assert.equal(formatDifference(-0.00000012345, 5), "-0.00000012345");
+  assert.equal(differenceValue(123456.1234567891 - 123456, 123456).value, "0.123456789");
+  assert.equal(differenceValue(0.3 - 0.1, 0.3).value, "0.2");
+  assert.equal(differenceValue(-0.00000012345, 5).value, "-0.00000012345");
 });

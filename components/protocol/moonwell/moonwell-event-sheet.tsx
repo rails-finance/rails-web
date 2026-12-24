@@ -40,7 +40,7 @@ import {
   supplyChangeProv,
   type MoonwellCoords,
 } from "@/lib/moonwell/event-provenance";
-import { decimalSub, DIFFERENCE_NOTE, formatDifference } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, differenceValue } from "@/lib/utils/format";
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
 // with its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743).
@@ -269,7 +269,7 @@ function sheetSide(
           symbol: b.symbol,
           address: addr(b.symbol),
           info: interestProv(side, b.symbol),
-          value: formatDifference(i, b.before),
+          ...differenceValue(i, b.before),
         },
         usd: cellOf(
           amountsUsd(`Interest on ${b.symbol} since the last event, in USD`, [{ ...b, amount: i }], {

@@ -40,7 +40,7 @@ import { priceText } from "@/lib/shared/shown-usd";
 import type { DolomiteContext } from "@/lib/shared/types/event-shape";
 import { balanceChangeProv, type DolomiteCoords } from "@/lib/dolomite/event-provenance";
 import type { DolomiteEvent } from "@/lib/dolomite/explainer-clauses";
-import { decimalSub, DIFFERENCE_NOTE, formatDifference, formatExactDecimal } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, differenceValue, formatExactDecimal } from "@/lib/utils/format";
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
 // with its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743).
@@ -285,7 +285,7 @@ function sheetSide(
           symbol: b.symbol,
           address: addr(b.symbol),
           info: interestProv(side, b.symbol),
-          value: formatDifference(i, b.before),
+          ...differenceValue(i, b.before),
         },
         usd: cellOf(
           amountsUsd(`Interest on ${b.symbol} since the last event, in USD`, [{ ...b, amount: i }], {

@@ -28,11 +28,14 @@ import { centsOf } from "@/lib/shared/shown-usd";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import {
   decimalSub,
+  DIFFERENCE_NOTE,
   exactNumber,
   formatExactDecimal,
   formatTinyNonZero,
   isFloorText,
   numberText,
+  placesHeld,
+  roundDecimal,
   TINY_AMOUNT_FLOOR_TEXT,
   toPlainDecimal,
 } from "@/lib/utils/format";
@@ -104,10 +107,10 @@ export function parseSheetNumber(text: unknown): number | null {
 /** The places after the point a sheet figure states. */
 export const placesOf = (text: string) => /\.(\d+)/.exec(text)?.[1].length ?? 0;
 
-function sumProv(what: string, over: string): Provenance {
+function sumProv(what: string, over: string, approx = false): Provenance {
   return {
     kind: "chain-derived",
-    summary: `${what} across this group. The total over its ${over}. Opening the group shows each event with its receipt.`,
+    summary: `${what} across this group. The total over its ${over}. Opening the group shows each event with its receipt.${approx ? ` ${DIFFERENCE_NOTE}` : ""}`,
     formula: `Σ over ${over}`,
   };
 }
@@ -135,42 +138,53 @@ function plainDecimal(value: string | undefined): string | null {
   return /^-?\d+(\.\d+)?$/.test(t) ? t : toPlainDecimal(n);
 }
 
-/** An amount as a decimal string, and whether that is its exact value: the one
- *  its receipt keys on, else its row's move, else the figure as printed. The
+/** An amount as a decimal string: the value its receipt keys on, else its row's
+ *  move, else the figure as printed (`printed`). `approx` is the places it
+ *  holds, where its last digits are approximate: a move is a double. The
  *  printed sign stands, a receipt's figure being bare on some sheets. Null for
  *  an unknown figure ("—", whatever its receipt holds) and for one under the
  *  floor ("<0.000001") that names no exact value. */
-function decimalOf(a: SheetRow["amount"], move?: SheetRow["move"]): { v: string; exact: boolean } | null {
+function decimalOf(
+  a: SheetRow["amount"],
+  move?: SheetRow["move"],
+): { v: string; printed?: true; approx?: number } | null {
   if (typeof a?.text !== "string") return null;
   const floor = isFloorText(a.text);
   const shown = parseSheetNumber(a.text);
   if (shown == null && !floor) return null;
-  const given = plainDecimal(a.value) ?? (move ? toPlainDecimal(move.amount) : null);
-  if (given == null) return floor ? null : { v: toPlainDecimal(shown!), exact: false };
+  const value = plainDecimal(a.value);
+  const given = value ?? (move ? toPlainDecimal(move.amount) : null);
+  if (given == null) return floor ? null : { v: toPlainDecimal(shown!), printed: true };
+  const approx = value != null ? a.approx : placesHeld(Math.abs(move!.amount));
   const bare = given.replace(/^-/, "");
-  if (shown === 0) return { v: given, exact: true };
-  return { v: /^\s*[-\u2212\u2013]/.test(a.text) ? `-${bare}` : bare, exact: true };
+  if (shown === 0) return { v: given, approx };
+  return { v: /^\s*[-\u2212\u2013]/.test(a.text) ? `-${bare}` : bare, approx };
 }
 
 const amountOf = (r: SheetRow): number => Number(decimalOf(r.amount, r.move)?.v ?? 0);
 
 /** Amounts summed digit for digit: the figure at the most places a member
- *  prints, a sum too small for them at its own size and one under the floor as
- *  "<0.000001", and the exact sum for the receipt where every member gives its
- *  exact value. Null where a figure does not read. */
+ *  prints, a sum too small for them at its size and one under the floor as
+ *  "<0.000001", and the sum for the receipt where every member gives its value.
+ *  With an approximate member the sum is approximate, cut to the fewest places
+ *  one of them holds. A member with no amount is passed over; null where one
+ *  does not read. */
 function summedAmount(
   figs: Pick<SheetRow, "amount" | "move">[],
   signed = false,
-): { text: string; value?: string } | null {
+): { text: string; value?: string; approx?: number } | null {
   let sum = "0";
-  let exact = true;
+  let stated = true;
+  let approx: number | undefined;
   let places: number | null = null;
   for (const { amount, move } of figs) {
+    if (!amount) continue;
     const d = decimalOf(amount, move);
     if (d == null) return null;
     sum = decimalSub(sum, d.v.startsWith("-") ? d.v.slice(1) : `-${d.v}`)!;
-    exact &&= d.exact;
-    const text = amount!.text as string;
+    stated &&= !d.printed;
+    if (d.approx != null) approx = Math.min(approx ?? d.approx, d.approx);
+    const text = amount.text as string;
     if (!isFloorText(text)) places = Math.max(places ?? 0, placesOf(text));
   }
   const digits = places ?? placesOf(TINY_AMOUNT_FLOOR_TEXT);
@@ -178,9 +192,12 @@ function summedAmount(
   const fixed = numberText(size, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const text = size !== 0 && parseSheetNumber(fixed) === 0 ? formatTinyNonZero(size) : fixed;
   const minus = sum.startsWith("-");
+  const value = approx == null ? sum : roundDecimal(sum, approx);
   return {
     text: `${minus ? "−" : signed ? "+" : ""}${text}`,
-    value: exact ? `${minus ? "−" : ""}${formatExactDecimal(sum.replace(/^-/, ""))}` : undefined,
+    ...(stated
+      ? { value: `${value.startsWith("-") ? "−" : ""}${formatExactDecimal(value.replace(/^-/, ""))}`, approx }
+      : {}),
   };
 }
 
@@ -213,7 +230,8 @@ function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRo
   }
   for (const { symbol, rs, move, out: wentOut, signed } of sets) {
     const label = move ?? groupLabel;
-    const amount = rs[0].amount ? summedAmount(rs, signed) : undefined;
+    const stated = rs.find((r) => r.amount)?.amount;
+    const amount = stated && summedAmount(rs, signed);
     if (amount === null) return null;
     let usd = 0;
     // The members' cents (ui-jobs 743): a member whose figure carries none
@@ -227,8 +245,8 @@ function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRo
       amount: amount && {
         ...amount,
         symbol: symbol || undefined,
-        address: rs[0].amount!.address,
-        info: sumProv(label, over),
+        address: stated!.address,
+        info: sumProv(label, over, amount.approx != null),
       },
       usd: usdKnown
         ? { text: sheetUsd(usd, signed), info: sumProv(`${label} in USD`, over), cents: usd }
@@ -256,7 +274,7 @@ function sumFigure(
   const about = { symbol: first?.symbol, address: first?.address, info: sumProv(what, over) };
   if (!usd) {
     const sum = summedAmount(present.map((amount) => ({ amount })));
-    return sum && { ...sum, ...about };
+    return sum && { ...sum, ...about, info: sumProv(what, over, sum.approx != null) };
   }
   if (present.some((f) => f!.cents == null)) return noGroupFigure(what);
   const total = present.reduce((a, f) => centsOf(a + (f!.cents as number)), 0);

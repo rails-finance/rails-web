@@ -52,6 +52,10 @@ export interface SheetFigure {
   info?: Provenance;
   /** The exact value the receipt keys on; unset on a dollar figure with `cents`, which keys on them. */
   value?: string;
+  /** Set where `value` is approximate in its last digits: the places after
+   *  the point it holds. Its receipt says so (`DIFFERENCE_NOTE`), and a group's
+   *  sum is cut to them and says so too. */
+  approx?: number;
   /** The token the figure is in, which the receipt keys on with the value (an asset figure's symbol, whose icon
    *  follows it); unset on a dollar figure. */
   symbol?: string;

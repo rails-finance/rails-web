@@ -647,7 +647,12 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
 const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} ${r.amount?.text ?? r.usd?.text}`));
 const made = {};
 {
-  const row = (amount) => ({ key: "event", label: "Repay", amount: { symbol: "WETH", info: prov, ...amount } });
+  const row = ({ move, ...amount }) => ({
+    key: "event",
+    label: "Repay",
+    ...(move ? { move } : {}),
+    ...(amount.none ? {} : { amount: { symbol: "WETH", info: prov, ...amount } }),
+  });
   const card = (id, amount, interest) => ({
     id: String(id),
     timestamp: id,
@@ -673,8 +678,13 @@ const made = {};
     );
     return (
       sheet && {
-        rows: sheet.sides[0].rows.map((r) => [r.key, r.amount.text, r.amount.value ?? null]),
-        members: sheet.sides[0].assets.map((r) => [r.amount.text, r.amount.value ?? null]),
+        rows: sheet.sides[0].rows.map((r) => [
+          r.key,
+          r.amount?.text ?? null,
+          r.amount?.value ?? null,
+          !!r.amount?.info.summary.includes("The last digits are approximate."),
+        ]),
+        members: sheet.sides[0].assets.map((r) => [r.amount?.text ?? null, r.amount?.value ?? null]),
       }
     );
   };
@@ -691,6 +701,22 @@ const made = {};
         { text: "0.001", value: "0.0010000002" },
       ],
     ),
+    approximate: sumOf(
+      [
+        { text: "1.00", value: "1" },
+        { text: "0.001", value: "0.0010000002", approx: 10 },
+      ],
+      [
+        { text: "2.00", value: "2" },
+        { text: "0.000001", value: "0.000000500000000001" },
+      ],
+    ),
+    moves: sumOf(
+      { text: "0.33", move: { word: "Repay", amount: 1 / 3, own: true } },
+      { text: "0.10", value: "0.100000000000000001", move: { word: "Repay", amount: 0.1, own: true } },
+    ),
+    noAmount: sumOf({ text: "1.00", value: "1", symbol: undefined }, { none: true }),
+    noAmountFirst: sumOf({ none: true }, { text: "1.00", value: "1", symbol: undefined }),
     digits: sumOf(
       { text: "9,007,199.255", value: "9,007,199.254740993000000001" },
       { text: "0.5", value: "0.500000000000000001" },
