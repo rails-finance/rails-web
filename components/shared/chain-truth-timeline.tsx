@@ -172,7 +172,11 @@ import { EventPageContext, EventPageTitle } from "@/components/shared/event-page
 import type { EventPageContract, EventPageSlot } from "@/lib/shared/explorer-adapter";
 import { setCardOpen } from "@/lib/shared/card-open-store";
 import { IndexNotice } from "@/components/shared/index-notice";
-import { TimelineSearchedNotice, timelineSearched } from "@/components/shared/timeline-searched-notice";
+import {
+  TimelineSearchedNotice,
+  timelineSearched,
+  TimelineTooLong,
+} from "@/components/shared/timeline-searched-notice";
 import { cutUnloadedWords, type TimelineLoadOlder } from "@/lib/shared/timeline-size";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { useChainId } from "@/lib/shared/chain-context";
@@ -549,6 +553,9 @@ export interface ChainTruthTimelineProps {
    *  reading the first card, and on a position with 900 loaded rows the footer
    *  slot would hide it behind seventeen presses of "Show N more". */
   notice?: ReactNode;
+  /** The backend refuses to read the history by place or under a filter,
+   *  because it is too long; the page says so. */
+  tooLong?: boolean;
   /** Lands on one event in place, as a `?at=` landing does on load (reveal,
    *  open, scroll, highlight). A new `seq` lands again. Unset, it changes
    *  nothing. */
@@ -945,6 +952,7 @@ function ChainTruthTimelineBody({
   footer,
   footerWhileMore,
   notice,
+  tooLong = false,
   landAt,
   boundary,
   loadOlder: loadOlderFeature,
@@ -1103,6 +1111,7 @@ function ChainTruthTimelineBody({
   // What a Size or Type filter searched on a page holding fewer events than
   // the history (L11, ui-jobs 752 and 753).
   const searched = still ? null : timelineSearched(toolbarTl);
+  const refused = !still && (tooLong || placed?.tooLong === true);
 
   // The pill editors' draft count: the applied count's rule over an
   // unapplied view (ui-jobs 735), a floor while a folder it splits is unread.
@@ -2912,7 +2921,11 @@ function ChainTruthTimelineBody({
           {/* What the toolbar's filters narrow: an open filter panel sets this
               back, dimmed and inert (FilterSheet, `data-filters-results`). */}
           <div className="space-y-3 empty:hidden" data-filters-results="">
-            {searched && <TimelineSearchedNotice notice={searched} loadOlder={loadOlder} />}
+            {searched ? (
+              <TimelineSearchedNotice notice={searched} tooLong={refused} loadOlder={loadOlder} />
+            ) : (
+              refused && <TimelineTooLong />
+            )}
             {/* THE NARROWING ROW (L2): the cut's note, where the cut read
             another month or left the list empty. The cut itself is a pill in
             the toolbar's filter row (L2.1, `cutPill`). */}

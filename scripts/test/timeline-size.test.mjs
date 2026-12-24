@@ -247,6 +247,15 @@ test("the notice applies under a Size or Type filter on a page short of the hist
   assert.equal(size.searchedNotice({ ...spark, narrowed: false, windowUnread: true }), null);
   const floor = size.searchedNotice({ ...spark, totalCount: 1_001, totalIsFloor: true });
   assert.equal(size.searchedNoticeText(floor), "Searched the latest 1,000 events. At least 1 older one not searched.");
+  // A history the backend refuses to search: the line says why, and offers nothing.
+  assert.equal(
+    size.searchedNoticeText(n, true),
+    "Searched the latest 1,000 events. 27,179 older ones not searched: this account has too many events to search in full.",
+  );
+  assert.equal(
+    size.searchedNoticeText({ searched: 61, older: 12_232, atLeast: false, gapped: true }, true),
+    "Searched the 61 events loaded. 12,232 cannot be loaded: this account has too many events to read in full.",
+  );
 });
 
 test("a Stability Pool deposit's range writes ?deposit=, its own param", () => {

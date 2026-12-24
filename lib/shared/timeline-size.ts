@@ -127,15 +127,19 @@ export function searchedNotice(s: {
 }
 
 /** "Searched the latest 1,000 events. 27,179 older ones not searched.", or
- *  "Older ones not searched." where their count is unknown. */
-export function searchedNoticeText(n: SearchedNotice): string {
+ *  "Older ones not searched." where their count is unknown. `tooLong`: the
+ *  backend refuses to read or filter the whole history, and the line says so. */
+export function searchedNoticeText(n: SearchedNotice, tooLong = false): string {
   const f = (v: number) => v.toLocaleString("en-US");
-  if (n.gapped)
-    return `Searched the ${f(n.searched)} ${n.searched === 1 ? "event" : "events"} loaded. ${f(n.older ?? 0)} not loaded yet.`;
+  const end = (verb: string) => (tooLong ? `: this account has too many events to ${verb} in full.` : ".");
+  if (n.gapped) {
+    const rest = tooLong ? "cannot be loaded" : "not loaded yet";
+    return `Searched the ${f(n.searched)} ${n.searched === 1 ? "event" : "events"} loaded. ${f(n.older ?? 0)} ${rest}${end("read")}`;
+  }
   const head = n.searched === 1 ? "Searched the latest event." : `Searched the latest ${f(n.searched)} events.`;
-  if (n.older == null) return `${head} Older ones not searched.`;
+  if (n.older == null) return `${head} Older ones not searched${end("search")}`;
   const count = `${n.atLeast ? "At least " : ""}${f(n.older)}`;
-  return `${head} ${count} older ${n.older === 1 ? "one" : "ones"} not searched.`;
+  return `${head} ${count} older ${n.older === 1 ? "one" : "ones"} not searched${end("search")}`;
 }
 
 /** The page's path to the events past its cut, where it has one: the notice's
