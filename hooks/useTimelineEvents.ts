@@ -134,6 +134,8 @@ import {
   type SizeSide,
   type TimelineSizeDim,
 } from "@/lib/shared/timeline-size";
+import { filterKeyOf } from "@/hooks/usePlacedTimeline";
+import type { PlaceFilter } from "@/lib/api/fetch-timeline-place";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
 /** One empty list, so a page with no Size keeps the same dims every render. */
@@ -154,6 +156,9 @@ export type DisplayedTimelineRow =
        *  where the header cannot say and the members have to be read
        *  (lib/shared/timeline-folder-filter.ts). */
       matched: number | null;
+      /** The members a filtered read of the whole history carried, each with
+       *  its number; absent where the group's own read has them. */
+      members?: { ordinal: number; event: BaseActivityEvent }[];
     };
 
 export interface TimelineEventsState {
@@ -299,6 +304,14 @@ export interface TimelineEventsState {
   totalCount: number;
   /** The list has gaps: a filter reaches the rows held alone. */
   gapped?: boolean;
+  /** On a list with gaps, what a filter reaches: `life` once its matches are
+   *  read over the whole history, `reading` until then, `failed` where that read
+   *  was refused, and `loaded` on a backend that cannot filter. Null with no
+   *  filter on. */
+  reach: "life" | "reading" | "failed" | "loaded" | null;
+  /** The filters as a read of the whole history takes them; null with none on,
+   *  or where the list holds every event. */
+  placeFilter: PlaceFilter | null;
   /** The events the filters admit. From this hook it counts the LOOSE events
    *  only: a folder's members are not on the page until they are read, so
    *  ChainTruthTimeline adds each standing folder's share before the toolbar
@@ -362,6 +375,15 @@ export function eventPassesAxes(e: BaseActivityEvent, v: TimelineAxesView): bool
     (!v.hiddenPlaces || some(getEventPlaceKeys(e), v.hiddenPlaces)) &&
     (!v.size || sizePasses(e, v.size.dims, v.size.ranges))
   );
+}
+
+function reachOf(
+  placed: { filterKey: string | null; failedKey: string | null; unfiltered: boolean },
+  key: string | null,
+): TimelineEventsState["reach"] {
+  if (key == null || placed.unfiltered) return "loaded";
+  if (placed.filterKey === key) return "life";
+  return placed.failedKey === key ? "failed" : "reading";
 }
 
 interface PersistedState {
@@ -534,8 +556,13 @@ export function useTimelineEvents(
      *  (`record`, with the opening balance), since the list grows into what
      *  that balance already counts. */
     placed?: {
+      life: number;
       total: number;
       held: number;
+      gapped: boolean;
+      filterKey: string | null;
+      failedKey: string | null;
+      unfiltered: boolean;
       numbers: ReadonlyMap<string, number>;
       record: { events: BaseActivityEvent[]; rows: ServedTimelineRow<BaseActivityEvent>[] };
     };
@@ -874,6 +901,35 @@ export function useTimelineEvents(
     [passesAxes, dateRange],
   );
 
+  const isFiltered =
+    actionHiddenSet.size > 0 ||
+    hiddenAssetSet.size > 0 ||
+    hiddenCounterpartySet.size > 0 ||
+    hiddenVersionSet.size > 0 ||
+    // A stale ?hidePlaces= on a timeline with no Place axis has no pill to
+    // clear it, so it does not count.
+    (hiddenPlaceSet.size > 0 && sortedEvents.some((e) => getEventPlaceKeys(e).length > 0)) ||
+    // Rows the page hides by id (a map filter); absent on every other page.
+    (hideIds?.size ?? 0) > 0 ||
+    dateRange !== null ||
+    sizeView != null;
+
+  // A list with gaps is read again under a filter, over the whole history
+  // (hooks/usePlacedTimeline.ts); its groups then carry their matches.
+  const gapped = placed != null && placed.gapped;
+  const placeFilter = useMemo<PlaceFilter | null>(
+    () =>
+      gapped && (actionHiddenSet.size > 0 || hiddenAssetSet.size > 0 || dateRange)
+        ? { hideActions: [...actionHiddenSet].sort(), hideAssets: [...hiddenAssetSet].sort(), dates: dateRange }
+        : null,
+    [gapped, actionHiddenSet, hiddenAssetSet, dateRange],
+  );
+  const placeKey = filterKeyOf(placeFilter);
+  const overLife = placeKey != null && placed?.filterKey === placeKey;
+  // Such a list draws as it was read: the browser hides none of its rows, and
+  // the last list stands until the next is read.
+  const asRead = gapped && !placed.unfiltered && (placeKey != null) === isFiltered;
+
   const folderAxes = useMemo<FolderFilterAxes>(
     () => ({
       hiddenActions: actionHiddenSet,
@@ -913,10 +969,11 @@ export function useTimelineEvents(
   );
 
   const dateFilteredEvents = useMemo(() => {
+    if (asRead) return sortedEvents;
     if (!dateRange) return visibleEvents;
     const [start, end] = dateRange;
     return visibleEvents.filter((e) => e.timestamp >= start && e.timestamp <= end);
-  }, [visibleEvents, dateRange]);
+  }, [visibleEvents, dateRange, asRead, sortedEvents]);
 
   // `sortedEvents` and everything derived from it is ascending — the order the
   // replay runs in. The page reads the other way round, so the display list is
@@ -937,22 +994,35 @@ export function useTimelineEvents(
   const displayedRows = useMemo<DisplayedTimelineRow[] | null>(() => {
     if (!servedRows) return null;
     const shown = new Set(dateFilteredEvents.map((e) => e.id));
-    const kept: Array<{ kind: "event"; event: BaseActivityEvent } | { kind: "folder"; folder: ServedFolder }> = [];
+    const kept: ServedTimelineRow<BaseActivityEvent>[] = [];
     for (const row of servedRows) {
       if (row.kind === "event") {
         if (shown.has(row.event.id)) kept.push(row);
         continue;
       }
-      if (folderAdmits(row.folder, folderAxes)) kept.push(row);
+      if (asRead || folderAdmits(row.folder, folderAxes)) kept.push(row);
     }
     const ordered = kept.reverse();
     let flatIdx = 0;
-    return ordered.map((row) =>
-      row.kind === "event"
-        ? ({ kind: "event", event: row.event, flatIdx: flatIdx++ } as const)
-        : ({ kind: "folder", folder: row.folder, flatIdx, matched: folderMatchCount(row.folder, folderAxes) } as const),
-    );
-  }, [servedRows, dateFilteredEvents, folderAxes]);
+    return ordered.map((row) => {
+      if (row.kind === "event") return { kind: "event", event: row.event, flatIdx: flatIdx++ } as const;
+      const { folder, matches } = row;
+      if (!asRead || !matches)
+        return {
+          kind: "folder",
+          folder,
+          flatIdx,
+          matched: asRead ? folder.count : folderMatchCount(folder, folderAxes),
+        } as const;
+      return {
+        kind: "folder",
+        folder,
+        flatIdx,
+        matched: matches.matched,
+        ...(matches.members ? { members: matches.members } : {}),
+      } as const;
+    });
+  }, [servedRows, dateFilteredEvents, folderAxes, asRead]);
 
   // The folders' own day histogram, over the folders the filters admit. The
   // activity map buckets `visibleEvents`, and a folder's members are not among
@@ -1262,19 +1332,6 @@ export function useTimelineEvents(
     });
   }, []);
 
-  const isFiltered =
-    actionHiddenSet.size > 0 ||
-    hiddenAssetSet.size > 0 ||
-    hiddenCounterpartySet.size > 0 ||
-    hiddenVersionSet.size > 0 ||
-    // A stale ?hidePlaces= on a timeline with no Place axis has no pill to
-    // clear it, so it does not count.
-    (placeOptions.length > 0 && hiddenPlaceSet.size > 0) ||
-    // Rows the page hides by id (a map filter); absent on every other page.
-    (hideIds?.size ?? 0) > 0 ||
-    dateRange !== null ||
-    sizeView != null;
-
   return {
     sortedEvents,
     visibleEvents,
@@ -1324,13 +1381,15 @@ export function useTimelineEvents(
     openingCount,
     // The position's own event count, not the page's — the two differ by the
     // opening balance whenever a window is in force.
-    totalCount: placed?.total ?? openingCount + servedEventCount,
-    gapped: placed != null && placed.held < placed.total,
+    totalCount: placed?.life ?? openingCount + servedEventCount,
+    gapped,
+    reach: !gapped || !isFiltered ? null : reachOf(placed, placeKey),
+    placeFilter,
     // …and this one IS the page's: how many of the LOADED rows survive the
     // filters. The opening balance is not re-cut by a filter (see
     // lib/shared/timeline-opening-balance.ts), so it is stated beside this
     // figure rather than added to it.
-    filteredCount: dateFilteredEvents.length,
+    filteredCount: overLife ? placed!.total : dateFilteredEvents.length,
     hiddenKeys: {
       action: hiddenActions,
       asset: hiddenAssets,

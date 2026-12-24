@@ -126,6 +126,13 @@ export interface UpstreamFolderMembers<R> {
   wallet: string;
   folder: UpstreamFolder;
   rows: R[];
+  /** On a read of the whole life, which comes in pages: each member's number
+   *  in it, the group's events, those a filter admits, and the pages beside. */
+  ordinals?: number[];
+  total?: number;
+  matched?: number;
+  olderCursor?: string | null;
+  newerCursor?: string | null;
 }
 
 /** Every token address the folders in a grouped answer denominate something in

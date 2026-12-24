@@ -1,0 +1,1039 @@
+{
+ "wallet": "0x00000000000000000000000000000000000000aa",
+ "marketsOf": {
+  "WBTC": [
+   "wbtc",
+   "wbtc2"
+  ],
+  "DAI": [
+   "dai"
+  ],
+  "USDC": [
+   "usdc"
+  ],
+  "ETH": [
+   "eth"
+  ],
+  "UNI": [
+   "uni"
+  ]
+ },
+ "events": [
+  {
+   "block_timestamp": "1699920000",
+   "block_number": "18570000",
+   "tx_index": 0,
+   "log_index": 1,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000001",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "mint",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "usdc",
+   "amount": "1000000",
+   "ctokens": "4500000",
+   "account_borrows": null,
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e01",
+   "supply_before": "1000000",
+   "supply_after": "2000000",
+   "ctokens_before": "4500000",
+   "ctokens_after": "9000000",
+   "debt_before": null,
+   "debt_after": null
+  },
+  {
+   "block_timestamp": "1700002800",
+   "block_number": "18570010",
+   "tx_index": 1,
+   "log_index": 2,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000002",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "mint",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "wbtc",
+   "amount": "1000000",
+   "ctokens": "4500000",
+   "account_borrows": null,
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e02",
+   "supply_before": "1000000",
+   "supply_after": "2000000",
+   "ctokens_before": "4500000",
+   "ctokens_after": "9000000",
+   "debt_before": null,
+   "debt_after": null
+  },
+  {
+   "block_timestamp": "1700006399",
+   "block_number": "18570020",
+   "tx_index": 2,
+   "log_index": 3,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000003",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "mint",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "wbtc2",
+   "amount": "1000000",
+   "ctokens": "4500000",
+   "account_borrows": null,
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e03",
+   "supply_before": "1000000",
+   "supply_after": "2000000",
+   "ctokens_before": "4500000",
+   "ctokens_after": "9000000",
+   "debt_before": null,
+   "debt_after": null
+  },
+  {
+   "block_timestamp": "1700006400",
+   "block_number": "18570030",
+   "tx_index": 3,
+   "log_index": 4,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000004",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "borrow",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e04",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700006401",
+   "block_number": "18570040",
+   "tx_index": 4,
+   "log_index": 5,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000005",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "repay",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e05",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700049600",
+   "block_number": "18570050",
+   "tx_index": 5,
+   "log_index": 6,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000006",
+   "tx_from": "0x00000000000000000000000000000000000000bb",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "transfer_in",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "usdc",
+   "amount": "1000000",
+   "ctokens": "4500000",
+   "account_borrows": null,
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e06",
+   "supply_before": "1000000",
+   "supply_after": "2000000",
+   "ctokens_before": "4500000",
+   "ctokens_after": "9000000",
+   "debt_before": null,
+   "debt_after": null
+  },
+  {
+   "block_timestamp": "1700056400",
+   "block_number": "18570060",
+   "tx_index": 6,
+   "log_index": 7,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000007",
+   "tx_from": "0x00000000000000000000000000000000000000bb",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "liquidation",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000bb",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": "wbtc2",
+   "seize_tokens": "4500000",
+   "liquidator": "0x00000000000000000000000000000000000000bb",
+   "event_key": "e07",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700056400",
+   "block_number": "18570070",
+   "tx_index": 7,
+   "log_index": 8,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000008",
+   "tx_from": "0x00000000000000000000000000000000000000bb",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "seize_out",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000bb",
+   "market": "wbtc2",
+   "amount": "1000000",
+   "ctokens": "4500000",
+   "account_borrows": null,
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": "0x00000000000000000000000000000000000000bb",
+   "event_key": "e08",
+   "supply_before": "1000000",
+   "supply_after": "2000000",
+   "ctokens_before": "4500000",
+   "ctokens_after": "9000000",
+   "debt_before": null,
+   "debt_after": null
+  },
+  {
+   "block_timestamp": "1700066400",
+   "block_number": "18570080",
+   "tx_index": 8,
+   "log_index": 9,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000009",
+   "tx_from": "0x00000000000000000000000000000000000000bb",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "liquidation",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000bb",
+   "market": "wbtc",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": "wbtc2",
+   "seize_tokens": "4500000",
+   "liquidator": "0x00000000000000000000000000000000000000bb",
+   "event_key": "e09",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700076400",
+   "block_number": "18570090",
+   "tx_index": 9,
+   "log_index": 10,
+   "tx_hash": "0x000000000000000000000000000000000000000000000000000000000000000a",
+   "tx_from": "0x00000000000000000000000000000000000000bb",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "liquidation",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000bb",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": "dai",
+   "seize_tokens": "4500000",
+   "liquidator": "0x00000000000000000000000000000000000000bb",
+   "event_key": "e10",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700092799",
+   "block_number": "18570100",
+   "tx_index": 10,
+   "log_index": 11,
+   "tx_hash": "0x000000000000000000000000000000000000000000000000000000000000000b",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "redeem",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "usdc",
+   "amount": "1000000",
+   "ctokens": "4500000",
+   "account_borrows": null,
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e11",
+   "supply_before": "1000000",
+   "supply_after": "2000000",
+   "ctokens_before": "4500000",
+   "ctokens_after": "9000000",
+   "debt_before": null,
+   "debt_after": null
+  },
+  {
+   "block_timestamp": "1700092800",
+   "block_number": "18570110",
+   "tx_index": 11,
+   "log_index": 12,
+   "tx_hash": "0x000000000000000000000000000000000000000000000000000000000000000c",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "transfer_out",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "usdc",
+   "amount": "1000000",
+   "ctokens": "4500000",
+   "account_borrows": null,
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e12",
+   "supply_before": "1000000",
+   "supply_after": "2000000",
+   "ctokens_before": "4500000",
+   "ctokens_after": "9000000",
+   "debt_before": null,
+   "debt_after": null
+  },
+  {
+   "block_timestamp": "1700096400",
+   "block_number": "18570120",
+   "tx_index": 12,
+   "log_index": 13,
+   "tx_hash": "0x000000000000000000000000000000000000000000000000000000000000000d",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "borrow",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "eth",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e13",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700186400",
+   "block_number": "18570130",
+   "tx_index": 13,
+   "log_index": 14,
+   "tx_hash": "0x000000000000000000000000000000000000000000000000000000000000000e",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "mint",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": "4500000",
+   "account_borrows": null,
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e14",
+   "supply_before": "1000000",
+   "supply_after": "2000000",
+   "ctokens_before": "4500000",
+   "ctokens_after": "9000000",
+   "debt_before": null,
+   "debt_after": null
+  },
+  {
+   "block_timestamp": "1700196400",
+   "block_number": "18570140",
+   "tx_index": 14,
+   "log_index": 15,
+   "tx_hash": "0x000000000000000000000000000000000000000000000000000000000000000f",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "borrow",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e15",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700197000",
+   "block_number": "18570150",
+   "tx_index": 15,
+   "log_index": 16,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000010",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "repay",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e16",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700197600",
+   "block_number": "18570160",
+   "tx_index": 16,
+   "log_index": 17,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000011",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "borrow",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e17",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700198200",
+   "block_number": "18570170",
+   "tx_index": 17,
+   "log_index": 18,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000012",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "repay",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e18",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700198800",
+   "block_number": "18570180",
+   "tx_index": 18,
+   "log_index": 19,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000013",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "borrow",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e19",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700199400",
+   "block_number": "18570190",
+   "tx_index": 19,
+   "log_index": 20,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000014",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "repay",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e20",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700200000",
+   "block_number": "18570200",
+   "tx_index": 20,
+   "log_index": 21,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000015",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "borrow",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e21",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  },
+  {
+   "block_timestamp": "1700200600",
+   "block_number": "18570210",
+   "tx_index": 21,
+   "log_index": 22,
+   "tx_hash": "0x0000000000000000000000000000000000000000000000000000000000000016",
+   "tx_from": "0x00000000000000000000000000000000000000aa",
+   "tx_gas_used": "150000",
+   "tx_gas_price": "20000000000",
+   "action": "repay",
+   "wallet": "0x00000000000000000000000000000000000000aa",
+   "caller": "0x00000000000000000000000000000000000000aa",
+   "market": "dai",
+   "amount": "1000000",
+   "ctokens": null,
+   "account_borrows": "1000000",
+   "collateral_market": null,
+   "seize_tokens": null,
+   "liquidator": null,
+   "event_key": "e22",
+   "supply_before": null,
+   "supply_after": null,
+   "ctokens_before": null,
+   "ctokens_after": null,
+   "debt_before": "1000000",
+   "debt_after": "2000000"
+  }
+ ],
+ "cases": [
+  {
+   "name": "nothing hidden",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": null
+   },
+   "ids": [
+    "e01",
+    "e02",
+    "e03",
+    "e04",
+    "e05",
+    "e06",
+    "e07",
+    "e08",
+    "e09",
+    "e10",
+    "e11",
+    "e12",
+    "e13",
+    "e14",
+    "e15",
+    "e16",
+    "e17",
+    "e18",
+    "e19",
+    "e20",
+    "e21",
+    "e22"
+   ]
+  },
+  {
+   "name": "one kind of event",
+   "filter": {
+    "hideActions": [
+     "mint"
+    ],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": null
+   },
+   "ids": [
+    "e04",
+    "e05",
+    "e06",
+    "e07",
+    "e08",
+    "e09",
+    "e10",
+    "e11",
+    "e12",
+    "e13",
+    "e15",
+    "e16",
+    "e17",
+    "e18",
+    "e19",
+    "e20",
+    "e21",
+    "e22"
+   ]
+  },
+  {
+   "name": "a kind the life never had",
+   "filter": {
+    "hideActions": [
+     "seize_in"
+    ],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": null
+   },
+   "ids": [
+    "e01",
+    "e02",
+    "e03",
+    "e04",
+    "e05",
+    "e06",
+    "e07",
+    "e08",
+    "e09",
+    "e10",
+    "e11",
+    "e12",
+    "e13",
+    "e14",
+    "e15",
+    "e16",
+    "e17",
+    "e18",
+    "e19",
+    "e20",
+    "e21",
+    "e22"
+   ]
+  },
+  {
+   "name": "a symbol that is two markets, and a liquidation of one against the other",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [
+     "WBTC"
+    ],
+    "hideMarkets": [
+     "wbtc",
+     "wbtc2"
+    ],
+    "span": null
+   },
+   "ids": [
+    "e01",
+    "e04",
+    "e05",
+    "e06",
+    "e07",
+    "e10",
+    "e11",
+    "e12",
+    "e13",
+    "e14",
+    "e15",
+    "e16",
+    "e17",
+    "e18",
+    "e19",
+    "e20",
+    "e21",
+    "e22"
+   ]
+  },
+  {
+   "name": "a liquidation stands while one of its two assets is shown",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [
+     "DAI"
+    ],
+    "hideMarkets": [
+     "dai"
+    ],
+    "span": null
+   },
+   "ids": [
+    "e01",
+    "e02",
+    "e03",
+    "e06",
+    "e07",
+    "e08",
+    "e09",
+    "e11",
+    "e12",
+    "e13"
+   ]
+  },
+  {
+   "name": "a liquidation goes with both its assets",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [
+     "DAI",
+     "WBTC"
+    ],
+    "hideMarkets": [
+     "dai",
+     "wbtc",
+     "wbtc2"
+    ],
+    "span": null
+   },
+   "ids": [
+    "e01",
+    "e06",
+    "e11",
+    "e12",
+    "e13"
+   ]
+  },
+  {
+   "name": "an asset the life never held",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [
+     "UNI"
+    ],
+    "hideMarkets": [
+     "uni"
+    ],
+    "span": null
+   },
+   "ids": [
+    "e01",
+    "e02",
+    "e03",
+    "e04",
+    "e05",
+    "e06",
+    "e07",
+    "e08",
+    "e09",
+    "e10",
+    "e11",
+    "e12",
+    "e13",
+    "e14",
+    "e15",
+    "e16",
+    "e17",
+    "e18",
+    "e19",
+    "e20",
+    "e21",
+    "e22"
+   ]
+  },
+  {
+   "name": "one day, its first and last second included",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": {
+     "from": 1700006400,
+     "to": 1700092799
+    }
+   },
+   "ids": [
+    "e04",
+    "e05",
+    "e06",
+    "e07",
+    "e08",
+    "e09",
+    "e10",
+    "e11"
+   ]
+  },
+  {
+   "name": "one second",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": {
+     "from": 1700056400,
+     "to": 1700056400
+    }
+   },
+   "ids": [
+    "e07",
+    "e08"
+   ]
+  },
+  {
+   "name": "days with no event",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": {
+     "from": 1699606400,
+     "to": 1699706400
+    }
+   },
+   "ids": []
+  },
+  {
+   "name": "a kind, an asset and a day",
+   "filter": {
+    "hideActions": [
+     "liquidation",
+     "repay"
+    ],
+    "hideSymbols": [
+     "USDC"
+    ],
+    "hideMarkets": [
+     "usdc"
+    ],
+    "span": {
+     "from": 1700006400,
+     "to": 1700092799
+    }
+   },
+   "ids": [
+    "e04",
+    "e08"
+   ]
+  },
+  {
+   "name": "part of a group: one kind of it",
+   "filter": {
+    "hideActions": [
+     "repay"
+    ],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": null
+   },
+   "ids": [
+    "e01",
+    "e02",
+    "e03",
+    "e04",
+    "e06",
+    "e07",
+    "e08",
+    "e09",
+    "e10",
+    "e11",
+    "e12",
+    "e13",
+    "e14",
+    "e15",
+    "e17",
+    "e19",
+    "e21"
+   ]
+  },
+  {
+   "name": "part of a group: from one member's second to another's",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": {
+     "from": 1700197600,
+     "to": 1700199400
+    }
+   },
+   "ids": [
+    "e17",
+    "e18",
+    "e19",
+    "e20"
+   ]
+  },
+  {
+   "name": "every kind",
+   "filter": {
+    "hideActions": [
+     "mint",
+     "redeem",
+     "borrow",
+     "repay",
+     "liquidation",
+     "seize_out",
+     "transfer_in",
+     "transfer_out"
+    ],
+    "hideSymbols": [],
+    "hideMarkets": [],
+    "span": null
+   },
+   "ids": []
+  },
+  {
+   "name": "every asset",
+   "filter": {
+    "hideActions": [],
+    "hideSymbols": [
+     "USDC",
+     "WBTC",
+     "DAI",
+     "ETH"
+    ],
+    "hideMarkets": [
+     "usdc",
+     "wbtc",
+     "wbtc2",
+     "dai",
+     "eth"
+    ],
+    "span": null
+   },
+   "ids": []
+  }
+ ],
+ "counts": [
+  {
+   "span": null,
+   "byAction": {
+    "mint": 4,
+    "borrow": 6,
+    "repay": 5,
+    "transfer_in": 1,
+    "liquidation": 3,
+    "seize_out": 1,
+    "redeem": 1,
+    "transfer_out": 1
+   },
+   "bySymbol": {
+    "USDC": 4,
+    "WBTC": 5,
+    "DAI": 13,
+    "ETH": 1
+   }
+  },
+  {
+   "span": {
+    "from": 1700006400,
+    "to": 1700092799
+   },
+   "byAction": {
+    "borrow": 1,
+    "repay": 1,
+    "transfer_in": 1,
+    "liquidation": 3,
+    "seize_out": 1,
+    "redeem": 1
+   },
+   "bySymbol": {
+    "USDC": 2,
+    "WBTC": 3,
+    "DAI": 4
+   }
+  }
+ ]
+}

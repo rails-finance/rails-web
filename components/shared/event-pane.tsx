@@ -101,6 +101,8 @@ interface PaneState {
   /** The strip stands on a day whose events the list does not hold: one older
    *  than every row, or one being read, or whose read failed. */
   before: false | "earlier" | "reading" | "failed";
+  /** Under a filter, on a day with no match: the moment of the match shown. */
+  noMatch: number | null;
   /** How many events the timeline holds. */
   total: number;
   /** What the Chart tab, and the flows over its chart, have to draw (lib/shared/pane-tabs.ts). */
@@ -164,6 +166,7 @@ function createPane(still = false): EventPane {
     events: [],
     at: null,
     before: false,
+    noMatch: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
     figureParts: null,

@@ -3,7 +3,16 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cutAbove, firstOf, gapAt, gapsIn, heldEvents, lastOf, withAnswer } from "../../lib/shared/timeline-place.ts";
+import {
+  cutAbove,
+  firstOf,
+  gapAt,
+  gapsIn,
+  heldEvents,
+  lastOf,
+  rankRows,
+  withAnswer,
+} from "../../lib/shared/timeline-place.ts";
 
 const T0 = 1_600_000_000;
 const event = (n, id = `e${n}`) => ({
@@ -59,9 +68,9 @@ test("rows and gaps cover the whole history once, whatever is read", () => {
 test("a gap states the moments either side of it", () => {
   const held = answer([...span(10, 12), ...span(50, 60)], { total: 70 });
   assert.deepEqual(gapsIn(held), [
-    { lo: 61, hi: 70, from: T0 + 60 * 60, to: T0 + 70 * 60 },
-    { lo: 13, hi: 49, from: T0 + 12 * 60, to: T0 + 50 * 60 },
-    { lo: 1, hi: 9, from: T0 + 60, to: T0 + 10 * 60 },
+    { lo: 61, hi: 70, older: 60, newer: null, from: T0 + 60 * 60, to: T0 + 70 * 60 },
+    { lo: 13, hi: 49, older: 12, newer: 50, from: T0 + 12 * 60, to: T0 + 50 * 60 },
+    { lo: 1, hi: 9, older: null, newer: 10, from: T0 + 60, to: T0 + 10 * 60 },
   ]);
 });
 
@@ -114,4 +123,32 @@ test("the gap that can hold the last event at a moment", () => {
   assert.deepEqual([lo(65), lo(70), lo(30), lo(12), lo(5), lo(1)], [61, 61, 13, 13, 1, 1]);
   // On a row held with the next one held too.
   assert.deepEqual([lo(55), lo(50), lo(10), lo(11)], [null, null, null, null]);
+});
+
+test("under a filter a gap counts matches, and an event it hides is none", () => {
+  // Matches 4 to 7 of 9: three events, and a group two of whose five match.
+  const group = { kind: "folder", folder: folder(24, 28).folder };
+  group.matches = { matched: 2, members: [25, 27].map((n) => ({ ordinal: n, event: event(n).event })) };
+  const rows = rankRows([event(20), event(22), group], 3);
+  assert.deepEqual(numbers({ rows }), [
+    [4, 4],
+    [5, 5],
+    [6, 7],
+  ]);
+  const held = { ...answer(rows, { total: 100 }), matching: 9 };
+  const g = gapsIn(held);
+  assert.deepEqual(
+    g.map(({ lo, hi, older, newer }) => [lo, hi, older, newer]),
+    [
+      [8, 9, 27, null],
+      [1, 3, null, 20],
+    ],
+  );
+  assert.equal(heldEvents(held), 4);
+  // The next read opens on the row beside the gap.
+  const next = { ...held, rows: rankRows([group, event(40), event(90)], 5) };
+  assert.deepEqual(
+    gapsIn(withAnswer(held, next)).map(({ lo, hi }) => [lo, hi]),
+    [[1, 3]],
+  );
 });

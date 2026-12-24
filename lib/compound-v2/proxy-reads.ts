@@ -23,7 +23,7 @@ import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
 // KEY. One symbol can name SEVERAL markets — WBTC is two (wbtc, wbtc2) — so
 // the map is one-to-many and every matching key is sent. Raw keys pass
 // through untouched.
-function symbolsToMarketKeys(csvValue: string): string {
+export function symbolsToMarketKeys(csvValue: string): string {
   return csvValue
     .split(",")
     .filter(Boolean)
@@ -213,10 +213,27 @@ const PLACE_ANCHORS = ["at", "event", "ordinal"] as const;
 interface UpstreamPlace {
   tip: string | null;
   totalEvents: number;
-  rows: ({ kind: "event"; ordinal: number; event: CompoundV2MvRow } | { kind: "folder"; folder: UpstreamFolder })[];
+  rows: (
+    | { kind: "event"; ordinal: number; event: CompoundV2MvRow }
+    | {
+        kind: "folder";
+        folder: UpstreamFolder;
+        /** Under a filter: how many of the group match, the matches of one that
+         *  mixes, and whether some of those are left out. */
+        matched?: number;
+        members?: { ordinal: number; event: CompoundV2MvRow }[];
+        membersCut?: boolean;
+      }
+  )[];
   before: { events: number; firstAt: number | null };
   after: { events: number; lastAt: number | null };
+  /** Absent without a filter, and from a backend that knows none. */
+  matching?: { events: number; rows: number };
+  counts?: { action: string; assets: string[]; count: number; inSpan: number }[];
 }
+
+/** What a place read leaves out, and the counts it can carry. */
+const PLACE_FILTERS = ["hideActions", "from", "to", "counts"] as const;
 
 /** `/api/compound-v2/timeline/place`: the grouped rows round one moment, event
  *  or event number of the whole history, each with its numbers in it. A
@@ -225,10 +242,13 @@ export async function readCompoundV2Place(sp: URLSearchParams, hop: SsrHop): Pro
   const wallet = sp.get("wallet");
   if (!wallet) return proxyFail(400, { error: "wallet is required" });
   const qs = new URLSearchParams({ wallet });
-  for (const k of [...PLACE_ANCHORS, "older", "newer"]) {
+  for (const k of [...PLACE_ANCHORS, "older", "newer", ...PLACE_FILTERS]) {
     const v = sp.get(k);
     if (v != null) qs.set(k, v);
   }
+  // The page hides by symbol, and WBTC is two markets.
+  const hidden = sp.get("hideAssets");
+  if (hidden) qs.set("hideAssets", symbolsToMarketKeys(hidden));
   const response = await fetch(`${hop.baseUrl}/api/compound-v2/timeline/place?${qs.toString()}`, {
     headers: hop.headers,
   });
@@ -242,7 +262,10 @@ export async function readCompoundV2Place(sp: URLSearchParams, hop: SsrHop): Pro
     );
   }
   const upstream = (await response.json()) as UpstreamPlace;
-  const eventRows = upstream.rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
+  // Each group's matches travel among the events, in their place.
+  const eventRows = upstream.rows.flatMap((r) =>
+    r.kind === "event" ? [r.event] : (r.members ?? []).map((m) => m.event),
+  );
   const body = {
     ...buildCompoundV2Timeline(eventRows, wallet, upstream.totalEvents),
     totalEvents: upstream.totalEvents,
@@ -250,8 +273,23 @@ export async function readCompoundV2Place(sp: URLSearchParams, hop: SsrHop): Pro
     plan: upstream.rows.map((r) =>
       r.kind === "event"
         ? { kind: "event" as const, ordinal: r.ordinal }
-        : { kind: "folder" as const, folder: compoundV2ServedFolder(r.folder) },
+        : {
+            kind: "folder" as const,
+            folder: compoundV2ServedFolder(r.folder),
+            ...(r.matched != null ? { matched: r.matched } : {}),
+            ...(r.members ? { members: r.members.map((m) => m.ordinal) } : {}),
+            ...(r.membersCut ? { membersCut: true } : {}),
+          },
     ),
+    ...(upstream.matching ? { matching: { events: upstream.matching.events, before: upstream.before.events } } : {}),
+    ...(upstream.counts
+      ? {
+          counts: upstream.counts.map((c) => ({
+            ...c,
+            assets: [...new Set(c.assets.map((k) => COMPOUND_V2_MARKET_BY_KEY[k]?.symbol ?? k.toUpperCase()))],
+          })),
+        }
+      : {}),
     // The history's ends, where the rows stop short of them.
     firstAt: upstream.before.firstAt,
     lastAt: upstream.after.lastAt,

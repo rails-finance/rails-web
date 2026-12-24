@@ -444,7 +444,8 @@ export default function SparkPositionDetail({
   const readMembers = useCallback<FolderMembersReader>(
     async (ask) => {
       const res = await readFolderMembers(ask);
-      setMemberEvents((m) => ({ ...m, [res.folder.responseId]: res.events }));
+      const { folder } = res;
+      if (folder) setMemberEvents((m) => ({ ...m, [folder.responseId]: res.events }));
       return res;
     },
     [readFolderMembers],

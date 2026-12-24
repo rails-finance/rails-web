@@ -38,6 +38,7 @@ export function usePaneSelect<R>({
   near,
   placed,
   gapPast,
+  filtered = false,
 }: {
   rows: R[];
   rowAnchor: (row: R) => RowAnchor;
@@ -50,10 +51,12 @@ export function usePaneSelect<R>({
   /** The gap next to a row on its older or newer side, where the list shows
    *  every row held. */
   gapPast?: (i: number, dir: -1 | 1) => PlaceGap | null;
+  /** A filter hides events of the list. */
+  filtered?: boolean;
 }) {
   const pane = useEventPane();
-  const live = useRef({ rows, rowAnchor, drawn, draw, near, placed, gapPast });
-  live.current = { rows, rowAnchor, drawn, draw, near, placed, gapPast };
+  const live = useRef({ rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered });
+  live.current = { rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered };
   const changed = useRef<() => void>(() => {});
   const drawnNear = useRef<() => void>(() => {});
   const on = pane != null && !pane.still && rows.length > 0;
@@ -62,9 +65,17 @@ export function usePaneSelect<R>({
   const kept = useRef<string | null>(null);
   if (on && !was.current) kept.current = pane.glide().day == null ? null : (pane.get().events[0] ?? null);
   was.current = on;
+  // What was chosen when a filter emptied the list, for the rows it gets back.
+  const gone = useRef<{ id: string; day: number } | null>(null);
 
   useEffect(() => {
     if (!pane || !on) return;
+    const back = kept.current == null ? gone.current : null;
+    gone.current = null;
+    if (back) {
+      kept.current = back.id;
+      pane.setGlide(back.day, "scroll");
+    }
     // The chosen event; null at today, where the pane shows the newest row.
     let chosen: string | null = kept.current;
     // A moment after the chosen row's and before the next one's.
@@ -226,6 +237,8 @@ export function usePaneSelect<R>({
       unread = null;
       if (pane.get().before) pane.set({ before: false });
       const moment = day === undefined ? c.day : day;
+      const none = live.current.filtered && between && moment != null ? c.place.to : null;
+      if (pane.get().noMatch !== none) pane.set({ noMatch: none });
       pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
       const was = pane.get().at;
       if (c.place.lo !== was?.lo || c.place.hi !== was?.hi || c.place.tx !== was?.tx) pane.set({ at: c.place });
@@ -242,7 +255,7 @@ export function usePaneSelect<R>({
       at = null;
       window.clearTimeout(rest);
       pane.setGlide(day, "drag");
-      pane.set({ at: place });
+      pane.set({ at: place, noMatch: null });
     };
     const choose = (c: Card | undefined, soon = false) => {
       if (!c) return;
@@ -524,6 +537,7 @@ export function usePaneSelect<R>({
 
     changed.current();
     dock();
+    if (back) reveal("instant");
     // The page above a row a link landed on is still settling.
     const ro = new ResizeObserver(() => {
       dock();
@@ -538,6 +552,8 @@ export function usePaneSelect<R>({
     window.addEventListener("pointerup", onUp, true);
     window.addEventListener("pointercancel", onUp, true);
     return () => {
+      const day = pane.glide().day;
+      if (chosen != null && day != null && live.current.rows.length === 0) gone.current = { id: chosen, day };
       window.clearTimeout(rest);
       window.clearTimeout(settling);
       cancelAnimationFrame(frame);
@@ -562,7 +578,7 @@ export function usePaneSelect<R>({
       pane.land = () => {};
       pane.keepRow = () => {};
       pane.setGlide(null, "scroll");
-      pane.set({ card: null, tx: null, events: [], at: null, before: false });
+      pane.set({ card: null, tx: null, events: [], at: null, before: false, noMatch: null });
     };
   }, [pane, on]);
 

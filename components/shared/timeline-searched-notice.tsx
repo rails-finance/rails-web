@@ -20,7 +20,7 @@ import type { TimelineEventsState } from "@/hooks/useTimelineEvents";
 export function timelineSearched(tl: TimelineEventsState): SearchedNotice | null {
   // Read by place, the list has gaps, so what is held is not the latest.
   if (tl.gapped) {
-    if (!tl.isFiltered) return null;
+    if (tl.reach !== "loaded") return null;
     return { searched: tl.servedEventCount, older: tl.totalCount - tl.servedEventCount, atLeast: false, gapped: true };
   }
   const state = eventCountState(tl);

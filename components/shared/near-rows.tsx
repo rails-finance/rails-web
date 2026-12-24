@@ -39,13 +39,18 @@ export interface NearRowsHandle {
   isDrawn: (i: number) => boolean;
   /** Draws a row and the ones round it; `onDrawn` follows. */
   draw: (i: number) => void;
-  /** Before rows go in or out: the page stays on the row it shows. */
+  /** The first row in the window. */
+  first: () => number;
+  /** Before rows go in or out: the page stays on the row it shows, or, once
+   *  that one is gone, on the newest row left that is no later. */
   hold: () => void;
   onDrawn: (() => void) | null;
 }
 
 export interface NearRow {
   key: string;
+  /** The row's newest moment. */
+  at: number;
   /** Rows of one kind are about one height. */
   kind: string;
   words: string;
@@ -134,9 +139,9 @@ export function NearRows({
   const heights = useRef(new Map<string, number>());
   const stands = useRef(new Map<number, StandIn>());
   // What was in the window when the rows last changed, and where.
-  const anchor = useRef<{ i: number; key: string; top: number } | null>(null);
+  const anchor = useRef<{ i: number; key: string; at: number; top: number } | null>(null);
   // The row the page shows while rows go in or out, and the place it had.
-  const [held, setHeld] = useState<{ i: number; key: string } | null>(null);
+  const [held, setHeld] = useState<{ i: number; key: string; at: number } | null>(null);
   const onDrawn = useRef<(() => void) | null>(null);
 
   const drawnAt = (i: number, key: string) =>
@@ -171,10 +176,11 @@ export function NearRows({
     if (i != null && i !== held.i) setSpan({ from: Math.max(0, span.from + i - held.i), to: span.to + i - held.i });
   }
   /** Where a row stands now, from where it stood. */
-  function placeOf(was: { i: number; key: string }): number | null {
+  function placeOf(was: { i: number; key: string; at: number }): number | null {
     if (was.i < count && rowAt(was.i).key === was.key) return was.i;
     for (let i = 0; i < count; i++) if (rowAt(i).key === was.key) return i;
-    return null;
+    for (let i = 0; i < count; i++) if (rowAt(i).at <= was.at) return i;
+    return count > 0 ? count - 1 : null;
   }
   const real: number[] = [];
   const out: ReactNode[] = [];
@@ -266,7 +272,7 @@ export function NearRows({
     const note = (next: Span | null, first: number) => {
       const { real, rowAt, kept, sizes, count } = live.current;
       const top = first < count ? rectOf(first)?.top : undefined;
-      anchor.current = top != null ? { i: first, key: rowAt(first).key, top } : null;
+      anchor.current = top != null ? { i: first, key: rowAt(first).key, at: rowAt(first).at, top } : null;
       const stay = new Set<string>();
       let learnt: Map<string, number> | null = null;
       for (const i of real) {
@@ -298,10 +304,11 @@ export function NearRows({
         tools.note(live.current.span, tools.seen().from);
         setAim({ from: i - ROUND, to: i + ROUND + 1 });
       },
+      first: () => tools.seen().from,
       hold: () => {
         tools.note(live.current.span, tools.seen().from);
         const a = anchor.current;
-        if (a) setHeld({ i: a.i, key: a.key });
+        if (a) setHeld({ i: a.i, key: a.key, at: a.at });
       },
       get onDrawn() {
         return onDrawn.current;

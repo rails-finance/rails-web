@@ -191,7 +191,7 @@ export default function CompoundV2PositionView({
   // The tx-sibling seam: each card reaches its same-tx peers so a seize leg can
   // name the debt market of the liquidation it belongs to.
   const siblingsByTx = useMemo(
-    () => groupEventsByTx(list ? list.events.filter(isCompoundV2Event) : v2Events),
+    () => groupEventsByTx(list ? list.known.filter(isCompoundV2Event) : v2Events),
     [list, v2Events],
   );
 
