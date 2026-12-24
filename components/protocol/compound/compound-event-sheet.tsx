@@ -290,6 +290,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
           return {
             key: `event-${h.symbol}`,
             label: word,
+            move: { word, amount: logged ? Number(exact) : c, own: true },
             amount: {
               text: signedAmount(c),
               symbol: h.symbol,

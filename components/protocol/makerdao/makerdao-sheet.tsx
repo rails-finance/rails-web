@@ -202,6 +202,7 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
       collRows.push({
         key: "event",
         label: collWord,
+        move: { word: collWord, amount: dink, own: true },
         amount: {
           text: signed(dink, collAmount(Math.abs(dink))),
           symbol: collSym,
@@ -253,6 +254,7 @@ export function useMakerSheet(ctx: MakerDAOContext, coords: MakerCoords, open = 
       debtRows.push({
         key: "event",
         label: debtWord,
+        move: { word: debtWord, amount: debtMove, own: true },
         amount: {
           text: debtFig(debtMove),
           symbol: debtSym,
