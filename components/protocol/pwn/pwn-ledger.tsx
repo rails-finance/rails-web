@@ -21,17 +21,23 @@ import {
   useEventCum,
   type EventLedgerSource,
 } from "@/components/shared/event-ledger";
-import { eventTokenSum, focusEventOf, focusIndexOf } from "@/lib/shared/flow-focus";
+import type { PwnExactSides, PwnFocusEvent } from "@/lib/pwn/flows";
+import { eventTokenSum, focusEventOf, focusIndexOf, type FocusEvent } from "@/lib/shared/flow-focus";
 import { tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
+
+/** A side's balances around a row in every digit, as the replay keeps them
+ *  (lib/pwn/flows.ts `pwnFocusEvents`, which builds this page's events). */
+type PwnExact = PwnExactSides[FlowSide];
+const exactOf = (ev: FocusEvent, side: FlowSide): PwnExact => (ev as PwnFocusEvent).exact[side];
 
 /** A flow row's two sides as the replay states them, tokens: before the
  *  row's transaction and once it had run. Null where the panel has no model
  *  for the row. */
 export function usePwnLedgerSides(
   eventId: string,
-): Record<FlowSide, { before: number; after: number; symbol: string }> | null {
+): Record<FlowSide, { before: number; after: number; symbol: string; exact: PwnExact }> | null {
   const focus = useFlowFocus();
   return useMemo(() => {
     const ev = focus?.model ? focusEventOf(focus.events, eventId) : null;
@@ -40,6 +46,7 @@ export function usePwnLedgerSides(
       before: Math.max(0, ev.sides![s].held - ev.sides![s].amount),
       after: ev.sides![s].held,
       symbol: ev.sides![s].symbol,
+      exact: exactOf(ev, s),
     });
     return { collateral: side("collateral"), debt: side("debt") };
   }, [focus, eventId]);
@@ -53,6 +60,7 @@ export interface PwnSheetSide {
   after: number;
   last: number | null;
   symbol: string;
+  exact: PwnExact & { last: string | null };
 }
 
 /** A row's two sides for the event sheet: the replay's figures with the
@@ -71,6 +79,7 @@ export function usePwnSheetSides(eventId: string): Record<FlowSide, PwnSheetSide
       after: ev.sides![s].held,
       last: prev?.sides ? prev.sides[s].held : null,
       symbol: ev.sides![s].symbol,
+      exact: { ...exactOf(ev, s), last: prev?.sides ? exactOf(prev, s).after : null },
     });
     return { collateral: side("collateral"), debt: side("debt") };
   }, [focus, eventId]);

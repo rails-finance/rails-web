@@ -171,4 +171,41 @@ const add = (family, event, what, raw, decimals, drawn) =>
   }
 }
 
+// ── PWN ──
+{
+  const P = await import("@/lib/pwn/flows");
+  const { viewFromSummary } = await import("@/lib/pwn/economics");
+  const { pwnFlowLoan } = await import("@/hooks/usePwnFlows");
+  const { usePwnCells } = await import("@/components/protocol/pwn/pwn-cells");
+  const now = 1_790_900_000;
+  for (const f of saved("pwn-flows").fixtures) {
+    const view = viewFromSummary(f.summary);
+    const rp = P.pwnFlowReplay(pwnFlowLoan(view), P.pwnFlowEvents(f.events, f.loanId), { now });
+    const value = {
+      model: buildFlowModel(P.pwnFlowTimeline(rp, { now })),
+      events: P.pwnFocusEvents(rp),
+      read: "done",
+    };
+    for (const r of rp.replayed) {
+      const e = f.events.find((x) => x.id === r.ev.id);
+      const { cells, sheet } = read(
+        () =>
+          usePwnCells({
+            ctx: data(e),
+            txHash: e.txHash,
+            blockNumber: e.blockNumber,
+            timestamp: e.timestamp,
+            eventId: e.id,
+          }),
+        (x) => h(FlowFocusContext.Provider, { value }, x),
+      );
+      const owed = r.ev.kind === "created" ? r.debtRaw : rp.replayed[0].debtRaw;
+      const what = r.ev.kind === "created" ? "debt after" : "debt before";
+      add("pwn", `${f.name} ${r.ev.kind}`, `cells ${what}`, owed, rp.loan.creditDecimals, valuesOf(cells));
+      if (r.ev.kind === "created")
+        add("pwn", `${f.name} ${r.ev.kind}`, `sheet ${what}`, owed, rp.loan.creditDecimals, valuesOf(sheet));
+    }
+  }
+}
+
 console.log(JSON.stringify(out));

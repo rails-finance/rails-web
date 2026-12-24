@@ -2146,6 +2146,8 @@ export interface PwnAccrual {
   principalRaw: string;
   interestRaw: string;
   totalRaw: string;
+  /** `total` in every digit. */
+  totalExact: string;
   fixedRaw: string;
   apr: number;
   minutes: number;

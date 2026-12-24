@@ -4,6 +4,7 @@
 
 import type { PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
 import type { PwnPositionSummary } from "@/lib/sources/api/pwn-positions";
+import { formatUnitsExact } from "@/lib/utils/format";
 import type { PwnAccrual } from "@/lib/shared/types/event-shape";
 
 export type { PwnAccrual };
@@ -138,6 +139,7 @@ export function accrueTo(
     principal: scaled(principal, decimals),
     interest: scaled(interest, decimals),
     total: scaled(total, decimals),
+    totalExact: formatUnitsExact(total.toString(), decimals),
     principalRaw: principal.toString(),
     interestRaw: interest.toString(),
     totalRaw: total.toString(),

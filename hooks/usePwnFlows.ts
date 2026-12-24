@@ -16,6 +16,7 @@ import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { PwnPositionView } from "@/components/protocol/pwn/pwn-position-card";
 import { loanDeadlineAt } from "@/lib/pwn/economics";
+import { formatUnitsExact } from "@/lib/utils/format";
 import {
   pwnFlowEvents,
   pwnFlowFacts,
@@ -49,6 +50,7 @@ export function pwnFlowLoan(v: PwnPositionView | null): PwnFlowLoan | null {
     collSymbol: c.symbol,
     // An ERC-721 is one token; the index states its amount as 0.
     collAmount: c.category === "ERC721" ? 1 : c.amount,
+    collExact: c.category === "ERC721" ? "1" : formatUnitsExact(c.amountRaw, nft ? 0 : (c.decimals ?? 0)),
     collTokenId: nft ? c.tokenId : null,
     creditSymbol: v.credit.symbol,
     creditDecimals: v.credit.decimals,
