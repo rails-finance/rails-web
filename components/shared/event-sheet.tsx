@@ -70,6 +70,9 @@ export interface SheetRow {
   /** Unique within the side; `data-sheet-row` on the row. */
   key: string;
   label: ReactNode;
+  /** Set on a line of the transaction the event did not move (a withdrawal on
+   *  a supply's sheet): its word, under which a group sums it apart. */
+  apart?: string;
   /** Muted words after the label: an asset's price ("· $0.9997"). */
   note?: ReactNode;
   /** The asset figure; its icon follows it, and opens the asset's popover.

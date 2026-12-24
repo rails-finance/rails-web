@@ -33,6 +33,7 @@ import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
+import { actedOn, txTwoWays, type TxLine, type TxTwoWay } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
@@ -78,6 +79,8 @@ const TIPS = {
     `The ${sideWords(side).name}'s total in dollars just before this transaction, each market's balance at Dolomite's latest oracle price by this event.`,
   event: (side: FlowSide, sym: string) =>
     `The ${sym} this transaction moved on the ${sideWords(side).held} side, the balance after less before at this block's index, at Dolomite's latest ${sym} oracle price by this event.`,
+  line: (side: FlowSide, sym: string) =>
+    `The ${sym} moved under this name in this transaction, which moved ${sym} both ways on the ${sideWords(side).held} side, at Dolomite's latest ${sym} oracle price by this event.`,
   asset: (sym: string) =>
     `The ${sym} owed after this transaction, its par below zero times the market's borrow index, at Dolomite's latest ${sym} oracle price by this event.`,
   repaid: "The assets this account once borrowed and owes none of after this event.",
@@ -102,6 +105,13 @@ const changeProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
   summary: `${sym} ${side === "collateral" ? "supply" : "debt"} change at this event. The balance once the transaction had run less the balance just before it, as the market's rows state them.`,
   formula: "after − before",
+});
+
+/** What one of the transaction's lines moved, where it moved the market both ways. */
+const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provenance => ({
+  kind: "chain-derived",
+  summary: `${sym} moved by ${word} in this transaction. ${n > 1 ? `The sum of its ${n} events` : "Its event"}, each the market's ${side === "collateral" ? "supply" : "debt"} after the event less before it, as its row states them.`,
+  formula: "Σ (after − before)",
 });
 
 /** A market's balance once the transaction had run. */
@@ -152,11 +162,13 @@ function sheetSide(
   side: FlowSide,
   state: CTokenEventState,
   prev: CTokenEventState | null,
-  legs: { ctx: DolomiteContext; label: string }[],
+  legs: { id: string; ctx: DolomiteContext; label: string }[],
   label: string,
   coords: DolomiteCoords,
   addresses: Record<string, string> | undefined,
   repaid: string[] | undefined,
+  both: ReadonlyMap<string, TxTwoWay>,
+  eventId: string,
 ): SheetSide {
   const balances = state.balances[side];
   const moved = state.moved[side]
@@ -174,14 +186,51 @@ function sheetSide(
   const beforeCell = total(balances, (b) => b.before, "before this event");
   const ctxs = legs.map((l) => l.ctx);
 
-  const rows: SheetRow[] = moved.map((b) => {
+  const acted = actedOn(balances, moved, both);
+  const named = (word: string, sym: string) => (acted.length > 1 ? `${word} · ${sym}` : word);
+  // A market the transaction moved both ways draws each line under its word
+  // and sign; the balances before and after stay the transaction's.
+  const lineRow = (b: AssetBalance, l: TxLine): SheetRow => {
+    const own = legs.find((x) => x.id === eventId && l.ids.includes(x.id));
+    const exact = legChange(
+      legs.filter((x) => l.ids.includes(x.id)).map((x) => x.ctx),
+      side,
+      b.symbol,
+      l.amount,
+      coords,
+    );
+    const word = (own ?? legs.find((x) => l.ids.includes(x.id)))?.label ?? l.word;
+    return {
+      key: `event-${b.symbol}-${l.bucket}`,
+      label: named(word, b.symbol),
+      ...(own ? {} : { apart: word }),
+      amount: {
+        text: `${l.amount < 0 ? "−" : "+"}${fmtPositionAmount(Math.abs(l.amount))}`,
+        symbol: b.symbol,
+        address: addr(b.symbol),
+        info: exact?.info ?? lineProv(side, b.symbol, word, l.ids.length),
+        value: exact?.value,
+      },
+      usd: cellOf(
+        amountsUsd(`The ${b.symbol} moved by ${word} in this transaction, in USD`, [{ ...b, amount: l.amount }], {
+          amountNote: "what this line's events moved",
+          via: VIA,
+          signed: true,
+        }),
+      ),
+      tip: TIPS.line(side, b.symbol),
+    };
+  };
+  const rows: SheetRow[] = acted.flatMap((b) => {
+    const lines = both.get(b.symbol)?.lines;
+    if (lines) return lines.map((l) => lineRow(b, l));
     const c = b.amount - b.before;
     const exact = legChange(ctxs, side, b.symbol, c, coords);
     // The row takes the word of the leg that moved its market.
     const word = legs.find((l) => l.ctx.marketSymbol === b.symbol)?.label ?? label;
     return {
       key: `event-${b.symbol}`,
-      label: moved.length > 1 ? `${word} · ${b.symbol}` : word,
+      label: named(word, b.symbol),
       amount: {
         text: `${c < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(c))}`,
         symbol: b.symbol,
@@ -302,7 +351,7 @@ function sheetSide(
 
   // One market held after the transaction, or none after it emptied the one it
   // moved: the total states its amount (decision 0042, point 9).
-  const sole = after.length === 1 ? after[0] : after.length === 0 && moved.length === 1 ? moved[0] : undefined;
+  const sole = after.length === 1 ? after[0] : after.length === 0 && acted.length === 1 ? acted[0] : undefined;
 
   return {
     side,
@@ -365,8 +414,8 @@ export function useDolomiteSheet({
     // The transaction's balance legs on this account, each with its word.
     const legs = siblings
       .filter((s) => s.txHash === event.txHash && s.context.data.eventType !== "call")
-      .map((s) => ({ ctx: s.context.data, label: s.actionLabel }));
-    if (!legs.some((l) => l.ctx === ctx)) legs.push({ ctx, label: event.actionLabel });
+      .map((s) => ({ id: s.id, ctx: s.context.data, label: s.actionLabel }));
+    if (!legs.some((l) => l.ctx === ctx)) legs.push({ id: event.id, ctx, label: event.actionLabel });
 
     const sides = (["collateral", "debt"] as const).map((side) =>
       sheetSide(
@@ -378,6 +427,8 @@ export function useDolomiteSheet({
         coords,
         model.addresses,
         side === "debt" ? repaid : undefined,
+        txTwoWays(model.buckets, tx?.events ?? [], side),
+        event.id,
       ),
     );
 

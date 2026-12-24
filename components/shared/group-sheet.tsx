@@ -110,16 +110,19 @@ const noGroupFigure = (what: string): SheetRow["amount"] => ({
   info: { kind: "derived", summary: `${what}. No dollar figure: a member's figure has none.` },
 });
 
-/** One summed row per asset of the members' rows; null where a figure does
- *  not read. */
-function summedRows(rows: SheetRow[], label: string, n: number): SheetRow[] | null {
+/** One summed row per asset of the members' rows, a line apart (`SheetRow.apart`)
+ *  in a row of its own word; null where a figure does not read. */
+function summedRows(rows: SheetRow[], groupLabel: string, n: number): SheetRow[] | null {
   const bySymbol = new Map<string, SheetRow[]>();
   for (const r of rows) {
-    const k = r.amount?.symbol ?? "";
+    const k = `${r.amount?.symbol ?? ""}|${r.apart ?? ""}`;
     bySymbol.set(k, [...(bySymbol.get(k) ?? []), r]);
   }
   const out: SheetRow[] = [];
-  for (const [symbol, rs] of bySymbol) {
+  for (const rs of bySymbol.values()) {
+    const symbol = rs[0].amount?.symbol ?? "";
+    const { apart } = rs[0];
+    const label = apart ?? groupLabel;
     let amount = 0;
     let places = 0;
     let usd = 0;
@@ -144,7 +147,7 @@ function summedRows(rows: SheetRow[], label: string, n: number): SheetRow[] | nu
       maximumFractionDigits: places,
     })}`;
     out.push({
-      key: `group-${symbol || "row"}`,
+      key: `group-${symbol || "row"}${apart ? `-${apart}` : ""}`,
       label,
       amount: rs[0].amount
         ? { text: amountText, symbol: symbol || undefined, address: rs[0].amount.address, info: sumProv(label, n) }
