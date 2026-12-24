@@ -1,0 +1,203 @@
+// Compound V3's prices at its events (lib/api/fetch-compound-event-prices.ts,
+// lib/compound/flows.ts): what is asked of the archive, and what an event with
+// no price at its block is valued at. Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { register } from "node:module";
+
+const root = new URL("../../", import.meta.url).href;
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const root = ${JSON.stringify(root)};
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith("@/")) {
+    for (const ext of [".ts", ".tsx"]) {
+      const url = root + specifier.slice(2) + ext;
+      if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+    }
+  }
+  if (specifier.startsWith(".")) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const { fetchCometEventPrices } = await import("../../lib/api/fetch-compound-event-prices.ts");
+const { compoundFlowFacts, compoundFlowReplay, compoundFlowTimeline, compoundFocusEvents, compoundSideBalances } =
+  await import("../../lib/compound/flows.ts");
+const { cometNoDollarWords } = await import("../../lib/compound/comet-price-notes.ts");
+const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
+
+const base = "0xbase";
+const coll = "0xcoll";
+const DAY = 86_400;
+const T0 = 19_700 * DAY + 3_600;
+
+test("the archive is asked for the blocks not stored, and after a failed stored read for the viewed one", async () => {
+  const was = globalThis.fetch;
+  let asked = [];
+  let stored = {
+    blocks: {
+      100: { unit: "usd", quoteUsd: null, prices: { [coll]: "400000000000" } },
+      101: { unit: "usd", prices: {} },
+    },
+    missing: [102],
+  };
+  globalThis.fetch = async (url) => {
+    const u = new URL(url, "http://x");
+    if (u.pathname === "/api/compound/prices-at") {
+      asked.push("stored");
+      return stored ? Response.json(stored) : new Response("", { status: 503 });
+    }
+    asked.push(Number(u.searchParams.get("block")));
+    return Response.json({ prices: { [coll]: 4100 } });
+  };
+  const read = (blocks, viewed, deployment = "ethereum") =>
+    fetchCometEventPrices({
+      deployment,
+      market: { key: `m${asked.length}${viewed}${deployment}`, comet: "0xc" },
+      blocks,
+      assets: [base, coll],
+      viewed,
+    });
+  try {
+    const got = await read([100, 101, 102], null);
+    assert.deepEqual(asked, ["stored", 102]);
+    assert.deepEqual([...got.prices.values()], [{ [coll]: 4000 }, {}, { [coll]: 4100 }]);
+    stored = null;
+    const life = Array.from({ length: 250 }, (_, i) => 1000 + i);
+    asked = [];
+    assert.deepEqual([...(await read(life, 1007)).prices.keys()], [1007]);
+    assert.deepEqual(asked, ["stored", "stored", 1007]);
+    asked = [];
+    assert.equal((await read(life, null)).prices.size, 0);
+    assert.deepEqual(asked, ["stored", "stored"], "a position page asks the archive nothing");
+    // Arbitrum has no stored prices.
+    asked = [];
+    assert.equal((await read([5, 6], null, "arbitrum")).prices.size, 2);
+    assert.deepEqual(asked, [5, 6]);
+  } finally {
+    globalThis.fetch = was;
+  }
+});
+
+const o = {
+  baseToken: base,
+  baseSymbol: "USDC",
+  baseDecimals: 6,
+  now: T0 + 200 * DAY,
+  live: { base: 0, coll: { [coll]: 6 }, prices: { [coll]: 777, [base]: 1 }, supplyApr: 0, borrowApr: 0 },
+  comet: "cUSDCv3",
+  quoteUnit: "USD",
+};
+
+/** Collateral supplied, 1 WETH a row, on the days given; the prices each
+ *  block answered, null where it was not read. */
+const events = (rows) =>
+  rows.map(([day, prices], i) => ({
+    id: `e${i}`,
+    tx: `t${i}`,
+    ts: T0 + day * DAY,
+    block: 1000 + day * 7200,
+    kind: "supply_collateral",
+    isBase: false,
+    token: coll,
+    symbol: "WETH",
+    delta: 1,
+    baseAfter: 0,
+    baseInterest: 0,
+    units: { delta: 0n, after: 0n, interest: 0n },
+    baseUnsettled: false,
+    collAfter: i + 1,
+    usdValue: null,
+    prices,
+    factors: null,
+    asked: true,
+  }));
+
+test("an event with no price takes one within 7 days and says why, else has no dollars", () => {
+  const rows = events([
+    [0, { [coll]: 4000 }],
+    [6, null],
+    [40, null],
+    [80, {}],
+    [90, { [coll]: 5000 }],
+  ]);
+  const rp = compoundFlowReplay(rows, o);
+  const legs = compoundFocusEvents(rp).map((e) => e.legs[0]);
+  assert.deepEqual(
+    legs.map((l) => l.usd),
+    [4000, 4000, null, null, 5000],
+  );
+  assert.deepEqual(
+    legs.map((l) => l.leftOut ?? false),
+    [false, false, true, true, false],
+  );
+  assert.equal(
+    legs[1].priceNote,
+    "The WETH price at this block was not read: cUSDCv3's getPrice, in dollars, price at block 1,000 on 9 Dec 2023, the nearest read; this event is at block 44,200",
+  );
+  assert.equal(legs[2].priceNote, "no price: the WETH price at this block was not read, nor one within 7 days of it");
+  assert.equal(legs[3].priceNote, "no price: cUSDCv3 gave no WETH price at this block, nor one within 7 days of it");
+  assert.ok(
+    legs.every((l) => l.amount === 1),
+    "the tokens stand",
+  );
+  const at = (id) => compoundSideBalances(rp, id, "collateral");
+  assert.equal(at("e2").held, null);
+  assert.equal(at("e2").heldBefore, null);
+  assert.equal(
+    cometNoDollarWords(at("e2").balances),
+    "no dollar figure: the WETH price at this block was not read, nor any within 7 days of it",
+  );
+  assert.equal(
+    cometNoDollarWords(at("e3").balances),
+    "no dollar figure: the Comet gave no WETH price at this block, nor within 7 days of it",
+  );
+  assert.equal(at("e4").held, 25_000);
+  const { priced, nearest, noFigure } = compoundFlowFacts(rp);
+  assert.deepEqual([priced, nearest, noFigure], [2, 1, 2]);
+});
+
+test("a stored day's close within 7 days stands for an event not read", () => {
+  const rows = events([[40, null]]);
+  const day = 19_740;
+  const stored = { dailyPrices: { [coll]: [[day - 2, 4200]] }, dailyBlocks: { [coll]: { [day - 2]: 280_000 } } };
+  const leg = compoundFocusEvents(compoundFlowReplay(rows, { ...o, ...stored }))[0].legs[0];
+  assert.equal(leg.usd, 4200);
+  assert.match(leg.priceNote, /price at block 280,000, the close of 16 Jan 2024; this event is at block 289,000$/);
+});
+
+test("an asset the event left alone keeps an older price, named so", () => {
+  const [a, b] = events([
+    [0, { [coll]: 4000 }],
+    [60, null],
+  ]);
+  const other = { ...b, token: "0xother", symbol: "WBTC", collAfter: 1 };
+  const { balances, held } = compoundSideBalances(compoundFlowReplay([a, other], o), "e1", "collateral");
+  const of = (s) => balances.find((x) => x.symbol === s);
+  assert.equal(held, null);
+  assert.equal(of("WETH").price, 4000);
+  assert.equal(of("WETH").pricedAt, 19_700 * DAY);
+  assert.equal(of("WBTC").price, null);
+  assert.equal(of("WBTC").noPrice, "unread");
+});
+
+test("no price read at all: no past event is valued at today's", () => {
+  const rows = events([
+    [0, null],
+    [30, null],
+  ]);
+  const rp = compoundFlowReplay(rows, o);
+  assert.ok(compoundFocusEvents(rp).every((e) => e.legs.every((l) => l.usd == null && l.leftOut)));
+  const t = compoundFlowTimeline(rows, o);
+  const model = buildFlowModel(t);
+  assert.ok(model.valued.length > 1);
+  const today = Math.floor(o.now / DAY);
+  for (const [day, usd] of t.dailyPrices[`coll:${coll}`] ?? Object.values(t.dailyPrices)[0])
+    assert.ok(day === today || Number.isNaN(usd), `${day}: ${usd}`);
+  assert.deepEqual([model.valued[0].collateral, model.valued[0].debt], [0, 0]);
+});

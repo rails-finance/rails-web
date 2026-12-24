@@ -32,11 +32,16 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText, type SwapFigure } from "@/components/shared/change-swap-value";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
-import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
+import { amountsUsd, cellOf, marketMoveUsd, oldPriceOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
-import { cometFlowPriceNote } from "@/lib/compound/comet-price-notes";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
-import { CV3, type CompoundFlowReplay, type CompoundReplayed } from "@/lib/compound/flows";
+import {
+  compoundPriceNote,
+  compoundSideBalances,
+  CV3,
+  type CompoundFlowReplay,
+  type CompoundReplayed,
+} from "@/lib/compound/flows";
 import { compoundAmount } from "@/lib/compound/row-facts";
 import { DIFFERENCE_NOTE, differenceValue } from "@/lib/utils/format";
 import { absorbFactorProv, cometContract, type CompoundCoords } from "@/lib/compound/event-provenance";
@@ -165,16 +170,8 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
     const noteOf = (t: string) => {
       const at = (x: typeof r | null) => {
         const f = x?.from[t];
-        return f
-          ? {
-              block: f.block,
-              note: cometFlowPriceNote({
-                comet: rp.comet,
-                priceBlock: f.block,
-                eventBlock: x!.ev.block,
-                factor: f.factor,
-              }),
-            }
+        return f && x
+          ? { block: f.block, note: compoundPriceNote(rp.comet, x, t, rp.symbols.get(t) ?? t) ?? undefined }
           : { block: null, note: undefined };
       };
       const now = at(r);
@@ -186,8 +183,8 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
       symbol: h.symbol,
       amount: h[key],
       ...(key === "last"
-        ? { price: h.pricePrev, block: h.blockPrev, priceNote: h.notePrev }
-        : { price: h.price, block: h.block, priceNote: h.note }),
+        ? { price: h.pricePrev, block: h.blockPrev, priceNote: h.notePrev, noPrice: p?.miss[h.token] }
+        : { price: h.price, block: h.block, priceNote: h.note, noPrice: r.miss[h.token] }),
     });
     const baseHolding = (side: FlowSide): Holding => {
       const on = (v: number) => (side === "collateral" ? Math.max(0, v) : Math.max(0, -v));
@@ -436,6 +433,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
         rows,
         ...(side === "debt" ? { repaid, repaidTip: COMPOUND_WORDS.tip_debt_repaid } : {}),
         total: baseUnread ? { none: unsettled } : cellOf(totalAt("after", "after this event")),
+        oldPrice: oldPriceOf(compoundSideBalances(rp, eventId, side)?.balances ?? []),
         totalAmount:
           sole && soleAmount != null
             ? {

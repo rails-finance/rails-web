@@ -11,8 +11,8 @@
 // TO-DO-ui-jobs.md item 415). Comet's oracle
 // prices at each row's block, up to COMPOUND_PRICE_READS blocks, come from the
 // prices the server stores for every event block (/api/compound/prices-at),
-// and from the archive (/api/chain/compound/prices-at-block, six at a time)
-// for the blocks not stored yet. Between events each asset is valued at the
+// and from the archive for the blocks not stored yet
+// (lib/api/fetch-compound-event-prices.ts). Between events each asset is valued at the
 // daily price store's price for the day (`cv3:<comet>:<asset>`), one read per
 // page. It also gives the page the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
@@ -37,8 +37,8 @@ import {
   type CompoundFlowReplay,
   type CompoundLive,
 } from "@/lib/compound/flows";
-import { storedCometFactors, storedCometPrices, type CometFactor } from "@/lib/compound/at-block-prices";
-import { fetchStoredCometPrices } from "@/lib/api/fetch-compound-stored-prices";
+import type { CometFactor } from "@/lib/compound/at-block-prices";
+import { COMPOUND_CHAIN_ID, COMPOUND_STORED, fetchCometEventPrices } from "@/lib/api/fetch-compound-event-prices";
 import { dailyBlocksFromAnswer, dailyPricesFromAnswer, fetchDailyAnswer } from "@/lib/api/fetch-daily-prices";
 import type { CompoundDeploymentKey } from "@/lib/compound/deployments";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
@@ -51,65 +51,9 @@ import { factorChangePicks } from "@/lib/shared/collateral-factor-changes";
 import { withChanges } from "@/lib/shared/flows-changes";
 
 const DAY_S = 86_400;
-const CHAIN_ID = { ethereum: 1, base: 8453, arbitrum: 42161 } as const;
-
-/** The deployments whose event-block prices and daily prices rails-server
- *  stores; elsewhere (Arbitrum) every price is an archive read and assets are
- *  carried between events at their latest priced row. */
-const STORED: Record<CompoundDeploymentKey, boolean> = { ethereum: true, base: true, arbitrum: false };
-/** Archive price reads in flight at once; the keyless Arbitrum gateway
- *  refuses a wide burst. */
-const READS_AT_ONCE: Record<CompoundDeploymentKey, number> = { ethereum: 6, base: 6, arbitrum: 2 };
-/** A failed archive read is asked once more where the gateway refuses
- *  bursts. */
-const RETRY: Record<CompoundDeploymentKey, boolean> = { ethereum: false, base: false, arbitrum: true };
-const RETRY_BACKOFF_MS = 800;
-
 /** At most this many blocks' price reads per position; the rest take the
  *  nearest priced row's prices, and the Explanation counts them. */
 export const COMPOUND_PRICE_READS = 250;
-
-/** One block's read: the prices, and an ETH-quoted Comet's two factors. */
-type PricesAt = { prices: Record<string, number>; factors: Record<string, CometFactor> };
-const cache = new Map<string, Promise<PricesAt | null>>();
-
-/** Comet's oracle prices at one block, cached for the page's life (a past
- *  block's answer never changes); null where the read failed. */
-function loadPricesAt(
-  deployment: CompoundDeploymentKey,
-  market: string,
-  block: number,
-  assets: string[],
-): Promise<PricesAt | null> {
-  const url = `/api/chain/compound/prices-at-block?deployment=${deployment}&market=${market}&block=${block}&assets=${assets.join(",")}`;
-  let p = cache.get(url);
-  if (!p) {
-    const once = () =>
-      fetch(url)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) =>
-          d?.prices && typeof d.prices === "object"
-            ? {
-                prices: d.prices as Record<string, number>,
-                factors: (d.factors && typeof d.factors === "object" ? d.factors : {}) as Record<string, CometFactor>,
-              }
-            : null,
-        )
-        .catch(() => null);
-    // The keyless Arbitrum gateway refuses a burst now and then: one more
-    // ask after a short back-off.
-    p = once().then((v) =>
-      v != null || !RETRY[deployment]
-        ? v
-        : new Promise<PricesAt | null>((r) => setTimeout(() => r(once()), RETRY_BACKOFF_MS)),
-    );
-    p.then((v) => {
-      if (v == null) cache.delete(url);
-    });
-    cache.set(url, p);
-  }
-  return p;
-}
 
 export interface CompoundFlowsInput {
   /** The page's events in this market, when they are the whole history;
@@ -129,6 +73,9 @@ export interface CompoundFlowsInput {
   /** The Lifetime flows panel's charts are open: the health view's reads wait
    *  for them (hooks/useFlowsHealth.ts). Undefined reads at once. */
   chartsShown?: boolean;
+  /** The event an event page is about: its block alone is asked of the archive
+   *  where the stored prices were not read. */
+  viewed?: string;
   /** A page fixture's prices, in place of every read this hook makes. */
   fixturePrices?: CompoundFixturePrices;
 }
@@ -199,7 +146,7 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
     map: Map<number, Record<string, number>>;
     factors: Map<number, Record<string, CometFactor>>;
   } | null>(null);
-  const { fixturePrices } = p;
+  const { fixturePrices, viewed } = p;
   useEffect(() => {
     if (source == null) return;
     if (fixturePrices) {
@@ -207,41 +154,15 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
       return;
     }
     let live = true;
-    const map = new Map<number, Record<string, number>>();
-    const factors = new Map<number, Record<string, CometFactor>>();
-    const run = async () => {
-      // The stored prices first; the archive for the blocks the server has not
-      // stored (or every block, where the stored read failed).
-      const stored =
-        blocks.length > 0 && STORED[p.deployment]
-          ? await fetchStoredCometPrices(CHAIN_ID[p.deployment], market.comet, blocks).catch(() => null)
-          : null;
-      let list = blocks.slice();
-      if (stored) {
-        for (const b of blocks) {
-          const s = stored.blocks[String(b)];
-          const r = s ? storedCometPrices(s, assets) : null;
-          if (r) map.set(b, r);
-          if (r && s) factors.set(b, storedCometFactors(s, assets));
-        }
-        const missing = new Set(stored.missing);
-        list = blocks.filter((b) => missing.has(b));
-      }
-      let next = 0;
-      const worker = async () => {
-        while (live && next < list.length) {
-          const b = list[next++];
-          const r = await loadPricesAt(p.deployment, market.key, b, assets);
-          if (r) {
-            map.set(b, r.prices);
-            factors.set(b, r.factors);
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: Math.min(READS_AT_ONCE[p.deployment], list.length) }, worker));
-    };
-    run().then(() => {
-      if (live) setPrices({ key: blocksKey, map, factors });
+    void fetchCometEventPrices({
+      deployment: p.deployment,
+      market,
+      blocks,
+      assets,
+      viewed: (viewed && source.find((e) => e.id === viewed)?.blockNumber) || null,
+      stopped: () => !live,
+    }).then((got) => {
+      if (live) setPrices({ key: blocksKey, map: got.prices, factors: got.factors });
     });
     return () => {
       live = false;
@@ -253,8 +174,10 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   const factors = prices?.key === blocksKey ? prices.factors : null;
   const rows = useMemo(
     () =>
-      source && priced ? compoundFlowEvents(source, market.baseToken, market.baseDecimals, priced, factors) : null,
-    [source, priced, factors, market.baseToken, market.baseDecimals],
+      source && priced
+        ? compoundFlowEvents(source, market.baseToken, market.baseDecimals, priced, factors, new Set(blocks))
+        : null,
+    [source, priced, factors, blocks, market.baseToken, market.baseDecimals],
   );
 
   // The daily store, one read per page: each asset's series (the base's
@@ -276,14 +199,14 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
       setDaily({ key: want.key, prices: fixturePrices.daily });
       return;
     }
-    if (!STORED[p.deployment]) {
+    if (!COMPOUND_STORED[p.deployment]) {
       setDaily({ key: want.key, prices: null });
       return;
     }
     const ac = new AbortController();
     const comet = market.comet.toLowerCase();
     fetchDailyAnswer(
-      CHAIN_ID[p.deployment],
+      COMPOUND_CHAIN_ID[p.deployment],
       assets.map((t) => `cv3:${comet}:${t}`),
       { from: want.from, signal: ac.signal },
     )
@@ -388,7 +311,10 @@ export function useCompoundFlows(p: CompoundFlowsInput): {
   );
   const also = useMemo(() => factorChangePicks(changes, replayed), [changes, replayed]);
   const changed = changes.length > 0;
-  const healthSource = useMemo(() => cometHealthSource(CHAIN_ID[p.deployment], changed), [p.deployment, changed]);
+  const healthSource = useMemo(
+    () => cometHealthSource(COMPOUND_CHAIN_ID[p.deployment], changed),
+    [p.deployment, changed],
+  );
   const chainNow = p.open && p.chain && !p.chain.chainStale ? p.chain : null;
   const todayRead = useMemo(() => (chainNow && now != null ? cometTodayRead(chainNow, now) : null), [chainNow, now]);
   const liveLevels = useMemo(

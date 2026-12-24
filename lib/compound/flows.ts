@@ -27,7 +27,9 @@
 // stores it for every event block (/api/compound/prices-at, rails-server mig
 // 372), a block not stored yet read from the archive
 // (/api/chain/compound/prices-at-block); an absorb row carries its `usdValue`
-// too. A row the reads did not reach takes the nearest priced row's price.
+// too. A row whose block was asked for and has no price takes one within 7 days
+// of it, a priced row's or a stored day's close, else it has no dollars; a row
+// past the page's cap takes the nearest priced row's.
 // Between events each asset is valued at the daily price store's price for
 // the day (`cv3:<comet>:<asset>`, rails-ops reference/daily-prices.md), a day
 // a row priced keeping the row's; without the store an asset keeps the price
@@ -41,9 +43,9 @@ import { digitsAbs, digitsOf, digitsSum, integerDigits } from "@/lib/shared/figu
 import type { DecimalSum } from "@/lib/utils/format";
 import { actedByOther } from "@/lib/shared/external-actor";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowSide, FlowTimeline } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced, STALE_DAYS } from "@/lib/shared/flows-timeline";
 import type { DayObs } from "@/lib/shared/price-series";
-import { cometAbsorbValueNote, cometFlowPriceNote } from "@/lib/compound/comet-price-notes";
+import { cometAbsorbValueNote, cometFlowPriceNote, cometMissing } from "@/lib/compound/comet-price-notes";
 import type { CometFactor } from "@/lib/compound/at-block-prices";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import type { AssetBalance, FocusEvent } from "@/lib/shared/flow-focus";
@@ -121,6 +123,8 @@ export interface CompoundFlowEvent {
    *  ETH-quoted Comet's composed, its two factors beside it. */
   prices: Record<string, number> | null;
   factors: Record<string, CometFactor> | null;
+  /** The page asked for the block's prices: a token without one says why. */
+  asked?: true;
   /** Another account acted: a transfer received, or a sender and funder
    *  both other than the owner (the card's `externalActor` verdict). */
   byOther?: boolean;
@@ -151,6 +155,8 @@ export function compoundFlowEvents(
   baseDecimals: number,
   prices?: Map<number, Record<string, number>> | null,
   factors?: Map<number, Record<string, CometFactor>> | null,
+  /** The blocks asked for. */
+  asked?: ReadonlySet<number> | null,
 ): CompoundFlowEvent[] {
   const rows = events.filter(isCompoundEvent);
   // The served order within a block is the chain's; a newest-first list is
@@ -185,6 +191,7 @@ export function compoundFlowEvents(
       usdValue: num(c.usdValue),
       prices: prices?.get(e.blockNumber) ?? null,
       factors: factors?.get(e.blockNumber) ?? null,
+      ...(asked?.has(e.blockNumber) ? { asked: true as const } : {}),
       byOther:
         c.eventType === "transfer_in" ||
         c.eventType === "transfer_collateral_in" ||
@@ -214,6 +221,14 @@ export function compoundAssets(events: CompoundFlowEvent[], baseToken: string): 
   return out;
 }
 
+/** Where a row's price came from. */
+export interface CompoundPriceFrom {
+  block: number;
+  factor?: CometFactor;
+  /** Another block's, where the page asked for the row's: why, and its UTC day. */
+  near?: { why: "none" | "unread"; day: number; close?: true };
+}
+
 /** A replayed row's legs in tokens, by bucket. */
 export interface CompoundReplayed {
   ev: CompoundFlowEvent;
@@ -227,7 +242,10 @@ export interface CompoundReplayed {
   own: Set<string>;
   /** Where each token's price came from: the block it was read at, and
    *  whether it is a read or an absorb's own value (ui-jobs 743). */
-  from: Record<string, { block: number; factor?: CometFactor }>;
+  from: Record<string, CompoundPriceFrom>;
+  /** Each token with no price, near it or at its block, where the page asked:
+   *  the Comet gave none, or it was not read. */
+  miss: Record<string, "none" | "unread">;
   /** The base move since the previous row that no event states. */
   unlogged: number;
 }
@@ -240,6 +258,7 @@ export function replayCompound(
   baseToken: string,
   baseSymbol: string,
   baseDecimals: number,
+  store: Pick<CompoundFlowOptions, "dailyPrices" | "dailyBlocks"> = {},
 ): CompoundReplayed[] {
   const base = baseToken.toLowerCase();
   const ZERO = BigInt(0);
@@ -340,18 +359,26 @@ export function replayCompound(
       coll: new Map(coll),
       price: {},
       from: {},
+      miss: {},
       own: new Set(),
       unlogged: tokens(unlogged),
     });
   }
-  priceRows(out, base);
+  priceRows(out, base, store);
   return out;
 }
 
-/** Each row's price for every token: its block's read, an absorb's own
- *  value, else the nearest priced row's (the last before, else the first
- *  after). */
-function priceRows(rows: CompoundReplayed[], base: string) {
+/** How far a price can be from an event with none of its own and stand for it. */
+const NEAR_DAYS = 7;
+
+/** Each row's price for every token: its block's read, else, where the page
+ *  asked for the block, `nearPrice`'s; else the nearest priced row's (the last
+ *  before, else the first after). */
+function priceRows(
+  rows: CompoundReplayed[],
+  base: string,
+  store: Pick<CompoundFlowOptions, "dailyPrices" | "dailyBlocks">,
+) {
   const tokens = new Set<string>([base]);
   for (const r of rows) for (const t of r.coll.keys()) tokens.add(t);
   for (const r of rows) {
@@ -362,11 +389,25 @@ function priceRows(rows: CompoundReplayed[], base: string) {
         r.from[t] = { block: r.ev.block, ...(r.ev.factors?.[t] ? { factor: r.ev.factors[t] } : {}) };
       }
   }
+  const moved = new Set<string>();
+  for (const r of rows) for (const l of r.legs) moved.add(`${r.ev.tx ?? r.ev.id}|${l.token}`);
   for (const t of tokens) {
+    const reads = pricesOf(rows, t, store);
+    for (const r of rows) {
+      if (!r.ev.asked || r.own.has(t)) continue;
+      const why = r.ev.prices ? "none" : "unread";
+      const p = nearPrice(reads, r.ev.ts, moved.has(`${r.ev.tx ?? r.ev.id}|${t}`));
+      if (!p) r.miss[t] = why;
+      else {
+        const { usd, ts: _, day, close, ...from } = p;
+        r.price[t] = usd;
+        r.from[t] = { ...from, near: { why, day, ...(close ? { close } : {}) } };
+      }
+    }
     let last: CompoundReplayed | null = null;
     for (const r of rows) {
       if (r.own.has(t)) last = r;
-      else if (last != null) {
+      else if (last != null && !r.ev.asked) {
         r.price[t] = last.price[t];
         r.from[t] = last.from[t];
       }
@@ -375,12 +416,66 @@ function priceRows(rows: CompoundReplayed[], base: string) {
     for (let i = rows.length - 1; i >= 0; i--) {
       const r = rows[i];
       if (r.own.has(t)) next = r;
-      else if (r.price[t] == null && next != null) {
+      else if (r.price[t] == null && next != null && !r.ev.asked) {
         r.price[t] = next.price[t];
         r.from[t] = next.from[t];
       }
     }
   }
+}
+
+interface PriceRead extends CompoundPriceFrom {
+  usd: number;
+  ts: number;
+  day: number;
+  /** The store's, at the day's end. */
+  close?: true;
+}
+
+/** Every price read of a token: each row's own, and each stored day's close. */
+function pricesOf(
+  rows: CompoundReplayed[],
+  t: string,
+  store: Pick<CompoundFlowOptions, "dailyPrices" | "dailyBlocks">,
+): PriceRead[] {
+  if (!rows.some((r) => r.ev.asked && !r.own.has(t))) return [];
+  const out: PriceRead[] = [];
+  for (const r of rows)
+    if (r.own.has(t)) out.push({ ...r.from[t], usd: r.price[t], ts: r.ev.ts, day: Math.floor(r.ev.ts / DAY_S) });
+  for (const [day, usd] of store.dailyPrices?.[t] ?? []) {
+    const block = store.dailyBlocks?.[t]?.[day];
+    if (usd > 0 && block != null) out.push({ usd, block, day, ts: (day + 1) * DAY_S, close: true });
+  }
+  return out;
+}
+
+/** The nearest of those within `NEAR_DAYS`. A token the transaction left alone
+ *  keeps an older one. */
+function nearPrice(reads: readonly PriceRead[], ts: number, moved: boolean): PriceRead | null {
+  const day = Math.floor(ts / DAY_S);
+  const off = (x: PriceRead) => Math.abs(x.ts - ts);
+  let best: PriceRead | null = null;
+  let older: PriceRead | null = null;
+  for (const x of reads) {
+    if (Math.abs(x.day - day) <= NEAR_DAYS && (!best || off(x) < off(best))) best = x;
+    if (x.ts <= ts && (!older || x.ts > older.ts)) older = x;
+  }
+  return best ?? (moved ? null : older);
+}
+
+/** A row's price of a token in words, or why it has none. */
+export function compoundPriceNote(comet: string, r: CompoundReplayed, t: string, symbol: string): string | null {
+  const from = r.from[t];
+  if (from)
+    return cometFlowPriceNote({
+      comet,
+      priceBlock: from.block,
+      eventBlock: r.ev.block,
+      factor: from.factor,
+      ...(from.near ? { near: { ...from.near, symbol } } : {}),
+    });
+  const why = r.miss[t];
+  return why ? `no price: ${cometMissing(comet, symbol, why)}, nor one within ${NEAR_DAYS} days of it` : null;
 }
 
 /** Which bars the position draws: collateral, the lent base, the debt. */
@@ -580,7 +675,7 @@ export interface CompoundFlowReplay {
 }
 
 export function compoundFlowReplay(events: CompoundFlowEvent[], o: CompoundFlowOptions): CompoundFlowReplay {
-  const replayed = replayCompound(events, o.baseToken, o.baseSymbol, o.baseDecimals);
+  const replayed = replayCompound(events, o.baseToken, o.baseSymbol, o.baseDecimals, o);
   const roles = compoundRoles(replayed, o.baseToken);
   const supplyRate: number[] = [];
   const borrowRate: number[] = [];
@@ -657,9 +752,8 @@ function compoundLeg(
     symbol: l.symbol,
     price: r.price[l.token],
     block: from?.block ?? null,
-    priceNote: from
-      ? cometFlowPriceNote({ comet: rp.comet, priceBlock: from.block, eventBlock: r.ev.block, factor: from.factor })
-      : "no price read for this token",
+    priceNote: compoundPriceNote(rp.comet, r, l.token, l.symbol) ?? "no price read for this token",
+    ...(r.miss[l.token] ? { leftOut: true as const } : {}),
     ...(ACCRUAL_KEYS.has(l.bucket) ? { accrual: true } : {}),
   });
 }
@@ -744,7 +838,13 @@ function flowRows(
       // A leg stated from its log needs no price.
       if (r.own.has(l.token) || absorbFromLog(rp, r, l)) continue;
       const side = COLL_SIDE.has(l.bucket) ? ("collateral" as const) : ("debt" as const);
-      const why = "priced at the nearest read: the price at this block is not read.";
+      const near = r.from[l.token]?.near;
+      const miss = r.miss[l.token];
+      const why = near
+        ? `priced at ${near.close ? "a day's close" : "the nearest read"} near it: ${cometMissing(rp.comet, l.symbol, near.why)}.`
+        : miss
+          ? `left out of the dollar figures: ${cometMissing(rp.comet, l.symbol, miss)}, nor one near it.`
+          : "priced at the nearest read: the price at this block is not read.";
       if (!unsure.some((u) => u.side === side && u.symbol === l.symbol))
         unsure.push({ side, why, symbol: l.symbol, held: true });
     }
@@ -839,6 +939,17 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
     for (const [d, p] of o.dailyPrices?.[t] ?? [])
       if (p > 0 && !rowDays.has(d) && d < today) obs.set(d, [p, o.dailyBlocks?.[t]?.[d] ?? null]);
   };
+  // Days before the first priced row take its price, as their flows do; none
+  // where the token's first flow has none.
+  const openObs = (t: string, obs: Obs) => {
+    if ([...obs.keys()].some((d) => d <= firstDay)) return;
+    const opens = replayed.find((r) => r.legs.some((l) => l.token === t));
+    const first = opens?.miss[t] ? opens : replayed.find((r) => r.price[t] != null);
+    if (!first) return;
+    if (!first.miss[t]) obs.set(firstDay, [first.price[t], first.from[t]?.block ?? null]);
+    // (The store's stands where it has the day.)
+    else if (!o.dailyPrices?.[t]?.some(([d, p]) => d === firstDay && p > 0)) obs.set(firstDay, [Number.NaN, null]);
+  };
   const asSeries = (obs: Obs): DayObs[] => [...obs].sort((a, b) => a[0] - b[0]).map(([d, [p, b]]) => [d, p, b]);
   // Each collateral asset's price on each day a row priced it, the store's
   // between, and today's.
@@ -846,10 +957,7 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
   for (const t of collTokens) {
     const obs: Obs = new Map();
     for (const r of replayed) if (r.own.has(t)) obs.set(Math.floor(r.ev.ts / DAY_S), [r.price[t], r.ev.block]);
-    // Days before the first priced row take its price, as their flows do.
-    const first = replayed.find((r) => r.price[t] != null);
-    if (first && ![...obs.keys()].some((d) => d <= firstDay))
-      obs.set(firstDay, [first.price[t], first.from[t]?.block ?? null]);
+    openObs(t, obs);
     storeDays(t, obs);
     if (open && (o.live?.prices[t] ?? 0) > 0) obs.set(today, [o.live!.prices[t], null]);
     dailyPrices[collAsset(t)] = asSeries(obs);
@@ -859,9 +967,7 @@ export function compoundFlowTimeline(events: CompoundFlowEvent[], o: CompoundFlo
   // the day's end; today's meets the live read.
   const baseObs: Obs = new Map();
   for (const r of replayed) if (r.own.has(base)) baseObs.set(Math.floor(r.ev.ts / DAY_S), [r.price[base], r.ev.block]);
-  const firstBase = replayed.find((r) => r.price[base] != null);
-  if (firstBase && ![...baseObs.keys()].some((d) => d <= firstDay))
-    baseObs.set(firstDay, [firstBase.price[base], firstBase.from[base]?.block ?? null]);
+  openObs(base, baseObs);
   storeDays(base, baseObs);
   if (open && (o.live?.prices[base] ?? 0) > 0) baseObs.set(today, [o.live!.prices[base], null]);
   const baseSeries = asSeries(baseObs);
@@ -1038,21 +1144,17 @@ function sideAt(rp: CompoundFlowReplay, r: CompoundReplayed | null, side: FlowSi
   // A token the reads never priced has no price: never $0 (ui-jobs 743).
   const asset = (t: string, amount: number): SideAsset => {
     const from = r.from[t];
+    const symbol = rp.symbols.get(t) ?? t;
+    const note = from && compoundPriceNote(rp.comet, r, t, symbol);
+    const day = from?.near?.day;
     return {
-      symbol: rp.symbols.get(t) ?? t,
+      symbol,
       amount,
       price: r.price[t] ?? null,
       block: from?.block ?? null,
-      ...(from
-        ? {
-            priceNote: cometFlowPriceNote({
-              comet: rp.comet,
-              priceBlock: from.block,
-              eventBlock: r.ev.block,
-              factor: from.factor,
-            }),
-          }
-        : {}),
+      ...(note ? { priceNote: note } : {}),
+      ...(r.miss[t] ? { noPrice: r.miss[t] } : {}),
+      ...(day != null && Math.floor(r.ev.ts / DAY_S) - day > STALE_DAYS ? { pricedAt: day * DAY_S } : {}),
     };
   };
   if (side === "collateral") {
@@ -1069,7 +1171,14 @@ interface SideAsset {
   price: number | null;
   block: number | null;
   priceNote?: string;
+  noPrice?: "none" | "unread";
+  pricedAt?: number;
 }
+
+/** An asset at its transaction's price; one the read never named, at the row
+ *  before's. */
+const priceThen = (now: SideAsset | undefined, before: SideAsset): SideAsset =>
+  now && (now.price != null || now.noPrice) ? now : before;
 
 /** A side's assets as shown, priced: their shown products summed, to the
  *  cent; null where a held asset has no price. */
@@ -1101,7 +1210,10 @@ export function compoundFocusEvents(rp: CompoundFlowReplay): FocusEvent[] {
       // Before the transaction, at its prices.
       const before = sideAt(rp, prior, s).map((x) => ({
         ...x,
-        price: after.find((y) => y.symbol === x.symbol)?.price ?? x.price,
+        price: priceThen(
+          after.find((y) => y.symbol === x.symbol),
+          x,
+        ).price,
       }));
       const baseSym = rp.symbols.get(rp.base) ?? "";
       const held = s === "debt" ? Math.max(0, -lastOf.base) : Math.max(0, lastOf.base);
@@ -1178,7 +1290,7 @@ export function compoundSideBalances(
     const a = after.find((x) => x.symbol === s);
     const b = before.find((x) => x.symbol === s);
     if (!((a?.amount ?? 0) > DUST) && !((b?.amount ?? 0) > DUST)) continue;
-    const p = a?.price != null ? a : (b ?? a);
+    const p = b ? priceThen(a, b) : a;
     balances.push({
       symbol: s,
       amount: a?.amount ?? 0,
@@ -1186,6 +1298,8 @@ export function compoundSideBalances(
       price: p?.price ?? null,
       block: p?.block ?? null,
       ...(p?.priceNote ? { priceNote: p.priceNote } : {}),
+      ...(p?.noPrice ? { noPrice: p.noPrice } : {}),
+      ...(p?.pricedAt != null ? { pricedAt: p.pricedAt } : {}),
     });
   }
   // Each balance as shown times its price as shown, summed; no figure where
@@ -1201,6 +1315,8 @@ export interface CompoundFlowFacts {
   /** Rows valued at their block's prices, and at the nearest priced row's. */
   priced: number;
   nearest: number;
+  /** Rows with no price near them, whose dollars are left out. */
+  noFigure: number;
   /** Absorbs (AbsorbDebt rows), and those that left base lent. */
   absorbs: number;
   credits: number;
@@ -1217,11 +1333,14 @@ export interface CompoundFlowFacts {
 
 export function compoundFlowFacts(rp: CompoundFlowReplay, between: "store" | "carried" = "carried"): CompoundFlowFacts {
   const rows = rp.replayed;
-  const nearest = rows.filter((r) => r.legs.length > 0 && r.legs.some((l) => !r.own.has(l.token))).length;
+  const without = rows.filter((r) => r.legs.some((l) => !r.own.has(l.token)));
+  const noFigure = without.filter((r) => r.legs.some((l) => r.miss[l.token] && !absorbFromLog(rp, r, l))).length;
+  const nearest = without.length - noFigure;
   return {
     roles: rp.roles,
-    priced: rows.filter((r) => r.legs.length > 0).length - nearest,
+    priced: rows.filter((r) => r.legs.length > 0).length - without.length,
     nearest,
+    noFigure,
     absorbs: rows.filter((r) => r.ev.kind === "absorb_debt").length,
     credits: rows.filter((r) => r.legs.some((l) => l.bucket === CV3.credit)).length,
     unlogged: rows.filter((r) => r.unlogged !== 0).length,

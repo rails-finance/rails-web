@@ -161,7 +161,8 @@ export default function CompoundPositionView({
   const marketLabel = marketOf(market).label;
   // The event route draws the heading and the event's card in page mode with
   // the shared column.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const eventId = useParams<{ eventId?: string }>()?.eventId;
+  const onEventPage = eventId != null;
   // The wallet's other positions = the listing filtered to this wallet. The
   // listing's free-text search decodes from the `q` param (BaseListFilters.q →
   // decodeListFilters), so `?q=<wallet>` is what actually pre-fills the search
@@ -336,6 +337,7 @@ export default function CompoundPositionView({
     live: flowLive,
     chain,
     chartsShown: asking.asked,
+    viewed: eventId && decodeURIComponent(eventId),
     fixturePrices,
   });
   const levels = usePriceLevels(asking, levelsRead(flows));

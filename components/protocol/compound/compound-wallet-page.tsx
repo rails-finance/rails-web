@@ -354,6 +354,7 @@ function MarketSection({
   }, [chain, view]);
   // The health view's reads wait for the charts (lib/shared/health-read-gate.ts).
   const [flowChartsShown, setFlowChartsShown] = useState(false);
+  const eventId = useParams<{ eventId?: string }>()?.eventId;
   const flows = useCompoundFlows({
     wholeEvents: flowWhole ? compoundEvents : null,
     fetchAll: marketWhole && omitted === 0 ? fetchMarketHistory : null,
@@ -363,6 +364,7 @@ function MarketSection({
     live: flowLive,
     chain,
     chartsShown: flowChartsShown,
+    viewed: eventId && decodeURIComponent(eventId),
   });
 
   const live = chain && !chain.chainStale ? chain : null;
@@ -382,7 +384,7 @@ function MarketSection({
   });
   // The event route draws the sub-nav and the event's card in page mode with
   // the shared column; no position card, no flows panel.
-  const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
+  const onEventPage = eventId != null;
 
   return (
     <FlowFocusContext.Provider value={flows.focus}>
