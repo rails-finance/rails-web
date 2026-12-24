@@ -648,12 +648,7 @@ export function TimelineRunCard({
     </div>
   ) : sheetMembers === null ? (
     <div data-group-summary="">
-      <GroupEnds
-        ends={ends}
-        range={numberRange}
-        members={clientRows ? endMembers(clientRows) : endCards}
-        count={rows}
-      >
+      <GroupEnds ends={ends} range={numberRange} members={clientRows ? endMembers(clientRows) : endCards} count={rows}>
         {sums("", true)}
         {extraHeader}
       </GroupEnds>
