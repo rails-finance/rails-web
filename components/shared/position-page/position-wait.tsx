@@ -115,7 +115,7 @@ export function PageCover({ has = null, count = null }: { has?: PageHas | null; 
   }, []);
   const note = waitNote(count);
   return (
-    <div data-page-cover="" aria-hidden>
+    <div data-page-cover="" data-anatomy="Z1.3" aria-hidden>
       <div data-page-cover-shape="" style={early > 0 ? { animationDelay: `${SHOWS_MS - early}ms` } : undefined}>
         <div className="h-20 max-w-3xl sm:h-16">
           <div

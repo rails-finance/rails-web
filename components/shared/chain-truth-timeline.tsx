@@ -2744,7 +2744,7 @@ function ChainTruthTimelineBody({
                 {/* Beside a pane the strip covers the whole life, so the list
                 says where it starts. */}
                 {pane && boundaryAtBottom && segments?.month == null && oldestLoadedAt != null && (
-                  <p className="px-10 pt-3 text-center text-sm text-rb-500" data-list-starts="">
+                  <p className="px-10 pt-3 text-center text-sm text-rb-500" data-anatomy="L8.1" data-list-starts="">
                     {tl.isFiltered ? "The loaded events start" : "The list starts"} on {formatDate(oldestLoadedAt)}.
                     Earlier events are not loaded yet.
                   </p>

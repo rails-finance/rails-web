@@ -397,7 +397,7 @@ export function PaneSplit({
       </div>
       {pane && railed && (
         <div data-pane-rail-column="">
-          <div data-pane-rail="" data-anatomy="Z2">
+          <div data-pane-rail="" data-anatomy="Z2.4">
             <Slot name="rail" pane={pane} />
           </div>
         </div>
