@@ -23,6 +23,7 @@ import { assetText, sharePriceText, shareText } from "@/lib/shared/vault-amount-
 import type { VaultHolderEvent, VaultTimelineCoords } from "@/lib/shared/vault-holder-timeline";
 import type { VaultTimelineProvKit } from "@/components/vaults/vault-timeline-row";
 import { withScaleNote } from "@/lib/vaults/asset-scale-words";
+import { formatUnitsExact } from "@/lib/utils/format";
 
 const WORDS = {
   side: "Vault shares",
@@ -108,13 +109,17 @@ export function vaultSheet({
   const sharesText = (r: bigint, plus = false) => withSign(r, (a) => shareText(num(a, sd), sd), plus);
   const assetsText = (r: bigint, plus = false) =>
     withheld ? "—" : withSign(r, (a) => assetText(num(a, ad), ad), plus);
+  // `value` is the exact figure in whole tokens: a group sums it
+  // (components/shared/group-sheet.tsx).
   const shares = (text: string, info: Provenance, raw: string): NonNullable<SheetRow["amount"]> => ({
     text,
     symbol: shareUnit,
     address: vaultAddress,
     info,
-    value: raw,
+    value: formatUnitsExact(raw, sd),
   });
+  // Withheld decimals scale nothing: the receipt keeps the raw integer.
+  const assetExact = (raw: string) => (withheld ? raw : formatUnitsExact(raw, ad));
   const asset = (text: string, info?: Provenance): NonNullable<SheetRow["amount"]> => ({
     text,
     symbol: assetSymbol,
@@ -171,7 +176,7 @@ export function vaultSheet({
       label: isDeposit ? WORDS.deposited : WORDS.withdrawn,
       amount: {
         ...asset(assetsText(isDeposit ? a : -a, true), prov.assets(coords, isDeposit ? "deposit" : "withdrawal")),
-        value: event.assets,
+        value: assetExact(event.assets),
       },
       tip: isDeposit ? TIPS.deposited : TIPS.withdrawn,
     });
@@ -283,7 +288,7 @@ export function vaultSheet({
               text: withheld ? "—" : sharePriceText(num(priceNow, ad), ad),
               symbol: assetSymbol,
               info: withScaleNote(prov.sharePrice(coords, sd), withheld),
-              value: event.sharePriceAtBlock ?? undefined,
+              value: event.sharePriceAtBlock != null ? assetExact(event.sharePriceAtBlock) : undefined,
             }
           : { text: event.sharePriceReverted ? WORDS.reverted : WORDS.unread },
       tip: TIPS.price,
