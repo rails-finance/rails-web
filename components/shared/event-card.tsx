@@ -693,7 +693,9 @@ function EventCardView(props: EventCardProps) {
   useEffect(() => {
     if (showDetail || bodyShown) onOpen?.();
   }, [showDetail, bodyShown, onOpen]);
-  const intent = onIntent && (() => (!pane || paneShowsBody(pane.get())) && onIntent());
+  // Beside a pane the reads wait for the row to be selected: a pointer passing
+  // over the list asks for nothing.
+  const intent = pane ? undefined : onIntent;
   const paneTx = props.groupPill ? null : (txHash ?? null);
   useEffect(() => {
     if (selected) pane?.set({ tx: paneTx });
