@@ -172,6 +172,7 @@ import { EventPageContext, EventPageTitle } from "@/components/shared/event-page
 import type { EventPageContract, EventPageSlot } from "@/lib/shared/explorer-adapter";
 import { setCardOpen } from "@/lib/shared/card-open-store";
 import { IndexNotice } from "@/components/shared/index-notice";
+import { OverRows } from "@/components/shared/over-rows";
 import {
   TimelineSearchedNotice,
   timelineSearched,
@@ -558,6 +559,9 @@ export interface ChainTruthTimelineProps {
    *  reading the first card, and on a position with 900 loaded rows the footer
    *  slot would hide it behind seventeen presses of "Show N more". */
   notice?: ReactNode;
+  /** A line that comes after the list is on the page: beside a pane it stands
+   *  in the room over the first row and moves none. */
+  overRows?: ReactNode;
   /** The backend refuses to read the history by place or under a filter,
    *  because it is too long; the page says so. */
   tooLong?: boolean;
@@ -957,6 +961,7 @@ function ChainTruthTimelineBody({
   footer,
   footerWhileMore,
   notice,
+  overRows,
   tooLong = false,
   landAt,
   boundary,
@@ -2982,6 +2987,7 @@ function ChainTruthTimelineBody({
               </div>
             )}
             {notice}
+            {!(pane && rows.length > 0) && overRows}
             {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
           list otherwise renders exactly as it would have without `at`. */}
             {landingNotFoundId && <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} />}
@@ -3003,6 +3009,7 @@ function ChainTruthTimelineBody({
                 {segmentNotice && <div className="pb-2">{segmentNotice}</div>}
                 <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`} data-spine-list="">
                   <SpineLine />
+                  {pane && overRows && <OverRows>{overRows}</OverRows>}
                   {/* The top is the NEWEST end, so the only omission that can stand
                 here is the TIP's — drawn when the newest events the page holds
                 are filtered out, so the row below is not the newest and the

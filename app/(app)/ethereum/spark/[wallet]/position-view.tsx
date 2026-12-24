@@ -59,6 +59,7 @@ import { placeAnswerOf, type TimelinePlaceResult } from "@/lib/api/fetch-timelin
 import { inChainOrder } from "@/lib/shared/event-order";
 import { heldEvents, wholeDayEvents } from "@/lib/shared/timeline-place";
 import type { SinceZeroLane } from "@/lib/shared/interest-since-zero";
+import { EmodeReadLine } from "@/components/protocol/aave-v3/emode-read-line";
 import { TryAgain } from "@/components/shared/try-again";
 import { neverCollateral, notCollateralReserves } from "@/lib/aave-v3/collateral-split";
 import {
@@ -282,6 +283,9 @@ export default function SparkPositionDetail({
   const [switches, setSwitches] = useState<AaveFamilyAccountSwitches | null>(null);
   const [switchesRead, setSwitchesRead] = useState<"reading" | "failed" | "done">("reading");
   const [switchesTry, setSwitchesTry] = useState(0);
+  // The wallet whose read failed: it has a line over the list from then on.
+  const [switchesMissed, setSwitchesMissed] = useState<string | null>(null);
+  const beforeRows = useRef<(() => void) | null>(null);
   const retrySwitches = useCallback(() => {
     setSwitchesRead("reading");
     setSwitchesTry((n) => n + 1);
@@ -294,12 +298,18 @@ export default function SparkPositionDetail({
     fetchAccountSwitches("/api/chain/spark/account-switches", wallet, ac.signal)
       .then((got) => {
         if (ac.signal.aborted) return;
+        // The rows go in round the one being read.
+        if (got.emode.length > 0) beforeRows.current?.();
         setSwitches(got);
         setSwitchesRead("done");
       })
-      // The rows and the card read as they did without it; a link to an e-mode
-      // change says it was not read.
-      .catch(() => !ac.signal.aborted && setSwitchesRead("failed"));
+      // The rows and the card read as they did without it; the line over the
+      // list says so, and so does a link to an e-mode change.
+      .catch(() => {
+        if (ac.signal.aborted) return;
+        setSwitchesRead("failed");
+        setSwitchesMissed(wallet);
+      });
     return () => ac.abort();
   }, [wallet, fixture, switchesTry]);
   // Every change of the life, for a month read or a list read by place to
@@ -324,6 +334,9 @@ export default function SparkPositionDetail({
     path: "/api/spark/timeline/place",
     params: { wallet },
     extra,
+  });
+  useEffect(() => {
+    beforeRows.current = () => list?.placed.beforeRows.current?.();
   });
   const { events, cutoffBlock, laneInterest, groupedTail, loading, positionsLeg, tailFailed, retryTail } =
     usePositionTail({
@@ -1004,6 +1017,11 @@ export default function SparkPositionDetail({
             </TryAgain>
           </p>
         ) : undefined
+      }
+      overRows={
+        switchesMissed === wallet && (
+          <EmodeReadLine read={switchesRead} rows={allEmodeRows.length} ask={retrySwitches} />
+        )
       }
     />
   );
