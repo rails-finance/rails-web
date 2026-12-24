@@ -17,7 +17,8 @@
 
 import { priceFallText } from "@/lib/shared/price-fall";
 import { shownUsd } from "@/lib/shared/holder-usd-receipt";
-import { formatExact, formatUsdValue } from "@/lib/utils/format";
+import { formatUsdValue } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { SurplusBullet } from "@/components/protocol/liquity-family/surplus-bullet";
 import type { LiquityTroveSurplus } from "@/components/protocol/liquity-family/types";
 // The position card's own formatter for this figure, so a $1.18 line reads
@@ -396,7 +397,7 @@ export function LiquityForkPositionExplanation({
   } else if (hasDebt && chain.debtInFront != null) {
     bullets.push(
       <span key="queue">
-        <Prov value={formatExact(chain.debtInFront)} info={vocab.debtInFrontProv(sym)}>
+        <Prov {...figureReceipt(vocab.debtInFrontProv(sym), chain.debtInFront)}>
           <AmountText value={chain.debtInFront} />
         </Prov>{" "}
         {debtSymbol} of this branch&rsquo;s debt sits at the same or lower interest rate, redeemed before this Trove
