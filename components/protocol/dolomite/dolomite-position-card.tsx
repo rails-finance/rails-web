@@ -154,10 +154,16 @@ const legExact = (r: DolomiteBalanceAmount): string =>
     ? formatUnitsExact(r.currentRaw, r.decimals)
     : `${formatUnitsExact(r.parRaw.replace("-", ""), r.decimals)} (par)`;
 
-/** A line's amount with its token, a dash where the market's index was not read. */
+/** An unread amount with its token; the dash never ends a line on its own. */
+const unreadWords = (symbol: string) => `—\u00a0${symbol}`;
+
+/** A line's amount with its token, a dash where the market's index was not read:
+ *  smaller below 360px, where the longest one-word symbol would reach the debt. */
 const legFigure = (r: DolomiteBalanceAmount) =>
   r.indexUnread ? (
-    <span data-index-unread="">— {r.symbol}</span>
+    <span className="max-[359px]:text-[0.8em]" data-index-unread="">
+      {unreadWords(r.symbol)}
+    </span>
   ) : (
     <AssetAmount value={legAmount(r)} symbol={r.symbol} exact={legExact(r)} address={r.token} />
   );
@@ -185,7 +191,7 @@ export function dolomiteSaidLines(v: DolomitePositionView, lines: DolomiteBalanc
   return listWords(
     splitDust(lines, dustUsdOf(v)).shown.map((r) =>
       r.indexUnread || r.decimalsUnread
-        ? `— ${r.symbol}`
+        ? unreadWords(r.symbol)
         : `${formatHeadlineAmount(legAmount(r), r.symbol)} ${r.symbol}`,
     ),
   );
