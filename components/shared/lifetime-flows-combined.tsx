@@ -632,7 +632,7 @@ export function CombinedFlows({
   const activitySlot = useEventPaneState((s) => s.slots.activity);
   const atNewest = useEventPaneState((s) => s.newest);
   const atOldest = useEventPaneState((s) => s.oldest || s.before !== false);
-  const atOpening = useEventPaneState((s) => s.opening);
+  const atOpening = useEventPaneState((s) => s.opening || s.before === "earlier");
   const dayUnread = useEventPaneState((s) => s.before === "reading" || s.before === "failed");
   // The days the events row marks: the timeline's filters narrow them beside
   // a pane, and the steps go by them.

@@ -121,6 +121,7 @@ test("where no step goes further but the end does, the button is dimmed until Al
   const dim = () => page.locator(BACK).evaluate((b) => b.classList.contains("opacity-40"));
   assert.equal(await page.locator(BACK).getAttribute("aria-disabled"), null);
   assert.equal(await dim(), true);
+  assert.match(await page.locator(BACK).getAttribute("aria-label"), /^Previous event \(none loaded\)\. /);
   await page.locator(BACK).click();
   assert.deepEqual(await did(page), []);
   await page.keyboard.down("Alt");

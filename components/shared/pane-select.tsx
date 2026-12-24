@@ -232,11 +232,12 @@ export function usePaneSelect<R>({
       const last = rows.length - 1;
       const is = (i: number, n: number) => isDrawn(i) && cardsOf(rowAnchor(rows[i])).at(n)?.el === c.el;
       const end = chosen != null && !between && is(last, -1);
-      const older = placed?.gaps.some((g) => g.lo === 1) === true;
+      const reads = placed && !placed.tooLong ? placed : null;
+      const older = reads?.gaps.some((g) => g.lo === 1) === true;
       return {
         oldest: end && !(older && gapPast?.(last, -1)),
         opening: end && !older,
-        newest: chosen == null || (!placed?.gaps.some((g) => g.hi === placed.total) && is(0, 0)),
+        newest: chosen == null || (!reads?.gaps.some((g) => g.hi === reads.total) && is(0, 0)),
       };
     };
     /** Shows a card in the pane, the strip and the charts. `day` where the
@@ -374,7 +375,7 @@ export function usePaneSelect<R>({
     pane.step = (dir) => {
       landed = false;
       const { placed, gapPast } = live.current;
-      const first = placed?.gaps.find((g) => g.lo === 1);
+      const first = placed?.tooLong ? undefined : placed?.gaps.find((g) => g.lo === 1);
       if (dir === "oldest" && placed && first) {
         waiting = () => pane.step("oldest");
         void placed.readDay(first, utcDay(first.from ?? 0)).then((ok) => {
