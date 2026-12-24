@@ -583,15 +583,15 @@ export function CardTabStrip({
                 move(i, e.key === "ArrowRight" ? 1 : -1);
               }
             }}
-            className={`relative cursor-pointer transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] ${
+            className={
               pills
-                ? `shrink-0 whitespace-nowrap rounded-full focus-visible:-outline-offset-2 ${PILL[pills].base} ${active ? PILL[pills].on : PILL[pills].off}`
-                : `rounded-md py-1 text-sm focus-visible:outline-offset-2 ${
+                ? `relative shrink-0 cursor-pointer whitespace-nowrap rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${PILL[pills].base} ${active ? PILL[pills].on : PILL[pills].off}`
+                : `relative cursor-pointer rounded-md py-1 text-sm transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
                     active
                       ? "font-medium text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-foreground"
                       : "text-rb-500 hover:text-foreground"
                   }`
-            }`}
+            }
           >
             {t.label}
           </button>
