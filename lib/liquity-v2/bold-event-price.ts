@@ -80,12 +80,13 @@ export function boldPriceChip(
   eventBlock: number | undefined,
   title?: string,
 ): EventPriceChip | null {
-  if (!bp || !boldEventLine(bp, eventBlock)) return null;
+  const info = bp && boldEventProv(bp, eventBlock);
+  if (!info) return null;
   return {
     symbol: "BOLD",
     usd: bp.usd,
     format: priceText,
-    info: boldEventProv(bp, eventBlock),
+    info,
     value: String(bp.usd),
     title,
     figure: "bold-price",

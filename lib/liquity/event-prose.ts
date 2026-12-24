@@ -100,6 +100,14 @@ export interface LiquityL2 {
      *  collateral at the latest block's price sits on the other side of the
      *  debt it paid off. */
     today: string | null;
+    /** That row's figures, for their receipts. */
+    todayFigures: {
+      side: "lower" | "higher";
+      price: number;
+      usd: number;
+      debtCleared: number;
+      collTaken: number;
+    } | null;
   } | null;
   redeemer: string | null;
   lines: string[];
@@ -933,10 +941,18 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
       showPl: cleared > 0.01,
       claimable: ctx.isZombieTrove && stateAfter.debt === 0 && collAfter > 0 ? collAfter : null,
       today: null,
+      todayFigures: null,
     };
     if (todaySide && currentPrice) {
       const price_today = currentPrice;
       const redemption_vs_today_usd = Math.abs(debtCleared - collTaken * currentPrice);
+      redemption.todayFigures = {
+        side: todaySide,
+        price: currentPrice,
+        usd: redemption_vs_today_usd,
+        debtCleared,
+        collTaken,
+      };
       redemption.today =
         todaySide === "lower"
           ? fillText(L2_WORDS.redemption_today_lower, { price_today, coll_symbol: collSym, redemption_vs_today_usd })
