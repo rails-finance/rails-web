@@ -132,7 +132,7 @@ test("each state takes the balances and the price read by its own transaction", 
   assert.deepEqual(at(a), [["DAI", 0, 100, 1.5, 200]]);
   assert.equal(
     a.balances.collateral[0].priceNote,
-    `${oracle}, price at block 200, the nearest read on this market; this event is at block 100`,
+    `${oracle}, price at block 200 on 9 Jan 2022, the nearest read on this market; this event is at block 100`,
   );
   assert.deepEqual([a.held.collateral, a.heldBefore.collateral], [150, 0]);
 
