@@ -78,7 +78,7 @@ const FIELDS = {
     "totalSupply",
     "unrealizedLosses",
   ],
-  aaveV4: ["hubBorrowed", "hubSupplied", "price", "spokeBorrowed", "spokeSupplied"],
+  aaveV4: ["available", "hubBorrowed", "hubSupplied", "price", "spokeBorrowed", "spokeSupplied"],
 };
 
 for (const [family, fields] of Object.entries(FIELDS))

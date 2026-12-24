@@ -283,7 +283,7 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
                       pricedAmountProv(storedAmountProv("supplied", scope, c), a.symbol, p, c, n),
                       n,
                       p?.usd ?? null,
-                      l.exact?.supplied,
+                      { amount: l.exact?.supplied },
                     )}
                   >
                     <UsdText v={usd(n, price, a.symbol)} />
@@ -300,7 +300,7 @@ function CreditLines({ s, a, prices }: { s: V4Stored; a: V4HubAsset; prices: Pri
                       pricedAmountProv(storedAmountProv("borrowed", scope, c), a.symbol, p, c, n),
                       n,
                       p?.usd ?? null,
-                      l.exact?.borrowed,
+                      { amount: l.exact?.borrowed },
                     )}
                   >
                     <UsdText v={usd(n, price, a.symbol)} />
@@ -350,12 +350,9 @@ function AssetRow({ s, h, a, prices }: { s: V4Stored; h: V4Hub; a: V4HubAsset; p
     const v = usd(tokens, price, a.symbol);
     return (
       <Prov
-        {...amountReceipt(
-          pricedAmountProv(storedAmountProv(what, scope, c), a.symbol, p, c, tokens),
-          tokens,
-          price,
-          a.exact?.[what],
-        )}
+        {...amountReceipt(pricedAmountProv(storedAmountProv(what, scope, c), a.symbol, p, c, tokens), tokens, price, {
+          amount: a.exact?.[what],
+        })}
       >
         <span title={v.title}>{v.display}</span>
       </Prov>

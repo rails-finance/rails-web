@@ -14,6 +14,7 @@
 // the proposal, its payloads and sources in the receipt.
 
 import { readReceipt } from "@/lib/shared/figure-receipt";
+import { whenRead } from "@/lib/shared/read-digits";
 import { useState, type ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { AssetUnit } from "@/components/shared/asset-unit";
@@ -59,11 +60,11 @@ const rawReceipt = (info: Provenance, raw: string, decimals: number | null) => {
   return readReceipt(info, Number(exact), exact);
 };
 
-/** The receipt of the outstanding deficit, approximate without its raw amount and decimals. */
-const outstandingReceipt = (info: Provenance, head: DeficitHead, decimals: number | null) =>
+/** The receipt of the outstanding deficit `n`, approximate without its raw amount and decimals. */
+const outstandingReceipt = (info: Provenance, n: number, head: DeficitHead, decimals: number | null) =>
   head.outstandingRaw != null && decimals != null
     ? rawReceipt(info, head.outstandingRaw, decimals)
-    : readReceipt(info, head.outstanding);
+    : readReceipt(info, n);
 
 /** A token amount in words: grouped whole tokens from 100, two places from 1, compact below. */
 export function tokenWords(n: number): string {
@@ -79,7 +80,7 @@ function Amount({ raw, token, info }: { raw: string; token: DeficitToken; info: 
   const sym = token.symbol ?? `${token.address.slice(0, 6)}…`;
   const text =
     n == null ? (
-      <span title={`${raw} in the token's smallest unit`}>{raw}</span>
+      <span title={`${raw} in the token's smallest unit`}>{raw} base units of</span>
     ) : (
       <span title={`${shiftDecimal(raw, token.decimals ?? 0)} ${sym}`}>{formatCompact(n)}</span>
     );
@@ -104,8 +105,8 @@ export interface DeficitHead {
   symbol: string;
   address: string;
   priceUsd: number | null;
-  /** Pool.getReserveDeficit, whole tokens and raw, at `block`. */
-  outstanding: number;
+  /** Pool.getReserveDeficit, whole tokens and raw, at `block`; null where it was not read. */
+  outstanding: number | null;
   outstandingRaw: string | null;
   block: number | null;
   outstandingProv: Provenance;
@@ -176,20 +177,21 @@ export function ReserveDeficitBody({
   const sym = head.symbol;
   const dec = d.asset.decimals;
   const writtenOff = tokensOf(d.totals.writtenOff, dec);
+  // A raw amount whose decimals were not read is in base units.
+  const unit = dec != null ? sym : "base units";
   // Covered = Σ written off − outstanding, in raw units where the head gave the raw.
   const coveredRaw =
     heldFrom == null && head.outstandingRaw != null
       ? (BigInt(d.totals.writtenOff) - BigInt(head.outstandingRaw)).toString()
       : null;
   const held = d.covers?.status === "held" ? d.covers : null;
-  const covered = held
-    ? tokensOf(held.totals.covered, dec)
-    : coveredRaw != null && !coveredRaw.startsWith("-")
-      ? tokensOf(coveredRaw, dec)
-      : null;
+  const coverRaw = held ? held.totals.covered : coveredRaw != null && !coveredRaw.startsWith("-") ? coveredRaw : null;
+  const covered = coverRaw != null ? (tokensOf(coverRaw, dec) ?? Number(coverRaw)) : null;
+  const coverText = dec != null && covered != null ? tokenWords(covered) : coverRaw;
   const identity = held ? (d.identity ?? null) : null;
   const whole = identity != null && head.outstandingRaw != null && identity.outstanding === head.outstandingRaw;
-  const usd = head.priceUsd != null ? fmtUsd(head.outstanding * head.priceUsd).display : null;
+  const usd =
+    head.priceUsd != null && head.outstanding != null ? fmtUsd(head.outstanding * head.priceUsd).display : null;
   const shown = open ? d.rows : d.rows.slice(0, TOP);
   const rest = d.rows.slice(TOP);
   const restRaw = rest.reduce((s, w) => s + BigInt(w.writtenOff.raw), BigInt(0)).toString();
@@ -203,10 +205,12 @@ export function ReserveDeficitBody({
   return (
     <div data-reserve-deficit-section="" data-deficit-count={d.totals.count}>
       <p className="max-w-3xl text-[14px] leading-relaxed text-foreground" data-deficit-lead="">
-        {head.outstanding > 0 ? (
+        {head.outstanding == null ? (
+          "The outstanding deficit was not read."
+        ) : head.outstanding > 0 ? (
           <>
             Liquidations have left{" "}
-            <Prov {...outstandingReceipt(deficitFigureProv(head.outstandingProv), head, dec)}>
+            <Prov {...outstandingReceipt(deficitFigureProv(head.outstandingProv), head.outstanding, head, dec)}>
               {tokenWords(head.outstanding)} {sym}
             </Prov>
             {usd && ` (${usd})`} of this reserve&apos;s loans with no borrower: suppliers are still owed it, and nobody
@@ -232,21 +236,13 @@ export function ReserveDeficitBody({
           >
             {writtenOff != null ? tokenWords(writtenOff) : d.totals.writtenOff}
           </Prov>{" "}
-          <span className="text-[12px] font-normal text-rb-500">{sym}</span>
+          <span className="text-[12px] font-normal text-rb-500">{unit}</span>
         </Figure>
         <Figure label="Covered" hook="covered">
-          {covered != null ? (
+          {coverRaw != null ? (
             <>
-              <Prov
-                {...rawReceipt(
-                  held ? coveredSumProv(sym, d, held) : coveredProv,
-                  held ? held.totals.covered : (coveredRaw as string),
-                  dec,
-                )}
-              >
-                {tokenWords(covered)}
-              </Prov>{" "}
-              <span className="text-[12px] font-normal text-rb-500">{sym}</span>
+              <Prov {...rawReceipt(held ? coveredSumProv(sym, d, held) : coveredProv, coverRaw, dec)}>{coverText}</Prov>{" "}
+              <span className="text-[12px] font-normal text-rb-500">{unit}</span>
             </>
           ) : (
             <span
@@ -254,7 +250,9 @@ export function ReserveDeficitBody({
               title={
                 heldFrom
                   ? `Covered needs every write-off; Rails holds this market's from ${heldFrom}.`
-                  : "Covered needs the outstanding deficit in raw units."
+                  : head.outstandingRaw == null
+                    ? "Covered needs the outstanding deficit, which was not read."
+                    : "The write-offs held come to less than the outstanding deficit."
               }
             >
               n/a
@@ -262,8 +260,12 @@ export function ReserveDeficitBody({
           )}
         </Figure>
         <Figure label="Outstanding" hook="outstanding">
-          <Prov {...outstandingReceipt(head.outstandingProv, head, dec)}>{tokenWords(head.outstanding)}</Prov>{" "}
-          <span className="text-[12px] font-normal text-rb-500">{sym}</span>
+          {whenRead(head.outstanding, (n) => (
+            <>
+              <Prov {...outstandingReceipt(head.outstandingProv, n, head, dec)}>{tokenWords(n)}</Prov>{" "}
+              <span className="text-[12px] font-normal text-rb-500">{sym}</span>
+            </>
+          ))}
         </Figure>
       </dl>
 
@@ -319,7 +321,7 @@ export function ReserveDeficitBody({
                 >
                   {restTokens != null ? tokenWords(restTokens) : restRaw}
                 </Prov>{" "}
-                {sym}
+                {unit}
               </DataTableCell>
             </DataTableRow>
           )}
@@ -377,10 +379,17 @@ export function ReserveDeficitBody({
                     )}
                   >
                     {dec != null ? tokenWords(tokensOf(identity.outstanding, dec) as number) : identity.outstanding}{" "}
-                    {sym}
+                    {unit}
                   </Prov>{" "}
-                  through block {identity.atBlock.toLocaleString("en-US")}; the Pool reports{" "}
-                  {tokenWords(head.outstanding)} {sym}. A write-off or cover after that block is not in this record yet.
+                  through block {identity.atBlock.toLocaleString("en-US")}
+                  {head.outstanding != null ? (
+                    <>
+                      ; the Pool reports {tokenWords(head.outstanding)} {sym}. A write-off or cover after that block is
+                      not in this record yet.
+                    </>
+                  ) : (
+                    ". The Pool's deficit was not read."
+                  )}
                 </>
               )}
             </p>
@@ -395,8 +404,8 @@ export function ReserveDeficitBody({
         </p>
       ) : covered > 0 ? (
         <p className={`${NOTE} mt-3`} data-deficit-covers="">
-          Rails has not indexed Aave&apos;s deficit cover events yet, so who covered the {tokenWords(covered)} {sym} is
-          not listed.
+          Rails has not indexed Aave&apos;s deficit cover events yet, so who covered the {coverText} {unit} is not
+          listed.
         </p>
       ) : null}
     </div>

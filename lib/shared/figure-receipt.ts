@@ -40,7 +40,7 @@ export const digitsAbs = (sum: DecimalSum | undefined): DecimalSum | undefined =
 /** The digits where they are `n`'s: a replay's figure can differ from its
  *  rows' (a balance cut at zero, a leg under the dust line). */
 export const digitsOf = (n: number, sum: DecimalSum | undefined): DecimalSum | undefined =>
-  sum && Math.abs(Number(sum.digits) - n) <= 1e-12 * Math.max(1, Math.abs(n)) ? sum : undefined;
+  sum && Math.abs(Number(sum.digits) - n) <= 1e-14 * Math.max(1, Math.abs(n)) ? sum : undefined;
 
 /** `<Prov>`'s info and value for `n`, a figure the page worked out. `digits`:
  *  its digits where the reads give them; without them it is approximate.
@@ -67,9 +67,12 @@ export const valueReceipt = (
   readReceipt(info, usd, amount != null && price != null ? decimalProduct([amount, price]) : null);
 
 /** `<Prov>`'s info and value for a dollar figure worked to the cent from the
- *  amounts and prices as its rows show them (lib/shared/shown-usd.ts). */
-export const centsReceipt = (info: Provenance, usd: number): { info: Provenance; value: string } =>
-  figureReceipt(info, usd, null, 2);
+ *  amounts and prices as its rows show them (lib/shared/shown-usd.ts): it can
+ *  differ from the whole product by a cent, so it is approximate. */
+export const centsReceipt = (info: Provenance, usd: number): { info: Provenance; value: string } => ({
+  info: usd === 0 ? info : approximateReceipt(info),
+  value: formatExact(usd, 2),
+});
 
 /** A receipt that says its figure's last digits are approximate. */
 export const approximateReceipt = (info: Provenance): Provenance =>

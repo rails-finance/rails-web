@@ -169,7 +169,7 @@ for (const [k, raw] of [
   };
 }
 
-const deficit = (decimals, writtenOff, outstandingRaw) => {
+const deficit = (decimals, writtenOff, outstandingRaw, outstanding = 3.25) => {
   const token = { address: A(3), symbol: "TKN", decimals };
   const d = {
     market: "aave-v3",
@@ -198,7 +198,7 @@ const deficit = (decimals, writtenOff, outstandingRaw) => {
     symbol: "TKN",
     address: A(3),
     priceUsd: null,
-    outstanding: 3.25,
+    outstanding,
     outstandingRaw,
     block: 1,
     outstandingProv: info,
@@ -217,5 +217,50 @@ out.deficit = {
   read: deficit(18, "5210987654321098767", "3250000000000000001"),
   noDecimals: deficit(null, "5210987654321098767", null),
   zero: deficit(18, "0", null),
+  failed: deficit(18, "5210987654321098767", null, null),
+  covered: deficit(18, "5210987654321098767", "0", 0),
 };
+
+// Aave V4's curve and liquidation terms, whole and with one value unread.
+{
+  const { settleHead } = await import("@/lib/aave-v4/markets");
+  const head = (curve, terms, fee) =>
+    settleHead({
+      chainId: 1,
+      blockNumber: 1,
+      blockTime: 1,
+      readAt: "",
+      provider: "",
+      spoke: { address: A(1), oracle: A(2), liquidationConfig: terms },
+      reserve: { reserveId: 1, underlying: A(3), hub: A(4), assetId: 1, decimals: 18, price: "1", priceDecimals: "8" },
+      hub: {
+        added: "2",
+        owedDrawn: "1",
+        owedPremium: "0",
+        totalOwed: "1",
+        liquidity: "1",
+        drawnRateRay: "1",
+        config: { liquidityFee: fee },
+        interestRateData: curve,
+      },
+      spokeLine: { added: "2", totalOwed: "1", config: null },
+    });
+  const curve = {
+    optimalUsageRatio: "9000",
+    baseDrawnRate: "0",
+    rateGrowthBeforeOptimal: "400",
+    rateGrowthAfterOptimal: "6000",
+  };
+  const terms = {
+    targetHealthFactor: "1050000000000000000",
+    healthFactorForMaxBonus: "0",
+    liquidationBonusFactor: "0",
+  };
+  out.v4Terms = Object.fromEntries(
+    Object.entries({
+      read: head(curve, terms, "1000"),
+      failed: head({ ...curve, rateGrowthBeforeOptimal: null }, { ...terms, targetHealthFactor: null }, null),
+    }).map(([k, f]) => [k, { curve: f.curve, liquidation: f.liquidation, supply: f.supplyApr }]),
+  );
+}
 process.stdout.write(`${JSON.stringify(out)}\n`, () => process.exit(0));

@@ -6,8 +6,8 @@
 // the hub chip, the state tags, a spoke reserve's parameters (the spoke's and the
 // hub's, each labelled) and the Details panel that opens them in a row.
 
-import { centsReceipt, readReceipt } from "@/lib/shared/figure-receipt";
-import { shownUsd } from "@/lib/shared/shown-usd";
+import { readReceipt } from "@/lib/shared/figure-receipt";
+import { type AmountDigits, dollarReceipt, productDigits, tokenUsd } from "@/lib/shared/token-dollars";
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { HeadingTip } from "@/components/shared/tip-label";
 import { v4ParameterTips } from "@/lib/aave-v4/learn-more-parameters";
@@ -44,18 +44,31 @@ export function amountText(
   tokens: number | null,
   price: number | null,
   symbol: string,
+  digits?: AmountDigits,
 ): { display: string; title: string } {
   if (tokens == null) return { display: "—", title: "Not read" };
   if (tokens === 0) return { display: price != null ? "$0" : `0 ${symbol}`, title: "None" };
-  // The amount × the price as the receipt shows them, to the cent.
-  if (price != null) return fmtUsd(shownUsd(tokens, price));
+  if (price != null) return fmtUsd(tokenUsd(tokens, price, digits));
   const t = formatCompactTitled(tokens);
   return { display: `${t.display} ${symbol}`, title: `${t.title} ${symbol}` };
 }
 
-/** The receipt of `amountText`'s figure. `exact`: the tokens' digits. */
-export const amountReceipt = (info: Provenance, tokens: number, price: number | null, exact?: string | null) =>
-  price != null ? centsReceipt(info, tokens === 0 ? 0 : shownUsd(tokens, price)) : readReceipt(info, tokens, exact);
+/** The receipt of `amountText`'s figure. */
+export const amountReceipt = (info: Provenance, tokens: number, price: number | null, digits?: AmountDigits) =>
+  price != null
+    ? dollarReceipt(info, tokenUsd(tokens, price, digits), productDigits(tokens, price, digits))
+    : readReceipt(info, tokens, digits?.amount);
+
+export type HeadAmount = "spokeSupplied" | "spokeBorrowed" | "hubSupplied" | "hubBorrowed" | "available";
+/** A head amount's digits and its price's. `price`: the row's, where it is not the head read's. */
+export const headDigits = (f: V4ReserveFigures, k: HeadAmount, price = f.exact?.price): AmountDigits => ({
+  amount: f.exact?.[k],
+  price,
+});
+
+/** A head amount at the head read's price. */
+export const headText = (f: V4ReserveFigures, k: HeadAmount, names: { symbol: string }) =>
+  amountText(f[k], f.price, names.symbol, headDigits(f, k));
 
 /** Who the reserve's figures name in their receipts. */
 export interface V4Names {

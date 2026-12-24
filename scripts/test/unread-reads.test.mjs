@@ -127,3 +127,22 @@ test("aave deficit: digits where the decimals are read, the raw amount where not
     ["0", false],
   ]);
 });
+
+test("aave deficit: a failed read is a dash and claims no cover", () => {
+  const { failed, covered, noDecimals } = got.deficit;
+  assert.match(failed.text, /The outstanding deficit was not read\./);
+  assert.doesNotMatch(failed.text, /has been covered/);
+  assert.match(failed.text, /Outstanding\s+—/);
+  assert.deepEqual(zeros(failed), []);
+  assert.ok(failed.receipts.every(([value]) => value === "5.210987654321098767"));
+  assert.match(covered.text, /Every write-off on this reserve has been covered\./);
+  assert.match(noDecimals.text, /5210987654321098767\s+base units/);
+});
+
+test("aave-v4: a curve or liquidation terms with one value unread are missing, a zero read stands", () => {
+  const { read, failed } = got.v4Terms;
+  assert.deepEqual(read.curve, { optimal: 0.9, base: 0, slope1: 0.04, slope2: 0.6 });
+  assert.deepEqual(read.liquidation, { targetHealthFactor: 1.05, healthFactorForMaxBonus: 0, bonusFactor: 0 });
+  assert.ok(read.supply > 0);
+  assert.deepEqual(failed, { curve: null, liquidation: null, supply: null });
+});

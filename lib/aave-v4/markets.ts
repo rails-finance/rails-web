@@ -15,6 +15,8 @@
 import { digitsOf, digitsSum, negated } from "@/lib/shared/figure-receipt";
 import { type ReadDigits, readDigits, readSum } from "@/lib/shared/read-digits";
 import { shownUsd } from "@/lib/shared/shown-usd";
+import { productDigits } from "@/lib/shared/token-dollars";
+import { decimalAdd } from "@/lib/utils/format";
 import { aaveV4AssetName, type AaveV4PriceSource } from "@/lib/aave-v4/price-notes";
 import { HUB_ORDER, type AaveV4HubsResponse, type HubTierKey } from "@/lib/api/fetch-aave-v4-hubs";
 import type { V4ReserveHead } from "@/lib/api/fetch-aave-v4-reserve";
@@ -392,6 +394,10 @@ export interface V4ReserveFigures {
   raw: V4ReserveHead;
 }
 
+/** The values where every one was read, else none. */
+const whole = <K extends string>(o: Record<K, number | null>): Record<K, number> | null =>
+  Object.values(o).every((v) => v != null) ? (o as Record<K, number>) : null;
+
 export function settleHead(h: V4ReserveHead): V4ReserveFigures {
   const dec = h.reserve.decimals;
   const t = (s: string | null | undefined) => tokens(s, dec);
@@ -408,11 +414,18 @@ export function settleHead(h: V4ReserveHead): V4ReserveFigures {
   const utilisation = drawn != null && liquidity != null && drawn + liquidity > 0 ? drawn / (drawn + liquidity) : null;
   const premiumRatio = drawn == null || premium == null ? null : drawn > 0 ? premium / drawn : 0;
   const supplyApr =
-    drawnApr != null && utilisation != null && premiumRatio != null
-      ? drawnApr * utilisation * (1 + premiumRatio) * (1 - (fee ?? 0))
+    drawnApr != null && utilisation != null && premiumRatio != null && fee != null
+      ? drawnApr * utilisation * (1 + premiumRatio) * (1 - fee)
       : null;
   const addCap = capOf(h.spokeLine.config?.addCap);
   const drawCap = capOf(h.spokeLine.config?.drawCap);
+  // The same in integers, for its digits.
+  const int = (s: string | null | undefined) => (s != null && /^\d+$/.test(s) ? BigInt(s) : null);
+  const free = int(h.hub.liquidity);
+  const owed = int(h.spokeLine.totalOwed);
+  const left = drawCap != null && owed != null ? BigInt(drawCap) * BigInt(10) ** BigInt(dec) - owed : null;
+  const least = drawCap == null ? free : free != null && left != null ? (left < free ? left : free) : null;
+  const availableRaw = least != null && least < BigInt(0) ? BigInt(0) : least;
   const room = drawCap == null ? liquidity : spokeBorrowed == null ? null : Math.max(0, drawCap - spokeBorrowed);
   const priceDec = num(h.reserve.priceDecimals);
   const price = h.reserve.price != null && priceDec != null ? Number(h.reserve.price) / 10 ** priceDec : null;
@@ -441,6 +454,7 @@ export function settleHead(h: V4ReserveHead): V4ReserveFigures {
           spokeBorrowed: h.spokeLine.totalOwed,
           hubSupplied: h.hub.added,
           hubBorrowed: h.hub.totalOwed,
+          available: availableRaw?.toString(),
         },
         dec,
       ).exact,
@@ -473,21 +487,17 @@ export function settleHead(h: V4ReserveHead): V4ReserveFigures {
     paused: flag(h.reserve.config?.paused),
     frozen: flag(h.reserve.config?.frozen),
     borrowable: flag(h.reserve.config?.borrowable),
-    curve: ir
-      ? {
-          optimal: (num(ir.optimalUsageRatio) ?? 0) / 10_000,
-          base: (num(ir.baseDrawnRate) ?? 0) / 10_000,
-          slope1: (num(ir.rateGrowthBeforeOptimal) ?? 0) / 10_000,
-          slope2: (num(ir.rateGrowthAfterOptimal) ?? 0) / 10_000,
-        }
-      : null,
-    liquidation: lc
-      ? {
-          targetHealthFactor: (num(lc.targetHealthFactor) ?? 0) / 1e18,
-          healthFactorForMaxBonus: (num(lc.healthFactorForMaxBonus) ?? 0) / 1e18,
-          bonusFactor: (num(lc.liquidationBonusFactor) ?? 0) / 10_000,
-        }
-      : null,
+    curve: whole({
+      optimal: bps(ir?.optimalUsageRatio),
+      base: bps(ir?.baseDrawnRate),
+      slope1: bps(ir?.rateGrowthBeforeOptimal),
+      slope2: bps(ir?.rateGrowthAfterOptimal),
+    }),
+    liquidation: whole({
+      targetHealthFactor: tokens(lc?.targetHealthFactor, 18),
+      healthFactorForMaxBonus: tokens(lc?.healthFactorForMaxBonus, 18),
+      bonusFactor: bps(lc?.liquidationBonusFactor),
+    }),
     raw: h,
   };
 }
@@ -555,7 +565,10 @@ export function hubsOf(s: V4Stored): V4Hub[] {
         liquidity,
         utilisation,
         drawnApr,
-        supplyApr: drawnApr != null && utilisation != null ? drawnApr * utilisation * (1 - (liquidityFee ?? 0)) : null,
+        supplyApr:
+          drawnApr != null && utilisation != null && liquidityFee != null
+            ? drawnApr * utilisation * (1 - liquidityFee)
+            : null,
         liquidityFee,
         lines: g,
       };
@@ -584,6 +597,8 @@ export function hubsOf(s: V4Stored): V4Hub[] {
 
 export interface V4Price {
   usd: number;
+  /** Its digits, where the head read gave them. */
+  digits?: string;
   via: "oracle";
   /** A spoke listing the asset, whose oracle answers for it. */
   spoke?: string;
@@ -629,13 +644,15 @@ export function priceBook(
   };
 }
 
-/** A USD total over token amounts: each amount × its price as the receipt
- *  shows them, to the cent, summed; or, where an asset has no on-chain
+/** A USD total over token amounts: each amount × its price, in full where
+ *  every one was read so, else as the receipt shows them, to the cent, summed; or, where an asset has no on-chain
  *  price, no total and the assets to name. */
 export interface PricedSum {
   /** Null where any held asset is unpriced, or an amount was not read. */
   usd: number | null;
-  rows: { underlying: string; symbol: string; tokens: number; price: V4Price }[];
+  /** Its digits, where every amount and price was read in full. */
+  digits?: string | null;
+  rows: { underlying: string; symbol: string; tokens: number; digits?: string | null; price: V4Price }[];
   /** An amount was not read. */
   unread?: true;
   /** Held assets with no on-chain price, by symbol or, unresolved, address. */
@@ -643,20 +660,27 @@ export interface PricedSum {
 }
 
 export function pricedSum(
-  items: readonly { underlying: string; symbol: string; tokens: number | null }[],
+  items: readonly { underlying: string; symbol: string; tokens: number | null; digits?: string | null }[],
   book: V4PriceBook,
 ): PricedSum {
   const rows: PricedSum["rows"] = [];
   const unpriced: string[] = [];
   if (items.some((it) => it.tokens == null)) return { usd: null, rows, unpriced, unread: true };
   let usd = 0;
+  let digits: string | null = "0";
   // One row per asset: a hub's lines for one asset over several spokes add
   // their tokens before the price, so each asset is one product on the receipt.
-  const byAsset = new Map<string, { underlying: string; symbol: string; tokens: number }>();
+  const byAsset = new Map<string, { underlying: string; symbol: string; tokens: number; digits: string | null }>();
   for (const it of items) {
     const k = it.underlying.toLowerCase();
     const cur = byAsset.get(k);
-    byAsset.set(k, { ...it, underlying: k, tokens: (cur?.tokens ?? 0) + (it.tokens ?? 0) });
+    const sum = cur ? cur.digits : "0";
+    byAsset.set(k, {
+      ...it,
+      underlying: k,
+      tokens: (cur?.tokens ?? 0) + (it.tokens ?? 0),
+      digits: sum != null && it.digits != null ? decimalAdd(sum, it.digits) : null,
+    });
   }
   for (const it of byAsset.values()) {
     if (it.tokens <= 0) continue;
@@ -668,6 +692,9 @@ export function pricedSum(
     }
     rows.push({ ...it, price: p });
     usd += shownUsd(it.tokens, p.usd);
+    const product = productDigits(it.tokens, p.usd, { amount: it.digits, price: p.digits });
+    digits = digits != null && product != null ? decimalAdd(digits, product) : null;
   }
-  return { usd: unpriced.length > 0 ? null : Math.round(usd * 100) / 100, rows, unpriced };
+  if (unpriced.length > 0) return { usd: null, rows, unpriced };
+  return { usd: digits != null ? Number(digits) : Math.round(usd * 100) / 100, digits, rows, unpriced };
 }

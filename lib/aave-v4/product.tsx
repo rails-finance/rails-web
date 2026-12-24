@@ -13,7 +13,8 @@
 // components/protocol/aave-v4/aave-v4-hubs-page.tsx. Receipts:
 // lib/aave-v4/market-provenance.ts.
 
-import { centsReceipt, readReceipt } from "@/lib/shared/figure-receipt";
+import { readReceipt } from "@/lib/shared/figure-receipt";
+import { dollarReceipt } from "@/lib/shared/token-dollars";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Ban } from "lucide-react";
@@ -76,6 +77,8 @@ import {
 } from "@/lib/aave-v4/market-provenance";
 import {
   amountReceipt,
+  type HeadAmount,
+  headDigits,
   amountText,
   HubChip,
   pctText,
@@ -275,7 +278,7 @@ export function PricedTotal({ sum, info }: { sum: PricedSum; info: Provenance })
     );
   const t = fmtUsd(sum.usd);
   return (
-    <Prov {...centsReceipt(info, sum.usd)}>
+    <Prov {...dollarReceipt(info, sum.usd, sum.digits)}>
       <span title={t.title}>{t.display}</span>
     </Prov>
   );
@@ -369,8 +372,8 @@ function rosterHead(s: V4Stored, r: RosterSpoke): ProductHead {
   const { sp } = r;
   const d = s.d;
   const c = coordsOf(s);
-  const sup = fmtUsd(r.supplied.usd ?? 0);
-  const bor = fmtUsd(r.borrowed.usd ?? 0);
+  const sup = totalText(r.supplied.usd);
+  const bor = totalText(r.borrowed.usd);
   const listing = spokePositionsHref(d, sp.key);
   const entries = [
     { label: `View ${sp.name} reserves`, href: spokeHref(d, sp.slug), hooks: { "data-market-reserves-link": "" } },
@@ -509,6 +512,12 @@ const rowBook =
 const rowTokens = (r: V4Row, side: "supplied" | "borrowed") =>
   side === "supplied" ? (r.f ? r.f.spokeSupplied : r.line.supplied) : r.f ? r.f.spokeBorrowed : r.line.borrowed;
 
+const rowDigits = (r: V4Row, side: "supplied" | "borrowed") =>
+  r.f ? r.f.exact?.[side === "supplied" ? "spokeSupplied" : "spokeBorrowed"] : r.line.exact?.[side];
+
+/** A total as the explainer writes it, a dash where a part has no figure. */
+const totalText = (usd: number | null) => (usd != null ? fmtUsd(usd) : { display: "—", title: undefined });
+
 export const namesOf = (sp: V4Spoke, l: V4Line): V4Names => ({
   symbol: l.symbol,
   spoke: sp.name,
@@ -529,6 +538,7 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
   /** A head amount's receipt, revalued at the book's price where this spoke's oracle gave none. */
   const valued = (info: Provenance, tokens: number) =>
     f?.price == null ? pricedAmountProv(info, l.symbol, x.price, undefined, tokens) : info;
+  const digits = (k: HeadAmount) => (f ? headDigits(f, k, x.price?.digits) : undefined);
   const tok = (n: number) => {
     const t = formatCompactTitled(n);
     return `${t.display} ${l.symbol}`;
@@ -546,14 +556,14 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
       dash
     ) : f ? (
       (() => {
-        const a = amountText(suppliedTokens, usd, l.symbol);
+        const a = amountText(suppliedTokens, usd, l.symbol, digits("spokeSupplied"));
         return (
           <Prov
             {...amountReceipt(
               valued(headValueProv(f, "spoke", "supplied", names), suppliedTokens),
               suppliedTokens,
               usd,
-              f.exact?.spokeSupplied,
+              digits("spokeSupplied"),
             )}
           >
             <span title={a.title}>{a.display}</span>
@@ -578,14 +588,14 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
     ) : borrowedTokens > 0 ? (
       f ? (
         (() => {
-          const a = amountText(borrowedTokens, usd, l.symbol);
+          const a = amountText(borrowedTokens, usd, l.symbol, digits("spokeBorrowed"));
           return (
             <Prov
               {...amountReceipt(
                 valued(headValueProv(f, "spoke", "borrowed", names), borrowedTokens),
                 borrowedTokens,
                 usd,
-                f.exact?.spokeBorrowed,
+                digits("spokeBorrowed"),
               )}
             >
               <span title={a.title}>{a.display}</span>
@@ -616,19 +626,21 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
         no borrows
       </span>
     );
-  const avail = f ? amountText(f.available, usd, l.symbol) : null;
+  const avail = f ? amountText(f.available, usd, l.symbol, digits("available")) : null;
   // The table's amount cells (D1, decision 0047): the token amount over its
   // oracle dollar value, the amount an echo of the dollar figure's receipt.
   // Null where the cell keeps one line: no head read (stored tokens), a price
   // from the off-chain market feed, or a side at zero.
   const oracle = f != null && x.price?.via === "oracle" && usd != null;
-  const pair = (n: number | null, infoOf: (n: number) => Provenance) => {
+  const pair = (k: HeadAmount, infoOf: (n: number) => Provenance) => {
+    const n = f?.[k] ?? null;
     if (!oracle || n == null || n <= 0) return null;
     const info = infoOf(n);
-    const a = amountText(n, usd, l.symbol);
+    const a = amountText(n, usd, l.symbol, digits(k));
+    const receipt = amountReceipt(info, n, usd, digits(k));
     return {
       amount: (
-        <Prov {...amountReceipt(info, n, usd)} echo>
+        <Prov {...receipt} echo>
           <span className="inline-flex items-center gap-1.5">
             {formatCompact(n)}
             <AssetUnit symbol={l.symbol} address={l.underlying} />
@@ -636,7 +648,7 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
         </Prov>
       ),
       value: (
-        <Prov {...amountReceipt(info, n, usd)}>
+        <Prov {...receipt}>
           <span title={a.title}>{a.display}</span>
         </Prov>
       ),
@@ -644,9 +656,9 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
   };
   const amounts = f
     ? {
-        supplied: pair(f.spokeSupplied, (n) => valued(headValueProv(f, "spoke", "supplied", names), n)),
-        borrowed: pair(f.spokeBorrowed, (n) => valued(headValueProv(f, "spoke", "borrowed", names), n)),
-        available: borrowable !== false ? pair(f.available, (n) => valued(availableProv(f, names), n)) : null,
+        supplied: pair("spokeSupplied", (n) => valued(headValueProv(f, "spoke", "supplied", names), n)),
+        borrowed: pair("spokeBorrowed", (n) => valued(headValueProv(f, "spoke", "borrowed", names), n)),
+        available: borrowable !== false ? pair("available", (n) => valued(availableProv(f, names), n)) : null,
       }
     : { supplied: null, borrowed: null, available: null };
   const cf = f?.collateralFactor ?? l.collateralFactor;
@@ -684,7 +696,7 @@ function rowOf(d: V4Deployment, sp: V4Spoke, x: V4Row, c: StoredCoords): Reserve
         node: amounts.available ? (
           <DataTableAmount {...amounts.available} />
         ) : f?.available != null && avail && borrowable !== false ? (
-          <Prov {...amountReceipt(valued(availableProv(f, names), f.available), f.available, usd)}>
+          <Prov {...amountReceipt(valued(availableProv(f, names), f.available), f.available, usd, digits("available"))}>
             <span title={avail.title}>{avail.display}</span>
           </Prov>
         ) : (
@@ -923,8 +935,12 @@ function LiquidationLine({ f, spoke }: { f: V4ReserveFigures; spoke: string }) {
 function spokeMarkdown(sp: V4Spoke, rows: V4Row[], block: number, d?: V4Deployment): string {
   const lines = rows.map((r) => {
     const { line: l, f, price } = r;
-    const a = (n: number | null) => amountText(n, price?.usd ?? null, l.symbol).display;
-    return `- ${l.symbol} (${V4_HUB_LABEL[l.hub]}): supplied ${a(rowTokens(r, "supplied"))}, borrowed ${a(rowTokens(r, "borrowed"))}${f?.supplyApr != null ? `, supply APY ${v4ApyText(f.supplyApr)}` : ""}${f?.drawnApr != null ? `, borrow APY ${v4ApyText(f.drawnApr)}` : ""}`;
+    const a = (side: "supplied" | "borrowed") =>
+      amountText(rowTokens(r, side), price?.usd ?? null, l.symbol, {
+        amount: rowDigits(r, side),
+        price: price?.digits,
+      }).display;
+    return `- ${l.symbol} (${V4_HUB_LABEL[l.hub]}): supplied ${a("supplied")}, borrowed ${a("borrowed")}${f?.supplyApr != null ? `, supply APY ${v4ApyText(f.supplyApr)}` : ""}${f?.drawnApr != null ? `, borrow APY ${v4ApyText(f.drawnApr)}` : ""}`;
   });
   return [
     `# ${sp.name}, an Aave V4 spoke`,
@@ -946,13 +962,18 @@ function spokeHead(d: V4Deployment, s: V4Stored, sp: V4Spoke, rows: V4Row[]): Pr
   const book = rowBook(rows);
   const sumOf = (side: "supplied" | "borrowed") =>
     pricedSum(
-      rows.map((r) => ({ underlying: r.line.underlying, symbol: r.line.symbol, tokens: rowTokens(r, side) })),
+      rows.map((r) => ({
+        underlying: r.line.underlying,
+        symbol: r.line.symbol,
+        tokens: rowTokens(r, side),
+        digits: rowDigits(r, side),
+      })),
       book,
     );
   const supSum = sumOf("supplied");
   const borSum = sumOf("borrowed");
-  const sup = fmtUsd(supSum.usd ?? 0);
-  const bor = fmtUsd(borSum.usd ?? 0);
+  const sup = totalText(supSum.usd);
+  const bor = totalText(borSum.usd);
   const listing = spokePositionsHref(d, sp.key);
   const contracts = first
     ? [
@@ -1084,7 +1105,15 @@ export function useSpokeRows(sp: V4Spoke | null, book: V4PriceBook | null): Load
       const f = h.state === "ok" ? settleHead(h.data) : null;
       const price: V4Price | null =
         f?.price != null
-          ? { usd: f.price, via: "oracle", spoke: sp.name, block: f.block, source: "reserve", oracle: f.oracle }
+          ? {
+              usd: f.price,
+              digits: f.exact?.price,
+              via: "oracle",
+              spoke: sp.name,
+              block: f.block,
+              source: "reserve",
+              oracle: f.oracle,
+            }
           : book(l.underlying);
       return { line: l, f, names: namesOf(sp, l), price };
     }),

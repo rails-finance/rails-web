@@ -35,7 +35,9 @@ import type { Provenance } from "@/components/shared/provenance";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { aaveFamilyTerms, type AaveFamilyTerms } from "@/lib/aave-family/terms";
 import { APY_FORMULA } from "@/lib/aave-family/apy";
-import { holderUsdReceipt, shownUsd } from "@/lib/shared/holder-usd-receipt";
+import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
+import { type AmountDigits, dollarReceipt, productDigits, tokenUsd, WHOLE_FACE_NOTE } from "@/lib/shared/token-dollars";
+import { decimalAdd } from "@/lib/utils/format";
 import { aaveV3PriceNote, AAVE_V3_FACE_NOTE } from "@/lib/aave-v3/price-notes";
 import { numberText } from "@/lib/utils/format";
 
@@ -143,19 +145,45 @@ export interface PricedTokens {
   symbol: string;
   tokens: number;
   price: number | null;
+  /** The digits of `tokens` and `price`. */
+  exact?: AmountDigits;
 }
 
+/** A reserve's row: `tokens` of it, `digits` theirs. */
+export const pricedRow = (
+  r: { symbol: string; priceUsd: number | null; exact?: Partial<Record<string, string>> },
+  tokens: number,
+  digits?: string | null,
+): PricedTokens => ({
+  symbol: r.symbol,
+  tokens,
+  price: r.priceUsd,
+  exact: { amount: digits, price: r.exact?.priceUsd },
+});
+
+const valued = (rows: readonly PricedTokens[]) =>
+  rows.filter((r): r is PricedTokens & { price: number } => r.price != null && r.price > 0 && r.tokens > 0);
+
+/** The rows' whole dollars; null where one was not read in full. */
+const marketUsdDigits = (rows: readonly PricedTokens[]): string | null =>
+  valued(rows).reduce<string | null>((s, r) => {
+    const d = productDigits(r.tokens, r.price, r.exact);
+    return s != null && d != null ? decimalAdd(s, d) : null;
+  }, "0");
+
 /** A dollar figure from reserve tokens as the market surface draws it: each
- *  amount × its price as the rows show them, to the cent, summed
- *  (lib/shared/holder-usd-receipt.ts). A reserve the oracle does not price
- *  adds $0. */
+ *  amount × its price, in full where every one was read so, else as the rows
+ *  show them, to the cent, summed (lib/shared/holder-usd-receipt.ts). A
+ *  reserve the oracle does not price adds $0. */
 export function aaveMarketUsd(rows: readonly PricedTokens[]): number {
-  const sum = rows.reduce(
-    (s, r) => s + (r.price != null && r.price > 0 && r.tokens > 0 ? shownUsd(r.tokens, r.price) : 0),
-    0,
-  );
-  return Math.round(sum * 100) / 100;
+  const digits = marketUsdDigits(rows);
+  if (digits != null) return Number(digits);
+  return Math.round(valued(rows).reduce((s, r) => s + tokenUsd(r.tokens, r.price), 0) * 100) / 100;
 }
+
+/** The receipt of `aaveMarketUsd`'s figure. */
+export const marketUsdReceipt = (info: Provenance, rows: readonly PricedTokens[]) =>
+  dollarReceipt(info, aaveMarketUsd(rows), marketUsdDigits(rows));
 
 /** What a cap-used receipt states: the amount counted, the ceiling, where the
  *  ceiling came from, and (supply side) the treasury's unminted share. */
@@ -710,11 +738,12 @@ const CONFIGS: Record<string, AaveMarketConfig> = {
 
 /** The dollar receipts with their rows: where the caller hands the tokens
  *  and prices, each receipt keeps its words and its rows become each
- *  reserve's amount × price, to the cent, and their sum. */
+ *  reserve's amount × price, in full or to the cent, and their sum. */
 function withUsdRows(cfg: AaveMarketConfig, coords: AaveMarketCoords, v: AaveMarketVocab): AaveMarketVocab {
   const oracle = { name: cfg.oracleName, address: coords.oracle ?? "0x0000000000000000000000000000000000000000" };
   const rowsOf = (base: Provenance, legs: readonly PricedTokens[], amountNote: string, byValue = false): Provenance => {
-    const priced = legs.filter((l) => l.price != null && l.price > 0 && l.tokens > 0);
+    const priced = valued(legs);
+    const whole = marketUsdDigits(legs) != null;
     if (priced.length === 0) return base;
     const unpriced = legs.filter((l) => (l.price == null || l.price <= 0) && l.tokens > 0).length;
     const { prov } = holderUsdReceipt({
@@ -723,7 +752,8 @@ function withUsdRows(cfg: AaveMarketConfig, coords: AaveMarketCoords, v: AaveMar
         token: l.symbol,
         amount: l.tokens,
         amountNote,
-        price: l.price as number,
+        price: l.price,
+        ...(whole ? { exact: l.exact as { amount: string; price: string } } : {}),
         priceNote: aaveV3PriceNote(cfg.oracleName, l.symbol, coords.blockNumber),
         priceContract: oracle,
       })),
@@ -736,7 +766,7 @@ function withUsdRows(cfg: AaveMarketConfig, coords: AaveMarketCoords, v: AaveMar
         ? `The oracle gives no price for ${unpriced === 1 ? "one reserve" : `${unpriced} reserves`}, so ${unpriced === 1 ? "it adds" : "they add"} $0.`
         : "";
     // The base receipt's words, then what the rows add.
-    const summary = [base.summary, left, AAVE_V3_FACE_NOTE.compact].filter(Boolean).join(" ");
+    const summary = [base.summary, left, whole ? WHOLE_FACE_NOTE : AAVE_V3_FACE_NOTE.compact].filter(Boolean).join(" ");
     return {
       ...base,
       summary,
