@@ -14,7 +14,7 @@ import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/component
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { OriginEnvelope } from "@/lib/shared/types/event-shape";
 import { exactAbs, formatExact, formatUnitsExact } from "@/lib/utils/format";
-import { exactDebtAfter, exactDebtBefore } from "@/lib/liquity/utils/interest-calculator";
+import { exactCollAfter, exactDebtAfter, exactDebtBefore } from "@/lib/liquity/utils/interest-calculator";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { gasEscrowReceipt, LIQUIDATION_RESERVE_TERMS, type LiquityGasEscrow } from "@/lib/shared/liquity-gas-escrow";
 
@@ -280,7 +280,7 @@ export function redemptionPlProv(
     value: formatExact(r.plHistoric),
     info: {
       kind: "derived",
-      summary: `Profit or loss for the trove's owner from this redemption: the ${debt} debt it cleared, at its $1 face, less the ${coll} it took, at Liquity's price at this block.`,
+      summary: `Profit or loss from this redemption. The ${debt} debt it cleared, at its $1 face, less the ${coll} it took, at Liquity's price at this block.`,
       formula: `debt cleared × $1 − ${coll} taken × price`,
       via: streamVia(),
       source: { block: coords?.blockNumber, txHash: coords?.txHash },
@@ -296,6 +296,58 @@ export function redemptionPlProv(
           note: `${liquityV2PriceNote(coll)}, at this event's block`,
         },
       ]),
+    },
+  };
+}
+
+/** The receipt for the line under a redemption's price row: the collateral it
+ *  took, at the latest block's price, against the debt it cleared. */
+export function redemptionTodayProv(
+  t: { usd: number; price: number; debtCleared: number; collTaken: number },
+  coll: string,
+  debt: string,
+  coords?: EventCoords,
+): FigureProv {
+  return {
+    value: formatExact(t.usd),
+    info: {
+      kind: "derived",
+      summary: `Gain or loss at the latest block's price. The gap between the ${coll} this redemption took, at that price, and the ${debt} debt it cleared, at its $1 face.`,
+      formula: `|debt cleared × $1 − ${coll} taken × price at the latest block|`,
+      via: streamVia(),
+      inputs: eventInputs(coords, [
+        { label: "debt cleared", value: `${formatExact(t.debtCleared)} ${debt}`, kind: "chain" },
+        { label: "face", value: "$1", kind: "derived", definition: true, note: `${debt} redeems at $1` },
+        { label: `${coll} taken`, value: `${formatExact(t.collTaken)} ${coll}`, kind: "chain" },
+        {
+          label: `${coll} price`,
+          value: `$${formatExact(t.price)}`,
+          kind: "chain-derived",
+          pclass: "oracle",
+          note: "at the latest block",
+        },
+      ]),
+    },
+  };
+}
+
+/** The receipt for the collateral a redemption left in a Trove whose debt it
+ *  cleared: the TroveUpdated log's `_coll`, the owner's to claim. */
+export function claimableCollProv(ctx: LiquityContext, coords?: EventCoords): FigureProv {
+  const coll = ctx.collateralType ?? "collateral";
+  const after = ctx.stateAfter;
+  const field = { event: "TroveUpdated", param: "_coll", scale: 18, raw: after?.raw?.coll };
+  return {
+    value: formatExact(exactCollAfter(ctx)),
+    info: {
+      kind: "chain",
+      pclass: "emitted",
+      verify: changeVerify(coords),
+      summary: `Collateral (${coll}) left in the trove after this redemption cleared all its debt. The owner can claim it by closing the trove.`,
+      contract: { name: "TroveManager", address: TROVE_MANAGER[coll.toLowerCase()] },
+      via: `${streamVia()} · ${originSeg(after?.origin?.coll, field)}`,
+      scaling: scalingOf(after?.origin?.coll, field, { token: coll }),
+      inputs: eventInputs({ ...coords, asset: coll }),
     },
   };
 }
