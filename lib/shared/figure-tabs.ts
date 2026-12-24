@@ -1,7 +1,6 @@
 // The second row of tabs under Figures (components/shared/event-pane.tsx):
 // the event's sheet as it stands closed, then one tab per part with its
-// breakdown always drawn. On trial on Aave V3. A protocol
-// names the parts its sheets state (`PositionParts.figureTabs`); this file owns
+// breakdown always drawn. A protocol names the parts its sheets state (`PositionParts.figureTabs`); this file owns
 // their names and order, and reads the open one from the link or the visit.
 
 export type FigurePart = "collateral" | "debt" | "risk";

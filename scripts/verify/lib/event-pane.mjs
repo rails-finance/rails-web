@@ -176,6 +176,28 @@ export async function openPaneTab(page, tab, { tries = 6, timeout = 60_000 } = {
   return shows();
 }
 
+/** The tabs of the second row under Figures, where the family has one
+ *  (lib/shared/figure-tabs.ts): its words, or null. A new visit opens on
+ *  Overview; the tab chosen holds from event to event. */
+export const figureTabWords = (page) =>
+  page.evaluate(() => {
+    const row = document.querySelector('[data-event-pane] [role="tablist"][aria-label="Figures"]');
+    return row ? [...row.querySelectorAll('[role="tab"]')].map((b) => b.textContent.trim()) : null;
+  });
+/** Press a tab under Figures (`overview`, `collateral`, `debt`, `risk`) until
+ *  it is the chosen one. */
+export async function openFigureTab(page, tab, { tries = 6 } = {}) {
+  const button = page.locator(`${PANE} [role="tablist"][aria-label="Figures"] [data-card-tab="${tab}"]`).first();
+  const chosen = async () =>
+    (await button.getAttribute("aria-selected", { timeout: 5000 }).catch(() => null)) === "true";
+  for (let i = 0; i < tries; i++) {
+    if (await chosen()) return true;
+    await button.evaluate((el) => el.click()).catch(() => {});
+    await page.waitForTimeout(200);
+  }
+  return chosen();
+}
+
 /** The first lone event on the timeline, by id: a row in no group, or null. */
 export async function firstPaneRow(page, timeout = 240_000) {
   return page

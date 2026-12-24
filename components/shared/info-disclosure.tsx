@@ -489,7 +489,7 @@ export interface CardTabStripProps {
   className?: string;
   /** A second row under another strip: small, with a ground in place of the
    *  underline, scrolling sideways where it does not fit. `label` names it. */
-  light?: { label: string };
+  light?: { label: string; anatomy: string };
 }
 
 /**
@@ -510,6 +510,7 @@ export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, clas
     <div
       role="tablist"
       aria-label={light?.label}
+      data-anatomy={light?.anatomy}
       className={`flex items-center ${light ? "overflow-x-auto [scrollbar-width:none]" : "gap-4"}${className ? ` ${className}` : ""}`}
     >
       {tabs.map((t, i) => {

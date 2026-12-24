@@ -434,7 +434,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
             <CardTabStrip
               className={sheet ? "-ml-2 -mt-3" : "-ml-2 pb-2"}
               idBase="event-figures"
-              light={{ label: "Figures" }}
+              light={{ label: "Figures", anatomy: "Z3.4" }}
               tabs={figureTabsOf(figureParts)}
               openTab={figureTab}
               onOpenTabChange={(k) => pane.set({ figureTab: k as FigureTab })}

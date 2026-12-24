@@ -35,7 +35,8 @@
 //      (then Map, where maps are drawn), each a tab controlling the one panel; the event
 //      selected draws its explanation with Learn more inside it, no part of its
 //      sheet in the DOM; on Figures its sheet alone shows, with one breakdown
-//      switch, on the strip at 1280 and under it in the sheet at 390;
+//      switch, on the strip at 1280 and under it in the sheet at 390, or on
+//      Aave V3 the second row of tabs and no switch;
 //   q. selecting another event keeps the tab and shows that event's sheet.
 //
 // Run:  BASE=http://localhost:3011 node scripts/verify/verify-card-tabs.mjs
@@ -43,7 +44,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
-import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { figureTabWords, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, notChecked, passExit } from "./lib/shown-chains.mjs";
 
 const SUBJECTS = [
@@ -59,7 +60,8 @@ const SUBJECTS = [
   },
 ];
 /** The positions whose events open in the pane, each with its tabs: `map`
- *  where one more may follow, once the position's map is read. */
+ *  where one more may follow, once the position's map is read; `figures` the
+ *  second row under Figures, which stands in place of the breakdown switch. */
 const PANE_SUBJECTS = [
   {
     name: "Liquity V2 Trove …870154",
@@ -79,6 +81,7 @@ const PANE_SUBJECTS = [
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xfe55122b7ee1b28604cf49aff91b97e4e09c34168149c2227ef466bd02bafaff:4",
     tabs: ["Chart", "Flows", "Explanation", "Figures"],
+    figures: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   {
     name: "SparkLend 0x0298…ad71",
@@ -496,16 +499,18 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     .waitFor({ timeout: 60000 })
     .catch(() => {});
   const fig = await readPane(s.id).catch(() => null);
+  const second = await figureTabWords(page);
   check(
-    `p. ${s.name} @${width}: on Figures the event's sheet shows, the explanation does not, with one breakdown switch`,
+    `p. ${s.name} @${width}: on Figures the event's sheet shows, the explanation does not, with ${s.figures ? `the tabs ${s.figures.join(", ")} and no switch` : "one breakdown switch"}`,
     !!fig &&
       tabsOk(fig, "figures") &&
       fig.sheet &&
       fig.sheets === 1 &&
       !fig.why &&
-      fig.switches === 1 &&
-      fig.switchInStrip === (width < 768 ? 0 : 1),
-    JSON.stringify(fig && { ...fig, tabs: fig.tabs.length }),
+      (second ?? []).join() === (s.figures ?? []).join() &&
+      fig.switches === (s.figures ? 0 : 1) &&
+      fig.switchInStrip === (s.figures || width < 768 ? 0 : 1),
+    JSON.stringify(fig && { ...fig, tabs: fig.tabs.length, second }),
   );
   const other = await page
     .locator("[data-event-id]:has([data-pane-card])")
