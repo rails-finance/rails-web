@@ -85,10 +85,10 @@ for (const f of walk(join(ROOT, "app"), [".ts", ".tsx"])
   const baseOnly = new Set();
   for (const m of src.matchAll(/(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](https?:\/\/[^"'`$]+)["'`]/g)) {
     consts[m[1]] = m[2];
-    // Printed whole: a value of its own (`href={DOCS}`, `source: DOCS,`). The name in prose is no use of it.
-    const printed = new RegExp(`(?:[^$]\\{|[([=:,?|&])\\s*${m[1].replace(/\$/g, "\\$")}\\s*(?:[,)}\\];:|&]|\\n)`).test(
-      src,
-    );
+    // Printed whole (`href={DOCS}`, `source: DOCS,`, `return DOCS;`). The name in prose is no use of it.
+    const printed = new RegExp(
+      `(?:[^$]\\{|[([=:,?|&]|=>|\\breturn\\s)\\s*${m[1].replace(/\$/g, "\\$")}\\s*(?:[,)}\\];:|&]|\\n)`,
+    ).test(src);
     const inTemplates = src.split("${" + m[1] + "}").length - 1;
     const inConcats = [...src.matchAll(new RegExp(`\\b${m[1].replace(/\$/g, "\\$")}\\s*\\+\\s*["'\`]`, "g"))].length;
     if (inTemplates + inConcats > 0 && !printed) baseOnly.add(m[1]);
