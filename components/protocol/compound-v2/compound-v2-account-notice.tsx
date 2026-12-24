@@ -21,15 +21,24 @@ import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
  *  shortfall, who may repay how much for what, and the pause Rails does not
  *  read; and a borrow in a deprecated market, which goes in full whatever the
  *  account's health. The shortfall's sentence names the deprecated borrows
- *  where it is said; a close factor or an incentive of 0 is a read that did
- *  not answer, and states nothing. */
+ *  where it is said; without the close factor, the incentive or a debt, what
+ *  a liquidator may do is not stated. */
 export function compoundV2PastLine(chain: CompoundV2ChainResponse): NoticeSentence[] {
-  const borrowed = chain.markets.filter((m) => m.borrowUnderlying > 0);
-  if (borrowed.length === 0) return [];
+  const borrowed = chain.markets.filter((m) => (m.borrowUnderlying ?? 0) > 0);
+  const unread = chain.markets.some((m) => m.borrowUnderlying == null);
+  if (borrowed.length === 0 && !unread) return [];
   const deprecated = borrowed.filter((m) => isCompoundV2Deprecated(m.market));
   const deprecated_syms = <TipLabel text={listWords(deprecated.map((m) => m.symbol))} tip={DEPRECATED_TIP} />;
   const shortfall = chain.shortfallUsd > 0;
-  const statesNext = shortfall && chain.closeFactor > 0 && chain.liquidationIncentive > 1;
+  // Which rule holds rests on every debt's market.
+  const { closeFactor, liquidationIncentive } = chain;
+  const statesNext =
+    shortfall &&
+    !unread &&
+    closeFactor != null &&
+    closeFactor > 0 &&
+    liquidationIncentive != null &&
+    liquidationIncentive > 1;
   const out: NoticeSentence[] = shortfall
     ? [{ id: "shortfall", node: positionNodes("shortfall", { shortfall: formatUsd(chain.shortfallUsd) }) }]
     : [];
@@ -42,8 +51,8 @@ export function compoundV2PastLine(chain: CompoundV2ChainResponse): NoticeSenten
           : deprecated.length < borrowed.length
             ? "close_factor_and_deprecated"
             : "deprecated",
-      closeFactor: chain.closeFactor,
-      bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
+      closeFactor,
+      bonus: { kind: "figure", value: liquidationIncentive - 1 },
       pause: { state: "unread" },
     });
     // Several deprecated borrows take the plural sentence.
@@ -76,17 +85,19 @@ export function compoundV2PastLine(chain: CompoundV2ChainResponse): NoticeSenten
 }
 
 /** The sentences on what the account supplies: whether it backs a debt, and
- *  what it earns. */
+ *  what it earns. A debt that was not read is not "owes nothing", and a
+ *  supply that was not read leaves out what is said of them all. */
 function supplyLines(chain: CompoundV2ChainResponse): NoticeSentence[] {
-  const supplied = chain.markets.filter((m) => m.supplyUnderlying > 0);
+  const supplied = chain.markets.filter((m) => (m.supplyUnderlying ?? 0) > 0);
   if (supplied.length === 0) return [];
-  const owes = chain.markets.some((m) => m.borrowUnderlying > 0);
+  const supplyUnread = chain.markets.some((m) => m.supplyUnderlying == null);
+  const owes = chain.markets.some((m) => m.borrowUnderlying !== 0);
   const syms = (ms: typeof supplied) => listWords(ms.map((m) => m.symbol));
-  const backing = supplied.filter((m) => m.entered && !m.collateralDisabled);
+  const backing = supplied.filter((m) => m.entered && !m.collateralDisabled && !m.factorUnread);
   const disabled = supplied.filter((m) => m.entered && m.collateralDisabled);
   const unentered = supplied.filter((m) => !m.entered);
   const out: NoticeSentence[] = [];
-  if (!owes && unentered.length === supplied.length)
+  if (!owes && !supplyUnread && unentered.length === supplied.length)
     out.push({ id: "supply-only", node: positionNodes("supply_only") });
   else {
     if (!owes) out.push({ id: "idle-risk", node: positionNodes("idle_risk") });
@@ -99,6 +110,7 @@ function supplyLines(chain: CompoundV2ChainResponse): NoticeSentence[] {
   }
   if (disabled.length > 0)
     out.push({ id: "disabled", node: positionNodes("disabled", { disabled_syms: syms(disabled) }) });
+  if (supplyUnread) return out;
   const top = Math.max(...supplied.map((m) => m.supplyApr ?? 0));
   if (top > 0)
     out.push({ id: "earns", node: positionNodes("earns_rate", { supply_apr: `${(top * 100).toFixed(2)}%` }) });
@@ -120,16 +132,23 @@ export function CompoundV2AccountNotice({ view, live }: { view: CompoundV2Positi
   const failed = live !== null && !chain;
   // A supply takes the index row's price; a debt the live read's.
   const unpriced = [
-    ...view.supplies.filter((r) => !((view.priceByMarket?.[r.market] ?? 0) > 0)),
+    ...view.supplies.filter((r) => !r.unread && !((view.priceByMarket?.[r.market] ?? 0) > 0)),
     ...view.borrows.filter((r) => {
       const m = chain?.markets.find((x) => x.market === r.market);
-      return m != null && !((m.priceUsd ?? 0) > 0);
+      return m != null && !m.priceUnread && !((m.priceUsd ?? 0) > 0);
     }),
   ].map((r) => r.symbol);
   const syms = listWords([...new Set(unpriced)]);
+  const missing = (chain?.markets ?? []).filter(
+    (m) => m.supplyUnderlying == null || m.borrowUnderlying == null || m.priceUnread || m.factorUnread,
+  );
+  const missing_syms = listWords([
+    ...new Set([...missing, ...(chain ? view.supplies.filter((r) => r.unread) : [])].map((m) => m.symbol)),
+  ]);
   const lines: NoticeSentence[] = [
     ...(failed ? [{ id: "unread", node: positionNodes("unread") }] : []),
     ...(failed && view.borrows.length > 0 ? [{ id: "unread-debt", node: positionNodes("unread_debt") }] : []),
+    ...(missing_syms ? [{ id: "unread-part", node: positionNodes("unread_part", { missing_syms }) }] : []),
     ...(chain ? supplyLines(chain) : []),
     ...(syms
       ? [

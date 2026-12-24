@@ -193,8 +193,9 @@ export interface CTokenFlowRow {
 
 /** What the page's live read states now, per market. */
 export interface CTokenLiveMarket {
-  supply: number;
-  debt: number;
+  /** Null where not read: the last row's balance grown stands in. */
+  supply: number | null;
+  debt: number | null;
   /** Underlying per whole cToken now. */
   exchangeRate: number | null;
   price: number | null;
@@ -479,7 +480,7 @@ export function indexesToNow(
   }
   for (const [m, knots] of debt) {
     const l = o.live?.[m];
-    if (o.opening?.next[m]?.debt || !l) continue;
+    if (o.opening?.next[m]?.debt || l?.debt == null) continue;
     const [ts, index] = knots[knots.length - 1];
     if (owed(m) > DUST && l.debt > 0 && o.now > ts) knots.push([o.now, (index * l.debt) / owed(m)]);
   }
@@ -616,7 +617,7 @@ function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
   return l.last.map((r) => {
     const { market, symbol } = r;
     const live = o.live?.[market];
-    const now = (side: FlowSide, was: number, index: number | null, read: number | undefined) =>
+    const now = (side: FlowSide, was: number, index: number | null, read: number | null | undefined) =>
       !(was > DUST) ? 0 : read && read > 0 ? read : grownAt(l.indexes, market, side, was, index, o.now);
     return {
       market,

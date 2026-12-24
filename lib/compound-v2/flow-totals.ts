@@ -187,13 +187,17 @@ export function compoundV2TotalsFacts(
 
 /** What the collateral is worth today, and the markets the account supplies
  *  that have no price: with one of those the worth is not known. Null where
- *  the live read is not in hand. */
+ *  the live read is not in hand, or left a supply out. */
 export function collateralNow(
-  live: Record<string, { supply: number; price: number | null }> | null,
+  live: Record<string, { supply: number | null; price: number | null }> | null,
   symbolOf: (market: string) => string,
 ): { usd: number; unpriced: string[] } | null {
   if (!live) return null;
-  const held = Object.entries(live).filter(([, m]) => m.supply > 0);
+  const held: [string, { supply: number; price: number | null }][] = [];
+  for (const [k, { supply, price }] of Object.entries(live)) {
+    if (supply == null) return null;
+    if (supply > 0) held.push([k, { supply, price }]);
+  }
   return {
     usd: held.reduce((sum, [, m]) => sum + m.supply * (m.price ?? 0), 0),
     unpriced: held.flatMap(([k, m]) => (m.price == null ? [symbolOf(k)] : [])),

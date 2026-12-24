@@ -68,7 +68,8 @@ export function compoundV2ShareCardModel(
     );
     if (collUsd != null) {
       stats.push({ label: CARD_VOCAB.collateral, value: formatUsd(collUsd) });
-    } else {
+    } else if (!position.supplies.some((r) => r.unread)) {
+      // A side with a supply whose rate was not read states no figure.
       const assets: CompoundAssetLike[] = position.supplies.map((r) => ({ symbol: r.symbol, amount: supplyAmount(r) }));
       const top = largestCompoundAsset(assets);
       if (top) stats.push({ label: CARD_VOCAB.collateral, value: `${formatCompact(top.amount)} ${top.symbol}` });

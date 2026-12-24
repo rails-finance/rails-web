@@ -376,7 +376,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       out[m.market] = {
         supply: m.supplyUnderlying,
         debt: m.borrowUnderlying,
-        exchangeRate: m.exchangeRate > 0 ? m.exchangeRate : null,
+        exchangeRate: m.exchangeRate != null && m.exchangeRate > 0 ? m.exchangeRate : null,
         price: m.priceUsd != null && m.priceUsd > 0 ? m.priceUsd : null,
         block: p.chain.blockNumber,
         supplyApr: m.supplyApr,
@@ -423,7 +423,11 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     () => (fixturePrices ? null : ctokenHealthReader("compound-v2", p.wallet, marketsKey ? marketsKey.split(",") : [])),
     [p.wallet, marketsKey, fixturePrices],
   );
-  const chainNow = p.chain && !p.chain.chainStale ? p.chain : null;
+  // A read that left out a figure the health needs counts as none.
+  const chainNow =
+    p.chain && !p.chain.chainStale && p.chain.collateralCapacityUsd != null && p.chain.debtValueUsd != null
+      ? p.chain
+      : null;
   const todayRead = useMemo(() => (chainNow && now != null ? ctokenTodayRead(chainNow, now) : null), [chainNow, now]);
   const liveLevels = useMemo(
     () => (chainNow ? cardLevels(ctokenCardLines(chainNow), replayed?.todayPrices) : null),
