@@ -37,6 +37,8 @@
 //
 // Pure: tested offline in scripts/verify/verify-compound-v3-flows.ts.
 
+import { digitsAbs, digitsOf, digitsSum, integerDigits } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { actedByOther } from "@/lib/shared/external-actor";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowSide, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
@@ -100,6 +102,8 @@ export interface CompoundFlowEvent {
   symbol: string;
   /** The row's signed amount, in the token. */
   delta: number;
+  /** `delta` in every digit, as the row states it. */
+  deltaExact?: string;
   /** The signed base balance after the row, where the row states it. */
   baseAfter: number | null;
   /** The interest since the previous row (> 0 earned, < 0 charged). */
@@ -168,6 +172,7 @@ export function compoundFlowEvents(
       token,
       symbol: c.assetSymbol,
       delta: num(c.assetsDelta) ?? 0,
+      deltaExact: c.assetsDelta,
       baseAfter: num(c.baseAfter),
       baseInterest: num(c.baseInterest) ?? 0,
       units: {
@@ -212,7 +217,7 @@ export function compoundAssets(events: CompoundFlowEvent[], baseToken: string): 
 /** A replayed row's legs in tokens, by bucket. */
 export interface CompoundReplayed {
   ev: CompoundFlowEvent;
-  legs: { bucket: Key; amount: number; token: string; symbol: string }[];
+  legs: { bucket: Key; amount: number; token: string; symbol: string; digits?: DecimalSum }[];
   /** The signed base after the row, and each collateral asset's balance. */
   base: number;
   coll: Map<string, number>;
@@ -248,11 +253,11 @@ export function replayCompound(
   for (const ev of events) {
     if (!ev.isBase) symbols.set(ev.token, ev.symbol);
     const legs: CompoundReplayed["legs"] = [];
-    const add = (bucket: Key, amount: number, token: string) => {
-      if (Math.abs(amount) > DUST) legs.push({ bucket, amount, token, symbol: symbols.get(token) ?? token });
+    const add = (bucket: Key, amount: number, token: string, digits?: DecimalSum) => {
+      if (Math.abs(amount) > DUST) legs.push({ bucket, amount, token, symbol: symbols.get(token) ?? token, digits });
     };
     const addBase = (bucket: Key, units: bigint) => {
-      if (units !== ZERO) add(bucket, tokens(units), base);
+      if (units !== ZERO) add(bucket, tokens(units), base, integerDigits(units, baseDecimals));
     };
     // A base move, split at zero: up repays the debt first, down draws the
     // supply first. A balance within the rounding of zero is zero.
@@ -323,7 +328,7 @@ export function replayCompound(
               : d >= 0
                 ? CV3.collIn
                 : CV3.collOut;
-      add(into, Math.abs(d), ev.token);
+      add(into, Math.abs(d), ev.token, digitsOf(Math.abs(d), digitsAbs(digitsSum([ev.deltaExact]))));
       coll.set(ev.token, collAfter);
     }
     // The recorded balance stands; the legs above add to it.
