@@ -26,7 +26,6 @@ const open = async (how = {}) => {
 
 test("a step back from the last row held reads the next ones and goes on", opts, async () => {
   const { ctx, step, asked } = await open();
-  await step(-1, "9 newest");
   for (const n of ["8", "7", "6"]) await step(-1, n);
   assert.deepEqual(await asked(), []);
   await step(-1, "5");

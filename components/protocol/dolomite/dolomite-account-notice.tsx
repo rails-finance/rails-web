@@ -29,6 +29,9 @@ import { serverReadOf } from "@/lib/shared/server-head-read";
 
 const pct = (f: number, places = 2) => `${(f * 100).toFixed(places)}%`;
 
+/** A figure that was not read is a dash. */
+const pctRead = (f: number | null) => (f == null ? "—" : pct(f));
+
 /** `listWords` over nodes. */
 const listNodes = (xs: ReactNode[]): ReactNode =>
   xs.map((x, i) => (
@@ -40,11 +43,11 @@ const listNodes = (xs: ReactNode[]): ReactNode =>
 
 /** The account's line, with its receipt. */
 const lineFigure = (chain: DolomiteChainResponse) => (
-  <Prov info={dolomiteRequirementProv(serverReadOf(chain))}>{pct(chain.requiredCollateralization)}</Prov>
+  <Prov info={dolomiteRequirementProv(serverReadOf(chain))}>{pctRead(chain.requiredCollateralization)}</Prov>
 );
 
 /** What sets each stored status the core can hold beside Normal. */
-const STATUS_SET_BY: Record<DolomiteChainResponse["accountStatusLabel"], string> = {
+const STATUS_SET_BY: Record<NonNullable<DolomiteChainResponse["accountStatusLabel"]>, string> = {
   Normal: "",
   Liquid: ", which a liquidation sets",
   Vapor: ", which a vaporization sets when it writes off a debt",
@@ -52,7 +55,9 @@ const STATUS_SET_BY: Record<DolomiteChainResponse["accountStatusLabel"], string>
 
 /** Whether the ratio is under the account's line, so it can be liquidated. */
 const underLine = (chain: DolomiteChainResponse): boolean =>
-  dolomiteHasRisk(chain) && chain.collateralization! < chain.requiredCollateralization;
+  dolomiteHasRisk(chain) &&
+  chain.requiredCollateralization != null &&
+  chain.collateralization! < chain.requiredCollateralization;
 
 /** Under the line: who may act, how much they repay and what they take. The
  *  protocol's docs name no pause on liquidations, so none is stated. */
@@ -70,13 +75,16 @@ function pastLine(chain: DolomiteChainResponse): NoticeSentence[] {
     },
     {
       id: "next",
-      node: (
-        <>
-          Only liquidators Dolomite has approved can do it, taking collateral worth the repayment plus{" "}
-          {spread.overridden ? "" : "at least "}
-          <Prov info={dolomiteSpreadProv(spread.overridden, serverReadOf(chain))}>{spread.pct}</Prov>.
-        </>
-      ),
+      node:
+        spread.pct == null ? (
+          "Only liquidators Dolomite has approved can do it, taking collateral worth the repayment plus a liquidation spread that was not read."
+        ) : (
+          <>
+            Only liquidators Dolomite has approved can do it, taking collateral worth the repayment plus{" "}
+            {spread.overridden ? "" : "at least "}
+            <Prov info={dolomiteSpreadProv(spread.overridden, serverReadOf(chain))}>{spread.pct}</Prov>.
+          </>
+        ),
     },
     {
       id: "next-repay",
@@ -89,7 +97,8 @@ function pastLine(chain: DolomiteChainResponse): NoticeSentence[] {
  *  account's risk override, which skips the premiums, or the premiums. */
 function riskTerms(chain: DolomiteChainResponse): NoticeSentence[] {
   if (chain.override.active) {
-    const same = pct(chain.requiredCollateralization) === pct(1 + chain.marginRatio);
+    const global = pctRead(chain.marginRatio != null ? 1 + chain.marginRatio : null);
+    const same = pctRead(chain.requiredCollateralization) === global;
     return [
       {
         id: "override",
@@ -98,21 +107,23 @@ function riskTerms(chain: DolomiteChainResponse): NoticeSentence[] {
         ) : (
           <>
             Dolomite sets risk terms for this account&rsquo;s pair of assets: its line is {lineFigure(chain)} in place
-            of the global <Prov info={dolomiteGlobalLineProv(serverReadOf(chain))}>{pct(1 + chain.marginRatio)}</Prov>,
-            and its markets&rsquo; margin premiums are not applied.
+            of the global <Prov info={dolomiteGlobalLineProv(serverReadOf(chain))}>{global}</Prov>, and its
+            markets&rsquo; margin premiums are not applied.
           </>
         ),
       },
     ];
   }
-  const premiums = chain.balances.filter((b) => b.wei !== 0 && b.marginPremium > 0);
+  // Unread, the override may skip the premiums.
+  if (chain.override.active == null) return [];
+  const premiums = chain.balances.filter((b) => b.wei !== 0 && (b.marginPremium ?? 0) > 0);
   if (premiums.length === 0) return [];
   const each = listNodes(
     premiums.map((b) => (
       <>
         {b.symbol} (
         <Prov info={dolomiteMarginPremiumProv(b.symbol, b.marketId, serverReadOf(chain))}>
-          {pct(b.marginPremium, 1)}
+          {pct(b.marginPremium!, 1)}
         </Prov>
         )
       </>
@@ -131,6 +142,13 @@ function riskTerms(chain: DolomiteChainResponse): NoticeSentence[] {
   ];
 }
 
+/** Whether a term the account is judged by was not read. */
+const termsUnread = (chain: DolomiteChainResponse): boolean =>
+  chain.override.active == null ||
+  chain.requiredCollateralization == null ||
+  dolomiteSpread(chain).pct == null ||
+  (!chain.override.active && chain.balances.some((b) => b.wei !== 0 && b.marginPremium == null));
+
 export function DolomiteAccountNotice({
   view,
   live,
@@ -144,9 +162,11 @@ export function DolomiteAccountNotice({
   if (view.status !== "open" || live === null) return null;
   const chain = dolomiteLiveAnswer(live);
   const owes = chain ? chain.balances.some((b) => b.wei < 0) : view.borrows.length > 0;
+  const held = (chain?.balances ?? []).filter((b) => b.wei > 0);
+  const rateUnread = held.filter((b) => b.supplyAprPct == null).map((b) => b.symbol);
   // The supply that earns the most.
-  const top = (chain?.balances ?? [])
-    .filter((b) => b.wei > 0 && (b.supplyAprPct ?? 0) > 0)
+  const top = held
+    .filter((b) => (b.supplyAprPct ?? 0) > 0)
     .sort((a, b) => b.supplyAprPct! - a.supplyAprPct!)
     .at(0);
   const unpriced = [
@@ -168,7 +188,18 @@ export function DolomiteAccountNotice({
         ]
       : []),
     ...(!owes ? [{ id: "no-debt", node: "This account owes nothing, so nothing in it can be liquidated." }] : []),
-    ...(chain && chain.accountStatus !== 0
+    ...(chain && owes && termsUnread(chain)
+      ? [
+          {
+            id: "unread-terms",
+            node: "The live read left out part of this account's risk terms, so what needs them is a dash or is not stated. Reload to try again.",
+          },
+        ]
+      : []),
+    ...(chain && chain.accountStatusLabel == null
+      ? [{ id: "status-unread", node: "Dolomite's stored status for the account was not read." }]
+      : []),
+    ...(chain && chain.accountStatusLabel != null && chain.accountStatus !== 0
       ? [
           {
             id: "status",
@@ -177,7 +208,15 @@ export function DolomiteAccountNotice({
         ]
       : []),
     ...(chain && owes ? riskTerms(chain) : []),
-    ...(chain && top
+    ...(rateUnread.length > 0
+      ? [
+          {
+            id: "rate-unread",
+            node: `${rateUnread.length === 1 ? "The supply rate" : "The supply rates"} of ${listWords(rateUnread)} ${rateUnread.length === 1 ? "was" : "were"} not read, so what the supplied markets earn is not stated.`,
+          },
+        ]
+      : []),
+    ...(chain && top && rateUnread.length === 0
       ? [
           {
             id: "earns",

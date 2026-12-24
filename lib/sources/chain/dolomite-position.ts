@@ -67,6 +67,10 @@ const ok = <T>(r: Res | undefined): T | null => (r?.status === "success" && r.re
 
 const STATUS_LABEL: Record<number, "Normal" | "Liquid" | "Vapor"> = { 0: "Normal", 1: "Liquid", 2: "Vapor" };
 
+/** A 1e18 fraction, null where not read. */
+const fraction = (raw: { value: bigint } | null | undefined): number | null =>
+  raw != null ? Number(raw.value) / DOLOMITE_BASE : null;
+
 function stub(owner: string, accountNumber: string): DolomiteChainResponse {
   return {
     owner,
@@ -78,14 +82,14 @@ function stub(owner: string, accountNumber: string): DolomiteChainResponse {
     adjSupplyValueUsd: 0,
     adjBorrowValueUsd: 0,
     rawValues: { supply: "0", borrow: "0", adjSupply: "0", adjBorrow: "0" },
-    marginRatio: 0,
-    liquidationSpread: 0,
-    override: { active: false, marginRatio: null, liquidationSpread: null },
-    marginRatioForAccount: 0,
-    requiredCollateralization: 0,
+    marginRatio: null,
+    liquidationSpread: null,
+    override: { active: null, marginRatio: null, liquidationSpread: null },
+    marginRatioForAccount: null,
+    requiredCollateralization: null,
     collateralization: null,
-    accountStatus: 0,
-    accountStatusLabel: "Normal",
+    accountStatus: null,
+    accountStatusLabel: null,
     chainStale: true,
   };
 }
@@ -132,27 +136,29 @@ export async function loadDolomitePositionFromChain(
     const adjusted = ok<readonly [{ value: bigint }, { value: bigint }]>(first[2]);
     if (!bals || !values || !adjusted) return stub(owner.toLowerCase(), accountNumber);
 
-    const status = ok<number>(first[3]) ?? 0;
+    const status = ok<number>(first[3]);
     const overrideRaw = ok<readonly [{ value: bigint }, { value: bigint }]>(first[4]);
     const ratioForAccountRaw = ok<{ value: bigint }>(first[5]);
-    const marginRatio = Number(ok<{ value: bigint }>(first[6])?.value ?? ZERO) / DOLOMITE_BASE;
-    const liquidationSpread = Number(ok<{ value: bigint }>(first[7])?.value ?? ZERO) / DOLOMITE_BASE;
-    const earningsRate = Number(ok<{ value: bigint }>(first[8])?.value ?? ZERO) / DOLOMITE_BASE;
+    const marginRatio = fraction(ok<{ value: bigint }>(first[6]));
+    const liquidationSpread = fraction(ok<{ value: bigint }>(first[7]));
+    const earningsRate = fraction(ok<{ value: bigint }>(first[8]));
 
     // The carve-out: nonzero override ⇒ the account's threshold is the
     // override's ratio (111.11% observed) and the premiums are skipped.
-    const overrideActive = overrideRaw != null && overrideRaw[0].value > ZERO;
+    const overrideActive = overrideRaw != null ? overrideRaw[0].value > ZERO : null;
     const override = {
       active: overrideActive,
-      marginRatio: overrideActive ? Number(overrideRaw[0].value) / DOLOMITE_BASE : null,
-      liquidationSpread: overrideActive && overrideRaw != null ? Number(overrideRaw[1].value) / DOLOMITE_BASE : null,
+      marginRatio: overrideActive ? fraction(overrideRaw?.[0]) : null,
+      liquidationSpread: overrideActive ? fraction(overrideRaw?.[1]) : null,
     };
     // The core's own effective ratio — falls back to override-else-global if
-    // the getter ever fails.
+    // the getter fails and the override was read.
     const marginRatioForAccount =
       ratioForAccountRaw != null
         ? Number(ratioForAccountRaw.value) / DOLOMITE_BASE
-        : (override.marginRatio ?? marginRatio);
+        : overrideActive == null
+          ? null
+          : (override.marginRatio ?? marginRatio);
 
     // Pass 2 — the touched markets only.
     const marketIds = bals[0].map((id) => Number(id));
@@ -199,7 +205,7 @@ export async function loadDolomitePositionFromChain(
       const priceRaw = ok<{ value: bigint }>(second[base]);
       const priceUsd =
         priceRaw != null && priceRaw.value > ZERO ? Number(priceRaw.value) / 10 ** (36 - decimals) : null;
-      const premium = Number(ok<{ value: bigint }>(second[base + 1])?.value ?? ZERO) / DOLOMITE_BASE;
+      const premium = fraction(ok<{ value: bigint }>(second[base + 1]));
       const rateRaw = ok<{ value: bigint }>(second[base + 2]);
       const borrowAprPct = rateRaw != null ? (Number(rateRaw.value) / DOLOMITE_BASE) * SECONDS_PER_YEAR * 100 : null;
 
@@ -209,7 +215,9 @@ export async function loadDolomitePositionFromChain(
       const borrowTotal = totalPar != null && index != null ? (totalPar.borrow * index.borrow) / BASE : ZERO;
       const utilisation = supplyTotal > ZERO ? Number(borrowTotal) / Number(supplyTotal) : null;
       const supplyAprPct =
-        borrowAprPct != null && utilisation != null ? borrowAprPct * utilisation * earningsRate : null;
+        borrowAprPct != null && utilisation != null && earningsRate != null
+          ? borrowAprPct * utilisation * earningsRate
+          : null;
 
       return {
         marketId,
@@ -224,7 +232,7 @@ export async function loadDolomitePositionFromChain(
         marginPremium: premium,
         borrowAprPct,
         supplyAprPct,
-        isClosing: ok<boolean>(second[base + 5]) ?? false,
+        isClosing: ok<boolean>(second[base + 5]),
       };
     });
 
@@ -253,10 +261,10 @@ export async function loadDolomitePositionFromChain(
       liquidationSpread,
       override,
       marginRatioForAccount,
-      requiredCollateralization: 1 + marginRatioForAccount,
+      requiredCollateralization: marginRatioForAccount != null ? 1 + marginRatioForAccount : null,
       collateralization: adjBorrowValueUsd > 0 ? adjSupplyValueUsd / adjBorrowValueUsd : null,
       accountStatus: status,
-      accountStatusLabel: STATUS_LABEL[status] ?? "Normal",
+      accountStatusLabel: status != null ? (STATUS_LABEL[status] ?? null) : null,
       chainStale: false,
     };
   } catch {
