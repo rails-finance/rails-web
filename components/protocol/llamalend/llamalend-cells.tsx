@@ -467,7 +467,7 @@ export function useLlamalendOpened({
               unit: { format: (n) => `${fmtPrice(n)} ${bSym}` },
               named: { note: "AMM oracle at block" },
               info: llamaAtBlockPriceProv(cSym, bSym, coords, atBlock.amm, atBlock.priceRaw, atBlock.source),
-              value: String(atBlock.price),
+              value: formatUnitsExact(atBlock.priceRaw, 18),
             },
           ],
           figures: price0?.figures,

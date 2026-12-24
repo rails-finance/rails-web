@@ -49,6 +49,17 @@ const valuesOf = (x, out = new Set(), seen = new Set()) => {
   }
   return out;
 };
+/** The receipts' inputs, as they print. */
+const inputsOf = (x, out = new Set(), seen = new Set()) => {
+  if (x == null || typeof x !== "object" || seen.has(x)) return out;
+  seen.add(x);
+  for (const [k, v] of Object.entries(x)) {
+    if (k === "_owner") continue;
+    if (k === "inputs" && Array.isArray(v)) for (const i of v) out.add(plain(String(i.value).split(" ")[0]));
+    else inputsOf(v, out, seen);
+  }
+  return out;
+};
 const out = {};
 const add = (family, event, what, raw, decimals, drawn) =>
   (out[family] ??= []).push({ event, what, exact: plain(formatUnitsExact(String(raw), decimals)), drawn: [...drawn] });
@@ -206,6 +217,35 @@ const add = (family, event, what, raw, decimals, drawn) =>
         add("pwn", `${f.name} ${r.ev.kind}`, `sheet ${what}`, owed, rp.loan.creditDecimals, valuesOf(sheet));
     }
   }
+}
+
+// ── LlamaLend: the oracle's prices ── No saved history holds one as an
+// integer, so a saved liquidation is drawn at a price of 18 places, in a market
+// that borrows tBTC, whose receipts state the price.
+{
+  const { llamalendSheet } = await import("@/components/protocol/llamalend/llamalend-sheet");
+  const { llamalendEventFigures } = await import("@/lib/llamalend/event-figures");
+  const e = saved("llamalend-flows")
+    .fixtures.find((f) => f.name === "tbtc-borrowed")
+    .events.find((x) => data(x).eventType === "liquidation");
+  const at = { hasLoan: true, collateralRaw: "1000000000000000000", debtRaw: "5", convertedRaw: "5000000000000000000" };
+  const prices = { before: "3141592653589793238462", after: "2718281828459045235360", top: "2345678901234567890123" };
+  const state = {
+    controller: "",
+    user: "",
+    before: { ...at, block: e.blockNumber - 1, priceOracleRaw: prices.before, pUpRaw: prices.top },
+    after: { ...at, block: e.blockNumber, priceOracleRaw: prices.after, pUpRaw: prices.top },
+  };
+  const sheet = llamalendSheet({
+    ctx: data(e),
+    state,
+    f: llamalendEventFigures(data(e), state),
+    coords: { txHash: e.txHash, blockNumber: e.blockNumber },
+    loanDiscount: null,
+  });
+  add("llamalend", e.id, "price before", prices.before, 18, inputsOf(sheet));
+  add("llamalend", e.id, "price after", prices.after, 18, inputsOf(sheet));
+  add("llamalend", e.id, "first band", prices.top, 18, valuesOf(sheet));
 }
 
 console.log(JSON.stringify(out));

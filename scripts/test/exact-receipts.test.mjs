@@ -25,11 +25,11 @@ const families = JSON.parse(
 );
 
 /** The amounts past a double's digits that each family's saved events hold. */
-const HELD = { aaveV3: 3, fx: 5004, liquityV2: 66, pwn: 3 };
+const HELD = { aaveV3: 3, fx: 5004, liquityV2: 66, pwn: 3, llamalend: 3 };
 
 const rounded = (exact) => formatExact(Number(exact)).replace(/,/g, "");
 
-for (const family of ["aaveV3", "fx", "liquityV2", "pwn"])
+for (const family of ["aaveV3", "fx", "liquityV2", "pwn", "llamalend"])
   test(`${family}: a receipt holds every digit of its amount`, () => {
     const long = families[family].filter((r) => rounded(r.exact) !== r.exact);
     assert.equal(long.length, HELD[family]);
