@@ -289,6 +289,7 @@ export function useFxSheet({
     collRows.push({
       key: "event",
       label: collWord,
+      move: { word: collWord, amount: collMove, own: true },
       amount: {
         text: signedNum(collMove),
         symbol: normalizedSymbol,
@@ -497,6 +498,7 @@ export function useFxSheet({
     debtRows.push({
       key: "event",
       label: debtWord,
+      move: { word: debtWord, amount: debtMove, own: true },
       amount: {
         text: signedNum(debtMove),
         symbol: FXUSD_META.symbol,
@@ -705,5 +707,12 @@ export function useFxSheet({
     { panel: "risk", rows: risk },
     { panel: "limits", rows: limits, breakdown: params },
   ];
-  return { sides: [collSide, debtSide], panels, ...(legsNote ? { note: legsNote } : {}) };
+  return {
+    sides: [collSide, debtSide],
+    // The figures are the block's: two of a group's rebalances in one block
+    // state one change.
+    ...(blockNumber != null ? { tx: String(blockNumber), txIs: "block" as const } : {}),
+    panels,
+    ...(legsNote ? { note: legsNote } : {}),
+  };
 }

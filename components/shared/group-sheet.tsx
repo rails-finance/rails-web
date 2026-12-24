@@ -277,14 +277,15 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
   const keyOf = (x: SheetSide) => x.id ?? x.side;
   const firstKeys = new Set(first.sides.map(keyOf));
   if (sheets.some((sh) => sh!.sides.some((x) => !firstKeys.has(keyOf(x))))) return null;
-  // Members of one transaction whose sheets state it whole count once: its
+  // Members of one transaction (or block) whose sheets state it whole count once: its
   // interest and market move from the first of them, and each of its rows from
   // the member that moved it.
   const txOf = sheets.map((sh, i) => sh!.tx ?? cards[i].id);
   const firstOfTx = txOf.map((t, i) => txOf.indexOf(t) === i);
   const events = `${cards.length} events`;
   const txs = new Set(txOf).size;
-  const carriedOver = sheets.some((sh) => sh!.tx) ? `${txs} transaction${txs === 1 ? "" : "s"}` : events;
+  const unit = sheets.some((sh) => sh!.txIs === "block") ? "block" : "transaction";
+  const carriedOver = sheets.some((sh) => sh!.tx) ? `${txs} ${unit}${txs === 1 ? "" : "s"}` : events;
   for (const s of first.sides) {
     const memberSides = sheets.map((sh) => sh!.sides.find((x) => keyOf(x) === keyOf(s)));
     const lastSide = memberSides[memberSides.length - 1];
