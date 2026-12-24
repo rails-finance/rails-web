@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useCallback, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useRef, useState } from "react";
 import { useEscapeClose } from "@/components/shared/use-escape-close";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 
@@ -486,10 +486,32 @@ export interface CardTabStripProps {
    *  tab's breakdown switch, rails-ops decision 0044). */
   end?: React.ReactNode;
   className?: string;
-  /** A second row under another strip: small, with a ground in place of the
-   *  underline, scrolling sideways where it does not fit. `label` names it. */
-  light?: { label: string; anatomy: string };
+  /** Drawn as pills: `track`, on one rounded ground with the open tab filled;
+   *  `chips`, a second row under it, each outlined and the open one filled.
+   *  Either scrolls sideways where it does not fit. */
+  pills?: "track" | "chips";
+  /** The row's name, where it stands under another. */
+  label?: string;
+  anatomy?: string;
 }
+
+const PILL_ROW = {
+  track:
+    "bg-[var(--pill-track)] w-fit max-w-full overflow-x-auto rounded-full p-1 @lg/pills:gap-0.5 [scrollbar-width:none]",
+  chips: "gap-2 overflow-x-auto [scrollbar-width:none]",
+};
+const PILL = {
+  track: {
+    base: "min-h-9 px-3 text-sm @lg/pills:px-4 @xl/pills:min-h-10 @xl/pills:text-[15px]",
+    on: "bg-foreground font-medium text-background",
+    off: "text-foreground hover:bg-foreground/5",
+  },
+  chips: {
+    base: "min-h-8 border px-3 text-[13px]",
+    on: "border-transparent bg-selected text-foreground dark:bg-white/15",
+    off: "border-rb-300 text-foreground hover:border-rb-500 dark:border-rb-500/50",
+  },
+};
 
 /**
  * The opened timeline card's two views (rails-ops TO-DO-ui-jobs 370): the
@@ -498,19 +520,41 @@ export interface CardTabStripProps {
  * with one always open. Each button carries `data-card-tab="<key>"`; the host
  * draws the panel under `${idBase}-panel` with `data-card-tab-open`.
  */
-export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, className, light }: CardTabStripProps) {
+export function CardTabStrip({
+  tabs,
+  openTab,
+  onOpenTabChange,
+  idBase,
+  end,
+  className,
+  pills,
+  label,
+  anatomy,
+}: CardTabStripProps) {
   const refs = useRef(new Map<string, HTMLButtonElement>());
   const move = (from: number, step: number) => {
     const next = tabs[(from + step + tabs.length) % tabs.length];
     onOpenTabChange(next.key);
     refs.current.get(next.key)?.focus();
   };
-  return (
+  // A row of pills that does not fit scrolls its open one into view.
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const tab = refs.current.get(openTab);
+    if (!pills || !el || !tab) return;
+    const at = tab.getBoundingClientRect();
+    const view = el.getBoundingClientRect();
+    if (at.left < view.left) el.scrollLeft -= view.left - at.left + 8;
+    else if (at.right > view.right) el.scrollLeft += at.right - view.right + 8;
+  }, [pills, openTab, tabs.length]);
+  const row = (
     <div
+      ref={box}
       role="tablist"
-      aria-label={light?.label}
-      data-anatomy={light?.anatomy}
-      className={`flex items-center ${light ? "overflow-x-auto [scrollbar-width:none]" : "gap-4"}${className ? ` ${className}` : ""}`}
+      aria-label={label}
+      data-anatomy={anatomy}
+      className={`flex items-center ${pills ? PILL_ROW[pills] : `gap-4${className ? ` ${className}` : ""}`}`}
     >
       {tabs.map((t, i) => {
         const active = t.key === openTab;
@@ -531,7 +575,6 @@ export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, clas
             onClick={(e) => {
               e.stopPropagation();
               onOpenTabChange(t.key);
-              if (light) e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
             }}
             onKeyDown={(e) => {
               if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
@@ -540,19 +583,28 @@ export function CardTabStrip({ tabs, openTab, onOpenTabChange, idBase, end, clas
                 move(i, e.key === "ArrowRight" ? 1 : -1);
               }
             }}
-            className={`relative cursor-pointer rounded-md ${light ? "shrink-0 whitespace-nowrap py-1 text-xs" : "py-1 text-sm"} transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
-              active && light
-                ? "text-foreground"
-                : active
-                  ? "font-medium text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-foreground"
-                  : "text-rb-500 hover:text-foreground"
+            className={`relative cursor-pointer transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] ${
+              pills
+                ? `shrink-0 whitespace-nowrap rounded-full focus-visible:-outline-offset-2 ${PILL[pills].base} ${active ? PILL[pills].on : PILL[pills].off}`
+                : `rounded-md py-1 text-sm focus-visible:outline-offset-2 ${
+                    active
+                      ? "font-medium text-foreground after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-foreground"
+                      : "text-rb-500 hover:text-foreground"
+                  }`
             }`}
           >
-            {light ? <span className={`rounded-md px-2 py-1 ${active ? "bg-sunken" : ""}`}>{t.label}</span> : t.label}
+            {t.label}
           </button>
         );
       })}
-      {end != null && <div className="ml-auto flex items-center">{end}</div>}
+      {!pills && end != null && <div className="ml-auto flex items-center">{end}</div>}
+    </div>
+  );
+  if (!pills) return row;
+  return (
+    <div className={`@container/pills flex items-center gap-3${className ? ` ${className}` : ""}`}>
+      <div className="min-w-0">{row}</div>
+      {end != null && <div className="ml-auto flex shrink-0 items-center">{end}</div>}
     </div>
   );
 }

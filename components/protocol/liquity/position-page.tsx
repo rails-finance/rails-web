@@ -33,6 +33,8 @@ import { PreviousEventContext } from "@/components/protocol/liquity/delegate-run
 import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
 import { troveWords } from "@/lib/liquity/event-templates";
 
+const FIGURE_TABS = ["collateral", "debt", "risk"] as const;
+
 export interface LiquityV2PositionPageProps {
   trove: TroveSummary;
   /** The collateral's price at the page's read. */
@@ -152,6 +154,7 @@ export function LiquityV2PositionPage({
       focus={flowFocus}
       still={still}
       map={map}
+      figureTabs={FIGURE_TABS}
       activity={redemptions}
       flows={
         economics
