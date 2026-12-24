@@ -47,6 +47,8 @@ import {
   onRead,
 } from "@/lib/shared/flow-focus";
 import { assetLedgers, tokenLedger } from "@/lib/shared/event-ledger";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
+import { amountsUsd } from "@/lib/shared/sheet-usd-rows";
 import type { CTokenEventState, CTokenEventStates } from "@/lib/shared/ctoken-flows";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { unreadBalanceTip } from "@/lib/shared/flows-read";
@@ -104,6 +106,10 @@ function tokenProv(
   };
 }
 
+/** Why a side has no dollar total: its assets with no price. */
+const noTotalWords = (what: string, balances: CTokenEventState["balances"][FlowSide]): string =>
+  amountsUsd(what, balances, { amountNote: "", via: "" }).info?.summary ?? "";
+
 /** The opened cell: the side's ledger as of the event. */
 function SideLedger({
   side,
@@ -131,12 +137,12 @@ function SideLedger({
   const ev = focusEventOf(focus.events, eventId);
   const name = SIDE_NAME[side];
   const note = <DayCloseNote cum={cum} eventTs={eventTs} />;
-  if (held == null)
-    return (
-      <p className="text-sm text-rb-500" data-ledger-missing={side}>
-        A market here has no oracle price, so the ledger is left out.
-      </p>
-    );
+  // With an asset unpriced the side has no dollars: why, over its tokens.
+  const missing = held == null && (
+    <p className="mb-2 text-sm text-rb-500" data-ledger-missing={side}>
+      {noTotalWords(name, state.balances[side])}
+    </p>
+  );
   const shownFor = (sym: string) => {
     const b = sum.balances.find((x) => x.symbol === sym);
     return usdShown(b?.price != null ? b.amount * b.price : null);
@@ -145,21 +151,22 @@ function SideLedger({
   const totalBeforeProv = heldProv(side, at, brand, true, receipt, words);
   const single = assetTokenSum(sum);
   if (single) {
-    const dollars = eventSideSumByAsset(model, sum, cum, held);
+    const dollars = held == null ? null : eventSideSumByAsset(model, sum, cum, held);
     const bal = sum.balances.find((x) => x.symbol === single.symbol);
     const ledger = tokenLedger({
       model,
       side,
       ev,
       sum: single,
-      usd: shownFor(single.symbol)
-        ? {
-            lines: dollars.lines,
-            dollars: dollars.total.dollars,
-            before: state.heldBefore[side],
-            ...(dollars.total.cents != null ? { cents: dollars.total.cents } : {}),
-          }
-        : null,
+      usd:
+        dollars && shownFor(single.symbol)
+          ? {
+              lines: dollars.lines,
+              dollars: dollars.total.dollars,
+              before: state.heldBefore[side],
+              ...(dollars.total.cents != null ? { cents: dollars.total.cents } : {}),
+            }
+          : null,
       price: bal?.price ?? null,
       ...(bal?.price != null
         ? { held: { amount: bal.amount, price: bal.price, block: bal.block ?? null, priceNote: bal.priceNote } }
@@ -167,6 +174,7 @@ function SideLedger({
     });
     return (
       <>
+        {missing}
         <LedgerTable
           ledger={ledger}
           name={name}
@@ -179,13 +187,21 @@ function SideLedger({
       </>
     );
   }
-  const { assets, usd } = assetLedgers({ model, side, ev, sum, held, heldBefore: state.heldBefore[side] });
+  const { assets, usd } = assetLedgers({
+    model,
+    side,
+    ev,
+    sum,
+    held: held ?? 0,
+    heldBefore: state.heldBefore[side],
+  });
   return (
     <>
+      {missing}
       <AssetLedgers
         side={side}
         assets={assets}
-        usd={usd}
+        usd={held == null ? null : usd}
         at={at}
         totalUsdProv={totalProv}
         totalUsdBeforeProv={totalBeforeProv}
@@ -274,7 +290,12 @@ function sideFigures(
     value: {
       cluster: assets.map((a) => a.symbol),
       ...(held == null
-        ? { after: { text: `${assets.length.toLocaleString("en-US")} markets` } }
+        ? {
+            after: {
+              text: NO_FIGURE,
+              info: { kind: "derived", summary: noTotalWords(`${SIDE_NAME[side]} at ${at}`, assets) },
+            },
+          }
         : {
             before:
               moved && before != null && Math.round(before) !== Math.round(held)
