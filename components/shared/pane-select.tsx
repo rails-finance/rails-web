@@ -101,7 +101,7 @@ export function usePaneSelect<R>({
     let owed = false;
     // What waits for rows not yet drawn.
     let waiting: (() => void) | null = null;
-    // The gap the opening was last read into, and whether the step under way is
+    // The gap a step last read into, and whether the step under way is
     // the one that waited for it.
     let opened: string | null = null;
     let going = false;
@@ -115,8 +115,9 @@ export function usePaneSelect<R>({
     let ahead: number | null = null;
     // A day older than every row in the list, where the strip stands alone.
     let before: number | null = null;
-    // The gap a day's events could not be read into.
+    // The gap a day's events, or a step's, could not be read into.
     let unread: string | null = null;
+    let showing = 0;
     // Each row's oldest day, read once per list.
     let ends: { rows: R[]; days: number[] } | null = null;
     const endsOf = () => {
@@ -241,6 +242,19 @@ export function usePaneSelect<R>({
       });
     };
 
+    /** A gap a step could not read past comes into view, once the list is laid
+     *  out: its row says so, with Try again. */
+    const showGap = (name: string) => {
+      cancelAnimationFrame(showing);
+      const { card } = pane.get();
+      showing = requestAnimationFrame(() => {
+        showing = requestAnimationFrame(() => {
+          if (pane.get().card !== card || waiting) return;
+          unread = name;
+          reveal();
+        });
+      });
+    };
     const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
     /** With no row for today, and the steps the list's (no strip), today is the newest event, and
      *  a step back starts from it. */
@@ -405,6 +419,24 @@ export function usePaneSelect<R>({
       if (dir === -1 && onNewest()) chosen = cards()[0]?.ids[0] ?? null;
       const { placed, gapPast } = live.current;
       const first = placed?.tooLong ? undefined : placed?.gaps.find((g) => g.lo === 1);
+      /** Reads into a gap, then takes the step again. A gap that a read left
+       *  as it was is not read again on its own: the step goes nowhere. */
+      const readOn = (gap: PlaceGap, from: "newer" | "older") => {
+        const name = `${gap.lo}-${gap.hi}`;
+        if (going && name === opened) return showGap(name);
+        opened = name;
+        const on = () => {
+          going = true;
+          pane.step(dir);
+          going = false;
+        };
+        waiting = on;
+        void live.current.placed?.readOn(gap, from).then((ok) => {
+          if (ok || waiting !== on) return;
+          waiting = null;
+          showGap(name);
+        });
+      };
       // A gap that a read left as it was is not read again on its own.
       const name = first ? `${first.lo}-${first.hi}` : null;
       if (dir === "oldest" && placed && first && !(going && name === opened)) {
@@ -415,7 +447,9 @@ export function usePaneSelect<R>({
           going = false;
         };
         void placed.readDay(first, utcDay(first.from ?? 0)).then((ok) => {
-          if (!ok) waiting = null;
+          if (ok) return;
+          waiting = null;
+          if (name) showGap(name);
         });
         return;
       }
@@ -437,12 +471,7 @@ export function usePaneSelect<R>({
         const newer = placed?.gaps.find((g) => g.hi === placed.total);
         if (newer && placed?.tooLong) return;
         if (placed && newer) {
-          const on = () => pane.step(dir);
-          waiting = on;
-          void placed.readOn(newer, "newer").then((ok) => {
-            if (!ok && waiting === on) waiting = null;
-          });
-          return;
+          return readOn(newer, "newer");
         }
         return whenDrawn(
           () => true,
@@ -459,12 +488,7 @@ export function usePaneSelect<R>({
         const next = own == null ? null : own - dir;
         const gap = own == null ? null : gapPast?.(own, dir);
         if (gap && placed) {
-          const on = () => pane.step(dir);
-          waiting = on;
-          void placed.readOn(gap, dir === -1 ? "newer" : "older").then((ok) => {
-            if (!ok && waiting === on) waiting = null;
-          });
-          return;
+          return readOn(gap, dir === -1 ? "newer" : "older");
         }
         if (next != null && next >= 0 && next < rows.length && !isDrawn(next)) {
           waiting = () => pane.step(dir);
@@ -478,12 +502,7 @@ export function usePaneSelect<R>({
         const newer = i <= 0 && chosen != null ? placed?.gaps.find((g) => g.hi === placed.total) : undefined;
         if (placed && newer) {
           if (placed.tooLong) return;
-          const on = () => pane.step(dir);
-          waiting = on;
-          void placed.readOn(newer, "older").then((ok) => {
-            if (!ok && waiting === on) waiting = null;
-          });
-          return;
+          return readOn(newer, "older");
         }
         if (i <= 0) atToday();
         else choose(list[i - 1]);
@@ -651,6 +670,7 @@ export function usePaneSelect<R>({
       window.clearTimeout(settling);
       cancelAnimationFrame(frame);
       cancelAnimationFrame(docking);
+      cancelAnimationFrame(showing);
       ro.disconnect();
       unsheet();
       root.removeAttribute("data-pane-room");

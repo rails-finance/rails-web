@@ -32,6 +32,7 @@ import {
 } from "@/components/shared/chain-truth-cells";
 import type { EventSheet } from "@/components/shared/event-sheet";
 import { frankencoinSheet } from "./frankencoin-sheet";
+import { FRANKENCOIN_SALES } from "@/lib/frankencoin/held";
 import type { EventCells } from "@/components/shared/event-cells";
 import {
   mintedAfterProv,
@@ -162,8 +163,7 @@ function cellKey(label: string): string | null {
 export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timestamp }: FrankencoinCellsProps): {
   cells: EventCells;
   notes: ReactNode;
-  /** The balance sheet (ui-jobs 330) for the events that moved collateral or
-   *  debt; undefined where the cells stand. */
+  /** The balance sheet (ui-jobs 330); undefined where the cells stand. */
   sheet: EventSheet | undefined;
 } {
   const coords: FrankencoinCoords = { txHash, blockNumber, position: ctx.position, hub: ctx.hub };
@@ -647,24 +647,28 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
     }
   }
 
+  const held = eventId ? facts?.held?.[eventId] : undefined;
+  const sheet =
+    ledgerLanes || held
+      ? frankencoinSheet({
+          ctx,
+          coords,
+          eventId,
+          facts,
+          read,
+          held: ledgerLanes ? undefined : held,
+          forcedSettlement: (facts?.txKinds[txHash ?? ""] ?? []).includes("forced_sale"),
+        })
+      : undefined;
   const asCells: ChainTruthCellStat[] = [];
-  const asNotes: ChainTruthStat[] = [...numbered];
+  // Under a sheet of the position's balances the event's figures are notes.
+  const asNotes: ChainTruthStat[] = !ledgerLanes && sheet ? [...stats.splice(0), ...numbered] : [...numbered];
   for (const st of stats) {
     const key = cellKey(st.label);
     if (key && !asCells.some((c) => c.key === key)) asCells.push({ ...st, key });
     else asNotes.push(st);
   }
   const cellList = useChainTruthCells(asCells);
-  const sheet = ledgerLanes
-    ? frankencoinSheet({
-        ctx,
-        coords,
-        eventId,
-        facts,
-        read,
-        forcedSettlement: (facts?.txKinds[txHash ?? ""] ?? []).includes("forced_sale"),
-      })
-    : undefined;
   // The debt cell's receipt split (what the wallet received or paid, the
   // reserve share) stands under the sheet as a note.
   const splitNote = sheet
@@ -674,7 +678,14 @@ export function useFrankencoinCells({ ctx, txHash, blockNumber, eventId, timesta
       ) : undefined))
     : undefined;
   return {
-    cells: cellList.length > 0 ? cellList : { none: "The event moved no balance of the position" },
+    cells:
+      cellList.length > 0
+        ? cellList
+        : {
+            none: FRANKENCOIN_SALES.has(ctx.eventType)
+              ? "What the sale left is not stated: its settlement is not among the events loaded"
+              : "The event moved no balance of the position",
+          },
     notes:
       asNotes.length > 0 || splitNote ? (
         <>
