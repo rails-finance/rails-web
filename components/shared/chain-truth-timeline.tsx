@@ -743,6 +743,7 @@ function ServedFolderRow({
   matched,
   given,
   isLast,
+  aave,
   renderMember,
 }: {
   folder: ServedFolder;
@@ -762,6 +763,8 @@ function ServedFolderRow({
   matched?: number;
   given?: { ordinal: number; event: BaseActivityEvent }[];
   isLast: boolean;
+  /** A page of the Aave family, whose index can store a principal for a balance. */
+  aave: boolean;
   /** One member's card, numbered from the folder's own ordinals — the same
    *  literal numbering the rest of the list runs on, one level down. */
   renderMember: (
@@ -914,7 +917,7 @@ function ServedFolderRow({
       onLate={() => folders.late(folder)}
       onRetry={state?.again ? () => folders.again(folder) : undefined}
       sheetMembers={part ? null : held && held.length <= GROUP_SHEET_MOST ? held.map(cardOf) : undefined}
-      ends={folderEnds(folder)}
+      ends={folderEnds(folder, aave)}
       endCards={endCards}
       membersNote={
         matched != null ? (
@@ -2730,6 +2733,7 @@ function ChainTruthTimelineBody({
               <ServedFolderRow
                 folder={row.folder}
                 register={folderRegister as ServedFolderRegister}
+                aave={tl.protocolKey === "aave-v3" || tl.protocolKey === "spark"}
                 forceOpen={
                   splitByFilter(row) ||
                   row.folder.responseId === landedFolderId ||

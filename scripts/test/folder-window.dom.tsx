@@ -129,8 +129,14 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     const { first, last } = endMembers(ns.map((n) => h(MemberRow, { key: n, n, at: 1, words: "", draw: () => null })));
     return [first, last].map((e) => Number((e as ReactElement).key));
   },
-  /** Set, a read of members never answers. */
+  /** Set, a read of members waits for `release`. */
   hang: false,
+  held: [] as (() => void)[],
+  release() {
+    const t = (window as unknown as { t: { hang: boolean; held: (() => void)[] } }).t;
+    t.hang = false;
+    for (const go of t.held.splice(0)) go();
+  },
   /** The page's pane, whose steps and jumps its strip and buttons take. */
   pane: () => above((p) => typeof p.value?.seek === "function", "[data-pane-list]").value,
   sync: (on: boolean) =>
@@ -142,7 +148,11 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   filter: (action: string) =>
     above((p) => typeof p.tl?.toggleHiddenAction === "function").tl!.toggleHiddenAction(action),
   mount(count: number, paged: boolean, query = "", foot = false) {
-    const t = (window as unknown as { t: { asked: Asked[]; refused: string[]; fail: boolean; hang: boolean } }).t;
+    const t = (
+      window as unknown as {
+        t: { asked: Asked[]; refused: string[]; fail: boolean; hang: boolean; held: (() => void)[] };
+      }
+    ).t;
     atFoot = foot ? count : 0;
     const members = Array.from({ length: count }, (_, i) => member(i + 1));
     const folder = folderOf(members);
@@ -173,7 +183,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
       const q = url.searchParams;
       const ask = { folder: q.get("folder"), event: q.get("event"), cursor: q.get("cursor"), newer: q.has("newer") };
       t.asked.push(ask);
-      if (t.hang) return new Promise<Response>(() => {});
+      if (t.hang) await new Promise<void>((go) => t.held.push(go));
       if (t.fail) {
         t.fail = false;
         return new Response("{}", { status: 500 });

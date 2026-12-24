@@ -4,6 +4,7 @@
 // pane-select.tsx, pane-scroll.tsx). Run: npm test
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
+import { drawAllMembers, openGroup, restMembers } from "../verify/lib/group-rows.mjs";
 import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 
 const [browser, js, css] = await Promise.all([
@@ -66,6 +67,7 @@ async function open({ paged = false, at, width = 1440, count = COUNT, sync = fal
     seek: (k) => page.evaluate((n) => window.t.pane().seek(window.t.day(n), "scroll"), k),
     fail: () => page.evaluate(() => void (window.t.fail = true)),
     hang: (on) => page.evaluate((h) => void (window.t.hang = h), on),
+    release: () => page.evaluate(() => window.t.release()),
     sync: (on) => page.evaluate((s) => window.t.sync(s), on),
     /** Makes the 15 s a step waits for members last `ms`. */
     hurry: (ms) =>
@@ -272,36 +274,63 @@ for (const sync of [false, true])
     `a step's wait ends, and says the events did not load${sync ? ", with the timeline synced" : ""}`,
     { skip },
     async () => {
-      const { ctx, hang, hurry, show, step, under, until } = await open({ paged: true, count: 900, sync });
+      const { ctx, page, hang, hurry, read, release, show, step, under, until } = await open({
+        paged: true,
+        count: 900,
+        sync,
+      });
       await show();
       await under();
       await until((r) => r.at === "row");
       await hurry(600);
       await hang(true);
       await step(1);
-      assert.equal((await until((r) => r.part)).part, true);
-      await hang(false);
+      const { asked } = await until((r) => r.part);
+      // The next step waits for the same read.
+      await step(1);
+      await until((r) => !r.part);
+      await until((r) => r.part);
+      assert.equal((await read()).asked, asked);
+      // Its answer draws the members with no press, and the reader stays.
+      const chosen = () => page.evaluate(() => document.querySelector("[data-pane-at]").getBoundingClientRect().top);
+      const was = await chosen();
+      const { at } = await read();
+      await release();
+      await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+      const now = await read();
+      assert.deepEqual([now.at, now.part, now.asked], [at, false, asked]);
+      assert.ok(Math.abs((await chosen()) - was) < 2, `moved from ${was} to ${await chosen()}`);
       await step(1);
       assert.equal((await until((r) => r.at === 1)).at, 1);
       await ctx.close();
     },
   );
 
-test("a first read that does not answer ends too, with Try again", { skip }, async () => {
-  const { ctx, page, hang, hurry, step, until } = await open({ paged: true });
-  await step(-1);
-  await until((r) => r.at === "group");
-  await hurry(600);
-  await hang(true);
-  await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
-  await until((r) => r.asked === 1);
-  await step(-1);
-  await until((r) => r.part);
-  await hang(false);
-  await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
-  assert.ok((await until((r) => r.drawn > 0)).drawn > 0);
-  await ctx.close();
-});
+for (const press of [true, false])
+  test(
+    `a first read that does not answer ends too, and its answer ${press ? "to Try again" : "alone"} draws it`,
+    { skip },
+    async () => {
+      const { ctx, page, hang, hurry, release, step, until } = await open({ paged: true });
+      await step(-1);
+      await until((r) => r.at === "group");
+      await hurry(600);
+      await hang(true);
+      await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+      await until((r) => r.asked === 1);
+      await step(-1);
+      await until((r) => r.part);
+      if (press) {
+        await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+        assert.equal((await until((r) => !r.part)).part, false);
+      }
+      await release();
+      const got = await until((r) => r.drawn > 0);
+      assert.ok(got.drawn > 0);
+      assert.equal(got.asked, 1);
+      await ctx.close();
+    },
+  );
 
 for (const [what, drop] of [
   ["Sync timeline is switched", (o) => o.sync(true)],
@@ -391,4 +420,58 @@ test("with the timeline synced, a step on from the last row drawn draws the rest
   });
   assert.equal((await until((r) => r.at === last - 1)).at, last - 1);
   await ctx.close();
+});
+
+test("a read given up on fails later: the group still offers it, and asks anew", { skip }, async () => {
+  const { ctx, page, fail, hang, hurry, release, step, until } = await open({ paged: true });
+  await step(-1);
+  await until((r) => r.at === "group");
+  await hurry(600);
+  await hang(true);
+  await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+  await until((r) => r.asked === 1);
+  await step(-1);
+  await until((r) => r.part);
+  await fail();
+  await release();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+  const got = await until((r) => r.drawn > 0);
+  assert.ok(got.drawn > 0);
+  assert.equal(got.asked, 2);
+  await ctx.close();
+});
+
+test("a verifier's group is drawn whole, or refused", { skip }, async () => {
+  const group = async (o) => {
+    const { page } = o;
+    const frame = page.locator('[data-group-frame="closed"]').first();
+    return { page, frame, el: await frame.elementHandle() };
+  };
+  // Read whole, and waited for.
+  const all = await open({ count: 300 });
+  await all.hang(true);
+  const one = await group(all);
+  const opening = openGroup(one.page, one.frame);
+  await all.until((r) => r.asked === 1);
+  await all.release();
+  assert.equal(await opening, true);
+  assert.equal((await all.read()).drawn, 300);
+  await restMembers(one.page);
+  await all.ctx.close();
+  // A read that failed, one still out, and one with members left to read.
+  for (const [how, why, of] of [
+    ["fail", /did not load/, {}],
+    ["hang", /still reading/, {}],
+    ["show", /400 members not read/, { paged: true, count: 900 }],
+  ]) {
+    const o = await open(of);
+    const { page, frame, el } = await group(o);
+    if (how === "fail") await o.fail();
+    if (how === "hang") await o.hang(true);
+    if (how === "show") await o.show();
+    else await openGroup(page, frame, { allMembers: false });
+    await assert.rejects(drawAllMembers(page, el, { wait: 1500 }), why);
+    await o.ctx.close();
+  }
 });

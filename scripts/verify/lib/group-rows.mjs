@@ -61,15 +61,40 @@ export async function restMembers(page) {
 
 /** Draw every member of an open group: as a print does, up to 400 of them,
  *  where it draws the ones near the window, else by its next-batch button.
- *  They stay drawn for the caller to read, until `restMembers`. Throws where
- *  some are still not drawn, naming how many are. A Playwright click would scroll the
- *  button into view and trip the window's sentinel under it. */
-export async function drawAllMembers(page, frameHandle, { max = 200 } = {}) {
+ *  They stay drawn for the caller to read, until `restMembers`. A served group
+ *  is waited for while its members are read. Throws where they did not load,
+ *  where a part of them is still to be read, or where some are not drawn. A
+ *  Playwright click would scroll the button into view and trip the window's
+ *  sentinel under it. */
+export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_000 } = {}) {
   const count = () =>
     frameHandle.evaluate((el) => {
       const list = el.querySelector(":scope > [data-group-members]");
-      return { drawn: Number(list?.dataset.groupMembersDrawn ?? 0), of: Number(list?.dataset.groupMembers ?? 0) };
+      const parts = [...el.querySelectorAll("[data-group-page]")];
+      return {
+        list: list != null,
+        drawn: Number(list?.dataset.groupMembersDrawn ?? 0),
+        of: Number(list?.dataset.groupMembers ?? 0),
+        reading: parts.some((p) => p.dataset.groupPage === "reading"),
+        failed: parts.some((p) => p.dataset.groupPage === "failed"),
+        // Each part names all the members not held.
+        left: Math.max(0, ...parts.map((p) => Number(p.dataset.groupPageLeft ?? 0))),
+      };
     });
+  const no = async (why) => {
+    await restMembers(page);
+    throw new Error(`the open group ${why}: a check of them all cannot be made`);
+  };
+  const end = Date.now() + wait;
+  let held = await count();
+  while ((!held.list || held.reading) && Date.now() < end) {
+    await page.waitForTimeout(100);
+    held = await count();
+  }
+  if (!held.list) await no("draws no list of members");
+  if (held.reading) await no("is still reading its members");
+  if (held.failed) await no("did not load its members");
+  if (held.left > 0) await no(`has ${held.left} members not read`);
   const whole = ({ drawn, of }) => drawn >= of;
   for (let i = 0; i < max; i++) {
     const pressed = await frameHandle.evaluate((el) => {
@@ -88,8 +113,7 @@ export async function drawAllMembers(page, frameHandle, { max = 200 } = {}) {
   }
   const got = await count();
   if (whole(got)) return;
-  await restMembers(page);
-  throw new Error(`the open group has ${got.drawn} of its ${got.of} members drawn: a check of them all cannot be made`);
+  await no(`has ${got.drawn} of its ${got.of} members drawn`);
 }
 
 /** Open a closed group from its ⋮, or from its pill where its row draws no ⋮,
