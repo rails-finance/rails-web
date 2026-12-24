@@ -67,10 +67,12 @@ export function SheetTopline({ sheet }: { sheet: EventSheet }) {
   const figures = (
     sheet.topline?.figures ?? sheet.panels.flatMap((p) => p.rows.filter((r) => r.key !== "collateral-can-fall"))
   ).slice(0, MAX_FIGURES);
+  // A side's second panel (Liquity V1's reserve, held in the debt) is on its tab.
+  const sides = sheet.sides.filter((s, i) => sheet.sides.findIndex((o) => o.side === s.side) === i);
   return (
     <div className="space-y-6 pt-1" data-sheet-topline="">
       <div className="grid grid-cols-2 items-start gap-x-6 gap-y-6">
-        {sheet.sides.map((s) => (
+        {sides.map((s) => (
           <SideHeadline key={s.id ?? s.side} s={s} />
         ))}
       </div>
