@@ -469,7 +469,14 @@ function sheetSide(
     assets,
     ...(order ? { assetsMuted: true } : {}),
     ...(side === "debt" || order ? { repaid, repaidTip: side === "debt" ? TIPS.repaid : TIPS.gone } : {}),
-    total: usd ? { text: usd.after.text, info: usd.after.prov, value: usd.after.value } : { none: WORDS.unread },
+    total: usd
+      ? {
+          text: usd.after.text,
+          info: usd.after.prov,
+          value: usd.after.value,
+          cents: centsOf((facts.offSupply ? facts.held : facts.after) ?? 0),
+        }
+      : { none: WORDS.unread },
     totalAmount:
       sole && soleAfter != null
         ? {
@@ -711,6 +718,7 @@ export function aaveFamilySheet({
       { panel: "risk", rows: risk, caption: drop != null ? WORDS.fall_caption : undefined },
       { panel: "limits", rows: limits, breakdown: params },
     ],
+    topline: { figures: [...risk, ...limits], mark: hasCollateral ? a.liquidationThresholdBps / 10_000 : null },
   };
 }
 

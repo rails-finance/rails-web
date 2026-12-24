@@ -160,5 +160,5 @@ export function mergeDelegateRunSheet(cards: CollectedCard[], steps: DelegateRun
   });
 
   // The gas compensation escrow: the last member's footnote.
-  return { sides: [collSide, debtSide], panels, footnotes: last.footnotes };
+  return { sides: [collSide, debtSide], panels, footnotes: last.footnotes, topline: last.topline };
 }

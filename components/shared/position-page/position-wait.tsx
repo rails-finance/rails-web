@@ -45,13 +45,17 @@ export function usePageWait(
     let was = "";
     let timer: ReturnType<typeof setTimeout>;
     const look = () => {
-      const { parts } = pane.get();
+      const { parts, tab } = pane.get();
       const now: PageHas = {
         history: historyReadsOut() === 0,
         overview: root.querySelector("[data-first-view-pending], [data-positions-leg='pending']") == null,
         flows: isBare.current || parts.flows !== FLOWS_PARTS.reading.flows,
+        // A link to a tab of Figures opens the pane there, and no chart is drawn.
         chart:
-          isBare.current || parts.chart !== "drawn" || root.querySelector('[data-pane-slot="chart"] canvas') != null,
+          isBare.current ||
+          tab !== "chart" ||
+          parts.chart !== "drawn" ||
+          root.querySelector('[data-pane-slot="chart"] canvas') != null,
         landed:
           !at ||
           !new URLSearchParams(window.location.search).has("at") ||

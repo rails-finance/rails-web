@@ -2824,6 +2824,25 @@ table.dt > tbody > tr[data-dt-child] > :first-child {
 .dt-lead-mark {
   display: none;
 }
+/* An event's sheet (components/shared/event-sheet.tsx) in one value column: in
+   the position page's pane, and under sm. `sheet-two` is every other sheet. */
+@custom-variant sheet-one {
+  @media (width < 40rem) {
+    @slot;
+  }
+  @media (width >= 40rem) {
+    &:where([data-sheet-one], [data-sheet-one] *) {
+      @slot;
+    }
+  }
+}
+@custom-variant sheet-two {
+  @media (width >= 40rem) {
+    &:where(:not([data-sheet-one], [data-sheet-one] *)) {
+      @slot;
+    }
+  }
+}
 @custom-variant dt-cards {
   @media (width < 40rem) {
     @slot;
