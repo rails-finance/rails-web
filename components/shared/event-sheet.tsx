@@ -44,12 +44,13 @@ import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { AssetPopover } from "@/components/shared/asset-popover";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { useFlowFocus, useFlowMark } from "@/components/shared/flow-focus-context";
+import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { ChangeSwapValue, type SwapFigure } from "@/components/shared/change-swap-value";
 import { ListChevronsIcon } from "@/components/shared/list-chevrons-icon";
 import { useEventPane, useEventPaneState, useFigureTab, type SheetCol } from "@/components/shared/event-pane";
 import { SheetTopline, ToplineSkeleton } from "@/components/shared/event-sheet-topline";
 import { NO_PART } from "@/lib/shared/figure-tabs";
-import type { FlowSide } from "@/lib/shared/flows-timeline";
+import type { FlowSide, OldPriceNote } from "@/lib/shared/flows-timeline";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
 /** A figure on the sheet, with its receipt. */
@@ -123,6 +124,9 @@ export interface SheetSide {
   /** The side's total after the event, in dollars; `none` names why there is
    *  none (`SHEET_NO_USD` where the family states no dollar). */
   total: SheetFigure | { none: string };
+  /** Drawn by the heading, and under the Overview's total, where the total
+   *  rests on an old price. */
+  oldPrice?: OldPriceNote | null;
   /** The total's asset figure, drawn in the asset column of the total line
    *  with the breakdown on or off, where the side holds one asset after the
    *  event (a closed side: its 0). Unset where it holds several (the
@@ -442,6 +446,7 @@ function SidePanel({
             max={4}
           />
         )}
+        {s.oldPrice && <OldPriceLabel note={s.oldPrice} />}
         {end && <div className="ml-auto">{end}</div>}
       </div>
       <div className={`${GRID} group/side`} data-sheet-usd={noUsd ? "none" : undefined}>

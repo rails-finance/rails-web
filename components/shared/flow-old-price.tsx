@@ -11,7 +11,7 @@
 
 import { Clock } from "lucide-react";
 import { RevealTip } from "@/components/shared/reveal-tip";
-import { oldPriceAt, unsureAt, type FlowModel } from "@/lib/shared/flows-timeline";
+import { oldPriceAt, unsureAt, type FlowModel, type OldPriceNote } from "@/lib/shared/flows-timeline";
 
 const WORDS = ["Old price", "Repriced"] as const;
 
@@ -31,7 +31,7 @@ export function OldPriceTip({ lines }: { lines: string[] }) {
   );
 }
 
-export function OldPriceLabel({ note }: { note: ReturnType<typeof oldPriceAt> }) {
+export function OldPriceLabel({ note }: { note: OldPriceNote | null }) {
   return (
     <span className="inline-grid shrink-0" data-flow-old-price={note?.word ?? ""} data-anatomy="F2.2">
       {/* Both words, unseen, hold the slot at the wider one. */}

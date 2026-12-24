@@ -37,7 +37,7 @@ import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
 import { actedOn, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
-import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
+import { amountsUsd, cellOf, marketMoveUsd, oldPriceOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 import type { CompoundV2Context } from "@/lib/shared/types/event-shape";
 import { COMPOUND_V2_WORDS, PROSE } from "@/lib/compound-v2/event-templates";
@@ -352,6 +352,7 @@ function sheetSide(
     rows,
     ...(side === "debt" ? { assets, repaid, repaidTip: W.tip_debt_repaid } : {}),
     total: cellOf(heldCell),
+    oldPrice: oldPriceOf(after),
     totalAmount: sole && {
       text: fmtPositionAmount(sole.amount > DUST ? sole.amount : 0),
       symbol: sole.symbol,

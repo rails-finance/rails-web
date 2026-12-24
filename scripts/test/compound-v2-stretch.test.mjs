@@ -204,3 +204,35 @@ test("a read takes the events that follow on by number, and whole transactions",
   assert.equal(ids(8), "e7 e8");
   assert.equal(ids(3, 0), "e2 e3");
 });
+
+test("an event's dollars at an old price say so, whichever way it is read", async () => {
+  const { oldPriceOf } = await import("../../lib/shared/sheet-usd-rows.ts");
+  // The last event, 60 days after the ones that priced the other markets.
+  const raw = structuredClone(lives[0].rows);
+  raw.at(-1).block_timestamp = String(Number(raw.at(-1).block_timestamp) + 60 * 86_400);
+  const { events, replay, rows, prices, o } = life({ rows: raw });
+  const { id } = replay.replayed.at(-1).ev;
+  const day = Math.floor(Number(raw.at(-1).block_timestamp) / 86_400);
+  const notes = (dailyPrices) => {
+    const at = { ...o, dailyPrices };
+    const state = stateOf({ replay, prices }, rows.length - 2, rows.length - 1);
+    const so = { ...at, opening: s.compoundV2Opening(state, true) };
+    const stretch = f.ctokenFlowReplay(s.compoundV2StretchRows(events.slice(-2), state), so);
+    return [f.ctokenEventStates(replay, at).get(id), f.ctokenEventStates(stretch, so).get(id)].map(({ balances }) => [
+      oldPriceOf(balances.collateral),
+      oldPriceOf(balances.debt),
+    ]);
+  };
+  // The daily prices refused: each other market is at its last event's.
+  const refused = [
+    { word: "Old price", lines: ["No newer price recorded: WBTC from 16 Nov '23."] },
+    { word: "Old price", lines: ["No newer price recorded: DAI from 23 Nov '23."] },
+  ];
+  assert.deepEqual(notes(undefined), [refused, refused]);
+  // In hand, for the day before the event: none is old.
+  const read = { wbtc: [[day - 1, 40_000]], dai: [[day - 1, 1]] };
+  assert.deepEqual(notes(read), [
+    [null, null],
+    [null, null],
+  ]);
+});

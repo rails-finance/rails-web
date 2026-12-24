@@ -30,7 +30,7 @@ import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-
 import { actedOn, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { sheetRowWord, type SideVerbs } from "@/lib/shared/sheet-row-word";
-import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
+import { amountsUsd, cellOf, marketMoveUsd, oldPriceOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 import type { MoonwellContext } from "@/lib/shared/types/event-shape";
 import { MOONWELL_WORDS, PROSE } from "@/lib/moonwell/event-templates";
@@ -350,6 +350,7 @@ function sheetSide(
     rows,
     ...(side === "debt" ? { assets, repaid, repaidTip: MOONWELL_WORDS.tip_debt_repaid } : {}),
     total: cellOf(heldCell),
+    oldPrice: oldPriceOf(after),
     totalAmount: sole && {
       text: fmtPositionAmount(sole.amount > DUST ? sole.amount : 0),
       symbol: sole.symbol,

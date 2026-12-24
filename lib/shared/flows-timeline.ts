@@ -896,7 +896,7 @@ export const STALE_DAYS = 30;
  *  older price, stated as such. */
 export const SERIES_GAP_DAYS = 7;
 /** A held position below this many dollars is not named as stale. */
-const STALE_FLOOR_USD = 1;
+export const STALE_FLOOR_USD = 1;
 /** A repricing is marked when it moves its side's value by this share. */
 const REPRICE_SHARE = 0.01;
 
@@ -1959,23 +1959,29 @@ const dayStampOf = (tsSec: number): string => {
   return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(-2)}`;
 };
 
+export interface OldPriceNote {
+  word: "Old price" | "Repriced";
+  lines: string[];
+}
+
+/** Each asset and the day its price is of. */
+export const oldPriceLine = (stale: readonly Pick<StalePrice, "symbol" | "pricedAt">[], daily: boolean): string =>
+  `${daily ? "No newer price recorded" : "Valued at each asset's last event price"}: ${stale
+    .map((x) => `${x.symbol} from ${dayStampOf(x.pricedAt)}`)
+    .join(", ")}.`;
+
 /** The readout's price label at a stop (rails-ops
  *  reference/lifetime-flows-scrubber.md, "Prices"): "Old price" where a held
  *  asset is on an old price, else "Repriced" on a day that gave one a newer
  *  price; `lines` are its tip, naming each asset and its price's day. Null on
  *  other stops and at the live one. */
-export function oldPriceAt(m: FlowModel, stop: number): { word: "Old price" | "Repriced"; lines: string[] } | null {
+export function oldPriceAt(m: FlowModel, stop: number): OldPriceNote | null {
   if (stop < 0 || stop >= m.liveStop) return null;
   const stale = m.stale.get(stop) ?? [];
   const repriced = m.repricings.filter((r) => r.day === stop);
   if (stale.length === 0 && repriced.length === 0) return null;
   const lines = repriced.map((r) => `${r.symbol} repriced on this day, last priced ${dayStampOf(r.from)}.`);
-  if (stale.length > 0)
-    lines.push(
-      `${m.daily ? "No newer price recorded" : "Valued at each asset's last event price"}: ${stale
-        .map((x) => `${x.symbol} from ${dayStampOf(x.pricedAt)}`)
-        .join(", ")}.`,
-    );
+  if (stale.length > 0) lines.push(oldPriceLine(stale, m.daily));
   return { word: stale.length > 0 ? "Old price" : "Repriced", lines };
 }
 
