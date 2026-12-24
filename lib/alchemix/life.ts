@@ -9,6 +9,8 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { accountLifeRows } from "@/lib/aave-family/account-lives";
+import { digitsOf, digitsSum, negated } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { AX, type AlchemixFlowEvent, type AlchemixFlowReplay } from "@/lib/alchemix/flows";
 import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
 
@@ -39,6 +41,8 @@ export interface AlchemixLife {
   liquidations: number[];
   /** What emptied it; null while it is open. */
   ending: AlchemixEnding | null;
+  /** The summed figures in every digit, where the rows hold them. */
+  digits: Partial<Record<"minted" | "paid" | "redeemed" | "liquidated", DecimalSum>>;
 }
 
 export interface AlchemixLifeRead {
@@ -53,8 +57,10 @@ interface BlockRow {
   liquidated: boolean;
   /** The debt a batch liquidation cleared, whose log names no position. */
   batchDebt: number;
+  batchExact?: string;
   shares: number;
   debt: number;
+  debtExact?: string;
   price: number;
   rows: AlchemixFlowEvent[];
 }
@@ -67,13 +73,15 @@ const isLiquidation = (e: AlchemixFlowEvent) => e.kind === "liquidated";
 function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
   const out: (BlockRow & { block: number })[] = [];
   let [shares, debt, price] = [0, 0, 0];
+  let debtExact: string | undefined = "0";
   for (const r of rows) {
     if (r.reading) {
       shares = r.reading.shares;
       debt = r.reading.debt;
+      debtExact = r.reading.debtExact;
       price = r.reading.sharePrice ?? price;
     }
-    const at = { holds: shares > DUST || debt > DUST, shares, debt, price };
+    const at = { holds: shares > DUST || debt > DUST, shares, debt, debtExact, price };
     const last = out.at(-1);
     if (last?.block === r.block) {
       last.rows.push(r);
@@ -95,6 +103,12 @@ function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
     if (!batched && b.rows.some((r) => r.kind === "redemption")) return;
     b.liquidated = true;
     b.batchDebt = Math.max(0, before.debt - b.debt - b.rows.reduce((t, r) => t + legSum(r.legs, [AX.redeemedDebt]), 0));
+    const redeemed = b.rows.flatMap((r) => r.legs.filter((l) => l.bucket === AX.redeemedDebt));
+    b.batchExact = digitsSum([
+      before.debtExact,
+      negated(b.debtExact),
+      ...redeemed.map((l) => negated(l.exact)),
+    ])?.digits;
   });
   return out;
 }
@@ -121,7 +135,17 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
   const forced = new Set(within.flatMap((b) => (b.liquidated ? b.rows.map((r) => r.id) : [])));
   const [theirs, own] = [rows.filter((r) => forced.has(r.ev.id)), rows.filter((r) => !forced.has(r.ev.id))];
   const sumOf = (of: typeof rows, ...keys: string[]) => of.reduce((t, r) => t + legSum(r.legs, keys), 0);
-  const sum = (...keys: string[]) => sumOf(own, ...keys);
+  const digits = (n: number, of: typeof rows, keys: readonly string[], more: (string | undefined)[] = []) =>
+    digitsOf(
+      n,
+      digitsSum([...of.flatMap((r) => r.legs.flatMap((l) => (keys.includes(l.bucket) ? [l.exact] : []))), ...more]),
+    );
+  const PAID = [AX.burned, AX.repaid, AX.forcedDebt, AX.closedDebt];
+  const LIQUIDATED = [AX.liquidatedDebt, AX.forcedDebt];
+  const minted = sumOf(rows, AX.minted);
+  const paid = sumOf(own, ...PAID);
+  const redeemed = sumOf(rows, AX.redeemedDebt);
+  const liquidated = sumOf(theirs, ...LIQUIDATED) + within.reduce((t, b) => t + b.batchDebt, 0);
   const unstated = (redemption: boolean, side: "collateral" | "debt") =>
     rows.some((r) => (r.ev.kind === "redemption") === redemption && r.ev.unstated.some((u) => u.side === side));
   return {
@@ -131,15 +155,24 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
       reopenedAfter: lives.length > 1 ? lives[lives.length - 2].to : null,
       peakDeposit: Math.max(...within.map((b) => b.shares * b.price)),
       peakDebt: Math.max(...within.map((b) => b.debt)),
-      minted: sumOf(rows, AX.minted),
-      paid: unstated(false, "debt") ? null : sum(AX.burned, AX.repaid, AX.forcedDebt, AX.closedDebt),
-      redeemed: unstated(true, "debt") ? null : sumOf(rows, AX.redeemedDebt),
+      minted,
+      paid: unstated(false, "debt") ? null : paid,
+      redeemed: unstated(true, "debt") ? null : redeemed,
       redeemedShares: unstated(true, "collateral") ? null : sumOf(rows, AX.redeemedColl),
-      liquidated: theirs.some((r) => r.ev.unstated.some((u) => u.side === "debt"))
-        ? null
-        : sumOf(theirs, AX.liquidatedDebt, AX.forcedDebt) + within.reduce((t, b) => t + b.batchDebt, 0),
+      liquidated: theirs.some((r) => r.ev.unstated.some((u) => u.side === "debt")) ? null : liquidated,
       liquidations: within.filter((b) => b.liquidated).map((b) => b.timestamp),
       ending: last.to == null ? null : endingOf(within[within.length - 1]),
+      digits: {
+        minted: digits(minted, rows, [AX.minted]),
+        paid: digits(paid, own, PAID),
+        redeemed: digits(redeemed, rows, [AX.redeemedDebt]),
+        liquidated: digits(
+          liquidated,
+          theirs,
+          LIQUIDATED,
+          within.flatMap((b) => (b.batchDebt > 0 ? [b.batchExact] : [])),
+        ),
+      },
     },
     earlier,
   };

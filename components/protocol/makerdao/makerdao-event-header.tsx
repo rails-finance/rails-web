@@ -73,7 +73,7 @@ export function useMakerHeadSpec({
   txContext,
   mode = "title",
 }: MakerDAOEventHeaderProps): ChainTruthRowSpec {
-  const coords: MakerCoords = { txHash, blockNumber, urn: ctx.urn, ilk: ctx.ilk };
+  const coords: MakerCoords = { txHash, blockNumber, urn: ctx.urn, ilk: ctx.ilk, priceExact: ctx.priceAtBlock?.exact };
   const dink = Number(ctx.dink) || 0;
   const dart = Number(ctx.dart) || 0;
 

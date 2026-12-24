@@ -24,7 +24,7 @@ import { COLLATERAL_SYMBOL, DEBT_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import { LIQUITY_V1_RESERVE, drawOf, lessReserveExact, sidesOf } from "@/lib/liquity-v1/event-figures";
 import { useLiquityV1EventReadState, type LiquityV1EventRead } from "@/lib/liquity-v1/use-event-read";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
-import { liquityV1EventPrice } from "./liquity-v1-event-detail";
+import { liquityV1EventPrice, liquityV1EventPriceExact } from "./liquity-v1-event-detail";
 
 export interface LiquityV1EventExplainerProps {
   ctx: LiquityV1Context;
@@ -106,9 +106,9 @@ export function LiquityV1EventExplainer({
   ownerOutcome,
   part,
 }: LiquityV1EventExplainerProps) {
-  const coords: LiquityV1Coords = { txHash, blockNumber };
   // The same read the opened grid makes; the hooks share one request.
   const { read } = useLiquityV1EventReadState(txHash, wallet);
+  const coords: LiquityV1Coords = { txHash, blockNumber, priceExact: liquityV1EventPriceExact(ctx, read) };
   const collDecimals = useLedgerDecimals("collateral");
   const prose = liquityV1EventProse({ ctx, read, price: liquityV1EventPrice(ctx, read), ownerOutcome, collDecimals });
   const echo = (key: LiquityV1EchoKey) => echoFor(key, ctx, coords, read);

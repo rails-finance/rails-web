@@ -51,6 +51,7 @@ import {
   troveRedemptionsProvFor,
 } from "@/lib/liquity/economics-provenance";
 import { formatExact } from "@/lib/utils/format";
+import { figureReceipt } from "@/lib/shared/figure-receipt";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -272,7 +273,7 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
       ? {
           label: w.seized,
           value: (
-            <Prov info={troveCollSeizedProv} value={formatExact(liq.collSeized)} symbol={coll}>
+            <Prov {...figureReceipt(troveCollSeizedProv, liq.collSeized, life.digits.seized)} symbol={coll}>
               {formatHeadlineAmount(liq.collSeized, coll)} {coll}
             </Prov>
           ),
@@ -303,8 +304,9 @@ function lifeFigures(p: LiquityFamilyFirstViewProps, life: FamilyLife | null): F
     value:
       charged != null ? (
         <Prov
-          info={p.interestFree ? troveBorrowingFeesProv : troveInterestReplayedProv(false)}
-          value={formatExact(charged)}
+          {...(p.interestFree
+            ? figureReceipt(troveBorrowingFeesProv, charged, life.digits.fees)
+            : figureReceipt(troveInterestReplayedProv(false), charged))}
           symbol={debt}
         >
           {amount(charged)} {debt}
@@ -350,8 +352,9 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
   const chargedNode =
     charged != null ? (
       <Prov
-        info={p.interestFree ? troveBorrowingFeesProv : troveInterestReplayedProv(open)}
-        value={formatExact(charged)}
+        {...(p.interestFree
+          ? figureReceipt(troveBorrowingFeesProv, charged, life.digits.fees)
+          : figureReceipt(troveInterestReplayedProv(open), charged))}
         symbol={debt}
         echo={!open}
       >
@@ -377,12 +380,12 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
         !peakIsOpening && !(open && peakShown(peak.coll, p.now?.coll ?? -1) && peakShown(peak.debt, p.now?.debt ?? -1)),
       said: n(h.peak, {
         coll_peak: (
-          <Prov info={p.peakProvs.coll} value={formatExact(peak.coll)} symbol={coll} echo={!open}>
+          <Prov {...figureReceipt(p.peakProvs.coll, peak.coll)} symbol={coll} echo={!open}>
             {sum(peak.coll, coll)}
           </Prov>
         ),
         debt_peak: (
-          <Prov info={p.peakProvs.debt} value={formatExact(peak.debt)} symbol={debt} echo={!open}>
+          <Prov {...figureReceipt(p.peakProvs.debt, peak.debt)} symbol={debt} echo={!open}>
             {sum(peak.debt, debt)}
           </Prov>
         ),
@@ -398,8 +401,7 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
               times: times(life.redeemed.count, troveRedemptionCountProv),
               debt_cleared: (
                 <Prov
-                  info={troveRedemptionDebtProvFor(debt)}
-                  value={formatExact(life.redeemed.debtCleared)}
+                  {...figureReceipt(troveRedemptionDebtProvFor(debt), life.redeemed.debtCleared, life.digits.redeemed)}
                   symbol={debt}
                 >
                   {sum(life.redeemed.debtCleared, debt)}
@@ -448,14 +450,14 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
   const nodes = {
     closed,
     coll_seized: (
-      <Prov info={troveCollSeizedProv} value={formatExact(liq.collSeized)} symbol={coll} echo>
+      <Prov {...figureReceipt(troveCollSeizedProv, liq.collSeized, life.digits.seized)} symbol={coll} echo>
         {formatHeadlineAmount(liq.collSeized, coll)} {coll}
       </Prov>
     ),
     ...(liq.surplus > 0
       ? {
           surplus: (
-            <Prov info={collClaimableProv} value={formatExact(liq.surplus)} symbol={coll}>
+            <Prov {...figureReceipt(collClaimableProv, liq.surplus, life.digits.surplus)} symbol={coll}>
               {formatHeadlineAmount(liq.surplus, coll)} {coll}
             </Prov>
           ),
@@ -465,7 +467,7 @@ function endingNode(p: LiquityFamilyFirstViewProps, life: FamilyLife): ReactNode
   // A liquidation with no operation row states what it seized alone.
   if (liq.debtCleared == null) return n(liq.surplus > 0 ? h.liquidatedSeizedSurplus : h.liquidatedSeized, nodes);
   const cleared = (
-    <Prov info={troveLiquidatedDebtProvFor(debt)} value={formatExact(liq.debtCleared)} symbol={debt} echo>
+    <Prov {...figureReceipt(troveLiquidatedDebtProvFor(debt), liq.debtCleared, life.digits.cleared)} symbol={debt} echo>
       {formatHeadlineAmount(liq.debtCleared, debt)} {debt}
     </Prov>
   );

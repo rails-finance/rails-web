@@ -112,10 +112,10 @@ function fmtUnits(raw: bigint, decimals: number = DECIMALS): string {
 function priceOf(
   usd: string | null,
   source: string | null,
-): { usd: number; source: "pricefeed-lastgoodprice" } | undefined {
+): { usd: number; source: "pricefeed-lastgoodprice"; exact: string } | undefined {
   if (usd == null || source !== "pricefeed-lastgoodprice") return undefined;
   const n = Number(usd);
-  return Number.isFinite(n) && n > 0 ? { usd: n, source } : undefined;
+  return Number.isFinite(n) && n > 0 ? { usd: n, source, exact: usd } : undefined;
 }
 
 /** The transaction's gas in ETH, where the row carries it. The USD leg stays 0:

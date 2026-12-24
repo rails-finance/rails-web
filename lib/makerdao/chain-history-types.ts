@@ -7,6 +7,8 @@ export interface MakerIlkAt {
   block: number;
   /** The OSM price the Vat judged vaults against: Vat spot × par × Spotter mat. */
   priceUsd: number | null;
+  /** `priceUsd` in every digit; absent on an answer kept from before the server sent it. */
+  priceExact?: string;
   /** The minimum collateral ratio as a multiplier (1.45 = 145%). */
   mat: number | null;
   /** The ilk's minimum debt per vault, DAI. */

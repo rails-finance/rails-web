@@ -28,7 +28,17 @@ import type { BaseActivityEvent } from "@/lib/shared/types/activity";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import type { TroveEconomics as TroveEconomicsType } from "@/types/api/trove";
 import { batchRateDebtMove } from "@/lib/liquity/batch-rate-move";
-import { calculateAccruedInterest } from "@/lib/liquity/utils/interest-calculator";
+import {
+  calculateAccruedInterest,
+  exactCollAfter,
+  exactCollChange,
+  exactDebtAfter,
+  exactDebtChange,
+  exactRateAfter,
+  exactUpfrontFee,
+} from "@/lib/liquity/utils/interest-calculator";
+import { troveLifeDigits, type TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
+import type { DecimalSum } from "@/lib/utils/format";
 import { interestByDifference } from "@/lib/liquity/interest-by-difference";
 import { FORK_ALL_IDS } from "@/lib/shared/fork-config";
 import type { ChainTruthTowerData, TowerLine } from "@/lib/shared/chain-truth-economics";
@@ -83,9 +93,12 @@ export interface TroveMeta {
 
 // ---- Economics calculation from events — the replay, ported unchanged ----
 
+/** A sum in the logs' digits where they are held, else as added. */
+const inFull = (digits: DecimalSum | undefined, sum: number) => (digits ? Number(digits.digits) : sum);
+
 export function calculateEconomicsFromEvents(
   events: MinimalEvent[],
-): (TroveEconomicsType & { _meta: TroveMeta }) | null {
+): (TroveEconomicsType & { _meta: TroveMeta; digits: TroveLifeDigits }) | null {
   const liquityEvents = events.filter(isLiquityMinimal);
   if (liquityEvents.length === 0) return null;
 
@@ -158,9 +171,9 @@ export function calculateEconomicsFromEvents(
     if (c.operation === "redeemCollateral") {
       hasRedemptions = true;
       if (c.troveOperation) {
-        const debtCleared = Math.abs(c.troveOperation.debtChangeFromOperation);
+        const debtCleared = Math.abs(exactDebtChange(c));
         redemptionDebtCleared += debtCleared;
-        const collLost = Math.abs(c.troveOperation.collChangeFromOperation);
+        const collLost = Math.abs(exactCollChange(c));
         redemptionCollLost += collLost;
         redemptionCollValue += collLost * c.collateralPrice;
       }
@@ -174,7 +187,7 @@ export function calculateEconomicsFromEvents(
     if (c.operation === "liquidate") {
       hasLiquidations = true;
       if (c.troveOperation) {
-        liquidationDebtCleared += Math.abs(c.troveOperation.debtChangeFromOperation);
+        liquidationDebtCleared += Math.abs(exactDebtChange(c));
       }
       if (c.liquidation) {
         liquidationCollSurplus += c.liquidation.collSurplus;
@@ -184,8 +197,8 @@ export function calculateEconomicsFromEvents(
 
     // Standard trove operations
     if (c.troveOperation) {
-      const debtChange = c.troveOperation.debtChangeFromOperation;
-      const collChange = c.troveOperation.collChangeFromOperation;
+      const debtChange = exactDebtChange(c);
+      const collChange = exactCollChange(c);
 
       if (debtChange > 0) totalBorrowed += debtChange;
       else if (debtChange < 0) totalRepaid += Math.abs(debtChange);
@@ -193,7 +206,7 @@ export function calculateEconomicsFromEvents(
       if (collChange > 0) totalCollateralDeposited += collChange;
       else if (collChange < 0) totalCollateralWithdrawn += Math.abs(collChange);
 
-      totalUpfrontFees += c.troveOperation.debtIncreaseFromUpfrontFee || 0;
+      totalUpfrontFees += exactUpfrontFee(c);
     } else {
       // A batch manager's rate change carries no TroveOperation log; inside the
       // 7-day cooldown its upfront fee is the share of the debt's move that the
@@ -203,12 +216,18 @@ export function calculateEconomicsFromEvents(
     }
   }
 
+  // One sum for every place that states it: the overview, the lifetime figures and their receipts.
+  const digits = troveLifeDigits(sorted);
+  redemptionDebtCleared = inFull(digits.redeemed, redemptionDebtCleared);
+  redemptionCollLost = inFull(digits.redeemedColl, redemptionCollLost);
+  liquidationDebtCleared = inFull(digits.liquidated, liquidationDebtCleared);
+
   const realizedPL = redemptionDebtCleared - redemptionCollValue;
 
   const liquidatedCollateral = sorted
     .filter((e) => e.context.data.operation === "liquidate" && e.context.data.troveOperation)
-    .reduce((sum, e) => sum + Math.abs(e.context.data.troveOperation!.collChangeFromOperation), 0);
-  const liquidatedCollSeized = Math.max(0, liquidatedCollateral - liquidationCollSurplus);
+    .reduce((sum, e) => sum + Math.abs(exactCollChange(e.context.data)), 0);
+  const liquidatedCollSeized = inFull(digits.seized, Math.max(0, liquidatedCollateral - liquidationCollSurplus));
 
   const netCollateralChange =
     totalCollateralDeposited - totalCollateralWithdrawn - liquidatedCollateral - redemptionCollLost;
@@ -254,12 +273,13 @@ export function calculateEconomicsFromEvents(
       totalCollateralWithdrawn,
       netCollateralChange,
     },
+    digits,
     _meta: {
       collateralType: ctx.collateralType,
       stablecoinSymbol: ctx.assetType || "BOLD",
-      collateralAmount: ctx.stateAfter.coll,
-      currentDebt: ctx.stateAfter.debt,
-      interestRate: ctx.stateAfter.annualInterestRate,
+      collateralAmount: exactCollAfter(ctx),
+      currentDebt: exactDebtAfter(ctx),
+      interestRate: exactRateAfter(ctx),
       isInBatch: ctx.isInBatch,
       batchManagementFee: ctx.batchUpdate?.annualManagementFee ?? 0,
       isZombie: ctx.isZombieTrove,
@@ -279,7 +299,7 @@ export function calculateEconomicsFromEvents(
 
 export interface LiquityEconomicsResult {
   data: ChainTruthTowerData;
-  economics: TroveEconomicsType & { _meta: TroveMeta };
+  economics: TroveEconomicsType & { _meta: TroveMeta; digits: TroveLifeDigits };
 }
 
 /** The clock a Trove's interest accrues to: `now`, or the branch's shutdown
@@ -506,5 +526,5 @@ export function computeLiquityEconomics(
       "The tower shows the trove as it stands; every inflow and outflow that produced it is in the timeline below, event by event.",
   };
 
-  return { data, economics: { ...economics, _meta: meta } };
+  return { data, economics: { ...economics, _meta: meta, digits: baseResult.digits } };
 }

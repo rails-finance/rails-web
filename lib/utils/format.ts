@@ -259,6 +259,14 @@ export function decimalSub(a: string, b: string): string | null {
 export const decimalAdd = (a: string, b: string): string | null =>
   decimalSub(a, b.startsWith("-") ? b.slice(1) : `-${b}`);
 
+/** Plain decimal strings multiplied, every digit kept; null where one is no plain decimal. */
+export function decimalProduct(parts: readonly string[]): string | null {
+  if (!parts.every((p) => PLAIN_DECIMAL.test(p))) return null;
+  const places = parts.reduce((n, p) => n + (p.split(".")[1] ?? "").length, 0);
+  const raw = parts.reduce((r, p) => r * BigInt(p.replace(".", "")), BigInt(1));
+  return shiftDecimal(raw.toString(), places);
+}
+
 /** a ÷ b on plain decimal strings to `scale` decimals, truncated toward zero (the floor a uint256 division takes:
  *  Liquity's ETHLot = LUSDLot × 10^18 ÷ price is a wei figure, 18 decimals cut). Trailing zeros dropped. Null when
  *  either is not a plain decimal or b is zero. */

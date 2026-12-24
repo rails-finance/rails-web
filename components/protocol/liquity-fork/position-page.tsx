@@ -122,7 +122,12 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
   const closing = closed
     ? closingPricesAt(events, (row) => {
         const usd = row.context.data.priceAtBlock?.usd;
-        const coords = { txHash: row.txHash, blockNumber: row.blockNumber, collateralType: symbol };
+        const coords = {
+          txHash: row.txHash,
+          blockNumber: row.blockNumber,
+          collateralType: symbol,
+          priceExact: row.context.data.priceAtBlock?.exact,
+        };
         return usd != null && usd > 0
           ? [
               { symbol, price: usd, info: fork.atBlockPriceProv(coords, usd) },

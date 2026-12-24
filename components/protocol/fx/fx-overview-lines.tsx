@@ -4,6 +4,7 @@
 // moved with no transaction of the owner's (lib/fx/pool-moved.ts), the funding
 // it charges now, and who holds the NFT since when.
 
+import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { Fragment, type ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -62,7 +63,7 @@ export function FxPoolMovedLine({
     );
   const { collateral, cleared, added } = read.moved;
   const figure = (n: number, sym: string, info: Provenance) => (
-    <Prov info={info} value={formatExact(n)} symbol={sym}>
+    <Prov {...figureReceipt(info, n)} symbol={sym}>
       {formatHeadlineAmount(n, sym)} {sym}
     </Prov>
   );
@@ -115,7 +116,7 @@ export function FxFundingLine({
             </Prov>
           ),
           amount: (
-            <Prov info={fxFundingYearProv(pool, block)} value={formatExact(colls * rate)} symbol={symbol}>
+            <Prov {...figureReceipt(fxFundingYearProv(pool, block), colls * rate)} symbol={symbol}>
               {formatHeadlineAmount(colls * rate, symbol)} {symbol}
             </Prov>
           ),

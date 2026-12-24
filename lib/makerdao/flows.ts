@@ -172,6 +172,8 @@ export interface MakerFlowEvent {
   /** The row's moves: dink (collateral) and the debt it minted or burned
    *  (dart × the rate at the block). */
   dink: number;
+  /** `dink` in every digit, as the row states it. */
+  dinkExact?: string;
   debtChange: number;
   /** Collateral and debt after the row (ink; art × rate). */
   inkAfter: number;
@@ -266,6 +268,7 @@ export function makerFlowEvents(
         tx: e.txHash || undefined,
         kind: c.eventType === "grab" ? "grab" : c.eventType === "frob" ? "frob" : "fork",
         dink: num(c.dink) ?? 0,
+        dinkExact: c.dink,
         debtChange,
         inkAfter,
         debtAfter,

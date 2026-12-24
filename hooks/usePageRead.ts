@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { paneShowsBody, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
-import type { PageRead } from "@/lib/shared/page-read";
+import { startAtRest, type PageRead } from "@/lib/shared/page-read";
 
 /** How long the reader stands on an event before its chain read starts. */
 export const READ_REST_MS = 1000;
@@ -27,31 +27,19 @@ export function usePageRead<T>(read: PageRead<T>, url: string | null, rest = fal
   useEffect(() => {
     if (!url || !held || read.get(url) !== undefined) return;
     let live = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let leave = () => {};
+    let stop = () => {};
     const start = () => {
-      leave();
       void read.load(url).then((value) => {
         if (live) setAnswer({ url, value });
       });
     };
     if (!waits || read.pending(url)) start();
-    else {
-      timer = setTimeout(start, READ_REST_MS);
-      // The body stands until a scroll rests, so each row the scroll reaches
-      // starts the wait again.
-      let at = pane.get().at;
-      leave = pane.subscribe(() => {
-        if (pane.get().at === at) return;
-        at = pane.get().at;
-        clearTimeout(timer);
-        timer = setTimeout(start, READ_REST_MS);
-      });
-    }
+    // The body stands until a scroll rests, so each row the scroll reaches
+    // starts the wait again.
+    else stop = startAtRest({ at: () => pane.get().at, subscribe: pane.subscribe }, start, READ_REST_MS);
     return () => {
       live = false;
-      leave();
-      clearTimeout(timer);
+      stop();
     };
   }, [read, url, held, waits, pane]);
   const settled = answer != null && answer.url === url;

@@ -895,7 +895,7 @@ export interface MakerDAOContext {
    *  recovered from the protocol's risk state (Vat spot × Spotter mat,
    *  mig 111): the figure the Dog's unsafety test acted on. Absent until
    *  the filler prices the block; the forensics stay token-only meanwhile. */
-  priceAtBlock?: { usd: number; source: MakerPriceSource };
+  priceAtBlock?: { usd: number; source: MakerPriceSource; /** Every digit the index holds. */ exact?: string };
 }
 
 // ───────────────────────── Morpho Blue detail types ─────────────────────────
@@ -1436,7 +1436,7 @@ export interface LiquityV1Context {
    *  event's block: PriceFeed.lastGoodPrice, the figure the TroveManager
    *  itself acted on in that block (mig 110 capture). Absent until the filler
    *  prices the block; the forensics stay token-only meanwhile. */
-  priceAtBlock?: { usd: number; source: "pricefeed-lastgoodprice" };
+  priceAtBlock?: { usd: number; source: "pricefeed-lastgoodprice"; /** Every digit the index holds. */ exact?: string };
   /** Opens and draws: the borrowing fee the transaction's LUSDBorrowingFeePaid
    *  log charged ("0" when none), from the index (mig 375). Absent where the
    *  index cannot place it on this row; the row then states the debt added. */
@@ -1476,6 +1476,8 @@ export interface LiquityV1Context {
 export interface LiquityForkPriceAtBlock {
   usd: number;
   source: "pricefeed-lastgoodprice" | "redemption-event-price";
+  /** Every digit the index holds. */
+  exact?: string;
 }
 
 /** A batch manager's rate or fee change, on a row of each member Trove (server
@@ -3240,6 +3242,8 @@ export interface FluidContext {
    *  figure the realized premium should reproduce. */
   oraclePriceAtBlock?: {
     debtPerCol: number;
+    /** The price in every digit the index holds. */
+    exact?: string;
     /** Which getter answered: the operate/liquidate split, or the older single
      *  rate on oracles predating it (which IS the liquidate price there). */
     source: "fluid-oracle-liquidate" | "fluid-oracle";

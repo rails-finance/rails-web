@@ -79,7 +79,7 @@ export function LiquityV1EventCard({
       ? received
       : Math.abs(debtDelta);
 
-  const coords = { txHash: event.txHash, blockNumber: event.blockNumber };
+  const coords = { txHash: event.txHash, blockNumber: event.blockNumber, priceExact: ctx.priceAtBlock?.exact };
   // A full redemption's surplus, read once the card opens or on the event page (the read the notes and the sheet
   // make): the spine's legs, the head and its caption key the ETH taken and the surplus on it with them.
   const fullRedemption = (active || page) && !!redemptionSplit(ctx)?.full;

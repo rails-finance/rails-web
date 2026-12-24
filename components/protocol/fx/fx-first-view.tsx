@@ -6,6 +6,8 @@
 // latest loan's (lib/fx/life.ts), and an earlier loan's liquidations are the
 // note's.
 
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { useMemo, type ReactNode } from "react";
 import {
   fxCardPrices,
@@ -67,8 +69,8 @@ const FIGURES: CardFigure[] = [
 
 const said = (n: number, sym: string) => (n === 0 ? `0 ${sym}` : `${formatHeadlineAmount(n, sym)} ${sym}`);
 
-const amount = (n: number, sym: string, info: Provenance) => (
-  <Prov info={info} value={formatExact(n)} symbol={sym}>
+const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) => (
+  <Prov {...figureReceipt(info, n, digits)} symbol={sym}>
     {said(n, sym)}
   </Prov>
 );
