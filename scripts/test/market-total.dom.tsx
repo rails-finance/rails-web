@@ -2,6 +2,13 @@
 // reserves, some with no oracle price.
 import { createRoot } from "react-dom/client";
 import { ProductHeadSection } from "@/components/shared/product/product-head";
+import { comptrollerMarketModel } from "@/lib/comptroller/product";
+import { cmSummaryValueProv } from "@/lib/comptroller/markets-provenance";
+import { COMPTROLLER_FAMILIES, vocabFamily, type ComptrollerFamilyKey } from "@/lib/comptroller/families";
+import type { ComptrollerRead } from "@/lib/comptroller/markets";
+import { dolomiteMarketModel } from "@/lib/dolomite/product";
+import { dolSummaryValueProv } from "@/lib/dolomite/markets-provenance";
+import type { DolomiteMarketsResponse } from "@/lib/sources/chain/dolomite-markets";
 import { aaveMarketModel } from "@/lib/aave-family/product";
 import { aaveMarketConfig } from "@/lib/shared/aave-market-configs";
 import { buildAaveMarketView } from "@/lib/shared/aave-market-view";
@@ -27,8 +34,97 @@ const reserve = (symbol: string, supplied: number, borrowed: number, priceUsd: n
   paused: false,
 });
 type Row = [string, number, number, number | null];
+/** An amount null where its read did not answer. */
+type PoolRow = [string, number | null, number | null, number | null];
+
+const comptrollerRead = (family: ComptrollerFamilyKey, rows: PoolRow[]): ComptrollerRead => ({
+  family,
+  blockNumber: 24_000_000,
+  readBy: null,
+  oracle: `0x${"a".repeat(40)}`,
+  closeFactor: 0.5,
+  liquidationIncentive: 1.1,
+  failed: false,
+  markets: rows.map(([symbol, supplied, borrowed, priceUsd], i) => ({
+    key: String(i),
+    market: `0x${String(i + 1).padStart(40, "0")}`,
+    marketSymbol: `c${symbol}`,
+    underlying: `0x${String(i + 1).padStart(40, "1")}`,
+    symbol,
+    decimals: 18,
+    identityNote: null,
+    supplied,
+    borrowed,
+    cash: 1,
+    reserves: 0,
+    priceUsd,
+    priceHasFeed: true,
+    priceFeed: null,
+    collateralFactor: 0.7,
+    supplyCap: null,
+    supplyCapOneUnit: false,
+    borrowCap: null,
+    borrowCapOneUnit: false,
+    mintPaused: false,
+    borrowPaused: false,
+    supplyApr: 0.01,
+    borrowApr: 0.02,
+    supplyRatePerPeriodRaw: null,
+    borrowRatePerPeriodRaw: null,
+    modelPeriodsPerYear: null,
+    reserveFactor: 0.1,
+    irm: null,
+    rateModel: null,
+    deprecatedSince: null,
+  })),
+});
+
+const usd = (n: number | null, price: number | null) => (n != null && price != null ? n * price : null);
+const dolomiteData = (rows: PoolRow[]) =>
+  ({
+    blockNumber: 24_000_000,
+    markets: rows.map(([symbol, supplied, borrowed, priceUsd], marketId) => ({
+      marketId,
+      token: `0x${String(marketId + 1).padStart(40, "0")}`,
+      symbol,
+      decimals: 18,
+      totalSupplyUnderlying: supplied,
+      totalBorrowUnderlying: borrowed,
+      priceUsd,
+      totalSupplyUsd: usd(supplied, priceUsd),
+      totalBorrowUsd: usd(borrowed, priceUsd),
+    })),
+    risk: { marginRatio: 0.15, liquidationSpread: 0.05, earningsRate: 0.8, overrideSetter: null },
+    summary: { total: rows.length, withPremium: 0, closing: 0 },
+    chainStale: false,
+  }) as unknown as DolomiteMarketsResponse;
 
 (window as unknown as { t: unknown }).t = {
+  /** A pool's market page head. The names its receipts are given are `out`. */
+  mountPool(family: "dolomite" | ComptrollerFamilyKey, rows: PoolRow[], out: string[]) {
+    const model =
+      family === "dolomite"
+        ? dolomiteMarketModel(dolomiteData(rows))
+        : comptrollerMarketModel(comptrollerRead(family, rows));
+    if (model.state !== "ok") throw new Error(model.state);
+    const { head } = model.data;
+    const root = document.getElementById("root")!;
+    createRoot(root).render(
+      <>
+        <ProductHeadSection head={head} />
+        <div id="explained">{head.explainer?.body}</div>
+      </>,
+    );
+    const at = { blockNumber: 24_000_000 };
+    return {
+      markdown: head.tools?.exports?.markdown?.build(),
+      tips: head.figures.map((f) => f.tip ?? ""),
+      receipt: (family === "dolomite"
+        ? dolSummaryValueProv("supplied", out, at as never)
+        : cmSummaryValueProv(vocabFamily(COMPTROLLER_FAMILIES[family]), at as never, "supplied", out)
+      ).summary,
+    };
+  },
   mount(market: "aave-v3" | "spark" | "aave-v3-base", rows: Row[]) {
     const m = aaveMarketConfig(market);
     const reserves = rows.map(([s, a, b, p], i) => reserve(s, a, b, p, i)) as never[];
