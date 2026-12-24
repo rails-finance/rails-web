@@ -190,7 +190,7 @@ export function legsProv(
     {
       kind: "chain-derived",
       pclass: "oracle",
-      summary: `${what}: ${legs.length > 1 ? "each token's amount times its price, summed" : "the amount times the price"}, each price at the block its row names.${left} ${FACE}`,
+      summary: `${what}. ${legs.length > 1 ? "Each token's amount times its price, summed" : "The amount times the price"}, each price at the block its row names.${left} ${FACE}`,
       via: "the position's events · each leg × its price at its block · summed",
       formula: legs.length > 1 ? "Σ amount × price" : "amount × price",
     },
