@@ -3,14 +3,14 @@
 // lib/liquity/event-provenance.ts).
 
 import type { ProvInput } from "@/components/shared/provenance";
-import { PAUSED_CHAINS, type ChainId } from "./chains";
+import { ROLLUP_CHAINS, type ChainId } from "./chains";
 import { decimalProduct, formatExactDecimal, numberText, shiftDecimal } from "../utils/format";
 
 /** The receipt's formula and rows. The gas price is the read one; where the
  *  source sends the cost and the gas used alone it is their quotient, and the
  *  receipt is `approximate`. A run's figure, and one with no gas used, states
- *  its cost alone: there is no single price to multiply by. A paused chain's
- *  receipt states no price: a rollup's cost can hold a fee beyond the product. */
+ *  its cost alone: there is no single price to multiply by. A rollup's
+ *  receipt has no price row (ROLLUP_CHAINS in lib/shared/chains.ts). */
 export function gasWorking(
   gas: {
     eth: number;
@@ -24,9 +24,9 @@ export function gasWorking(
   const used = gas.run != null && gas.run > 1 ? 0 : (gas.gasUsed ?? 0);
   const wei = gas.gasPriceWei != null && /^\d+$/.test(gas.gasPriceWei) ? gas.gasPriceWei : null;
   const inputs: ProvInput[] = [];
-  const paused = chainId != null && PAUSED_CHAINS.includes(chainId);
+  const rollup = chainId != null && ROLLUP_CHAINS.includes(chainId);
   if (used > 0) inputs.push({ label: "gas used", value: used.toLocaleString("en-US"), kind: "chain" });
-  if (used > 0 && !paused)
+  if (used > 0 && !rollup)
     inputs.push(
       wei != null
         ? {
@@ -42,14 +42,14 @@ export function gasWorking(
             note: "worked out: the gas cost ÷ the gas used",
           },
     );
-  const cost = used > 0 && wei != null && !paused ? decimalProduct([String(used), shiftDecimal(wei, 18)]) : null;
+  const cost = used > 0 && wei != null && !rollup ? decimalProduct([String(used), shiftDecimal(wei, 18)]) : null;
   inputs.push(
     cost != null
       ? { label: "gas cost", value: `${formatExactDecimal(cost)} ETH`, kind: "chain-derived", step: true }
       : { label: "gas cost", value: `${gas.eth} ETH`, kind: "chain" },
   );
   if (gas.usd > 0) inputs.push({ label: "USD", value: `$${gas.usd.toFixed(2)}`, kind: "chain-derived" });
-  if (paused) return { formula: "gasUsed × effectiveGasPrice", inputs };
+  if (rollup) return { formula: "gasUsed × effectiveGasPrice", inputs };
   return {
     ...(used > 0 ? { formula: "gas used × effective gas price" } : {}),
     inputs,
