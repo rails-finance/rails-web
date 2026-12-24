@@ -5,7 +5,7 @@
 // Run: npm test
 import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+import { bundle, launch, openPage, shell, stylesheet } from "./dom-harness.mjs";
 
 const [browser, js] = await Promise.all([launch(), bundle("event-reads.dom.tsx")]);
 after(() => browser?.close());
@@ -164,3 +164,34 @@ for (const n of [2, 20])
     assert.equal(reads.length, 1);
     await page.close();
   });
+
+test("the overview's totals and their icons never overlap or leave the card", opts, async () => {
+  const css = await stylesheet([
+    "../components/shared/event-sheet-topline.tsx",
+    "../components/shared/first-view/first-view.tsx",
+    "../components/shared/inline-asset-cluster.tsx",
+    "../components/shared/token-chip-icon.tsx",
+  ]);
+  for (const totals of [
+    ["$1,234", "$666"],
+    ["$12,345,678.90", "$9,876,543.21"],
+  ])
+    for (const width of [250, 290, 330, 390, 640]) {
+      const { page } = await openPage(browser, { html: shell(css), js });
+      await page.evaluate(([w, t]) => window.t.wide(w, t), [width, totals]);
+      const faults = await page.evaluate((width) => {
+        const parts = [...document.querySelectorAll("[data-first-view-headline] .font-bold")].flatMap((v) => [
+          v.getBoundingClientRect(),
+          v.nextElementSibling.getBoundingClientRect(),
+        ]);
+        const hits = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        return {
+          parts: parts.length,
+          over: parts.filter((r) => r.right > width + 0.5).length,
+          crossed: parts.filter((a, i) => parts.some((b, j) => j > i && hits(a, b))).length,
+        };
+      }, width);
+      assert.deepEqual(faults, { parts: 4, over: 0, crossed: 0 }, `${totals} at ${width}px`);
+      await page.close();
+    }
+});
