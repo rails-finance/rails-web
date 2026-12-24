@@ -158,6 +158,9 @@ const fluidRows = [
   fluidOperate(TX2, 7, 2, "10", "6000"),
   { ...fluidOperate(`0x${"d4".repeat(32)}`, 3, 1, "10", "5000"), blockNumber: BLOCK + 100 },
 ];
+const morphoRow = (tx, txIndex, log, kind) => event(`${tx}:${log}`, tx, txIndex, "morpho", { eventType: kind });
+const morphoRows = [morphoRow(TX1, 4, 9, "borrow"), morphoRow(TX2, 7, 2, "repay")];
+const unplaced = (list) => list.map(({ txIndex: _, ...e }) => e);
 const rendered = JSON.parse(
   execFileSync(
     process.execPath,
@@ -165,7 +168,11 @@ const rendered = JSON.parse(
       "--import",
       "tsx",
       "scripts/test/event-order-families.render.mjs",
-      JSON.stringify({ fluid: [fluidRows, [...fluidRows].reverse()] }),
+      JSON.stringify({
+        fluid: [fluidRows, [...fluidRows].reverse()],
+        // With the transaction index, and as the api answers without it (oldest first).
+        morpho: [[...morphoRows].reverse(), unplaced(morphoRows)],
+      }),
     ],
     { cwd: new URL("../../", import.meta.url), encoding: "utf8" },
   ),
@@ -219,4 +226,12 @@ test("Maple: a holding emptied and begun again in one block is held", () => {
   const folder = { responseId: "f", lastBlock: BLOCK, lastAt: T + 1, legs: [{ asset: "syrupusdc" }] };
   const after = { ...row(`0x${"d4".repeat(32)}`, 0, 1, "deposit", 9), blockNumber: BLOCK + 5, timestamp: T + 60 };
   assert.equal(mapleRowTimes([...rows, after], [folder]).get(after.id).prevAt, T + 1);
+});
+
+// ── Morpho, read through tsx ──
+test("Morpho: the event before a repayment is the borrow of the block's earlier transaction", () => {
+  for (const at of rendered.morpho) {
+    assert.equal(at[morphoRows[0].id].prev, undefined);
+    assert.equal(at[morphoRows[1].id].prev.kind, "borrow");
+  }
 });

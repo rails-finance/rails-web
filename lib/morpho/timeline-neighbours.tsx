@@ -8,6 +8,7 @@
 // the explanation leaves those sentences out.
 
 import { createContext, useContext, useMemo, type ReactNode } from "react";
+import { inChainOrder, logOfId } from "@/lib/shared/event-order";
 import type { BaseActivityEvent, MorphoContext } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
@@ -25,7 +26,6 @@ export interface MorphoNeighbours {
 
 const Ctx = createContext<Map<string, MorphoNeighbours> | null>(null);
 
-const logIndex = (id: string) => Number(id.split(":")[1] ?? 0) || 0;
 const txOf = (ev: BaseActivityEvent) => ev.txHash || ev.id.split(":")[0];
 
 type Anchor =
@@ -45,10 +45,7 @@ export function MorphoNeighboursProvider({
   children: ReactNode;
 }) {
   const map = useMemo(() => {
-    const rows = events
-      .filter(isMorphoEvent)
-      .slice()
-      .sort((a, b) => a.blockNumber - b.blockNumber || logIndex(a.id) - logIndex(b.id));
+    const rows = inChainOrder(events.filter(isMorphoEvent));
     const anchors: Anchor[] = [
       ...rows.map((ev) => ({ row: true as const, ev })),
       ...(folders ?? []).map((f) => ({
@@ -72,7 +69,7 @@ export function MorphoNeighboursProvider({
       if (a.row) {
         const ev = a.ev;
         const earlierInTx = rows
-          .filter((r) => txOf(r) === txOf(ev) && logIndex(r.id) < logIndex(ev.id))
+          .filter((r) => txOf(r) === txOf(ev) && logOfId(r.id) < logOfId(ev.id))
           .map((r) => r.context.data.eventType);
         // A run ending in this row's block leaves the order within the block
         // unknown, and the previous event unnamed.
