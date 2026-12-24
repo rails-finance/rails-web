@@ -23,10 +23,11 @@ export const beforeStart = (at: PlaceAt | null, start: number) => at != null && 
 
 /** The line's date, and the time it was, as unix seconds, where the figures
  *  under it are one event's. The Chart and activity tabs draw the cursor's
- *  day, `word` ("Today" at today), with `start` the first day drawn (absolute
- *  UTC). `note` says what the figures are where the event's own are not drawn:
- *  the day's last, or, for an event before the first day, that day's. Every
- *  other tab describes the selected event, or its run. */
+ *  day, `word`, with `start` the first day drawn (absolute UTC); at today
+ *  (`day` null) they keep the event's date. `note` says what the figures are
+ *  where the event's own are not drawn: today's, the day's last, or, for an
+ *  event before the first day, that day's. Every other tab describes the
+ *  selected event, or its run. */
 export function placeWords(
   at: PlaceAt | null,
   tab: PaneTab,
@@ -38,7 +39,8 @@ export function placeWords(
   const run = at != null && at.ts == null;
   const own = at && (run ? daySpan(at.from, at.to) : dayStamp(at.ts!));
   if (tab !== "chart" && tab !== "activity") return own ? { word: own, time: at!.ts } : { word, time: null };
-  if (!at || !own || day == null) return { word, time: null };
+  if (!at || !own) return { word, time: null };
+  if (day == null) return { word: own, time: null, ...(word === "Today" ? { note: "figures at today" } : {}) };
   if (start != null && beforeStart(at, start))
     return { word: own, time: null, ...(tab !== "activity" ? { note: `figures at ${dayStamp(start * DAY)}` } : {}) };
   if (run) return { word: own, time: null };
@@ -46,10 +48,12 @@ export function placeWords(
   return { word, time: null, ...(close ? { note: "at the day’s close" } : {}) };
 }
 
-/** "12 Sep – 12 Oct '25": a run's first and last day. */
+/** "12 Sep – 12 Oct '25", or "17 – 20 Dec '26" in one month: a run's first
+ *  and last day. */
 export function daySpan(from: number, to: number): string {
   const [a, b] = [dayStamp(from), dayStamp(to)];
   if (a === b) return b;
+  if (a.replace(/^\d+ /, "") === b.replace(/^\d+ /, "")) return `${a.split(" ")[0]} – ${b}`;
   const [year, other] = [a.slice(-4), b.slice(-4)];
   return `${year === other ? a.slice(0, -4) : a} – ${b}`;
 }

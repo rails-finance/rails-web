@@ -19,8 +19,9 @@ import { sparkHeadSpec, sparkT1Caption } from "./spark-event-header";
 import { useSparkEventBody } from "./spark-event-detail";
 import { SparkEventExplainer, sparkLearnMoreContent } from "./spark-event-explainer";
 import { AaveFamilyLedgers } from "@/components/protocol/aave-v3/aave-family-cells";
-import { useCallback, useContext, useState } from "react";
+import { useContext } from "react";
 import { LearnMore } from "@/components/shared/learn-more-modal";
+import { useCardActive } from "@/hooks/useCardActive";
 import { prefetchAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import type { AaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { isGatewayWithdrawal, sparkFeeLiquidation, type SparkTimelineEvent } from "@/lib/spark/liquidation-fee";
@@ -159,9 +160,8 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
     ? { icon: "warning", warningTone: "critical", warningLegs, isLast: !!isLast }
     : { tokens, externalParty: !!extBy, isLast: !!isLast };
 
-  // The reads start when the card first opens.
-  const [active, setActive] = useState(false);
-  const onOpen = useCallback(() => setActive(true), []);
+  // The reads start when the card opens.
+  const { active, onOpen } = useCardActive(`spark:${event.id}`);
   const body = useSparkEventBody({
     active,
     ctx,

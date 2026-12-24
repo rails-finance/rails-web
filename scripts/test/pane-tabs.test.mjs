@@ -4,15 +4,15 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab } from "../../lib/shared/pane-tabs.ts";
 
-const ALL = ["chart", "activity", "explanation", "figures", "map"];
+const ALL = ["figures", "chart", "activity", "map"];
 const drawn = { chart: "drawn", flows: "drawn" };
 
 test("a position with no flows has no Chart or activity tab", () => {
   assert.deepEqual(
     ALL.filter((t) => hasPaneTab(t, FLOWS_PARTS.none)),
-    ["explanation", "figures", "map"],
+    ["figures", "map"],
   );
-  assert.equal(shownPaneTab("chart", FLOWS_PARTS.none), "explanation");
+  assert.equal(shownPaneTab("chart", FLOWS_PARTS.none), "figures");
   assert.equal(shownPaneTab("figures", FLOWS_PARTS.none), "figures");
 });
 

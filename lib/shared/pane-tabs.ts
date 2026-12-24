@@ -3,7 +3,7 @@
 // whose part is still read, failed, or stands empty on this life keeps its
 // place and says why.
 
-export type PaneTab = "chart" | "activity" | "explanation" | "figures" | "map";
+export type PaneTab = "figures" | "chart" | "activity" | "map";
 
 /** What a tab has to draw: its part, a reason it is empty, or no part. */
 export type PanePart = "drawn" | "none" | { why: string };
@@ -35,10 +35,9 @@ export function hasPaneTab(tab: PaneTab, parts: PaneParts): boolean {
   return (tab !== "chart" && tab !== "activity") || parts.chart !== "none";
 }
 
-/** The tab that shows: the one asked for, or the first the position has. */
+/** The tab that shows: the one asked for, or Figures, which every position has. */
 export function shownPaneTab(asked: PaneTab, parts: PaneParts): PaneTab {
-  if (hasPaneTab(asked, parts)) return asked;
-  return hasPaneTab("chart", parts) ? "chart" : "explanation";
+  return hasPaneTab(asked, parts) ? asked : "figures";
 }
 
 /** Why the tab stands empty, or null. */

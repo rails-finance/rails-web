@@ -21,6 +21,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import {
   SHEET_NO_USD as NO_USD,
+  SHEET_PENDING,
   SHEET_WORDS,
   type EventSheet,
   type SheetRow,
@@ -177,7 +178,7 @@ export interface MorphoSheetArgs {
 
 /** The sheet of a Morpho Blue event; `undefined` where the cells stand (a
  *  position that lends and borrows), `null` while the market read is out. */
-export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoSheetArgs): EventSheet | null | undefined {
+export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoSheetArgs): EventSheet | undefined {
   const collSym = ctx.collateralSymbol;
   const loanSym = ctx.loanSymbol;
   const collAddr = soleFlowAddress(flows, collSym);
@@ -258,8 +259,10 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
       : borrowedSide(ctx, coords, label, loanAddr, debtMoved);
 
   // ── Risk and Limits ──
-  if (read.status === "loading") return null;
-  const missing = { none: read.status === "miss" ? MORPHO_WORDS.sheet_no_read : MORPHO_WORDS.sheet_unread };
+  const missing =
+    read.status === "loading"
+      ? SHEET_PENDING
+      : { none: read.status === "miss" ? MORPHO_WORDS.sheet_no_read : MORPHO_WORDS.sheet_unread };
   const lltv = read.status === "ok" ? read.lltv : null;
   const risk: SheetStat[] = [];
   const limits: SheetStat[] = [];
@@ -371,7 +374,9 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
             info: morphoBorrowRateAtBlockProv(coords, read.at.block, apr),
             value: String(morphoApy(apr)),
           }
-        : { none: MORPHO_WORDS.sheet_no_read },
+        : read.status === "loading"
+          ? SHEET_PENDING
+          : { none: MORPHO_WORDS.sheet_no_read },
   });
 
   // The market's parameters: its LLTV and the oracle price the panels use.

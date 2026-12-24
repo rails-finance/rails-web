@@ -12,12 +12,13 @@
 // (app/api/chain/compound/tx-sender: a UserOperationEvent naming the account);
 // the Bulker's address settles the other usual case (lib/compound/bulkers.ts).
 
-import { useEffect, useState } from "react";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { usePageRead } from "@/hooks/usePageRead";
+import { fetchParsed, pageRead } from "@/lib/shared/page-read";
 import { externalActor } from "@/lib/shared/external-actor";
 import type { ChainId } from "@/lib/shared/chains";
 import { compoundDeploymentOfChain } from "@/lib/compound/deployments";
@@ -141,24 +142,21 @@ export function compoundEchoFor(
   }
 }
 
+const senders = pageRead<{ smart: boolean }>(
+  fetchParsed((d) => ({ smart: !!(d as { userOpSender?: string | null }).userOpSender })),
+);
+
 /** Whether a bundler sent the wallet's signed operation, read from the
  *  transaction's receipt once, only where a third party sent a supply. */
 function useSmartAccount(enabled: boolean, txHash: string | undefined, account: string, chainId?: ChainId): boolean {
-  const [smart, setSmart] = useState(false);
   const fixture = usePageFixture() != null;
-  useEffect(() => {
-    if (fixture || !enabled || !txHash) return;
-    const ac = new AbortController();
-    const deployment = compoundDeploymentOfChain(chainId);
-    fetch(`/api/chain/compound/tx-sender?deployment=${deployment}&tx=${txHash}&account=${account}`, {
-      signal: ac.signal,
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { userOpSender: string | null } | null) => setSmart(!!d?.userOpSender))
-      .catch(() => {});
-    return () => ac.abort();
-  }, [fixture, enabled, txHash, account, chainId]);
-  return smart;
+  const read = usePageRead(
+    senders,
+    fixture || !enabled || !txHash
+      ? null
+      : `/api/chain/compound/tx-sender?deployment=${compoundDeploymentOfChain(chainId)}&tx=${txHash}&account=${account}`,
+  );
+  return read.status === "ok" && read.value.smart;
 }
 
 /** The explanation draws its groups' headings. */

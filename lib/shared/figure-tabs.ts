@@ -6,6 +6,9 @@
 export type FigurePart = "collateral" | "debt" | "risk";
 export type FigureTab = "overview" | FigurePart;
 
+/** Every part: a lending or CDP family's sheet. */
+export const FIGURE_PARTS: readonly FigurePart[] = ["collateral", "debt", "risk"];
+
 const TABS: { key: FigureTab; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "collateral", label: "Collateral" },

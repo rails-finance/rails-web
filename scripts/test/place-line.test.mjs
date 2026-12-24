@@ -14,18 +14,18 @@ const got = JSON.parse(
   ),
 );
 
-test("Explanation, Figures and Map name the selected event, wherever the cursor stands", () => {
-  for (const tab of ["explanation", "figures", "map"])
+test("Figures and Map name the selected event, wherever the cursor stands", () => {
+  for (const tab of ["figures", "map"])
     assert.deepEqual(got.event[tab], [
       { word: "20 Nov '26", time: got.ts },
       { word: "20 Nov '26", time: got.ts },
     ]);
 });
 
-test("Chart and activity name the cursor's day, with no event's time over the day's last figures", () => {
+test("Chart and activity name the cursor's day, and at today the event's, saying the figures are today's", () => {
   for (const tab of ["chart", "activity"])
     assert.deepEqual(got.event[tab], [
-      { word: "Today", time: null },
+      { word: "20 Nov '26", time: null, note: "figures at today" },
       { word: "3 Dec '26", time: null },
     ]);
 });
@@ -44,10 +44,10 @@ test("one transaction drawn as one card gives its time", () => {
   assert.deepEqual(got.oneTx, { word: "20 Nov '26", time: got.ts });
 });
 
-test("a run says its first and last day, but not on a chart at today", () => {
-  assert.deepEqual(got.run.figures, { word: "10 Nov – 20 Nov '26", time: null });
-  assert.deepEqual(got.run.chartToday, { word: "Today", time: null });
-  assert.deepEqual(got.run.chart, { word: "10 Nov – 20 Nov '26", time: null });
+test("a run says its first and last day, on a chart at today too", () => {
+  assert.deepEqual(got.run.figures, { word: "10 – 20 Nov '26", time: null });
+  assert.deepEqual(got.run.chartToday, { word: "10 – 20 Nov '26", time: null, note: "figures at today" });
+  assert.deepEqual(got.run.chart, { word: "10 – 20 Nov '26", time: null });
 });
 
 test("a fall is never rounded up", () => {

@@ -6,7 +6,9 @@
 // (lib/lido-lend/position-page-fixture.ts) hands the fixture's prices down in
 // `LidoLendPricesContext`, and its cards read those alone.
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useMemo } from "react";
+import { usePageRead } from "@/hooks/usePageRead";
+import { fetchParsed, pageRead } from "@/lib/shared/page-read";
 import type { LidoLendAtBlockResponse } from "./head";
 
 export type LidoLendAtBlock = { status: "loading" } | { status: "miss" } | ({ status: "ok" } & LidoLendAtBlockResponse);
@@ -15,39 +17,25 @@ export type LidoLendAtBlock = { status: "loading" } | { status: "miss" } | ({ st
 export type LidoLendFixturePrices = Readonly<Record<string, LidoLendAtBlockResponse>>;
 export const LidoLendPricesContext = createContext<LidoLendFixturePrices | null>(null);
 
-const cache = new Map<string, Promise<LidoLendAtBlockResponse | null>>();
+const reads = pageRead<LidoLendAtBlockResponse>(
+  fetchParsed((d) =>
+    typeof (d as Partial<LidoLendAtBlockResponse>).priceRaw === "string" ? (d as LidoLendAtBlockResponse) : null,
+  ),
+);
+
+const urlOf = (marketId: string, block: number) => `/api/chain/lido-lend/at-block?market=${marketId}&block=${block}`;
 
 /** The read for one event's block, kept for the page's life; null where it failed. */
-export function loadLidoLendAtBlock(marketId: string, block: number): Promise<LidoLendAtBlockResponse | null> {
-  const url = `/api/chain/lido-lend/at-block?market=${marketId}&block=${block}`;
-  let p = cache.get(url);
-  if (!p) {
-    p = fetch(url)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => (d && typeof d.priceRaw === "string" ? (d as LidoLendAtBlockResponse) : null))
-      .catch(() => null);
-    p.then((v) => {
-      if (v == null) cache.delete(url);
-    });
-    cache.set(url, p);
-  }
-  return p;
-}
+export const loadLidoLendAtBlock = (marketId: string, block: number): Promise<LidoLendAtBlockResponse | null> =>
+  reads.load(urlOf(marketId, block));
 
+/** Read once the reader has rested on the event (hooks/usePageRead.ts). */
 export function useLidoLendAtBlock(marketId: string, block: number): LidoLendAtBlock {
   const fixture = useContext(LidoLendPricesContext);
-  const [state, setState] = useState<LidoLendAtBlock>({ status: "loading" });
-  useEffect(() => {
-    if (fixture) return;
-    let live = true;
-    loadLidoLendAtBlock(marketId, block).then((v) => {
-      if (live) setState(v ? { status: "ok", ...v } : { status: "miss" });
-    });
-    return () => {
-      live = false;
-    };
-  }, [marketId, block, fixture]);
-  if (!fixture) return state;
-  const held = fixture[block];
-  return held ? { status: "ok", ...held } : { status: "miss" };
+  const state = usePageRead(reads, fixture ? null : urlOf(marketId, block), true);
+  return useMemo(() => {
+    if (!fixture) return state.status === "ok" ? { status: "ok", ...state.value } : state;
+    const held = fixture[block];
+    return held ? { status: "ok", ...held } : { status: "miss" };
+  }, [fixture, block, state]);
 }

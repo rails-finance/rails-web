@@ -120,7 +120,7 @@ export function Tipped({
 
 /** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
  *  scale, the first the whole track, and a mark on the second's row. */
-export function Glance({ glance }: { glance: FirstViewGlance }) {
+function Glance({ glance }: { glance: FirstViewGlance }) {
   const { share, mark, pending, unavailable } = glance;
   const track = "h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60";
   return (

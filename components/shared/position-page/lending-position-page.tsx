@@ -17,6 +17,7 @@ import {
   type PositionTimeline,
 } from "@/components/shared/position-page/position-page";
 import type { Feature } from "@/lib/shared/feature-off";
+import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 
 /** What the page hands its family's file, which passes it on unread. */
 export interface LendingPageServed
@@ -45,7 +46,10 @@ export interface LendingPageServed
 export interface LendingPositionPageProps
   extends LendingPageServed,
     Omit<PositionTimeline, keyof LendingPageServed | "liveWindow" | "loadOlder">,
-    Pick<PositionParts, "focus" | "figureTabs"> {
+    Pick<PositionParts, "focus"> {
+  /** The parts the family's sheets state, every one where it says nothing;
+   *  null for a family whose figures are not a sheet. */
+  figureTabs?: PositionParts["figureTabs"] | null;
   /** What the position's state means for its holder now; null where the family
    *  states nothing. */
   positionNotice: ReactNode;
@@ -63,7 +67,7 @@ export function LendingPositionPage({
   flows,
   focus,
   around = null,
-  figureTabs,
+  figureTabs = FIGURE_PARTS,
   ...family
 }: LendingPositionPageProps) {
   const timeline: PositionTimeline = {
@@ -81,7 +85,7 @@ export function LendingPositionPage({
       map={{ off: "The position's map is not drawn on this page yet.", standard: "S280" }}
       activity={{ none: "Nothing the whole market does has a tab for this family.", standard: "S87" }}
       timeline={timeline}
-      figureTabs={figureTabs}
+      figureTabs={figureTabs ?? undefined}
       around={around}
       focus={focus}
     />

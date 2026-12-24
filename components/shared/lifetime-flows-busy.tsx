@@ -375,6 +375,11 @@ export function AxisLabels({
   );
 }
 
+/** The bars stand over a chart whose scale states their figures: they are
+ *  thin, and their headings say the side alone. */
+export const FlowBarsSlimContext = createContext(false);
+export const SLIM_BAR = "h-4 pointer-coarse:h-7";
+
 export function Headline({
   side,
   st,
@@ -394,19 +399,24 @@ export function Headline({
    *  (`unsureAt`): an asterisk after the figure opens these words. */
   partial?: string[];
 }) {
+  const slim = useContext(FlowBarsSlimContext);
   const word = side === "collateral" ? model.labels.collateral : model.labels.debt;
   const tokens = assets.held.filter((h) => h.side === side && (h.amount ?? 0) > 0).map((h) => h.symbol);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <Prov
-        info={flowSegmentProv(st.bar[0], side, when, isLive, model.daily, unitOf(model, side), (u) =>
-          formatFlowUsd(u, unitOf(model, side)),
-        )}
-      >
-        <span className="text-xl font-semibold tabular-nums text-foreground">
-          {formatFlowUsd(shownNow(st), unitOf(model, side))}
-        </span>
-      </Prov>
+      {slim ? (
+        <span className="text-xs font-medium text-foreground">{word}</span>
+      ) : (
+        <Prov
+          info={flowSegmentProv(st.bar[0], side, when, isLive, model.daily, unitOf(model, side), (u) =>
+            formatFlowUsd(u, unitOf(model, side)),
+          )}
+        >
+          <span className="text-xl font-semibold tabular-nums text-foreground">
+            {formatFlowUsd(shownNow(st), unitOf(model, side))}
+          </span>
+        </Prov>
+      )}
       {partial && partial.length > 0 && (
         <RevealTip
           className="focus-ring -ml-1.5 self-start rounded"
@@ -427,7 +437,7 @@ export function Headline({
           max={3}
         />
       )}
-      <span className="text-xs text-rb-500">{word}</span>
+      {!slim && <span className="text-xs text-rb-500">{word}</span>}
     </div>
   );
 }
@@ -484,6 +494,7 @@ export function Rescaled({
   // tip naming what is held instead of the side's panel.
   const tip = useContext(SegmentTipContext) != null;
   const heads = useContext(FlowBarsHeadsContext);
+  const slim = useContext(FlowBarsSlimContext);
   return (
     <div>
       {headlines && (
@@ -515,7 +526,7 @@ export function Rescaled({
             data-anatomy={side === "collateral" ? "F3.1" : "F3.2"}
           >
             {heads?.[side]}
-            <div className={`relative ${heads ? "h-8" : "h-10 sm:h-11"}`}>
+            <div className={`relative ${slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}`}>
               <div
                 role="img"
                 aria-label={`${word}: ${spokenUsd(shownNow(st), u)}.`}

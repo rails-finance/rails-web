@@ -18,7 +18,9 @@
 // so the row says what moved the account over the line and what its debt's
 // interest cost a year.
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { usePageRead } from "@/hooks/usePageRead";
+import { fetchParsed, pageRead } from "@/lib/shared/page-read";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { Prov } from "@/components/shared/provenance";
@@ -63,6 +65,14 @@ export interface CompoundPreviousRow {
   baseAfter?: string;
 }
 
+const parsed = fetchParsed((d) => {
+  const f = d as AbsorbFactors;
+  return f.factors && Object.keys(f.factors).length > 0 ? f : null;
+});
+/** One retry: a cold archive read is the usual failure, and the second
+ *  attempt finds the node warm. */
+const factorReads = pageRead<AbsorbFactors>(async (url) => (await parsed(url)) ?? parsed(url));
+
 const store = createReadStore<AbsorbFactors>();
 const keyOf = (coords: CompoundCoords, marketKey: string) =>
   `${coords.chainId ?? 1}:${marketKey}:${coords.blockNumber}:${coords.txHash ?? ""}`;
@@ -105,46 +115,24 @@ export function CompoundAbsorbBreakdown({
   const split = compoundAbsorbSplit(ctx);
   const legs = (ctx.absorbedCollateral ?? []).filter((l) => Number.isFinite(Number(l.usdValue)));
   const creditedUsd = Number(ctx.usdValue);
-  const [factors, setFactors] = useState<AbsorbFactors | null>(null);
-  // The factors are an archive read, which can take a few seconds cold: the
-  // row says it is reading them, and says so if the read fails.
-  const [factorsState, setFactorsState] = useState<"loading" | "ready" | "failed">("loading");
   const addrs = legs.map((l) => l.address).filter((a): a is string => !!a);
   const addrKey = addrs.join(",");
-
   const fixture = usePageFixture() != null;
+  const prev = previous?.blockNumber ? `&prev=${previous.blockNumber}` : "";
+  const read = usePageRead(
+    factorReads,
+    fixture || !coords.blockNumber || !addrKey
+      ? null
+      : `/api/chain/compound/absorb-factors?deployment=${compoundDeploymentOfChain(coords.chainId)}&market=${marketKey}&block=${coords.blockNumber}&assets=${addrKey}${prev}`,
+  );
+  const factors = read.status === "ok" ? read.value : null;
+  // The factors are an archive read, which can take a few seconds cold: the
+  // row says it is reading them, and says so if the read fails.
+  const factorsState = ({ ok: "ready", loading: "loading", miss: "failed" } as const)[read.status];
+  const storeKey = keyOf(coords, marketKey);
   useEffect(() => {
-    if (!coords.blockNumber || !addrKey) return;
-    if (fixture) {
-      setFactorsState("failed");
-      return;
-    }
-    const ac = new AbortController();
-    const deployment = compoundDeploymentOfChain(coords.chainId);
-    const prev = previous?.blockNumber ? `&prev=${previous.blockNumber}` : "";
-    const url = `/api/chain/compound/absorb-factors?deployment=${deployment}&market=${marketKey}&block=${coords.blockNumber}&assets=${addrKey}${prev}`;
-    setFactorsState("loading");
-    // One retry: a cold archive read is the usual failure, and the second
-    // attempt finds the node warm.
-    const attempt = (left: number): Promise<void> =>
-      fetch(url, { signal: ac.signal })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: AbsorbFactors | null) => {
-          if (d && d.factors && Object.keys(d.factors).length > 0) {
-            setFactors(d);
-            store.set(keyOf(coords, marketKey), d);
-            setFactorsState("ready");
-          } else if (left > 0) return attempt(left - 1);
-          else setFactorsState("failed");
-        })
-        .catch(() => {
-          if (ac.signal.aborted) return;
-          if (left > 0) return attempt(left - 1);
-          setFactorsState("failed");
-        });
-    void attempt(1);
-    return () => ac.abort();
-  }, [fixture, coords.blockNumber, coords.chainId, marketKey, addrKey, previous?.blockNumber]);
+    if (factors) store.set(storeKey, factors);
+  }, [factors, storeKey]);
 
   // A swept row's balance is short of its interest, so the split would be too.
   if (ctx.baseUnsettled) return null;

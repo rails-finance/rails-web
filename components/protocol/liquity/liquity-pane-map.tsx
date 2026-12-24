@@ -74,12 +74,14 @@ function Drawn({
     [at, linesOf, layer.branch],
   );
   return (
-    <RailShapeWindowStill
-      layout={layout}
-      id={`position:${layer.branch}`}
-      marked={lit}
-      holder={{ address: owner, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol }}
-      label={LIQUITY_V2_RAIL.words.mapLabel}
-    />
+    <div data-pane-map="">
+      <RailShapeWindowStill
+        layout={layout}
+        id={`position:${layer.branch}`}
+        marked={lit}
+        holder={{ address: owner, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol }}
+        label={LIQUITY_V2_RAIL.words.mapLabel}
+      />
+    </div>
   );
 }
