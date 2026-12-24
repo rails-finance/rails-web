@@ -361,13 +361,13 @@ function timelineTable(
   }
   const statedBlocks = new Set<number>();
   // What moved the debt from the event before to this one's block, stated on
-  // the block's first row: "0" for nothing, "—" where a side was not read.
+  // the block's first row: "0" for nothing, "—" where a side is not held.
   const movedBlocks = new Set<number>();
   const movedCell = (e: BaseActivityEvent): string => {
     if (!isFxEvent(e) || e.context.data.eventType === "transfer") return "";
+    if (e.context.data.isOpen) return "";
     if (movedBlocks.has(e.blockNumber)) return "included above";
     movedBlocks.add(e.blockNumber);
-    if (e.context.data.isOpen) return "";
     const from = before?.get(e.id);
     // The history's first event has none before it; without the page's readings
     // no row can say.
@@ -476,8 +476,8 @@ function timelineTable(
       `states it. The "tick" and "pool" amounts beside it are what the WHOLE TICK or pool gave up, not this position's ` +
       `slice. "Collateral after" and "Debt after" are the pool's getPosition at the row's block; "Moved since ` +
       `previous" is what the pool moved on the debt between the event just before and this one, in fxUSD: a rise is ` +
-      `other positions' bad debt where the row says so. "0" is no move; "—" means the pool was not read at one of ` +
-      `the two events when this was copied; a block holding several rows states it on the first. "Implied debt after" is the running Σ of this position's own deltas._`,
+      `other positions' bad debt where the row says so. "0" is no move; "—" means the page did not hold the debt ` +
+      `on one side when this was copied; a block holding several rows states it on the first. "Implied debt after" is the running Σ of this position's own deltas._`,
   );
   out.push("");
   return out;
