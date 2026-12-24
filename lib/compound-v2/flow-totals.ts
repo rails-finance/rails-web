@@ -224,7 +224,7 @@ export function compoundV2TotalsData(
     unit: "transaction",
     turnover: left("collateral") === "" && ratio >= 2 ? roundTurnover(ratio) : null,
     ...(!o.now
-      ? { turnoverWhy: "How many times it turned over is not stated until today’s balances are read." }
+      ? { turnoverWhy: "How many times it turned over is not stated: today’s balances have not been read." }
       : unpriced.length > 0
         ? {
             turnoverWhy: `How many times it turned over is not stated: ${listWords(unpriced)} ${unpriced.length > 1 ? "have" : "has"} no price today.`,

@@ -157,7 +157,10 @@ test("the turnover waits for what the collateral is worth today, and names a mar
   assert.notEqual(of({ eth }).turnover, null);
   assert.equal(of({ eth }).turnoverWhy, undefined);
   assert.equal(of(null).turnover, null);
-  assert.equal(of(null).turnoverWhy, "How many times it turned over is not stated until today’s balances are read.");
+  assert.equal(
+    of(null).turnoverWhy,
+    "How many times it turned over is not stated: today’s balances have not been read.",
+  );
   const gap = of({ eth, fei: { supply: 9, price: null }, zrx: { supply: 0, price: null } });
   assert.equal(gap.turnover, null);
   assert.equal(gap.turnoverWhy, "How many times it turned over is not stated: FEI has no price today.");
