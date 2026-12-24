@@ -105,9 +105,6 @@ interface PaneState {
   before: false | "earlier" | "reading" | "failed";
   /** Under a filter, on a day with no match: the moment of the match shown. */
   noMatch: number | null;
-  /** The date's word ("Today") while the chart in view has its cursor there,
-   *  past every event: it stands for the event's. */
-  today: string | null;
   /** How many events the timeline holds. */
   total: number;
   /** What the Chart tab, and the flows over its chart, have to draw (lib/shared/pane-tabs.ts). */
@@ -174,7 +171,6 @@ function createPane(still = false): EventPane {
     at: null,
     before: false,
     noMatch: null,
-    today: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
     figureParts: null,
@@ -491,7 +487,6 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const figureParts = useEventPaneState((s) => s.figureParts);
   const figureTab = useEventPaneState((s) => s.figureTab);
   const shut = sheet && !open;
-  const today = useEventPaneState((s) => s.today);
   const openActivity = activity?.onOpen;
   useEffect(() => {
     if (tab === "activity") openActivity?.();
@@ -629,8 +624,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           data-pane-title=""
           data-prov-exempt=""
         >
-          {today}
-          <span hidden={!!before || today != null}>
+          <span hidden={!!before}>
             <Slot name="title" pane={pane} />
           </span>
         </h3>
