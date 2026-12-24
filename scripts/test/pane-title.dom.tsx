@@ -14,12 +14,13 @@ const sums = [
 ];
 const GROUPS: Record<string, TimelineRunCardProps> = {
   // Its word is the row's pill.
-  Redemptions: { ...base, memberNoun: "redemption", kindWord: "Redemptions", aggregates: sums },
+  "16 redemptions": { ...base, memberNoun: "redemption", kindWord: "Redemptions", aggregates: sums },
   // A group the server names, its events not on the page.
   "Repayment + withdrawal": {
     ...base,
     memberNoun: "transaction",
     kindWord: "Repayment + withdrawal",
+    groupWord: "Repayment + withdrawal",
     lead: h("span", null, "Repayment + withdrawal"),
     spineIcon: "none",
     tone: "neutral",
@@ -27,9 +28,9 @@ const GROUPS: Record<string, TimelineRunCardProps> = {
     aggregates: sums,
     onOpen: () => {},
   },
-  Transfers: { ...base, memberNoun: "transfer", spineIcon: "custody", tone: "neutral" },
+  "16 transfers": { ...base, memberNoun: "transfer", spineIcon: "custody", tone: "neutral" },
   // Nothing summed.
-  "Rate changes": { ...base, memberNoun: "rate change", spineIcon: "none", tone: "neutral" },
+  "16 rate changes": { ...base, memberNoun: "rate change", spineIcon: "none", tone: "neutral" },
 };
 
 let pane: EventPane | null = null;
