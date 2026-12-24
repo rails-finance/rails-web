@@ -88,6 +88,8 @@ interface PaneState {
   stripOpen: boolean;
   /** Whether the pane's foot states the transaction (Display). */
   showTx: boolean;
+  /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
+  synced: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
 }
 
@@ -140,6 +142,7 @@ function createPane(still = false): EventPane {
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
     showTx: true,
+    synced: false,
     stripOpen: false,
     slots: {},
   };
@@ -300,6 +303,7 @@ export function PaneSplit({
 }) {
   const pane = useEventPane();
   const side = useEventPaneState((s) => s.place === "side");
+  const synced = useEventPaneState((s) => s.synced) || pane?.still === true;
   useLayoutEffect(() => {
     if (flows) pane?.set({ parts: flows });
   }, [pane, flows]);
@@ -325,7 +329,7 @@ export function PaneSplit({
           )}
         </div>
       )}
-      <div className="min-w-0" {...(pane ? { "data-pane-list": "" } : {})}>
+      <div className="min-w-0" {...(pane ? { "data-pane-list": synced ? "sync" : "free" } : {})}>
         {children}
       </div>
       {pane && !side && <Pane pane={pane} map={map} activity={activity} />}

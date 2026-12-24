@@ -3715,16 +3715,34 @@ body:has([data-pane-sheet]) [data-feedback-button] {
 .pane-row-title :is([data-caption-sep], [data-caption-tail]) {
   display: none;
 }
-.pane-row[data-pane-at] > .pane-row-title {
+:is(.pane-row[data-pane-at], [data-pane-list="free"] .pane-row) > .pane-row-title {
   color: var(--foreground);
 }
-.pane-row:not([data-pane-at]):hover > .pane-row-title {
+[data-pane-list="sync"] .pane-row:not([data-pane-at]):hover > .pane-row-title {
   color: color-mix(in oklab, var(--foreground) 60%, var(--pane-quiet));
 }
-/* A row off the place reads quietly, its figures too. */
-.pane-row:not([data-pane-at]) > .spine-cell,
-.pane-row:not([data-pane-at]) > .spine-cell .text-foreground {
+/* Where the scroll chooses, a row off the place reads quietly, its figures
+   too. */
+[data-pane-list="sync"] .pane-row:not([data-pane-at]) > .spine-cell,
+[data-pane-list="sync"] .pane-row:not([data-pane-at]) > .spine-cell .text-foreground {
   color: var(--pane-quiet);
+}
+/* Where a press chooses, the chosen row wears a border, on its dividers. */
+[data-pane-list="free"] .pane-row::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: calc(-0.25rem - 1px) 0;
+  border: 1.5px solid transparent;
+  border-radius: 1rem;
+  pointer-events: none;
+}
+[data-pane-list="free"] .pane-row:hover::after {
+  background-color: color-mix(in srgb, var(--foreground) 3%, transparent);
+}
+[data-pane-list="free"] .pane-row[data-pane-at]::after {
+  border-color: color-mix(in srgb, var(--foreground) 45%, transparent);
+  background-color: color-mix(in srgb, var(--foreground) 4%, transparent);
 }
 /* A row that is no event (the cooldown, a market note) centres its drawing
    and its caption on the line's x. */
