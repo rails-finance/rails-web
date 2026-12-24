@@ -25,8 +25,24 @@ const D = await import("@/lib/dolomite/flows");
 
 const T0 = 1_700_000_000;
 const NOW = T0 + 86_400 * 10;
-const LABEL = { mint: "Supply", redeem: "Withdraw", borrow: "Borrow", repay: "Repay" };
-const KIND = { mint: "supply", redeem: "withdraw", borrow: "borrow", repay: "repay" };
+const LABEL = {
+  mint: "Supply",
+  redeem: "Withdraw",
+  borrow: "Borrow",
+  repay: "Repay",
+  liquidation: "Liquidated",
+  transfer_out: "Sent",
+  seize_out: "Collateral seized",
+};
+const KIND = {
+  mint: "supply",
+  redeem: "withdraw",
+  borrow: "borrow",
+  repay: "repay",
+  liquidation: "liquidation",
+  transfer_out: "transfer_out",
+  seize_out: "seize_liquidator",
+};
 
 /** One market's events: [transaction, type, balance before, balance after]. */
 const HISTORIES = {
@@ -56,6 +72,27 @@ const HISTORIES = {
     ["1", "mint", 0, 100],
     ["1", "redeem", 100, 0],
   ],
+  supplyWithdrawSupply: [
+    ["0", "mint", 0, 200],
+    ["1", "mint", 200, 250],
+    ["1", "redeem", 250, 220],
+    ["1", "mint", 220, 230],
+  ],
+  supplySeized: [
+    ["0", "mint", 0, 200],
+    ["1", "mint", 200, 210],
+    ["1", "seize_out", 210, 180],
+  ],
+  supplySent: [
+    ["0", "mint", 0, 200],
+    ["1", "mint", 200, 210],
+    ["1", "transfer_out", 210, 180],
+  ],
+  borrowLiquidated: [
+    ["0", "borrow", 0, 50],
+    ["1", "borrow", 50, 60],
+    ["1", "liquidation", 60, 35],
+  ],
   // Two supplies in transactions of their own, the second with a withdrawal.
   group: [
     ["0", "mint", 0, 200],
@@ -64,14 +101,15 @@ const HISTORIES = {
   ],
 };
 const MARKET = { market: "dai", symbol: "DAI" };
-const isDebt = (type) => type === "borrow" || type === "repay";
+const isDebt = (type) => type === "borrow" || type === "repay" || type === "liquidation";
 const text = (s) => ({
   rows: s.rows.map((r) => ({
     key: r.key,
     label: r.label,
     amount: r.amount.text,
     usd: r.usd.text,
-    ...(r.apart ? { apart: r.apart } : {}),
+    own: r.move?.own ?? null,
+    info: r.amount.info?.summary,
   })),
   before: s.before?.usd.text ?? null,
   total: s.total.text,
@@ -94,15 +132,13 @@ const draw = (timeline, events, states, useSheet) => {
 };
 
 const ctoken = (family, history) => {
-  const { market, symbol } = MARKET;
-  const rows = history.map(([tx, type, before, after], i) => ({
+  const rows = history.map(([tx, type, before, after, at = MARKET], i) => ({
     id: `e${i}`,
     ts: T0 + Number(tx) * 86_400,
     block: 100 + Number(tx),
     tx: `0x${tx}`,
     kind: KIND[type],
-    market,
-    symbol,
+    ...at,
     underlying: null,
     supplyBefore: isDebt(type) ? null : before,
     supplyAfter: isDebt(type) ? null : after,
@@ -115,11 +151,11 @@ const ctoken = (family, history) => {
   const opts = { vocab: { brand: "Compound", receipt: "cToken" }, now: NOW, live: null };
   const rp = C.ctokenFlowReplay(rows, opts);
   const states = C.ctokenEventStates(rp, opts);
-  return history.map(([, type, before, after], i) => {
+  return history.map(([, type, before, after, on = MARKET], i) => {
     const ctx = {
       eventType: type,
-      market,
-      marketSymbol: symbol,
+      market: on.market,
+      marketSymbol: on.symbol,
       side: isDebt(type) ? "borrow" : "supply",
       ...(isDebt(type)
         ? { assetsDelta: String(after - before) }
@@ -132,8 +168,15 @@ const ctoken = (family, history) => {
   });
 };
 
-const DOLOMITE_KIND = { mint: "deposit", redeem: "withdraw", borrow: "withdraw", repay: "deposit" };
-const DOLOMITE_LABEL = { mint: "Deposit", redeem: "Withdraw", borrow: "Borrow", repay: "Repay" };
+const DOLOMITE_KIND = {
+  ...KIND,
+  mint: "deposit",
+  redeem: "withdraw",
+  borrow: "withdraw",
+  repay: "deposit",
+  seize_out: "seize_out",
+};
+const DOLOMITE_LABEL = { ...LABEL, mint: "Deposit" };
 const dolomite = (history) => {
   const signed = (type, v) => (isDebt(type) ? -v : v);
   const rows = history.map(([tx, type, before, after], i) => ({
@@ -175,13 +218,92 @@ const dolomite = (history) => {
 
 const words = (sheets) => sheets.map((s) => s && Object.fromEntries(s.sides.map((x) => [x.side, text(x)])));
 const all = (make) => Object.fromEntries(Object.entries(HISTORIES).map(([k, history]) => [k, words(make(history))]));
-const [first, second] = ctoken("compoundV2", HISTORIES.group);
-const card = (id, sheet) => ({ id, timestamp: T0, sheet });
+const cards = (sheets) => sheets.map((sheet, i) => ({ id: `e${i}`, timestamp: T0 + i, number: i + 1, sheet }));
+const groupOf = (sheets, label) => mergeGroupSheet(cards(sheets), label);
+const side = (sheet, i) => ({
+  ...text(sheet.sides[i]),
+  members: (sheet.sides[i].assets ?? []).map((r) => `${r.label} ${r.amount.text}`),
+});
+
+// Two groups the server served, each transaction of several events: the sums
+// its rows state, by side and asset, beside the group's sheet.
+const { buildCompoundV2Timeline } = await import("@/lib/sources/api/compound-v2-timeline");
+const { compoundV2FlowRows, compoundV2RowPrices } = await import("@/lib/compound-v2/flows");
+const { COMPOUND_V2_MARKET_BY_KEY } = await import("@/lib/compound-v2/asset-catalog");
+const saved = JSON.parse(readFileSync(new URL("../verify/fixtures/compound-v2-groups.json", import.meta.url), "utf8"));
+const IN = ["supplied", "borrowed"];
+const served = saved.groups.map(({ rows, flows }) => {
+  const { events } = buildCompoundV2Timeline(rows, saved.wallet);
+  const flowRows = compoundV2FlowRows(events, new Map(compoundV2RowPrices(events)));
+  const opts = { vocab: { brand: "Compound", receipt: "cToken" }, now: events.at(-1).timestamp + 60, live: null };
+  const rp = C.ctokenFlowReplay(flowRows, opts);
+  const states = C.ctokenEventStates(rp, opts);
+  const timeline = C.ctokenFlowTimeline(flowRows, opts);
+  const sheets = events.map((e) =>
+    draw(timeline, C.ctokenFocusEvents(rp), states, () =>
+      useCompoundV2Sheet({ ctx: e.context.data, eventId: e.id, label: e.actionLabel }),
+    ),
+  );
+  const members = {};
+  for (const { context } of events) {
+    const c = context.data;
+    const k = `${c.side === "supply" ? "collateral" : "debt"}:${c.marketSymbol}`;
+    const moved = c.side === "supply" ? c.supplyAfter - c.supplyBefore : c.debtAfter - c.debtBefore;
+    members[k] = (members[k] ?? 0) + moved;
+  }
+  const server = {};
+  for (const f of flows)
+    for (const [verb, raw] of Object.entries(f.legs)) {
+      const m = COMPOUND_V2_MARKET_BY_KEY[f.key];
+      const k = `${verb === "supplied" || verb === "withdrawn" ? "collateral" : "debt"}:${m.symbol}`;
+      server[k] = (server[k] ?? 0) + ((IN.includes(verb) ? 1 : -1) * Number(raw)) / 10 ** m.decimals;
+    }
+  const sheet = groupOf(sheets, "Group");
+  return {
+    members,
+    server,
+    card: sheet.sides.flatMap((s) =>
+      s.rows
+        .filter((r) => r.move == null && r.key !== "group-interest" && r.amount)
+        .map((r) => [`${s.side}:${r.amount.symbol}`, r.label, r.amount.text]),
+    ),
+  };
+});
+
+// One asset withdrawn and another supplied in a transaction.
+const TWO_MARKETS = [
+  ["0", "mint", 0, 200],
+  ["1", "redeem", 200, 150],
+  ["1", "mint", 0, 50, { market: "usdc", symbol: "USDC" }],
+];
+
 process.stdout.write(
   JSON.stringify({
     compoundV2: all((x) => ctoken("compoundV2", x)),
     moonwell: all((x) => ctoken("moonwell", x)),
     dolomite: all(dolomite),
-    group: text(mergeGroupSheet([card("a", first), card("b", second)], "Supplies").sides[0]),
+    groups: {
+      oneWay: side(groupOf(ctoken("compoundV2", HISTORIES.twoSupplies), "Supplies"), 0),
+      bothWays: side(groupOf(ctoken("compoundV2", HISTORIES.group), "Supply and withdraw"), 0),
+      debt: Object.fromEntries(
+        ["compoundV2", "moonwell", "dolomite"].map((f) => [
+          f,
+          side(
+            groupOf(f === "dolomite" ? dolomite(HISTORIES.borrowRepay) : ctoken(f, HISTORIES.borrowRepay), "Loop"),
+            1,
+          ),
+        ]),
+      ),
+      // The first member of the two-event transaction left out of the group.
+      cut: side(
+        groupOf(
+          [0, 2].map((i) => ctoken("compoundV2", HISTORIES.group)[i]),
+          "Group",
+        ),
+        0,
+      ),
+    },
+    served,
+    twoMarkets: Object.fromEntries(["compoundV2", "moonwell"].map((f) => [f, words(ctoken(f, TWO_MARKETS))])),
   }),
 );

@@ -1,9 +1,10 @@
-// A transaction that moves one asset both ways on a side (a supply and a
-// withdrawal, a borrow and a repayment): the flow lines it moved, each with
-// its word and its signed amount. A sheet draws one row per line there, since
-// the transaction's net carries no single event's name. Used by the sheets
-// that read the cToken replay (Compound V2, Moonwell, Dolomite).
+// What a transaction moved on a side, by asset: the flow lines, each with its
+// word and its signed amount. Where one asset went both ways (a supply and a
+// withdrawal, a borrow and a repayment) a sheet draws a row per line, since the
+// net carries no single event's name. Used by the sheets that state a
+// transaction whole (Compound V2, Moonwell, Dolomite).
 
+import type { SheetRow } from "@/components/shared/event-sheet";
 import type { AssetBalance, FocusEvent } from "@/lib/shared/flow-focus";
 import type { FlowBucket, FlowSide } from "@/lib/shared/flows-timeline";
 
@@ -21,23 +22,25 @@ export interface TxLine {
   ids: string[];
 }
 
-/** An asset the transaction moved both ways on a side. */
-export interface TxTwoWay {
+/** An asset the transaction moved on a side. */
+export interface TxMoves {
   /** In the order the transaction moved them. */
   lines: TxLine[];
   /** The asset with nothing held, at its events' price: what a side that held
    *  none before and none after states it by. */
   empty: AssetBalance;
+  /** Whether it went both in and out. */
+  both: boolean;
 }
 
-/** The assets `events` (one transaction's) moved both ways on `side`, by symbol. */
-export function txTwoWays(
+/** The assets `events` (one transaction's) moved on `side`, by symbol. */
+export function txMoves(
   buckets: readonly FlowBucket[],
   events: readonly FocusEvent[],
   side: FlowSide,
-): Map<string, TxTwoWay> {
+): Map<string, TxMoves> {
   const bucketOf = new Map(buckets.map((b) => [b.key, b]));
-  const out = new Map<string, TxTwoWay>();
+  const out = new Map<string, TxMoves>();
   for (const e of events)
     for (const l of e.legs) {
       const b = bucketOf.get(l.bucket);
@@ -45,6 +48,7 @@ export function txTwoWays(
       const at = out.get(l.symbol) ?? {
         lines: [],
         empty: { symbol: l.symbol, amount: 0, before: 0, price: null },
+        both: false,
       };
       out.set(l.symbol, at);
       if (at.empty.price == null && l.price != null)
@@ -56,18 +60,25 @@ export function txTwoWays(
         if (!line.ids.includes(e.id)) line.ids.push(e.id);
       } else at.lines.push({ bucket: l.bucket, word: b.event ?? b.label, amount, ids: [e.id] });
     }
-  for (const [symbol, { lines }] of out)
-    if (!lines.some((l) => l.amount > 0) || !lines.some((l) => l.amount < 0)) out.delete(symbol);
+  for (const m of out.values()) m.both = m.lines.some((l) => l.amount > 0) && m.lines.some((l) => l.amount < 0);
   return out;
 }
+
+/** The row's `move` where the asset has one row: its line's word where one line
+ *  moved it, else the row's. */
+export const moveOf = (m: TxMoves | undefined, eventId: string, word: string, amount: number): SheetRow["move"] => ({
+  word: m?.lines.length === 1 ? m.lines[0].word : word,
+  amount,
+  own: m?.lines.some((l) => l.ids.includes(eventId)) ?? false,
+});
 
 /** The assets a side draws rows for: those whose balance the transaction
  *  changed, and those it moved both ways, whatever the net. */
 export const actedOn = (
   balances: readonly AssetBalance[],
   moved: readonly AssetBalance[],
-  both: ReadonlyMap<string, TxTwoWay>,
+  moves: ReadonlyMap<string, TxMoves>,
 ): AssetBalance[] => [
-  ...balances.filter((b) => moved.includes(b) || both.has(b.symbol)),
-  ...[...both].filter(([s]) => !balances.some((b) => b.symbol === s)).map(([, t]) => t.empty),
+  ...balances.filter((b) => moved.includes(b) || moves.get(b.symbol)?.both),
+  ...[...moves].filter(([s, m]) => m.both && !balances.some((b) => b.symbol === s)).map(([, t]) => t.empty),
 ];
