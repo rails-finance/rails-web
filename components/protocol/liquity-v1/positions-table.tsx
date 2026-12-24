@@ -3,10 +3,13 @@
 
 import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
+import { COLLATERAL_ADDRESS, COLLATERAL_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { NO_LATER_EVENT, POSITION_STATUS } from "@/lib/shared/positions-table-words";
 
-const held = (symbol: string, amount: number): HeldAsset[] => (amount > 0 ? [{ symbol, address: null, amount }] : []);
+const held = (symbol: string, amount: number, address: string | null = null): HeldAsset[] =>
+  amount > 0 ? [{ symbol, address, amount }] : [];
+const eth = (amount: number) => held(COLLATERAL_SYMBOL, amount, COLLATERAL_ADDRESS);
 
 export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSummary> = {
   caption: "Liquity V1 Troves",
@@ -17,13 +20,13 @@ export const LIQUITY_V1_POSITIONS_TABLE: PositionsTableParts<LiquityV1PositionSu
       label: CARD_VOCAB.collateral,
       word: "collateral",
       empty: "No collateral",
-      held: (r) => held("ETH", r.collateral),
+      held: (r) => eth(r.collateral),
       value: {
         of: (r) => r.collateralUsd ?? null,
         title: (r) => `At the ETH price at block ${r.priceBlock?.toLocaleString("en-US")}, as last stored.`,
         missing: "No stored ETH price.",
       },
-      peak: { label: CARD_VOCAB.peakCollateral, held: (r) => held("ETH", r.peakCollateral) },
+      peak: { label: CARD_VOCAB.peakCollateral, held: (r) => eth(r.peakCollateral) },
     },
     {
       label: CARD_VOCAB.debt,
