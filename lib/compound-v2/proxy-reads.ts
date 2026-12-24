@@ -15,7 +15,7 @@ import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { TimelineRowPlanEntry } from "@/lib/shared/timeline-folder";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
-import { proxyFail, proxyOk, type ProxyAnswer } from "@/lib/shared/proxy-answer";
+import { proxyFail, retryAfterOf, proxyOk, type ProxyAnswer } from "@/lib/shared/proxy-answer";
 import type { SsrHop } from "@/lib/shared/listing-ssr";
 import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
 
@@ -235,10 +235,11 @@ export async function readCompoundV2Place(sp: URLSearchParams, hop: SsrHop): Pro
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { code?: string } | null;
     if (response.status !== 404) console.error(`Backend API error: ${response.status} ${response.statusText}`);
-    return proxyFail(response.status, {
-      error: `Backend error: ${response.statusText}`,
-      ...(body?.code ? { code: body.code } : {}),
-    });
+    return proxyFail(
+      response.status,
+      { error: `Backend error: ${response.statusText}`, ...(body?.code ? { code: body.code } : {}) },
+      retryAfterOf(response),
+    );
   }
   const upstream = (await response.json()) as UpstreamPlace;
   const eventRows = upstream.rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));

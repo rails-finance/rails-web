@@ -8,6 +8,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { UpstreamFolderMembers } from "@/lib/sources/api/timeline-folder-wire";
 import { compoundV2ServedFolder } from "@/lib/sources/api/compound-folder-wire";
 import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
+import { retryAfterOf } from "@/lib/shared/proxy-answer";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // Opening one Compound V2 folder — the members behind a header on
@@ -49,6 +50,9 @@ export async function GET(request: NextRequest) {
     );
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+      // Asked to wait: no statement about the folder.
+      const wait = retryAfterOf(response);
+      if (wait) return NextResponse.json({ error: "Busy" }, { status: response.status, headers: wait });
       return NextResponse.json(
         { error: "Not found", code: body?.code ?? "UNKNOWN_FOLDER", message: body?.message ?? response.statusText },
         { status: response.status },

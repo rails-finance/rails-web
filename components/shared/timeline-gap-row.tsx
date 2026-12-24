@@ -62,7 +62,7 @@ export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: P
   return (
     <div
       ref={ref}
-      className="relative z-10 flex min-h-24 flex-col items-center justify-center gap-1 text-center text-sm text-rb-500"
+      className="relative z-10 flex min-h-24 flex-col items-center justify-center gap-1 text-center text-sm text-rb-500 sm:items-start sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
       style={{ "--spine-x": SPINE_X } as CSSProperties}
       data-anatomy="L8.2"
       data-timeline-gap={`${lo}-${hi}`}

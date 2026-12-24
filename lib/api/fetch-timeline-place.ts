@@ -5,6 +5,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { PlaceAnswer, PlaceAsk, PlaceRow } from "@/lib/shared/timeline-place";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { fromTimelineWire, type WireTimeline } from "@/lib/shared/timeline-wire";
+import { fetchPatiently } from "@/lib/api/fetch-patiently";
 import { settleFetchMark } from "@/lib/perf/settle-marks";
 
 /** The answer as it travels: the events flat, and what puts them back among
@@ -51,7 +52,9 @@ export async function fetchTimelinePlace(
   for (const [k, v] of Object.entries(ask)) qs.set(k, String(v));
   const done = settleFetchMark("timeline-place");
   try {
-    const res = await fetch(`${path}?${qs.toString()}`, { cache: "no-store", signal: AbortSignal.timeout(WAIT_MS) });
+    const res = await fetchPatiently(() =>
+      fetch(`${path}?${qs.toString()}`, { cache: "no-store", signal: AbortSignal.timeout(WAIT_MS) }),
+    );
     if (res.ok) {
       const got = (await res.json()) as WireTimeline<TimelinePlaceResult>;
       done(true);

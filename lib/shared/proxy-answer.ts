@@ -23,14 +23,24 @@ import { fromTimelineWire, type WireTimeline } from "@/lib/shared/timeline-wire"
  *  success headers (the Cache-Control the route sends) that go with it. */
 export type ProxyAnswer<T> =
   | { ok: true; body: T; headers: Record<string, string> | undefined }
-  | { ok: false; status: number; body: Record<string, unknown> };
+  | { ok: false; status: number; body: Record<string, unknown>; headers?: Record<string, string> };
 
 export function proxyOk<T>(body: T, headers?: Record<string, string>): ProxyAnswer<T> {
   return { ok: true, body, headers };
 }
 
-export function proxyFail(status: number, body: Record<string, unknown>): ProxyAnswer<never> {
-  return { ok: false, status, body };
+export function proxyFail(
+  status: number,
+  body: Record<string, unknown>,
+  headers?: Record<string, string>,
+): ProxyAnswer<never> {
+  return { ok: false, status, body, headers };
+}
+
+/** How long the box asks a refused reader to wait, passed on. */
+export function retryAfterOf(response: Response): Record<string, string> | undefined {
+  const wait = response.headers.get("Retry-After");
+  return wait ? { "Retry-After": wait } : undefined;
 }
 
 /** The hop a route handler reads the box through: `RAILS_API_URL`, the bearer
@@ -41,7 +51,7 @@ export function routeBoxHop(baseUrl: string, readerIp: string | undefined): SsrH
 
 /** The route's Response. An error carries no Cache-Control, as before. */
 export function respondWith<T>(answer: ProxyAnswer<T>): NextResponse {
-  if (!answer.ok) return NextResponse.json(answer.body, { status: answer.status });
+  if (!answer.ok) return NextResponse.json(answer.body, { status: answer.status, headers: answer.headers });
   return NextResponse.json(answer.body, answer.headers ? { headers: answer.headers } : undefined);
 }
 
