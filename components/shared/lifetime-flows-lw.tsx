@@ -1197,6 +1197,15 @@ export function LifetimeFlowsLw({
       c.timeScale().setVisibleLogicalRange({ from, to: from + w });
     };
     const plotX = (clientX: number) => clientX - el.getBoundingClientRect().left;
+    /** A sideways swipe the window has no room for goes to the cards the chart
+     *  stands in (swipe-cards.tsx). */
+    const passes = (by: number) => {
+      const g = gridRef.current;
+      const r = c.timeScale().getVisibleLogicalRange();
+      if (!g || !r || !el.closest("[data-swipe-cards]")) return false;
+      const b = boundsRef.current;
+      return by < 0 ? r.from <= (b.t0 - g.start) / g.step + 0.5 : r.to >= (b.t1 - g.start) / g.step - 1.5;
+    };
     let gesture: { axis: "page" | "zoom" | "pan"; at: number } | null = null;
     const onWheel = (e: WheelEvent) => {
       const now = e.timeStamp;
@@ -1206,7 +1215,9 @@ export function LifetimeFlowsLw({
           ? "zoom"
           : fresh
             ? Math.abs(e.deltaX) > Math.abs(e.deltaY)
-              ? "pan"
+              ? passes(e.deltaX)
+                ? "page"
+                : "pan"
               : "page"
             : gesture!.axis === "zoom"
               ? "page"

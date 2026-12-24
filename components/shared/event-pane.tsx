@@ -8,8 +8,9 @@
 // by one of them, by a row or by its handle. Its tabs are all about the row at
 // the place (pane-select.tsx, pane-scroll.tsx): the chart
 // with the flows' bars at that day, the protocol's activity on the same axis, and
-// the selected event's figures and place on the map. Over the tabs stand the
-// event's word and its explanation (event-lead.tsx). The events' rail stands
+// the selected event, its explanation (event-lead.tsx) over its figures, and its
+// place on the map. Each is a card, swiped or slid to between the place line and
+// the tabs (swipe-cards.tsx). The events' rail stands
 // at the list's left, or at the screen's right edge over the sheet, where the
 // list is long enough to want one; the timeline's filters narrow both.
 // The selected row hands its body to the pane (event-card.tsx); the Lifetime
@@ -46,6 +47,7 @@ import {
 import { ArrowUpRight } from "lucide-react";
 import { TxHashCell } from "@/components/shared/event-number-pill";
 import { CardTabStrip } from "@/components/shared/info-disclosure";
+import { SwipeCards } from "@/components/shared/swipe-cards";
 import { LwNotice } from "@/components/shared/lw-attribution";
 
 const PANE_QUERY = "(min-width: 768px)";
@@ -54,7 +56,7 @@ const PANE_QUERY = "(min-width: 768px)";
 const RAIL_FROM = 12;
 
 /** Where a part of the pane is drawn, by portal. */
-export type PaneSlot = "filters" | "rail" | "place" | "chart" | "activity" | "lead" | "figures" | "switch" | "standing";
+export type PaneSlot = "filters" | "rail" | "place" | "chart" | "activity" | "lead" | "figures" | "standing";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment and page. */
@@ -105,6 +107,8 @@ interface PaneState {
   figureParts: readonly FigurePart[] | null;
   figureTab: FigureTab;
   sheetCol: SheetCol;
+  /** The Figures card is in view, whole or part way through a swipe. */
+  eventSeen: boolean;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
   synced: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -163,6 +167,7 @@ function createPane(still = false): EventPane {
     figureParts: null,
     figureTab: "overview",
     sheetCol: "usd",
+    eventSeen: true,
     synced: false,
     stripOpen: false,
     slots: {},
@@ -205,9 +210,9 @@ function createPane(still = false): EventPane {
 const PaneContext = createContext<EventPane | null>(null);
 const IDLE = createPane();
 
-/** Whether the pane shows the selected event, whose explanation stands over
- *  every tab: its reads wait for that. */
-export const paneShowsBody = (s: PaneState): boolean => s.place === "side" || s.open;
+/** Whether any part of the selected event's card is in view, its explanation
+ *  over its figures: its reads wait for that. */
+export const paneShowsBody = (s: PaneState): boolean => s.eventSeen && (s.place === "side" || s.open);
 
 /** The pane, where the page draws one. */
 export function useEventPane(): EventPane | null {
@@ -396,13 +401,16 @@ export function PaneSplit({
       {/* The pane stands before the list for the Tab key, which reaches the
           steps from the strip, and is drawn after it. */}
       {pane && side && (
-        // The foot sticks to the bottom of the window, under every tab, and
-        // never over the pane's place line and tabs.
+        // The tabs and the foot stick to the bottom of the window, on however
+        // much of the pane is in view, and never over its place line.
         <div className="relative order-last mb-[calc(-1*var(--pane-run,0px))] min-w-0 self-stretch">
           <Pane pane={pane} map={map} activity={activity} />
           {!pane.still && (
             <div data-pane-foot-rail="">
-              <PaneFoot />
+              <div data-pane-base="">
+                <PaneTabs pane={pane} map={map} activity={activity} />
+                <PaneFoot />
+              </div>
             </div>
           )}
         </div>
@@ -428,24 +436,12 @@ const BEFORE_LIST = {
   failed: "This date's events did not load.",
 };
 
-function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activity?: PaneActivity }) {
-  const tab = useEventPaneState((s) => s.tab);
-  const card = useEventPaneState((s) => s.card);
-  const sheet = useEventPaneState((s) => s.place === "sheet");
-  const open = useEventPaneState((s) => s.open);
+/** The tabs the position has parts for. */
+function usePaneTabs(map: ReactNode, activity: PaneActivity | undefined) {
   const parts = useEventPaneState((s) => s.parts);
-  const before = useEventPaneState((s) => s.before);
-  const none = paneWhy(tab, parts) ?? (before && tab === "figures" ? BEFORE_LIST[before] : null);
-  const figureParts = useEventPaneState((s) => s.figureParts);
-  const figureTab = useEventPaneState((s) => s.figureTab);
-  const shut = sheet && !open;
   const hasMap = map != null;
   const activityWord = activity?.label;
-  const openActivity = activity?.onOpen;
-  useEffect(() => {
-    if (tab === "activity") openActivity?.();
-  }, [tab, openActivity]);
-  const tabs = useMemo(
+  return useMemo(
     () =>
       TABS.filter(
         (t) =>
@@ -453,34 +449,84 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
       ).map((t) => (t.key === "activity" ? { ...t, label: activityWord! } : t)),
     [hasMap, activityWord, parts],
   );
+}
+
+/** The pane's tabs, at its foot. */
+function PaneTabs({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activity?: PaneActivity }) {
+  const tab = useEventPaneState((s) => s.tab);
+  return (
+    <div className="shrink-0" data-pane-head="" data-anatomy="Z3.1">
+      <CardTabStrip
+        className="justify-center py-3"
+        pills="track"
+        idBase="event-pane"
+        tabs={usePaneTabs(map, activity)}
+        openTab={tab}
+        onOpenTabChange={(k) => pane.set({ tab: k as PaneTab, open: true })}
+      />
+    </div>
+  );
+}
+
+function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activity?: PaneActivity }) {
+  const tab = useEventPaneState((s) => s.tab);
+  const card = useEventPaneState((s) => s.card);
+  const sheet = useEventPaneState((s) => s.place === "sheet");
+  const open = useEventPaneState((s) => s.open);
+  const parts = useEventPaneState((s) => s.parts);
+  const before = useEventPaneState((s) => s.before);
+  const figureParts = useEventPaneState((s) => s.figureParts);
+  const figureTab = useEventPaneState((s) => s.figureTab);
+  const shut = sheet && !open;
+  const openActivity = activity?.onOpen;
+  useEffect(() => {
+    if (tab === "activity") openActivity?.();
+  }, [tab, openActivity]);
+  const tabs = usePaneTabs(map, activity);
   const box = useRef<HTMLDivElement>(null);
   const place = useRef<HTMLDivElement>(null);
-  const lead = useRef<HTMLDivElement>(null);
-  const head = useRef<HTMLDivElement>(null);
-  // The foot's run starts under the tabs, which stick under the place line
-  // (globals.css, `data-pane-foot-rail`, `--pane-place-h`).
+  // The run of the tabs and the foot starts under the place line (globals.css,
+  // `data-pane-foot-rail`). Shut, the sheet shows the place line and the tabs.
   useLayoutEffect(() => {
-    const parts = [place.current, lead.current, head.current];
+    const p = place.current;
     const column = box.current?.parentElement;
-    if (!column || parts.some((el) => !el)) return;
+    const h = box.current?.querySelector<HTMLElement>("[data-pane-head]");
+    if (!column || !p) return;
     const root = document.documentElement;
     const ro = new ResizeObserver(() => {
-      const [p, l, h] = parts.map((el) => el!.offsetHeight);
-      box.current?.style.setProperty("--pane-place-h", `${p}px`);
-      // Shut, the sheet shows its place line and its tabs.
-      if (sheet) root.style.setProperty("--pane-peek", `calc(${p + h}px + env(safe-area-inset-bottom, 0px))`);
-      else column.style.setProperty("--pane-head-h", `${p + l + h}px`);
+      const tall = p.offsetHeight + (h?.offsetHeight ?? 0);
+      if (sheet) root.style.setProperty("--pane-peek", `calc(${tall}px + env(safe-area-inset-bottom, 0px))`);
+      else column.style.setProperty("--pane-head-h", `${tall}px`);
     });
-    for (const el of parts) ro.observe(el!);
+    ro.observe(p);
+    if (h) ro.observe(h);
     return () => {
       ro.disconnect();
       root.style.removeProperty("--pane-peek");
     };
   }, [sheet]);
-  // A new place or tab opens at its top.
-  useEffect(() => {
-    if (box.current) box.current.scrollTop = 0;
-  }, [card, tab, figureTab, shut]);
+  // A chart is laid out from the first time its card comes into view; the
+  // activity chart runs on its axis.
+  const [charted, setCharted] = useState(false);
+  const [mapped, setMapped] = useState(false);
+  const onSeen = useCallback(
+    (keys: readonly string[]) => {
+      pane.set({ eventSeen: keys.includes("figures") });
+      if (keys.includes("chart") || keys.includes("activity")) setCharted(true);
+      if (keys.includes("map")) setMapped(true);
+    },
+    [pane],
+  );
+  const why = (t: PaneTab) => {
+    const none = paneWhy(t, parts) ?? (before && t === "figures" ? BEFORE_LIST[before] : null);
+    return (
+      none && (
+        <p className="py-6 text-sm text-rb-500" data-pane-none="">
+          {none}
+        </p>
+      )
+    );
+  };
   useEffect(() => {
     if (!sheet || !open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -491,7 +537,59 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [pane, sheet, open]);
-  const show = (t: PaneTab) => (t === tab ? undefined : true);
+  const cards = {
+    figures: (
+      <>
+        <div hidden={!!before} data-pane-lead="">
+          <Slot name="lead" pane={pane} />
+        </div>
+        {figureParts && !before && (
+          <CardTabStrip
+            className="pb-3 pt-4"
+            pills="chips"
+            idBase="event-figures"
+            label="Figures"
+            anatomy="Z3.4"
+            tabs={figureTabsOf(figureParts)}
+            openTab={figureTab}
+            onOpenTabChange={(k) => pane.set({ figureTab: k as FigureTab })}
+          />
+        )}
+        {why("figures")}
+        <Slot
+          name="figures"
+          pane={pane}
+          {...(figureParts
+            ? { id: "event-figures-panel", role: "tabpanel", "aria-labelledby": `event-figures-tab-${figureTab}` }
+            : {})}
+        />
+      </>
+    ),
+    chart: (
+      <>
+        <Slot name="chart" pane={pane} hidden={!charted} />
+        {why("chart")}
+        {/* TradingView's notice, a condition of the charts' licence: these
+            pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
+        {!why("chart") && <PaneLwNotice />}
+      </>
+    ),
+    activity: activity && (
+      <>
+        {why("activity")}
+        {activity.read !== "done" && (
+          <p className="py-6 text-sm text-rb-500" role="status">
+            {activity.read === "failed"
+              ? `The ${activity.label.toLowerCase()} could not be read. Reload to try again.`
+              : `Reading the ${activity.label.toLowerCase()}…`}
+          </p>
+        )}
+        <Slot name="activity" pane={pane} hidden={!charted} />
+        {activity.read === "done" && <PaneLwNotice />}
+      </>
+    ),
+    map: mapped && map,
+  };
   return (
     <div
       ref={box}
@@ -499,7 +597,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
       data-anatomy="Z3"
       {...(sheet ? { "data-pane-sheet": open ? "open" : "shut", role: "region", "aria-label": "Event details" } : {})}
     >
-      <div ref={place} className="sticky top-0 z-20 flow-root shrink-0 bg-[var(--pane-ground,var(--background))]">
+      <div ref={place} className="flow-root shrink-0">
         {sheet ? (
           <div className="relative min-h-6">
             <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />
@@ -515,84 +613,16 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           </div>
         )}
       </div>
-      <div ref={lead} className="shrink-0" hidden={shut || !!before} data-pane-lead="">
-        <Slot name="lead" pane={pane} />
-      </div>
-      <div
-        ref={head}
-        className="sticky top-[var(--pane-place-h,0px)] z-20 flow-root shrink-0 bg-[var(--pane-ground,var(--background))]"
-      >
-        <div className={sheet ? "pt-2" : "pt-3"} data-pane-head="" data-anatomy="Z3.1">
-          <CardTabStrip
-            className="pb-3"
-            pills="track"
-            idBase="event-pane"
-            tabs={tabs}
-            openTab={tab}
-            onOpenTabChange={(k) => pane.set({ tab: k as PaneTab, open: true })}
-            end={sheet ? undefined : <Slot name="switch" pane={pane} hidden={show("figures")} />}
-          />
-          {figureParts && tab === "figures" && !none && !shut && (
-            <CardTabStrip
-              className="pb-3"
-              pills="chips"
-              idBase="event-figures"
-              label="Figures"
-              anatomy="Z3.4"
-              tabs={figureTabsOf(figureParts)}
-              openTab={figureTab}
-              onOpenTabChange={(k) => pane.set({ figureTab: k as FigureTab })}
-            />
-          )}
-        </div>
-      </div>
-      <div
-        id="event-pane-panel"
-        role="tabpanel"
-        aria-labelledby={`event-pane-tab-${tab}`}
-        className="pt-3"
+      <SwipeCards
+        cards={tabs.map((t) => ({ key: t.key, node: cards[t.key] }))}
+        at={tab}
+        onAt={(k) => pane.set({ tab: k as PaneTab })}
+        onSeen={onSeen}
+        idBase="event-pane"
         inert={shut}
-      >
-        {sheet && (
-          <div className="flex justify-end">
-            <Slot name="switch" pane={pane} hidden={show("figures")} />
-          </div>
-        )}
-        {/* The activity chart runs on this chart's axis, so under its tab
-            the chart stays laid out, unseen. */}
-        <div
-          hidden={tab !== "activity" && show("chart")}
-          {...(tab === "activity" ? { inert: true, className: "invisible h-0 overflow-hidden" } : {})}
-        >
-          <Slot name="chart" pane={pane} />
-          {/* TradingView's notice, a condition of the charts' licence: these
-              pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
-          {tab === "chart" && <PaneLwNotice />}
-        </div>
-        {none && (
-          <p className="py-6 text-sm text-rb-500" data-pane-none="">
-            {none}
-          </p>
-        )}
-        {tab === "activity" && !none && activity && activity.read !== "done" && (
-          <p className="py-6 text-sm text-rb-500" role="status">
-            {activity.read === "failed"
-              ? `The ${activity.label.toLowerCase()} could not be read. Reload to try again.`
-              : `Reading the ${activity.label.toLowerCase()}…`}
-          </p>
-        )}
-        <Slot name="activity" pane={pane} hidden={show("activity")} />
-        {tab === "activity" && !none && activity?.read === "done" && <PaneLwNotice />}
-        <Slot
-          name="figures"
-          pane={pane}
-          hidden={show("figures")}
-          {...(figureParts
-            ? { id: "event-figures-panel", role: "tabpanel", "aria-labelledby": `event-figures-tab-${figureTab}` }
-            : {})}
-        />
-        {tab === "map" && map}
-      </div>
+        top={`${card} ${figureTab} ${shut}`}
+      />
+      {(sheet || pane.still) && <PaneTabs pane={pane} map={map} activity={activity} />}
       {sheet && <PaneFoot inert={shut} />}
     </div>
   );

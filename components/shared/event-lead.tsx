@@ -1,8 +1,8 @@
 "use client";
 
-// The head of the position page's pane: the selected event's word and its
-// explanation, over the tabs. The explanation is held to a few lines, so the
-// tabs stand still from event to event, and opens in full on "More".
+// The head of the pane's Figures card: the selected event's word and its
+// explanation, over the figures. The explanation is held to a few lines, so the
+// figures stand still from event to event, and opens in full on "More".
 
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 

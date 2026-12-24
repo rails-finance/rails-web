@@ -503,7 +503,7 @@ const PILL_ROW = {
 const PILL = {
   track: {
     base: "min-h-9 px-3 text-sm @lg/pills:px-4 @xl/pills:min-h-10 @xl/pills:text-[15px]",
-    on: "bg-background font-medium text-foreground shadow-sm dark:bg-white/15",
+    on: "bg-foreground font-medium text-background",
     off: "text-foreground hover:bg-foreground/5",
   },
   chips: {
