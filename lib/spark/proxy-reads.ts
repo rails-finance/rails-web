@@ -56,15 +56,16 @@ const LATER_RESERVES: Record<string, string> = {
 };
 
 /** The timeline's hidden assets by address. A name this cannot place fails the
- *  read: left out, its events would come back as if they were not hidden. */
-export function hiddenAddresses(csvValue: string): string {
+ *  read: left out, its events would come back as if they were not hidden.
+ *  "skip" leaves it out, for a group's members, which the page filters too. */
+export function hiddenAddresses(csvValue: string, unknown: "fail" | "skip" = "fail"): string {
   return csvValue
     .split(",")
     .filter(Boolean)
-    .map((s) => {
+    .flatMap((s) => {
       const address = s.startsWith("0x") ? s.toLowerCase() : (SPARK_ADDR_BY_SYMBOL[s] ?? LATER_RESERVES[s]);
-      if (!address) throw new Error(`no SparkLend reserve is named ${s}`);
-      return address;
+      if (!address && unknown === "fail") throw new Error(`no SparkLend reserve is named ${s}`);
+      return address ?? [];
     })
     .join(",");
 }
@@ -268,12 +269,12 @@ type SparkUpstreamPlace = UpstreamPlace<MvRow> & {
 
 /** Histories of this many rows or fewer open in one read. The read takes the
  *  time of the 60 rows a longer one opens on (at 150 rows, 21 ms against 26
- *  for the older read), so a second read would only add its own. The api
+ *  for the older read), so a second read would only add time. The api
  *  answers no more rows a side. */
 const WHOLE_ROWS = 200;
 
 /** `/api/spark/timeline/place`: the grouped rows round one place in the history.
- *  `opening` is a page's own first read, which also takes the lifetime interest
+ *  `opening` is a page's first read, which also takes the lifetime interest
  *  and, where the history is short, all of it. */
 export async function readSparkPlace(sp: URLSearchParams, hop: SsrHop, opening = false): Promise<ProxyAnswer<unknown>> {
   const filtered = ["hideActions", "hideAssets", "from", "to"].some((k) => sp.get(k));

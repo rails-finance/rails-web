@@ -67,7 +67,7 @@ export async function GET(request: NextRequest) {
   if (!wallet) return NextResponse.json({ error: "wallet is required" }, { status: 400 });
 
   try {
-    const qs = folderPageQuery(sp, wallet, hiddenAddresses);
+    const qs = folderPageQuery(sp, wallet, (names) => hiddenAddresses(names, "skip"));
     const url = `${RAILS_API_URL}/api/spark/timeline/folder?${qs.toString()}`;
     const response = await fetch(url, createAuthFetchOptions(undefined, readerIp));
     if (!response.ok) return respondWith(await folderRefusal(response));

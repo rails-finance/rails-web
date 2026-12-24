@@ -14,6 +14,7 @@ import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import { FlowFocusContext, useFlowFocus, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import { paneShowsBody, useEventPaneState } from "@/components/shared/event-pane";
 import type { AskedRead } from "@/hooks/useAskedRead";
+import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubber";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
@@ -40,9 +41,11 @@ export interface SparkPositionPageProps extends LendingPageServed {
   history: Pick<AskedRead<unknown>, "read" | "ask" | "retry"> | null;
   /** The events whose running totals the page can state. */
   counted: ReadonlySet<string>;
+  /** Those it opened on, whose rate notes it has. */
+  noted: ReadonlySet<string>;
   /** Reads the rows before an event the page holds, by its number; null where
    *  that event is in a group, which the reader opens. */
-  readBefore: (number: number) => (() => Promise<boolean>) | null;
+  readBefore: (number: number) => (() => ReturnType<PlacedTimeline["readBefore"]>) | null;
   /** `events` is the account's whole history. */
   wholeHistory: boolean;
   neighbours: ReturnType<typeof aaveV3Neighbours<SparkTimelineEvent>>;
@@ -63,7 +66,7 @@ const useCardShown = (id: string) => useEventPaneState((s) => s.card?.endsWith(`
 
 /** A card whose event before it the page does not hold: opened, it reads that
  *  one, and says so where it cannot. `read` is null where it is in a group. */
-function BeforeUnread({ id, read }: { id: string; read: (() => Promise<boolean>) | null }) {
+function BeforeUnread({ id, read }: { id: string; read: ReturnType<SparkPositionPageProps["readBefore"]> }) {
   const shown = useCardShown(id);
   const [failed, setFailed] = useState(false);
   const [tries, setTries] = useState(0);
@@ -73,9 +76,11 @@ function BeforeUnread({ id, read }: { id: string; read: (() => Promise<boolean>)
     if (!shown || inGroup) return;
     let live = true;
     setFailed(false);
-    void read!().then((ok) => live && setFailed(!ok));
+    const { done, leave } = read!();
+    void done.then((ok) => live && setFailed(!ok));
     return () => {
       live = false;
+      leave();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, inGroup, id, tries]);
@@ -94,15 +99,18 @@ function BeforeUnread({ id, read }: { id: string; read: (() => Promise<boolean>)
   );
 }
 
-/** A card whose Figures need events the page has not read: opened, it asks for
- *  the history, and waits. `history` is null for a card that needs none. */
+/** A card that needs events the page has not read: opened, it asks for the
+ *  history, and its Figures wait where they need it (`waits`). `history` is
+ *  null for a card that needs none. */
 function AfterHistory({
   id,
   history,
+  waits,
   children,
 }: {
   id: string;
   history: SparkPositionPageProps["history"];
+  waits: boolean;
   children: ReactNode;
 }) {
   const page = useFlowFocus();
@@ -114,10 +122,10 @@ function AfterHistory({
   const store = page?.store;
   const waiting = useMemo<FlowFocusValue | null>(
     () =>
-      read !== "done" && store
+      waits && read !== "done" && store
         ? { store, model: null, events: [], read: read === "failed" ? "failed" : "reading" }
         : null,
-    [read, store],
+    [waits, read, store],
   );
   return <FlowFocusContext.Provider value={waiting ?? page}>{children}</FlowFocusContext.Provider>;
 }
@@ -128,6 +136,7 @@ export function SparkPositionPage({
   listed,
   history,
   counted,
+  noted,
   readBefore,
   wholeHistory,
   neighbours,
@@ -195,7 +204,11 @@ export function SparkPositionPage({
             market={market}
           />
         ) : (
-          <AfterHistory id={event.id} history={counted.has(event.id) ? null : history}>
+          <AfterHistory
+            id={event.id}
+            history={counted.has(event.id) && noted.has(event.id) ? null : history}
+            waits={!counted.has(event.id)}
+          >
             <SparkEventCard
               event={event}
               eventNumber={meta.eventNumber}

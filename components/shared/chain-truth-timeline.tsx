@@ -2017,7 +2017,7 @@ function ChainTruthTimelineBody({
     return () => window.clearTimeout(off);
   }, [flash]);
 
-  /** A card's own number: an added row has none. */
+  /** A card's number: an added row has none. */
   const shownNumber = (e: BaseActivityEvent) =>
     placed?.extras.has(e.id) ? undefined : tl.eventNumberOf(e) || undefined;
   const numberSpan = (list: readonly BaseActivityEvent[]) => {

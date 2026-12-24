@@ -121,7 +121,9 @@ import {
   aaveFamilyRateStepNotesFor,
   liveAaveFamilyRateStepNotes,
   stableRateReserves,
+  aaveFamilyNoteRows,
   type AaveFamilyEarlier,
+  type AaveFamilyNoteRows,
   type AaveFamilyNoteOptions,
 } from "@/lib/aave-v3/market-notes";
 import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fetch-aave-family-reserve-rates";
@@ -182,6 +184,38 @@ interface SparkPositionDetailProps {
 /** How long the card waits on the live Pool read before saying it was not read. */
 const HF_READ_WAIT_MS = 30_000;
 
+/** The reserve rates at some rows' touches, with the rows they were read for:
+ *  the notes stand while those of other rows are read. */
+function useNoteRates(rows: AaveFamilyNoteRows | null, fixture: boolean) {
+  const [rated, setRated] = useState<{ of: AaveFamilyNoteRows; rates: ReserveRateLookup } | null>(null);
+  const [pending, setPending] = useState(false);
+  useEffect(() => {
+    const requests = rows
+      ? aaveFamilyRateRequests(
+          aaveFamilyHoldings(rows.events, rows.earlier),
+          stableRateReserves(rows.events, rows.earlier),
+        )
+      : [];
+    if (fixture || !rows || requests.length === 0) {
+      setPending(false);
+      return;
+    }
+    setPending(true);
+    const ac = new AbortController();
+    // Fail-open: a null answer leaves the timeline exactly as it was before
+    // notes existed — the rates are an addition to the page, never a gate.
+    void loadAaveFamilyReserveRates({ route: "/api/spark/reserve-rates", requests, signal: ac.signal }).then(
+      (rates) => {
+        if (ac.signal.aborted) return;
+        if (rates) setRated({ of: rows, rates });
+        setPending(false);
+      },
+    );
+    return () => ac.abort();
+  }, [rows, fixture]);
+  return { rated, pending };
+}
+
 /** The health view names SparkLend's oracle and Pool. */
 const SPARK_HEALTH_SOURCE: AaveHealthSource = {
   oracle: "the SparkLend oracle",
@@ -230,11 +264,18 @@ export default function SparkPositionDetail({
   // list alone grows.
   const [opened] = useState(() => (initialPlace && !onEventPage ? groupedOf(initialPlace) : null));
   /** The events the opening rows came with, those below the opening balance's
-   *  cut among them, and whether older ones were left out. */
-  const [{ openedWith, openedShort }] = useState(() => {
+   *  cut among them; the block they begin at; and whether older ones were left
+   *  out. */
+  const [{ seedEvents, seedStart, openedShort }] = useState(() => {
     const seed = initialPlace && placeAnswerOf(initialPlace);
-    return { openedWith: initialPlace?.events.length ?? 0, openedShort: !!seed && heldEvents(seed) < seed.totalEvents };
+    const first = seed?.rows[0];
+    return {
+      seedEvents: (initialPlace?.events ?? []).filter(isSparkEvent),
+      seedStart: first ? (first.kind === "event" ? first.event.blockNumber : first.folder.firstBlock) : 0,
+      openedShort: !!seed && heldEvents(seed) < seed.totalEvents,
+    };
   });
+  const seedIds = useMemo(() => new Set(seedEvents.map((e) => e.id)), [seedEvents]);
   // The account's e-mode changes and the reserves it ever turned on as
   // collateral, from the Pool's logs (the index serves neither). Each e-mode
   // change is a timeline row; nothing else on the page counts it.
@@ -404,9 +445,10 @@ export default function SparkPositionDetail({
     const dates = liquidationDates(sparkEvents, servedFolders);
     return dates.length === 0 && lastLiquidationAt ? [{ at: lastLiquidationAt }] : dates;
   }, [sparkEvents, servedFolders, lastLiquidationAt]);
-  // Asked for by the page: rows past the opening ones, whose notes it holds,
-  // and an answer that did not say what stood before them.
-  const wanted = partial && ((known?.length ?? 0) > openedWith || !earlier || !sinceZero);
+  // Asked for by the page where the answer did not say what stood before the
+  // opening rows: their notes wait for it. More rows alone ask for nothing; an
+  // opened card does (position-page.tsx `AfterHistory`).
+  const wanted = partial && (!earlier || !sinceZero);
   useEffect(() => {
     if (wanted) askHistory();
   }, [wanted, askHistory]);
@@ -570,54 +612,15 @@ export default function SparkPositionDetail({
   // same way here. Only the route, the Pool the receipts name and the market's
   // own name differ — SparkLend has a single Pool and no market axis. The
   // notes are computed over the rows this page serves and what the account held
-  // before them; without that, the history is read first.
-  const noted = useMemo(
-    () =>
-      later && told
-        ? { events: told.events, earlier: null }
-        : partial && !earlier
-          ? null
-          : { events: sparkEvents, earlier },
-    [later, told, partial, earlier, sparkEvents],
-  );
-  const rateRequests = useMemo(
-    () =>
-      noted
-        ? aaveFamilyRateRequests(
-            aaveFamilyHoldings(noted.events, noted.earlier),
-            stableRateReserves(noted.events, noted.earlier),
-          )
-        : [],
-    [noted],
-  );
-  // The rates, with the rows they were read for: the notes stand while those of
-  // more rows are read.
-  const [rated, setRated] = useState<{ of: NonNullable<typeof noted>; rates: ReserveRateLookup } | null>(null);
-  const [ratesPending, setRatesPending] = useState(false);
+  // before them; without that, the history is read first. The history adds the
+  // notes of the rows older than the opening ones.
+  const { newest, older } = useMemo(() => {
+    if (!partial) return { newest: { events: sparkEvents, earlier }, older: null };
+    return aaveFamilyNoteRows(seedEvents, seedStart, earlier, later && told ? told.events : null);
+  }, [partial, sparkEvents, earlier, seedEvents, seedStart, later, told]);
+  const { rated, pending: ratesPending } = useNoteRates(newest, fixture);
+  const { rated: ratedOlder } = useNoteRates(older, fixture);
   const [head, setHead] = useState<{ blockNumber: number; blockTimestamp: number } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    if (fixture || !noted || rateRequests.length === 0) {
-      setRatesPending(false);
-      return;
-    }
-    setRatesPending(true);
-    const ac = new AbortController();
-    // Fail-open: a null answer leaves the timeline exactly as it was before
-    // notes existed — the rates are an addition to the page, never a gate.
-    loadAaveFamilyReserveRates({ route: "/api/spark/reserve-rates", requests: rateRequests, signal: ac.signal }).then(
-      (r) => {
-        if (cancelled) return;
-        if (r) setRated({ of: noted, rates: r });
-        setRatesPending(false);
-      },
-    );
-    return () => {
-      cancelled = true;
-      ac.abort();
-    };
-  }, [noted, rateRequests, fixture]);
 
   // The head's own timestamp, so a live note can state how long the stretch
   // has run rather than leaving its elapsed cell blank. The overlay states the
@@ -649,12 +652,10 @@ export default function SparkPositionDetail({
   // The reserve rate steps, once the rates land.
   const notes = useMemo<MarketNote[]>(
     () =>
-      rated
-        ? aaveFamilyRateStepNotesFor(rated.of.events, rated.rates, noteOptions, rated.of.earlier).sort(
-            (a, b) => a.to.block - b.to.block,
-          )
-        : [],
-    [rated, noteOptions],
+      [ratedOlder, rated]
+        .flatMap((r) => (r ? aaveFamilyRateStepNotesFor(r.of.events, r.rates, noteOptions, r.of.earlier) : []))
+        .sort((a, b) => a.to.block - b.to.block),
+    [ratedOlder, rated, noteOptions],
   );
 
   const liveNotes = useMemo<MarketNote[]>(
@@ -677,7 +678,7 @@ export default function SparkPositionDetail({
   const liveNotesPending =
     view?.status === "open" &&
     (!chainSettled ||
-      (chain != null && chain.reserves.length > 0 && (ratesPending || (!noted && history.read !== "failed"))));
+      (chain != null && chain.reserves.length > 0 && (ratesPending || (!newest && history.read !== "failed"))));
 
   // The page has read every event of the history.
   const wholeHistory =
@@ -948,6 +949,7 @@ export default function SparkPositionDetail({
       listed={known ?? sparkEvents}
       history={partial ? history : null}
       counted={countedIds}
+      noted={seedIds}
       readBefore={readBefore}
       wholeHistory={wholeHistory}
       neighbours={neighbours}

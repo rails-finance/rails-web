@@ -11,6 +11,8 @@ import { cache } from "react";
 import { loadPositionTail } from "@/lib/shared/position-tail-page-data";
 import { boxOnlyHop } from "@/lib/shared/listing-ssr";
 import { isEmodeEventId } from "@/lib/aave-v3/account-switches";
+import { placeAnswerOf } from "@/lib/api/fetch-timeline-place";
+import { heldEvents } from "@/lib/shared/timeline-place";
 import { placeLoader, withEventPlace, type OpeningPlace } from "@/lib/shared/timeline-place-load";
 import type { SinceZeroLane } from "@/lib/shared/interest-since-zero";
 import type { AaveFamilyEarlier } from "@/lib/aave-v3/market-notes";
@@ -64,14 +66,26 @@ export const loadSparkPositionTail = cache(async (wallet: string, shape: boolean
   // A closed account is told by its last life, which takes its every event: one
   // the older read holds whole opens on that read, so its words never change
   // under a reader.
-  if (tail.place && !tail.whole && status && status !== "open" && tail.place.totalEvents <= TIMELINE_WINDOW_ROWS) {
-    const read = await readTail(wallet, true);
+  if (
+    tail.place &&
+    !tail.whole &&
+    heldEvents(placeAnswerOf(tail.place)) < tail.place.totalEvents &&
+    status &&
+    status !== "open" &&
+    tail.place.totalEvents <= TIMELINE_WINDOW_ROWS
+  ) {
+    const read = await readTail(wallet, true, tail.positions);
     if (read.events) return read;
   }
   return tail;
 });
 
-async function readTail(wallet: string, shape: boolean | "place") {
+/** `positions`: the account's row, where a read before this one has it. */
+async function readTail(
+  wallet: string,
+  shape: boolean | "place",
+  positions: { data: SparkPositionSummary[] } | null = null,
+) {
   const grouped = shape !== false;
   let tooLong = false;
   const tail = await loadPositionTail<
@@ -80,6 +94,7 @@ async function readTail(wallet: string, shape: boolean | "place") {
   >({
     label: "spark",
     readPositions: async (baseUrl, headers) =>
+      positions ??
       answerEnvelope<SparkPositionSummary>(
         await readSparkPositions(new URLSearchParams({ wallet, limit: "1" }), { baseUrl, headers }),
         "readSparkPositions",

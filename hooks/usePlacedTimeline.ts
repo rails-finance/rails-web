@@ -107,8 +107,8 @@ export interface PlacedTimeline {
    *  in one, or null where the history has none such. */
   readEvent: (id: string) => Promise<BaseActivityEvent | "group" | null>;
   /** Reads the few rows before one the page holds, by its number in the whole
-   *  history. */
-  readBefore: (number: number) => Promise<boolean>;
+   *  history: one read for all who ask, stopped when the last has left. */
+  readBefore: (number: number) => { done: Promise<boolean>; leave: () => void };
   /** The event is one the page adds, which the backend does not know. */
   adds: (id: string) => boolean;
   /** Run just before the rows change, so the page can keep its place. */
@@ -204,6 +204,7 @@ export function usePlacedTimeline({
   const reads = useRef(new Map<string, { status: GapStatus; ask: PlaceAsk }>());
   const heard = useRef(new Set<() => void>());
   const out = useRef(new Map<string, Promise<boolean>>());
+  const befores = useRef(new Map<number, { stop: AbortController; waiting: number; done: Promise<boolean> }>());
   const counted = useRef(new Map<string, Promise<PlaceCount[] | null>>());
   const beforeRows = useRef<(() => void) | null>(null);
   const paramsKey = JSON.stringify(params);
@@ -219,8 +220,8 @@ export function usePlacedTimeline({
     for (const h of heard.current) h();
   }, []);
   const ask = useCallback(
-    (near: PlaceAsk, filter: PlaceFilter | null) =>
-      fetchTimelinePlace(path, JSON.parse(paramsKey) as Record<string, string>, near, filter),
+    (near: PlaceAsk, filter: PlaceFilter | null, signal?: AbortSignal) =>
+      fetchTimelinePlace(path, JSON.parse(paramsKey) as Record<string, string>, near, filter, signal),
     [path, paramsKey],
   );
   /** Puts an answer among the rows of the list it was read for. */
@@ -335,7 +336,7 @@ export function usePlacedTimeline({
       },
       readEvent: async (id: string) => {
         try {
-          // An added row is read for by its date, once its own read has ended.
+          // An added row is read for by its date, once the added rows' read has ended.
           let row: BaseActivityEvent | undefined;
           if (added.current.extra?.owns(id)) {
             if (!added.current.extra.settled) await new Promise<void>((go) => added.current.waiting.push(go));
@@ -353,15 +354,40 @@ export function usePlacedTimeline({
           return null;
         }
       },
-      readBefore: async (number: number) => {
-        try {
-          const got = await ask({ ordinal: number, older: BEFORE_ROWS, newer: 0 }, null);
-          if (got) land(null, got);
-          return got != null;
-        } catch (err) {
-          console.warn("Timeline rows not read:", err);
-          return false;
+      readBefore: (number: number) => {
+        const had = befores.current.get(number);
+        const one = had ?? { stop: new AbortController(), waiting: 0, done: Promise.resolve(false) };
+        if (!had) {
+          befores.current.set(number, one);
+          const go = async () => {
+            // A read of the gap under way holds these rows too.
+            const gap = now.current.base && gapsIn(now.current.base).find((g) => g.hi === number - 1);
+            if (gap && (await out.current.get(` ${keyOf(gap)}`))) return true;
+            try {
+              one.stop.signal.throwIfAborted();
+              const got = await ask({ ordinal: number, older: BEFORE_ROWS, newer: 0 }, null, one.stop.signal);
+              if (got) land(null, got);
+              return got != null;
+            } catch (err) {
+              if (!one.stop.signal.aborted) console.warn("Timeline rows not read:", err);
+              return false;
+            }
+          };
+          one.done = go().finally(() => befores.current.get(number) === one && befores.current.delete(number));
         }
+        one.waiting++;
+        return {
+          done: one.done,
+          // The last to leave stops it, unless another asks in the same breath.
+          leave: () => {
+            one.waiting--;
+            queueMicrotask(() => {
+              if (one.waiting > 0) return;
+              if (befores.current.get(number) === one) befores.current.delete(number);
+              one.stop.abort();
+            });
+          },
+        };
       },
       adds: (id: string) => added.current.extra?.owns(id) ?? false,
       narrow,
@@ -387,7 +413,7 @@ export function usePlacedTimeline({
     if (!base) return null;
     const held = view?.held ?? base;
     const loose = looseOf(held.rows);
-    // The backend narrows its own rows alone.
+    // The backend narrows only the rows it knows.
     const filter = view?.filter;
     const hidden = new Set(filter?.hideActions);
     const [from, to] = filter?.dates ?? [-Infinity, Infinity];

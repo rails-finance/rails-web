@@ -157,6 +157,33 @@ export interface AaveFamilyStretch {
   to: AaveFamilyTouch;
 }
 
+/** Rows whose notes are stated together, with what stood before them. */
+export interface AaveFamilyNoteRows<E extends BaseActivityEvent = BaseActivityEvent> {
+  events: readonly E[];
+  earlier: AaveFamilyEarlier | null;
+}
+
+/** The rows of a page read in two: those it opened on, and those of a later
+ *  read that stand before them. The opening rows keep the balances they were
+ *  given, so no note they gave goes when the later read lands: that read may
+ *  start after a reserve was last touched. `start` is the block the opening
+ *  rows begin at. Without `earlier` the opening rows give no note, and the
+ *  later read stands for all of them. */
+export function aaveFamilyNoteRows<E extends BaseActivityEvent>(
+  opening: readonly E[],
+  start: number,
+  earlier: AaveFamilyEarlier | null,
+  later: readonly E[] | null,
+): { newest: AaveFamilyNoteRows<E> | null; older: AaveFamilyNoteRows<E> | null } {
+  if (!earlier) return { newest: later && { events: later, earlier: null }, older: null };
+  const rows = later && inChainOrder(later);
+  const first = inChainOrder(opening)[0];
+  // Where the opening rows begin with a group, its block is left to them.
+  const at = first?.blockNumber === start ? (rows?.findIndex((e) => e.id === first.id) ?? -1) : -1;
+  const older = at >= 0 ? rows?.slice(0, at) : rows?.filter((e) => e.blockNumber < start);
+  return { newest: { events: opening, earlier }, older: older?.length ? { events: older, earlier: null } : null };
+}
+
 const num = (v: string | undefined): number | null => {
   if (v == null) return null;
   const n = Number(v);

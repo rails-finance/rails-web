@@ -197,3 +197,53 @@ test("a day beside a gap is not whole", () => {
   assert.deepEqual(kept([{ from: null, to: 4 * D + 5 }]), [5, 8, 9]);
   assert.deepEqual(kept([{ from: 9 * D + 5, to: null }]), [1, 4, 5, 8]);
 });
+
+test("an opening row's rate note stands when the history lands", async () => {
+  const notes = await import(ROOT + "lib/aave-v3/market-notes.ts");
+  const { ratePointKey } = await import(ROOT + "lib/api/fetch-aave-family-reserve-rates.ts");
+  const [WETH, USDC] = ["0xweth", "0xusdc"];
+  // USDC alone moves; the WETH supplied before every row here is never touched.
+  const usdc = (n) => ({
+    ...row(`supply:0xe${n}:1`, n * 10),
+    wallet: "0xw",
+    flows: [{ token: USDC, amountFormatted: "1" }],
+    context: { protocol: "spark", data: { eventType: "supply", supplyAfter: String(n) } },
+  });
+  const later = [3, 4, 5, 6, 7].map(usdc);
+  const opening = later.slice(3);
+  const weth = { reserve: WETH, side: "supply", amount: 9 };
+  const before = notes.aaveFamilyHoldings(later.slice(0, 3)).at(-1);
+  const heldThen = [weth, ...before.held];
+  const earlier = { touch: { ...before, held: heldThen }, held: heldThen, stable: [] };
+  // The rate doubles between any two touches, on both reserves.
+  const at = (n) => ({
+    block: n * 10,
+    logIndex: 0,
+    txHash: "0x",
+    timestamp: T0,
+    liquidityRate: n / 10,
+    variableBorrowRate: 0,
+  });
+  const lookup = {
+    after: new Map(later.map((e, i) => [ratePointKey(e.blockNumber, 1), at(i + 3)])),
+    before: new Map(later.map((e, i) => [ratePointKey(e.blockNumber, 1), at(i + 3)])),
+  };
+  const rates = new Map([WETH, USDC].map((r) => [r, { symbol: r.slice(2).toUpperCase(), ...lookup }]));
+  const opts = { protocol: "spark", market: "spark", marketName: "Spark", pool: "0x" };
+  const ids = ({ newest, older }) =>
+    [older, newest]
+      .flatMap((r) => (r ? notes.aaveFamilyRateStepNotesFor(r.events, rates, opts, r.earlier) : []))
+      .map((n) => n.id);
+  const first = ids(notes.aaveFamilyNoteRows(opening, 60, earlier, null));
+  const then = ids(notes.aaveFamilyNoteRows(opening, 60, earlier, later));
+  assert.equal(first.filter((id) => id.includes("weth")).length, 2);
+  assert.deepEqual(
+    first.filter((id) => !then.includes(id)),
+    [],
+  );
+  assert.equal(then.length, new Set(then).size);
+  assert.equal(then.filter((id) => id.includes("usdc")).length, 4);
+  // An answer that did not say what stood before: the history gives them all.
+  assert.deepEqual(notes.aaveFamilyNoteRows(opening, 60, null, null), { newest: null, older: null });
+  assert.equal(ids(notes.aaveFamilyNoteRows(opening, 60, null, later)).length, 4);
+});
