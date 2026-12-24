@@ -190,7 +190,7 @@ function FlowBar({
   // On the upright rail: in at the right of the line, out at its left.
   const upright = top != null;
   const place = upright
-    ? `h-1 w-[9px] -translate-y-1/2 ${up ? "ml-px" : "-ml-2.5"}`
+    ? `h-[3px] w-[9px] -translate-y-1/2 ${up ? "ml-[2.5px]" : "-ml-[11.5px]"}`
     : `h-[9px] w-1 -translate-x-1/2 ${up ? "bottom-1/2 mb-px" : "top-1/2 mt-px"}`;
   return (
     <i
@@ -2400,6 +2400,8 @@ function rulerDays(from: number, to: number, w: number): number[] {
   }
 }
 
+const yearStart = (d: number) => new Date(d * DAY_MS).toISOString().slice(5, 10) === "01-01";
+
 /** The loupe's height round one event; a run's adds the stretch it covers. */
 const LOUPE_H = 20;
 /** The marks' line, from the rail's outer edge. */
@@ -2475,6 +2477,7 @@ function LoupeRail({
               range: at.lo === at.hi ? null : `${at.lo}-${at.hi}`,
             }
           : { a: seat(day), b: seat(day), range: null };
+  const inLoupe = (t: number) => !!box && day != null && t >= box.a - LOUPE_H / 2 && t <= box.b + LOUPE_H / 2;
   const end = () => setDragging(false);
   const cx = side === "left" ? RAIL_AXIS : `calc(100% - ${RAIL_AXIS}px)`;
   return (
@@ -2498,23 +2501,43 @@ function LoupeRail({
     >
       <div
         aria-hidden
-        className={`pointer-events-none absolute inset-y-0 w-1.5 ${side === "left" ? "left-0" : "right-0"}`}
+        className="pointer-events-none absolute w-px -translate-x-1/2 bg-foreground/20"
+        // From today down to the oldest mark.
+        style={{
+          left: cx,
+          top: seat(today),
+          bottom: h - seat(startDay + Math.min(...ticks.map((t) => t.day), today - startDay)),
+        }}
+      />
+      <div
+        aria-hidden
+        className={`pointer-events-none absolute inset-y-0 w-2.5 ${side === "left" ? "left-0" : "right-0"}`}
         data-strip-ruler=""
         data-anatomy="Z2.1"
       >
         {rulerDays(startDay, today, h).map((d) => (
-          <i key={d} className="absolute inset-x-0 h-px bg-foreground/25" style={{ top: y(d - 1) }} />
+          <i
+            key={d}
+            // A year's start is the longer mark.
+            className={`absolute h-px ${side === "left" ? "left-0" : "right-0"} ${yearStart(d) ? "w-2.5 bg-foreground/60" : "w-1 bg-foreground/25"}`}
+            style={{ top: y(d - 1) }}
+          />
         ))}
       </div>
       {box && (
         <span
           aria-hidden
-          className="pointer-events-none absolute w-7 -translate-x-1/2 rounded-lg bg-white shadow-sm ring-1 ring-black/10 transition-[top,height] duration-200 ease-out motion-reduce:transition-none dark:shadow-none dark:ring-0"
+          className="pointer-events-none absolute w-7 -translate-x-1/2 rounded-lg border-[1.5px] border-foreground/60 bg-background transition-[top,height] duration-200 ease-out motion-reduce:transition-none"
           style={{ left: cx, top: box.a - LOUPE_H / 2, height: box.b - box.a + LOUPE_H }}
           data-anatomy="Z2.3"
           data-strip-loupe={day == null ? "today" : "event"}
           {...(box.range ? { "data-strip-range": box.range } : {})}
-        />
+        >
+          {/* Today holds no mark: the line's end stands in it. */}
+          {day == null && (
+            <i className="absolute left-1/2 top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" />
+          )}
+        </span>
       )}
       {box && dragging && (
         <span
@@ -2536,7 +2559,7 @@ function LoupeRail({
               byOther={t.byOther}
               left={cx}
               top={seat(startDay + t.day)}
-              opacity={1}
+              opacity={inLoupe(seat(startDay + t.day)) ? 1 : 0.7}
             />
           ))}
       </div>
