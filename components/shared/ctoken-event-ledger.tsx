@@ -48,7 +48,7 @@ import {
 } from "@/lib/shared/flow-focus";
 import { assetLedgers, tokenLedger } from "@/lib/shared/event-ledger";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
-import { amountsUsd } from "@/lib/shared/sheet-usd-rows";
+import { noTotalWords } from "@/lib/shared/sheet-usd-rows";
 import type { CTokenEventState, CTokenEventStates } from "@/lib/shared/ctoken-flows";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { unreadBalanceTip } from "@/lib/shared/flows-read";
@@ -105,10 +105,6 @@ function tokenProv(
     summary: `${symbol} ${side === "collateral" ? "supplied" : "owed"} ${before ? "before" : "after"} ${at}. ${before ? "Just before the transaction ran" : "Once the transaction had run"}: the market's ${words ? words.token[side] : side === "collateral" ? `supply (the ${receipt} balance × the exchange rate at the block)` : "debt (the emitted accountBorrows, and that less the act before it)"} as the row states it.`,
   };
 }
-
-/** Why a side has no dollar total: its assets with no price. */
-const noTotalWords = (what: string, balances: CTokenEventState["balances"][FlowSide]): string =>
-  amountsUsd(what, balances, { amountNote: "", via: "" }).info?.summary ?? "";
 
 /** The opened cell: the side's ledger as of the event. */
 function SideLedger({
