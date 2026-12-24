@@ -147,6 +147,7 @@ export function LiquityForkEventCard({ event, isLast, eventNumber, fork }: Liqui
     blockNumber: event.blockNumber,
     collateralType: ctx.collateralSymbol,
     isBatched: ctx.isBatched,
+    priceExact: ctx.priceAtBlock?.exact,
     ...(ctx.eventType === "transferTrove" ? { carried: true } : {}),
   };
 
