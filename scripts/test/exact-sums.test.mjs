@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { lists, rule, ...families } = JSON.parse(
+const { lists, rule, price, noDecimal, ...families } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -66,9 +66,9 @@ for (const [family, groups] of Object.entries(families))
 test("a figure that is worked out says its last digits are approximate", () => {
   for (const { receipts } of Object.values(families).flat())
     for (const r of receipts) if (r.formula.includes("÷")) assert.equal(r.approximate, true, r.formula);
-  // Maker's cleared debt is art × rate, a number.
+  // Maker's cleared debt is the row's art × rate, in every digit.
   const [maker] = families.makerdao;
-  assert.equal(maker.receipts.find((r) => r.formula.startsWith("Σ debt written down over")).approximate, true);
+  assert.equal(maker.receipts.find((r) => r.formula.startsWith("Σ debt written down over")).approximate, false);
 });
 
 test("a sum is exact while every amount in it is", () => {
@@ -88,9 +88,18 @@ test("an amount that does not read is counted as left out of its sum", () => {
   assert.equal(rule.noRaw, 1.5, "an origin with no integer is no zero");
 });
 
-test("a group's header and its sheet cut an approximate sum alike", () => {
-  assert.equal(rule.cut, "1,234.66789012346");
-  assert.equal(rule.sheet, rule.cut);
+test("a group with an event's amount not read states no effective price", () => {
+  const priced = (formulas) => formulas.filter((f) => f.includes("÷")).length;
+  assert.equal(priced(price.whole), 1);
+  assert.equal(priced(price.short), 0);
+  assert.equal(price.short.length, price.whole.length - 1, "the sums of the rest are still drawn");
+});
+
+test("digits that are no plain decimal leave the receipt to the number", () => {
+  assert.deepEqual(
+    noDecimal.map((r) => [r.value, r.approximate]),
+    [["2.5", true]],
+  );
 });
 
 test("the Economics lists state the integers' sums", () => {

@@ -193,7 +193,9 @@ function summedAmount(
     if (!amount) continue;
     const d = decimalOf(amount, move);
     if (d == null) return null;
-    sum = addDecimal(sum, d.v, d.approx);
+    const next = addDecimal(sum, d.v, d.approx);
+    if (next == null) return null;
+    sum = next;
     stated &&= !d.printed;
     const text = amount.text as string;
     if (!isFloorText(text)) places = Math.max(places ?? 0, placesOf(text));

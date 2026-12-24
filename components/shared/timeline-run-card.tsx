@@ -870,9 +870,10 @@ const sumExact = (a: RunAggregate): string => decimalSumText(digitsOf(a));
 
 /** A sum's digits; one held as a number alone has the places a double of its size holds. */
 const digitsOf = (a: RunAggregate): DecimalSum =>
-  a.digits != null
-    ? addDecimal({ digits: "0" }, a.digits, a.approx)
-    : addDecimal({ digits: "0" }, toPlainDecimal(a.value), placesHeld(Math.abs(a.value)));
+  (a.digits != null ? addDecimal(NO_DIGITS, a.digits, a.approx) : null) ??
+  addDecimal(NO_DIGITS, toPlainDecimal(a.value), placesHeld(Math.abs(a.value))) ??
+  NO_DIGITS;
+const NO_DIGITS: DecimalSum = { digits: "0" };
 
 /** What a receipt adds about its sums: digits that are approximate, and events left out. */
 function sumNotes(sums: RunAggregate[]): string {
