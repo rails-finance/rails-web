@@ -80,7 +80,7 @@ function Page() {
     void (first = { series, loan: series === "reading" ? null : "USDC", events: events.slice(0, -1) }),
   /** An open position whose live read is out, then answered with nothing. */
   open: () => void (first = { settled: false }),
-  settles: () => flushSync(() => given({ settled: true })),
+  settles: (settled = true) => flushSync(() => given({ settled })),
   /** The tokens and the oracle in. */
   known: () => flushSync(() => given({ series: SERIES, loan: "USDC" })),
   /** One more event, a day after the last. */
@@ -101,6 +101,7 @@ function Page() {
     again: flows.again != null,
     drawn: flows.timeline != null,
     rows: flows.timeline?.days.at(-1)?.events ?? 0,
+    nowUnread: flows.facts?.nowUnread ?? null,
     unreadDays: flows.facts?.unreadDays ?? null,
     debt: cells.find((c) => c.key === "debt")?.value?.after?.value ?? null,
     owed: Number(dataOf(owing).debtAfter),

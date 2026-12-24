@@ -204,6 +204,30 @@ test("a block whose request failed is counted, and the next read asks for it aga
   }
 });
 
+test("a request with no answer is a failed one, so the read ends", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = (_, { signal }) =>
+    new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+  // The signal's timer does not keep the process up.
+  const alive = setInterval(() => {}, 50);
+  try {
+    const bare = [row(TODAY - 1, 20)];
+    const got = await readMorphoDayPrices({
+      bare,
+      series: undefined,
+      marketId: "0x1",
+      chainId: 1,
+      going: () => true,
+      wait: 0,
+      timeout: 20,
+    });
+    assert.deepEqual([got.unread, got.map.size], [1, 0]);
+  } finally {
+    clearInterval(alive);
+    globalThis.fetch = real;
+  }
+});
+
 test("no series (Base, Arbitrum), or a life that began today: the store is not asked", async () => {
   assert.equal((await read([row(TODAY - 1, 20)], () => ({}), null)).asked.store, 0);
   assert.equal((await read([row(TODAY, 30)], () => ({}))).asked.store, 0);
@@ -394,7 +418,7 @@ test("with no live price today takes the nearest close and says so, or has no fi
   assert.ok(shownNow(stateAt(near, near.liveStop).collateral) > 0);
   assert.match(
     partialAt(near, near.liveStop, "collateral").join(" "),
-    /price of 22 Oct 2024: its price now was not read/,
+    /price of 22 Oct 2024: its current price was not read/,
   );
   const far = buildFlowModel(
     morphoFlowTimeline(rows, { ...o, closes: { prices: closesOn(range(0, 5)), unstored: 0 } }),
@@ -408,8 +432,8 @@ test("on Ethereum without the store or a live price, today has no figure and say
   const now = stateAt(m, m.liveStop).collateral;
   assert.ok(Number.isNaN(shownNow(now)));
   const sum = sideSumRows(now, m.unit);
-  assert.deepEqual([sum.total.amount, sum.total.none], ["—", "No USDC figure: the price of wstETH now was not read."]);
-  assert.equal(flowAssetProv("wstETH", sum.total.seg, "collateral", "now", true, true, m.unit).summary, "wstETH now. No USDC figure: the price of wstETH now was not read."); // prettier-ignore
+  assert.deepEqual([sum.total.amount, sum.total.none], ["—", "No USDC figure: wstETH's current price was not read."]);
+  assert.equal(flowAssetProv("wstETH", sum.total.seg, "collateral", "now", true, true, m.unit).summary, "wstETH now. No USDC figure: wstETH's current price was not read."); // prettier-ignore
   assert.equal(t.live.assets.find((a) => a.symbol === "wstETH").amount, 1);
   assert.ok(sum.lines.some((l) => l.key === "mo-coll-in" && /USDC$/.test(l.amount)));
   assert.equal(priceReadout(price, D0 + 5, m.gapDays), null);

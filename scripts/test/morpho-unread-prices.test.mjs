@@ -102,7 +102,7 @@ test("days whose request failed are counted, and Try again reads them", opts, as
   await ctx.close();
 });
 
-test("an open position's flows wait for its live read", opts, async () => {
+test("an open position's flows wait for its first live read; one with no price offers it again", opts, async () => {
   const { ctx, page } = await openPage(browser, { html: shell(""), js });
   const state = () => page.evaluate(() => window.t.state());
   await page.evaluate(() => (window.t.answers(200), window.t.open(), window.t.mount()));
@@ -112,6 +112,11 @@ test("an open position's flows wait for its live read", opts, async () => {
   assert.deepEqual([out.read, out.drawn], ["reading", false]);
   await page.evaluate(() => window.t.settles());
   const settled = await state();
-  assert.deepEqual([settled.read, settled.drawn], ["done", true]);
+  assert.deepEqual([settled.read, settled.drawn, settled.nowUnread], ["done", true, true]);
+  // Try again makes the live read, not the days', and the chart stays.
+  await page.evaluate(() => (window.t.again(), window.t.settles(false)));
+  const retried = await state();
+  assert.deepEqual([retried.searched, retried.blocks], [1, settled.blocks]);
+  assert.deepEqual([retried.read, retried.drawn], ["done", true]);
   await ctx.close();
 });

@@ -21,7 +21,7 @@ export interface MorphoFlowsNoteProps {
   collSymbol: string | null;
   /** "Morpho Blue" or "Morpho Blue on Base". */
   name: string;
-  /** Reads the days in `facts.unreadDays` again. */
+  /** Reads again what `facts.unreadDays` and `facts.nowUnread` say was not. */
   again?: () => void;
   /** The days with no price take the last one, old after 7 days (Ethereum). */
   nearOnly?: boolean;
@@ -101,10 +101,17 @@ export function MorphoFlowsNote({
             : `No daily oracle price is recorded, so between days with events the collateral keeps the price of the latest priced day, and a price more than ${nearOnly ? NEAR_DAYS : 30} days old is stated as such.`}
         </p>
       )}
-      {facts && facts.unreadDays > 0 && again && (
+      {facts && (facts.unreadDays > 0 || facts.nowUnread) && again && (
         <p>
           <TryAgain ask={again}>
-            {`${coll}'s price was not read for ${n(facts.unreadDays, "one day", "days")} with events.`}
+            {[
+              facts.nowUnread ? `${coll}'s current price was not read.` : null,
+              facts.unreadDays > 0
+                ? `${coll}'s price was not read for ${n(facts.unreadDays, "one day", "days")} with events.`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
           </TryAgain>
         </p>
       )}

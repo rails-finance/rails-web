@@ -850,7 +850,7 @@ export interface FlowSegment {
   legs?: FlowLeg[];
   unpriced?: string[];
   /** On the live held segment in a token's units: `unpriced` are the assets
-   *  whose price now was not read. */
+   *  whose current price was not read. */
   notRead?: true;
   /** A line of a served series: the sentence its receipt states in place
    *  of the legs (`FlowWords.served`). */

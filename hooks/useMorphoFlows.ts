@@ -65,8 +65,8 @@ export interface MorphoFlowsInput {
   open: boolean;
   /** The page's live read of the position, where it has one. */
   live: MorphoLive | null;
-  /** False while that read is still out: an open position's flows wait for it.
-   *  Unset (Base, Arbitrum), they do not. */
+  /** False while that read is still out: an open position's flows wait for the
+   *  first one. Unset (Base, Arbitrum), they do not. */
   liveSettled?: boolean;
   /** The card's risk figures from the live read, for the health view; null
    *  where the card states no LTV. */
@@ -75,7 +75,8 @@ export interface MorphoFlowsInput {
    *  "reading" while the page finds the oracle, "unread" where it could not.
    *  Unset where the store has no such series (Base, Arbitrum). */
   series?: MorphoSeriesOf | "reading" | "unread";
-  /** Looks for the oracle again, where `series` is "unread". */
+  /** Makes the live read again, which also gives the oracle where `series` is
+   *  "unread". */
   seriesAgain?: () => void;
   /** A page fixture's oracle prices by block, in place of the price reads. */
   fixturePrices?: [number, number][];
@@ -112,6 +113,9 @@ export interface MorphoFlowsNoteFacts {
   closes: { unstored: number } | null;
   /** Days with events whose price was not read, on Ethereum. */
   unreadDays: number;
+  /** The collateral's price now was not read, and none stands in for it, on
+   *  Ethereum. */
+  nowUnread: boolean;
   /** Rows whose debt the answer states as principal (no market totals). */
   principalRows: number;
   /** Liquidations, and those that wrote debt off. */
@@ -129,8 +133,8 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   /** The time the position was last open; null while its whole history is not
    *  in hand. */
   life: MorphoLastLife | null;
-  /** Asks again for what the prices' read failed on: the store, or the days
-   *  `facts.unreadDays` counts. */
+  /** Asks again for what the prices' read failed on: the store, the
+   *  days `facts.unreadDays` counts, or the price now (`facts.nowUnread`). */
   again?: () => void;
   /** What was not read, where the prices are what failed. */
   unread?: string;
@@ -241,7 +245,10 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now() / 1000), []);
-  const waits = p.open && p.liveSettled === false && p.live == null;
+  // A live read made again leaves the chart drawn.
+  const [settledOnce, setSettledOnce] = useState(false);
+  if (p.liveSettled && !settledOnce) setSettledOnce(true);
+  const waits = p.open && p.liveSettled === false && !settledOnce;
   const opts = useMemo(
     () =>
       !waits && now != null && p.loanSymbol && p.lltv != null
@@ -303,6 +310,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     () => (replay && p.loanSymbol ? morphoFocusEvents(replay, p.loanSymbol, p.collSymbol ?? "collateral") : []),
     [replay, p.loanSymbol, p.collSymbol],
   );
+  const nowUnread = nearOnly && p.open && (replayedTimeline?.live.assets?.some((a) => a.unpriced) ?? false);
   const facts = useMemo<MorphoFlowsNoteFacts | null>(() => {
     if (!replay) return null;
     const collFlows = replay.replayed.filter((r) =>
@@ -317,13 +325,14 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       noFigure: none,
       closes: closes && { unstored: closes.unstored },
       unreadDays,
+      nowUnread,
       principalRows: replay.replayed.filter(
         (r) => r.ev.debtBefore == null && (r.ev.kind === "borrow" || r.ev.kind === "repay"),
       ).length,
       liquidations: liq.length,
       badDebt: liq.filter((r) => r.legs.some((l) => l.bucket === MO.badDebt)).length,
     };
-  }, [replay, closes, unreadDays]);
+  }, [replay, closes, unreadDays, nowUnread]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
@@ -335,6 +344,11 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   // An oracle the page could not find is not found by asking the store again.
   const retry = series === "unread" ? p.seriesAgain : again;
+  const { seriesAgain } = p;
+  const readUnread = () => {
+    if (unreadDays > 0) again();
+    if (nowUnread) seriesAgain?.();
+  };
   return {
     timeline,
     read,
@@ -342,6 +356,10 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     facts,
     over,
     life,
-    ...(unread ? { unread: "the collateral's prices were", again: retry } : unreadDays > 0 ? { again } : {}),
+    ...(unread
+      ? { unread: "the collateral's prices were", again: retry }
+      : unreadDays > 0 || nowUnread
+        ? { again: readUnread }
+        : {}),
   };
 }

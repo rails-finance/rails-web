@@ -841,7 +841,7 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
             unsure: [
               {
                 side: "collateral" as const,
-                why: `${o.collSymbol} is valued at the oracle's price of ${formatDate(nearNow.day * DAY_S)}: its price now was not read.`,
+                why: `${o.collSymbol} is valued at the oracle's price of ${formatDate(nearNow.day * DAY_S)}: its current price was not read.`,
               },
             ],
           }

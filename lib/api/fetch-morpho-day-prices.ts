@@ -21,6 +21,9 @@ import type { MorphoCloses } from "@/lib/morpho/flows";
 import type { MorphoPricesResponse } from "@/lib/sources/chain/morpho-prices";
 import { type DailyAnswer, dailyBlocksFromAnswer, dailyPricesFromAnswer } from "@/lib/api/fetch-daily-prices";
 
+/** A price request with no answer in this long has failed. */
+const PRICE_WAIT_MS = 20_000;
+
 export interface MorphoSeriesOf {
   oracle: string;
   collateral: string;
@@ -49,7 +52,7 @@ export async function fetchMorphoCloses(
   const qs = new URLSearchParams({ chain: "1", series: morphoSeriesKey(p), from: String(from) });
   const once = async (): Promise<MorphoClosePrice[] | null> => {
     try {
-      const r = await fetch(`/api/prices/daily?${qs.toString()}`);
+      const r = await fetch(`/api/prices/daily?${qs.toString()}`, { signal: AbortSignal.timeout(PRICE_WAIT_MS) });
       if (r.status === 400) return [];
       return r.ok ? morphoClosesOf((await r.json()) as DailyAnswer, p) : null;
     } catch {
@@ -66,6 +69,7 @@ async function loadMorphoPrices(
   chainId: number,
   blocks: number[],
   wait = 800,
+  timeout = PRICE_WAIT_MS,
 ): Promise<[number, number][] | null> {
   // The one spelling the route takes (`parseMorphoPricesQuery`), for one
   // edge-cache entry per set of blocks; `v=1` keys a changed answer away from an older one.
@@ -73,7 +77,7 @@ async function loadMorphoPrices(
   const url = `/api/chain/morpho/prices?chain=${chainId}&market=${market}&blocks=${blocks.join(",")}&v=1`;
   const once = async (): Promise<[number, number][] | null> => {
     try {
-      const r = await fetch(url);
+      const r = await fetch(url, { signal: AbortSignal.timeout(timeout) });
       const d = r.ok ? ((await r.json()) as MorphoPricesResponse) : null;
       return Array.isArray(d?.prices) ? d.prices : null;
     } catch {
@@ -112,6 +116,8 @@ export async function readMorphoDayPrices(o: {
   had?: MorphoPricesRead;
   /** Milliseconds before a failed read is asked again. */
   wait?: number;
+  /** Milliseconds a block request may take. */
+  timeout?: number;
 }): Promise<MorphoDayPrices | "failed"> {
   const today = utcDay(Date.now() / 1000);
   const from = utcDay(o.bare[0].ts);
@@ -131,7 +137,7 @@ export async function readMorphoDayPrices(o: {
   const worker = async () => {
     while (o.going() && next < chunks.length) {
       const chunk = chunks[next++];
-      const answer = await loadMorphoPrices(o.marketId, o.chainId, chunk, o.wait);
+      const answer = await loadMorphoPrices(o.marketId, o.chainId, chunk, o.wait, o.timeout);
       if (!answer) continue;
       const got = new Map(answer);
       for (const b of chunk) had.blocks.set(b, (got.get(b) ?? 0) > 0 ? got.get(b)! : null);

@@ -277,7 +277,7 @@ function unitGapRows(st: FlowSideState, held: FlowSegment, unit: FlowUnit): Side
 /** Why a figure in a token's units is "—"; `notRead`, today's. */
 export const noUnitFigure = (xs: readonly string[], unit: FlowUnit, notRead = false): string =>
   notRead
-    ? `No ${unit.symbol} figure: the price of ${listWords([...xs])} now was not read.`
+    ? `No ${unit.symbol} figure: ${listWords(xs.map((x) => `${x}'s`))} current ${xs.length > 1 ? "prices were" : "price was"} not read.`
     : `No ${unit.symbol} figure: ${listWords([...xs])} ${xs.length > 1 ? "have" : "has"} no price within ${NEAR_DAYS} days.`;
 
 const seg_amount = (l: SumLine) => (l.seg.unpriced?.length ? NO_FIGURE : wholeUsd(l.dollars));
