@@ -203,7 +203,7 @@ const PANE_FAMILIES = new Set([
 /** A pinned position whose first row draws cells and no sheet, and the label
  *  of one: Frankencoin's is a Challenge Started row. */
 const FIRST_ROW_CELL = { frankencoin: "Collateral challenged" };
-const FIGURE_TAB_FAMILIES = new Set(["aave-v3"]);
+const FIGURE_TAB_FAMILIES = new Set(["aave-v3", "liquity-v2"]);
 const paneCodes = (width, family) => [
   ...["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4"],
   ...(width < 768 ? ["Z3.3"] : []),
