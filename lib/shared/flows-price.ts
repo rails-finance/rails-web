@@ -126,9 +126,22 @@ export function flowPriceSeries(t: FlowTimeline): FlowPriceSeries[] {
     const points: PricePoint[] = live
       ? [...s.points.filter((p) => p[0] < t.today!), [t.today!, live.price, live.block]]
       : s.points;
+    // A day that takes another's price is no point: the line carries to it.
+    const stands = t.priceStands?.[asset];
+    const stood = new Set(stands?.map(([d]) => d));
+    const kept = stands ? points.filter((p) => !stood.has(p[0])) : points;
+    // The day it takes can lie before the first day or after the last: its
+    // price is on the day that takes it.
+    const beyond = new Map<number, PricePoint>();
+    const byDay = stands && new Map(points.map((p) => [p[0], p]));
+    for (const [d, from] of stands ?? []) {
+      const p = from != null && (stood.has(from) || !byDay!.has(from)) ? byDay!.get(d) : null;
+      if (p) beyond.set(from!, [from!, p[1], p[2]]);
+    }
     out.push({
       ...s,
-      points,
+      points: beyond.size ? [...kept, ...beyond.values()].sort((a, b) => a[0] - b[0]) : kept,
+      ...(stands ? { stands } : {}),
       ...t.priceMarks?.[asset],
       side: m.side,
       unitLabel,
@@ -216,7 +229,7 @@ export function priceDays(series: PriceSeries, from: number, to: number): PriceD
   const out: PriceDay[] = [];
   const first = series.points[0]?.[0];
   if (first == null) return out;
-  for (let d = Math.max(from, first); d <= to; d++) {
+  for (let d = Math.max(from, series.stands ? from : first); d <= to; d++) {
     const p = priceAt(series, d);
     if (!p || (series.noCarry && p.carried)) continue;
     out.push({ day: d, price: p.point[1], block: p.point[2], carried: p.carried, ageDays: p.ageDays });
@@ -265,15 +278,16 @@ export function pricePieces(series: PriceSeries, from: number, to: number): Pric
   for (const d of days) (d.carried ? out.carried : out.observed).push(d.day);
   if (days.length === 1) out.solid.push([[days[0].day, days[0].price]]);
   const sparse = series.sparseBefore;
-  // Without carries a day with no neighbour stands alone, as a point.
-  if (series.noCarry && days.length > 1)
+  // Where days can be missing, one with no neighbour stands alone, as a point.
+  const breaks = series.noCarry || series.stands != null;
+  if (breaks && days.length > 1)
     days.forEach((d, i) => {
       if (days[i - 1]?.day !== d.day - 1 && days[i + 1]?.day !== d.day + 1) out.solid.push([[d.day, d.price]]);
     });
   for (let i = 1; i < days.length; i++) {
     const a = days[i - 1];
     const b = days[i];
-    if (series.noCarry && b.day !== a.day + 1) continue;
+    if (breaks && b.day !== a.day + 1) continue;
     const kind = a.carried || b.carried || (sparse != null && b.day <= sparse) ? out.dotted : out.solid;
     const last = kind[kind.length - 1];
     const tail = last?.[last.length - 1];

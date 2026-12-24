@@ -26,7 +26,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
-import type { DayObs, PriceMarks, PriceSeries } from "@/lib/shared/price-series";
+import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
 import type { FlowChange } from "@/lib/shared/flows-changes";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
@@ -270,6 +270,8 @@ export interface FlowLive {
    *  buckets at the live stop only (a Liquity Trove's pending redistribution
    *  and batch fee, from getLatestTroveData). */
   pending?: { bucket: string; symbol: string; usd: number }[];
+  /** On a model in a token's units: why a figure of today's is not complete. */
+  unsure?: { side: FlowSide; why: string; symbol?: string }[];
 }
 
 /** One asset held or owed at a stop. */
@@ -549,6 +551,12 @@ export interface FlowTimeline {
    *  A day whose price is not a number has none, and the day before's does
    *  not carry onto it. */
   dailyPrices?: Record<string, DayObs[]>;
+  /** Per asset, the days of `dailyPrices` with no price recorded, and the day
+   *  whose price each takes: the entry there is that day's price, or not a
+   *  number where the day has none (null). */
+  priceStands?: Record<string, PriceStands>;
+  /** Days a carried price may age before it is old, in place of the panel's rule. */
+  oldAfter?: number;
   /** A $1-face side's interest factor (Maker's debt), per asset and day: the
    *  family's words for where its rate comes from, on the factor's row. */
   factorNotes?: Record<string, Record<number, string>>;
@@ -868,6 +876,9 @@ export interface FlowSegment {
   unpriced?: string[];
   /** The line's dollars leave out events with no price. */
   leftOut?: true;
+  /** On the live held segment in a token's units: `unpriced` are the assets
+   *  whose current price was not read. */
+  notRead?: true;
   /** On the held segment, those of `unpriced` whose balance today was not read. */
   unread?: string[];
   /** A line of a served series: the sentence its receipt states in place
@@ -1175,7 +1186,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const startDay = days[0].day;
   const start = startDay * DAY_MS;
   const daily = !!t.dailyPrices && Object.keys(t.dailyPrices).length > 0;
-  const gapDays = daily && !t.seriesCarry ? SERIES_GAP_DAYS : STALE_DAYS;
+  const gapDays = t.oldAfter ?? (daily && !t.seriesCarry ? SERIES_GAP_DAYS : STALE_DAYS);
   const outOf = (side: FlowSide, c: Record<string, number>) =>
     t.buckets.filter((b) => b.side === side && b.dir === "out").reduce((s, b) => s + (c[b.key] ?? 0), 0);
 
@@ -1204,20 +1215,26 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const liveStop = t.today != null && stillHeld ? Math.max(lastDay + 1, t.today - startDay) : lastDay + 1;
 
   // Each asset's daily observations as stops, ascending.
-  const series = new Map<string, { day: number; usd: number; block: number | null; factorNote?: string }[]>();
-  for (const [asset, obs] of Object.entries(t.dailyPrices ?? {}))
+  const series = new Map<
+    string,
+    { day: number; usd: number; block: number | null; from: number; factorNote?: string }[]
+  >();
+  for (const [asset, obs] of Object.entries(t.dailyPrices ?? {})) {
+    const stands = new Map(t.priceStands?.[asset]);
     series.set(
       asset,
       obs
         .map(([d, usd, block]) => {
           const factorNote = t.factorNotes?.[asset]?.[d];
-          return { day: d - startDay, usd, block: block ?? null, ...(factorNote ? { factorNote } : {}) };
+          const from = (stands.get(d) ?? d) - startDay;
+          return { day: d - startDay, usd, block: block ?? null, from, ...(factorNote ? { factorNote } : {}) };
         })
         // A day that states no number has no price, and the day before's does
         // not carry onto it (a Maker stretch with no rate).
         .filter((o) => o.usd > 0 || Number.isNaN(o.usd))
         .sort((a, b) => a.day - b.day),
     );
+  }
   const seriesAt = (asset: string, stop: number, from: { i: number }): PriceAt | null => {
     const obs = series.get(asset);
     if (!obs) return null;
@@ -1226,8 +1243,8 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     return o && o.day <= stop
       ? {
           usd: o.usd,
-          ts: (startDay + o.day) * DAY_S,
-          day: o.day,
+          ts: (startDay + o.from) * DAY_S,
+          day: o.from,
           series: true,
           block: o.block,
           ...(o.factorNote ? { factorNote: o.factorNote } : {}),
@@ -1365,13 +1382,15 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
           ? shownUsd(faceAmount(h.amount, usdPer), 1)
           : shownUsd(h.amount, usdPer)
         : h.amount * usdPer;
-      if (inDollars && !p) unpricedHere[h.side].push(h.symbol);
+      // (In a token's units only a day that states it has no price is one.)
+      const none = !p && (inDollars || noPrice.has(asset));
+      if (none) unpricedHere[h.side].push(h.symbol);
       if (h.side === "collateral") coll = cents ? addCents(coll, usd) : coll + usd;
       else debt = cents ? addCents(debt, usd) : debt + usd;
       lines.push({ asset, h, usd, p, ...(g.grown ? { grown: g.grown } : {}) });
-      // A price from an earlier day, where only the events record one.
+      // A price from another day, where only the events record one or the day has none.
       const carried = t.carriedWhy?.[asset];
-      if (carried && p && p.day < stop && usd >= STALE_FLOOR_USD)
+      if (carried && p && p.day !== stop && usd >= STALE_FLOOR_USD)
         note({ side: h.side, why: `${h.symbol} is valued at its price of ${dayStampOf(p.ts)}: ${carried}` });
       if (p && usd >= STALE_FLOOR_USD) {
         const old = daily ? stop - p.day > gapDays : (startDay + stop + 1) * DAY_S - p.ts > gapDays * DAY_S;
@@ -1435,7 +1454,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
                   : {}),
               },
             }
-          : inDollars
+          : inDollars || noPrice.has(asset)
             ? { unpriced: true as const }
             : {}),
         ...(grown ? { grown } : {}),
@@ -1659,7 +1678,7 @@ function liveFromRows(
   stated: FlowSide[];
   unsure: { side: FlowSide; why: string; symbol?: string }[];
 } {
-  if (!inDollars) return { live, rows, stated: [], unsure: [] };
+  if (!inDollars) return { live, rows, stated: [], unsure: live.unsure ?? [] };
   const unsure: { side: FlowSide; why: string; symbol?: string }[] = [];
   const held = (r: FlowAssetHeld) => r.unread || (r.amount ?? 0) > 0 || Math.abs(r.usd) >= 0.005;
   // A held asset with no price row has no figure: its side draws "—", never
@@ -1867,7 +1886,7 @@ function sideState(
   now: number,
   interest: number | null,
   parts?: PartsSource,
-  held?: { rows: FlowAssetHeld[]; unpriced: string[]; unread?: string[] },
+  held?: { rows: FlowAssetHeld[]; unpriced: string[]; unread?: string[]; notRead?: true },
 ): FlowSideState {
   const bs = m.buckets.filter((b) => b.side === side);
   const outs = bs.filter((b) => b.dir === "out");
@@ -1891,6 +1910,7 @@ function sideState(
       ...(m.words.heldBasis?.[side] ? { basis: m.words.heldBasis[side] } : {}),
       ...(m.words.priceBasis?.[side] ? { priceBasis: m.words.priceBasis[side] } : {}),
       ...(held?.unpriced.length ? { unpriced: held.unpriced } : {}),
+      ...(held?.notRead ? { notRead: true as const } : {}),
       ...(held?.unread?.length ? { unread: held.unread } : {}),
     },
     ...outs.map((b) => {
@@ -1999,21 +2019,21 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
   const v = !isLive && stop >= 0 ? m.valued[vi] : undefined;
   // A past stop's held assets with their prices and blocks (ui-jobs 743).
   // A unit model's figures are its token's: its held segment carries no
-  // dollar rows.
-  const heldOn = (side: FlowSide) =>
-    !isLive && stop >= 0 && m.heldAt[vi] && !unitOf(m, side)
-      ? {
-          rows: m.heldAt[vi],
-          unpriced: m.heldUnpriced?.get(vi)?.[side] ?? [],
-          unread: m.heldAt[vi].filter((h) => h.side === side && h.unread).map((h) => h.symbol),
-        }
-      : isLive && !unitOf(m, side)
-        ? {
-            rows: m.liveHeld.filter((h) => m.liveStated.includes(h.side)),
-            unpriced: m.liveHeld.filter((h) => h.side === side && h.unpriced).map((h) => h.symbol),
-            unread: m.liveHeld.filter((h) => h.side === side && h.unread).map((h) => h.symbol),
-          }
-        : undefined;
+  // dollar rows, only the assets with no price.
+  const heldOn = (side: FlowSide) => {
+    if (!isLive && !(stop >= 0 && m.heldAt[vi])) return undefined;
+    const here = isLive ? m.liveHeld : m.heldAt[vi];
+    const unpriced = isLive
+      ? here.filter((h) => h.side === side && h.unpriced).map((h) => h.symbol)
+      : (m.heldUnpriced?.get(vi)?.[side] ?? []);
+    if (unitOf(m, side))
+      return unpriced.length ? { rows: [], unpriced, ...(isLive ? { notRead: true as const } : {}) } : undefined;
+    return {
+      rows: isLive ? here.filter((h) => m.liveStated.includes(h.side)) : here,
+      unpriced,
+      unread: here.filter((h) => h.side === side && h.unread).map((h) => h.symbol),
+    };
+  };
   const collNow = isLive ? m.live.collateralUsd : (v?.collateral ?? 0);
   const debtNow = isLive ? m.live.debtUsd : (v?.debt ?? 0);
   return {

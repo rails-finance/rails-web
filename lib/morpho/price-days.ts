@@ -2,8 +2,10 @@
 // (rails-ops TO-DO-ui-jobs.md item 687). The panel draws a day at its close,
 // so each UTC day that has events is priced at the block of its last event,
 // and every row that day is valued at that price. A liquidation row carries
-// the price it ran on (mig 112) and keeps it; where the day's last row is one,
-// the day takes that price and needs no read.
+// the price it ran on (mig 112) and keeps it. On Ethereum a completed day takes
+// the daily store's price at its close, where the store has one (rails-ops
+// reference/daily-prices.md), and needs no read. Elsewhere, where the day's
+// last row is a liquidation, the day takes that price and needs no read.
 //
 // Pure, with no imports: the page's hook, the price route and
 // scripts/test/morpho-price-days.test.mjs share it.
@@ -12,7 +14,7 @@ const DAY_S = 86_400;
 const DUST = 1e-12;
 
 /** At most this many days' oracle reads per page; the rest take the nearest
- *  priced day's price, and the Explanation counts them. */
+ *  price within 7 days, and the Explanation counts them. */
 export const MORPHO_PRICE_DAYS = 250;
 /** At most this many blocks per /api/chain/morpho/prices request. */
 export const MORPHO_PRICES_PER_REQUEST = 50;
@@ -110,11 +112,22 @@ export function morphoPriceDays(
     .map(({ day, block, stored, collFlow }) => ({ day, block, stored, collFlow }));
 }
 
-/** The blocks to read, ascending: each day's last-row block where that row
- *  carries no price, at most `cap` days. Over the cap, days with a collateral
- *  flow come first, newest first, then the rest, newest first. */
-export function morphoPriceDayBlocks(rows: readonly MorphoPriceRow[], cap = MORPHO_PRICE_DAYS): number[] {
-  const need = morphoPriceDays(rows).filter((d) => d.stored == null);
+/** The daily store's prices of a market's oracle: day, price at the day's
+ *  close, and the block it was read at. Ascending. */
+export type MorphoClosePrice = [day: number, price: number, block: number | null];
+
+const NO_CLOSES: ReadonlyMap<number, number> = new Map();
+
+/** The blocks to read, ascending: each day's last-row block where neither that
+ *  row nor `closes` (the store's price by day) has a price, at most `cap`
+ *  days. Over the cap, days with a collateral flow come first, newest first,
+ *  then the rest, newest first. */
+export function morphoPriceDayBlocks(
+  rows: readonly MorphoPriceRow[],
+  cap = MORPHO_PRICE_DAYS,
+  closes: ReadonlyMap<number, number> = NO_CLOSES,
+): number[] {
+  const need = morphoPriceDays(rows).filter((d) => d.stored == null && !closes.has(d.day));
   const pick = [...need.filter((d) => d.collFlow).reverse(), ...need.filter((d) => !d.collFlow).reverse()];
   return [...new Set(pick.slice(0, Math.max(0, cap)).map((d) => d.block))].sort((a, b) => a - b);
 }
@@ -128,16 +141,17 @@ export function morphoPriceChunks(blocks: readonly number[], size = MORPHO_PRICE
   return out;
 }
 
-/** Every row's block mapped to its day's price: the price the day's last row
- *  carries, else the read at that row's block. A day with neither is left out,
- *  and its rows take the nearest priced row's price in the replay. */
+/** Every row's block mapped to its day's price: the store's at the day's
+ *  close, else the price the day's last row carries, else the read at that
+ *  row's block. A day with none is left out, and the replay looks near it. */
 export function morphoDayPriceMap(
   rows: readonly MorphoPriceRow[],
   reads: ReadonlyMap<number, number>,
+  closes: ReadonlyMap<number, number> = NO_CLOSES,
 ): Map<number, number> {
   const dayPrice = new Map<number, number>();
   for (const d of morphoPriceDays(rows)) {
-    const p = d.stored ?? reads.get(d.block) ?? null;
+    const p = closes.get(d.day) ?? d.stored ?? reads.get(d.block) ?? null;
     if (p != null && p > 0) dayPrice.set(d.day, p);
   }
   const out = new Map<number, number>();
@@ -146,4 +160,21 @@ export function morphoDayPriceMap(
     if (p != null) out.set(r.block, p);
   }
   return out;
+}
+
+/** Completed days the store has no price for, with a collateral flow valued at
+ *  the day's last event; `today` the day still running. A liquidation has its
+ *  own price, so it is not counted. */
+export function morphoUnstoredDays(
+  rows: readonly MorphoPriceRow[],
+  reads: ReadonlyMap<number, number>,
+  closes: ReadonlyMap<number, number>,
+  today: number,
+): number {
+  const flows = new Set(
+    rows.filter((r) => Math.abs(r.collDelta) > DUST && !(r.price != null && r.price > 0)).map((r) => utcDay(r.ts)),
+  );
+  return morphoPriceDays(rows).filter(
+    (d) => flows.has(d.day) && d.day < today && !closes.has(d.day) && (d.stored != null || reads.has(d.block)),
+  ).length;
 }

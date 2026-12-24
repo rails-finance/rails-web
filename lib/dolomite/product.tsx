@@ -13,6 +13,8 @@
 // tag on the row. The account-level override and the shared-price check live
 // on the info page ("How Rails reads it").
 
+import { marketTotals, noPriceWords, sideText, usageNote, usageText, withoutOf } from "@/lib/shared/left-out";
+import { Without } from "@/components/shared/product/left-out";
 import { readReceipt, valueReceipt } from "@/lib/shared/figure-receipt";
 import type { ReactNode } from "react";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
@@ -375,18 +377,32 @@ function marketsCsv(data: DolomiteMarketsResponse): string {
   return [head.join(","), ...rows].join("\n");
 }
 
+/** Both totals, what each leaves out, and borrowed over supplied. */
+const totalsOf = (data: DolomiteMarketsResponse) =>
+  marketTotals(
+    data.markets.map((m) => {
+      const part = { symbol: m.symbol, priced: m.priceUsd != null };
+      return {
+        supplied: { ...part, amount: m.totalSupplyUnderlying, usd: m.totalSupplyUsd },
+        borrowed: { ...part, amount: m.totalBorrowUnderlying, usd: m.totalBorrowUsd },
+      };
+    }),
+    "market",
+  );
+
 export function marketsMarkdown(data: DolomiteMarketsResponse): string {
   const s = data.summary;
   const r = data.risk;
+  const t = totalsOf(data);
   return [
     "# Dolomite markets",
     "",
     `Dolomite is one lending pool of ${s.total} markets on Ethereum.`,
     "",
     `- Markets listed: ${s.total}`,
-    `- Supplied: ${usd(s.totalSuppliedUsd)}`,
-    `- Borrowed: ${usd(s.totalBorrowedUsd)}`,
-    `- Utilisation: ${pctText(s.utilisation)}`,
+    `- Supplied: ${sideText(t.supplied, usd(t.supplied.usd))}`,
+    `- Borrowed: ${sideText(t.borrowed, usd(t.borrowed.usd))}`,
+    `- Utilisation: ${usageText(t, pctText(t.usage))}`,
     `- Markets with a margin premium: ${s.withPremium ?? "—"}`,
     ...(s.closing !== 0 ? [`- Markets closed to new borrowing: ${s.closing ?? "—"}`] : []),
     `- Global minimum collateralisation: ${pctText(r.marginRatio != null ? 1 + r.marginRatio : null, 2)}`,
@@ -408,6 +424,8 @@ export function marketsMarkdown(data: DolomiteMarketsResponse): string {
 /** The head's (i): a first draft to the charter, polished by /newcomer-review. */
 function MarketsExplainer({ data, coords }: { data: DolomiteMarketsResponse; coords: DolomiteMarketCoords }) {
   const s = data.summary;
+  const t = totalsOf(data);
+  const out = [...new Set([...t.supplied.out, ...t.borrowed.out])];
   return (
     <>
       <ExplainGroup title="Size">
@@ -415,12 +433,13 @@ function MarketsExplainer({ data, coords }: { data: DolomiteMarketsResponse; coo
           Dolomite is one lending pool of <Fig bold>{s.total}</Fig> markets.
         </ExplainBullet>
         <ExplainBullet>
-          Suppliers have put in <Fig bold>{usd(s.totalSuppliedUsd)}</Fig> and borrowers owe{" "}
-          <Fig bold>{usd(s.totalBorrowedUsd)}</Fig>.
+          Suppliers have put in <Fig bold>{usd(t.supplied.usd)}</Fig> and borrowers owe{" "}
+          <Fig bold>{usd(t.borrowed.usd)}</Fig>.
         </ExplainBullet>
-        {s.utilisation != null && (
+        {out.length > 0 && <ExplainBullet>{noPriceWords(out)}</ExplainBullet>}
+        {t.usage != null && (
           <ExplainBullet>
-            Utilisation <Fig bold>{pctText(s.utilisation)}</Fig> is the share of the supply on loan.
+            Utilisation <Fig bold>{pctText(t.usage)}</Fig> is the share of the supply on loan.
           </ExplainBullet>
         )}
         <ExplainBullet>
@@ -474,6 +493,7 @@ function MarketsExplainer({ data, coords }: { data: DolomiteMarketsResponse; coo
 
 function head(data: DolomiteMarketsResponse, readBy: ServerRead | undefined): ProductHead {
   const s = data.summary;
+  const t = totalsOf(data);
   const coords: DolomiteMarketCoords = { blockNumber: data.blockNumber, readBy };
   const block = data.blockNumber;
   const readAt: ReadAt | null =
@@ -551,26 +571,39 @@ function head(data: DolomiteMarketsResponse, readBy: ServerRead | undefined): Pr
         slot: "sizeIn",
         label: "Supplied",
         value: (
-          <Prov {...sideReceipt(dolSummaryValueProv("supplied", coords), s.totalSuppliedUsd)}>
-            {usd(s.totalSuppliedUsd)}
-          </Prov>
+          <span className="flex min-w-0 flex-col items-start">
+            <Prov {...sideReceipt(dolSummaryValueProv("supplied", t.supplied.out, coords), t.supplied.usd)}>
+              {usd(t.supplied.usd)}
+            </Prov>
+            <Without words={withoutOf(t.supplied.out)} />
+          </span>
         ),
+        ...(t.supplied.out.length > 0 ? { tip: noPriceWords(t.supplied.out) } : {}),
       },
       {
         slot: "sizeOut",
         label: "Borrowed",
         value: (
-          <Prov {...sideReceipt(dolSummaryValueProv("borrowed", coords), s.totalBorrowedUsd)}>
-            {usd(s.totalBorrowedUsd)}
-          </Prov>
+          <span className="flex min-w-0 flex-col items-start">
+            <Prov {...sideReceipt(dolSummaryValueProv("borrowed", t.borrowed.out, coords), t.borrowed.usd)}>
+              {usd(t.borrowed.usd)}
+            </Prov>
+            <Without words={withoutOf(t.borrowed.out)} />
+          </span>
         ),
+        ...(t.borrowed.out.length > 0 ? { tip: noPriceWords(t.borrowed.out) } : {}),
       },
       {
         slot: "usage",
         label: "Utilisation",
         // A ratio of the two traced figures beside it.
-        value: <span data-prov-exempt="">{pctText(s.utilisation)}</span>,
-        tip: "Borrowed ÷ supplied, both in USD at Dolomite's prices: the two figures beside it in this band.",
+        value: (
+          <span className="flex min-w-0 flex-col items-start">
+            <span data-prov-exempt="">{pctText(t.usage)}</span>
+            <Without words={t.usage != null ? withoutOf(t.supplied.out) : null} />
+          </span>
+        ),
+        tip: `Borrowed ÷ supplied, both in USD at Dolomite's prices: the two figures beside it in this band.${usageNote(t)}`,
       },
     ],
     // Counts over each market's traced premium and closing reads: exempt, since

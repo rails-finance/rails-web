@@ -2444,7 +2444,7 @@ function readoutProv(s: FlowPriceSeries, r: PriceAt, dayWord: string, pointWord:
     kind: "chain",
     pclass: "oracle",
     summary: r.carried
-      ? `${s.asset.symbol} price. In ${s.unitLabel}, carried to ${dayWord} from ${pointWord}, the last day with a price recorded; from ${s.source}.`
+      ? `${s.asset.symbol} price. In ${s.unitLabel}, carried to ${dayWord} from ${pointWord}, the ${r.near ? "nearest" : "last"} day with a price recorded; from ${s.source}.`
       : `${s.asset.symbol} price. In ${s.unitLabel} on ${dayWord}, from ${(isLive && s.now) || s.source}.`,
     ...(block != null ? { source: { block } } : {}),
   };

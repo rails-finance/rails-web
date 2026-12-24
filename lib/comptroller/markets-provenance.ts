@@ -13,7 +13,8 @@
 // via line names rails-server's read, live or stored.
 
 import type { Provenance } from "@/components/shared/provenance";
-import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { MAINNET_CHAIN_ID, chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { noPriceWords } from "@/lib/shared/left-out";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import type { ComptrollerRateModel } from "@/lib/comptroller/rate-model";
 
@@ -135,12 +136,26 @@ export const cmRosterProv = stamped(
   }),
 );
 
+/** On Ethereum the total names what it leaves out (lib/shared/left-out.ts). */
+const sumOver = (f: ComptrollerVocabFamily, out: readonly string[]) =>
+  f.chainId !== MAINNET_CHAIN_ID
+    ? "every priced market"
+    : out.length > 0
+      ? "each market with an oracle price"
+      : "every market";
+const leftOutWords = (f: ComptrollerVocabFamily, out: readonly string[]) =>
+  f.chainId !== MAINNET_CHAIN_ID
+    ? " A market the oracle prices at zero is left out of the sum."
+    : out.length > 0
+      ? ` ${noPriceWords(out)}`
+      : "";
+
 export const cmSummaryValueProv = stamped(
-  (f, c, side: Side): Provenance => ({
+  (f, c, side: Side, out: readonly string[]): Provenance => ({
     kind: "chain-derived",
     pclass: "oracle",
     source: { block: c.blockNumber },
-    summary: `Total ${side} — the sum over every priced market of its ${side} amount times the oracle's price, at block ${c.blockNumber}. A market the oracle prices at zero is left out of the sum.`,
+    summary: `Total ${side} — the sum over ${sumOver(f, out)} of its ${side} amount times the oracle's price, at block ${c.blockNumber}.${leftOutWords(f, out)}`,
     via: via(f, `Σ per-market ${side} × ${f.oracleName}.getUnderlyingPrice`),
     formula: `Σ ${side} × price`,
     inputs: [
