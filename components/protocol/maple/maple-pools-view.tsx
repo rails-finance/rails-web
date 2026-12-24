@@ -28,6 +28,7 @@
 // (/ethereum/maple/pools/<pool>), the read stamp states the time of the read
 // and the ⋮ opens its pages.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import { RatioBar, type RatioBarTick, pct } from "@/components/shared/ratio-bar";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { serverReadAt, stampServerRead } from "@/lib/shared/server-head-read";
@@ -37,7 +38,7 @@ import { MAPLE_POOL_BY_KEY, shortAddress, type MaplePool } from "@/lib/maple/ass
 import { ProvSection, SectionMenu } from "@/components/shared/section-menu";
 import { readStampProv, SectionReadStamp, type ReadContract } from "@/components/shared/read-stamp";
 import { maplePoolHref, maplePoolPositionsHref } from "@/lib/vaults/routes";
-import { mapleExitAssets } from "@/lib/maple/exit-value";
+import { mapleExitAssets, maplePoolDigits } from "@/lib/maple/exit-value";
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { assetKey } from "@/lib/shared/asset-family";
 import {
@@ -87,7 +88,7 @@ function SplitRow({
   label: React.ReactNode;
   value: React.ReactNode;
   share: number | null;
-  prov: Parameters<typeof Prov>[0]["info"];
+  prov: { info: Provenance; value: string };
   note?: string;
 }) {
   return (
@@ -96,7 +97,7 @@ function SplitRow({
         {label}
       </span>
       <span className="tabular-nums text-foreground/80">
-        <Prov info={prov}>{value}</Prov>
+        <Prov {...prov}>{value}</Prov>
         {share != null && <span className="text-rb-500"> · {pct(share)}</span>}
       </span>
     </div>
@@ -106,6 +107,7 @@ function SplitRow({
 function PoolCard({ s, cat }: { s: MaplePoolState; cat: MaplePool }) {
   const readBy = serverReadAt(s.head, s.blockNumber);
   const withRead = (p: Provenance) => stampServerRead(p, readBy);
+  const digits = maplePoolDigits(s);
   const share = (part: number): number | null => (s.totalAssets > 0 ? part / s.totalAssets : null);
   const queueValue = mapleExitAssets(s.raw.queueShares, s);
   const queueShare = share(queueValue);
@@ -183,23 +185,47 @@ function PoolCard({ s, cat }: { s: MaplePoolState; cat: MaplePool }) {
           </div>
         </div>
         <div className="mt-1 text-[15px] tabular-nums text-foreground">
-          <Prov info={withRead(poolTotalAssetsProv(cat.assetSymbol, s.blockNumber))}>
+          <Prov
+            {...readReceipt(
+              withRead(poolTotalAssetsProv(cat.assetSymbol, s.blockNumber)),
+              s.totalAssets,
+              digits.totalAssets,
+            )}
+          >
             {poolTotal(s.totalAssets, cat.assetSymbol)}
           </Prov>
         </div>
 
         <div className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-rb-500">
-          <Prov info={withRead(poolTotalSupplyProv(cat.symbol, s.blockNumber))}>
+          <Prov
+            {...readReceipt(
+              withRead(poolTotalSupplyProv(cat.symbol, s.blockNumber)),
+              s.totalSupply,
+              digits.totalSupply,
+            )}
+          >
             <span title={`${formatCompactTitled(s.totalSupply).title} ${cat.symbol}`}>
               {formatCompactTitled(s.totalSupply).display} shares outstanding
             </span>
           </Prov>
-          <Prov info={withRead(poolNavRateProv(cat.assetSymbol, cat.symbol, s.blockNumber))}>
+          <Prov
+            {...readReceipt(
+              withRead(poolNavRateProv(cat.assetSymbol, cat.symbol, s.blockNumber)),
+              s.navRate,
+              digits.navRate,
+            )}
+          >
             <span title={mapleNavTip()}>
               NAV, the pool&rsquo;s value per share: {s.navRate.toFixed(4)} {cat.assetSymbol}
             </span>
           </Prov>
-          <Prov info={withRead(poolExitRateProv(cat.assetSymbol, cat.symbol, s.blockNumber))}>
+          <Prov
+            {...readReceipt(
+              withRead(poolExitRateProv(cat.assetSymbol, cat.symbol, s.blockNumber)),
+              s.exitRate,
+              digits.exitRate,
+            )}
+          >
             <span title={mapleExitTip()}>
               exit {s.exitRate.toFixed(4)} {cat.assetSymbol}
             </span>
@@ -214,21 +240,29 @@ function PoolCard({ s, cat }: { s: MaplePoolState; cat: MaplePool }) {
             note="The asset in the pool: the only part a withdrawal can be paid from at once"
             value={amount(s.cash, cat.assetSymbol)}
             share={liquidShare}
-            prov={withRead(poolCashProv(cat.assetSymbol, s.blockNumber))}
+            prov={readReceipt(withRead(poolCashProv(cat.assetSymbol, s.blockNumber)), s.cash, digits.cash)}
           />
           <SplitRow
             label="Fixed-term loans"
             note="Loans that run to a maturity date; custodians hold their collateral off the chain"
             value={amount(s.fixedTermAum, cat.assetSymbol)}
             share={share(s.fixedTermAum)}
-            prov={withRead(poolLoanManagerAumProv(cat.assetSymbol, "fixed-term", s.blockNumber))}
+            prov={readReceipt(
+              withRead(poolLoanManagerAumProv(cat.assetSymbol, "fixed-term", s.blockNumber)),
+              s.fixedTermAum,
+              digits.fixedTermAum,
+            )}
           />
           <SplitRow
             label="Open-term loans"
             note="Loans with no maturity, which the pool delegate can call; custodians hold their collateral off the chain"
             value={amount(s.openTermAum, cat.assetSymbol)}
             share={share(s.openTermAum)}
-            prov={withRead(poolLoanManagerAumProv(cat.assetSymbol, "open-term", s.blockNumber))}
+            prov={readReceipt(
+              withRead(poolLoanManagerAumProv(cat.assetSymbol, "open-term", s.blockNumber)),
+              s.openTermAum,
+              digits.openTermAum,
+            )}
           />
           {/* Dust (under 0.05% of the pool) rounds to 0.0% and says nothing;
             the residual check below still counts it. */}
@@ -238,7 +272,11 @@ function PoolCard({ s, cat }: { s: MaplePoolState; cat: MaplePool }) {
               note="On-chain strategies the pool lends through, apart from its loans"
               value={amount(s.strategiesAum, cat.assetSymbol)}
               share={share(s.strategiesAum)}
-              prov={withRead(poolStrategiesAumProv(cat.assetSymbol, s.blockNumber))}
+              prov={readReceipt(
+                withRead(poolStrategiesAumProv(cat.assetSymbol, s.blockNumber)),
+                s.strategiesAum,
+                digits.strategiesAum,
+              )}
             />
           )}
         </div>
@@ -256,7 +294,13 @@ function PoolCard({ s, cat }: { s: MaplePoolState; cat: MaplePool }) {
         <div className="mt-2 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] tabular-nums text-rb-500">
           <span>
             queue{" "}
-            <Prov info={withRead(poolQueueSharesProv(cat.symbol, s.blockNumber))}>
+            <Prov
+              {...readReceipt(
+                withRead(poolQueueSharesProv(cat.symbol, s.blockNumber)),
+                s.queueShares,
+                digits.queueShares,
+              )}
+            >
               <span
                 className="text-foreground/80"
                 title={`${formatCompactTitled(s.queueShares).title} ${cat.symbol} waiting`}
@@ -274,7 +318,13 @@ function PoolCard({ s, cat }: { s: MaplePoolState; cat: MaplePool }) {
             {s.queueShares === 0 && <> · empty</>}
           </span>
           {s.unrealizedLosses > 0 ? (
-            <Prov info={withRead(poolUnrealizedLossesProv(cat.assetSymbol, s.blockNumber))}>
+            <Prov
+              {...readReceipt(
+                withRead(poolUnrealizedLossesProv(cat.assetSymbol, s.blockNumber)),
+                s.unrealizedLosses,
+                digits.unrealizedLosses,
+              )}
+            >
               <span>
                 impairment live:{" "}
                 <span className="text-foreground/80">

@@ -24,6 +24,7 @@
 // "@ 1.1736" footnote), traced to convertToExitAssets(1e6) — but it is no
 // longer the basis of any rendered claim.
 
+import { shiftDecimal } from "@/lib/utils/format";
 import { MAPLE_POOL_BY_KEY } from "@/lib/maple/asset-catalog";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 
@@ -76,4 +77,13 @@ export function mapleExitAssets(sharesRaw: string | bigint, state: MaplePoolStat
     decimals,
   );
   return exact ?? (Number(shares) / 10 ** decimals) * state.exitRate;
+}
+
+/** A pool's figures in every digit, from the read's integers. */
+export function maplePoolDigits(s: MaplePoolState): Record<keyof MaplePoolState["raw"] | "loansAum", string> {
+  const decimals = MAPLE_POOL_BY_KEY[s.pool]?.decimals ?? 6;
+  const loansAum = (bigintOf(s.raw.fixedTermAum) + bigintOf(s.raw.openTermAum)).toString();
+  return Object.fromEntries(
+    Object.entries({ ...s.raw, loansAum }).map(([k, raw]) => [k, shiftDecimal(raw, decimals)]),
+  ) as Record<keyof MaplePoolState["raw"] | "loansAum", string>;
 }

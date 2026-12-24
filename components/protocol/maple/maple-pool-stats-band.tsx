@@ -22,6 +22,7 @@
 // tripwire) for listing headers that were never written against it. Scoping
 // here keeps the driver's behaviour identical for every other protocol.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import {
@@ -33,7 +34,7 @@ import {
 } from "@/lib/maple/event-provenance";
 import { Stat } from "@/components/shared/stat";
 import { MAPLE_POOL_BY_KEY } from "@/lib/maple/asset-catalog";
-import { mapleExitAssets } from "@/lib/maple/exit-value";
+import { mapleExitAssets, maplePoolDigits } from "@/lib/maple/exit-value";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 import { serverReadAt, stampHeadRead } from "@/lib/shared/server-head-read";
 import { formatCompactTitled } from "@/lib/shared/format-compact";
@@ -48,6 +49,7 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
         <div className="grid gap-3 sm:grid-cols-2">
           {pools.map((s) => {
             const cat = MAPLE_POOL_BY_KEY[s.pool];
+            const digits = maplePoolDigits(s);
             if (!cat) return null;
             const pctLiquid = s.totalAssets > 0 ? (s.cash / s.totalAssets) * 100 : null;
             const pctLoans = s.totalAssets > 0 ? (s.loansAum / s.totalAssets) * 100 : null;
@@ -62,9 +64,13 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
                   <span className="text-sm font-semibold">{cat.symbol}</span>
                   <span className="ml-auto text-xs tabular-nums text-rb-500">
                     <Prov
-                      info={stampHeadRead(
-                        poolExitRateProv(cat.assetSymbol, cat.symbol, s.blockNumber),
-                        serverReadAt(s.head, s.blockNumber),
+                      {...readReceipt(
+                        stampHeadRead(
+                          poolExitRateProv(cat.assetSymbol, cat.symbol, s.blockNumber),
+                          serverReadAt(s.head, s.blockNumber),
+                        ),
+                        s.exitRate,
+                        digits.exitRate,
                       )}
                     >
                       <span title={`Exit rate: what one share pays out on withdrawal, read at block ${s.blockNumber}`}>
@@ -80,9 +86,13 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
                     note={pctLiquid != null ? `${pctLiquid.toFixed(1)}% of pool value` : undefined}
                   >
                     <Prov
-                      info={stampHeadRead(
-                        poolCashProv(cat.assetSymbol, s.blockNumber),
-                        serverReadAt(s.head, s.blockNumber),
+                      {...readReceipt(
+                        stampHeadRead(
+                          poolCashProv(cat.assetSymbol, s.blockNumber),
+                          serverReadAt(s.head, s.blockNumber),
+                        ),
+                        s.cash,
+                        digits.cash,
                       )}
                     >
                       <span title={cash.title}>{`${cash.display} ${cat.assetSymbol}`}</span>
@@ -100,9 +110,13 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
                     }
                   >
                     <Prov
-                      info={stampHeadRead(
-                        poolLoansAumProv(cat.assetSymbol, s.blockNumber),
-                        serverReadAt(s.head, s.blockNumber),
+                      {...readReceipt(
+                        stampHeadRead(
+                          poolLoansAumProv(cat.assetSymbol, s.blockNumber),
+                          serverReadAt(s.head, s.blockNumber),
+                        ),
+                        s.loansAum,
+                        digits.loansAum,
                       )}
                     >
                       <span title={loans.title}>{`${loans.display} ${cat.assetSymbol}`}</span>
@@ -122,9 +136,12 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
                     }
                   >
                     <Prov
-                      info={stampHeadRead(
-                        poolQueueSharesProv(cat.symbol, s.blockNumber),
-                        serverReadAt(s.head, s.blockNumber),
+                      {...readReceipt(
+                        stampHeadRead(
+                          poolQueueSharesProv(cat.symbol, s.blockNumber),
+                          serverReadAt(s.head, s.blockNumber),
+                        ),
+                        queueValue,
                       )}
                     >
                       <span title={queue.title}>{`${queue.display} ${cat.assetSymbol}`}</span>
@@ -134,9 +151,13 @@ export function MaplePoolStatsBand({ poolState }: { poolState: Record<string, Ma
                 {s.unrealizedLosses > 0 && (
                   <div className="mt-2 text-xs text-rb-500">
                     <Prov
-                      info={stampHeadRead(
-                        poolUnrealizedLossesProv(cat.assetSymbol, s.blockNumber),
-                        serverReadAt(s.head, s.blockNumber),
+                      {...readReceipt(
+                        stampHeadRead(
+                          poolUnrealizedLossesProv(cat.assetSymbol, s.blockNumber),
+                          serverReadAt(s.head, s.blockNumber),
+                        ),
+                        s.unrealizedLosses,
+                        digits.unrealizedLosses,
                       )}
                     >
                       <span>
