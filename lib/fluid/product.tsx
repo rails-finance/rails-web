@@ -16,6 +16,7 @@
 //
 // The vault, oracle and resolver addresses sit in receipts and the ⋮s.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import type { ReactNode } from "react";
 import { ExplainBullet, ExplainGroup, ExplainSub, Fig } from "@/components/shared/explain-groups";
 import { readStampProv, type ReadContract } from "@/components/shared/read-stamp";
@@ -152,8 +153,17 @@ function legProv(v: FluidVaultRow, side: "supply" | "borrow", c: FluidVaultCoord
   return tokens != null ? fluidSmartLegProv(side, c) : fluidVaultSizeProv(side, smart, c);
 }
 
+/** A leg stated as one amount has its digits; two token amounts state theirs. */
+const legReceipt = (v: FluidVaultRow, side: "supply" | "borrow", c: FluidVaultCoords) => {
+  const info = legProv(v, side, c);
+  if ((side === "supply" ? v.supplyLegTokens : v.borrowLegTokens)?.length) return { info };
+  return side === "supply"
+    ? readReceipt(info, v.totalSupply, v.exact?.totalSupply)
+    : readReceipt(info, v.totalBorrow, v.exact?.totalBorrow);
+};
+
 const Size = ({ v, side, c }: { v: FluidVaultRow; side: "supply" | "borrow"; c: FluidVaultCoords }) => (
-  <Prov info={legProv(v, side, c)}>
+  <Prov {...legReceipt(v, side, c)}>
     <LegSize v={v} side={side} />
   </Prov>
 );
@@ -205,7 +215,11 @@ function Ladder({ v, c }: { v: FluidVaultRow; c: FluidVaultCoords }) {
         </span>
         {v.aggregateRatio != null && (
           <span>
-            · <Prov info={fluidVaultUsedProv(c)}>{pctText(v.aggregateRatio, 1)}</Prov> used
+            ·{" "}
+            <Prov {...readReceipt(fluidVaultUsedProv(c), v.aggregateRatio, undefined, { percent: true })}>
+              {pctText(v.aggregateRatio, 1)}
+            </Prov>{" "}
+            used
           </span>
         )}
       </span>
@@ -737,7 +751,7 @@ function headOf(x: Ctx): ProductHead {
         value: (
           <span data-vital="available">
             {v.borrowable != null ? (
-              <Prov info={fluidBorrowableProv(c)}>
+              <Prov {...readReceipt(fluidBorrowableProv(c), v.borrowable, v.exact?.borrowable)}>
                 {amount(v.borrowable)} {debtOf(v)}
               </Prov>
             ) : (
@@ -773,7 +787,9 @@ function headOf(x: Ctx): ProductHead {
         value: (
           <span data-vital="used">
             {v.aggregateRatio != null ? (
-              <Prov info={fluidVaultUsedProv(c)}>{pctText(v.aggregateRatio, 1)}</Prov>
+              <Prov {...readReceipt(fluidVaultUsedProv(c), v.aggregateRatio, undefined, { percent: true })}>
+                {pctText(v.aggregateRatio, 1)}
+              </Prov>
             ) : (
               none("A smart leg's shares have no single price to measure against")
             )}
@@ -888,7 +904,7 @@ function Parameters({ x }: { x: Ctx }) {
         <Term term="Debt">{debtOf(v)}</Term>
         <Term term="Oracle price" title="The collateral's price in the debt token, the one liquidations use">
           {v.oraclePriceLiquidate != null ? (
-            <Prov info={fluidOraclePriceProv(c)}>
+            <Prov {...readReceipt(fluidOraclePriceProv(c), v.oraclePriceLiquidate, v.exact?.oraclePriceLiquidate)}>
               {v.oraclePriceLiquidate.toLocaleString("en-US", { maximumFractionDigits: 4 })} {debtOf(v)}
             </Prov>
           ) : v.oracle ? (
