@@ -18,7 +18,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
-import { openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
 
 import { BASE, hostFetch } from "./lib/host.mjs";
 
@@ -206,8 +206,10 @@ async function openEvent(proto, page, { num, id }) {
 }
 
 /** The side's dollars after the transaction: the event sheet's total for
- *  that side (decision 0042, `data-sheet-side` / `data-sheet-row="total"`). */
+ *  that side (decision 0042, `data-sheet-side` / `data-sheet-row="total"`), on
+ *  the side's tab under Figures, which is left open. */
 async function sideUsdText(card, side) {
+  await openFigureTab(card.page(), side);
   const total = card.locator(`[data-sheet-side="${side}"] [data-sheet-row="total"] [role="group"]`).first();
   if (!(await total.count())) return "";
   const text = (await total.innerText()).trim();
@@ -216,8 +218,9 @@ async function sideUsdText(card, side) {
 
 /** The dollars of the event's rows on a side: the sheet's rows outside its
  *  layers, less the total and Before (the event's rows, whatever key the
- *  builder gave them). */
+ *  builder gave them), on the side's tab. */
 async function eventRowUsd(card, side) {
+  await openFigureTab(card.page(), side);
   return card.locator(`[data-sheet-side="${side}"] [data-sheet-row]`).evaluateAll((rows) =>
     rows
       .filter(
@@ -228,13 +231,25 @@ async function eventRowUsd(card, side) {
   );
 }
 
+/** The event's words under every tab of Figures, left on Overview, where the
+ *  price row and the liquidation's legs stand. */
+async function wordsUnderTabs(card) {
+  const said = [];
+  for (const tab of ["collateral", "debt", "risk", "overview"]) {
+    await openFigureTab(card.page(), tab);
+    said.push(await card.innerText());
+  }
+  return said.join("\n");
+}
+
 /** An Aave V3 Ethereum event reads its balances when its figures are drawn
  *  (rails-ops TO-DO-ui-jobs §19), and its USD chips arrive with that answer:
  *  wait for it before reading them. */
 async function positionStateSettled(proto, card) {
   if (proto === "spark") {
     // Spark reads the account when the event is selected; its sheet stands as
-    // a skeleton until the read lands.
+    // a skeleton until the read lands. The total is on the side's tab.
+    await openFigureTab(card.page(), "collateral");
     await card
       .locator('[data-sheet] [data-sheet-row="total"]', { hasText: "$" })
       .first()
@@ -304,6 +319,18 @@ async function runProtocol(proto, wallet, cases) {
         );
       }
 
+      // Receipt: formula + valued operands, no "Untraced input" anywhere.
+      const total = card.locator('[data-sheet-side="collateral"] [data-sheet-row="total"]').first();
+      const panelText = text ? await openReceiptFor(proto, wallet, total, text) : null;
+      check(
+        `${proto}: USD chip receipt states the total collateral after, valued at the oracle's price at this block`,
+        !!panelText &&
+          panelText.includes("Total collateral after this transaction") &&
+          panelText.includes("price at this block"),
+      );
+      const words = await wordsUnderTabs(card);
+      check(`${proto}: card has no "Untraced input" caution`, words !== "" && !words.includes("Untraced input"));
+
       // Since ui-jobs 309 step 6 the price at the block stands in the card's
       // price row as a then/today chip, its source ("oracle at block") in the
       // chip's tip.
@@ -317,16 +344,6 @@ async function runProtocol(proto, wallet, cases) {
           `${text.replace(/\s+/g, " ").trim()} · tip "${await footnote.getAttribute("title")}"`,
         );
       }
-
-      // Receipt: formula + valued operands, no "Untraced input" anywhere.
-      const panelText = text ? await openReceiptFor(proto, wallet, card, text) : null;
-      check(
-        `${proto}: USD chip receipt states the total collateral after, valued at the oracle's price at this block`,
-        !!panelText &&
-          panelText.includes("Total collateral after this transaction") &&
-          panelText.includes("price at this block"),
-      );
-      check(`${proto}: card has no "Untraced input" caution`, !(await card.innerText()).includes("Untraced input"));
     }
   }
 
@@ -345,6 +362,7 @@ async function runProtocol(proto, wallet, cases) {
         legs.length === 2,
         `${legs.join(" + ") || "none"}`,
       );
+      const words = await wordsUnderTabs(card);
 
       // LiquidationForensics draws the three captions its adapter passes
       // (`captions` below), not the shared defaults "Seized, at liquidation" /
@@ -378,7 +396,7 @@ async function runProtocol(proto, wallet, cases) {
       );
 
       const panelText = await openReceiptFor(proto, wallet, card, seizedUsd);
-      check(`${proto}: liquidation card has no "Untraced input" caution`, !bodyText.includes("Untraced input"));
+      check(`${proto}: liquidation card has no "Untraced input" caution`, !words.includes("Untraced input"));
       check(
         `${proto}: liquidation receipts include amount × price at block`,
         !!panelText && panelText.includes("amount × price at block"),

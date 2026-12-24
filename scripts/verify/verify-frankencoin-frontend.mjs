@@ -4,7 +4,7 @@
 // SECTION 1 — the chain lane, against a REAL open V2 position:
 //   A. the overview renders collateral / debt / liq. price / headroom /
 //      expiry / challenges in NATIVE units (values cross-checked against the
-//      overlay API), and the Flows tab carries both sides in theirs;
+//      overlay API), and the Chart tab carries both sides in theirs;
 //   B. the ANTI-DOLLAR check — no "$" appears anywhere in the page's visible
 //      text (Frankencoin is oracle-free; nothing here may be priced in USD);
 //   C. the risk grammar renders WITHOUT a health factor.
@@ -53,7 +53,15 @@
 
 import { writeFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
-import { openPaneTab, PANE, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
+import {
+  openPaneTab,
+  openStanding,
+  OVERVIEW_ONLY,
+  PANE,
+  figuresText,
+  selectRow,
+  ungroupBesidePane,
+} from "./lib/event-pane.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { formatCompact as compact, formatDate } from "./lib/house-format.mjs";
@@ -124,11 +132,13 @@ async function textOf(path, waitFor, { expectPath = path.split("?")[0], ready } 
  *  overview states none. */
 const figure = (label) =>
   page
-    .$eval(`[data-first-view-figure="${label}"] > :last-child`, (el) => (el.textContent ?? "").trim())
+    .$eval(`[data-first-view-figure="${label}"]${OVERVIEW_ONLY} > :last-child`, (el) => (el.textContent ?? "").trim())
     .catch(() => "");
 /** A headline of the overview by its hook. */
 const headline = (hook) =>
-  page.$eval(`[data-first-view-headline="${hook}"]`, (el) => (el.textContent ?? "").trim()).catch(() => "");
+  page
+    .$eval(`[data-first-view-headline="${hook}"]${OVERVIEW_ONLY}`, (el) => (el.textContent ?? "").trim())
+    .catch(() => "");
 /** The outcome of an ended position, "" on one still open. */
 const outcome = () => page.$eval("[data-first-view-outcome]", (el) => (el.textContent ?? "").trim()).catch(() => "");
 /** The overview's note, by its lines' ids. */
@@ -254,14 +264,14 @@ const noDollar = (name, text) => {
     cautions.includes("challenged") === api.challengedAmount > 0 && cautions.includes("expired") === !!api.expired,
     cautions.join(", "),
   );
-  // The Flows tab heads each side in its own token: no oracle prices cbBTC in
-  // ZCHF. Its Explanation states the terms.
-  await openPaneTab(page, "flows");
+  // The flows' bars in Chart are each in the side's token, in their spoken
+  // names: no oracle prices cbBTC in ZCHF. The position today in full states the terms.
+  await openPaneTab(page, "chart");
   const flows = await page
     .waitForFunction(
       (pane) => {
         const p = document.querySelector(pane);
-        if (p?.querySelector('[data-flows-read="failed"]')) return "failed";
+        if (document.querySelector('[data-flows-read="failed"]')) return "failed";
         return p?.querySelector("[data-flow-headlines], [data-flow-side]") ? "drawn" : null;
       },
       PANE,
@@ -271,23 +281,23 @@ const noDollar = (name, text) => {
       (h) => h.jsonValue(),
       () => "timeout",
     );
-  const flowsText = await page.locator(PANE).first().innerText();
+  const bars = await page
+    .locator(`${PANE} [data-pane-flows] [role="img"]`)
+    .evaluateAll((els) => els.map((e) => e.getAttribute("aria-label")).join("\n"));
   check(
     "lifetime flows carry native units (cbBTC + ZCHF)",
-    flows === "drawn" && /[\d.,]+[KMB]? cbBTC/.test(flowsText) && /[\d.,]+[KMB]? ZCHF/.test(flowsText),
-    flows,
+    flows === "drawn" &&
+      /[\d.,]+( thousand| million)? cbBTC/.test(bars) &&
+      /[\d.,]+( thousand| million)? ZCHF/.test(bars),
+    `${flows}: ${bars}`,
   );
-  await page
-    .locator(`${PANE} [aria-label="Show Lifetime flows explanation"]`)
-    .first()
-    .click({ timeout: 5000 })
-    .catch(() => {});
+  await openStanding(page);
   const terms = await page
     .waitForSelector("[data-frankencoin-terms]", { state: "attached", timeout: 10000 })
     .then((el) => el.textContent())
     .catch(() => "");
   check(
-    `the Explanation states the mint fee (${interest}% a year, off annualInterestPPM)`,
+    `the position today in full states the mint fee (${interest}% a year, off annualInterestPPM)`,
     !mints || new RegExp(`${rx(interest)}% a year`).test(terms ?? ""),
     terms ?? "",
   );
@@ -386,10 +396,7 @@ const noDollar = (name, text) => {
   if (first) {
     await selectRow(page, first);
     await openPaneTab(page, "figures");
-    const body =
-      (await paneBody(page, "figures", first)
-        .textContent()
-        .catch(() => "")) ?? "";
+    const body = await figuresText(page, first);
     check("a slice names its challenge and hub (casing regression)", /#8/.test(body) && /Hub V1/.test(body), body);
     check(
       "a slice says who paid what in which token",

@@ -14,7 +14,7 @@
 //
 // A position page states its headline figures and note in the overview, and an
 // event's words and sheet in the pane beside the timeline, so `readPosition`
-// selects each row and reads both tabs.
+// selects each row and reads both.
 //   wsteth-154 — its last 287.88 fxUSD written off by a pool-wide Liquidate on
 //                19 Mar 2025 (block 22,081,083; mig 369 on the server).
 //   wsteth-177 — redemptions in March 2025 took 17,745.93 fxUSD of its debt.
@@ -23,7 +23,17 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
-import { firstPaneRow, openPaneTab, paneBody, selectRow, settledDate, ungroupBesidePane } from "./lib/event-pane.mjs";
+import {
+  figuresText,
+  firstPaneRow,
+  openPaneTab,
+  openStanding,
+  paneBody,
+  selectRow,
+  settledDate,
+  STANDING,
+  ungroupBesidePane,
+} from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3903";
 let pass = 0;
@@ -161,10 +171,11 @@ async function readPage(path) {
 }
 
 /** A position's page. `closed` is the visible text with its runs shut;
- *  `overview` the text over the timeline; `rows` each selected event's
- *  Explanation and Figures; `flows` the pane on its Flows tab. `wanted` picks the event ids
- *  to select, all of them unless given. A row the page never selected, or whose
- *  Explanation stayed empty, is in `missed`. */
+ *  `overview` the text over the timeline, less the position today in full;
+ *  `rows` each selected event's explanation and figures; `flows` the pane's
+ *  Chart, where the flows stand, with the position today in full. `wanted`
+ *  picks the event ids to select, all of them unless given. A row the page
+ *  never selected, or whose explanation stayed empty, is in `missed`. */
 async function readPosition(path, wanted = () => true) {
   const { pg, errors } = await newPage(path);
   await firstPaneRow(pg);
@@ -178,17 +189,20 @@ async function readPosition(path, wanted = () => true) {
       const range = document.createRange();
       range.setStart(page, 0);
       range.setEndBefore(end);
-      return range.toString();
+      const over = range.cloneContents();
+      over.querySelectorAll('[data-pane-slot="standing"]').forEach((el) => el.remove());
+      return over.textContent;
     }),
   );
-  await openPaneTab(pg, "flows");
-  // The pane's words with its bars' names, which are their labels.
+  await openPaneTab(pg, "chart");
+  await openStanding(pg);
+  // The chart's words with its bars' names, which are their labels.
   const flows = oneLine(
-    await pg.evaluate(() => {
-      const pane = document.querySelector("[data-event-pane]");
-      const labels = [...(pane?.querySelectorAll('[role="img"]') ?? [])].map((el) => el.getAttribute("aria-label"));
-      return [pane?.textContent, ...labels].join(" ");
-    }),
+    await pg.evaluate((STANDING) => {
+      const chart = document.querySelector('[data-event-pane] [data-pane-slot="chart"]');
+      const labels = [...(chart?.querySelectorAll('[role="img"]') ?? [])].map((el) => el.getAttribute("aria-label"));
+      return [chart?.textContent, ...labels, document.querySelector(STANDING)?.textContent].join(" ");
+    }, STANDING),
   );
   // Beside a pane a shut run is one row, so the page is loaded again with each
   // event on its own row.
@@ -210,12 +224,13 @@ async function readPosition(path, wanted = () => true) {
     await settledDate(pg);
     const said = { head: oneLine(await pg.locator(`[data-event-id="${id}"]`).first().textContent()) };
     for (const tab of ["explanation", "figures"]) {
-      const body = paneBody(pg, tab, id);
+      const read = () =>
+        tab === "figures" ? figuresText(pg, id) : paneBody(pg, tab, id).textContent({ timeout: 1000 });
       if (await openPaneTab(pg, tab)) {
         // The body's chain reads land after the tab: read once it stops changing.
         let last = "";
         for (let i = 0; i < 20; i++) {
-          const now = oneLine(await body.textContent({ timeout: 1000 }).catch(() => ""));
+          const now = oneLine(await read().catch(() => ""));
           if (now && now === last) break;
           last = now;
           await pg.waitForTimeout(400);
@@ -420,11 +435,11 @@ check(
     ),
 );
 check(
-  "243 r3: the Flows tab names rebalances and redemptions apart",
+  "243 r3: the flows in Chart name rebalances and redemptions apart",
   /Cleared by rebalances/.test(p243.flows) && /Cleared by redemptions/.test(p243.flows),
 );
 check(
-  "243 r3: the Flows tab sets what rebalances cost against the pool's bounty",
+  "243 r3: the position today in full sets what rebalances cost against the pool's bounty",
   /collateral rebalances took was worth [\d,.]+ fxUSD, [\d,.]+ fxUSD more than the [\d,.]+ fxUSD of debt they cleared\. The pool's 2\.5% bounty/.test(
     p243.flows,
   ),
@@ -668,7 +683,7 @@ check(
     "1801 r4 P9: one name for the transfer",
     /Transferred\s*·\s*to\s*0x/.test(p.text) && !/Ownership Transfer/.test(p.text),
   );
-  // The Flows tab's how-to-read: funding is the pool's one move here.
+  // The flows' how-to-read: funding is the pool's one move here.
   check(
     "1801 r4 P9: the flows key names funding and no rebalance or redemption",
     /Funding, the collateral the pool takes as its funding charge/.test(p.flows) &&

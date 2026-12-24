@@ -49,7 +49,15 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { CLOSED_GROUP, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
-import { figureTabWords, openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import {
+  figureTabWords,
+  openFigureTab,
+  openPaneTab,
+  OVERVIEW_ONLY,
+  paneBody,
+  paneReadLands,
+  selectRow,
+} from "./lib/event-pane.mjs";
 import { shownRoute, notChecked, passExit, pausedReason } from "./lib/shown-chains.mjs";
 
 const TROVE =
@@ -540,9 +548,9 @@ for (const [name, path, ready] of [
 // health factor carries the drop that brings it to 1 (aave-v4-first-view.tsx).
 {
   const { ctx, page, errors } = await open(1280, AAVE_V4);
-  const figures = page.locator("[data-first-view-figure]");
+  const figures = page.locator(`[data-first-view-figure]${OVERVIEW_ONLY}`);
   await page
-    .locator('[data-first-view-figure="Liquidates on a drop of"]')
+    .locator(`[data-first-view-figure="Liquidates on a drop of"]${OVERVIEW_ONLY}`)
     .first()
     .waitFor({ timeout: 45000 })
     .catch(() => {});
@@ -551,7 +559,7 @@ for (const [name, path, ready] of [
     .catch(() => []);
   // Below the line only: at or past it no fall is left to state.
   const stated = await page
-    .locator('[data-first-view-figure="Health factor"] > :last-child')
+    .locator(`[data-first-view-figure="Health factor"]${OVERVIEW_ONLY} > :last-child`)
     .first()
     .innerText({ timeout: 2000 })
     .catch(() => "");
@@ -885,7 +893,8 @@ const SHEET_WORDS_SUBJECTS = [
   {
     name: "Liquity V2 Trove …545773770 #3",
     path: "/ethereum/liquity-v2/trove/WETH/29779854367542649123526514384205099621162281315544372345570836626121545773770",
-    // The sheet stands in the pane's Figures tab.
+    // The sheet stands in the pane's Figures tab, a part of it under each of
+    // the tabs there.
     pane: true,
     id: "0xe5509980170a44f3f5878afd1b13d3e797cba9789b1509de475fcb9fb97ad930_1",
     risk: ["LTV", "Liquidates at"],
@@ -899,7 +908,6 @@ const SHEET_WORDS_SUBJECTS = [
     name: "Aave V3 0x9ff6…0de5 Borrow",
     path: "/ethereum/aave-v3/0x9ff679ef5e663a223c5ef07fd191e9e7eda90de5",
     pane: true,
-    figureTabs: true,
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x2b82089ec595c4609440e634572811db526179653f67dea0bb4c324b0511f417:4",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
@@ -910,7 +918,6 @@ const SHEET_WORDS_SUBJECTS = [
     name: "Aave V3 0xc593…5948 Repay with collateral",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     pane: true,
-    figureTabs: true,
     id: "transfer_out:0x4d5f47fa6a74757f35c14fd3a6ef8e3c9bc514e8:0x7e796baa18541a2018cb7c06f7079bcea2b9591f0ffd00232bad7cc847c4da2e:28",
     risk: ["Health factor", "Collateral can fall"],
     limits: ["LTV", "Still borrowable"],
@@ -1123,8 +1130,8 @@ const sheetWords = (sheet) =>
       return c.textContent.replace(/\s+/g, " ").trim();
     };
     const label = (r) => seen(r.firstElementChild);
-    // The switch stands on the card's tab strip (decision 0044) or the pane's,
-    // in the sheet where the card draws no strip.
+    // The switch stands on the card's tab strip (decision 0044), in the sheet
+    // where the card draws no strip. The pane draws none.
     const sw = (s.closest("[data-event-id]") ?? s.closest("[data-event-pane]") ?? s).querySelector(
       "[data-sheet-switch]",
     );
@@ -1138,6 +1145,11 @@ const sheetWords = (sheet) =>
         carry: [...e.querySelectorAll('[data-sheet-layer="carry"] [data-sheet-row]')].map(label),
         before: [...e.querySelectorAll('[data-sheet-row="before"]')].map(label),
       })),
+      headlines: [...s.querySelectorAll("[data-sheet-topline] [data-first-view-headline]")].map((e) =>
+        e.getAttribute("data-first-view-headline"),
+      ),
+      figures: s.querySelectorAll("[data-sheet-topline] [data-first-view-figure]").length,
+      breakdown: s.getAttribute("data-sheet-breakdown"),
       notes: [...s.querySelectorAll("[data-sheet-note]")].map(seen),
       panels: [...s.querySelectorAll("[data-sheet-panel]")].map((e) => ({
         panel: e.getAttribute("data-sheet-panel"),
@@ -1199,26 +1211,60 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
     await ctx.close();
     continue;
   }
-  const off = await sheetWords(sheet).catch(() => null);
-  // `figureTabs`: a second row of tabs under Figures in place of the switch,
-  // each part's tab drawing it with its breakdown (lib/shared/figure-tabs.ts).
-  if (s.figureTabs) {
+  // `headings`: a family that draws an amount held beside the two sides as a
+  // panel of its own (Liquity V1's reserve).
+  const headings = s.headings ?? ["Collateral", "Debt"];
+  const panelHeadings = s.panels === false ? [] : ["Risk", "Limits"];
+  let off;
+  let on = null;
+  // Beside a pane the tabs under Figures stand in place of the switch: Overview
+  // draws each side's total and up to two figures, each part's tab that part
+  // with its breakdown (lib/shared/figure-tabs.ts).
+  if (s.pane) {
+    await paneReadLands(page, s.id);
+    const tabs = s.panels === false ? ["collateral", "debt"] : ["collateral", "debt", "risk"];
+    const want = ["Overview", "Collateral", "Debt", ...(s.panels === false ? [] : ["Risk and limits"])];
     const words = await figureTabWords(page);
+    const over = (await openFigureTab(page, "overview")) ? await sheetWords(sheet).catch(() => null) : null;
     check(
-      `6a. ${s.name}: the tabs under Figures read Overview, Collateral, Debt, Risk and limits, and no switch stands`,
-      words?.join() === "Overview,Collateral,Debt,Risk and limits" && !!off && off.switch === null,
-      JSON.stringify({ words, switch: off?.switch }),
+      `6a. ${s.name}: the tabs under Figures read ${want.join(", ")}, and no switch stands`,
+      words?.join() === want.join() && !!over && over.switch === null,
+      JSON.stringify({ words, switch: over?.switch }),
     );
-  } else
+    check(
+      `6a2. ${s.name}: Overview heads the collateral and the debt over at most two figures, and draws no side or panel`,
+      !!over &&
+        over.breakdown === "off" &&
+        over.headlines.join() === "collateral,debt" &&
+        over.figures <= 2 &&
+        over.sides.length + over.panels.length === 0,
+      JSON.stringify(over && { headlines: over.headlines, figures: over.figures, sides: over.sides.length }),
+    );
+    const parts = [];
+    for (const tab of tabs)
+      parts.push((await openFigureTab(page, tab)) ? await sheetWords(sheet).catch(() => null) : null);
+    const headed = parts.map((p) => p && [...p.sides, ...p.panels].map((x) => x.heading).join());
+    // An amount held beside the two sides is held in the debt, and stands on its tab.
+    const wantHeaded = [headings[0], headings.slice(1).join(), ...(s.panels === false ? [] : [panelHeadings.join()])];
+    check(
+      `6f. ${s.name}: each tab draws its part alone, its breakdown on: ${wantHeaded.join(" | ")}`,
+      JSON.stringify(headed) === JSON.stringify(wantHeaded) &&
+        parts.every((p) => p?.breakdown === "on" && p.switch === null && p.headlines.length === 0),
+      JSON.stringify(headed),
+    );
+    on = {
+      sides: parts.flatMap((p) => p?.sides ?? []),
+      panels: parts.flatMap((p) => p?.panels ?? []),
+    };
+    off = { ...on, notes: [...(over?.notes ?? []), ...parts.flatMap((p) => p?.notes ?? [])] };
+  } else {
+    off = await sheetWords(sheet).catch(() => null);
     check(
       `6a. ${s.name}: the switch reads Show breakdown (label and title)`,
       off?.switch?.label === "Show breakdown" && off.switch.title === "Show breakdown",
       JSON.stringify(off?.switch),
     );
-  // `headings`: a family that draws an amount held beside the two sides as a
-  // panel of its own (Liquity V1's reserve).
-  const headings = s.headings ?? ["Collateral", "Debt"];
-  const panelHeadings = s.panels === false ? [] : ["Risk", "Limits"];
+  }
   check(
     `6b. ${s.name}: the sides read ${headings.join(", ")}, the panels ${panelHeadings.join(" and ") || "none"}`,
     JSON.stringify(off?.sides.map((x) => x.heading)) === JSON.stringify(headings) &&
@@ -1256,22 +1302,7 @@ for (const s of SHEET_WORDS_SUBJECTS.filter((s) => shownRoute(s.path) && sheetPi
     skip(`6d. ${s.name}: Risk's rows`, s.why);
     skip(`6e. ${s.name}: Limits' rows`, s.why);
   }
-  let on = null;
-  if (s.figureTabs) {
-    const parts = {};
-    for (const tab of ["collateral", "debt", "risk"])
-      parts[tab] = (await openFigureTab(page, tab)) ? await sheetWords(sheet).catch(() => null) : null;
-    const headed = Object.values(parts).map((p) => p && [...p.sides, ...p.panels].map((x) => x.heading).join());
-    check(
-      `6f. ${s.name}: Collateral and Debt draw their side alone, Risk and limits the two panels`,
-      JSON.stringify(headed) === JSON.stringify(["Collateral", "Debt", "Risk,Limits"]),
-      JSON.stringify(headed),
-    );
-    on = {
-      sides: [...(parts.collateral?.sides ?? []), ...(parts.debt?.sides ?? [])],
-      panels: parts.risk?.panels ?? [],
-    };
-  } else {
+  if (!s.pane) {
     await row
       .locator("[data-sheet-switch]")
       .first()

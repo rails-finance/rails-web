@@ -138,7 +138,16 @@
 import { chromium } from "./lib/browser.mjs";
 import { BASE as HOST_BASE, hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
-import { drawsPane, FLOWS, openPaneTab, PANE, settledDate } from "./lib/event-pane.mjs";
+import {
+  drawsPane,
+  FLOWS,
+  openPaneTab,
+  openStanding,
+  OVERVIEW_ONLY,
+  PANE,
+  settledDate,
+  STANDING,
+} from "./lib/event-pane.mjs";
 
 const BASE = (process.env.BASE_URL ?? HOST_BASE).replace(/\/$/, "");
 /** Morpho's view (step 6): the card's LTV and LLTV, on the line under its
@@ -1520,7 +1529,9 @@ async function checkHealth(page, tag, pg, listedAll) {
   // Beside a pane it is the overview's.
   const cardText = await page
     .$eval(
-      pane ? '[data-first-view-figure="Health factor"] > :last-child' : '[data-card-head="health-factor"]',
+      pane
+        ? `[data-first-view-figure="Health factor"]${OVERVIEW_ONLY} > :last-child`
+        : '[data-card-head="health-factor"]',
       (h) => h.textContent ?? "",
     )
     .catch(() => "");
@@ -1569,7 +1580,9 @@ async function checkHealth(page, tag, pg, listedAll) {
     if (!r.none && r.block !== "" && !blocks.has(Number(r.block))) bad.push(`${r.block}`);
   }
   check(`${tag}: each health point rests on an event's or a change's block`, bad.length === 0, bad.join(","));
-  const liqAt = pane ? '[data-first-view-figure="Liquidates at"] > :last-child' : '[data-panel-row="liquidates-at"] dd';
+  const liqAt = pane
+    ? `[data-first-view-figure="Liquidates at"]${OVERVIEW_ONLY} > :last-child`
+    : '[data-panel-row="liquidates-at"] dd';
   const liq = await page.$eval(liqAt, (d) => d.textContent?.trim() ?? "").catch(() => null);
   const liqSym = await page
     .$eval(
@@ -1642,7 +1655,7 @@ async function checkRatio(page, tag, pg) {
   const pane = await inPane(page);
   const box = pane ? `${PANE} [data-pane-charts]` : "[data-price-heading]";
   const names = pane ? `${PANE} [data-price-lines]` : "[data-price-heading]";
-  const figure = (label) => `[data-first-view-figure="${label}"] > :last-child`;
+  const figure = (label) => `[data-first-view-figure="${label}"]${OVERVIEW_ONLY} > :last-child`;
   const overview = (label) => page.$eval(figure(label), (d) => d.textContent?.trim() ?? "").catch(() => null);
   const pct = (t) => Number((t ?? "").match(/(\d+(?:\.\d+)?)%/)?.[1] ?? NaN);
   const picker = page.locator("button[data-price-picker]");
@@ -2103,7 +2116,7 @@ async function checkBand(page, tag, pg, width) {
     .catch(() => null);
   const card = await page
     .$eval(
-      pane ? '[data-first-view-figure="Health"] > :last-child' : '[data-card-head="health"]',
+      pane ? `[data-first-view-figure="Health"]${OVERVIEW_ONLY} > :last-child` : '[data-card-head="health"]',
       (h) => h.textContent ?? "",
     )
     .catch(() => null);
@@ -2176,7 +2189,7 @@ async function checkBand(page, tag, pg, width) {
     );
     const bandsRow = await page
       .$eval(
-        pane ? '[data-first-view-figure="Bands"] > :last-child' : '[data-panel-row="bands"] dd',
+        pane ? `[data-first-view-figure="Bands"]${OVERVIEW_ONLY} > :last-child` : '[data-panel-row="bands"] dd',
         (d) => d.textContent ?? "",
       )
       .catch(() => "");
@@ -2735,7 +2748,7 @@ async function checkV1Level(page, tag, pg) {
   check(`${tag}: the level is drawn`, days.length > 0, `${days.length} days`);
   if (pg.v1 === "open") {
     const card = await page
-      .locator('[data-first-view-figure="Liquidates at"]')
+      .locator(`[data-first-view-figure="Liquidates at"]${OVERVIEW_ONLY}`)
       .evaluateAll((els) => els[0]?.lastElementChild?.textContent ?? "");
     const m = card.replace(/,/g, "").match(/\$(\d+(?:\.(\d+))?)(K?)/);
     const k = m?.[3] ? 1000 : 1;
@@ -2829,7 +2842,9 @@ async function checkLevelView(page, tag, pg) {
         .$eval("[data-card-status]", (e) => e.getAttribute("data-card-status") === "shut down")
         .catch(() => false);
   const overview = await page
-    .locator(':is([data-first-view-figure="Liquidation price"], [data-first-view-figure="Liquidates at"])')
+    .locator(
+      `:is([data-first-view-figure="Liquidation price"], [data-first-view-figure="Liquidates at"])${OVERVIEW_ONLY}`,
+    )
     .evaluateAll((els) => els.map((el) => el.lastElementChild?.textContent?.trim() ?? ""));
   if (want.card === "liquidates-at" && shutDown) {
     if (pane)
@@ -2941,7 +2956,7 @@ async function checkShareLine(page, tag) {
   check(`${tag}: the share price rests on a block`, /^\d+$/.test(end.block), JSON.stringify(end));
   const card = await page
     .$eval(
-      pane ? '[data-first-view-figure="Share price"]' : '[data-panel-row="share-price"] dd',
+      pane ? `[data-first-view-figure="Share price"]${OVERVIEW_ONLY}` : '[data-panel-row="share-price"] dd',
       (d) => d.textContent ?? "",
     )
     .catch(() => "");
@@ -2985,7 +3000,7 @@ async function checkShareLine(page, tag) {
 /** Alchemix V3 (step 6): the vault's share price stands in the list beside
  *  the LTV, one point per day with a reading at that reading's
  *  block, drawn dotted between, today the card's "Share price" row to six
- *  places, or beside a pane the Explanation's terms, at the card's reading
+ *  places, or beside a pane the terms of the position today in full, at the card's reading
  *  block; it carries the level; the bound line's receipt says it is today's,
  *  held across the life. */
 async function checkAlchemixShare(page, tag, pg) {
@@ -3052,9 +3067,10 @@ async function checkAlchemixShare(page, tag, pg) {
       toggle: document.querySelector("[data-flow-level-toggle]") != null,
     };
   });
-  // Beside a pane the share price is in the Explanation's terms.
+  // Beside a pane the share price is in the terms of the position today in full.
+  if (pane) await openStanding(page);
   const card = await page
-    .$eval(pane ? "[data-alchemix-terms]" : '[data-panel-row="share-price"] dd', (d) => d.textContent ?? "")
+    .$eval(pane ? `${STANDING} [data-alchemix-terms]` : '[data-panel-row="share-price"] dd', (d) => d.textContent ?? "")
     .catch(() => "");
   const cardV = card.match(/(\d+\.\d{6})/)?.[1];
   const chartV = end.text.match(/(\d+\.\d{6})/)?.[1];
@@ -3066,9 +3082,9 @@ async function checkAlchemixShare(page, tag, pg) {
       )
       .catch(() => "");
     check(
-      `${tag}: today's share price is the ${pane ? "Explanation" : "card"}'s (${cardV})`,
+      `${tag}: today's share price is the ${pane ? "position today in full" : "card"}'s (${cardV})`,
       chartV != null && chartV === cardV,
-      `chart ${end.text}, ${pane ? "Explanation" : "card"} ${card}`,
+      `chart ${end.text}, ${pane ? "position today in full" : "card"} ${card}`,
     );
     check(
       `${tag}: today's share price rests on the card's reading block`,
@@ -3078,7 +3094,7 @@ async function checkAlchemixShare(page, tag, pg) {
     check(`${tag}: the share price carries the level`, end.toggle, JSON.stringify(end));
   } else
     check(
-      `${tag}: a closed position's ${pane ? "Explanation" : "card"} states no share price today`,
+      `${tag}: a closed position's ${pane ? "position today in full" : "card"} states no share price today`,
       cardV == null,
       card,
     );
@@ -3889,8 +3905,8 @@ async function checkPace(page, tag, pg, rows, width) {
   }
   // The readout, stop by stop (every stop at 1280, every seventh at 390).
   const sl = page.locator(PRICE_STRIP).first();
-  // The slider is the chart's, hidden with it beside a pane: its keys are sent
-  // to it there, since it cannot hold the focus.
+  // The slider is the chart's, inert with its card while the pane shows
+  // another: its keys are sent to it there, since it cannot hold the focus.
   const key = async (name, stop) => {
     if (!pane) return page.keyboard.press(name);
     await sl.evaluate(
@@ -3991,7 +4007,7 @@ function firstFrames(page, kind) {
       {
         charts: '[data-flows-view-toggle="compact"]',
         activity: '[data-protocol-activity-toggle="hidden"]',
-        tab: '[data-event-pane] [data-card-tab="activity"]',
+        tab: '[data-pane-head] [data-card-tab="activity"]',
       }[kind],
     );
     if (!btn) return null;
@@ -4006,8 +4022,8 @@ function firstFrames(page, kind) {
       const b = bound.getBoundingClientRect();
       const c = tip.querySelector("i[aria-hidden]")?.getBoundingClientRect();
       const cx = main?.getAttribute("data-flow-lw-cursor-x");
-      // The chart is hidden under the pane's other tabs: the plot under the
-      // tip has its axis.
+      // The pane's Chart is a card off to the side of the tab's: the plot
+      // under the tip has its axis.
       const plot = kind === "tab" ? q("[data-protocol-activity-box]") : main;
       return {
         drawn: true,
@@ -4941,9 +4957,23 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
       await ctx.close();
       continue;
     }
-    // On a phone the pane is a sheet, shut on load: its Chart tab raises it.
-    if (width < 640 && (await inPane(page)))
-      check(`${tag}: the Chart tab raises the pane's sheet`, await openPaneTab(page, "chart"));
+    // A pane opens on Figures, and on a phone it is a sheet, shut on load: its
+    // Chart tab lays the chart out and raises the sheet.
+    if (await inPane(page)) {
+      const shown = await openPaneTab(page, "chart");
+      check(`${tag}: the Chart tab ${width < 640 ? "raises the pane's sheet" : "shows the chart"}`, shown);
+      await page
+        .waitForFunction(
+          (PANE) =>
+            document.querySelector(`${PANE} [data-flow-lw-box] canvas`) &&
+            Number(document.querySelector(`${PANE} [data-flow-chart-engine=lw]`)?.getAttribute("data-flow-lw-plot-w")) >
+              0,
+          PANE,
+          { timeout: 30000 },
+        )
+        .catch(() => {});
+      await page.waitForTimeout(600);
+    }
     // The health view lands once its position-state reads have, and redraws
     // the price pane: every check below waits for it.
     // Beside a pane it is read once asked for, after the checks of the chart

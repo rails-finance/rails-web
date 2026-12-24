@@ -82,9 +82,9 @@ const assert = (cond, msg) => {
 
 const MODAL_SEL = ".fixed.inset-0.overflow-y-auto";
 
-/** Select the first row whose word matches `labelRe`, open the pane's
- *  Explanation tab, and return the event's id and that body. Throws if no such
- *  row exists, or if the row or the tab never showed — an absent fixture must be
+/** Select the first row whose word matches `labelRe`, open the pane
+ *  on its explanation, and return the event's id and that body. Throws if no such
+ *  row exists, or if the row or the explanation never showed — an absent fixture must be
  *  a hard error, never a silently passing no-op (every "does NOT say X"
  *  assertion below would pass vacuously against empty text). */
 async function explainRow(page, labelRe) {
@@ -104,7 +104,7 @@ async function explainRow(page, labelRe) {
     .catch(() => null);
   if (!id) throw new Error(`no row matching /${labelRe.source}/ on the page`);
   if (!(await selectRow(page, id))) throw new Error(`the /${labelRe.source}/ row was never selected`);
-  if (!(await openPaneTab(page, "explanation"))) throw new Error("the pane's Explanation tab never showed");
+  if (!(await openPaneTab(page, "explanation"))) throw new Error("the pane's explanation never showed");
   const explanation = paneBody(page, "explanation", id);
   if (!(await explanation.innerText()).trim()) throw new Error(`the /${labelRe.source}/ row's explanation is empty`);
   return { id, explanation };

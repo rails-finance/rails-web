@@ -31,20 +31,22 @@
 // On a Liquity V2 and an Ebisu Trove and an Aave V3 account the tabs are the
 // pane's beside the timeline (P), at 1280 and 390:
 //
-//   p. they read Chart, Flows, Redemptions (on a Trove), Explanation, Figures
-//      (then Map, where maps are drawn), each a tab controlling the one panel; the event
-//      selected draws its explanation with Learn more inside it, no part of its
-//      sheet in the DOM; on Figures its sheet alone shows, with one breakdown
-//      switch, on the strip at 1280 and under it in the sheet at 390, or on
-//      Aave V3 the second row of tabs and no switch;
-//   q. selecting another event keeps the tab and shows that event's sheet.
+//   p. the strip under the pane's cards reads Figures, Chart, Redemptions (on a
+//      Trove; then Map, where maps are drawn), each a tab controlling the one
+//      card in view; Figures has its second row, Overview, Collateral, Debt,
+//      Risk and limits. Under Overview the event's sheet stands with its
+//      breakdown off and its explanation under it, Learn more inside; under
+//      each part the sheet stands with its breakdown on and the explanation
+//      hidden; on Chart the chart is in view and Figures is not. The pane
+//      draws no breakdown switch;
+//   q. selecting another event keeps both tabs and shows that event's sheet.
 //
 // Run:  BASE=http://localhost:3011 node scripts/verify/verify-card-tabs.mjs
 
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { CARD_TAB_OPEN, showCardTab } from "./lib/card-tabs.mjs";
-import { figureTabWords, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { figureTabWords, openFigureTab, openPaneTab, paneBody, paneReadLands, selectRow } from "./lib/event-pane.mjs";
 import { shownRoute, notChecked, passExit } from "./lib/shown-chains.mjs";
 
 const SUBJECTS = [
@@ -60,36 +62,36 @@ const SUBJECTS = [
   },
 ];
 /** The positions whose events open in the pane, each with its tabs: `map`
- *  where one more may follow, once the position's map is read; `figures` the
- *  second row under Figures, which stands in place of the breakdown switch. */
+ *  where one more may follow, once the position's map is read. */
 const PANE_SUBJECTS = [
   {
     name: "Liquity V2 Trove …870154",
     path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
     id: "0x6b124d875bcd9a5ba55e9cc18a91268b8239444d057192d65b7e8f97cb1cf506_157",
-    tabs: ["Chart", "Flows", "Redemptions", "Explanation", "Figures"],
+    tabs: ["Figures", "Chart", "Redemptions"],
     map: true,
   },
   {
     name: "Ebisu WBTC …647638",
     path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
     id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
-    tabs: ["Chart", "Flows", "Redemptions", "Explanation", "Figures"],
+    tabs: ["Figures", "Chart", "Redemptions"],
   },
   {
     name: "Aave V3 0xc593…5948",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xfe55122b7ee1b28604cf49aff91b97e4e09c34168149c2227ef466bd02bafaff:4",
-    tabs: ["Chart", "Flows", "Explanation", "Figures"],
-    figures: ["Overview", "Collateral", "Debt", "Risk and limits"],
+    tabs: ["Figures", "Chart"],
   },
   {
     name: "SparkLend 0x0298…ad71",
     path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
     id: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
-    tabs: ["Chart", "Flows", "Explanation", "Figures"],
+    tabs: ["Figures", "Chart"],
   },
 ];
+/** The second row under Figures (lib/shared/figure-tabs.ts), the same on each. */
+const FIGURE_TABS = ["Overview", "Collateral", "Debt", "Risk and limits"];
 /** Learn more: T4, or the "?" a family passes into the footer
  *  (verify-anatomy-codes.mjs reads it the same way). */
 const LEARN_MORE = '[data-anatomy~="T4"], button[aria-label^="Learn more"]';
@@ -438,34 +440,48 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     await ctx.close();
     continue;
   }
-  /** What the pane shows for the event `id`. */
+  /** What the pane shows for the event `id`. Its cards are all in the DOM, the
+   *  ones out of view inert. */
   const readPane = (id) =>
     page.evaluate(
       ([id, learnMore, sheet]) => {
         const pane = document.querySelector("[data-event-pane]");
-        const list = pane.querySelector('[role="tablist"]');
-        const panel = pane.querySelector('[role="tabpanel"]');
+        const list = document.querySelector('[data-pane-head] [role="tablist"]');
+        const cards = [...pane.querySelectorAll("[data-swipe-card]")].filter((c) => !c.closest("[inert]"));
         const shown = (e) => {
           const r = e.getBoundingClientRect();
-          return r.width > 0 && r.height > 0;
+          return r.width > 0 && r.height > 0 && !e.closest("[inert]");
         };
-        const body = (tab) => pane.querySelector(`[data-pane-slot="${tab}"] [data-pane-body][data-prov-scope="${id}"]`);
+        const body = (part) =>
+          pane.querySelector(`[data-pane-slot="${part}"] [data-pane-body][data-prov-scope="${id}"]`);
         const why = body("explanation");
+        const sheets = [...pane.querySelectorAll(sheet)];
+        const chart = pane.querySelector('[data-pane-slot="chart"]');
         return {
           open: pane.getAttribute("data-event-pane"),
           tabs: [...list.querySelectorAll('[role="tab"]')].map((b) => ({
             text: b.textContent.trim(),
             key: b.getAttribute("data-card-tab"),
             selected: b.getAttribute("aria-selected"),
-            controls: b.getAttribute("aria-controls") === panel?.id,
+            controls: cards.length === 1 && b.getAttribute("aria-controls") === cards[0].id,
           })),
-          named: panel?.getAttribute("aria-labelledby") ?? null,
+          card: cards.map((c) => c.getAttribute("data-swipe-card")).join(),
+          named: cards[0]?.getAttribute("aria-labelledby") ?? null,
+          figure:
+            pane
+              .querySelector('[role="tablist"][aria-label="Figures"] [aria-selected="true"]')
+              ?.getAttribute("data-card-tab") ?? null,
           why: !!why && shown(why),
           learnMore: why ? why.querySelectorAll(learnMore).length : 0,
-          sheets: [...pane.querySelectorAll(sheet)].length,
+          sheets: sheets.length,
           sheet: !!body("figures")?.querySelector(sheet),
-          switches: [...pane.querySelectorAll("[data-sheet-switch]")].filter(shown).length,
-          switchInStrip: list.querySelectorAll("[data-sheet-switch]").length,
+          sheetShown: sheets.some(shown),
+          breakdown: sheets[0]?.getAttribute("data-sheet-breakdown") ?? null,
+          topline: pane.querySelectorAll("[data-sheet-topline]").length,
+          chart: !!chart && shown(chart),
+          switches: document.querySelectorAll(
+            "[data-event-pane] [data-sheet-switch], [data-pane-head] [data-sheet-switch]",
+          ).length,
         };
       },
       [id, LEARN_MORE, SHEET],
@@ -476,42 +492,66 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     return (
       (words.join() === TABS.join() || (s.map === true && words.join() === [...TABS, "Map"].join())) &&
       r.open === open &&
+      r.card === open &&
       r.tabs.every((t) => t.controls && t.selected === String(t.key === open)) &&
       r.named === `event-pane-tab-${open}`
     );
   };
+  const said = (r) => JSON.stringify(r && { ...r, tabs: r.tabs.map((t) => t.text) });
   await openPaneTab(page, "explanation");
-  const why = await readPane(s.id).catch(() => null);
-  check(
-    `p. ${s.name} @${width}: the pane's tabs read ${TABS.join(", ")}, Explanation chosen`,
-    !!why && tabsOk(why, "explanation"),
-    JSON.stringify(why && { tabs: why.tabs.map((t) => t.text), open: why.open, named: why.named }),
-  );
-  check(
-    `p. ${s.name} @${width}: on Explanation the event's explanation shows, Learn more inside it, no sheet in the DOM`,
-    !!why && why.why && why.learnMore > 0 && why.sheets === 0 && why.switches === 0,
-    JSON.stringify(why && { why: why.why, learnMore: why.learnMore, sheets: why.sheets, switches: why.switches }),
-  );
-  await openPaneTab(page, "figures");
+  await paneReadLands(page, s.id);
   await paneBody(page, "figures", s.id)
     .locator(SHEET)
     .first()
     .waitFor({ timeout: 60000 })
     .catch(() => {});
-  const fig = await readPane(s.id).catch(() => null);
+  const over = await readPane(s.id).catch(() => null);
   const second = await figureTabWords(page);
   check(
-    `p. ${s.name} @${width}: on Figures the event's sheet shows, the explanation does not, with ${s.figures ? `the tabs ${s.figures.join(", ")} and no switch` : "one breakdown switch"}`,
-    !!fig &&
-      tabsOk(fig, "figures") &&
-      fig.sheet &&
-      fig.sheets === 1 &&
-      !fig.why &&
-      (second ?? []).join() === (s.figures ?? []).join() &&
-      fig.switches === (s.figures ? 0 : 1) &&
-      fig.switchInStrip === (s.figures || width < 768 ? 0 : 1),
-    JSON.stringify(fig && { ...fig, tabs: fig.tabs.length, second }),
+    `p. ${s.name} @${width}: the pane's tabs read ${TABS.join(", ")}, Figures chosen, and under it ${FIGURE_TABS.join(", ")}`,
+    !!over && tabsOk(over, "figures") && over.figure === "overview" && second?.join() === FIGURE_TABS.join(),
+    JSON.stringify(over && { tabs: over.tabs.map((t) => t.text), open: over.open, named: over.named, second }),
   );
+  check(
+    `p. ${s.name} @${width}: under Overview the event's sheet shows, its breakdown off, with its explanation, Learn more inside it, and no switch`,
+    !!over &&
+      over.sheet &&
+      over.sheetShown &&
+      over.sheets === 1 &&
+      over.topline === 1 &&
+      over.breakdown === "off" &&
+      over.why &&
+      over.learnMore > 0 &&
+      over.switches === 0,
+    said(over),
+  );
+  for (const part of ["collateral", "debt", "risk"]) {
+    const pressed = await openFigureTab(page, part);
+    const r = await readPane(s.id).catch(() => null);
+    check(
+      `p. ${s.name} @${width}: under the ${part} tab the event's sheet shows with its breakdown on, the explanation does not, and no switch`,
+      pressed &&
+        !!r &&
+        r.figure === part &&
+        r.sheet &&
+        r.sheetShown &&
+        r.sheets === 1 &&
+        r.topline === 0 &&
+        r.breakdown === "on" &&
+        !r.why &&
+        r.switches === 0,
+      said(r),
+    );
+  }
+  await openPaneTab(page, "chart");
+  const chart = await readPane(s.id).catch(() => null);
+  check(
+    `p. ${s.name} @${width}: on Chart the chart is in view, the figures and the explanation are not`,
+    !!chart && tabsOk(chart, "chart") && chart.chart && !chart.sheetShown && !chart.why,
+    said(chart),
+  );
+  await openPaneTab(page, "figures");
+  await openFigureTab(page, "debt");
   const other = await page
     .locator("[data-event-id]:has([data-pane-card])")
     .evaluateAll((els, id) => els.map((e) => e.getAttribute("data-event-id")).find((x) => x !== id) ?? null, s.id);
@@ -523,9 +563,9 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     .catch(() => {});
   const next = await readPane(other ?? "").catch(() => null);
   check(
-    `q. ${s.name} @${width}: another event selected keeps the tab and shows its own sheet`,
-    moved && !!next && next.open === "figures" && next.sheet && next.sheets === 1,
-    JSON.stringify(next && { open: next.open, sheet: next.sheet, sheets: next.sheets }),
+    `q. ${s.name} @${width}: another event selected keeps Figures and its Debt tab, and shows its own sheet`,
+    moved && !!next && next.open === "figures" && next.figure === "debt" && next.sheet && next.sheets === 1,
+    said(next),
   );
   check(`p. ${s.name} @${width}: no page error`, errors.length === 0, errors.join("; "));
   await ctx.close();

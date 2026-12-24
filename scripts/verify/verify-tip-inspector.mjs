@@ -35,7 +35,9 @@ function check(name, ok, detail = "") {
  *  where the page has one), `fig-tip` the tip inside it. */
 const stamp = (page) =>
   page.evaluate(() => {
+    // A card of the pane off to the side has its size, and is inert.
     const seen = (e) => {
+      if (e.closest("[inert]")) return false;
       const r = e.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     };

@@ -968,7 +968,7 @@ async function readPageTab(page) {
     const tenure = overview
       ? overview.querySelector("[data-first-view-outcome]")
         ? "closed"
-        : overview.querySelector("[data-first-view-headline]")
+        : overview.querySelector("[data-first-view-headline]:not([data-event-pane] *)")
           ? "open"
           : null
       : eyebrow == null || eyebrow === ""
