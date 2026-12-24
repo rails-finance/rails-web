@@ -53,6 +53,7 @@ import {
   flowRemainderProv,
   flowSegmentProv,
   flowTokenProv,
+  heldLegs,
   heldUsdProv,
   ledgerAssetUsdProv,
   ledgerPartProv,
@@ -1025,13 +1026,9 @@ function sideHeldProv(name: string, at: string, assets: Ledger[]): Provenance {
   const blocks = [...new Set(assets.map((a) => a.held?.block ?? null))];
   return holderUsdReceipt({
     what: `${name} at ${at}`,
-    legs: assets.map((a) => ({
-      token: a.symbol as string,
-      amount: a.held!.amount,
-      amountNote: "the balance once the event's transaction had run",
-      price: a.held!.price,
-      priceNote: a.held!.priceNote ?? "the price the balance read carries",
-    })),
+    legs: assets.flatMap((a) =>
+      heldLegs({ symbol: a.symbol as string, ...a.held! }, "the price the balance read carries"),
+    ),
     block: blocks.length === 1 ? blocks[0] : null,
     blocksPerRow: blocks.length > 1,
     byValue: true,

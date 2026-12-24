@@ -32,15 +32,17 @@
 // before over the last row's debt after; after the last row, to the live read
 // (the market's exchange rate and borrow balance now), else grown by its APY
 // now (lib/shared/ctoken-index.ts).
-// Prices: each row's at its block where the page read it, else the nearest
-// one on the market within 7 days, else none; between events the daily store's price for the
-// day where the family passes one (Moonwell), else the last price is carried
-// (`seriesCarry`); today's is the live read's.
+// Prices: each row's at its block where the page read it, else the nearest in
+// time on the market within 7 days, another event's or a day's close, else none
+// (`CTokenPriceAt`); between events the daily store's price for the day where the
+// family passes one, else the last price is carried (`seriesCarry`); today's is
+// the live read's.
 //
 // Pure: tested offline in scripts/verify/verify-compound-v2-flows.ts.
 
 import type { LedgerKind } from "@/lib/shared/ctoken-ledger";
-import type { AssetBalance, FocusEvent } from "@/lib/shared/flow-focus";
+import type { AssetBalance, FocusEvent, MarketBalance } from "@/lib/shared/flow-focus";
+import { assetBalance, balanceUsd, type BalancePick } from "@/lib/shared/market-balances";
 import type {
   FlowBucket,
   FlowDayRow,
@@ -93,6 +95,8 @@ export const ACCRUAL_KEYS: ReadonlySet<string> = new Set<string>([CT.earned, CT.
 export interface CTokenVocab {
   brand: string;
   receipt: string;
+  /** A market's name by its key, telling apart two that hold one asset. */
+  marketName?: (market: string) => string;
 }
 
 /** Every bucket the family can fill, in drawing order. */
@@ -273,7 +277,7 @@ export const CTOKEN_OPENING_ID = "opening";
 export interface CTokenReplayed {
   ev: CTokenFlowRow;
   /** The price the row is valued at, and whether it was the row's own read
-   *  (else the nearest read's on the market, within 7 days); 0 for none. */
+   *  (else `CTokenPriceAt`'s); 0 for none. */
   price: number;
   ownPrice: boolean;
   /** The block of the row whose price this row takes, where it is another
@@ -288,7 +292,7 @@ export interface CTokenReplayed {
   /** The UTC day whose close the price is, where it is the daily store's. */
   priceClose?: number;
   /** With no price: where the nearest one stands, too far from the row. */
-  farPrice?: { day: number | null; block: number };
+  farPrice?: FarPrice;
   legs: { bucket: string; amount: number }[];
   /** The market's supply and debt after the row. */
   supply: number;
@@ -308,112 +312,152 @@ function ordered(rows: CTokenFlowRow[]): CTokenFlowRow[] {
 }
 
 /** How far a price can be from an event with none of its own and stand for it,
- *  by UTC days; where a day is not known, by blocks: 50,400 of them, about 7.7
- *  days at the block times before the Merge. */
+ *  by UTC days, either side of it. */
 const NEAR_DAYS = 7;
-const BLOCKS_A_DAY = 7_200;
+/** Where nothing dates a block, its time is counted from the nearest one known. */
+const SECONDS_A_BLOCK = 12;
 
-/** Whether a price is that near an event: by their days, else by their blocks. */
-function near(
-  price: { day?: number | null; block: number | null },
-  at: { day: number; block: number | null },
-): boolean {
-  if (price.day != null) return Math.abs(price.day - at.day) <= NEAR_DAYS;
-  if (price.block == null || at.block == null) return false;
-  return Math.abs(price.block - at.block) <= NEAR_DAYS * BLOCKS_A_DAY;
+/** A price read on a market, and when. */
+interface PriceRead {
+  usd: number;
+  /** Unix seconds; estimated from the block where nothing dates it. */
+  at: number;
+  /** Null for a close whose block the store does not name. */
+  block: number | null;
+  /** The UTC day, where it is known. */
+  day: number | null;
+  /** The daily store's, at the day's end. */
+  close?: true;
+  factor?: { eth: number; usdcEth: number };
+}
+
+/** Where a price too far from an event stands. */
+type FarPrice = { day: number | null; block: number | null };
+
+/** What a market is valued at at a moment: the price read nearest in time within
+ *  `NEAR_DAYS`, the earlier of two as near; with none, where the nearest stands.
+ *  The rows, the balances and their receipts all ask here, so one event has one
+ *  price for a market. */
+export type CTokenPriceAt = (market: string, ts: number) => { read?: PriceRead; far?: FarPrice };
+
+function priceAtOf(
+  rows: readonly CTokenFlowRow[],
+  o: Pick<CTokenFlowOptions, "opening" | "dailyPrices" | "dailyBlocks">,
+): CTokenPriceAt {
+  const when = blockClock(rows, o);
+  const reads = new Map<string, PriceRead[]>();
+  const push = (m: string, r: PriceRead) => {
+    const list = reads.get(m);
+    if (list) list.push(r);
+    else reads.set(m, [r]);
+  };
+  const byBlock = (m: string, r: CTokenRead | null | undefined) => {
+    const t = r && when(r.block);
+    if (t) push(m, { ...r, ...t });
+  };
+  for (const m of o.opening?.markets ?? []) {
+    byBlock(m.market, m.price);
+    byBlock(m.market, m.own);
+  }
+  for (const r of rows)
+    if (r.price != null && r.price > 0)
+      push(r.market, {
+        usd: r.price,
+        at: r.ts,
+        block: r.block,
+        day: Math.floor(r.ts / DAY_S),
+        ...(r.ethFactor ? { factor: r.ethFactor } : {}),
+      });
+    else byBlock(r.market, r.nearest);
+  const listed = new Map<string, PriceRead[]>();
+  const listOf = (m: string): PriceRead[] => {
+    let list = listed.get(m);
+    if (!list) {
+      const closes = (o.dailyPrices?.[m] ?? []).flatMap(([day, usd]): PriceRead[] =>
+        usd > 0 ? [{ usd, at: (day + 1) * DAY_S, block: o.dailyBlocks?.[m]?.[day] ?? null, day, close: true }] : [],
+      );
+      list = [...closes, ...(reads.get(m) ?? [])].sort((a, b) => a.at - b.at);
+      listed.set(m, list);
+    }
+    return list;
+  };
+  return (market, ts) => {
+    const list = listOf(market);
+    let lo = 0;
+    let hi = list.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (list[mid].at <= ts) lo = mid + 1;
+      else hi = mid;
+    }
+    const around = [list[lo - 1], list[lo]]
+      .filter((r) => r != null)
+      .sort((a, b) => Math.abs(a.at - ts) - Math.abs(b.at - ts) || a.at - b.at);
+    const on = Math.floor(ts / DAY_S);
+    const read = around.find((r) =>
+      r.day != null ? Math.abs(r.day - on) <= NEAR_DAYS : Math.abs(r.at - ts) <= NEAR_DAYS * DAY_S,
+    );
+    if (read) return { read };
+    return around.length > 0 ? { far: { day: around[0].day, block: around[0].block } } : {};
+  };
 }
 
 /** The row has no price: none of its own, nor one near it. Its dollars are
  *  left out of every total. */
 const leftOut = (r: CTokenReplayed): boolean => !(r.price > 0);
 
-interface RowPrice {
-  price: number;
-  own: boolean;
-  block: number | null;
-  day?: number;
-  /** The daily store's, at the close of this day. */
-  close?: number;
-  /** No price: the nearest one is too far from the row, on this day or, where
-   *  that is not known, at this block. */
-  far?: { day: number | null; block: number };
-  factor?: { eth: number; usdcEth: number };
-}
-
-/** The price each row is valued at: its own, else the nearest read on its
- *  market where that is within `NEAR_DAYS`, else the daily store's nearest close
- *  where that is, else none (0). */
-function pricesFor(
-  rows: CTokenFlowRow[],
-  dayOf: (block: number) => number | null,
-  o: Pick<CTokenFlowOptions, "dailyPrices" | "dailyBlocks">,
-): RowPrice[] {
-  const closeBy = (m: string, day: number): { day: number; usd: number; block: number | null } | null => {
-    let best: [number, number] | null = null;
-    for (const x of o.dailyPrices?.[m] ?? [])
-      if (x[1] > 0 && (!best || Math.abs(x[0] - day) < Math.abs(best[0] - day))) best = x;
-    return best && { day: best[0], usd: best[1], block: o.dailyBlocks?.[m]?.[best[0]] ?? null };
-  };
-  const priced = new Map<
-    string,
-    { ts: number; usd: number; block: number; factor?: { eth: number; usdcEth: number } }[]
-  >();
-  for (const r of rows)
-    if (r.price != null && r.price > 0) {
-      const list = priced.get(r.market) ?? [];
-      list.push({ ts: r.ts, usd: r.price, block: r.block, ...(r.ethFactor ? { factor: r.ethFactor } : {}) });
-      priced.set(r.market, list);
-    }
-  return rows.map((r): RowPrice => {
-    if (r.price != null && r.price > 0) return { price: r.price, own: true, block: null };
-    let from: CTokenRead | undefined = r.nearest;
-    let day = from ? dayOf(from.block) : null;
-    if (!from) {
-      const list = priced.get(r.market) ?? [];
-      let best = list[0];
-      for (const p of list) if (Math.abs(p.ts - r.ts) < Math.abs(best.ts - r.ts)) best = p;
-      if (best) day = Math.floor(best.ts / DAY_S);
-      from = best;
-    }
-    const on = Math.floor(r.ts / DAY_S);
-    if (!from || !near({ day, block: from.block }, { day: on, block: r.block })) {
-      const close = closeBy(r.market, on);
-      if (close && near(close, { day: on, block: r.block }))
-        return { price: close.usd, own: false, block: close.block, close: close.day };
-      // The nearer of the two, to say where it stands.
-      const store = close?.block != null && (day == null || Math.abs(close.day - on) < Math.abs(day - on));
-      const far = store ? { day: close.day, block: close.block! } : from && { day, block: from.block };
-      return { price: 0, own: false, block: null, ...(far ? { far } : {}) };
-    }
-    const { usd, block, factor } = from;
-    return {
-      price: usd,
-      own: false,
-      block,
-      ...(factor ? { factor } : {}),
-      ...(r.noPrice && day != null ? { day } : {}),
-    };
-  });
-}
-
-/** The UTC day a block is in, from the rows, what stands before them and the
- *  daily store's closing blocks; null where none of them settles it. */
-function dayOfBlock(
+/** When a block was, from the rows, what stands before them and the daily store's
+ *  closing blocks: its second and UTC day where one of them dates it, else an
+ *  estimate between the two known round it. */
+function blockClock(
   rows: readonly CTokenFlowRow[],
   o: Pick<CTokenFlowOptions, "opening" | "dailyBlocks">,
-): (block: number) => number | null {
+): (block: number) => { at: number; day: number | null } | null {
+  const exact = new Map<number, number>();
+  for (const r of rows) exact.set(r.block, r.ts);
+  for (const m of o.opening?.markets ?? []) if (m.own) exact.set(m.own.block, m.own.ts);
   const closes = new Map<number, number>();
   for (const byDay of Object.values(o.dailyBlocks ?? {}))
     for (const [day, block] of Object.entries(byDay)) closes.set(Number(day), block);
-  return (block) => {
-    const ts =
-      rows.find((r) => r.block === block)?.ts ?? o.opening?.markets.find((m) => m.own?.block === block)?.own?.ts;
-    if (ts != null) return Math.floor(ts / DAY_S);
+  const dayOf = (block: number): number | null => {
     for (const [day, close] of closes) {
       const before = closes.get(day - 1);
       if (before != null && before < block && block <= close) return day;
     }
     return null;
+  };
+  let known: [block: number, at: number][] | null = null;
+  return (block) => {
+    const ts = exact.get(block);
+    if (ts != null) return { at: ts, day: Math.floor(ts / DAY_S) };
+    known ??= [...[...closes].map(([day, b]): [number, number] => [b, (day + 1) * DAY_S]), ...exact].sort(
+      (a, b) => a[0] - b[0],
+    );
+    const i = known.findIndex(([b]) => b > block);
+    const after = i < 0 ? undefined : known[i];
+    const before = i < 0 ? known.at(-1) : known[i - 1];
+    const from = before ?? after;
+    if (!from) return null;
+    const rate = before && after ? (after[1] - before[1]) / (after[0] - before[0]) : SECONDS_A_BLOCK;
+    return { at: from[1] + (block - from[0]) * rate, day: dayOf(block) };
+  };
+}
+
+/** The price a row is valued at: its own, else the one near it, else none (0). */
+function rowPrice(
+  r: CTokenFlowRow,
+  priceAt: CTokenPriceAt,
+): Pick<CTokenReplayed, "price" | "ownPrice" | "priceBlock" | "priceFactor" | "priceDay" | "priceClose" | "farPrice"> {
+  if (r.price != null && r.price > 0) return { price: r.price, ownPrice: true, priceBlock: null };
+  const { read, far } = priceAt(r.market, r.ts);
+  if (!read) return { price: 0, ownPrice: false, priceBlock: null, ...(far ? { farPrice: far } : {}) };
+  return {
+    price: read.usd,
+    ownPrice: false,
+    priceBlock: read.block,
+    ...(read.factor ? { priceFactor: read.factor } : {}),
+    ...(r.noPrice && !read.close && read.day != null ? { priceDay: read.day } : {}),
+    ...(read.close ? { priceClose: read.day! } : {}),
   };
 }
 
@@ -421,9 +465,9 @@ function dayOfBlock(
 export function replayCToken(
   rows: CTokenFlowRow[],
   o: Pick<CTokenFlowOptions, "opening" | "dailyPrices" | "dailyBlocks">,
+  priceAt: CTokenPriceAt = priceAtOf(rows, o),
 ): CTokenReplayed[] {
   const evs = ordered(rows);
-  const prices = pricesFor(evs, dayOfBlock(evs, o), o);
   const supply = new Map<string, number>();
   const debt = new Map<string, number>();
   const debtIdx = new Map<string, number>();
@@ -434,7 +478,7 @@ export function replayCToken(
     debtIdx.set(m.market, m.debtIndex);
     if (m.supplyIndex != null) rate.set(m.market, m.supplyIndex);
   }
-  return evs.map((ev, i) => {
+  return evs.map((ev) => {
     const m = ev.market;
     const legs: { bucket: string; amount: number }[] = [];
     const add = (bucket: string, amount: number) => {
@@ -478,13 +522,7 @@ export function replayCToken(
     }
     return {
       ev,
-      price: prices[i].price,
-      ownPrice: prices[i].own,
-      priceBlock: prices[i].block,
-      ...(prices[i].factor ? { priceFactor: prices[i].factor } : {}),
-      ...(prices[i].day != null ? { priceDay: prices[i].day } : {}),
-      ...(prices[i].close != null ? { priceClose: prices[i].close } : {}),
-      ...(prices[i].far ? { farPrice: prices[i].far } : {}),
+      ...rowPrice(ev, priceAt),
       legs,
       supply: supply.get(m) ?? 0,
       debt: debt.get(m) ?? 0,
@@ -596,16 +634,23 @@ export interface CTokenFlowReplay {
   borrower: boolean;
   /** The family's brand, for the legs' price notes. */
   brand: string;
+  /** What values each market at a moment. */
+  priceAt: CTokenPriceAt;
+  /** A market's name ("cWBTC2"), where the family gives it. */
+  marketName?: CTokenVocab["marketName"];
   opening?: CTokenOpening;
 }
 
 export function ctokenFlowReplay(rows: CTokenFlowRow[], o: CTokenFlowOptions): CTokenFlowReplay {
-  const replayed = replayCToken(rows, o);
+  const priceAt = priceAtOf(rows, o);
+  const replayed = replayCToken(rows, o, priceAt);
   return {
     replayed,
     indexes: ctokenIndexes(replayed, o),
     borrower: o.opening?.borrower ?? replayed.some((r) => r.ev.debtAfter != null),
     brand: o.vocab.brand,
+    priceAt,
+    ...(o.vocab.marketName ? { marketName: o.vocab.marketName } : {}),
     ...(o.opening ? { opening: o.opening } : {}),
   };
 }
@@ -640,8 +685,8 @@ const andThen = (why: string): string => (why ? `${why}: ` : "");
 const onDay = (day: number | undefined): string => (day != null ? ` on ${dayWords(day)}` : "");
 
 /** Where a price too far from an event stands. */
-const farWords = (f: { day: number | null; block: number }): string =>
-  f.day != null ? `from ${dayWords(f.day)}` : `at block ${f.block.toLocaleString("en-US")}`;
+const farWords = (f: FarPrice): string =>
+  f.day != null ? `from ${dayWords(f.day)}` : `at block ${f.block!.toLocaleString("en-US")}`;
 
 /** The basis a leg's dollars stand on. */
 const CTOKEN_BLOCK_BASIS = "each block's price";
@@ -1139,24 +1184,13 @@ function latestBy<T extends { t: number }>(list: T[], t: number): T | undefined 
 /** One pass keeps each market's recorded balances and prices by transaction.
  *  A state is worked out when an event of its transaction is first asked for,
  *  from those lists alone, so the order of asking changes nothing. */
-export function ctokenEventStates(
-  rp: CTokenFlowReplay,
-  o: Pick<CTokenFlowOptions, "dailyPrices" | "dailyBlocks">,
-): CTokenEventStates {
+export function ctokenEventStates(rp: CTokenFlowReplay): CTokenEventStates {
   const { replayed, indexes } = rp;
   // Each transaction's first and last row, and the transaction of each event.
   const txs: { from: number; to: number; state?: CTokenEventState }[] = [];
   const txOf = new Map<string, number>();
   // Per market, in the order the account entered them: the balance each side
-  // recorded and its index, and the prices read (and their days).
-  type Read = {
-    usd: number;
-    block: number | null;
-    factor?: { eth: number; usdcEth: number };
-    day?: number;
-    /** The daily store's, at the day's end. */
-    close?: true;
-  };
+  // recorded and its index.
   type Balance = {
     t: number;
     s: number;
@@ -1165,13 +1199,8 @@ export function ctokenEventStates(
     dIdx: number;
     /** Why the market's last event has no price of its own. */
     miss?: CTokenFlowRow["noPrice"];
-    /** What that event was valued at in its place. */
-    took?: Read;
-    /** With neither: the nearest price, too far from it. */
-    far?: { day: number | null; block: number };
   };
   const rec = new Map<string, { symbol: string; list: Balance[] }>();
-  const prices = new Map<string, (Read & { t: number; day: number })[]>();
   // Why a transaction's row has no price of its own, by transaction and market.
   const noPrice = new Map<string, CTokenFlowRow["noPrice"]>();
   const { opening } = rp;
@@ -1190,26 +1219,10 @@ export function ctokenEventStates(
           d: m.debt,
           dIdx: m.debtIndex,
           miss: m.price != null && m.own?.block === m.price.block ? undefined : "unread",
-          ...(m.price && m.own?.block !== m.price.block ? { took: m.price } : {}),
         },
       ],
     });
-    if (m.own) prices.set(m.market, [{ ...m.own, t: 0, day: Math.floor(m.own.ts / DAY_S) }]);
   }
-  // A market with no price of its own at the event takes the newer of its latest
-  // row's price and the daily store's for the event's day.
-  const storeAt = (m: string, day: number): { usd: number; day: number } | null => {
-    const obs = o.dailyPrices?.[m];
-    if (!obs || obs.length === 0 || obs[0][0] > day) return null;
-    let lo = 0;
-    let hi = obs.length - 1;
-    while (lo < hi) {
-      const mid = (lo + hi + 1) >> 1;
-      if (obs[mid][0] <= day) lo = mid;
-      else hi = mid - 1;
-    }
-    return obs[lo][1] > 0 ? { usd: obs[lo][1], day: obs[lo][0] } : null;
-  };
   // The price, and the words naming it with its block (ui-jobs 743).
   const oracle = (sym: string) => oracleOf(rp.brand, sym);
   // Each block's number printed once: every balance names the event's.
@@ -1223,48 +1236,22 @@ export function ctokenEventStates(
   };
   const priceOf = (
     m: string,
-    c: Balance,
     t: number,
-    day: number,
+    ts: number,
     sym: string,
     at: number | null,
-    /** The transaction's block; the opening's by its time before the stretch. */
-    around: number | null,
-  ):
-    | { usd: number; block: number | null; note: string }
-    | { usd: null; far?: { day: number | null; block: number } } => {
-    const row = latestBy(prices.get(m) ?? [], t);
-    const isNear = (p: Read) => near(p, { day, block: around });
-    const store = storeAt(m, day);
-    const why = andThen(noPriceWhy(rp.brand, sym, noPrice.get(`${t}|${m}`)));
+  ): { usd: number; block: number | null; note: string } | { usd: null; far?: FarPrice } => {
+    const { read, far } = rp.priceAt(m, ts);
+    if (!read) return { usd: null, ...(far ? { far } : {}) };
+    const { usd, block, day, factor } = read;
+    const what = factor ? ethYearsNote(sym, factor) : oracle(sym);
+    if (at != null && block === at && !read.close) return { usd, block, note: `${what} at block ${n(at)}` };
+    const missed = noPrice.get(`${t}|${m}`);
+    const where = read.close
+      ? closeWords(block, day!)
+      : `price at block ${n(block!)}${onDay(missed && day != null ? day : undefined)}, the nearest read on this market`;
     const here = at != null ? `; this event is at block ${n(at)}` : "";
-    if (store && (!row || store.day > row.day) && isNear({ ...store, block: null })) {
-      const b = o.dailyBlocks?.[m]?.[store.day] ?? null;
-      return {
-        usd: store.usd,
-        block: b,
-        note: `${why}${oracle(sym)}, ${closeWords(b, store.day)}${here}`,
-      };
-    }
-    const from = [row, c.took].find((p) => p != null && isNear(p));
-    if (!from) {
-      const last = c.t === t && c.far ? c.far : row?.block != null ? { day: row.day, block: row.block } : c.far;
-      return { usd: null, ...(last ? { far: last } : {}) };
-    }
-    if (from.close)
-      return {
-        usd: from.usd,
-        block: from.block,
-        note: `${why}${oracle(sym)}, ${closeWords(from.block, from.day!)}${here}`,
-      };
-    return {
-      usd: from.usd,
-      block: from.block,
-      note:
-        at != null && from.block === at
-          ? `${from.factor ? ethYearsNote(sym, from.factor) : oracle(sym)} at block ${n(at)}`
-          : `${why}${from.factor ? ethYearsNote(sym, from.factor) : oracle(sym)}, ${from.block != null ? `price at block ${n(from.block)}${onDay(noPrice.has(`${t}|${m}`) ? from.day : undefined)}` : "a price at a block this read does not name"}, the nearest read on this market${here}`,
-    };
+    return { usd, block, note: `${andThen(noPriceWhy(rp.brand, sym, missed))}${what}, ${where}${here}` };
   };
   for (let i = 0; i < replayed.length; i++) {
     const r = replayed[i];
@@ -1281,17 +1268,6 @@ export function ctokenEventStates(
       ...(market.list.at(-1) ?? { s: 0, sIdx: null, d: 0, dIdx: 1 }),
       t,
       miss: r.ownPrice ? undefined : (r.ev.noPrice ?? "unread"),
-      took:
-        !r.ownPrice && r.price > 0
-          ? {
-              usd: r.price,
-              block: r.priceBlock,
-              ...(r.priceFactor ? { factor: r.priceFactor } : {}),
-              ...(r.priceDay != null ? { day: r.priceDay } : {}),
-              ...(r.priceClose != null ? { day: r.priceClose, close: true as const } : {}),
-            }
-          : undefined,
-      far: r.farPrice,
     };
     if (r.ev.supplyAfter != null) {
       cur.s = r.supply;
@@ -1302,17 +1278,6 @@ export function ctokenEventStates(
       cur.dIdx = r.debtIndex;
     }
     market.list.push(cur);
-    if (r.ownPrice && r.price > 0) {
-      const read = prices.get(r.ev.market) ?? [];
-      prices.set(r.ev.market, read);
-      read.push({
-        t,
-        usd: r.price,
-        day: Math.floor(r.ev.ts / DAY_S),
-        block: r.ev.block,
-        ...(r.ev.ethFactor ? { factor: r.ev.ethFactor } : {}),
-      });
-    }
   }
   const stateAfter = (t: number): CTokenEventState => {
     const { from, to } = txs[t];
@@ -1335,17 +1300,11 @@ export function ctokenEventStates(
     // The opening is no event: it stands at its last one's second.
     const ts = replayed[to]?.ev.ts ?? opening!.ts;
     const block = replayed[to]?.ev.block ?? null;
-    const day = Math.floor(ts / DAY_S);
-    const next = replayed[0]?.ev;
-    const around = block ?? (next?.block != null ? next.block - ((next.ts - ts) * BLOCKS_A_DAY) / DAY_S : null);
-    const bySym: Record<FlowSide, Map<string, AssetBalance>> = { collateral: new Map(), debt: new Map() };
-    const usd: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
-    const usdBefore: Record<FlowSide, number | null> = { collateral: 0, debt: 0 };
+    const bySym: Record<FlowSide, Map<string, MarketBalance[]>> = { collateral: new Map(), debt: new Map() };
     for (const [m, { symbol, list }] of rec) {
       const c = latestBy(list, t);
       if (!c) continue;
-      const pr = priceOf(m, c, t, day, symbol, block, around);
-      const p = pr.usd;
+      const pr = priceOf(m, t, ts, symbol, block);
       const touched = before.get(m);
       // A side the transaction moved stands as its rows recorded it; one it
       // left alone, grown by its index to the block, the same before and after.
@@ -1356,41 +1315,35 @@ export function ctokenEventStates(
       const sides = [pair(touched?.s, c.s, "collateral", c.sIdx), pair(touched?.d, c.d, "debt", c.dIdx)];
       for (const [side, after, prior, grown] of sides) {
         if (!(after > DUST) && !(prior > DUST)) continue;
-        const noPrice = (): AssetBalance["noPrice"] =>
-          pr.usd == null && pr.far && !(c.t === t && c.miss === "none")
-            ? { far: farWords(pr.far) }
-            : (c.miss ?? "unread");
-        const b = bySym[side].get(symbol) ?? {
-          symbol,
-          amount: 0,
-          before: 0,
-          price: p,
-          ...(pr.usd != null ? { block: pr.block, priceNote: pr.note } : { noPrice: noPrice() }),
-        };
-        if (grown) b.grown = true;
-        b.amount += Math.max(0, after);
-        b.before += Math.max(0, prior);
-        // Two markets can hold one asset (cWBTC and cWBTC2): their balances add,
-        // and have no price while either market has none.
-        if (b.price != null && pr.usd == null) {
-          b.price = null;
-          b.noPrice = noPrice();
-          delete b.block;
-          delete b.priceNote;
-        }
-        bySym[side].set(symbol, b);
-        const add = (into: Record<FlowSide, number | null>, v: number) => {
-          if (v <= DUST) return;
-          into[side] = p == null || into[side] == null ? null : cents((into[side] as number) + shownUsd(v, p));
-        };
-        add(usd, after);
-        add(usdBefore, prior);
+        const list = bySym[side].get(symbol) ?? [];
+        bySym[side].set(symbol, list);
+        list.push({
+          market: rp.marketName?.(m) ?? m,
+          amount: Math.max(0, after),
+          before: Math.max(0, prior),
+          price: pr.usd,
+          ...(pr.usd != null
+            ? { block: pr.block, priceNote: pr.note }
+            : {
+                noPrice: pr.far && !(c.t === t && c.miss === "none") ? { far: farWords(pr.far) } : (c.miss ?? "unread"),
+              }),
+          ...(grown ? { grown: true as const } : {}),
+        });
       }
     }
+    const balances = {
+      collateral: [...bySym.collateral].map(([symbol, list]) => assetBalance(symbol, list)),
+      debt: [...bySym.debt].map(([symbol, list]) => assetBalance(symbol, list)),
+    };
+    const usdOf = (side: FlowSide, pick: BalancePick): number | null =>
+      balances[side].reduce<number | null>((sum, b) => {
+        const v = balanceUsd(b, pick);
+        return sum == null || v == null ? null : cents(sum + v);
+      }, 0);
     return {
-      balances: { collateral: [...bySym.collateral.values()], debt: [...bySym.debt.values()] },
-      held: usd,
-      heldBefore: usdBefore,
+      balances,
+      held: { collateral: usdOf("collateral", (b) => b.amount), debt: usdOf("debt", (b) => b.amount) },
+      heldBefore: { collateral: usdOf("collateral", (b) => b.before), debt: usdOf("debt", (b) => b.before) },
       moved,
     };
   };

@@ -294,7 +294,7 @@ export function useMoonwellFlows(p: MoonwellFlowsInput): {
     [healthTimeline, changes, changesUnavailable],
   );
   const focusEvents = useMemo(() => (replay ? ctokenFocusEvents(replay) : []), [replay]);
-  const states = useMemo(() => (replay && opts ? ctokenEventStates(replay, opts) : null), [replay, opts]);
+  const states = useMemo(() => (replay ? ctokenEventStates(replay) : null), [replay]);
   const facts = useMemo<MoonwellFlowsFacts | null>(() => {
     if (!replay || !rows) return null;
     const pricing = ctokenPricing(replay);

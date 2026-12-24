@@ -177,7 +177,7 @@ export function useCompoundV2Stretches({
           events: ctokenFocusEvents(replay),
           read: "done",
         },
-        ledger: { states: ctokenEventStates(replay, o), brand: "Compound", pricesAt: compoundV2StretchPrices(s.rows) },
+        ledger: { states: ctokenEventStates(replay), brand: "Compound", pricesAt: compoundV2StretchPrices(s.rows) },
       };
       made.set(s, account);
       return account;

@@ -27,7 +27,12 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const f = await import("../../lib/shared/ctoken-flows.ts");
 const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
-const { sideSumRows } = await import("../../lib/shared/flows-sum.ts");
+const { balanceAt, movedAt, pricesText } = await import("../../lib/shared/market-balances.ts");
+const { heldLegs } = await import("../../lib/shared/flows-timeline-provenance.ts");
+const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
+const { eventCum, eventSideSum } = await import("../../lib/shared/flow-focus.ts");
+const { dollarLedger } = await import("../../lib/shared/event-ledger.ts");
+const { leftOutOf, leftOutWords, sideSumRows } = await import("../../lib/shared/flows-sum.ts");
 const { exportScopeNote } = await import("../../lib/shared/markdown-history.ts");
 
 const DAY = 86_400;
@@ -88,12 +93,150 @@ test("a day's close within 7 days stands for an event with no price near it", ()
   // The nearest of all is named where none is near enough: the store's here.
   assert.match(notes[3], /is from 27 Feb 2024, more than 7 days/);
   // The balance at the event is valued at the price its leg is.
-  const at = f.ctokenEventStates(replay, o);
+  const at = f.ctokenEventStates(replay);
   assert.deepEqual(
     ["e1", "e2", "e3"].map((id) => at.get(id).balances.collateral[0].price),
     [140, 166, null],
   );
   assert.match(at.get("e2").balances.collateral[0].priceNote, /the close of 13 Feb 2024/);
+});
+
+/** The price each surface states for the asset at an event: its flow line's, the
+ *  balance card's, the card's dollars and their receipt's. */
+const surfaces = (replay, id) => {
+  const { balances, held } = f.ctokenEventStates(replay).get(id);
+  const [b] = balances.collateral;
+  const leg = f.ctokenFocusEvents(replay).find((e) => e.id === id).legs[0];
+  const row = replay.replayed.find((r) => r.ev.id === id);
+  const cell = amountsUsd("Collateral", [b], { amountNote: "", via: "" });
+  const read = cell.info.inputs.find((x) => x.label === "WBTC price");
+  return {
+    row: row.price,
+    leg: leg.price,
+    card: b.price,
+    held: held.collateral / b.amount,
+    receipt: Number(read.value.replace(/[$,]/g, "")),
+    blocks: new Set([leg.block, b.block]).size,
+  };
+};
+
+test("one event has one price for an asset, the nearest in time, on every surface", () => {
+  // The event is at 01:00 on day 40. Each close stands at its day's end.
+  const cases = [
+    [
+      "a close 3 days before, one a day after",
+      [
+        [36, 136],
+        [41, 141],
+      ],
+      [],
+      141,
+    ],
+    [
+      "the close an hour before, over the event's day's",
+      [
+        [39, 139],
+        [40, 140],
+      ],
+      [],
+      139,
+    ],
+    ["a later event nearer than any close", [[36, 136]], [["a", 42, 142]], 142],
+    ["an earlier event nearer than a close", [[42, 142]], [["a", 39, 139]], 139],
+    ["7 days before", [[33, 133]], [], 133],
+    ["7 days after", [[47, 147]], [], 147],
+  ];
+  for (const [name, closes, others, want] of cases) {
+    const rows = supplies([["a", 40, null], ...others].sort((x, y) => x[1] - y[1]));
+    const o = { ...base, dailyPrices: { a: closes.map(([d, p]) => [D0 + d, p]) } };
+    const replay = f.ctokenFlowReplay(rows, o);
+    const { id } = rows.find((r) => r.price == null);
+    const { blocks, ...prices } = surfaces(replay, id);
+    assert.deepEqual([...new Set(Object.values(prices))], [want], name);
+    assert.equal(blocks, 1, name);
+  }
+  // As near on either side: the earlier.
+  const rows = supplies([
+    ["a", 38, 138],
+    ["a", 40, null],
+    ["a", 42, 142],
+  ]);
+  assert.equal(surfaces(f.ctokenFlowReplay(rows, base), "e1").card, 138);
+  // An event that left the market alone asks the same question of it.
+  const other = supplies([
+    ["a", 30, 130],
+    ["b", 40, 1],
+    ["a", 41, 141],
+  ]).map((r) => (r.market === "b" ? { ...r, symbol: "DAI" } : r));
+  const st = f.ctokenEventStates(f.ctokenFlowReplay(other, base)).get("e1");
+  assert.equal(st.balances.collateral.find((b) => b.symbol === "WBTC").price, 141);
+});
+
+test("two markets at two prices: the receipt states each with its market", () => {
+  const named = { ...base, vocab: { ...vocab, marketName: (m) => ({ a: "cWBTC", b: "cWBTC2" })[m] } };
+  const run = (second) => {
+    const rows = supplies([
+      ["a", 38, 100],
+      ["b", 40, second],
+    ]);
+    const { balances, held } = f.ctokenEventStates(f.ctokenFlowReplay(rows, named)).get("e1");
+    const [b] = balances.collateral;
+    return { b, held: held.collateral, cell: amountsUsd("Collateral", [b], { amountNote: "", via: "" }) };
+  };
+  const two = run(110);
+  assert.equal(two.held, 210);
+  assert.equal(two.cell.usd, 210);
+  assert.equal(pricesText(two.b), "$100.00 and $110.00");
+  assert.deepEqual(
+    two.cell.info.inputs.filter((x) => /WBTC price$|cWBTC2? price$/.test(x.label)).map((x) => [x.label, x.value]),
+    [
+      ["WBTC in cWBTC2 price", "$110.00"],
+      ["WBTC in cWBTC price", "$100.00"],
+    ],
+  );
+  // What the event moved is at the price of the market it moved.
+  const moved = amountsUsd("Moved", [balanceAt(two.b, (x) => x.amount - x.before)], { amountNote: "", via: "" });
+  assert.equal(moved.usd, 110);
+  assert.equal(amountsUsd("Moved", [movedAt(two.b, 1)], { amountNote: "", via: "" }).usd, 110);
+  // The opened ledger's receipt lists them too.
+  const legs = heldLegs({ symbol: "WBTC", block: null, ...two.b }, "");
+  assert.deepEqual(
+    legs.map((l) => [l.label, l.amount, l.price]),
+    [
+      ["WBTC in cWBTC", 1, 100],
+      ["WBTC in cWBTC2", 1, 110],
+    ],
+  );
+  // At one price, one line.
+  const same = run(100);
+  assert.equal(same.cell.usd, 200);
+  assert.equal(same.cell.info.inputs.filter((x) => /WBTC price$|cWBTC2? price$/.test(x.label)).length, 1);
+});
+
+test("the figure before an event counts what it leaves out, apart from the line's", () => {
+  // The event itself is the only one with no price: the row before it is whole.
+  const rows = supplies([
+    ["a", 0, 100],
+    ["a", 40, null],
+  ]);
+  const o = { ...base, dailyPrices: {} };
+  const replay = f.ctokenFlowReplay(rows, o);
+  const model = buildFlowModel(f.ctokenFlowTimeline(rows, o));
+  const events = f.ctokenFocusEvents(replay);
+  const cum = eventCum(model, events, "e1");
+  const { lines, total } = eventSideSum(model, "collateral", cum, 200);
+  assert.equal(lines[0].leftOut, "1 WBTC event with no price left out");
+  const ledger = dollarLedger({
+    model,
+    side: "collateral",
+    ev: events[1],
+    lines,
+    dollars: total.dollars,
+    before: null,
+  });
+  const before = ledger.rows.find((r) => r.role === "before");
+  assert.equal(before.usd.text, "$100");
+  assert.equal(leftOutWords(leftOutOf(before.usd.legs)), "");
 });
 
 test("an asset two markets hold has no price while either has none", () => {
@@ -108,7 +251,7 @@ test("an asset two markets hold has no price while either has none", () => {
       ["a", 40, 140],
     ]);
     const replay = f.ctokenFlowReplay(rows, base);
-    const { balances, held } = f.ctokenEventStates(replay, base).get("e2");
+    const { balances, held } = f.ctokenEventStates(replay).get("e2");
     assert.equal(held.collateral, null);
     assert.equal(balances.collateral.length, 1);
     const [b] = balances.collateral;
