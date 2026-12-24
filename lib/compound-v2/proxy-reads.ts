@@ -309,6 +309,27 @@ export async function readCompoundV2Days(wallet: string, hop: SsrHop): Promise<P
   return proxyOk({ totalEvents, days, markets, endedInLiquidation });
 }
 
+/** `/api/compound-v2/timeline/state`: the account before a stretch of its
+ *  events. The answer's code is kept: an unknown event is a 404 too. */
+export async function readCompoundV2State(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
+  const qs = new URLSearchParams();
+  for (const k of ["wallet", "first", "last"]) {
+    const v = sp.get(k);
+    if (!v) return proxyFail(400, { error: `${k} is required` });
+    qs.set(k, v);
+  }
+  const response = await fetch(`${hop.baseUrl}/api/compound-v2/timeline/state?${qs.toString()}`, {
+    headers: hop.headers,
+  });
+  if (response.ok) return proxyOk(await response.json(), proxyCacheControl(response, LISTING_CACHE_CONTROL));
+  const body = (await response.json().catch(() => null)) as { code?: string } | null;
+  return proxyFail(
+    response.status,
+    { error: `Backend error: ${response.statusText}`, ...(body?.code ? { code: body.code } : {}) },
+    retryAfterOf(response),
+  );
+}
+
 /** The parts of `/api/compound-v2/flows/daily` the browser reads. */
 const FLOWS_PARTS = new Set(["totals"]);
 

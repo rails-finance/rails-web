@@ -185,6 +185,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   asked: boolean;
   focus: FlowFocusValue;
   told: CompoundV2Told;
+  /** What a stretch of the life is replayed with (hooks/useCompoundV2Stretches.ts):
+   *  the page's options, whether the daily prices in them have landed, and the
+   *  ask for those. */
+  basis: { opts: CTokenFlowOptions | null; settled: boolean; borrower: boolean; askDaily: () => void };
   states: CTokenEventStates | null;
   /** Each (block, market) price read, keyed "block:market", in USD. */
   prices: ReadonlyMap<string, number> | null;
@@ -296,11 +300,17 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   // The daily store, one read per page: each market's series from its first
   // row's day, and USDC's for the oracle's ETH years. A failed or empty read
   // carries each market's latest priced row.
+  // A page that opened on its days knows both before any row, and a card's
+  // figures ask by them.
+  const [dailyAsked, setDailyAsked] = useState(false);
+  const askDaily = useCallback(() => setDailyAsked(true), []);
+  const early = dailyAsked && p.days && p.days.days.length > 0 ? p.days : null;
   const want = useMemo(() => {
-    if (!rows || rows.length === 0) return null;
-    const markets = [...new Set(rows.map((r) => r.market))].filter((m) => COMPOUND_V2_MARKET_BY_KEY[m]);
-    return { markets, from: Math.floor(rows[0].ts / DAY_S), key: markets.join(",") };
-  }, [rows]);
+    const used = rows ? rows.map((r) => r.market) : (early?.markets.map((m) => m.market) ?? []);
+    if (used.length === 0) return null;
+    const markets = [...new Set(used)].filter((m) => COMPOUND_V2_MARKET_BY_KEY[m]).sort();
+    return { markets, from: rows ? Math.floor(rows[0].ts / DAY_S) : early!.days[0][0], key: markets.join(",") };
+  }, [rows, early]);
   const [daily, setDaily] = useState<{
     key: string;
     prices: Record<string, [number, number][]> | null;
@@ -515,6 +525,15 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       ask: askSum,
     };
   }, [summed, counted, state, replay, facts, asked, ask, sum, now, live, p.fixedPrices, sumAsks, askSum]);
+  const basis = useMemo(
+    () => ({
+      opts,
+      settled: dailySettled,
+      borrower: counted?.markets.some((m) => m.lastDebtBlock != null) ?? false,
+      askDaily,
+    }),
+    [opts, dailySettled, counted, askDaily],
+  );
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state, days);
   return {
     timeline,
@@ -524,6 +543,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     asked,
     focus,
     told,
+    basis,
     states,
     prices,
     replay,

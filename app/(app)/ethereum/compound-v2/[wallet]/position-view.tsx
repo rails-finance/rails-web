@@ -68,6 +68,7 @@ import type { CompoundV2LiveRead } from "@/components/protocol/compound-v2/compo
 import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2-export-menu";
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { compoundV2TotalsBalances, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
@@ -310,6 +311,22 @@ export default function CompoundV2PositionView({
     fixturePrices,
   });
   const { served } = flows.told;
+  const numbered = useNumberedEvents(list);
+  const stretches = useCompoundV2Stretches({
+    wallet,
+    on: initialDays != null && !onEventPage,
+    held: numbered.held,
+    flows,
+  });
+  const { keep } = numbered;
+  const readMembers = useCallback<typeof readFolderMembers>(
+    async (ask) => {
+      const got = await readFolderMembers(ask);
+      keep(got);
+      return got;
+    },
+    [readFolderMembers, keep],
+  );
   const levels = usePriceLevels(asking, levelsRead(flows));
 
   // What each liquidation did, and a closed card's peaks as each row's balance
@@ -523,13 +540,14 @@ export default function CompoundV2PositionView({
       read={liveView != null}
       flows={flows}
       byDays={initialDays != null}
+      stretches={stretches}
       levels={levels}
       tl={tl}
       closed={closed}
       segments={segments}
       placed={list?.placed}
       tooLong={tooLong}
-      readFolderMembers={readFolderMembers}
+      readFolderMembers={readMembers}
       emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />
   );

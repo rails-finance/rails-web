@@ -116,6 +116,8 @@ export interface FlowLeg {
    *  usdValue), to the cent, with no price: `price` is null, `usd` that
    *  figure, `priceNote` names it. */
   stated?: true;
+  /** On a leg that stands for several: the price of the asset's last one. */
+  last?: { price: number; block: number; priceNote: string };
 }
 
 /** A leg that carries its parts: the price as shown, and its dollars the

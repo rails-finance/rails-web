@@ -1,0 +1,206 @@
+// A Compound V2 event's figures from a stretch of the life
+// (lib/compound-v2/flow-stretch.ts) against the same figures from the whole of
+// it: every event of rails-server's lives, in every stretch that holds it. The
+// answer is made here from the whole replay, as the server's is. Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+
+const root = new URL("../../", import.meta.url).href;
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const root = ${JSON.stringify(root)};
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith("@/")) {
+    for (const ext of [".ts", ".tsx"]) {
+      const url = root + specifier.slice(2) + ext;
+      if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+    }
+  }
+  if (specifier.startsWith(".")) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const lives = JSON.parse(readFileSync(new URL("../verify/fixtures/compound-v2-values.json", import.meta.url)));
+const { buildCompoundV2Timeline } = await import("../../lib/sources/api/compound-v2-timeline.ts");
+const { compoundV2FlowRows } = await import("../../lib/compound-v2/flows.ts");
+const { compoundV2UsdAtBlock, compoundV2EthFactor } = await import("../../lib/compound-v2/at-block-prices.ts");
+const s = await import("../../lib/compound-v2/flow-stretch.ts");
+const f = await import("../../lib/shared/ctoken-flows.ts");
+const { addCents, buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
+const { shownUsd } = await import("../../lib/shared/shown-usd.ts");
+const { eventAssetSum, eventCum } = await import("../../lib/shared/flow-focus.ts");
+
+const now = 1_790_000_000;
+const vocab = { brand: "Compound", receipt: "cToken" };
+
+function life({ rows: raw }) {
+  const wallet = "0x00000000000000000000000000000000000000aa";
+  const events = buildCompoundV2Timeline(raw, wallet, raw.length).events;
+  const prices = new Map();
+  for (const r of raw) {
+    if (r.price_raw == null) continue;
+    const block = Number(r.block_number);
+    const read = new Map([[r.market, BigInt(r.price_raw)]]);
+    if (r.usdc_price_raw != null) read.set("usdc", BigInt(r.usdc_price_raw));
+    for (const [m, usd] of compoundV2UsdAtBlock(block, [r.market], read)) prices.set(`${block}:${m}`, usd);
+  }
+  // A quiet market's daily price, newer than its last event's.
+  const o = { vocab, now, live: null, dailyPrices: { eth: [[19109, 3100]], usdc: [[19109, 1.01]] } };
+  const rows = compoundV2FlowRows(events, prices);
+  return { events, prices, o, rows, replay: f.ctokenFlowReplay(rows, o) };
+}
+
+const parts = (prices, block, market) => {
+  const x = compoundV2EthFactor(prices, block, market);
+  return x ? [x.eth, x.usdcEth] : null;
+};
+
+/** The account before the event numbered `from`, as `/timeline/state` puts it. */
+function stateOf({ replay, prices }, from, to) {
+  const markets = new Map();
+  const lines = new Map();
+  const at = (r) => (r.ownPrice ? r.ev.block : (r.priceBlock ?? 0));
+  for (const r of replay.replayed.slice(0, from)) {
+    const m = r.ev.market;
+    const was = markets.get(m);
+    markets.set(m, [
+      m,
+      r.supply,
+      r.supplyIndex,
+      r.debt,
+      r.debtIndex,
+      r.price,
+      at(r),
+      r.ev.supplyAfter != null ? r.ev.ts : (was?.[7] ?? null),
+      r.ev.debtAfter != null ? r.ev.ts : (was?.[8] ?? null),
+      parts(prices, at(r), m),
+      r.ownPrice ? [r.price, r.ev.block, r.ev.ts, parts(prices, r.ev.block, m)] : (was?.[10] ?? null),
+    ]);
+    for (const l of r.legs) {
+      const k = `${l.bucket}|${m}`;
+      const c = lines.get(k) ?? [l.bucket.slice(3), m, 0, 0, 0, 0];
+      lines.set(k, c);
+      c[2] += l.amount;
+      c[4] += 1;
+      if (r.price > 0) c[3] = addCents(c[3], shownUsd(l.amount, r.price));
+      else c[5] += 1;
+    }
+  }
+  const next = {};
+  for (const r of replay.replayed.slice(0, to + 1)) next[r.ev.market] ??= { supply: null, debt: null };
+  for (const r of replay.replayed.slice(to + 1)) {
+    const n = next[r.ev.market];
+    if (n && r.ev.supplyAfter != null && r.supplyIndex != null) n.supply ??= [r.ev.ts, r.supplyIndex];
+    if (n && r.ev.debtAfter != null) n.debt ??= [r.ev.ts, r.debtIndex];
+  }
+  return {
+    before: from,
+    markets: [...markets.values()],
+    lines: [...lines.values()],
+    next,
+    prices: replay.replayed
+      .slice(from, to + 1)
+      .map((r) => [r.ev.id, r.price, at(r), parts(prices, at(r), r.ev.market)]),
+  };
+}
+
+/** A figure to nine digits: a running total started part-way adds in another
+ *  order. */
+const near = (v) =>
+  typeof v === "number"
+    ? Number(v.toPrecision(9))
+    : v instanceof Set
+      ? [...v].sort()
+      : Array.isArray(v)
+        ? v.map(near)
+        : v && typeof v === "object"
+          ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, near(x)]))
+          : v;
+
+/** What a card and its sheet state of an event. */
+function figures(timeline, replay, o, id) {
+  const model = buildFlowModel(timeline);
+  const focus = f.ctokenFocusEvents(replay);
+  const state = f.ctokenEventStates(replay, o).get(id);
+  const cum = eventCum(model, focus, id);
+  const sums = ["collateral", "debt"].map((side) => {
+    const sum = eventAssetSum(model, focus, side, cum, id, state.balances[side]);
+    if (!sum) return null;
+    const { lines, interest, interestUsd, usd } = sum;
+    return {
+      lines,
+      interest,
+      interestUsd,
+      usd: Object.fromEntries(Object.entries(usd).filter(([, by]) => Object.keys(by).length)),
+    };
+  });
+  const keep = (by) => Object.fromEntries(Object.entries(by).filter(([, v]) => v !== 0));
+  return near({ state, after: keep(cum.after), before: keep(cum.before), sums });
+}
+
+test("an event's figures are the same from a stretch as from the whole life", () => {
+  let compared = 0;
+  for (const one of lives) {
+    const all = life(one);
+    const { replay, events, o } = all;
+    const txs = replay.replayed.map((r) => r.ev.tx);
+    const whole = f.ctokenFlowTimeline(all.rows, o);
+    const want = replay.replayed.map((r) => figures(whole, replay, o, r.ev.id));
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const inOrder = replay.replayed.map((r) => byId.get(r.ev.id));
+    for (let from = 0; from < txs.length; from++)
+      for (let to = from; to < txs.length; to++) {
+        if ((from > 0 && txs[from] === txs[from - 1]) || txs[to] === txs[to + 1]) continue;
+        const state = stateOf(all, from, to);
+        const rows = s.compoundV2StretchRows(inOrder.slice(from, to + 1), state);
+        const opening = s.compoundV2Opening(state, replay.borrower);
+        const so = { ...o, opening };
+        const part = f.ctokenFlowReplay(rows, so);
+        const timeline = f.ctokenStretchTimeline(part, so);
+        for (let i = from; i <= to; i++) {
+          assert.deepEqual(figures(timeline, part, so, inOrder[i].id), want[i], `${one.name}: ${i} of ${from}-${to}`);
+          compared++;
+        }
+        // The sheet reads the transaction before the stretch from the opening.
+        if (from > 0) {
+          const was = f.ctokenEventStates(part, so).get(f.CTOKEN_OPENING_ID);
+          const then = f.ctokenEventStates(replay, o).get(inOrder[from - 1].id);
+          assert.deepEqual(near(was.held), near(then.held), `${one.name}: before ${from}`);
+        }
+      }
+  }
+  assert.ok(compared > 500, `${compared} compared`);
+});
+
+test("a stretch of other events than the page's is refused", () => {
+  const all = life(lives[0]);
+  const state = stateOf(all, 1, 3);
+  const byId = new Map(all.events.map((e) => [e.id, e]));
+  const list = all.replay.replayed.map((r) => byId.get(r.ev.id));
+  assert.equal(s.compoundV2StretchRows(list.slice(1, 3), state), null);
+  assert.equal(s.compoundV2StretchRows(list.slice(2, 5), state), null);
+  assert.equal(s.compoundV2StretchRows(list.slice(1, 4), state).length, 3);
+});
+
+test("a read takes the events that follow on by number, and whole transactions", () => {
+  const held = new Map(
+    [1, 2, 3, 4, 5, 7, 8].map((n) => [n, { id: `e${n}`, txHash: n === 2 || n === 3 ? "a" : `t${n}` }]),
+  );
+  const ids = (n, round) =>
+    s
+      .eventsRound(held, n, round)
+      .map((e) => e.id)
+      .join(" ");
+  assert.equal(ids(4), "e1 e2 e3 e4 e5");
+  assert.equal(ids(4, 1), "e2 e3 e4 e5");
+  assert.equal(ids(8), "e7 e8");
+  assert.equal(ids(3, 0), "e2 e3");
+});
