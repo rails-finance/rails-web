@@ -278,3 +278,37 @@ test("Lido Lend: a lender who withdraws and supplies again in one block holds th
     assert.equal(lidoLendSideLife(list, "lend", true, WETH_WSTETH_MARKET).from, T);
   }
 });
+
+// ── Compound V3 ──
+const compound = await import("../../lib/compound/row-facts.ts");
+
+test("Compound V3: an Ethereum account's rows read as the api lists them, with the index or without", () => {
+  const row = (tx, txIndex, log, more = {}) =>
+    event(`${tx}-${log}`, tx, txIndex, "compound-v3", { eventType: "supply", market: "usdc" }, more);
+  const made = [
+    row(`0x${"c3".repeat(32)}`, 0, 1, { blockNumber: BLOCK - 9 }),
+    row(TX1, 4, 9),
+    row(TX1, 4, 11),
+    row(TX2, 7, 2),
+    row(`0x${"d4".repeat(32)}`, 3, 1, { blockNumber: BLOCK + 9 }),
+  ];
+  const saved = fixture("compound-v3-flows").fixtures.map((f) =>
+    f.events.map((e) => ({ ...e, txHash: e.id.slice(0, 66) })),
+  );
+  assert.ok(saved.flat().length > 0);
+  for (const list of [made, unplaced(made), ...saved]) {
+    // The api's order, block by block: what the page read before the shared order.
+    const served = [...list].sort((a, b) => a.blockNumber - b.blockNumber);
+    const last = new Map();
+    const byId = compound.previousEventById(list);
+    for (const e of served) {
+      const market = e.context.data.market;
+      assert.equal(byId.get(e.id)?.id, last.get(market)?.id, e.id);
+      last.set(market, e);
+    }
+  }
+  const byTx = compound.previousEventByTx(made);
+  assert.equal(byTx.get(TX1).id, made[0].id);
+  assert.equal(byTx.get(TX2).id, made[2].id);
+  assert.equal(byTx.get(made[4].txHash).id, made[3].id);
+});
