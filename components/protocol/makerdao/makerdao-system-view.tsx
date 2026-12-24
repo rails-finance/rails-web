@@ -197,12 +197,17 @@ function VatCard({ data, readBy }: { data: MakerSystemChainResponse; readBy?: Se
           <RatioBar fill={Math.min(1, data.globalFill)} ticks={[]} />
           <div className="mt-1.5 text-[11px] text-rb-500">
             <Prov
-              info={stampHeadRead(
-                globalFillProv(
-                  priceDigits(data.debtDai, data.exact?.debtDai),
-                  priceDigits(data.lineDai, data.exact?.lineDai),
+              {...readReceipt(
+                stampHeadRead(
+                  globalFillProv(
+                    priceDigits(data.debtDai, data.exact?.debtDai),
+                    priceDigits(data.lineDai, data.exact?.lineDai),
+                  ),
+                  readBy,
                 ),
-                readBy,
+                data.globalFill,
+                undefined,
+                { percent: true },
               )}
             >
               {ratio(data.globalFill)}
@@ -458,7 +463,13 @@ function IlkRow({
         </div>
         {row.debtShare != null && row.debtShare > 0 && (
           <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
-            <Prov info={stampHeadRead(ilkShareProv(row.ilk), readBy)}>{ratio(row.debtShare)}</Prov>
+            <Prov
+              {...readReceipt(stampHeadRead(ilkShareProv(row.ilk), readBy), row.debtShare, undefined, {
+                percent: true,
+              })}
+            >
+              {ratio(row.debtShare)}
+            </Prov>
           </div>
         )}
       </DataTableCell>

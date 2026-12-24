@@ -269,7 +269,12 @@ function BranchCard({
                 // and any average would read over a slice while claiming the
                 // branch. The minimum IS exact (the walk starts at the queue
                 // front), so only it is stated.
-                <Prov info={vocab.branchRateSpanProv("The lowest user-set interest rate", sym, branch.queue.length)}>
+                <Prov
+                  {...readReceipt(
+                    vocab.branchRateSpanProv("The lowest user-set interest rate", sym, branch.queue.length),
+                    branch.minRatePct,
+                  )}
+                >
                   from {ratePct(branch.minRatePct)}
                 </Prov>
               ) : (
@@ -285,7 +290,12 @@ function BranchCard({
             {branch.avgRatePct != null && !branch.queueCapped && (
               <span className="ml-1 text-rb-500">
                 ·{" "}
-                <Prov info={vocab.branchRateSpanProv("The debt-weighted average interest rate", sym)}>
+                <Prov
+                  {...readReceipt(
+                    vocab.branchRateSpanProv("The debt-weighted average interest rate", sym),
+                    branch.avgRatePct,
+                  )}
+                >
                   {ratePct(branch.avgRatePct)}
                 </Prov>{" "}
                 avg

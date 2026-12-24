@@ -62,5 +62,5 @@ test("a figure worked out from the reads is approximate", () => {
   const marked = Object.fromEntries(
     Object.entries(pages).map(([k, { held }]) => [k, held.filter(([, approximate]) => approximate).length]),
   );
-  assert.deepEqual(marked, { frankencoin: 0, liquityV1: 1, makerdao: 4, ebisu: 2, fx: 5 });
+  assert.deepEqual(marked, { frankencoin: 0, liquityV1: 1, makerdao: 6, ebisu: 3, fx: 5 });
 });
