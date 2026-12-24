@@ -30,6 +30,7 @@
 
 import { parseAbi, getAddress } from "viem";
 import { alchemyClient } from "./rpc";
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
@@ -75,6 +76,8 @@ const SWEEP_PAGE = BigInt(500);
 
 /** One Trove's place in the redemption queue, in redemption order. */
 export interface LiquityV1QueueEntry {
+  /** The first in line alone: the digits of its ratio. */
+  exact?: ReadDigits;
   owner: string;
   /** The TroveManager's OWN getCurrentICR at the protocol's own price. Null
    *  only if the contract returned its zero-debt sentinel. */
@@ -92,6 +95,8 @@ export interface LiquityV1QueueEntry {
 }
 
 export interface LiquityV1SystemChainResponse {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   blockNumber: number;
   /** rails-server's read of `blockNumber`, when it answered every read. */
   head?: PositionHeadStamp;
@@ -241,6 +246,7 @@ export async function loadLiquityV1SystemFromChain(): Promise<LiquityV1SystemCha
       const raw = icrs[i]?.status === "success" ? (icrs[i].result as bigint) : null;
       const icr = raw != null && raw > ZERO && raw < ICR_CEILING ? Number(raw) / E18 : null;
       const entry: LiquityV1QueueEntry = {
+        ...(i === 0 && icr != null ? readDigits({ icr: [raw, 18] }) : {}),
         owner: t.owner.toLowerCase(),
         icr,
         debt: Number(t.debt) / E18,
@@ -257,6 +263,17 @@ export async function loadLiquityV1SystemFromChain(): Promise<LiquityV1SystemCha
     const spDepositsNum = Number(spDeposits) / E18;
 
     return {
+      ...readDigits({
+        price: [priceRaw, 18],
+        systemColl: [systemColl, 18],
+        systemDebt: [systemDebt, 18],
+        tcr: [tcrRaw > ZERO && tcrRaw < ICR_CEILING ? tcrRaw : null, 18],
+        baseRate: [baseRate, 18],
+        redemptionRate: [redemptionRate, 18],
+        borrowingRate: [borrowingRate, 18],
+        spDeposits: [spDeposits, 18],
+        queueDebtTotal: [running, 18],
+      }),
       blockNumber,
       head: serverHeadStampAt(MAINNET_CHAIN_ID, blockNumber),
       price,

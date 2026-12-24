@@ -37,6 +37,7 @@
 //
 // SERVER-ONLY — imported from /api/chain/* route handlers and SSR pages only.
 
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { unstable_cache } from "next/cache";
 import { getAddress, parseAbi, keccak256, toHex } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
@@ -399,6 +400,8 @@ export interface LlamalendMarketRow extends LlamalendMarketIdentity {
   /** Controller.total_debt() — borrowed-token units. */
   totalDebt: number | null;
   totalDebtRaw: string | null;
+  /** The digits of `totalDebt` and the figures below, by field. */
+  exact?: ReadDigits;
   nLoans: number | null;
   /** Governance discounts (fractions): loan_discount sizes borrowing power,
    *  liquidation_discount arms hard liquidation. */
@@ -478,7 +481,7 @@ function empty(): LlamalendMarketsResponse {
 }
 
 /** What a market's own page shows beside its row. */
-type MarketNow = Pick<LlamalendMarketDetail, "vault" | "lendAprPct" | "chargedAprPct">;
+type MarketNow = Pick<LlamalendMarketDetail, "exact" | "vault" | "lendAprPct" | "chargedAprPct">;
 
 /** Every market's rows and page figures, read at one block. Kept as JSON. */
 interface MarketsRead {
@@ -605,6 +608,10 @@ async function readMarkets(): Promise<MarketsRead> {
     const l = lent.get(m.controller);
     const rate = ok<bigint>(second[i * PER2 + 5]);
     now[m.controller] = {
+      ...readDigits({
+        lendAprPct: [l?.apr, 16],
+        chargedAprPct: [rate != null ? rate * BigInt(SECONDS_PER_YEAR) : null, 16],
+      }),
       vault: l?.vault ?? null,
       lendAprPct: l?.apr != null ? scale1e18(l.apr) * 100 : null,
       chargedAprPct: rate != null ? scale1e18(rate) * SECONDS_PER_YEAR * 100 : null,
@@ -651,6 +658,13 @@ async function readMarkets(): Promise<MarketsRead> {
 
     return {
       ...m,
+      ...readDigits({
+        totalDebt: [totalDebtRaw, m.borrowedDecimals],
+        borrowAprPct: [rateRaw != null ? rateRaw * BigInt(SECONDS_PER_YEAR) : null, 16],
+        priceOracle: [priceOracleRaw, 18],
+        available: [controllerBalance, m.borrowedDecimals],
+        debtCeiling: [ceiling, m.borrowedDecimals],
+      }),
       totalDebt,
       totalDebtRaw: totalDebtRaw?.toString() ?? null,
       nLoans: nLoans != null ? Number(nLoans) : null,
@@ -732,6 +746,8 @@ export async function loadLlamalendMarkets(): Promise<LlamalendMarketsResponse> 
 export interface LlamalendMarketDetail {
   blockNumber: number;
   head?: PositionHeadStamp;
+  /** The two rates' digits. */
+  exact?: ReadDigits;
   market: LlamalendMarketRow;
   /** The lend market's ERC-4626 vault, lenders' deposits; null on a mint market. */
   vault: string | null;

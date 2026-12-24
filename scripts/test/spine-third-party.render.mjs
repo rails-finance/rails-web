@@ -12,6 +12,17 @@ const CASES = {
   flow: { ...party, tokens: [{ symbol: "USDC", direction: "right", value: 1234 }] },
   check: { ...party, tokens: [{ symbol: "USDC", badge: "check" }] },
   liquidation: { ...party, icon: "warning", warningTone: "critical" },
+  // A row with a word (a timeline's), which draws its flows from the spine.
+  wordHandover: { isLast: false, icon: "handover", pill: { words: "Transferred", tone: "owner" } },
+  wordNothing: { isLast: false, tokens: [], pill: { words: "Cloned position", tone: "owner" } },
+  wordParty: { ...party, tokens: [], pill: { words: "Transferred", tone: "owner" } },
+  wordWarning: { isLast: false, icon: "warning", adverseLegs: [], pill: { words: "Liquidated", tone: "critical" } },
+  wordFlow: {
+    isLast: false,
+    tokens: [{ symbol: "USDC", direction: "right", value: 1234 }],
+    pill: { words: "Added", tone: "owner" },
+  },
+  wordMark: { isLast: false, icon: "emode", pill: { words: "E-Mode", tone: "owner", mark: "emode" } },
   owner: { isLast: false, tokens: [{ symbol: "USDC", direction: "right", value: 1234 }] },
 };
 process.stdout.write(

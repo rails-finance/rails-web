@@ -9,6 +9,7 @@
 // is the market token's address: Compound V2's ETH market has no underlying
 // token, and its two WBTC markets share one.
 
+import type { ReadDigits } from "@/lib/shared/read-digits";
 import type { CompoundV2MarketsResponse } from "@/lib/sources/chain/compound-v2-markets";
 import type { MoonwellMarketsResponse } from "@/lib/sources/chain/moonwell-market-state";
 import type { ComptrollerRateModel } from "@/lib/comptroller/rate-model";
@@ -30,11 +31,14 @@ export interface ComptrollerMarket {
   decimals: number;
   /** Why the identity is the catalog's (cETH, SAI, MKR). */
   identityNote: string | null;
-  /** In the underlying. */
-  supplied: number;
-  borrowed: number;
-  cash: number;
-  reserves: number;
+  /** In the underlying, as `borrowed`, `cash` and `reserves`; null where the
+   *  read did not answer. */
+  supplied: number | null;
+  /** The digits of `supplied`, `borrowed`, `cash` and `priceUsd`. */
+  exact?: ReadDigits;
+  borrowed: number | null;
+  cash: number | null;
+  reserves: number | null;
   priceUsd: number | null;
   /** False where the oracle holds a fixed price with no feed (Compound V2). */
   priceHasFeed: boolean;
@@ -85,6 +89,15 @@ function keyed(rows: Omit<ComptrollerMarket, "key">[]): ComptrollerMarket[] {
   }));
 }
 
+/** A row's digits under this shape's names. */
+const digitsOfRow = (d?: ReadDigits): ReadDigits | undefined =>
+  d && {
+    supplied: d.totalSupplyUnderlying,
+    borrowed: d.totalBorrowsUnderlying,
+    cash: d.cashUnderlying,
+    priceUsd: d.priceUsd,
+  };
+
 /** Compound V2's two cDAI and two cWBTC symbols, told apart. */
 const CV2_LABEL: Record<string, string> = { sai: "cSAI", wbtc: "cWBTC", wbtc2: "cWBTC2" };
 
@@ -109,6 +122,7 @@ export function fromCompoundV2(data: CompoundV2MarketsResponse): ComptrollerRead
           decimals: m.underlyingDecimals,
           identityNote: m.identityNote,
           supplied: m.totalSupplyUnderlying,
+          exact: digitsOfRow(m.exact),
           borrowed: m.totalBorrowsUnderlying,
           cash: m.cashUnderlying,
           reserves: m.totalReservesUnderlying,
@@ -155,6 +169,7 @@ export function fromMoonwell(data: MoonwellMarketsResponse, family: "moonwell" |
         decimals: m.underlyingDecimals,
         identityNote: null,
         supplied: m.totalSupplyUnderlying,
+        exact: digitsOfRow(m.exact),
         borrowed: m.totalBorrowsUnderlying,
         cash: m.cashUnderlying,
         reserves: m.totalReservesUnderlying,

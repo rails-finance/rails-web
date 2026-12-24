@@ -6,6 +6,8 @@
 //
 // SERVER-ONLY.
 
+import { readDigits } from "@/lib/shared/read-digits";
+import { shiftDecimal } from "@/lib/utils/format";
 import type {
   LiquityForkBranchConfig,
   LiquityForkConfig,
@@ -200,9 +202,11 @@ export function settleTrove(
     redistDebtGain: Number(data.redistBoldDebtGain) / debtScale,
     redistCollGain: Number(data.redistCollGain) / collScale,
     recordedDebt: Number(data.recordedDebt) / debtScale,
+    recordedDebtExact: shiftDecimal(data.recordedDebt.toString(), 18),
     annualInterestRatePct: Number(data.annualInterestRate) / 1e16,
     annualInterestRateRaw: data.annualInterestRate.toString(),
     priceUsd,
+    priceExact: priceUsd != null && priceRaw != null ? shiftDecimal(priceRaw.toString(), 36 - b.decimals) : undefined,
     priceStale,
     oracleDown: r.fetched != null ? r.fetched[1] : false,
     icr,
@@ -295,7 +299,7 @@ export function settleBranch(b: LiquityForkBranchConfig, r: BranchReads, idsCap:
   // Aggregates are the row's reason to exist — without them there is no
   // branch to show.
   if (r.branchDebtRaw == null || r.branchCollRaw == null) return emptyBranch(b);
-  const { priceStale, priceUsd } = branchPrice(b, r.fetched ? r.fetched[0] : null, r.lastGood);
+  const { priceRaw, priceStale, priceUsd } = branchPrice(b, r.fetched ? r.fetched[0] : null, r.lastGood);
 
   const debtScale = 1e18;
   const collScale = 10 ** b.decimals;
@@ -359,6 +363,11 @@ export function settleBranch(b: LiquityForkBranchConfig, r: BranchReads, idsCap:
   const tcr = queue.length > 0 && branchDebt > 0 && priceUsd != null ? (branchColl * priceUsd) / branchDebt : null;
 
   return {
+    ...readDigits({
+      priceUsd: [priceUsd != null ? priceRaw : null, 36 - b.decimals],
+      branchDebt: [r.branchDebtRaw, 18],
+      branchColl: [r.branchCollRaw, b.decimals],
+    }),
     key: b.key,
     symbol: b.symbol,
     decimals: b.decimals,

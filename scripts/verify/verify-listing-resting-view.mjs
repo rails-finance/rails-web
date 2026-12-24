@@ -419,11 +419,23 @@ async function checkOpenNoun(page, label) {
 
 /** Check 3c: the table draws stored dollars. An api that sends none leaves every
  *  row at "—", so at least one open row has to carry a figure whose title names
- *  the time or the block it was valued at. */
-async function checkStoredUsd(page, label) {
+ *  the time or the block it was valued at. A fork that was shut down stores no
+ *  recent price, so there an open row's "—" names the shutdown's day. */
+async function checkStoredUsd(page, label, { shutDown = false } = {}) {
   const cells = await page.$$eval("tr[data-position-row] [data-stored-usd]", (els) =>
     els.map((el) => ({ usd: Number(el.getAttribute("data-stored-usd")), title: el.getAttribute("title") ?? "" })),
   );
+  if (shutDown) {
+    const said = cells.filter((c) =>
+      /was shut down on \d{1,2} \w{3} \d{4}, so this branch has no recent price/.test(c.title),
+    );
+    check(
+      label("3c. an open row with no stored dollar value says when the fork was shut down"),
+      said.length > 0,
+      `${said.length} of ${cells.length} cells; first title "${cells[0]?.title ?? "none"}"`,
+    );
+    return;
+  }
   const dated = cells.filter((c) => Number.isFinite(c.usd) && /block [\d,]+|\d{1,2}:\d{2}/.test(c.title));
   check(
     label("3c. an open row has a stored dollar value that names its time or block"),
@@ -1427,15 +1439,15 @@ for (const spec of ROSTER) {
 
 // The Liquity V2 forks take their resting view from Liquity V2's module, so
 // their section reads the stored dollars alone.
-for (const [name, route] of [
+for (const [name, route, opts] of [
   ["Asymmetry", "/ethereum/asymmetry"],
-  ["Ebisu", "/ethereum/ebisu"],
+  ["Ebisu", "/ethereum/ebisu", { shutDown: true }],
 ]) {
   if (!wants(name)) continue;
   console.log(`\n── ${name}  ${route} ──────────────────────────────`);
   const page = await openListing(context, `${BASE}${route}`);
   await waitForRows(page, "tr[data-position-row]");
-  await checkStoredUsd(page, (s) => `${name} ${s}`);
+  await checkStoredUsd(page, (s) => `${name} ${s}`, opts);
   await page.close();
 }
 

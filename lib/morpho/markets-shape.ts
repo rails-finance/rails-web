@@ -317,6 +317,7 @@ export interface MorphoMarketViewData {
   market: MorphoMarketRow;
   loanNamed: boolean;
   oraclePrice: number | null;
+  oraclePriceExact?: string;
   oracleFeeds: MorphoOracleFeed[] | null;
   oraclePublishedAt: number | null;
   /** `rateAtTarget(id)` as stored, per second in WAD; null off the AdaptiveCurveIRM. */
@@ -333,6 +334,7 @@ export function marketViewData(resp: MorphoMarketChainResponse): MorphoMarketVie
     market: resp.market,
     loanNamed: resp.loanNamed,
     oraclePrice: resp.oraclePrice,
+    oraclePriceExact: resp.oraclePriceExact,
     oracleFeeds: resp.oracleFeeds,
     oraclePublishedAt: resp.oraclePublishedAt,
     rateAtTarget: resp.rateAtTarget,
