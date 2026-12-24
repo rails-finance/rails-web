@@ -21,7 +21,7 @@
 // `lasting: false`, which the cards state as "not read, reload to try again".
 // Opening every row of a 31-row page asks 31 reads, so at most MAX_IN_FLIGHT
 // run at once and the rest queue, which keeps the chain reads under the RPC's
-// rate limit.
+// rate limit. A queued read no card asks for any longer never starts.
 
 import { useEffect, useState } from "react";
 import type { AaveV3PositionState } from "@/lib/aave-v3/position-state";
@@ -69,15 +69,21 @@ const BACKGROUND_IN_FLIGHT = 2;
 
 let running = 0;
 let runningBackground = 0;
-const waiting: (() => void)[] = [];
-type Waiter = { key: string; go: () => void; promoted?: boolean };
+type Waiter = {
+  key: string;
+  /** Start the read, or leave it out. */
+  go: (start: boolean) => void;
+  /** The chart asked for it first; a card moved it up. */
+  promoted?: boolean;
+};
+const waiting: Waiter[] = [];
 const waitingBackground: Waiter[] = [];
 
 /** Start the next waiting read: a card's first, then a background one. */
 function next(): void {
   if (running >= MAX_IN_FLIGHT) return;
-  if (waiting.length > 0) waiting.shift()!();
-  else if (runningBackground < BACKGROUND_IN_FLIGHT) waitingBackground.shift()?.go();
+  if (waiting.length > 0) waiting.shift()!.go(true);
+  else if (runningBackground < BACKGROUND_IN_FLIGHT) waitingBackground.shift()?.go(true);
 }
 
 /** A card asks for a read still queued behind the chart's: it moves to the
@@ -87,23 +93,49 @@ function promote(key: string): void {
   if (i < 0) return;
   const [w] = waitingBackground.splice(i, 1);
   w.promoted = true;
-  waiting.push(w.go);
+  waiting.push(w);
   next();
 }
 
+/** The cards on screen asking for each read. */
+const asking = new Map<string, number>();
+const ask = (key: string): void => void asking.set(key, (asking.get(key) ?? 0) + 1);
+
+/** A card stops asking. The last to go takes a read still queued with it, or
+ *  hands it back to the chart that asked first. */
+function letGo(key: string): void {
+  const left = (asking.get(key) ?? 1) - 1;
+  if (left > 0) {
+    asking.set(key, left);
+    return;
+  }
+  asking.delete(key);
+  const i = waiting.findIndex((w) => w.key === key);
+  if (i < 0) return;
+  const [w] = waiting.splice(i, 1);
+  if (w.promoted) {
+    w.promoted = false;
+    waitingBackground.unshift(w);
+    return;
+  }
+  inFlight.delete(key);
+  w.go(false);
+}
+
 /** Run `job` when fewer than MAX_IN_FLIGHT reads are out; a background
- *  job also waits for every card's read and for a free background slot. */
-async function limited<T>(job: () => Promise<T>, key: string, background = false): Promise<T> {
+ *  job also waits for every card's read and for a free background slot. Null
+ *  where the read was let go while it queued. */
+async function limited<T>(job: () => Promise<T>, key: string, background = false): Promise<T | null> {
   let bg = background;
   const free = () =>
     running < MAX_IN_FLIGHT && (!bg || (waiting.length === 0 && runningBackground < BACKGROUND_IN_FLIGHT));
   if (!free()) {
     const w: Waiter = { key, go: () => {} };
-    await new Promise<void>((go) => {
+    const start = await new Promise<boolean>((go) => {
       w.go = go;
-      if (bg) waitingBackground.push(w);
-      else waiting.push(go);
+      (bg ? waitingBackground : waiting).push(w);
     });
+    if (!start) return null;
     if (w.promoted) bg = false;
   }
   running++;
@@ -136,18 +168,26 @@ async function attempt(qs: string, market: string): Promise<Settled> {
   }
 }
 
-async function read(key: string, qs: string, market: string, background = false): Promise<Settled> {
-  try {
-    let r = await limited(() => attempt(qs, market), key, background);
-    if (r.status === "unavailable" && !r.lasting) {
-      await new Promise((go) => setTimeout(go, RETRY_AFTER_MS));
-      r = await limited(() => attempt(qs, market), key, background);
-    }
-    if (r.status === "ready" || r.lasting) settled.set(key, r);
-    return r;
-  } finally {
-    inFlight.delete(key);
+const LET_GO: Settled = { status: "unavailable", code: "let-go", lasting: false };
+
+async function read(key: string, qs: string, market: string, background: boolean): Promise<Settled> {
+  let r = await limited(() => attempt(qs, market), key, background);
+  if (!r) return LET_GO;
+  if (r.status === "unavailable" && !r.lasting) {
+    await new Promise((go) => setTimeout(go, RETRY_AFTER_MS));
+    if (background || asking.has(key)) r = (await limited(() => attempt(qs, market), key, background)) ?? r;
   }
+  if (r.status === "ready" || r.lasting) settled.set(key, r);
+  return r;
+}
+
+function begin(key: string, qs: string, market: string, background = false): Promise<Settled> {
+  const p = read(key, qs, market, background).finally(() => {
+    // A read let go and asked for again has a newer one in its place.
+    if (inFlight.get(key) === p) inFlight.delete(key);
+  });
+  inFlight.set(key, p);
+  return p;
 }
 
 /** Start the read ahead of the open (the pointer on a card's header): the
@@ -165,7 +205,7 @@ export function prefetchAaveV3PositionState(args: {
   if (inFlight.has(key)) promote(key);
   if (settled.has(key) || inFlight.has(key)) return;
   const qs = new URLSearchParams({ wallet, market, block: String(block), tx: txHash }).toString();
-  inFlight.set(key, read(key, qs, market));
+  void begin(key, qs, market);
 }
 
 /** Null when the card carries no market (a Base or Seamless event sharing its
@@ -194,18 +234,19 @@ export function useAaveV3PositionState(args: {
     }
     setResult(LOADING);
     let live = true;
+    ask(key);
     let pending = inFlight.get(key);
     if (pending) promote(key);
     if (!pending) {
       const qs = new URLSearchParams({ wallet, market, block: String(block), tx: txHash }).toString();
-      pending = read(key, qs, market);
-      inFlight.set(key, pending);
+      pending = begin(key, qs, market);
     }
     pending.then((r) => {
       if (live) setResult(r);
     });
     return () => {
       live = false;
+      letGo(key);
     };
   }, [enabled, key, wallet, market, block, txHash]);
 
@@ -224,11 +265,12 @@ export function readAaveV3PositionStateInBackground(args: {
   const key = `${wallet.toLowerCase()}:${market}:${block}:${txHash.toLowerCase()}`;
   const kept = settled.get(key);
   if (kept) return Promise.resolve(kept);
-  let p = inFlight.get(key);
-  if (!p) {
-    const qs = new URLSearchParams({ wallet, market, block: String(block), tx: txHash }).toString();
-    p = read(key, qs, market, true);
-    inFlight.set(key, p);
+  const under = inFlight.get(key);
+  if (under) {
+    // A card's read the chart joins outlives the card.
+    ask(key);
+    return under.finally(() => letGo(key));
   }
-  return p;
+  const qs = new URLSearchParams({ wallet, market, block: String(block), tx: txHash }).toString();
+  return begin(key, qs, market, true);
 }

@@ -88,6 +88,8 @@ import {
   AxisLabels,
   BusyFlows,
   FlowBarsHeadsContext,
+  FlowBarsSlimContext,
+  SLIM_BAR,
   DateRow,
   flowsTotals,
   Headline,
@@ -460,6 +462,7 @@ function SideBlock({
   // tip with its line, value and share instead of its panel.
   const focus = useContext(SegmentTipContext) != null;
   const heads = useContext(FlowBarsHeadsContext);
+  const slim = useContext(FlowBarsSlimContext);
 
   return (
     <div className="mt-3 first:mt-0" data-flow-side={side}>
@@ -469,7 +472,7 @@ function SideBlock({
         segments={st.bar}
         max={axis.max}
         ticks={axis.ticks}
-        height={heads ? "h-8" : "h-10 sm:h-11"}
+        height={slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}
         today={atLive ? null : coll ? model.today.collateral : model.today.debt}
         active={active}
         onHover={onHover}

@@ -6,59 +6,42 @@
 // a past block's answer never changes. Its figures are
 // lib/morpho/use-market-at-block.ts's.
 
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
+import { usePageRead } from "@/hooks/usePageRead";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import type { MorphoAtBlock } from "@/lib/morpho/use-market-at-block";
+import { fetchParsed, pageRead } from "@/lib/shared/page-read";
 import { ARBITRUM_CHAIN_ID } from "@/lib/shared/chains";
 import type { MorphoMarketAtBlockResponse } from "@/lib/sources/chain/morpho-position";
 
-const cache = new Map<string, Promise<MorphoMarketAtBlockResponse | null>>();
+const parsed = fetchParsed((d) => {
+  const r = d as Partial<MorphoMarketAtBlockResponse>;
+  return r.prev && r.at ? (r as MorphoMarketAtBlockResponse) : null;
+});
 
-/** The market read at one block, cached for the page's life (a past
- *  block's answer never changes); null where the read failed. */
-function load(marketId: string, block: number, chainId: number) {
-  // `v=3`: the answer gained each block's time (v2 the market totals); a new
-  // key keeps a cached older answer (max-age a day) from standing in for it.
-  const url = `/api/chain/morpho/at-block?market=${marketId}&block=${block}&chain=${chainId}&v=3`;
-  let p = cache.get(url);
-  if (!p) {
-    const once = () =>
-      fetch(url)
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => (d?.prev && d?.at ? (d as MorphoMarketAtBlockResponse) : null))
-        .catch(() => null);
-    // The keyless Arbitrum gateway refuses a burst now and then: one more
-    // ask after a short back-off.
-    p = once().then((v) =>
-      v != null || chainId !== ARBITRUM_CHAIN_ID
-        ? v
-        : new Promise<MorphoMarketAtBlockResponse | null>((r) => setTimeout(() => r(once()), 800)),
-    );
-    p.then((v) => {
-      if (v == null) cache.delete(url);
-    });
-    cache.set(url, p);
-  }
-  return p;
-}
+/** The market reads, kept for the page's life. The keyless Arbitrum gateway
+ *  refuses a burst now and then: one more ask after a short back-off. */
+const reads = pageRead<MorphoMarketAtBlockResponse>(async (url) => {
+  const first = await parsed(url);
+  if (first != null || !url.includes(`&chain=${ARBITRUM_CHAIN_ID}&`)) return first;
+  await new Promise((r) => setTimeout(r, 800));
+  return parsed(url);
+});
 
-export function useMorphoAtBlock(marketId: string | undefined, block: number | undefined, chainId: number) {
+/** Read once the reader has rested on the event (hooks/usePageRead.ts). */
+export function useMorphoAtBlock(
+  marketId: string | undefined,
+  block: number | undefined,
+  chainId: number,
+): MorphoAtBlock {
   // A fixture page reads nothing live (components/shared/page-fixture.tsx).
   const fixture = usePageFixture() != null;
-  const [state, setState] = useState<MorphoAtBlock>({ status: "loading" });
-  useEffect(() => {
-    if (!marketId || block == null || fixture) {
-      setState({ status: "miss" });
-      return;
-    }
-    let live = true;
-    setState({ status: "loading" });
-    load(marketId, block, chainId).then((v) => {
-      if (live) setState(v ? { status: "ok", ...v } : { status: "miss" });
-    });
-    return () => {
-      live = false;
-    };
-  }, [marketId, block, chainId, fixture]);
-  return state;
+  // `v=3`: the answer gained each block's time (v2 the market totals); a new
+  // key keeps a cached older answer (max-age a day) from standing in for it.
+  const url =
+    !marketId || block == null || fixture
+      ? null
+      : `/api/chain/morpho/at-block?market=${marketId}&block=${block}&chain=${chainId}&v=3`;
+  const state = usePageRead(reads, url, true);
+  return useMemo(() => (state.status === "ok" ? { status: "ok", ...state.value } : state), [state]);
 }

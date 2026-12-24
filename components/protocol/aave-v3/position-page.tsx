@@ -24,8 +24,6 @@ import { aaveV3FlowMarks } from "@/lib/aave-v3/flows-timeline";
 import { hfLabelV3 } from "@/lib/aave-v3/position-state";
 import { AAVE_V3_FOLDER_REGISTER, AAVE_V3_TIMELINE_RUNS } from "@/lib/aave-v3/timeline-runs";
 
-const FIGURE_TABS = ["collateral", "debt", "risk"] as const;
-
 type AaveV3Event = ComponentProps<typeof AaveV3CtEventCard>["event"];
 
 export interface AaveV3PositionPageProps extends LendingPageServed {
@@ -68,7 +66,6 @@ export function AaveV3PositionPage({
     <LendingPositionPage
       {...page}
       positionNotice={null}
-      figureTabs={FIGURE_TABS}
       focus={flowFocus}
       flows={
         tower

@@ -17,6 +17,7 @@ import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
+  SHEET_PENDING,
   SHEET_WORDS,
   sheetUsd,
   type EventSheet,
@@ -466,7 +467,8 @@ function ltvOf(ctx: AaveV4Context): number | null {
 }
 
 /** The sheet for an Aave V4 event. `undefined` for a collateral toggle (its
- *  cell stands); `null` while the spoke's read around the block is pending. */
+ *  cell stands). The figures the spoke's read around the block gives stand
+ *  pending until it lands. */
 export function aaveV4Sheet({
   ctx,
   prev,
@@ -490,9 +492,9 @@ export function aaveV4Sheet({
   hf: HealthFactorAround;
   /** The assets the position once owed on this spoke and owes none of after the event. */
   repaid?: string[];
-}): EventSheet | null | undefined {
+}): EventSheet | undefined {
   if (ctx.eventType === "collateral_toggle") return undefined;
-  if (hf.status === "loading") return null;
+  const noRead = hf.status === "loading" ? SHEET_PENDING : { none: WORDS.no_read };
 
   return sheetOnRead(() => {
     const coll = sheetSide({ ctx, prev, prevBlock, side: "collateral", coord, label, address, hf });
@@ -513,7 +515,7 @@ export function aaveV4Sheet({
         label: WORDS.health,
         tip: TIPS.health,
         value: !read
-          ? { none: WORDS.no_read }
+          ? noRead
           : read.wad == null
             ? { none: WORDS.no_debt }
             : { text: hfText, info: healthFactorAtBlockProv("after", coord, read), value: hfText },
@@ -534,17 +536,11 @@ export function aaveV4Sheet({
                   inputs: [{ label: "health factor", value: hfText, kind: "chain", pclass: "state" }],
                 },
               }
-            : {
-                none: !read
-                  ? WORDS.no_read
-                  : sameAsset
-                    ? WORDS.one_asset
-                    : h == null
-                      ? WORDS.no_debt
-                      : h < 1
-                        ? WORDS.liquidatable
-                        : "—",
-              },
+            : !read
+              ? noRead
+              : {
+                  none: sameAsset ? WORDS.one_asset : h == null ? WORDS.no_debt : h < 1 ? WORDS.liquidatable : "—",
+                },
       },
     ];
 
@@ -628,7 +624,9 @@ export function aaveV4Sheet({
                       ],
                     },
             }
-          : { none: read ? WORDS.unread : WORDS.no_read },
+          : read
+            ? { none: WORDS.unread }
+            : noRead,
       },
     ];
     const params: SheetStat[] = [
@@ -647,7 +645,9 @@ export function aaveV4Sheet({
                   via: `GET /api/chain/aave-v4/health-factor · spoke getUserAccountData @ block ${read.block} · avgCollateralFactor`,
                 },
               }
-            : { none: read ? "No collateral" : WORDS.no_read },
+            : read
+              ? { none: "No collateral" }
+              : noRead,
       },
     ];
 

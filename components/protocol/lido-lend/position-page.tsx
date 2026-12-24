@@ -38,6 +38,7 @@ export function LidoLendPositionPage({
   return (
     <LendingPositionPage
       {...page}
+      figureTabs={null}
       focus={flows.focus}
       flows={
         page.overview

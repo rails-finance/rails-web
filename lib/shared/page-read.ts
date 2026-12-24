@@ -1,0 +1,46 @@
+// Reads whose answer never changes (a past block, a mined transaction), kept
+// for the page's life: one request a URL, shared by every card that asks while
+// it is in flight. A failed read is forgotten, so a later visit asks again.
+// hooks/usePageRead.ts draws one.
+
+export interface PageRead<T> {
+  /** The kept answer. */
+  get: (url: string) => T | undefined;
+  /** Whether the read is on its way. */
+  pending: (url: string) => boolean;
+  /** The kept answer, the read under way or a new one; null where it failed. */
+  load: (url: string) => Promise<T | null>;
+}
+
+/** Fetches `url` once; null for a refusal, a failure or an answer `parse` turns down. */
+export const fetchParsed =
+  <T>(parse: (body: unknown) => T | null) =>
+  (url: string): Promise<T | null> =>
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => (d == null ? null : parse(d)))
+      .catch(() => null);
+
+export function pageRead<T>(ask: (url: string) => Promise<T | null>): PageRead<T> {
+  const kept = new Map<string, T>();
+  const flying = new Map<string, Promise<T | null>>();
+  return {
+    get: (url) => kept.get(url),
+    pending: (url) => flying.has(url),
+    load: (url) => {
+      const held = kept.get(url);
+      if (held !== undefined) return Promise.resolve(held);
+      const under = flying.get(url);
+      if (under) return under;
+      const p = ask(url)
+        .catch(() => null)
+        .then((v) => {
+          flying.delete(url);
+          if (v != null) kept.set(url, v);
+          return v;
+        });
+      flying.set(url, p);
+      return p;
+    },
+  };
+}

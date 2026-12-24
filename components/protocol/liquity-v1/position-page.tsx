@@ -42,6 +42,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isCollSurplusClaimEvent, isLiquityV1Event } from "@/lib/shared/types/event-shape";
+import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -171,6 +172,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
   return (
     <PositionPage
       heading={heading}
+      figureTabs={FIGURE_PARTS}
       overview={
         view ? (
           <LiquityV1FirstView

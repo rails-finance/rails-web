@@ -260,9 +260,8 @@ export function LifetimeFlowsPanel({
   const { compact, toggle: viewButton } = useFlowsView(bodyId);
   // Beside a pane the panel is the strip alone, with no header or ground: its
   // Explanation stands under the overview's summary (first-view.tsx), and how
-  // the chart is drawn under the pane's chart (event-pane.tsx).
+  // the chart is drawn in the charts' "?".
   const pane = useEventPane();
-  const paneFoot = useEventPaneState((s) => s.slots.foot);
   const standing = useEventPaneState((s) => s.slots.standing);
   const parts = scrubber == null ? READ_PARTS[read] : daysOnly ? DAYS_PARTS[read] : LIFE_PARTS[life];
   useLayoutEffect(() => {
@@ -319,10 +318,16 @@ export function LifetimeFlowsPanel({
       }}
     />
   );
+  const keyNode = flowsKey && (
+    <>
+      <FlowsKey {...flowsKey} />
+      {pane && chartWords}
+    </>
+  );
   const drawn = (
     <FlowsLifeContext.Provider value={setLife}>
       <FlowsKeyContext.Provider value={setFlowsKey}>
-        <FlowsKeyNodeContext.Provider value={flowsKey ? <FlowsKey {...flowsKey} /> : null}>
+        <FlowsKeyNodeContext.Provider value={keyNode}>
           <FlowsSectionsContext.Provider value={setSections}>
             <FlowsCompactContext.Provider value={{ compact, toggle: viewButton }}>
               {scrubber}
@@ -354,14 +359,6 @@ export function LifetimeFlowsPanel({
           )}
         </section>
         {standing && createPortal(<div data-prov-scope="flows">{infoTabs}</div>, standing)}
-        {paneFoot &&
-          chartWords &&
-          createPortal(
-            <div data-prov-scope="flows">
-              <ProvenanceInfoTabs className="mt-3" explanation={chartWords} label="how the chart is drawn" />
-            </div>,
-            paneFoot,
-          )}
       </ProvReceiptsScope>
     );
 

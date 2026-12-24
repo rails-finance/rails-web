@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
+import { EventExplanation } from "@/components/shared/event-explanation";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
 import { EventCardMenu, EventTypeHideContext, HideTypeButton } from "@/components/shared/event-card-menu";
 import {
@@ -680,7 +681,6 @@ function EventCardView(props: EventCardProps) {
   // and not the list.
   const selected = useEventPaneState((s) => pane != null && s.card === cardId);
   const paneSlots = useEventPaneState((s) => (selected ? s.slots : null));
-  const paneTab = useEventPaneState((s) => (selected ? s.tab : null));
   const showDetail = !pane && (localOpen || (inTimeline && phoneOpen?.openId === cardId));
   const bodyShown = useEventPaneState((s) => pane != null && s.card === cardId && paneShowsBody(s));
   // A sheet put down keeps the body it was showing until the row changes.
@@ -692,7 +692,9 @@ function EventCardView(props: EventCardProps) {
   useEffect(() => {
     if (showDetail || bodyShown) onOpen?.();
   }, [showDetail, bodyShown, onOpen]);
-  const intent = onIntent && (() => (!pane || paneShowsBody(pane.get())) && onIntent());
+  // Beside a pane the reads wait for the row to be selected: a pointer passing
+  // over the list asks for nothing.
+  const intent = pane ? undefined : onIntent;
   const paneTx = props.groupPill ? null : (txHash ?? null);
   useEffect(() => {
     if (selected) pane?.set({ tx: paneTx });
@@ -1305,8 +1307,7 @@ function EventCardView(props: EventCardProps) {
         <div className="spine-body max-sm:mt-2">{panel}</div>
       ));
 
-  // The selected row's explanation and figures, drawn in the pane. Each
-  // mounts with its tab, so a card's reads are made once it is wanted.
+  // The selected row's explanation and its figures, on one card of the pane.
   const inPane = (slot: HTMLElement | null | undefined, node: ReactNode, none: string) =>
     slot &&
     createPortal(
@@ -1315,19 +1316,17 @@ function EventCardView(props: EventCardProps) {
       </div>,
       slot,
     );
+  const paneTitle = selected && paneSlots?.title && createPortal(pillWord ?? kind, paneSlots.title);
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
-      {paneTab === "explanation" && inPane(paneSlots.explanation, explanationRegion, "This row has no explanation.")}
-      {paneTab === "figures" &&
-        inPane(
-          paneSlots.figures,
-          figuresNode && (
-            <SheetSwitchSlotContext.Provider value={paneSlots.switch ?? null}>
-              {figuresNode}
-            </SheetSwitchSlotContext.Provider>
-          ),
-          "This row has no figures.",
-        )}
+      {inPane(
+        paneSlots.explanation,
+        <EventExplanation key={cardId} aside={txHash ? learnMore : undefined}>
+          {explanationNode}
+        </EventExplanation>,
+        "",
+      )}
+      {inPane(paneSlots.figures, figuresNode, "This row has no figures.")}
     </>
   );
 
@@ -1439,6 +1438,7 @@ function EventCardView(props: EventCardProps) {
                   <>
                     {t1}
                     {body}
+                    {paneTitle}
                     {paneBody}
                   </>
                 )}

@@ -3699,22 +3699,52 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   padding-block: 0.5rem;
 }
 [data-event-pane] {
-  /* The ground of the tabs' pill: a step off the pane's. */
-  --pill-track: var(--surface-raised);
   position: sticky;
-  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem));
-  height: calc(100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - var(--pane-foot-h));
-  /* A row's band and a figure's box run past the pane's edge: they are cut there,
-     and the pane never moves sideways. */
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: auto;
+  top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-gap));
+  height: calc(
+    100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - var(--pane-base-h) - 2 * var(--pane-gap)
+  );
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+/* The pane's cards, side by side between its place line and its tabs, which
+   stand on the page's ground; each is the pane's whole width
+   (swipe-cards.tsx). */
+[data-swipe-cards] {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: var(--pane-gap);
+  border-radius: var(--pane-radius);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+[data-swipe-card] {
+  flex: 0 0 100%;
+  min-width: 0;
+  padding: 1rem var(--pane-pad);
+  border: 1px solid var(--edge-raised);
+  border-radius: var(--pane-radius);
+  background-color: var(--pane-ground);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  /* A row's band and a figure's box run past the card's edge: they are cut
+     there. */
+  overflow: hidden auto;
   scrollbar-width: thin;
 }
-/* The foot's run beside the timeline: from under the pane's tabs to the end of
-   the column, which keeps the foot's height free under the pane. */
+[data-pane-sheet] [data-swipe-card] {
+  padding-block: 0.5rem;
+  overscroll-behavior-y: contain;
+}
+/* The run of the tabs and the foot beside the timeline: from under the pane's
+   place line to the end of the column, which keeps their height free under the
+   pane. */
 [data-event-pane]:has(+ [data-pane-foot-rail]) {
-  margin-bottom: var(--pane-foot-h);
+  margin-bottom: calc(var(--pane-base-h) + var(--pane-gap));
 }
 [data-pane-foot-rail] {
   position: absolute;
@@ -3723,8 +3753,31 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   flex-direction: column;
   pointer-events: none;
 }
-[data-pane-foot-rail] > [data-pane-foot] {
+/* Its card's end: the page's ground under it, so what the pane holds never
+   shows past the rounded corners. */
+[data-pane-base] {
+  isolation: isolate;
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  margin-top: auto;
+  padding-inline: var(--pane-pad);
+  background-color: var(--background);
   pointer-events: auto;
+}
+/* It cuts the card where the window ends, so it rounds the card's corners. */
+[data-pane-base]::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: var(--pane-radius);
+  border-radius: 0 0 var(--pane-radius) var(--pane-radius);
+  box-shadow: 0 0 0 var(--pane-radius) var(--background);
+  clip-path: inset(0);
+  pointer-events: none;
+}
+[data-pane-base] > [data-pane-head] {
+  height: calc(var(--pane-base-h) - var(--pane-foot-h));
 }
 /* The pane's foot stands at the bottom of the window, or of the open sheet. */
 [data-pane-foot] {
@@ -3738,13 +3791,12 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   container-type: inline-size;
   height: var(--pane-foot-h);
   margin-top: auto;
-  border-top: 1px solid var(--edge-raised);
-  background-color: var(--pane-ground, var(--background));
   font-size: 0.75rem;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
 }
 [data-pane-sheet] [data-pane-foot] {
+  padding-inline: var(--pane-pad);
   box-sizing: content-box;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -3762,38 +3814,50 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   }
 }
 body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
-  bottom: calc(var(--pane-foot-h) + 0.75rem);
+  bottom: calc(var(--pane-base-h) + 0.75rem);
 }
 /* Shut, the sheet shows its handle and its tabs. It keeps its height, so the
    charts in it are never resized. */
 :root {
   --pane-foot-h: 3rem;
+  /* With the tabs over it. */
+  --pane-base-h: 7.25rem;
+  /* The ground of the pane's cards, their corners, their room at the sides, and
+     the room round them. */
+  --pane-ground: var(--surface-raised);
+  --pane-radius: 1.5rem;
+  --pane-pad: 1.25rem;
+  --pane-gap: 0.75rem;
+  /* The ground of the tabs' pill, a step off the pane's. */
+  --pill-track: var(--surface-sunken);
   --pane-peek: calc(5.25rem + env(safe-area-inset-bottom, 0px));
 }
 [data-event-pane][data-pane-sheet] {
-  --pane-ground: var(--surface-raised);
-  --pill-track: var(--surface-sunken);
   position: fixed;
   inset: auto 0 0;
   z-index: 45;
   height: 50vh;
   height: 50dvh;
-  display: flex;
-  flex-direction: column;
-  padding: 0 1rem;
-  scroll-padding-bottom: var(--pane-foot-h);
-  overscroll-behavior: contain;
+  --pane-pad: 0.75rem;
+  --pane-radius: 1rem;
+  padding-inline: 0.5rem;
   border-top: 1px solid var(--edge-raised);
   border-radius: 1rem 1rem 0 0;
-  background-color: var(--pane-ground);
+  background-color: var(--background);
   box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
   transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }
-html.dark [data-event-pane] {
-  --pill-track: var(--surface-sunken);
+html.dark {
+  --pane-ground: rgb(29 33 44);
+}
+/* Its tabs stand at its foot, and under the place line while it is shut. */
+[data-pane-sheet="shut"] > [data-pane-head] {
+  order: -1;
+}
+[data-pane-sheet="shut"] > :first-child {
+  order: -2;
 }
 [data-event-pane][data-pane-sheet="shut"] {
-  overflow: hidden;
   transform: translateY(calc(100% - var(--pane-peek)));
 }
 [data-pane-sheet] [role="tablist"] {
@@ -3881,6 +3945,13 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 :root {
   --pane-duck: 4.5rem;
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
+}
+/* Beside the pane, the first row is level with its card, under the date and
+   the event's word (event-pane.tsx). */
+@media (min-width: 768px) {
+  :root {
+    --pane-duck: 5.5rem;
+  }
 }
 /* That room, whose height pane-scroll.tsx reads. */
 [data-pane-list]::before {
@@ -4123,8 +4194,19 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   background-color: var(--timeline-row);
   pointer-events: none;
 }
-[data-event-pane] [data-explanation-body] {
-  padding-top: 0.5rem;
+/* Its parts stand on the pane, and an open breakdown a step off it. */
+[data-event-pane] [data-sheet] {
+  --event-cell: transparent;
+  --event-ground: color-mix(in srgb, var(--foreground) 4%, var(--pane-ground));
+}
+/* The map's lines run on past its window: they fade out at its edge. */
+[data-pane-map] {
+  overflow: hidden;
+  border-radius: 0.75rem;
+  mask-image: linear-gradient(to right, #000 88%, transparent);
+}
+[data-event-pane] [data-price-row] {
+  padding-inline: 0;
 }
 [data-event-pane] :is([data-anatomy="T3"], [data-sheet]) {
   padding-left: 0;
@@ -4135,10 +4217,10 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   padding-right: 0;
 }
 
-/* The charts beside the timeline stand on the page, so what covers their
-   gridlines and dims after the cursor is the page's ground. */
+/* The charts beside the timeline stand on the pane, so what covers their
+   gridlines and dims after the cursor is the pane's ground. */
 [data-pane-charts] {
-  --surface-raised: var(--background);
+  --surface-raised: var(--pane-ground);
 }
 
 /* A control's mark takes its row's hover: the event card's Explanation row, and

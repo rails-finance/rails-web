@@ -190,7 +190,7 @@ test("a family that gives no order keeps its Debt list and lists no collateral",
   assert.ok(side(sheet, "debt").assets.every((a) => !a.change));
 });
 
-test("Overview draws each side's total, the two on one scale to the liquidation threshold, and the family's figures", () => {
+test("Overview draws each side's total, and the family's figures", () => {
   const account = {
     totalCollateralBase: String(390_000 * 1e8),
     totalDebtBase: String(5_900 * 1e8),
@@ -201,8 +201,5 @@ test("Overview draws each side's total, the two on one scale to the liquidation 
   const state = { ...stateOf(HELD), complete: true, account: { before: account, after: account } };
   const html = P.html(P.h(P.SheetTopline, { sheet: sheetOf(state) }));
   for (const said of ["$390,000", "$5,900", "Health factor", "LTV"]) assert.ok(html.includes(said), said);
-  // 5,900 of 390,000 on the track, and the mark at 83%.
-  assert.match(html, /width:1\.51\d*%/);
-  assert.match(html, /left:calc\(83% - 1px\)/);
   assert.ok(!html.includes("data-sheet-row"));
 });

@@ -32,8 +32,7 @@ import { LiquityTroveMetaContext, type LiquityTroveMeta } from "@/components/pro
 import { PreviousEventContext } from "@/components/protocol/liquity/delegate-run-sheet";
 import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
 import { troveWords } from "@/lib/liquity/event-templates";
-
-const FIGURE_TABS = ["collateral", "debt", "risk"] as const;
+import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 
 export interface LiquityV2PositionPageProps {
   trove: TroveSummary;
@@ -154,7 +153,7 @@ export function LiquityV2PositionPage({
       focus={flowFocus}
       still={still}
       map={map}
-      figureTabs={FIGURE_TABS}
+      figureTabs={FIGURE_PARTS}
       activity={redemptions}
       flows={
         economics

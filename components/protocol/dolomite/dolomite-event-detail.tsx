@@ -24,10 +24,12 @@
 // ctoken-event-ledger.tsx, over lib/dolomite/flows.ts); the market's own
 // balance cell stays, since it carries the interest since the previous row.
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { accountLabel, formatDolomitePrice, otherAccountName } from "@/lib/dolomite/asset-catalog";
 import { LinkedValue } from "@/components/shared/linked-value";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { usePageRead } from "@/hooks/usePageRead";
+import { fetchParsed, pageRead } from "@/lib/shared/page-read";
 import type { DolomiteContext } from "@/lib/shared/types/event-shape";
 import type { ChainTruthStat, ChainTruthTransition } from "@/components/shared/chain-truth-event";
 import { useStatCells } from "@/components/shared/chain-truth-stat-cell";
@@ -129,6 +131,26 @@ function legSourceOf(d: Record<string, unknown>, leg: "held" | "owed"): Dolomite
   return named === "transaction" ? "transaction" : named === "chain" ? "server-chain" : "unnamed";
 }
 
+const liqPrices = pageRead<AtBlockPrices>(
+  fetchParsed((body) => {
+    const d = body as Record<string, unknown>;
+    if (typeof d.heldPriceRaw !== "string" || typeof d.owedPriceRaw !== "string") return null;
+    const text = (v: unknown) => (typeof v === "string" ? v : null);
+    return {
+      heldPriceRaw: d.heldPriceRaw,
+      owedPriceRaw: d.owedPriceRaw,
+      spreadRaw: text(d.spreadRaw),
+      baseSpreadRaw: text(d.baseSpreadRaw),
+      heldSpreadPremiumRaw: text(d.heldSpreadPremiumRaw),
+      owedSpreadPremiumRaw: text(d.owedSpreadPremiumRaw),
+      overrideSpreadRaw: text(d.overrideSpreadRaw),
+      healthBefore: typeof d.healthBefore === "number" ? d.healthBefore : null,
+      heldSource: legSourceOf(d, "held"),
+      owedSource: legSourceOf(d, "owed"),
+    };
+  }),
+);
+
 /** The at-block reads for an open liquidation card, none on a fixture page.
  *  `undefined` while loading or after a miss: the card renders without the
  *  forensics block, which is the safe state. */
@@ -139,37 +161,14 @@ function useLiqPricesAtBlock(
   owedMarketId: number | undefined,
   liquidAccount: { owner: string; number: string } | undefined,
 ): AtBlockPrices | undefined {
-  const [prices, setPrices] = useState<AtBlockPrices | undefined>(undefined);
-  const owner = liquidAccount?.owner;
-  const number = liquidAccount?.number;
-  useEffect(() => {
-    if (!enabled || blockNumber == null || heldMarketId == null || owedMarketId == null) return;
-    let live = true;
-    const acct = owner != null && number != null ? `&owner=${owner}&account=${number}` : "";
-    fetch(`/api/chain/dolomite/liq-price?block=${blockNumber}&held=${heldMarketId}&owed=${owedMarketId}${acct}`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (live && d && typeof d.heldPriceRaw === "string" && typeof d.owedPriceRaw === "string") {
-          setPrices({
-            heldPriceRaw: d.heldPriceRaw,
-            owedPriceRaw: d.owedPriceRaw,
-            spreadRaw: typeof d.spreadRaw === "string" ? d.spreadRaw : null,
-            baseSpreadRaw: typeof d.baseSpreadRaw === "string" ? d.baseSpreadRaw : null,
-            heldSpreadPremiumRaw: typeof d.heldSpreadPremiumRaw === "string" ? d.heldSpreadPremiumRaw : null,
-            owedSpreadPremiumRaw: typeof d.owedSpreadPremiumRaw === "string" ? d.owedSpreadPremiumRaw : null,
-            overrideSpreadRaw: typeof d.overrideSpreadRaw === "string" ? d.overrideSpreadRaw : null,
-            healthBefore: typeof d.healthBefore === "number" ? d.healthBefore : null,
-            heldSource: legSourceOf(d, "held"),
-            owedSource: legSourceOf(d, "owed"),
-          });
-        }
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [enabled, blockNumber, heldMarketId, owedMarketId, owner, number]);
-  return prices;
+  const acct = liquidAccount ? `&owner=${liquidAccount.owner}&account=${liquidAccount.number}` : "";
+  const read = usePageRead(
+    liqPrices,
+    !enabled || blockNumber == null || heldMarketId == null || owedMarketId == null
+      ? null
+      : `/api/chain/dolomite/liq-price?block=${blockNumber}&held=${heldMarketId}&owed=${owedMarketId}${acct}`,
+  );
+  return read.status === "ok" ? read.value : undefined;
 }
 
 /** A leg's context is usable for valuation only when the proxy resolved its

@@ -57,6 +57,7 @@ import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { lifetimeFiguresKnown, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { INDEX_ROW_CEILING } from "@/lib/shared/timeline-row-ceiling";
 import { isCollSurplusClaimEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { FIGURE_PARTS } from "@/lib/shared/figure-tabs";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -258,6 +259,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
   return (
     <PositionPage
       heading={heading}
+      figureTabs={FIGURE_PARTS}
       overview={
         view && (
           <LiquityForkFirstView

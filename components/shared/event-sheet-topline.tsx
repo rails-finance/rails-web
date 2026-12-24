@@ -2,13 +2,11 @@
 
 // Figures' Overview in the position page's pane: the position after the event,
 // drawn with the parts of the page's overview (first-view/first-view.tsx) from
-// the event's sheet: each side's total, the two sides on one scale, and the
-// figures the family leads with (`EventSheet.topline`).
+// the event's sheet: each side's total, and the figures the family leads with (`EventSheet.topline`).
 
-import type { EventSheet, SheetFigure, SheetSide } from "@/components/shared/event-sheet";
+import { StatPending, type EventSheet, type SheetFigure, type SheetSide } from "@/components/shared/event-sheet";
 import { ChangeSwapValue } from "@/components/shared/change-swap-value";
-import { Figure, Glance, Headline } from "@/components/shared/first-view/first-view";
-import { glanceShare } from "@/components/shared/first-view/slots";
+import { Figure, Headline } from "@/components/shared/first-view/first-view";
 import { useFlowMark } from "@/components/shared/flow-focus-context";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { Prov } from "@/components/shared/provenance";
@@ -16,7 +14,7 @@ import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
 const NAME = { collateral: "Collateral", debt: "Debt" };
-const MAX_FIGURES = 4;
+const MAX_FIGURES = 2;
 
 const Fig = ({ f }: { f: SheetFigure }) =>
   f.info ? (
@@ -26,8 +24,6 @@ const Fig = ({ f }: { f: SheetFigure }) =>
   ) : (
     <>{f.text}</>
   );
-
-const centsOf = (s: SheetSide) => ("none" in s.total ? null : (s.total.cents ?? null));
 
 /** A side's total: its one asset's amount over its dollars, or its dollars
  *  alone where it holds several. */
@@ -68,27 +64,18 @@ function SideHeadline({ s }: { s: SheetSide }) {
 }
 
 export function SheetTopline({ sheet }: { sheet: EventSheet }) {
-  const main = (side: SheetSide["side"]) => sheet.sides.find((s) => s.side === side && !s.id);
-  const [coll, debt] = [main("collateral"), main("debt")];
-  // With neither side worth a figure there is no scale to draw.
-  const scaled = coll && debt && (centsOf(coll) != null || centsOf(debt) != null);
-  const figures = (sheet.topline?.figures ?? sheet.panels.flatMap((p) => p.rows)).slice(0, MAX_FIGURES);
+  const figures = (
+    sheet.topline?.figures ?? sheet.panels.flatMap((p) => p.rows.filter((r) => r.key !== "collateral-can-fall"))
+  ).slice(0, MAX_FIGURES);
+  // A side's second panel (Liquity V1's reserve, held in the debt) is on its tab.
+  const sides = sheet.sides.filter((s, i) => sheet.sides.findIndex((o) => o.side === s.side) === i);
   return (
-    <div className="space-y-8 pt-1" data-sheet-topline="">
+    <div className="space-y-6 pt-1" data-sheet-topline="">
       <div className="grid grid-cols-2 items-start gap-x-6 gap-y-6">
-        {sheet.sides.map((s) => (
+        {sides.map((s) => (
           <SideHeadline key={s.id ?? s.side} s={s} />
         ))}
       </div>
-      {scaled && (
-        <Glance
-          glance={{
-            label: "At a glance",
-            ...glanceShare(centsOf(coll), centsOf(debt)),
-            mark: sheet.topline?.mark ?? null,
-          }}
-        />
-      )}
       {figures.length > 0 && (
         <div className="grid grid-cols-2 gap-x-6 gap-y-6">
           {figures.map((r) => (
@@ -98,7 +85,9 @@ export function SheetTopline({ sheet }: { sheet: EventSheet }) {
                 label: typeof r.label === "string" ? r.label : r.key,
                 tip: r.tip,
                 value:
-                  "none" in r.value ? (
+                  "pending" in r.value ? (
+                    <StatPending />
+                  ) : "none" in r.value ? (
                     <span className="text-rb-500">{r.value.none}</span>
                   ) : (
                     <ChangeSwapValue
@@ -127,13 +116,9 @@ export function ToplineSkeleton() {
     </div>
   );
   return (
-    <div className="skel-wait space-y-8 px-5 py-3" aria-busy="true" data-sheet-skeleton="">
+    <div className="skel-wait space-y-6 px-5 py-3" aria-busy="true" data-sheet-skeleton="">
       <div className="grid grid-cols-2 gap-x-6">{[0, 1].map((i) => cell(i, "h-14", "7rem"))}</div>
-      <div>
-        <div className="flex h-5 items-center">{bar("5rem")}</div>
-        <div className="mt-3 h-[1.875rem] rounded-sm bg-rb-100 dark:bg-rb-800/60" />
-      </div>
-      <div className="grid grid-cols-2 gap-6">{[0, 1, 2, 3].map((i) => cell(i, "h-7", "4rem"))}</div>
+      <div className="grid grid-cols-2 gap-6">{[0, 1].map((i) => cell(i, "h-7", "4rem"))}</div>
       <span className="sr-only">Reading the position at this block</span>
     </div>
   );
