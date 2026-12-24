@@ -64,6 +64,14 @@ import type { FlowsRead } from "@/lib/shared/flows-read";
 
 export type { FlowsRead };
 
+/** A page that reads the position's Explanation when it is opened. */
+export interface StandingAsk {
+  /** "idle" until the reader opens it. */
+  read: "idle" | "reading" | "failed" | "done";
+  /** Starts the read: on the first opening, and on "Try again". */
+  ask: () => void;
+}
+
 export interface LifetimeFlowsPanelProps {
   /** `<LifetimeFlowsScrubber>`, or null while its timeline is not in hand. */
   scrubber: ReactNode | null;
@@ -75,6 +83,11 @@ export interface LifetimeFlowsPanelProps {
   building?: FlowsBuilding | null;
   /** The Explanation's prose; the scrubber's Key follows it. */
   explanation?: ReactNode;
+  /** Beside a pane, where the Explanation is read when it is opened: its button
+   *  stands from the start, and `explanation`, `outcome` and the totals are
+   *  drawn once the read is done. Unset, they are drawn from the history in
+   *  hand. */
+  standing?: StandingAsk;
   /** The "?" FAQ at the foot of the Explanation. */
   learnMore?: LearnMoreContent | null;
   /** Section heading. */
@@ -97,6 +110,26 @@ export interface LifetimeFlowsPanelProps {
    *  `{ off }` where the family states none yet, `{ none }` where the
    *  surface has none by design (row 3.80): neither draws. */
   againstHolding: Feature<AgainstHolding | undefined>;
+}
+
+/** What the opened Explanation says until its read is in. */
+export function StandingWait({ read, ask }: StandingAsk) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 text-rb-500" data-standing-read={read}>
+      <span role="status">
+        {read === "failed" ? "The position’s summary did not load." : "Reading the position’s summary…"}
+      </span>
+      {read === "failed" && (
+        <button
+          type="button"
+          onClick={ask}
+          className="min-h-8 cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] pointer-coarse:min-h-11"
+        >
+          Try again
+        </button>
+      )}
+    </div>
+  );
 }
 
 const FLOWS_ANATOMY = { explanation: "F8", learnMore: "F9" };
@@ -178,6 +211,7 @@ export function LifetimeFlowsPanel({
   read,
   building,
   explanation,
+  standing: standingAsk,
   learnMore,
   title = "Lifetime flows",
   collapseKey: collapseKeyProp,
@@ -246,11 +280,14 @@ export function LifetimeFlowsPanel({
         ))}
       </ExplainGroup>
     );
+  const unread = pane && standingAsk && standingAsk.read !== "done" ? standingAsk : null;
   const infoTabs = (
     <ProvenanceInfoTabs
       className="mt-3"
       explanation={
-        explanation == null && !outcome && !flowsKey?.totals && (pane || !chartWords) ? undefined : (
+        unread ? (
+          <StandingWait {...unread} />
+        ) : explanation == null && !outcome && !flowsKey?.totals && (pane || !chartWords) ? undefined : (
           <>
             {explanation}
             {(flowsKey?.totals || outcome || (scrubber != null && againstHolding)) && (
@@ -267,7 +304,10 @@ export function LifetimeFlowsPanel({
       learnMore={learnMore}
       anatomy={FLOWS_ANATOMY}
       label={`${title} explanation`}
-      onExplanationToggle={setInfoOpen}
+      onExplanationToggle={(open) => {
+        setInfoOpen(open);
+        if (open && unread?.read === "idle") unread.ask();
+      }}
     />
   );
   const drawn = (
