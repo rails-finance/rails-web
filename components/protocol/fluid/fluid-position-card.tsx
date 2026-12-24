@@ -18,6 +18,7 @@
 // (the "token" is a Fluid DEX pool) — they render as shares; no USD is
 // asserted at this depth.
 
+import { digitsOf, digitsSum, figureReceipt, negated } from "@/lib/shared/figure-receipt";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -163,20 +164,23 @@ function sigmaRow(
   const sigma = side === "supply" ? v.colNet : v.debtNet;
   const n = Number(sigma);
   if (!Number.isFinite(n) || n <= 0) return null;
-  const headline = Number(
+  const held =
     live != null
       ? side === "supply"
         ? live.supplyExact
         : live.borrowExact
       : side === "supply"
         ? v.settled?.supply
-        : v.settled?.borrow,
-  );
+        : v.settled?.borrow;
+  const headline = Number(held);
   const gap = Number.isFinite(headline) ? headline - n : NaN;
   const showGap = Number.isFinite(gap) && gap > 0 && formatNumber(gap) !== "0";
+  const net = figureReceipt(positionSigmaProv(side, sym), n, digitsSum([sigma]));
+  // Both balances are strings, so their difference is in full.
+  const grown = figureReceipt(accruedInterestProv(side, sym), gap, digitsOf(gap, digitsSum([held, negated(sigma)])));
   const sigmaFig = (
-    <TokenFigure symbol={sym} figure={`${formatExact(n)} ${sym}`}>
-      <Prov info={positionSigmaProv(side, sym)} value={formatExact(n)}>
+    <TokenFigure symbol={sym} figure={`${net.value} ${sym}`}>
+      <Prov {...net}>
         <AmountText value={n} format="compact" />
       </Prov>
     </TokenFigure>
@@ -188,8 +192,8 @@ function sigmaRow(
     value: showGap ? (
       <>
         {sigmaFig} +{" "}
-        <TokenFigure symbol={sym} figure={`${formatExact(gap)} ${sym}`}>
-          <Prov info={accruedInterestProv(side, sym)} value={formatExact(gap)}>
+        <TokenFigure symbol={sym} figure={`${grown.value} ${sym}`}>
+          <Prov {...grown}>
             <AmountText value={gap} format="compact" />
           </Prov>
         </TokenFigure>{" "}
@@ -392,8 +396,10 @@ export function fluidCardSlots({
               <>
                 <TokenFigure symbol={debtSym} figure={`${formatExact(headroom)} ${debtSym}`}>
                   <Prov
-                    value={formatExact(headroom)}
-                    info={fluidRoomProv(colSym, debtSym, riskLive.vault, pairText, serverReadOf(riskLive))}
+                    {...figureReceipt(
+                      fluidRoomProv(colSym, debtSym, riskLive.vault, pairText, serverReadOf(riskLive)),
+                      headroom,
+                    )}
                   >
                     <AmountText value={headroom} format="compact" />
                   </Prov>

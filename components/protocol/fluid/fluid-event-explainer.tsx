@@ -81,6 +81,7 @@ export function FluidEventExplainer({
     txHash,
     blockNumber,
     vault: ctx.vault,
+    priceExact: ctx.oraclePriceAtBlock?.exact,
     pairLabel: pairLabel(ctx.supplySymbol, ctx.borrowSymbol),
     nftId: ctx.nftId,
     owner: ctx.ownerAt ?? wallet,

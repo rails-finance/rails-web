@@ -21,6 +21,7 @@
 // vault (passed in as `coords.vault`) — each (collateral, debt) pair is its
 // own contract, like Compound's per-market Comet.
 
+import { priceOperand } from "@/lib/shared/price-operand";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { FLUID_ADDRESSES } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -33,6 +34,8 @@ const FLUID_VIA = "captured vault events (fluid_*)";
 export interface FluidCoords {
   txHash?: string;
   blockNumber?: number;
+  /** The price at the event's block in every digit the row holds. */
+  priceExact?: string;
   /** The vault contract address — the contract every operate value cites. */
   vault?: string;
   /** Display pair, e.g. "wstETH / USDC" (smart-vault legs read "DEX shares"). */
@@ -338,9 +341,8 @@ export const atBlockOraclePriceProv = (
   inputs: eventInputs(coords, [
     {
       label: `${colSym} price`,
-      value: `${price} ${debtSym}`,
       kind: "chain",
-      note: `${oracleGetter(source)}, at block`,
+      ...priceOperand(price, coords.priceExact, { unit: debtSym, note: `${oracleGetter(source)}, at block` }),
     },
     { label: "oracle", value: oracle, kind: "chain", note: "vaultVariables2, at block" },
   ]),
@@ -372,7 +374,11 @@ export const liqSeizedValueProv = (
       pclass: "state",
       note: "settled impact, B−1 → B",
     },
-    { label: "price at block", value: `${vals.price} ${debtSym}`, kind: "chain", note: "vault oracle, at block" },
+    {
+      label: "price at block",
+      kind: "chain",
+      ...priceOperand(vals.price, coords.priceExact, { unit: debtSym, note: "vault oracle, at block" }),
+    },
   ]),
 });
 

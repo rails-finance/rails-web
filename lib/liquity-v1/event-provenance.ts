@@ -13,6 +13,7 @@
 // emitted debt is the Trove's exact obligation, not a principal approximation. The
 // live-read vocabulary (ratio, price, queue) lives in ./position-provenance.
 
+import { priceOperand } from "@/lib/shared/price-operand";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { formatExact, formatExactFromString, groupDigits } from "@/lib/utils/format";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
@@ -34,6 +35,8 @@ const LIQUITY_V1_VIA = "captured Liquity V1 events (liquity_v1_*)";
 export interface LiquityV1Coords {
   txHash?: string;
   blockNumber?: number;
+  /** The price at the event's block in every digit the row holds. */
+  priceExact?: string;
   wallet?: string;
 }
 
@@ -209,7 +212,11 @@ export const atBlockPriceProv = (coords: LiquityV1Coords, priceUsd: number): Pro
   contract: { name: "Liquity V1 PriceFeed", address: LIQUITY_V1_ADDRESSES.PRICE_FEED },
   via: "PriceFeed.lastGoodPrice eth_call at the event's block · ÷10^18",
   inputs: [
-    { label: "ETH price", value: formatExact(priceUsd), kind: "chain", note: "lastGoodPrice, at block" },
+    {
+      label: "ETH price",
+      kind: "chain",
+      ...priceOperand(priceUsd, coords.priceExact, { note: "lastGoodPrice, at block" }),
+    },
     ...eventInputs(coords),
   ],
 });
@@ -225,7 +232,11 @@ export const liqSeizedUsdProv = (coords: LiquityV1Coords, vals: { amount: string
   via: "collateral × lastGoodPrice at block",
   inputs: [
     { label: "collateral", value: groupDigits(vals.amount), kind: "chain", note: "the trove's ETH entering the event" },
-    { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", note: "PriceFeed.lastGoodPrice" },
+    {
+      label: "price at block",
+      kind: "chain",
+      ...priceOperand(vals.priceUsd, coords.priceExact, { note: "PriceFeed.lastGoodPrice" }),
+    },
     ...eventInputs(coords),
   ],
 });
@@ -340,7 +351,11 @@ export const eventPriceProv = (coords: LiquityV1Coords, priceUsd: number): Prove
   contract: { name: "Liquity V1 PriceFeed", address: LIQUITY_V1_ADDRESSES.PRICE_FEED },
   via: "PriceFeed.lastGoodPrice eth_call at the event's block · ÷10^18",
   inputs: [
-    { label: "ETH price", value: formatExact(priceUsd), kind: "chain", note: "lastGoodPrice, at block" },
+    {
+      label: "ETH price",
+      kind: "chain",
+      ...priceOperand(priceUsd, coords.priceExact, { note: "lastGoodPrice, at block" }),
+    },
     ...eventInputs(coords),
   ],
 });
@@ -356,7 +371,7 @@ export const collUsdAtBlockProv = (
   formula: "collateral × price at block",
   inputs: [
     { label: "collateral", value: opVal(vals.coll), kind: "chain", note: vals.side },
-    { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+    { label: "price at block", kind: "chain", pclass: "oracle", ...priceOperand(vals.priceUsd, coords.priceExact) },
   ],
 });
 
@@ -373,7 +388,7 @@ export const claimPaidUsdProv = (
   formula: "ETH paid × price at block",
   inputs: [
     { label: "ETH paid", value: vals.ethExact ?? formatExact(vals.eth), kind: "chain" },
-    { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+    { label: "price at block", kind: "chain", pclass: "oracle", ...priceOperand(vals.priceUsd, coords.priceExact) },
     ...eventInputs(coords),
   ],
 });
@@ -390,7 +405,7 @@ export const ratioAtBlockProv = (
   inputs: [
     { label: "collateral", value: opVal(vals.coll), kind: "chain", note: vals.side },
     { label: "debt", value: opVal(vals.debt), kind: "chain", note: vals.side },
-    { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+    { label: "price at block", kind: "chain", pclass: "oracle", ...priceOperand(vals.priceUsd, coords.priceExact) },
     ...eventInputs(coords),
   ],
 });
@@ -583,7 +598,12 @@ export const redemptionLegProv = (
           formula: "LUSD redeemed ÷ price at block",
           inputs: [
             { label: "LUSD redeemed", value: opVal(vals.debt), kind: "chain" },
-            { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+            {
+              label: "price at block",
+              kind: "chain",
+              pclass: "oracle",
+              ...priceOperand(vals.priceUsd, coords.priceExact),
+            },
             ...eventInputs(coords),
           ],
         };
@@ -628,7 +648,7 @@ export const redemptionNetProv = (
     { label: "ETH taken", value: opVal(vals.eth), kind: "chain-derived" },
     {
       label: vals.when === "redemption" ? "price at block" : "price now",
-      value: formatExact(vals.priceUsd),
+      ...priceOperand(vals.priceUsd, coords.priceExact),
       kind: "chain",
       pclass: "oracle",
     },
@@ -759,7 +779,7 @@ export const sheetMoveUsdProv = (coords: LiquityV1Coords, vals: { amount: string
   formula: "amount × price at block",
   inputs: [
     { label: "amount", value: vals.amount, kind: "chain" },
-    { label: "price at block", value: formatExact(vals.priceUsd), kind: "chain", pclass: "oracle" },
+    { label: "price at block", kind: "chain", pclass: "oracle", ...priceOperand(vals.priceUsd, coords.priceExact) },
     ...eventInputs(coords),
   ],
 });

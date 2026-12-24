@@ -77,6 +77,7 @@ export function FluidEventCard({ event, isLast, eventNumber, siblings, openedBy 
     txHash: event.txHash,
     blockNumber: event.blockNumber,
     vault: ctx.vault,
+    priceExact: ctx.oraclePriceAtBlock?.exact,
     pairLabel: pairLabel(ctx.supplySymbol, ctx.borrowSymbol),
     nftId: ctx.nftId,
     owner: ctx.ownerAt ?? event.wallet,

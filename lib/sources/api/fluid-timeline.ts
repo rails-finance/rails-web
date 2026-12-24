@@ -20,6 +20,7 @@
 //
 // SERVER-ONLY — imported from the /api/fluid/* route handlers.
 
+import { shiftDecimal } from "@/lib/utils/format";
 import { fluidOraclePriceScale } from "@/lib/fluid/asset-catalog";
 import type { BaseActivityEvent, AssetFlow, FluidContext, FluidEventType } from "@/lib/shared/types/event-shape";
 
@@ -161,6 +162,7 @@ export function fluidOraclePriceOf(
   if (!Number.isFinite(debtPerCol) || debtPerCol <= 0) return undefined;
   return {
     debtPerCol,
+    exact: shiftDecimal(String(r.price_raw).split(".")[0], 27 + debtDecimals - colDecimals),
     source,
     oracle: r.oracle.toLowerCase(),
     // 1e4-scaled on the row (300 = 3.00%); rendered as a percent.

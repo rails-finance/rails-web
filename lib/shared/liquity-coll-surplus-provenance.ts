@@ -3,6 +3,7 @@
 // CollSurplusPool, read at the head (lib/sources/chain/liquity-coll-surplus.ts).
 // Shared by every Liquity-family explorer.
 
+import { priceOperand } from "@/lib/shared/price-operand";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
 import type { Provenance } from "@/components/shared/provenance";
 import type { LiquityTroveSurplus } from "@/components/protocol/liquity-family/types";
@@ -184,7 +185,7 @@ export function claimPaidUsdAtBlockProv(d: CollSurplusClaimContext, priceUsd: nu
         kind: "chain",
         pclass: "emitted",
       },
-      { label: "price at block", value: formatExact(priceUsd), kind: "chain", pclass: "oracle" },
+      { label: "price at block", kind: "chain", pclass: "oracle", ...priceOperand(priceUsd) },
     ],
   };
 }

@@ -92,6 +92,12 @@ export function liquityV1EventPrice(ctx: LiquityV1Context, read: LiquityV1EventR
   return read?.priceUsd != null && read.priceUsd > 0 ? read.priceUsd : null;
 }
 
+/** That price's digits, where its source holds them. */
+export function liquityV1EventPriceExact(ctx: LiquityV1Context, read: LiquityV1EventRead | null): string | undefined {
+  const captured = ctx.priceAtBlock;
+  return captured != null && captured.usd > 0 ? captured.exact : read?.priceExact;
+}
+
 function buildV1LiquidationForensics(
   ctx: LiquityV1Context,
   coords: LiquityV1Coords,
@@ -171,8 +177,8 @@ export function useLiquityV1Opened({
   currentPrice,
   gas,
 }: LiquityV1OpenedArgs): EventCardOpened {
-  const coords: LiquityV1Coords = { txHash, blockNumber, wallet };
   const { read, pending: readPending } = useLiquityV1EventReadState(txHash, wallet);
+  const coords: LiquityV1Coords = { txHash, blockNumber, wallet, priceExact: liquityV1EventPriceExact(ctx, read) };
   const s = sidesOf(ctx);
   const full = !!redemptionSplit(ctx)?.full;
   const surplus = useLiquityV1Surplus(

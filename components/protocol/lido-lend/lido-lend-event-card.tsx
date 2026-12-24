@@ -20,6 +20,7 @@
 // ban are the protocol's rows (the protocol-change node); an activation step
 // moves no token (the hourglass).
 
+import { formatUnitsExact } from "@/lib/utils/format";
 import { factorText } from "@/lib/shared/format-compact";
 import { useContext } from "react";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
@@ -27,7 +28,7 @@ import type { EventCells, EventCellSpec } from "@/components/shared/event-cells"
 import type { EventCardOpened } from "@/components/shared/event-card";
 import { PendingBar } from "@/components/shared/event-ledger";
 import { useLidoLendAtBlock } from "@/lib/lido-lend/use-at-block";
-import { ltvAt } from "@/lib/lido-lend/head";
+import { ltvAt, oraclePlaces } from "@/lib/lido-lend/head";
 import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-context";
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
 import type { ChainTruthDelta, ChainTruthRowSpec, ChainTruthStat } from "@/components/shared/chain-truth-event";
@@ -85,7 +86,7 @@ const LOG: Partial<Record<LidoLendTimelineRow["src"], { log: string; field: stri
 /** The opened card of a borrower's row: the oracle price the event met, as
  *  the price row's chip, and the LTV after the event at that price. A cell
  *  holds its place while the read is out; a failed read draws none. */
-function useLidoLendOpened(
+export function useLidoLendOpened(
   c: LidoLendEventView,
   m: LidoLendMarket,
   coords: LidoLendCoords,
@@ -121,7 +122,7 @@ function useLidoLendOpened(
                 info: ltvAtEventProv(m, coords, {
                   debt: c.debtAfter!,
                   collateral: c.collateralAfter!,
-                  price: read.price,
+                  price: formatUnitsExact(read.priceRaw, oraclePlaces(m)),
                   priceBlock: read.priceBlock,
                 }),
               },
@@ -146,7 +147,7 @@ function useLidoLendOpened(
           unit: { format: (n) => `${n.toFixed(4)} ${m.loan.symbol}` },
           named: { note: `market oracle at block ${read.priceBlock.toLocaleString("en-US")}` },
           info: atBlockPriceProv(m, coords, read.priceBlock, read.priceRaw),
-          value: String(read.price),
+          value: formatUnitsExact(read.priceRaw, oraclePlaces(m)),
           figure: "lido-lend-oracle",
         },
       ],

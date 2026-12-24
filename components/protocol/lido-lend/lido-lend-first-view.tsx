@@ -9,6 +9,8 @@
 // A closed side's figures, status and summary are its latest life's
 // (lib/lido-lend/life.ts).
 
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import { MORPHO_TERMS } from "@/lib/morpho/terms";
 import { useMemo, type ComponentProps, type ReactNode } from "react";
 import { Check, Hash, Landmark } from "lucide-react";
@@ -80,8 +82,8 @@ const HEAD = { borrow: "collateral", lend: "supplied", vault: "vault" } as const
 
 const said = (n: number, sym: string) => (n === 0 ? `0 ${sym}` : `${formatHeadlineAmount(n, sym)} ${sym}`);
 
-const amount = (n: number, sym: string, info: Provenance) => (
-  <Prov info={info} value={formatExact(n)} symbol={sym}>
+const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) => (
+  <Prov {...figureReceipt(info, n, digits)} symbol={sym}>
     {said(n, sym)}
   </Prov>
 );
@@ -277,8 +279,14 @@ function closedFigures(
   const P = LIDO_LIFE_PROV;
   const L = m.loan.symbol;
   const C = m.collateral.symbol;
-  const figure = (label: string, tip: string, n: number | null | undefined, sym: string, info: Provenance) =>
-    n == null ? { label, value: "—", tip: missing } : { label, value: amount(n, sym, info), tip };
+  const figure = (
+    label: string,
+    tip: string,
+    n: number | null | undefined,
+    sym: string,
+    info: Provenance,
+    digits?: DecimalSum,
+  ) => (n == null ? { label, value: "—", tip: missing } : { label, value: amount(n, sym, info, digits), tip });
   const taken = life ? life.liquidations.length + life.settlements.length > 0 : status !== "closed";
   return [
     openForFigure(life && [life], {
@@ -288,11 +296,13 @@ function closedFigures(
     }),
     ...(side === "borrow"
       ? [
-          ...(life?.peakDebt === 0 ? [] : [figure(W.paid, W.paidTip, life?.interestPaid, L, P.interestPaid)]),
+          ...(life?.peakDebt === 0
+            ? []
+            : [figure(W.paid, W.paidTip, life?.interestPaid, L, P.interestPaid, life?.digits.interestPaid)]),
           ...(taken
             ? [
-                figure(W.taken, W.takenTip, life?.taken.collateral, C, P.taken),
-                figure(W.cleared, W.clearedTip, life?.taken.debt, L, P.cleared),
+                figure(W.taken, W.takenTip, life?.taken.collateral, C, P.taken, life?.digits.taken),
+                figure(W.cleared, W.clearedTip, life?.taken.debt, L, P.cleared, life?.digits.cleared),
               ]
             : []),
         ]
@@ -305,7 +315,16 @@ function closedFigures(
             P.interestEarned,
           ),
           ...(taken
-            ? [figure(W.paidInCollateral, W.paidInCollateralTip, life?.paidInCollateral, C, P.paidInCollateral)]
+            ? [
+                figure(
+                  W.paidInCollateral,
+                  W.paidInCollateralTip,
+                  life?.paidInCollateral,
+                  C,
+                  P.paidInCollateral,
+                  life?.digits.paidInCollateral,
+                ),
+              ]
             : []),
         ]),
   ];
