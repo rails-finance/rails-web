@@ -17,17 +17,20 @@ export const integerDigits = (raw: bigint | string, decimals: number): DecimalSu
   digits: formatUnitsExact(raw.toString(), decimals),
 });
 
-const PLAIN = /^-?\d+(\.\d+)?$/;
-
 /** Decimal strings summed; undefined where one is missing or no plain decimal. */
 export function digitsSum(amounts: readonly (string | null | undefined)[]): DecimalSum | undefined {
   let sum: DecimalSum = { digits: "0" };
   for (const a of amounts) {
-    if (a == null || !PLAIN.test(a)) return undefined;
-    sum = addDecimal(sum, a);
+    const next = a == null ? null : addDecimal(sum, a);
+    if (next == null) return undefined;
+    sum = next;
   }
   return sum;
 }
+
+/** A decimal string the other way; undefined for none. */
+export const negated = (a: string | null | undefined): string | undefined =>
+  a == null ? undefined : a.startsWith("-") ? a.slice(1) : `-${a}`;
 
 /** The magnitude of a sum. */
 export const digitsAbs = (sum: DecimalSum | undefined): DecimalSum | undefined =>

@@ -18,7 +18,7 @@
 // (the "token" is a Fluid DEX pool) — they render as shares; no USD is
 // asserted at this depth.
 
-import { digitsOf, digitsSum, figureReceipt } from "@/lib/shared/figure-receipt";
+import { digitsOf, digitsSum, figureReceipt, negated } from "@/lib/shared/figure-receipt";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -177,11 +177,7 @@ function sigmaRow(
   const showGap = Number.isFinite(gap) && gap > 0 && formatNumber(gap) !== "0";
   const net = figureReceipt(positionSigmaProv(side, sym), n, digitsSum([sigma]));
   // Both balances are strings, so their difference is in full.
-  const grown = figureReceipt(
-    accruedInterestProv(side, sym),
-    gap,
-    digitsOf(gap, digitsSum([held, sigma?.startsWith("-") ? sigma.slice(1) : `-${sigma}`])),
-  );
+  const grown = figureReceipt(accruedInterestProv(side, sym), gap, digitsOf(gap, digitsSum([held, negated(sigma)])));
   const sigmaFig = (
     <TokenFigure symbol={sym} figure={`${net.value} ${sym}`}>
       <Prov {...net}>
