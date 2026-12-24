@@ -9,6 +9,8 @@
 // oracle's price are a head read of the chain (lib/sources/chain/lido-lend-head.ts),
 // stamped with its block.
 
+import { readReceipt } from "@/lib/shared/figure-receipt";
+import { shiftDecimal } from "@/lib/utils/format";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { MarketPage } from "@/components/shared/product/market-page";
@@ -189,14 +191,18 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
             <Row label="Supplied by the vault">
               {vault?.lend?.supplied ? (
                 <Prov
-                  info={suppliedProv(
-                    L.symbol,
-                    { marketId: m.id, account: m.vault.address, blockNumber: vault.totalsBlock ?? undefined },
-                    {
-                      raw: vault.lend.supplied.raw,
-                      shares: vault.lend.supplyShares,
-                      totals: vault.totals ?? undefined,
-                    },
+                  {...readReceipt(
+                    suppliedProv(
+                      L.symbol,
+                      { marketId: m.id, account: m.vault.address, blockNumber: vault.totalsBlock ?? undefined },
+                      {
+                        raw: vault.lend.supplied.raw,
+                        shares: vault.lend.supplyShares,
+                        totals: vault.totals ?? undefined,
+                      },
+                    ),
+                    vault.lend.supplied.n,
+                    shiftDecimal(vault.lend.supplied.raw, L.decimals),
                   )}
                 >
                   <span>
@@ -233,14 +239,18 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
                   >
                     {d.vault?.value ? (
                       <Prov
-                        info={vaultValueProv(
-                          m,
-                          { marketId: m.id, account: d.account, blockNumber: d.totalsBlock ?? undefined },
-                          {
-                            shares: d.vault.shares.text,
-                            vaultTotalShares: d.vault.vaultTotalShares,
-                            vaultCoreShares: d.vault.vaultCoreShares,
-                          },
+                        {...readReceipt(
+                          vaultValueProv(
+                            m,
+                            { marketId: m.id, account: d.account, blockNumber: d.totalsBlock ?? undefined },
+                            {
+                              shares: d.vault.shares.text,
+                              vaultTotalShares: d.vault.vaultTotalShares,
+                              vaultCoreShares: d.vault.vaultCoreShares,
+                            },
+                          ),
+                          d.vault.value.n,
+                          shiftDecimal(d.vault.value.raw, L.decimals),
                         )}
                       >
                         <span>
@@ -305,7 +315,13 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               slot: "sizeIn",
               label: "Supplied",
               value: (
-                <Prov info={marketTotalProv("WETH supplied", "totalSupplyAssets", m, s.block, s.supplyAssets.raw)}>
+                <Prov
+                  {...readReceipt(
+                    marketTotalProv("WETH supplied", "totalSupplyAssets", m, s.block, s.supplyAssets.raw),
+                    s.supplyAssets.n,
+                    shiftDecimal(s.supplyAssets.raw, L.decimals),
+                  )}
+                >
                   <span data-vital="supplied">
                     {weth(s.supplyAssets.n)} {L.symbol}
                   </span>
@@ -316,7 +332,13 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               slot: "sizeOut",
               label: "Borrowed",
               value: (
-                <Prov info={marketTotalProv("WETH borrowed", "totalBorrowAssets", m, s.block, s.borrowAssets.raw)}>
+                <Prov
+                  {...readReceipt(
+                    marketTotalProv("WETH borrowed", "totalBorrowAssets", m, s.block, s.borrowAssets.raw),
+                    s.borrowAssets.n,
+                    shiftDecimal(s.borrowAssets.raw, L.decimals),
+                  )}
+                >
                   <span data-vital="borrowed">
                     {weth(s.borrowAssets.n)} {L.symbol}
                   </span>
@@ -341,7 +363,12 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
                     tip: "What lenders earn at the head block: the borrow rate times the share lent out, less the fee, compounded over a year.",
                     value: (
                       <Prov
-                        info={headRateProv("Supply APY", m, hm.blockNumber, hm.ratePerSecond, hm.utilization, hm.fee)}
+                        {...readReceipt(
+                          headRateProv("Supply APY", m, hm.blockNumber, hm.ratePerSecond, hm.utilization, hm.fee),
+                          hm.supplyApy,
+                          undefined,
+                          { percent: true },
+                        )}
                       >
                         <span data-vital="supply-rate">{pct(hm.supplyApy)}</span>
                       </Prov>
@@ -353,7 +380,12 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
                     tip: `What borrowers pay at the head block, compounded over a year: ${pct(hm.borrowApr)} a year before compounding. The IrmRouter routes the market to the AdaptiveCurveIrm, capped at 4.47% a year.`,
                     value: (
                       <Prov
-                        info={headRateProv("Borrow APY", m, hm.blockNumber, hm.ratePerSecond, hm.utilization, hm.fee)}
+                        {...readReceipt(
+                          headRateProv("Borrow APY", m, hm.blockNumber, hm.ratePerSecond, hm.utilization, hm.fee),
+                          hm.borrowApy,
+                          undefined,
+                          { percent: true },
+                        )}
                       >
                         <span data-vital="borrow-rate">{pct(hm.borrowApy)}</span>
                       </Prov>
@@ -364,7 +396,13 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
                     label: `${m.collateral.symbol} price`,
                     tip: "The market oracle's price at the head block. It follows stETH's share rate, counts one stETH as one ETH and publishes no timestamp: it moves when Lido's oracle reports.",
                     value: (
-                      <Prov info={headOraclePriceProv(m, hm.blockNumber, hm.priceRaw)}>
+                      <Prov
+                        {...readReceipt(
+                          headOraclePriceProv(m, hm.blockNumber, hm.priceRaw),
+                          hm.oraclePrice,
+                          shiftDecimal(hm.priceRaw, 36 + L.decimals - m.collateral.decimals),
+                        )}
+                      >
                         <span data-vital="oracle-price">
                           {hm.oraclePrice.toLocaleString("en-US", {
                             minimumFractionDigits: 4,

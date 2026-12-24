@@ -75,7 +75,10 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
       inputs: [
         {
           label: "recorded debt",
-          ...priceOperand(chain.recordedDebt, null, { unit: debtSym, note: "TroveManager.getLatestTroveData()" }),
+          ...priceOperand(chain.recordedDebt, chain.recordedDebtExact, {
+            unit: debtSym,
+            note: "TroveManager.getLatestTroveData()",
+          }),
           kind: "chain",
         },
         {
@@ -110,7 +113,12 @@ export function liquityForkPanelColumns(chain: LiquityForkTroveChainResponse): P
           kind: "chain",
           pclass: "state",
         },
-        { label: "price", ...priceOperand(chain.priceUsd, null, { before: "$" }), kind: "chain", pclass: "oracle" },
+        {
+          label: "price",
+          ...priceOperand(chain.priceUsd, chain.priceExact, { before: "$" }),
+          kind: "chain",
+          pclass: "oracle",
+        },
         ...(terms.ltv
           ? [{ label: "Max LTV", value: fmtLtv(100 / chain.mcr, 2), kind: "derived" as const, note: "1 ÷ MCR" }]
           : []),

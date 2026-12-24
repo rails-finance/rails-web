@@ -27,7 +27,10 @@ import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { isPwnBundler } from "@/lib/pwn/asset-catalog";
 import { loanCost, loanDueAt, pwnLoanState, viewFromSummary } from "@/lib/pwn/economics";
 import { buildPwnPositionRows, type PwnPositionSummary, type RawPwnPositionRow } from "@/lib/sources/api/pwn-positions";
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import type { PwnTokenCategory } from "@/lib/shared/types/event-shape";
+
+const ZERO = BigInt(0);
 
 /** The book's credit side, per credit token (same-token sums only). */
 export interface PwnBookCreditLine {
@@ -38,6 +41,8 @@ export interface PwnBookCreditLine {
   loans: number;
   /** Loans not yet settled: running, or defaulted and not yet claimed. */
   open: number;
+  /** The two principal sums in every digit, where the token's decimals are known. */
+  exact?: ReadDigits;
   /** Σ principal over every loan in this token (lifetime). */
   principalAdvanced: number;
   /** Σ principal over the unsettled loans. */
@@ -162,7 +167,16 @@ export async function loadPwnLoanBook(): Promise<PwnLoanBook> {
 
   const totals = { loans: loans.length, open: 0, repaid: 0, defaulted: 0, unclaimed: 0 };
   const aprs: number[] = [];
-  const creditByToken = new Map<string, PwnBookCreditLine & { openMissingRepay: boolean; repaySum: number }>();
+  const creditByToken = new Map<
+    string,
+    PwnBookCreditLine & {
+      openMissingRepay: boolean;
+      repaySum: number;
+      decimals?: number;
+      advancedRaw: bigint;
+      outstandingRaw: bigint;
+    }
+  >();
   const collByAsset = new Map<string, PwnBookCollateralLine>();
   const interestShares: number[] = [];
   const termDaysList: number[] = [];
@@ -198,12 +212,17 @@ export async function loadPwnLoanBook(): Promise<PwnLoanBook> {
         repayOwed: null,
         openMissingRepay: false,
         repaySum: 0,
+        decimals: l.credit.decimalsUnread ? undefined : l.credit.decimals,
+        advancedRaw: ZERO,
+        outstandingRaw: ZERO,
       };
       line.loans += 1;
       line.principalAdvanced += l.credit.amount;
+      line.advancedRaw += BigInt(l.credit.amountRaw);
       if (unsettled) {
         line.open += 1;
         line.principalOutstanding += l.credit.amount;
+        line.outstandingRaw += BigInt(l.credit.amountRaw);
         const cost = loanCost(viewFromSummary(l));
         if (cost != null) line.repaySum += cost.total;
         else line.openMissingRepay = true;
@@ -250,8 +269,14 @@ export async function loadPwnLoanBook(): Promise<PwnLoanBook> {
   }
 
   const credit: PwnBookCreditLine[] = [...creditByToken.values()]
-    .map(({ openMissingRepay, repaySum, ...line }) => ({
+    .map(({ openMissingRepay, repaySum, decimals, advancedRaw, outstandingRaw, ...line }) => ({
       ...line,
+      ...(decimals != null
+        ? readDigits({
+            principalAdvanced: [advancedRaw, decimals],
+            principalOutstanding: [outstandingRaw, decimals],
+          })
+        : {}),
       repayOwed: line.open > 0 && !openMissingRepay ? repaySum : null,
     }))
     .sort((a, b) => b.loans - a.loans);

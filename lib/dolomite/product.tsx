@@ -13,6 +13,7 @@
 // tag on the row. The account-level override and the shared-price check live
 // on the info page ("How Rails reads it").
 
+import { readReceipt, valueReceipt } from "@/lib/shared/figure-receipt";
 import type { ReactNode } from "react";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
 import { readStampProv } from "@/components/shared/read-stamp";
@@ -88,6 +89,8 @@ const TIP = {
 const pctText = (f: number | null, dp = 1) => (f == null ? "—" : `${(f * 100).toFixed(dp)}%`);
 /** A premium without trailing zeros ("200%", "27.5%"). */
 const premiumText = (f: number) => `${Number((f * 100).toFixed(1))}%`;
+/** A dollar figure's receipt; one that is a dash states the dash. */
+const sideReceipt = (info: Provenance, v: number | null) => (v != null ? readReceipt(info, v) : { info });
 const usd = (v: number | null): string =>
   v == null ? "—" : `$${v.toLocaleString("en-US", { maximumFractionDigits: v < 100 ? 2 : 0 })}`;
 const tokenAmount = (v: number, symbol: string): string => {
@@ -172,11 +175,11 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
   // oracle dollars (getMarketPrice at the read's block), the amount an echo of
   // the dollar figure's receipt. Null where the cell keeps one line: no price
   // (dollars unknown) or a side at zero.
-  const pair = (n: number, v: number | null, info: Provenance) =>
-    v != null && n > 0
+  const pair = (n: number | null, v: number | null, info: Provenance, amount?: string) =>
+    v != null && n != null && n > 0
       ? {
           amount: (
-            <Prov info={info} echo>
+            <Prov {...valueReceipt(info, v, amount, m.exact?.priceUsd)} echo>
               <span className="inline-flex items-center gap-1.5">
                 {formatCompact(n)}
                 <AssetUnit symbol={m.symbol} address={m.token} />
@@ -184,7 +187,7 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
             </Prov>
           ),
           value: (
-            <Prov info={info}>
+            <Prov {...valueReceipt(info, v, amount, m.exact?.priceUsd)}>
               <span title={usd(v)}>{fmtUsd(v).display}</span>
             </Prov>
           ),
@@ -193,8 +196,8 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
   const suppliedInfo = dolMarketValueProv("supplied", coords);
   const borrowedInfo = dolMarketValueProv("borrowed", coords);
   const amounts = {
-    supplied: pair(m.totalSupplyUnderlying, m.totalSupplyUsd, suppliedInfo),
-    borrowed: pair(m.totalBorrowUnderlying, m.totalBorrowUsd, borrowedInfo),
+    supplied: pair(m.totalSupplyUnderlying, m.totalSupplyUsd, suppliedInfo, m.exact?.totalSupplyUnderlying),
+    borrowed: pair(m.totalBorrowUnderlying, m.totalBorrowUsd, borrowedInfo, m.exact?.totalBorrowUnderlying),
   };
   const row: ReserveRowModel = {
     key: String(m.marketId),
@@ -232,24 +235,33 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
       },
       price: {
         sort: m.priceUsd ?? -1,
-        node: m.priceUsd != null ? <Prov info={dolMarketPriceProv(coords)}>{fmtPrice(m.priceUsd)}</Prov> : DASH,
+        node:
+          m.priceUsd != null ? (
+            <Prov {...readReceipt(dolMarketPriceProv(coords), m.priceUsd, m.exact?.priceUsd)}>
+              {fmtPrice(m.priceUsd)}
+            </Prov>
+          ) : (
+            DASH
+          ),
       },
       supplied: {
         sort: m.totalSupplyUsd ?? -1,
-        title: `${tokenAmount(m.totalSupplyUnderlying, m.symbol)} supplied`,
+        title:
+          m.totalSupplyUnderlying != null ? `${tokenAmount(m.totalSupplyUnderlying, m.symbol)} supplied` : undefined,
         node: amounts.supplied ? (
           <DataTableAmount {...amounts.supplied} />
         ) : (
-          <Prov info={suppliedInfo}>{usd(m.totalSupplyUsd)}</Prov>
+          <Prov {...sideReceipt(suppliedInfo, m.totalSupplyUsd)}>{usd(m.totalSupplyUsd)}</Prov>
         ),
       },
       borrowed: {
         sort: m.totalBorrowUsd ?? -1,
-        title: `${tokenAmount(m.totalBorrowUnderlying, m.symbol)} borrowed`,
+        title:
+          m.totalBorrowUnderlying != null ? `${tokenAmount(m.totalBorrowUnderlying, m.symbol)} borrowed` : undefined,
         node: amounts.borrowed ? (
           <DataTableAmount {...amounts.borrowed} />
         ) : (
-          <Prov info={borrowedInfo}>{usd(m.totalBorrowUsd)}</Prov>
+          <Prov {...sideReceipt(borrowedInfo, m.totalBorrowUsd)}>{usd(m.totalBorrowUsd)}</Prov>
         ),
       },
       borrowRate: {
@@ -257,7 +269,9 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
         title: `Borrow rate: ${RATE_TIP.borrow.toLowerCase()}`,
         node:
           m.borrowAprPct != null ? (
-            <Prov info={dolRateProv("borrow", coords)}>{m.borrowAprPct.toFixed(2)}%</Prov>
+            <Prov {...readReceipt(dolRateProv("borrow", coords), m.borrowAprPct, m.exact?.borrowAprPct)}>
+              {m.borrowAprPct.toFixed(2)}%
+            </Prov>
           ) : (
             DASH
           ),
@@ -267,7 +281,7 @@ function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy:
         title: `Supply rate: ${RATE_TIP.supply.toLowerCase()}`,
         node:
           m.supplyAprPct != null ? (
-            <Prov info={dolRateProv("supply", coords)}>{m.supplyAprPct.toFixed(2)}%</Prov>
+            <Prov {...readReceipt(dolRateProv("supply", coords), m.supplyAprPct)}>{m.supplyAprPct.toFixed(2)}%</Prov>
           ) : (
             DASH
           ),
@@ -519,12 +533,20 @@ function head(data: DolomiteMarketsResponse, readBy: ServerRead | undefined): Pr
       {
         slot: "sizeIn",
         label: "Supplied",
-        value: <Prov info={dolSummaryValueProv("supplied", coords)}>{usd(s.totalSuppliedUsd)}</Prov>,
+        value: (
+          <Prov {...sideReceipt(dolSummaryValueProv("supplied", coords), s.totalSuppliedUsd)}>
+            {usd(s.totalSuppliedUsd)}
+          </Prov>
+        ),
       },
       {
         slot: "sizeOut",
         label: "Borrowed",
-        value: <Prov info={dolSummaryValueProv("borrowed", coords)}>{usd(s.totalBorrowedUsd)}</Prov>,
+        value: (
+          <Prov {...sideReceipt(dolSummaryValueProv("borrowed", coords), s.totalBorrowedUsd)}>
+            {usd(s.totalBorrowedUsd)}
+          </Prov>
+        ),
       },
       {
         slot: "usage",

@@ -43,6 +43,7 @@
 // the /fx/pools SSR page only.
 
 import { parseAbi } from "viem";
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
@@ -115,6 +116,8 @@ export interface FxTickRow {
 }
 
 export interface FxPoolSystem {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   key: FxPoolKey;
   address: string;
   tokenSymbol: string;
@@ -366,6 +369,21 @@ async function loadPool(key: FxPoolKey, blockNumber: bigint): Promise<FxPoolSyst
   const dustRows = ticks.filter((t) => t.dust);
 
   return {
+    ...readDigits({
+      totalRawColl: [totColl, 18],
+      totalRawDebt: [totDebt, 18],
+      fundingRatioAnnual: [fundingRatio, 18],
+      priceAnchor: [anchor, 18],
+      priceMin: [minPrice, 18],
+      priceMax: [maxPrice, 18],
+      maxBorrowRatio: [maxDebtRatio, 18],
+      rebalanceRatio: [rebalanceRatio, 18],
+      liquidateRatio: [liquidateRatio, 18],
+      maxRedeemPerTick: [maxRedeemRaw, 9],
+      collateralCapacityToken: [poolInfo[0], meta.tokenDecimals],
+      collateralBalanceToken: [poolInfo[1], meta.tokenDecimals],
+      debtCapacity: [poolInfo[3], 18],
+    }),
     key,
     address: meta.address,
     tokenSymbol: meta.tokenSymbol,

@@ -20,6 +20,9 @@
 // (lib/api/fetch-aave-reserve-reads.ts), started with the page and apart from
 // the head read; a read that fails leaves its section one muted line.
 
+import type { Provenance } from "@/components/shared/provenance";
+import { decimalSub, shiftDecimal } from "@/lib/utils/format";
+import { readReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -28,7 +31,14 @@ import { Prov } from "@/components/shared/provenance";
 import { SkeletonBlock } from "@/components/shared/skeleton-card";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
 import { marketModal, useAaveMarket } from "@/components/shared/aave-market-page";
-import { pct, ReserveParameters, reserveFigures, StateTags } from "@/components/shared/aave-reserve-parts";
+import {
+  pct,
+  ReserveParameters,
+  reserveFigures,
+  StateTags,
+  availableDigits,
+  availableTokens,
+} from "@/components/shared/aave-reserve-parts";
 import { RateCurve } from "@/components/shared/product/rate-curve";
 import { ReserveHistoryChart, type HistoryRange } from "@/components/shared/aave-reserve-history";
 import { ConfigChangeTimeline, type ConfigChangeItem } from "@/components/shared/config-change-timeline";
@@ -55,7 +65,13 @@ import { fmtUsd } from "@/lib/aave-v4/format";
 import { formatCompact, formatCompactTitled } from "@/lib/shared/format-compact";
 import { ratePercentText } from "@/lib/shared/rate-percent";
 import { borrowRoomShows, deficitShows, type MarketReserveRow } from "@/lib/shared/aave-market-view";
-import { aaveMarketUsd, type AaveMarketVocab } from "@/lib/shared/aave-market-provenance";
+import {
+  aaveMarketUsd,
+  marketUsdReceipt,
+  pricedRow,
+  type AaveMarketVocab,
+  type PricedTokens,
+} from "@/lib/shared/aave-market-provenance";
 import type { Loadable, ProductHead, ProductSection, RateCurveModel, Missing } from "@/lib/shared/product/model";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
 import { contractLinks, sentenceName, rateTip, readAtOf, vocabOf } from "@/lib/aave-family/product";
@@ -64,10 +80,27 @@ import { aaveFamilyTerms, familyRate, type AaveFamilyTerms } from "@/lib/aave-fa
 const NOTE = "text-[13px] text-rb-500";
 const RAY = 1e27;
 
-/** A reserve's tokens in dollars: the tokens × the price as the receipt
- *  shows them, to the cent. */
-const usdOf = (r: MarketReserveRow, tokens: number): number =>
-  aaveMarketUsd([{ symbol: r.symbol, tokens, price: r.priceUsd }]);
+/** The reserve's amounts the page states, each with its digits. */
+const rowsOf = (r: MarketReserveRow) => ({
+  supplied: pricedRow(r, r.supplied, r.exact?.supplied),
+  borrowed: pricedRow(r, r.borrowed, r.exact?.borrowed),
+  available: pricedRow(r, availableTokens(r), availableDigits(r)),
+  deficit: pricedRow(r, r.deficit ?? 0, r.deficitRaw != null ? shiftDecimal(r.deficitRaw, r.decimals) : null),
+});
+/** What the borrow cap leaves. */
+const roomRow = (r: MarketReserveRow, cap: number) =>
+  pricedRow(
+    r,
+    Math.max(0, cap - r.borrowed),
+    r.exact?.borrowed != null ? decimalSub(String(cap), r.exact.borrowed) : null,
+  );
+
+/** An amount as the page states it: in dollars, or in the token where it has
+ *  no price; and its receipt. */
+const amountText = (r: MarketReserveRow, row: PricedTokens): string =>
+  r.priceUsd != null ? fmtUsd(aaveMarketUsd([row])).display : `${formatCompact(row.tokens)} ${r.symbol}`;
+const amountReceipt = (r: MarketReserveRow, info: Provenance, row: PricedTokens) =>
+  r.priceUsd != null ? marketUsdReceipt(info, [row]) : readReceipt(info, row.tokens, row.exact?.amount);
 
 /** Available, with the lines that qualify it under it. */
 function AvailableVital({
@@ -79,8 +112,8 @@ function AvailableVital({
   vocab: AaveMarketVocab;
   available: ReactNode;
 }) {
-  const usd = (tokens: number) =>
-    r.priceUsd != null ? fmtUsd(usdOf(r, tokens)).display : `${formatCompact(tokens)} ${r.symbol}`;
+  const usd = (row: PricedTokens) => amountText(r, row);
+  const rows = rowsOf(r);
   const c = r.borrowCapState;
   return (
     <>
@@ -89,13 +122,9 @@ function AvailableVital({
         <span className="block text-[11px] font-normal text-rb-500" data-reserve-deficit="">
           deficit{" "}
           <Prov
-            info={vocab.reserveDeficitProv(r.symbol, r.priceUsd != null, {
-              symbol: r.symbol,
-              tokens: r.deficit ?? 0,
-              price: r.priceUsd,
-            })}
+            {...amountReceipt(r, vocab.reserveDeficitProv(r.symbol, r.priceUsd != null, rows.deficit), rows.deficit)}
           >
-            {usd(r.deficit ?? 0)}
+            {usd(rows.deficit)}
           </Prov>
         </span>
       )}
@@ -103,13 +132,9 @@ function AvailableVital({
         <span className="block text-[11px] font-normal text-rb-500" data-reserve-capacity="">
           borrow capacity{" "}
           <Prov
-            info={vocab.reserveBorrowRoomProv(r.symbol, c.cap, {
-              symbol: r.symbol,
-              tokens: Math.max(0, c.cap - r.borrowed),
-              price: r.priceUsd,
-            })}
+            {...amountReceipt(r, vocab.reserveBorrowRoomProv(r.symbol, c.cap, roomRow(r, c.cap)), roomRow(r, c.cap))}
           >
-            {usd(Math.max(0, c.cap - r.borrowed))}
+            {usd(roomRow(r, c.cap))}
           </Prov>
         </span>
       )}
@@ -192,9 +217,8 @@ function curveOf(r: MarketReserveRow, vocab: AaveMarketVocab): RateCurveModel | 
 
 /** The reserve head's (i). */
 function ReserveExplainer({ r, label, vocab }: { r: MarketReserveRow; label: string; vocab: AaveMarketVocab }) {
-  const usd = (tokens: number) =>
-    r.priceUsd != null ? fmtUsd(usdOf(r, tokens)).display : `${formatCompact(tokens)} ${r.symbol}`;
-  const avail = r.virtualBalance ?? Math.max(0, r.supplied - r.borrowed);
+  const usd = (row: PricedTokens) => amountText(r, row);
+  const rows = rowsOf(r);
   const u = r.utilization != null && r.supplied > 0 ? r.utilization : null;
   const ltv = r.bps?.ltv ?? Math.round((r.ltv ?? 0) * 1e4);
   const lt = r.bps?.lt ?? Math.round((r.lt ?? 0) * 1e4);
@@ -204,17 +228,17 @@ function ReserveExplainer({ r, label, vocab }: { r: MarketReserveRow; label: str
     <>
       <ExplainGroup title="This reserve">
         <ExplainBullet>
-          {label} holds <Fig bold>{usd(r.supplied)}</Fig> of {r.symbol}
+          {label} holds <Fig bold>{usd(rows.supplied)}</Fig> of {r.symbol}
           {r.borrowed > 0 ? (
             <>
-              , and borrowers owe <Fig bold>{usd(r.borrowed)}</Fig> of it.
+              , and borrowers owe <Fig bold>{usd(rows.borrowed)}</Fig> of it.
             </>
           ) : (
             ", none of it borrowed."
           )}
         </ExplainBullet>
         <ExplainBullet>
-          <Fig bold>{usd(avail)}</Fig> is available to withdraw or borrow now.
+          <Fig bold>{usd(rows.available)}</Fig> is available to withdraw or borrow now.
           {(deficitShows(r) || (borrowRoomShows(r) && c.state === "used")) && (
             <ul className="mt-1 space-y-1 pl-4" data-explain-sub="available">
               {deficitShows(r) && (
@@ -222,15 +246,13 @@ function ReserveExplainer({ r, label, vocab }: { r: MarketReserveRow; label: str
                   <ExplainBullet data-explain-deficit="">
                     Deficit{" "}
                     <Prov
-                      info={deficitFigureProv(
-                        vocab.reserveDeficitProv(r.symbol, r.priceUsd != null, {
-                          symbol: r.symbol,
-                          tokens: r.deficit ?? 0,
-                          price: r.priceUsd,
-                        }),
+                      {...amountReceipt(
+                        r,
+                        deficitFigureProv(vocab.reserveDeficitProv(r.symbol, r.priceUsd != null, rows.deficit)),
+                        rows.deficit,
                       )}
                     >
-                      <Fig bold>{usd(r.deficit ?? 0)}</Fig>
+                      <Fig bold>{usd(rows.deficit)}</Fig>
                     </Prov>{" "}
                     is debt that liquidations wrote off when they left a borrower no collateral.
                   </ExplainBullet>
@@ -245,8 +267,8 @@ function ReserveExplainer({ r, label, vocab }: { r: MarketReserveRow; label: str
               )}
               {borrowRoomShows(r) && c.state === "used" && (
                 <ExplainBullet>
-                  Borrow capacity <Fig bold>{usd(Math.max(0, c.cap - r.borrowed))}</Fig> is the borrow cap less what is
-                  borrowed; new supply is closed.
+                  Borrow capacity <Fig bold>{usd(roomRow(r, c.cap))}</Fig> is the borrow cap less what is borrowed; new
+                  supply is closed.
                 </ExplainBullet>
               )}
             </ul>
@@ -292,13 +314,14 @@ function ReserveExplainer({ r, label, vocab }: { r: MarketReserveRow; label: str
 
 function reserveMarkdown(m: AaveMarketConfig, r: MarketReserveRow, block: number): string {
   const t = aaveFamilyTerms(m.key);
-  const usd = (t: number) => (r.priceUsd != null ? fmtUsd(usdOf(r, t)).display : `${formatCompact(t)} ${r.symbol}`);
+  const usd = (row: PricedTokens) => amountText(r, row);
+  const rows = rowsOf(r);
   return [
     `# ${r.symbol}, a reserve of ${m.marketLabel}`,
     "",
-    `- Supplied: ${usd(r.supplied)}`,
-    `- Borrowed: ${usd(r.borrowed)}`,
-    `- Available: ${usd(r.virtualBalance ?? Math.max(0, r.supplied - r.borrowed))}`,
+    `- Supplied: ${usd(rows.supplied)}`,
+    `- Borrowed: ${usd(rows.borrowed)}`,
+    `- Available: ${usd(rows.available)}`,
     `- ${t.supplyRate}: ${ratePercentText(r.supplyRate)}${t.rateForm === "apr" ? " APR" : ""}`,
     `- ${t.borrowRate}: ${ratePercentText(r.borrowRate)}${t.rateForm === "apr" ? " APR" : ""}`,
     ...(r.utilization != null && r.supplied > 0 ? [`- ${t.utilization}: ${pct(r.utilization)}`] : []),
@@ -483,7 +506,7 @@ function deficitSection(
           symbol: r.symbol,
           address: r.address,
           priceUsd: r.priceUsd,
-          outstanding: r.deficit ?? 0,
+          outstanding: r.deficit ?? null,
           outstandingRaw: r.deficitRaw ?? null,
           block,
           outstandingProv: vocab.reserveDeficitProv(r.symbol, false),
@@ -706,28 +729,37 @@ function indexedSections(
                     share:
                       total > 0 ? (
                         <Prov
-                          info={holderShareProv({
-                            symbol: r.symbol,
-                            side: side === "suppliers" ? "supplied" : "borrowed",
-                            wallet: x.wallet,
-                            amount,
-                            total,
-                            totalWhat,
-                            block: headBlock,
-                          })}
+                          {...readReceipt(
+                            holderShareProv({
+                              symbol: r.symbol,
+                              side: side === "suppliers" ? "supplied" : "borrowed",
+                              wallet: x.wallet,
+                              amount,
+                              total,
+                              totalWhat,
+                              block: headBlock,
+                            }),
+                            amount / total,
+                            undefined,
+                            { percent: true },
+                          )}
                         >
                           {pctText(amount / total)}
                         </Prov>
                       ) : undefined,
                     amount: (
                       <Prov
-                        info={holderAmountProv(
-                          side === "suppliers" ? "supplied" : "borrowed",
-                          r.symbol,
-                          r.decimals,
-                          x.wallet,
-                          x.amount,
-                          hd.data,
+                        {...readReceipt(
+                          holderAmountProv(
+                            side === "suppliers" ? "supplied" : "borrowed",
+                            r.symbol,
+                            r.decimals,
+                            x.wallet,
+                            x.amount,
+                            hd.data,
+                          ),
+                          amount,
+                          shiftDecimal(x.amount, r.decimals),
                         )}
                       >
                         <span title={t.title}>{t.display}</span>

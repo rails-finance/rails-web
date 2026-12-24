@@ -5,6 +5,7 @@
 import type { CompoundV2PositionSummary } from "@/lib/sources/api/compound-v2-positions";
 import type { HeldAsset, PositionsTableParts } from "@/components/shared/positions-table";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import {
   AT_LAST_DEBT_EVENT,
@@ -16,7 +17,11 @@ import {
 } from "@/lib/shared/positions-table-words";
 
 const held = (lines: { market: string; symbol: string; amount: number | null; note?: string }[]): HeldAsset[] =>
-  lines.map(({ market, ...a }) => ({ ...a, address: COMPOUND_V2_MARKET_BY_KEY[market]?.underlying ?? null }));
+  lines.map(({ market, ...a }) => {
+    const m = COMPOUND_V2_MARKET_BY_KEY[market];
+    // cETH alone has no underlying token: it holds native ETH.
+    return { ...a, address: m ? (m.underlying ?? NATIVE) : null };
+  });
 
 export const COMPOUND_V2_POSITIONS_TABLE: PositionsTableParts<CompoundV2PositionSummary> = {
   caption: "Compound V2 positions",
