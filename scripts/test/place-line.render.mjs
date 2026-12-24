@@ -10,22 +10,16 @@ console.log(
   JSON.stringify({
     ts,
     event: Object.fromEntries(
-      ["chart", "flows", "activity", "explanation", "figures", "map"].map((t) => [
+      ["chart", "activity", "explanation", "figures", "map"].map((t) => [
         t,
         [placeWords(one, t, null, "Today"), placeWords(one, t, day, "3 Dec '26")],
       ]),
     ),
     held: Object.fromEntries(
-      ["chart", "flows", "activity"].map((t) => [
-        t,
-        [
-          placeWords(one, t, Math.floor(ts / 86_400), "20 Nov '26"),
-          placeWords(one, t, Math.floor(ts / 86_400), "20 Nov '26", { after: ts }),
-        ],
-      ]),
+      ["chart", "activity"].map((t) => [t, placeWords(one, t, Math.floor(ts / 86_400), "20 Nov '26")]),
     ),
     before: Object.fromEntries(
-      ["chart", "flows", "figures"].map((t) => [t, placeWords(one, t, day, "3 Dec '26", { start: day })]),
+      ["chart", "figures"].map((t) => [t, placeWords(one, t, day, "3 Dec '26", { start: day })]),
     ),
     oneTx: placeWords({ ...one, lo: 3 }, "figures", null, "Today"),
     run: {

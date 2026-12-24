@@ -33,7 +33,7 @@ import type { LifeCount } from "@/lib/shared/life-count-store";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
 import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 
-/** What the strip and the Chart and Flows tabs draw. */
+/** What the strip and the Chart tab draw. */
 export interface PositionFlows
   extends Pick<
     LifetimeFlowsPanelProps,

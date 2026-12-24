@@ -24,10 +24,11 @@
 //
 // A row above the panels holds the card's breakdown switch, "Show breakdown" /
 // "Hide breakdown", which changes this card alone and starts off each time the
-// card opens; an event's page draws the breakdown with no switch. Under 640px
-// one value column is drawn, the asset figure or the USD, picked by the
-// asset | USD switch at the other end of that row; a row with no figure in the picked
-// column draws the other.
+// card opens; an event's page draws the breakdown with no switch. In the
+// position page's pane, and under 640px, one value column is drawn, the asset
+// figure or the USD, picked by the asset | USD switch at the other end of that
+// row, and on a part's tab beside its heading; the pane holds the pick from event
+// to event. A row with no figure in the picked column draws the other.
 //
 // A side holding one asset after the event states its amount on the total line
 // (`SheetSide.totalAmount`), and the carry layer draws "Before this event" only
@@ -44,7 +45,8 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { useFlowFocus, useFlowMark } from "@/components/shared/flow-focus-context";
 import { ChangeSwapValue, type SwapFigure } from "@/components/shared/change-swap-value";
 import { ListChevronsIcon } from "@/components/shared/list-chevrons-icon";
-import { useFigureTab } from "@/components/shared/event-pane";
+import { useEventPane, useEventPaneState, useFigureTab, type SheetCol } from "@/components/shared/event-pane";
+import { SheetTopline, ToplineSkeleton } from "@/components/shared/event-sheet-topline";
 import { NO_PART } from "@/lib/shared/figure-tabs";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
@@ -193,6 +195,11 @@ export interface EventSheet {
    *  figures are where they are not an event's (a live window's, ui-jobs
    *  396). `data-sheet-note="note"`. */
   note?: ReactNode;
+  /** What Figures' Overview draws with the sides' totals
+   *  (event-sheet-topline.tsx): the figures under them, up to four, and where
+   *  the protocol acts on the glance's track, 0 to 1. Unset, the panels' first rows
+   *  and no mark. */
+  topline?: { figures: SheetStat[]; mark?: number | null };
 }
 
 /** The carry-forward layer's names, the same on every family's sheet. */
@@ -233,8 +240,6 @@ const WORDS = {
   total: (side: string) => `${side} total`,
 };
 
-type Col = "tokens" | "usd";
-
 /** The value a sheet figure's receipt keys on: its exact value, else a dollar figure's cents, so two figures whose
  *  whole dollars agree are two receipts. */
 export const sheetFigureValue = (f: SheetFigure): string | undefined =>
@@ -251,9 +256,9 @@ const Fig = ({ f }: { f: SheetFigure }) =>
 
 const nameOf = (label: ReactNode, key: string) => (typeof label === "string" ? label : key);
 
-/** The three columns: label, asset figure and its icon, USD. Under 640px the
- *  label and one value column. */
-const GRID = "grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4";
+/** The three columns: label, asset figure and its icon, USD. In the pane, and
+ *  under 640px, the label and one value column (`sheet-one`, globals.css). */
+const GRID = "grid grid-cols-[minmax(0,1fr)_auto] sheet-two:grid-cols-[minmax(0,1fr)_auto_auto] gap-x-4";
 const SUB = "col-span-full grid grid-cols-subgrid";
 /** The USD column's rule; a side with no dollar figure (`SHEET_NO_USD`) draws
  *  none. */
@@ -323,7 +328,7 @@ function Row({
 }: {
   r: SheetRow;
   tone: Tone;
-  col: Col;
+  col: SheetCol;
   pad?: string;
   indent?: boolean;
 }) {
@@ -336,16 +341,16 @@ function Row({
         <HeadingTip text={r.label} tip={r.tip} name={nameOf(r.label, r.key)} />
         {r.note != null && <span className="text-rb-500"> · {r.note}</span>}
       </span>
-      <span className={`${pad} text-right tabular-nums ${t} max-sm:hidden`} data-sheet-col="amount">
+      <span className={`${pad} text-right tabular-nums ${t} sheet-one:hidden`} data-sheet-col="amount">
         {r.amount && <AmountCell r={r} />}
       </span>
       <span
-        className={`${pad} text-right tabular-nums whitespace-nowrap ${t} ${USD_RULE} max-sm:hidden`}
+        className={`${pad} text-right tabular-nums whitespace-nowrap ${t} ${USD_RULE} sheet-one:hidden`}
         data-sheet-col="usd"
       >
         {r.usd && <Fig f={r.usd} />}
       </span>
-      <span className={`${pad} text-right tabular-nums whitespace-nowrap ${t} sm:hidden`} data-sheet-col="phone">
+      <span className={`${pad} text-right tabular-nums whitespace-nowrap ${t} sheet-two:hidden`} data-sheet-col="phone">
         {phone === "amount" && r.amount ? <AmountCell r={r} /> : phone === "usd" && r.usd ? <Fig f={r.usd} /> : null}
       </span>
     </div>
@@ -371,7 +376,18 @@ function beforeShown(s: SheetSide): SheetRow | undefined {
     : s.before;
 }
 
-function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; col: Col }) {
+function SidePanel({
+  s,
+  breakdown,
+  col,
+  end,
+}: {
+  s: SheetSide;
+  breakdown: boolean;
+  col: SheetCol;
+  /** At the heading's right end. */
+  end?: ReactNode;
+}) {
   const markOf = useFlowMark();
   const touched = s.rows.length > 0;
   const before = beforeShown(s);
@@ -389,7 +405,7 @@ function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; co
       ...s.rows,
       ...(s.assets ?? []),
     ].every((r) => !r.usd);
-  // Under 640px the total line follows the column switch as the rows do.
+  // In one column the total line follows the column switch as the rows do.
   const phoneAmount = totalAmount != null && (col === "tokens" || "none" in s.total);
   return (
     <section
@@ -416,6 +432,7 @@ function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; co
             max={4}
           />
         )}
+        {end && <div className="ml-auto">{end}</div>}
       </div>
       <div className={`${GRID} group/side`} data-sheet-usd={noUsd ? "none" : undefined}>
         {carry && (
@@ -491,13 +508,13 @@ function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; co
             />
           </span>
           <span
-            className="self-center py-2 text-right text-sm font-semibold tabular-nums text-foreground max-sm:hidden"
+            className="self-center py-2 text-right text-sm font-semibold tabular-nums text-foreground sheet-one:hidden"
             data-sheet-col="amount"
           >
             {totalAmount && <AmountCell r={totalAmount} />}
           </span>
           <span
-            className={`whitespace-nowrap py-2 text-right text-sm font-semibold tabular-nums text-foreground ${USD_RULE} max-sm:border-l-0 max-sm:pl-0 ${phoneAmount ? "max-sm:hidden" : ""}`}
+            className={`whitespace-nowrap py-2 text-right text-sm font-semibold tabular-nums text-foreground ${USD_RULE} sheet-one:border-l-0 sheet-one:pl-0 ${phoneAmount ? "sheet-one:hidden" : ""}`}
             role="group"
             aria-label={`${name} total`}
           >
@@ -509,7 +526,7 @@ function SidePanel({ s, breakdown, col }: { s: SheetSide; breakdown: boolean; co
           </span>
           {phoneAmount && totalAmount && (
             <span
-              className="self-center whitespace-nowrap py-2 text-right text-sm font-semibold tabular-nums text-foreground sm:hidden"
+              className="self-center whitespace-nowrap py-2 text-right text-sm font-semibold tabular-nums text-foreground sheet-two:hidden"
               data-sheet-col="phone"
             >
               <AmountCell r={totalAmount} />
@@ -595,7 +612,8 @@ function Footnote({ n }: { n: SheetFootnote }) {
  *  height with a bar where its figure will stand, so the swap moves nothing. */
 export function SheetSkeleton({ sides: allSides = 2, panels: allPanels = 2 }: { sides?: number; panels?: number }) {
   const tab = useFigureTab();
-  const part = tab === "overview" ? null : tab;
+  if (tab === "overview") return <ToplineSkeleton />;
+  const part = tab;
   const sides = part ? (part === "risk" ? 0 : 1) : allSides;
   const panels = part && part !== "risk" ? 0 : allPanels;
   const bar = (w: string) => <SkeletonBar width={w} wait={false} />;
@@ -652,7 +670,8 @@ export const SheetSwitchSlotContext = createContext<HTMLElement | null | undefin
  *  with no switch (an event's page); else the card's switch, off at first,
  *  shows it, drawn in `SheetSwitchSlotContext`'s slot where one is provided.
  *  Under a tab of Figures (`useFigureTab`) there is no switch: Overview draws
- *  the sheet closed, and a part's tab that part with its breakdown.
+ *  the position after the event as the page's overview does, and a part's tab
+ *  that part with its breakdown, the footnotes under Collateral.
  *  `data` marks the sheet (the state of the read its figures come from). */
 export function EventSheetView({
   sheet,
@@ -663,7 +682,11 @@ export function EventSheetView({
   breakdown: boolean;
   data?: Record<string, string>;
 }) {
-  const [col, setCol] = useState<Col>("usd");
+  const pane = useEventPane();
+  const [ownCol, setOwnCol] = useState<SheetCol>("usd");
+  const heldCol = useEventPaneState((s) => s.sheetCol);
+  const col = pane ? heldCol : ownCol;
+  const setCol = (c: SheetCol) => (pane ? pane.set({ sheetCol: c }) : setOwnCol(c));
   const [shown, setShown] = useState(false);
   const slot = useContext(SheetSwitchSlotContext);
   const tab = useFigureTab();
@@ -692,11 +715,56 @@ export function EventSheetView({
   // and the phone's column toggle.
   const switchOut = slot !== undefined || tab != null;
   const lead = part ? null : sheet.lead;
+  const columnSwitch = (
+    <div
+      role="group"
+      aria-label={WORDS.column}
+      className="inline-flex shrink-0 rounded-md bg-sunken p-0.5 text-xs font-semibold sheet-two:hidden"
+      data-sheet-column=""
+    >
+      {(["tokens", "usd"] as const).map((c) => (
+        <button
+          key={c}
+          type="button"
+          aria-pressed={col === c}
+          className={`min-h-7 rounded px-2 ${col === c ? "bg-background text-foreground" : "text-rb-500"}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setCol(c);
+          }}
+        >
+          {c === "tokens" ? WORDS.tokens : WORDS.usd}
+        </button>
+      ))}
+    </div>
+  );
+  if (tab === "overview")
+    return (
+      <div className="px-5 py-2" data-sheet="" data-sheet-breakdown="off" {...data}>
+        {lead && (
+          <div className="mb-4" data-sheet-lead="">
+            {lead}
+          </div>
+        )}
+        <SheetTopline sheet={sheet} />
+        {sheet.note && (
+          <p className="pt-4 text-xs leading-relaxed text-rb-500" data-sheet-note="note">
+            {sheet.note}
+          </p>
+        )}
+      </div>
+    );
   return (
-    <div className="px-5 py-2" data-sheet="" data-sheet-breakdown={on ? "on" : "off"} {...data}>
+    <div
+      className="px-5 py-2"
+      data-sheet=""
+      data-sheet-breakdown={on ? "on" : "off"}
+      data-sheet-one={pane ? "" : undefined}
+      {...data}
+    >
       {switchOut && slot && switchButton && createPortal(switchButton, slot)}
       <div
-        className={`mb-2 flex items-center justify-end gap-3 ${part === "risk" ? "hidden" : (breakdown || switchOut) && !lead ? "sm:hidden" : ""}`}
+        className={`mb-2 flex items-center justify-end gap-3 ${part ? "hidden" : (breakdown || switchOut) && !lead ? "sheet-two:hidden" : ""}`}
         data-sheet-controls=""
       >
         {lead && (
@@ -704,27 +772,7 @@ export function EventSheetView({
             {lead}
           </div>
         )}
-        <div
-          role="group"
-          aria-label={WORDS.column}
-          className="inline-flex shrink-0 rounded-md bg-sunken p-0.5 text-xs font-semibold sm:hidden"
-          data-sheet-column=""
-        >
-          {(["tokens", "usd"] as const).map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={col === c}
-              className={`min-h-7 rounded px-2 ${col === c ? "bg-background text-foreground" : "text-rb-500"}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                setCol(c);
-              }}
-            >
-              {c === "tokens" ? WORDS.tokens : WORDS.usd}
-            </button>
-          ))}
-        </div>
+        {!part && columnSwitch}
         {!switchOut && switchButton}
       </div>
       <div className="@container flex flex-col gap-2.5">
@@ -733,8 +781,8 @@ export function EventSheetView({
             {NO_PART[part]}
           </p>
         )}
-        {sides.map((s) => (
-          <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} />
+        {sides.map((s, i) => (
+          <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} end={part && i === 0 ? columnSwitch : null} />
         ))}
         {panels.length > 0 && (
           <div className="grid grid-cols-1 gap-2.5 @md:grid-cols-2">
@@ -749,12 +797,12 @@ export function EventSheetView({
           {notes}
         </div>
       )}
-      {!part && sheet.note && (
+      {sheet.note && !part && (
         <p className="px-4 pt-2.5 text-xs leading-relaxed text-rb-500" data-sheet-note="note">
           {sheet.note}
         </p>
       )}
-      {!part && (sheet.footnotes?.length ?? 0) > 0 && (
+      {(!part || part === "collateral") && (sheet.footnotes?.length ?? 0) > 0 && (
         <div className="flex flex-col gap-1 pt-2.5">
           {sheet.footnotes!.map((n) => (
             <Footnote key={n.key} n={n} />

@@ -13,7 +13,8 @@ import { formatExact, formatUsdValue, numberText } from "@/lib/utils/format";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
-import { L1_WORDS, L2_WORDS } from "@/lib/liquity/event-templates";
+import { L1_WORDS, L2_WORDS, troveWords } from "@/lib/liquity/event-templates";
+import { fallText } from "@/lib/shared/price-fall";
 import { LinkedAddress } from "@/components/shared/linked-address";
 import { formatRatio, useLiquityRatioColorClass } from "@/lib/shared/ratio-format";
 import type { RatioMode } from "@/lib/shared/preferences";
@@ -1280,8 +1281,77 @@ export function useLiquityCells({
       ctx.operation === "adjustTroveInterestRate" || ctx.operation === "setBatchManagerAnnualInterestRate"
         ? (rateCell(isClose).sub ?? [])
         : [];
+    // Figures' Overview: the page overview's four figures, after this event.
+    const drop = liqAfter != null && priceNow > 0 ? fallText(1 - liqAfter / priceNow) : null;
+    const feeAfter = ctx.isInBatch ? (batchFee?.fee ?? 0) : 0;
+    const yearly = open && rateAfter > 0 ? (stateAfter.debt * (rateAfter + feeAfter)) / 100 : null;
+    const feeUnknown = ctx.isInBatch && !batchFee;
+    const noTopline = { none: isClose ? L2_WORDS.closed : "—" };
+    const topline: SheetStat[] = [
+      risk[0],
+      { ...limits[0], label: troveWords("first_view_rate") },
+      {
+        key: "drop",
+        label: troveWords("first_view_drop"),
+        tip: troveWords("first_view_tip_drop", { coll_symbol: collSym }),
+        value:
+          drop != null
+            ? {
+                text: drop,
+                info: {
+                  kind: "chain-derived",
+                  pclass: "oracle",
+                  summary: `Liquidates on a drop of. How far ${collSym} could fall from Liquity's price at this event before the Trove reached its liquidation price.`,
+                  formula: "1 − liquidation price ÷ price",
+                  inputs: [
+                    { label: "liquidation price", value: usd2(liqAfter!), kind: "derived", step: true },
+                    { label: "price", value: priceText(priceNow), kind: "chain-derived", pclass: "oracle" },
+                  ],
+                },
+              }
+            : noTopline,
+      },
+      {
+        key: "yearly",
+        label: troveWords("first_view_yearly"),
+        tip: troveWords(feeAfter > 0 ? "first_view_tip_yearly_fee" : "first_view_tip_yearly"),
+        value:
+          yearly != null
+            ? {
+                text: (
+                  <>
+                    {Math.round(yearly).toLocaleString("en-US")} {debtSym}
+                    {feeUnknown && <span className="text-xs font-normal text-rb-500">{L2_WORDS.excl_fee}</span>}
+                  </>
+                ),
+                value: formatExact(yearly),
+                info: {
+                  kind: "derived",
+                  summary:
+                    feeAfter > 0
+                      ? "Interest per year. One year at this rate and the batch's management fee, on the debt after this event."
+                      : "Interest per year. One year at this rate, on the debt after this event.",
+                  formula: feeAfter > 0 ? "debt after × (rate + management fee)" : "debt after × rate",
+                  inputs: [
+                    {
+                      label: "debt",
+                      value: `${toLocaleStringHelper(stateAfter.debt)} ${debtSym}`,
+                      kind: "chain",
+                      note: "after",
+                    },
+                    { label: "rate", value: `${rateAfter}%`, kind: "chain" },
+                    ...(feeAfter > 0
+                      ? [{ label: "management fee", value: `${feeAfter}%`, kind: "chain" as const }]
+                      : []),
+                  ],
+                },
+              }
+            : noTopline,
+      },
+    ];
     return {
       sides: [collSide, debtSide],
+      topline: { figures: topline, mark: open && safety.mcr > 0 ? 1 / safety.mcr : null },
       footnotes: [escrowNote],
       panels: [
         { panel: "risk", rows: risk },

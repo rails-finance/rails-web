@@ -101,7 +101,7 @@ export interface LifetimeFlowsPanelProps {
 
 const FLOWS_ANATOMY = { explanation: "F8", learnMore: "F9" };
 
-/** What the pane's Chart and Flows tabs have, by the life and by the read. */
+/** What the pane's Chart tab has, by the life and by the read. */
 const LIFE_PARTS: Record<FlowsLife, PaneParts> = {
   full: { chart: "drawn", flows: "drawn" },
   price: { chart: "drawn", flows: { why: "Every event is on one day, so no flows are drawn." } },
@@ -215,10 +215,12 @@ export function LifetimeFlowsPanel({
   // The timeline's event count, for the waiting cue's scale line.
   const lifeCount = useLifeCount(pathname);
   const { compact, toggle: viewButton } = useFlowsView(bodyId);
-  // Beside a pane the panel is the strip alone, with no header or ground; its
-  // Explanation stands under the pane's charts (event-pane.tsx).
+  // Beside a pane the panel is the strip alone, with no header or ground: its
+  // Explanation stands under the overview's summary (first-view.tsx), and how
+  // the chart is drawn under the pane's chart (event-pane.tsx).
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
+  const standing = useEventPaneState((s) => s.slots.standing);
   const parts = scrubber == null ? READ_PARTS[read] : LIFE_PARTS[life];
   useLayoutEffect(() => {
     pane?.set({ parts });
@@ -233,11 +235,22 @@ export function LifetimeFlowsPanel({
   if (scrubber == null && (read === "done" || read === "withheld")) return null;
   const loading = scrubber == null && read !== "failed";
   const none = scrubber != null && life === "none";
+  const chartWords = scrubber != null &&
+    flowsKey &&
+    (flowsKey.basis || flowsKey.priceBasis || (flowsKey.chart && flowsKey.chart.length > 0)) && (
+      <ExplainGroup title="Chart" data-flow-chart-words="">
+        {flowsKey.basis && <ExplainBullet data-flow-basis="">{flowsKey.basis}</ExplainBullet>}
+        {flowsKey.priceBasis && <ExplainBullet data-flow-price-basis="">{flowsKey.priceBasis}</ExplainBullet>}
+        {flowsKey.chart?.map((t) => (
+          <ExplainBullet key={t}>{t}</ExplainBullet>
+        ))}
+      </ExplainGroup>
+    );
   const infoTabs = (
     <ProvenanceInfoTabs
       className="mt-3"
       explanation={
-        explanation == null && !outcome && !flowsKey ? undefined : (
+        explanation == null && !outcome && !flowsKey?.totals && (pane || !chartWords) ? undefined : (
           <>
             {explanation}
             {(flowsKey?.totals || outcome || (scrubber != null && againstHolding)) && (
@@ -247,21 +260,7 @@ export function LifetimeFlowsPanel({
                 {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
               </ExplainGroup>
             )}
-            {scrubber != null && flowsKey && (
-              <>
-                {(flowsKey.basis || flowsKey.priceBasis || (flowsKey.chart && flowsKey.chart.length > 0)) && (
-                  <ExplainGroup title="Chart" data-flow-chart-words="">
-                    {flowsKey.basis && <ExplainBullet data-flow-basis="">{flowsKey.basis}</ExplainBullet>}
-                    {flowsKey.priceBasis && (
-                      <ExplainBullet data-flow-price-basis="">{flowsKey.priceBasis}</ExplainBullet>
-                    )}
-                    {flowsKey.chart?.map((t) => (
-                      <ExplainBullet key={t}>{t}</ExplainBullet>
-                    ))}
-                  </ExplainGroup>
-                )}
-              </>
-            )}
+            {!pane && chartWords}
           </>
         )
       }
@@ -306,7 +305,15 @@ export function LifetimeFlowsPanel({
             </p>
           )}
         </section>
-        {paneFoot && createPortal(<div data-prov-scope="flows">{infoTabs}</div>, paneFoot)}
+        {standing && createPortal(<div data-prov-scope="flows">{infoTabs}</div>, standing)}
+        {paneFoot &&
+          chartWords &&
+          createPortal(
+            <div data-prov-scope="flows">
+              <ProvenanceInfoTabs className="mt-3" explanation={chartWords} label="how the chart is drawn" />
+            </div>,
+            paneFoot,
+          )}
       </ProvReceiptsScope>
     );
 

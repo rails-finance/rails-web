@@ -3,7 +3,7 @@
 // whose part is still read, failed, or stands empty on this life keeps its
 // place and says why.
 
-export type PaneTab = "chart" | "flows" | "activity" | "explanation" | "figures" | "map";
+export type PaneTab = "chart" | "activity" | "explanation" | "figures" | "map";
 
 /** What a tab has to draw: its part, a reason it is empty, or no part. */
 export type PanePart = "drawn" | "none" | { why: string };
@@ -13,7 +13,7 @@ export interface PaneParts {
   flows: PanePart;
 }
 
-/** What the Chart and Flows tabs have where the flow history is not drawn. */
+/** What the Chart tab, and the flows over its chart, have where the flow history is not drawn. */
 export const FLOWS_PARTS = {
   /** The protocol draws no flows, or the position has none. */
   none: { chart: "none", flows: "none" },
@@ -32,18 +32,17 @@ export const FLOWS_PARTS = {
 /** Whether the position has the tab. The activity series runs on the chart's
  *  axis, so it goes with the chart. */
 export function hasPaneTab(tab: PaneTab, parts: PaneParts): boolean {
-  if (tab === "chart" || tab === "activity") return parts.chart !== "none";
-  return tab !== "flows" || parts.flows !== "none";
+  return (tab !== "chart" && tab !== "activity") || parts.chart !== "none";
 }
 
 /** The tab that shows: the one asked for, or the first the position has. */
 export function shownPaneTab(asked: PaneTab, parts: PaneParts): PaneTab {
   if (hasPaneTab(asked, parts)) return asked;
-  return hasPaneTab("chart", parts) ? "chart" : hasPaneTab("flows", parts) ? "flows" : "explanation";
+  return hasPaneTab("chart", parts) ? "chart" : "explanation";
 }
 
 /** Why the tab stands empty, or null. */
 export function paneWhy(tab: PaneTab, parts: PaneParts): string | null {
-  const part = tab === "flows" ? parts.flows : tab === "chart" || tab === "activity" ? parts.chart : null;
+  const part = tab === "chart" || tab === "activity" ? parts.chart : null;
   return typeof part === "object" && part ? part.why : null;
 }

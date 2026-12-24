@@ -21,6 +21,7 @@ import { FirstViewDiscContext, FirstViewHueContext } from "@/components/shared/f
 import { hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
+import { StandingSlot } from "@/components/shared/event-pane";
 import { Prov, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
@@ -119,7 +120,7 @@ export function Tipped({
 
 /** The glance (Miles, 14 Dec 2026): the position's two sides as bars on one
  *  scale, the first the whole track, and a mark on the second's row. */
-function Glance({ glance }: { glance: FirstViewGlance }) {
+export function Glance({ glance }: { glance: FirstViewGlance }) {
   const { share, mark, pending, unavailable } = glance;
   const track = "h-3 rounded-sm bg-rb-100 dark:bg-rb-800/60";
   return (
@@ -185,11 +186,14 @@ function Outcome({ outcome: o }: { outcome: FirstViewOutcome }) {
 /** A headline (Miles, 14 Dec 2026): the amount large with its asset, its
  *  dollar value under it. A side of several assets is a button (C19) that
  *  opens them (`toggle`). */
-function Headline({
+export function Headline({
   headline: h,
   toggle,
+  small = false,
 }: {
   headline: FirstViewHeadline;
+  /** At the pane's size (event-sheet-topline.tsx). */
+  small?: boolean;
   toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
 }) {
   const amount = h.pending ? (
@@ -200,7 +204,7 @@ function Headline({
     <span className="flex flex-col items-start">
       <span className="flex items-center gap-2.5">
         <span
-          className={`text-3xl font-bold tabular-nums sm:text-4xl ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
+          className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
         >
           {h.value}
         </span>
@@ -348,7 +352,7 @@ function Headlines({ headlines }: { headlines: FirstViewHeadline[] }) {
   );
 }
 
-function Figure({ figure: f }: { figure: FirstViewFigure }) {
+export function Figure({ figure: f }: { figure: FirstViewFigure }) {
   return (
     <div className="min-w-0" data-first-view-figure={f.label}>
       <div className="text-xs text-rb-500">
@@ -489,6 +493,7 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
                       {note}
                     </div>
                   )}
+                  <StandingSlot />
                 </div>
                 <div className="grid grid-cols-2 content-start gap-x-8 gap-y-6">
                   {figures.map((f) => (
