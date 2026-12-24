@@ -25,6 +25,7 @@ import {
 } from "./deployment";
 import { big, units } from "./view";
 import { LIDO_LEND_EVENT_LABEL } from "./words";
+import { lidoLendHeld } from "./held";
 import { attachLidoLendRiders } from "./same-tx";
 import { settleSelfTransfers } from "./self-transfer";
 import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
@@ -103,7 +104,7 @@ function gasOf(r: LidoLendTimelineRow): BaseActivityEvent["gas"] {
   const used = r.tx_gas_used != null ? Number(r.tx_gas_used) : NaN;
   const price = r.tx_gas_price != null ? Number(r.tx_gas_price) : NaN;
   if (!Number.isFinite(used) || !Number.isFinite(price) || used <= 0 || price <= 0) return undefined;
-  return { gasUsed: used, gasCostEth: (used * price) / 1e18, gasCostUsd: 0 };
+  return { gasUsed: used, gasPriceWei: r.tx_gas_price!, gasCostEth: (used * price) / 1e18, gasCostUsd: 0 };
 }
 
 export interface LidoLendTimeline {
@@ -132,9 +133,12 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
   const m = lidoLendMarket(resp.marketId);
   if (!m) return null;
   const owner = resp.owner.toLowerCase();
-  const { rows, pairs } = settleSelfTransfers(resp.rows, resp.rows.length >= resp.totalEvents);
+  const whole = resp.rows.length >= resp.totalEvents;
+  const { rows, pairs } = settleSelfTransfers(resp.rows, whole);
+  const heldAt = lidoLendHeld(rows, whole);
   const logs = rows.map((r) => {
     const gas = gasOf(r);
+    const held = heldAt.get(r);
     return {
       id: `${r.tx}:${r.log_index}:${r.side}`,
       txHash: r.tx,
@@ -145,7 +149,7 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
       actionLabel: LIDO_LEND_EVENT_LABEL[r.src],
       flows: flowsOf(r, m),
       etherscanUrl: `https://etherscan.io/tx/${r.tx}#eventlog`,
-      context: { protocol: "lido-lend" as const, data: r },
+      context: { protocol: "lido-lend" as const, data: r, ...(held ? { held } : {}) },
       ...(gas ? { gas } : {}),
     };
   });

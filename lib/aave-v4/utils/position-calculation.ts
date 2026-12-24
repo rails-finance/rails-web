@@ -26,11 +26,14 @@ export interface CalcSupply {
   /** Matches on-chain `useAsCollateral` flag. When false the supply still
    *  earns yield but contributes nothing to HF. */
   collateralEnabled: boolean;
+  /** The reserve's hub, for the receipts. */
+  hub?: string | null;
 }
 
 export interface CalcDebt {
   symbol: string;
   address?: string;
+  hub?: string | null;
   amount: number;
   price: number;
 }

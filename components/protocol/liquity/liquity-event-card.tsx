@@ -80,7 +80,12 @@ export function LiquityEventCard({
           ...prose.footer.gasCost,
           run: prose.footer.gasRun,
           info: eventGasProv(
-            { ...prose.footer.gasCost, gasUsed: event.gas?.gasUsed, run: prose.footer.gasRun },
+            {
+              ...prose.footer.gasCost,
+              gasUsed: event.gas?.gasUsed,
+              gasPriceWei: event.gas?.gasPriceWei,
+              run: prose.footer.gasRun,
+            },
             coords,
           ),
         }

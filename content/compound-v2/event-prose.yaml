@@ -308,6 +308,8 @@ position_words:
     The account was not read from the Comptroller. Reload to try again.
   unread_debt: |-
     Each debt here is as of its market's last event, without the interest since.
+  unread_part: |-
+    The live read left out part of {missing_syms}, so figures that need it show a dash. Reload to try again.
   idle_risk: |-
     This position owes nothing, so its collateral cannot be liquidated.
   idle_room: |-

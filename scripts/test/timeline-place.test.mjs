@@ -4,6 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  addsNothing,
   cutAbove,
   firstOf,
   gapAt,
@@ -98,6 +99,14 @@ test("a change of the history keeps the rows a repeated one vouches for", () => 
   assert.equal(moved.rows.length, 5);
   // Nothing repeated: nothing vouches.
   assert.equal(withAnswer(held, answer(span(30, 35), { tip: "t2" })).rows.length, 6);
+});
+
+test("an answer that brings no event more leaves its gap unread", () => {
+  const held = answer(span(90, 100));
+  assert.equal(addsNothing(held, answer([])), true);
+  assert.equal(addsNothing(held, answer(span(95, 100))), true);
+  assert.equal(addsNothing(held, answer(span(80, 95))), false);
+  assert.equal(addsNothing(held, answer(span(90, 100), { total: 104, tip: "t2" })), false);
 });
 
 test("an answer with no rows leaves the rows", () => {

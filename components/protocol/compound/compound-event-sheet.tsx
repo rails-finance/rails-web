@@ -20,6 +20,7 @@
 // the account owes nothing or posts nothing. The borrow rate is the read the
 // rate note (or the absorb breakdown) makes at the block before the event.
 
+import { balanceRows } from "@/lib/shared/interest-rows";
 import { replayedIndex } from "@/lib/compound/flows";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
@@ -33,7 +34,7 @@ import {
 import { changeText, type SwapFigure } from "@/components/shared/change-swap-value";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
-import { priceText } from "@/lib/shared/shown-usd";
+import { amountText, priceText } from "@/lib/shared/shown-usd";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import {
   compoundNoPrice,
@@ -369,6 +370,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
                 pclass: "state",
                 summary: `${side === "collateral" ? `Interest the lent ${baseSym} earned` : `Interest charged on the borrowed ${baseSym}`} since the account's previous event in this market. The balance just before this event less the balance once the previous event had run, as the rows state them. Comet accrues continuously and logs nothing for it. ${DIFFERENCE_NOTE}`,
                 formula: "before − previous after",
+                inputs: balanceRows(amountText(b.before), amountText(b.last)),
                 contract: cometContract(coords),
               },
               ...differenceValue(interest, b.before),

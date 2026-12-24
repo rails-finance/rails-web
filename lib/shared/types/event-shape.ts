@@ -73,6 +73,8 @@ export interface UnreadToken {
 
 export interface GasCost {
   gasUsed?: number;
+  /** The transaction's gas price as read, in wei; absent where the source sends the cost alone. */
+  gasPriceWei?: string;
   gasCostEth: number;
   gasCostUsd: number;
 }
@@ -1145,6 +1147,14 @@ export interface LidoLendTimelineRow {
    *  market setting, a ban's account. */
   detail: Record<string, unknown> | null;
 }
+
+/** What a position held at a row that moves none of its balances (a market
+ *  control, a ban), by side: a row in that side's form with nothing moved
+ *  (lib/lido-lend/held.ts). */
+export type LidoLendHeld = Partial<Record<LidoLendPositionSide, LidoLendTimelineRow>> & {
+  /** The sides an event before the ones loaded may hold. */
+  unloaded?: LidoLendPositionSide[];
+};
 
 /** What holds a lot past its earliest unlock (server
  *  services/lido-lend-activation.ts HeldBy): a guardian ban (never while
@@ -3624,7 +3634,7 @@ export type ProtocolContext =
   | { protocol: "maple"; data: MapleContext }
   | { protocol: "moonwell"; data: MoonwellContext }
   | { protocol: "morpho"; data: MorphoContext }
-  | { protocol: "lido-lend"; data: LidoLendContext; riders?: LidoLendRider[] }
+  | { protocol: "lido-lend"; data: LidoLendContext; riders?: LidoLendRider[]; held?: LidoLendHeld }
   | { protocol: "spark"; data: SparkContext }
   | { protocol: "compound"; data: CompoundContext }
   | { protocol: "compound-v2"; data: CompoundV2Context }
@@ -3859,7 +3869,7 @@ export function isMorphoEvent(
 export function isLidoLendEvent(
   e: BaseActivityEvent,
 ): e is BaseActivityEvent & {
-  context: { protocol: "lido-lend"; data: LidoLendContext; riders?: LidoLendRider[] };
+  context: { protocol: "lido-lend"; data: LidoLendContext; riders?: LidoLendRider[]; held?: LidoLendHeld };
 } {
   return e.context?.protocol === "lido-lend";
 }

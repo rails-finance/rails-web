@@ -19,6 +19,7 @@
 // yourself" link points at (`chainId`). Each defaults to what every existing
 // call site meant, so the Ethereum receipts render byte-identical.
 
+import { interestRows } from "@/lib/shared/interest-rows";
 import type { CaptureSource } from "@/lib/shared/capture-source";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
@@ -422,14 +423,20 @@ const baseAfterSigned = (sym: string, coords: CompoundCoords): Provenance =>
 /** Interest the base accrued since the account's previous row in this market:
  *  the balance just before this event less the balance just after the previous
  *  one, where no event moved it between. Ethereum only. */
-export const baseInterestProv = (sym: string, side: "lend" | "borrow", coords: CompoundCoords): Provenance => ({
+export const baseInterestProv = (
+  sym: string,
+  side: "lend" | "borrow",
+  coords: CompoundCoords,
+  /** The interest and a balance either side of it, in token units. */
+  balance: Parameters<typeof interestRows>[0],
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `${side === "lend" ? "Interest the lent" : "Interest charged on the borrowed"} ${sym} since the account's previous event in this market — the previous event's principal at this block's ${side === "lend" ? "supply" : "borrow"} index, less the balance after the previous event${atBlock(coords)}. Comet accrues continuously and logs nothing for it, so it shows on the next event.`,
   contract: cometContract(coords),
   via: "principal at the previous event × (index here − index there) ÷ 1e15",
   formula: "before − previous after",
-  inputs: eventInputs(coords),
+  inputs: [...interestRows(balance), ...eventInputs(coords)],
 });
 
 /** Collateral balance of one asset AFTER this event = Σ that asset's collateral deltas. */

@@ -134,6 +134,9 @@ interface PaneState {
   newest: boolean;
   /** Under a filter, on a day with no match: the moment of the match shown. */
   noMatch: number | null;
+  /** What draws the place line: the strip where the page has one, else the
+   *  list (pane-place-line.tsx). */
+  placeBy: "strip" | "list" | null;
   /** How many events the timeline holds. */
   total: number;
   /** What the Chart tab, and the flows over its chart, have to draw (lib/shared/pane-tabs.ts). */
@@ -210,6 +213,7 @@ function createPane(still = false): EventPane {
     stopped: false,
     newest: true,
     noMatch: null,
+    placeBy: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
     figureParts: null,

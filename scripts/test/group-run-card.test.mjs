@@ -107,3 +107,7 @@ test("the retired switches become the stamp they chose", () => {
       "a retired switch leaves the stored preferences",
     );
 });
+
+test("an explanation of one sentence is drawn", () => {
+  assert.match(RAW().oneSentence, /data-explanation-body(?:(?!<\/section).)*The market was resumed\./s);
+});

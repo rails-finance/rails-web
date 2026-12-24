@@ -160,7 +160,10 @@ export function useCompoundCells({
     const days = previous ? (timestamp - previous.timestamp) / 86400 : null;
     return {
       value: mag,
-      prov: baseInterestProv(sym, signed.startsWith("-") ? "borrow" : "lend", coords),
+      prov: baseInterestProv(sym, signed.startsWith("-") ? "borrow" : "lend", coords, {
+        interest: mag,
+        previousAfter: previous?.baseAfter?.replace(/^-/, ""),
+      }),
       ...(rate != null && days != null && Number(mag) > 0
         ? {
             after: `, over ${days < 10 ? days.toFixed(1) : Math.round(days).toLocaleString("en-US")} days: about ${(rate * 100).toFixed(1)}% a year`,

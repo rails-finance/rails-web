@@ -836,7 +836,12 @@ function EventCardView(props: EventCardProps) {
   // them): the explainer and its teaser give way to one line saying so.
   const unread = useUnreadTokens();
   const teaser = unread ? undefined : explainerTeaserProp;
-  const explainer = unread && explainerProp != null ? <ExplanationNotLoaded tokens={unread} /> : explainerProp;
+  const explainer =
+    unread && (explainerProp != null || explainerTeaserProp != null) ? (
+      <ExplanationNotLoaded tokens={unread} />
+    ) : (
+      explainerProp
+    );
   // The event page's title is the Explanation's first sentence, the teaser
   // (rails-ops decision 0045, "Ruled since"); the pane then opens on the
   // second. A grouped explanation's first bullet is that sentence: the pane
@@ -856,7 +861,8 @@ function EventCardView(props: EventCardProps) {
   const head = props.slots.event ? props.slots.head : undefined;
 
   const hasDetail = hasPanel;
-  const hasExplainer = explainer != null;
+  // One sentence is a whole explanation: its card gives a teaser and no body.
+  const hasExplainer = explainer != null || explainerTeaser != null;
   // The desktop header is the card's control; under 640px a timeline row's
   // control is the segment's button.
   const headerToggles = group !== "words" && !pageMode;

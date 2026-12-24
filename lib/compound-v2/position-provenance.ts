@@ -68,6 +68,65 @@ export function compoundV2LiveDebtProv(
   );
 }
 
+/** A debt whose borrowBalanceStored did not answer. `last`: what the market
+ *  emitted at the account's last event there. */
+export function compoundV2DebtUnreadProv(
+  sym: string,
+  marketLabel: string,
+  ctoken: string | undefined,
+  last: { amount: string; block?: number },
+): Provenance {
+  return {
+    kind: "chain",
+    pclass: "state",
+    summary: `The ${sym} debt was not read. The market's \`borrowBalanceStored\` gave no answer at the latest block.`,
+    contract: ctokenContract(marketLabel, ctoken),
+    via: `${LANE_VIA} · cToken.borrowBalanceStored @ head: no answer`,
+    inputs: [
+      {
+        label: "debt at the last event",
+        value: `${last.amount} ${sym}`,
+        kind: "chain",
+        pclass: "emitted",
+        note: `accountBorrows, without the interest since${last.block != null ? `; block ${last.block.toLocaleString("en-US")}` : ""}`,
+      },
+    ],
+  };
+}
+
+/** A supply whose market's exchangeRateStored did not answer. `cTokens`: the
+ *  balance the account's events come to. */
+export const compoundV2SupplyUnreadProv = (
+  sym: string,
+  cSymbol: string,
+  ctoken: string | undefined,
+  cTokens: string,
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  summary: `The ${sym} supply was not worked out. The market's \`exchangeRateStored\` was not read, and it turns ${cSymbol} into ${sym}.`,
+  contract: ctokenContract(cSymbol, ctoken),
+  via: "cToken.exchangeRateStored @ head: no answer",
+  inputs: [
+    {
+      label: `${cSymbol} balance`,
+      value: `${cTokens} ${cSymbol}`,
+      kind: "derived",
+      pclass: "indexed",
+      note: "from the account's events",
+    },
+  ],
+});
+
+/** A figure worked from the account's reads, one of which did not answer. */
+export const compoundV2UnreadProv = (what: string): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  summary: `${what} was not worked out. A read it needs gave no answer: a balance, a debt, an exchange rate, a price or a collateral factor.`,
+  contract: COMPTROLLER,
+  via: `${LANE_VIA}: a call with no answer`,
+});
+
 /** The Comptroller's OWN account verdict — getAccountLiquidity: the
  *  (error, liquidity, shortfall) tuple. The chain fact the risk surfaces
  *  lead with. */

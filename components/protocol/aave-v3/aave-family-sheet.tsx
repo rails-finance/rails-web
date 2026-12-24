@@ -390,7 +390,10 @@ function sheetSide(
           text: fmtPositionAmount(part.interest),
           symbol: part.symbol,
           address: r?.reserve,
-          info: prevEventInterestProv(part.symbol, leg, coords),
+          info: prevEventInterestProv(part.symbol, leg, coords, {
+            interest: part.interest,
+            previousAfter: part.prevAfter,
+          }),
           value: part.interest,
         },
         usd: cellOf(

@@ -59,7 +59,7 @@ export const compoundV2: FamilyModule = {
     // with peaks reads it here.
     const raw = rows.map((r) => r.card as RawCompoundV2WalletRow);
     const peaks = rows.some((r, i) => r.status !== "open" && (raw[i].peakMarkets?.length ?? 0) > 0);
-    const cards = await buildCompoundV2PositionRows(raw, peaks ? undefined : new Map());
+    const cards = await buildCompoundV2PositionRows(raw, peaks ? undefined : "unasked");
     return rows.map((r, i): WalletPosition => {
       const s = cards[i];
       const base: WalletPosition = {
@@ -95,15 +95,18 @@ export const compoundV2: FamilyModule = {
     // The reads that answered: the live read's block and two Multicalls
     // (rails-server's head routes, or the chain), or the stored snapshot's one call.
     const reads = state.read?.stored ? 1 : state.read ? 3 : 0;
-    if (state.size === 0 || !state.read) {
-      return { reads, positions: open.map((p) => ({ ...p, headRead: "failed" })) };
-    }
     // One summary row per wallet, so each open position finds its row by id.
     const raw = new Map(rows.map((r) => [r.positionId, r.card as RawCompoundV2WalletRow]));
     const cards = await buildCompoundV2PositionRows(
       open.map((p) => raw.get(p.positionId)!),
       state,
     );
+    if (state.size === 0 || !state.read) {
+      return {
+        reads,
+        positions: open.map((p, i) => ({ ...p, card: { kind: "compound-v2", row: cards[i] }, headRead: "failed" })),
+      };
+    }
     return {
       reads,
       positions: open.map((p, i): WalletPosition => {

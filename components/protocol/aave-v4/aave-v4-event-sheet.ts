@@ -375,7 +375,11 @@ function sheetSide({
           text: fmtV4Amount(gain),
           symbol: h.symbol,
           address: moved && h.symbol === moved.symbol ? address : undefined,
-          info: interestSincePreviousProv({ ...coord, asset: sym }, leg),
+          info: interestSincePreviousProv({ ...coord, asset: sym }, leg, {
+            interest: gain,
+            before: h.amount,
+            previousAfter: then.amount,
+          }),
           value: gain,
         },
         usd: cellOf(

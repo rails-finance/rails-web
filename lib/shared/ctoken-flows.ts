@@ -53,7 +53,7 @@ import type {
   FlowTimeline,
   FlowWords,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced, sumLeg } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced, sumLeg, unreadToday } from "@/lib/shared/flows-timeline";
 import { indexAt, type IndexKnot } from "@/lib/shared/ctoken-index";
 import { nearestRead, type DatedRead } from "@/lib/shared/near-price";
 import { priceText, shownUsd } from "@/lib/shared/shown-usd";
@@ -201,8 +201,11 @@ export interface CTokenFlowRow {
 
 /** What the page's live read states now, per market. */
 export interface CTokenLiveMarket {
-  supply: number;
-  debt: number;
+  /** The market's underlying, for one no row names. */
+  symbol?: string;
+  /** Null where not read: today's balance is then not stated. */
+  supply: number | null;
+  debt: number | null;
   /** Underlying per whole cToken now. */
   exchangeRate: number | null;
   price: number | null;
@@ -219,6 +222,8 @@ export interface CTokenFlowOptions {
   now: number;
   /** The live read by market, where the page has one. */
   live: Record<string, CTokenLiveMarket> | null;
+  /** The live read ended with no answer: no balance today is known. */
+  liveFailed?: boolean;
   /** Today's oracle price by market, for a market no row priced. */
   todayPrices?: Record<string, number>;
   /** A daily price per market, [UTC day, USD] ascending (the shared daily
@@ -586,7 +591,7 @@ export function indexesToNow(
   }
   for (const [m, knots] of debt) {
     const l = o.live?.[m];
-    if (o.opening?.next[m]?.debt || !l) continue;
+    if (o.opening?.next[m]?.debt || l?.debt == null) continue;
     const [ts, index] = knots[knots.length - 1];
     if (owed(m) > DUST && l.debt > 0 && o.now > ts) knots.push([o.now, (index * l.debt) / owed(m)]);
   }
@@ -757,20 +762,41 @@ export interface CTokenLifeDays {
 }
 
 /** What is held and owed now per market: the live read where it states the
- *  market, else the last row's balance grown by the index. */
+ *  market, the last row's balance grown by the index while the read is out,
+ *  and null where the read ended without the balance. */
 function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
-  return l.last.map((r) => {
+  // An account its rows leave empty is closed: nothing it holds was missed.
+  const open = l.last.some((r) => r.supply > DUST || r.debt > DUST);
+  const known = l.last.map((r) => {
     const { market, symbol } = r;
     const live = o.live?.[market];
-    const now = (side: FlowSide, was: number, index: number | null, read: number | undefined) =>
-      !(was > DUST) ? 0 : read && read > 0 ? read : grownAt(l.indexes, market, side, was, index, o.now);
+    const now = (side: FlowSide, was: number, index: number | null, read: number | null | undefined) => {
+      if (open && read === null) return null;
+      if (!(was > DUST)) return 0;
+      if (o.liveFailed) return null;
+      return read && read > 0 ? read : grownAt(l.indexes, market, side, was, index, o.now);
+    };
+    const estimated = (read: number | null | undefined) => !(read && read > 0);
     return {
       market,
       symbol,
       supply: now("collateral", r.supply, r.supplyIndex, live?.supply),
       debt: now("debt", r.debt, r.debtIndex, live?.debt),
+      estimated: { collateral: estimated(live?.supply), debt: estimated(live?.debt) },
     };
   });
+  const named = new Set(l.last.map((r) => r.market));
+  // A market no row names whose balance was not read.
+  const others = Object.entries(open ? (o.live ?? {}) : {})
+    .filter(([m, x]) => !named.has(m) && (x.supply === null || x.debt === null))
+    .map(([market, x]) => ({
+      market,
+      symbol: x.symbol ?? market.toUpperCase(),
+      supply: x.supply === null ? null : 0,
+      debt: x.debt === null ? null : 0,
+      estimated: { collateral: false, debt: false },
+    }));
+  return [...known, ...others];
 }
 
 /** The lines the account's chart draws. */
@@ -989,7 +1015,7 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
   const { days, buckets, addresses } = l;
   const today = Math.floor(o.now / DAY_S);
   const held = nowBalances(l, o);
-  const open = held.some((h) => h.supply > DUST || h.debt > DUST);
+  const open = held.some((h) => h.supply == null || h.debt == null || h.supply > DUST || h.debt > DUST);
   const lastDay = Math.floor(l.endTs / DAY_S);
   const endDay = open ? Math.max(today, lastDay + 1) : lastDay + 1;
 
@@ -1054,10 +1080,13 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
       ? { day: obs[0], series: true, price: obs[1], block: o.dailyBlocks?.[m]?.[obs[0]] ?? null }
       : undefined;
   };
+  // A balance the live read has not stated is the last row's, grown.
+  const estimated = o.live ? "the live read states no balance for it." : "today's balance has not been read.";
   for (const h of held) {
     const p = todayPrice(h.market) ?? (dailyPrices[h.market]?.at(-1)?.[1] || 0);
     const row = p > 0 ? liveRow(h.market) : undefined;
-    if (h.supply > DUST) {
+    if (h.supply == null) assets.push(unreadToday("collateral", h.symbol));
+    else if (h.supply > DUST) {
       // The amount × the price as shown, to the cent, so "Still supplied"
       // agrees with the panel's rows.
       const usd = shownUsd(h.supply, p);
@@ -1066,17 +1095,20 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
         symbol: h.symbol,
         amount: h.supply,
         usd,
+        ...(h.estimated.collateral ? { estimated } : {}),
         ...(row ? { priced: row } : { unpriced: true as const }),
       });
       collateralUsd += usd;
     }
-    if (h.debt > DUST) {
+    if (h.debt == null) assets.push(unreadToday("debt", h.symbol));
+    else if (h.debt > DUST) {
       const usd = shownUsd(h.debt, p);
       assets.push({
         side: "debt",
         symbol: h.symbol,
         amount: h.debt,
         usd,
+        ...(h.estimated.debt ? { estimated } : {}),
         ...(row ? { priced: row } : { unpriced: true as const }),
       });
       debtUsd += usd;

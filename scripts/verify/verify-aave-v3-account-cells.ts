@@ -106,9 +106,9 @@ test("interest since the previous event covers every debt and the collateral", (
     reserve("0xusdc", "USDC", 6, ["5000100", "5000100"], ["0", "0"], { before: false, after: false }),
   ]);
   const got = interestSincePrevious(here, prev);
-  assert.deepEqual(got?.debt, [{ reserve: "0xusdt", symbol: "USDT", interest: "17.767" }]);
+  assert.deepEqual(got?.debt, [{ reserve: "0xusdt", symbol: "USDT", interest: "17.767", prevAfter: "7494.233" }]);
   // The USDC supply had its switch off: it is not collateral, and is left out.
-  assert.deepEqual(got?.collateral, [{ reserve: "0xwbtc", symbol: "WBTC", interest: "0.00001" }]);
+  assert.deepEqual(got?.collateral, [{ reserve: "0xwbtc", symbol: "WBTC", interest: "0.00001", prevAfter: "0.12499" }]);
   // No previous read, or the same transaction: nothing to measure from.
   assert.equal(interestSincePrevious(here, undefined), null);
   assert.equal(interestSincePrevious(here, here), null);

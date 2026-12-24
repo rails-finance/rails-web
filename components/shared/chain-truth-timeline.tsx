@@ -83,6 +83,7 @@ import { useEventPane, useEventPaneState } from "@/components/shared/event-pane"
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
 import { TodayRow } from "@/components/shared/today-row";
+import { ListPlaceLine } from "@/components/shared/pane-place-line";
 import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
 import { filterKeyOf, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
@@ -2971,6 +2972,7 @@ function ChainTruthTimelineBody({
           {/* What the toolbar's filters narrow: an open filter panel sets this
               back, dimmed and inert (FilterSheet, `data-filters-results`). */}
           <div className="space-y-3 empty:hidden" data-filters-results="">
+            <ListPlaceLine last={newestShownAt} hides={!tipIsStale ? null : tl.isFiltered ? "filter" : "part"} />
             {searched ? (
               <TimelineSearchedNotice notice={searched} tooLong={refused} loadOlder={loadOlder} />
             ) : (

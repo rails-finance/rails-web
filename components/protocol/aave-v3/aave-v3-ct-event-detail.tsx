@@ -286,7 +286,10 @@ export function useAaveV3EventBody({
     if (since)
       return {
         value: since.interest,
-        prov: prevEventInterestProv(a.symbol, a.side, stateCoords),
+        prov: prevEventInterestProv(a.symbol, a.side, stateCoords, {
+          interest: since.interest,
+          previousAfter: since.prevAfter,
+        }),
         label: `${a.side === "debt" ? "Interest charged" : "Interest earned"} since the previous event`,
       };
     if (since || (ready && previous && prevState?.status === "loading")) return undefined;
