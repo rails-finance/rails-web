@@ -67,6 +67,26 @@ test("a page opened with no option of its own carries the header to our host and
   }
 });
 
+test("goto and reload return once a position page is shown, and at once with { shown: false }", async (t) => {
+  // A page covered for 600 ms, as a position page is behind its placeholder.
+  const site = await serve(t, (req, res) => {
+    res.setHeader("content-type", "text/html");
+    res.end(`<main data-page-wait="run"></main><script>
+      setTimeout(() => document.querySelector("main").removeAttribute("data-page-wait"), 600);
+    </script>`);
+  });
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  const covered = () => page.evaluate(() => document.querySelector("[data-page-wait]") != null);
+  await page.goto(`${site.origin}/view`);
+  assert.equal(await covered(), false, "goto waits for the page to be shown");
+  await page.reload({ shown: false });
+  assert.equal(await covered(), true, "{ shown: false } returns with the page covered");
+  await page.reload();
+  assert.equal(await covered(), false, "reload waits for the page to be shown");
+});
+
 test("the request past the limit is not sent, and a new view starts a new count", async (t) => {
   const site = await serve(t, asking(6));
   host.treatAsOursForTest(new URL(site.origin).host);
