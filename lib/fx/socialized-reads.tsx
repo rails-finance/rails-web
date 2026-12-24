@@ -30,11 +30,13 @@ export function useFxSocializedReads(): FxSocializedReads | null {
 export function fxBlockChange(
   reads: Record<string, FxStateAt> | null | undefined,
   block: number,
-): { coll: number; debt: number } | null {
+): { coll: number; debt: number; collRaw: bigint; debtRaw: bigint } | null {
   const b = reads?.[String(block - 1)];
   const a = reads?.[String(block)];
   if (!a?.colls || !a.debts || !b?.colls || !b.debts) return null;
-  return { coll: (Number(a.colls) - Number(b.colls)) / 1e18, debt: (Number(a.debts) - Number(b.debts)) / 1e18 };
+  const collRaw = BigInt(a.colls) - BigInt(b.colls);
+  const debtRaw = BigInt(a.debts) - BigInt(b.debts);
+  return { coll: Number(collRaw) / 1e18, debt: Number(debtRaw) / 1e18, collRaw, debtRaw };
 }
 
 /** The change summed over a set of blocks (each block once); null until every
@@ -42,14 +44,14 @@ export function fxBlockChange(
 export function fxBlocksChange(
   reads: Record<string, FxStateAt> | null | undefined,
   blocks: number[],
-): { coll: number; debt: number } | null {
-  let coll = 0;
-  let debt = 0;
+): { coll: number; debt: number; collRaw: bigint; debtRaw: bigint } | null {
+  let collRaw = BigInt(0);
+  let debtRaw = BigInt(0);
   for (const b of new Set(blocks)) {
     const c = fxBlockChange(reads, b);
     if (!c) return null;
-    coll += c.coll;
-    debt += c.debt;
+    collRaw += c.collRaw;
+    debtRaw += c.debtRaw;
   }
-  return { coll, debt };
+  return { coll: Number(collRaw) / 1e18, debt: Number(debtRaw) / 1e18, collRaw, debtRaw };
 }
