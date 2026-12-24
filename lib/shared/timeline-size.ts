@@ -100,6 +100,8 @@ export interface SearchedNotice {
   older: number | null;
   /** `older` is a lower bound. */
   atLeast: boolean;
+  /** The events not held stand between the ones held, and past them. */
+  gapped?: boolean;
 }
 
 /**
@@ -128,6 +130,8 @@ export function searchedNotice(s: {
  *  "Older ones not searched." where their count is unknown. */
 export function searchedNoticeText(n: SearchedNotice): string {
   const f = (v: number) => v.toLocaleString("en-US");
+  if (n.gapped)
+    return `Searched the ${f(n.searched)} ${n.searched === 1 ? "event" : "events"} loaded. ${f(n.older ?? 0)} not loaded yet.`;
   const head = n.searched === 1 ? "Searched the latest event." : `Searched the latest ${f(n.searched)} events.`;
   if (n.older == null) return `${head} Older ones not searched.`;
   const count = `${n.atLeast ? "At least " : ""}${f(n.older)}`;

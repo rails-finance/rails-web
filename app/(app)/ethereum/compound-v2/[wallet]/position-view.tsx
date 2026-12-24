@@ -37,6 +37,7 @@ import {
   lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
   type TimelineOpeningBalance,
+  WHOLE_HISTORY,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchCompoundV2ChainPosition, type CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
@@ -46,6 +47,8 @@ import { IndexNotice } from "@/components/shared/index-notice";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
+import { groupedOf, usePlacedTimeline } from "@/hooks/usePlacedTimeline";
+import type { TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 import {
   viewFromSummary,
   type CompoundV2PositionView,
@@ -94,6 +97,9 @@ interface CompoundV2PositionViewProps {
    *  folders back between the ungrouped events, and its folders carry the
    *  arithmetic the whole-history reductions read. */
   initialGrouped: CompoundV2GroupedTimelineResult | null;
+  /** The newest rows, where the backend reads the history by place: the list
+   *  then grows from them (hooks/usePlacedTimeline.ts). */
+  initialPlace?: TimelinePlaceResult | null;
   /** The server's positions read failed beside a timeline that answered
    *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
    *  reads the positions leg alone. */
@@ -112,6 +118,7 @@ export default function CompoundV2PositionView({
   initialCutoffBlock,
   initialOpening,
   initialGrouped,
+  initialPlace = null,
   initialPositionsFailed = false,
   fixtureChain,
   fixturePrices,
@@ -134,13 +141,17 @@ export default function CompoundV2PositionView({
   // The card's stamp follows the live read once it lands (ui-jobs 512).
   useReportPositionRead(useMemo(() => readOfHeadAnswer(chain), [chain]));
 
+  // What the page states of the whole history reads the rows it opened on; the
+  // list alone grows.
+  const [opened] = useState(() => (initialPlace ? groupedOf(initialPlace) : null));
+  const list = usePlacedTimeline({ seed: initialPlace, path: "/api/compound-v2/timeline/place", params: { wallet } });
   const { events, cutoffBlock, groupedTail, loading, positionsLeg, tailFailed, retryTail } = usePositionTail({
     name: "compound-v2",
     position: wallet || null,
     seeded: {
-      events: initialEvents,
+      events: opened?.events ?? initialEvents,
       cutoffBlock: initialCutoffBlock,
-      grouped: initialGrouped,
+      grouped: opened && initialPlace ? { ...initialPlace, ...opened, wallet } : initialGrouped,
       positionsFailed: initialPositionsFailed,
     },
     positions: () => fetchCompoundV2Positions({ wallet, limit: 1 }),
@@ -178,7 +189,10 @@ export default function CompoundV2PositionView({
   const v2Events = useMemo(() => events.filter(isCompoundV2Event), [events]);
   // The tx-sibling seam: each card reaches its same-tx peers so a seize leg can
   // name the debt market of the liquidation it belongs to.
-  const siblingsByTx = useMemo(() => groupEventsByTx(v2Events), [v2Events]);
+  const siblingsByTx = useMemo(
+    () => groupEventsByTx(list ? list.events.filter(isCompoundV2Event) : v2Events),
+    [list, v2Events],
+  );
 
   // The served list as ROWS, from the same answer as `v2Events`.
   const servedRows = useMemo(
@@ -206,10 +220,11 @@ export default function CompoundV2PositionView({
     opening,
     historyWindow,
     isEvent: isCompoundV2Event,
+    list,
     readGrouped: (span, signal) => fetchCompoundV2GroupedTimeline(wallet, { span, signal }),
     readFlat: (span) => fetchCompoundV2Timeline(wallet, { span }),
     folderPath: "/api/compound-v2/timeline/folder",
-    folderParams: { wallet },
+    folderParams: list ? { wallet, life: "1" } : { wallet },
     storageKey: `compound-v2-${wallet}`,
     protocolKey: "compound-v2",
   });
@@ -254,9 +269,25 @@ export default function CompoundV2PositionView({
   // The health view's reads wait until the reader asks for the liquidation
   // prices (lib/shared/health-read-gate.ts).
   const asking = useLevelsAsked();
+  // A list read by place never holds every row; the flows' read does.
+  const [everyEvent, setEveryEvent] = useState<BaseActivityEvent[] | null>(null);
+  const byPlace = list != null;
+  const fetchForFlows = useCallback(async () => {
+    const got = await fetchAllHistory();
+    if (byPlace && got.missing === 0) setEveryEvent(got.events);
+    return got;
+  }, [fetchAllHistory, byPlace]);
+  const whole = useMemo(
+    () => (wholeRows ? v2Events : (everyEvent?.filter(isCompoundV2Event) ?? null)),
+    [wholeRows, v2Events, everyEvent],
+  );
+  const exported =
+    everyEvent && whole
+      ? { events: whole, window: WHOLE_HISTORY, folders: undefined }
+      : { events: v2Events, window: historyWindow, folders: servedFolders };
   const flows = useCompoundV2Flows({
     wholeEvents: wholeRows ? v2Events : null,
-    fetchAll: fetchAllHistory,
+    fetchAll: fetchForFlows,
     chain,
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
@@ -275,15 +306,15 @@ export default function CompoundV2PositionView({
     // Only where the page holds every row: a folder or a window can hide the
     // row the debt comes from, and then no block is named.
     const debtBlockByMarket: Record<string, number> = {};
-    for (const e of wholeRows ? v2Events : []) {
+    for (const e of whole ?? []) {
       const d = e.context.data;
       if (d.side !== "debt" || d.debtAfter == null) continue;
       debtBlockByMarket[d.market] = Math.max(debtBlockByMarket[d.market] ?? 0, e.blockNumber);
     }
     const counted = { ...liveView, eventTotal: lifetimeKnown ? tl.totalCount : undefined, debtBlockByMarket };
-    if (!wholeRows) return counted;
+    if (!whole) return counted;
     const liquidations = liquidationStories(
-      v2Events.map((e) => {
+      whole.map((e) => {
         const d = e.context.data;
         return {
           timestamp: e.timestamp,
@@ -300,7 +331,7 @@ export default function CompoundV2PositionView({
     );
     if (liveView.status === "open") return { ...counted, liquidations };
     const peaks = balancePeaks(
-      v2Events.map((e) => {
+      whole.map((e) => {
         const d = e.context.data;
         return {
           market: d.market,
@@ -319,7 +350,7 @@ export default function CompoundV2PositionView({
       peakSupplies: withBalancePeaks(liveView.peakSupplies, peaks, "supply"),
       peakBorrows: withBalancePeaks(liveView.peakBorrows, peaks, "debt"),
     };
-  }, [liveView, wholeRows, v2Events, lifetimeKnown, tl.totalCount]);
+  }, [liveView, whole, lifetimeKnown, tl.totalCount]);
 
   const captions = liveView ? computeCompoundV2CardCaptions(liveView, lifetimeEvents, precomputedLifetime) : null;
 
@@ -356,7 +387,7 @@ export default function CompoundV2PositionView({
         wallet,
         view: liveView,
         chain,
-        events: v2Events,
+        events: exported.events,
         csvFilename: `compound-v2-${wallet.slice(0, 10)}-activity.csv`,
         // A folder's members are not in the page's events, so a grouped page
         // reads the whole history for the CSV as a windowed one does.
@@ -366,8 +397,8 @@ export default function CompoundV2PositionView({
           params: { wallet },
           totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
-        history: markdownHistoryScope(historyWindow, v2Events, servedFolders),
-        scopeNote: exportScopeNote(historyWindow, v2Events, "this wallet's whole history", servedFolders),
+        history: markdownHistoryScope(exported.window, exported.events, exported.folders),
+        scopeNote: exportScopeNote(exported.window, exported.events, "this wallet's whole history", exported.folders),
       })
     : null;
 
@@ -464,6 +495,7 @@ export default function CompoundV2PositionView({
       tl={tl}
       closed={closed}
       segments={segments}
+      placed={list?.placed}
       readFolderMembers={readFolderMembers}
       emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
     />

@@ -29,6 +29,7 @@
 // grouping pass. Nothing here imposes a timeout shorter than the route's own.
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { fetchPatiently } from "@/lib/api/fetch-patiently";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { fromTimelineWire, type WireTimeline } from "@/lib/shared/timeline-wire";
 
@@ -75,7 +76,10 @@ export async function fetchTimelineFolderMembers(p: FetchFolderMembersParams): P
   const qs = new URLSearchParams(p.params);
   if (p.event) qs.set("event", p.event);
   if (p.folder) qs.set("folder", p.folder);
-  const res = await fetch(`${p.path}?${qs.toString()}`, { cache: "no-store", signal: p.signal });
+  const res = await fetchPatiently(
+    () => fetch(`${p.path}?${qs.toString()}`, { cache: "no-store", signal: p.signal }),
+    p.signal,
+  );
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { code?: FolderRefusalCode; message?: string } | null;
     if (body?.code && body.message) throw new FolderRefusal(body.code, body.message);

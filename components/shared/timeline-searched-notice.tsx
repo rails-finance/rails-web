@@ -18,6 +18,11 @@ import type { TimelineEventsState } from "@/hooks/useTimelineEvents";
 
 /** The notice's numbers for this page, or null where it does not apply. */
 export function timelineSearched(tl: TimelineEventsState): SearchedNotice | null {
+  // Read by place, the list has gaps, so what is held is not the latest.
+  if (tl.gapped) {
+    if (!tl.isFiltered) return null;
+    return { searched: tl.servedEventCount, older: tl.totalCount - tl.servedEventCount, atLeast: false, gapped: true };
+  }
   const state = eventCountState(tl);
   return searchedNotice({
     narrowed: tl.narrowed,

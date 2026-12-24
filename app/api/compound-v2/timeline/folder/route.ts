@@ -8,6 +8,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { UpstreamFolderMembers } from "@/lib/sources/api/timeline-folder-wire";
 import { compoundV2ServedFolder } from "@/lib/sources/api/compound-folder-wire";
 import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
+import { retryAfterOf } from "@/lib/shared/proxy-answer";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // Opening one Compound V2 folder — the members behind a header on
@@ -16,7 +17,8 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // its members (decision 0019, evening amendment), an open is an audit and may
 // be slow, `?event=` is the durable key and `?folder=` the response-scoped
 // one, and a refusal is passed through as its own sentence and code. A folder
-// on a segment carries the segment's `?from=`/`?to=`. Members come back in the
+// on a segment carries the segment's `?from=`/`?to=`, and one from a place
+// read `?life=1`. Members come back in the
 // `/timeline` row shape, so `buildCompoundV2Timeline` is reused as it is.
 // Node runtime.
 
@@ -37,7 +39,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const qs = new URLSearchParams({ wallet });
-    for (const k of ["event", "folder", "from", "to"]) {
+    for (const k of ["event", "folder", "from", "to", "life"]) {
       const v = sp.get(k);
       if (v) qs.set(k, v);
     }
@@ -48,6 +50,9 @@ export async function GET(request: NextRequest) {
     );
     if (!response.ok) {
       const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+      // Asked to wait: no statement about the folder.
+      const wait = retryAfterOf(response);
+      if (wait) return NextResponse.json({ error: "Busy" }, { status: response.status, headers: wait });
       return NextResponse.json(
         { error: "Not found", code: body?.code ?? "UNKNOWN_FOLDER", message: body?.message ?? response.statusText },
         { status: response.status },

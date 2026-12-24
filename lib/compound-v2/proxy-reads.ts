@@ -8,14 +8,14 @@ import { COMPOUND_V2_KEYS_BY_SYMBOL, COMPOUND_V2_MARKET_BY_KEY } from "@/lib/com
 import { buildCompoundV2PositionRows, type RawCompoundV2WalletRow } from "@/lib/sources/api/compound-v2-positions";
 import { buildCompoundV2Timeline, type CompoundV2MvRow } from "@/lib/sources/api/compound-v2-timeline";
 import { compoundV2ServedFolder } from "@/lib/sources/api/compound-folder-wire";
-import type { UpstreamGroupedTimeline } from "@/lib/sources/api/timeline-folder-wire";
+import type { UpstreamFolder, UpstreamGroupedTimeline } from "@/lib/sources/api/timeline-folder-wire";
 import { resolveOpeningAssetKeys, type UpstreamOpeningBalance } from "@/lib/shared/timeline-opening-balance-wire";
 import { withRowCeiling } from "@/lib/shared/timeline-row-ceiling";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { TimelineRowPlanEntry } from "@/lib/shared/timeline-folder";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
-import { proxyFail, proxyOk, type ProxyAnswer } from "@/lib/shared/proxy-answer";
+import { proxyFail, retryAfterOf, proxyOk, type ProxyAnswer } from "@/lib/shared/proxy-answer";
 import type { SsrHop } from "@/lib/shared/listing-ssr";
 import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
 
@@ -205,6 +205,58 @@ export async function readCompoundV2Timeline(sp: URLSearchParams, hop: SsrHop): 
     toTimelineWire(data, MAINNET_CHAIN_ID),
     lastResponse ? proxyCacheControl(lastResponse, LISTING_CACHE_CONTROL) : undefined,
   );
+}
+
+const PLACE_ANCHORS = ["at", "event", "ordinal"] as const;
+
+/** One place read as rails-server answers it. */
+interface UpstreamPlace {
+  tip: string | null;
+  totalEvents: number;
+  rows: ({ kind: "event"; ordinal: number; event: CompoundV2MvRow } | { kind: "folder"; folder: UpstreamFolder })[];
+  before: { events: number; firstAt: number | null };
+  after: { events: number; lastAt: number | null };
+}
+
+/** `/api/compound-v2/timeline/place`: the grouped rows round one moment, event
+ *  or event number of the whole history, each with its numbers in it. A
+ *  backend without the route answers 404 with no `code`. */
+export async function readCompoundV2Place(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
+  const wallet = sp.get("wallet");
+  if (!wallet) return proxyFail(400, { error: "wallet is required" });
+  const qs = new URLSearchParams({ wallet });
+  for (const k of [...PLACE_ANCHORS, "older", "newer"]) {
+    const v = sp.get(k);
+    if (v != null) qs.set(k, v);
+  }
+  const response = await fetch(`${hop.baseUrl}/api/compound-v2/timeline/place?${qs.toString()}`, {
+    headers: hop.headers,
+  });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { code?: string } | null;
+    if (response.status !== 404) console.error(`Backend API error: ${response.status} ${response.statusText}`);
+    return proxyFail(
+      response.status,
+      { error: `Backend error: ${response.statusText}`, ...(body?.code ? { code: body.code } : {}) },
+      retryAfterOf(response),
+    );
+  }
+  const upstream = (await response.json()) as UpstreamPlace;
+  const eventRows = upstream.rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
+  const body = {
+    ...buildCompoundV2Timeline(eventRows, wallet, upstream.totalEvents),
+    totalEvents: upstream.totalEvents,
+    tip: upstream.tip,
+    plan: upstream.rows.map((r) =>
+      r.kind === "event"
+        ? { kind: "event" as const, ordinal: r.ordinal }
+        : { kind: "folder" as const, folder: compoundV2ServedFolder(r.folder) },
+    ),
+    // The history's ends, where the rows stop short of them.
+    firstAt: upstream.before.firstAt,
+    lastAt: upstream.after.lastAt,
+  };
+  return proxyOk(toTimelineWire(body, MAINNET_CHAIN_ID), proxyCacheControl(response, LISTING_CACHE_CONTROL));
 }
 
 /** `/api/compound-v2/timeline/summary`: the opening balance below `cutoffBlock`,

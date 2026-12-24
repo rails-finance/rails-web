@@ -542,6 +542,12 @@ export function eventCountLine(tl: TimelineEventsState): string {
   // the families that serve folders (Moonwell Base 0x719eae70d4a83f35bf82a2740699f5db84be919d,
   // liquidations only: "21 of 2,407 events" beside 24 folders holding 596).
   const listed = tl.servedEventCount;
+  // A list read by place has gaps, so no one span says what is held.
+  if (tl.gapped) {
+    const of = `${n(tl.totalCount)} events`;
+    if (!tl.isFiltered) return of;
+    return `Showing ${tl.filteredCountIsFloor ? "at least " : ""}${n(tl.filteredCount)} of ${n(listed)} loaded · ${of}`;
+  }
   const shown = `${tl.filteredCountIsFloor ? "at least " : ""}${n(tl.filteredCount)}`;
   // A server-trimmed list that carries no opening balance — the Base replays,
   // the vault window, a `limit` fetch. The whole total is known synchronously.

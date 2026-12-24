@@ -2587,6 +2587,12 @@ function LoupeRail({
  *  first row, over its tabs; on a sheet it shares the handle's band, and states
  *  the event's number while the sheet is shut.
  *  The pane's foot states the rest. */
+const EARLY_NOTE = {
+  earlier: "earlier than the list",
+  reading: "loading its events",
+  failed: "its events did not load",
+};
+
 function PlaceLine({
   word,
   day,
@@ -2609,7 +2615,7 @@ function PlaceLine({
   const tab = useEventPaneState((s) => s.tab);
   const said = placeWords(at, tab, day, word, { after, start });
   const early = useEventPaneState((s) => s.before);
-  const note = early ? "earlier than the list" : said.note;
+  const note = early ? EARLY_NOTE[early] : said.note;
   const time = said.time != null ? formatTimestamp(said.time) : null;
   const line = (
     <div

@@ -39,6 +39,8 @@ export interface NearRowsHandle {
   isDrawn: (i: number) => boolean;
   /** Draws a row and the ones round it; `onDrawn` follows. */
   draw: (i: number) => void;
+  /** Before rows go in or out: the page stays on the row it shows. */
+  hold: () => void;
   onDrawn: (() => void) | null;
 }
 
@@ -132,7 +134,9 @@ export function NearRows({
   const heights = useRef(new Map<string, number>());
   const stands = useRef(new Map<number, StandIn>());
   // What was in the window when the rows last changed, and where.
-  const anchor = useRef<{ i: number; top: number } | null>(null);
+  const anchor = useRef<{ i: number; key: string; top: number } | null>(null);
+  // The row the page shows while rows go in or out, and the place it had.
+  const [held, setHeld] = useState<{ i: number; key: string } | null>(null);
   const onDrawn = useRef<(() => void) | null>(null);
 
   const drawnAt = (i: number, key: string) =>
@@ -159,6 +163,19 @@ export function NearRows({
   }, [row, sizes]);
   const rowAt = (i: number) => (made.rows[i] ??= row(i));
   const heightOf = (r: NearRow) => heights.current.get(r.key) ?? sizes.get(r.kind) ?? sizes.get("") ?? FIRST_GUESS;
+  if (held) {
+    // The rows drawn are named by their places, which moved with the row.
+    const i = placeOf(held);
+    setHeld(null);
+    setAim(null);
+    if (i != null && i !== held.i) setSpan({ from: Math.max(0, span.from + i - held.i), to: span.to + i - held.i });
+  }
+  /** Where a row stands now, from where it stood. */
+  function placeOf(was: { i: number; key: string }): number | null {
+    if (was.i < count && rowAt(was.i).key === was.key) return was.i;
+    for (let i = 0; i < count; i++) if (rowAt(i).key === was.key) return i;
+    return null;
+  }
   const real: number[] = [];
   const out: ReactNode[] = [];
   const last = printing ? Math.min(count, PRINTED) : on ? count : Math.min(count, upTo);
@@ -218,9 +235,9 @@ export function NearRows({
     );
   }
 
-  const live = useRef({ count, rowAt, real, span, kept, sizes, printing });
+  const live = useRef({ count, rowAt, placeOf, real, span, kept, sizes, printing });
   useLayoutEffect(() => {
-    live.current = { count, rowAt, real, span, kept, sizes, printing };
+    live.current = { count, rowAt, placeOf, real, span, kept, sizes, printing };
   });
 
   const tools = useMemo(() => {
@@ -249,7 +266,7 @@ export function NearRows({
     const note = (next: Span | null, first: number) => {
       const { real, rowAt, kept, sizes, count } = live.current;
       const top = first < count ? rectOf(first)?.top : undefined;
-      anchor.current = top != null ? { i: first, top } : null;
+      anchor.current = top != null ? { i: first, key: rowAt(first).key, top } : null;
       const stay = new Set<string>();
       let learnt: Map<string, number> | null = null;
       for (const i of real) {
@@ -281,6 +298,11 @@ export function NearRows({
         tools.note(live.current.span, tools.seen().from);
         setAim({ from: i - ROUND, to: i + ROUND + 1 });
       },
+      hold: () => {
+        tools.note(live.current.span, tools.seen().from);
+        const a = anchor.current;
+        if (a) setHeld({ i: a.i, key: a.key });
+      },
       get onDrawn() {
         return onDrawn.current;
       },
@@ -296,11 +318,12 @@ export function NearRows({
     const a = anchor.current;
     anchor.current = null;
     if (a) {
-      const by = (tools.rectOf(a.i)?.top ?? a.top) - a.top;
+      const i = live.current.placeOf(a);
+      const by = ((i == null ? undefined : tools.rectOf(i)?.top) ?? a.top) - a.top;
       if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
     }
     onDrawn.current?.();
-  }, [tools, span, aim, kept, sizes, printing]);
+  }, [tools, count, span, aim, kept, sizes, printing]);
 
   useEffect(() => {
     if (!on) return;
