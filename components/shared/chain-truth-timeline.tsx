@@ -82,6 +82,7 @@ import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneSelect } from "@/components/shared/pane-select";
+import { TodayRow } from "@/components/shared/today-row";
 import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
 import { filterKeyOf, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
@@ -853,6 +854,8 @@ function ServedFolderRow({
       spineIcon={entry.spineIcon}
       // A shape run's label is its kind word too (the phone caption's).
       kindWord={entry.kindWord ?? entry.shapeLabel}
+      // A shape's label states its repeats; any other group is named by its count.
+      groupWord={entry.kindWord ? undefined : entry.shapeLabel}
       byOwner={entry.byOwner}
       muted={entry.muted}
       folder
@@ -2226,7 +2229,10 @@ function ChainTruthTimelineBody({
   // Where the dot is withheld the bare boundary row stands in its place — at
   // the top, which is where the dot was going to be.
   const tipBoundaryAtTop = tipIsStale;
-  const tipSide: SpineTip | null = tipIsStale ? null : "above";
+  // Beside a pane the row for today stands at the line's top and takes the
+  // dot's place (today-row.tsx).
+  const hasToday = useEventPaneState((s) => s.today) && !closed;
+  const tipSide: SpineTip | null = tipIsStale || hasToday ? null : "above";
   // ── AND THE SAME THING AT THE OLDER END ────────────────────────────────
   // A page hides older events two ways, and only one of them is the window
   // CUT. On a position with no cut at all — 38 events, every one of them
@@ -2967,6 +2973,7 @@ function ChainTruthTimelineBody({
                 Above everything in the head slot as well as the rows — the
                 glyph is the end of the drawn spine, and the spine is the
                 account's events. */}
+                  {hasToday && <TodayRow />}
                   {tipBoundaryAtTop && <TimelineBoundaryRow kind="tip" isLast={false} />}
                   {/* The live window is the head row: it ends at now, so it stands
                 above the live notes and takes the lead-in dot. The notes

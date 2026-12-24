@@ -1,0 +1,88 @@
+// The browser entry pane-today.test.mjs bundles: a list beside a pane, as
+// `usePaneSelect` and `usePaneScroll` read one, under the row for today.
+import { createElement as h, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { EventPaneRoot, useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
+import { PaneToday } from "@/components/shared/first-view/pane-today";
+import type { FirstViewSlots } from "@/components/shared/first-view/slots";
+import { usePaneScroll, type RowAnchor } from "@/components/shared/pane-scroll";
+import { usePaneSelect } from "@/components/shared/pane-select";
+import { TodayRow } from "@/components/shared/today-row";
+
+const DAY = 86_400;
+const NEWEST = Math.floor(Date.now() / 1000) - 3 * DAY;
+const ROWS = Array.from({ length: 20 }, (_, i) => `e${i}`);
+const NONE: string[] = [];
+const anchor = (id: string): RowAnchor => {
+  const ts = NEWEST - Number(id.slice(1)) * 5 * DAY;
+  const n = ROWS.length - Number(id.slice(1));
+  return {
+    top: ts,
+    bottom: ts,
+    ids: [id],
+    place: { lo: n, hi: n, tx: id, ts, href: null, from: ts, to: ts },
+    find: () => document.querySelector<HTMLElement>(`[data-event-id="${id}"]`),
+  };
+};
+const slots = (closed: boolean) =>
+  ({
+    headlines: [{ hook: "collateral", label: "Collateral", value: "120.75" }],
+    glance: null,
+    figures: [{ label: "LTV", value: "44.3%" }],
+    ...(closed ? { outcome: { label: "Outcome", word: "Closed", tone: "muted" } } : {}),
+  }) as unknown as FirstViewSlots;
+
+let pane: EventPane | null = null;
+function List({ sync }: { sync: boolean }) {
+  const [drawn, draw] = useState(ROWS.length);
+  const today = useEventPaneState((s) => s.today);
+  pane = useEventPane();
+  usePaneScroll({ rows: sync ? ROWS : NONE, rowAnchor: anchor, drawn, draw });
+  usePaneSelect({ rows: sync ? NONE : ROWS, rowAnchor: anchor, drawn, draw });
+  return h(
+    "div",
+    { "data-pane-list": sync ? "sync" : "free" },
+    today && h(TodayRow),
+    ROWS.map((id) =>
+      h(
+        "div",
+        { key: id, "data-event-id": id },
+        h("div", { className: "spine-row pane-row", "data-pane-card": id, onClick: () => pane?.seekCard(id) }, id),
+      ),
+    ),
+  );
+}
+(window as unknown as { t: unknown }).t = {
+  mount(o: { closed?: boolean; sync?: boolean }) {
+    createRoot(document.getElementById("root")!).render(
+      h(
+        EventPaneRoot,
+        null,
+        h("div", { style: { height: 300 } }),
+        h("div", { "data-pane-dock": "" }),
+        h("div", { "data-pane-strip": "", style: { position: "sticky", top: 0, height: 40 } }),
+        h(PaneToday, { slots: slots(!!o.closed) }),
+        h(List, { sync: !!o.sync }),
+        h("h3"),
+        h("b"),
+      ),
+    );
+  },
+  seat() {
+    pane!.set({ slots: { title: document.querySelector("h3"), figures: document.querySelector("b") } });
+  },
+  step: (dir: -1 | 1) => pane!.step(dir),
+  drag: (day: number | null) => pane!.seek(day, "drag"),
+  read: () => ({
+    card: pane!.get().card,
+    at: pane!.get().at?.lo ?? null,
+    day: pane!.glide().day,
+    marked: [...document.querySelectorAll("[data-pane-at]")].map(
+      (e) => e.getAttribute("data-pane-card") ?? (e.hasAttribute("data-pane-today") ? "today" : "?"),
+    ),
+    title: document.querySelector("h3")!.textContent,
+    text: document.querySelector("b")!.textContent,
+    counted: document.querySelectorAll("[data-pane-today][data-pane-card], [data-pane-today][data-event-number]")
+      .length,
+  }),
+};

@@ -9,7 +9,7 @@
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { utcDay } from "@/components/shared/flow-day-mark";
-import { useEventPane, type PanePlace } from "@/components/shared/event-pane";
+import { TODAY_CARD, useEventPane, useEventPaneState, type PanePlace } from "@/components/shared/event-pane";
 import type { NearRowsHandle } from "@/components/shared/near-rows";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { gapAt, type PlaceGap } from "@/lib/shared/timeline-place";
@@ -26,7 +26,8 @@ const SETTLE_MS = 120;
 interface Card {
   el: HTMLElement;
   ids: readonly string[];
-  place: PanePlace;
+  /** Null for the row that stands for today. */
+  place: PanePlace | null;
   day: number;
 }
 
@@ -55,6 +56,7 @@ export function usePaneSelect<R>({
   filtered?: boolean;
 }) {
   const pane = useEventPane();
+  const hasToday = useEventPaneState((s) => s.today);
   const live = useRef({ rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered });
   live.current = { rows, rowAnchor, drawn, draw, near, placed, gapPast, filtered };
   const changed = useRef<() => void>(() => {});
@@ -76,7 +78,8 @@ export function usePaneSelect<R>({
       kept.current = back.id;
       pane.setGlide(back.day, "scroll");
     }
-    // The chosen event; null at today, where the pane shows the newest row.
+    // The chosen event; null at today, where the pane shows the row for today,
+    // or the newest where the list has none.
     let chosen: string | null = kept.current;
     // A moment after the chosen row's and before the next one's.
     let between = false;
@@ -239,14 +242,14 @@ export function usePaneSelect<R>({
       unread = null;
       if (pane.get().before) pane.set({ before: false });
       const moment = day === undefined ? c.day : day;
-      const none = live.current.filtered && between && moment != null ? c.place.to : null;
+      const none = live.current.filtered && between && moment != null ? (c.place?.to ?? null) : null;
       if (none != null) hidden = true;
       if (pane.get().noMatch !== none) pane.set({ noMatch: none });
       pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
       const was = pane.get().at;
-      if (c.place.lo !== was?.lo || c.place.hi !== was?.hi || c.place.tx !== was?.tx) pane.set({ at: c.place });
+      if (c.place?.lo !== was?.lo || c.place?.hi !== was?.hi || c.place?.tx !== was?.tx) pane.set({ at: c.place });
       window.clearTimeout(rest);
-      const card = c.el.dataset.paneCard ?? null;
+      const card = c.el.hasAttribute("data-pane-today") ? TODAY_CARD : (c.el.dataset.paneCard ?? null);
       const body = () => pane.set({ card, events: c.ids });
       if (pane.get().card === card) return;
       if (soon) rest = window.setTimeout(body, REST_MS);
@@ -267,10 +270,15 @@ export function usePaneSelect<R>({
       hidden = false;
       show(c, undefined, soon);
     };
+    const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
+    const standToday = () => {
+      const el = todayRow();
+      show(el ? { el, ids: [], place: null, day: today() } : cards()[0], null);
+    };
     const atToday = () => {
       chosen = null;
       between = false;
-      show(cards()[0], null);
+      standToday();
     };
 
     /** The gap that can hold a day's last event. */
@@ -379,6 +387,16 @@ export function usePaneSelect<R>({
         if (dir === 1 && !placed) pane.step("oldest");
         return;
       }
+      if (chosen == null && at != null && at === todayRow()) {
+        if (dir === 1) return reveal();
+        return whenDrawn(
+          () => true,
+          () => {
+            choose(cards()[0]);
+            reveal();
+          },
+        );
+      }
       const { near, rows, rowAnchor } = live.current;
       if (near?.current && at) {
         // The rows either side of the chosen one may not be drawn.
@@ -434,7 +452,7 @@ export function usePaneSelect<R>({
       if (before != null && ahead == null && live.current.placed && !gapOf(before)) return pane.seek(before, "scroll");
       if (ahead != null || before != null) return;
       const list = cards();
-      if (chosen == null) return show(list[0], null);
+      if (chosen == null) return standToday();
       const day = pane.glide().day;
       if (hidden && day != null && !live.current.filtered && endsOf().includes(day)) {
         hidden = false;
@@ -593,7 +611,7 @@ export function usePaneSelect<R>({
 
   useLayoutEffect(() => {
     if (on) changed.current();
-  }, [on, rows, drawn]);
+  }, [on, rows, drawn, hasToday]);
   useEffect(() => {
     const h = on ? near?.current : null;
     if (!h) return;

@@ -335,8 +335,8 @@ interface EventCardFrame {
    *  T1 leads with the word and the actor's badge, as an event row does.
    *  The group's header then states no word. */
   groupPill?: SpinePill;
-  /** A group's word ("Repayment + withdrawal"), which names it over the pane
-   *  where its closed row draws no pill. */
+  /** A group's count and what it holds ("7 redemptions"): its name on its one
+   *  row beside a pane, and over the pane. */
   groupWord?: string;
   /** The caption as spoken ("Redemptions, 1 October 2025 to …"). */
   spokenCaption?: string;
@@ -1334,7 +1334,7 @@ function EventCardView(props: EventCardProps) {
       </div>,
       slot,
     );
-  const paneTitle = selected && paneSlots?.title && createPortal(pillWord ?? (groupWord || kind), paneSlots.title);
+  const paneTitle = selected && paneSlots?.title && createPortal(groupWord || (pillWord ?? kind), paneSlots.title);
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
       {hasExplainer &&
@@ -1433,7 +1433,7 @@ function EventCardView(props: EventCardProps) {
                 data-pane-title=""
                 {...(whole ? {} : { "data-prov-exempt": "" })}
               >
-                {whole ? wholeTitle(whole.words, props.slots.spine) : (wordEl ?? phoneCaption ?? kind)}
+                {whole ? wholeTitle(groupWord ?? whole.words, props.slots.spine) : (wordEl ?? phoneCaption ?? kind)}
               </div>
             )}
             <div className={page ? "flex min-w-0 grow flex-col gap-3" : "spine-content"}>

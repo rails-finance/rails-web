@@ -154,6 +154,8 @@ export interface TimelineRunCardProps {
   /** The kind's word T1 states ("Redemptions"), in the run's tone. Unset:
    *  the member noun, plural. */
   kindWord?: string;
+  /** Its name beside a pane. Unset: its count and the member noun. */
+  groupWord?: string;
   /** Whether the members are the owner's actions. Unset: not where the run is
    *  adverse (redemptions, liquidations) or a third party's (`external`). */
   byOwner?: boolean;
@@ -258,6 +260,7 @@ export function TimelineRunCard({
   tone = "caution",
   spineIcon = "warning",
   kindWord: kindWordProp,
+  groupWord,
   byOwner,
   folder,
   lead,
@@ -713,7 +716,7 @@ export function TimelineRunCard({
           avatar={null}
           groupMenu={showMenu}
           groupPill={groupPill}
-          groupWord={kindWord}
+          groupWord={groupWord ?? countText}
           numberSlot={numberRange ? <GroupEndNumber n={Math.max(numberRange[0], numberRange[1])} at="hi" /> : undefined}
           slots={{
             spine: legsColumn,

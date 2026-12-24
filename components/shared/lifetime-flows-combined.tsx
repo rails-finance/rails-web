@@ -36,7 +36,7 @@ import {
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { beforeStart, placeWords } from "@/lib/shared/place-line";
-import { PlaceCount, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { PlaceCount, TODAY_CARD, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { Activity, ChevronDown, ChevronLeft, ChevronRight, Link2, SkipBack, SkipForward } from "lucide-react";
 import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -2631,6 +2631,7 @@ function PlaceLine({
       ? `showing ${shortDate(noMatch)} ${shortDateYear(noMatch)}`
       : said.note;
   const time = said.time != null ? formatTimestamp(said.time) : null;
+  const now = useEventPaneState((s) => s.card === TODAY_CARD) && day == null && !early;
   const line = (
     <div
       className={`flex items-center justify-between gap-2 text-xs tabular-nums ${side ? "mt-1 h-8" : "mt-3.5 h-9"}`}
@@ -2644,8 +2645,9 @@ function PlaceLine({
         className={`flex min-w-0 items-center gap-x-2 whitespace-nowrap lg:gap-x-3 ${side ? "" : "h-5 overflow-hidden"}`}
       >
         <span className="shrink-0 font-semibold text-foreground" data-flow-cursor-word="">
-          {said.word}
+          {now ? `${said.word},` : said.word}
         </span>
+        {now && <span className="text-rb-500">now</span>}
         {time && (
           <span className="min-w-[2.25rem] text-rb-500" data-strip-time="">
             {time}

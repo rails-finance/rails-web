@@ -65,6 +65,10 @@ const PANE_QUERY = "(min-width: 768px)";
 /** A list this long has the rail beside it. */
 const RAIL_FROM = 12;
 
+/** The pane's `card` while the row over the timeline is chosen, the position
+ *  as it stands today (today-row.tsx). */
+export const TODAY_CARD = "today";
+
 /** Where a part of the pane is drawn, by portal. */
 export type PaneSlot =
   | "filters"
@@ -106,6 +110,9 @@ interface PaneState {
    *  transaction (null for a group, which holds several). */
   card: string | null;
   tx: string | null;
+  /** The page draws the position as it stands today in the pane
+   *  (first-view/pane-today.tsx), so the timeline has a row for it. */
+  today: boolean;
   /** The events at the place: the row's, a run's all of them. */
   events: readonly string[];
   /** The row at the line, set as it is reached. */
@@ -182,6 +189,7 @@ function createPane(still = false): EventPane {
     asked: "figures",
     card: null,
     tx: null,
+    today: false,
     events: [],
     at: null,
     before: false,

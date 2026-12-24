@@ -1,0 +1,73 @@
+// The timeline's row for today: a page opens on it, the steps leave it and
+// come back to it, a press chooses it, and a closed position has none
+// (components/shared/today-row.tsx, first-view/pane-today.tsx). Run: npm test
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+
+const [browser, js] = await Promise.all([launch(), bundle("pane-today.dom.tsx")]);
+after(() => browser?.close());
+const skip = browser ? false : "no Chromium to launch";
+const ROW = "[data-pane-list]{padding-bottom:var(--pane-tail,0px)} .pane-row{height:64px;position:relative}";
+const open = async (o) => {
+  const { page } = await openPage(browser, { html: shell(ROW), js });
+  await page.evaluate((x) => window.t.mount(x), o);
+  await page.waitForSelector("[data-pane-card]");
+  await page.evaluate(() => window.t.seat());
+  await page.waitForTimeout(300);
+  return {
+    page,
+    read: () => page.evaluate(() => window.t.read()),
+    step: async (dir) => {
+      await page.evaluate((d) => window.t.step(d), dir);
+      await page.waitForTimeout(900);
+    },
+  };
+};
+
+for (const sync of [false, true])
+  test(
+    `the row for today is a step before the newest event${sync ? ", with the timeline synced" : ""}`,
+    { skip },
+    async () => {
+      const { read, step } = await open({ sync });
+      const isToday = (r) => {
+        assert.deepEqual([r.card, r.at, r.day, r.marked], ["today", null, null, ["today"]]);
+        assert.equal(r.title, "Latest reading");
+        assert.match(r.text, /120\.75.*44\.3%/);
+        assert.equal(r.counted, 0);
+      };
+      isToday(await read());
+      await step(-1);
+      const newest = await read();
+      assert.deepEqual([newest.card, newest.at, newest.marked], ["e0", 20, ["e0"]]);
+      assert.notEqual(newest.day, null);
+      assert.equal(newest.text, "");
+      await step(1);
+      isToday(await read());
+    },
+  );
+
+test("a drag to today chooses its row, with the timeline synced", { skip }, async () => {
+  const { page, read, step } = await open({ sync: true });
+  await step(-1);
+  assert.equal((await read()).card, "e0");
+  await page.evaluate(() => window.t.drag(null));
+  await page.waitForTimeout(400);
+  assert.deepEqual([(await read()).card, (await read()).marked], ["today", ["today"]]);
+});
+
+test("a press chooses the row for today from down the list", { skip }, async () => {
+  const { page, read } = await open({});
+  await page.locator('[data-pane-card="e6"]').click();
+  assert.equal((await read()).card, "e6");
+  await page.locator("[data-pane-today] button").click();
+  await page.waitForTimeout(300);
+  assert.equal((await read()).card, "today");
+});
+
+test("a closed position has no row for today, and opens on its last event", { skip }, async () => {
+  const { page, read } = await open({ closed: true });
+  assert.equal(await page.locator("[data-pane-today]").count(), 0);
+  assert.deepEqual([(await read()).card, (await read()).marked], ["e0", ["e0"]]);
+});

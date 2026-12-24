@@ -15,7 +15,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { utcDay } from "@/components/shared/flow-day-mark";
-import { useEventPane, type PanePlace } from "@/components/shared/event-pane";
+import { TODAY_CARD, useEventPane, type PanePlace } from "@/components/shared/event-pane";
 import { paneAt, paneMap, paneY, type PaneMap, type PaneRow } from "@/lib/shared/pane-scroll";
 
 /** The scroll's rest before the pane draws the row's body. */
@@ -179,8 +179,10 @@ export function usePaneScroll<R>({
       if (Math.abs(want - had) >= 1) list.style.setProperty("--pane-tail", `${want}px`);
     };
 
+    // Over the first row the list is at today, which has a row of its own.
+    const todayRow = () => document.querySelector<HTMLElement>("[data-pane-today]");
     const mark = (row: number) => {
-      const next = cards[row] ?? null;
+      const next = (row < 0 ? todayRow() : cards[row]) ?? null;
       const ducks = over[row] ?? [];
       if (ducks.length !== above.length || ducks.some((el, i) => el !== above[i])) {
         above.forEach((el) => el.removeAttribute("data-pane-above"));
@@ -196,7 +198,7 @@ export function usePaneScroll<R>({
       const was = pane.get().at;
       if (place?.lo !== was?.lo || place?.hi !== was?.hi || place?.tx !== was?.tx) pane.set({ at: place });
       window.clearTimeout(rest);
-      const id = next?.dataset.paneCard;
+      const id = row < 0 ? TODAY_CARD : next?.dataset.paneCard;
       if (id && pane.get().card !== id)
         rest = window.setTimeout(() => pane.set({ card: id, events: events[row] ?? [] }), REST_MS);
     };
@@ -217,7 +219,7 @@ export function usePaneScroll<R>({
       if (!map || lead === "drag" || strayed()) return;
       const got = paneAt(map, window.scrollY + offset);
       pane.setGlide(got && got.day < map.today ? got.day : null, "scroll");
-      mark(got?.row ?? 0);
+      mark(got?.row ?? (todayRow() ? -1 : 0));
     };
     const later = () => {
       if (!frame) frame = requestAnimationFrame(read);
@@ -318,9 +320,10 @@ export function usePaneScroll<R>({
       flags();
       // A key on the slider holds nothing.
       held = down;
-      pane.setGlide(day != null && day < map.today ? day : null, "drag");
+      const now = day == null || day >= map.today;
+      pane.setGlide(now ? null : day, "drag");
       if (!reach(day)) return;
-      mark(to.row);
+      mark(now && todayRow() ? -1 : to.row);
       if (docked() || !held) goTo(to.y, false);
       else owed = day ?? map.today;
       if (!held) release();
