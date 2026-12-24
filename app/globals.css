@@ -3782,7 +3782,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 }
 [data-pane-rail-column] {
   position: absolute;
-  inset-block: 0;
+  inset-block: 0 calc(-1 * var(--pane-run, 0px));
   z-index: 1;
 }
 [data-pane-railed="left"] > [data-pane-rail-column] {
