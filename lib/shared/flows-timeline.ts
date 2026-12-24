@@ -119,6 +119,34 @@ export interface FlowLeg {
    *  usdValue), to the cent, with no price: `price` is null, `usd` that
    *  figure, `priceNote` names it. */
   stated?: true;
+  /** On a leg that stands for several: the price of the asset's last one. */
+  last?: { price: number; block: number; priceNote: string };
+  /** The leg stands for this many events of one asset: which, in words after
+   *  the asset ("on 4 Jul 2022"), and what the total is of ("the day's"). */
+  sumOf?: { events: number; which: string; whose: string };
+}
+
+/** Several events' flow of one asset on a line, as a server adds it up: their
+ *  tokens and their dollars, each at the price of its block; `usd` null where
+ *  one has no price. */
+export function sumLeg(
+  o: Pick<FlowLeg, "bucket" | "usd" | "accrual" | "last"> & {
+    symbol: string;
+    amount: number;
+    sumOf: NonNullable<FlowLeg["sumOf"]>;
+  },
+): FlowLeg {
+  const { events } = o.sumOf;
+  return {
+    ...o,
+    price: null,
+    block: null,
+    priceNote:
+      events === 1
+        ? "one event, at the price at its block"
+        : `the total of ${events.toLocaleString("en-US")} events, each at the price at its block`,
+    ...(o.usd != null ? { stated: true as const } : {}),
+  };
 }
 
 /** A leg that carries its parts: the price as shown, and its dollars the
@@ -871,7 +899,7 @@ export const STALE_DAYS = 30;
  *  older price, stated as such. */
 export const SERIES_GAP_DAYS = 7;
 /** A held position below this many dollars is not named as stale. */
-const STALE_FLOOR_USD = 1;
+export const STALE_FLOOR_USD = 1;
 /** A repricing is marked when it moves its side's value by this share. */
 const REPRICE_SHARE = 0.01;
 
@@ -1934,23 +1962,29 @@ const dayStampOf = (tsSec: number): string => {
   return `${d.getUTCDate()} ${MONTH_SHORT[d.getUTCMonth()]} '${String(d.getUTCFullYear()).slice(-2)}`;
 };
 
+export interface OldPriceNote {
+  word: "Old price" | "Repriced";
+  lines: string[];
+}
+
+/** Each asset and the day its price is of. */
+export const oldPriceLine = (stale: readonly Pick<StalePrice, "symbol" | "pricedAt">[], daily: boolean): string =>
+  `${daily ? "No newer price recorded" : "Valued at each asset's last event price"}: ${stale
+    .map((x) => `${x.symbol} from ${dayStampOf(x.pricedAt)}`)
+    .join(", ")}.`;
+
 /** The readout's price label at a stop (rails-ops
  *  reference/lifetime-flows-scrubber.md, "Prices"): "Old price" where a held
  *  asset is on an old price, else "Repriced" on a day that gave one a newer
  *  price; `lines` are its tip, naming each asset and its price's day. Null on
  *  other stops and at the live one. */
-export function oldPriceAt(m: FlowModel, stop: number): { word: "Old price" | "Repriced"; lines: string[] } | null {
+export function oldPriceAt(m: FlowModel, stop: number): OldPriceNote | null {
   if (stop < 0 || stop >= m.liveStop) return null;
   const stale = m.stale.get(stop) ?? [];
   const repriced = m.repricings.filter((r) => r.day === stop);
   if (stale.length === 0 && repriced.length === 0) return null;
   const lines = repriced.map((r) => `${r.symbol} repriced on this day, last priced ${dayStampOf(r.from)}.`);
-  if (stale.length > 0)
-    lines.push(
-      `${m.daily ? "No newer price recorded" : "Valued at each asset's last event price"}: ${stale
-        .map((x) => `${x.symbol} from ${dayStampOf(x.pricedAt)}`)
-        .join(", ")}.`,
-    );
+  if (stale.length > 0) lines.push(oldPriceLine(stale, m.daily));
   return { word: stale.length > 0 ? "Old price" : "Repriced", lines };
 }
 

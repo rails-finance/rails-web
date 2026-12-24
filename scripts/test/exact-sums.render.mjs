@@ -31,7 +31,7 @@ require.cache[guard] = Object.assign(new Module(guard), { filename: guard, loade
 const saved = (name) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${name}.json`, import.meta.url), "utf8"));
 const data = (e) => e.context.data;
 
-const { addDecimal, decimalSumText, formatUnitsExact } = await import("@/lib/utils/format");
+const { formatUnitsExact } = await import("@/lib/utils/format");
 const { PageFixtureProvider } = await import("@/components/shared/page-fixture");
 /** The elements of components named `name` that drawing `node` makes. */
 const drawn = (node, name) => {
@@ -391,6 +391,28 @@ add("moonwell", MOONWELL_ACTIVITY_RUNS, eventsOf("moonwell-flows"), ({ context: 
     { verb: "Repaid", ...addToSum(addToSum(one, null), "n/a"), symbol: "GHO", provWhat: "Debt repaid" },
   ];
   const card = { count: 4, memberNoun: "repayment", aggregates, firstTimestamp: 1, lastTimestamp: 2 };
+  const { MAKERDAO_LIQUIDATION_RUNS } = await import("@/lib/makerdao/timeline-runs");
+  // Two liquidations of one collateral.
+  const grabs = eventsOf("makerdao-flows")
+    .flat()
+    .filter((e) => data(e).eventType === "grab" && data(e).collateralSymbol === "BAT")
+    .slice(0, 2);
+  // The same group with one event's collateral not read.
+  const short = grabs.map((e, i) =>
+    i ? e : { ...e, context: { ...e.context, data: { ...data(e), dink: undefined } } },
+  );
+  const formulas = (events) =>
+    receiptsOf(
+      MAKERDAO_LIQUIDATION_RUNS[0].render(events, { isLast: false, children: [], eventNumbers: [], landingId: null }),
+    ).map((p) => p.info.formula);
+  out.price = { whole: formulas(grabs), short: formulas(short) };
+  const odd = { count: 2, memberNoun: "repayment", firstTimestamp: 1, lastTimestamp: 2 };
+  out.noDecimal = receiptsOf(
+    h(TimelineRunCard, {
+      ...odd,
+      aggregates: [{ verb: "Repaid", value: 2.5, digits: "2.5e0", symbol: "GHO", provWhat: "Debt repaid" }],
+    }),
+  ).map(said);
   out.rule = {
     said: receiptsOf(h(TimelineRunCard, card))[0].info.summary,
     one,
@@ -399,8 +421,6 @@ add("moonwell", MOONWELL_ACTIVITY_RUNS, eventsOf("moonwell-flows"), ({ context: 
     unread: addToSum(addToSum(one, null), "n/a"),
     plain: typeof rowAmount("1.5"),
     noRaw: rowAmount("1.5", { scale: 18 }),
-    cut: decimalSumText(addToSum(addToSum(NO_SUM, 0.1), 1234.5678901234567)),
-    sheet: decimalSumText(addDecimal(addDecimal({ digits: "0" }, "0.1", 15), "1234.5678901234567", 11)),
   };
 }
 

@@ -30,7 +30,15 @@ import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-
 import { actedOn, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { sheetRowWord, type SideVerbs } from "@/lib/shared/sheet-row-word";
-import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
+import {
+  amountsUsd,
+  cellOf,
+  grownNote,
+  grownProv,
+  marketMoveUsd,
+  oldPriceOf,
+  type PricedAmount,
+} from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 import type { MoonwellContext } from "@/lib/shared/types/event-shape";
 import { MOONWELL_WORDS, PROSE } from "@/lib/moonwell/event-templates";
@@ -103,7 +111,7 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
 /** A market's balance once the transaction had run. */
 const balanceProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
-  summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event — the market's ${side === "collateral" ? "supply (the mToken balance × the exchange rate at the block)" : "debt (the emitted accountBorrows)"} as the row states it, or grown by its index to the block where the transaction left it alone.`,
+  summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event — the market's ${side === "collateral" ? "supply (the mToken balance × the exchange rate at the block)" : "debt (the emitted accountBorrows)"} as the row states it.`,
 });
 
 const interestProv = (side: FlowSide, sym: string): Provenance => ({
@@ -174,7 +182,11 @@ function sheetSide(
     amountsUsd(
       `${sideWord} ${at}, in USD`,
       bs.map((b) => ({ ...b, amount: pick(b) })),
-      { amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`, via: VIA },
+      {
+        amountNote: `the market's ${side === "collateral" ? "supply" : "debt"} ${at}`,
+        grownNote: grownNote(side),
+        via: VIA,
+      },
     );
   const heldCell = total(balances, (b) => b.amount, "after this event");
   const beforeCell = total(balances, (b) => b.before, "before this event");
@@ -327,11 +339,12 @@ function sheetSide(
             text: fmtPositionAmount(b.amount),
             symbol: b.symbol,
             address: addr(b.symbol),
-            info: balanceProv(side, b.symbol),
+            info: (b.grown ? grownProv : balanceProv)(side, b.symbol),
           },
           usd: cellOf(
             amountsUsd(`The ${b.symbol} owed after this event, in USD`, [b], {
               amountNote: "the debt once the transaction had run",
+              grownNote: grownNote(side),
               via: VIA,
             }),
           ),
@@ -351,11 +364,12 @@ function sheetSide(
     rows,
     ...(side === "debt" ? { assets, repaid, repaidTip: MOONWELL_WORDS.tip_debt_repaid } : {}),
     total: cellOf(heldCell),
+    oldPrice: oldPriceOf(after),
     totalAmount: sole && {
       text: fmtPositionAmount(sole.amount > DUST ? sole.amount : 0),
       symbol: sole.symbol,
       address: addr(sole.symbol),
-      info: balanceProv(side, sole.symbol),
+      info: (sole.grown ? grownProv : balanceProv)(side, sole.symbol),
     },
     totalTip: TIPS[side].total,
   };

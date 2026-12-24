@@ -38,9 +38,12 @@ export const MAKERDAO_LIQUIDATION_RUNS: TimelineRunSpec[] = [
           ? sumBySymbol(
               grabs.map((e) => ({
                 symbol: DAI_META.symbol,
-                amount: e.context.data.dart
-                  ? Number(e.context.data.dart) * (Number(e.context.data.rateAtBlock) / 1e27)
-                  : null,
+                // The row's product of the two, as its sheet states it.
+                amount:
+                  e.context.data.debtChange ??
+                  (e.context.data.dart
+                    ? Number(e.context.data.dart) * (Number(e.context.data.rateAtBlock) / 1e27)
+                    : null),
               })),
             )
           : new Map<string, RunSum>();

@@ -27,6 +27,7 @@ const { TimelineRunCard } = await import("@/components/shared/timeline-run-card"
 const { FlowFocusContext } = await import("@/components/shared/flow-focus-context");
 const { CTokenLedgerContext } = await import("@/components/shared/ctoken-event-ledger");
 const { PageFixtureProvider } = await import("@/components/shared/page-fixture");
+const { decimalSumText } = await import("@/lib/utils/format");
 const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
 const { rehydrateChainTimelineWire } = await import("@/lib/shared/timeline-wire");
 
@@ -57,7 +58,13 @@ const cardOf = (node) => {
 const headerOf = (specs, events) => {
   const spec = specs?.find((s) => events.every((e) => s.match(e)));
   const card = spec && cardOf(spec.render(events, { isLast: true, children: [] }));
-  return card?.props.aggregates?.map((a) => ({ symbol: a.symbol, value: a.value })) ?? null;
+  return (
+    card?.props.aggregates?.map((a) => ({
+      symbol: a.symbol,
+      value: a.value,
+      receipt: a.digits == null ? null : decimalSumText({ digits: a.digits, approx: a.approx }),
+    })) ?? null
+  );
 };
 
 const chunks = (events) => {
@@ -134,7 +141,13 @@ const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
           .filter(
             (r) => r.amount && !/^group-(interest|market|moved|bad-debt|debt-added|yield)$|^interest-/.test(r.key),
           )
-          .map((r) => ({ side: s.side, symbol: r.amount.symbol, text: r.amount.text, label: r.label })),
+          .map((r) => ({
+            side: s.side,
+            symbol: r.amount.symbol,
+            text: r.amount.text,
+            label: r.label,
+            value: r.amount.value ?? null,
+          })),
       ),
     moves: movesOf(evs).filter((m) => m.amount !== 0),
     header: header ? header(evs) : headerOf(specs, evs),
@@ -876,6 +889,11 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
     );
   };
   const tiny = (value) => ({ text: "<0.000001", value });
+  const { sumBySymbol } = await import("@/lib/shared/run-aggregates");
+  const headed = (...amounts) =>
+    decimalSumText(sumBySymbol(amounts.map((amount) => ({ symbol: "WETH", amount }))).get("WETH"));
+  // The amounts of `moves` below, as a header adds them.
+  made.header = headed(1 / 3, "0.100000000000000001");
   made.sums = {
     adds: sumOf(tiny("0.0000008"), tiny("0.0000007")),
     under: sumOf(tiny("0.000000000000000001"), tiny("0.000000000000000002")),

@@ -340,10 +340,12 @@ export interface DecimalSum {
   approx?: number;
 }
 
-/** `sum` with one more amount, a plain decimal string. An approximate amount
- *  joins at the places it holds. */
-export function addDecimal(sum: DecimalSum, amount: string, approx?: number): DecimalSum {
-  const digits = decimalAdd(sum.digits, approx == null ? amount : roundDecimal(amount, approx))!;
+/** `sum` with one more amount. An approximate amount joins at the places it
+ *  holds. Null where the amount is no plain decimal string. */
+export function addDecimal(sum: DecimalSum, amount: string, approx?: number): DecimalSum | null {
+  if (!PLAIN_DECIMAL.test(amount)) return null;
+  const digits = decimalAdd(sum.digits, approx == null ? amount : roundDecimal(amount, approx));
+  if (digits == null) return null;
   return approx == null && sum.approx == null
     ? { digits }
     : { digits, approx: Math.min(sum.approx ?? Infinity, approx ?? Infinity) };

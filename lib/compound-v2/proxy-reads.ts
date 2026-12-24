@@ -305,8 +305,48 @@ export async function readCompoundV2Days(wallet: string, hop: SsrHop): Promise<P
   const qs = new URLSearchParams({ wallet, part: "strip" });
   const response = await fetch(`${hop.baseUrl}/api/compound-v2/flows/daily?${qs.toString()}`, { headers: hop.headers });
   if (!response.ok) return proxyFail(response.status, { error: `Backend error: ${response.statusText}` });
-  const { totalEvents, days, markets } = (await response.json()) as CompoundV2Days;
-  return proxyOk({ totalEvents, days, markets: markets.map(({ market, firstAt }) => ({ market, firstAt })) });
+  const { totalEvents, days, markets, endedInLiquidation } = (await response.json()) as CompoundV2Days;
+  return proxyOk({ totalEvents, days, markets, endedInLiquidation });
+}
+
+/** `/api/compound-v2/timeline/state`: the account before a stretch of its
+ *  events. The answer's code is kept: an unknown event is a 404 too. */
+export async function readCompoundV2State(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
+  const qs = new URLSearchParams();
+  for (const k of ["wallet", "first", "last"]) {
+    const v = sp.get(k);
+    if (!v) return proxyFail(400, { error: `${k} is required` });
+    qs.set(k, v);
+  }
+  const response = await fetch(`${hop.baseUrl}/api/compound-v2/timeline/state?${qs.toString()}`, {
+    headers: hop.headers,
+  });
+  if (response.ok) return proxyOk(await response.json(), proxyCacheControl(response, LISTING_CACHE_CONTROL));
+  const body = (await response.json().catch(() => null)) as { code?: string } | null;
+  return proxyFail(
+    response.status,
+    { error: `Backend error: ${response.statusText}`, ...(body?.code ? { code: body.code } : {}) },
+    retryAfterOf(response),
+  );
+}
+
+/** The parts of `/api/compound-v2/flows/daily` the browser reads. */
+const FLOWS_PARTS = new Set(["totals", "values"]);
+
+/** `/api/compound-v2/flows/daily`: the account's life added up (`part=totals`),
+ *  and by day (`part=values`). */
+export async function readCompoundV2FlowsPart(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
+  const wallet = sp.get("wallet");
+  const part = sp.get("part");
+  if (!wallet) return proxyFail(400, { error: "wallet is required" });
+  if (!part || !FLOWS_PARTS.has(part)) return proxyFail(400, { error: "part is not one this route serves" });
+  const response = await fetch(
+    `${hop.baseUrl}/api/compound-v2/flows/daily?${new URLSearchParams({ wallet, part }).toString()}`,
+    { headers: hop.headers },
+  );
+  if (!response.ok)
+    return proxyFail(response.status, { error: `Backend error: ${response.statusText}` }, retryAfterOf(response));
+  return proxyOk(await response.json(), proxyCacheControl(response, LISTING_CACHE_CONTROL));
 }
 
 /** `/api/compound-v2/timeline/summary`: the opening balance below `cutoffBlock`,

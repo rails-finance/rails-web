@@ -48,8 +48,8 @@ export function addToSum(sum: RunSum, amount: string | number | null | undefined
   const text = typeof amount === "string" ? amount.trim().replace(/^[-+\u2212]/, "") : null;
   const size = amount == null || text === "" ? NaN : Math.abs(Number(text ?? amount));
   if (!Number.isFinite(size)) return { ...sum, unread: (sum.unread ?? 0) + 1 };
-  const plain = text != null && /^\d+(\.\d+)?$/.test(text);
-  const next = plain ? addDecimal(sum, text) : addDecimal(sum, toPlainDecimal(size), placesHeld(size));
+  const next = (text != null ? addDecimal(sum, text) : null) ?? addDecimal(sum, toPlainDecimal(size), placesHeld(size));
+  if (!next) return { ...sum, unread: (sum.unread ?? 0) + 1 };
   return { ...next, value: Number(next.digits), ...(sum.unread ? { unread: sum.unread } : {}) };
 }
 
@@ -57,7 +57,7 @@ export function addToSum(sum: RunSum, amount: string | number | null | undefined
  * Sum the magnitudes of `entries` per symbol, in first-seen symbol order.
  *
  * Entries without a symbol are skipped: an unknown denomination cannot join a
- * sum (a symbol-less leg is an omission, not a zero). An amount that is missing
+ * sum. An amount that is missing
  * or unparseable is counted on its symbol's sum (`unread`). A symbol whose
  * members all moved 0 still gets a key with value 0; the run card hides a pair
  * whose sum is 0.

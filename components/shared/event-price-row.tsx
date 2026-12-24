@@ -6,6 +6,7 @@
 // press for all of them. The shell draws it from
 // the card's `price` slot; a family supplies figures and words.
 
+import type { ReactNode } from "react";
 import { Fuel } from "lucide-react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { PriceBasisGroup, ThenTodayChip, todayChipTitle, useTodayBasisPrices } from "@/components/shared/price-basis";
@@ -61,7 +62,7 @@ export interface EventPriceChip {
   symbol: string;
   usd: number;
   /** The figure's receipt and its exact value. */
-  info?: Provenance;
+  info: Provenance;
   value?: string;
   /** The chip's tip. */
   title?: string;
@@ -87,13 +88,16 @@ export interface EventPriceChip {
 
 /** A chain-derived outcome of the event, in the family's words. */
 export interface EventOutcome {
-  claimable?: { amount: number; symbol: string; word: string };
-  /** Profit or loss in USD, in gain or loss colour. */
-  pl?: { usd: number; word: string };
-  /** A line under the row (the redeemed collateral at the latest price). */
-  today?: string | null;
+  /** Collateral the owner can claim, with its receipt and exact value. */
+  claimable?: { amount: number; symbol: string; word: string; info: Provenance; value: string };
+  /** Profit or loss in USD, in gain or loss colour, with its receipt and
+   *  exact value. */
+  pl?: { usd: number; word: string; info: Provenance; value: string };
+  /** A line under the row (the redeemed collateral at the latest price), its
+   *  figures in their receipts. */
+  today?: ReactNode;
   /** The outcome in words ("Partially liquidated"), with its receipt. */
-  word?: { text: string; info?: Provenance };
+  word?: { text: string; info: Provenance };
 }
 
 /** A figure the row states as it is, with no then/today press: a fee the
@@ -110,7 +114,7 @@ export interface EventPriceFigure {
   text: string;
   /** Words after the figure ("per wstETH"). */
   unit?: string;
-  info?: Provenance;
+  info: Provenance;
   value?: string;
   /** The figure's tip. */
   title?: string;
@@ -245,22 +249,13 @@ export function EventPriceRow({ price }: { price: EventCardPrice }) {
         icon={p.named ? undefined : icon}
         then={
           p.named ? (
-            p.info ? (
-              <Prov info={p.info} value={exact ?? text} symbol={p.symbol}>
-                {text}
-              </Prov>
-            ) : (
-              text
-            )
-          ) : p.info ? (
-            <Prov info={p.info} value={exact} icon={icon}>
+            <Prov info={p.info} value={exact ?? text} symbol={p.symbol}>
               {text}
             </Prov>
           ) : (
-            <span className="inline-flex items-center gap-1">
+            <Prov info={p.info} value={exact} icon={icon}>
               {text}
-              {icon}
-            </span>
+            </Prov>
           )
         }
       />
@@ -285,14 +280,18 @@ export function EventPriceRow({ price }: { price: EventCardPrice }) {
         {gas && <EventGasButton gas={gas} />}
         {word && (
           <span className="text-xs font-semibold text-foreground" data-price-outcome="">
-            {word.info ? <Prov info={word.info}>{word.text}</Prov> : word.text}
+            <Prov info={word.info}>{word.text}</Prov>
           </span>
         )}
         {(claimable || pl) && (
           <div className="inline-flex items-center gap-4 flex-wrap text-xs">
             {claimable && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="font-bold text-foreground">{claimable.amount.toFixed(4)}</span>
+                <span className="font-bold text-foreground">
+                  <Prov info={claimable.info} value={claimable.value} symbol={claimable.symbol}>
+                    {claimable.amount.toFixed(4)}
+                  </Prov>
+                </span>
                 <TokenChipIcon symbol={claimable.symbol} size={14} />
                 <span className="font-semibold text-green-600 dark:text-green-400">{claimable.word}</span>
               </span>
@@ -301,7 +300,9 @@ export function EventPriceRow({ price }: { price: EventCardPrice }) {
               <span className="inline-flex items-center gap-1.5">
                 <span className="text-rb-500">{pl.word}</span>
                 <span className={`font-bold ${pl.usd >= 0 ? "text-green-400" : "text-red-400"}`}>
-                  {`${pl.usd >= 0 ? "+" : "−"}${usdWhole(Math.abs(pl.usd))}`}
+                  <Prov info={pl.info} value={pl.value}>
+                    {`${pl.usd >= 0 ? "+" : "−"}${usdWhole(Math.abs(pl.usd))}`}
+                  </Prov>
                 </span>
               </span>
             )}
@@ -319,13 +320,6 @@ export function EventPriceRow({ price }: { price: EventCardPrice }) {
         )}
         {price.figures?.map((f) => {
           const icon = f.symbol ? <TokenChipIcon symbol={f.symbol} address={f.address} size={14} /> : null;
-          const figure = f.info ? (
-            <Prov info={f.info} value={f.value ?? f.text}>
-              {f.text}
-            </Prov>
-          ) : (
-            f.text
-          );
           return (
             <span
               key={f.key}
@@ -335,7 +329,11 @@ export function EventPriceRow({ price }: { price: EventCardPrice }) {
             >
               {f.label && <span>{f.label}</span>}
               {icon}
-              <span className="font-semibold text-foreground">{figure}</span>
+              <span className="font-semibold text-foreground">
+                <Prov info={f.info} value={f.value ?? f.text}>
+                  {f.text}
+                </Prov>
+              </span>
               {f.unit && <span>{f.unit}</span>}
             </span>
           );

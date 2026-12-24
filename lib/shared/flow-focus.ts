@@ -317,9 +317,10 @@ export function assetsMovedTo(model: FlowModel, events: FocusEvent[], side: Flow
 
 /** The dollar price a leg gives its asset. */
 const legPrice = (l: FlowLeg): { price: number; block?: number | null; priceNote?: string } =>
-  hasParts(l) && l.price != null
+  l.last ??
+  (hasParts(l) && l.price != null
     ? { price: l.price, block: l.block, priceNote: l.priceNote }
-    : { price: (l.usd as number) / (l.amount as number) };
+    : { price: (l.usd as number) / (l.amount as number) });
 
 /** A line's legs through event `last`, each with its event's time. */
 function legsTo(x: LegSteps, events: FocusEvent[], last: number): FlowLeg[] {
@@ -639,6 +640,12 @@ export interface AssetBalance {
    *  receipts (ui-jobs 743). */
   block?: number | null;
   priceNote?: string;
+  /** The day of the price (Unix seconds), where it is an old one at the event
+   *  (`STALE_DAYS`). */
+  pricedAt?: number;
+  /** The event left the market alone: its last recorded balance, with the
+   *  interest its index added by the event's block. */
+  grown?: true;
 }
 
 export interface AssetSumLine {

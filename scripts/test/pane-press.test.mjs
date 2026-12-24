@@ -6,10 +6,56 @@
 // Run: npm test
 import { after, describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
 
+// Playwright's log of each browser goes to a file (DEBUG_FILE), read only when a browser closes
+// under a test: its last lines say how the browser's process exited. A DEBUG of the caller's own wins.
+const logDir = mkdtempSync(path.join(os.tmpdir(), "pane-press-"));
+const browserLog = path.join(logDir, "browsers.log");
+if (!process.env.DEBUG) Object.assign(process.env, { DEBUG: "pw:browser", DEBUG_FILE: browserLog });
+/** The log's lines for the first browser of `engine`. */
+function logOf(engine) {
+  if (!existsSync(browserLog)) return "(no log: DEBUG was set by the caller, so it went to stderr)";
+  const lines = readFileSync(browserLog, "utf8").split("\n");
+  const launches = lines.flatMap((l, i) =>
+    l.includes("<launching>") && l.includes(engine === "chromium" ? "chrom" : engine) ? [lines[i + 1]] : [],
+  );
+  const pid = launches[0]?.match(/pid=(\d+)/)?.[1];
+  return lines.filter((l) => pid && l.includes(`pid=${pid}`) && !l.includes("CVDisplayLink")).join("\n");
+}
 const [chromium, webkit, js] = await Promise.all([launch(), launch("webkit"), bundle("pane-press.dom.tsx")]);
-after(() => Promise.all([chromium?.close(), webkit?.close()]));
+const first = { chromium, webkit };
+const live = { ...first };
+after(async () => {
+  await Promise.all(Object.values(live).map((b) => b?.close()));
+  rmSync(logDir, { recursive: true, force: true });
+});
+
+// A browser that closes under a test is relaunched once, and the tests it took down run again on the
+// new one, each saying so. A failed assertion is never run again, nor a test whose browser is still
+// open, nor one the relaunched browser fails.
+const relaunch = {};
+const closedUnder = (e, browser) =>
+  !browser.isConnected() && /Target page, context or browser has been closed/.test(e?.message ?? "");
+const held = (name, fn) => async (t) => {
+  const used = live[name];
+  try {
+    return await fn(t);
+  } catch (e) {
+    if (used !== first[name] || !closedUnder(e, used)) throw e;
+    relaunch[name] ??= (() => {
+      t.diagnostic(`${name} closed under this test. Playwright's log of it:`);
+      for (const line of logOf(name).split("\n")) t.diagnostic(line);
+      return launch(name).then((b) => (live[name] = b));
+    })();
+    if (!(await relaunch[name])) throw e;
+    t.diagnostic(`${name} closed under this test, and it ran again on ${name} relaunched`);
+    return await fn(t);
+  }
+};
 
 const LINE = 172;
 const CSS = `body{margin:0}
@@ -71,21 +117,22 @@ async function holds(page, id) {
   assert.deepEqual({ at, card, top }, { at: id, card: id, top: LINE });
 }
 
-for (const [name, browser] of Object.entries({ chromium, webkit })) {
+for (const [name, browser] of Object.entries(first)) {
   const opts = { skip: browser ? false : `${name} did not start` };
-  const open = (o) => openIn(browser, o);
+  const open = (o) => openIn(live[name], o);
+  const it = (title, o, fn) => test(title, o, held(name, fn));
   describe(`a row at the line, ${name}`, { concurrency: name === "webkit" ? 1 : 4 }, () => {
     for (const anchoring of name === "chromium" ? [true, false] : [false]) {
       const where = anchoring ? "with scroll anchoring" : "without scroll anchoring";
-      test(`the page grows and shrinks while the scroll to a pressed row runs, ${where}`, opts, async () => {
+      it(`the page grows and shrinks while the scroll to a pressed row runs, ${where}`, opts, async () => {
         for (const px of [560, 80]) {
           const page = await open({ anchoring });
           await midScroll(page, "e6", "window.t.above(arg)", px);
           await holds(page, "e6");
-          await page.close();
+          await page.context().close();
         }
       });
-      test(`the page grows after the pressed row has come to the line, ${where}`, opts, async () => {
+      it(`the page grows after the pressed row has come to the line, ${where}`, opts, async () => {
         const page = await open({ anchoring });
         await press(page, "e6");
         await holds(page, "e6");
@@ -93,11 +140,11 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
           await above(page, px);
           await holds(page, "e6");
         }
-        await page.close();
+        await page.context().close();
       });
     }
 
-    test("a stepped, an oldest and a landed row are held the same way", opts, async () => {
+    it("a stepped, an oldest and a landed row are held the same way", opts, async () => {
       const page = await open({ anchoring: false });
       await page.evaluate(() => window.t.land("e9"));
       await above(page, 500);
@@ -110,18 +157,18 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
       await page.waitForTimeout(40);
       await above(page, 300);
       await holds(page, "e23");
-      await page.close();
+      await page.context().close();
     });
 
-    test("with reduced motion the row is at the line at once, and held", opts, async () => {
+    it("with reduced motion the row is at the line at once, and held", opts, async () => {
       const page = await open({ anchoring: false, reduced: true });
       await press(page, "e6");
       await above(page, 700);
       await holds(page, "e6");
-      await page.close();
+      await page.context().close();
     });
 
-    test("the reader's scroll takes over: a wheel, a key, and one no event tells of", opts, async () => {
+    it("the reader's scroll takes over: a wheel, a key, and one no event tells of", opts, async () => {
       const moves = {
         wheel: async (page) => {
           await page.mouse.move(100, 400);
@@ -143,11 +190,11 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
         await above(page, 340);
         await rest(page);
         assert.notEqual((await read(page)).at, "e8", name);
-        await page.close();
+        await page.context().close();
       }
     });
 
-    test("a wheel during the scroll lets the row go", opts, async () => {
+    it("a wheel during the scroll lets the row go", opts, async () => {
       const page = await open({ anchoring: false });
       await midScroll(
         page,
@@ -156,10 +203,10 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
       );
       await rest(page);
       assert.notEqual((await read(page)).at, "e8");
-      await page.close();
+      await page.context().close();
     });
 
-    test("the row before the place still ducks, and only the reader's scroll snaps", opts, async () => {
+    it("the row before the place still ducks, and only the reader's scroll snaps", opts, async () => {
       const page = await open();
       await press(page, "e6");
       await holds(page, "e6");
@@ -172,10 +219,10 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
       got = await read(page);
       assert.equal(got.snap, true);
       assert.deepEqual([got.at, got.above, got.top], ["e7", ["e6"], LINE]);
-      await page.close();
+      await page.context().close();
     });
 
-    test("a filter that keeps the pressed row keeps it at the line; one that hides it lets it go", opts, async () => {
+    it("a filter that keeps the pressed row keeps it at the line; one that hides it lets it go", opts, async () => {
       const page = await open({ anchoring: false });
       await press(page, "e6");
       await holds(page, "e6");
@@ -188,10 +235,10 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
       await page.evaluate(() => window.t.only(null));
       await rest(page);
       assert.ok(y > 0 && (await read(page)).at != null);
-      await page.close();
+      await page.context().close();
     });
 
-    test("a wheel during the scroll wins at once, over the list and over the pane", opts, async () => {
+    it("a wheel during the scroll wins at once, over the list and over the pane", opts, async () => {
       for (const [x, y] of [
         [100, 400],
         [1200, 300],
@@ -208,11 +255,11 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
         assert.ok((await page.evaluate(() => window.scrollY)) <= from + 200, `${from}`);
         assert.notEqual(got.at, "e20");
         assert.equal(got.card, got.at);
-        await page.close();
+        await page.context().close();
       }
     });
 
-    test("a touch that scrolls during the scroll wins at once", opts, async () => {
+    it("a touch that scrolls during the scroll wins at once", opts, async () => {
       const page = await open({ anchoring: false, hasTouch: true });
       await press(page, "e20");
       await page.waitForTimeout(150);
@@ -235,10 +282,10 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
       await rest(page);
       assert.ok((await page.evaluate(() => window.scrollY)) <= from + 200, `${from}`);
       assert.notEqual((await read(page)).at, "e20");
-      await page.close();
+      await page.context().close();
     });
 
-    test("a pressed row that a filter or a closing group removes mid-scroll is not scrolled to", opts, async () => {
+    it("a pressed row that a filter or a closing group removes mid-scroll is not scrolled to", opts, async () => {
       const page = await open({ anchoring: false });
       await midScroll(page, "e6", "window.t.only(arg)", ["e0", "e1", "e2", "e3", "e4", "e5", "e8", "e9", "e10"]);
       await rest(page);
@@ -247,17 +294,17 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
       const y = await page.evaluate(() => window.scrollY);
       await page.waitForTimeout(400);
       assert.equal(await page.evaluate(() => window.scrollY), y);
-      await page.close();
+      await page.context().close();
 
       const group = await open({ anchoring: false });
       await press(group, "e6");
       await holds(group, "e6");
       await group.evaluate(() => window.t.close("e4", ["e5", "e6", "e7"]));
       await holds(group, "e4");
-      await group.close();
+      await group.context().close();
     });
 
-    test("typing in a field keeps the row", opts, async () => {
+    it("typing in a field keeps the row", opts, async () => {
       const page = await open({ anchoring: false });
       await press(page, "e6");
       await holds(page, "e6");
@@ -265,10 +312,10 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
       for (const key of ["a", "Space", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(key);
       await above(page, 560);
       await holds(page, "e6");
-      await page.close();
+      await page.context().close();
     });
 
-    test("a list that goes during the scroll leaves nothing written and no frame waiting", opts, async () => {
+    it("a list that goes during the scroll leaves nothing written and no frame waiting", opts, async () => {
       for (const go of ["unmount", "only"]) {
         const page = await open({ anchoring: false });
         const waiting = await page.evaluate(async (go) => {
@@ -288,11 +335,11 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
         }, go);
         assert.deepEqual(waiting, [true, 0], go);
         assert.deepEqual(await page.evaluate(() => window.t.written()), { marks: 0, at: null, card: null }, go);
-        await page.close();
+        await page.context().close();
       }
     });
 
-    test("the strip moves the place after a press, and during its scroll", opts, async () => {
+    it("the strip moves the place after a press, and during its scroll", opts, async () => {
       for (const during of [true, false]) {
         const page = await open({ anchoring: false });
         if (during) await midScroll(page, "e10", 'window.t.seek("e3")');
@@ -306,7 +353,7 @@ for (const [name, browser] of Object.entries({ chromium, webkit })) {
         await above(page, 340);
         await rest(page);
         assert.notEqual((await read(page)).at, "e10");
-        await page.close();
+        await page.context().close();
       }
     });
   });

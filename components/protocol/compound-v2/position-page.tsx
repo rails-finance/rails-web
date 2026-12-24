@@ -4,8 +4,16 @@
 // (components/shared/position-page/lending-position-page.tsx): its parts, from what
 // the page has read; and one event of it at the event's address.
 
-import { useMemo, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, type ReactNode } from "react";
 import type { useCompoundV2Flows } from "@/hooks/useCompoundV2Flows";
+import {
+  CompoundV2StretchesProvider,
+  useCompoundV2StretchesHere,
+  type CardAccount,
+  type CompoundV2Stretches,
+} from "@/hooks/useCompoundV2Stretches";
+import { paneShowsBody, useEventPaneState } from "@/components/shared/event-pane";
+import { FlowFocusContext, useFlowFocus } from "@/components/shared/flow-focus-context";
 import type { CompoundV2Event } from "@/lib/compound-v2/event-prose";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
@@ -34,6 +42,38 @@ export interface CompoundV2PositionPageProps extends LendingPageServed {
   /** The page opened on the account's days, and reads its history after. */
   byDays: boolean;
   levels: FlowsLevelsAsk;
+  /** Where a card's figures come from on a page without its history. */
+  stretches: CompoundV2Stretches | null;
+}
+
+/** A card with the account at its event, read when the pane shows its body. A
+ *  page that holds its history hands every card one replay instead. */
+function AtEvent({ event, children }: { event: CompoundV2Event; children: ReactNode }) {
+  const stretches = useCompoundV2StretchesHere();
+  const page = useFlowFocus();
+  const { id } = event;
+  const shown = useEventPaneState((s) => s.card?.endsWith(`:${id}`) === true && paneShowsBody(s));
+  const read = stretches?.read;
+  useEffect(() => {
+    if (shown) read?.(event);
+  }, [shown, read, event]);
+  const got = shown ? stretches?.at(id) : "reading";
+  const unread = typeof got === "string" ? got : null;
+  const store = page?.store;
+  const waiting = useMemo<CardAccount | null>(
+    () =>
+      unread && store
+        ? { focus: { store, model: null, events: [], read: unread }, ledger: { states: null, brand: "Compound" } }
+        : null,
+    [unread, store],
+  );
+  const account = !stretches ? null : typeof got === "object" ? got : waiting;
+  const ledger = useContext(CTokenLedgerContext);
+  return (
+    <FlowFocusContext.Provider value={account?.focus ?? page}>
+      <CTokenLedgerContext.Provider value={account?.ledger ?? ledger}>{children}</CTokenLedgerContext.Provider>
+    </FlowFocusContext.Provider>
+  );
 }
 
 export function CompoundV2PositionPage({
@@ -43,15 +83,19 @@ export function CompoundV2PositionPage({
   flows,
   byDays,
   levels,
+  stretches,
   ...page
 }: CompoundV2PositionPageProps) {
+  const { told } = flows;
   // What each card's ledger and Figures read: the account after each event.
   const ledger = useMemo(
     () => ({ states: flows.states, brand: "Compound", pricesAt: flows.prices }),
     [flows.states, flows.prices],
   );
   const around = (list: ReactNode) => (
-    <CTokenLedgerContext.Provider value={ledger}>{list}</CTokenLedgerContext.Provider>
+    <CompoundV2StretchesProvider value={stretches}>
+      <CTokenLedgerContext.Provider value={ledger}>{list}</CTokenLedgerContext.Provider>
+    </CompoundV2StretchesProvider>
   );
   return (
     <LendingPositionPage
@@ -63,13 +107,13 @@ export function CompoundV2PositionPage({
               ...flows,
               timeline: flows.timeline ?? flows.days,
               levels,
-              // The Explanation's facts are the history's.
               standing: byDays
-                ? { read: !flows.asked ? "idle" : flows.read === "withheld" ? "failed" : flows.read, ask: flows.ask }
+                ? { read: !told.asked ? "idle" : told.read === "withheld" ? "failed" : told.read, ask: told.ask }
                 : undefined,
+              totals: told.totals,
               explanation: (
                 <FlowsText>
-                  <CompoundV2FlowsNote facts={flows.facts} />
+                  <CompoundV2FlowsNote facts={told.facts} />
                 </FlowsText>
               ),
               learnMore: compoundV2FlowsContent(),
@@ -86,12 +130,14 @@ export function CompoundV2PositionPage({
       folderRegister={COMPOUND_V2_FOLDER_REGISTER}
       renderCard={(event, meta) =>
         isCompoundV2Event(event) ? (
-          <CompoundV2EventCard
-            event={event}
-            eventNumber={meta.eventNumber}
-            isLast={meta.isLast}
-            siblings={siblings.get(event.txHash) ?? [event]}
-          />
+          <AtEvent event={event}>
+            <CompoundV2EventCard
+              event={event}
+              eventNumber={meta.eventNumber}
+              isLast={meta.isLast}
+              siblings={siblings.get(event.txHash) ?? [event]}
+            />
+          </AtEvent>
         ) : null
       }
     />

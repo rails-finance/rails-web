@@ -9,6 +9,7 @@ import { ChangeSwapValue } from "@/components/shared/change-swap-value";
 import { Figure, Headline } from "@/components/shared/first-view/first-view";
 import { useFlowMark } from "@/components/shared/flow-focus-context";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
+import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { Prov } from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
@@ -58,6 +59,7 @@ function SideHeadline({ s }: { s: SheetSide }) {
             />
           ) : undefined,
         usd: s.totalAmount && usd ? <Fig f={usd} /> : null,
+        below: s.oldPrice ? <OldPriceLabel note={s.oldPrice} /> : undefined,
       }}
     />
   );
