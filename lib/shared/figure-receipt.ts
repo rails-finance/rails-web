@@ -56,6 +56,21 @@ export function figureReceipt(
   return { info: held ? info : approximateReceipt(info), value };
 }
 
+/** `<Prov>`'s info and value for an amount × a price. Every digit where both
+ *  are held. */
+export const valueReceipt = (
+  info: Provenance,
+  usd: number,
+  amount?: string | null,
+  price?: string | null,
+): { info: Provenance; value: string } =>
+  readReceipt(info, usd, amount != null && price != null ? decimalProduct([amount, price]) : null);
+
+/** `<Prov>`'s info and value for a dollar figure worked to the cent from the
+ *  amounts and prices as its rows show them (lib/shared/shown-usd.ts). */
+export const centsReceipt = (info: Provenance, usd: number): { info: Provenance; value: string } =>
+  figureReceipt(info, usd, null, 2);
+
 /** A receipt that says its figure's last digits are approximate. */
 export const approximateReceipt = (info: Provenance): Provenance =>
   info.summary.includes(DIFFERENCE_NOTE) ? info : { ...info, summary: `${info.summary} ${DIFFERENCE_NOTE}` };
