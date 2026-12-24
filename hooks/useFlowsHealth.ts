@@ -66,6 +66,8 @@ export interface FlowsHealthInput {
    *  panel's charts: a page that passes it defers the reads until then.
    *  Undefined reads at once. */
   chartsShown?: boolean;
+  /** `chartsShown` is the older panel's state (lib/shared/health-read-gate.ts). */
+  chartsByPanel?: boolean;
 }
 
 /** The blocks of `also` the picks do not cover: after the first pick, and
@@ -85,7 +87,12 @@ export function useFlowsHealth(t: FlowTimeline | null, p: FlowsHealthInput): Flo
   const { events, source, liveHf, liveLevels, todayRead, liveLine, given, also, chartsShown } = p;
   // Held until the price chart can be seen; once started, kept for this
   // reader.
-  const wanted = healthReadsWanted(chartsShown);
+  const wanted = healthReadsWanted({
+    chartsShown,
+    byPanel: p.chartsByPanel,
+    eventTimes: events.map((e) => e.timestamp),
+    timeline: t,
+  });
   const [startedFor, setStartedFor] = useState<string | null>(null);
   if (p.reader && wanted && startedFor !== p.reader.key) setStartedFor(p.reader.key);
   const reader = p.reader && (wanted || startedFor === p.reader.key) ? p.reader : null;

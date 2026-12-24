@@ -281,7 +281,11 @@ export function useLlamalendFlows(p: LlamalendFlowsInput): {
   // reader asks (lib/shared/health-read-gate.ts): the panel draws first
   // and the view joins when every read has settled. Once started they are kept.
   const wantedKey = got && bandBlocks ? `${p.controller}:${p.user}:${bandBlocks.join(",")}` : null;
-  const wanted = healthReadsWanted(p.chartsShown);
+  const wanted = healthReadsWanted({
+    chartsShown: p.chartsShown,
+    eventTimes: bare?.map((e) => e.ts) ?? [],
+    timeline: plain,
+  });
   const [startedFor, setStartedFor] = useState<string | null>(null);
   if (wantedKey && wanted && startedFor !== wantedKey) setStartedFor(wantedKey);
   const bandKey = wantedKey && (wanted || startedFor === wantedKey) ? wantedKey : null;

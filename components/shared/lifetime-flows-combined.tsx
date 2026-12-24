@@ -1854,10 +1854,28 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
 const LEVEL_BUTTON =
   "focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']";
 
-/** The button that starts the liquidation prices' reads. */
+/** The button that starts the liquidation prices' reads. It goes when they
+ *  answer, and hands the focus it held to what stands in its place. */
 function LevelAsk({ word, levels, onAsk }: { word: string; levels: FlowsLevelsAsk; onAsk: () => void }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const charts = el?.closest("[data-pane-charts]");
+    return () => {
+      if (!el || document.activeElement !== el) return;
+      queueMicrotask(() => {
+        if (el.isConnected) return;
+        charts
+          ?.querySelector<HTMLElement>(
+            "[data-price-lines] :is([data-flow-level-toggle], [data-flow-level-none], button)",
+          )
+          ?.focus({ preventScroll: true });
+      });
+    };
+  }, []);
   return (
     <button
+      ref={ref}
       type="button"
       aria-pressed={levels.asked}
       aria-busy={levels.asked}
@@ -1883,7 +1901,9 @@ function PricelessLevelAsk() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 pt-2 text-xs text-rb-500" data-price-lines="">
       {levels.settled ? (
-        <span data-flow-level-none="">No {word.toLowerCase()} to show</span>
+        <span tabIndex={-1} data-flow-level-none="">
+          No {word.toLowerCase()} to show
+        </span>
       ) : (
         <LevelAsk word={word} levels={levels} onAsk={levels.ask} />
       )}
@@ -1967,7 +1987,11 @@ export function PriceLinesHeading({
           }}
         />
       )}
-      {levelless && levels.settled && <span data-flow-level-none="">No {word.toLowerCase()} to show</span>}
+      {levelless && levels.settled && (
+        <span tabIndex={-1} data-flow-level-none="">
+          No {word.toLowerCase()} to show
+        </span>
+      )}
       {none && (
         <span data-price-readout="" data-price-none={s.unread && day <= s.unread.through ? "unread" : ""}>
           {none}

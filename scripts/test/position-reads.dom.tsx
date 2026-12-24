@@ -19,8 +19,18 @@ const events = [10, 20, 30].map((b, i) => ({ blockNumber: b, timestamp: 1_700_00
 const timeline = { dailyPrices: { "0xweth": [[19_675, 2000]] } } as unknown as FlowTimeline;
 const source = {} as Parameters<typeof useFlowsHealth>[1]["source"];
 
-function Health({ chartsShown }: { chartsShown?: boolean }) {
-  useFlowsHealth(timeline, { reader, source, events, liveHf: null, chartsShown });
+const priceless = { dailyPrices: {} } as unknown as FlowTimeline;
+
+function Health({
+  chartsShown,
+  bare,
+  chartsByPanel,
+}: {
+  chartsShown?: boolean;
+  bare?: boolean;
+  chartsByPanel?: boolean;
+}) {
+  useFlowsHealth(bare ? priceless : timeline, { reader, source, events, liveHf: null, chartsShown, chartsByPanel });
   return null;
 }
 function Bold() {
@@ -51,9 +61,9 @@ function Mat({ inner }: { inner: boolean }) {
 
 let root: ReturnType<typeof createRoot> | null = null;
 (window as unknown as { t: unknown }).t = {
-  health(chartsShown?: boolean) {
+  health(chartsShown?: boolean, more: { bare?: boolean; chartsByPanel?: boolean } = {}) {
     root ??= createRoot(document.getElementById("root")!);
-    flushSync(() => root!.render(h(Health, { chartsShown })));
+    flushSync(() => root!.render(h(Health, { chartsShown, ...more })));
     return [...asked];
   },
   bold() {
