@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import {
   groupTxTroves,
   joinWords,
+  readsTxTroves,
   troveOpVerb,
   TROVE_OP_VERBS,
   TX_HASH,
@@ -133,4 +134,12 @@ test("no rows, no line; the hash check", () => {
   assert.equal(txTrovesLine({ rows: [], truncated: false }), null);
   assert.ok(TX_HASH.test("0x1948935cba9c243bd7fa1112bc7b5110a6020cb70f156844c3111c22ad4fb33a"));
   assert.ok(!TX_HASH.test("0x1948"));
+});
+
+test("a fixture page reads no transaction's Troves; a real page reads a hash", () => {
+  const hash = "0x" + "e1".repeat(32);
+  assert.equal(readsTxTroves(hash, false), true);
+  assert.equal(readsTxTroves(hash, true), false);
+  assert.equal(readsTxTroves("", false), false);
+  assert.equal(readsTxTroves("0x1234", false), false);
 });
