@@ -30,6 +30,7 @@ export interface LendingPageServed
     | "liveNotes"
     | "liveNotesPending"
     | "segments"
+    | "placed"
     | "readFolderMembers"
     | "emptyLabel"
   > {

@@ -27,6 +27,7 @@ import {
 } from "@/lib/shared/timeline-folder";
 import { lifeDayCounts, lifeExtent, planSegmentAsk, segmentSpan, trimToNewest } from "@/lib/shared/timeline-segments";
 import { fetchTimelineFolderMembers } from "@/lib/api/fetch-timeline-folder";
+import type { usePlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { withEmodeRows, withEmodeServedRows } from "@/lib/aave-v3/account-switches";
@@ -71,6 +72,9 @@ export interface TimelineSegmentOptions {
   /** The family's event guard; a segment's events pass through it as the
    *  preload's did. */
   isEvent: (e: BaseActivityEvent) => boolean;
+  /** The list, where it is read by place (hooks/usePlacedTimeline.ts): the
+   *  preload stays what the page states of the whole history. */
+  list?: ReturnType<typeof usePlacedTimeline>;
   /** `/timeline?group=1&from=&to=` for this position. */
   readGrouped: (span: [number, number], signal: AbortSignal) => Promise<SegmentGroupedAnswer>;
   /** `/timeline?from=&to=` for this position, flat. */
@@ -227,12 +231,15 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
     [folderPath, folderParamsKey, spanFrom, spanTo],
   );
 
-  const tl = useTimelineEvents(segmentEvents ?? events, {
+  const list = segment ? null : (o.list ?? null);
+  const record = useMemo(() => ({ events, rows: servedRows ?? [] }), [events, servedRows]);
+  const tl = useTimelineEvents(segmentEvents ?? list?.events ?? events, {
+    placed: list ? { ...list.placed, record } : undefined,
     storageKey: o.storageKey,
     protocolKey: o.protocolKey,
     size: o.size,
     window: timelineWindow,
-    servedRows: segment ? segmentRows : servedRows,
+    servedRows: segment ? segmentRows : (list?.rows ?? servedRows),
     eventsServed: segment ? (segment.grouped?.eventsServed ?? segment.events.length) : groupedTail?.eventsServed,
     olderCount:
       segmentWindow?.state === "span"
@@ -284,6 +291,6 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
   // The rows `tl` was built over, folders included and unfiltered — the month's
   // when one is read, else the preload's — for a reduction that has to know
   // which of the position's events sit inside a folder (MakerDAO's fee notes).
-  const rows = segment ? segmentRows : servedRows;
+  const rows = segment ? segmentRows : (list?.rows ?? servedRows);
   return { tl, segments, readFolderMembers, rows };
 }

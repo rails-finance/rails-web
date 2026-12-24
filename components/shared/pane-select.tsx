@@ -11,6 +11,8 @@ import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import { utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, type PanePlace } from "@/components/shared/event-pane";
 import type { NearRowsHandle } from "@/components/shared/near-rows";
+import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
+import { gapAt, type PlaceGap } from "@/lib/shared/timeline-place";
 import type { RowAnchor } from "@/components/shared/pane-scroll";
 
 /** The strip's rest before the pane draws a dragged-to row's body. */
@@ -34,6 +36,8 @@ export function usePaneSelect<R>({
   drawn,
   draw,
   near,
+  placed,
+  gapPast,
 }: {
   rows: R[];
   rowAnchor: (row: R) => RowAnchor;
@@ -41,10 +45,15 @@ export function usePaneSelect<R>({
   draw: (n: number) => void;
   /** The list draws only its rows near the window (near-rows.tsx). */
   near?: RefObject<NearRowsHandle | null>;
+  /** The list is read by place: a day or a step into a gap reads it first. */
+  placed?: PlacedTimeline;
+  /** The gap next to a row on its older or newer side, where the list shows
+   *  every row held. */
+  gapPast?: (i: number, dir: -1 | 1) => PlaceGap | null;
 }) {
   const pane = useEventPane();
-  const live = useRef({ rows, rowAnchor, drawn, draw, near });
-  live.current = { rows, rowAnchor, drawn, draw, near };
+  const live = useRef({ rows, rowAnchor, drawn, draw, near, placed, gapPast });
+  live.current = { rows, rowAnchor, drawn, draw, near, placed, gapPast };
   const changed = useRef<() => void>(() => {});
   const drawnNear = useRef<() => void>(() => {});
   const on = pane != null && !pane.still && rows.length > 0;
@@ -77,6 +86,8 @@ export function usePaneSelect<R>({
     let ahead: number | null = null;
     // A day older than every row in the list, where the strip stands alone.
     let before: number | null = null;
+    // The gap a day's events could not be read into.
+    let unread: string | null = null;
     // Each row's oldest day, read once per list.
     let ends: { rows: R[]; days: number[] } | null = null;
     const endsOf = () => {
@@ -170,6 +181,7 @@ export function usePaneSelect<R>({
     /** What is brought into view: the chosen row, or on a day older than the
      *  list its oldest row, with what the page says at its end. */
     const target = (): DOMRect | null => {
+      if (unread) return document.querySelector(`[data-timeline-gap="${unread}"]`)?.getBoundingClientRect() ?? null;
       if (before == null) return at?.isConnected ? at.getBoundingClientRect() : null;
       const last = cards().at(-1)?.el.getBoundingClientRect();
       const end = document.querySelector("[data-list-starts]")?.getBoundingClientRect();
@@ -211,6 +223,7 @@ export function usePaneSelect<R>({
       }
       ahead = null;
       before = null;
+      unread = null;
       if (pane.get().before) pane.set({ before: false });
       const moment = day === undefined ? c.day : day;
       pane.setGlide(moment != null && moment < today() ? moment : null, "drag");
@@ -243,8 +256,34 @@ export function usePaneSelect<R>({
       show(cards()[0], null);
     };
 
+    /** The gap that can hold a day's last event. */
+    const gapOf = (day: number) => {
+      const { placed } = live.current;
+      return placed ? gapAt(placed.gaps, placed.total, (day + 1) * 86_400 - 1) : null;
+    };
+    /** The strip and the charts go to a day the list does not hold, and the
+     *  list follows once its rows are read (`changed`). A drag waits until it
+     *  is let go. */
+    const readDay = (gap: PlaceGap, day: number, wait: boolean) => {
+      waiting = null;
+      unread = null;
+      ahead = wait ? day : null;
+      before = day;
+      goAlone(day, null);
+      pane.set({ before: "reading", card: null, events: [] });
+      if (wait) return;
+      void live.current.placed?.readDay(gap, day).then((ok) => {
+        if (ok || before !== day || !gapOf(day)) return;
+        const now = gapOf(day)!;
+        unread = `${now.lo}-${now.hi}`;
+        pane.set({ before: "failed" });
+        reveal();
+      });
+    };
     pane.seek = (day, how) => {
       landed = false;
+      const gap = day != null && day < today() ? gapOf(day) : null;
+      if (gap) return readDay(gap, day!, how === "drag" && down);
       const settle = () => {
         if (day == null || day >= today()) atToday();
         else {
@@ -268,8 +307,9 @@ export function usePaneSelect<R>({
       if (i < 0 && rows.length > 0) {
         ahead = null;
         before = day;
+        unread = null;
         goAlone(day, null);
-        pane.set({ before: true, card: null, events: [] });
+        pane.set({ before: "earlier", card: null, events: [] });
         // The list goes to its oldest row, as a row would come into view.
         return whenDrawn(
           () => false,
@@ -283,6 +323,7 @@ export function usePaneSelect<R>({
       if (how === "drag" && down && !near?.current && !isDrawn(i)) {
         ahead = day;
         before = null;
+        unread = null;
         if (pane.get().before) pane.set({ before: false });
         return goAlone(day, rowAnchor(rows[i]).place);
       }
@@ -300,6 +341,15 @@ export function usePaneSelect<R>({
     };
     pane.step = (dir) => {
       landed = false;
+      const { placed, gapPast } = live.current;
+      const first = placed?.gaps.find((g) => g.lo === 1);
+      if (dir === "oldest" && placed && first) {
+        waiting = () => pane.step("oldest");
+        void placed.readDay(first, utcDay(first.from ?? 0)).then((ok) => {
+          if (!ok) waiting = null;
+        });
+        return;
+      }
       if (dir === "oldest")
         return whenDrawn(
           () => false,
@@ -309,7 +359,7 @@ export function usePaneSelect<R>({
           },
         );
       if (before != null) {
-        if (dir === 1) pane.step("oldest");
+        if (dir === 1 && !placed) pane.step("oldest");
         return;
       }
       const { near, rows, rowAnchor } = live.current;
@@ -317,6 +367,15 @@ export function usePaneSelect<R>({
         // The rows either side of the chosen one may not be drawn.
         const own = near.current.drawn().find((i) => rowAnchor(rows[i]).find()?.contains(at));
         const next = own == null ? null : own - dir;
+        const gap = own == null ? null : gapPast?.(own, dir);
+        if (gap && placed) {
+          const on = () => pane.step(dir);
+          waiting = on;
+          void placed.readOn(gap, dir === -1 ? "newer" : "older").then((ok) => {
+            if (!ok && waiting === on) waiting = null;
+          });
+          return;
+        }
         if (next != null && next >= 0 && next < rows.length && !isDrawn(next)) {
           waiting = () => pane.step(dir);
           return near.current.draw(next);
@@ -355,6 +414,7 @@ export function usePaneSelect<R>({
       const then = waiting;
       waiting = null;
       if (then) return then();
+      if (before != null && ahead == null && live.current.placed && !gapOf(before)) return pane.seek(before, "scroll");
       if (ahead != null || before != null) return;
       const list = cards();
       if (chosen == null) return show(list[0], null);

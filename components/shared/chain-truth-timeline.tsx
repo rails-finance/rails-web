@@ -82,6 +82,9 @@ import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneSelect } from "@/components/shared/pane-select";
+import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
+import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
+import type { PlaceGap } from "@/lib/shared/timeline-place";
 import { NearRows, PRINTED, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
 import {
@@ -98,7 +101,7 @@ import { Link2, List, Lock, X } from "lucide-react";
 import { BlockTransactionsContext, blockTransactionsOf } from "@/components/shared/chain-truth-event";
 import { CARD_INSET_START, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { unreadTokensIn } from "@/lib/shared/decimals-unread";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useParams, usePathname } from "next/navigation";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -618,6 +621,9 @@ export interface ChainTruthTimelineProps {
    *  panel on 2026-09-25 (live's form with dev's reach) and
    *  `timeline-segment-picker.tsx` went with the ruling. */
   segments?: TimelineSegments;
+  /** The list is read by place (hooks/usePlacedTimeline.ts): its gaps, drawn
+   *  where their events would stand, and the reads into them. */
+  placed?: PlacedTimeline;
   /** The toolbar as a picture: its leading words and the position's whole
    *  count, no controls (the home page's live example, whose rows are the
    *  newest few of the history). */
@@ -653,7 +659,7 @@ export function ChainTruthTimeline(props: ChainTruthTimelineProps) {
   // new event at the head the boundaries those ids name are no longer the
   // boundaries the server would compute. The position's served event count
   // and its row count move on both, so the pair is the answer's identity.
-  const tip = `${props.tl.totalCount}:${props.tl.servedRowCount ?? props.tl.sortedEvents.length}`;
+  const tip = props.placed?.tip ?? `${props.tl.totalCount}:${props.tl.servedRowCount ?? props.tl.sortedEvents.length}`;
   // The toolbar's asset filter, where it narrows: an opened card's multi-asset
   // ledger shows the same assets (ui-jobs 306).
   const assetFilter =
@@ -851,6 +857,7 @@ function ChainTruthTimelineBody({
   eventHref,
   closed,
   segments,
+  placed,
   still,
   rowWords,
 }: ChainTruthTimelineProps) {
@@ -1096,6 +1103,8 @@ function ChainTruthTimelineBody({
   // The landing a folder lookup was asked for: a lookup that answers after a
   // newer `landAt` is dropped. Without `landAt` it stays unset.
   const landSeqRef = useRef<number | undefined>(undefined);
+  /** The event a list read by place was asked for. */
+  const placedLanding = useRef<{ id: string; read: boolean } | null>(null);
   useEffect(() => {
     if (pinnedId || landSeq == null || !landId) return;
     landSeqRef.current = landSeq;
@@ -1128,6 +1137,19 @@ function ChainTruthTimelineBody({
       setLandingWantedId(null);
       return;
     }
+    // A list read by place reads the rows round the event first, once.
+    if (placed && placedLanding.current?.id !== landingWantedId) {
+      const landing = { id: landingWantedId, read: false };
+      placedLanding.current = landing;
+      void placed.readEvent(landing.id).then((ok) => {
+        landing.read = true;
+        if (ok) return setLandingTries((n) => n + 1);
+        setLandingWantedId((id) => (id === landing.id ? null : id));
+        setLandingNotFoundId(landing.id);
+      });
+      return;
+    }
+    if (placed && !placedLanding.current?.read) return;
     if (folders.enabled) {
       const wanted = landingWantedId;
       const seq = landSeqRef.current;
@@ -1152,7 +1174,7 @@ function ChainTruthTimelineBody({
     // `tl` is a fresh object every render; the effect keys on the served
     // list and is idempotent once the id has resolved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [landingWantedId, tl.sortedEvents, folders.enabled]);
+  }, [landingWantedId, tl.sortedEvents, folders.enabled, landingTries]);
 
   // Pinned mode: the route's id against the served list first. On a page that
   // serves folders, a member of one is not among the served events until
@@ -1373,7 +1395,7 @@ function ChainTruthTimelineBody({
     () => boundaryFromWindow(tl.historyWindow, tl.servedEventCount, boundaryStateFromOldestRow(tl.sortedEvents[0])),
     [tl.historyWindow, tl.sortedEvents],
   );
-  const effectiveBoundary = boundary === undefined ? windowBoundary : boundary;
+  const effectiveBoundary = placed ? null : boundary === undefined ? windowBoundary : boundary;
   // The download is offered only where the export exists and can be whole:
   // the total must be known (a window's opening balance in hand) and within
   // the arm's one-answer ceiling.
@@ -1839,6 +1861,35 @@ function ChainTruthTimelineBody({
     const ns = list.map((e) => tl.eventNumberOf(e));
     return { lo: Math.min(...ns), hi: Math.max(...ns) };
   };
+  /** The numbers of a row's events in the whole history. */
+  const numbersOf = (row: TimelineRow) =>
+    row.kind === "event"
+      ? numberSpan([row.event])
+      : row.kind === "run"
+        ? numberSpan(row.events)
+        : { lo: row.folder.ordinalFirst, hi: row.folder.ordinalLast };
+  /** The gaps over each row, and under the last (at `rows.length`). */
+  const gapsOver = new Map<number, PlaceGap[]>();
+  if (placed) {
+    let i = 0;
+    for (const g of placed.gaps) {
+      while (i < rows.length && numbersOf(rows[i]).lo > g.hi) i++;
+      gapsOver.set(i, [...(gapsOver.get(i) ?? []), g]);
+    }
+  }
+  // A filter that leaves few rows would bring every gap near at once.
+  const gapRows = (list: PlaceGap[] | undefined) =>
+    placed && list
+      ? list.map((g) => <TimelineGapRow key={`gap ${g.lo}`} gap={g} placed={placed} auto={!tl.isFiltered && !still} />)
+      : null;
+  useLayoutEffect(() => {
+    if (!placed) return;
+    const { beforeRows } = placed;
+    beforeRows.current = () => nearHandle.current?.hold();
+    return () => {
+      beforeRows.current = null;
+    };
+  }, [placed]);
   useEffect(() => {
     pane?.set({ total: tl.totalCount, synced: syncTimeline });
   }, [pane, tl.totalCount, syncTimeline]);
@@ -1846,7 +1897,7 @@ function ChainTruthTimelineBody({
   // Beside a pane a row chosen, or with "Sync timeline" on the list's scroll,
   // is the page's date (pane-select.tsx, pane-scroll.tsx).
   const byScroll = syncTimeline || pane?.still === true;
-  const near = useHydrated() && pane != null && !byScroll && rows.length >= NEAR_FROM;
+  const near = useHydrated() && pane != null && !byScroll && (placed != null || rows.length >= NEAR_FROM);
   nearHere.current = near;
   const paneRows: Parameters<typeof usePaneSelect<(typeof rows)[number]>>[0] = {
     rows: pane ? rows : NO_ROWS,
@@ -1907,6 +1958,12 @@ function ChainTruthTimelineBody({
     drawn: windowSize,
     draw: setWindowSize,
     near: near ? nearHandle : undefined,
+    placed,
+    gapPast: (i, dir) => {
+      if (!placed || tl.isFiltered || !rows[i]) return null;
+      const { lo, hi } = numbersOf(rows[i]);
+      return placed.gaps.find((g) => (dir === -1 ? g.hi === lo - 1 : g.lo === hi + 1)) ?? null;
+    },
   };
   useRowsAhead(near ? 0 : paneRows.rows.length, windowSize, setWindowSize);
   usePaneScroll(byScroll ? paneRows : { ...paneRows, rows: NO_ROWS });
@@ -2035,7 +2092,7 @@ function ChainTruthTimelineBody({
     }
     return { prev, next };
   }, [moment, tl.sortedEvents]);
-  const bottomTerminusTaken = boundaryAtBottom || viewBoundaryAtBottom;
+  const bottomTerminusTaken = boundaryAtBottom || viewBoundaryAtBottom || gapsOver.has(rows.length);
   const liveSkeletonAtTop = showMarketNotes && !!liveNotesPending && cut == null;
   const { cardPad } = useTimelineScale();
 
@@ -2312,8 +2369,14 @@ function ChainTruthTimelineBody({
         ...(rowWords ? lead.map(rowWords) : [...new Set(lead.map((e) => e.actionLabel)), ...symbols]),
         `${shortDate(day)} ${shortDateYear(day)}`,
       ].join(" "),
-      over: hiddenAbove(rowIdx) ? <SpineBreakRow /> : null,
-      under: rowNotes.length > 0 ? <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} /> : null,
+      over: gapRows(gapsOver.get(rowIdx)) ?? (hiddenAbove(rowIdx) ? <SpineBreakRow /> : null),
+      under:
+        rowNotes.length > 0 || (rowIdx === rows.length - 1 && gapsOver.has(rows.length)) ? (
+          <>
+            {rowNotes.length > 0 && <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} />}
+            {rowIdx === rows.length - 1 && gapRows(gapsOver.get(rows.length))}
+          </>
+        ) : null,
       draw: () => {
         const marked = opensDay(rowIdx);
         return row.kind === "event" ? (
@@ -2526,8 +2589,13 @@ function ChainTruthTimelineBody({
         : row.kind === "event"
           ? (changesAnchored.get(row.event.id) ?? NO_CHANGES)
           : row.events.flatMap((e) => changesAnchored.get(e.id) ?? NO_CHANGES);
-    if (changes.length === 0) return notes;
-    return byBlockDesc<MarketNote | ProtocolChangeNote>([...notes, ...changes]);
+    const all = changes.length === 0 ? notes : byBlockDesc<MarketNote | ProtocolChangeNote>([...notes, ...changes]);
+    // What happened inside a gap waits for the rows it stands between.
+    if (!placed || all.length === 0) return all;
+    return all.filter((n) => {
+      const at = "timestamp" in n.to ? n.to.timestamp : null;
+      return at == null || !placed.gaps.some((g) => g.from != null && g.to != null && at > g.from && at < g.to);
+    });
   };
   const marketNotesFor = (row: TimelineRow): MarketNote[] => {
     if (!showMarketNotes || anchored.size === 0) return NO_NOTES;
@@ -2816,6 +2884,7 @@ function ChainTruthTimelineBody({
                                 ? cutEmptyState(cut, rewind!.word)
                                 : emptyLabel}
                     </div>
+                    {rows.length === 0 && gapRows(gapsOver.get(0))}
                   </>
                 )}
                 {footer && !tl.isFiltered && footer}

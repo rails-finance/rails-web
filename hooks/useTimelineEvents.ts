@@ -297,6 +297,8 @@ export interface TimelineEventsState {
   toggleHeatmap: () => void;
 
   totalCount: number;
+  /** The list has gaps: a filter reaches the rows held alone. */
+  gapped?: boolean;
   /** The events the filters admit. From this hook it counts the LOOSE events
    *  only: a folder's members are not on the page until they are read, so
    *  ChainTruthTimeline adds each standing folder's share before the toolbar
@@ -480,6 +482,7 @@ export function useTimelineEvents(
     size,
     hideIds,
     onClearHideIds,
+    placed,
   }: {
     /** Clears `hideIds`, from the toolbar's Clear all and Reset. */
     onClearHideIds?: () => void;
@@ -526,6 +529,16 @@ export function useTimelineEvents(
      *  838k positions in the index and for every protocol that has not been
      *  moved onto the checkpoint model yet. */
     window?: TimelineWindow;
+    /** A list read by place: its events' numbers in the whole history, which
+     *  its gaps skip, and the rows the whole history's counts are made from
+     *  (`record`, with the opening balance), since the list grows into what
+     *  that balance already counts. */
+    placed?: {
+      total: number;
+      held: number;
+      numbers: ReadonlyMap<string, number>;
+      record: { events: BaseActivityEvent[]; rows: ServedTimelineRow<BaseActivityEvent>[] };
+    };
   },
 ): TimelineEventsState {
   const defaultHidden = useMemo(() => DEFAULT_HIDDEN_ACTIONS[protocolKey] ?? [], [protocolKey]);
@@ -783,7 +796,7 @@ export function useTimelineEvents(
   // compares the list against the position must say so; `sortedEvents` holds
   // only the ungrouped ones and would understate it by everything inside a
   // folder.
-  const servedEventCount = eventsServed ?? sortedEvents.length;
+  const servedEventCount = placed?.held ?? eventsServed ?? sortedEvents.length;
 
   // Chronological numbering runs over the WHOLE history, so a window's first
   // card carries the number it would have had in the full list. Without the
@@ -821,7 +834,10 @@ export function useTimelineEvents(
     sortedEvents.forEach((e, i) => map.set(e.id, openingCount + i + 1));
     return map;
   }, [sortedEvents, openingCount, servedRows, eventsServed]);
-  const eventNumberOf = useCallback((e: BaseActivityEvent) => numberByIndex.get(e.id) ?? 0, [numberByIndex]);
+  const numbers = placed?.numbers ?? numberByIndex;
+  const eventNumberOf = useCallback((e: BaseActivityEvent) => numbers.get(e.id) ?? 0, [numbers]);
+  const countedEvents = placed?.record.events ?? sortedEvents;
+  const countedRows = placed?.record.rows ?? servedRows;
 
   // Type, asset, and counterparty in one pass — all three are pre-date
   // filters, so all three shape what the heatmap buckets. An event with no
@@ -978,19 +994,19 @@ export function useTimelineEvents(
     // has; the umbrella's row counts each event once, from the same loaded
     // events (`offeredLegs` holds no umbrella with members elsewhere).
     const legCounts = new Map<string, number>();
-    for (const e of sortedEvents) {
+    for (const e of countedEvents) {
       const key = getEventActionKey(e);
       counts.set(key, (counts.get(key) ?? 0) + 1);
       for (const leg of getEventActionLegs(e) ?? []) legCounts.set(leg, (legCounts.get(leg) ?? 0) + 1);
     }
-    // A folder's members are not in `sortedEvents` — they are not on the page
+    // A folder's members are not in `countedEvents` — they are not on the page
     // at all until someone opens it — so the menu adds their own histogram
     // instead. `counts` is per event KIND in the index's own vocabulary, which
     // on the families that serve folders IS `getEventActionKey`'s key, so this
     // is key-for-key with the loop above. A folder's `other` bucket names no
     // kind and so joins none: it is a count without a key, and inventing one
     // would put real members into a bucket that is not theirs.
-    for (const row of servedRows ?? []) {
+    for (const row of countedRows ?? []) {
       if (row.kind !== "folder") continue;
       for (const bucket of row.folder.counts) counts.set(bucket.key, (counts.get(bucket.key) ?? 0) + bucket.count);
     }
@@ -1016,7 +1032,7 @@ export function useTimelineEvents(
           parent,
         }));
       });
-  }, [sortedEvents, protocolKey, win.opening, servedRows, offeredLegs]);
+  }, [countedEvents, protocolKey, win.opening, countedRows, offeredLegs]);
 
   // Commonest asset first — no demoted tier here: an asset is a fact about the
   // position, never noise the way a bot's keep-alive touch is.
@@ -1028,7 +1044,7 @@ export function useTimelineEvents(
     // split one asset into two options, and nothing downstream could tell that
     // from a real second asset.
     const counts = seedCounts(win.opening?.byAsset);
-    for (const e of sortedEvents) {
+    for (const e of countedEvents) {
       for (const key of getEventAssetKeys(e)) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     // The folders' own legs, for the same reason the action menu takes their
@@ -1038,14 +1054,14 @@ export function useTimelineEvents(
     // does for a liquidation on the row path. A leg whose denomination the
     // proxy could not name has no symbol and joins no bucket: an unnamed asset
     // is an omission, never a bucket of its own.
-    for (const row of servedRows ?? []) {
+    for (const row of countedRows ?? []) {
       if (row.kind !== "folder") continue;
       for (const leg of row.folder.legs) {
         if (leg.symbol) counts.set(leg.symbol, (counts.get(leg.symbol) ?? 0) + leg.count);
       }
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([key, count]) => ({ key, label: key, count }));
-  }, [sortedEvents, win.opening, servedRows]);
+  }, [countedEvents, win.opening, countedRows]);
 
   // Commonest counterparty first. No opening-balance seed — the counterparty
   // axis has no lifetime summary to fold in (unlike action/asset counts),
@@ -1053,13 +1069,13 @@ export function useTimelineEvents(
   // loaded rows, not the position's whole history.
   const counterpartyOptions = useMemo<FilterOption[]>(() => {
     const counts = new Map<string, number>();
-    for (const e of sortedEvents) {
+    for (const e of countedEvents) {
       for (const key of getEventCounterpartyKeys(e)) counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     return [...counts.entries()]
       .sort((a, b) => b[1] - a[1])
       .map(([key, count]) => ({ key, label: shortAddr(key), count }));
-  }, [sortedEvents]);
+  }, [countedEvents]);
 
   // Newest version first. A count per version is a count of rows, so it is
   // stated the way the other menus state theirs.
@@ -1308,7 +1324,8 @@ export function useTimelineEvents(
     openingCount,
     // The position's own event count, not the page's — the two differ by the
     // opening balance whenever a window is in force.
-    totalCount: openingCount + servedEventCount,
+    totalCount: placed?.total ?? openingCount + servedEventCount,
+    gapped: placed != null && placed.held < placed.total,
     // …and this one IS the page's: how many of the LOADED rows survive the
     // filters. The opening balance is not re-cut by a filter (see
     // lib/shared/timeline-opening-balance.ts), so it is stated beside this

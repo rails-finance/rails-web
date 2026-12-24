@@ -60,7 +60,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
   if (fixtureFile && !fixture) notFound();
   const [tail, read] = await Promise.all([
     fixture
-      ? { ...fixture, opening: null, grouped: null, positionsFailed: false }
+      ? { ...fixture, opening: null, grouped: null, place: null, positionsFailed: false }
       : loadCompoundV2PositionTail(wallet, grouped),
     // A fixture page states its newest event's block in place of the index head.
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
@@ -86,6 +86,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
           initialCutoffBlock={tail.cutoffBlock}
           initialOpening={tail.opening}
           initialGrouped={tail.grouped}
+          initialPlace={tail.place}
           initialPositionsFailed={tail.positionsFailed}
           fixtureChain={fixture ? fixture.chain : undefined}
           fixturePrices={fixture?.prices}
