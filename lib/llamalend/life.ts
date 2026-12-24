@@ -6,6 +6,8 @@
 //
 // Client-safe.
 
+import { integerDigits } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   llamalendEndsLoan,
@@ -39,6 +41,8 @@ export interface LlamalendLife {
   endedByLiquidation: boolean;
   /** The owner's flows over the loan. */
   owner: LlamalendLoan;
+  /** The same figures in every digit. */
+  digits: Partial<Record<"interest" | "seized" | "convertedTaken" | "cleared", DecimalSum>>;
 }
 
 export interface LlamalendLifeRead {
@@ -91,6 +95,9 @@ export function llamalendLifeOf(
   );
   const sum = (of: (r: (typeof rows)[number]) => bigint, over = rows) => over.reduce((t, r) => t + of(r), ZERO);
   const interest = -sum((r) => r.debtDelta);
+  const seized = sum((r) => abs(r.collDelta), taken);
+  const convertedTaken = sum((r) => r.convertedTaken, taken);
+  const cleared = sum((r) => abs(r.debtDelta), taken);
   return {
     life: {
       from: rows[0].ts,
@@ -99,21 +106,18 @@ export function llamalendLifeOf(
       peakCollateral: coll == null ? null : human(coll, collDecimals),
       peakDebt: debt == null ? null : human(debt, debtDecimals),
       interest: ended && interest >= ZERO ? human(interest, debtDecimals) : null,
-      seized: human(
-        sum((r) => abs(r.collDelta), taken),
-        collDecimals,
-      ),
-      convertedTaken: human(
-        sum((r) => r.convertedTaken, taken),
-        debtDecimals,
-      ),
-      cleared: human(
-        sum((r) => abs(r.debtDelta), taken),
-        debtDecimals,
-      ),
+      seized: human(seized, collDecimals),
+      convertedTaken: human(convertedTaken, debtDecimals),
+      cleared: human(cleared, debtDecimals),
       liquidations: taken.map((r) => ({ at: r.ts })),
       endedByLiquidation: owner.ending === "liquidated",
       owner,
+      digits: {
+        interest: integerDigits(interest, debtDecimals),
+        seized: integerDigits(seized, collDecimals),
+        convertedTaken: integerDigits(convertedTaken, debtDecimals),
+        cleared: integerDigits(cleared, debtDecimals),
+      },
     },
     before: last.before,
   };
