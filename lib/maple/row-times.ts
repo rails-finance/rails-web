@@ -4,6 +4,7 @@
 // the rows loaded on the page and the folders the index served: a folder's
 // last member dates the row after it, even before the folder is opened.
 
+import { inChainOrder } from "@/lib/shared/event-order";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMapleEvent } from "@/lib/shared/types/event-shape";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
@@ -14,12 +15,6 @@ export interface MapleRowTimes {
   /** Queue fills: unix seconds of the request they filled. */
   requestAt?: number;
 }
-
-/** The event id ends in the log index: `<action>:<txhash>:<logIndex>`. */
-const logIndexOf = (id: string): number => {
-  const n = Number(id.slice(id.lastIndexOf(":") + 1));
-  return Number.isFinite(n) ? n : 0;
-};
 
 /** The pools a served folder's members sit in: its legs' pool keys, or the
  *  pools its boundary state names. */
@@ -46,15 +41,16 @@ export function mapleRowTimes(
   // after it dates its interest from that member. A folder over several pools
   // cannot say which pool its last member was in, so the rows after it in
   // those pools state no period rather than a wrong one.
-  type Mark = { block: number; log: number; folder?: { at: number; pools: Set<string> }; event?: BaseActivityEvent };
+  type Mark = { block: number; folder?: { at: number; pools: Set<string> }; event?: BaseActivityEvent };
+  // A folder follows the rows of its last member's block: it is listed after
+  // the events, and the sort keeps that.
   const marks: Mark[] = [
-    ...events.filter(isMapleEvent).map((e) => ({ block: e.blockNumber ?? 0, log: logIndexOf(e.id), event: e })),
+    ...inChainOrder(events.filter(isMapleEvent)).map((e) => ({ block: e.blockNumber ?? 0, event: e })),
     ...unreadFolders(folders, read).map(({ f, pools }) => ({
       block: f.lastBlock,
-      log: Number.MAX_SAFE_INTEGER,
       folder: { at: f.lastAt, pools },
     })),
-  ].sort((a, b) => a.block - b.block || a.log - b.log);
+  ].sort((a, b) => a.block - b.block);
   const out = new Map<string, MapleRowTimes>();
   const lastInPool = new Map<string, number>();
   const requestAt = new Map<string, number>();
@@ -120,10 +116,7 @@ export function mapleHoldings(
   folders?: readonly ServedFolder[] | null,
   read: ReadonlySet<string> = new Set(),
 ): Map<string, MaplePoolHolding> {
-  const rows = events
-    .filter(isMapleEvent)
-    .slice()
-    .sort((a, b) => (a.blockNumber ?? 0) - (b.blockNumber ?? 0) || logIndexOf(a.id) - logIndexOf(b.id));
+  const rows = inChainOrder(events.filter(isMapleEvent));
   const out = new Map<string, MaplePoolHolding>();
   const bad = new Set<string>();
   const shares = new Map<string, number>();
@@ -261,20 +254,14 @@ export function mapleSinceLastEvent(
   blockOf: (pool: string) => number | undefined,
 ): MapleSinceLastEvent[] {
   const unread = unreadFolders(folders, read);
+  const newestIn = new Map(
+    inChainOrder(events.filter(isMapleEvent)).map((e): [string, BaseActivityEvent] => [e.context.data.pool, e]),
+  );
   const out: MapleSinceLastEvent[] = [];
   for (const p of pools) {
     const blockNow = blockOf(p.pool);
     if (p.currentValue == null || blockNow == null || p.shares + p.escrowedShares <= 0) continue;
-    let newest: BaseActivityEvent | undefined;
-    for (const e of events) {
-      if (!isMapleEvent(e) || e.context.data.pool !== p.pool) continue;
-      if (
-        !newest ||
-        (e.blockNumber ?? 0) - (newest.blockNumber ?? 0) > 0 ||
-        ((e.blockNumber ?? 0) === (newest.blockNumber ?? 0) && logIndexOf(e.id) > logIndexOf(newest.id))
-      )
-        newest = e;
-    }
+    const newest = newestIn.get(p.pool);
     if (!newest || !isMapleEvent(newest)) continue;
     const lastBlock = newest.blockNumber ?? 0;
     if (unread.some(({ f, pools }) => pools.has(p.pool) && f.lastBlock >= lastBlock)) continue;

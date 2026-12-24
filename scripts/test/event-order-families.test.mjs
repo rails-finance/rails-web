@@ -178,3 +178,45 @@ test("Fluid: each row's previous balances are the ones the chain left", () => {
       [null, "0", "4000", "6000"],
     );
 });
+
+// ── Maple ──
+const { buildMapleTimeline } = await import("../../lib/sources/api/maple-timeline.ts");
+const { mapleHoldings, mapleRowTimes, mapleSinceLastEvent } = await import("../../lib/maple/row-times.ts");
+
+test("Maple: the saved block 24322396 ends at its queue fill, transaction 124", () => {
+  const saved = fixture("maple-flows").fixtures.find((f) => f.rows.some((r) => r.block_number === "24322396"));
+  // The wallet's page as it stood after that block.
+  const rows = saved.rows.filter((r) => Number(r.block_number) <= 24322396);
+  const fill = rows.find((r) => r.block_number === "24322396" && r.action === "request_fill");
+  const { events } = buildMapleTimeline(rows, saved.wallet);
+  const pool = events.at(-1).context.data.pool;
+  const live = { pool, symbol: "", assetSymbol: "USDC", currentValue: 656_179.296171, shares: 1, escrowedShares: 0 };
+  for (const list of [events, [...events].reverse()]) {
+    const [since] = mapleSinceLastEvent(list, [], new Set(), [live], () => 24329596);
+    assert.equal(since.claimThen, Number(fill.value_after) / 1e6);
+    assert.equal(since.interest.toFixed(6), "100.000000");
+  }
+});
+
+test("Maple: a holding emptied and begun again in one block is held", () => {
+  const row = (tx, txIndex, log, kind, shares) =>
+    event(`${kind}:${tx.slice(2)}:${log}`, tx, txIndex, "maple", {
+      eventType: kind,
+      pool: "syrupusdc",
+      sharesAfter: String(shares),
+      escrowAfter: "0",
+      raw: { rateAssets: "11", rateShares: "10" },
+    });
+  const start = { ...row(`0x${"c3".repeat(32)}`, 0, 1, "deposit", 5), blockNumber: BLOCK - 9, timestamp: T - 90 };
+  const rows = [start, row(TX1, 4, 9, "withdraw", 0), row(TX2, 7, 2, "deposit", 8)];
+  assert.deepEqual(
+    mapleHoldings(rows)
+      .get("syrupusdc")
+      .stretches.map((s) => s.toAt),
+    [T, null],
+  );
+  // An unopened folder stands after the rows of its last block.
+  const folder = { responseId: "f", lastBlock: BLOCK, lastAt: T + 1, legs: [{ asset: "syrupusdc" }] };
+  const after = { ...row(`0x${"d4".repeat(32)}`, 0, 1, "deposit", 9), blockNumber: BLOCK + 5, timestamp: T + 60 };
+  assert.equal(mapleRowTimes([...rows, after], [folder]).get(after.id).prevAt, T + 1);
+});
