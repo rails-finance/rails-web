@@ -68,13 +68,18 @@ export function MorphoFlowsNote({ facts, loanSymbol, collSymbol, name }: MorphoF
       )}
       {borrower && facts && (
         <p>
-          Every collateral flow takes the oracle&apos;s price after the last event of its UTC day; a liquidation keeps
-          the price it ran on.
+          {facts.closes
+            ? "Every collateral flow takes the oracle's price at the close of its UTC day, and one today the price after the day's last event; a liquidation keeps the price it ran on."
+            : "Every collateral flow takes the oracle's price after the last event of its UTC day; a liquidation keeps the price it ran on."}
+          {facts.closes && facts.closes.unstored > 0
+            ? ` No closing price is stored for ${n(facts.closes.unstored, "one day", "days")} with collateral flows, so the flows on ${facts.closes.unstored === 1 ? "it" : "them"} take the price after the day's last event.`
+            : ""}
           {facts.nearest > 0
             ? ` ${n(facts.nearest, "One collateral flow takes", "collateral flows take")} the nearest priced day's price (the page prices at most ${MORPHO_PRICE_DAYS} days).`
             : ""}{" "}
-          No daily oracle price is recorded, so between days with events the collateral keeps the price of the latest
-          priced day, and a price more than 30 days old is stated as such.
+          {facts.closes
+            ? "Between days with events the collateral takes the price at each day's close."
+            : "No daily oracle price is recorded, so between days with events the collateral keeps the price of the latest priced day, and a price more than 30 days old is stated as such."}
         </p>
       )}
     </div>

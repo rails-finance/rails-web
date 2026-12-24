@@ -103,6 +103,9 @@ interface MorphoPositionViewProps {
   /** A page fixture's reads (`?fixture=`) in place of the live chain read and
    *  the oracle's day prices; the page then reads nothing live. */
   fixture?: { chain: MorphoChainPositionResponse | null; prices: [number, number][] };
+  /** The market's oracle from the census; null for a market made since, whose
+   *  oracle the live read gives. */
+  marketOracle: string | null;
 }
 
 export default function MorphoPositionView({
@@ -114,6 +117,7 @@ export default function MorphoPositionView({
   initialGrouped,
   initialPositionsFailed = false,
   fixture,
+  marketOracle,
 }: MorphoPositionViewProps) {
   // The event route: the sub-nav and the event's card in page mode with the
   // shared column.
@@ -343,6 +347,15 @@ export default function MorphoPositionView({
         : null,
     [chain],
   );
+  const flowOracle = marketOracle ?? chain?.oracle ?? null;
+  const flowSeries =
+    view?.collateralToken && view.loanToken
+      ? flowOracle
+        ? { oracle: flowOracle, collateral: view.collateralToken, loan: view.loanToken }
+        : chainSettled
+          ? "unread"
+          : "reading"
+      : undefined;
   const flows = useMorphoFlows({
     wholeEvents: flowWhole ? morphoEvents : null,
     fetchAll: fetchAllHistory,
@@ -356,6 +369,7 @@ export default function MorphoPositionView({
     open: view?.status === "open",
     live: flowLive,
     risk: morphoRisk(chain && !chain.chainStale ? chain : null),
+    series: flowSeries,
     fixturePrices: fixture?.prices,
   });
 

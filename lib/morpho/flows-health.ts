@@ -7,9 +7,9 @@
 // - A day's LTV is debt ÷ (collateral × price): the flows replay's balances
 //   at the day's close (the debt grown at the rate the market charged until
 //   its next event), the market oracle's price in the loan token at the
-//   latest event that priced the collateral (no daily oracle series is
-//   recorded). A day with no event keeps the last event's price
-//   and is drawn dotted.
+//   latest event that priced the collateral, or at each day's close where the
+//   daily store has the market's oracle (`closes`). A day with no price keeps
+//   the last one; where the prices are the events', it is drawn dotted.
 // - The line is the market's LLTV, fixed when the market was created: one
 //   read per day with events, every one the same, so no day is dotted for it.
 // - The collateral's level is debt ÷ (collateral × LLTV) (`morphoLiqPrice`,
@@ -60,21 +60,24 @@ function morphoLevels(lines: readonly HealthLine[]): Map<string, number> {
   return out;
 }
 
-/** Morpho Blue's source: the market's oracle, its LLTV. */
-export function morphoHealthSource(chain: number, loanSymbol: string): HealthSource {
+/** Morpho Blue's source: the market's oracle, its LLTV; `closes` where the
+ *  prices are the daily store's. */
+export function morphoHealthSource(chain: number, loanSymbol: string, closes = false): HealthSource {
   return {
     oracle: "the market oracle's",
     pool: "the market",
     chain,
     factors: ["LLTV", "liquidation loan-to-value (LLTV)"],
     readAt: "fixed when the market was created",
-    priceAt: [
-      "at the block of each day's last event, held between events",
-      "at the block of the last event on or before the day",
-    ],
+    priceAt: closes
+      ? ["at each day's close", "at the close of the day, or of the last day with a price before it"]
+      : [
+          "at the block of each day's last event, held between events",
+          "at the block of the last event on or before the day",
+        ],
     held: "the market's LLTV, fixed when the market was created",
     live: "the card's LTV now: the debt over the collateral's value at the market's oracle, from the live market read",
-    stepped: true,
+    ...(closes ? {} : { stepped: true as const }),
     levels: {
       of: morphoLevels,
       formula: "debt ÷ (collateral × LLTV)",
@@ -93,12 +96,19 @@ export function morphoHealthSource(chain: number, loanSymbol: string): HealthSou
         summary:
           "LLTV — fixed when the market was created: above it a liquidator can repay the debt and take collateral.",
       },
-      help: `on the same days: the debt over the collateral's value at the market oracle's price, in ${loanSymbol}. The oracle's price is taken after each day's last event, so a day between events keeps the last such price and is drawn dotted; the debt grows by the market's interest. The red line is the market's LLTV, fixed when the market was created; above it the position can be liquidated. The list in the tip picks it or the collateral's price.`,
+      help: `on the same days: the debt over the collateral's value at the market oracle's price, in ${loanSymbol}. ${closes ? CLOSE_HELP : EVENT_HELP}; the debt grows by the market's interest. The red line is the market's LLTV, fixed when the market was created; above it the position can be liquidated. The list in the tip picks it or the collateral's price.`,
     },
   };
 }
 
+const EVENT_HELP =
+  "The oracle's price is taken after each day's last event, so a day between events keeps the last such price and is drawn dotted";
+const CLOSE_HELP = "The oracle's price is taken at each day's close; a day with none keeps the last such price";
+
 /** The collateral price's sentence in the how-to-read. */
-export function morphoPriceHelp(loanSymbol: string): string {
-  return `on the same days, in ${loanSymbol} at the market oracle's price after each day's last event, held between events and drawn dotted there; the red line is where the position liquidates, the debt ÷ (collateral × LLTV) after each event, grown by the market's interest between.`;
+export function morphoPriceHelp(loanSymbol: string, closes = false): string {
+  const at = closes
+    ? "at each day's close, a day with none keeping the last"
+    : "after each day's last event, held between events and drawn dotted there";
+  return `on the same days, in ${loanSymbol} at the market oracle's price ${at}; the red line is where the position liquidates, the debt ÷ (collateral × LLTV) after each event, grown by the market's interest between.`;
 }

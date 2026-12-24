@@ -6,10 +6,13 @@
 // folder-served page reads the flat history once (the read its CSV export
 // makes), and a read short of the whole history is a failed read, since a
 // replay of part of a history would state the wrong lifetime. The market
-// oracle is priced once a UTC day, at the block of the day's last row
-// (lib/morpho/price-days.ts): from that row where it carries a price (a
-// liquidation), else from /api/chain/morpho/prices, at most
-// MORPHO_PRICES_PER_REQUEST blocks a request, two requests at a time.
+// oracle is priced once a UTC day (lib/morpho/price-days.ts): from the day's
+// last row where it carries a price (a liquidation); on Ethereum, from the
+// daily store at the day's close (lib/api/fetch-morpho-day-prices.ts), read once
+// per page; else, for today and any day the store has none for, from
+// /api/chain/morpho/prices at the block of the day's last row, at most
+// MORPHO_PRICES_PER_REQUEST blocks a request, two requests at a time. A store
+// that was not read is a failed read: the chain is not asked for its days.
 // It also gives the page the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
@@ -33,28 +36,9 @@ import {
   type MorphoLive,
   type MorphoRoles,
 } from "@/lib/morpho/flows";
-import { MORPHO_PRICE_DAYS, morphoDayPriceMap, morphoPriceChunks, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
-import type { MorphoPricesResponse } from "@/lib/sources/chain/morpho-prices";
+import { morphoDayPriceMap, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
+import { type MorphoDayPrices, type MorphoSeriesOf, readMorphoDayPrices } from "@/lib/api/fetch-morpho-day-prices";
 
-/** One request's prices by block, asked once more after a failure; a request
- *  that fails twice reads as none, and the days it held take the nearest
- *  priced day's price. */
-async function loadMorphoPrices(marketId: string, chainId: number, blocks: number[]): Promise<[number, number][]> {
-  // The one spelling the route takes (`parseMorphoPricesQuery`), for one
-  // edge-cache entry per set of blocks; `v=1` keys a changed answer away from an older one.
-  const market = marketId.toLowerCase().replace(/^0x/, "");
-  const url = `/api/chain/morpho/prices?chain=${chainId}&market=${market}&blocks=${blocks.join(",")}&v=1`;
-  const once = async (): Promise<[number, number][] | null> => {
-    try {
-      const r = await fetch(url);
-      const d = r.ok ? ((await r.json()) as MorphoPricesResponse) : null;
-      return Array.isArray(d?.prices) ? d.prices : null;
-    } catch {
-      return null;
-    }
-  };
-  return (await once()) ?? (await new Promise((r) => setTimeout(r, 800)).then(once)) ?? [];
-}
 const NO_EVENTS: never[] = [];
 
 export interface MorphoFlowsInput {
@@ -78,7 +62,11 @@ export interface MorphoFlowsInput {
   /** The card's risk figures from the live read, for the health view; null
    *  where the card states no LTV. */
   risk?: MorphoRisk | null;
-  /** A page fixture's oracle prices by block, in place of the price read. */
+  /** The market's oracle and tokens, whose closes the daily store holds;
+   *  "reading" while the page finds the oracle, "unread" where it could not.
+   *  Unset where the store has no such series (Base, Arbitrum). */
+  series?: MorphoSeriesOf | "reading" | "unread";
+  /** A page fixture's oracle prices by block, in place of the price reads. */
   fixturePrices?: [number, number][];
 }
 
@@ -106,6 +94,9 @@ export interface MorphoFlowsNoteFacts {
    *  the price it ran on), and at the nearest priced day's. */
   priced: number;
   nearest: number;
+  /** The store's closes price the past days, all but `unstored` of those with a
+   *  collateral flow; null where the store was not asked or has none. */
+  closes: { unstored: number } | null;
   /** Rows whose debt the answer states as principal (no market totals). */
   principalRows: number;
   /** Liquidations, and those that wrote debt off. */
@@ -123,6 +114,8 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   /** The time the position was last open; null while its whole history is not
    *  in hand. */
   life: MorphoLastLife | null;
+  /** Reads the daily store again where that read failed. */
+  again?: () => void;
 } {
   const [fetched, setFetched] = useState<{ events: BaseActivityEvent[] | null; read: FlowsRead }>({
     events: null,
@@ -153,41 +146,48 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
 
   const source = p.wholeEvents ?? fetched.events;
   const bare = useMemo(() => (source ? morphoFlowEvents(source, p.chainId) : []), [source, p.chainId]);
-  // One oracle read per UTC day with rows, where any row holds collateral.
-  const blocks = useMemo(() => {
-    const borrower = bare.some((e) => Math.abs(e.collDelta) > 0 || (e.collAfter ?? 0) > 0);
-    return borrower ? morphoPriceDayBlocks(bare, MORPHO_PRICE_DAYS) : [];
-  }, [bare]);
-  const blocksKey = `${p.marketId}:${p.chainId}:${blocks.join(",")}`;
-  const [prices, setPrices] = useState<{ key: string; map: Map<number, number> } | null>(null);
-  const { fixturePrices } = p;
+  // The days a price is wanted for, where any row holds collateral.
+  const borrower = useMemo(() => bare.some((e) => Math.abs(e.collDelta) > 0 || (e.collAfter ?? 0) > 0), [bare]);
+  const [tries, setTries] = useState(0);
+  const again = useCallback(() => setTries((n) => n + 1), []);
+  const { fixturePrices, series } = p;
+  const seriesKey = typeof series === "object" ? `${series.oracle}:${series.collateral}:${series.loan}` : series;
+  const daysKey = borrower
+    ? morphoPriceDayBlocks(bare, Infinity).join(",") || (bare.length > 0 ? String(bare[0].block) : "")
+    : "";
+  const pricesKey = `${p.marketId}:${p.chainId}:${seriesKey}:${daysKey}`;
+  const [prices, setPrices] = useState<{ key: string; got: MorphoDayPrices | "failed" } | null>(null);
   useEffect(() => {
     if (source == null) return;
+    const none = { map: new Map<number, number>(), closes: null };
     if (fixturePrices) {
-      setPrices({ key: blocksKey, map: morphoDayPriceMap(bare, new Map(fixturePrices)) });
+      setPrices({ key: pricesKey, got: { ...none, map: morphoDayPriceMap(bare, new Map(fixturePrices)) } });
+      return;
+    }
+    if (!borrower) {
+      setPrices({ key: pricesKey, got: none });
+      return;
+    }
+    if (series === "reading") return;
+    if (series === "unread") {
+      setPrices({ key: pricesKey, got: "failed" });
       return;
     }
     let live = true;
-    const chunks = morphoPriceChunks(blocks);
-    const reads = new Map<number, number>();
-    let next = 0;
-    const worker = async () => {
-      while (live && next < chunks.length) {
-        const chunk = chunks[next++];
-        for (const [b, price] of await loadMorphoPrices(p.marketId, p.chainId, chunk))
-          if (price > 0) reads.set(b, price);
-      }
-    };
-    Promise.all(Array.from({ length: Math.min(2, chunks.length) }, worker)).then(() => {
-      if (live) setPrices({ key: blocksKey, map: morphoDayPriceMap(bare, reads) });
+    setPrices(null);
+    readMorphoDayPrices({ bare, series, marketId: p.marketId, chainId: p.chainId, going: () => live }).then((got) => {
+      if (live) setPrices({ key: pricesKey, got });
     });
     return () => {
       live = false;
     };
-    // `blocksKey` stands for the market, the chain and the blocks.
+    // `pricesKey` stands for the market, the chain, its series and the days.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocksKey, source == null]);
-  const priced = prices?.key === blocksKey ? prices.map : null;
+  }, [pricesKey, source == null, tries]);
+  const got = prices?.key === pricesKey ? prices.got : null;
+  const unread = got === "failed";
+  const priced = got === "failed" ? null : (got?.map ?? null);
+  const closes = got === "failed" ? null : (got?.closes ?? null);
   const rows = useMemo(
     () => (source && priced ? morphoFlowEvents(source, p.chainId, priced) : null),
     [source, priced, p.chainId],
@@ -207,9 +207,10 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
             lltv: p.lltv,
             now,
             live: p.open ? p.live : null,
+            closes,
           }
         : null,
-    [now, p.loanSymbol, p.collSymbol, p.loanAddress, p.collAddress, p.lltv, p.open, p.live],
+    [now, p.loanSymbol, p.collSymbol, p.loanAddress, p.collAddress, p.lltv, p.open, p.live, closes],
   );
   const replay = useMemo(() => (rows && opts && rows.length > 0 ? morphoFlowReplay(rows, opts) : null), [rows, opts]);
   const over = useCallback(
@@ -230,7 +231,10 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
         : null,
     [replay, p.lltv],
   );
-  const healthSource = useMemo(() => morphoHealthSource(p.chainId, p.loanSymbol ?? ""), [p.chainId, p.loanSymbol]);
+  const healthSource = useMemo(
+    () => morphoHealthSource(p.chainId, p.loanSymbol ?? "", closes != null),
+    [p.chainId, p.loanSymbol, closes],
+  );
   const risk = p.open ? (p.risk ?? null) : null;
   const grain = 10 ** (replayedTimeline?.unit?.scale ?? 0);
   // Keyed by its figures: the page hands a new object on each render.
@@ -263,19 +267,24 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       roles: replay.roles,
       priced: collFlows.length - nearest,
       nearest,
+      closes: closes && { unstored: closes.unstored },
       principalRows: replay.replayed.filter(
         (r) => r.ev.debtBefore == null && (r.ev.kind === "borrow" || r.ev.kind === "repay"),
       ).length,
       liquidations: liq.length,
       badDebt: liq.filter((r) => r.legs.some((l) => l.bucket === MO.badDebt)).length,
     };
-  }, [replay]);
+  }, [replay, closes]);
   const read: FlowsRead =
     p.wholeEvents == null && fetched.read !== "done"
       ? fetched.read
-      : now == null || (source != null && priced == null)
-        ? "reading"
-        : "done";
+      : unread
+        ? "failed"
+        : now == null || (source != null && priced == null)
+          ? "reading"
+          : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
-  return { timeline, read, focus, facts, over, life };
+  // An oracle the page could not find is not found by asking the store again.
+  const retry = unread && series !== "unread" ? again : undefined;
+  return { timeline, read, focus, facts, over, life, ...(retry ? { again: retry } : {}) };
 }

@@ -6,9 +6,10 @@
 // Token units by charter. Morpho Blue prices nothing in USD: a market's oracle
 // prices its collateral in its loan token. So the bars and the line are in the
 // loan token (`FlowTimeline.unit`), and the collateral is converted at the
-// market's oracle price once a UTC day, at the block of the day's last event
-// (lib/morpho/price-days.ts): a liquidation row carries the price it ran on
-// (server mig 112), and the page reads the others from /api/chain/morpho/prices.
+// market's oracle price once a UTC day (lib/morpho/price-days.ts): at the day's
+// close, from the daily store, on Ethereum; at the block of the day's last event
+// where the store has none, from /api/chain/morpho/prices. A liquidation row
+// carries the price it ran on (server mig 112).
 //
 // Each row states the position after it, as the market's totals price its
 // shares (toAssetsUp on the debt, toAssetsDown on the supply), and the same
@@ -32,8 +33,8 @@
 // Between events the debt and the supply grow at the rate the market paid
 // between those two events (the next event's interest over the balance and
 // the time), and after the last event at the market's rate now. The
-// collateral keeps the oracle price of its latest priced day: no daily oracle
-// series is recorded.
+// collateral takes the store's price each day, and where it has none keeps the
+// price of its latest priced day.
 //
 // Pure: tested offline in scripts/verify/verify-morpho-flows.ts.
 
@@ -46,6 +47,8 @@ import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, MorphoContext, MorphoEventType } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import { morphoPriceHelp } from "@/lib/morpho/flows-health";
+import type { MorphoClosePrice } from "@/lib/morpho/price-days";
+import type { DayObs } from "@/lib/shared/price-series";
 
 const DAY_S = 86_400;
 const ONE_YEAR_S = 31_557_600;
@@ -423,6 +426,13 @@ export interface MorphoLive {
   supplyApr?: number | null;
 }
 
+/** The daily store's closes, and how many past days with a collateral flow it
+ *  has none for (`morphoUnstoredDays`). */
+export interface MorphoCloses {
+  prices: readonly MorphoClosePrice[];
+  unstored: number;
+}
+
 export interface MorphoFlowOptions {
   loanSymbol: string;
   collSymbol: string;
@@ -434,6 +444,10 @@ export interface MorphoFlowOptions {
   /** Unix seconds now; the page's clock. */
   now: number;
   live: MorphoLive | null;
+  /** The daily store's price at each day's close, where the page read them and
+   *  the store has the market's oracle; unset, each day is priced at the block
+   *  of its last event. */
+  closes?: MorphoCloses | null;
 }
 
 /** The replay with the rates between rows, for the timeline, the cards and
@@ -672,12 +686,25 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
   const pricedNow = livePrice ?? last.price;
 
   // The collateral's oracle price on each day a row priced it, and today's.
-  const collObs = new Map<number, number>();
-  for (const r of replayed) if (r.ownPrice && r.price > 0) collObs.set(Math.floor(r.ev.ts / DAY_S), r.price * G);
+  // With the store's closes, every day of the life has its own.
+  const closes = o.closes?.prices.length ? o.closes : null;
+  const collObs = new Map<number, DayObs>();
+  const observe = (d: number, usd: number, block?: number | null) =>
+    collObs.set(d, block != null ? [d, usd, block] : [d, usd]);
+  const closeOf = new Map<number, number>();
+  for (const [d, price, block] of closes?.prices ?? []) {
+    if (d < firstDay || d > endDay) continue;
+    closeOf.set(d, price);
+    observe(d, price * G, block);
+  }
+  for (const r of replayed) {
+    const d = Math.floor(r.ev.ts / DAY_S);
+    if (r.ownPrice && r.price > 0 && r.price !== closeOf.get(d)) observe(d, r.price * G);
+  }
   // Days before the first priced row take its price, as their flows do.
   if (![...collObs.keys()].some((d) => d <= firstDay) && replayed[0].price > 0)
-    collObs.set(firstDay, replayed[0].price * G);
-  if (livePrice != null && open) collObs.set(today, livePrice * G);
+    observe(firstDay, replayed[0].price * G);
+  if (livePrice != null && open) observe(today, livePrice * G);
   // The debt's and the supply's price each day: a grain a token, grown at the
   // rate since the last row to the day's end; today's meets the live read.
   const debtObs: [number, number][] = [];
@@ -709,9 +736,9 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
       assets.push({ side: "debt", symbol: o.loanSymbol, amount: nowDebt, usd: nowDebt * G });
   }
 
-  const dailyPrices: Record<string, [number, number][]> = {};
+  const dailyPrices: Record<string, DayObs[]> = {};
   if (roles.borrower) {
-    dailyPrices[COLL] = [...collObs].sort((a, b) => a[0] - b[0]);
+    dailyPrices[COLL] = [...collObs.values()].sort((a, b) => a[0] - b[0]);
     dailyPrices[DEBT] = debtObs;
   }
   if (roles.lender) dailyPrices[SUPPLY] = supplyObs;
@@ -733,11 +760,14 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
     seriesCarry: true,
     ...(roles.borrower
       ? {
-          priceSource: "the market oracle at the block of each day's last event",
-          priceMarks: { [COLL]: { help: morphoPriceHelp(o.loanSymbol) } },
+          priceSource: closes
+            ? "the market oracle at each day's close"
+            : "the market oracle at the block of each day's last event",
+          priceMarks: { [COLL]: { help: morphoPriceHelp(o.loanSymbol, closes != null) } },
           carriedWhy: {
-            [COLL]:
-              "no daily oracle price is recorded for this market, so a day between events keeps the price of the last day with events.",
+            [COLL]: closes
+              ? "no price is stored for this market's oracle on this day, so it keeps the last one."
+              : "no daily oracle price is recorded for this market, so a day between events keeps the price of the last day with events.",
           },
         }
       : {}),
@@ -746,7 +776,7 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
       collateral: roles.borrower ? (roles.lender ? "Collateral and supply" : "Collateral") : "Supplied",
       debt: "Debt",
     },
-    words: morphoFlowWords(o.loanSymbol, o.collSymbol, roles),
+    words: morphoFlowWords(o.loanSymbol, o.collSymbol, roles, closes),
     ...(o.loanAddress || o.collAddress
       ? {
           addresses: {
@@ -763,6 +793,7 @@ export function morphoFlowWords(
   loanSymbol: string,
   collSymbol: string,
   roles: MorphoRoles,
+  closes: MorphoCloses | null = null,
 ): NonNullable<FlowTimeline["words"]> {
   const collRest = roles.borrower
     ? roles.lender
@@ -778,8 +809,9 @@ export function morphoFlowWords(
   const collBasis = `the ${collSymbol} held after the last event by then, at the market oracle's price on the latest day that priced it, in ${loanSymbol}.`;
   return {
     held: "Still supplied",
-    throughput:
-      "each at the market oracle's price at the block of its day's last event (a liquidation at the price it ran on)",
+    throughput: closes
+      ? `each at the market oracle's price at its day's close (${closes.unstored > 0 ? "today's, and one on a day with no stored price," : "today's"} at the block of the day's last event, a liquidation at the price it ran on)`
+      : "each at the market oracle's price at the block of its day's last event (a liquidation at the price it ran on)",
     throughputFormula: "Σ amount × price",
     restBySide: {
       collateral: collRest,
