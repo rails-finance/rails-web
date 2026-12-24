@@ -328,22 +328,21 @@ export const PROFILE_CLEARANCE = "md:pr-10";
  *  in px below md and from md, the same as a box's classes, its 21px gap to
  *  the words from md (`gapX` and `gap` change together) and the row's least
  *  height. */
-/** The brand rail's top stack in px (H1; components/nav/brand-rail.tsx draws
- *  from these): the rail's top padding, the Rails mark's box, the gap, and
- *  the panel toggle (H15.1). */
-export const RAIL = { top: 16, mark: 38, gap: 14, toggle: 38 } as const;
-
-/** The panel toggle's centre, px from the viewport top. */
-export const RAIL_TOGGLE_CENTRE = RAIL.top + RAIL.mark + RAIL.gap + RAIL.toggle / 2;
+/** The header row from md (components/nav/page-shell.tsx): the Rails glyph
+ *  (H15.1) and the profile control (H20) at the page's top corners, px from
+ *  the viewport top, and their height (ui-jobs 1140). */
+export const HEADER_ROW = { top: 15, height: 38 } as const;
 
 /** An app page's top padding (`py-8`), px. */
 export const PAGE_TOP = 32;
 
-/** The app column's pull from md, px (rail-shell.tsx). */
-export const APP_PULL = 17;
+/** Where an app page's first row starts from md, px from the viewport top:
+ *  8px under the header row. */
+export const APP_FIRST_ROW = HEADER_ROW.top + HEADER_ROW.height + 8;
 
-/** Where an app page's first row starts from md, px from the viewport top. */
-export const APP_FIRST_ROW = PAGE_TOP - APP_PULL;
+/** The app column's pull from md, px (page-shell.tsx): negative, a push,
+ *  so the page's top padding ends at `APP_FIRST_ROW`. */
+export const APP_PULL = PAGE_TOP - APP_FIRST_ROW;
 
 /** The wallet group's height from md, px: the address line over the
  *  protocol line, centred on the facehash. */
@@ -355,19 +354,10 @@ export const HEADING = {
   gapX: "md:gap-x-[21px]",
   gap: "md:gap-[21px]",
   row: "min-h-[38px]",
-  /** From md the wallet heading drops so the facehash's centre is level with
-   *  the rail's panel toggle (Miles, 18 Dec 2026); everything under it moves
-   *  with it. A phone has no rail and keeps its top. Set as CSS variables on
-   *  the heading (`dropVars`), read by `drop` and `groupBox`. */
-  /** The drop, px. */
-  dropPx: RAIL_TOGGLE_CENTRE - APP_FIRST_ROW - GROUP_HEIGHT / 2,
-  /** The wallet group's height from md, px. */
+  /** The wallet group's height from md, px, set on the heading as a CSS
+   *  variable (`groupVars`) and read by `groupBox`. */
   groupPx: GROUP_HEIGHT,
-  dropVars: {
-    "--heading-drop": `${RAIL_TOGGLE_CENTRE - APP_FIRST_ROW - GROUP_HEIGHT / 2}px`,
-    "--heading-group-h": `${GROUP_HEIGHT}px`,
-  },
-  drop: "md:mt-[var(--heading-drop)]",
+  groupVars: { "--heading-group-h": `${GROUP_HEIGHT}px` },
   groupBox: "md:min-h-[var(--heading-group-h)]",
 } as const;
 
@@ -430,14 +420,15 @@ export const ELLIPSIS_PILL = {
 /** The profile control's glyph (H20, lucide UserRound) in place of a facehash. */
 export const PROFILE_GLYPH = "size-5";
 
-/** The profile control (H20; components/nav/rail-shell.tsx): px from the app
- *  column's top, and its height. From the top of a page with the fixed
- *  header it stays put as the page scrolls, over the band. */
-export const PROFILE_CORNER = { top: PAGE_TOP, height: 38 } as const;
-
 /** Where the wallet group sticks, px from the viewport top: level with the
- *  profile control's top. */
-const STUCK_TOP = PROFILE_CORNER.top - APP_PULL;
+ *  header row's top. */
+const STUCK_TOP = HEADER_ROW.top;
+
+/** The corners' controls in the app column (H15.1, H20;
+ *  components/nav/page-shell.tsx): px from the column's top, above it, and
+ *  their height. From the top of a page with the fixed header they stay put
+ *  as the page scrolls, over the band. */
+export const PROFILE_CORNER = { top: STUCK_TOP + APP_PULL, height: HEADER_ROW.height } as const;
 
 /** The fixed header's stages (Miles, 18 Dec 2026:
  *  components/shared/header-band.tsx), each a static layout of a moment in
@@ -470,8 +461,8 @@ const HEADER_GLASS = { docked: "header-glass header-glass-on", scroll: "header-g
 export interface HeaderStageValues {
   /** The band is fixed from md, over the page. */
   fixed: boolean;
-  /** The drop that levels the facehash with the rail's toggle. */
-  drop: boolean;
+  /** The group's height held from md, so the facehash centres on it. */
+  holdGroup: boolean;
   /** The H7 row and the lifecycle line under the heading. */
   pageRow: boolean;
   /** The gap between the group and the position heading. */
@@ -486,7 +477,7 @@ export interface HeaderStageValues {
 
 const FULL: HeaderStageValues = {
   fixed: false,
-  drop: true,
+  holdGroup: true,
   pageRow: true,
   titleGap: HEADING_PROTOCOL.titleGap,
   top: STUCK_TOP,
@@ -494,7 +485,13 @@ const FULL: HeaderStageValues = {
   ground: "",
 };
 
-const STAGE_ONE: HeaderStageValues = { ...FULL, fixed: true, drop: false, pageRow: false, ground: HEADER_GLASS.scroll };
+const STAGE_ONE: HeaderStageValues = {
+  ...FULL,
+  fixed: true,
+  holdGroup: false,
+  pageRow: false,
+  ground: HEADER_GLASS.scroll,
+};
 
 /** `scroll`, the default: the full layout in flow, the band fixed over it
  *  from md and placed by the scroll, its glass drawn under
@@ -516,7 +513,7 @@ const SCROLL: HeaderStageValues = {
 const STUCK_GROUP_TOP = STUCK_TOP + PROFILE_CORNER.height / 2 - GROUP_HEIGHT / 2;
 export const HEADER_SCROLL = {
   stuckTop: STUCK_GROUP_TOP,
-  travel: STUCK_TOP + HEADING.dropPx - STUCK_GROUP_TOP,
+  travel: APP_FIRST_ROW - STUCK_GROUP_TOP,
   titleGap: 48,
   bottom: 18,
   slack: 8,
@@ -529,10 +526,10 @@ export const HEADER_STAGES: Record<HeaderStage, HeaderStageValues> = {
   compact: { ...STAGE_ONE, titleGap: "", bottom: "pb-[18px]", ground: HEADER_GLASS.docked },
 };
 
-/** The fixed band (H13 from md), its ground each stage's, under the profile control and the rail (z-40) and
+/** The fixed band (H13 from md), its ground each stage's, under the corners' controls (z-40) and
  *  every dropdown. */
 export const HEADER_BAND = {
-  band: "fixed inset-x-0 top-0 z-30 md:left-14",
+  band: "fixed inset-x-0 top-0 z-30",
   /** Where a docking strip pushes it off: sticky in a run of the page. */
   run: "absolute z-30 pointer-events-none",
   pushed: "sticky top-0 pointer-events-auto",

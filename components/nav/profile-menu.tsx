@@ -26,9 +26,11 @@
 // is kept in this browser (`OPEN_KEY`). Its chevron follows the dropdown rule
 // for collapsible groups (lib/shared/ui-grammar.ts `disclosureChevron`): down
 // and always shown while closed; up while open, shown on the header's hover
-// or keyboard focus and always on a touch screen. The theme is set at the
-// brand rail's foot from md and at the wallet panel's foot below md
-// (components/nav/theme-switch.tsx).
+// or keyboard focus and always on a touch screen.
+//
+// 3. A hairline across the whole panel, then the theme: Light, Dark and Auto
+//    (components/nav/theme-switch.tsx), its one place at every width since
+//    the brand rail went (ui-jobs 1140).
 //
 // A kind is drawn when it holds something starred; Focus views also while a
 // view is in use. Stars alone decide the entries under it (ui-jobs 652): Focus
@@ -52,10 +54,10 @@
 // The menu is a portal positioned against the control, so it stands over the
 // page wherever the control sits; from md it is placed in page coordinates and
 // scrolls with the page as one piece with the control (ui-jobs 602) (H2 below md, the column's corner from md;
-// components/nav/rail-shell.tsx). Escape, a press outside and a lookup close
+// components/nav/page-shell.tsx). Escape, a press outside and a lookup close
 // it, and focus returns to the control; the arrow keys, Home and End move
 // through its items in order (Start here, Saved views, learn more or each
-// kind and its rows, Advanced, the switch), Advanced's rows left out while it is closed; on
+// kind and its rows, Advanced, the switch, the theme's three choices), Advanced's rows left out while it is closed; on
 // Advanced ArrowRight opens it and ArrowLeft closes it.
 
 import { CHROME_HOVER, CHROME_HOVER_ON } from "@/components/nav/chrome-hover";
@@ -92,6 +94,7 @@ import { setProvPreference, useProvPreference } from "@/lib/shared/prov-preferen
 import { setIncludeTestnets, useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { ProvInspectorIndicator, putDownInspector } from "@/components/shared/prov-inspector";
 import { menuEntries } from "@/lib/shared/sessions";
+import { ThemeSwitch } from "@/components/nav/theme-switch";
 import { SAVED_NAME, SAVED_PATH } from "@/components/shared/bookmarks-name";
 
 /** The control's and the menu's accessible name: what the menu holds as a whole. */
@@ -776,6 +779,8 @@ export function ProfileMenu() {
                 <ProvInspectorSwitch onDone={done} />
                 <TestnetsSwitch />
               </MenuSection>
+              <div aria-hidden="true" className={`-mx-3 mt-2 mb-2 ${HAIRLINE}`} data-profile-menu-rule="theme" />
+              <ThemeSwitch />
             </div>
           </>,
           document.body,

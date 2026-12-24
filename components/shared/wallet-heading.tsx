@@ -467,8 +467,8 @@ export function PositionWalletHeading({
   );
   return (
     <div
-      className={`${HEADER_GROUP} ${className ?? ""} ${v.drop ? HEADING.drop : ""}`.trim()}
-      style={v.drop ? (HEADING.dropVars as CSSProperties) : undefined}
+      className={`${HEADER_GROUP} ${className ?? ""}`.trim()}
+      style={v.holdGroup ? (HEADING.groupVars as CSSProperties) : undefined}
       data-anatomy="H13"
       data-position-wallet-row=""
     >
@@ -479,7 +479,7 @@ export function PositionWalletHeading({
           under it as the page scrolls (Miles, 22 Dec 2026). */}
       <HeaderBand stage={stage}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" data-header-stage={stage}>
-          <div className={`${HEADING_PROTOCOL.group} ${v.drop ? HEADING.groupBox : ""}`}>
+          <div className={`${HEADING_PROTOCOL.group} ${v.holdGroup ? HEADING.groupBox : ""}`}>
             {face}
             <div className={HEADING_PROTOCOL.lines}>
               {address}

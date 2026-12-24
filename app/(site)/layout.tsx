@@ -1,4 +1,4 @@
-import { RailShell } from "@/components/nav/rail-shell";
+import { PageShell } from "@/components/nav/page-shell";
 import { SiteFooter } from "@/components/site/SiteFooter";
 
 /** Site routes (home, about, blog, coverage, pulse, privacy, terms, export):
@@ -6,8 +6,8 @@ import { SiteFooter } from "@/components/site/SiteFooter";
  *  in the site column, with the marketing footer. */
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
-    <RailShell column="site" footer={<SiteFooter />}>
+    <PageShell column="site" footer={<SiteFooter />}>
       {children}
-    </RailShell>
+    </PageShell>
   );
 }

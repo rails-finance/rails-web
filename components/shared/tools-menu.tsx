@@ -24,8 +24,8 @@ import { MobileSheet } from "@/components/shared/mobile-sheet";
 /** The panel's least width (`min-w-[260px]`), px. */
 const PANEL_WIDTH = 260;
 
-/** The rail's 56px and a little air: the least left edge a panel takes. */
-const RAIL_CLEAR = 64;
+/** The page's 16px edge: the least left edge a panel takes. */
+const EDGE_CLEAR = 16;
 
 /** One row of the Tools menu: icon, title, one line of subtitle. With `href`
  *  the row is a link (`external` opens it in a new tab). `copied` marks a copy
@@ -197,7 +197,7 @@ export function ToolsMenu({
 }) {
   const [open, setOpen] = useState(false);
   // The heading's ⋯ after a short name: its panel, hung from its right edge,
-  // would run under the rail, so it hangs from the left one.
+  // would run off the window's left edge, so it hangs from the left one.
   const [opensRight, setOpensRight] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -283,7 +283,7 @@ export function ToolsMenu({
           type="button"
           onClick={() => {
             const right = triggerRef.current?.getBoundingClientRect().right;
-            setOpensRight(!!glyph && right !== undefined && right - PANEL_WIDTH < RAIL_CLEAR);
+            setOpensRight(!!glyph && right !== undefined && right - PANEL_WIDTH < EDGE_CLEAR);
             setOpen((v) => !v);
           }}
           aria-expanded={open}

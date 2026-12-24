@@ -43,11 +43,8 @@ import {
 /** The query parameter naming the stage. */
 const PARAM = "header";
 
-/** The width the band stands from, the rail's breakpoint. */
+/** The width the band stands from, md. */
 const WIDE = "(min-width: 768px)";
-
-/** The rail's width, which the band stands beside. */
-const RAIL = 56;
 
 /** The heading's root, which carries the compact flag. */
 const ROOT = "[data-position-wallet-row]";
@@ -135,8 +132,8 @@ export function HeaderBand({ stage, children }: { stage: HeaderStage; children: 
       const y = window.scrollY;
       const to = dock.getBoundingClientRect().bottom + y + (parseFloat(getComputedStyle(strip).marginTop) || 0);
       const { left, top } = from.getBoundingClientRect();
-      r.style.left = `${RAIL - left}px`;
-      r.style.width = `${root.clientWidth - RAIL}px`;
+      r.style.left = `${-left}px`;
+      r.style.width = `${root.clientWidth}px`;
       if (Math.abs(to - ends) < 0.5) return;
       ends = to;
       r.style.top = `${-(top + y)}px`;

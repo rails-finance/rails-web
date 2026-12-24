@@ -3344,6 +3344,42 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
 }
 
+/* The page's left edge (ui-jobs 1140): the content's left edge, px from the
+   window's left, for anything placed off it (the timeline's upright
+   scrubber). The page is centred on the window (Miles, 24 Dec 2026): from md
+   a max-w-7xl column (80rem) with 1.5rem padding, below md 1rem. 100vw
+   counts a classic scrollbar, so where one shows the value is about half its
+   width too large. */
+:root {
+  --page-edge: 1rem;
+}
+@media (min-width: 768px) {
+  :root {
+    --page-edge: max(1.5rem, calc((100vw - 80rem) / 2 + 1.5rem));
+  }
+}
+
+/* The Rails glyph's chevron (components/nav/brand-toggle.tsx): on a screen
+   with no hover it shows faintly at all times, so a touch reader sees the
+   glyph opens something. */
+@media (hover: none) {
+  .brand-chevron {
+    opacity: 0.5;
+  }
+}
+
+/* From 1400px the centred page leaves a margin, and the Rails glyph stands in
+   it (components/nav/page-shell.tsx), its box ending 12px short of the
+   content, so the wallet group that sticks at its height on a position page
+   is clear of it, and it sticks with H20 there. Narrower, it stands over the
+   content's left edge and scrolls away. */
+@media (min-width: 1400px) {
+  [data-brand-corner] {
+    left: auto;
+    right: calc(100% - 12px);
+  }
+}
+
 /* The fixed header (components/shared/header-band.tsx): while
    the band stands, anchors scroll clear of it and the profile control (H20)
    sticks at its place over it. */
@@ -3438,6 +3474,32 @@ html[data-header-fixed][data-pane-page] [data-profile-frame] > [data-profile-cor
   width: max-content;
   margin: var(--corner-top) 0.875rem calc(var(--header-stuck-h) - var(--stuck-top) - 38px) auto;
   pointer-events: auto;
+}
+/* The Rails glyph's frame takes the same rules from 1400px, where it stands
+   in the margin, its corner mirrored at the left. */
+@media (min-width: 1400px) {
+  html[data-header-fixed] [data-brand-frame] {
+    position: sticky;
+    top: calc(-1 * var(--app-pull));
+    z-index: 40;
+  }
+  html[data-header-fixed][data-pane-page] [data-brand-frame] {
+    position: absolute;
+    inset: 0 0 auto;
+    height: var(--profile-run, 0px);
+    margin-inline: 0;
+    pointer-events: none;
+  }
+  html[data-header-fixed][data-pane-page] [data-brand-frame] > [data-brand-corner] {
+    --stuck-top: calc(var(--corner-top) - var(--app-pull));
+    position: sticky;
+    top: var(--stuck-top) !important;
+    width: max-content;
+    inset-inline: auto;
+    margin: var(--corner-top) auto calc(var(--header-stuck-h) - var(--stuck-top) - 38px) 0;
+    translate: calc(12px - 100%) 0;
+    pointer-events: auto;
+  }
 }
 
 /* The position page beside its pane (components/shared/event-pane.tsx, a
