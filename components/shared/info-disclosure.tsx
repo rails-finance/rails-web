@@ -289,8 +289,7 @@ export interface InfoTabsDisclosureProps {
  *  toggle is hovered or the toggle has keyboard focus, so the (i), the words
  *  and the chevron change as one control; foreground while the pane is open
  *  (ui-jobs 289). */
-const ROW_TONE =
-  "text-rb-500 duration-200 group-has-[[data-t3-toggle]:hover]/t3row:text-foreground group-has-[[data-t3-toggle]:focus-visible]/t3row:text-foreground";
+const ROW_TONE = "t3-row-tone text-rb-500 duration-200";
 const ROW_TONE_OPEN = "text-foreground duration-200";
 
 /**
@@ -346,7 +345,7 @@ export function InfoTabsDisclosure({
         // them; `rowExtra` (the card's action) stands at the right end as a
         // sibling, so no control nests in another. Tab reaches the toggle,
         // then the controls in `rowExtra`.
-        <div className="group/t3row disc-row flex items-center gap-2">
+        <div className="disc-row flex items-center gap-2">
           <button
             ref={(el) => {
               if (el) buttons.current.set(first.key, el);

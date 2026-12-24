@@ -2681,12 +2681,15 @@ html[data-wallet-panel-open] body > :not([data-wallet-panel-root]) *::after {
   table.dt > tbody > tr:has(+ tr[data-dt-cont]) > :is(td, th) {
     border-bottom-style: dashed;
   }
+  /* What a `:has()` rule restyles is named, never `*`: with `*` the browser
+     looks at every element again whenever the page's DOM changes, so on every
+     frame of a scroll that moves a chart. */
   table.dt > tbody > tr:last-child > *,
-  table.dt > tbody > tr:has(+ tr.hidden:last-child) > *,
-  table.dt > tbody > tr:has(+ tr[data-dt-drawer]:not(.hidden)) > *,
+  table.dt > tbody > tr:has(+ tr.hidden:last-child) > :is(td, th),
+  table.dt > tbody > tr:has(+ tr[data-dt-drawer]:not(.hidden)) > :is(td, th),
   table.dt > tbody > tr:is(:not([data-dt-parent]):hover, [data-anatomy~="D4"]:focus-within) > *,
-  table.dt > tbody > tr:has(+ tr:is(:not([data-dt-parent]):hover, [data-anatomy~="D4"]:focus-within)) > *,
-  table.dt > tbody > tr:has(+ tr.hidden + tr:not([data-dt-parent]):hover) > * {
+  table.dt > tbody > tr:has(+ tr:is(:not([data-dt-parent]):hover, [data-anatomy~="D4"]:focus-within)) > :is(td, th),
+  table.dt > tbody > tr:has(+ tr.hidden + tr:not([data-dt-parent]):hover) > :is(td, th) {
     border-bottom-color: transparent;
   }
   table.dt > tbody > tr > *::before,
@@ -3819,4 +3822,16 @@ body:has([data-pane-sheet]) [data-feedback-button] {
    gridlines and dims after the cursor is the page's ground. */
 [data-pane-charts] {
   --surface-raised: var(--background);
+}
+
+/* A control's mark takes its row's hover: the event card's Explanation row, and
+   the profile menu's switches. */
+.disc-row:has([data-t3-toggle]:is(:hover, :focus-visible)) .t3-row-tone {
+  color: var(--foreground);
+}
+[data-menu-switch]:has([role="menuitemcheckbox"]:hover) .menu-switch-mark {
+  color: var(--color-teal-600);
+}
+.dark [data-menu-switch]:has([role="menuitemcheckbox"]:hover) .menu-switch-mark {
+  color: var(--color-teal-400);
 }

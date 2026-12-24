@@ -333,14 +333,11 @@ function ProvInspectorSwitch({ onDone }: { onDone: () => void }) {
       // turn teal, the switch's on colour (ui-jobs 651; Miles 13 Nov 2026).
       // The (?) stands over the switch's hit area, so hovering it turns
       // neither. The focus ring answers the keyboard.
-      className="group/prov relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
+      data-menu-switch=""
+      className="relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
       data-anatomy="H20.1"
     >
-      <Crosshair
-        className="size-5 shrink-0 transition-colors group-has-[[role=menuitemcheckbox]:hover]/prov:text-teal-600 dark:group-has-[[role=menuitemcheckbox]:hover]/prov:text-teal-400"
-        strokeWidth={1.75}
-        aria-hidden="true"
-      />
+      <Crosshair className="size-5 shrink-0 transition-colors menu-switch-mark" strokeWidth={1.75} aria-hidden="true" />
       <button
         type="button"
         role="menuitemcheckbox"
@@ -396,11 +393,12 @@ function TestnetsSwitch() {
   const descId = useId();
   return (
     <div
-      className="group/net relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
+      data-menu-switch=""
+      className="relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
       data-anatomy="H20.2"
     >
       <FlaskConical
-        className="size-5 shrink-0 transition-colors group-has-[[role=menuitemcheckbox]:hover]/net:text-teal-600 dark:group-has-[[role=menuitemcheckbox]:hover]/net:text-teal-400"
+        className="size-5 shrink-0 transition-colors menu-switch-mark"
         strokeWidth={1.75}
         aria-hidden="true"
       />
