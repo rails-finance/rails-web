@@ -296,7 +296,7 @@ export function maplePoolSummary(
   state: MaplePoolState | undefined,
   read: { block: number; timestamp: string },
 ): VaultSummary {
-  const amount = (raw: string, value: number) => ({ raw, value });
+  const amount = (raw: string | null, value: number | null) => (raw != null && value != null ? { raw, value } : null);
   return {
     chainId: 1,
     address: p.pool,

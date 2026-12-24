@@ -18,6 +18,7 @@
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { fetchWithRetry } from "@/lib/api/resilient-fetch";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { buildFrankencoinPositionRows, type RawFrankencoinPositionRow } from "./frankencoin-positions";
 
 const PAGE = 100;
@@ -38,6 +39,8 @@ export interface FrankencoinBook {
   /** Open at head (replayed lifecycle), and their minted ZCHF total. */
   open: number;
   openMintedZchf: number;
+  /** That sum in every digit. */
+  openMintedExact?: string;
   /** Distinct collateral tokens — open rows / the whole book. */
   openCollateralTokens: number;
   allCollateralTokens: number;
@@ -100,6 +103,7 @@ export async function loadFrankencoinBook(): Promise<FrankencoinBook> {
       v2: rows.filter((r) => r.hub === "v2").length,
       open: openRows.length,
       openMintedZchf: openRows.reduce((s, r) => s + r.minted, 0),
+      openMintedExact: formatUnitsExact(openRows.reduce((s, r) => s + BigInt(r.mintedRaw), BigInt(0)).toString(), 18),
       openCollateralTokens: new Set(openRows.map((r) => r.collateralToken)).size,
       allCollateralTokens: new Set(rows.map((r) => r.collateralToken)).size,
       clones: rows.filter((r) => r.isClone).length,

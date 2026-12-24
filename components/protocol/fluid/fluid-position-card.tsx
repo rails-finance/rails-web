@@ -45,7 +45,7 @@ import {
 import { fluidRoom } from "@/lib/fluid/room";
 import { pct } from "@/components/shared/ratio-bar";
 import { fluidPositionContent } from "@/lib/fluid/position-content";
-import { pairLabel, poolShareLabel, vaultKindLabel } from "@/lib/fluid/asset-catalog";
+import { fluidLegAddress, pairLabel, poolShareLabel, vaultKindLabel } from "@/lib/fluid/asset-catalog";
 import { formatNumber, formatExact } from "@/lib/utils/format";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
@@ -138,7 +138,7 @@ function legFigure(v: FluidPositionView, side: "supply" | "borrow", chain?: Flui
         : positionSigmaProv(side, sym);
   return (
     <Prov info={prov}>
-      <AssetAmount value={amount} symbol={sym} exact={exact} />
+      <AssetAmount value={amount} symbol={sym} address={fluidLegAddress(sym)} exact={exact} />
     </Prov>
   );
 }
@@ -179,7 +179,7 @@ function sigmaRow(
   // Both balances are strings, so their difference is in full.
   const grown = figureReceipt(accruedInterestProv(side, sym), gap, digitsOf(gap, digitsSum([held, negated(sigma)])));
   const sigmaFig = (
-    <TokenFigure symbol={sym} figure={`${net.value} ${sym}`}>
+    <TokenFigure symbol={sym} address={fluidLegAddress(sym)} figure={`${net.value} ${sym}`}>
       <Prov {...net}>
         <AmountText value={n} format="compact" />
       </Prov>
@@ -192,7 +192,7 @@ function sigmaRow(
     value: showGap ? (
       <>
         {sigmaFig} +{" "}
-        <TokenFigure symbol={sym} figure={`${grown.value} ${sym}`}>
+        <TokenFigure symbol={sym} address={fluidLegAddress(sym)} figure={`${grown.value} ${sym}`}>
           <Prov {...grown}>
             <AmountText value={gap} format="compact" />
           </Prov>
@@ -278,7 +278,7 @@ export function fluidCardSlots({
         value:
           Number.isFinite(peakCol) && peakCol > 0 ? (
             <Prov info={peakLegProv("supply", colName, peakCoords, v.peakBasis)}>
-              <AssetAmount value={peakCol} symbol={colName} exact={v.peakCol} />
+              <AssetAmount value={peakCol} symbol={colName} address={fluidLegAddress(colName)} exact={v.peakCol} />
             </Prov>
           ) : null,
       },
@@ -288,7 +288,7 @@ export function fluidCardSlots({
         value:
           Number.isFinite(peakDebt) && peakDebt > 0 ? (
             <Prov info={peakLegProv("borrow", debtName, peakCoords, v.peakBasis)}>
-              <AssetAmount value={peakDebt} symbol={debtName} exact={v.peakDebt} />
+              <AssetAmount value={peakDebt} symbol={debtName} address={fluidLegAddress(debtName)} exact={v.peakDebt} />
             </Prov>
           ) : null,
       },
@@ -394,7 +394,11 @@ export function fluidCardSlots({
         : {
             value: (
               <>
-                <TokenFigure symbol={debtSym} figure={`${formatExact(headroom)} ${debtSym}`}>
+                <TokenFigure
+                  symbol={debtSym}
+                  address={fluidLegAddress(debtSym)}
+                  figure={`${formatExact(headroom)} ${debtSym}`}
+                >
                   <Prov
                     {...figureReceipt(
                       fluidRoomProv(colSym, debtSym, riskLive.vault, pairText, serverReadOf(riskLive)),

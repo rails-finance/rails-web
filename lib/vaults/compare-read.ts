@@ -23,6 +23,7 @@
 //
 // SERVER-ONLY: the loaders read the chain and the bearer token.
 
+import { readSum } from "@/lib/shared/read-digits";
 import { parseAbi } from "viem";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { formatDate } from "@/lib/date";
@@ -342,8 +343,10 @@ async function maple(v: VaultSummary): Promise<FamilyRead> {
     { label: w.fixedTerm, sub: w.fixedTermSub, amount: s.fixedTermAum },
     { label: w.strategies, sub: w.strategiesSub, amount: s.strategiesAum },
     { label: w.cash, sub: w.cashSub, amount: s.cash },
-  ].filter((p) => p.amount > 0);
-  const sum = parts.reduce((a, p) => a + p.amount, 0);
+  ];
+  // Null where a part was not read: no share of a partial total.
+  const sum = readSum(parts.map((p) => p.amount));
+  const held = parts.flatMap((p) => (p.amount != null && p.amount > 0 ? [{ ...p, amount: p.amount }] : []));
   return {
     block: s.blockNumber,
     readAt: new Date().toISOString(),
@@ -354,9 +357,11 @@ async function maple(v: VaultSummary): Promise<FamilyRead> {
     fees: FEE_WORDS.notRead,
     feeProv: null,
     exposure:
-      sum > 0
-        ? topRows(parts.map((p) => ({ label: p.label, sub: p.sub, share: p.amount / sum })))
-        : { kind: "cell", cell: { headline: null, sentence: X.none, read: true } },
+      sum == null
+        ? fromSummary(v).exposure
+        : sum > 0
+          ? topRows(held.map((p) => ({ label: p.label, sub: p.sub, share: p.amount / sum })))
+          : { kind: "cell", cell: { headline: null, sentence: X.none, read: true } },
   };
 }
 

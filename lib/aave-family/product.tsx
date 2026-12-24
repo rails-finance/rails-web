@@ -47,7 +47,10 @@ import {
   noPriceWords,
   withoutWords,
   type AaveMarketVocab,
+  marketUsdReceipt,
+  pricedRow,
 } from "@/lib/shared/aave-market-provenance";
+import { centsOf } from "@/lib/shared/shown-usd";
 import { marketSummaryText, type AaveMarketView } from "@/lib/shared/aave-market-view";
 import { reserveHref, type AaveMarketConfig } from "@/lib/shared/aave-market-configs";
 import { chainMeta, explorerUrl } from "@/lib/shared/chains";
@@ -156,10 +159,24 @@ function totalOf(view: AaveMarketView, side: "supplied" | "borrowed") {
   };
 }
 
-/** Borrowed over supplied, both in dollars: null (rather than 0%) where nothing
- *  is supplied to measure against, or a side has no dollar total. */
-const usageOf = (view: AaveMarketView): number | null =>
-  view.suppliedUsd > 0 && !totalOf(view, "borrowed").none ? view.borrowedUsd / view.suppliedUsd : null;
+/** Borrowed over supplied, both in dollars, and the reserves both totals leave
+ *  out: "—" where the two leave out different ones, null (rather than 0%) where
+ *  nothing is supplied to measure against. */
+function usageOf(view: AaveMarketView) {
+  if (!(view.suppliedUsd > 0)) return null;
+  if (!view.leftOutAlike)
+    return {
+      display: "—",
+      without: null,
+      note: " Not stated: a reserve with no oracle price is left out of one of them and not the other.",
+    };
+  const out = view.leftOut.supplied;
+  return {
+    display: pct(view.borrowedUsd / view.suppliedUsd),
+    without: out.length > 0 ? withoutWords(out) : null,
+    note: out.length > 0 ? ` ${noPriceWords(out)}` : "",
+  };
+}
 
 /** The reserves a total leaves out, under it. */
 const Without = ({ words }: { words: string | null }) =>
@@ -188,9 +205,9 @@ function MarketExplainer({ view, terms }: { view: AaveMarketView; terms: AaveFam
           Suppliers have put in <Fig bold>{supplied}</Fig> and borrowers owe <Fig bold>{borrowed}</Fig>.
         </ExplainBullet>
         {out.length > 0 && <ExplainBullet>{noPriceWords(out)}</ExplainBullet>}
-        {usage != null && (
+        {usage != null && view.leftOutAlike && (
           <ExplainBullet>
-            {terms.utilization} <Fig bold>{pct(usage)}</Fig> is the share of the supply on loan.
+            {terms.utilization} <Fig bold>{usage.display}</Fig> is the share of the supply on loan.
           </ExplainBullet>
         )}
         {closed > 0 && (
@@ -224,7 +241,7 @@ function marketMarkdown(m: AaveMarketConfig, view: AaveMarketView): string {
     `- Reserves: ${view.reserveCount}`,
     `- Supplied: ${totalOf(view, "supplied").text}`,
     `- Borrowed: ${totalOf(view, "borrowed").text}`,
-    ...(usage != null ? [`- ${terms.utilization}: ${pct(usage)}`] : []),
+    ...(usage != null ? [`- ${terms.utilization}: ${usage.display}${usage.without ? ` (${usage.without})` : ""}`] : []),
     ...(view.composition.length
       ? [`- Supply mix: ${view.composition.map((c) => `${c.label} ${c.pct}%`).join(", ")}`]
       : []),
@@ -261,9 +278,9 @@ function reservesCsv(view: AaveMarketView): string {
       r.symbol,
       r.address,
       r.supplied,
-      r.priceUsd != null ? r.suppliedUsd : "",
+      r.priceUsd != null ? centsOf(r.suppliedUsd) : "",
       r.borrowed,
-      r.priceUsd != null ? r.borrowedUsd : "",
+      r.priceUsd != null ? centsOf(r.borrowedUsd) : "",
       availableTokens(r),
       r.supplyApr,
       r.borrowApr,
@@ -281,6 +298,8 @@ function reservesCsv(view: AaveMarketView): string {
 function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketView, overview: boolean) {
   const vocab = vocabOf(m, read)!;
   const hasListing = hasListingOf(m);
+  const suppliedRows = view.rows.map((r) => pricedRow(r, r.supplied, r.exact?.supplied));
+  const borrowedRows = view.rows.map((r) => pricedRow(r, r.borrowed, r.exact?.borrowed));
   const supplied = totalOf(view, "supplied");
   const borrowed = totalOf(view, "borrowed");
   const summary = marketSummaryText(view);
@@ -352,12 +371,7 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
             {supplied.none ? (
               supplied.display
             ) : (
-              <Prov
-                info={vocab.marketTotalProv(
-                  "supplied",
-                  view.rows.map((r) => ({ symbol: r.symbol, tokens: r.supplied, price: r.priceUsd })),
-                )}
-              >
+              <Prov {...marketUsdReceipt(vocab.marketTotalProv("supplied", suppliedRows), suppliedRows)}>
                 {supplied.display}
               </Prov>
             )}
@@ -374,12 +388,7 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
             {borrowed.none ? (
               borrowed.display
             ) : (
-              <Prov
-                info={vocab.marketTotalProv(
-                  "borrowed",
-                  view.rows.map((r) => ({ symbol: r.symbol, tokens: r.borrowed, price: r.priceUsd })),
-                )}
-              >
+              <Prov {...marketUsdReceipt(vocab.marketTotalProv("borrowed", borrowedRows), borrowedRows)}>
                 {borrowed.display}
               </Prov>
             )}
@@ -395,8 +404,13 @@ function marketHead(m: AaveMarketConfig, read: AaveMarketRead, view: AaveMarketV
               label: aaveFamilyTerms(m.key).utilization,
               // A ratio of the two receipted figures beside it: exempt from the
               // coverage tripwire, like the per-row utilisation.
-              value: <span data-prov-exempt="">{pct(usage)}</span>,
-              tip: "Borrowed ÷ supplied, both in USD at the market's oracle price: the two figures beside it in this band.",
+              value: (
+                <span className="flex min-w-0 flex-col items-start">
+                  <span data-prov-exempt="">{usage.display}</span>
+                  <Without words={usage.without} />
+                </span>
+              ),
+              tip: `Borrowed ÷ supplied, both in USD at the market's oracle price: the two figures beside it in this band.${usage.note}`,
             },
           ]
         : []),

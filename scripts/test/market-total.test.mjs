@@ -46,7 +46,7 @@ test("a market whose reserves all have a price says nothing more", opts, async (
 test("more than three are counted beside the figure and named in the receipt", opts, async () => {
   const out = ["A1", "A2", "A3", "A4"].map((s) => [s, 5, 5, null]);
   const got = await show("aave-v3", [WETH, ...out]);
-  assert.deepEqual(got.beside, ["without A1, A2 and 2 more", "without A1, A2 and 2 more"]);
+  assert.deepEqual(got.beside, Array(3).fill("without A1, A2 and 2 more"));
   assert.match(got.supplied, /A1, A2, A3 and A4, so the dollar total leaves them out/);
 });
 
@@ -63,12 +63,33 @@ test("Base's market reads as it did", opts, async () => {
   assert.match(got.supplied, /over every reserve on the Pool.*no price for one reserve, so it adds \$0/s);
 });
 
-test("a side with no dollar total gives no utilization", opts, async () => {
-  const got = await show("aave-v3", [
-    ["WETH", 1000, 0, 3000],
-    ["OLD", 50, 20, null],
-  ]);
-  assert.deepEqual(got.beside, ["without OLD", "without OLD"]);
-  assert.match(got.text, /Borrowed\s+—/);
-  assert.doesNotMatch(got.text + got.markdown, /Utili[sz]ation:? *\s*0/i);
+test("utilization is stated where both totals leave out the same reserves", opts, async () => {
+  const usage = (g) => /Utili[sz]ation\s+(—|\d+%)/i.exec(g.text)?.[1];
+  const whole = await show("aave-v3", [WETH, USDC]);
+  assert.equal(usage(whole), "48%");
+  const both = await show("aave-v3", [WETH, USDC, ["OLD", 50, 20, null]]);
+  assert.equal(usage(both), "48%");
+  assert.deepEqual(both.beside, ["without OLD", "without OLD", "without OLD"]);
+  assert.match(both.markdown, /Utili[sz]ation: 48% \(without OLD\)/);
+  // Left out of the supply alone, of the debt alone, and one of each under
+  // one symbol.
+  for (const old of [
+    [[50, 0]],
+    [[0, 20]],
+    [
+      [50, 0],
+      [0, 20],
+    ],
+  ]) {
+    const got = await show("aave-v3", [WETH, USDC, ...old.map((a) => ["OLD", ...a, null])]);
+    assert.equal(usage(got), "—");
+    assert.match(got.markdown, /Utili[sz]ation: —\n/);
+    assert.doesNotMatch(got.text, /share of the supply on loan/);
+  }
+});
+
+test("two reserves of one symbol are named once", opts, async () => {
+  const got = await show("aave-v3", [WETH, ["OLD", 5, 0, null], ["OLD", 7, 0, null]]);
+  assert.deepEqual(got.beside, ["without OLD"]);
+  assert.match(got.supplied, /was read for OLD, so the dollar total leaves it out/);
 });

@@ -69,7 +69,8 @@ import {
 } from "@/lib/liquity-v1/position-provenance";
 import { Stat } from "@/components/shared/stat";
 import { DEBT_SYMBOL, COLLATERAL_SYMBOL } from "@/lib/liquity-v1/asset-catalog";
-import { formatExact, formatUsdValue, formatTinyNonZero } from "@/lib/utils/format";
+import { formatUsdValue, formatTinyNonZero } from "@/lib/utils/format";
+import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import type { LiquityV1SystemChainResponse } from "@/lib/api/fetch-liquity-v1-system";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
@@ -121,7 +122,9 @@ function SystemCard({ data, readBy }: { data: LiquityV1SystemChainResponse; read
         <span className="text-xs font-semibold text-foreground">The system</span>
         <span className="text-[11px] tabular-nums text-rb-500">
           {COLLATERAL_SYMBOL}{" "}
-          <Prov info={stampServerRead(systemPriceProv(data.priceStale), readBy)} value={formatExact(data.price)}>
+          <Prov
+            {...readReceipt(stampServerRead(systemPriceProv(data.priceStale), readBy), data.price, data.exact?.price)}
+          >
             {formatUsdValue(data.price)}
           </Prov>
           {data.priceStale && <span className="ml-1 text-rb-400">· last good</span>}
@@ -134,19 +137,22 @@ function SystemCard({ data, readBy }: { data: LiquityV1SystemChainResponse; read
             it. `value` still carries the exact figure behind the compact one. */}
         <Stat label="System debt">
           <Prov
-            info={stampServerRead(systemLaneProv("The entire system's LUSD debt", "getEntireSystemDebt()"), readBy)}
-            value={formatExact(data.systemDebt)}
+            {...readReceipt(
+              stampServerRead(systemLaneProv("The entire system's LUSD debt", "getEntireSystemDebt()"), readBy),
+              data.systemDebt,
+              data.exact?.systemDebt,
+            )}
           >
             <AmountText value={data.systemDebt} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         </Stat>
         <Stat label="System collateral">
           <Prov
-            info={stampServerRead(
-              systemLaneProv("The entire system's ETH collateral", "getEntireSystemColl()"),
-              readBy,
+            {...readReceipt(
+              stampServerRead(systemLaneProv("The entire system's ETH collateral", "getEntireSystemColl()"), readBy),
+              data.systemColl,
+              data.exact?.systemColl,
             )}
-            value={formatExact(data.systemColl)}
           >
             <AmountText value={data.systemColl} format="compact" /> {COLLATERAL_SYMBOL}
           </Prov>
@@ -179,7 +185,7 @@ function SystemCard({ data, readBy }: { data: LiquityV1SystemChainResponse; read
           <div className="mt-2 flex items-baseline justify-between text-[11px] tabular-nums text-rb-500">
             <span>
               TCR{" "}
-              <Prov info={stampServerRead(systemTcrProv(), readBy)} value={formatExact(data.tcr)}>
+              <Prov {...readReceipt(stampServerRead(systemTcrProv(), readBy), data.tcr, data.exact?.tcr)}>
                 {ratio(data.tcr)}
               </Prov>
             </span>
@@ -205,15 +211,13 @@ function StabilityPoolCard({ data, readBy }: { data: LiquityV1SystemChainRespons
 
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
         <Stat label="LUSD in the pool">
-          <Prov info={stampServerRead(stabilityPoolProv(), readBy)} value={formatExact(data.spDeposits)}>
+          <Prov {...readReceipt(stampServerRead(stabilityPoolProv(), readBy), data.spDeposits, data.exact?.spDeposits)}>
             <AmountText value={data.spDeposits} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         </Stat>
         <Stat label="Against system debt">
           {coverage != null ? (
-            <Prov info={stampServerRead(spCoverageProv(), readBy)} value={formatExact(coverage)}>
-              {ratio(coverage)}
-            </Prov>
+            <Prov {...figureReceipt(stampServerRead(spCoverageProv(), readBy), coverage)}>{ratio(coverage)}</Prov>
           ) : (
             "—"
           )}
@@ -249,28 +253,31 @@ function RatesCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
 
       <div className="mt-3 grid grid-cols-3 gap-x-4 gap-y-2">
         <Stat label="baseRate">
-          <Prov info={stampServerRead(baseRateProv(), readBy)} value={formatExact(data.baseRate)}>
+          <Prov {...readReceipt(stampServerRead(baseRateProv(), readBy), data.baseRate, data.exact?.baseRate)}>
             {feePct(data.baseRate)}
           </Prov>
         </Stat>
         <Stat label="Redemption fee">
           <Prov
-            info={stampServerRead(
-              systemFeeRateProv("Current redemption fee rate", "getRedemptionRateWithDecay()"),
-              readBy,
+            {...readReceipt(
+              stampServerRead(systemFeeRateProv("Current redemption fee rate", "getRedemptionRateWithDecay()"), readBy),
+              data.redemptionRate,
+              data.exact?.redemptionRate,
             )}
-            value={formatExact(data.redemptionRate)}
           >
             {feePct(data.redemptionRate)}
           </Prov>
         </Stat>
         <Stat label="Borrowing fee">
           <Prov
-            info={stampServerRead(
-              systemFeeRateProv("Current one-time borrowing fee rate", "getBorrowingRateWithDecay()"),
-              readBy,
+            {...readReceipt(
+              stampServerRead(
+                systemFeeRateProv("Current one-time borrowing fee rate", "getBorrowingRateWithDecay()"),
+                readBy,
+              ),
+              data.borrowingRate,
+              data.exact?.borrowingRate,
             )}
-            value={formatExact(data.borrowingRate)}
           >
             {feePct(data.borrowingRate)}
           </Prov>
@@ -313,13 +320,19 @@ function QueueCard({ data, readBy }: { data: LiquityV1SystemChainResponse; readB
 
       <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
         <Stat label={`${DEBT_SYMBOL} in the queue`}>
-          <Prov info={stampServerRead(queueDebtTotalProv(), readBy)} value={formatExact(data.queueDebtTotal)}>
+          <Prov
+            {...readReceipt(
+              stampServerRead(queueDebtTotalProv(), readBy),
+              data.queueDebtTotal,
+              data.exact?.queueDebtTotal,
+            )}
+          >
             <AmountText value={data.queueDebtTotal} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         </Stat>
         <Stat label="First in line">
           {front?.icr != null ? (
-            <Prov info={stampServerRead(queueIcrProv(), readBy)} value={formatExact(front.icr)}>
+            <Prov {...readReceipt(stampServerRead(queueIcrProv(), readBy), front.icr, front.exact?.icr)}>
               {ratio(front.icr)}
             </Prov>
           ) : (

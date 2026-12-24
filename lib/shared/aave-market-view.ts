@@ -18,6 +18,7 @@ import { aaveFamilyTerms, familyRate } from "@/lib/aave-family/terms";
 import {
   aaveMarketUnpriced,
   aaveMarketUsd,
+  pricedRow,
   totalNamesUnpriced,
   withoutWords,
 } from "@/lib/shared/aave-market-provenance";
@@ -167,6 +168,9 @@ export interface AaveMarketView {
   /** The reserves each total leaves out for want of an oracle price, on the
    *  markets whose totals name them (Ethereum's). */
   leftOut: { supplied: string[]; borrowed: string[] };
+  /** Whether both totals leave out the same reserves, so one can be measured
+   *  against the other. */
+  leftOutAlike: boolean;
   reserveCount: number;
   /** Supply composition by asset class, descending, ≥1% only. */
   composition: { cls: AssetClass; label: string; pct: number }[];
@@ -198,9 +202,8 @@ export function buildAaveMarketView(
       ...r,
       cls,
       classLabel: ASSET_CLASS_TITLE[cls],
-      // Each the tokens × the price as the receipt shows them, to the cent.
-      suppliedUsd: aaveMarketUsd([{ symbol: r.symbol, tokens: r.supplied, price: r.priceUsd }]),
-      borrowedUsd: aaveMarketUsd([{ symbol: r.symbol, tokens: r.borrowed, price: r.priceUsd }]),
+      suppliedUsd: aaveMarketUsd([pricedRow(r, r.supplied, r.exact?.supplied)]),
+      borrowedUsd: aaveMarketUsd([pricedRow(r, r.borrowed, r.exact?.borrowed)]),
       supplyCapState,
       borrowCapState,
       closed: closedRoutes(r, supplyCapState, borrowCapState),
@@ -212,14 +215,12 @@ export function buildAaveMarketView(
 
   rows.sort((a, b) => b.suppliedUsd - a.suppliedUsd || b.supplied - a.supplied);
 
-  // The sums of the rows' cents: the market total's receipt lists each.
-  const suppliedUsd = Math.round(rows.reduce((s, r) => s + r.suppliedUsd, 0) * 100) / 100;
-  const borrowedUsd = Math.round(rows.reduce((s, r) => s + r.borrowedUsd, 0) * 100) / 100;
+  // The market total's receipt lists each row.
+  const suppliedUsd = aaveMarketUsd(rows.map((r) => pricedRow(r, r.supplied, r.exact?.supplied)));
+  const borrowedUsd = aaveMarketUsd(rows.map((r) => pricedRow(r, r.borrowed, r.exact?.borrowed)));
 
   const without = (side: "supplied" | "borrowed") =>
-    totalNamesUnpriced(identity.protocol)
-      ? aaveMarketUnpriced(rows.map((r) => ({ symbol: r.symbol, tokens: r[side], price: r.priceUsd })))
-      : [];
+    totalNamesUnpriced(identity.protocol) ? aaveMarketUnpriced(rows.map((r) => pricedRow(r, r[side]))) : [];
 
   // Composition by class, weighted by supplied USD.
   const byClass = new Map<AssetClass, number>();
@@ -244,6 +245,9 @@ export function buildAaveMarketView(
     suppliedUsd,
     borrowedUsd,
     leftOut: { supplied: without("supplied"), borrowed: without("borrowed") },
+    leftOutAlike:
+      !totalNamesUnpriced(identity.protocol) ||
+      rows.every((r) => (r.priceUsd != null && r.priceUsd > 0) || r.supplied > 0 === r.borrowed > 0),
     reserveCount: rows.length,
     composition,
     rows,
