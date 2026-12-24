@@ -46,7 +46,8 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { liquityForkRedemptionContent, type LiquityForkLearnMoreParams } from "@/lib/shared/learn-more-content";
 import { forkLiveVocab, forkReadBy } from "@/lib/shared/liquity-fork-live-provenance";
-import { formatExact, formatUsdValue } from "@/lib/utils/format";
+import { formatUsdValue } from "@/lib/utils/format";
+import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import { useChainId } from "@/lib/shared/chain-context";
 import type { LiquityForkBranchesResponse, LiquityForkBranchState } from "@/lib/api/fetch-liquity-fork-branches";
 import { AmountText } from "@/components/shared/amount-text";
@@ -181,7 +182,9 @@ function BranchCard({
         </Link>
         {branch.priceUsd != null && (
           <span className="text-[11px] tabular-nums text-rb-500">
-            <Prov info={vocab.branchPriceProv(sym, branch.priceStale)} value={formatExact(branch.priceUsd)}>
+            <Prov
+              {...readReceipt(vocab.branchPriceProv(sym, branch.priceStale), branch.priceUsd, branch.exact?.priceUsd)}
+            >
               {formatUsdValue(branch.priceUsd)}
             </Prov>
             {branch.priceStale && <span className="ml-1 text-rb-400">· last good</span>}
@@ -199,8 +202,11 @@ function BranchCard({
                 receipts row renders display + symbol and would double it. */}
             {branch.branchDebt != null ? (
               <Prov
-                info={vocab.branchAggregateProv("The branch's entire debt", "getEntireBranchDebt", sym)}
-                value={formatExact(branch.branchDebt)}
+                {...readReceipt(
+                  vocab.branchAggregateProv("The branch's entire debt", "getEntireBranchDebt", sym),
+                  branch.branchDebt,
+                  branch.exact?.branchDebt,
+                )}
               >
                 <AmountText value={branch.branchDebt} format="compact" /> {data.debtSymbol}
               </Prov>
@@ -215,15 +221,18 @@ function BranchCard({
             {branch.branchColl != null ? (
               <>
                 <Prov
-                  info={vocab.branchAggregateProv("The branch's entire collateral", "getEntireBranchColl", sym)}
-                  value={formatExact(branch.branchColl)}
+                  {...readReceipt(
+                    vocab.branchAggregateProv("The branch's entire collateral", "getEntireBranchColl", sym),
+                    branch.branchColl,
+                    branch.exact?.branchColl,
+                  )}
                 >
                   <AmountText value={branch.branchColl} format="compact" /> {sym}
                 </Prov>
                 {branch.branchCollUsd != null && (
                   <span className="ml-1 text-rb-500">
                     ·{" "}
-                    <Prov info={vocab.branchCollUsdProv(sym)} value={formatExact(branch.branchCollUsd)}>
+                    <Prov {...figureReceipt(vocab.branchCollUsdProv(sym), branch.branchCollUsd)}>
                       {formatUsdValue(branch.branchCollUsd)}
                     </Prov>
                   </span>
@@ -293,10 +302,7 @@ function BranchCard({
           <RatioBar fill={ccrFill} ticks={ticks} />
           <div className="mt-2 flex items-baseline justify-between text-[11px] tabular-nums text-rb-500">
             <span>
-              TCR{" "}
-              <Prov info={vocab.branchTcrProv(sym)} value={formatExact(branch.tcr)}>
-                {ratio(branch.tcr)}
-              </Prov>
+              TCR <Prov {...figureReceipt(vocab.branchTcrProv(sym), branch.tcr)}>{ratio(branch.tcr)}</Prov>
             </span>
             <span>
               CCR{" "}

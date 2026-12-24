@@ -25,6 +25,7 @@
 // The same contract graph the depth pass derived and
 // scripts/verify-liquity-forks-chain.mjs asserts. SERVER-ONLY.
 
+import type { ReadDigits } from "@/lib/shared/read-digits";
 import { parseAbi, type ContractFunctionParameters } from "viem";
 import { chainClient } from "./rpc";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -79,6 +80,8 @@ export interface LiquityForkQueueEntry {
 
 /** One collateral branch at head — its own market, price and queue. */
 export interface LiquityForkBranchState {
+  /** The digits of the figures below, by field. */
+  exact?: ReadDigits;
   key: string;
   symbol: string;
   decimals: number;
