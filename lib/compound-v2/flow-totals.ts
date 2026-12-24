@@ -220,11 +220,13 @@ export function compoundV2TotalsData(
     txs: o.txs,
     unit: "transaction",
     turnover: ratio >= 2 ? roundTurnover(ratio) : null,
-    ...(unpriced.length > 0
-      ? {
-          turnoverWhy: `How many times it turned over is not stated: ${listWords(unpriced)} ${unpriced.length > 1 ? "have" : "has"} no price today.`,
-        }
-      : {}),
+    ...(!o.now
+      ? { turnoverWhy: "How many times it turned over is not stated until today’s balances are read." }
+      : unpriced.length > 0
+        ? {
+            turnoverWhy: `How many times it turned over is not stated: ${listWords(unpriced)} ${unpriced.length > 1 ? "have" : "has"} no price today.`,
+          }
+        : {}),
     since: null,
     priced: o.words.throughput ?? "each at the oracle price at its block",
     formula: o.words.throughputFormula ?? "Σ amount × price at block",

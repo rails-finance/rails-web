@@ -71,10 +71,12 @@ function AtEvent({ event, children }: { event: CompoundV2Event; children: ReactN
   const failed = got === "failed" && read != null;
   useEffect(() => {
     if (!pane || !failed) return;
-    pane.set({
-      figuresWhy: { why: "The account’s balances after this event were not read.", again: () => read(event) },
-    });
-    return () => pane.set({ figuresWhy: null });
+    const figuresWhy = { why: "The account’s balances after this event were not read.", again: () => read(event) };
+    pane.set({ figuresWhy });
+    // Another event's card can have put its own there since.
+    return () => {
+      if (pane.get().figuresWhy === figuresWhy) pane.set({ figuresWhy: null });
+    };
   }, [pane, failed, read, event]);
   const account = !stretches ? null : typeof got === "object" ? got : waiting;
   const ledger = useContext(CTokenLedgerContext);
