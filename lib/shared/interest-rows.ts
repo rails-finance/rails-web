@@ -42,6 +42,7 @@ export function interestRows(b: {
   const previousAfter = b.previousAfter ?? (interest && b.before ? decimalSub(b.before, interest) : null);
   // A balance that comes already grouped ("1,234.5") stands as it is.
   const shown = (s: string | null) => (s && /^-?\d+(\.\d+)?$/.test(s) ? formatExactDecimal(s) : s);
-  const worked = b.before == null ? "before" : b.previousAfter == null ? "previous after" : undefined;
+  const worked =
+    b.before == null && before ? "before" : b.previousAfter == null && previousAfter ? "previous after" : undefined;
   return balanceRows(shown(before), shown(previousAfter), worked);
 }

@@ -173,7 +173,7 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   if (card.healthFactor != null) {
     out.push(`- **Health factor:** ${num(card.healthFactor, 2)} (liquidatable below 1.0)`);
   } else if (card.factorUnread && card.owes) {
-    out.push("- **Health factor:** no figure, the collateral factor was not read");
+    out.push("- **Health factor:** — (a collateral factor was not read)");
   }
 
   // Liquidation buffer — single collateral → concrete liq price; multi → the
@@ -182,6 +182,8 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
   const buf = liquidationBuffer(card);
   if (buf.liquidatable) {
     out.push(`- **Liquidation:** position is below a 1.0 health factor — liquidatable now.`);
+  } else if (card.factorUnread && card.owes) {
+    out.push(`- **Liquidation price:** — (a collateral factor was not read)`);
   } else if (buf.sameAsset) {
     out.push(
       `- **Liquidation price:** none — collateral and debt are both ${buf.sameAsset.symbol}, so its price moves both sides alike; only interest moves the health factor`,
@@ -252,6 +254,16 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
       out.push(line);
     }
     out.push("");
+  }
+
+  if (card.factorUnread && card.owes) {
+    const held = (card.supplyLegs ?? []).filter((l) => l.collateralEnabled && l.amount > 0);
+    if (held.length > 1) {
+      out.push("### Collateral liquidation prices");
+      for (const symbol of new Set(held.map((l) => l.symbol)))
+        out.push(`- **${symbol}:** — (a collateral factor was not read)`);
+      out.push("");
+    }
   }
 
   // ── Economics ──

@@ -151,6 +151,17 @@ test("Aave V4: with the collateral factor unread, nothing weighed by it is state
   assert.match(debtPriced.card, /Collateral factor, explain 80%/);
 });
 
+test("Aave V4: one collateral's factor unread withholds every liquidation price", () => {
+  const { legUnread, plainUnread } = v4.open;
+  assert.deepEqual([legUnread.hf, legUnread.basis], [1.5, "chain"]);
+  assert.deepEqual(legUnread.levels, [null, null]);
+  assert.match(legUnread.md, /\*\*Liquidation price:\*\* —/);
+  for (const sym of ["WETH", "wstETH"]) assert.ok(legUnread.md.includes(`- **${sym}:** — (`), sym);
+  // A supply that is not collateral weighs nothing, its factor read or not.
+  assert.deepEqual([plainUnread.hf, plainUnread.basis], [24, "calc"]);
+  assert.match(plainUnread.md, /\*\*Liquidation price:\*\* \$125/);
+});
+
 test("Aave V4: the chain read decides over the shares, and dust it states is held", () => {
   const { chainHolds, chainDust, chainEmpty, sharesDust } = v4.open;
   for (const s of [chainHolds, chainDust, sharesDust])

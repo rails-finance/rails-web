@@ -210,8 +210,8 @@ export function patchSpokeCardWithChain(
         symbol: s.symbol,
         address: addrLookup.get(s.symbol),
         currentPrice: s.price,
-        liqPrice: calc.assetLiqPrices[i]?.liqPrice ?? null,
-        headroomPct: calc.assetLiqPrices[i]?.headroomPct ?? null,
+        liqPrice: factorUnread ? null : (calc.assetLiqPrices[i]?.liqPrice ?? null),
+        headroomPct: factorUnread ? null : (calc.assetLiqPrices[i]?.headroomPct ?? null),
         usdShare: (usd / totalSupplyUsd) * 100,
       };
     })

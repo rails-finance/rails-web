@@ -6,6 +6,8 @@
 // press for all of them. The shell draws it from
 // the card's `price` slot; a family supplies figures and words.
 
+import { useChainId } from "@/lib/shared/chain-context";
+import type { ChainId } from "@/lib/shared/chains";
 import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import { gasWorking } from "@/lib/shared/gas-working";
 import type { ReactNode } from "react";
@@ -40,8 +42,8 @@ export interface EventGas {
  *  Liquity V2 states it (lib/liquity/event-provenance.ts eventGasProv): the
  *  gas used times the effective gas price, in ETH, and in USD at ETH's price
  *  at the block; a run's figure sums its transactions. */
-export function gasReceipt(gas: EventGas): Provenance {
-  const { approximate, ...working } = gasWorking(gas);
+export function gasReceipt(gas: EventGas, chainId?: ChainId): Provenance {
+  const { approximate, ...working } = gasWorking(gas, chainId);
   const run = gas.run != null && gas.run > 1;
   const info: Provenance = {
     kind: "chain-derived",
@@ -175,6 +177,8 @@ const GAS_UNIT_WORD: Record<GasUnit, string> = { usd: "USD", eth: "ETH" };
  *  figure hover as one; with the inspector armed the figure is a receipt
  *  pick and the rest of the button keeps the press. */
 export function EventGasButton({ gas }: { gas: EventGas }) {
+  const chainId = useChainId();
+  const receipt = gas.info ?? gasReceipt(gas, chainId);
   const { prefs, update } = usePreferences();
   const units = GAS_UNITS.filter((u) => u !== "usd" || gas.usd > 0);
   const unit: GasUnit = units.includes(prefs.gasUnit) ? prefs.gasUnit : units[0];
@@ -190,7 +194,7 @@ export function EventGasButton({ gas }: { gas: EventGas }) {
     <>
       <Fuel size={14} aria-hidden className="shrink-0" />
       <span>
-        <Prov info={gas.info ?? gasReceipt(gas)}>{figure(unit)}</Prov>
+        <Prov info={receipt}>{figure(unit)}</Prov>
       </span>
     </>
   );
@@ -201,7 +205,7 @@ export function EventGasButton({ gas }: { gas: EventGas }) {
         <Fuel size={14} aria-hidden className="shrink-0" />
         <span>
           <span className="sr-only">{gas.run != null ? `Gas across ${gas.run} transactions ` : "Gas "}</span>
-          <Prov info={gas.info ?? gasReceipt(gas)}>{figure(unit)}</Prov>
+          <Prov info={receipt}>{figure(unit)}</Prov>
         </span>
       </span>
     );

@@ -204,6 +204,7 @@ const v4Open = (events, { total = null, served = null, chain = null, read = null
 };
 const WETH_ONLY = { "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3000 };
 const BOTH = { ...WETH_ONLY, "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1 };
+const WSTETH = "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0";
 const FAILED = { prices: {}, blockNumber: null, blockTimestamp: null, failed: true };
 const reserve = (supplyBalanceRaw) => ({
   reserveId: 0,
@@ -232,6 +233,27 @@ const HOLDING_READ = {
       lt: 0,
     },
   ],
+};
+/** The holding with a second supply whose collateral factor was not read. */
+const unreadBeside = (isCollateral) => ({
+  ...HOLDING_READ,
+  healthFactor: 1.5,
+  reserves: [
+    ...HOLDING_READ.reserves,
+    { ...reserve("1000000000000000000"), reserveId: 2, symbol: "wstETH", address: WSTETH, isCollateral, lt: null },
+  ],
+});
+/** What a card and its Markdown say of the risk, the chain read laid over. */
+const riskOf = (chain) => {
+  const prices = { ...BOTH, [WSTETH]: 3500 };
+  const built = buildAaveV4SpokeCards(holding, undefined, prices, true, undefined)[0];
+  const card = { ...patchSpokeCardWithChain(built, chain, prices), oracleRead: { ...FAILED, failed: false } };
+  return {
+    hf: card.healthFactor,
+    basis: card.healthFactorBasis,
+    levels: card.assetLiqPrices.map((a) => a.liqPrice),
+    md: spokeToMarkdown({ spokeName: "Main", wallet: ME, card, reserves: [], events: [], generatedAt: new Date(0) }),
+  };
 };
 const holding = [supply(0), debt(1, "borrow", "1000")];
 const bare = (e) => ({ ...e, context: { ...e.context, data: { ...e.context.data, raw: undefined } } });
@@ -387,6 +409,8 @@ console.log(
         pricesFailed: v4Open(holding, { read: FAILED }),
         debtUnpriced: v4Open(holding, { chain: HOLDING_READ, prices: WETH_ONLY, read: { ...FAILED, failed: false } }),
         debtPriced: v4Open(holding, { chain: HOLDING_READ, prices: BOTH, read: { ...FAILED, failed: false } }),
+        legUnread: riskOf(unreadBeside(true)),
+        plainUnread: riskOf(unreadBeside(false)),
         factorUnread: v4Open(holding, { prices: BOTH, read: { ...FAILED, failed: false } }),
         emptied: v4Open(repaid(0)),
         emptiedFailed: v4Open(repaid(0), { read: FAILED }),

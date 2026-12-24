@@ -61,6 +61,15 @@ test("a gas receipt states the gas used and the price the index's cost works out
   const read = gasWorking({ eth: 0.0037, usd: 0, gasUsed: 300_000, gasPriceWei: "12345678901" });
   assert.equal(price(read).value, "12.345678901 gwei");
   assert.ok(!price(read).step && !read.approximate);
+  assert.equal(read.inputs.find((i) => i.label === "gas cost").value, "0.0037037036703 ETH");
+  // Base and Arbitrum keep the receipt they had: no price row.
+  for (const chain of [8453, 42161]) {
+    const p = gasWorking({ eth: 0.0045, usd: 0, gasUsed: 300_000, gasPriceWei: "15000000000" }, chain);
+    assert.deepEqual(
+      [p.formula, p.inputs.map((i) => i.label), p.approximate],
+      ["gasUsed × effectiveGasPrice", ["gas used", "gas cost"], undefined],
+    );
+  }
   // No gas used, or a run of several transactions: the cost alone.
   for (const g of [
     { eth: 0.0045, usd: 0 },
@@ -103,6 +112,8 @@ test("a balance already grouped is printed as it stands", async () => {
     interestRows({ interest: "0.5", before: "639,757.5" }).map((i) => i.value),
     ["639,757.5", undefined],
   );
+  // Nothing to work the other from: no row is marked as worked out.
+  assert.ok(!interestRows({ interest: null, previousAfter: "5" }).some((i) => i.step));
 });
 
 test("Aave V4's position receipts carry each leg's figures", async () => {

@@ -270,7 +270,7 @@ export interface AaveSpokeCardInfo {
     collateralEnabled: boolean;
     hub?: string | null;
   }[];
-  /** A held supply's collateral factor was not read, so nothing weighed by it
+  /** The collateral factor of a supply used as collateral was not read, so nothing weighed by it
    *  is worked out: the health factor, the room to borrow, the liquidation
    *  prices and the collateral factor have no figure. */
   factorUnread?: true;
@@ -1109,10 +1109,16 @@ export function buildSpokeCards(
       .filter(Boolean) as { symbol: string; amount: number; price: number }[];
 
     const calcResult = calculateAaveV4Position({ supplies: calcSupplies, debts: calcDebts });
-    const factorUnread = g.result.reserves.some((r) => r.supplied - r.withdrawn > 0.0001 && r.lt == null);
+    // A supply that is not collateral weighs nothing, read or not. A debt with
+    // no collateral known has its collateral still to read.
+    const collateral = g.result.reserves.filter(
+      (r) => r.supplied - r.withdrawn > 0.0001 && (r.collateralEnabled ?? true),
+    );
+    const factorUnread =
+      collateral.some((r) => r.lt == null) || (collateral.length === 0 && calcResult.totalDebtUsd > 0);
 
     let liqPrice: AaveSpokeCardInfo["liqPrice"] = null;
-    if (calcResult.totalDebtUsd > 0 && calcSupplies.length > 0) {
+    if (calcResult.totalDebtUsd > 0 && calcSupplies.length > 0 && !factorUnread) {
       const dominant = [...calcSupplies].sort((a, b) => b.amount * b.price - a.amount * a.price)[0];
       const liq = calcResult.assetLiqPrices.find((a) => a.symbol === dominant.symbol);
       if (liq && liq.liqPrice != null && liq.liqPrice > 0 && liq.headroomPct != null) {
@@ -1131,8 +1137,8 @@ export function buildSpokeCards(
       .map((a) => ({
         symbol: a.symbol,
         currentPrice: a.currentPrice,
-        liqPrice: a.liqPrice,
-        headroomPct: a.headroomPct,
+        liqPrice: factorUnread ? null : a.liqPrice,
+        headroomPct: factorUnread ? null : a.headroomPct,
         usdShare: usdBySym.get(a.symbol) ?? 0,
       }))
       .sort((a, b) => b.usdShare - a.usdShare);
@@ -1150,25 +1156,12 @@ export function buildSpokeCards(
       statusBySpoke?.[g.name],
     );
 
-    // Collateral-only blended LT on the chain-state basis:
-    // Σ(collateralUsd × lt) / Σ(collateralUsd) over collateral-enabled reserves,
-    // using currentSupplied when chain-patched, else the net supply. None
-    // where a factor was not read.
-    let collValueUsd = 0;
-    let collWeightedLtUsd = 0;
-    for (const r of g.result.reserves) {
-      if (!(r.collateralEnabled ?? true)) continue;
-      const amount = r.currentSupplied ?? Math.max(0, r.supplied - r.withdrawn - r.liquidatedCollateral);
-      if (amount <= 0) continue;
-      // A USD-weighted blend can't weigh an unpriced reserve, so it is left out
-      // of both sums (RULE: lib/aave-v4/unpriced.ts).
-      const price = resolvePrice(r.symbol, prices);
-      if (price == null) continue;
-      const usd = amount * price;
-      collValueUsd += usd;
-      collWeightedLtUsd += usd * (r.lt ?? 0);
-    }
-    const blendedLt = collValueUsd > 0 && !factorUnread ? collWeightedLtUsd / collValueUsd : null;
+    // The collateral factor the health factor weighs at, over the legs its
+    // receipt lists: Σ(collateralUsd × lt) / Σ(collateralUsd).
+    const counted = calcSupplies.filter((s) => s.collateralEnabled && s.lt > 0);
+    const countedUsd = counted.reduce((n, s) => n + s.amount * s.price, 0);
+    const blendedLt =
+      countedUsd > 0 && !factorUnread ? counted.reduce((n, s) => n + s.amount * s.price * s.lt, 0) / countedUsd : null;
 
     return {
       ...(factorUnread ? { factorUnread: true as const } : {}),
@@ -1285,7 +1278,7 @@ export interface LiquidationBuffer {
  */
 export function liquidationBuffer(spoke: AaveSpokeCardInfo): LiquidationBuffer {
   // Which assets back the debt is told by their factors: with one unread, only
-  // the spoke's own health factor under 1 is said.
+  // a health factor under 1, the spoke's read, is said.
   if (spoke.factorUnread && !(spoke.healthFactor != null && spoke.healthFactor < 1))
     return liquidationBufferFrom(null, spoke.totalDebtUsd, []);
   return liquidationBufferFrom(spoke.healthFactor, spoke.totalDebtUsd, spoke.assetLiqPrices, spoke.debtLegs);
