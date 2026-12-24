@@ -159,7 +159,7 @@ export function legsProv(
       {
         kind: "chain-derived",
         pclass: "oracle",
-        summary: `${what}. Each asset's totals, added up. A total names how many events are in it, each counted at its amount times the price at its block. ${FACE}`,
+        summary: `${what}. It adds up each asset's totals. A total names how many events are in it, each counted at its amount times the price at its block. ${FACE}`,
         via: "the position's events · each at its price at its block · added up by the server",
         formula: "Σ totals",
       },

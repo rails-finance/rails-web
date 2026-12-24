@@ -47,9 +47,15 @@ import { useFlowFocus, useFlowMark } from "@/components/shared/flow-focus-contex
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { ChangeSwapValue, type SwapFigure } from "@/components/shared/change-swap-value";
 import { ListChevronsIcon } from "@/components/shared/list-chevrons-icon";
-import { useEventPane, useEventPaneState, useFigureTab, type SheetCol } from "@/components/shared/event-pane";
+import {
+  useEventPane,
+  useEventPaneState,
+  useFigureTab,
+  useHeldFigures,
+  type SheetCol,
+} from "@/components/shared/event-pane";
 import { SheetTopline, ToplineSkeleton } from "@/components/shared/event-sheet-topline";
-import { NO_PART } from "@/lib/shared/figure-tabs";
+import { heldParts } from "@/lib/shared/figure-tabs";
 import type { FlowSide, OldPriceNote } from "@/lib/shared/flows-timeline";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
@@ -726,6 +732,7 @@ export function EventSheetView({
   const slot = useContext(SheetSwitchSlotContext);
   const tab = useFigureTab();
   const part = tab === "overview" ? null : tab;
+  useHeldFigures(heldParts(sheet));
   // The pane draws the breakdown with no switch.
   const on = breakdown || shown || pane != null;
   const sides = part ? sheet.sides.filter((s) => s.side === part) : sheet.sides;
@@ -756,6 +763,7 @@ export function EventSheetView({
       role="group"
       aria-label={WORDS.column}
       className="inline-flex shrink-0 rounded-md bg-sunken p-0.5 text-xs font-semibold sheet-two:hidden"
+      data-anatomy="T2.4"
       data-sheet-column=""
     >
       {(["tokens", "usd"] as const).map((c) => (
@@ -812,11 +820,6 @@ export function EventSheetView({
         {!switchOut && switchButton}
       </div>
       <div className="@container flex flex-col gap-2.5">
-        {part && sides.length + panels.length === 0 && (
-          <p className="py-6 text-sm text-rb-500" data-sheet-none="">
-            {NO_PART[part]}
-          </p>
-        )}
         {sides.map((s, i) => (
           <SidePanel key={s.id ?? s.side} s={s} breakdown={on} col={col} end={part && i === 0 ? columnSwitch : null} />
         ))}

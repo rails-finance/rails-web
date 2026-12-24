@@ -4,9 +4,15 @@
 // drawn with the parts of the page's overview (first-view/first-view.tsx) from
 // the event's sheet: each side's total, and the figures the family leads with (`EventSheet.topline`).
 
-import { StatPending, type EventSheet, type SheetFigure, type SheetSide } from "@/components/shared/event-sheet";
+import {
+  StatPending,
+  type EventSheet,
+  type SheetFigure,
+  type SheetRow,
+  type SheetSide,
+} from "@/components/shared/event-sheet";
 import { ChangeSwapValue } from "@/components/shared/change-swap-value";
-import { Figure, Headline } from "@/components/shared/first-view/first-view";
+import { Figure, Headline, Tipped } from "@/components/shared/first-view/first-view";
 import { useFlowMark } from "@/components/shared/flow-focus-context";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
@@ -16,6 +22,7 @@ import { signedCents } from "@/lib/shared/sheet-usd-rows";
 
 const NAME = { collateral: "Collateral", debt: "Debt" };
 const MAX_FIGURES = 2;
+const MAX_ASSETS = 4;
 
 const Fig = ({ f }: { f: SheetFigure }) =>
   f.info ? (
@@ -26,11 +33,52 @@ const Fig = ({ f }: { f: SheetFigure }) =>
     <>{f.text}</>
   );
 
+/** The assets a side holds, each with its amount: what stands in a side's
+ *  total's place where the total is not read. */
+function AssetAmounts({ s, held }: { s: SheetSide; held: SheetRow[] }) {
+  const markOf = useFlowMark();
+  const more = held.length - MAX_ASSETS;
+  return (
+    <span className="mt-1 flex flex-col gap-1.5" data-topline-assets="">
+      {held.slice(0, MAX_ASSETS).map((r) => {
+        const { symbol, address } = r.amount!;
+        const at = address ?? (symbol ? s.iconAddresses?.[symbol] : undefined);
+        return (
+          <span key={r.key} className="flex items-center gap-x-2 text-lg font-semibold tabular-nums text-foreground">
+            <Fig f={r.amount!} />
+            {symbol && <InlineAssetCluster assets={[at ? { symbol, address: at } : markOf(symbol)]} size={18} />}
+          </span>
+        );
+      })}
+      {more > 0 && (
+        <span className="text-xs text-rb-500" data-prov-exempt="">
+          {more} more under {NAME[s.side]}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /** A side's total: its one asset's amount over its dollars, or its dollars
- *  alone where it holds several. */
+ *  alone where it holds several. Where the dollars are not read, its amounts,
+ *  and the sheet's words for that. */
 function SideHeadline({ s }: { s: SheetSide }) {
   const markOf = useFlowMark();
   const usd = "none" in s.total ? null : s.total;
+  const none = "none" in s.total ? s.total.none : "";
+  const held = s.totalAmount || usd ? [] : (s.assets ?? []).filter((r) => r.amount);
+  if (held.length > 0)
+    return (
+      <div data-topline-headline={s.id ?? s.side}>
+        <div className="text-sm text-rb-500">
+          <Tipped tip={s.totalTip} label={s.name ?? NAME[s.side]}>
+            {s.name ?? NAME[s.side]}
+          </Tipped>
+        </div>
+        <AssetAmounts s={s} held={held} />
+        {none && <div className="mt-1.5 text-xs text-rb-500">{none}</div>}
+      </div>
+    );
   const icons = s.totalAmount?.symbol ? [s.totalAmount.symbol] : s.icons;
   return (
     <Headline
@@ -44,7 +92,7 @@ function SideHeadline({ s }: { s: SheetSide }) {
         ) : usd ? (
           <Fig f={usd} />
         ) : (
-          <span className="text-base font-normal text-rb-500">{("none" in s.total && s.total.none) || "—"}</span>
+          <span className="text-base font-normal text-rb-500">{none || "—"}</span>
         ),
         assets:
           icons.length > 0 ? (
@@ -59,7 +107,7 @@ function SideHeadline({ s }: { s: SheetSide }) {
             />
           ) : undefined,
         usd: s.totalAmount && usd ? <Fig f={usd} /> : null,
-        below: s.oldPrice ? <OldPriceLabel note={s.oldPrice} /> : undefined,
+        below: s.oldPrice ? <OldPriceLabel note={s.oldPrice} /> : s.totalAmount && none ? none : undefined,
       }}
     />
   );
@@ -85,6 +133,7 @@ export function SheetTopline({ sheet }: { sheet: EventSheet }) {
         <div className="grid grid-cols-2 gap-x-6 gap-y-6">
           {figures.map((r) => (
             <Figure
+              topline
               key={r.key}
               figure={{
                 label: typeof r.label === "string" ? r.label : r.key,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
-import { respondWith, routeBoxHop } from "@/lib/shared/proxy-answer";
+import { routeBoxHop } from "@/lib/shared/proxy-answer";
+import { respondZipped } from "@/lib/shared/zipped-answer";
 import { readCompoundV2FlowsPart } from "@/lib/compound-v2/proxy-reads";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
@@ -22,9 +23,8 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    return respondWith(
-      await readCompoundV2FlowsPart(request.nextUrl.searchParams, routeBoxHop(RAILS_API_URL, readerIp)),
-    );
+    const asked = request.nextUrl.searchParams;
+    return await respondZipped(asked, await readCompoundV2FlowsPart(asked, routeBoxHop(RAILS_API_URL, readerIp)));
   } catch (error) {
     console.error("Error fetching compound-v2 flows from backend:", error);
     const message = publicErrorMessage(error, "Failed to fetch flows");

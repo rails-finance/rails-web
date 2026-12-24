@@ -67,10 +67,31 @@ export async function drawnRows(page) {
   });
 }
 
+/** Beside a pane a long list draws only the rows near the window
+ *  (`data-timeline-rows-near`). The reader's "Sync timeline" draws it from the
+ *  top, with "Show more" at its foot. Turns that on for this page, where the
+ *  list's scroll then chooses the event the pane shows. The stored choice is
+ *  put back, so the context's next page opens as it would have. */
+async function leaveNearRows(page) {
+  if ((await page.locator("[data-timeline-rows-near]").count()) === 0) return;
+  const item = page.locator("button:visible", { hasText: "Sync timeline" }).first();
+  if ((await item.count()) === 0) {
+    await page.locator('button[title="Choose what the timeline shows"]:visible').first().click();
+    await item.waitFor({ timeout: 5000 });
+  }
+  const KEY = "timeline-display-v3";
+  const stored = await page.evaluate((k) => localStorage.getItem(k), KEY);
+  await item.click();
+  await page.keyboard.press("Escape");
+  await page.evaluate(([k, v]) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)), [KEY, stored]);
+  await page.locator("[data-timeline-rows-near]").waitFor({ state: "detached", timeout: 5000 });
+}
+
 /** Draw the whole loaded list, then say so. `{ complete, drawn, loaded,
  *  presses }` — `complete` false means the cap was hit or the markers never
  *  agreed, and a census taken on it counts a window. */
 export async function drawWholeList(page, opts) {
+  await leaveNearRows(page);
   const presses = await exhaustPaging(page, opts);
   const { drawn, loaded } = await drawnRows(page);
   return { complete: presses >= 0 && drawn != null && drawn >= loaded, drawn, loaded, presses };

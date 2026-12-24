@@ -92,6 +92,7 @@ function Page() {
     at: pane?.get().at ?? null,
     card: pane?.get().card ?? null,
   }),
+  ends: () => [pane?.get().oldest, pane?.get().newest],
   at: () => ({
     at: document.querySelector<HTMLElement>("[data-pane-at]")?.dataset.paneCard,
     card: pane?.get().card,

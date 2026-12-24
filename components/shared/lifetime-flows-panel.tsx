@@ -16,8 +16,8 @@
 // towers can be removed without removing the scrubber (rails-ops
 // TO-DO-ui-jobs §206).
 
-import { useContext, useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
-import { FLOWS_PARTS, type PaneParts } from "@/lib/shared/pane-tabs";
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { FLOWS_PARTS, withRetry, type PaneParts } from "@/lib/shared/pane-tabs";
 import { FlowsChartsShownContext } from "@/components/shared/flows-charts-shown";
 import { usePathname } from "next/navigation";
 import {
@@ -37,6 +37,7 @@ import {
   LifetimeFlowsSkeleton,
   LifetimeFlowsWaiting,
 } from "@/components/shared/lifetime-flows-skeleton";
+import { TryAgain } from "@/components/shared/try-again";
 import { useLifeCount } from "@/lib/shared/life-count-store";
 import { useSkeletonSizes } from "@/hooks/useSkeletonSizes";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
@@ -78,6 +79,8 @@ export interface LifetimeFlowsPanelProps {
   /** The timeline read. Done or withheld with no scrubber: nothing to draw,
    *  and the panel renders nothing. */
   read: FlowsRead;
+  /** Reads it again where it failed; the Chart tab offers it. */
+  again?: () => void;
   /** The scrubber is drawn from the life's days while `read` is out
    *  (`FlowTimeline.daysOnly`): the charts say where it stands. */
   daysOnly?: boolean;
@@ -120,18 +123,11 @@ export interface LifetimeFlowsPanelProps {
 /** What the opened Explanation says until its read is in. */
 export function StandingWait({ read, ask }: StandingAsk) {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 text-rb-500" data-standing-read={read}>
-      <span role="status">
-        {read === "failed" ? "The position’s summary did not load." : "Reading the position’s summary…"}
-      </span>
-      {read === "failed" && (
-        <button
-          type="button"
-          onClick={ask}
-          className="min-h-8 cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] pointer-coarse:min-h-11"
-        >
-          Try again
-        </button>
+    <div className="text-rb-500" data-standing-read={read}>
+      {read === "failed" ? (
+        <TryAgain ask={ask}>The position’s summary did not load.</TryAgain>
+      ) : (
+        <span role="status">Reading the position’s summary…</span>
       )}
     </div>
   );
@@ -219,6 +215,7 @@ export function useFlowsView(bodyId: string): { compact: boolean; toggle: (label
 export function LifetimeFlowsPanel({
   scrubber,
   read,
+  again,
   daysOnly = false,
   building,
   explanation,
@@ -266,7 +263,9 @@ export function LifetimeFlowsPanel({
   // the chart is drawn in the charts' "?".
   const pane = useEventPane();
   const standing = useEventPaneState((s) => s.slots.standing);
-  const parts = scrubber == null ? READ_PARTS[read] : daysOnly ? DAYS_PARTS[read] : LIFE_PARTS[life];
+  const stands = scrubber == null ? READ_PARTS[read] : daysOnly ? DAYS_PARTS[read] : LIFE_PARTS[life];
+  const retry = read === "failed" ? again : undefined;
+  const parts = useMemo<PaneParts>(() => (retry ? withRetry(stands, retry) : stands), [stands, retry]);
   useLayoutEffect(() => {
     pane?.set({ parts });
   }, [pane, parts]);
@@ -355,7 +354,7 @@ export function LifetimeFlowsPanel({
           {(scrubber == null || daysOnly) && (
             <p className="sr-only" role="status" data-flows-read={read}>
               {read === "failed"
-                ? "The flow history was not read. Reload to try again."
+                ? `The flow history was not read.${again ? "" : " Reload to try again."}`
                 : building
                   ? flowsBuildingLine(building)
                   : flowsWaitingLine(lifeCount)}

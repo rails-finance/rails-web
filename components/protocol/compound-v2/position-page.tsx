@@ -12,7 +12,7 @@ import {
   type CardAccount,
   type CompoundV2Stretches,
 } from "@/hooks/useCompoundV2Stretches";
-import { paneShowsBody, useEventPaneState } from "@/components/shared/event-pane";
+import { paneShowsBody, useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { FlowFocusContext, useFlowFocus } from "@/components/shared/flow-focus-context";
 import type { CompoundV2Event } from "@/lib/compound-v2/event-prose";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
@@ -67,6 +67,15 @@ function AtEvent({ event, children }: { event: CompoundV2Event; children: ReactN
         : null,
     [unread, store],
   );
+  const pane = useEventPane();
+  const failed = got === "failed" && read != null;
+  useEffect(() => {
+    if (!pane || !failed) return;
+    pane.set({
+      figuresWhy: { why: "The account’s balances after this event were not read.", again: () => read(event) },
+    });
+    return () => pane.set({ figuresWhy: null });
+  }, [pane, failed, read, event]);
   const account = !stretches ? null : typeof got === "object" ? got : waiting;
   const ledger = useContext(CTokenLedgerContext);
   return (

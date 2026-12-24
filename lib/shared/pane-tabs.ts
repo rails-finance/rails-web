@@ -5,8 +5,13 @@
 
 export type PaneTab = "figures" | "chart" | "activity" | "map";
 
-/** What a tab has to draw: its part, a reason it is empty, or no part. */
-export type PanePart = "drawn" | "none" | { why: string };
+/** What a tab has to draw: its part, a reason it is empty with what reads it
+ *  again, or no part. */
+export interface PaneWhy {
+  why: string;
+  again?: () => void;
+}
+export type PanePart = "drawn" | "none" | PaneWhy;
 
 export interface PaneParts {
   chart: PanePart;
@@ -29,6 +34,14 @@ export const FLOWS_PARTS = {
   },
 } as const satisfies Record<string, PaneParts>;
 
+/** A failed read that the chart's tab can make again. */
+export function withRetry(parts: PaneParts, again: () => void): PaneParts {
+  const { chart } = parts;
+  return typeof chart === "string"
+    ? parts
+    : { ...parts, chart: { why: "No chart is drawn, because the history was not read.", again } };
+}
+
 /** Whether the position has the tab. The activity series runs on the chart's
  *  axis, so it goes with the chart. */
 export function hasPaneTab(tab: PaneTab, parts: PaneParts): boolean {
@@ -41,7 +54,7 @@ export function shownPaneTab(asked: PaneTab, parts: PaneParts): PaneTab {
 }
 
 /** Why the tab stands empty, or null. */
-export function paneWhy(tab: PaneTab, parts: PaneParts): string | null {
+export function paneWhy(tab: PaneTab, parts: PaneParts): PaneWhy | null {
   const part = tab === "chart" || tab === "activity" ? parts.chart : null;
-  return typeof part === "object" && part ? part.why : null;
+  return typeof part === "object" && part ? part : null;
 }

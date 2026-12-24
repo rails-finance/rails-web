@@ -153,10 +153,13 @@ for (const [name, browser] of Object.entries(first)) {
       await page.waitForTimeout(40);
       await above(page, 700);
       await holds(page, "e10");
+      assert.deepEqual(await page.evaluate(() => window.t.ends()), [false, false]);
       await page.evaluate(() => window.t.step("oldest"));
       await page.waitForTimeout(40);
       await above(page, 300);
       await holds(page, "e23");
+      // The scrubber's step back dims there.
+      assert.deepEqual(await page.evaluate(() => window.t.ends()), [true, false]);
       await page.context().close();
     });
 

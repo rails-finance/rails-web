@@ -9,7 +9,7 @@ import { buildCompoundV2PositionRows, type RawCompoundV2WalletRow } from "@/lib/
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { buildCompoundV2Timeline, type CompoundV2MvRow } from "@/lib/sources/api/compound-v2-timeline";
 import { compoundV2ServedFolder } from "@/lib/sources/api/compound-folder-wire";
-import type { UpstreamFolder, UpstreamGroupedTimeline } from "@/lib/sources/api/timeline-folder-wire";
+import type { UpstreamGroupedTimeline } from "@/lib/sources/api/timeline-folder-wire";
 import { resolveOpeningAssetKeys, type UpstreamOpeningBalance } from "@/lib/shared/timeline-opening-balance-wire";
 import { withRowCeiling } from "@/lib/shared/timeline-row-ceiling";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
@@ -18,6 +18,7 @@ import type { TimelineRowPlanEntry } from "@/lib/shared/timeline-folder";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { proxyFail, retryAfterOf, proxyOk, type ProxyAnswer } from "@/lib/shared/proxy-answer";
 import type { SsrHop } from "@/lib/shared/listing-ssr";
+import { placeBody, placeEventRows, readUpstreamPlace } from "@/lib/shared/timeline-place-wire";
 import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
 
 // The filter chips are underlying SYMBOLS; the rails route filters by market
@@ -208,94 +209,18 @@ export async function readCompoundV2Timeline(sp: URLSearchParams, hop: SsrHop): 
   );
 }
 
-const PLACE_ANCHORS = ["at", "event", "ordinal"] as const;
-
-/** One place read as rails-server answers it. */
-interface UpstreamPlace {
-  tip: string | null;
-  totalEvents: number;
-  rows: (
-    | { kind: "event"; ordinal: number; event: CompoundV2MvRow }
-    | {
-        kind: "folder";
-        folder: UpstreamFolder;
-        /** Under a filter: how many of the group match, the matches of one that
-         *  mixes, and whether some of those are left out. */
-        matched?: number;
-        members?: { ordinal: number; event: CompoundV2MvRow }[];
-        membersCut?: boolean;
-      }
-  )[];
-  before: { events: number; firstAt: number | null };
-  after: { events: number; lastAt: number | null };
-  /** Absent without a filter, and from a backend that knows none. */
-  matching?: { events: number; rows: number };
-  counts?: { action: string; assets: string[]; count: number; inSpan: number }[];
-}
-
-/** What a place read leaves out, and the counts it can carry. */
-const PLACE_FILTERS = ["hideActions", "from", "to", "counts"] as const;
-
 /** `/api/compound-v2/timeline/place`: the grouped rows round one moment, event
- *  or event number of the whole history, each with its numbers in it. A
- *  backend without the route answers 404 with no `code`. */
+ *  or event number of the whole history, each with its numbers in it. */
 export async function readCompoundV2Place(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
-  const wallet = sp.get("wallet");
-  if (!wallet) return proxyFail(400, { error: "wallet is required" });
-  const qs = new URLSearchParams({ wallet });
-  for (const k of [...PLACE_ANCHORS, "older", "newer", ...PLACE_FILTERS]) {
-    const v = sp.get(k);
-    if (v != null) qs.set(k, v);
-  }
   // The page hides by symbol, and WBTC is two markets.
-  const hidden = sp.get("hideAssets");
-  if (hidden) qs.set("hideAssets", symbolsToMarketKeys(hidden));
-  const response = await fetch(`${hop.baseUrl}/api/compound-v2/timeline/place?${qs.toString()}`, {
-    headers: hop.headers,
+  const got = await readUpstreamPlace<CompoundV2MvRow>("/api/compound-v2/timeline/place", sp, hop, symbolsToMarketKeys);
+  if ("refused" in got) return got.refused;
+  const { upstream, response } = got;
+  const built = buildCompoundV2Timeline(placeEventRows(upstream), sp.get("wallet")!, upstream.totalEvents);
+  const body = placeBody(upstream, built, {
+    folder: compoundV2ServedFolder,
+    asset: (k) => COMPOUND_V2_MARKET_BY_KEY[k]?.symbol ?? k.toUpperCase(),
   });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { code?: string } | null;
-    if (response.status !== 404 && !body?.code)
-      console.error(`Backend API error: ${response.status} ${response.statusText}`);
-    return proxyFail(
-      response.status,
-      { error: `Backend error: ${response.statusText}`, ...(body?.code ? { code: body.code } : {}) },
-      retryAfterOf(response),
-    );
-  }
-  const upstream = (await response.json()) as UpstreamPlace;
-  // Each group's matches travel among the events, in their place.
-  const eventRows = upstream.rows.flatMap((r) =>
-    r.kind === "event" ? [r.event] : (r.members ?? []).map((m) => m.event),
-  );
-  const body = {
-    ...buildCompoundV2Timeline(eventRows, wallet, upstream.totalEvents),
-    totalEvents: upstream.totalEvents,
-    tip: upstream.tip,
-    plan: upstream.rows.map((r) =>
-      r.kind === "event"
-        ? { kind: "event" as const, ordinal: r.ordinal }
-        : {
-            kind: "folder" as const,
-            folder: compoundV2ServedFolder(r.folder),
-            ...(r.matched != null ? { matched: r.matched } : {}),
-            ...(r.members ? { members: r.members.map((m) => m.ordinal) } : {}),
-            ...(r.membersCut ? { membersCut: true } : {}),
-          },
-    ),
-    ...(upstream.matching ? { matching: { events: upstream.matching.events, before: upstream.before.events } } : {}),
-    ...(upstream.counts
-      ? {
-          counts: upstream.counts.map((c) => ({
-            ...c,
-            assets: [...new Set(c.assets.map((k) => COMPOUND_V2_MARKET_BY_KEY[k]?.symbol ?? k.toUpperCase()))],
-          })),
-        }
-      : {}),
-    // The history's ends, where the rows stop short of them.
-    firstAt: upstream.before.firstAt,
-    lastAt: upstream.after.lastAt,
-  };
   return proxyOk(toTimelineWire(body, MAINNET_CHAIN_ID), proxyCacheControl(response, LISTING_CACHE_CONTROL));
 }
 

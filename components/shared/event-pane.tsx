@@ -34,10 +34,20 @@ import {
   type RefObject,
 } from "react";
 import Link from "next/link";
-import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab, type PaneParts, type PaneTab } from "@/lib/shared/pane-tabs";
+import { TryAgain } from "@/components/shared/try-again";
+import {
+  FLOWS_PARTS,
+  hasPaneTab,
+  paneWhy,
+  shownPaneTab,
+  type PaneParts,
+  type PaneTab,
+  type PaneWhy,
+} from "@/lib/shared/pane-tabs";
 import {
   figureTabSearch,
   figureTabsOf,
+  shownFigureTab,
   heldFigureTab,
   holdFigureTab,
   linkedFigureTab,
@@ -103,18 +113,30 @@ interface PaneState {
   /** The strip stands on a day whose events the list does not hold: one older
    *  than every row, or one being read, or whose read failed. */
   before: false | "earlier" | "reading" | "failed";
+  /** No step goes further back: the last row of the list is chosen, and the
+   *  list reads none past it. */
+  oldest: boolean;
+  /** That row is where the history opens. */
+  opening: boolean;
+  /** The list stands at today or on its first event. */
+  newest: boolean;
   /** Under a filter, on a day with no match: the moment of the match shown. */
   noMatch: number | null;
   /** How many events the timeline holds. */
   total: number;
   /** What the Chart tab, and the flows over its chart, have to draw (lib/shared/pane-tabs.ts). */
   parts: PaneParts;
+  /** Why the chosen event's account is not stated, where a read of it alone
+   *  failed, and what reads it again. */
+  figuresWhy: PaneWhy | null;
   /** A part of the strip is open in it: the filters, Display or the dates. */
   stripOpen: boolean;
   /** The parts Figures has tabs for, and the open one; null where
    *  the sheet is drawn whole (lib/shared/figure-tabs.ts). */
   figureParts: readonly FigurePart[] | null;
   figureTab: FigureTab;
+  /** The parts the selected row's figures hold; null until they are drawn. */
+  figureHeld: readonly FigurePart[] | null;
   sheetCol: SheetCol;
   /** The Figures card is in view, whole or part way through a swipe. */
   eventSeen: boolean;
@@ -170,15 +192,20 @@ function createPane(still = false): EventPane {
     events: [],
     at: null,
     before: false,
+    oldest: false,
+    opening: false,
+    newest: true,
     noMatch: null,
     total: 0,
     parts: { chart: "drawn", flows: "drawn" },
     figureParts: null,
     figureTab: "overview",
+    figureHeld: null,
     sheetCol: "usd",
     eventSeen: true,
     synced: false,
     stripOpen: false,
+    figuresWhy: null,
     slots: {},
   };
   const subs = new Set<() => void>();
@@ -235,7 +262,19 @@ export function useEventPaneState<T>(select: (s: PaneState) => T): T {
 }
 
 /** The open tab under Figures; null where the sheet is drawn whole. */
-export const useFigureTab = (): FigureTab | null => useEventPaneState((s) => (s.figureParts ? s.figureTab : null));
+export const useFigureTab = (): FigureTab | null =>
+  useEventPaneState((s) => (s.figureParts ? shownFigureTab(s.figureTab, s.figureHeld) : null));
+
+/** Tells the pane which parts the row it draws has figures for, so it offers
+ *  no tab with nothing under it. Null: not known yet, and the last row's stand. */
+export function useHeldFigures(held: readonly FigurePart[] | null): void {
+  const pane = useEventPane();
+  const key = held?.join(" ") ?? null;
+  useLayoutEffect(() => {
+    if (!pane || key == null || (pane.get().figureHeld?.join(" ") ?? null) === key) return;
+    pane.set({ figureHeld: key === "" ? [] : (key.split(" ") as FigurePart[]) });
+  }, [pane, key]);
+}
 
 /** Opens Figures on the tab the link asks for, or the visit's last, then keeps
  *  both to what is open. */
@@ -250,13 +289,16 @@ function useFigureParts(pane: EventPane | null, parts: readonly FigurePart[] | u
     });
     let written = "";
     const write = () => {
-      const { tab, figureTab } = pane.get();
+      const { tab, figureTab, figureHeld } = pane.get();
+      // The link has the tab that stands; the visit keeps the one asked for.
+      const stands = shownFigureTab(figureTab, figureHeld);
       // The pane is set as the page scrolls too.
-      if (written === `${tab} ${figureTab}`) return;
-      written = `${tab} ${figureTab}`;
+      const now = `${tab} ${figureTab} ${stands}`;
+      if (written === now) return;
+      written = now;
       holdFigureTab(figureTab);
       const { pathname, search, hash } = window.location;
-      const next = figureTabSearch(search, tab === "figures" ? figureTab : null);
+      const next = figureTabSearch(search, tab === "figures" ? stands : null);
       // The query is written again only where the tab in it changed.
       if (linkedFigureTab(search, parts) !== linkedFigureTab(next, parts))
         window.history.replaceState(window.history.state, "", `${pathname}${next}${hash}`);
@@ -483,9 +525,14 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const sheet = useEventPaneState((s) => s.place === "sheet");
   const open = useEventPaneState((s) => s.open);
   const parts = useEventPaneState((s) => s.parts);
+  const figuresWhy = useEventPaneState((s) => s.figuresWhy);
   const before = useEventPaneState((s) => s.before);
   const figureParts = useEventPaneState((s) => s.figureParts);
-  const figureTab = useEventPaneState((s) => s.figureTab);
+  const figureHeld = useEventPaneState((s) => s.figureHeld);
+  const figureTab = useFigureTab() ?? "overview";
+  // A row with nothing but its overview draws no tabs.
+  const held = figureTabsOf((figureParts ?? []).filter((p) => figureHeld?.includes(p) ?? true));
+  const strip = held.length > 1 && !before;
   const shut = sheet && !open;
   const openActivity = activity?.onOpen;
   useEffect(() => {
@@ -527,11 +574,12 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
     [pane],
   );
   const why = (t: PaneTab) => {
-    const none = paneWhy(t, parts) ?? (before && t === "figures" ? BEFORE_LIST[before] : null);
+    const none: PaneWhy | null =
+      paneWhy(t, parts) ?? (t !== "figures" ? null : before ? { why: BEFORE_LIST[before] } : figuresWhy);
     return (
       none && (
-        <p className="py-6 text-sm text-rb-500" data-pane-none="">
-          {none}
+        <p className={`${t === "figures" && !before ? "pb-3" : "py-6"} text-sm text-rb-500`} data-pane-none="">
+          {none.again ? <TryAgain ask={none.again}>{none.why}</TryAgain> : none.why}
         </p>
       )
     );
@@ -549,14 +597,14 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const cards = {
     figures: (
       <>
-        {figureParts && !before && (
+        {strip && (
           <CardTabStrip
             className="pb-3"
             pills="chips"
             idBase="event-figures"
             label="Figures"
             anatomy="Z3.4"
-            tabs={figureTabsOf(figureParts)}
+            tabs={held}
             openTab={figureTab}
             onOpenTabChange={(k) => pane.set({ figureTab: k as FigureTab })}
           />
@@ -565,7 +613,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         <Slot
           name="figures"
           pane={pane}
-          {...(figureParts
+          {...(strip
             ? { id: "event-figures-panel", role: "tabpanel", "aria-labelledby": `event-figures-tab-${figureTab}` }
             : {})}
         />
@@ -621,7 +669,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         {/* The event's word, the same whichever card is in view. */}
         <h3
           className={`truncate text-xl font-semibold leading-7 text-foreground ${sheet ? "h-11 pt-1" : "h-13 pt-2.5"}`}
-          data-pane-title=""
+          data-pane-heading=""
           data-anatomy="Z3.5"
           data-prov-exempt=""
         >

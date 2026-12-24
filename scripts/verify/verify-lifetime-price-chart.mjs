@@ -149,6 +149,8 @@ import {
   STANDING,
 } from "./lib/event-pane.mjs";
 
+/** A click that goes to the opening or to today (components/shared/event-steps.tsx). */
+const TO_END = { modifiers: ["Alt"] };
 const BASE = (process.env.BASE_URL ?? HOST_BASE).replace(/\/$/, "");
 /** Morpho's view (step 6): the card's LTV and LLTV, on the line under its
  *  Health factor headline (`lineFromHeadText`, ui-jobs 628), today's level the
@@ -2354,8 +2356,9 @@ async function checkChanges(page, tag, pg, width) {
       };
     }, FLOWS);
   // Where the chart's equal-time axis places a day's close, within a cell. On
-  // the upright rail, whose look is still being drawn, a marker is held to
-  // the rail and to the order of its days (below), not to a pixel.
+  // the upright rail a marker is held to the rail and to the order of its days
+  // (below), not to a pixel. TEMPORARY while Miles draws the rail's look
+  // (24 Dec 2026): once it is settled, hold its markers to their days' places.
   const placed = (st, m) => {
     if (st.upright) return m.x >= -1 && m.x <= st.rowW + 1;
     const lifeDays = st.life[1] - st.life[0] + 1;
@@ -2377,7 +2380,13 @@ async function checkChanges(page, tag, pg, width) {
   await page.waitForTimeout(700);
   const all = await read();
   if (pane && !all.upright && all.rowW === 0) {
-    console.log(`  NOTE ${tag}: beside a pane with fewer events than the rail needs, no event marks are drawn`);
+    // No rail stands: right only where the page draws no rail column (a life
+    // under RAIL_FROM events). A rail column with no marks in it fails.
+    check(
+      `${tag}: beside a pane with no rail, the page draws no rail column (too few events for it)`,
+      (await page.locator("[data-pane-railed]").count()) === 0,
+      "a rail column with no events row",
+    );
     return;
   }
   const m = all.markers.find((k) => k.days.includes(want.day));
@@ -3239,7 +3248,7 @@ async function checkFamilyLine(page, tag, pg) {
       );
   }
   // Back over the days with events: each figure rests on a block.
-  const PREV = 'button[aria-label="Previous event"]';
+  const PREV = '[data-flow-step="back"]';
   const steps = [];
   for (let i = 0; i < (pane ? 24 : 12); i++) {
     const prev = page.locator(PREV).first();
@@ -3588,9 +3597,9 @@ async function checkEventsToggle(page, tag) {
   await toggle.click();
   await page.waitForTimeout(150);
   const seen = [await state()];
-  await page.locator("[data-flow-jump=start]").click();
+  await page.locator("[data-flow-step=back]").click(TO_END);
   for (let i = 0; i < 4; i++) {
-    await page.locator('[aria-label="Next event"]').click();
+    await page.locator("[data-flow-step=on]").click();
     await page.waitForTimeout(100);
     seen.push(await state());
   }
@@ -3604,7 +3613,8 @@ async function checkEventsToggle(page, tag) {
       seen.some((s) => s.items > 0),
     seen.map((s) => `${s.items ?? "-"}${s.none ? " none" : ""} @${s.h}px`).join(", "),
   );
-  await page.locator("[data-flow-jump=end]").click();
+  const on = page.locator("[data-flow-step=on]");
+  if (await on.isEnabled()) await on.click(TO_END);
   await toggle.click();
   await page.waitForTimeout(100);
 }
@@ -4394,7 +4404,15 @@ async function checkLwOpen(page, tag, priceOnly = false) {
     s.now === s.max && atRight(s),
     lwShow(s),
   );
-  if (priceOnly || r.rowW === 0) return;
+  if (priceOnly) return;
+  if (r.rowW === 0) {
+    check(
+      `${tag}: beside a pane with no rail, the page draws no rail column (too few events for it)`,
+      (await page.locator("[data-pane-railed]").count()) === 0,
+      "a rail column with no events row",
+    );
+    return;
+  }
   const across = r.rowW ?? s.plotW;
   check(
     `${tag}: the events ${r.rowW == null ? "row spreads its pips over the plot" : "rail spreads its pips down its height"}`,
@@ -4746,9 +4764,10 @@ async function checkLwClick(page, tag) {
   const c = await cursorDay();
   check(`${t}: an arrow steps one day`, b === a - 1 && c === a, `${a} ← ${b} → ${c}`);
   // The price chart alone has no steps: End takes the cursor back.
-  const end = page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-jump="end"]').first();
-  if (await end.isVisible()) await end.click();
-  else await page.keyboard.press("End");
+  const end = page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-step="on"]').first();
+  if (await end.isVisible()) {
+    if (await end.isEnabled()) await end.click(TO_END);
+  } else await page.keyboard.press("End");
   await page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-range="All"]').first().click();
   await page.waitForTimeout(800);
 }
@@ -4781,22 +4800,22 @@ async function checkPaneSteps(page, tag, touch) {
     }
     return { ...(await lwState(page)), row: await paneRow(page), y: await page.evaluate(() => window.scrollY) };
   };
-  const press = async (sel) => {
-    await page.locator(`:is([data-flows-combined], [data-event-pane]) ${sel}`).first().click();
+  const press = async (sel, o) => {
+    const el = page.locator(`:is([data-flows-combined], [data-event-pane]) ${sel}`).first();
+    // A step with nothing further that way is dimmed, and its click would wait.
+    if (await el.isEnabled()) await el.click(o);
     return settled();
   };
   const show = (s) => `${lwShow(s)}, row ${s.row.at + 1} of ${s.row.n}`;
-  const START = '[data-flow-jump="start"]';
-  const END = '[data-flow-jump="end"]';
-  const PREV = 'button[aria-label="Previous event"]';
-  const NEXT = 'button[aria-label="Next event"]';
+  const PREV = '[data-flow-step="back"]';
+  const NEXT = '[data-flow-step="on"]';
   for (const z of ["All", "30D"]) {
     const t = `${tag} ${z}`;
     const range = page.locator(`${PANE} [data-flow-range="${z}"]`).first();
     if (!check(`${t}: the pane offers the range`, (await range.count()) > 0)) continue;
     await range.click();
     await page.waitForTimeout(600);
-    const a = await press(START);
+    const a = await press(PREV, TO_END);
     check(
       `${t}: ⏮ selects the oldest row and puts the cursor on the first stop, in the plot`,
       a.now === 0 && inPlot(a) && a.row.n > 1 && a.row.at === a.row.n - 1,
@@ -4819,7 +4838,7 @@ async function checkPaneSteps(page, tag, touch) {
         /* zoomed, the window follows the cursor */ (z !== "All" || b.x >= a.x),
       `${walked.length} presses, ${show(a)} → ${show(b)}`,
     );
-    const e = await press(END);
+    const e = await press(NEXT, TO_END);
     check(`${t}: ⏭ puts the cursor on the last stop, at the plot's right end`, e.now === e.max && atRight(e), show(e));
     // Down the list until the day changes. ⏭ stands over the newest row, so
     // the first ‹ comes down onto it: on a closed life its day is the last stop.
@@ -4843,7 +4862,7 @@ async function checkPaneSteps(page, tag, touch) {
     if (touch) await sl.tap({ position: at });
     else await sl.click({ position: at });
     const f = await settled();
-    const fe = await press(END);
+    const fe = await press(NEXT, TO_END);
     check(
       `${t}: a tap moves the cursor without freezing it; ⏭ brings it to the right end`,
       !f.frozen && f.now < f.max && f.now !== p.now && inPlot(f) && !fe.frozen && fe.now === fe.max && atRight(fe),
@@ -4858,15 +4877,15 @@ async function checkPaneSteps(page, tag, touch) {
  *  cursor on the last stop at the plot's right end and releases a freeze;
  *  every step leaves the cursor in the plot, in order. */
 async function checkLwSteps(page, tag, touch) {
-  const press = async (sel) => {
-    await page.locator(`:is([data-flows-combined], [data-event-pane]) ${sel}`).first().click();
+  const press = async (sel, o) => {
+    const el = page.locator(`:is([data-flows-combined], [data-event-pane]) ${sel}`).first();
+    // A step with nothing further that way is dimmed, and its click would wait.
+    if (await el.isEnabled()) await el.click(o);
     await page.waitForTimeout(500);
     return lwState(page);
   };
-  const START = '[data-flow-jump="start"]';
-  const END = '[data-flow-jump="end"]';
-  const PREV = 'button[aria-label="Previous event"]';
-  const NEXT = 'button[aria-label="Next event"]';
+  const PREV = '[data-flow-step="back"]';
+  const NEXT = '[data-flow-step="on"]';
   const freeze = async () => {
     const sl = page.locator(':is([data-flows-combined], [data-event-pane]) [data-flow-strip-view="chart"]').first();
     const b = await sl.boundingBox();
@@ -4886,11 +4905,11 @@ async function checkLwSteps(page, tag, touch) {
   for (const z of zooms) {
     if (z !== "All") await press(`[data-flow-range="${z}"]`);
     const t = `${tag} ${z}`;
-    const a = await press(START);
+    const a = await press(PREV, TO_END);
     check(`${t}: ⏮ puts the cursor on the first stop, in the plot`, a.now === 0 && inPlot(a), lwShow(a));
     const b = await press(NEXT);
     check(`${t}: › moves the cursor right, in the plot`, b.now > a.now && inPlot(b) && b.x >= a.x, lwShow(b));
-    const e = await press(END);
+    const e = await press(NEXT, TO_END);
     check(
       `${t}: ⏭ puts the cursor on the last stop, at the plot's right end`,
       e.now === e.max && atRight(e),
@@ -4899,7 +4918,7 @@ async function checkLwSteps(page, tag, touch) {
     const p = await press(PREV);
     check(`${t}: ‹ moves the cursor left, in the plot`, p.now < e.now && inPlot(p) && p.x <= e.x, lwShow(p));
     const f = await freeze();
-    const fe = await press(END);
+    const fe = await press(NEXT, TO_END);
     if (tied)
       check(
         `${t}: ⏭ from a frozen cursor releases it on the last stop, at the right end`,
