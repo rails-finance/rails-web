@@ -129,9 +129,13 @@ export function usePaneScroll<R>({
     let waiting: (() => void) | null = null;
     /** The step under way is one that waited. */
     let going = false;
-    // The gap the opening was last read into: one a read leaves as it was is
+    // The gap a step last read into: one a read leaves as it was is
     // not read again on its own.
     let opened: string | null = null;
+    // Set where the page has gone to a gap a step could not read past: the
+    // row chosen stays until a scroll after this moment, which is the reader's.
+    let peek = 0;
+    let showing = 0;
     let width = window.innerWidth;
     const keep: { day: number | null; until: number } = { day: null, until: 0 };
 
@@ -256,7 +260,7 @@ export function usePaneScroll<R>({
     const read = () => {
       frame = 0;
       flags();
-      if (!map || lead === "drag" || strayed()) return;
+      if (!map || lead === "drag" || peek > 0 || strayed()) return;
       const got = paneAt(map, window.scrollY + offset);
       pane.setGlide(got && got.day < map.today ? got.day : null, "scroll");
       mark(got?.row ?? (todayRow() ? -1 : 0));
@@ -268,6 +272,7 @@ export function usePaneScroll<R>({
     const docked = () => map != null && window.scrollY + offset >= map.y0 - 1;
     let again = 0;
     const goTo = (y: number, smooth: boolean) => {
+      peek = 0;
       hand = false;
       momentum = performance.now() + MOMENTUM_MS;
       flags();
@@ -389,8 +394,27 @@ export function usePaneScroll<R>({
       window.clearTimeout(aimed);
       if (i != null) aimed = window.setTimeout(() => (aim = null), AIM_MS);
     };
+    /** A gap a step could not read past comes into view, once the list is laid
+     *  out: its row says so, with Try again. The pane keeps its event. */
+    const showGap = (name: string) => {
+      cancelAnimationFrame(showing);
+      const was = at;
+      showing = requestAnimationFrame(() => {
+        showing = requestAnimationFrame(() => {
+          const r = document.querySelector(`[data-timeline-gap="${name}"]`)?.getBoundingClientRect();
+          if (!r || at !== was || waiting || down) return;
+          const top = offset - line;
+          if (r.top >= top && r.bottom <= window.innerHeight) return;
+          stay = null;
+          goTo(r.top + window.scrollY + line, true);
+          peek = performance.now() + SETTLE_MS;
+        });
+      });
+    };
     pane.step = (dir) => {
       if (!map) return;
+      const peeked = peek > 0 && at ? cards.indexOf(at) : -1;
+      peek = 0;
       const { rows } = map;
       if (rows.length === 0) return;
       const { rows: all, drawn, draw, placed, gapPast } = live.current;
@@ -399,8 +423,18 @@ export function usePaneScroll<R>({
         const on = () => pane.step(dir);
         waiting = on;
         void got.then((ok) => {
-          if (!ok && waiting === on) waiting = null;
+          if (ok || waiting !== on) return;
+          waiting = null;
+          if (opened) showGap(opened);
         });
+      };
+      /** Reads into a gap. One that a read left as it was is not read again on
+       *  its own: the step goes nowhere. */
+      const readOn = (gap: PlaceGap, from: "newer" | "older") => {
+        const name = `${gap.lo}-${gap.hi}`;
+        if (going && name === opened) return showGap(name);
+        opened = name;
+        if (placed) after(placed.readOn(gap, from));
       };
       waiting = null;
       if (dir === "oldest") {
@@ -422,20 +456,20 @@ export function usePaneScroll<R>({
       const last = rows.length - 1;
       // The row the list is on its way to counts as reached.
       const own = stay ? stayCard() : -1;
-      const from = aim ?? (stay?.moving && own >= 0 ? own : null);
+      const from = aim ?? (stay?.moving && own >= 0 ? own : peeked >= 0 ? peeked : null);
       const to =
         from != null ? from - dir : dir < 0 ? (below < 0 ? last : below) : rows.findLastIndex((r) => r.y < y - 2);
       // Back from today, the events newer than the list are read first.
       if (dir === -1 && from == null && at != null && at === todayRow() && placed) {
         if (shut()) return;
         const newer = placed.gaps.find((g) => g.hi === placed.total);
-        if (newer) return after(placed.readOn(newer, "newer"));
+        if (newer) return readOn(newer, "newer");
       }
       // On to today, too.
       if (dir === 1 && placed && (from == null ? to < 0 && at != null && at === cards[0] : from === 0)) {
         if (shut()) return;
         const newer = placed.gaps.find((g) => g.hi === placed.total);
-        if (newer) return after(placed.readOn(newer, "older"));
+        if (newer) return readOn(newer, "older");
       }
       // Past the last row drawn, more are drawn or read first.
       if (dir === -1 && (from ?? (own >= 0 ? own : at ? cards.indexOf(at) : -1)) === last) {
@@ -444,7 +478,7 @@ export function usePaneScroll<R>({
           return draw(Math.min(all.length, drawn + 10));
         }
         const gap = gapPast?.(all.length - 1, -1);
-        if (placed && gap) return after(placed.readOn(gap, "newer"));
+        if (placed && gap) return readOn(gap, "newer");
       }
       const i = Math.max(-1, Math.min(rows.length - 1, to));
       aimFor(i);
@@ -550,6 +584,7 @@ export function usePaneScroll<R>({
     const onScroll = () => {
       seen = window.scrollY;
       if (aim != null) aimFor(aim);
+      if (peek > 0 && performance.now() > peek) peek = 0;
       if (lead === "drag") {
         if (!held) release();
         return;
@@ -562,6 +597,7 @@ export function usePaneScroll<R>({
       if (!(e.target instanceof Element && e.target.closest("[data-flow-controls]"))) aim = null;
       keep.until = 0;
       waiting = null;
+      peek = 0;
       lead = "scroll";
       owed = null;
     };
@@ -651,6 +687,7 @@ export function usePaneScroll<R>({
       cancelAnimationFrame(frame);
       cancelAnimationFrame(again);
       cancelAnimationFrame(stopping);
+      cancelAnimationFrame(showing);
       window.clearTimeout(rest);
       window.clearTimeout(quiet);
       window.clearTimeout(aimed);

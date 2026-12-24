@@ -42,7 +42,7 @@ import {
   bookTermLengthProv,
   bookInterestShareProv,
 } from "@/lib/pwn/event-provenance";
-import { formatExact } from "@/lib/utils/format";
+import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import type { PwnBookCollateralLine, PwnBookCreditLine, PwnLoanBook } from "@/lib/pwn/loan-book";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
@@ -245,7 +245,13 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                   </DataTableCell>
                   <DataTableCell label="Advanced (lifetime)" align="right" className={NUM}>
                     <span className="inline-flex items-center gap-1.5">
-                      <Prov info={bookPrincipalProv(t.symbol, "advanced")} value={formatExact(t.principalAdvanced)}>
+                      <Prov
+                        {...readReceipt(
+                          bookPrincipalProv(t.symbol, "advanced"),
+                          t.principalAdvanced,
+                          t.exact?.principalAdvanced,
+                        )}
+                      >
                         <AmountText value={t.principalAdvanced} format="compact" />
                       </Prov>
                       {unit}
@@ -255,8 +261,11 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                     {t.open > 0 ? (
                       <span className="inline-flex items-center gap-1.5">
                         <Prov
-                          info={bookPrincipalProv(t.symbol, "outstanding")}
-                          value={formatExact(t.principalOutstanding)}
+                          {...readReceipt(
+                            bookPrincipalProv(t.symbol, "outstanding"),
+                            t.principalOutstanding,
+                            t.exact?.principalOutstanding,
+                          )}
                         >
                           <AmountText value={t.principalOutstanding} format="compact" />
                         </Prov>
@@ -269,7 +278,7 @@ function CreditSection({ scoped }: { scoped: ScopedRows<PwnBookCreditLine> }) {
                   <DataTableCell label="Owed at deadline" align="right" className={NUM}>
                     {t.repayOwed != null ? (
                       <span className="inline-flex items-center gap-1.5">
-                        <Prov info={bookRepayOwedProv(t.symbol)} value={formatExact(t.repayOwed)}>
+                        <Prov {...figureReceipt(bookRepayOwedProv(t.symbol), t.repayOwed)}>
                           <AmountText value={t.repayOwed} format="compact" />
                         </Prov>
                         {unit}

@@ -28,6 +28,7 @@ import {
   firstOf,
   gapAt,
   gapsIn,
+  addsNothing,
   heldEvents,
   lastOf,
   listTotal,
@@ -255,9 +256,12 @@ export function usePlacedTimeline({
         say(gap, "reading", near);
         try {
           const got = await ask(near, filter);
+          const held = now.current.view?.held ?? now.current.base;
+          // An answer that brings no row leaves the gap unread.
+          const stuck = got != null && held != null && addsNothing(held, got);
           if (got) land(key, got);
-          say(gap, "idle", near);
-          return got != null;
+          say(gap, stuck ? "failed" : "idle", near);
+          return got != null && !stuck;
         } catch (err) {
           console.warn("Timeline rows not read:", err);
           say(gap, "failed", near);

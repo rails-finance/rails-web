@@ -175,6 +175,7 @@ const eventsOf = (name) => {
 // Lido Lend's oracle read, and the two families' at-block reads for a row that holds no price.
 {
   const { useLidoLendOpened } = await import("@/components/protocol/lido-lend/lido-lend-event-card");
+  const { lidoLendSheet } = await import("@/components/protocol/lido-lend/lido-lend-sheet");
   const { LidoLendPricesContext } = await import("@/lib/lido-lend/use-at-block");
   const { buildLidoLendTimeline } = await import("@/lib/lido-lend/rows");
   const { FIXTURE_ACCOUNTS, fixtureTimeline } = await import("@/lib/lido-lend/fixtures");
@@ -189,7 +190,9 @@ const eventsOf = (name) => {
     const read = { marketId: m.id, block, priceBlock: block - 1, priceRaw: raw, price: Number(raw) / 1e36 };
     let chip;
     const use = () => {
-      const opened = useLidoLendOpened(c, m, coords, []);
+      const opened = useLidoLendOpened(m, coords, (at) =>
+        lidoLendSheet({ row: data(e), steps: [], m, coords, label: e.actionLabel }, at),
+      );
       chip = opened.price.prices[0].value;
       return opened;
     };
@@ -230,7 +233,7 @@ const eventsOf = (name) => {
   const b = { key: "susde", symbol: "sUSDe", decimals: 18, mcr: 1.15, ccr: 1.2, scr: 1.1 };
   const chain = settleTrove({ protocol: "ebisu", debtSymbol: "ebUSD", branches: { susde: b } }, b, "7", {
     blockNumber: 1,
-    fetched: [n("1218500000000000000"), false],
+    fetched: [n("1218500000000000001"), false],
     lastGood: null,
     data: {
       entireDebt: n("1234567890123450000123"),

@@ -1,5 +1,6 @@
 // Frankencoin's T2 as a balance sheet (rails-ops TO-DO-ui-jobs 330): the card's
-// `sheet` slot for the events that moved the position's collateral or debt.
+// `sheet` slot. A row that logs no balance (a challenge, a sale, a change of
+// owner) takes the ones the position held then (lib/frankencoin/held.ts).
 // One collateral token, ZCHF debt, and no dollar anywhere on the page: the rows
 // state native units and each side's total is the balance after the event in
 // the collateral's or ZCHF's unit. Risk is the owner-declared liquidation price (the headroom
@@ -35,6 +36,7 @@ import { FRANKENCOIN_ADDRESSES } from "@/lib/frankencoin/asset-catalog";
 import { FRANKENCOIN_WORDS } from "@/lib/frankencoin/event-templates";
 import { fmtFcColl, fmtFcPct, fmtFcPrice, fmtZchf, groupExact, movedExact, phaseText } from "@/lib/frankencoin/figures";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
+import type { FrankencoinHeld } from "@/lib/frankencoin/held";
 import type { FrankencoinPageFacts } from "@/lib/frankencoin/page-facts";
 import type { FrankencoinEventRead } from "@/lib/sources/chain/frankencoin-event";
 import { formatDate } from "@/lib/date";
@@ -70,27 +72,40 @@ export interface FrankencoinSheetArgs {
   facts: FrankencoinPageFacts | null;
   /** The receipt read, where this event has one. */
   read: FrankencoinEventRead | null;
+  /** The balances of a row that states none (lib/frankencoin/held.ts). */
+  held?: FrankencoinHeld;
   /** A settlement row inside a forced sale's transaction. */
   forcedSettlement: boolean;
 }
 
-/** The sheet for one ledger event, or undefined for a kind whose balances did
- *  not move or whose figures the ledger cannot state (the cells stand). */
+/** The sheet for one event, or undefined where the ledger states no balance for
+ *  it (the cells stand): a new contract's first rows, and a clone whose log
+ *  understates its collateral. */
 export function frankencoinSheet({
-  ctx,
-  coords,
+  ctx: own,
+  coords: ownCoords,
   eventId,
   facts,
   read,
+  held,
   forcedSettlement,
 }: FrankencoinSheetArgs): EventSheet | undefined {
+  const ctx = held?.ctx ?? own;
+  const coords = held ? { ...ownCoords, txHash: held.txHash, blockNumber: held.blockNumber } : ownCoords;
   const sym = ctx.collateralSymbol;
   const dec = ctx.collateralDecimals;
   if (ctx.collateral == null || ctx.minted == null || ctx.collateralUnderstated) return undefined;
   if (!ctx.firstState && (ctx.collateralBefore == null || ctx.mintedBefore == null)) return undefined;
   const collChanged = ctx.collateral !== ctx.collateralBefore;
   const debtChanged = ctx.minted !== ctx.mintedBefore;
-  if (!collChanged && !debtChanged) return undefined;
+  // A figure an earlier log left says so on its receipt.
+  const left = (p: Provenance): Provenance =>
+    held && !held.sold
+      ? {
+          ...p,
+          summary: `This event moved no balance. The figure is from the position's last MintingUpdate log. ${p.summary}`,
+        }
+      : p;
 
   return sheetOnRead(() => {
     const collAfter = num(ctx.collateral);
@@ -138,7 +153,7 @@ export function frankencoinSheet({
               text: fmtFcColl(collBefore),
               symbol: sym,
               address: collAddress,
-              info: beforeProv("collateral", sym, coords, ctx.raw?.collateralBefore, readBefore),
+              info: left(beforeProv("collateral", sym, coords, ctx.raw?.collateralBefore, readBefore)),
             },
             tip: readBefore ? FRANKENCOIN_WORDS.tip_coll_before : FRANKENCOIN_WORDS.tip_coll_last,
           }
@@ -154,7 +169,7 @@ export function frankencoinSheet({
         text: fmtFcColl(collAfter),
         symbol: sym,
         address: collAddress,
-        info: collateralAfterProv(sym, coords, ctx.raw?.collateral),
+        info: left(collateralAfterProv(sym, coords, ctx.raw?.collateral)),
       },
       totalTip: FRANKENCOIN_WORDS.tip_coll_total,
     };
@@ -191,7 +206,7 @@ export function frankencoinSheet({
                   text: fmtZchf(debtBefore),
                   symbol: "ZCHF",
                   address: zchfAddress,
-                  info: beforeProv("minted", sym, coords, ctx.raw?.mintedBefore),
+                  info: left(beforeProv("minted", sym, coords, ctx.raw?.mintedBefore)),
                 },
                 tip: FRANKENCOIN_WORDS.tip_debt_last,
               },
@@ -203,7 +218,7 @@ export function frankencoinSheet({
         text: fmtZchf(debtAfter),
         symbol: "ZCHF",
         address: zchfAddress,
-        info: mintedAfterProv(coords, ctx.raw?.minted),
+        info: left(mintedAfterProv(coords, ctx.raw?.minted)),
       },
       totalTip: FRANKENCOIN_WORDS.tip_debt_total,
     };
@@ -223,7 +238,7 @@ export function frankencoinSheet({
           : liq != null
             ? {
                 text: zchfPrice(liq),
-                info: liqPriceAfterProv(sym, dec, coords, ctx.raw?.price),
+                info: left(liqPriceAfterProv(sym, dec, coords, ctx.raw?.price)),
                 value: fmtFcPrice(liq),
               }
             : { none: UNREAD },
@@ -241,8 +256,8 @@ export function frankencoinSheet({
     const terms = facts?.terms ?? null;
     const challenged = terms?.challengedAmount ?? 0;
     // The chain read's challenge is the state now, which is the state after the
-    // newest ledger event.
-    if (!closed && challenged > 0 && eventId != null && facts?.latestLedgerEventId === eventId) {
+    // newest event.
+    if (!closed && challenged > 0 && eventId != null && facts?.latestEventId === eventId) {
       const period = facts?.challengePeriod ?? null;
       risk.push({
         key: "challenge",

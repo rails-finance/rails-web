@@ -19,6 +19,37 @@ const load = (name) => {
   );
   return { head: j.head, ...lidoLendPageParts(j.positionId.split("-")[1], j.positions, j.timeline) };
 };
+const { lidoLendSheet } = await import("../../components/protocol/lido-lend/lido-lend-sheet.ts");
+const { WETH_WSTETH_MARKET } = await import("../../lib/lido-lend/deployment.ts");
+/** Each event's sheet as its figures: a side's balance before, its rows and its balance after. */
+const sheetsOf = (name) =>
+  load(name).timeline.events.map((e) => {
+    const { data: row, riders = [], held } = e.context;
+    const coords = {
+      marketId: WETH_WSTETH_MARKET.id,
+      account: e.owner,
+      blockNumber: e.blockNumber,
+      txHash: e.txHash,
+      timestamp: e.timestamp,
+    };
+    const sheet = lidoLendSheet(
+      { row, steps: riders.map((r) => r.data), held, m: WETH_WSTETH_MARKET, coords, label: e.actionLabel },
+      { status: "loading" },
+    );
+    const at = (a) => a?.value && String(a.value);
+    return {
+      name,
+      src: row.src,
+      side: row.side,
+      sides: sheet?.sides.map((s) => ({
+        id: s.id,
+        word: s.name ?? s.side,
+        before: at(s.before?.amount),
+        rows: s.rows.map((r) => at(r.amount)),
+        after: at(s.totalAmount),
+      })),
+    };
+  });
 const h = React.createElement;
 const clean = (html) => html.replace(/<!-- -->/g, "");
 const draw = (p, live) =>
@@ -60,6 +91,7 @@ const segments = (p) => {
 };
 process.stdout.write(
   JSON.stringify({
+    sheets: ["sample", "vault", "closed"].flatMap(sheetsOf),
     sample: draw(position, head),
     reading: draw(position, null),
     failed: draw(position, undefined),

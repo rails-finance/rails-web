@@ -24,6 +24,7 @@
 // "@ 1.1736" footnote), traced to convertToExitAssets(1e6) — but it is no
 // longer the basis of any rendered claim.
 
+import { type ReadDigits, readDigits } from "@/lib/shared/read-digits";
 import { MAPLE_POOL_BY_KEY } from "@/lib/maple/asset-catalog";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 
@@ -57,23 +58,45 @@ export function mapleExitAssetsExact(
 
 /**
  * What `shares` redeem for at the pool's exit price, computed as the pool
- * computes it. `sharesRaw` is the un-scaled integer (6 dp on both syrup pools).
+ * computes it. `sharesRaw` is the un-scaled integer (6 dp on both syrup pools);
+ * null, a share count that was not read, has no value.
  *
- * Falls back to the quantized rate only when the aggregates are unusable — a
- * partial multicall can leave totalSupply at 0 while the rates still resolved,
- * and rendering a zero claim there would be a worse lie than a few ppm.
+ * Falls back to the quantized rate only when the aggregates are unusable: one
+ * of them unread, or totalSupply at 0.
  */
-export function mapleExitAssets(sharesRaw: string | bigint, state: MaplePoolState): number {
+export function mapleExitAssets(sharesRaw: string | bigint, state: MaplePoolState): number;
+export function mapleExitAssets(sharesRaw: string | bigint | null, state: MaplePoolState): number | null;
+export function mapleExitAssets(sharesRaw: string | bigint | null, state: MaplePoolState): number | null {
+  if (sharesRaw == null) return null;
   const decimals = MAPLE_POOL_BY_KEY[state.pool]?.decimals ?? 6;
   const shares = typeof sharesRaw === "bigint" ? sharesRaw : bigintOf(sharesRaw);
-  const exact = mapleExitAssetsExact(
-    shares,
-    {
-      totalAssets: bigintOf(state.raw.totalAssets),
-      unrealizedLosses: bigintOf(state.raw.unrealizedLosses),
-      totalSupply: bigintOf(state.raw.totalSupply),
-    },
-    decimals,
-  );
+  const { totalAssets, unrealizedLosses, totalSupply } = state.raw;
+  const exact =
+    totalAssets == null || unrealizedLosses == null || totalSupply == null
+      ? null
+      : mapleExitAssetsExact(
+          shares,
+          {
+            totalAssets: bigintOf(totalAssets),
+            unrealizedLosses: bigintOf(unrealizedLosses),
+            totalSupply: bigintOf(totalSupply),
+          },
+          decimals,
+        );
   return exact ?? (Number(shares) / 10 ** decimals) * state.exitRate;
+}
+
+/** A pool's figures in every digit, from the read's integers; one not read has none. */
+export function maplePoolDigits(s: MaplePoolState): ReadDigits {
+  const decimals = MAPLE_POOL_BY_KEY[s.pool]?.decimals ?? 6;
+  const { fixedTermAum, openTermAum } = s.raw;
+  const loansAum = fixedTermAum != null && openTermAum != null ? bigintOf(fixedTermAum) + bigintOf(openTermAum) : null;
+  return readDigits(
+    Object.fromEntries(
+      Object.entries({ ...s.raw, loansAum }).map(([k, raw]) => [
+        k,
+        [raw == null ? null : BigInt(raw), decimals] as const,
+      ]),
+    ),
+  ).exact;
 }
