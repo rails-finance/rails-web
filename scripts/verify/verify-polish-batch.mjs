@@ -202,14 +202,14 @@ check("L Escape closes the modal", (await page.locator(LIQUITY_DIALOG).count()) 
 // the count is compared against the home directory's tiles, the same list.
 await page.goto(`${BASE}/ethereum/dolomite`, { waitUntil: "networkidle" });
 const CHOOSER = "[data-search-launcher-panel] [data-explorer-chooser]";
-// `:visible`: from `md` up the column's glyph is drawn and the header bar's is
-// in the tree but hidden with the bar.
-const switcherTrigger = page.locator("button[data-search-launcher]:visible").first();
+// The site header's glyph is the one launcher drawn: a grid glyph or a second
+// launcher beside it would be a second way in.
+const launchers = page.locator("button[data-search-launcher]:visible");
+const switcherTrigger = launchers.first();
 check(
   "S the Rails glyph opens the chooser; no grid glyph",
-  (await switcherTrigger.getAttribute("data-search-launcher")) === "corner" &&
-    (await page.locator("button[data-chooser-trigger]").count()) === 0,
-  (await switcherTrigger.getAttribute("aria-label")) ?? "",
+  (await launchers.count()) === 1 && (await switcherTrigger.getAttribute("data-search-launcher")) === "corner",
+  `${await launchers.count()} launcher(s), ${(await switcherTrigger.getAttribute("aria-label")) ?? ""}`,
 );
 // Pre-hydration clicks are lost, not replayed — poll the panel and re-click.
 const openChooser = async () => {

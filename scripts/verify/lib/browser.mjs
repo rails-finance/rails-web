@@ -28,6 +28,13 @@
 //                      path and query) and as each /api/ request is sent.
 //   Setting any of them routes the context, as the header does. A client-side
 //   move is counted once it has happened, so it is stopped after its reads.
+//
+//   THE PAGE SHOWN. A position page is laid out unseen behind its placeholder
+//   until it can be shown whole (components/shared/position-page/position-wait.tsx).
+//   `page.goto` and `page.reload` return once it is shown, or after 60 s with
+//   it still covered, so a check made after them reads the page a reader sees.
+//   `{ shown: false }` in their options returns at once, for a check of the
+//   placeholder itself; `pageShown(page)` waits for it later.
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -170,12 +177,42 @@ export async function watchContext(ctx, limits = limitsFromEnv(), stop = stopRun
   });
 }
 
-/** `browser` with the header and the limits on every context it opens. */
+/** Whether `page` is shown whole within `timeout`: a position page holds
+ *  `[data-page-wait]` while its placeholder covers it, and draws the
+ *  placeholder alone (`[data-page-cover]`) while it has no events in hand. */
+export const pageShown = (page, timeout = 60_000) =>
+  page
+    .waitForFunction(() => !document.querySelector("[data-page-wait], [data-page-cover]"), null, {
+      timeout,
+      polling: 100,
+    })
+    .then(
+      () => true,
+      () => false,
+    );
+
+/** `page.goto` and `page.reload`, returning once the page is shown. */
+function waitShown(page) {
+  for (const name of ["goto", "reload"]) {
+    const go = page[name].bind(page);
+    page[name] = async (...args) => {
+      const at = name === "goto" ? 1 : 0;
+      const { shown = true, ...options } = args[at] ?? {};
+      args[at] = options;
+      const res = await go(...args);
+      if (shown) await pageShown(page);
+      return res;
+    };
+  }
+}
+
+/** `browser` with the header, the limits and the page shown on every context it opens. */
 export function ourBrowser(browser) {
   const open = browser.newContext.bind(browser);
   browser.newContext = async (options = {}) => {
     const ctx = await open({ ...options, extraHTTPHeaders: { ...options.extraHTTPHeaders, ...bypassHeaders() } });
     await watchContext(ctx);
+    ctx.on("page", waitShown);
     return ctx;
   };
   return browser;
