@@ -21,7 +21,9 @@ import {
 } from "@/lib/api/fetch-timeline-place";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { GroupedTimelineFields, ServedTimelineRow } from "@/lib/shared/timeline-folder";
+import { actionHidden } from "@/lib/shared/event-filter-helpers";
 import {
+  amongRows,
   cutAbove,
   firstOf,
   gapAt,
@@ -82,8 +84,13 @@ export interface PlacedTimeline {
   /** Under a filter, each row's numbers among the matches, by its event's id or
    *  its group's. */
   ranks: ReadonlyMap<string, Numbers> | null;
-  /** Each loose event's number in the whole history. */
+  /** Each loose event's number in the whole history, those a filter hides
+   *  among them. */
   numbers: ReadonlyMap<string, number>;
+  /** The rows the page adds to the list, which none of its counts has, and one
+   *  of them in words. */
+  extras: ReadonlySet<string>;
+  extraWord: string;
   /** Newest first. */
   gaps: readonly PlaceGap[];
   statusOf: (gap: PlaceGap) => GapStatus;
@@ -130,21 +137,37 @@ export function groupedOf(seed: TimelinePlaceResult): GroupedTimelineFields & {
   };
 }
 
+/** Rows the page adds to the list from another read (an account's e-mode
+ *  changes): all of them, where each stands among the rows, and one in words. */
+export interface ExtraRows {
+  events: BaseActivityEvent[];
+  among: (
+    rows: ServedTimelineRow<BaseActivityEvent>[],
+    add: BaseActivityEvent[],
+  ) => ServedTimelineRow<BaseActivityEvent>[];
+  word: string;
+}
+
 export function usePlacedTimeline({
   seed,
   path,
   params,
+  extra = null,
 }: {
   /** The newest rows, as the server read them; null on a page read whole. */
   seed: TimelinePlaceResult | null;
   path: string;
   params: Record<string, string>;
+  /** Memoized. */
+  extra?: ExtraRows | null;
 }): {
   placed: PlacedTimeline;
   events: BaseActivityEvent[];
   rows: ServedTimelineRow<BaseActivityEvent>[];
-  /** Every event read, filtered or not. */
+  /** Every event read, filtered or not, the page's added rows aside. */
   known: BaseActivityEvent[];
+  /** What the unfiltered rows leave out. */
+  unread: PlaceGap[];
 } | null {
   const [base, setBase] = useState<HeldRows<BaseActivityEvent> | null>(() => (seed ? placeAnswerOf(seed) : null));
   const [view, setView] = useState<{ key: string; filter: PlaceFilter; held: HeldRows<BaseActivityEvent> } | null>(
@@ -327,7 +350,21 @@ export function usePlacedTimeline({
   return useMemo(() => {
     if (!base) return null;
     const held = view?.held ?? base;
-    const events = looseOf(held.rows);
+    const loose = looseOf(held.rows);
+    // The backend narrows its own rows alone.
+    const filter = view?.filter;
+    const hidden = new Set(filter?.hideActions);
+    const [from, to] = filter?.dates ?? [-Infinity, Infinity];
+    const added = amongRows(
+      held,
+      extra
+        ? extra.among(
+            held.rows.map(served),
+            extra.events.filter((e) => !actionHidden(e, hidden) && e.timestamp >= from && e.timestamp <= to),
+          )
+        : held.rows.map(served),
+    );
+    const events = added.rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
     return {
       placed: {
         ...actions,
@@ -344,19 +381,28 @@ export function usePlacedTimeline({
         unfiltered,
         tooLong,
         ranks: view
-          ? new Map(
-              held.rows.map((r) => [
-                r.kind === "event" ? r.event.id : r.folder.responseId,
-                { lo: firstOf(r), hi: lastOf(r) },
-              ]),
-            )
+          ? new Map<string, Numbers>([
+              ...held.rows.map(
+                (r) =>
+                  [r.kind === "event" ? r.event.id : r.folder.responseId, { lo: firstOf(r), hi: lastOf(r) }] as const,
+              ),
+              ...[...added.extras].map(([id, { at }]) => [id, { lo: at, hi: at }] as const),
+            ])
           : null,
-        numbers: new Map(held.rows.flatMap((r) => (r.kind === "event" ? [[r.event.id, r.ordinal] as const] : []))),
-        gaps: gapsIn(held),
+        numbers: new Map([
+          ...[...(view ? base.rows : []), ...held.rows].flatMap((r) =>
+            r.kind === "event" ? [[r.event.id, r.ordinal] as const] : [],
+          ),
+          ...[...added.extras].map(([id, { number }]) => [id, number] as const),
+        ]),
+        extras: new Set(added.extras.keys()),
+        extraWord: extra?.word ?? "",
+        gaps: added.gaps,
       },
       events,
-      rows: held.rows.map(served),
-      known: view ? [...new Map([...looseOf(base.rows), ...events].map((e) => [e.id, e])).values()] : events,
+      rows: added.rows,
+      unread: gapsIn(base),
+      known: view ? [...new Map([...looseOf(base.rows), ...loose].map((e) => [e.id, e])).values()] : loose,
     };
-  }, [base, view, failedKey, unfiltered, tooLong, actions]);
+  }, [base, view, failedKey, unfiltered, tooLong, actions, extra]);
 }

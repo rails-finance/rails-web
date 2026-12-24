@@ -2002,6 +2002,9 @@ function ChainTruthTimelineBody({
     return () => window.clearTimeout(off);
   }, [flash]);
 
+  /** A card's own number: an added row has none. */
+  const shownNumber = (e: BaseActivityEvent) =>
+    placed?.extras.has(e.id) ? undefined : tl.eventNumberOf(e) || undefined;
   const numberSpan = (list: readonly BaseActivityEvent[]) => {
     const ns = list.map((e) => tl.eventNumberOf(e));
     return { lo: Math.min(...ns), hi: Math.max(...ns) };
@@ -2101,6 +2104,7 @@ function ChainTruthTimelineBody({
         return {
           lo: n,
           hi: n,
+          ...(placed?.extras.has(e.id) ? { uncounted: true as const } : {}),
           tx: e.txHash || null,
           ts: e.timestamp,
           href: shareHrefFor(e.id),
@@ -2153,8 +2157,11 @@ function ChainTruthTimelineBody({
     placed,
     filtered: tl.isFiltered,
     gapPast: (i, dir) => {
-      if (!placed || tl.reach === "loaded" || !rows[i]) return null;
-      const { lo, hi } = listNumbersOf(rows[i]);
+      const row = rows[i];
+      // An added row stands on the older one's number, and beside no gap.
+      if (!placed || tl.reach === "loaded" || !row || (row.kind === "event" && placed.extras.has(row.event.id)))
+        return null;
+      const { lo, hi } = listNumbersOf(row);
       return placed.gaps.find((g) => (dir === -1 ? g.hi === lo - 1 : g.lo === hi + 1)) ?? null;
     },
   };
@@ -2506,7 +2513,7 @@ function ChainTruthTimelineBody({
               value={{
                 kind: event.actionLabel,
                 ts: event.timestamp,
-                n: opts?.eventNumber ?? (tl.eventNumberOf(event) || undefined),
+                n: opts?.eventNumber ?? shownNumber(event),
               }}
             >
               {/* The scroll/highlight target for a `?at=` landing (and, in pinned
@@ -2531,7 +2538,7 @@ function ChainTruthTimelineBody({
                 >
                   <UnreadTokensProvider tokens={event.decimalsUnread}>
                     {renderCard(event, {
-                      eventNumber: opts?.eventNumber ?? tl.eventNumberOf(event),
+                      eventNumber: opts?.eventNumber ?? shownNumber(event) ?? 0,
                       // Line ends only — the dot is the tip's (see `tipEventId`).
                       // Inside an expanded run the LAST member still owns the spine
                       // terminus so the dotted segment ends where the timeline does.
