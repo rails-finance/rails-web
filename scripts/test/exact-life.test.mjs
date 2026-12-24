@@ -63,6 +63,6 @@ test("Alchemix: a closed position's debt is what was paid and redeemed, to the c
   }
 });
 
-test("Liquity V2: a redemption without its integer leaves the page's own sum", () => {
+test("Liquity V2: a redemption without its integer leaves the page's sum", () => {
   assert.equal(v2Cut, null);
 });

@@ -20,7 +20,7 @@ import type { TroveMeta } from "@/lib/liquity/economics";
 import { calculateAccruedInterest } from "@/lib/liquity/utils/interest-calculator";
 import { formatPrice, formatUsdValue } from "@/components/shared/economics-chart-primitives";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { type DecimalSum, decimalSumText, formatExact } from "@/lib/utils/format";
+import type { DecimalSum } from "@/lib/utils/format";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import { priceOperand } from "@/lib/shared/price-operand";
 import type { TroveLifeDigits } from "@/lib/liquity-v2/life-digits";
@@ -98,9 +98,7 @@ export function liquityRedemptionOutcome(
   const { digits } = economics;
   /** A sum as an input: the logs' digits, else the number, its note saying so. */
   const sum = (n: number, held: DecimalSum | undefined, note: string) =>
-    held && held.approx == null
-      ? { value: decimalSumText(held), note }
-      : { value: formatExact(n), note: `${note}; last digits approximate` };
+    priceOperand(n, held?.digits, { note, derived: true });
   const realizedPLProv: Provenance = {
     kind: "derived",
     summary:

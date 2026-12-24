@@ -17,9 +17,8 @@
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { AmountText } from "@/components/shared/amount-text";
-import { toPlainDecimal } from "@/lib/utils/format";
 import { digitsOf, digitsSum, figureReceipt, negated } from "@/lib/shared/figure-receipt";
-import { doubleHolds, priceOperand } from "@/lib/shared/price-operand";
+import { priceOperand, unitsHeld } from "@/lib/shared/price-operand";
 import { formatDate, formatDayMonth, formatDuration } from "@/lib/date";
 import type { MapleSinceLastEvent } from "@/lib/maple/row-times";
 import { positionCurrentValueProv } from "@/lib/maple/event-provenance";
@@ -52,8 +51,8 @@ const interestReceipt = (s: MapleSinceLastEvent) =>
   figureReceipt(
     interestProv(s),
     s.interest,
-    doubleHolds(s.claimNow)
-      ? digitsOf(s.interest, digitsSum([toPlainDecimal(s.claimNow), negated(s.claimThenExact)]))
+    s.assetDecimals != null && unitsHeld(s.claimNow, s.assetDecimals)
+      ? digitsOf(s.interest, digitsSum([s.claimNow.toFixed(s.assetDecimals), negated(s.claimThenExact)]))
       : undefined,
   );
 

@@ -10,7 +10,7 @@ import {
   formatExact,
   formatUnitsExact,
 } from "../utils/format";
-import { doubleHolds } from "./price-operand";
+import { unitsHeld } from "./price-operand";
 
 /** An integer's figure, scaled. */
 export const integerDigits = (raw: bigint | string, decimals: number): DecimalSum => ({
@@ -41,8 +41,9 @@ export const digitsAbs = (sum: DecimalSum | undefined): DecimalSum | undefined =
 export const digitsOf = (n: number, sum: DecimalSum | undefined): DecimalSum | undefined =>
   sum && Math.abs(Number(sum.digits) - n) <= 1e-12 * Math.max(1, Math.abs(n)) ? sum : undefined;
 
-/** `<Prov>`'s info and value for `n`. `digits`: its digits where the reads give
- *  them. `places`: the token's decimals, past which a number has no digits. */
+/** `<Prov>`'s info and value for `n`, a figure the page worked out. `digits`:
+ *  its digits where the reads give them; without them it is approximate.
+ *  `places`: the token's decimals, past which a number has no digits. */
 export function figureReceipt(
   info: Provenance,
   n: number,
@@ -50,7 +51,7 @@ export function figureReceipt(
   places?: number,
 ): { info: Provenance; value: string } {
   const value = digits ? decimalSumText(digits) : formatExact(n, places);
-  const held = digits ? digits.approx == null : doubleHolds(places == null ? n : Number(n.toFixed(places)));
+  const held = digits ? digits.approx == null : n === 0 || (places != null && unitsHeld(n, places));
   return { info: held ? info : approximateReceipt(info), value };
 }
 

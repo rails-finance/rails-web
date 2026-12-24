@@ -277,6 +277,7 @@ export const clearedProv = (
       kind: "derived" as const,
       ...priceOperand(fee, null, {
         unit: sym.debt,
+        derived: true,
         note: "Σ (art × rate at the row − debt after the row before)",
       }),
     },

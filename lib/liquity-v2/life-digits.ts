@@ -20,7 +20,8 @@ export interface TroveLifeDigits {
 const move = (raw: string | undefined) =>
   raw != null && /^-?\d+$/.test(raw) ? negated(integerDigits(raw, 18).digits) : undefined;
 
-/** `events`: one Trove's, whole. A sum is absent where a row lacks its integer. */
+/** `events`: one Trove's, whole. A sum is absent where a row lacks its
+ *  integer, seized and surplus where a liquidation lacks its surplus. */
 export function troveLifeDigits(events: readonly { context: { data: LiquityContext } }[]): TroveLifeDigits {
   const of = (operation: string) => events.map((e) => e.context.data).filter((c) => c.operation === operation);
   const [redemptions, liquidations] = [of("redeemCollateral"), of("liquidate")];
@@ -28,7 +29,8 @@ export function troveLifeDigits(events: readonly { context: { data: LiquityConte
     rows.length > 0 ? digitsSum(rows.map((c) => move(c.troveOperation?.raw?.debtChangeFromOperation))) : undefined;
   const surplus = liquidations.reduce<DecimalSum | null>(
     (sum, { liquidation }) => {
-      const left = liquidation?.collSurplus ?? 0;
+      if (!liquidation) return null;
+      const left = liquidation.collSurplus;
       return sum && (left > 0 ? addDecimal(sum, toPlainDecimal(left), SURPLUS_PLACES) : sum);
     },
     { digits: "0" },
