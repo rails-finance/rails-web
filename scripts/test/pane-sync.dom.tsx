@@ -20,12 +20,13 @@ const anchor = (id: string): RowAnchor => {
   };
 };
 let pane: EventPane | null = null;
-let o: { reads?: boolean; tooLong?: boolean; fails?: boolean } = {};
+let o: { reads?: boolean; tooLong?: boolean; fails?: boolean; stuck?: boolean } = {};
 const asked: string[] = [];
 
 function List() {
   // Events 9 to 6 are held; 5 to 1 are not.
   const [low, setLow] = useState(6);
+  const [, setMore] = useState(0);
   pane = useEventPane();
   const rows = Array.from({ length: 10 - low }, (_, i) => String(9 - i));
   const gap = { lo: 1, hi: low - 1, from: 0, to: 0 };
@@ -33,7 +34,9 @@ function List() {
     asked.push(to === 1 ? "opening" : "next");
     await new Promise((r) => setTimeout(r, 20));
     if (o.fails) return false;
-    setLow(to);
+    // The rows are drawn again, with no event more where the read is stuck.
+    setMore((n) => n + 1);
+    if (!(o.stuck && to === 1)) setLow(to);
     return true;
   };
   usePaneScroll({
