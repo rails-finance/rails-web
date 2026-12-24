@@ -1,9 +1,9 @@
 // The selected Aave V3 Ethereum event reads the position state around its
 // transaction (rails-ops TO-DO-ui-jobs §19, §213) and the pane's Figures tab
-// draws it as the event
-// sheet (decision 0042, the `data-sheet-*` hooks): each reserve the
-// transaction moved as an event row on its side, each side's total, the
-// health factor, the LTV and what can still be borrowed; under the Debt tab
+// draws it as the event sheet (decision 0042, the `data-sheet-*` hooks): each
+// side's total under Overview; under Collateral and Debt each reserve the
+// transaction moved as an event row and the side's total; the health factor,
+// the LTV and what can still be borrowed; under the Debt tab
 // every reserve owed (a sub-cent one only where the transaction touched
 // it, §52), under Risk and limits the max LTV, the liquidation threshold and
 // eMode.
@@ -42,7 +42,7 @@ import { chromium } from "./lib/browser.mjs";
 import { BASE, hostFetch } from "./lib/host.mjs";
 import { receiptIn } from "./lib/prov-inspector.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
-import { isSelected, openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import { isSelected, openFigureTab, openPaneTab, paneBody, selectRow, showSheetColumn } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const ROUTE = "/api/aave-v3/position-state";
@@ -425,9 +425,11 @@ for (const fx of FIXTURES) {
     check(`${fx.label}: the pane's Figures tab draws the event sheet`, (await sheet.count()) === 1);
     if ((await sheet.count()) === 0) continue;
     const sideEl = (side) => sheet.locator(`[data-sheet-side="${side === "supply" ? "collateral" : "debt"}"]`);
-    /** A row's figure in one column (`amount` or `usd`), as drawn at 1440. */
-    const cell = (scope, key, col) =>
-      text(scope.locator(`[data-sheet-row="${key}"] [data-sheet-col="${col}"]`).first()).catch(() => "");
+    /** A row's token amount: the one column drawn, switched to tokens. */
+    const amountOf = async (scope, key) =>
+      (await showSheetColumn(page, "tokens"))
+        ? text(scope.locator(`[data-sheet-row="${key}"] [data-sheet-col="phone"]`).first()).catch(() => "")
+        : "";
     /** A Risk or Limits row's value. */
     const stat = (key) =>
       text(sheet.locator(`[data-sheet-panel] [data-sheet-row="${key}"] > span:last-child`).first()).catch(() => "");
@@ -437,7 +439,8 @@ for (const fx of FIXTURES) {
     for (const m of fx.moved) {
       const r = state.reserves.find((x) => x.reserve === m.reserve);
       if (!r?.symbol) continue;
-      const amount = await cell(sideEl(m.side), `event-${r.symbol}`, "amount");
+      await openFigureTab(page, m.side === "supply" ? "collateral" : "debt");
+      const amount = await amountOf(sideEl(m.side), `event-${r.symbol}`);
       check(
         `${fx.label}: the ${m.side === "supply" ? "Collateral" : "Debt"} side has ${r.symbol}'s event row, ${m.sign > 0 ? "a gain" : "a fall"}`,
         amount !== "" && (m.sign > 0 ? !amount.startsWith("−") : amount.startsWith("−")),
@@ -477,32 +480,40 @@ for (const fx of FIXTURES) {
       );
       for (const r of want) {
         const amount = fmtAmount(humanOf(r[side].after, r.decimals));
-        const drawn = await cell(sideEl(side), listed.length ? `asset-${r.symbol}` : "total", "amount");
+        const drawn = await amountOf(sideEl(side), listed.length ? `asset-${r.symbol}` : "total");
         check(`${fx.label}: the ${name} side's ${r.symbol} balance reads ${amount}`, drawn === amount, drawn);
       }
     }
 
-    // Account figures (§213): each side's total under Overview; the health
-    // factor, the LTV, what can still be borrowed, the max LTV and the
-    // liquidation threshold under Risk and limits.
-    await openFigureTab(page, "overview");
+    // Account figures (§213): each side's total, on its tab and under Overview;
+    // the health factor, the LTV, what can still be borrowed, the max LTV and
+    // the liquidation threshold under Risk and limits.
     const a = state.account;
     if (a) {
       const usdOf = (base) => (baseToUsd(base) < 0.005 ? "$0" : fmtUsd(baseToUsd(base)));
-      const totalOf = async (side) =>
-        text(sideEl(side).locator('[data-sheet-row="total"] [role="group"]').first()).catch(() => "");
       const offSupply = supplied.some((r) => r.collateral && !r.collateral.after);
-      if (!offSupply)
-        check(
-          `${fx.label}: the Collateral total reads ${usdOf(a.after.totalCollateralBase)}`,
-          (await totalOf("supply")) === usdOf(a.after.totalCollateralBase),
-          await totalOf("supply"),
+      for (const [side, name, base] of [
+        ["supply", "Collateral", a.after.totalCollateralBase],
+        ["debt", "Debt", a.after.totalDebtBase],
+      ]) {
+        if (side === "supply" && offSupply) continue;
+        const want = usdOf(base);
+        await openFigureTab(page, name.toLowerCase());
+        await showSheetColumn(page, "usd");
+        const total = await text(sideEl(side).locator('[data-sheet-row="total"] [role="group"]').first()).catch(
+          () => "",
         );
-      check(
-        `${fx.label}: the Debt total reads ${usdOf(a.after.totalDebtBase)}`,
-        (await totalOf("debt")) === usdOf(a.after.totalDebtBase),
-        await totalOf("debt"),
-      );
+        check(`${fx.label}: the ${name} total reads ${want}`, total === want, total);
+        await openFigureTab(page, "overview");
+        const headline = await text(
+          sheet.locator(`[data-sheet-topline] [data-first-view-headline="${name.toLowerCase()}"]`).first(),
+        ).catch(() => "");
+        check(
+          `${fx.label}: under Overview ${name} reads the same total`,
+          total !== "" && (headline === total || headline.endsWith(` ${total}`)),
+          headline || "no headline",
+        );
+      }
     }
     await openFigureTab(page, "risk");
     if (a) {
@@ -544,20 +555,22 @@ for (const fx of FIXTURES) {
       );
     }
 
-    // No second read: leave the event and come back, and the answer is drawn
-    // from memory. The tab is left first, then the row where the list has
-    // another, so the sheet unmounts either way. The page also reads the
+    // No second read: leave the event for another row and come back, and the
+    // answer is drawn from memory, the sheet unmounted between. The page also reads the
     // previous transaction's state and prefetches on hover, so the rule is per
     // key: this event's transaction asked once, and no key twice.
-    const left = await openPaneTab(page, "explanation");
-    const gone = left && (await body.count()) === 0;
-    check(`${fx.label}: with the Explanation tab chosen the Figures body is unmounted`, gone);
     const others = await page
       .locator("[data-event-id]:has([data-pane-card])")
       .evaluateAll((els) => els.map((e) => e.getAttribute("data-event-id")));
     const at = others.indexOf(id);
     const other = others[at + 1] ?? others[at - 1];
-    if (other) await selectRow(page, other);
+    if (other) {
+      const left = await selectRow(page, other);
+      check(
+        `${fx.label}: with another event selected this one's figures are unmounted`,
+        left && (await body.count()) === 0,
+      );
+    } else console.log(`SKIP  ${fx.label}: the list has no other event, so its figures are never unmounted`);
     const back = (await selectRow(page, id)) && (await openPaneTab(page, "figures"));
     const again = back && (await isSelected(page, id)) ? await answerIn(body) : "not reopened";
     const own = asks.filter((u) => u.toLowerCase().includes(`tx=${fx.tx.toLowerCase()}`)).length;
@@ -591,10 +604,11 @@ for (const fx of FIXTURES) {
       const r0 = owes[0];
       if (r0) {
         const amount = fmtAmount(humanOf(r0.debt.after, r0.decimals));
+        await showSheetColumn(page, "tokens");
         const balReceipt = await receiptText(
           page,
           sheet.locator(
-            `[data-sheet-row="${owes.length > 1 ? `asset-${r0.symbol}` : "total"}"] [data-sheet-col="amount"]`,
+            `[data-sheet-row="${owes.length > 1 ? `asset-${r0.symbol}` : "total"}"] [data-sheet-col="phone"]`,
           ),
           amount,
         );

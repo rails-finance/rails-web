@@ -21,7 +21,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { copyPositionMarkdown } from "./lib/copy-position.mjs";
-import { openPaneTab, paneSlot } from "./lib/event-pane.mjs";
+import { openPaneTab, openStanding, paneSlot, STANDING } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 
@@ -117,9 +117,9 @@ const econSection = (page) => page.locator('[data-skel-section="detail-economics
  *  render in the panel's Totals (the pane stays mounted while closed, so its
  *  text is read without opening it). */
 const outcomeStrip = (page) => econSection(page).locator("[data-flows-outcome]").first();
-/** On a page with a pane beside its timeline the panel's Explanation stands at
- *  the foot of the pane's Flows tab. */
-const paneOutcome = (page) => paneSlot(page, "foot").locator("[data-flows-outcome]").first();
+/** On a page with a pane beside its timeline the panel's Explanation is the
+ *  position today in full, under the overview. */
+const standingOutcome = (page) => page.locator(`${STANDING} [data-flows-outcome]`).first();
 const stripText = async (loc) => ((await loc.count()) > 0 ? (await loc.textContent()).replace(/\s+/g, " ") : "");
 
 console.log("Polaris — PSM net-outcome strip, valued at the feed at settle\n");
@@ -222,14 +222,15 @@ const TROVE_B = "297798543675426491235265143842050996211622813155443723455708366
 const troveUrl = `${BASE}/ethereum/liquity-v2/trove/WETH/${TROVE_B}`;
 const pageTrove = await context.newPage();
 await pageTrove.goto(troveUrl, { waitUntil: "domcontentloaded", timeout: 180_000 });
-const troveFlows = await openPaneTab(pageTrove, "flows", { timeout: 120_000 });
-const troveHeadline = pageTrove.locator('[data-pane-slot="flows"] [data-flow-headline-row="collateral"]').first();
+const troveFlows = await openPaneTab(pageTrove, "chart", { timeout: 120_000 });
+const troveHeadline = paneSlot(pageTrove, "chart").locator('[data-flow-headline-row="collateral"]').first();
 await troveHeadline.waitFor({ timeout: 60_000 }).catch(() => {});
-check("4a. TROVE_B's Lifetime flows render in the pane's Flows tab", troveFlows && (await troveHeadline.count()) > 0);
-await paneOutcome(pageTrove)
+check("4a. TROVE_B's Lifetime flows render in the pane's Chart tab", troveFlows && (await troveHeadline.count()) > 0);
+await openStanding(pageTrove);
+await standingOutcome(pageTrove)
   .waitFor({ state: "attached", timeout: 30_000 })
   .catch(() => {});
-const troveStripText = await stripText(paneOutcome(pageTrove));
+const troveStripText = await stripText(standingOutcome(pageTrove));
 check(
   "4c. liquityRedemptionOutcome's bullet renders (\"… at the time, … at the latest block's price\")",
   /at the time, [+−]\$[\d,.]+ at the latest block.s price/i.test(troveStripText),

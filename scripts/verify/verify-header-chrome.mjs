@@ -33,34 +33,55 @@ const browser = await chromium.launch();
 // locator stays so a resurrected hamburger turns the table red — and checks
 // the footer really carries what the menu used to.
 //
-// THE CONTRACT FROM `md` UP (rails-ops TO-DO-ui-jobs 68, 498, 1140): the top
-// bar is not drawn, on the app and the site pages alike, and there is no
-// brand rail. The Rails glyph (H15.1) stands at the column's top left and
-// opens the wallet panel, which carries the search, the chooser and a Home
-// link; H20 stands at the top right, the theme in its menu. Below `md` the bar
-// carries the same two, which is what the mobile block at the foot holds. The separate bookmarks button (H11) went on 1 Nov 2026: the glyph
+// THE CONTRACT (rails-ops TO-DO-ui-jobs 68, 498, 1140; the sticky site
+// header): one site header (H2) at every width, on the app and the site pages
+// alike, see-through at rest and on glass once stuck, and no brand rail. The
+// Rails glyph (H15.1) stands at its top left and opens the wallet panel,
+// which carries the search, the chooser and a Home link; H20 stands at its
+// top right, the theme in its menu. Where the content has a sticky head (a
+// position page's wallet band) that head pushes the header off the screen;
+// elsewhere the header stays. The separate bookmarks button (H11) went on 1 Nov 2026: the glyph
 // opens the wallet panel, where the bookmarks are listed, so its locator stays
 // only to turn the table red if the button comes back.
-async function chromeState(page, path, expect) {
+const SITE_HEADER = "[data-site-header]";
+/** The site header (H2, components/nav/site-header.tsx) on `path`: drawn at
+ *  every width, sticky, carrying the Rails glyph and H20 and nothing else. */
+async function chromeState(page, path) {
   await page.goto(BASE + path, { waitUntil: "networkidle" });
-  const header = page.locator("header").first();
-  const barVisible = await header.isVisible();
-  check(barVisible === expect.bar, `${path}: top bar ${expect.bar ? "drawn" : "not drawn"} (${barVisible})`);
+  const header = page.locator(SITE_HEADER);
+  const drawn = (await header.count()) === 1 && (await header.isVisible());
+  check(drawn, `${path}: the site header is drawn (${drawn})`);
+  if (!drawn) return;
   const burger = await header.locator('button[aria-label="Toggle menu"]').count();
   check(burger === 0, `${path}: no hamburger (${burger})`);
-  if (!expect.bar) return;
-
-  const cta = await header.locator('button[aria-label="Open an explorer"]:visible').count();
   // `:visible`, not a bare count: a control can be hidden by a breakpoint class
   // rather than dropped from the tree, so a DOM count would assert nothing.
+  const cta = await header.locator('button[aria-label="Open an explorer"]:visible').count();
   const bookmarks = await header.locator('button[aria-label="Bookmarks"]:visible').count();
   const headerText = (await header.innerText()).replace(/\s+/g, " ");
   const pos = await header.evaluate((el) => getComputedStyle(el).position);
-
-  check(cta === expect.cta, `${path}: explorer-cta ${cta === expect.cta ? "" : "un"}expected (${cta})`);
+  check(cta === 0, `${path}: no explorer-cta (${cta})`);
   check(bookmarks === 0, `${path}: no bookmarks button, retired 1 Nov 2026 (${bookmarks})`);
-  check(!/Coverage/.test(headerText), `${path}: no inline "Coverage" text in the header strip`);
-  check(pos === expect.pos, `${path}: header position=${pos} (want ${expect.pos})`);
+  check(!/Coverage/.test(headerText), `${path}: no inline "Coverage" text in the header`);
+  check(pos === "sticky", `${path}: the header is sticky (${pos})`);
+}
+
+/** Where the site header stands after the page is scrolled `y`: its box, and
+ *  whether it wears its glass (`data-site-stuck` on <html>). */
+async function headerAt(page, y) {
+  await page.evaluate((y) => window.scrollTo(0, y), y);
+  await page.waitForTimeout(300);
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    const r = el?.getBoundingClientRect();
+    return {
+      top: r ? Math.round(r.top) : null,
+      bottom: r ? Math.round(r.bottom) : null,
+      glass: document.documentElement.hasAttribute("data-site-stuck"),
+      // The glass's ground: none at rest, so the page shows through.
+      ground: el ? getComputedStyle(el, "::before").backgroundColor : null,
+    };
+  }, SITE_HEADER);
 }
 
 // ── Chrome-state table (wide viewport) ──
@@ -81,7 +102,7 @@ for (const p of [
   "/privacy",
   "/terms",
 ].filter((p) => shownRoute(p) || console.log(pausedReason(`chrome state on ${p}`)))) {
-  await chromeState(page, p, { bar: false });
+  await chromeState(page, p);
   const siteGlyph = await page.locator('[data-brand-corner] button[data-search-launcher="corner"]:visible').count();
   const siteFace = await page.locator('[data-profile-corner] [data-anatomy="H20"]:visible').count();
   const pill = await page.locator('button[aria-label="Open an explorer"]:visible').count();
@@ -91,7 +112,7 @@ for (const p of [
 
 // ── The app surfaces from `md` up: no bar, no rail, the glyph and H20 at the corners ──
 console.log("[app chrome @1280 on /ethereum/liquity-v2]");
-await chromeState(page, "/ethereum/liquity-v2", { bar: false });
+await chromeState(page, "/ethereum/liquity-v2");
 // The brand rail went with ui-jobs 1140.
 const railGone = await page.locator('aside[aria-label="Rails"], aside[data-anatomy="H1"]').count();
 check(railGone === 0, `no brand rail is drawn (${railGone})`);
@@ -235,7 +256,7 @@ console.log("[control cluster @390 on /blog]");
 const narrow = await browser.newPage({ viewport: { width: 390, height: 800 } });
 await narrow.goto(BASE + "/blog", { waitUntil: "networkidle" });
 const geo = await narrow.evaluate(() => {
-  const header = document.querySelector("header");
+  const header = document.querySelector("[data-site-header]");
   const container = header.querySelector("div");
   const cluster = header.querySelector("[data-profile-corner]");
   const cr = cluster.getBoundingClientRect();
@@ -254,6 +275,49 @@ check(
   `cluster right edge hugs the container right (${geo.clusterRight} vs ${geo.contRight})`,
 );
 await narrow.close();
+
+// ── The site header as the page scrolls (TO-DO-ui-jobs 1140, the sticky site header) ──
+// Where nothing in the content sticks, the header stays: it rises
+// --site-rise (8px) and then wears its glass. On a position page the wallet
+// band (and on a phone the docked strip) is a sticky head below it, which
+// pushes the whole header up off the screen. The fixture page reads no /api/.
+const STICKY_PAGE = "/ethereum/compound-v2/0x1111111111111111111111111111111111111111?fixture=sample";
+console.log("[the site header as the page scrolls]");
+{
+  const p = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await p.goto(BASE + "/", { waitUntil: "networkidle" });
+  const rest = await headerAt(p, 0);
+  const risen = await headerAt(p, 4);
+  const stuck = await headerAt(p, 600);
+  console.log("   ", JSON.stringify({ rest, risen, stuck }));
+  check(
+    rest.top === 0 && !rest.glass && /rgba\(0, 0, 0, 0\)|transparent/.test(rest.ground),
+    `home: the header stands at the top with no glass, the page showing through (${JSON.stringify(rest)})`,
+  );
+  check(risen.top === -4 && !risen.glass, `home: scrolled 4px it rises with the page, no glass (${risen.top})`);
+  check(
+    stuck.top === -8 && stuck.glass && !/rgba\(0, 0, 0, 0\)/.test(stuck.ground),
+    `home: scrolled 600px it stays, risen 8px, on its glass (${JSON.stringify(stuck)})`,
+  );
+  for (const width of [1280, 390]) {
+    await p.setViewportSize({ width, height: 900 });
+    await p.goto(BASE + STICKY_PAGE, { waitUntil: "load" });
+    await p.waitForSelector("[data-sticky-head]", { state: "attached", timeout: 60000 }).catch(() => {});
+    const run = await p.evaluate(() =>
+      getComputedStyle(document.documentElement).getPropertyValue("--site-run").trim(),
+    );
+    const top = await headerAt(p, 0);
+    const far = await headerAt(p, 3000);
+    console.log("   ", width, JSON.stringify({ run, top, far }));
+    check(/^\d+px$/.test(run), `position page @${width}: the header's run ends at the first sticky head (${run})`);
+    check(top.top === 0, `position page @${width}: the header stands at the top at rest (${top.top})`);
+    check(
+      far.bottom != null && far.bottom <= 0,
+      `position page @${width}: scrolled down, the sticky head below has pushed the header off (bottom ${far.bottom})`,
+    );
+  }
+  await p.close();
+}
 
 // ── A position view draws the wallet heading and no chooser (decision 0052) ──
 // The chain switch stays on the home page, the listings, the info and markets
@@ -295,8 +359,6 @@ if (!trovePath) {
   );
   const posMenu = await page.locator("[data-position-wallet-row] [data-wallet-protocol-menu]").count();
   check(posMenu === 0, `the heading's protocol name opens no menu (${posMenu})`);
-  const posBar = await page.locator("header").first().isVisible();
-  check(posBar === false, `a position view draws no top bar at 1280 (${posBar})`);
 }
 
 // ── Coverage reachability from an explorer ──

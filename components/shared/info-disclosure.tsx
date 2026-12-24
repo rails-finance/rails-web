@@ -507,7 +507,7 @@ const PILL = {
     off: "text-foreground hover:bg-foreground/5",
   },
   chips: {
-    base: "min-h-8 border px-3 text-[13px]",
+    base: "min-h-8 border px-2.5 text-[13px] @sm/pills:px-3",
     on: "border-transparent bg-selected text-foreground dark:bg-white/15",
     off: "border-rb-300 text-foreground hover:border-rb-500 dark:border-rb-500/50",
   },

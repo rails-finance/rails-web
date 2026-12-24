@@ -14,7 +14,18 @@
 
 import { readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
-import { firstPaneRow, openPaneTab, PANE, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
+import {
+  figuresText,
+  firstPaneRow,
+  openPaneTab,
+  openStanding,
+  OVERVIEW_ONLY,
+  paneBody,
+  rowById,
+  selectRow,
+  STANDING,
+  ungroupBesidePane,
+} from "./lib/event-pane.mjs";
 
 import { BASE, hostFetch } from "./lib/host.mjs";
 import { findSubjects, whyNone } from "./lib/llamalend-subjects.mjs";
@@ -57,7 +68,9 @@ const wholeText = (pg) =>
 /** A figure of the overview by its label: its value's text, "" where the
  *  overview states none. */
 const figureText = (pg, label) =>
-  pg.$eval(`[data-first-view-figure="${label}"] > :last-child`, (el) => el.textContent ?? "").catch(() => "");
+  pg
+    .$eval(`[data-first-view-figure="${label}"]${OVERVIEW_ONLY} > :last-child`, (el) => el.textContent ?? "")
+    .catch(() => "");
 /** A closed position's outcome in the overview: its label, word and day; ""
  *  where the overview states none. */
 const outcomeText = (pg) => pg.$eval("[data-first-view-outcome]", (el) => (el.innerText ?? "").trim()).catch(() => "");
@@ -79,8 +92,8 @@ async function bandStateTip(page) {
 }
 /** The rows' ids, newest first as the page lists them. */
 const rowIds = (pg) => pg.$$eval("[data-event-id]", (rows) => rows.map((r) => r.getAttribute("data-event-id")));
-/** What a row says: its line on the timeline, then its Explanation and its
- *  Figures in the pane, each once `ready` holds or the wait is out (a row's
+/** What a row says: its line on the timeline, then its explanation and its
+ *  figures in the pane, each once `ready` holds or the wait is out (a row's
  *  chain reads land after it is selected). */
 async function readRow(pg, id, { ready = () => true, wait = 30000 } = {}) {
   if (!(await selectRow(pg, id))) return "";
@@ -88,11 +101,11 @@ async function readRow(pg, id, { ready = () => true, wait = 30000 } = {}) {
   const tabs = {};
   for (const tab of ["explanation", "figures"]) {
     if (!(await openPaneTab(pg, tab))) continue;
-    const body = paneBody(pg, tab, id);
+    const read = () => (tab === "figures" ? figuresText(pg, id) : paneBody(pg, tab, id).textContent());
     const until = Date.now() + wait;
     do {
       await pg.waitForTimeout(400);
-      tabs[tab] = (await body.textContent().catch(() => "")) ?? "";
+      tabs[tab] = (await read().catch(() => "")) ?? "";
     } while (!ready(tabs[tab], tab) && Date.now() < until);
   }
   return `${row}\n${tabs.explanation ?? ""}\n${tabs.figures ?? ""}`;
@@ -103,19 +116,17 @@ async function readRows(pg, ids, opts) {
   for (const id of ids ?? (await rowIds(pg))) out.push(await readRow(pg, id, opts));
   return out.join("\n");
 }
-/** The Flows tab with its explanation and every part of it open. */
+/** The position today in full, every part of it open, and the flows in Chart. */
 async function readFlows(pg) {
-  await openPaneTab(pg, "flows");
-  await pg
-    .locator(`${PANE} [aria-label="Show Lifetime flows explanation"]`)
-    .first()
-    .click({ timeout: 5000 })
-    .catch(() => {});
+  await openPaneTab(pg, "chart");
+  await openStanding(pg);
   await pg.waitForSelector("[data-llamalend-flows-note]", { timeout: 30000 }).catch(() => {});
   for (const b of await pg.$$('[data-llamalend-flows-note] button[aria-expanded="false"]'))
     await b.click({ timeout: 1000 }).catch(() => {});
   await pg.waitForTimeout(400);
-  return pg.$$eval('[data-event-pane] [data-prov-scope="flows"]', (els) => els.map((e) => e.textContent).join("\n"));
+  return pg.$$eval(`${STANDING}, [data-event-pane] [data-pane-flows]`, (els) =>
+    els.map((e) => e.textContent).join("\n"),
+  );
 }
 /** The overview and the notice, once the live read has answered. */
 async function readOverview(pg) {
@@ -752,14 +763,14 @@ try {
   );
   check("inband: opening row prices its first band at 83,966.3", firstBand.test(openText));
   check(
-    "inband: the Flows explanation says band prices rise with interest",
+    "inband: the position today in full says band prices rise with interest",
     /Band prices rise with the market's interest/.test(flowsText),
   );
   check(
     "inband: flows put the converted balance on the collateral bar",
     /from those sales is on the collateral bar: received, spent, withdrawn or seized/.test(flowsText),
   );
-  check("inband: mint market line in the Flows explanation", /This is a mint market/.test(flowsText));
+  check("inband: mint market line in the position today in full", /This is a mint market/.test(flowsText));
   check("inband: opening row reads Opened loan", /Opened loan/.test(openText));
   await p2.close();
 
@@ -796,7 +807,7 @@ try {
     /Closed loan/.test((await rowById(p3, closedFirst).textContent()) ?? "") &&
       /Repaid 18,701\.005 crvUSD of the position’s debt, clearing/.test(body),
   );
-  check("reopen: lend market line in the Flows explanation", /This is a lend market/.test(await readFlows(p3)));
+  check("reopen: lend market line in the position today in full", /This is a lend market/.test(await readFlows(p3)));
   await p3.close();
 
   const SPOT = {
@@ -860,7 +871,10 @@ try {
       body,
     ) && /The debt is cleared and the loan closed\./.test(body),
   );
-  check("spot N11: the Flows explanation names a mint market", /This is a mint market/.test(await readFlows(page)));
+  check(
+    "spot N11: the position today in full names a mint market",
+    /This is a mint market/.test(await readFlows(page)),
+  );
 
   const CRVSPOT = "/0xeda215b7666936ded834f76f3fbc6f323295110a/0xcbce52b5576771c7c8f5c21e29640d29e9636a8f";
   await page.goto(`${BASE}${EXPLORER}${CRVSPOT}`, { waitUntil: "networkidle", timeout: 180000 });
@@ -881,7 +895,10 @@ try {
       said.shortfall ?? "no shortfall line",
     );
   }
-  check("spot N11: the Flows explanation names a lend market", /This is a lend market/.test(await readFlows(page)));
+  check(
+    "spot N11: the position today in full names a lend market",
+    /This is a lend market/.test(await readFlows(page)),
+  );
 
   // ── 8. round 4 ────────────────────────────────────────────────────────────
   const R4 = {
@@ -917,7 +934,7 @@ try {
       /was closed on 10 Mar 2024, its debt repaid/.test(p4Overview),
     );
     check(
-      "r4 P4: the Flows explanation names the AMM's sales on the collateral bar",
+      "r4 P4: the position today in full names the AMM's sales on the collateral bar",
       ((t) =>
         /The AMM sells WETH as its price falls and buys it back as it rises/.test(t) &&
         /the collateral bar shows them as sold or bought back/.test(t))(await readFlows(p4)),
@@ -959,7 +976,7 @@ try {
     await p6.close();
 
     // P6: an open position above its bands: the overview states the fall left,
-    // and the Flows explanation what lowers its health.
+    // and the position today in full what lowers its health.
     const cushion = subjects.found.above;
     if (cushion) {
       const p7 = await browser.newPage();
@@ -973,7 +990,7 @@ try {
         /would have to fall \d+% for the AMM to start converting/.test(body),
       );
       check(
-        "r4 P6: the Flows explanation says what lowers health",
+        "r4 P6: the position today in full says what lowers health",
         /Health falls as the price moves down through the bands/.test(await readFlows(p7)),
       );
       await p7.close();

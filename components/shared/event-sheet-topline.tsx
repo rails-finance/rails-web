@@ -73,9 +73,12 @@ export function SheetTopline({ sheet }: { sheet: EventSheet }) {
   const sides = sheet.sides.filter((s, i) => sheet.sides.findIndex((o) => o.side === s.side) === i);
   return (
     <div className="space-y-6 pt-1" data-sheet-topline="">
-      <div className="grid grid-cols-2 items-start gap-x-6 gap-y-6">
+      {/* Two to a line; a side whose amount is wider than half takes its own. */}
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-6">
         {sides.map((s) => (
-          <SideHeadline key={s.id ?? s.side} s={s} />
+          <div key={s.id ?? s.side} className="grow basis-[calc(50%-0.75rem)]">
+            <SideHeadline s={s} />
+          </div>
         ))}
       </div>
       {figures.length > 0 && (

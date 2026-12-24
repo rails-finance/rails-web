@@ -26,7 +26,7 @@
 // figures, never guessed.
 //
 // The legs are found among the "Traded" rows (0045) and the explanation is read
-// in the pane's Explanation tab.
+// in the pane, under the figures.
 //
 // Run with the dev server up: BASE=http://localhost:3711 node scripts/verify/verify-dolomite-trade-sides.mjs
 
@@ -108,7 +108,7 @@ await page.goto(`${BASE}/ethereum/dolomite/${OWNER}/${NUM}`, { waitUntil: "netwo
 await page.waitForTimeout(1000);
 
 // Both legs head "Traded" since decision 0045 (ui-jobs 367), so each is read by
-// its position among the "Traded" rows, its explanation in the pane's tab.
+// its position among the "Traded" rows, its explanation in the pane.
 async function explainerTextFor(nth) {
   const row = page.locator("[data-event-id]").filter({ hasText: "Traded" }).nth(nth);
   if ((await row.count()) === 0) return null;

@@ -20,10 +20,10 @@
 // the first card carries it at that width.
 //
 // On a page with a pane beside its timeline (PANE_FAMILIES) a row opens nothing:
-// the first row is pressed and must be the one selected, the Figures tab must
-// draw that event's sheet and the Explanation tab its explanation, and the
-// card's codes are read from the row and the pane. The pane's own codes
-// (PANE_CODES) are asserted there too.
+// the first row is pressed and must be the one selected, the pane's Figures tab
+// must draw that event's sheet and its explanation, and the card's codes are
+// read from the row and the pane. The pane's own codes (`paneCodes`) are
+// asserted there too.
 //
 // A code the family does not draw is listed in NA below with the reason, and a
 // reason is required: an n/a with no reason fails, and so does an n/a for a
@@ -178,8 +178,9 @@ const NA = {
 
 /** The families whose page has a pane beside its timeline, and the codes it
  *  draws there: Z1 page, Z2 docked strip, Z3 pane, Z3.1 its tabs, Z3.2 its
- *  foot, Z4 a row's title, under 768px Z3.3, the sheet's handle, and on the
- *  families of FIGURE_TAB_FAMILIES Z3.4, the tabs under Figures. */
+ *  foot, Z3.5 the event's name over its card, Z4 a row's title, under 768px
+ *  Z3.3, the sheet's handle, and on every family but those of ONE_FIGURES_TAB
+ *  Z3.4, the tabs under Figures. */
 const PANE_FAMILIES = new Set([
   "liquity-v2",
   "liquity-v1",
@@ -203,11 +204,12 @@ const PANE_FAMILIES = new Set([
 /** A pinned position whose first row draws cells and no sheet, and the label
  *  of one: Frankencoin's is a Challenge Started row. */
 const FIRST_ROW_CELL = { frankencoin: "Collateral challenged" };
-const FIGURE_TAB_FAMILIES = new Set(["aave-v3", "liquity-v2"]);
+/** Families whose Figures has no second row of tabs (lib/shared/figure-tabs.ts). */
+const ONE_FIGURES_TAB = new Set(["sky-savings"]);
 const paneCodes = (width, family) => [
-  ...["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z4"],
+  ...["Z1", "Z2", "Z3", "Z3.1", "Z3.2", "Z3.5", "Z4"],
   ...(width < 768 ? ["Z3.3"] : []),
-  ...(FIGURE_TAB_FAMILIES.has(family) ? ["Z3.4"] : []),
+  ...(!ONE_FIGURES_TAB.has(family) ? ["Z3.4"] : []),
 ];
 
 // ── the walk ─────────────────────────────────────────────────────────────────
@@ -482,14 +484,14 @@ for (const f of FAMILIES) {
     if (byWidth[w].error) check(`${f.key} @${w}: the walk read the page`, false, byWidth[w].error);
     else
       check(
-        `${f.key} @${w}: the opened card's Explanation | Figures tabs answer a press (${byWidth[w].opened.tabs})`,
+        `${f.key} @${w}: the opened card's or the pane's tabs answer a press (${byWidth[w].opened.tabs})`,
         byWidth[w].opened.tabs !== "stuck",
         byWidth[w].opened.tabs === "stuck" ? "the strip never showed the pressed tab" : "",
       );
     if (PANE_FAMILIES.has(f.key) && !byWidth[w].error) {
       const { sheet, prose, page: drawn } = byWidth[w].opened;
       check(`${f.key} @${w}: the pane's Figures tab draws the selected event's sheet`, sheet);
-      check(`${f.key} @${w}: the pane's Explanation tab draws the selected event's explanation`, prose);
+      check(`${f.key} @${w}: the pane draws the selected event's explanation under its figures`, prose);
       const lost = paneCodes(w, f.key).filter((c) => !drawn.includes(c));
       check(`${f.key} @${w}: the page draws ${paneCodes(w, f.key).join(", ")}`, lost.length === 0, lost.join(", "));
     }

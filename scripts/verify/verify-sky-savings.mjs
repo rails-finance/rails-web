@@ -11,12 +11,12 @@
 //      balance and each row's balance-after follows from the one before.
 //   C. The pages: a pane stands beside the timeline; the overview's balance
 //      and interest earned carry the api's exact figures, the rate is the
-//      api's, the pane's Flows tab draws one bar, every referral code is on its
+//      api's, the pane's Chart draws one bar, every referral code is on its
 //      row, the listing opens on the largest holder, and the rate history lists
 //      every change. The words: the summary says what the position holds and
 //      earned, or what rounding left, that Sky governance can change the rate
-//      at any block, and the block the contract was checked at; the Flows tab
-//      draws no Full breakdown; its explanation's figures each name USDS, carry
+//      at any block, and the block the contract was checked at; the page
+//      draws no Full breakdown; the figures of the position today in full each name USDS, carry
 //      the api's in, out, worth and interest, and add up (worth + out − in =
 //      interest; the bar's length = worth + out); every figure in the bar's
 //      panel sum is in dollars; the balancing item reads "Interest earned" at
@@ -43,7 +43,19 @@ import { fileURLToPath } from "node:url";
 import { createPublicClient, http, parseAbi } from "viem";
 import { mainnet } from "viem/chains";
 import { chromium } from "./lib/browser.mjs";
-import { FLOWS, PANE, PANE_ROW, openPaneTab, paneBody, paneSlot, selectRow, settledDate } from "./lib/event-pane.mjs";
+import {
+  FLOWS,
+  OVERVIEW_ONLY,
+  PANE,
+  PANE_ROW,
+  STANDING,
+  openHeldPanel,
+  openPaneTab,
+  openStanding,
+  paneBody,
+  selectRow,
+  settledDate,
+} from "./lib/event-pane.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { BASE } from "./lib/host.mjs";
 
@@ -224,11 +236,13 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   const got = await page.evaluate(
     (FLOWS) => ({
       shares: document
-        .querySelector('[data-first-view-figure="Balance"] [data-prov-symbol="sUSDS"]')
+        .querySelector('[data-first-view-figure="Balance"]:not([data-event-pane] *) [data-prov-symbol="sUSDS"]')
         ?.getAttribute("data-prov-exact"),
-      usds: [...document.querySelectorAll('[data-first-view-headline="earned"] [data-prov-symbol="USDS"]')].map((e) =>
-        e.getAttribute("data-prov-exact"),
-      ),
+      usds: [
+        ...document.querySelectorAll(
+          '[data-first-view-headline="earned"]:not([data-event-pane] *) [data-prov-symbol="USDS"]',
+        ),
+      ].map((e) => e.getAttribute("data-prov-exact")),
       text: document.body.innerText,
       head: document.querySelector("[data-position-heading]")?.innerText ?? "",
       summary: (document.querySelector("[data-first-view-summary]")?.textContent ?? "").replace(/\s+/g, " ").trim(),
@@ -261,8 +275,8 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
   );
   const rate = `${(Number(pos.asOf.ssrAnnual) * 100).toFixed(2)}%`;
   check(`${name} page: Savings Rate ${rate}`, got.text.includes(rate));
-  // The bars stand in the pane's Flows tab, drawn while it is chosen.
-  check(`${name} page: the pane's Flows tab opens`, await openPaneTab(page, "flows"));
+  // The bars stand in the pane's Chart tab, over the charts.
+  check(`${name} page: the pane's Chart tab opens`, await openPaneTab(page, "chart"));
   const flows = await page.evaluate((FLOWS) => {
     const labels = [...document.querySelectorAll(`${FLOWS} [aria-label]`)];
     return {
@@ -341,7 +355,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
       got.last,
     );
   check(
-    `${name} page: the Flows tab draws no Full breakdown`,
+    `${name} page: no Full breakdown is drawn`,
     (await page.getByRole("button", { name: /Full breakdown/ }).count()) === 0,
   );
   // The bar's sum closes each segment's panel: click the first segment, read
@@ -355,11 +369,10 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     await sum.waitFor({ state: "detached", timeout: 5000 });
     return text;
   };
-  // The flows explanation's bullets (lib/sky-savings/flows-explanation.tsx),
-  // at the foot of the Flows tab once shown.
-  await page.locator(`${PANE} button[aria-label="Show Lifetime flows explanation"]`).click({ timeout: 5000 });
-  await page.waitForTimeout(300);
-  const prose = ((await paneSlot(page, "foot").textContent()) ?? "").replace(/\s+/g, " ");
+  // The position today in full (lib/sky-savings/flows-explanation.tsx), under
+  // the overview once shown.
+  check(`${name} page: the position today in full opens`, await openStanding(page));
+  const prose = ((await page.locator(STANDING).first().textContent()) ?? "").replace(/\s+/g, " ");
   const inOut = prose.match(new RegExp(`${FIG} USDS came in.*? and ${FIG} USDS left\\.`));
   const held = prose.match(new RegExp(`${FIG} USDS is still held\\.`));
   const earnedM = prose.match(new RegExp(`The difference, ${FIG} USDS, is the interest earned`));
@@ -372,20 +385,32 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     [/what is still held plus what left/, length],
   ].filter(([said, m]) => said.test(prose) && !m);
   check(
-    `${name} page: every Explanation figure names USDS`,
+    `${name} page: every figure of the position today in full names USDS`,
     unitless.length === 0 && inOut != null,
     unitless.map(([r]) => String(r)).join("; ") || prose.slice(0, 160),
   );
   // The api's figures, within half a unit of the last place shown.
   if (inOut) {
-    check(`${name} page: the Explanation's in is the api's`, near(inOut[1], units(pos.data.usdsIn.raw)), inOut[1]);
-    check(`${name} page: the Explanation's out is the api's`, near(inOut[2], units(pos.data.usdsOut.raw)), inOut[2]);
+    check(
+      `${name} page: in the position today in full, the in is the api's`,
+      near(inOut[1], units(pos.data.usdsIn.raw)),
+      inOut[1],
+    );
+    check(
+      `${name} page: in the position today in full, the out is the api's`,
+      near(inOut[2], units(pos.data.usdsOut.raw)),
+      inOut[2],
+    );
   }
   if (held && pos.data.value)
-    check(`${name} page: the Explanation's worth is the api's`, near(held[1], units(pos.data.value.raw)), held[1]);
+    check(
+      `${name} page: in the position today in full, the worth is the api's`,
+      near(held[1], units(pos.data.value.raw)),
+      held[1],
+    );
   if (earnedM && pos.data.earned)
     check(
-      `${name} page: the Explanation's interest is the api's`,
+      `${name} page: in the position today in full, the interest is the api's`,
       near(earnedM[1], units(pos.data.earned.raw)),
       earnedM[1],
     );
@@ -394,7 +419,7 @@ for (const [name, holder] of Object.entries(HOLDERS)) {
     const slack = [inOut[1], inOut[2], held[1], earnedM[1]].map(halfUnit).reduce((a, b) => a + b, 0);
     const gap = num(held[1]) + num(inOut[2]) - num(inOut[1]) - num(earnedM[1]);
     check(
-      `${name} page: the Explanation adds up: worth + out − in = interest`,
+      `${name} page: the position today in full adds up: worth + out − in = interest`,
       Math.abs(gap) <= slack + 1e-9,
       `${gap}`,
     );
@@ -539,10 +564,12 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     'mixed page: an explanation counts interest "since the first event"',
     /Interest earned since the first event/.test(text) && !/Interest earned to date/.test(text),
   );
-  // Learn more: the selected event's, in the Explanation tab, and the flows',
-  // at the foot of the Flows tab.
-  const learn = async (slot) => {
-    await paneSlot(p2, slot)
+  // Learn more: the selected event's, with its explanation, and the flows',
+  // in the position today in full.
+  const learn = async (part) => {
+    await p2
+      .locator(part)
+      .first()
       .locator('button[aria-label="Learn more"]')
       .first()
       .click({ timeout: 5000 })
@@ -554,7 +581,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     return t;
   };
   await openPaneTab(p2, "explanation", { timeout: 5000 });
-  const eventModal = await learn("explanation");
+  const eventModal = await learn(`${PANE} [data-pane-slot="explanation"]`);
   check(
     "learn more: the event's says how its kind works",
     /How depositing into Savings USDS works|How withdrawing from Savings USDS works|Why a transfer carries value/.test(
@@ -562,13 +589,8 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     ),
     eventModal.slice(0, 120),
   );
-  await openPaneTab(p2, "flows", { timeout: 5000 });
-  await p2
-    .locator(`${PANE} button[aria-label="Show Lifetime flows explanation"]`)
-    .click({ timeout: 5000 })
-    .catch(() => {});
-  await p2.waitForTimeout(300);
-  const flowsModal = await learn("foot");
+  await openStanding(p2, { timeout: 10_000 });
+  const flowsModal = await learn(STANDING);
   check(
     "learn more: the flows' says how to read them",
     flowsModal.includes("Reading lifetime flows for Sky Savings"),
@@ -583,8 +605,8 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     undefinedTerms.join(", "),
   );
   // Armed from the profile menu's switch (ui-jobs 625), page-wide; the
-  // receipts are opened a section at a time: the overview, then the pane's
-  // charts and bars, each with its tab chosen.
+  // receipts are opened a section at a time: the overview, then in the
+  // pane's Chart tab the charts and the panel the bar's held segment opens.
   check("mixed page: the inspector arms", await armInspector(p2));
   const opened = {};
   const untraced = [];
@@ -592,13 +614,13 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   let share = null;
   let checked = null;
   const SECTIONS = {
-    overview: ":is([data-first-view-headlines], [data-first-view-summary], [data-first-view-figure])",
-    chart: `${PANE} [data-pane-charts]`,
-    flows: `${PANE} [data-pane-flows]`,
+    overview: `:is([data-first-view-headlines], [data-first-view-summary], [data-first-view-figure])${OVERVIEW_ONLY} span.prov-locate-box`,
+    chart: `${PANE} [data-pane-charts] span.prov-locate-box:not([data-pane-flows] *)`,
+    flows: "[data-flow-panel] span.prov-locate-box",
   };
   const openIn = async (section) => {
     opened[section] = 0;
-    const boxes = p2.locator(`${SECTIONS[section]} span.prov-locate-box`);
+    const boxes = p2.locator(SECTIONS[section]);
     const nb = await boxes.count();
     for (let i = 0; i < nb; i++) {
       const bx = boxes.nth(i);
@@ -620,7 +642,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   await openIn("overview");
   await openPaneTab(p2, "chart", { timeout: 5000 });
   await openIn("chart");
-  await openPaneTab(p2, "flows", { timeout: 5000 });
+  await openHeldPanel(p2, "collateral");
   await openIn("flows");
   check(
     `mixed page: no receipt shows "Untraced input" (${JSON.stringify(opened)} opened)`,

@@ -1,6 +1,6 @@
 import { chromium } from "./lib/browser.mjs";
 import { CLOSED_GROUP, HEADER_IN_GROUP, groupCount, openGroup } from "./lib/group-rows.mjs";
-import { openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
+import { openFigureTab, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { hostFetch } from "./lib/host.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
@@ -180,6 +180,7 @@ await run("ebisu individual pill + detail", async (page) => {
   assert(id != null, `a row reads "Adjusted rate" with the ${SPECIMENS.ebisuIndividual.pill} pill`);
   assert(await selectRow(page, id), "a press selects the row");
   assert(await openPaneTab(page, "figures"), "the pane's Figures tab shows");
+  assert(await openFigureTab(page, "risk"), "its Risk and limits tab shows");
   const sheet = await paneBody(page, "figures", id).innerText();
   assert(
     /^Interest rate$/im.test(sheet),

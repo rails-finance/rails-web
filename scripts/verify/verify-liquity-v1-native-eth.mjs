@@ -8,7 +8,8 @@
 // Figures tab (lib/card-tabs.mjs, openCardOnFigures) and the check waits for
 // an opened card's sheet (`[data-event-id] [data-sheet-side]`) before
 // counting; a page where no card opens fails. On a Trove, whose rows have the
-// pane beside them, the first six are selected in turn on its Figures tab. So the spine, the head,
+// pane beside them, the first six are selected in turn and read under Overview,
+// Collateral and Debt on its Figures tab. So the spine, the head,
 // the cells, the price row and the sheet are all counted. The listings have no
 // timeline and count their cards alone.
 //
@@ -20,7 +21,7 @@
 
 import { chromium } from "./lib/browser.mjs";
 import { openCardOnFigures } from "./lib/card-tabs.mjs";
-import { drawsPane, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
+import { drawsPane, openFigureTab, openPaneTab, paneBody, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE || "http://localhost:3000";
 const PAGES = [
@@ -50,10 +51,19 @@ for (const [name, path, opts = {}] of PAGES) {
       const ids = await cards.evaluateAll((a, n) => a.slice(0, n).map((e) => e.getAttribute("data-event-id")), n);
       for (const id of ids) {
         if (!(await selectRow(page, id)) || !(await openPaneTab(page, "figures"))) continue;
-        const side = paneBody(page, "figures", id).locator("[data-sheet-side]").first();
-        await side.waitFor({ state: "attached", timeout: 15_000 }).catch(() => {});
-        opened += await paneBody(page, "figures", id).locator("[data-sheet-side]").count();
-        srcs.push(...(await drawn()));
+        const body = paneBody(page, "figures", id);
+        for (const tab of ["overview", "collateral", "debt"]) {
+          if (!(await openFigureTab(page, tab))) continue;
+          if (tab !== "overview") {
+            const side = body.locator("[data-sheet-side]");
+            await side
+              .first()
+              .waitFor({ state: "attached", timeout: 15_000 })
+              .catch(() => {});
+            opened += await side.count();
+          }
+          srcs.push(...(await drawn()));
+        }
       }
     } else {
       for (let i = 0; i < n; i++) await openCardOnFigures(cards.nth(i));

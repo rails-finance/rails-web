@@ -141,6 +141,21 @@ function List({ family }: { family: Family }) {
       createRoot(document.getElementById("root")!).render(sheet ? h(SheetTopline, { sheet }) : "no sheet"),
     );
   },
+  /** The overview of an account with these totals, five assets a side, in a
+   *  box `width` wide. */
+  wide: (width: number, totals: [string, string]) => {
+    const icons = ["WETH", "WBTC", "USDC", "DAI", "UNI"];
+    const sides = (["collateral", "debt"] as const).map((side, i) => ({
+      side,
+      icons,
+      rows: [],
+      total: { text: totals[i] },
+    }));
+    const root = document.getElementById("root")!;
+    root.style.width = `${width}px`;
+    const sheet = { sides, panels: [] } as unknown as EventSheet;
+    flushSync(() => createRoot(root).render(h(SheetTopline, { sheet })));
+  },
   /** The sheet of a group of `n` Aave V4 supplies, as its card draws it. */
   group: (n: number) => {
     const one = (HUBS.timeline.events as unknown as AaveV4Event[]).find((e) => e.context.data.eventType === "supply")!;
