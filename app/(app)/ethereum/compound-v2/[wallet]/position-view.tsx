@@ -37,6 +37,7 @@ import {
   lifetimeFiguresKnown,
   TIMELINE_WINDOW_ROWS,
   type TimelineOpeningBalance,
+  WHOLE_HISTORY,
 } from "@/lib/shared/timeline-opening-balance";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 import { fetchCompoundV2ChainPosition, type CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
@@ -280,6 +281,10 @@ export default function CompoundV2PositionView({
     () => (wholeRows ? v2Events : (everyEvent?.filter(isCompoundV2Event) ?? null)),
     [wholeRows, v2Events, everyEvent],
   );
+  const exported =
+    everyEvent && whole
+      ? { events: whole, window: WHOLE_HISTORY, folders: undefined }
+      : { events: v2Events, window: historyWindow, folders: servedFolders };
   const flows = useCompoundV2Flows({
     wholeEvents: wholeRows ? v2Events : null,
     fetchAll: fetchForFlows,
@@ -382,7 +387,7 @@ export default function CompoundV2PositionView({
         wallet,
         view: liveView,
         chain,
-        events: v2Events,
+        events: exported.events,
         csvFilename: `compound-v2-${wallet.slice(0, 10)}-activity.csv`,
         // A folder's members are not in the page's events, so a grouped page
         // reads the whole history for the CSV as a windowed one does.
@@ -392,8 +397,8 @@ export default function CompoundV2PositionView({
           params: { wallet },
           totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
         },
-        history: markdownHistoryScope(historyWindow, v2Events, servedFolders),
-        scopeNote: exportScopeNote(historyWindow, v2Events, "this wallet's whole history", servedFolders),
+        history: markdownHistoryScope(exported.window, exported.events, exported.folders),
+        scopeNote: exportScopeNote(exported.window, exported.events, "this wallet's whole history", exported.folders),
       })
     : null;
 

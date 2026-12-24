@@ -73,8 +73,12 @@ async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail
  * defaults to FALSE for the callers that omit it, the opengraph images and the
  * event page, which name ONE event and need it findable by id; a grouped
  * answer carries only the ungrouped events. The page passes the URL's answer.
+ * "place" is the grouped answer read by place where the backend can: the
+ * position page's, whose list grows from it. The event page draws no list, and
+ * its event has to be among the rows it opens on.
  */
-export const loadCompoundV2PositionTail = cache(async (wallet: string, grouped: boolean = false) => {
+export const loadCompoundV2PositionTail = cache(async (wallet: string, shape: boolean | "place" = false) => {
+  const grouped = shape !== false;
   const tail = await loadPositionTail<
     CompoundV2PositionsResult,
     CompoundV2TimelineResult | CompoundV2GroupedTimelineResult | PlacedTail
@@ -87,7 +91,7 @@ export const loadCompoundV2PositionTail = cache(async (wallet: string, grouped: 
         1,
       ),
     readTimeline: async (baseUrl, headers) =>
-      (grouped && (await readOpeningPlace(wallet, { baseUrl, headers }))) ||
+      (shape === "place" && (await readOpeningPlace(wallet, { baseUrl, headers }))) ||
       answerTimeline<CompoundV2TimelineResult | CompoundV2GroupedTimelineResult>(
         await readCompoundV2Timeline(
           new URLSearchParams(grouped ? { wallet, group: "1" } : { wallet, recent: String(TIMELINE_WINDOW_ROWS) }),

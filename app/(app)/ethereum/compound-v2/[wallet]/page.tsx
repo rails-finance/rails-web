@@ -12,7 +12,7 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import CompoundV2PositionView from "./position-view";
 
 interface Props {
-  params: Promise<{ wallet: string }>;
+  params: Promise<{ wallet: string; eventId?: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
@@ -41,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CompoundV2PositionPage({ params, searchParams }: Props) {
-  const { wallet: raw } = await params;
+  const { wallet: raw, eventId } = await params;
   if (!ADDRESS.test(raw)) notFound();
   const wallet = raw.toLowerCase();
 
@@ -61,7 +61,7 @@ export default async function CompoundV2PositionPage({ params, searchParams }: P
   const [tail, read] = await Promise.all([
     fixture
       ? { ...fixture, opening: null, grouped: null, place: null, positionsFailed: false }
-      : loadCompoundV2PositionTail(wallet, grouped),
+      : loadCompoundV2PositionTail(wallet, grouped && !eventId ? "place" : grouped),
     // A fixture page states its newest event's block in place of the index head.
     fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
   ]);
