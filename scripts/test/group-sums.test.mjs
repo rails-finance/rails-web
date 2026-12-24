@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { formatDifference } from "../../lib/utils/format.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const { families, made } = JSON.parse(
@@ -203,4 +204,10 @@ test("an unknown amount leaves its group with no summed card", () => {
   assert.equal(of.unknown, null);
   assert.equal(of.unknownInterest, null);
   assert.equal(of.floorAlone, null);
+});
+
+test("a difference of two balances states the places their size holds", () => {
+  assert.equal(formatDifference(123456.1234567891 - 123456, 123456), "0.123456789");
+  assert.equal(formatDifference(0.3 - 0.1, 0.3), "0.2");
+  assert.equal(formatDifference(-0.00000012345, 5), "-0.00000012345");
 });

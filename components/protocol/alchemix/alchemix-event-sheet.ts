@@ -35,7 +35,7 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
 import { fmtPositionAmount } from "@/components/shared/position-row";
-import { formatExact, formatUnitsExact, numberText } from "@/lib/utils/format";
+import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { AlchemixStateAtBlockFromReading } from "@/lib/shared/types/event-shape";
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
 import {
@@ -424,7 +424,11 @@ export function alchemixSheet({
               unit.symbol,
               coords,
             ),
-            value: formatExact(earned),
+            // The shares × the rise, in the readings' integers.
+            value: formatUnitsExact(
+              (prevColl * (BigInt(state.sharePriceRaw!) - BigInt(before.sharePriceRaw!))).toString(),
+              DECIMALS + dec!,
+            ),
           },
           tip: TIPS.yield(unit.symbol),
         });

@@ -48,7 +48,7 @@ import {
   supplyChangeProv,
   type CompoundV2Coords,
 } from "@/lib/compound-v2/event-provenance";
-import { decimalSub, formatExact } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, formatDifference } from "@/lib/utils/format";
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
 // with its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743).
@@ -116,7 +116,7 @@ const balanceProv = (side: FlowSide, sym: string): Provenance => ({
 
 const interestProv = (side: FlowSide, sym: string): Provenance => ({
   kind: "chain-derived",
-  summary: `${sym} interest since the last event. The ${side === "collateral" ? "supply" : "debt"} just before this transaction less the ${side === "collateral" ? "supply" : "debt"} once the previous transaction had run, as the market's rows state them; a market neither transaction touched is grown along its index, interpolated between the rows that state it.`,
+  summary: `${sym} interest since the last event. The ${side === "collateral" ? "supply" : "debt"} just before this transaction less the ${side === "collateral" ? "supply" : "debt"} once the previous transaction had run, as the market's rows state them; a market neither transaction touched is grown along its index, interpolated between the rows that state it. ${DIFFERENCE_NOTE}`,
   formula: "before this event − after the last event",
 });
 
@@ -271,7 +271,7 @@ function sheetSide(
           symbol: b.symbol,
           address: addr(b.symbol),
           info: interestProv(side, b.symbol),
-          value: formatExact(i),
+          value: formatDifference(i, b.before),
         },
         usd: cellOf(
           amountsUsd(`Interest on ${b.symbol} since the last event, in USD`, [{ ...b, amount: i }], {

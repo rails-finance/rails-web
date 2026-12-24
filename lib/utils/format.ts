@@ -298,6 +298,16 @@ export const exactNumber = (s: string): number => {
   return t === "" ? NaN : Number(t);
 };
 
+/** A difference of two balances to the places a double holds for a balance of
+ *  `held`'s size: the digits after them are the subtraction's noise. */
+export const formatDifference = (value: number, held: number): string => {
+  const size = Math.max(Math.abs(held), Math.abs(value));
+  return formatExact(value, size > 0 ? 14 - Math.floor(Math.log10(size)) : 18);
+};
+
+/** What the receipt of a `formatDifference` figure says of its last places. */
+export const DIFFERENCE_NOTE = "Worked out to 15 digits, so its last places are approximate.";
+
 /** The exact figure for a value that arrives as a decimal string: the string's
  *  own digits when it is a plain decimal (trailing zeros dropped), else the
  *  float's. A float cannot hold what an 18-decimal token carries, so the string
