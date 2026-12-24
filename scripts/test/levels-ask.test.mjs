@@ -20,7 +20,8 @@ const focused = (page) => page.evaluate(() => document.activeElement?.outerHTML.
 
 test("asked with no line to show, it says so and keeps the focus", opts, async () => {
   const page = await open(true);
-  assert.equal(await page.locator(ASK).innerText(), "Liquidation line");
+  assert.equal(await page.locator(ASK).innerText(), "Show liquidation line");
+  assert.equal(await page.locator("#charts [data-flow-level-waits]").innerText(), "Not loaded until you ask");
   assert.equal(await page.evaluate(() => window.t.asks()), 0);
   await page.locator(ASK).focus();
   await page.keyboard.press("Enter");
