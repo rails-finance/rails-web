@@ -193,6 +193,7 @@ import {
   newestLifeDayBefore,
 } from "@/lib/shared/timeline-segments";
 import { TIMELINE_ROW_GAP_CLASS } from "@/lib/shared/spine-metrics";
+import { TryAgain } from "@/components/shared/try-again";
 
 // The small-print register a pinned/not-found notice draws in — the same
 // `text-[11px]` scale `TimelineCoverageFooter`'s NOTE uses, so a reader who has
@@ -257,13 +258,17 @@ function keepCentred(el: HTMLElement, reduced: boolean): void {
 }
 const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown"] as const;
 
-/** A pinned event that the page's read could not return. */
-function EventReadFailedNotice() {
+/** An event, pinned or landed on, that the page's read could not return. */
+function EventReadFailedNotice({ again }: { again?: () => void }) {
   return (
     <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`} data-pinned-read-failed="">
-      <p>
-        <span className="text-foreground">This event could not be read.</span> Reload to try again.
-      </p>
+      {again ? (
+        <TryAgain ask={again}>This event could not be read.</TryAgain>
+      ) : (
+        <p>
+          <span className="text-foreground">This event could not be read.</span> Reload to try again.
+        </p>
+      )}
     </div>
   );
 }
@@ -1193,6 +1198,7 @@ function ChainTruthTimelineBody({
   // multi-event view.
   const [pendingLandingId, setPendingLandingId] = useState<string | null>(null);
   const [landingNotFoundId, setLandingNotFoundId] = useState<string | null>(null);
+  const [landingFailedId, setLandingFailedId] = useState<string | null>(null);
   // A `?at=` target inside a collapsed run: the run's folder holding it opens
   // (`landingId` on the spec's render), and the DOM step below retries until
   // the member's card has mounted.
@@ -1247,6 +1253,7 @@ function ChainTruthTimelineBody({
     setPendingLandingId(null);
     setLandingRunMember(null);
     setLandingNotFoundId(null);
+    setLandingFailedId(null);
     setLandingTries(0);
     setLandedFolderId(null);
     setLandingWantedId(landId);
@@ -1278,6 +1285,10 @@ function ChainTruthTimelineBody({
       const landing: NonNullable<typeof placedLanding.current> = { id: landingWantedId, read: false, at: null };
       placedLanding.current = landing;
       void placed.readEvent(landing.id).then((found) => {
+        if (found === "failed") {
+          setLandingWantedId((id) => (id === landing.id ? null : id));
+          return setLandingFailedId(landing.id);
+        }
         if (found) {
           /** The filters stop hiding it, and the list they leave is read round
            *  it (the effect on `placeKey`). */
@@ -2949,6 +2960,15 @@ function ChainTruthTimelineBody({
             {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
           list otherwise renders exactly as it would have without `at`. */}
             {landingNotFoundId && <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} />}
+            {landingFailedId && (
+              <EventReadFailedNotice
+                again={() => {
+                  placedLanding.current = null;
+                  setLandingFailedId(null);
+                  setLandingWantedId(landingFailedId);
+                }}
+              />
+            )}
             {/* The month being loaded: a skeleton sized from its days, under its
           label, in place of the rows (0019, amendment 2026-09-24, rule 3). */}
             {segments?.loading != null ? (

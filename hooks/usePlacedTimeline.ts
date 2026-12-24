@@ -95,8 +95,8 @@ export interface PlacedTimeline {
   /** Asks again for what a gap did not answer. */
   retry: (gap: PlaceGap) => Promise<boolean>;
   /** Reads the unfiltered rows round an event: the event, "group" where it is
-   *  in one, or null where the history has none such. */
-  readEvent: (id: string) => Promise<BaseActivityEvent | "group" | null>;
+   *  in one, null where the history has none such, or "failed". */
+  readEvent: (id: string) => Promise<BaseActivityEvent | "group" | "failed" | null>;
   /** Run just before the rows change, so the page can keep its place. */
   beforeRows: { current: (() => void) | null };
 }
@@ -112,13 +112,16 @@ const looseOf = (rows: readonly PlaceRow<BaseActivityEvent>[]) =>
   rows.flatMap((r) => (r.kind === "event" ? [r.event] : []));
 
 /** The rows a page opened on as its grouped answer: those above the block its
- *  opening balance ends at. */
-export function groupedOf(seed: TimelinePlaceResult): GroupedTimelineFields & {
+ *  opening balance ends at, or `all` of them. */
+export function groupedOf(
+  seed: TimelinePlaceResult,
+  all = false,
+): GroupedTimelineFields & {
   events: BaseActivityEvent[];
   cutoffBlock: number | null;
 } {
   const answer = placeAnswerOf(seed);
-  const cut = cutAbove(answer.rows);
+  const cut = all ? null : cutAbove(answer.rows);
   const rows = cut ? answer.rows.slice(cut.from) : answer.rows;
   return {
     grouped: true,
@@ -302,7 +305,7 @@ export function usePlacedTimeline({
           return got.rows.flatMap((r) => (r.kind === "event" && r.event.id === id ? [r.event] : []))[0] ?? "group";
         } catch (err) {
           console.warn("Timeline rows not read:", err);
-          return null;
+          return "failed" as const;
         }
       },
       narrow,
