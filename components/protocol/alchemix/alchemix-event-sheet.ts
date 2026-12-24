@@ -299,6 +299,7 @@ export function alchemixSheet({
         collRows.push({
           key: "event",
           label: sideWord(legs, COLL_TYPES),
+          move: { word: sideWord(legs, COLL_TYPES), amount: units(dColl), own: true },
           note: spNote,
           amount: {
             text: signedAmount(dColl),
@@ -312,6 +313,7 @@ export function alchemixSheet({
         debtRows.push({
           key: "event",
           label: sideWord(legs, DEBT_TYPES),
+          move: { word: sideWord(legs, DEBT_TYPES), amount: units(dDebt), own: true },
           amount: {
             text: signedAmount(dDebt),
             symbol: sym,
@@ -708,6 +710,10 @@ export function alchemixSheet({
 
     return {
       sides,
+      // A reading is the block's: two of a group's redemptions in one block
+      // state one change.
+      tx: String(atBlock),
+      txIs: "block" as const,
       panels: [
         { panel: "risk", rows: risk, caption: fall != null && fall > 0 ? WORDS.fall_caption : undefined },
         { panel: "limits", rows: limits, breakdown: params },
