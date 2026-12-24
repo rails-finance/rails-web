@@ -16,6 +16,7 @@ import {
 } from "@/components/shared/position-page/lending-position-page";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { CompoundV2EventCard } from "@/components/protocol/compound-v2/compound-v2-event-card";
+import { compoundV2RowWords } from "@/components/protocol/compound-v2/compound-v2-event-header";
 import { CompoundV2FlowsNote, compoundV2FlowsContent } from "@/components/protocol/compound-v2/compound-v2-flows-note";
 import { compoundV2Explorer } from "@/lib/compound-v2/explorer";
 import { COMPOUND_V2_FOLDER_REGISTER, COMPOUND_V2_LIQUIDATION_RUNS } from "@/lib/compound-v2/timeline-runs";
@@ -72,6 +73,7 @@ export function CompoundV2PositionPage({
       csvExportCeiling={null}
       persistKeyPrefix="compound-v2"
       eventPage={(slot) => compoundV2Explorer.eventPage({ ...slot, wallet })}
+      rowWords={compoundV2RowWords}
       runs={COMPOUND_V2_LIQUIDATION_RUNS}
       folderRegister={COMPOUND_V2_FOLDER_REGISTER}
       renderCard={(event, meta) =>
