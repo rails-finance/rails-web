@@ -845,7 +845,7 @@ export interface AaveRowBalance {
 
 /** A row-only sheet's words where a side's total would stand. */
 export const ROW_SHEET_WORDS = {
-  unread: "Not read for this row",
+  unread: "Dollar total not read for this row",
   fee: "On the liquidation's card",
 };
 

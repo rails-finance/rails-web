@@ -160,6 +160,9 @@ async function readOrder(page) {
     const m = document.querySelector("[data-profile-menu]");
     const items = [...m.querySelectorAll('[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]')].map(
       (e) =>
+        // The theme row (H20.3, ui-jobs 1140) is the menu's last row: its
+        // three choices read as one item.
+        (e.closest("[data-theme-switch]") && "theme") ||
         (e.hasAttribute("data-profile-menu-start") && "start") ||
         (e.hasAttribute("data-profile-menu-bookmarks") && "saved") ||
         (e.closest("[data-profile-menu-empty]") && "learn-more") ||
@@ -170,7 +173,7 @@ async function readOrder(page) {
     const empty = m.querySelector("[data-profile-menu-empty]");
     const link = empty?.querySelector("a");
     return {
-      items: items.join(),
+      items: items.filter((x, i) => !(x === "theme" && items[i - 1] === "theme")).join(),
       startOutside: !!m.querySelector(":scope > [data-profile-menu-start]"),
       empty: empty && {
         text: empty.textContent.replace(/\s+/g, " ").trim(),
@@ -187,21 +190,21 @@ const CASES = [
   {
     name: "nothing saved",
     seed: null,
-    items: "start,saved,learn-more,advanced",
+    items: "start,saved,learn-more,advanced,theme",
     empty: "Your saved views will display here, learn more",
     start: true,
   },
   {
     name: "saved, nothing starred",
     seed: [link("/base/morpho", "Morpho markets", "morpho", 8453, false)],
-    items: "saved,learn-more,advanced",
+    items: "saved,learn-more,advanced,theme",
     empty: "Starred saved views show here, learn more",
     start: false,
   },
   {
     name: "something starred",
     seed: SEED,
-    items: "saved,kind:listings,row,kind:wallets,row,advanced",
+    items: "saved,kind:listings,row,kind:wallets,row,advanced,theme",
     empty: false,
     start: false,
   },
