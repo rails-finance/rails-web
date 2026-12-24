@@ -88,8 +88,9 @@ export interface EventPriceChip {
 /** A chain-derived outcome of the event, in the family's words. */
 export interface EventOutcome {
   claimable?: { amount: number; symbol: string; word: string };
-  /** Profit or loss in USD, in gain or loss colour. */
-  pl?: { usd: number; word: string };
+  /** Profit or loss in USD, in gain or loss colour, with its receipt and
+   *  exact value. */
+  pl?: { usd: number; word: string; info: Provenance; value: string };
   /** A line under the row (the redeemed collateral at the latest price). */
   today?: string | null;
   /** The outcome in words ("Partially liquidated"), with its receipt. */
@@ -301,7 +302,9 @@ export function EventPriceRow({ price }: { price: EventCardPrice }) {
               <span className="inline-flex items-center gap-1.5">
                 <span className="text-rb-500">{pl.word}</span>
                 <span className={`font-bold ${pl.usd >= 0 ? "text-green-400" : "text-red-400"}`}>
-                  {`${pl.usd >= 0 ? "+" : "−"}${usdWhole(Math.abs(pl.usd))}`}
+                  <Prov info={pl.info} value={pl.value}>
+                    {`${pl.usd >= 0 ? "+" : "−"}${usdWhole(Math.abs(pl.usd))}`}
+                  </Prov>
                 </span>
               </span>
             )}

@@ -1344,6 +1344,30 @@ CARDS["liquity-v2-close-redist"] = () =>
     }),
   } as never);
 
+// A Liquity V2 redemption: 1,022 BOLD cleared for 0.4 WETH at $2,500, a profit of $22.
+CARDS["liquity-v2-redemption"] = () =>
+  h(LiquityEventCard, {
+    event: lqTrove(96, ["3000", "2"], ["1978", "1.6"], {
+      operation: "redeemCollateral",
+      troveOperation: {
+        annualInterestRate: 5,
+        debtIncreaseFromRedist: 0,
+        debtIncreaseFromUpfrontFee: 0,
+        debtChangeFromOperation: -1022,
+        collIncreaseFromRedist: 0,
+        collChangeFromOperation: -0.4,
+        raw: {
+          annualInterestRate: "50000000000000000",
+          debtIncreaseFromRedist: "0",
+          debtIncreaseFromUpfrontFee: "0",
+          debtChangeFromOperation: wad("-1022"),
+          collIncreaseFromRedist: "0",
+          collChangeFromOperation: wad("-0.4"),
+        },
+      },
+    }),
+  } as never);
+
 /** A Liquity V2 fork's adjustment, in the forks' flat shape. */
 const forkData = (eventType: string) => ({
   eventType,

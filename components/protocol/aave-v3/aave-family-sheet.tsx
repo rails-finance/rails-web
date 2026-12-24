@@ -265,7 +265,6 @@ function sheetSide(
   const facts = sideFacts(state, side);
   const usd = sideUsd(side, state, coords, facts, eventTs);
 
-  const holdsOther = reserves.some((r) => big(legOf(r, leg).after) > ZERO && !isDustRow(r, leg));
   // The transaction's rows: each reserve it moved on this side. One it moved
   // both ways (a supply and a withdrawal) has a row per line, whatever the net:
   // the net carries no single event's name. A read of the whole block keeps its
@@ -278,9 +277,10 @@ function sheetSide(
   const listed = new Set(reserves.map(movesOf));
   const passed = [...moves.values()].filter((m) => split(m) && !listed.has(m));
   const acted = moved.length + passed.length;
+  const holdsOther = reserves.some((r) => big(legOf(r, leg).after) > ZERO && !isDustRow(r, leg));
   // An asset the event emptied has no row in the list below to name it.
   const named = (r: AaveV3PositionStateReserve | undefined) =>
-    acted > 1 || (order != null && holdsOther && (!r || big(legOf(r, leg).after) === ZERO));
+    acted > 1 || (!!order && (!r || big(legOf(r, leg).after) === ZERO) && holdsOther);
   const lineRow = (sym: string, r: AaveV3PositionStateReserve | undefined, m: TxMoves, l: TxLine): SheetRow => {
     const mine = eventId != null && l.ids.includes(eventId);
     const exact = mine

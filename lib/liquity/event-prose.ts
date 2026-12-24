@@ -90,6 +90,10 @@ export interface LiquityL2 {
   batched: boolean;
   redemption: {
     plHistoric: number;
+    /** What `plHistoric` is worked out from: the debt the event cleared, at
+     *  its $1 face, and the collateral it took, at `price`. */
+    cleared: number;
+    lost: number;
     showPl: boolean;
     claimable: number | null;
     /** T2's row under the price chip (ui-jobs 283): where the redeemed
@@ -924,6 +928,8 @@ export function liquityL2(input: LiquityProseInput, accrual: LiquityAccrual): Li
     const todaySide = r ? redemptionToday(price, currentPrice, debtCleared, collTaken) : null;
     redemption = {
       plHistoric,
+      cleared,
+      lost,
       showPl: cleared > 0.01,
       claimable: ctx.isZombieTrove && stateAfter.debt === 0 && collAfter > 0 ? collAfter : null,
       today: null,

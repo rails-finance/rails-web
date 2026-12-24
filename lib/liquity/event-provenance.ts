@@ -266,6 +266,40 @@ export function eventPriceProv(ctx: LiquityContext, coords?: EventCoords): Figur
   };
 }
 
+/** The receipt for a redemption's profit or loss (the price row): the debt it
+ *  cleared at its $1 face, less the collateral it took at Liquity's price at
+ *  the block. */
+export function redemptionPlProv(
+  ctx: LiquityContext,
+  r: { plHistoric: number; cleared: number; lost: number },
+  coords?: EventCoords,
+): FigureProv {
+  const coll = ctx.collateralType ?? "collateral";
+  const debt = ctx.assetType ?? "BOLD";
+  return {
+    value: formatExact(r.plHistoric),
+    info: {
+      kind: "derived",
+      summary: `Profit or loss for the trove's owner from this redemption: the ${debt} debt it cleared, at its $1 face, less the ${coll} it took, at Liquity's price at this block.`,
+      formula: `debt cleared × $1 − ${coll} taken × price`,
+      via: streamVia(),
+      source: { block: coords?.blockNumber, txHash: coords?.txHash },
+      inputs: eventInputs(coords, [
+        { label: "debt cleared", value: `${formatExact(r.cleared)} ${debt}`, kind: "chain" },
+        { label: "face", value: "$1", kind: "derived", definition: true, note: `${debt} redeems at $1` },
+        { label: `${coll} taken`, value: `${formatExact(r.lost)} ${coll}`, kind: "chain" },
+        {
+          label: `${coll} price`,
+          value: `$${formatExact(ctx.collateralPrice ?? 0)}`,
+          kind: "chain-derived",
+          pclass: "oracle",
+          note: `${liquityV2PriceNote(coll)}, at this event's block`,
+        },
+      ]),
+    },
+  };
+}
+
 /** The receipt for the gas the owner paid (the price row's gas figure): the
  *  transaction's gas used times its effective gas price, in ETH, and in USD
  *  at ETH's price at the block. A no-change run's figure sums its
