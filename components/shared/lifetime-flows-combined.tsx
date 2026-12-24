@@ -2376,36 +2376,8 @@ function Stem({ x, w }: { x: number; w: number }) {
   );
 }
 
-/** The least room between two marks of the rail's ruler. */
-const RULER_ROOM = 44;
-
-/** The ruler's days: the starts of every month, or of every second, third,
- *  sixth or twelfth in a long life; in a short one, every day, second day or
- *  week. */
-function rulerDays(from: number, to: number, w: number): number[] {
-  if (w <= 0 || to <= from) return [];
-  const perDay = w / (to - from);
-  const out: number[] = [];
-  const days = [1, 2, 7].find((n) => n * perDay >= RULER_ROOM);
-  if (days) {
-    for (let d = Math.ceil(from / days) * days; d <= to; d += days) out.push(d);
-    return out;
-  }
-  const step = [1, 2, 3, 6, 12].find((n) => n * 30 * perDay >= RULER_ROOM) ?? 12;
-  const first = new Date(from * DAY_MS);
-  for (let y = first.getUTCFullYear(), m = Math.ceil(first.getUTCMonth() / step) * step; ; m += step) {
-    const d = Date.UTC(y, m, 1) / DAY_MS;
-    if (d > to) return out;
-    if (d > from) out.push(d);
-  }
-}
-
-const yearStart = (d: number) => new Date(d * DAY_MS).toISOString().slice(5, 10) === "01-01";
-
 /** The loupe's height round one event; a run's adds the stretch it covers. */
 const LOUPE_H = 20;
-/** The marks' line, from the rail's outer edge. */
-const RAIL_AXIS = 22;
 
 /** The rail beside the list (rails-ops reference/lifetime-flows-scrubber.md):
  *  the whole life upright, newest at the top as the list has it, every event a
@@ -2479,7 +2451,7 @@ function LoupeRail({
           : { a: seat(day), b: seat(day), range: null };
   const inLoupe = (t: number) => !!box && day != null && t >= box.a - LOUPE_H / 2 && t <= box.b + LOUPE_H / 2;
   const end = () => setDragging(false);
-  const cx = side === "left" ? RAIL_AXIS : `calc(100% - ${RAIL_AXIS}px)`;
+  const cx = "50%";
   return (
     <div
       ref={row}
@@ -2509,21 +2481,6 @@ function LoupeRail({
           bottom: h - seat(startDay + Math.min(...ticks.map((t) => t.day), today - startDay)),
         }}
       />
-      <div
-        aria-hidden
-        className={`pointer-events-none absolute inset-y-0 w-2.5 ${side === "left" ? "left-0" : "right-0"}`}
-        data-strip-ruler=""
-        data-anatomy="Z2.1"
-      >
-        {rulerDays(startDay, today, h).map((d) => (
-          <i
-            key={d}
-            // A year's start is the longer mark.
-            className={`absolute h-px ${side === "left" ? "left-0" : "right-0"} ${yearStart(d) ? "w-2.5 bg-foreground/60" : "w-1 bg-foreground/25"}`}
-            style={{ top: y(d - 1) }}
-          />
-        ))}
-      </div>
       {box && (
         <span
           aria-hidden
