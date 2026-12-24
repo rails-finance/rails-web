@@ -1327,7 +1327,10 @@ export function useLiquityCells({
                 value: formatExact(yearly),
                 info: {
                   kind: "derived",
-                  summary: `A year's interest on the debt after this event at this rate${feeAfter > 0 ? ", the batch's management fee included" : ""}.`,
+                  summary:
+                    feeAfter > 0
+                      ? "Interest per year. One year at this rate and the batch's management fee, on the debt after this event."
+                      : "Interest per year. One year at this rate, on the debt after this event.",
                   formula: feeAfter > 0 ? "debt after × (rate + management fee)" : "debt after × rate",
                   inputs: [
                     {
