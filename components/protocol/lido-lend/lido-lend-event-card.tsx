@@ -20,6 +20,7 @@
 // ban are the protocol's rows (the protocol-change node); an activation step
 // moves no token (the hourglass).
 
+import { formatUnitsExact } from "@/lib/utils/format";
 import { factorText } from "@/lib/shared/format-compact";
 import { useContext } from "react";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
@@ -121,7 +122,7 @@ function useLidoLendOpened(
                 info: ltvAtEventProv(m, coords, {
                   debt: c.debtAfter!,
                   collateral: c.collateralAfter!,
-                  price: read.price,
+                  price: formatUnitsExact(read.priceRaw, 36),
                   priceBlock: read.priceBlock,
                 }),
               },
