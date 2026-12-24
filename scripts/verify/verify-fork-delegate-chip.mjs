@@ -14,7 +14,7 @@
 //     COMPUTED colour
 //   · it is SCOPED: no other row reads "Rate to …", and a row carrying no
 //     manager draws no third-party rate leg
-//   · the pane's Explanation of each says the rate is its delegate's
+//   · the pane's explanation of each says the rate is its delegate's
 //
 // Plus a NARROW-WIDTH pass (§2): the hand-over's word is the longest a rate row
 // carries, so the risk is horizontal overflow, clipping, or a collision with the
@@ -282,7 +282,7 @@ for (const spec of SPECIMENS) {
           const text = shown ? await paneBody(page, "explanation", id).innerText() : "";
           assert(
             /delegate[’']s [\d.]+% rate|rate set by its delegate, /.test(text),
-            `the Explanation of ${r.action} says the rate is its delegate's (${text.replace(/\s+/g, " ").slice(0, 120)})`,
+            `the explanation of ${r.action} says the rate is its delegate's (${text.replace(/\s+/g, " ").slice(0, 120)})`,
           );
         }
 

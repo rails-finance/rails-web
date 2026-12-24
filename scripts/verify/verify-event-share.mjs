@@ -88,7 +88,17 @@ import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { CLOSED_GROUP, GROUP_FRAME, openGroup } from "./lib/group-rows.mjs";
 import { showCardTab, waitOnFigures } from "./lib/card-tabs.mjs";
-import { firstPaneRow, isSelected, openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
+import {
+  figureTabWords,
+  firstPaneRow,
+  isSelected,
+  openFigureTab,
+  openPaneTab,
+  paneBody,
+  paneReadLands,
+  selectRow,
+  showSheetColumn,
+} from "./lib/event-pane.mjs";
 import {
   exhaustPaging,
   waitForCountSettled,
@@ -496,12 +506,14 @@ async function waitForCardInViewport(page, eventId) {
 // Liquity V2 and Aave V3 are held to every check. A later family states what
 // its sheet does not draw as a flag set false, its reason in `why`, and the
 // check it would fail prints a SKIP line: `swaps` (no value swaps to its
-// change), `carry` (no carry-forward layer; `{ debt: false }`, none on that side), `usd` (no dollar column, so the
+// change), `carry` (no carry-forward layer), `usd` (no dollar column, so the
 // phone's asset | USD toggle has nothing to swap), `panels` (no Risk or Limits
 // panel, checked absent). `oneSided` is a lender's or holder's sheet: one
-// side, named by the family (`SheetSide.name`). `figureTabs` is a family with a
-// tab for each part under Figures and no breakdown switch
-// (lib/shared/figure-tabs.ts).
+// side, named by the family (`SheetSide.name`). `pane` is a page with a pane
+// beside its timeline, where the sheet stands with no breakdown switch: its
+// Overview draws the topline, and a tab for each part draws that part with its
+// breakdown on (lib/shared/figure-tabs.ts). `carryOn` names the sides whose
+// tab must draw the carry layer; unset, one of them must.
 const SHEET_SUBJECTS = {
   "liquity-v2": [
     {
@@ -524,7 +536,7 @@ const SHEET_SUBJECTS = {
       second:
         "withdraw:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x790a10a9b287a9ad6ee5ed4582bcd1dde5a129e7784bd6b412c540683de7ed04:4",
       pane: true,
-      figureTabs: true,
+      carryOn: ["collateral", "debt"],
     },
     {
       label: "0x9ff6…0de5",
@@ -536,7 +548,7 @@ const SHEET_SUBJECTS = {
       first:
         "supply:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0x1e69dafd5a2ca3310edf6fa7f9e39cf48edd998396fdb40063b16935c21ac222:6",
       pane: true,
-      figureTabs: true,
+      carryOn: ["collateral", "debt"],
     },
   ],
   // ── The families that followed (330's overnight sprint). A flag set false
@@ -720,6 +732,7 @@ const SHEET_SUBJECTS = {
     {
       label: "main 0x7eac…fa09",
       path: "/ethereum/aave-v4/spoke/main/0x7eac02864fbae93de38394a3e7b72a22e9b5fa09",
+      pane: true,
       // 19 Sep 2026, a Withdraw with a Market move; LTV is the one swap value.
       event: "0x93924cd94df220dd1ab3691d52e949bc413fa9fd03838d20dae69195db1d6898-6",
       second: "0x76bd74533a140879613d00986f828c5734fd9dd79892f85a8be550ec930e7c18-6",
@@ -811,18 +824,15 @@ const sheetSel = (id) =>
 /** The card's breakdown switch: on its tab strip while Figures is open
  *  (decision 0044), on the sheet's controls row where the card has no strip. */
 const switchSel = (id) => `${panelScope(id)} [data-sheet-switch]`;
-/** One switch, in its place, or none where Figures has tabs: on the strip and none in the sheet on a tabbed
- *  card, in the sheet on an untabbed one. A pane has it on its strip, and
- *  under its strip where the pane is a sheet over the page. */
-const switchPlaced = (at, s) =>
+/** One switch, in its place: on the strip and none in the sheet on a tabbed
+ *  card, in the sheet on an untabbed one. A pane draws none. */
+const switchPlaced = (at) =>
   !!at &&
-  (s.figureTabs
+  (at.pane
     ? at.allSwitches === 0
-    : at.pane
-      ? at.switches === 0 && at.allSwitches === 1 && at.stripSwitches === (at.pane === "sheet" ? 0 : 1)
-      : at.tabbed
-        ? at.stripSwitches === 1 && at.switches === 0
-        : at.switches === 1 && at.allSwitches === 1);
+    : at.tabbed
+      ? at.stripSwitches === 1 && at.switches === 0
+      : at.switches === 1 && at.allSwitches === 1);
 /** A press by the element's click(): a Playwright click times out on an
  *  element a layer hides, and the sheet's controls sit in the card's body. */
 const press = (page, sel) =>
@@ -846,13 +856,19 @@ const readSheet = (page, id) =>
         controls: s.querySelectorAll("[data-sheet-controls]").length,
         switches: s.querySelectorAll("[data-sheet-switch]").length,
         tabbed: !!s.closest("[data-card-tab-open]"),
-        pane: s.closest("[data-event-pane]") ? (s.closest("[data-pane-sheet]") ? "sheet" : "side") : null,
+        pane: !!s.closest("[data-event-pane]"),
+        headlines: [...s.querySelectorAll("[data-sheet-topline] [data-first-view-headline]")].map((e) =>
+          e.getAttribute("data-first-view-headline"),
+        ),
+        figures: s.querySelectorAll("[data-sheet-topline] [data-first-view-figure]").length,
         stripSwitches: (s.closest("[data-event-id], [data-event-drawer], [data-event-pane]") ?? s).querySelectorAll(
           '[role="tablist"] [data-sheet-switch]',
         ).length,
-        allSwitches: (s.closest("[data-event-id], [data-event-drawer], [data-event-pane]") ?? s).querySelectorAll(
-          "[data-sheet-switch]",
-        ).length,
+        // A pane's own strip stands outside it from 768px.
+        allSwitches:
+          (s.closest("[data-event-id], [data-event-drawer], [data-event-pane]") ?? s).querySelectorAll(
+            "[data-sheet-switch]",
+          ).length + document.querySelectorAll("[data-pane-head]:not([data-event-pane] *) [data-sheet-switch]").length,
         layers: [...s.querySelectorAll("[data-sheet-layer]")].map((e) => e.getAttribute("data-sheet-layer")),
         sides: [...s.querySelectorAll("[data-sheet-side]")].map((e) => {
           const rows = rowsOf(e);
@@ -898,7 +914,7 @@ const readSheet = (page, id) =>
 
 /** The sheet's figures, each with whether it sits in a receipt box (the
  *  `<Prov>` span inside the card's receipts scope). A figure is a visible value
- *  cell, a side's total or a panel value with a digit in it; the repaid
+ *  cell, a side's total, a panel value or one of the topline's with a digit in it; the repaid
  *  assets' row states a zero of no receipt and is left out. */
 const sheetFigures = (page, id) =>
   page
@@ -908,13 +924,16 @@ const sheetFigures = (page, id) =>
       const vis = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
       const out = [];
       s.querySelectorAll(
-        '[data-sheet-col], [data-sheet-row="total"] [role="group"], [data-sheet-panel] [data-swap-value]',
+        '[data-sheet-col], [data-sheet-row="total"] [role="group"], [data-sheet-panel] [data-swap-value], [data-sheet-topline] [data-first-view-headline], [data-sheet-topline] [data-first-view-figure] > :last-child',
       ).forEach((el) => {
         if (!vis(el) || el.closest('[data-sheet-row="repaid"]')) return;
         const text = el.textContent.replace(/\s+/g, " ").trim();
         if (!/\d/.test(text)) return;
         out.push({
-          row: el.closest("[data-sheet-row]")?.getAttribute("data-sheet-row") ?? "?",
+          row:
+            el.closest("[data-sheet-row]")?.getAttribute("data-sheet-row") ??
+            el.getAttribute("data-first-view-headline") ??
+            "?",
           text,
           receipt: !!el.querySelector(".prov-locate-box"),
         });
@@ -932,10 +951,11 @@ async function waitSheet(page, id, timeout = 120000) {
   if (inPane) {
     if (!(await isSelected(page, id).catch(() => false)) && !(await selectRow(page, id, { timeout }))) return false;
     if (!(await openPaneTab(page, "figures"))) return false;
-    return page
+    const there = await page
       .waitForSelector(sheetSel(id), { timeout })
       .then(() => true)
       .catch(() => false);
+    return there && paneReadLands(page, id, { timeout });
   }
   const card = page.locator(panelScope(id)).first();
   const t2 = card.locator('[data-anatomy~="T2"]').first();
@@ -978,38 +998,63 @@ const waitBreakdown = (page, id, want) =>
     .then(() => true)
     .catch(() => false);
 
-/** The tabs under Figures: a part's tab draws that part with its breakdown,
- *  the tab holds on the next event, and Overview draws the sheet closed. */
-async function verifyFigureTabs(page, tag, s, second, skip) {
-  const read = {};
+/** The tabs under Figures that draw a part of the sheet. */
+const partTabs = (s) => (s.panels === false ? ["collateral", "debt"] : ["collateral", "debt", "risk"]);
+
+/** The event's sheet beside a pane, read a tab at a time: `over` under
+ *  Overview, `parts` by tab, `all` the parts as one sheet, and every figure
+ *  drawn, a side's in each of its two columns. Leaves Overview open. */
+async function readTabs(page, s) {
+  const parts = {};
   const figs = [];
-  for (const tab of ["collateral", "debt", "risk"]) {
-    const opened = await openFigureTab(page, tab);
-    read[tab] = opened ? await readSheet(page, s.event) : null;
-    if (opened) figs.push(...(await sheetFigures(page, s.event)));
+  const over = (await openFigureTab(page, "overview")) ? await readSheet(page, s.event) : null;
+  if (over) figs.push(...(await sheetFigures(page, s.event)));
+  for (const tab of partTabs(s)) {
+    parts[tab] = (await openFigureTab(page, tab)) ? await readSheet(page, s.event) : null;
+    if (!parts[tab]) continue;
+    if (tab === "risk") figs.push(...(await sheetFigures(page, s.event)));
+    else
+      for (const col of ["tokens", "usd"]) {
+        await showSheetColumn(page, col);
+        figs.push(...(await sheetFigures(page, s.event)));
+      }
   }
-  const drawn = Object.values(read).map((r) => r && [...r.sides.map((x) => x.side), ...r.panels.map((x) => x.panel)]);
+  await openFigureTab(page, "overview");
+  const drawn = Object.values(parts);
+  const all = {
+    sides: drawn.flatMap((p) => p?.sides ?? []),
+    panels: drawn.flatMap((p) => p?.panels ?? []),
+    notes: drawn.flatMap((p) => p?.notes ?? []),
+    layers: drawn.flatMap((p) => p?.layers ?? []),
+    cols: [...new Set(drawn.flatMap((p) => p?.cols ?? []))],
+  };
+  return { over, parts, all, figs };
+}
+
+/** The tabs under Figures: a part's tab draws that part with its breakdown,
+ *  the tab holds on the next event, and Overview draws no layer. */
+async function verifyFigureTabs(page, tag, s, read, second, skip) {
+  const { parts, figs } = read;
+  const [first, ...held] = s.sides ?? ["collateral", "debt"];
+  const drawn = Object.values(parts).map((r) => r && [...r.sides.map((x) => x.side), ...r.panels.map((x) => x.panel)]);
   check(
     `${tag} @1280: each tab under Figures draws its part, the breakdown on`,
-    JSON.stringify(drawn) === JSON.stringify([["collateral"], ["debt"], ["risk", "limits"]]) &&
-      Object.values(read).every((r) => r?.breakdown === "on"),
+    JSON.stringify(drawn) ===
+      JSON.stringify([[first], held, ...(partTabs(s).includes("risk") ? [["risk", "limits"]] : [])]) &&
+      Object.values(parts).every((r) => r?.breakdown === "on" && switchPlaced(r)),
     JSON.stringify(drawn),
   );
-  for (const [t, name] of [
-    ["collateral", "Collateral"],
-    ["debt", "Debt"],
-  ])
-    if (s.carry === false || s.carry?.[t] === false)
-      skip(`the ${name} tab draws the carry layer`, s.why?.carry ?? "nothing stood on the side before the event");
-    else
-      check(
-        `${tag} @1280: the ${name} tab draws the carry layer`,
-        !!read[t]?.layers.includes("carry"),
-        JSON.stringify(read[t]?.layers),
-      );
+  const carried = ["collateral", "debt"].filter((t) => parts[t]?.layers.includes("carry"));
+  if (s.carry === false) skip("a side's tab draws the carry layer", s.why.carry);
+  else
+    check(
+      `${tag} @1280: ${s.carryOn ? `the ${s.carryOn.join(" and ")} tabs draw` : "a side's tab draws"} the carry layer`,
+      s.carryOn ? s.carryOn.every((t) => carried.includes(t)) : carried.length > 0,
+      JSON.stringify(carried),
+    );
   check(
     `${tag} @1280: a Market move row, where drawn, carries a receipt`,
-    Object.values(read).every((r) => !!r && r.marketReceipt >= r.market),
+    Object.values(parts).every((r) => !!r && r.marketReceipt >= r.market),
   );
   const bare = figs.filter((f) => !f.receipt);
   check(
@@ -1022,7 +1067,7 @@ async function verifyFigureTabs(page, tag, s, second, skip) {
     const next = (await waitSheet(page, second, 60000)) ? await readSheet(page, second) : null;
     check(
       `${tag} @1280: the Debt tab holds on the next event`,
-      next?.breakdown === "on" && JSON.stringify(next.sides.map((x) => x.side)) === JSON.stringify(["debt"]),
+      next?.breakdown === "on" && next.sides.length > 0 && next.sides.every((x) => held.includes(x.side)),
       JSON.stringify(next && { breakdown: next.breakdown, sides: next.sides.map((x) => x.side) }),
     );
     await waitSheet(page, s.event, 60000);
@@ -1030,9 +1075,9 @@ async function verifyFigureTabs(page, tag, s, second, skip) {
   await openFigureTab(page, "overview");
   const back = await readSheet(page, s.event);
   check(
-    `${tag} @1280: Overview draws both sides closed, no layer`,
-    back?.breakdown === "off" && back.layers.length === 0 && back.sides.length === 2,
-    JSON.stringify(back && { breakdown: back.breakdown, layers: back.layers, sides: back.sides.length }),
+    `${tag} @1280: back on Overview, the topline stands and no layer`,
+    back?.breakdown === "off" && back.layers.length === 0 && back.headlines.length > 0,
+    JSON.stringify(back && { breakdown: back.breakdown, layers: back.layers, headlines: back.headlines }),
   );
 }
 
@@ -1069,20 +1114,42 @@ async function verifySheetSubject(name, s) {
       await ctx.close();
       return;
     }
-    const at = await readSheet(page, s.event);
-    check(`${tag} @1280: the breakdown is off on open`, at?.breakdown === "off", at?.breakdown);
-    check(`${tag} @1280: no data-sheet-layer is drawn off`, at?.layers.length === 0, JSON.stringify(at?.layers));
+    const tabs = pane ? await readTabs(page, s) : null;
+    const at = tabs ? tabs.all : await readSheet(page, s.event);
+    const opened = tabs ? tabs.over : at;
+    check(`${tag} @1280: the breakdown is off on open`, opened?.breakdown === "off", opened?.breakdown);
     check(
-      `${tag} @1280: ${s.figureTabs ? "no data-sheet-switch" : "one data-sheet-switch, on the tab strip (a tabbed card) or the controls row"}`,
-      at?.controls === 1 && switchPlaced(at, s),
-      JSON.stringify({
-        controls: at?.controls,
-        tabbed: at?.tabbed,
-        strip: at?.stripSwitches,
-        inSheet: at?.switches,
-        all: at?.allSwitches,
-      }),
+      `${tag} @1280: no data-sheet-layer is drawn off`,
+      opened?.layers.length === 0,
+      JSON.stringify(opened?.layers),
     );
+    if (pane) {
+      const words = await figureTabWords(page);
+      const want = ["Overview", "Collateral", "Debt", ...(flag("panels") ? ["Risk and limits"] : [])];
+      check(
+        `${tag} @1280: the tabs under Figures read ${want.join(", ")}, and no data-sheet-switch`,
+        words?.join() === want.join() && switchPlaced(opened),
+        JSON.stringify({ words, all: opened?.allSwitches }),
+      );
+      check(
+        `${tag} @1280: Overview heads the collateral and the debt over at most two figures, and draws no side or panel`,
+        opened?.headlines.join() === "collateral,debt" &&
+          opened.figures <= 2 &&
+          opened.sides.length + opened.panels.length === 0,
+        JSON.stringify(opened && { headlines: opened.headlines, figures: opened.figures, sides: opened.sides.length }),
+      );
+    } else
+      check(
+        `${tag} @1280: one data-sheet-switch, on the tab strip (a tabbed card) or the controls row`,
+        at?.controls === 1 && switchPlaced(at),
+        JSON.stringify({
+          controls: at?.controls,
+          tabbed: at?.tabbed,
+          strip: at?.stripSwitches,
+          inSheet: at?.switches,
+          all: at?.allSwitches,
+        }),
+      );
     const sides = at?.sides ?? [];
     if (s.oneSided)
       check(
@@ -1102,10 +1169,11 @@ async function verifySheetSubject(name, s) {
       );
     }
     // The gas compensation escrow is a footnote under Risk and Limits
-    // (`notes`, ui-jobs 388), with its amount; none elsewhere.
+    // (`notes`, ui-jobs 388), or under the Collateral tab's side in a pane, with
+    // its amount; none elsewhere.
     const wantNotes = s.notes ?? [];
     check(
-      `${tag} @1280: the footnotes are [${wantNotes.join(", ")}], below the panels, each with its amount`,
+      `${tag} @1280: the footnotes are [${wantNotes.join(", ")}], below the ${pane ? "side" : "panels"}, each with its amount`,
       JSON.stringify((at?.notes ?? []).map((n) => n.note)) === JSON.stringify(wantNotes) &&
         (at?.notes ?? []).every((n) => n.last && n.amount === 1),
       JSON.stringify(at?.notes),
@@ -1134,9 +1202,10 @@ async function verifySheetSubject(name, s) {
         at?.panels.length === 0,
         JSON.stringify(at?.panels),
       );
+    const wantCols = pane ? ["phone"] : ["amount", "usd"];
     check(
-      `${tag} @1280: amount and usd columns, no phone column`,
-      JSON.stringify([...(at?.cols ?? [])].sort()) === JSON.stringify(["amount", "usd"]),
+      `${tag} @1280: ${pane ? "the pane draws one value column" : "amount and usd columns, no phone column"}`,
+      JSON.stringify([...(at?.cols ?? [])].sort()) === JSON.stringify(wantCols),
       JSON.stringify(at?.cols),
     );
 
@@ -1154,13 +1223,14 @@ async function verifySheetSubject(name, s) {
     const secondOpen = second ? (await openCardById(page, second)) && (await waitSheet(page, second, 60000)) : false;
     check(`${tag} @1280: a second card opens to its sheet`, secondOpen, second ?? "no other card");
     const secondAt = secondOpen ? await readSheet(page, second) : null;
-    if (secondOpen) check(`${tag} @1280: the second card's breakdown is off on open`, secondAt?.breakdown === "off");
+    if (secondOpen && !pane)
+      check(`${tag} @1280: the second card's breakdown is off on open`, secondAt?.breakdown === "off");
 
-    // The pane shows one event: back to the first for the switch.
+    // The pane shows one event: back to the first.
     if (pane)
       check(`${tag} @1280: the first event selected again draws its sheet`, await waitSheet(page, s.event, 60000));
 
-    if (s.figureTabs) await verifyFigureTabs(page, tag, s, secondOpen ? second : null, skip);
+    if (pane) await verifyFigureTabs(page, tag, s, tabs, secondOpen ? second : null, skip);
     else {
       // The switch: on, the layers drawn, the second card unchanged; off again.
       await press(page, switchSel(s.event));
@@ -1175,25 +1245,12 @@ async function verifySheetSubject(name, s) {
         );
       else skip("with the breakdown on, the carry layer is drawn", s.why.carry);
       if (secondOpen) {
-        if (pane) await waitSheet(page, second, 60000);
         const other = await readSheet(page, second);
         check(
           `${tag} @1280: only that card changed (the second stays off, no layer)`,
           other?.breakdown === "off" && other.layers.length === 0,
           JSON.stringify({ breakdown: other?.breakdown, layers: other?.layers }),
         );
-        if (pane) {
-          // A sheet opens with its breakdown off: turned on again for the figures.
-          await waitSheet(page, s.event, 60000);
-          const again = await readSheet(page, s.event);
-          check(
-            `${tag} @1280: selected again, the event's breakdown is off`,
-            again?.breakdown === "off" && again.layers.length === 0,
-            JSON.stringify({ breakdown: again?.breakdown, layers: again?.layers }),
-          );
-          await press(page, switchSel(s.event));
-          await waitBreakdown(page, s.event, "on");
-        }
       }
       check(
         // A sheet leaves the row out where the prices moved nothing.
@@ -1218,7 +1275,9 @@ async function verifySheetSubject(name, s) {
       );
     }
 
-    // The swap: a press shows the change, a second the level again.
+    // The swap: a press shows the change, a second the level again. In a pane
+    // the panels stand under Risk and limits.
+    if (pane && flag("panels")) await openFigureTab(page, "risk");
     const swap = `${sheetSel(s.event)} button[data-swap-value]`;
     const swaps = await page.locator(swap).count();
     if (!flag("swaps")) skip("a value swaps to its change", s.why.swaps);
@@ -1284,11 +1343,20 @@ async function verifySheetSubject(name, s) {
     if (
       check(`${tag} @390: ${pane ? "the pane" : "the opened card"} draws its sheet`, await waitSheet(page, s.event))
     ) {
-      const at = await readSheet(page, s.event);
+      const width = () => page.evaluate(() => document.documentElement.scrollWidth);
+      // A pane opens on Overview, its breakdown off; the columns are the sides'.
+      const offWidth = await width();
+      const read = [];
+      if (pane)
+        for (const tab of ["debt", "collateral"])
+          read.push((await openFigureTab(page, tab)) ? await readSheet(page, s.event) : null);
+      else read.push(await readSheet(page, s.event));
+      const at = read.at(-1);
+      const cols = [...new Set(read.flatMap((r) => r?.cols ?? []))];
       check(
         `${tag} @390: only phone columns are visible`,
-        JSON.stringify(at?.cols) === JSON.stringify(["phone"]),
-        JSON.stringify(at?.cols),
+        read.every(Boolean) && JSON.stringify(cols) === JSON.stringify(["phone"]),
+        JSON.stringify(cols),
       );
       const phone = () =>
         page.$$eval(`${sheetSel(s.event)} [data-sheet-col="phone"]`, (els) => els.map((e) => e.textContent.trim()));
@@ -1301,8 +1369,8 @@ async function verifySheetSubject(name, s) {
       if (!flag("usd")) skip("the asset | USD toggle changes what the phone column shows", s.why.usd);
       else if (
         check(
-          `${tag} @390: the controls row holds the asset | USD group, the switch its place (strip or row)`,
-          before.pressed.length === 2 && idle >= 0 && switchPlaced(at, s),
+          `${tag} @390: ${pane ? "the side's heading holds the asset | USD group, and no switch stands" : "the controls row holds the asset | USD group, the switch its place (strip or row)"}`,
+          before.pressed.length === 2 && idle >= 0 && switchPlaced(at),
           JSON.stringify({
             group: before.pressed,
             tabbed: at?.tabbed,
@@ -1320,9 +1388,7 @@ async function verifySheetSubject(name, s) {
           `${before.cells.filter((c, i) => c !== after.cells[i]).length} of ${before.cells.length} cells changed`,
         );
       }
-      const width = () => page.evaluate(() => document.documentElement.scrollWidth);
-      const offWidth = await width();
-      if (s.figureTabs) await openFigureTab(page, "debt");
+      if (pane) await openFigureTab(page, "debt");
       else await press(page, switchSel(s.event));
       await waitBreakdown(page, s.event, "on");
       await page.waitForTimeout(300);
@@ -1348,6 +1414,16 @@ async function verifySheetSubject(name, s) {
         at?.breakdown === "on" && layersWanted.every((l) => at.layers.includes(l)) && at.allSwitches === 0,
         JSON.stringify({ breakdown: at?.breakdown, layers: at?.layers, switches: at?.allSwitches }),
       );
+      // The pane draws the sheet in one column and in parts: the event page
+      // is where a pane family's sheet stands whole.
+      if (pane)
+        check(
+          `${tag} event page: amount and usd columns, no phone column, and the footnotes below the panels`,
+          JSON.stringify([...(at?.cols ?? [])].sort()) === JSON.stringify(["amount", "usd"]) &&
+            JSON.stringify((at?.notes ?? []).map((n) => n.note)) === JSON.stringify(s.notes ?? []) &&
+            (at?.notes ?? []).every((n) => n.last),
+          JSON.stringify({ cols: at?.cols, notes: at?.notes }),
+        );
     }
     check(`${tag} event page: no page error`, errors.length === 0, errors.join("; "));
     await ctx.close();
@@ -2269,7 +2345,7 @@ async function verifyLiquityMarkdown(subject) {
     const t3 = await explanation.locator("[data-explanation-body]").count();
     const t3Hash = await page.locator('[data-anatomy="T3"] [data-tx-hash]').count();
     check(
-      `${name} timeline: the pane's Explanation tab carries no hash`,
+      `${name} timeline: the pane's explanation carries no hash`,
       t3 > 0 && t3Hash === 0,
       `${t3} explanation, ${t3Hash} hash found`,
     );

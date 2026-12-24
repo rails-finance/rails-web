@@ -6,7 +6,7 @@
 // 807). The "Link to this …" row of the menu beside the position's name copies
 // the view on the position's page (lib/shared/position-link.ts), so `copyLink`
 // presses that row and reads the clipboard; the phone check states that the
-// Explanation tab of the page's pane draws no control.
+// explanation in the page's pane draws no control.
 //
 // What it holds:
 //   1. A clean load stays clean: no param is written before a toggle, and the
@@ -99,7 +99,7 @@ async function open(width, url) {
   return { ctx, page };
 }
 
-/** Open the Explanation: the pane's tab where the page stands a pane, else the
+/** Open the Explanation: the pane's, under the figures, where the page stands a pane, else the
  *  card's own. The card's carries no copy-link control since ui-jobs 807 (the
  *  ⋮ carries Copy position); a surface with no explanation has no trigger. */
 async function openExplanation(page) {
@@ -281,7 +281,7 @@ const hideFirstOption = (page, label) => hideOption(page, label, 0);
 {
   const { ctx, page } = await open(390, `${BASE}${PAGE}?from=2025-01-01&to=2025-01-31`);
   const shown = await openExplanation(page);
-  if (drawsPane(PAGE)) check("phone: the pane's Explanation tab opens", shown);
+  if (drawsPane(PAGE)) check("phone: the pane opens on the event's explanation", shown);
   const btn = page.locator('button[aria-label="Copy a link to this view"]');
   check("phone: the card's pane draws no copy-link control (ui-jobs 807)", (await btn.count()) === 0);
   const link = await copyLink(page);

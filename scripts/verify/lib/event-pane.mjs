@@ -6,8 +6,17 @@
 // line and selects it, which marks the row (`data-pane-selected`) and its
 // control (`aria-current="true"`), and draws its explanation and figures in
 // the pane's slots under the event's id (`[data-pane-body]`, scoped by
-// `data-prov-scope`). Each body is mounted while its tab is chosen. The Lifetime flows
-// charts and bars stand in the Chart and Flows tabs.
+// `data-prov-scope`).
+//
+// Its tabs are cards side by side (`data-swipe-card`), every one in the DOM and
+// unhidden: Figures, Chart, the market's activity where there is one, and Map.
+// The strip that chooses one (`data-pane-head`) stands under them, outside
+// `[data-event-pane]` from 768px. Figures holds the event's sheet and, at its
+// foot, its explanation. On a family with a second row of tabs
+// (lib/shared/figure-tabs.ts) Overview draws the sheet's topline and the
+// explanation, and Collateral, Debt and Risk and limits a part of the sheet
+// each, its breakdown on. The Lifetime flows' headlines, bars and charts stand
+// in Chart, and the position today in full under the page's overview.
 //
 //   import { selectRow, openPaneTab, paneBody } from "./lib/event-pane.mjs";
 //   if ((await selectRow(page, id)) && (await openPaneTab(page, "figures")))
@@ -51,7 +60,7 @@ export async function standsPane(page, timeout = 60_000) {
   return (await page.locator(PANE).count()) === 1;
 }
 /** The parts of Lifetime flows, wherever the page stands them: the panel
- *  holds them all on a page with no pane, the pane its charts and bars. */
+ *  holds them all on a page with no pane, the pane's Chart its charts and bars. */
 export const FLOWS = ":is([data-flows-combined], [data-event-pane])";
 export const PANE_ROW = "[data-pane-card]";
 
@@ -59,10 +68,10 @@ const quoted = (id) => id.replace(/"/g, '\\"');
 /** A timeline row by its event's id. */
 export const rowById = (page, id) => page.locator(`[data-event-id="${quoted(id)}"]`).first();
 /** The pane's tab button. */
-export const paneTabButton = (page, tab) => page.locator(`${PANE} [data-card-tab="${tab}"]`).first();
-/** What the pane draws in a tab. */
-export const paneSlot = (page, tab) => page.locator(`${PANE} [data-pane-slot="${tab}"]`).first();
-/** The event's own body in the Explanation or Figures tab: nothing while
+export const paneTabButton = (page, tab) => page.locator(`[data-pane-head] [data-card-tab="${tab}"]`).first();
+/** What the pane draws in a part of it: `figures`, `explanation`, `chart` or `activity`. */
+export const paneSlot = (page, part) => page.locator(`${PANE} [data-pane-slot="${part}"]`).first();
+/** The event's own body in the `explanation` or `figures` slot: nothing while
  *  another row is selected. */
 export const paneBody = (page, tab, id) =>
   paneSlot(page, tab)
@@ -146,8 +155,11 @@ const scrollRests = (page, timeout = 5000) =>
     .catch(() => {});
 
 /** Press a pane tab until the pane shows it, raising the sheet where the pane
- *  is one. False where the page has no such tab, or it never showed. */
-export async function openPaneTab(page, tab, { tries = 6, timeout = 60_000 } = {}) {
+ *  is one. `explanation` has no tab: it opens Figures on Overview, where the
+ *  explanation stands. `figures` opens on the figures tab last chosen. False
+ *  where the page has no such tab, or it never showed. */
+export async function openPaneTab(page, part, { tries = 6, timeout = 60_000 } = {}) {
+  const tab = part === "explanation" ? "figures" : part;
   const button = paneTabButton(page, tab);
   const there = await button
     .waitFor({ state: "attached", timeout })
@@ -158,27 +170,85 @@ export async function openPaneTab(page, tab, { tries = 6, timeout = 60_000 } = {
     page
       .evaluate((tab) => {
         const pane = document.querySelector("[data-event-pane]");
-        const slot = pane?.querySelector(`[data-pane-slot="${tab}"]`);
+        const card = pane?.querySelector(`[data-swipe-card="${tab}"]`);
+        const slot = card?.querySelector(`[data-pane-slot="${tab}"]`);
         return (
           pane?.getAttribute("data-event-pane") === tab &&
           pane.getAttribute("data-pane-sheet") !== "shut" &&
+          card != null &&
+          // Slid all the way in.
+          Math.abs(card.getBoundingClientRect().left - card.parentElement.getBoundingClientRect().left) < 2 &&
           // The Map tab draws its map in no slot.
           (tab === "map" || (slot != null && slot.closest("[hidden]") == null))
         );
       }, tab)
       .catch(() => false);
-  for (let i = 0; i < tries; i++) {
-    if (await shows()) return true;
+  let open = await shows();
+  for (let i = 0; !open && i < tries; i++) {
     await scrollRests(page);
     await button.click({ timeout: 5000 }).catch(() => {});
     await page.waitForTimeout(400);
+    open = await shows();
   }
-  return shows();
+  if (!open || part !== "explanation") return open;
+  if ((await figureTabWords(page)) && !(await openFigureTab(page, "overview"))) return false;
+  return paneSlot(page, "explanation")
+    .evaluate((el) => el.closest("[hidden]") == null, null, { timeout: 5000 })
+    .catch(() => false);
+}
+
+/** Wait for the figures an event's chain read gives: the read starts once the
+ *  reader has rested on the event (hooks/usePageRead.ts), and a bar stands for
+ *  each figure until it lands. False where a bar is left. */
+export async function paneReadLands(page, id, { timeout = 60_000 } = {}) {
+  const body = paneBody(page, "figures", id);
+  const until = Date.now() + timeout;
+  while (Date.now() < until) {
+    if ((await body.count()) > 0 && (await body.locator("[data-pending-bar], [data-sheet-skeleton]").count()) === 0)
+      return true;
+    await page.waitForTimeout(150);
+  }
+  return false;
+}
+
+/** After an overview's hook (`data-first-view-figure`, `data-first-view-headline`):
+ *  the page's own, since Figures' Overview draws with the same parts. */
+export const OVERVIEW_ONLY = ":not([data-event-pane] *)";
+
+/** The position today in full, under the page's overview, where a page with a
+ *  pane stands the Lifetime flows' explanation. */
+export const STANDING = '[data-pane-slot="standing"] [data-prov-scope="flows"]';
+/** Open it, and wait for the read some pages make for it. False where the page
+ *  has none, or its read never landed. */
+export async function openStanding(page, { timeout = 60_000 } = {}) {
+  const show = page.locator(`${STANDING} button[aria-label="Show the position today in full"]`).first();
+  const hide = page.locator(`${STANDING} button[aria-label="Hide the position today in full"]`).first();
+  const until = Date.now() + timeout;
+  while (Date.now() < until) {
+    if ((await hide.count()) > 0 && (await page.locator(`${STANDING} [data-standing-read]`).count()) === 0) return true;
+    if ((await show.count()) > 0) await show.click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(300);
+  }
+  return false;
+}
+
+/** Press the held segment of a side's bar in the pane's Chart, whose figure and
+ *  receipt stand in the panel it opens: the bars over the charts print none.
+ *  The panel, or null where none opened. */
+export async function openHeldPanel(page, side) {
+  const seg = page.locator(`${PANE} [data-pane-flows] [data-flow-side="${side}"] [data-flow-seg]`).first();
+  const panel = page.locator("[data-flow-panel]").first();
+  for (let i = 0; i < 4; i++) {
+    if ((await panel.count()) > 0 && (await seg.getAttribute("aria-expanded")) === "true") return panel;
+    await seg.click({ timeout: 5000 }).catch(() => {});
+    await page.waitForTimeout(400);
+  }
+  return null;
 }
 
 /** The tabs of the second row under Figures, where the family has one
  *  (lib/shared/figure-tabs.ts): its words, or null. A new visit opens on
- *  Overview; the tab chosen holds from event to event. */
+ *  Overview; the tab chosen holds from event to event, and page to page. */
 export const figureTabWords = (page) =>
   page.evaluate(() => {
     const row = document.querySelector('[data-event-pane] [role="tablist"][aria-label="Figures"]');
@@ -196,6 +266,45 @@ export async function openFigureTab(page, tab, { tries = 6 } = {}) {
     await page.waitForTimeout(200);
   }
   return chosen();
+}
+
+/** The keys of the tabs under Figures, for `openFigureTab`: empty where the
+ *  family has none. */
+export const figureTabKeys = (page) =>
+  page
+    .locator(`${PANE} [role="tablist"][aria-label="Figures"] [data-card-tab]`)
+    .evaluateAll((els) => els.map((e) => e.getAttribute("data-card-tab")));
+/** The event's figures as text, those of every tab under Figures: the pane is
+ *  on Figures, and is left on Overview. */
+export async function figuresText(page, id) {
+  const said = [];
+  const tabs = await figureTabKeys(page);
+  for (const tab of tabs.length ? tabs : [null]) {
+    if (tab && !(await openFigureTab(page, tab))) continue;
+    said.push(
+      (await paneBody(page, "figures", id)
+        .textContent({ timeout: 5000 })
+        .catch(() => "")) ?? "",
+    );
+  }
+  if (tabs.length) await openFigureTab(page, "overview");
+  return said.join("\n");
+}
+
+/** The pane's sheet draws one value column (event-sheet.tsx, `sheet-one`), and
+ *  a switch in a side's heading says which: `tokens` or `usd`. Press it on a
+ *  tab that draws a side; the cells to read are `[data-sheet-col="phone"]`.
+ *  The choice holds from tab to tab and event to event. */
+export async function showSheetColumn(page, col) {
+  const button = page.locator(`${PANE} [data-sheet-column] button`).nth(col === "tokens" ? 0 : 1);
+  const pressed = async () =>
+    (await button.getAttribute("aria-pressed", { timeout: 5000 }).catch(() => null)) === "true";
+  for (let i = 0; i < 6; i++) {
+    if (await pressed()) return true;
+    await button.evaluate((el) => el.click()).catch(() => {});
+    await page.waitForTimeout(150);
+  }
+  return pressed();
 }
 
 /** The first lone event on the timeline, by id: a row in no group, or null. */

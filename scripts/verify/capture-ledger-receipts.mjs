@@ -1,22 +1,30 @@
 // One load of a Liquity V2 Trove page, printing three USD receipts a line
 // each (rails-ops TO-DO-ui-jobs 743, the ledger pass): the Lifetime flows
-// collateral headline at the live stop, the same headline at the opening stop, and
+// collateral held at the live stop, the same figure at the opening stop, and
 // an event sheet's "Collateral after" cell. Prints, asserts nothing; a missing
 // receipt prints "(none)" and the run exits 1.
 //
 //   BASE=http://localhost:3743 node scripts/verify/capture-ledger-receipts.mjs
 //   TROVE=/ethereum/liquity-v2/trove/WETH/<id> EVENT=0xac82:a8_3 ...  (EVENT: id prefix:suffix)
 //
-// Hooks: the pane's Flows tab holds the collateral headline
-// ([data-flow-headline-row="collateral"]); [data-flow-controls] steps the
+// Hooks: the pane's Chart tab holds the collateral bar, whose held segment
+// ([data-flow-seg]) opens the panel with its figure; [data-flow-controls] steps the
 // list; [data-flow-date] is its date; the selected event's sheet is in the
-// pane's Figures tab, its total line [data-sheet-side="collateral"]
+// pane's Figures tab, under Collateral, its total line [data-sheet-side="collateral"]
 // [data-sheet-row="total"].
 
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
-import { receiptIn } from "./lib/prov-inspector.mjs";
-import { openPaneTab, paneBody, paneSlot, selectRow, settledDate } from "./lib/event-pane.mjs";
+import { armInspector, receiptIn } from "./lib/prov-inspector.mjs";
+import {
+  openFigureTab,
+  openHeldPanel,
+  openPaneTab,
+  paneBody,
+  paneSlot,
+  selectRow,
+  settledDate,
+} from "./lib/event-pane.mjs";
 
 const TROVE =
   process.env.TROVE ??
@@ -44,19 +52,19 @@ const print = (tag, text) => {
 
 try {
   await page.goto(`${BASE}${TROVE}`, { waitUntil: "domcontentloaded", timeout: 180_000 });
-  if (!(await openPaneTab(page, "flows", { timeout: 180_000 }))) throw new Error("the pane's Flows tab never showed");
-  const head = paneSlot(page, "flows").locator('[data-flow-headline-row="collateral"]').first();
-  await page.waitForFunction(
-    () => /\$\d/.test(document.querySelector('[data-flow-headline-row="collateral"]')?.textContent ?? ""),
-    null,
-    { timeout: 180_000 },
-  );
-  const figure = () => head.locator("span.prov-locate-box").first();
+  if (!(await openPaneTab(page, "chart", { timeout: 180_000 }))) throw new Error("the pane's Chart tab never showed");
+  const head = paneSlot(page, "chart").locator('[data-flow-headline-row="collateral"]').first();
+  await page.waitForSelector('[data-event-pane] [data-pane-flows] [data-flow-side="collateral"] [data-flow-seg]', {
+    timeout: 180_000,
+  });
   const date = () => settledDate(page);
-  /** A headline's receipt, refused where reading it moved the date. */
-  const headline = async (tag) => {
+  /** The held figure's receipt, refused where reading it moved the date. */
+  const held = async (tag) => {
     const at = await date();
-    const text = await receiptIn(head, figure());
+    // Armed first: the panel closes on a press outside it.
+    await armInspector(page);
+    const panel = await openHeldPanel(page, "collateral");
+    const text = panel && (await receiptIn(panel, panel.locator("span.prov-locate-box").first()));
     const after = await date();
     print(tag, at === after ? text : null);
     if (at !== after) console.log(`${tag}: the date moved from ${oneLine(at)} to ${oneLine(after)} during the read`);
@@ -70,7 +78,7 @@ try {
     .catch(() => null);
   console.log(`live date: ${oneLine(await date())}`);
   console.log(`live note: ${oneLine(partial)}`);
-  await headline("live collateral");
+  await held("live collateral");
 
   // (b) the opening stop.
   const was = await date();
@@ -79,7 +87,7 @@ try {
     timeout: 30_000,
   });
   console.log(`past date: ${oneLine(await date())}`);
-  await headline("past collateral");
+  await held("past collateral");
 
   // (c) the event sheet's Collateral after.
   const row = page.locator(`[data-event-id^="${EV_HEAD}"][data-event-id$="${EV_TAIL}"]`).first();
@@ -88,6 +96,7 @@ try {
   console.log(`event: ${id}`);
   if (!(await selectRow(page, id))) throw new Error("the event's row was never selected");
   if (!(await openPaneTab(page, "figures"))) throw new Error("the pane's Figures tab never showed");
+  if (!(await openFigureTab(page, "collateral"))) throw new Error("the Collateral tab under Figures never showed");
   const sheet = paneBody(page, "figures", id);
   const total = sheet.locator('[data-sheet-side="collateral"] [data-sheet-row="total"] [role="group"]').first();
   await total.waitFor({ state: "attached", timeout: 60_000 });

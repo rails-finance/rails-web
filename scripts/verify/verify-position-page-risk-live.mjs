@@ -46,7 +46,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { hostFetch } from "./lib/host.mjs";
 import { openPositionCards } from "./lib/position-card.mjs";
-import { drawsPane } from "./lib/event-pane.mjs";
+import { drawsPane, OVERVIEW_ONLY } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3762";
@@ -178,11 +178,13 @@ for (const lane of LANES.filter(onShownChain)) {
   // the idle (aave-v3 0x26a5…e95 on 26 Oct 2026): wait up to 30 s for it.
   await page
     .waitForFunction(
-      ([src, pane]) =>
+      ([src, pane, only]) =>
         pane
-          ? /\d/.test(document.querySelector('[data-first-view-figure^="Liquidates "]')?.lastElementChild?.innerText)
+          ? /\d/.test(
+              document.querySelector(`[data-first-view-figure^="Liquidates "]${only}`)?.lastElementChild?.innerText,
+            )
           : new RegExp(src).test(document.body.innerText),
-      [(lane.runway ?? RUNWAY).source, drawsPane(path)],
+      [(lane.runway ?? RUNWAY).source, drawsPane(path), OVERVIEW_ONLY],
       { timeout: 30000 },
     )
     .catch(() => {});
@@ -192,10 +194,10 @@ for (const lane of LANES.filter(onShownChain)) {
   // shared page's overview draws each figure in its own box, its label's tip
   // between the label and the figure, so the two are read from the box.
   const figure = drawsPane(path)
-    ? await page.evaluate(() => {
-        const box = document.querySelector('[data-first-view-figure^="Liquidates "]');
+    ? await page.evaluate((only) => {
+        const box = document.querySelector(`[data-first-view-figure^="Liquidates "]${only}`);
         return box ? `${box.getAttribute("data-first-view-figure")} ${box.lastElementChild?.innerText ?? ""}` : "";
-      })
+      }, OVERVIEW_ONLY)
     : text;
   const hit = (lane.runway ?? RUNWAY).exec(figure);
   const at = hit ? hit.index : -1;
