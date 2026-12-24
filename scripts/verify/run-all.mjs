@@ -38,7 +38,12 @@
 // did not start reads the chain on whatever URLs it was started with; the
 // count then covers nothing, and the table says so. RPC_PROXY=0 runs without
 // it; RPC_PIN=keep reuses the pins in the cache's pins.json so a rerun costs
-// nothing upstream, and only such a run adds a pin to that file.
+// nothing upstream, and only such a run adds a pin to that file. RPC_LIMIT=<n>
+// caps the calls the proxy sends upstream; once it is spent, or a verifier
+// reports that the run's page views or hostFetch reads are spent (LOAD_LIMIT,
+// FETCH_LIMIT), the rows left are not run and read SKIP, and the run says
+// INCOMPLETE. A script that parses .env.local for its own chain URLs reads
+// around the proxy and its limit.
 //
 // The `.ts` verifiers run through `tsx` (`tsx --test` for the node:test ones).
 // A script longer than the cap is run in parts (SPLIT below), each under it.
@@ -962,6 +967,21 @@ const RUN_ALONE = process.env.MEASURE
         "grouped and flat reads and pages over thousands of events; shared, it runs past the cap.",
     };
 
+/** Why the rows left are not run: a limit shared by the whole pass is spent. */
+let spent = null;
+const SPENT_RE = /^INCOMPLETE — the run's .* are spent/m;
+async function checkSpent(r) {
+  if (spent) return;
+  const line = r.out?.match(SPENT_RE)?.[0];
+  if (line) spent = line.replace(/^INCOMPLETE — /, "").replace(/;.*$/, "");
+  else if (proxied && process.env.RPC_LIMIT) {
+    const status = await proxyStatus();
+    if (status?.limited) spent = `the run's ${status.limit} upstream RPC calls are spent (RPC_LIMIT)`;
+  }
+  if (spent) console.log(`·      ${spent}: the rows left are not run`);
+}
+const notRun = (job) => ({ file: job.label, outcome: "SKIP", secs: 0, detail: `not run: ${spent}` });
+
 const results = [];
 const queue = scripts.filter((f) => !RUN_ALONE[f]).flatMap(jobsFor);
 const alone = scripts.filter((f) => RUN_ALONE[f]).flatMap(jobsFor);
@@ -969,6 +989,12 @@ async function worker() {
   for (;;) {
     const job = queue.shift();
     if (!job) return;
+    if (spent) {
+      const r = notRun(job);
+      results.push(r);
+      report(r);
+      continue;
+    }
     const skip = job.skip ?? SKIPS[job.file];
     if (skip) {
       const r = { file: job.label, outcome: "SKIP", secs: 0, detail: skip };
@@ -988,6 +1014,7 @@ async function worker() {
     }
     results.push(r);
     report(r);
+    await checkSpent(r);
   }
 }
 console.log(
@@ -996,6 +1023,12 @@ console.log(
 await Promise.all(Array.from({ length: Math.min(JOBS, queue.length) }, worker));
 // The pool has drained; these get the machine to themselves.
 for (const job of alone) {
+  if (spent) {
+    const r = notRun(job);
+    results.push(r);
+    report(r);
+    continue;
+  }
   console.log(`·      ${job.label} — alone: ${RUN_ALONE[job.file]}`);
   if (job.skip ?? SKIPS[job.file]) {
     const r = { file: job.label, outcome: "SKIP", secs: 0, detail: job.skip ?? SKIPS[job.file] };
@@ -1012,6 +1045,7 @@ for (const job of alone) {
   }
   results.push(r);
   report(r);
+  await checkSpent(r);
 }
 // Completion order is whatever finished first; the table below is the record,
 // so it reads in the order the suite is listed in rather than the order the
@@ -1046,6 +1080,7 @@ if (serverDeaths.length) {
   );
 }
 console.log(`\n${rpcLines.join("\n")}`);
+if (spent) console.log(`\nINCOMPLETE — ${spent}; ${tally("SKIP")} row(s) read SKIP`);
 
 const red = tally("FAIL") + tally("CRASH");
 process.exit(red ? 1 : 0);

@@ -47,8 +47,16 @@
 // count too, and they do not pass through here) is waited out and retried
 // once. `reserveTimeline(n)` books n slots before a page load for that reason.
 // A local dev server has no firewall, so none of this applies to it.
+//
+// THE READ LOG. With LOAD_LOG=<file> (lib/browser.mjs), each hostFetch to our
+// hosts, or to BASE, adds a JSON line naming the script and the path, beside
+// the page views. FETCH_LIMIT=<n> caps those reads in the last 24 hours across
+// every run that shares the log: the next is not sent, and the run ends
+// INCOMPLETE (exit 2), which run-all.mjs reads as SKIP. No limit unless set.
+// Direct fetch calls, the browser's requests and the server's own reads are
+// not hostFetch reads.
 
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
@@ -341,6 +349,7 @@ function withBypass(input, init, url) {
  *  under the timeline Firewall rule when the rule counts it. */
 export async function hostFetch(input, init = {}) {
   const url = urlOf(input);
+  logRead(url);
   if (!countedByTimelineRule(url)) return bypassFetch(input, init, url);
   await reserveTimeline();
   const res = await bypassFetch(input, init, url);
@@ -351,6 +360,60 @@ export async function hostFetch(input, init = {}) {
   stamps.length = 0;
   await reserveTimeline();
   return bypassFetch(input, init, url);
+}
+
+const DAY_MS = 86_400_000;
+const FETCH_SCRIPT = path.basename(process.argv[1] ?? "?");
+let fetched = 0;
+
+/** FETCH_LIMIT from the environment; Infinity where there is none. */
+function fetchLimit() {
+  const v = process.env.FETCH_LIMIT;
+  if (v == null || v === "") return Infinity;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`FETCH_LIMIT=${v} is not a whole number`);
+  if (n && !process.env.LOAD_LOG) throw new Error("FETCH_LIMIT counts the reads in LOAD_LOG: set both");
+  return n || Infinity;
+}
+
+/** The hostFetch reads the log holds from the last 24 hours, by id, less the
+ *  ones refused. A half-written line (a killed run) is passed over. */
+function readsIn(log) {
+  if (!existsSync(log)) return [];
+  const lines = readFileSync(log, "utf8")
+    .split("\n")
+    .flatMap((l) => {
+      try {
+        return [JSON.parse(l)];
+      } catch {
+        return [];
+      }
+    });
+  const refused = new Set(lines.map((l) => l.refused));
+  return lines.filter((l) => l.fetch && Date.now() - Date.parse(l.at) < DAY_MS && !refused.has(l.id)).map((l) => l.id);
+}
+
+/** Log a read of one of our hosts (or BASE), then end the run if it passes
+ *  FETCH_LIMIT: the line is written first, so two runs at once each see the other. */
+function logRead(url) {
+  const limit = fetchLimit();
+  const log = process.env.LOAD_LOG;
+  if (!log) return;
+  let u;
+  try {
+    u = new URL(url, BASE);
+  } catch {
+    return;
+  }
+  if (!isOwnHost(u) && u.origin !== new URL(BASE).origin) return;
+  const id = `${process.pid}-${Date.now()}-f${++fetched}`;
+  const shown = u.pathname + u.search;
+  appendFileSync(log, `${JSON.stringify({ at: new Date().toISOString(), id, script: FETCH_SCRIPT, fetch: shown })}\n`);
+  if (limit !== Infinity && readsIn(log).indexOf(id) >= limit) {
+    appendFileSync(log, `${JSON.stringify({ refused: id })}\n`);
+    console.log(`INCOMPLETE — the run's ${limit} hostFetch reads are spent; ${shown} was not read`);
+    process.exit(2);
+  }
 }
 
 const urlOf = (input) => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
