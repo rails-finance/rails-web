@@ -1078,4 +1078,59 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
   };
 }
 
+// ── Aave V4, an event with no snapshot (made up: every saved one has it) ──
+{
+  const { aaveV4Sheet } = await import("@/components/protocol/aave-v4/aave-v4-event-sheet");
+  const { aaveV4PreviousEvents } = await import("@/lib/aave-v4/previous-events");
+  const price = { usd: 1, source: "iaave-oracle" };
+  const event = (id, before, after, debt, snapshot = true) => ({
+    id,
+    blockNumber: Number(id),
+    context: {
+      data: {
+        eventType: "supply",
+        reserveSymbol: "USDC",
+        supplyBefore: before,
+        supplyAfter: after,
+        price,
+        ...(snapshot
+          ? {
+              allSupplies: [{ symbol: "USDC", amount: after, price }],
+              allDebts: [{ symbol: "GHO", amount: debt, price }],
+            }
+          : {}),
+      },
+    },
+  });
+  const cards = (events) => {
+    const previous = aaveV4PreviousEvents(events);
+    return events.map((e) => {
+      const prev = previous.get(e.id);
+      const sheet = aaveV4Sheet({
+        ctx: data(e),
+        prev: prev && data(prev),
+        prevBlock: prev?.blockNumber,
+        coord: { blockNumber: e.blockNumber },
+        label: "Supply",
+        hf: { status: "unavailable" },
+      });
+      return {
+        previous: prev?.id ?? null,
+        carry: sheet.sides.map((s) => s.carry.map((r) => [r.key, r.usd?.text ?? null])),
+        before: sheet.sides.map((s) => s.before?.usd.text ?? null),
+        total: sheet.sides.map((s) => s.total.text ?? s.total.none),
+        ltvChange: sheet.panels.flatMap((x) => x.rows).find((r) => r.key === "ltv").change?.text ?? null,
+      };
+    });
+  };
+  made.aaveV4 = {
+    read: cards([event("1", "0", "1000", "400"), event("2", "1010", "1510", "404"), event("3", "1520", "2020", "410")]),
+    unread: cards([
+      event("1", "0", "1000", "400"),
+      event("2", "1010", "1510", "404", false),
+      event("3", "1520", "2020", "410"),
+    ]),
+  };
+}
+
 process.stdout.write(JSON.stringify({ families: out, made, fxCards, fxBetween, fxExport }));

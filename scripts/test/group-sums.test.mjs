@@ -342,3 +342,37 @@ test("Alchemix: an event with no reading that may have moved the position leaves
     assert.deepEqual(debt.rows.map(said), [["event-0", "13"]], name);
   }
 });
+
+test("Aave V4: a card compares with the event just before, or states no figure", () => {
+  const { read, unread } = made.aaveV4;
+  assert.deepEqual(
+    unread.map((c) => c.previous),
+    [null, "1", "2"],
+  );
+  assert.deepEqual(read[2].carry, [
+    [
+      ["last", "$1,510"],
+      ["interest", "$10"],
+    ],
+    [
+      ["last", "$404"],
+      ["interest", "$6.00"],
+    ],
+  ]);
+  const between = [
+    ["interest", "—"],
+    ["market", "—"],
+  ];
+  assert.deepEqual(unread[2].carry, [
+    [["last", "—"], ...between],
+    [["last", "—"], ...between],
+  ]);
+  assert.deepEqual(unread[2].before, ["$1,520", "$410"], "this event's snapshot still states the balance before it");
+  assert.equal(unread[2].ltvChange, null);
+  // The event with no snapshot has its predecessor's figures and none past them.
+  assert.deepEqual(unread[1].carry, [
+    [["last", "$1,000"], ...between],
+    [["last", "$400"], ...between],
+  ]);
+  assert.deepEqual(unread[1].total, ["Not read on this page", "Not read on this page"]);
+});
