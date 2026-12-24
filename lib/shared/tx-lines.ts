@@ -20,6 +20,8 @@ export interface TxLine {
   amount: number;
   /** The transaction's events that moved it. */
   ids: string[];
+  /** Each event's part, signed, at its price. */
+  legs: { amount: number; price: number | null }[];
 }
 
 /** An asset the transaction moved on a side. */
@@ -59,8 +61,16 @@ export function txMoves(
       const line = at.lines.find((x) => x.bucket === l.bucket);
       if (line) {
         line.amount += amount;
+        line.legs.push({ amount, price: l.price ?? null });
         if (!line.ids.includes(e.id)) line.ids.push(e.id);
-      } else at.lines.push({ bucket: l.bucket, word: b.event ?? b.label, amount, ids: [e.id] });
+      } else
+        at.lines.push({
+          bucket: l.bucket,
+          word: b.event ?? b.label,
+          amount,
+          ids: [e.id],
+          legs: [{ amount, price: l.price ?? null }],
+        });
     }
   for (const m of out.values()) m.both = m.lines.some((l) => l.amount > 0) && m.lines.some((l) => l.amount < 0);
   return out;
