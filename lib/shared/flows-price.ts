@@ -122,9 +122,7 @@ export function flowPriceSeries(t: FlowTimeline): FlowPriceSeries[] {
     });
     if (!s) continue;
     // Today's stop stands on the price the page read; the stored days stay.
-    // Where a balance was not read the chart ends before today.
-    const live =
-      t.today != null && !t.unit && !t.live.assets?.some((a) => a.unread) ? liveRow(t, asset, m.symbol) : null;
+    const live = t.today != null && !t.unit ? liveRow(t, asset, m.symbol) : null;
     const points: PricePoint[] = live
       ? [...s.points.filter((p) => p[0] < t.today!), [t.today!, live.price, live.block]]
       : s.points;

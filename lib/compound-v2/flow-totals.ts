@@ -166,7 +166,12 @@ export function compoundV2TotalsBalances(t: CompoundV2Totals): Map<string, { sup
 /** The Explanation's facts. `borrower`: some event of the life moved debt. */
 export function compoundV2TotalsFacts(
   t: CompoundV2Totals,
-  o: { borrower: boolean; live: boolean; unread: boolean; fixed: Record<string, boolean> | undefined },
+  o: {
+    borrower: boolean;
+    live: boolean;
+    unread: CompoundV2FlowsFacts["unread"];
+    fixed: Record<string, boolean> | undefined;
+  },
 ): CompoundV2FlowsFacts {
   const events = (line: Line) => t.lines.filter((l) => l[0] === line).reduce((n, l) => n + l[4], 0);
   return {

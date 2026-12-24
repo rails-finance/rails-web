@@ -1,16 +1,20 @@
 // A Compound V2 account's charts where a balance today was not read: the side
 // is a dash whose receipt names the asset, no estimate stands in its place, and
-// the line ends at the last event. Run: npm test
+// its line ends at its last event, while the chart runs to today. While the read
+// is out the estimate says it is one. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 const f = await import("../../lib/shared/ctoken-flows.ts");
-const { buildFlowModel, stateAt, shownNow } = await import("../../lib/shared/flows-timeline.ts");
+const { buildFlowModel, stateAt, shownNow, unsureAt } = await import("../../lib/shared/flows-timeline.ts");
 const { sideSumRows } = await import("../../lib/shared/flows-sum.ts");
 const { flowSegmentProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
 const { binInputFromTimeline, binSeries, flowLinePoints } = await import("../../lib/shared/flows-series.ts");
+const { flowsLife } = await import("../../lib/shared/flows-combined.ts");
+const { sidePeaks } = await import("../../lib/shared/flows-peak.ts");
+const { flowMoment } = await import("../../lib/shared/flow-moment.ts");
 const { flowPriceSeries } = await import("../../lib/shared/flows-price.ts");
 
 const DAY = 86_400;
@@ -62,6 +66,9 @@ const chart = (o, of = rows) => {
   });
   return {
     t,
+    model,
+    unsure: (x) => unsureAt(model, model.liveStop, x).held,
+    receipt: (x) => JSON.stringify(flowSegmentProv(s[x].bar[0], x, "now", true)),
     collateral: side("collateral"),
     debt: side("debt"),
     points: flowLinePoints(model, binSeries(binInputFromTimeline(t), "day")),
@@ -76,35 +83,70 @@ test("every balance read: today's figures, and the line to today", () => {
   assert.equal(x.prices[0][0], day0 + 40);
 });
 
-test("one balance not read: a dash for its side, the other side as read, the chart to the last event", () => {
+test("one balance not read: its side ends at its last event, and the rest runs to today", () => {
   const x = chart({ live: live({ supply: null, exchangeRate: null }, { debt: 41 }) });
   assert.ok(Number.isNaN(x.collateral.now));
   assert.deepEqual([x.collateral.total, x.collateral.rest], ["—", false]);
-  assert.match(x.collateral.says, /No dollar figure: today's DAI balance was not read\.$/);
+  assert.match(x.collateral.says, /now\. No dollar figure: today's DAI balance was not read\.$/);
   assert.equal(x.debt.now, 61.5);
   const dai = x.t.live.assets.find((a) => a.symbol === "DAI");
   assert.deepEqual([dai.amount, dai.usd], [null, 0]);
-  const end = x.points.at(-1);
-  assert.equal(end.to, day0 + 9);
-  assert.ok(end.collateral > 100 && end.debt === 40, JSON.stringify(end));
-  // Today's price is not drawn on the last event's day.
+  assert.deepEqual(
+    x.points.map((p) => [p.to - day0, p.collateral != null, p.debt != null]),
+    Array.from({ length: 41 }, (_, d) => [d, d === 0, true]),
+  );
+  assert.equal(x.points.at(-1).debt, 61.5);
+  // Prices do not rest on the balance: they run to today's.
   assert.deepEqual(
     x.prices.map((p) => p.slice(0, 2)),
     [
-      [day0 + 9, 1.1],
-      [day0 + 9, 1],
+      [day0 + 40, 1.5],
+      [day0 + 40, 1.5],
     ],
   );
+  // A day in between says the same as the line.
+  const mid = stateAt(x.model, 20);
+  assert.equal(sideSumRows(mid.collateral).total.amount, "—");
+  assert.match(flowSegmentProv(mid.collateral.bar[0], "collateral", "x", false).summary, /DAI balance was not read/);
+  assert.notEqual(sideSumRows(mid.debt).total.amount, "—");
+  assert.equal(sidePeaks(x.model.heldAt, day0).collateral.peak.day, day0);
 });
 
-test("the live read ended with no answer: both sides, and the estimate only while it is out", () => {
+test("a day between events says the side is not stated, never that it holds nothing", () => {
+  const x = chart({ live: live({ supply: null }, { debt: 41 }) });
+  const m = flowMoment(x.model, [], (day0 + 21) * DAY - 1);
+  assert.deepEqual([m.sides.collateral.assets, m.sides.collateral.unread], [[], ["DAI"]]);
+  assert.equal(m.sides.debt.unread, undefined);
+});
+
+test("the live read ended with no answer: both sides", () => {
   const x = chart({ liveFailed: true });
   assert.deepEqual([x.collateral.total, x.debt.total], ["—", "—"]);
   assert.match(x.debt.says, /today's USDC balance was not read/);
-  assert.equal(x.points.at(-1).to, day0 + 9);
-  const out = chart({});
-  assert.ok(out.collateral.now > 0);
-  assert.equal(out.points.at(-1).to, day0 + 40);
+  assert.deepEqual([x.points.at(-1).to, x.points.at(-1).collateral, x.points.at(-1).debt], [day0 + 40, null, null]);
+  assert.equal(x.points[9].debt > 0, true);
+});
+
+test("while the read is out the figure says it is an estimate", () => {
+  const x = chart({});
+  assert.ok(x.collateral.now > 0);
+  assert.equal(x.points.at(-1).to, day0 + 40);
+  assert.match(
+    x.unsure("collateral").join(),
+    /DAI estimated from its last event: today's balance has not been read yet\./,
+  );
+  assert.match(x.receipt("collateral"), /an estimate/);
+  assert.doesNotMatch(x.receipt("collateral"), /the balance the live read states/);
+  const read = chart({ live: live({ supply: 105 }, { debt: 41 }) });
+  assert.deepEqual([read.unsure("collateral"), read.unsure("debt")], [[], []]);
+});
+
+test("an open account whose events are all on one day keeps its price chart", () => {
+  for (const o of [{ liveFailed: true }, { live: { dai: { ...read, supply: null, debt: 0 } } }]) {
+    const x = chart(o, rows.slice(0, 1));
+    assert.equal(flowsLife(x.model, x.t.today), "price");
+    assert.equal(x.t.today, day0 + 40);
+  }
 });
 
 test("a debt not read in a market no event names", () => {

@@ -88,7 +88,7 @@ export interface CompoundV2FlowsInput {
   tells: boolean;
   /** The page's live read, where it landed. */
   chain: CompoundV2ChainResponse | null;
-  /** That read ended with no answer. */
+  /** That read ended with no answer, or with one too old to state today. */
   chainFailed?: boolean;
   /** Today's oracle price by market, from the listing row. */
   todayPrices: Record<string, number> | undefined;
@@ -130,8 +130,8 @@ export interface CompoundV2FlowsFacts {
   seizedAsLiquidator: number;
   /** Whether the live read set today's balances. */
   live: boolean;
-  /** Whether it ended without one of them. */
-  unread: boolean;
+  /** Whether it ended without some of the balances held, or without any. */
+  unread: "some" | "all" | null;
   /** Symbols of markets on a fixed oracle price. */
   fixed: string[];
   /** "store": days between events at the daily store's price; "carried":
@@ -389,9 +389,14 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       };
     return out;
   }, [p.chain]);
-  const unread =
-    p.open !== false &&
-    (p.chainFailed === true || Object.values(live ?? {}).some((m) => m.supply === null || m.debt === null));
+  const missed =
+    p.open === false
+      ? null
+      : p.chainFailed
+        ? "all"
+        : Object.values(live ?? {}).some((m) => m.supply === null || m.debt === null)
+          ? "some"
+          : null;
   const opts = useMemo<CTokenFlowOptions | null>(
     () =>
       now != null
@@ -418,6 +423,8 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     if (valued && p.days) return compoundV2ValuesTimeline(valued, p.days, opts);
     return rows && !byDay ? ctokenFlowTimeline(rows, opts) : null;
   }, [rows, opts, dailySettled, valued, byDay, p.days]);
+  // Where the chart is drawn, what it leaves out is what the words say.
+  const unread = replayed && !replayed.live.assets?.some((a) => a.unread) ? null : missed;
   // The health view (ui-jobs 328, ruling 15): the Comptroller's collateral
   // factors and the entered markets at the day's last event, the card's read today.
   const healthEvents = useMemo(

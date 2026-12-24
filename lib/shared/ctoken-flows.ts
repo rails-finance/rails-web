@@ -630,11 +630,13 @@ function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
       if (o.liveFailed) return null;
       return read && read > 0 ? read : grownAt(l.indexes, market, side, was, index, o.now);
     };
+    const estimated = (read: number | null | undefined) => !(read && read > 0);
     return {
       market,
       symbol,
       supply: now("collateral", r.supply, r.supplyIndex, live?.supply),
       debt: now("debt", r.debt, r.debtIndex, live?.debt),
+      estimated: { collateral: estimated(live?.supply), debt: estimated(live?.debt) },
     };
   });
   const named = new Set(l.last.map((r) => r.market));
@@ -646,6 +648,7 @@ function nowBalances(l: CTokenLifeDays, o: CTokenFlowOptions) {
       symbol: x.symbol ?? market.toUpperCase(),
       supply: x.supply === null ? null : 0,
       debt: x.debt === null ? null : 0,
+      estimated: { collateral: false, debt: false },
     }));
   return [...known, ...others];
 }
@@ -851,11 +854,9 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
   const { days, buckets, addresses } = l;
   const today = Math.floor(o.now / DAY_S);
   const held = nowBalances(l, o);
-  const unread = held.some((h) => h.supply == null || h.debt == null);
-  const open = unread || held.some((h) => (h.supply ?? 0) > DUST || (h.debt ?? 0) > DUST);
+  const open = held.some((h) => h.supply == null || h.debt == null || h.supply > DUST || h.debt > DUST);
   const lastDay = Math.floor(l.endTs / DAY_S);
-  // The chart ends at the last event where a balance today was not read.
-  const endDay = unread ? lastDay : open ? Math.max(today, lastDay + 1) : lastDay + 1;
+  const endDay = open ? Math.max(today, lastDay + 1) : lastDay + 1;
 
   // Prices by day: each market's reads at its blocks, the first read standing for the
   // days before it, and today's live price.
@@ -873,12 +874,11 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
   // keeps the row's (the cards and the bars agree on an event's day).
   for (const [m, obs] of byMarket) {
     const rowDays = new Set(obs.keys());
-    for (const [d, p] of o.dailyPrices?.[m] ?? [])
-      if (p > 0 && !rowDays.has(d) && d < today && (!unread || d <= lastDay)) obs.set(d, p);
+    for (const [d, p] of o.dailyPrices?.[m] ?? []) if (p > 0 && !rowDays.has(d) && d < today) obs.set(d, p);
   }
   for (const [m, obs] of byMarket) {
     const p = todayPrice(m);
-    if (open && !unread && p != null && p > 0) obs.set(today, p);
+    if (open && p != null && p > 0) obs.set(today, p);
     dailyPrices[m] = [...obs].sort((a, b) => a[0] - b[0]);
   }
 
@@ -915,6 +915,8 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
     const obs = dailyPrices[m]?.at(-1);
     return obs ? { day: obs[0], series: true, price: obs[1], block: o.dailyBlocks?.[m]?.[obs[0]] ?? null } : undefined;
   };
+  // A balance the live read has not stated is the last row's, grown.
+  const estimated = o.live ? "the live read states no balance for it." : "today's balance has not been read yet.";
   for (const h of held) {
     const p = todayPrice(h.market) ?? dailyPrices[h.market]?.at(-1)?.[1] ?? 0;
     const row = p > 0 ? liveRow(h.market) : undefined;
@@ -928,6 +930,7 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
         symbol: h.symbol,
         amount: h.supply,
         usd,
+        ...(h.estimated.collateral ? { estimated } : {}),
         ...(row ? { priced: row } : { unpriced: true as const }),
       });
       collateralUsd += usd;
@@ -940,6 +943,7 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
         symbol: h.symbol,
         amount: h.debt,
         usd,
+        ...(h.estimated.debt ? { estimated } : {}),
         ...(row ? { priced: row } : { unpriced: true as const }),
       });
       debtUsd += usd;
@@ -965,7 +969,7 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
         .map((m) => [m, "no daily price is stored for this market, so a day between rows keeps the last row's price."]),
     ),
     indexes,
-    today: open && !unread ? today : endDay,
+    today: open ? today : endDay,
     words: ctokenFlowWords(o.vocab, l.borrower),
     ...(Object.keys(addresses).length > 0 ? { addresses } : {}),
   };

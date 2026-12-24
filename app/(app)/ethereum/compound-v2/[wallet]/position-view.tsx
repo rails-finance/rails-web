@@ -297,7 +297,7 @@ export default function CompoundV2PositionView({
     open: view ? view.status === "open" : null,
     tells: view != null && (view.status !== "open" || view.everLiquidated),
     chain,
-    chainFailed: live === "failed",
+    chainFailed: live === "failed" || chain?.chainStale === true,
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
     wallet,

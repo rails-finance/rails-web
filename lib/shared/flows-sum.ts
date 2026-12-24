@@ -200,8 +200,9 @@ function centsSumRows(st: FlowSideState, held: FlowSegment): SideSumRows {
 export const noPriceWords = (xs: string[]): string =>
   `${listWords(xs)} ${xs.length > 1 ? "have" : "has"} no price at this block`;
 
-/** Why a held figure has none: the balances not read, then the assets with no
- *  price. Callers open it with "No dollar figure: ". */
+/** Why a held figure has none: the balances not read today, which a day since
+ *  the last event is measured to, then the assets with no price. Callers open
+ *  it with "No dollar figure: ". */
 export function noHeldWords(unpriced: readonly string[], unread: readonly string[] = []): string {
   const rest = unpriced.filter((s) => !unread.includes(s));
   return [
