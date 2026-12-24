@@ -17,7 +17,7 @@
 // are the same card.
 //
 // FOUR KINDS ARRIVE. `owner_run` is the owner's shape run or cycle
-// (`lib/shared/owner-run-folders.ts`), named by the card's own verbs.
+// (`lib/shared/owner-run-folders.ts`), named by the action's noun.
 // `liquidation` and `transfer` are the other two specs; `mixed`
 // is what rule 6 emits when two or more members are unlike the rest and the
 // stretch is not homogeneous enough to summarise under one kind. A
@@ -62,12 +62,12 @@ const MIXED_WITH_LIQUIDATION: FolderRegisterEntry = {
   spineIcon: "warning",
 };
 
-/** One member of an owner shape or cycle, by its action: the card's verb. */
+/** One member of an owner shape or cycle, by its action. */
 const OWNER_RUN_NOUN: Record<string, string> = {
   supply: "supply",
-  withdraw: "withdraw",
+  withdraw: "withdrawal",
   borrow: "borrow",
-  repay: "repay",
+  repay: "repayment",
 };
 
 export const AAVE_FAMILY_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFolder): FolderRegisterEntry => {

@@ -8,7 +8,18 @@ import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/st
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache";
 import { buildSparkPositionRows, type RawSparkWalletRow } from "@/lib/sources/api/spark-positions";
-import { buildSparkTimeline, type MvRow } from "@/lib/sources/api/spark-timeline";
+import {
+  buildSparkTimeline,
+  sparkEarlierOf,
+  sparkRowTokens,
+  sparkRowsToEvents,
+  sparkSinceZeroOf,
+  withoutBaskets,
+  type MvRow,
+  type UpstreamEarlier,
+  type UpstreamSinceZero,
+} from "@/lib/sources/api/spark-timeline";
+import { placeBody, placeEventRows, readUpstreamPlace, type UpstreamPlace } from "@/lib/shared/timeline-place-wire";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
 import {
   folderLegAddresses,
@@ -34,6 +45,28 @@ function symbolsToAddresses(csvValue: string): string {
     .filter(Boolean)
     .map((s) => (s.startsWith("0x") ? s.toLowerCase() : (SPARK_ADDR_BY_SYMBOL[s] ?? "")))
     .filter(Boolean)
+    .join(",");
+}
+
+/** Reserves SparkLend listed after the catalog was read, by the symbols the
+ *  timeline names them by. */
+const LATER_RESERVES: Record<string, string> = {
+  RLUSD: "0x8292bb45bf1ee4d140127049757c2e0ff06317ed",
+  USDG: "0xe343167631d89b6ffc58b88d6b7fb0228795491d",
+};
+
+/** The timeline's hidden assets by address. A name this cannot place fails the
+ *  read: left out, its events would come back as if they were not hidden.
+ *  "skip" leaves it out, for a group's members, which the page filters too. */
+export function hiddenAddresses(csvValue: string, unknown: "fail" | "skip" = "fail"): string {
+  return csvValue
+    .split(",")
+    .filter(Boolean)
+    .flatMap((s) => {
+      const address = s.startsWith("0x") ? s.toLowerCase() : (SPARK_ADDR_BY_SYMBOL[s] ?? LATER_RESERVES[s]);
+      if (!address && unknown === "fail") throw new Error(`no SparkLend reserve is named ${s}`);
+      return address ?? [];
+    })
     .join(",");
 }
 
@@ -219,6 +252,72 @@ export async function readSparkTimeline(sp: URLSearchParams, hop: SsrHop): Promi
   return proxyOk(
     toTimelineWire(windowed, MAINNET_CHAIN_ID),
     timelineCacheHeaders(data.events, proxyCacheControl(response, LISTING_CACHE_CONTROL)),
+  );
+}
+
+/** What SparkLend's place answer carries beside its rows. */
+type SparkUpstreamPlace = UpstreamPlace<MvRow> & {
+  laneInterest?: AaveLaneInterest[];
+  /** What the account held before the rows; absent from an api that predates
+   *  it, and where it could not be read. */
+  earlier?: UpstreamEarlier;
+  /** What each lane has moved since zero; absent as `earlier` is. */
+  sinceZero?: UpstreamSinceZero[];
+  /** The rows are the whole history. */
+  whole?: boolean;
+};
+
+/** Histories of this many rows or fewer open in one read. The read takes the
+ *  time of the 60 rows a longer one opens on (at 150 rows, 21 ms against 26
+ *  for the older read), so a second read would only add time. The api
+ *  answers no more rows a side. */
+const WHOLE_ROWS = 200;
+
+/** `/api/spark/timeline/place`: the grouped rows round one place in the history.
+ *  `opening` is a page's first read, which also takes the lifetime interest
+ *  and, where the history is short, all of it. */
+export async function readSparkPlace(sp: URLSearchParams, hop: SsrHop, opening = false): Promise<ProxyAnswer<unknown>> {
+  const filtered = ["hideActions", "hideAssets", "from", "to"].some((k) => sp.get(k));
+  const got = await readUpstreamPlace<MvRow>("/api/spark/timeline/place", sp, hop, hiddenAddresses, {
+    ...(filtered || sp.get("counts") ? {} : { held: "1" }),
+    ...(opening ? { lanes: "1", whole: String(WHOLE_ROWS) } : {}),
+  });
+  if ("refused" in got) return got.refused;
+  const { response } = got;
+  const upstream = got.upstream as SparkUpstreamPlace;
+  const { earlier, sinceZero } = upstream;
+  const rows = placeEventRows(upstream);
+  const metas = await resolveErc20Meta([
+    ...rows.flatMap(sparkRowTokens),
+    ...folderLegAddresses(upstream.rows),
+    ...(earlier ? [...earlier.held, ...(earlier.touch?.held ?? [])].map((l) => l.reserve) : []),
+    ...(sinceZero ?? []).map((l) => l.reserve),
+    ...(upstream.counts ?? []).flatMap((c) => c.assets),
+  ]);
+  const built = sparkRowsToEvents(rows, sp.get("wallet")!, metas, earlier?.held);
+  const unread = (key: string) => metas.get(key)?.unresolved === true;
+  const names = {
+    symbol: (key: string) => metas.get(key)?.symbol,
+    decimals: (key: string) => (unread(key) ? undefined : metas.get(key)?.decimals),
+  };
+  const body = {
+    ...placeBody(upstream, built, {
+      folder: (f) => toServedFolder(f, names),
+      asset: (key) => metas.get(key.toLowerCase())?.symbol ?? key,
+    }),
+    // The balances held beside an event are counted up from the first row: with
+    // none before it stated, or rows left out, they would miss some.
+    ...(filtered || (!earlier && upstream.before.events > 0) ? { events: built.events.map(withoutBaskets) } : {}),
+    laneInterest: upstream.laneInterest ?? null,
+    earlier: earlier ? sparkEarlierOf(earlier, sp.get("wallet")!, metas) : null,
+    sinceZero: sinceZero ? sparkSinceZeroOf(sinceZero, metas) : null,
+    whole: upstream.whole ?? null,
+  };
+  return proxyOk(
+    toTimelineWire(body, MAINNET_CHAIN_ID),
+    [...metas.values()].some((m) => m.unresolved)
+      ? { "Cache-Control": "no-store" }
+      : timelineCacheHeaders(built.events, proxyCacheControl(response, LISTING_CACHE_CONTROL)),
   );
 }
 

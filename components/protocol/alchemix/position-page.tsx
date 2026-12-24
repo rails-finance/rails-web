@@ -4,6 +4,7 @@
 // (components/shared/position-page/lending-position-page.tsx): its parts, from what
 // the page has read; and one event of it at the event's address.
 
+import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import type { ReactNode } from "react";
 import {
   FlowsText,
@@ -39,13 +40,21 @@ export interface AlchemixPositionPageProps extends Pick<LendingPageServed, "head
   deployment: AlchemixDeployment;
   position: AlchemixPositionSummary;
   state: AlchemistPositionState;
+  levels: FlowsLevelsAsk;
   /** The position is empty now. */
   ended: boolean;
   /** What bears on the position's risk now, and a read that failed. */
   positionNotice: ReactNode;
 }
 
-export function AlchemixPositionPage({ deployment, position, state, ended, ...page }: AlchemixPositionPageProps) {
+export function AlchemixPositionPage({
+  deployment,
+  position,
+  state,
+  levels,
+  ended,
+  ...page
+}: AlchemixPositionPageProps) {
   const { flows, live, mytSymbol, sym, underlyingDecimals, siblingsByTx, ridersByTx, alchemistEvents, coords } = state;
   // An ended position's rows stop at its end while the market's redemptions go
   // on. An open one's run to the last block indexed, so it states nothing.
@@ -69,6 +78,7 @@ export function AlchemixPositionPage({ deployment, position, state, ended, ...pa
         read: flows.read,
         timeline: flows.timeline,
         over: flows.over,
+        levels,
         explanation: (
           <FlowsText>
             {live && !ended && (

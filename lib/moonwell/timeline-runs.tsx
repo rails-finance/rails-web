@@ -282,6 +282,7 @@ function folderCard(events: BaseActivityEvent[], folder: RunFolderMeta): ReactNo
       count={liquidations || events.length}
       rows={events.length}
       memberNoun={solo ? solo.memberNoun : hasLiquidation ? LIQUIDATION_SPEC.memberNoun : "event"}
+      named={hasLiquidation ? { n: liquidations, other: solo ? 0 : other } : undefined}
       aggregates={
         solo
           ? solo.aggregatesOf(events)

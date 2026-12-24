@@ -363,6 +363,7 @@ function MarketSection({
     live: flowLive,
     chain,
     chartsShown: flowChartsShown,
+    chartsByPanel: true,
   });
 
   const live = chain && !chain.chainStale ? chain : null;

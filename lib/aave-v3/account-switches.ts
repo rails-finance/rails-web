@@ -66,6 +66,8 @@ const fields = (x: AaveFamilyEmodeSwitch): EmodeSwitchFields => ({
   liquidationThresholdBps: x.liquidationThresholdBps,
 });
 
+export const isEmodeEventId = (id: string): boolean => id.startsWith("emode:");
+
 /** One timeline row per e-mode change, in the page's own context arm. */
 export function emodeSwitchEvents(
   wallet: string,

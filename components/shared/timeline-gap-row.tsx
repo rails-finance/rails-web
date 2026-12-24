@@ -17,11 +17,18 @@ import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 /** How far from the window a gap starts to read. */
 const AHEAD = "1200px 0px";
 
-function gapWords({ lo, hi, from, to }: PlaceGap, matching: boolean): string {
+function gapWords(
+  { lo, hi, from, to, extras }: PlaceGap,
+  matching: boolean,
+  extraWord: string,
+  newer: boolean,
+): string {
   const n = hi - lo + 1;
   const [a, b] = [from, to].map((t) => (t == null ? null : formatDate(t)));
   const when = a && b ? (a === b ? ` on ${a}` : ` between ${a} and ${b}`) : "";
-  return `${n.toLocaleString("en-US")} ${matching ? "matching " : ""}${n === 1 ? "event" : "events"}${when}`;
+  return `${n.toLocaleString("en-US")} ${newer ? "newer " : ""}${matching ? "matching " : ""}${n === 1 ? "event" : "events"}${
+    extras ? ` and ${extras.toLocaleString("en-US")} ${extraWord}${extras === 1 ? "" : "s"}` : ""
+  }${when}${newer ? (n === 1 ? " is not loaded" : " are not loaded") : ""}`;
 }
 
 export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: PlacedTimeline; auto: boolean }) {
@@ -71,10 +78,12 @@ export function TimelineGapRow({ gap, placed, auto }: { gap: PlaceGap; placed: P
       data-prov-exempt=""
     >
       <SpineBreakMark className="absolute left-[var(--spine-phone-x)] top-0 -translate-x-1/2 sm:left-[var(--spine-x)]" />
-      <span className="bg-[var(--spine-ground,var(--background))] px-2">{gapWords(gap, placed.filterKey != null)}</span>
+      <span className="bg-[var(--spine-ground,var(--background))] px-2">
+        {gapWords(gap, placed.filterKey != null, placed.extraWord, hi === placed.total)}
+      </span>
       <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
         {placed.tooLong ? (
-          "They cannot be loaded here."
+          "The full history is too long to load here."
         ) : status === "reading" ? (
           "Loading…"
         ) : (

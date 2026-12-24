@@ -68,9 +68,10 @@ export const valueReceipt = (
 
 /** `<Prov>`'s info and value for a dollar figure worked to the cent from the
  *  amounts and prices as its rows show them (lib/shared/shown-usd.ts): it can
- *  differ from the whole product by a cent, so it is approximate. */
+ *  differ from the whole product by a cent, and a product under half a cent
+ *  is 0 here, so it is approximate. */
 export const centsReceipt = (info: Provenance, usd: number): { info: Provenance; value: string } => ({
-  info: usd === 0 ? info : approximateReceipt(info),
+  info: approximateReceipt(info),
   value: formatExact(usd, 2),
 });
 

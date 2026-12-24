@@ -74,6 +74,7 @@ import {
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+import { NATIVE } from "@/lib/shared/asset-roster";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 
 /** The headline over every supplied market (ui-jobs 631, V4). */
@@ -138,10 +139,12 @@ export interface CompoundV2PositionView {
  *  when the chain read landed, the replayed principal otherwise. */
 const supplyAmount = (r: CompoundV2SupplyAmount): number => r.current ?? r.principal;
 
-/** A market's underlying token address, for its icon: the catalog's (none
- *  for cETH, whose ETH mark resolves by symbol). The timeline's chips read the
- *  same address from the row's flows. */
-const underlyingOf = (market: string): string | undefined => COMPOUND_V2_MARKET_BY_KEY[market]?.underlying ?? undefined;
+/** A market's underlying token address, for its icon: the catalog's, and
+ *  the native sentinel for cETH, which holds native ETH. */
+const underlyingOf = (market: string): string | undefined => {
+  const m = COMPOUND_V2_MARKET_BY_KEY[market];
+  return m ? (m.underlying ?? NATIVE) : undefined;
+};
 const markOf = (r: { market: string; symbol: string }): AssetMark => ({
   symbol: r.symbol,
   address: underlyingOf(r.market) ?? null,

@@ -7,7 +7,15 @@ import { buildSparkTimeline, type MvRow } from "@/lib/sources/api/spark-timeline
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
-import { toServedFolder, type UpstreamFolderMembers } from "@/lib/sources/api/timeline-folder-wire";
+import { toServedFolder } from "@/lib/sources/api/timeline-folder-wire";
+import {
+  folderPagePlace,
+  folderPageQuery,
+  folderRefusal,
+  type UpstreamFolderPage,
+} from "@/lib/shared/timeline-place-wire";
+import { respondWith } from "@/lib/shared/proxy-answer";
+import { hiddenAddresses } from "@/lib/spark/proxy-reads";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
 // Opening one SparkLend folder — the members behind a header on
@@ -31,6 +39,10 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // a different fact, and they are passed through with their code intact — an
 // empty list would read as "this folder holds nothing", which is never true.
 //
+// A folder on a segment carries the segment's `?from=`/`?to=`, and one from a
+// place read `?life=1`, which comes in pages (`cursor`, `newer`) and takes the
+// timeline's filters.
+//
 // Members come back in the same `spark_events_served` row shape `/timeline` serves,
 // so `buildSparkTimeline` is reused verbatim and no second mapping exists.
 // Node runtime.
@@ -47,47 +59,36 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
 
-  const wallet = request.nextUrl.searchParams.get("wallet");
-  if (!wallet) return NextResponse.json({ error: "wallet is required" }, { status: 400 });
-  const event = request.nextUrl.searchParams.get("event");
-  const folderId = request.nextUrl.searchParams.get("folder");
-  // A folder on a segment (`/timeline?group=1&from=&to=`) is cut from that
-  // segment's grouping, so the span rides the open too.
-  const from = request.nextUrl.searchParams.get("from");
-  const to = request.nextUrl.searchParams.get("to");
   // Both keys upstream is an explicit 400 there ("two keys can name two
   // different folders"); neither is one too. Passed through rather than
   // second-guessed, the same rule the `recent` parameter follows next door.
+  const sp = request.nextUrl.searchParams;
+  const wallet = sp.get("wallet");
+  if (!wallet) return NextResponse.json({ error: "wallet is required" }, { status: 400 });
 
   try {
-    const qs = new URLSearchParams({ wallet });
-    if (event) qs.set("event", event);
-    if (folderId) qs.set("folder", folderId);
-    if (from) qs.set("from", from);
-    if (to) qs.set("to", to);
+    const qs = folderPageQuery(sp, wallet, (names) => hiddenAddresses(names, "skip"));
     const url = `${RAILS_API_URL}/api/spark/timeline/folder?${qs.toString()}`;
     const response = await fetch(url, createAuthFetchOptions(undefined, readerIp));
-    if (!response.ok) {
-      // The refusal's own code and sentence are the answer — see the header.
-      const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
-      return NextResponse.json(
-        { error: "Not found", code: body?.code ?? "UNKNOWN_FOLDER", message: body?.message ?? response.statusText },
-        { status: response.status },
-      );
-    }
-    const upstream = (await response.json()) as UpstreamFolderMembers<MvRow>;
-    const legAddresses = upstream.folder.legs
+    if (!response.ok) return respondWith(await folderRefusal(response));
+    const upstream = (await response.json()) as UpstreamFolderPage<MvRow>;
+    const legAddresses = (upstream.folder?.legs ?? [])
       .filter((leg) => leg.assetKeyKind === "tokenAddress" && leg.asset)
       .map((leg) => leg.asset.toLowerCase());
     const [data, legMetas] = await Promise.all([
       buildSparkTimeline(upstream.rows, wallet),
       resolveErc20Meta(legAddresses),
     ]);
-    const folder = toServedFolder(upstream.folder, {
+    const names = {
       symbol: (key: string) => legMetas.get(key)?.symbol,
       decimals: (key: string) => (legMetas.get(key)?.unresolved ? undefined : legMetas.get(key)?.decimals),
-    });
-    return NextResponse.json(toTimelineWire({ ...data, folder }, MAINNET_CHAIN_ID), {
+    };
+    const body = {
+      ...data,
+      ...(upstream.folder ? { folder: toServedFolder(upstream.folder, names) } : {}),
+      ...folderPagePlace(upstream),
+    };
+    return NextResponse.json(toTimelineWire(body, MAINNET_CHAIN_ID), {
       headers: [...legMetas.values()].some((m) => m.unresolved)
         ? { "Cache-Control": "no-store" }
         : timelineCacheHeaders(data.events, proxyCacheControl(response, LISTING_CACHE_CONTROL)),

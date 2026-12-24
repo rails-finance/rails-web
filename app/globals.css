@@ -3950,8 +3950,8 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   --pane-duck: 4.5rem;
   --pane-line: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-duck));
 }
-/* Beside the pane, the first row is level with its card, under the date and
-   the event's word (event-pane.tsx). */
+/* Beside the pane, the synced list's first row is level with its card, under
+   the date and the event's word (event-pane.tsx). */
 @media (min-width: 768px) {
   :root {
     --pane-duck: 5.5rem;
@@ -3968,6 +3968,18 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 /* The list has that room over it. */
 [data-pane-list] [data-spine-list] {
   margin-top: var(--pane-duck);
+}
+/* A list that scrolls free has no line to clear: the frame of its first row,
+   5px over the row, is level with the rail's loupe, which stands 5.5px over
+   the rail at today. */
+[data-pane-list="free"]::before {
+  display: none;
+}
+[data-pane-list="free"] [data-spine-list] {
+  margin-top: 0;
+}
+[data-pane-list="free"] [data-spine-list]:first-child {
+  margin-top: -0.5px;
 }
 [data-pane-snap] {
   scroll-snap-type: y proximity;
@@ -3995,6 +4007,8 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 [data-pane-list] {
   /* Its captions and nodes pass under the docked strip. */
   isolation: isolate;
+  /* The first row's margin moves the row, and not the rail beside it. */
+  display: flow-root;
   --pane-quiet: var(--color-rb-500);
   --spine-flank-l: 5.5rem;
   --spine-flank-r: 5.5rem;
@@ -4074,6 +4088,21 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   width: calc(2 * var(--spine-phone-x));
   padding-right: 0;
 }
+/* The row for today: its dot on the line, level with its words. */
+[data-today-dot] {
+  position: absolute;
+  top: calc(var(--node-y) + 14px);
+  /* The centre of a node's 1px anchor. */
+  left: calc(var(--spine-node-x) + 0.5px);
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 9999px;
+  background-color: var(--spine-band, var(--spine-ink));
+  transform: translate(-50%, -50%);
+}
+[data-pane-list] [data-pane-today] {
+  min-height: 4rem;
+}
 /* The word on the first flank's line. The place's row is the one in full ink. */
 .pane-row-title {
   display: flex;
@@ -4088,6 +4117,12 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   font-weight: 500;
   line-height: 1.25rem;
   color: var(--pane-quiet);
+}
+/* On the narrowest phones a long word would run under the rail. */
+@media (max-width: 359.98px) {
+  [data-pane-railed="right"] :is(.pane-row-title, .pane-row-title [data-t1-word]) {
+    font-size: 0.75rem;
+  }
 }
 /* The spine carries the tone; the word's ink says which row is the place. */
 .pane-row-title [data-t1-word] {
@@ -4179,7 +4214,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 [data-pane-list]
   [data-filters-results]
   > div
-  > :is([data-row-at], [data-note-gap]:has(.spine-row))
+  > :is([data-pane-today], [data-row-at], [data-note-gap]:has(.spine-row))
   ~ :is([data-row-at], [data-note-gap]:has(.spine-row)) {
   position: relative;
 }
@@ -4187,7 +4222,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 [data-pane-list]
   [data-filters-results]
   > div
-  > :is([data-row-at], [data-note-gap]:has(.spine-row))
+  > :is([data-pane-today], [data-row-at], [data-note-gap]:has(.spine-row))
   ~ :is([data-row-at], [data-note-gap]:has(.spine-row))::before {
   content: "";
   position: absolute;

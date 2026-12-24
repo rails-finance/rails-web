@@ -89,8 +89,9 @@ if (!trove) {
   notChecked("every part", `none of the ${TROVES.length} Trove(s) tried draws two redemptions beside a pane`);
 } else {
   console.log(`· ${trove}: ${rows.length} rows, ${rows.filter((r) => r.redemption).length} redemptions`);
-  // The page opens on its newest row and rests there: a read of that row, if
-  // it is a redemption, is the page's own and is set aside.
+  // The page opens on the row for today. The first step back is the newest
+  // event: a read there, if it is a redemption, is set aside.
+  await stepBack();
   await page.waitForTimeout(REST_MS);
   const base = reads.length;
   const start = await at();
@@ -120,7 +121,7 @@ if (!trove) {
     );
 
   // 2. Choose a redemption and rest on it: not the newest row nor the oldest,
-  // which the page rested on at its open and at the end of the steps.
+  // which were rested on before the steps and at the end of the steps.
   const chosen = rows.slice(1, -1).find((r) => r.redemption);
   await page.waitForTimeout(REST_MS);
   if (!chosen) notChecked("the chosen redemption's read", "no redemption stands between the newest row and the oldest");
@@ -176,7 +177,8 @@ if (!trove) {
     await page.mouse.wheel(0, 250);
     await page.waitForTimeout(PASS_MS);
     const id = await at();
-    if (id === last) break;
+    // The page above the list scrolls by before the first row does.
+    if (id === last && last !== scrollStart) break;
     if (last !== scrollStart && isRedemption(last)) crossed.add(last);
     last = id;
   }

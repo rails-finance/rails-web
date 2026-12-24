@@ -17,6 +17,8 @@
 //
 // SERVER-ONLY — imported from the /api/spark/* route handlers.
 
+import type { AaveFamilyEarlier } from "@/lib/aave-v3/market-notes";
+import type { SinceZeroLane } from "@/lib/shared/interest-since-zero";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import type {
   BaseActivityEvent,
@@ -227,6 +229,78 @@ export async function buildSparkTimeline(rows: MvRow[], walletRaw: string): Prom
   return sparkRowsToEvents(rows, walletRaw, await resolveErc20Meta([...addrs]));
 }
 
+interface UpstreamLane {
+  reserve: string;
+  side: "supply" | "borrow";
+  amount: string;
+}
+
+/** What the account held before a place read's first row, as the api answers
+ *  it (rails-server api/src/services/aave-family-held.ts). */
+export interface UpstreamEarlier {
+  touch: {
+    event: string;
+    block: number;
+    logIndex: number;
+    txHash: string;
+    at: number;
+    action: string;
+    held: UpstreamLane[];
+  } | null;
+  held: UpstreamLane[];
+  stable: string[];
+}
+
+/** The same in each reserve's units. A lane in a token whose decimals did not
+ *  load is left out, as the notes leave it (lib/aave-v3/market-notes.ts). */
+export function sparkEarlierOf(up: UpstreamEarlier, wallet: string, metas: Map<string, Erc20Meta>): AaveFamilyEarlier {
+  const lanes = (held: UpstreamLane[]) =>
+    held.flatMap(({ reserve, side, amount }) => {
+      const m = metas.get(reserve);
+      return m && !m.unresolved ? [{ reserve, side, amount: scaleRaw(bigintOf(amount), m.decimals) }] : [];
+    });
+  const { touch } = up;
+  return {
+    touch: touch && {
+      event: { id: touch.event, wallet: wallet.toLowerCase(), flows: [] },
+      block: touch.block,
+      logIndex: touch.logIndex,
+      txHash: touch.txHash.toLowerCase(),
+      kind: touch.action,
+      timestamp: touch.at,
+      held: lanes(touch.held),
+    },
+    held: lanes(up.held),
+    stable: up.stable,
+  };
+}
+
+/** What a lane has moved since it last started from zero (rails-server
+ *  api/src/services/aave-family-chain-rows.ts). */
+export interface UpstreamSinceZero {
+  reserve: string;
+  side: "supply" | "borrow";
+  at: number;
+  moved: string;
+}
+
+/** The same in each reserve's units, without a token whose decimals did not
+ *  load. */
+export const sparkSinceZeroOf = (up: readonly UpstreamSinceZero[], metas: Map<string, Erc20Meta>): SinceZeroLane[] =>
+  up.flatMap(({ reserve, side, at, moved }) => {
+    const m = metas.get(reserve);
+    return m && !m.unresolved
+      ? [{ reserve, side: side === "supply" ? side : "debt", at, moved: scaleRaw(bigintOf(moved), m.decimals) }]
+      : [];
+  });
+
+/** The event without the account's other balances after it. */
+export function withoutBaskets(e: BaseActivityEvent): BaseActivityEvent {
+  if (e.context?.protocol !== "spark") return e;
+  const { allSupplies: _s, allDebts: _d, ...data } = e.context.data;
+  return { ...e, context: { ...e.context, data } };
+}
+
 /** The transform with the tokens' metadata in hand (keyed by lowercase
  *  address): what `buildSparkTimeline` runs after its read, and what an
  *  offline test runs with the index's token names and decimals. */
@@ -234,6 +308,8 @@ export function sparkRowsToEvents(
   rowsIn: MvRow[],
   walletRaw: string,
   metas: Map<string, Erc20Meta>,
+  /** What the account held before the first of these rows. */
+  held: readonly UpstreamLane[] = [],
 ): SparkTimelineResult {
   const rows = feeAfterSeizure(rowsIn);
   const wallet = walletRaw.toLowerCase();
@@ -252,6 +328,11 @@ export function sparkRowsToEvents(
   // view's replayed *_after columns.
   const supplyBasket = new Map<string, { symbol: string; amount: number }>();
   const debtBasket = new Map<string, { symbol: string; amount: number }>();
+  for (const { reserve, side, amount } of held) {
+    const m = meta(reserve)!;
+    const basket = side === "supply" ? supplyBasket : debtBasket;
+    basket.set(m.address, { symbol: m.symbol, amount: scaleRaw(bigintOf(amount), m.decimals) });
+  }
   // A basket line in a token whose decimals did not load is kept (the reserve
   // is held) with its amount flagged, and the dust test does not apply to it.
   const snapshot = (m: Map<string, { symbol: string; amount: number }>): SparkSnapshotItem[] => {
