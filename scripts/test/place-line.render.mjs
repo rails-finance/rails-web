@@ -10,7 +10,7 @@ console.log(
   JSON.stringify({
     ts,
     event: Object.fromEntries(
-      ["chart", "activity", "explanation", "figures", "map"].map((t) => [
+      ["chart", "activity", "figures", "map"].map((t) => [
         t,
         [placeWords(one, t, null, "Today"), placeWords(one, t, day, "3 Dec '26")],
       ]),

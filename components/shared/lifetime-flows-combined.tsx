@@ -47,7 +47,13 @@ import {
   lifetimeFlowsStackContent,
   type FlowEventsHelp,
 } from "@/lib/shared/learn-more-content";
-import { FlowBarsHeadsContext, Headline, Rescaled, useWidth } from "@/components/shared/lifetime-flows-busy";
+import {
+  FlowBarsHeadsContext,
+  FlowBarsSlimContext,
+  Headline,
+  Rescaled,
+  useWidth,
+} from "@/components/shared/lifetime-flows-busy";
 import {
   DEFAULT_HUES,
   FlowCursorContext,
@@ -1029,6 +1035,7 @@ export function CombinedFlows({
           }),
     [hues, model.labels],
   );
+  const oldPrice = <OldPriceLabel note={head.isLive ? null : oldPriceAt(model, cur.stop)} />;
   const bareHeadline = (side: "collateral" | "debt") => (
     <Headline
       side={side}
@@ -1042,15 +1049,19 @@ export function CombinedFlows({
   );
   const heads = {
     collateral: (
-      <div className="mb-1.5 flex items-center justify-between gap-3" data-flow-headline-row="collateral">
+      <div
+        className={`${split ? "mb-1" : "mb-1.5"} flex items-center justify-between gap-3`}
+        data-flow-headline-row="collateral"
+      >
         {bareHeadline("collateral")}
-        <SectionHelp content={barsHelp} name="the bars" anatomy="F16" extra={flowsKey} />
+        {/* Over the pane's charts one "?" explains both. */}
+        {split ? oldPrice : <SectionHelp content={barsHelp} name="the bars" anatomy="F16" extra={flowsKey} />}
       </div>
     ),
     ...(hasDebt
       ? {
           debt: (
-            <div className="mb-1.5 mt-4" data-flow-headline-row="debt">
+            <div className={split ? "mb-1 mt-2.5" : "mb-1.5 mt-4"} data-flow-headline-row="debt">
               {bareHeadline("debt")}
             </div>
           ),
@@ -1081,12 +1092,18 @@ export function CombinedFlows({
       ...(model.activity && !split ? { activity: model.activity.help } : {}),
     },
   });
+  // The bars stand over the charts in the pane, under one "?".
+  const paneHelp = {
+    ...stackHelp,
+    title: "How to read the bars and charts",
+    details: [{ bold: "The bars", text: barsHelp.intro }, ...(stackHelp.details ?? [])],
+  };
   const priceOnlyHelp = lifetimeFlowsStackContent({ events: null, charts: { value: false, price: priceBrief } });
   const aloneHelp = lifetimeFlowsStackContent({ events: marks, charts: { value: false, price: priceBrief } });
 
   const barsBlock = (
     <div className="relative" data-flow-combined-bars={outside ? "outside" : "inside"} data-anatomy="F3">
-      <OldPriceLabel note={head.isLive ? null : oldPriceAt(model, cur.stop)} />
+      {!split && oldPrice}
       <div
         className={outside ? "pointer-events-none opacity-35 grayscale" : undefined}
         aria-hidden={outside || undefined}
@@ -1137,7 +1154,6 @@ export function CombinedFlows({
         data-value-readout={side}
       >
         <Prov
-          echo
           info={flowSegmentProv(st.bar[0], side, when, liveReceipts, model.daily, unit, (u) => formatFlowUsd(u, unit))}
         >
           <span className="sr-only">{model.labels[side]} </span>
@@ -1152,7 +1168,7 @@ export function CombinedFlows({
         <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre={split} />
         {split && !priceOnly && (
           <span className="ml-auto">
-            <SectionHelp content={stackHelp} name="the charts" anatomy="F7.1" />
+            <SectionHelp content={paneHelp} name="the bars and charts" anatomy="F7.1" extra={flowsKey} />
           </span>
         )}
       </div>
@@ -1354,7 +1370,9 @@ export function CombinedFlows({
                   </div>
                 ) : (
                   <div className="mb-6" data-pane-flows="">
-                    <Steady>{barsBlock}</Steady>
+                    <FlowBarsSlimContext.Provider value>
+                      <Steady>{barsBlock}</Steady>
+                    </FlowBarsSlimContext.Provider>
                   </div>
                 )}
                 {chartsNode}

@@ -21,6 +21,7 @@ import { createPortal } from "react-dom";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useTimelineScale, useSingleWallet } from "@/components/shared/activity-timeline";
 import { DiscChevron } from "@/components/shared/expand-chevron";
+import { EventLead } from "@/components/shared/event-lead";
 import { EventCardFooter } from "@/components/shared/event-card-footer";
 import { EventCardMenu, EventTypeHideContext, HideTypeButton } from "@/components/shared/event-card-menu";
 import {
@@ -1305,8 +1306,8 @@ function EventCardView(props: EventCardProps) {
         <div className="spine-body max-sm:mt-2">{panel}</div>
       ));
 
-  // The selected row's explanation and figures, drawn in the pane. Each
-  // mounts with its tab, so a card's reads are made once it is wanted.
+  // The selected row's explanation, over the pane's tabs, and its figures,
+  // which mount with their tab.
   const inPane = (slot: HTMLElement | null | undefined, node: ReactNode, none: string) =>
     slot &&
     createPortal(
@@ -1317,7 +1318,13 @@ function EventCardView(props: EventCardProps) {
     );
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
-      {paneTab === "explanation" && inPane(paneSlots.explanation, explanationRegion, "This row has no explanation.")}
+      {inPane(
+        paneSlots.lead,
+        <EventLead key={cardId} title={pillWord ?? kind} aside={txHash ? learnMore : undefined}>
+          {explanationNode}
+        </EventLead>,
+        "",
+      )}
       {paneTab === "figures" &&
         inPane(
           paneSlots.figures,

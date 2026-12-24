@@ -198,11 +198,9 @@ export interface EventSheet {
    *  figures are where they are not an event's (a live window's, ui-jobs
    *  396). `data-sheet-note="note"`. */
   note?: ReactNode;
-  /** What Figures' Overview draws with the sides' totals
-   *  (event-sheet-topline.tsx): the figures under them, up to four, and where
-   *  the protocol acts on the glance's track, 0 to 1. Unset, the panels' first rows
-   *  and no mark. */
-  topline?: { figures: SheetStat[]; mark?: number | null };
+  /** What Figures' Overview draws under the sides' totals
+   *  (event-sheet-topline.tsx), up to four. Unset, the panels' first rows. */
+  topline?: { figures: SheetStat[] };
 }
 
 /** The carry-forward layer's names, the same on every family's sheet. */

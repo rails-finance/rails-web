@@ -14,8 +14,8 @@ const got = JSON.parse(
   ),
 );
 
-test("Explanation, Figures and Map name the selected event, wherever the cursor stands", () => {
-  for (const tab of ["explanation", "figures", "map"])
+test("Figures and Map name the selected event, wherever the cursor stands", () => {
+  for (const tab of ["figures", "map"])
     assert.deepEqual(got.event[tab], [
       { word: "20 Nov '26", time: got.ts },
       { word: "20 Nov '26", time: got.ts },

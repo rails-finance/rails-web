@@ -1351,7 +1351,7 @@ export function useLiquityCells({
     ];
     return {
       sides: [collSide, debtSide],
-      topline: { figures: topline, mark: open && safety.mcr > 0 ? 1 / safety.mcr : null },
+      topline: { figures: topline },
       footnotes: [escrowNote],
       panels: [
         { panel: "risk", rows: risk },
