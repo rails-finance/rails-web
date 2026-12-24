@@ -6,6 +6,8 @@
 // with the type's minimum ratio marked; a closed vault's lifetime figures
 // come from the page's Lifetime flows (`makerLife`).
 
+import { figureReceipt } from "@/lib/shared/figure-receipt";
+import type { DecimalSum } from "@/lib/utils/format";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import {
@@ -63,8 +65,8 @@ const FIGURES = [
 
 const pct = (v: number) => `${(v * 100).toFixed(2).replace(/\.?0+$/, "")}%`;
 
-const amount = (n: number, sym: string, info: Provenance) => (
-  <Prov info={info} value={formatExact(n)} symbol={sym}>
+const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) => (
+  <Prov {...figureReceipt(info, n, digits)} symbol={sym}>
     {formatHeadlineAmount(n, sym)} {sym}
   </Prov>
 );
@@ -109,7 +111,7 @@ function closedFigures(
   return [
     {
       label: W.seized,
-      value: amount(life.seized, coll, seizedProv(life.reopened)),
+      value: amount(life.seized, coll, seizedProv(life.reopened), life.seizedDigits),
       tip: `${W.seizedTip(life.reopened)}${life.grabs.length > 1 ? ` ${W.seizedTimes(life.grabs.length)}` : ""}`,
     },
     {
@@ -126,7 +128,7 @@ function closedFigures(
       ? [
           {
             label: W.returned,
-            value: amount(read.returned, coll, returnedProv(read.auctions, coll, life.reopened)),
+            value: amount(read.returned, coll, returnedProv(read.auctions, coll, life.reopened), read.digits.returned),
             tip: takenAt ? `${W.returnedTip} ${W.returnedTaken(formatDate(Math.max(...takenAt)))}` : W.returnedTip,
           },
         ]
@@ -135,7 +137,12 @@ function closedFigures(
       ? [
           {
             label: W.shortfall,
-            value: amount(read.shortfall, debtSym, shortfallProv(read.auctions, debtSym, life.reopened)),
+            value: amount(
+              read.shortfall,
+              debtSym,
+              shortfallProv(read.auctions, debtSym, life.reopened),
+              read.digits.shortfall,
+            ),
             tip: W.shortfallTip,
           },
         ]
