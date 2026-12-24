@@ -424,6 +424,8 @@ export interface FlowDayRow {
   /** The day's events in order (`flowsAfter`). Unset on rows a server
    *  serves. */
   acts?: FlowEvent[];
+  /** The day's movements in and out by side, where a server counts them. */
+  moves?: NonNullable<FlowModel["ticks"][number]["moves"]>;
 }
 
 /** A day's movements into the position and out of it, by side. */
@@ -468,6 +470,10 @@ export interface FlowUnit {
 }
 
 export interface FlowTimeline {
+  /** Set where the days carry their marks and counts and no amount: the page
+   *  draws the scrubber from them while it reads the rest. `open`: something
+   *  is still held. */
+  daysOnly?: { open: boolean };
   /** Set where the figures are a token's (Morpho's loan token); absent, USD. */
   unit?: FlowUnit;
   /** Set where each side is in its own token and nothing prices one in the
@@ -675,6 +681,7 @@ interface FlowRow {
 }
 
 export interface FlowModel {
+  daysOnly?: FlowTimeline["daysOnly"];
   /** The timeline's token axis, where it has one; absent, USD. */
   unit?: FlowUnit;
   /** Each side's token, where the sides have no common unit
@@ -1178,7 +1185,7 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
   // Held balances after the last active day, to see whether the slider runs on.
   const heldEnd = new Map<string, number>();
   for (const d of days) for (const b of d.balances) heldEnd.set(`${b.side}:${b.asset}`, b.amount);
-  const stillHeld = [...heldEnd.values()].some((v) => v > 0);
+  const stillHeld = t.daysOnly?.open ?? [...heldEnd.values()].some((v) => v > 0);
   const liveStop = t.today != null && stillHeld ? Math.max(lastDay + 1, t.today - startDay) : lastDay + 1;
 
   // Each asset's daily observations as stops, ascending.
@@ -1469,6 +1476,7 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
   // An exact inflow can exceed its bar where a price fell; the drill-down
   // strip clamps to the bar, so the axis follows the bars alone.
   return {
+    ...(t.daysOnly ? { daysOnly: t.daysOnly } : {}),
     ...(t.unit ? { unit: t.unit } : {}),
     ...(t.sideUnits
       ? {
@@ -1500,7 +1508,12 @@ export function buildFlowModel(t: FlowTimeline, whole?: FlowModel | null): FlowM
         if (!to.includes(b.side)) to.push(b.side);
       }
       for (const r of d.rates ?? []) kinds.push(RATE_WORD[r]);
-      const moves = movesOf(d, flow, d.events - (prev?.events ?? 0), t.buckets);
+      if (d.moves)
+        for (const s of ["collateral", "debt"] as const) {
+          if (d.moves.into[s] > 0) flow.into.push(s);
+          if (d.moves.out[s] > 0) flow.out.push(s);
+        }
+      const moves = d.moves ?? movesOf(d, flow, d.events - (prev?.events ?? 0), t.buckets);
       return [
         { day: d.day - startDay, tick: d.tick, kinds, flow, moves, ...(d.byOther ? { byOther: true as const } : {}) },
       ];

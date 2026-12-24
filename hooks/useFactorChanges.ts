@@ -57,7 +57,7 @@ function lifeDays(t: FlowTimeline | null): { first: number; last: number | null 
   if (!t || t.days.length === 0) return null;
   const held = new Map<string, number>();
   for (const d of t.days) for (const b of d.balances) held.set(`${b.side}:${b.asset}`, b.amount);
-  const open = [...held.values()].some((a) => a > 0);
+  const open = t.daysOnly?.open ?? [...held.values()].some((a) => a > 0);
   return { first: t.days[0].day, last: open ? null : t.days[t.days.length - 1].day };
 }
 

@@ -568,7 +568,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           {/* TradingView's notice, a condition of the charts' licence: these
               pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
           <Slot name="foot" pane={pane} />
-          {tab === "chart" && <PaneLwNotice />}
+          {tab === "chart" && !none && <PaneLwNotice />}
         </div>
         {none && (
           <p className="py-6 text-sm text-rb-500" data-pane-none="">

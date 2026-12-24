@@ -1345,6 +1345,7 @@ export function CombinedFlows({
             </div>
           )}
           {split &&
+            !model.daysOnly &&
             paneSlot &&
             createPortal(
               <div className="text-sm" data-pane-charts="">

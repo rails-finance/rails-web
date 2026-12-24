@@ -6,6 +6,7 @@
 import { forwardStored, withStoredValues, type StoredAge } from "@/lib/shared/stored-listing";
 import { COMPOUND_V2_KEYS_BY_SYMBOL, COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { buildCompoundV2PositionRows, type RawCompoundV2WalletRow } from "@/lib/sources/api/compound-v2-positions";
+import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { buildCompoundV2Timeline, type CompoundV2MvRow } from "@/lib/sources/api/compound-v2-timeline";
 import { compoundV2ServedFolder } from "@/lib/sources/api/compound-folder-wire";
 import type { UpstreamFolder, UpstreamGroupedTimeline } from "@/lib/sources/api/timeline-folder-wire";
@@ -295,6 +296,16 @@ export async function readCompoundV2Place(sp: URLSearchParams, hop: SsrHop): Pro
     lastAt: upstream.after.lastAt,
   };
   return proxyOk(toTimelineWire(body, MAINNET_CHAIN_ID), proxyCacheControl(response, LISTING_CACHE_CONTROL));
+}
+
+/** `/api/compound-v2/flows/daily?part=strip`: the account's days with events,
+ *  over its whole history. */
+export async function readCompoundV2Days(wallet: string, hop: SsrHop): Promise<ProxyAnswer<CompoundV2Days>> {
+  const qs = new URLSearchParams({ wallet, part: "strip" });
+  const response = await fetch(`${hop.baseUrl}/api/compound-v2/flows/daily?${qs.toString()}`, { headers: hop.headers });
+  if (!response.ok) return proxyFail(response.status, { error: `Backend error: ${response.statusText}` });
+  const { totalEvents, days, markets } = (await response.json()) as CompoundV2Days;
+  return proxyOk({ totalEvents, days, markets: markets.map(({ market, firstAt }) => ({ market, firstAt })) });
 }
 
 /** `/api/compound-v2/timeline/summary`: the opening balance below `cutoffBlock`,

@@ -16,7 +16,7 @@
 // (components/shared/flow-focus-context.tsx) and each event's account for its
 // card's ledgers.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -38,6 +38,7 @@ import {
   type CTokenEventStates,
   type CTokenFlowOptions,
   type CTokenFlowReplay,
+  ctokenFlowWords,
   type CTokenLiveMarket,
 } from "@/lib/shared/ctoken-flows";
 import {
@@ -46,6 +47,7 @@ import {
   compoundV2PricePairs,
   compoundV2RowPrices,
 } from "@/lib/compound-v2/flows";
+import { compoundV2DaysTimeline, type CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import { ctokenCardLines, ctokenHealthReader, ctokenHealthSource, ctokenTodayRead } from "@/lib/shared/ctoken-health";
 import { useCTokenFactorChanges } from "@/hooks/useFactorChanges";
 import { factorChangePicks } from "@/lib/shared/collateral-factor-changes";
@@ -61,6 +63,12 @@ export interface CompoundV2FlowsInput {
   wholeEvents: BaseActivityEvent[] | null;
   /** Reads the whole flat history. */
   fetchAll: () => Promise<{ events: BaseActivityEvent[]; missing: number }>;
+  /** The account's days as the server counts them, and whether it is open
+   *  (null while its position is not read): with them the scrubber is drawn at
+   *  once and the history waits to be asked for. A closed account's overview
+   *  is worked out from the history, so there it is read at once. */
+  days: CompoundV2Days | null;
+  open: boolean | null;
   /** The page's live read, where it landed. */
   chain: CompoundV2ChainResponse | null;
   /** Today's oracle price by market, from the listing row. */
@@ -108,6 +116,7 @@ export interface CompoundV2FlowsFacts {
 }
 
 const DAY_S = 86_400;
+const VOCAB = { brand: "Compound", receipt: "cToken" };
 
 /** The pairs' prices: the stored ones first, the archive for the pairs the
  *  server has not stored (or all of them, where the stored read failed). */
@@ -132,7 +141,12 @@ async function pricesAt(pairs: string[], signal: AbortSignal): Promise<Map<strin
 
 export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   timeline: FlowTimeline | null;
+  /** The scrubber's days while `timeline` is not in hand. */
+  days: FlowTimeline | null;
   read: FlowsRead;
+  /** Starts the history's read; `asked` once it has. */
+  ask: () => void;
+  asked: boolean;
   focus: FlowFocusValue;
   facts: CompoundV2FlowsFacts | null;
   states: CTokenEventStates | null;
@@ -151,8 +165,14 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   });
   const needRead = p.wholeEvents == null;
   const { fetchAll, fixturePrices } = p;
+  const [asks, setAsks] = useState(0);
+  const failed = useRef(false);
+  failed.current = fetched.read === "failed";
+  // Asking again reads again only where the read failed.
+  const ask = useCallback(() => setAsks((n) => (n === 0 || failed.current ? n + 1 : n)), []);
+  const asked = asks > 0 || p.days == null || p.open === false;
   useEffect(() => {
-    if (!needRead) return;
+    if (!needRead || !asked) return;
     let cancelled = false;
     setFetched({ events: null, read: "reading" });
     fetchAll()
@@ -166,7 +186,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     return () => {
       cancelled = true;
     };
-  }, [needRead, fetchAll]);
+  }, [needRead, fetchAll, asked, asks]);
 
   const source = p.wholeEvents ?? fetched.events;
   const rowPrices = useMemo(() => (source ? compoundV2RowPrices(source) : null), [source]);
@@ -273,7 +293,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     () =>
       now != null
         ? {
-            vocab: { brand: "Compound", receipt: "cToken" },
+            vocab: VOCAB,
             now,
             live,
             todayPrices: p.todayPrices,
@@ -309,19 +329,39 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   // The collateral factor changes in the life on the markets the account
   // used (ui-jobs 328 step 8): markers, and a factor read at each change's
   // block so the line steps there.
+  const counted = p.days;
+  const daysAlone = useMemo(
+    () =>
+      counted && p.open != null && now != null
+        ? compoundV2DaysTimeline(counted, {
+            open: p.open,
+            now,
+            words: ctokenFlowWords(
+              VOCAB,
+              counted.days.some((d) => d[5][2] > 0),
+            ),
+          })
+        : null,
+    [counted, p.open, now],
+  );
   const marketSymbols = useMemo(() => {
     const out = new Map<string, { asset: string; symbol: string }>();
+    if (!rows)
+      for (const { market } of counted?.markets ?? []) {
+        const m = COMPOUND_V2_MARKET_BY_KEY[market];
+        if (m) out.set(m.ctoken.toLowerCase(), { asset: market, symbol: m.symbol });
+      }
     for (const r of rows ?? []) {
       const ctoken = COMPOUND_V2_MARKET_BY_KEY[r.market]?.ctoken;
       if (ctoken && !out.has(ctoken.toLowerCase()))
         out.set(ctoken.toLowerCase(), { asset: r.market, symbol: r.symbol });
     }
     return out;
-  }, [rows]);
+  }, [rows, counted]);
   const { changes, unavailable: changesUnavailable } = useCTokenFactorChanges(
     "compound-v2",
     fixturePrices ? NO_MARKETS : marketSymbols,
-    replayed,
+    replayed ?? daysAlone,
   );
   const also = useMemo(() => factorChangePicks(changes, replayed), [changes, replayed]);
   const healthTimeline = useFlowsHealth(replayed, {
@@ -337,6 +377,10 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
   const timeline = useMemo(
     () => withChanges(healthTimeline, changes, changesUnavailable),
     [healthTimeline, changes, changesUnavailable],
+  );
+  const days = useMemo(
+    () => (timeline ? null : withChanges(daysAlone, changes, changesUnavailable)),
+    [timeline, daysAlone, changes, changesUnavailable],
   );
   const focusEvents = useMemo(() => (replay ? ctokenFocusEvents(replay) : []), [replay]);
   const states = useMemo(() => (replay && opts ? ctokenEventStates(replay, opts) : null), [replay, opts]);
@@ -366,6 +410,19 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       : now == null || (source != null && prices == null) || (rows != null && rows.length > 0 && !dailySettled)
         ? "reading"
         : "done";
-  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state);
-  return { timeline, read: state, focus, facts, states, prices, replay, over, noReader: fixturePrices != null };
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, state, days);
+  return {
+    timeline,
+    days,
+    read: state,
+    ask,
+    asked,
+    focus,
+    facts,
+    states,
+    prices,
+    replay,
+    over,
+    noReader: fixturePrices != null,
+  };
 }
