@@ -1194,10 +1194,10 @@ export function ctokenEventStates(
       // left alone, grown by its index to the block, the same before and after.
       const pair = (prior: number | null | undefined, recorded: number, side: FlowSide, idx: number | null) => {
         const after = prior != null ? recorded : grownAt(indexes, m, side, recorded, idx, ts);
-        return [side, after, prior ?? after] as [FlowSide, number, number];
+        return [side, after, prior ?? after, prior == null && after > recorded] as [FlowSide, number, number, boolean];
       };
       const sides = [pair(touched?.s, c.s, "collateral", c.sIdx), pair(touched?.d, c.d, "debt", c.dIdx)];
-      for (const [side, after, prior] of sides) {
+      for (const [side, after, prior, grown] of sides) {
         if (!(after > DUST) && !(prior > DUST)) continue;
         const b = bySym[side].get(symbol) ?? {
           symbol,
@@ -1207,6 +1207,7 @@ export function ctokenEventStates(
           ...(pr ? { block: pr.block, priceNote: pr.note } : {}),
           ...(pr?.day != null && day - pr.day > STALE_DAYS ? { pricedAt: pr.day * DAY_S } : {}),
         };
+        if (grown) b.grown = true;
         b.amount += Math.max(0, after);
         b.before += Math.max(0, prior);
         if (b.price == null && pr) {

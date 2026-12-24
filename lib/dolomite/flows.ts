@@ -51,7 +51,7 @@ import type {
   FlowTimeline,
   FlowWords,
 } from "@/lib/shared/flows-timeline";
-import { daysFromEvents, flowLeg, livePriced } from "@/lib/shared/flows-timeline";
+import { daysFromEvents, flowLeg, livePriced, STALE_DAYS } from "@/lib/shared/flows-timeline";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { externalActor } from "@/lib/shared/external-actor";
 
@@ -958,7 +958,7 @@ export function dolomiteEventStates(
     day: number,
     sym: string,
     at: number,
-  ): { usd: number; block: number | null; note: string } | null => {
+  ): { usd: number; block: number | null; note: string; day?: number } | null => {
     const row = lastPrice.get(m);
     const store = storeOn(o.dailyPrices?.[m], day);
     const n = (b: number) => b.toLocaleString("en-US");
@@ -967,6 +967,7 @@ export function dolomiteEventStates(
       return {
         usd: store.usd,
         block: b,
+        day: store.day,
         note: `Dolomite's oracle price for ${sym}, ${b != null ? `price at block ${n(b)}` : "a block the daily store's route does not name"}, the close of the store's day; this event is at block ${n(at)}`,
       };
     }
@@ -975,6 +976,7 @@ export function dolomiteEventStates(
       return {
         usd: from.price,
         block: from.basis === "block" ? from.ev.block : (from.priceBlock ?? null),
+        ...(row ? { day: row.day } : {}),
         note: dolomitePriceNote(from, at),
       };
     const live = o.live?.[m]?.price;
@@ -1032,7 +1034,9 @@ export function dolomiteEventStates(
           before: 0,
           price: p,
           ...(pr ? { block: pr.block, priceNote: pr.note } : {}),
+          ...(pr?.day != null && day - pr.day > STALE_DAYS ? { pricedAt: pr.day * DAY_S } : {}),
         };
+        if (prior == null && Math.abs(after) > Math.abs(c.bal)) b.grown = true;
         b.amount += a;
         b.before += b0;
         if (b.price == null && pr) {

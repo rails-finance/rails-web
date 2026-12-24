@@ -29,6 +29,7 @@ import {
   ctokenLifeRead,
   ctokenOverviewSlots,
 } from "@/components/shared/first-view/ctoken-overview";
+import { StandingWait } from "@/components/shared/lifetime-flows-panel";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
@@ -52,7 +53,8 @@ const FIGURES: CardFigure[] = [
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
 
-type Told = Pick<CompoundV2Told, "read" | "life" | "endedInLiquidation" | "peaks">;
+type Told = Pick<CompoundV2Told, "read" | "life" | "endedInLiquidation" | "peaks"> &
+  Partial<Pick<CompoundV2Told, "ask">>;
 
 /** What the overview reads of the life, from the history where the page has
  *  not worked it out. */
@@ -179,9 +181,24 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
           menu,
         })
       : null;
+  const overview = ctokenOverviewSlots(slots, r, v.status, W, note, "the Compound V2 overview's summary");
+  // A closed account's peaks and figures come from the read that failed.
+  const again = overview?.outcome && told.read === "failed" ? told.ask : undefined;
   return (
     <FirstViewWithReceipts
-      slots={ctokenOverviewSlots(slots, r, v.status, W, note, "the Compound V2 overview's summary")}
+      slots={
+        overview && again
+          ? {
+              ...overview,
+              note: (
+                <div className="space-y-3 text-sm">
+                  {overview.note}
+                  <StandingWait read="failed" ask={again} />
+                </div>
+              ),
+            }
+          : overview
+      }
     />
   );
 }
