@@ -622,6 +622,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         <h3
           className={`truncate text-xl font-semibold leading-7 text-foreground ${sheet ? "h-11 pt-1" : "h-13 pt-2.5"}`}
           data-pane-title=""
+          data-anatomy="Z3.5"
           data-prov-exempt=""
         >
           <span hidden={!!before}>
