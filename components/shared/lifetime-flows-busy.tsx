@@ -298,7 +298,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
           : null,
     txs: t.txs,
     unit: t.unit,
-    turnover: t.turnover,
+    turnover: model.unit && gapIn("collateral") ? null : t.turnover,
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
     formula: model.words.throughputFormula ?? "Σ amount × price at block",

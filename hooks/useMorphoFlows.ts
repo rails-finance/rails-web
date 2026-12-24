@@ -16,7 +16,7 @@
 // It also gives the page the value that ties the panel to the timeline
 // (components/shared/flow-focus-context.tsx).
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -37,7 +37,12 @@ import {
   type MorphoRoles,
 } from "@/lib/morpho/flows";
 import { morphoDayPriceMap, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
-import { type MorphoDayPrices, type MorphoSeriesOf, readMorphoDayPrices } from "@/lib/api/fetch-morpho-day-prices";
+import {
+  type MorphoDayPrices,
+  morphoPricesRead,
+  type MorphoSeriesOf,
+  readMorphoDayPrices,
+} from "@/lib/api/fetch-morpho-day-prices";
 
 const NO_EVENTS: never[] = [];
 
@@ -66,6 +71,8 @@ export interface MorphoFlowsInput {
    *  "reading" while the page finds the oracle, "unread" where it could not.
    *  Unset where the store has no such series (Base, Arbitrum). */
   series?: MorphoSeriesOf | "reading" | "unread";
+  /** Looks for the oracle again, where `series` is "unread". */
+  seriesAgain?: () => void;
   /** A page fixture's oracle prices by block, in place of the price reads. */
   fixturePrices?: [number, number][];
 }
@@ -91,9 +98,11 @@ export function morphoRisk(
 export interface MorphoFlowsNoteFacts {
   roles: MorphoRoles;
   /** Collateral flows valued at their day's oracle price (a liquidation at
-   *  the price it ran on), and at the nearest priced day's. */
+   *  the price it ran on), at the nearest day's within 7 days, and those
+   *  with no price that near. */
   priced: number;
   nearest: number;
+  noFigure: number;
   /** The store's closes price the past days, all but `unstored` of those with a
    *  collateral flow; null where the store was not asked or has none. */
   closes: { unstored: number } | null;
@@ -114,7 +123,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   /** The time the position was last open; null while its whole history is not
    *  in hand. */
   life: MorphoLastLife | null;
-  /** Reads the daily store again where that read failed. */
+  /** Asks again for what the prices' read failed on. */
   again?: () => void;
   /** What was not read, where the prices are what failed. */
   unread?: string;
@@ -157,7 +166,13 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   const daysKey = borrower
     ? morphoPriceDayBlocks(bare, Infinity).join(",") || (bare.length > 0 ? String(bare[0].block) : "")
     : "";
-  const pricesKey = `${p.marketId}:${p.chainId}:${seriesKey}:${daysKey}`;
+  const marketKey = `${p.marketId}:${p.chainId}:${seriesKey}`;
+  // Without the loan token nothing is drawn, so nothing is priced.
+  const drawable = p.loanSymbol != null;
+  const pricesKey = `${marketKey}:${drawable}:${daysKey}`;
+  // The page asks the store once, and the chain once a block: a new event adds
+  // its day's read.
+  const kept = useRef({ key: "", had: morphoPricesRead() });
   const [prices, setPrices] = useState<{ key: string; got: MorphoDayPrices | "failed" } | null>(null);
   useEffect(() => {
     if (source == null) return;
@@ -171,15 +186,23 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
       return;
     }
     if (series === "reading") return;
+    if (!drawable) {
+      setPrices({ key: pricesKey, got: none });
+      return;
+    }
     if (series === "unread") {
       setPrices({ key: pricesKey, got: "failed" });
       return;
     }
     let live = true;
     setPrices(null);
-    readMorphoDayPrices({ bare, series, marketId: p.marketId, chainId: p.chainId, going: () => live }).then((got) => {
-      if (live) setPrices({ key: pricesKey, got });
-    });
+    if (kept.current.key !== marketKey) kept.current = { key: marketKey, had: morphoPricesRead() };
+    const { had } = kept.current;
+    readMorphoDayPrices({ bare, series, marketId: p.marketId, chainId: p.chainId, going: () => live, had }).then(
+      (got) => {
+        if (live) setPrices({ key: pricesKey, got });
+      },
+    );
     return () => {
       live = false;
     };
@@ -263,12 +286,13 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     const collFlows = replay.replayed.filter((r) =>
       r.legs.some((l) => l.bucket === MO.collIn || l.bucket === MO.collOut || l.bucket === MO.collSeized),
     );
-    const nearest = morphoUnpriced(replay);
+    const { near, none } = morphoUnpriced(replay);
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
     return {
       roles: replay.roles,
-      priced: collFlows.length - nearest,
-      nearest,
+      priced: collFlows.length - near - none,
+      nearest: near,
+      noFigure: none,
       closes: closes && { unstored: closes.unstored },
       principalRows: replay.replayed.filter(
         (r) => r.ev.debtBefore == null && (r.ev.kind === "borrow" || r.ev.kind === "repay"),
@@ -287,7 +311,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
           : "done";
   const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline, read);
   // An oracle the page could not find is not found by asking the store again.
-  const retry = unread && series !== "unread" ? again : undefined;
+  const retry = series === "unread" ? p.seriesAgain : again;
   return {
     timeline,
     read,

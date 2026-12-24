@@ -125,7 +125,11 @@ export default function MorphoPositionView({
   const [view, setView] = useState<MorphoPositionView | null>(() =>
     initialPosition ? viewFromSummary(initialPosition) : null,
   );
-  const { chain, settled: chainSettled } = useLivePosition<MorphoChainPositionResponse>({
+  const {
+    chain,
+    settled: chainSettled,
+    again: readChainAgain,
+  } = useLivePosition<MorphoChainPositionResponse>({
     position: positionId,
     fixture: fixture ? (fixture.chain ?? null) : undefined,
     read: async () => {
@@ -348,14 +352,18 @@ export default function MorphoPositionView({
     [chain],
   );
   const flowOracle = marketOracle ?? chain?.oracle ?? null;
+  // Until the position's tokens are in, its series is not known and nothing is
+  // asked: the chain would answer for days the store may hold.
   const flowSeries =
-    view?.collateralToken && view.loanToken
-      ? flowOracle
-        ? { oracle: flowOracle, collateral: view.collateralToken, loan: view.loanToken }
-        : chainSettled
-          ? "unread"
-          : "reading"
-      : undefined;
+    !view && positionsLeg !== "ready"
+      ? "reading"
+      : view?.collateralToken && view.loanToken
+        ? flowOracle
+          ? { oracle: flowOracle, collateral: view.collateralToken, loan: view.loanToken }
+          : chainSettled
+            ? "unread"
+            : "reading"
+        : undefined;
   const flows = useMorphoFlows({
     wholeEvents: flowWhole ? morphoEvents : null,
     fetchAll: fetchAllHistory,
@@ -370,6 +378,7 @@ export default function MorphoPositionView({
     live: flowLive,
     risk: morphoRisk(chain && !chain.chainStale ? chain : null),
     series: flowSeries,
+    seriesAgain: readChainAgain,
     fixturePrices: fixture?.prices,
   });
 

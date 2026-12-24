@@ -1,6 +1,7 @@
 // A Morpho position whose stored prices were not read (hooks/useMorphoFlows.ts):
 // no chart and a Try again that says so, no chain read, the event's debt still
-// in its cells; and the read asked again draws the chart.
+// in its cells; and the read asked again draws the chart. Before the series is
+// known nothing is asked, and an event that arrives asks for its day alone.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
@@ -29,5 +30,45 @@ test("prices not read: Try again, the debt stays, and nothing is asked until the
   const read = await state();
   assert.deepEqual([read.store, read.drawn, read.unread, read.again], [3, true, null, false]);
   assert.ok(read.blocks > 0, "the store has no series, so the chain prices the days");
+  await ctx.close();
+});
+
+test(
+  "nothing is asked before the position's tokens are in; then the store once, and a new event's day alone",
+  opts,
+  async () => {
+    const { ctx, page } = await openPage(browser, { html: shell(""), js });
+    const state = () => page.evaluate(() => window.t.state());
+    const done = () => page.waitForFunction(() => window.t.state().read === "done", null, { timeout: 10_000 });
+    await page.evaluate(() => (window.t.answers(200), window.t.first("reading"), window.t.mount()));
+    await page.waitForTimeout(300);
+    const before = await state();
+    assert.deepEqual([before.store, before.blocks, before.read], [0, 0, "reading"]);
+    await page.evaluate(() => window.t.known());
+    await done();
+    const read = await state();
+    assert.equal(read.store, 1);
+    assert.ok(read.blocks > 1);
+    await page.evaluate(() => window.t.arrives());
+    await done();
+    const after = await state();
+    assert.equal(after.store, 1);
+    assert.ok(after.blocks - read.blocks <= 1, `${after.blocks - read.blocks} more`);
+    await ctx.close();
+  },
+);
+
+test("an oracle the live read did not give: no chart, and Try again looks for it", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js });
+  await page.evaluate(() => (window.t.answers(200), window.t.first("unread"), window.t.mount()));
+  await page.waitForFunction(() => window.t.state().read === "failed", null, { timeout: 10_000 });
+  await page.evaluate(() => window.t.again());
+  const s = await page.evaluate(() => window.t.state());
+  assert.deepEqual(
+    [s.searched, s.store, s.blocks, s.unread, s.drawn],
+    [1, 0, 0, "the collateral's prices were", false],
+  );
+  await page.evaluate(() => window.t.known());
+  await page.waitForFunction(() => window.t.state().drawn, null, { timeout: 10_000 });
   await ctx.close();
 });

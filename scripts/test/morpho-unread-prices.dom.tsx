@@ -1,7 +1,7 @@
 // The browser entry morpho-unread-prices.test.mjs bundles: useMorphoFlows over
 // the sample position, its daily store read answered by hand, and an event's
 // cells under what the hook hands the cards.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
@@ -15,6 +15,11 @@ const dataOf = (e: BaseActivityEvent) => e.context!.data as MorphoContext;
 const owing = events.findLast((e) => Number(dataOf(e).debtAfter) > 0)!;
 const asked = { store: 0, blocks: 0 };
 let status = 502;
+const SERIES = { oracle: "0xa", collateral: "0xb", loan: "0xc" };
+type Given = { series: typeof SERIES | "reading" | "unread"; loan: string | null; events: BaseActivityEvent[] };
+let given: (g: Partial<Given>) => void;
+let first: Partial<Given> = {};
+let searched = 0;
 let flows: ReturnType<typeof useMorphoFlows>;
 let cells: ReturnType<typeof useMorphoCells>;
 
@@ -35,18 +40,21 @@ function Cells() {
 }
 
 function Page() {
+  const [g, setG] = useState<Given>({ series: SERIES, loan: "USDC", events, ...first });
+  given = (next) => setG((was) => ({ ...was, ...next }));
   // A new object on each render, as the page hands it.
   flows = useMorphoFlows({
-    wholeEvents: events,
+    wholeEvents: g.events,
     fetchAll: null,
     marketId: "0x1",
     chainId: 1,
-    loanSymbol: "USDC",
+    loanSymbol: g.loan,
     collSymbol: "wstETH",
     lltv: sample.position.lltv,
     open: false,
     live: null,
-    series: { oracle: "0xa", collateral: "0xb", loan: "0xc" },
+    series: g.series,
+    seriesAgain: () => void searched++,
   });
   const { focus } = flows;
   const card = useMemo(() => <Cells />, []);
@@ -54,11 +62,19 @@ function Page() {
 }
 
 (window as unknown as { t: unknown }).t = {
+  /** Before the mount: the position's tokens not in, or its oracle not found. */
+  first: (series: "reading" | "unread") =>
+    void (first = { series, loan: series === "reading" ? null : "USDC", events: events.slice(0, -1) }),
+  /** The tokens and the oracle in. */
+  known: () => flushSync(() => given({ series: SERIES, loan: "USDC" })),
+  /** One more event, a day after the last. */
+  arrives: () => flushSync(() => given({ events })),
   mount: () => flushSync(() => createRoot(document.getElementById("root")!).render(<Page />)),
   answers: (s: number) => void (status = s),
   again: () => flushSync(() => flows.again!()),
   state: () => ({
     ...asked,
+    searched,
     read: flows.read,
     unread: flows.unread ?? null,
     again: flows.again != null,

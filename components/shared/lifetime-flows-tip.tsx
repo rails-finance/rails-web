@@ -624,7 +624,7 @@ function SideSumTable({
               </td>
               <td className="whitespace-nowrap py-0.5 text-right">
                 <Prov info={flowAssetProv(h.symbol, sum.total.seg, side, when, isLive, daily, unit)}>
-                  {!unit && h.unpriced ? NO_FIGURE : wholeUsd(heldDollars[i], unit)}
+                  {h.unpriced ? NO_FIGURE : wholeUsd(heldDollars[i], unit)}
                 </Prov>
               </td>
             </tr>

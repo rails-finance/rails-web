@@ -40,7 +40,7 @@
 
 import { actedByOther } from "@/lib/shared/external-actor";
 import { morphoAdapterRule } from "@/lib/morpho/adapters";
-import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
+import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
@@ -48,7 +48,9 @@ import type { BaseActivityEvent, MorphoContext, MorphoEventType } from "@/lib/sh
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import { morphoPriceHelp } from "@/lib/morpho/flows-health";
 import type { MorphoClosePrice } from "@/lib/morpho/price-days";
-import type { DayObs } from "@/lib/shared/price-series";
+import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
+import type { DayObs, PriceStands } from "@/lib/shared/price-series";
+import { formatDate } from "@/lib/date";
 
 const DAY_S = 86_400;
 const ONE_YEAR_S = 31_557_600;
@@ -308,9 +310,11 @@ export function morphoLif(lltv: number): number {
 export interface MorphoReplayed {
   ev: MorphoFlowEvent;
   /** The oracle price the row is valued at, and whether it was the row's
-   *  or its day's (else the nearest priced row's). */
-  price: number;
+   *  or its day's (else the nearest within 7 days, from the UTC day `near`);
+   *  null where there is none that near. */
+  price: number | null;
   ownPrice: boolean;
+  near?: number;
   legs: { bucket: string; amount: number }[];
   /** Balances after the row. */
   coll: number;
@@ -318,11 +322,35 @@ export interface MorphoReplayed {
   supply: number;
 }
 
-/** The per-row replay. `lltv` sizes a bad-debt liquidation's repaid part. */
-export function replayMorpho(events: MorphoFlowEvent[], lltv: number): MorphoReplayed[] {
+/** A price of the past: when it was, its UTC day, and the block it was read at. */
+interface PastPrice {
+  at: number;
+  day: number;
+  price: number;
+  block: number | null;
+}
+
+/** Every price of the past, oldest first: the rows' and the store's closes. */
+function pastPrices(events: readonly MorphoFlowEvent[], closes?: readonly MorphoClosePrice[]): PastPrice[] {
+  const out: PastPrice[] = [];
+  for (const e of events)
+    if (e.price != null && e.price > 0)
+      out.push({ at: e.ts, day: Math.floor(e.ts / DAY_S), price: e.price, block: e.block });
+  for (const [day, price, block] of closes ?? []) out.push({ at: (day + 1) * DAY_S, day, price, block });
+  return out.sort((a, b) => a.at - b.at);
+}
+
+/** The per-row replay. `lltv` sizes a bad-debt liquidation's repaid part. A row
+ *  with no price takes the nearest of the rows' and `closes` within 7 days;
+ *  with `anyAge`, the last priced row's however old, else the first's. */
+export function replayMorpho(
+  events: MorphoFlowEvent[],
+  lltv: number,
+  o: { closes?: readonly MorphoClosePrice[]; anyAge?: boolean } = {},
+): MorphoReplayed[] {
   const lif = morphoLif(lltv);
-  const firstPrice = events.find((e) => e.price != null)?.price ?? 0;
-  let lastPrice = firstPrice;
+  const past = o.anyAge ? [] : pastPrices(events, o.closes);
+  let lastPrice = events.find((e) => e.price != null)?.price ?? 0;
   let coll = 0;
   let debt = 0;
   let supply = 0;
@@ -330,6 +358,8 @@ export function replayMorpho(events: MorphoFlowEvent[], lltv: number): MorphoRep
   for (const ev of events) {
     const own = ev.price != null && ev.price > 0;
     if (own) lastPrice = ev.price as number;
+    const near = own || o.anyAge ? undefined : nearestRead(past, ev.ts).read;
+    const price = own ? (ev.price as number) : o.anyAge ? lastPrice : (near?.price ?? null);
     const legs: { bucket: string; amount: number }[] = [];
     const add = (bucket: string, amount: number) => {
       if (Math.abs(amount) > DUST) legs.push({ bucket, amount });
@@ -349,9 +379,8 @@ export function replayMorpho(events: MorphoFlowEvent[], lltv: number): MorphoRep
     if (ev.kind === "liquidation") {
       const cleared = Math.max(0, -act);
       // No collateral left: the rest of the debt is written off.
-      const price = own ? (ev.price as number) : lastPrice;
-      const seizedValue = (-dColl * price) / lif;
-      const bad = collAfter <= DUST && debtAfter <= DUST && price > 0 ? Math.max(0, cleared - seizedValue) : 0;
+      const seizedValue = (-dColl * (price ?? 0)) / lif;
+      const bad = collAfter <= DUST && debtAfter <= DUST && (price ?? 0) > 0 ? Math.max(0, cleared - seizedValue) : 0;
       add(MO.debtLiquidated, cleared - bad);
       add(MO.badDebt, bad);
       if (act > 0) add(MO.borrowed, act);
@@ -378,8 +407,9 @@ export function replayMorpho(events: MorphoFlowEvent[], lltv: number): MorphoRep
     }
     out.push({
       ev,
-      price: own ? (ev.price as number) : lastPrice,
+      price,
       ownPrice: own,
+      ...(near ? { near: near.day } : {}),
       legs,
       coll: collAfter,
       debt: debtAfter,
@@ -448,6 +478,9 @@ export interface MorphoFlowOptions {
    *  the store has the market's oracle; unset, each day is priced at the block
    *  of its last event. */
   closes?: MorphoCloses | null;
+  /** A row with no price takes the last one however old (Lido Lend, which
+   *  prices few of its days). */
+  anyAge?: boolean;
 }
 
 /** The replay with the rates between rows, for the timeline, the cards and
@@ -465,7 +498,7 @@ export interface MorphoFlowReplay {
 }
 
 export function morphoFlowReplay(events: MorphoFlowEvent[], o: MorphoFlowOptions): MorphoFlowReplay {
-  const replayed = replayMorpho(events, o.lltv);
+  const replayed = replayMorpho(events, o.lltv, { closes: o.closes?.prices, anyAge: o.anyAge });
   const roles = morphoRoles(replayed);
   const borrowRate: number[] = [];
   const supplyRate: number[] = [];
@@ -493,12 +526,12 @@ export function morphoFlowReplay(events: MorphoFlowEvent[], o: MorphoFlowOptions
   let inDebt = 0;
   for (const r of replayed) {
     for (const l of r.legs) {
-      const v = COLL_KEYS.has(l.bucket) ? l.amount * r.price : l.amount;
+      const v = COLL_KEYS.has(l.bucket) ? l.amount * (r.price ?? 0) : l.amount;
       if (OUT_KEYS.has(l.bucket)) continue;
       if (COLL_KEYS.has(l.bucket) || SUPPLY_KEYS.has(l.bucket)) inColl += v;
       else inDebt += v;
     }
-    peak = Math.max(peak, inColl, inDebt, r.coll * r.price + r.supply, r.debt);
+    peak = Math.max(peak, inColl, inDebt, r.coll * (r.price ?? 0) + r.supply, r.debt);
   }
   const scale = unitScaleFor(peak);
   return { replayed, roles, borrowRate, supplyRate, grain: 10 ** scale, scale };
@@ -510,6 +543,20 @@ const grow = (rate: number, dt: number) => 1 + rate * (Math.max(0, dt) / ONE_YEA
 const COLL = "coll";
 const SUPPLY = "supply";
 const DEBT = "debt";
+
+/** Why a row's price is not its day's: the day it is from, or that it has none. */
+const unpricedWhy = (symbol: string, r: MorphoReplayed): string => {
+  const day = formatDate(Math.floor(r.ev.ts / DAY_S) * DAY_S);
+  return r.near != null
+    ? `The ${symbol} moved on ${day} is priced at the oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: that day has none.`
+    : `The ${symbol} moved on ${day} has no figure: the oracle has no price within ${NEAR_DAYS} days of it.`;
+};
+
+/** A collateral leg at its row's price; with none it has no figure. */
+const collLeg = (r: MorphoReplayed, l: { bucket: string; amount: number }, symbol: string, grain: number): FlowLeg =>
+  r.price != null
+    ? { bucket: l.bucket, usd: l.amount * r.price * grain, symbol }
+    : { bucket: l.bucket, usd: null, price: null, amount: l.amount, symbol };
 
 /** The replayed rows as the timeline's events: each one's legs, balances and
  *  prices in the model's figures. */
@@ -527,16 +574,18 @@ function flowRows(rp: MorphoFlowReplay, o: MorphoFlowOptions): FlowEvent[] {
     if (roles.borrower) {
       balances.push({ asset: COLL, symbol: o.collSymbol, side: "collateral", amount: Math.max(0, r.coll) });
       balances.push({ asset: DEBT, symbol: o.loanSymbol, side: "debt", amount: Math.max(0, r.debt) });
-      if (r.ownPrice && r.price > 0) prices.push({ asset: COLL, usd: r.price * G });
+      if (r.ownPrice && r.price) prices.push({ asset: COLL, usd: r.price * G });
       prices.push({ asset: DEBT, usd: G });
     }
-    // A row whose day has no oracle read takes the last read before it.
+    // A row whose day has no oracle price takes the nearest, or has none.
     const unsure =
       roles.borrower && !r.ownPrice && (r.coll > DUST || r.legs.some((l) => COLL_KEYS.has(l.bucket)))
         ? [
             {
               side: "collateral" as const,
-              why: `${o.collSymbol} priced at the oracle's last read before this row: the oracle is not read on this row's day.`,
+              why: o.anyAge
+                ? `${o.collSymbol} priced at the oracle's last read before this row: the oracle is not read on this row's day.`
+                : unpricedWhy(o.collSymbol, r),
               held: true,
             },
           ]
@@ -560,7 +609,7 @@ function flowRows(rp: MorphoFlowReplay, o: MorphoFlowOptions): FlowEvent[] {
               : "collateral",
       legs: r.legs.map((l) =>
         COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * r.price * G, symbol: o.collSymbol }
+          ? collLeg(r, l, o.collSymbol, G)
           : { bucket: l.bucket, usd: l.amount * G, symbol: o.loanSymbol },
       ),
       tx: r.ev.tx,
@@ -683,27 +732,46 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
   const nowColl = open ? (o.live?.coll ?? last.coll) : 0;
   const nowDebt = open ? (o.live?.debt ?? last.debt * grow(rp.borrowRate[replayed.length - 1], sinceLast)) : 0;
   const nowSupply = open ? (o.live?.supply ?? last.supply * grow(rp.supplyRate[replayed.length - 1], sinceLast)) : 0;
-  const pricedNow = livePrice ?? last.price;
 
   // The collateral's oracle price on each day a row priced it, and today's.
   // With the store's closes, every day of the life has its own.
   const closes = o.closes?.prices.length ? o.closes : null;
+  const past = pastPrices(events, closes?.prices);
+  // With no live price, today's is the nearest close's or row's; without the
+  // store, the last row's, as on the days between events.
+  const nearNow = livePrice == null && open && closes ? (nearestRead(past, o.now).read ?? null) : null;
+  const pricedNow = livePrice ?? (closes ? (nearNow?.price ?? null) : last.price);
   const collObs = new Map<number, DayObs>();
   const observe = (d: number, usd: number, block?: number | null) =>
     collObs.set(d, block != null ? [d, usd, block] : [d, usd]);
-  const closeOf = new Map<number, number>();
+  const closed = new Set<number>();
   for (const [d, price, block] of closes?.prices ?? []) {
     if (d < firstDay || d > endDay) continue;
-    closeOf.set(d, price);
+    closed.add(d);
     observe(d, price * G, block);
   }
   for (const r of replayed) {
     const d = Math.floor(r.ev.ts / DAY_S);
-    if (r.ownPrice && r.price > 0 && r.price !== closeOf.get(d)) observe(d, r.price * G);
+    if (r.ownPrice && r.price && !closed.has(d)) observe(d, r.price * G);
   }
-  // Days before the first priced row take its price, as their flows do.
-  if (![...collObs.keys()].some((d) => d <= firstDay) && replayed[0].price > 0)
-    observe(firstDay, replayed[0].price * G);
+  // A day with none of its own takes the nearest within 7 days, else it is a
+  // gap: with the store every day, without it the days with events.
+  const stands: PriceStands = [];
+  if (o.anyAge) {
+    // Days before the first priced row take its price, as their flows do.
+    if (![...collObs.keys()].some((d) => d <= firstDay) && replayed[0].price) observe(firstDay, replayed[0].price * G);
+  } else {
+    const lastEventDay = Math.floor(last.ev.ts / DAY_S);
+    const days = closes
+      ? Array.from({ length: (open ? today : lastEventDay) - firstDay + 1 }, (_, i) => firstDay + i)
+      : [...new Set(replayed.map((r) => Math.floor(r.ev.ts / DAY_S)))];
+    for (const d of days) {
+      if (collObs.has(d) || (d === today && livePrice != null)) continue;
+      const near = nearestRead(past, Math.min((d + 1) * DAY_S - 1, o.now)).read;
+      observe(d, near ? near.price * G : Number.NaN, near?.block);
+      stands.push([d, near?.day ?? null]);
+    }
+  }
   if (livePrice != null && open) observe(today, livePrice * G);
   // The debt's and the supply's price each day: a grain a token, grown at the
   // rate since the last row to the day's end; today's meets the live read.
@@ -729,7 +797,13 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
   if (open) {
     if (roles.borrower && nowColl > DUST)
-      assets.push({ side: "collateral", symbol: o.collSymbol, amount: nowColl, usd: nowColl * pricedNow * G });
+      assets.push({
+        side: "collateral",
+        symbol: o.collSymbol,
+        amount: nowColl,
+        usd: nowColl * (pricedNow ?? 0) * G,
+        ...(pricedNow == null ? { unpriced: true as const } : {}),
+      });
     if (roles.lender && nowSupply > DUST)
       assets.push({ side: "collateral", symbol: o.loanSymbol, amount: nowSupply, usd: nowSupply * G });
     if (roles.borrower && nowDebt > DUST)
@@ -748,15 +822,28 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
     buckets,
     days,
     live: {
-      collateralUsd: open ? ((roles.borrower ? nowColl * pricedNow : 0) + (roles.lender ? nowSupply : 0)) * G : 0,
+      collateralUsd: open
+        ? ((roles.borrower ? nowColl * (pricedNow ?? 0) : 0) + (roles.lender ? nowSupply : 0)) * G
+        : 0,
       debtUsd: open && roles.borrower ? nowDebt * G : 0,
       assets,
+      ...(nearNow && nowColl > DUST
+        ? {
+            unsure: [
+              {
+                side: "collateral" as const,
+                why: `${o.collSymbol} is valued at the oracle's price of ${formatDate(nearNow.day * DAY_S)}: its price now was not read.`,
+              },
+            ],
+          }
+        : {}),
     },
     todayPrices: {
-      ...(roles.borrower ? { [COLL]: pricedNow * G, [DEBT]: G } : {}),
+      ...(roles.borrower ? { ...(pricedNow != null ? { [COLL]: pricedNow * G } : {}), [DEBT]: G } : {}),
       ...(roles.lender ? { [SUPPLY]: G } : {}),
     },
     dailyPrices,
+    ...(roles.borrower && stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
     ...(roles.borrower
       ? {
@@ -766,7 +853,7 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
           priceMarks: { [COLL]: { help: morphoPriceHelp(o.loanSymbol, closes != null) } },
           carriedWhy: {
             [COLL]: closes
-              ? "no price is stored for this market's oracle on this day, so it keeps the last one."
+              ? `no price is stored for this market's oracle on this day, so it takes the nearest within ${NEAR_DAYS} days.`
               : "no daily oracle price is recorded for this market, so a day between events keeps the price of the last day with events.",
           },
         }
@@ -806,7 +893,7 @@ export function morphoFlowWords(
       : `the change in ${collSymbol}'s oracle price, in ${loanSymbol}, since each flow`
     : "the interest the supply earned at the market's rate since the position's last event";
   const supplyBasis = `the ${loanSymbol} supplied after the last event by then, grown at the rate the market paid until its next event (after the last, its supply rate now).`;
-  const collBasis = `the ${collSymbol} held after the last event by then, at the market oracle's price on the latest day that priced it, in ${loanSymbol}.`;
+  const collBasis = `the ${collSymbol} held after the last event by then, at the market oracle's price ${closes ? `at the day's close (a day with none takes the nearest within ${NEAR_DAYS} days)` : "on the latest day that priced it"}, in ${loanSymbol}.`;
   return {
     held: "Still supplied",
     throughput: closes
@@ -832,7 +919,7 @@ export function morphoFlowWords(
       debt: `the ${loanSymbol} owed after the last event by then, grown at the rate the market charged until its next event (after the last, its borrow rate now).`,
     },
     linePrices: roles.borrower
-      ? `in ${loanSymbol}, with the collateral at the oracle price of its latest priced day and the debt${roles.lender ? " and the supply" : ""} grown at the market's rate since the last event`
+      ? `in ${loanSymbol}, with the collateral at the oracle price ${closes ? "at each day's close" : "of its latest priced day"} and the debt${roles.lender ? " and the supply" : ""} grown at the market's rate since the last event`
       : `in ${loanSymbol}, with the supply grown at the market's rate since the last event`,
     moment: {
       face: roles.borrower ? ["debt"] : ["collateral"],
@@ -874,7 +961,7 @@ export function morphoFocusEvents(rp: MorphoFlowReplay, loanSymbol: string, coll
         else if (!COLL_KEYS.has(l.bucket) && !SUPPLY_KEYS.has(l.bucket)) debtMove += sign * l.amount;
       }
     const collHeld = Math.max(0, collIsSupply ? lastOf.supply : lastOf.coll);
-    const collPrice = collIsSupply ? G : lastOf.price * G;
+    const collPrice = collIsSupply ? G : (lastOf.price ?? Number.NaN) * G;
     const debtHeld = Math.max(0, lastOf.debt);
     const rate = roles.borrower ? rp.borrowRate[i] : rp.supplyRate[i];
     return {
@@ -883,7 +970,7 @@ export function morphoFocusEvents(rp: MorphoFlowReplay, loanSymbol: string, coll
       ...(r.ev.tx ? { tx: r.ev.tx } : {}),
       legs: r.legs.map((l) =>
         COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * r.price * G, amount: l.amount, symbol: collSymbol }
+          ? { ...collLeg(r, l, collSymbol, G), amount: l.amount }
           : {
               bucket: l.bucket,
               usd: l.amount * G,
@@ -913,8 +1000,10 @@ export function morphoFocusEvents(rp: MorphoFlowReplay, loanSymbol: string, coll
   });
 }
 
-/** How many collateral flows were valued at the nearest priced row's
- *  oracle price. */
-export function morphoUnpriced(rp: MorphoFlowReplay): number {
-  return rp.replayed.filter((r) => !r.ownPrice && r.legs.some((l) => COLL_KEYS.has(l.bucket))).length;
+/** How many collateral flows were valued at another day's oracle price
+ *  (`near`), and how many have no price near them (`none`). */
+export function morphoUnpriced(rp: MorphoFlowReplay): { near: number; none: number } {
+  const rows = rp.replayed.filter((r) => !r.ownPrice && r.legs.some((l) => COLL_KEYS.has(l.bucket)));
+  const none = rows.filter((r) => r.price == null).length;
+  return { near: rows.length - none, none };
 }
