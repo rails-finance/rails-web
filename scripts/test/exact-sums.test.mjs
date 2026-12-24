@@ -68,7 +68,7 @@ test("a figure that is worked out says its last digits are approximate", () => {
     for (const r of receipts) if (r.formula.includes("÷")) assert.equal(r.approximate, true, r.formula);
   // Maker's cleared debt is the row's art × rate, in every digit.
   const [maker] = families.makerdao;
-  assert.equal(maker.receipts.find((r) => r.formula.startsWith("Σ debt written down over")).approximate, false);
+  assert.equal(maker.receipts.find((r) => r.formula === "Σ debt written down").approximate, false);
 });
 
 test("a sum is exact while every amount in it is", () => {
