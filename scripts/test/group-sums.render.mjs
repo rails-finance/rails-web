@@ -737,6 +737,30 @@ const made = {};
     "Redemptions",
   );
   made.oneBlock = { lines: labels(sheet), members: sheet.sides[1].assets.map((r) => `${r.label} ${r.amount.text}`) };
+  // Two deposits in a position's first block, 30 and 12: no reading before it.
+  const deposit = (id, amount) => ({
+    id,
+    timestamp: 10,
+    number: Number(id),
+    sheet: alchemixSheet({
+      legs: [
+        {
+          id,
+          txHash: `0x${id}`,
+          blockNumber: 10,
+          context: { data: { eventType: "deposit", raw: { amount: `${amount}${"0".repeat(18)}` } } },
+        },
+      ],
+      state: at(10, 42, 0, 2),
+      before: null,
+      mytSymbol: "mixWETH",
+      syntheticSymbol: "alETH",
+      unit: { symbol: "WETH", decimals: 18 },
+      ratios: null,
+      coords: {},
+    }),
+  });
+  made.firstBlock = labels(mergeGroupSheet([deposit("1", 30), deposit("2", 12)], "Deposits"));
 }
 {
   const { aaveFamilySheet } = await import("@/components/protocol/aave-v3/aave-family-sheet");
@@ -789,8 +813,9 @@ const made = {};
     legs: [{ bucket, symbol: "USDC", amount, usd: amount, price: 1, block: 100 }],
   });
   const both = [move("in", "deposited", 100), move("out", "withdrawn", 80)];
-  const sheetOf = (state, events, eventId, label) =>
+  const sheetOf = (state, events, eventId, label, more) =>
     aaveFamilySheet({
+      ...more,
       state,
       prev: undefined,
       coords: { txHash: "0xaa", blockNumber: 100 },
@@ -800,6 +825,28 @@ const made = {};
       eventId,
     });
   const kept = stateOf([500, 520]);
+  // The reserve as a token with no symbol, which its row and the read name apart.
+  const nameless = stateOf([500, 520]);
+  nameless.reserves[0].symbol = null;
+  const byAddress = both.map((e) => ({
+    ...e,
+    legs: e.legs.map((l) => ({ ...l, symbol: "0xusdc", address: "0xusdc" })),
+  }));
+  // A second USDC the transaction only took in.
+  const namesakes = stateOf([500, 520]);
+  namesakes.reserves.push({ ...namesakes.reserves[0], reserve: "0xusdc2", supply: leg(0, 7) });
+  const twoTokens = both.map((e) => ({ ...e, legs: e.legs.map((l) => ({ ...l, address: "0xusdc" })) }));
+  twoTokens[0].legs.push({ ...twoTokens[0].legs[0], address: "0xusdc2", amount: 7, usd: 7 });
+  const own = [
+    {
+      side: "supply",
+      symbol: "USDC",
+      address: "0xUSDC",
+      change: "100.000001",
+      changeProv: { kind: "chain", summary: "The log." },
+    },
+  ];
+  const receipts = (sheet) => sheet.sides[0].rows.map((r) => [r.amount.value ?? null, r.amount.info.summary]);
   made.aave = {
     supply: labels(sheetOf(kept, both, "in", "Supply")),
     withdrawal: labels(sheetOf(kept, both, "out", "Withdraw")),
@@ -807,6 +854,11 @@ const made = {};
     passedThrough: labels(sheetOf(stateOf([0, 0], false), [both[0], move("out", "withdrawn", 100)], "in", "Supply")),
     oneWay: labels(sheetOf(stateOf([500, 600]), [both[0]], "in", "Supply")),
     noFlows: labels(sheetOf(stateOf([500, 600]), null, "in", "Supply")),
+    // The block held other transactions: its read keeps its net.
+    ofBlock: labels(sheetOf(kept, both, "in", "Supply", { balancesOnly: true })),
+    nameless: labels(sheetOf(nameless, byAddress, "in", "Supply")),
+    namesakes: labels(sheetOf(namesakes, twoTokens, "in", "Supply")),
+    receipts: receipts(sheetOf(kept, both, "in", "Supply", { own })),
     // A group that reads this sheet counts the transaction once.
     grouped: labels(
       mergeGroupSheet(

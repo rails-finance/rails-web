@@ -100,7 +100,7 @@ const TIPS = {
   event: (sym: string, side: FlowSide) =>
     `The ${sym} this transaction moved on the ${side === "collateral" ? "supplied" : "borrowed"} side, read from the Pool before and after it, at the oracle's ${sym} price at this block.`,
   line: (sym: string, side: FlowSide) =>
-    `The ${sym} this transaction moved one way on the ${side === "collateral" ? "supplied" : "borrowed"} side, from its events. It moved ${sym} the other way too, on a line of its own.`,
+    `The ${sym} this transaction moved one way on the ${side === "collateral" ? "supplied" : "borrowed"} side, from its events. It moved ${sym} the other way too, on another line.`,
   last: (side: FlowSide) =>
     `The ${side === "collateral" ? "collateral" : "debt"}'s total in dollars once the previous transaction on this timeline had run, read from the Pool at that block.`,
   interest: (side: FlowSide) =>
@@ -210,6 +210,23 @@ const ltvOf = (a: AaveV3AccountSide): number | null => {
   return coll > 0 ? (baseToUsd(a.totalDebtBase) / coll) * 100 : null;
 };
 
+/** What an event moved of a reserve, as its row states it, with its receipt. */
+export type AaveOwnMove = Pick<AaveRowLane, "side" | "symbol" | "address" | "change" | "changeProv">;
+
+/** The event's receipt and exact figure for a line it alone moved. */
+function ownFigure(
+  own: readonly AaveOwnMove[] | undefined,
+  leg: "supply" | "debt",
+  isReserve: (o: AaveOwnMove) => boolean,
+  l: TxLine,
+): { info: Provenance; value: string } | null {
+  const o = own?.find((x) => x.side === leg && isReserve(x));
+  const exact = o?.change.replace(/^[-+\u2212]/, "");
+  const size = Math.abs(l.amount);
+  if (!o || !exact || !(Math.abs(Number(exact) - size) <= Math.max(1e-6, size * 1e-6))) return null;
+  return { info: o.changeProv, value: `${l.amount < 0 ? "−" : "+"}${groupExact(exact)}` };
+}
+
 /** One side's panel. */
 function sheetSide(
   state: AaveV3PositionState,
@@ -223,6 +240,9 @@ function sheetSide(
   repaid: string[] | undefined,
   moves: ReadonlyMap<string, TxMoves>,
   eventId: string | undefined,
+  own: readonly AaveOwnMove[] | undefined,
+  /** The state is read around the block, which holds more than the transaction. */
+  ofBlock: boolean,
 ): SheetSide {
   const leg: Leg = side === "collateral" ? "supply" : "debt";
   const reserves = state.reserves.filter((r) => r.decimals != null);
@@ -231,25 +251,37 @@ function sheetSide(
 
   // The transaction's rows: each reserve it moved on this side. One it moved
   // both ways (a supply and a withdrawal) has a row per line, whatever the net:
-  // the net carries no single event's name.
-  const bothWays = (sym: string) => moves.get(sym)?.both === true;
-  const moved = reserves.filter((r) => legChange(legOf(r, leg), r.decimals!).sign !== 0 || bothWays(reserveSymbol(r)));
+  // the net carries no single event's name. A read of the whole block keeps its
+  // net: the transaction's lines are not all that the block moved.
+  const movesOf = (r: AaveV3PositionStateReserve) => moves.get(r.reserve.toLowerCase()) ?? moves.get(reserveSymbol(r));
+  const split = (m: TxMoves | undefined): m is TxMoves => m?.both === true && !ofBlock;
+  const moved = reserves.filter((r) => legChange(legOf(r, leg), r.decimals!).sign !== 0 || split(movesOf(r)));
   // A reserve that passed through: none held before or after, so the read
   // does not list it.
-  const passed = [...moves].filter(([sym, m]) => m.both && !reserves.some((r) => reserveSymbol(r) === sym));
+  const listed = new Set(reserves.map(movesOf));
+  const passed = [...moves.values()].filter((m) => split(m) && !listed.has(m));
   const acted = moved.length + passed.length;
   const lineRow = (sym: string, r: AaveV3PositionStateReserve | undefined, m: TxMoves, l: TxLine): SheetRow => {
-    const own = eventId != null && l.ids.includes(eventId);
-    const word = own ? sheetRowWord(label, eventType, side, l.amount, WORDS.moved) : l.word;
+    const mine = eventId != null && l.ids.includes(eventId);
+    const exact = mine
+      ? ownFigure(
+          own,
+          leg,
+          (o) => (r && o.address ? o.address.toLowerCase() === r.reserve.toLowerCase() : o.symbol === sym),
+          l,
+        )
+      : null;
+    const word = mine ? sheetRowWord(label, eventType, side, l.amount, WORDS.moved) : l.word;
     return {
       key: `event-${sym}-${l.bucket}`,
       label: acted > 1 ? `${word} · ${sym}` : word,
-      move: { word: l.word, amount: l.amount, own },
+      move: { word: l.word, amount: l.amount, own: mine },
       amount: {
         text: `${l.amount < 0 ? "−" : "+"}${fmtPositionAmount(Math.abs(l.amount))}`,
         symbol: sym,
         address: r?.reserve,
-        info: lineProv(sym, word, l.ids.length),
+        info: exact?.info ?? lineProv(sym, word, l.ids.length),
+        value: exact?.value,
       },
       usd: cellOf(
         amountsUsd(
@@ -263,8 +295,8 @@ function sheetSide(
   };
   const rows: SheetRow[] = moved.flatMap((r) => {
     const sym = reserveSymbol(r);
-    const m = moves.get(sym);
-    if (m?.both) return m.lines.map((l) => lineRow(sym, r, m, l));
+    const m = movesOf(r);
+    if (split(m)) return m.lines.map((l) => lineRow(sym, r, m, l));
     const l = legOf(r, leg);
     const c = legChange(l, r.decimals!);
     const before = humanOf(l.before, r.decimals!);
@@ -295,7 +327,7 @@ function sheetSide(
       tip: TIPS.event(sym, side),
     };
   });
-  rows.push(...passed.flatMap(([sym, m]) => m.lines.map((l) => lineRow(sym, undefined, m, l))));
+  rows.push(...passed.flatMap((m) => m.lines.map((l) => lineRow(m.empty.symbol, undefined, m, l))));
 
   // The carry-forward layer, where the previous transaction was read.
   const carry: SheetSide["carry"] = [];
@@ -489,6 +521,7 @@ export function aaveFamilySheet({
   balancesOnly = false,
   focus,
   eventId,
+  own,
 }: {
   state: AaveV3PositionState;
   prev: AaveV3PositionState | undefined;
@@ -507,6 +540,9 @@ export function aaveFamilySheet({
    *  transaction's events moved a reserve. Without them a reserve has its net. */
   focus?: Pick<FlowFocusValue, "model" | "events"> | null;
   eventId?: string;
+  /** What the event moved, as its row states it: the receipt of its line where
+   *  the transaction moved a reserve both ways. */
+  own?: readonly AaveOwnMove[];
 }): EventSheet {
   const fresh = !!prev && prev.txHash.toLowerCase() !== state.txHash.toLowerCase();
   const prevCoords: V3Coords = { ...coords, txHash: prev?.txHash, blockNumber: prev?.block };
@@ -524,6 +560,8 @@ export function aaveFamilySheet({
       side === "debt" ? repaid : undefined,
       txMoves(focus?.model?.buckets ?? [], events, side),
       eventId,
+      own,
+      balancesOnly === true,
     ),
   );
   // The Pool is read before and after the transaction.

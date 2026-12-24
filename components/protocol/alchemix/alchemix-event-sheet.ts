@@ -711,10 +711,10 @@ export function alchemixSheet({
 
     return {
       sides,
-      // A reading is the block's: two of a group's redemptions in one block
-      // state one change.
-      tx: String(atBlock),
-      txIs: "block" as const,
+      // Between two readings the rows are the block's: two of a group's
+      // redemptions in one block state one change. With none before, each
+      // sheet's rows are its events' logs.
+      ...(before ? { tx: String(atBlock), txIs: "block" as const } : {}),
       panels: [
         { panel: "risk", rows: risk, caption: fall != null && fall > 0 ? WORDS.fall_caption : undefined },
         { panel: "limits", rows: limits, breakdown: params },

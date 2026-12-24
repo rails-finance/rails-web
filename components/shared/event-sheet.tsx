@@ -181,7 +181,8 @@ export interface EventSheet {
   /** What the sheet states whole, set where that is more than its event: a
    *  group counts its members of one key once. A transaction's hash, or with
    *  `txIs` "block" the block's number, on a sheet read before and after its
-   *  block (f(x), Alchemix). A key to compare, never a hash to print. */
+   *  block (f(x), Alchemix, the Aave family where the block holds more than
+   *  the transaction). A key to compare, never a hash to print. */
   tx?: string;
   /** What `tx` names, where it is not a transaction. */
   txIs?: "block";

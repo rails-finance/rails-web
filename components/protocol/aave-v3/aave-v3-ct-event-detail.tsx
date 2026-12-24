@@ -847,6 +847,9 @@ export function useAaveV3EventBody({
       balancesOnly,
       focus,
       eventId,
+      own: unread
+        ? undefined
+        : axes.flatMap((a) => (a.change == null ? [] : [{ ...a, change: a.change, address: a.reserve }])),
     });
   } else if (!readLane && !waiting && !unread && balanceStats.length > 0) {
     // A row with no read (a shared block, a fee's row): the row's own figures.

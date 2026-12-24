@@ -131,6 +131,28 @@ test("Alchemix: two redemptions in one block count once, on one line that names 
   );
 });
 
+test("Alchemix: two deposits in a position's first block both count", () => {
+  assert.deepEqual(made.firstBlock[0], ["Deposits 42"]);
+});
+
+test("Aave V3 and SparkLend: a read of a block with other transactions keeps its net", () => {
+  assert.deepEqual(made.aave.ofBlock, [["Supply 20"], []]);
+});
+
+test("Aave V3 and SparkLend: a reserve is matched to its moves by address", () => {
+  assert.deepEqual(
+    made.aave.nameless[0].map((l) => l.replace(/ · \S+/, "")),
+    ["Supply +100", "Withdraw −80"],
+  );
+  assert.deepEqual(made.aave.namesakes[0], ["Supply · USDC +100", "Withdraw · USDC −80", "Supply · USDC 7"]);
+});
+
+test("Aave V3 and SparkLend: the event's line has its row's receipt and exact figure", () => {
+  const [mine, other] = made.aave.receipts;
+  assert.deepEqual(mine, ["+100.000001", "The log."]);
+  assert.equal(other[0], null);
+});
+
 test("Aave V3 and SparkLend: a reserve supplied and withdrawn in one transaction has a line for each", () => {
   const { supply, withdrawal, netNothing, passedThrough, grouped } = made.aave;
   for (const s of [supply, withdrawal, grouped]) assert.deepEqual(s, [["Supply +100", "Withdraw −80"], []]);

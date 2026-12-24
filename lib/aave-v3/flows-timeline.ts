@@ -427,14 +427,17 @@ export function focusEventsFromLegs<E extends BaseActivityEvent>(
       // With its parts: the price at the leg's block, or none.
       if (priceNote)
         return [
-          flowLeg({
-            bucket,
-            amount: l.amount,
-            symbol: l.symbol,
-            price: l.price,
-            block: ev.blockNumber,
-            priceNote: priceNote(l, ev.blockNumber),
-          }),
+          {
+            ...flowLeg({
+              bucket,
+              amount: l.amount,
+              symbol: l.symbol,
+              price: l.price,
+              block: ev.blockNumber,
+              priceNote: priceNote(l, ev.blockNumber),
+            }),
+            ...(l.address ? { address: l.address.toLowerCase() } : {}),
+          },
         ];
       const price = l.price != null && l.price > 0 ? l.price : priceToday(l.address);
       return [{ bucket, usd: price == null ? null : l.amount * price, amount: l.amount, symbol: l.symbol }];
