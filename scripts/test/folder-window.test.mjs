@@ -69,12 +69,16 @@ async function open({ paged = false, at, width = 1440, count = COUNT, sync = fal
     hang: (on) => page.evaluate((h) => void (window.t.hang = h), on),
     release: () => page.evaluate(() => window.t.release()),
     sync: (on) => page.evaluate((s) => window.t.sync(s), on),
-    /** Makes the 15 s a step waits for members last `ms`. */
-    hurry: (ms) =>
-      page.evaluate((ms) => {
-        const { setTimeout: set } = window;
-        window.setTimeout = (f, t, ...a) => set(f, t === 15_000 ? ms : t, ...a);
-      }, ms),
+    /** Makes the 15 s a step waits for members last `ms`, and the 60 s a read
+     *  has last `most`. */
+    hurry: (ms, most = 60_000) =>
+      page.evaluate(
+        ([ms, most]) => {
+          const { setTimeout: set } = window;
+          window.setTimeout = (f, t, ...a) => set(f, t === 15_000 ? ms : t === 60_000 ? most : t, ...a);
+        },
+        [ms, most],
+      ),
     /** Presses the group's pill and waits for its members. */
     show: async () => {
       await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
@@ -479,6 +483,48 @@ test("a verifier's group is drawn whole, or refused", { skip }, async () => {
     if (how === "show") await o.show();
     else await openGroup(page, frame, { allMembers: false });
     await assert.rejects(drawAllMembers(page, el, { wait: 1500 }), why);
+    if (of.paged) {
+      await drawAllMembers(page, el, { held: true });
+      assert.equal((await o.read()).drawn, 400);
+    }
     await o.ctx.close();
   }
+});
+
+test("a read with no answer in a minute is given up, and Try again then asks anew", { skip }, async () => {
+  const { ctx, page, hang, hurry, until } = await open({ paged: true });
+  const again = () => page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+  await hurry(500, 2500);
+  await hang(true);
+  await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+  assert.equal((await until((r) => r.part)).asked, 1);
+  await hang(false);
+  await again();
+  const got = await until((r) => r.drawn > 0);
+  assert.ok(got.drawn > 0);
+  assert.equal(got.asked, 2);
+  await ctx.close();
+});
+
+test("Try again on a read still out says again that it did not load", { skip }, async () => {
+  const { ctx, page, hang, hurry, step, until } = await open({ paged: true });
+  await step(-1);
+  await until((r) => r.at === "group");
+  await hurry(600);
+  await hang(true);
+  await page.evaluate(() => document.querySelector('[data-group-pill="closed"]').click());
+  await until((r) => r.asked === 1);
+  await step(-1);
+  await until((r) => r.part);
+  await page.evaluate(() => document.querySelector('[data-group-page="failed"] button').click());
+  assert.equal((await until((r) => !r.part)).part, false);
+  const got = await until((r) => r.part);
+  assert.deepEqual([got.part, got.asked], [true, 1]);
+  await ctx.close();
+});
+
+test("a new history's reads do not wait for one still out from the old", { skip }, async () => {
+  const { ctx, page } = await open({ count: 300 });
+  assert.deepEqual(await page.evaluate(() => window.t.twoTips()), ["first", "second"]);
+  await ctx.close();
 });

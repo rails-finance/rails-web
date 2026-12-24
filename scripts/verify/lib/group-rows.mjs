@@ -63,10 +63,11 @@ export async function restMembers(page) {
  *  where it draws the ones near the window, else by its next-batch button.
  *  They stay drawn for the caller to read, until `restMembers`. A served group
  *  is waited for while its members are read. Throws where they did not load,
- *  where a part of them is still to be read, or where some are not drawn. A
+ *  where a part of them is still to be read or where some are not drawn; with
+ *  `held`, as many of the ones the page holds as it draws at once will do. A
  *  Playwright click would scroll the button into view and trip the window's
  *  sentinel under it. */
-export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_000 } = {}) {
+export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_000, held: enough = false } = {}) {
   const count = () =>
     frameHandle.evaluate((el) => {
       const list = el.querySelector(":scope > [data-group-members]");
@@ -94,7 +95,7 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
   if (!held.list) await no("draws no list of members");
   if (held.reading) await no("is still reading its members");
   if (held.failed) await no("did not load its members");
-  if (held.left > 0) await no(`has ${held.left} members not read`);
+  if (held.left > 0 && !enough) await no(`has ${held.left} members not read`);
   const whole = ({ drawn, of }) => drawn >= of;
   for (let i = 0; i < max; i++) {
     const pressed = await frameHandle.evaluate((el) => {
@@ -112,7 +113,7 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
     await page.waitForTimeout(50);
   }
   const got = await count();
-  if (whole(got)) return;
+  if (enough || whole(got)) return;
   await no(`has ${got.drawn} of its ${got.of} members drawn`);
 }
 
@@ -120,7 +121,8 @@ export async function drawAllMembers(page, frameHandle, { max = 200, wait = 30_0
  *  as beside a pane: `frame` is a Locator on a closed `[data-group-frame]`.
  *  Retries the trigger, since a press before hydration is lost. Resolves true
  *  once the frame reads "open", with every member drawn unless `allMembers` is
- *  false, and throws where they cannot all be. */
+ *  false, and throws where they cannot all be; "held" draws what the page
+ *  holds and can draw at once. */
 export async function openGroup(page, frame, { tries = 6, allMembers = true } = {}) {
   const handle = await frame.elementHandle();
   if (!handle) return false;
@@ -136,7 +138,7 @@ export async function openGroup(page, frame, { tries = 6, allMembers = true } = 
       const pill = await handle.$('[data-group-pill="closed"]');
       await pill?.click({ timeout: 5000 }).catch(() => {});
       if (pill && (await opened())) {
-        if (allMembers) await drawAllMembers(page, handle);
+        if (allMembers) await drawAllMembers(page, handle, { held: allMembers === "held" });
         return true;
       }
       await page.waitForTimeout(700);
@@ -151,7 +153,7 @@ export async function openGroup(page, frame, { tries = 6, allMembers = true } = 
     if (shown) {
       await item.click().catch(() => {});
       if (await opened()) {
-        if (allMembers) await drawAllMembers(page, handle);
+        if (allMembers) await drawAllMembers(page, handle, { held: allMembers === "held" });
         return true;
       }
     }

@@ -12,6 +12,7 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import SparkPositionView from "@/app/(app)/ethereum/spark/[wallet]/position-view";
+import { FolderMembersProvider, useFolderMembers } from "@/lib/shared/folder-members";
 import { endMembers, MemberRow } from "@/components/shared/group-frame";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FolderResponseId, ServedFolder } from "@/lib/shared/timeline-folder";
@@ -136,6 +137,22 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
     const t = (window as unknown as { t: { hang: boolean; held: (() => void)[] } }).t;
     t.hang = false;
     for (const go of t.held.splice(0)) go();
+  },
+  /** A read that is not answered, then one after the history changed: the
+   *  histories whose read was asked. */
+  async twoTips() {
+    const asked: string[] = [];
+    const root = createRoot(document.body.appendChild(document.createElement("div")));
+    const folder = folderOf([member(1), member(2)]);
+    let api: ReturnType<typeof useFolderMembers>;
+    const Row = () => ((api = useFolderMembers()), null);
+    for (const tip of ["first", "second"]) {
+      const readMembers = () => (asked.push(tip), new Promise<never>(() => {}));
+      flushSync(() => root.render(h(FolderMembersProvider, { readMembers, tip, children: h(Row) })));
+      api!.open(folder);
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    return asked;
   },
   /** The page's pane, whose steps and jumps its strip and buttons take. */
   pane: () => above((p) => typeof p.value?.seek === "function", "[data-pane-list]").value,
