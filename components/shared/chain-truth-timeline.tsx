@@ -81,7 +81,8 @@ import {
 import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
-import { usePaneSelect } from "@/components/shared/pane-select";
+import { usePaneEmpty, usePaneSelect } from "@/components/shared/pane-select";
+import { TodayRow } from "@/components/shared/today-row";
 import { TimelineGapRow } from "@/components/shared/timeline-gap-row";
 import { filterKeyOf, type PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
@@ -159,6 +160,7 @@ import {
   type FolderResponseId,
   type ServedFolder,
   type ServedFolderRegister,
+  folderNamed,
 } from "@/lib/shared/timeline-folder";
 import { TimelineRunCard } from "@/components/shared/timeline-run-card";
 import { EventDateContext, EventDayMarkContext } from "@/components/shared/event-time";
@@ -532,6 +534,8 @@ export interface ChainTruthTimelineProps {
    *  the family has no window yet, `{ none }` where the surface has none
    *  by design (row 3.80; S106). */
   liveWindow: Feature<(() => ReactNode) | undefined>;
+  /** What the rows' marks mean, under the last row drawn. */
+  marksKey?: ReactNode;
   /** Rendered beneath the last event, once the whole list is on screen.
    *
    *  For the statement a SWEPT timeline owes its reader: where the history
@@ -857,11 +861,14 @@ function ServedFolderRow({
       count={folder.counts.find((c) => c.key === entry.countKey)?.count || folder.count}
       rows={folder.count}
       memberNoun={entry.memberNoun}
+      named={folderNamed(folder, entry)}
       aggregates={folderAggregates(folder, entry)}
       tone={entry.tone}
       spineIcon={entry.spineIcon}
       // A shape run's label is its kind word too (the phone caption's).
       kindWord={entry.kindWord ?? entry.shapeLabel}
+      // A shape's label states its repeats; any other group is named by its count.
+      groupWord={entry.kindWord ? undefined : entry.shapeLabel}
       byOwner={entry.byOwner}
       muted={entry.muted}
       folder
@@ -960,6 +967,7 @@ function ChainTruthTimelineBody({
   liveWindow: liveWindowFeature,
   footer,
   footerWhileMore,
+  marksKey,
   notice,
   overRows,
   tooLong = false,
@@ -2206,6 +2214,7 @@ function ChainTruthTimelineBody({
   useRowsAhead(near ? 0 : paneRows.rows.length, windowSize, setWindowSize);
   usePaneScroll(byScroll ? paneRows : { ...paneRows, rows: NO_ROWS });
   usePaneSelect(byScroll ? { ...paneRows, rows: NO_ROWS } : paneRows);
+  usePaneEmpty(rows.length === 0);
 
   const hasMore = !near && windowSize < rows.length;
   const growWindow = () => setWindowSize((s) => Math.min(s + WINDOW_CHUNK, rows.length));
@@ -2264,7 +2273,10 @@ function ChainTruthTimelineBody({
   // Where the dot is withheld the bare boundary row stands in its place — at
   // the top, which is where the dot was going to be.
   const tipBoundaryAtTop = tipIsStale;
-  const tipSide: SpineTip | null = tipIsStale ? null : "above";
+  // Beside a pane the row for today stands at the line's top and takes the
+  // dot's place (today-row.tsx).
+  const hasToday = useEventPaneState((s) => s.today);
+  const tipSide: SpineTip | null = tipIsStale || hasToday ? null : "above";
   // ── AND THE SAME THING AT THE OLDER END ────────────────────────────────
   // A page hides older events two ways, and only one of them is the window
   // CUT. On a position with no cut at all — 38 events, every one of them
@@ -3019,6 +3031,7 @@ function ChainTruthTimelineBody({
                 Above everything in the head slot as well as the rows — the
                 glyph is the end of the drawn spine, and the spine is the
                 account's events. */}
+                  {hasToday && <TodayRow />}
                   {tipBoundaryAtTop && <TimelineBoundaryRow kind="tip" isLast={false} />}
                   {/* The live window is the head row: it ends at now, so it stands
                 above the live notes and takes the lead-in dot. The notes
@@ -3086,6 +3099,7 @@ function ChainTruthTimelineBody({
                     <TimelineBoundaryRow kind={boundaryAtBottom ? "cut" : tailKind} isLast />
                   )}
                 </div>
+                {marksKey}
                 {/* Beside a pane the strip covers the whole life, so the list
                 says where it starts. */}
                 {pane && boundaryAtBottom && segments?.month == null && oldestLoadedAt != null && (
@@ -3140,6 +3154,12 @@ function ChainTruthTimelineBody({
                   </div>
                 ) : (
                   <>
+                    {hasToday && tl.isFiltered && (
+                      <div className={`relative flex flex-col ${TIMELINE_ROW_GAP_CLASS}`} data-spine-list="">
+                        <SpineLine />
+                        <TodayRow alone />
+                      </div>
+                    )}
                     {/* The notes stay when a filter hides every event (item 118):
                     they describe the market, not the account. */}
                     {tl.isFiltered && topNotes.length > 0 && (
@@ -3148,6 +3168,7 @@ function ChainTruthTimelineBody({
                         <NoteGap notes={topNotes} datePrefixFor={headDatePrefix} head={{ tip: null }} />
                       </div>
                     )}
+                    {tl.isFiltered && topNotes.length > 0 && marksKey}
                     <div className="py-8 text-center text-sm text-rb-500" data-timeline-empty="">
                       {segmentNotice
                         ? segmentNotice
