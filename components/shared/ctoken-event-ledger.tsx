@@ -341,7 +341,7 @@ export function useCTokenLedgerCells(
         key: side,
         label: SIDE_NAME[side],
         changed: pending,
-        value: pending ? {} : { unread: unreadBalanceTip(model ? "done" : focus.read) },
+        value: pending ? {} : { unread: unreadBalanceTip(model ? "done" : focus.read, focus.unread != null) },
       })),
       ledgers,
     };

@@ -17,6 +17,7 @@ import { flowModelOf, type FlowModel, type FlowTimeline } from "@/lib/shared/flo
 import type { AssetMark } from "@/lib/shared/asset-mark";
 import { flowsPatch } from "@/lib/shared/timeline-dates";
 import { flowModelStanding, type FlowsRead } from "@/lib/shared/flows-read";
+import type { PaneWhy } from "@/lib/shared/pane-tabs";
 import {
   createFlowFocusStore,
   type FlowFocusState,
@@ -37,6 +38,9 @@ export interface FlowFocusValue {
    *  ends without a model (`flowModelStanding`). Unset, the cards wait until
    *  the model lands. */
   read?: FlowsRead;
+  /** That read failed, and this reads it again: the event page's card says so
+   *  over its figures, and the figures' tips leave the reload out. */
+  unread?: Required<PaneWhy>;
 }
 
 export const FlowFocusContext = createContext<FlowFocusValue | null>(null);
