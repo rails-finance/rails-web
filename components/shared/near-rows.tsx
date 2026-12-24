@@ -29,7 +29,7 @@ const BLOCK = 16;
 /** The most rows a selection keeps drawn. */
 const SELECTED = 120;
 /** Rows a print draws. */
-const PRINTED = 400;
+export const PRINTED = 400;
 /** A row's height before any of its kind has been measured. */
 const FIRST_GUESS = 64;
 
@@ -124,6 +124,7 @@ export function NearRows({
   handle: Ref<NearRowsHandle>;
 }) {
   const [span, setSpan] = useState<Span>({ from: 0, to: upTo });
+  const [printing, setPrinting] = useState(false);
   const [aim, setAim] = useState<Span | null>(null);
   const [kept, setKept] = useState<ReadonlySet<string>>(() => new Set());
   const [sizes, setSizes] = useState<ReadonlyMap<string, number>>(() => new Map());
@@ -135,13 +136,15 @@ export function NearRows({
   const onDrawn = useRef<(() => void) | null>(null);
 
   const drawnAt = (i: number, key: string) =>
-    on
-      ? i === 0 ||
-        i === count - 1 ||
-        (i >= span.from && i < span.to) ||
-        (aim != null && i >= aim.from && i < aim.to) ||
-        kept.has(key)
-      : i < upTo;
+    printing
+      ? i < PRINTED
+      : on
+        ? i === 0 ||
+          i === count - 1 ||
+          (i >= span.from && i < span.to) ||
+          (aim != null && i >= aim.from && i < aim.to) ||
+          kept.has(key)
+        : i < upTo;
 
   // Drawn rows and stand-ins, kept until the list draws differently.
   const made = useMemo(() => {
@@ -158,7 +161,7 @@ export function NearRows({
   const heightOf = (r: NearRow) => heights.current.get(r.key) ?? sizes.get(r.kind) ?? sizes.get("") ?? FIRST_GUESS;
   const real: number[] = [];
   const out: ReactNode[] = [];
-  const last = on ? count : Math.min(count, upTo);
+  const last = printing ? Math.min(count, PRINTED) : on ? count : Math.min(count, upTo);
   for (let from = 0; from < last; from += BLOCK) {
     const to = Math.min(last, from + BLOCK);
     const n = from / BLOCK;
@@ -215,8 +218,10 @@ export function NearRows({
     );
   }
 
-  const live = useRef({ count, rowAt, real, span, kept, sizes });
-  live.current = { count, rowAt, real, span, kept, sizes };
+  const live = useRef({ count, rowAt, real, span, kept, sizes, printing });
+  useLayoutEffect(() => {
+    live.current = { count, rowAt, real, span, kept, sizes, printing };
+  });
 
   const tools = useMemo(() => {
     /** A drawn row's element in the list. */
@@ -295,7 +300,7 @@ export function NearRows({
       if (Math.abs(by) >= 1) window.scrollBy({ top: by, behavior: "instant" });
     }
     onDrawn.current?.();
-  }, [tools, span, aim, kept, sizes]);
+  }, [tools, span, aim, kept, sizes, printing]);
 
   useEffect(() => {
     if (!on) return;
@@ -303,7 +308,8 @@ export function NearRows({
     let width = window.innerWidth;
     const go = () => {
       frame = 0;
-      const { span, count } = live.current;
+      const { span, count, printing } = live.current;
+      if (printing) return;
       const seen = tools.seen();
       let next = nextSpan(span, seen, count);
       // A selection may reach rows out of the window.
@@ -324,8 +330,11 @@ export function NearRows({
       setSizes(new Map());
       ask();
     };
-    const beforePrint = () => flushSync(() => setAim({ from: 0, to: PRINTED }));
-    const afterPrint = () => setAim(null);
+    const beforePrint = () => flushSync(() => setPrinting(true));
+    const afterPrint = () => {
+      flushSync(() => setPrinting(false));
+      ask();
+    };
     ask();
     window.addEventListener("scroll", ask, { passive: true });
     window.addEventListener("resize", onResize);

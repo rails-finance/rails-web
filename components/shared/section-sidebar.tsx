@@ -137,6 +137,8 @@ interface Stretch {
   subject: BarSubject;
   /** The row at the stretch's head: its receipt sits on the disc. */
   headId: string;
+  /** Its head is not drawn, so it takes no disc. */
+  cut: boolean;
 }
 
 /** The product stretches on the timeline's spine: where a run
@@ -180,7 +182,10 @@ function SubjectDiscs({
         if (!subject) continue;
         const r = el.getBoundingClientRect();
         if (r.height === 0) continue;
-        rows.push({ top: r.top - origin, bottom: r.bottom - origin, subject, headId: id });
+        // The row over it is not drawn (near-rows.tsx): the stretch may begin
+        // further up.
+        const cut = el.previousElementSibling?.hasAttribute("data-row-stand") === true;
+        rows.push({ top: r.top - origin, bottom: r.bottom - origin, subject, headId: id, cut });
       }
       rows.sort((a, b) => a.top - b.top);
       const joined: Stretch[] = [];
@@ -197,7 +202,8 @@ function SubjectDiscs({
             p.top === joined[i].top &&
             p.bottom === joined[i].bottom &&
             p.subject === joined[i].subject &&
-            p.headId === joined[i].headId,
+            p.headId === joined[i].headId &&
+            p.cut === joined[i].cut,
         )
           ? prev
           : joined,
@@ -225,6 +231,7 @@ function SubjectDiscs({
   return (
     <>
       {measured.map((s) => {
+        if (s.cut) return null;
         const d = entries.get(s.headId);
         const info =
           d?.subjectInfo ??

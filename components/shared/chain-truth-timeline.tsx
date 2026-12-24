@@ -82,7 +82,7 @@ import { FlowDayMark, utcDay } from "@/components/shared/flow-day-mark";
 import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
 import { usePaneScroll, useRowsAhead } from "@/components/shared/pane-scroll";
 import { usePaneSelect } from "@/components/shared/pane-select";
-import { NearRows, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
+import { NearRows, PRINTED, type NearRow, type NearRowsHandle } from "@/components/shared/near-rows";
 import { rewindEvents, rewindRows, timelineCut } from "@/lib/shared/flow-focus";
 import {
   DATES_WAIT_MS,
@@ -585,6 +585,9 @@ export interface ChainTruthTimelineProps {
    *  with the shared side column, from the family's contract
    *  (`lib/<family>/explorer.ts`). Unset, the route draws the pinned card. */
   eventPage?: (slot: EventPageSlot) => EventPageContract;
+  /** An event's row as it reads, its word and its amounts, for a row the list
+   *  has not drawn (near-rows.tsx). Unset, the event's label and assets. */
+  rowWords?: (event: BaseActivityEvent) => string;
   /** The page reads a pinned event it had not loaded (a pETH account row past
    *  the first read): "loading" draws the skeleton, "failed" a notice to
    *  reload; unset, a pinned event the list lacks is not found. */
@@ -848,6 +851,7 @@ function ChainTruthTimelineBody({
   closed,
   segments,
   still,
+  rowWords,
 }: ChainTruthTimelineProps) {
   const liveWindow = featureOn(liveWindowFeature);
   const loadOlder = featureOn(loadOlderFeature);
@@ -2280,6 +2284,11 @@ function ChainTruthTimelineBody({
     </EventDateContext.Provider>
   );
 
+  const eventsIn = (list: TimelineRow[]) =>
+    list.reduce(
+      (n, r) => n + (r.kind === "event" ? 1 : r.kind === "run" ? r.events.length : (r.matched ?? r.folder.count)),
+      0,
+    );
   /** A row for `NearRows`: what stands round it, its words, and how it draws. */
   const nearRow = (rowIdx: number): NearRow => {
     const row = windowed[rowIdx];
@@ -2297,9 +2306,11 @@ function ChainTruthTimelineBody({
             ? `folderrow_${row.folder.responseId}`
             : `runrow_${row.events[0].id}`,
       kind: row.kind === "event" ? "event" : `${row.kind} ${symbols.size}`,
-      words: [...new Set(lead.map((e) => e.actionLabel)), ...symbols, `${shortDate(day)} ${shortDateYear(day)}`].join(
-        " ",
-      ),
+      words: [
+        ...(row.kind === "folder" ? [folderRegister?.(row.folder).shapeLabel ?? ""] : []),
+        ...(rowWords ? lead.map(rowWords) : [...new Set(lead.map((e) => e.actionLabel)), ...symbols]),
+        `${shortDate(day)} ${shortDateYear(day)}`,
+      ].join(" "),
       over: hiddenAbove(rowIdx) ? <SpineBreakRow /> : null,
       under: rowNotes.length > 0 ? <NoteGap notes={rowNotes} datePrefixFor={noteDayStamp} /> : null,
       draw: () => {
@@ -2704,6 +2715,13 @@ function ChainTruthTimelineBody({
                       upTo={Math.min(windowSize, rows.length)}
                       handle={nearHandle}
                     />
+                    {near && rows.length > PRINTED && (
+                      <p className="relative hidden bg-background text-xs print:block" data-print-note="">
+                        The newest {eventsIn(rows.slice(0, PRINTED)).toLocaleString("en-US")} of{" "}
+                        {(tl.isFiltered ? eventsIn(rows) : tl.totalCount).toLocaleString("en-US")} events
+                        {tl.isFiltered ? " that match the filters" : ""} are printed.
+                      </p>
+                    )}
                   </MemberRevealContext.Provider>
                   {/* The bottom is the OLDER end, so the omission here is the
                 CUT's or — where there is no cut — the VIEW's. The two are

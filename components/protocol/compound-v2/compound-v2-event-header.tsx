@@ -15,7 +15,13 @@
 // The spine carries the figures. The event page's card (mode "title") keeps
 // the signed amounts.
 
-import type { AssetFlow, CompoundV2Context } from "@/lib/shared/types/event-shape";
+import {
+  isCompoundV2Event,
+  type AssetFlow,
+  type BaseActivityEvent,
+  type CompoundV2Context,
+} from "@/lib/shared/types/event-shape";
+import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/components/shared/chain-truth-event";
 import { cTokenT1Caption, cTokenT1Kind } from "@/lib/compound-v2/head-words";
@@ -65,6 +71,16 @@ export function compoundV2T1Caption(ctx: CompoundV2Context, actionLabel: string)
     lead: ctx.eventType === "transfer_out" ? COMPOUND_V2_HEAD_WORDS.to : COMPOUND_V2_HEAD_WORDS.from,
     address: ctx.counterparty,
   });
+}
+
+/** A row's words as it reads, its word then its amounts. */
+export function compoundV2RowWords(event: BaseActivityEvent): string {
+  if (!isCompoundV2Event(event)) return event.actionLabel;
+  const ctx = event.context.data;
+  const legs = compoundV2HeadSpec({ ...event, ctx }).deltas.map(
+    (d) => `${fmtHeaderMagnitude(d.value, d.symbol)} ${d.symbol}`,
+  );
+  return [compoundV2T1Caption(ctx, event.actionLabel), ...legs].join(" ");
 }
 
 export function compoundV2HeadSpec({
