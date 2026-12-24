@@ -35,7 +35,7 @@ import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
-import { actedOn, txTwoWays, type TxLine, type TxTwoWay } from "@/lib/shared/tx-lines";
+import { actedOn, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
@@ -100,7 +100,11 @@ const changeProv = (side: FlowSide, sym: string): Provenance => ({
 /** What one of the transaction's lines moved, where it moved the market both ways. */
 const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provenance => ({
   kind: "chain-derived",
-  summary: `${sym} moved by ${word} in this transaction. ${n > 1 ? `The sum of its ${n} events` : "Its event"}, each the market's ${side === "collateral" ? "supply" : "debt"} after the event less before it, as its row states them.`,
+  summary: `${sym} moved by ${word} in this transaction. ${
+    n > 1
+      ? `The sum of its ${n} events, each the market's ${side === "collateral" ? "supply" : "debt"} after the event less before it, as its row states them.`
+      : `The market's ${side === "collateral" ? "supply" : "debt"} after its event less before it, as its row states it.`
+  }`,
   formula: "Σ (after − before)",
 });
 
@@ -164,7 +168,7 @@ function sheetSide(
   label: string,
   addresses: Record<string, string> | undefined,
   repaid: string[] | undefined,
-  both: ReadonlyMap<string, TxTwoWay>,
+  moves: ReadonlyMap<string, TxMoves>,
   eventId: string,
 ): SheetSide {
   const balances = state.balances[side];
@@ -180,7 +184,7 @@ function sheetSide(
   const heldCell = total(balances, (b) => b.amount, "after this event");
   const beforeCell = total(balances, (b) => b.before, "before this event");
 
-  const acted = actedOn(balances, moved, both);
+  const acted = actedOn(balances, moved, moves);
   const named = (word: string, sym: string) => (acted.length > 1 ? `${word} · ${sym}` : word);
   // A market the transaction moved both ways draws each line under its word
   // and sign; the balances before and after stay the transaction's.
@@ -191,7 +195,7 @@ function sheetSide(
     return {
       key: `event-${b.symbol}-${l.bucket}`,
       label: named(word, b.symbol),
-      ...(own ? {} : { apart: word }),
+      move: { word: l.word, amount: l.amount, own },
       amount: {
         text: `${l.amount < 0 ? "−" : "+"}${fmtPositionAmount(Math.abs(l.amount))}`,
         symbol: b.symbol,
@@ -210,13 +214,14 @@ function sheetSide(
     };
   };
   const rows: SheetRow[] = acted.flatMap((b) => {
-    const lines = both.get(b.symbol)?.lines;
-    if (lines) return lines.map((l) => lineRow(b, l));
+    const m = moves.get(b.symbol);
+    if (m?.both) return m.lines.map((l) => lineRow(b, l));
     const c = b.amount - b.before;
     const exact = rowChange(ctx, side, b.symbol, c, coords);
     return {
       key: `event-${b.symbol}`,
       label: named(name(side, b.symbol), b.symbol),
+      move: moveOf(m, eventId, name(side, b.symbol), c),
       amount: {
         text: `${c < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(c))}`,
         symbol: b.symbol,
@@ -389,8 +394,12 @@ export function useCompoundV2Sheet({
   if (!model || !states || !state) return undefined;
   // A transaction that moved neither side has no row to draw: the cells state
   // the event's balances.
-  const both = (side: FlowSide) => txTwoWays(model.buckets, txEventsOf(focus.events, eventId)?.events ?? [], side);
-  if ((["collateral", "debt"] as const).every((s) => movedOn(state, s).length === 0 && both(s).size === 0))
+  const moves = (side: FlowSide) => txMoves(model.buckets, txEventsOf(focus.events, eventId)?.events ?? [], side);
+  if (
+    (["collateral", "debt"] as const).every(
+      (s) => movedOn(state, s).length === 0 && ![...moves(s).values()].some((m) => m.both),
+    )
+  )
     return undefined;
 
   return sheetOnRead(() => {
@@ -446,7 +455,7 @@ export function useCompoundV2Sheet({
         label,
         addresses,
         side === "debt" ? repaid : undefined,
-        both(side),
+        moves(side),
         eventId,
       ),
     );
@@ -469,6 +478,7 @@ export function useCompoundV2Sheet({
       }));
     return {
       sides,
+      tx: tx?.events[0].tx,
       panels: [
         { panel: "risk", rows: risk },
         { panel: "limits", rows: limits, breakdown: params },

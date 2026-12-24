@@ -7,6 +7,7 @@ import type { EventSheet } from "@/components/shared/event-sheet";
 
 const KEYS = [
   "sides",
+  "tx",
   "panels",
   "footnotes",
   "breakdownNotes",
