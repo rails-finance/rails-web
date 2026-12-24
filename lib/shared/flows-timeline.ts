@@ -1708,7 +1708,7 @@ export function assetsAt(
   }
   for (const list of flows.values()) list.sort((a, b) => b.usd - a.usd);
   const held = (isLive ? m.liveHeld : (m.heldAt[Math.max(0, Math.min(stop, m.heldAt.length - 1))] ?? []))
-    .filter((h) => h.usd >= 0.005 || (h.amount ?? 0) > 0)
+    .filter((h) => h.unread || h.usd >= 0.005 || (h.amount ?? 0) > 0)
     .sort((a, b) => b.usd - a.usd);
   return { held, flows };
 }
@@ -1834,7 +1834,8 @@ function sideState(
   const bs = m.buckets.filter((b) => b.side === side);
   const outs = bs.filter((b) => b.dir === "out");
   const ins = bs.filter((b) => b.dir === "in");
-  const heldNow = Math.max(0, now);
+  // With a balance not read, what is held has no bar: the rest would pass for the whole.
+  const heldNow = held?.unread?.length ? 0 : Math.max(0, now);
   const served = m.hasLegs ? undefined : m.words.served;
   // A line holding an unpriced leg draws no bar: a gap, its figure "—"
   // (ui-jobs 743); beside it the balancing item has no width either.
@@ -2042,7 +2043,15 @@ export function unsureAt(m: FlowModel, stop: number, side: FlowSide): { held: st
   const flows = m.unsureFlows.filter(
     (u) => u.side === side && (live || u.stop <= stop) && !held.some((h) => h.why === u.why && h.symbol === u.symbol),
   );
-  return { held: reasonWords(held), flows: reasonWords(flows) };
+  const rows = live ? m.liveHeld : (m.heldAt[stop] ?? []);
+  const unread = rows.filter((h) => h.side === side && h.unread);
+  return {
+    held: reasonWords([
+      ...unread.map((h) => ({ symbol: h.symbol, why: "not read today, so this side states no figure." })),
+      ...held,
+    ]),
+    flows: reasonWords(flows),
+  };
 }
 
 /** One sentence per reason, the assets it names first ("WETH and USDC

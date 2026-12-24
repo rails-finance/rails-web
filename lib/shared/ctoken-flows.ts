@@ -916,7 +916,7 @@ export function ctokenLifeTimeline(l: CTokenLifeDays, o: CTokenFlowOptions): Flo
     return obs ? { day: obs[0], series: true, price: obs[1], block: o.dailyBlocks?.[m]?.[obs[0]] ?? null } : undefined;
   };
   // A balance the live read has not stated is the last row's, grown.
-  const estimated = o.live ? "the live read states no balance for it." : "today's balance has not been read yet.";
+  const estimated = o.live ? "the live read states no balance for it." : "today's balance has not been read.";
   for (const h of held) {
     const p = todayPrice(h.market) ?? dailyPrices[h.market]?.at(-1)?.[1] ?? 0;
     const row = p > 0 ? liveRow(h.market) : undefined;
