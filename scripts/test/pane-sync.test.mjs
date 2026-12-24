@@ -69,3 +69,22 @@ test("a history too long to read by place ends at its last row held", opts, asyn
   assert.deepEqual(await asked(), []);
   await ctx.close();
 });
+
+test("rows of one moment: the row being read stays where it is as the list changes", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(""), js, viewport: { width: 1000, height: 400 } });
+  await page.evaluate(() => window.t.mount({ reads: false, oneTime: true }));
+  await page.waitForTimeout(100);
+  await page.mouse.move(300, 300);
+  await page.mouse.wheel(0, 205);
+  await page.waitForTimeout(500);
+  const top = () => page.evaluate(() => document.querySelector('[data-event-id="7"]').getBoundingClientRect().top);
+  const was = await top();
+  // The same rows drawn again, then two more over them.
+  for (const n of [0, 2]) {
+    await page.evaluate((n) => window.t.add(n), n);
+    await page.waitForTimeout(300);
+    assert.equal(Math.round(await top()), Math.round(was), `${n} rows added`);
+  }
+  assert.ok((await page.evaluate(() => scrollY)) > 100, "the page stands below its top");
+  await ctx.close();
+});

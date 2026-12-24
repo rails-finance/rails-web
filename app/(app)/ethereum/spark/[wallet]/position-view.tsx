@@ -1018,7 +1018,7 @@ export default function SparkPositionDetail({
           </p>
         ) : undefined
       }
-      overRows={
+      countNote={
         switchesMissed === wallet && (
           <EmodeReadLine read={switchesRead} rows={allEmodeRows.length} ask={retrySwitches} />
         )

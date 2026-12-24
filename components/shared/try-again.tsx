@@ -10,7 +10,17 @@ const still = () => () => {};
 const inBrowser = () => false;
 const onServer = () => true;
 
-export function TryAgain({ ask, children }: { ask: () => void; children: ReactNode }) {
+export function TryAgain({
+  ask,
+  inLine = false,
+  children,
+}: {
+  ask: () => void;
+  /** On one line of small text: the button keeps the line's height, and is
+   *  pressed above and below it. */
+  inLine?: boolean;
+  children: ReactNode;
+}) {
   // A status is read out when its words change, so they come in after it.
   const [said, setSaid] = useState(false);
   useEffect(() => setSaid(true), []);
@@ -32,13 +42,13 @@ export function TryAgain({ ask, children }: { ask: () => void; children: ReactNo
     };
   }, []);
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-3">
+    <span className={`inline-flex items-center ${inLine ? "gap-x-2" : "flex-wrap gap-x-3"}`}>
       <span role="status">{(said || served) && children}</span>
       <button
         ref={button}
         type="button"
         onClick={ask}
-        className="min-h-8 cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] pointer-coarse:min-h-11"
+        className={`cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${inLine ? "relative after:absolute after:-inset-x-2 after:-inset-y-2 pointer-coarse:after:-inset-y-3.5" : "min-h-8 pointer-coarse:min-h-11"}`}
       >
         Try again
       </button>

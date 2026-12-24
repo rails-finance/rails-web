@@ -107,9 +107,13 @@ export function usePaneScroll<R>({
     // the strip stays under the pointer.
     let owed: number | null = null;
     let wanted: number | null = null;
-    // The event whose row the page goes back to, where runs became events or
-    // events runs.
+    // The event whose row the page goes back to where the list changed round
+    // it, and how far past that row's place the page stood.
     let kept: string | null = null;
+    let into = 0;
+    // The page's scroll before the list changed: the rows can have moved it
+    // since (near-rows.tsx).
+    let seen = window.scrollY;
     // The row brought to the line, until the reader scrolls: its card, an
     // event of it for when its card is gone, the scroll that puts it at the
     // line, and whether that scroll is still running.
@@ -272,6 +276,7 @@ export function usePaneScroll<R>({
       cancelAnimationFrame(again);
       if (smooth && !still.matches && !far) return window.scrollTo({ top: by, behavior: "smooth" });
       window.scrollTo({ top: by, behavior: "instant" });
+      seen = window.scrollY;
       // A scroll this one breaks off moves the page once more after it.
       again = requestAnimationFrame(() => {
         if (Math.abs(window.scrollY - by) >= 1) window.scrollTo({ top: by, behavior: "instant" });
@@ -470,12 +475,16 @@ export function usePaneScroll<R>({
           anchors.find((a) => a.ids.includes(ids[0])) ??
           anchors.reduce<RowAnchor | null>((best, a) => (best && off(best) <= off(a) ? best : a), null);
         kept = next?.ids[0] ?? null;
+        into = 0;
         return;
       }
       if (day == null || lead !== "scroll") return;
       wanted = day;
       const now = ids && rows.map((r) => rowAnchor(r).ids).find((r) => r.includes(ids[0]));
-      if (ids && now && now.length !== ids.length) kept = ids[0];
+      if (!ids || !now) return;
+      kept = ids[0];
+      // Runs that became events, or events runs, have no such place in them.
+      into = now.length === ids.length && map ? seen + offset - map.rows[row].y : 0;
     };
     goOn.current = () => {
       const then = waiting;
@@ -496,7 +505,7 @@ export function usePaneScroll<R>({
           wanted = null;
           mark(j);
           // Above the docked strip the page stands still.
-          if (!hiding || docked()) goTo(map.rows[j].y, false);
+          if (!hiding || docked()) goTo(map.rows[j].y + into, false);
           if (hiding)
             [...cards[j].querySelectorAll<HTMLElement>("[aria-controls='event-pane-panel']")]
               .find((c) => c.getClientRects().length > 0)
@@ -539,6 +548,7 @@ export function usePaneScroll<R>({
     };
 
     const onScroll = () => {
+      seen = window.scrollY;
       if (aim != null) aimFor(aim);
       if (lead === "drag") {
         if (!held) release();
