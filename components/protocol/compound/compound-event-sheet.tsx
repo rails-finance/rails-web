@@ -32,12 +32,12 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText, type SwapFigure } from "@/components/shared/change-swap-value";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
-import { amountsUsd, cellOf, marketMoveUsd, oldPriceOf, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
+import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
 import { priceText } from "@/lib/shared/shown-usd";
 import type { CompoundContext } from "@/lib/shared/types/event-shape";
 import {
+  compoundNoPrice,
   compoundPriceNote,
-  compoundSideBalances,
   CV3,
   type CompoundFlowReplay,
   type CompoundReplayed,
@@ -183,8 +183,8 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
       symbol: h.symbol,
       amount: h[key],
       ...(key === "last"
-        ? { price: h.pricePrev, block: h.blockPrev, priceNote: h.notePrev, noPrice: p?.miss[h.token] }
-        : { price: h.price, block: h.block, priceNote: h.note, noPrice: r.miss[h.token] }),
+        ? { price: h.pricePrev, block: h.blockPrev, priceNote: h.notePrev, noPrice: compoundNoPrice(p?.miss[h.token]) }
+        : { price: h.price, block: h.block, priceNote: h.note, noPrice: compoundNoPrice(r.miss[h.token]) }),
     });
     const baseHolding = (side: FlowSide): Holding => {
       const on = (v: number) => (side === "collateral" ? Math.max(0, v) : Math.max(0, -v));
@@ -433,7 +433,6 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
         rows,
         ...(side === "debt" ? { repaid, repaidTip: COMPOUND_WORDS.tip_debt_repaid } : {}),
         total: baseUnread ? { none: unsettled } : cellOf(totalAt("after", "after this event")),
-        oldPrice: oldPriceOf(compoundSideBalances(rp, eventId, side)?.balances ?? []),
         totalAmount:
           sole && soleAmount != null
             ? {

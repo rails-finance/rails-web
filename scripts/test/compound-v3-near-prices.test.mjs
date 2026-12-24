@@ -28,7 +28,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { fetchCometEventPrices } = await import("../../lib/api/fetch-compound-event-prices.ts");
 const { compoundFlowFacts, compoundFlowReplay, compoundFlowTimeline, compoundFocusEvents, compoundSideBalances } =
   await import("../../lib/compound/flows.ts");
-const { cometNoDollarWords } = await import("../../lib/compound/comet-price-notes.ts");
+const { noTotalWords } = await import("../../lib/shared/sheet-usd-rows.ts");
 const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
 
 const base = "0xbase";
@@ -115,7 +115,6 @@ const events = (rows) =>
     usdValue: null,
     prices,
     factors: null,
-    asked: true,
   }));
 
 test("an event with no price takes one within 7 days and says why, else has no dollars", () => {
@@ -134,14 +133,20 @@ test("an event with no price takes one within 7 days and says why, else has no d
   );
   assert.deepEqual(
     legs.map((l) => l.leftOut ?? false),
-    [false, false, true, true, false],
+    [false, false, 1, 1, false],
   );
   assert.equal(
     legs[1].priceNote,
     "The WETH price at this block was not read: cUSDCv3's getPrice, in dollars, price at block 1,000 on 9 Dec 2023, the nearest read; this event is at block 44,200",
   );
-  assert.equal(legs[2].priceNote, "no price: the WETH price at this block was not read, nor one within 7 days of it");
-  assert.equal(legs[3].priceNote, "no price: cUSDCv3 gave no WETH price at this block, nor one within 7 days of it");
+  assert.equal(
+    legs[2].priceNote,
+    "no price: the nearest WETH price is from 9 Dec 2023, more than 7 days from block 289,000",
+  );
+  assert.equal(
+    legs[3].priceNote,
+    "no price: the nearest WETH price is from 8 Mar 2024, more than 7 days from block 577,000",
+  );
   assert.ok(
     legs.every((l) => l.amount === 1),
     "the tokens stand",
@@ -150,12 +155,8 @@ test("an event with no price takes one within 7 days and says why, else has no d
   assert.equal(at("e2").held, null);
   assert.equal(at("e2").heldBefore, null);
   assert.equal(
-    cometNoDollarWords(at("e2").balances),
-    "no dollar figure: the WETH price at this block was not read, nor any within 7 days of it",
-  );
-  assert.equal(
-    cometNoDollarWords(at("e3").balances),
-    "no dollar figure: the Comet gave no WETH price at this block, nor within 7 days of it",
+    noTotalWords("Collateral", at("e2").balances),
+    "Collateral. No dollar figure: the nearest WETH price is from 9 Dec 2023, more than 7 days from this event.",
   );
   assert.equal(at("e4").held, 25_000);
   const { priced, nearest, noFigure } = compoundFlowFacts(rp);
@@ -171,7 +172,7 @@ test("a stored day's close within 7 days stands for an event not read", () => {
   assert.match(leg.priceNote, /price at block 280,000, the close of 16 Jan 2024; this event is at block 289,000$/);
 });
 
-test("an asset the event left alone keeps an older price, named so", () => {
+test("an asset the event left alone takes no older price either", () => {
   const [a, b] = events([
     [0, { [coll]: 4000 }],
     [60, null],
@@ -180,8 +181,8 @@ test("an asset the event left alone keeps an older price, named so", () => {
   const { balances, held } = compoundSideBalances(compoundFlowReplay([a, other], o), "e1", "collateral");
   const of = (s) => balances.find((x) => x.symbol === s);
   assert.equal(held, null);
-  assert.equal(of("WETH").price, 4000);
-  assert.equal(of("WETH").pricedAt, 19_700 * DAY);
+  assert.equal(of("WETH").price, null);
+  assert.deepEqual(of("WETH").noPrice, { far: "from 9 Dec 2023" });
   assert.equal(of("WBTC").price, null);
   assert.equal(of("WBTC").noPrice, "unread");
 });

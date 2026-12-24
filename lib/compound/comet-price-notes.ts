@@ -3,7 +3,6 @@
 // Comet quotes in ETH, so its price composes with WETH in dollars.
 
 import { formatDate } from "@/lib/date";
-import { listWords } from "@/lib/shared/flows-sum";
 import { priceText } from "@/lib/shared/shown-usd";
 
 const at = (block: number | null | undefined) => (block != null ? ` at block ${block.toLocaleString("en-US")}` : "");
@@ -48,25 +47,6 @@ export function cometFlowPriceNote(o: {
 /** Why an event has no price at its block, the page having asked. */
 export const cometMissing = (comet: string, symbol: string, why: "none" | "unread"): string =>
   why === "none" ? `${comet} gave no ${symbol} price at this block` : `the ${symbol} price at this block was not read`;
-
-/** Where a side has no dollar figure: the assets with no price at the block. */
-export const cometNoDollarLine = (assets: readonly string[]): string =>
-  `no dollar figure: ${assets.length > 1 ? `${assets.slice(0, -1).join(", ")} and ${assets[assets.length - 1]} have` : `${assets[0] ?? "an asset"} has`} no price at this block`;
-
-/** The same from a side's balances, which say why where the page asked. */
-export function cometNoDollarWords(
-  balances: readonly { symbol: string; amount: number; price: number | null; noPrice?: "none" | "unread" }[],
-): string {
-  const out = balances.filter((b) => b.price == null && b.amount > 0);
-  const names = out.map((b) => b.symbol);
-  const why = out[0]?.noPrice;
-  if (!why || out.some((b) => b.noPrice !== why)) return cometNoDollarLine(names);
-  const many = names.length > 1;
-  const prices = `${listWords(names)} ${many ? "prices" : "price"}`;
-  return why === "none"
-    ? `no dollar figure: the Comet gave no ${prices} at this block, nor within 7 days of it`
-    : `no dollar figure: the ${prices} at this block ${many ? "were" : "was"} not read, nor any within 7 days of it`;
-}
 
 /** An absorb's collateral leg: the dollars its AbsorbCollateral log states. */
 export const cometAbsorbValueNote = (block: number): string =>

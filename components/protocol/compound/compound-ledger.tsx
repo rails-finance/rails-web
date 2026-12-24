@@ -29,9 +29,7 @@ import { assetLedgers, dollarLedger, tokenLedger } from "@/lib/shared/event-ledg
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import { flowSegmentProv, ledgerPartProv } from "@/lib/shared/flows-timeline-provenance";
 import { compoundSideBalances, replayedIndex, type CompoundFlowReplay } from "@/lib/compound/flows";
-import { cometNoDollarWords } from "@/lib/compound/comet-price-notes";
-
-const capitalised = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+import { noTotalWords } from "@/lib/shared/sheet-usd-rows";
 
 /** The position's replay, for the cards' ledgers; null where the page has
  *  none (the cells then stand as they always did). */
@@ -53,13 +51,13 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
   const ev = focusEventOf(focus.events, eventId);
   const sb = compoundSideBalances(rp, eventId, side);
   if (!sb) return null;
-  if (sb.held == null)
-    return (
-      <p className="text-sm text-rb-500" data-ledger-missing={side}>
-        {capitalised(cometNoDollarWords(sb.balances))}.
-      </p>
-    );
-  const heldUsd = sb.held;
+  // With an asset unpriced the side has no dollars: why, over its tokens.
+  const missing = sb.held == null && (
+    <p className="mb-2 text-sm text-rb-500" data-ledger-missing={side}>
+      {noTotalWords(SIDE_NAME[side], sb.balances)}
+    </p>
+  );
+  const heldUsd = sb.held ?? 0;
   const held: FlowSegment = {
     key: `${side}-held`,
     label: side === "collateral" ? "Held" : "Owed",
@@ -85,14 +83,15 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
         side,
         ev,
         sum: single,
-        usd: shownFor(single.symbol)
-          ? {
-              lines: dollars.lines,
-              dollars: dollars.total.dollars,
-              before: sb.heldBefore,
-              ...(dollars.total.cents != null ? { cents: dollars.total.cents } : {}),
-            }
-          : null,
+        usd:
+          sb.held != null && shownFor(single.symbol)
+            ? {
+                lines: dollars.lines,
+                dollars: dollars.total.dollars,
+                before: sb.heldBefore,
+                ...(dollars.total.cents != null ? { cents: dollars.total.cents } : {}),
+              }
+            : null,
         price: bal?.price ?? null,
         ...(bal?.price != null
           ? { held: { amount: bal.amount, price: bal.price, block: bal.block ?? null, priceNote: bal.priceNote } }
@@ -100,6 +99,7 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
       });
       return (
         <>
+          {missing}
           <LedgerTable
             ledger={ledger}
             name={SIDE_NAME[side]}
@@ -122,10 +122,11 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
     });
     return (
       <>
+        {missing}
         <AssetLedgers
           side={side}
           assets={assets}
-          usd={usd}
+          usd={sb.held == null ? null : usd}
           at={at}
           totalUsdProv={totalProv}
           totalUsdBeforeProv={beforeProv}
@@ -136,6 +137,7 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
     );
   }
   // The flows before the event do not meet the day rows: the ledger in dollars.
+  if (missing) return missing;
   const rows = eventSideSum(model, side, cum, heldUsd);
   const ledger = dollarLedger({
     model,
