@@ -136,7 +136,7 @@ export interface FlowLeg {
  *  tokens and their dollars, each at the price of its block; `usd` null where
  *  one has no price. */
 export function sumLeg(
-  o: Pick<FlowLeg, "bucket" | "usd" | "accrual" | "last" | "leftOut"> & {
+  o: Pick<FlowLeg, "bucket" | "usd" | "accrual" | "last" | "leftOut" | "market"> & {
     symbol: string;
     amount: number;
     sumOf: NonNullable<FlowLeg["sumOf"]>;

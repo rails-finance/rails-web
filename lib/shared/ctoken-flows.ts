@@ -266,7 +266,15 @@ export interface CTokenOpening {
   }[];
   /** Each line's running total by market; `usd` null where no event behind it
    *  has a price, `leftOut` how many have none. */
-  lines: { bucket: string; symbol: string; amount: number; usd: number | null; events: number; leftOut?: number }[];
+  lines: {
+    bucket: string;
+    market: string;
+    symbol: string;
+    amount: number;
+    usd: number | null;
+    events: number;
+    leftOut?: number;
+  }[];
   /** Each market's first index after the stretch; null where none follows. */
   next: Record<string, { supply: IndexKnot | null; debt: IndexKnot | null }>;
 }
@@ -714,6 +722,14 @@ function ctokenLeg(brand: string, r: CTokenReplayed, l: { bucket: string; amount
   });
 }
 
+/** A row's legs, each naming its market where the account has held the asset in
+ *  several. */
+const legsOf = (rp: CTokenFlowReplay, several: ReadonlySet<string>, r: CTokenReplayed): FlowLeg[] =>
+  r.legs.map((l) => ({
+    ...ctokenLeg(rp.brand, r, l),
+    ...(several.has(r.ev.symbol) ? { market: rp.marketName?.(r.ev.market) ?? r.ev.market } : {}),
+  }));
+
 /** A life as its chart reads it, from a replay of its rows or from the days a
  *  server adds up (lib/compound-v2/flow-values.ts). */
 export interface CTokenLifeDays {
@@ -778,6 +794,7 @@ export function ctokenBucketsUsed(filled: Iterable<string>, borrower: boolean, v
 
 /** Each replayed row as a chart event. */
 function flowRows(rp: CTokenFlowReplay): FlowEvent[] {
+  const several = severalMarkets(rp);
   return rp.replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
@@ -820,7 +837,7 @@ function flowRows(rp: CTokenFlowReplay): FlowEvent[] {
       block: r.ev.block,
       tick: liq ? "liquidation" : moved.coll && moved.debt ? "both" : moved.debt ? "debt" : "collateral",
       // Each leg the amount × the price as shown, to the cent.
-      legs: r.legs.map((l) => ctokenLeg(rp.brand, r, l)),
+      legs: legsOf(rp, several, r),
       tx: r.ev.tx,
       countsTx: !liq && r.ev.byOwner !== false,
       ...(!liq && r.ev.byOwner === false ? { byOther: true } : {}),
@@ -853,26 +870,30 @@ export function ctokenFlowMarks(
 }
 
 /** What the lines had come to before a stretch: each one's total as a leg. */
-function openingLegs(o: CTokenOpening, brand: string): FlowLeg[] {
-  // Each asset's price at its last event, of its markets the last to have one.
+function openingLegs(o: CTokenOpening, rp: CTokenFlowReplay): FlowLeg[] {
+  const { brand } = rp;
+  const several = severalMarkets(rp);
+  // Each asset's price at its last event, or each market's where it has several.
   const last = new Map<string, NonNullable<FlowLeg["last"]>>();
   const at = (m: CTokenOpening["markets"][number]) => Math.max(m.supplyTs ?? 0, m.debtTs ?? 0);
-  for (const { symbol, price, own } of [...o.markets].sort((a, b) => at(a) - at(b))) {
+  const keyOf = (l: { market: string; symbol: string }) => (several.has(l.symbol) ? l.market : l.symbol);
+  for (const { market, symbol, price, own } of [...o.markets].sort((a, b) => at(a) - at(b))) {
     if (!price) continue;
     const { usd, block, factor } = price;
     const read = factor ? ethYearsNote(symbol, factor) : oracleOf(brand, symbol);
     const n = block.toLocaleString("en-US");
-    last.set(symbol, {
+    last.set(keyOf({ market, symbol }), {
       price: usd,
       block,
       priceNote: own?.block === block ? `${read} at block ${n}` : `${read}, price at block ${n}`,
     });
   }
-  return o.lines.map(({ events, ...l }) =>
+  return o.lines.map(({ events, market, ...l }) =>
     sumLeg({
       ...l,
+      ...(several.has(l.symbol) ? { market: rp.marketName?.(market) ?? market } : {}),
       sumOf: { events, which: `in ${events === 1 ? "an earlier event" : "earlier events"}`, whose: "the" },
-      ...(last.has(l.symbol) ? { last: last.get(l.symbol) } : {}),
+      ...(last.has(keyOf({ ...l, market })) ? { last: last.get(keyOf({ ...l, market })) } : {}),
       ...(ACCRUAL_KEYS.has(l.bucket) ? { accrual: true } : {}),
     }),
   );
@@ -893,7 +914,7 @@ export function ctokenStretchTimeline(
           ts: opening.ts,
           block: 0,
           tick: "collateral",
-          legs: openingLegs(opening, rp.brand),
+          legs: openingLegs(opening, rp),
           countsTx: false,
           balances: [],
           prices: [],
@@ -1140,15 +1161,10 @@ export function ctokenFocusEvents(rp: CTokenFlowReplay): FocusEvent[] {
     id: r.ev.id,
     ts: r.ev.ts,
     ...(r.ev.tx ? { tx: r.ev.tx } : {}),
-    legs: r.legs.map((l) => ({
-      ...ctokenLeg(rp.brand, r, l),
-      ...(several.has(r.ev.symbol) ? { market: rp.marketName?.(r.ev.market) ?? r.ev.market } : {}),
-    })),
+    legs: legsOf(rp, several, r),
   }));
   const { opening } = rp;
-  return opening?.events
-    ? [{ id: CTOKEN_OPENING_ID, ts: opening.ts, legs: openingLegs(opening, rp.brand) }, ...own]
-    : own;
+  return opening?.events ? [{ id: CTOKEN_OPENING_ID, ts: opening.ts, legs: openingLegs(opening, rp) }, ...own] : own;
 }
 
 /** The account once an event's transaction had run, by side: each asset in

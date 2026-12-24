@@ -27,7 +27,9 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const f = await import("../../lib/shared/ctoken-flows.ts");
 const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
-const { balanceAt, movedAt, pricesText } = await import("../../lib/shared/market-balances.ts");
+const { assetBalance, balanceAt, interestApart, movedAt, pricesText } = await import(
+  "../../lib/shared/market-balances.ts"
+);
 const { txMoves } = await import("../../lib/shared/tx-lines.ts");
 const { heldLegs } = await import("../../lib/shared/flows-timeline-provenance.ts");
 const { buildFlowModel } = await import("../../lib/shared/flows-timeline.ts");
@@ -324,9 +326,15 @@ test("an asset's interest in two markets is each market's, at its price", () => 
     const { balances, held } = f.ctokenEventStates(replay).get(id);
     const sum = eventAssetSum(model, events, "collateral", eventCum(model, events, id), id, balances.collateral);
     const ev = events.find((e) => e.id === id);
-    const ledger = assetLedgers({ model, side: "collateral", ev, sum, held: held.collateral, heldBefore: null });
-    const wbtc = ledger.assets[sum.symbols.indexOf("WBTC")];
-    return { sum, legs: wbtc.rows.find((r) => r.role === "interest").usd.legs.map((l) => [l.price, l.usd]) };
+    const ledgerOf = (x) =>
+      assetLedgers({ model, side: "collateral", ev, sum: x, held: held.collateral, heldBefore: null });
+    const wbtc = ledgerOf(sum).assets[sum.symbols.indexOf("WBTC")];
+    return {
+      sum,
+      ledgerOf,
+      balances: balances.collateral,
+      legs: wbtc.rows.find((r) => r.role === "interest").usd.legs.map((l) => [l.price, l.usd]),
+    };
   };
   const both = at([]);
   const { markets } = both.sum.interest.find((x) => x.symbol === "WBTC");
@@ -342,10 +350,36 @@ test("an asset's interest in two markets is each market's, at its price", () => 
     [100, 125],
     [200, 1000],
   ]);
+  // Parts that do not add to the line: no dollars, on it or on Market move, and
+  // the receipt says why.
+  const flows = [{ sign: 1, leg: { bucket: "in", usd: 1, symbol: "WBTC", amount: 1, price: 100 } }];
+  const [b] = both.balances.filter((x) => x.symbol === "WBTC");
+  const named = flows.map((x) => ({ ...x, leg: { ...x.leg, market: "cWBTC" } }));
+  const apart = { none: "No dollar figure: the interest does not divide between the WBTC markets." };
+  assert.deepEqual(interestApart(b, 5, b.price, [...named, ...flows]), apart);
+  assert.deepEqual(interestApart(b, 5, b.price, named), apart);
+  const sum = {
+    ...both.sum,
+    interestUsd: null,
+    interest: both.sum.interest.map((x) => (x.markets ? { ...x, price: null, markets: undefined, ...apart } : x)),
+  };
+  const rows = both.ledgerOf(sum).assets[sum.symbols.indexOf("WBTC")].rows;
+  const row = (role) => rows.find((r) => r.role === role);
+  assert.equal(row("interest").usd.text, "—");
+  assert.deepEqual(row("interest").usd.market, apart);
+  assert.ok(row("interest").tokens.units > 0, "the tokens stand");
+  assert.equal(row("market").usd.text, "—");
   // One market left before: the interest is the other's, at its price.
   const one = at([["a", "redeem", 10, 0, 5, 100]]);
   assert.equal(one.sum.interestUsd, 1000);
   assert.deepEqual(one.legs, [[200, 1000]]);
+});
+
+test("two markets that hold nothing have no price between them", () => {
+  const none = (market, price) => ({ market, amount: 0, before: 0, price });
+  const b = assetBalance("WBTC", [none("cWBTC", 100), none("cWBTC2", 110)]);
+  assert.equal(b.price, null);
+  assert.equal(amountsUsd("Held", [b], { amountNote: "", via: "" }).usd, 0);
 });
 
 test("the figure before an event counts what it leaves out, apart from the line's", () => {

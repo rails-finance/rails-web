@@ -711,6 +711,8 @@ export interface AssetSum {
     priceNote?: string;
     /** Each market's part, where two hold the asset at two prices. */
     markets?: readonly MarketAmount[];
+    /** Why it has no dollars, where its markets are the reason. */
+    none?: string;
   }[];
   /** Running tokens per bucket and asset once the transaction had run, and
    *  less this event's legs; and the running USD per bucket and asset, each
@@ -809,7 +811,7 @@ export function eventAssetSum(
   const flowsOf = (s: string) =>
     order.flatMap((b) => {
       const x = run.buckets.get(b.key)?.assets.get(s)?.legs;
-      if (x?.legs[0]?.market == null) return [];
+      if (!x?.legs.some((l) => l.market != null)) return [];
       const sign = b.dir === "out" ? (-1 as const) : (1 as const);
       return legsTo(x, events, last).map((leg) => ({ sign, leg }));
     });
@@ -823,8 +825,8 @@ export function eventAssetSum(
     // Of an asset held in several markets, each market's part.
     const f = flowPrice(s);
     const price = bal?.price ?? f?.price ?? null;
-    const apart = interestApart(bal, price, flowsOf(s));
-    if (apart === undefined) return { symbol: s, amount, price: null };
+    const apart = interestApart(bal, amount, price, flowsOf(s));
+    if (apart && "none" in apart) return { symbol: s, amount, price: null, none: apart.none };
     if (apart) return { symbol: s, amount, price: price ?? apart[0].price, markets: apart };
     if (bal?.price != null) return { symbol: s, amount, price: bal.price, block: bal.block, priceNote: bal.priceNote };
     return f ? { symbol: s, amount, ...f } : { symbol: s, amount, price: null };
@@ -949,8 +951,33 @@ export function eventSideSumByAsset(
 ): ReturnType<typeof eventSideSum> {
   const rows = eventSideSum(model, sum.side, cum, held);
   const il = sum.lines.find((l) => l.kind === "interest");
-  if (!il || sum.interestUsd == null) return rows;
   const inCents = rows.total.cents != null;
+  const none = sum.interest.find((p) => p.none)?.none;
+  if (il && none && inCents) {
+    const line: EventSumLine = {
+      key: il.key,
+      label: il.label,
+      kind: "in",
+      seg: { key: il.key, label: il.label, fill: "estimate", width: 0, value: 0, market: { none } },
+      dollars: 0,
+      sign: "",
+      amount: NO_FIGURE,
+      none,
+      hl: false,
+    };
+    const lines = [...rows.lines.filter((l) => l.kind !== "rest"), line];
+    return {
+      ...rows,
+      lines: centsRest(
+        rows,
+        lines,
+        rows.lines.find((l) => l.kind === "rest"),
+        sum.side,
+        model,
+      ),
+    };
+  }
+  if (!il || sum.interestUsd == null) return rows;
   const dollars = inCents ? roundAway(sum.interestUsd) : Math.round(sum.interestUsd);
   const flows = rows.lines.filter((l) => l.kind !== "rest");
   const rest = rows.lines.find((l) => l.kind === "rest");
@@ -1011,7 +1038,7 @@ function centsRest(
   };
   const out = [...lines];
   if (blocked) {
-    const none = rest?.none ?? NO_PRICE_REST;
+    const none = rest?.none ?? (lines.some((l) => l.none) ? NO_INTEREST_REST : NO_PRICE_REST);
     out.push({
       key: seg.key,
       label: "Market move",
@@ -1048,6 +1075,8 @@ function centsRest(
   return out;
 }
 
+/** Why Market move has none beside an interest that has none. */
+export const NO_INTEREST_REST = "No dollar figure: the interest above has none.";
 const NO_PRICE_REST = "No dollar figure: a line above has no price at its block.";
 
 // ── The shared state ────────────────────────────────────────────────────────
