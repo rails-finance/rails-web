@@ -318,8 +318,6 @@ export const PETH_ACCOUNT_LINKS_ITEM: TimelineDisplayItem = {
 const GROUP_EVENTS_ITEM: TimelineDisplayItem = { key: "groupEvents", label: "Group like events" };
 /** The list's scroll chooses the event the pane shows. */
 const SYNC_ITEM: TimelineDisplayItem = { key: "syncTimeline", label: "Sync timeline" };
-/** The transaction on the strip's line, beside a pane. */
-const PLACE_TX_ITEM: TimelineDisplayItem = { key: "showTxHash", label: "Transaction hash" };
 
 /** The shared display "eye" menu — one FilterDropdown: the row's stamp, then a
  *  chosen subset of the timeline-display flags. Replaces the per-protocol TimelineDisplayToggle
@@ -336,9 +334,7 @@ export function TimelineDisplayMenu({
   // Beside a pane the strip's line states the row's number, date and hash
   // (lifetime-flows-combined.tsx), and the pane's tab is the one shown.
   const pane = useEventPane() != null;
-  const items = pane
-    ? [SYNC_ITEM, GROUP_EVENTS_ITEM, PLACE_TX_ITEM, ...given.filter((it) => it !== FIGURES_FIRST_ITEM)]
-    : given;
+  const items = pane ? [SYNC_ITEM, GROUP_EVENTS_ITEM, ...given.filter((it) => it !== FIGURES_FIRST_ITEM)] : given;
   const selected = new Set<string>([display.rowStamp, ...items.filter((it) => display[it.key]).map((it) => it.key)]);
   const options: FilterOption[] = [
     ...(pane ? [] : ROW_STAMP_OPTIONS.map((o) => ({ ...o, choice: "Each row shows" }))),

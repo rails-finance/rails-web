@@ -107,8 +107,6 @@ interface PaneState {
    *  the sheet is drawn whole (lib/shared/figure-tabs.ts). */
   figureParts: readonly FigurePart[] | null;
   figureTab: FigureTab;
-  /** Whether the pane's foot states the transaction (Display). */
-  showTx: boolean;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
   synced: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -165,7 +163,6 @@ function createPane(still = false): EventPane {
     parts: { chart: "drawn", flows: "drawn" },
     figureParts: null,
     figureTab: "overview",
-    showTx: true,
     synced: false,
     stripOpen: false,
     slots: {},
@@ -600,10 +597,9 @@ function PaneLwNotice() {
  *  page at the left, which a run has none of, and its number at the right. */
 function PaneFoot({ inert }: { inert?: boolean }) {
   const at = useEventPaneState((s) => s.at);
-  const showTx = useEventPaneState((s) => s.showTx);
   return (
     <div data-pane-foot="" data-anatomy="Z3.2" data-prov-exempt="" inert={inert}>
-      {showTx && at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
+      {at?.tx && <TxHashCell key={at.tx} txHash={at.tx} />}
       {at?.href && (
         <Link
           href={at.href}

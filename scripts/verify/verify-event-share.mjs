@@ -2233,8 +2233,8 @@ async function verifyLiquityMarkdown(subject) {
     await ctx.close();
   }
   {
-    // The timeline: the event's hash is at the pane's foot, and the Display
-    // menu's Transaction hash, on by default, takes it away.
+    // The timeline: the event's hash is always at the pane's foot, and the
+    // Display menu has no switch for it.
     const { ctx, page, errors } = await open(1280, `${BASE}${positionPath}?at=${encodeURIComponent(decodedId)}`);
     check(`${name} timeline: the event is selected in the pane`, await selectRow(page, decodedId, { timeout: 120000 }));
     await page.waitForTimeout(1500);
@@ -2249,22 +2249,20 @@ async function verifyLiquityMarkdown(subject) {
     );
     const trigger = page.locator('button[aria-label="Display"][title="Choose what the timeline shows"]').first();
     await trigger.click().catch(() => {});
-    const item = page.locator("button.overlay-item", { hasText: /^Transaction hash$/i }).first();
-    const offered = await item
+    const item = page.locator("button.overlay-item", { hasText: /^Transaction hash$/i });
+    const menuOpen = await page
+      .locator("button.overlay-item")
+      .first()
       .waitFor({ state: "visible", timeout: 5000 })
       .then(() => true)
       .catch(() => false);
-    check(`${name} timeline: the Display menu offers Transaction hash`, offered);
-    if (offered) {
-      // The menu draws a tick in the first mark of an item that is on.
-      const wasOn = (await item.locator(":scope > span:first-child svg").count()) === 1;
-      check(`${name} timeline: Transaction hash is on by default`, wasOn);
-      await item.click();
-      await trigger.click().catch(() => {});
-      await page.waitForTimeout(300);
-      const left = await footHash.count();
-      check(`${name} timeline: turned off, the foot carries no hash`, left === 0, `${left} found`);
-    }
+    const offered = await item.count();
+    check(
+      `${name} timeline: the Display menu has no Transaction hash switch`,
+      menuOpen && offered === 0,
+      `${offered} found`,
+    );
+    await trigger.click().catch(() => {});
     await openPaneTab(page, "explanation");
     const explanation = paneBody(page, "explanation", decodedId);
     await explanation.waitFor({ timeout: 10000 }).catch(() => {});
