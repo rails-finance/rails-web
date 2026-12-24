@@ -18,7 +18,14 @@ const without = (list) => list.map(({ txIndex, ...e }) => e);
 
 // Two transactions of one block whose log numbers interleave (0 and 5, then 2
 // and 3), between two other blocks.
-const chain = [ev(9, "z", 7, 40), ev(10, "b", 4, 0), ev(10, "b", 4, 5), ev(10, "a", 6, 2), ev(10, "a", 6, 3), ev(11, "c", 0, 1)];
+const chain = [
+  ev(9, "z", 7, 40),
+  ev(10, "b", 4, 0),
+  ev(10, "b", 4, 5),
+  ev(10, "a", 6, 2),
+  ev(10, "a", 6, 3),
+  ev(11, "c", 0, 1),
+];
 
 test("two transactions in a block stay apart, whatever their log numbers", () => {
   assert.deepEqual(ids(inChainOrder(chain)), ids(chain));

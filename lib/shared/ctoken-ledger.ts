@@ -61,7 +61,8 @@ export function inChainOrder<T extends { id: string; blockNumber: number; txHash
   return list
     .map((e, i) => ({ e, i }))
     .sort(
-      (a, b) => a.e.blockNumber - b.e.blockNumber || txOf(a.e) - txOf(b.e) || logOf(a.e.id) - logOf(b.e.id) || a.i - b.i,
+      (a, b) =>
+        a.e.blockNumber - b.e.blockNumber || txOf(a.e) - txOf(b.e) || logOf(a.e.id) - logOf(b.e.id) || a.i - b.i,
     )
     .map((x) => x.e);
 }
