@@ -6,13 +6,17 @@
 import { HISTORY_TOO_LONG, placeAnswerOf, type TimelinePlaceResult } from "@/lib/api/fetch-timeline-place";
 import type { SsrHop } from "@/lib/shared/listing-ssr";
 import { answerTimeline, type ProxyAnswer } from "@/lib/shared/proxy-answer";
-import { cutAbove } from "@/lib/shared/timeline-place";
+import { cutAbove, firstOf } from "@/lib/shared/timeline-place";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 /** Rows a page opens on. */
 const OPENING_ROWS = 60;
 /** Rows an event's page holds either side of its event. */
 const EVENT_ROWS = 5;
+/** How long a read beside the page's opening may take. It is half the page's
+ *  budget (position-tail-page-data.ts), so the older read still fits after it. */
+export const OPENING_READ_MS = 4000;
 /** How long a backend found without a route is not asked for it. */
 export const NO_ROUTE_MS = 10 * 60_000;
 
@@ -39,7 +43,13 @@ export function placeLoader(o: {
   ): Promise<TimelinePlaceResult | "too long" | null> {
     if (Date.now() < noPlaceUntil) return null;
     try {
-      const answer = await o.read(new URLSearchParams({ wallet, ...ask }), hop);
+      const answer = await withReadDeadline(
+        OPENING_READ_MS,
+        () => o.read(new URLSearchParams({ wallet, ...ask }), hop),
+        () => {
+          throw new Error(`no answer in ${OPENING_READ_MS} ms`);
+        },
+      );
       if (answer.ok) return answerTimeline<TimelinePlaceResult>(answer, o.what);
       if (answer.body.code === HISTORY_TOO_LONG) return "too long";
       // A 404 with a code is the route's own: the event is not in the history.
@@ -60,7 +70,7 @@ export function placeLoader(o: {
     const cut = cutAbove(rows);
     // Older events and no block to divide them at: no opening balance can
     // state them.
-    if (!cut && rows.length > 0 && rows[0].kind === "folder" && rows[0].folder.ordinalFirst > 1) return null;
+    if (!cut && rows.length > 0 && firstOf(rows[0]) > 1) return null;
     if (!cut && rows.length === 0 && totalEvents > 0) return null;
     return { ...place, cutoffBlock: cut?.cutoffBlock ?? null };
   }

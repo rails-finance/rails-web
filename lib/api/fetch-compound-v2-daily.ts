@@ -4,6 +4,7 @@
 import type { CompoundV2Totals } from "@/lib/compound-v2/flow-totals";
 import type { CompoundV2Values } from "@/lib/compound-v2/flow-values";
 import { fetchPatiently } from "@/lib/api/fetch-patiently";
+import { canUnzip, jsonOf, ZIPPED } from "@/lib/api/fetch-zipped";
 
 /** How long an answer may take before the read has failed. */
 const ANSWER_MS = 20_000;
@@ -12,6 +13,8 @@ const ANSWER_MS = 20_000;
  *  the route and not the part. An error or no answer in time throws. */
 async function fetchPart<T>(wallet: string, part: "totals" | "values"): Promise<T | null> {
   const qs = new URLSearchParams({ wallet, part });
+  // By day a long life is megabytes.
+  if (part === "values" && canUnzip()) qs.set(ZIPPED, "1");
   const res = await fetchPatiently(() =>
     fetch(`/api/compound-v2/flows/daily?${qs.toString()}`, {
       cache: "no-store",
@@ -20,7 +23,7 @@ async function fetchPart<T>(wallet: string, part: "totals" | "values"): Promise<
   );
   if (res.status === 404 || res.status === 400) return null;
   if (!res.ok) throw new Error(`the account's ${part} were not read: ${res.status}`);
-  return (await res.json()) as T;
+  return jsonOf<T>(res);
 }
 
 /** Null too from a backend whose peaks are not yet whole units in strings. */
