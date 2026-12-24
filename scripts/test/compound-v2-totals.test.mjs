@@ -32,6 +32,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const raw = readFileSync(new URL("../verify/fixtures/compound-v2-values.json", import.meta.url));
 const lives = JSON.parse(raw);
 const m = await import("../../lib/compound-v2/flow-totals.ts");
+const { fetchCompoundV2Totals } = await import("../../lib/api/fetch-compound-v2-daily.ts");
 
 /** A life's figures in the answer's shape. The fixture gives a peak's price
  *  neither its block nor its source: `source` does. */
@@ -134,4 +135,35 @@ test("the totals add up each side's inflows, and an unpriced one leaves no figur
   const gap = t.lines.map((l) => (l[0] === "supplied" ? [...l.slice(0, 5), 1] : l));
   assert.equal(m.compoundV2TotalsData({ ...t, lines: gap }, o).deposited, "—");
   assert.equal(m.compoundV2TotalsData(t, { ...o, borrower: false }).borrowed, null);
+});
+
+/** The page's read of the totals, where the server answers so. */
+async function readOf(t, answers) {
+  t.mock.method(globalThis, "fetch", answers);
+  return fetchCompoundV2Totals("0xaa");
+}
+
+test("a server without the totals, or with older ones, sends the page to the history", async (t) => {
+  for (const status of [404, 400])
+    assert.equal(await readOf(t, async () => new Response("{}", { status })), null, `${status}`);
+  const older = { ...answer(closed), peaks: [["eth", 2.003, 0]] };
+  assert.equal(await readOf(t, async () => Response.json(older)), null, "peaks in numbers");
+  const now = answer(closed);
+  assert.deepEqual(await readOf(t, async () => Response.json(now)), JSON.parse(JSON.stringify(now)));
+});
+
+test("a server that fails leaves the totals unread, to be asked for again", async (t) => {
+  await assert.rejects(
+    readOf(t, async () => new Response("{}", { status: 500 })),
+    /totals were not read: 500/,
+  );
+});
+
+test("a server that does not answer in time leaves the totals unread too", async (t) => {
+  let given;
+  t.mock.method(AbortSignal, "timeout", (ms) => ((given = ms), AbortSignal.abort(new Error("timed out"))));
+  const silent = (_, { signal }) =>
+    new Promise((_, reject) => (signal.aborted ? reject(signal.reason) : signal.addEventListener("abort", reject)));
+  await assert.rejects(readOf(t, silent), /timed out/);
+  assert.equal(given, 20_000);
 });
