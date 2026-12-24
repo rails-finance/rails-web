@@ -94,7 +94,7 @@ interface PaneState {
   total: number;
   /** What the Chart and the Flows tab have to draw (lib/shared/pane-tabs.ts). */
   parts: PaneParts;
-  /** The parts Figures has tabs of its own for, and the open one; null where
+  /** The parts Figures has tabs for, and the open one; null where
    *  the sheet is drawn whole (lib/shared/figure-tabs.ts). */
   figureParts: readonly FigurePart[] | null;
   figureTab: FigureTab;
@@ -223,8 +223,12 @@ function useFigureParts(pane: EventPane | null, parts: readonly FigurePart[] | u
       figureTab: linked ?? heldFigureTab(parts) ?? "overview",
       ...(linked ? { tab: "figures" as const } : {}),
     });
+    let written = "";
     const write = () => {
       const { tab, figureTab } = pane.get();
+      // The pane is set as the page scrolls too.
+      if (written === `${tab} ${figureTab}`) return;
+      written = `${tab} ${figureTab}`;
       holdFigureTab(figureTab);
       const { pathname, search, hash } = window.location;
       const next = figureTabSearch(search, tab === "figures" ? figureTab : null);

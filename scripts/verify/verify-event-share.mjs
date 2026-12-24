@@ -496,7 +496,7 @@ async function waitForCardInViewport(page, eventId) {
 // Liquity V2 and Aave V3 are held to every check. A later family states what
 // its sheet does not draw as a flag set false, its reason in `why`, and the
 // check it would fail prints a SKIP line: `swaps` (no value swaps to its
-// change), `carry` (no carry-forward layer), `usd` (no dollar column, so the
+// change), `carry` (no carry-forward layer; `{ debt: false }`, none on that side), `usd` (no dollar column, so the
 // phone's asset | USD toggle has nothing to swap), `panels` (no Risk or Limits
 // panel, checked absent). `oneSided` is a lender's or holder's sheet: one
 // side, named by the family (`SheetSide.name`). `figureTabs` is a family with a
@@ -980,7 +980,7 @@ const waitBreakdown = (page, id, want) =>
 
 /** The tabs under Figures: a part's tab draws that part with its breakdown,
  *  the tab holds on the next event, and Overview draws the sheet closed. */
-async function verifyFigureTabs(page, tag, s, second) {
+async function verifyFigureTabs(page, tag, s, second, skip) {
   const read = {};
   const figs = [];
   for (const tab of ["collateral", "debt", "risk"]) {
@@ -992,14 +992,21 @@ async function verifyFigureTabs(page, tag, s, second) {
   check(
     `${tag} @1280: each tab under Figures draws its part, the breakdown on`,
     JSON.stringify(drawn) === JSON.stringify([["collateral"], ["debt"], ["risk", "limits"]]) &&
-      Object.values(read).every((r) => r.breakdown === "on"),
+      Object.values(read).every((r) => r?.breakdown === "on"),
     JSON.stringify(drawn),
   );
-  check(
-    `${tag} @1280: the Collateral and Debt tabs draw the carry layer`,
-    ["collateral", "debt"].every((t) => read[t]?.layers.includes("carry")),
-    JSON.stringify([read.collateral?.layers, read.debt?.layers]),
-  );
+  for (const [t, name] of [
+    ["collateral", "Collateral"],
+    ["debt", "Debt"],
+  ])
+    if (s.carry === false || s.carry?.[t] === false)
+      skip(`the ${name} tab draws the carry layer`, s.why?.carry ?? "nothing stood on the side before the event");
+    else
+      check(
+        `${tag} @1280: the ${name} tab draws the carry layer`,
+        !!read[t]?.layers.includes("carry"),
+        JSON.stringify(read[t]?.layers),
+      );
   check(
     `${tag} @1280: a Market move row, where drawn, carries a receipt`,
     Object.values(read).every((r) => !!r && r.marketReceipt >= r.market),
@@ -1153,7 +1160,7 @@ async function verifySheetSubject(name, s) {
     if (pane)
       check(`${tag} @1280: the first event selected again draws its sheet`, await waitSheet(page, s.event, 60000));
 
-    if (s.figureTabs) await verifyFigureTabs(page, tag, s, secondOpen ? second : null);
+    if (s.figureTabs) await verifyFigureTabs(page, tag, s, secondOpen ? second : null, skip);
     else {
       // The switch: on, the layers drawn, the second card unchanged; off again.
       await press(page, switchSel(s.event));

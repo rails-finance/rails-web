@@ -132,7 +132,7 @@ test("both sides list what they hold, in the order first held, whatever the valu
   const sheet = sheetOf(stateOf(HELD));
   assert.deepEqual(keys(side(sheet, "collateral").assets), ["asset-WBTC", "asset-WETH", "asset-wstETH"]);
   assert.deepEqual(keys(side(sheet, "debt").assets), ["asset-GHO", "asset-USDC"]);
-  // The read's own order plays no part.
+  // The read's order plays no part.
   const turned = sheetOf(stateOf(Object.fromEntries(Object.entries(HELD).reverse())));
   assert.deepEqual(keys(side(turned, "collateral").assets), ["asset-WBTC", "asset-WETH", "asset-wstETH"]);
 });
