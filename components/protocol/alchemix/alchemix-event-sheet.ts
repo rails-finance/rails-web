@@ -35,7 +35,7 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
 import { fmtPositionAmount } from "@/components/shared/position-row";
-import { formatUnitsExact, numberText } from "@/lib/utils/format";
+import { formatExact, formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { AlchemixStateAtBlockFromReading } from "@/lib/shared/types/event-shape";
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
 import {
@@ -424,6 +424,7 @@ export function alchemixSheet({
               unit.symbol,
               coords,
             ),
+            value: formatExact(earned),
           },
           tip: TIPS.yield(unit.symbol),
         });

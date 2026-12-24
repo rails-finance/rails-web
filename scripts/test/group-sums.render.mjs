@@ -30,6 +30,8 @@ const { PageFixtureProvider } = await import("@/components/shared/page-fixture")
 const { buildFlowModel } = await import("@/lib/shared/flows-timeline");
 const { rehydrateChainTimelineWire } = await import("@/lib/shared/timeline-wire");
 
+/** The keys of the rows that accrue between events. */
+const ACCRUED = /^(interest|yield)$/;
 const prov = { kind: "chain", summary: "A saved figure." };
 const num = (v) => Number(v ?? 0) || 0;
 const data = (e) => e.context.data;
@@ -80,20 +82,51 @@ const group = (events, { cardFor, movesOf, specs, header, lanes }) => {
   const kept = members.filter(({ card }) => card.sheet || card.lanes);
   if (kept.length < 2) return null;
   const cards = kept.map((m) => m.card);
-  // Interest under the smallest amount printed ("<0.000001") leaves a group with
-  // no summed sheet; its events' own rows are summed here all the same.
-  const bare = () =>
-    mergeGroupSheet(
-      cards.map((c) => ({ ...c, sheet: { ...c.sheet, sides: c.sheet.sides.map((s) => ({ ...s, carry: [] })) } })),
-      "Group",
-    );
-  const sheet = lanes ? mergeLaneSheet(cards, "Group") : (mergeGroupSheet(cards, "Group") ?? bare());
+  const sheet = lanes ? mergeLaneSheet(cards, "Group") : mergeGroupSheet(cards, "Group");
   const evs = kept.map((m) => m.event);
   return {
     txs: new Set(evs.map((e) => e.txHash)).size,
     blocks: new Set(evs.map((e) => e.blockNumber)).size,
-    // A row under the smallest amount printed leaves nothing to sum.
-    floor: cards.some((c) => c.sheet?.sides.some((s) => s.rows.some((r) => String(r.amount?.text).includes("<")))),
+    // What accrued between the members, as each states it: the first member of
+    // a transaction or block speaks for it.
+    accrued: lanes
+      ? []
+      : cards
+          .filter((c, at) => cards.findIndex((x) => (x.sheet.tx ?? x.id) === (c.sheet.tx ?? c.id)) === at)
+          .flatMap((c) =>
+            c.sheet.sides.flatMap((s) =>
+              s.carry
+                .filter((r) => ACCRUED.test(r.key))
+                .flatMap((r) => (r.amount ? [r] : (r.sub ?? [])))
+                .map(({ amount }) => ({
+                  side: s.side,
+                  symbol: amount.symbol,
+                  text: amount.text,
+                  value: amount.value ?? null,
+                })),
+            ),
+          ),
+    summed: lanes
+      ? []
+      : (sheet?.sides ?? []).flatMap((s) =>
+          s.rows
+            .filter((r) => r.amount && ACCRUED.test(r.key.replace("group-", "")))
+            .map((r) => ({
+              side: s.side,
+              symbol: r.amount.symbol,
+              text: r.amount.text,
+              value: r.amount.value ?? null,
+            })),
+        ),
+    // A side in one asset: what it held, its rows and what it holds after.
+    walk: lanes
+      ? []
+      : (sheet?.sides ?? []).flatMap((s) => {
+          const texts = [s.before?.amount, ...s.rows.map((r) => r.amount), s.totalAmount].filter(Boolean);
+          const whole = s.before?.amount && s.totalAmount && s.rows.every((r) => r.amount || r.key === "group-market");
+          if (!whole || new Set(texts.map((a) => a.symbol)).size !== 1) return [];
+          return [texts.map((a) => a.text)];
+        }),
     card:
       sheet &&
       sheet.sides.flatMap((s) =>
@@ -214,6 +247,8 @@ const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
       now: 1_800_000_000,
       live: null,
     });
+    const rowOf = new Map(events.map((e) => [e.id, { ...e, baseAfter: data(e).baseAfter }]));
+    const before = new Map(rp.replayed.slice(1).map((r, i) => [r.ev.id, rowOf.get(rp.replayed[i].ev.id)]));
     const how = {
       cardFor: (e) => ({
         sheet: compoundEventSheet({
@@ -222,6 +257,7 @@ const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
           ctx: data(e),
           coords: {},
           label: data(e).eventType,
+          previous: before.get(e.id),
           move: { info: prov, delta: data(e).assetsDelta },
           rates: null,
           absorb: null,
@@ -394,15 +430,15 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
 
 // ── Fluid ──
 {
-  const { fluidSheet } = await import("@/components/protocol/fluid/fluid-sheet");
+  const { fluidSheet, previousRows } = await import("@/components/protocol/fluid/fluid-sheet");
   const { FLUID_LIQUIDATION_RUNS } = await import("@/lib/fluid/timeline-runs");
-  const how = {
+  const howOf = (events) => ({
     cardFor: (e) => ({
       sheet: fluidSheet({
         ctx: data(e),
         coords: { txHash: e.txHash, blockNumber: e.blockNumber },
         opening: false,
-        facts: null,
+        facts: { terms: null, previous: previousRows(events), addresses: {} },
         eventId: e.id,
         addresses: {},
       }),
@@ -413,13 +449,13 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
         { side: "debt", symbol: data(e).borrowSymbol, amount: -Math.abs(num(data(e).debtDelta)) },
       ]),
     specs: FLUID_LIQUIDATION_RUNS,
-  };
+  });
   for (const f of saved("fluid-flows").fixtures)
     add(
       "fluid",
       groups(
         runsOf(f.events, (e) => ["liquidated", "absorbed"].includes(data(e).eventType)),
-        how,
+        howOf(f.events),
       ),
     );
 }
@@ -610,6 +646,63 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
 // ── Made-up events, for what no saved history holds ──
 const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} ${r.amount?.text ?? r.usd?.text}`));
 const made = {};
+{
+  const row = (amount) => ({ key: "event", label: "Repay", amount: { symbol: "WETH", info: prov, ...amount } });
+  const card = (id, amount, interest) => ({
+    id: String(id),
+    timestamp: id,
+    number: id,
+    sheet: {
+      sides: [
+        {
+          side: "debt",
+          icons: ["WETH"],
+          carry: interest ? [{ ...row(interest), key: "interest" }] : [],
+          rows: [row(amount)],
+          total: { none: "" },
+        },
+      ],
+      panels: [],
+      footnotes: [],
+    },
+  });
+  const sumOf = (...members) => {
+    const sheet = mergeGroupSheet(
+      members.map((m, i) => card(i + 1, ...[m].flat())),
+      "Repay",
+    );
+    return (
+      sheet && {
+        rows: sheet.sides[0].rows.map((r) => [r.key, r.amount.text, r.amount.value ?? null]),
+        members: sheet.sides[0].assets.map((r) => [r.amount.text, r.amount.value ?? null]),
+      }
+    );
+  };
+  const tiny = (value) => ({ text: "<0.000001", value });
+  made.sums = {
+    adds: sumOf(tiny("0.0000008"), tiny("0.0000007")),
+    under: sumOf(tiny("0.000000000000000001"), tiny("0.000000000000000002")),
+    takenOut: sumOf({ text: "−<0.000001", value: "0.0000008" }, { text: "-<0.000001", value: "−0.0000007" }),
+    exponent: sumOf(tiny("4e-7"), tiny("8e-7")),
+    interest: sumOf(
+      [{ text: "−1.5", value: "1.5" }, tiny("0.0000004")],
+      [
+        { text: "−2.25", value: "2.25" },
+        { text: "0.001", value: "0.0010000002" },
+      ],
+    ),
+    digits: sumOf(
+      { text: "9,007,199.255", value: "9,007,199.254740993000000001" },
+      { text: "0.5", value: "0.500000000000000001" },
+    ),
+    leaves: sumOf({ text: "1.00", value: "1.0004" }, { text: "−1.00", value: "1" }),
+    nothing: sumOf({ text: "1.00", value: "1" }, { text: "−1.00", value: "1" }),
+    printed: sumOf({ text: "1.25" }, { text: "2.5", value: "2.5" }),
+    unknown: sumOf({ text: "—", value: "1000000" }, { text: "1.00", value: "1" }),
+    unknownInterest: sumOf([{ text: "1.00", value: "1" }, { text: "—" }], { text: "1.00", value: "1" }),
+    floorAlone: sumOf(tiny(undefined), { text: "1.00", value: "1" }),
+  };
+}
 {
   const { alchemixSheet } = await import("@/components/protocol/alchemix/alchemix-event-sheet");
   const at = (blockNumber, coll, debt, events) => ({

@@ -40,7 +40,7 @@ import {
   supplyChangeProv,
   type MoonwellCoords,
 } from "@/lib/moonwell/event-provenance";
-import { decimalSub } from "@/lib/utils/format";
+import { decimalSub, formatExact } from "@/lib/utils/format";
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
 // with its block (lib/shared/sheet-usd-rows.ts, ui-jobs 743).
@@ -269,6 +269,7 @@ function sheetSide(
           symbol: b.symbol,
           address: addr(b.symbol),
           info: interestProv(side, b.symbol),
+          value: formatExact(i),
         },
         usd: cellOf(
           amountsUsd(`Interest on ${b.symbol} since the last event, in USD`, [{ ...b, amount: i }], {

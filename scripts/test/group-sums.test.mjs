@@ -25,22 +25,26 @@ const { families, made } = JSON.parse(
 );
 
 /** The groups each family's saved histories make, those that hold an asset
- *  moved both ways, and those a header was compared on. */
+ *  moved both ways, those a header was compared on, the interest lines
+ *  compared, and the sides in one asset walked from before the group to after. */
 const GROUPS = {
-  maple: [194, 107, 36],
-  makerdao: [17, 8, 2],
-  compoundV3: [19, 15, 0],
-  compoundV2: [14, 13, 0],
-  moonwell: [110, 56, 0],
-  dolomite: [56, 35, 0],
-  llamalend: [4, 0, 1],
-  fluid: [24, 0, 24],
-  fx: [60, 0, 60],
-  alchemix: [51, 0, 0],
-  morpho: [4, 2, 0],
-  aaveV3: [51, 10, 0],
-  sparkLend: [14, 5, 0],
+  maple: [194, 107, 36, 130, 0],
+  makerdao: [17, 8, 2, 16, 17],
+  compoundV3: [19, 15, 0, 17, 1],
+  compoundV2: [14, 13, 0, 15, 0],
+  moonwell: [110, 56, 0, 56, 0],
+  dolomite: [56, 35, 0, 45, 0],
+  llamalend: [4, 0, 1, 0, 0],
+  fluid: [24, 0, 24, 48, 48],
+  fx: [60, 0, 60, 0, 120],
+  alchemix: [51, 0, 0, 51, 51],
+  morpho: [4, 2, 0, 0, 0],
+  aaveV3: [51, 10, 0, 0, 0],
+  sparkLend: [14, 5, 0, 0, 0],
 };
+/** The sides whose rows do not reach the balance after: one f(x) group's debt
+ *  grew 2.03 fxUSD between two rebalances, which neither event's row states. */
+const SHORT = { fx: 1 };
 /** These read their members' balances (`GroupLane`), and state an asset moved
  *  both ways as its net under both words ("Borrow + repay"). */
 const NET = new Set(["morpho", "aaveV3", "sparkLend"]);
@@ -64,22 +68,42 @@ const sums = (rows) => {
 };
 const NONE = { up: 0, down: 0, all: 0, slack: 0 };
 
-for (const [family, [count, mixed, headed]] of Object.entries(GROUPS))
+for (const [family, [count, mixed, headed, accruals, walked]] of Object.entries(GROUPS))
   test(`${family}: a group's card, its header and its members agree`, () => {
     const groups = families[family];
     assert.equal(groups.length, count);
     let both = 0;
     let headers = 0;
+    let interest = 0;
+    let walks = 0;
+    let short = 0;
     for (const g of groups) {
       const own = sums(g.moves);
       if ([...own.values()].some((x) => x.up && x.down)) both++;
       const dust = (DUST[family] ?? 0) * g.moves.length;
-      if (g.card == null) assert.ok(g.floor, "a group with no card holds a row under the smallest amount printed");
-      const card = g.card == null ? own : sums(g.card);
+      assert.ok(g.card, "every group shows a summed card");
+      const card = sums(g.card);
       for (const k of new Set([...own.keys(), ...card.keys()])) {
         const [a, b] = [card.get(k) ?? NONE, own.get(k) ?? NONE];
         for (const part of NET.has(family) ? ["all"] : ["all", "up", "down"])
           assert.ok(Math.abs(a[part] - b[part]) <= a.slack + 1e-5 + dust, `${k} ${part}: ${a[part]}, own ${b[part]}`);
+      }
+      // The interest between the members: theirs summed, unless in several assets.
+      const accrued = Map.groupBy(g.accrued, (r) => `${r.side} ${r.symbol}`);
+      for (const { side, symbol, text, value } of g.summed) {
+        const theirs = accrued.get(`${side} ${symbol}`);
+        const sum = theirs.reduce((a, r) => a + num(r.value ?? r.text), 0);
+        assert.ok(Math.abs(num(text) - sum) <= half(text) + 1e-6, `${symbol} interest: ${text}, theirs ${sum}`);
+        if (theirs.every((r) => r.value != null))
+          assert.ok(Math.abs(num(value) - sum) <= 1e-9 * Math.max(1, Math.abs(sum)), `${value}, theirs ${sum}`);
+        interest++;
+      }
+      for (const texts of g.walk) {
+        const after = num(texts.at(-1));
+        const walked = texts.slice(0, -1).reduce((a, t) => a + num(t), 0);
+        const slack = texts.reduce((a, t) => a + half(t), 1e-5) + dust;
+        if (Math.abs(walked - after) > slack) short++;
+        walks++;
       }
       if (!g.header) continue;
       headers++;
@@ -89,7 +113,8 @@ for (const [family, [count, mixed, headed]] of Object.entries(GROUPS))
         assert.ok(near || value <= dust, `${symbol}: the header's ${value}, the card's ${sides.map((x) => x.all)}`);
       }
     }
-    assert.deepEqual([both, headers], [mixed, headed]);
+    assert.equal(short, SHORT[family] ?? 0, "a side's rows lead from before the group to after it");
+    assert.deepEqual([both, headers, interest, walks], [mixed, headed, accruals, walked]);
   });
 
 test("f(x): a block two rebalances share counts once", () => {
@@ -115,4 +140,45 @@ test("Aave V3 and SparkLend: a reserve supplied and withdrawn in one transaction
 test("Aave V3 and SparkLend: one move keeps its row, with the page's flow lines or without", () => {
   assert.deepEqual(made.aave.oneWay, [["Supply 100"], []]);
   assert.deepEqual(made.aave.noFlows, [["Supply 100"], []]);
+});
+
+const { sums: of } = made;
+const rowOf = (g, key = "group-WETH") => g.rows.find(([k]) => k === key)?.slice(1);
+
+test("amounts under the smallest printed are summed at their exact values", () => {
+  assert.deepEqual(rowOf(of.adds), ["0.000002", "0.0000015"]);
+  assert.deepEqual(rowOf(of.exponent), ["0.000001", "0.0000012"]);
+  assert.deepEqual(rowOf(of.takenOut), ["−0.000002", "−0.0000015"]);
+  assert.deepEqual(rowOf(of.interest, "group-interest"), ["0.001", "0.0010004002"]);
+  assert.deepEqual(rowOf(of.interest), ["−3.75", "−3.75"]);
+});
+
+test("a sum under the smallest amount printed reads as under it, and its receipt states it", () => {
+  assert.deepEqual(rowOf(of.under), ["<0.000001", "0.000000000000000003"]);
+});
+
+test("a sum that its members' places would print as 0 states its size; an exact 0 reads 0", () => {
+  assert.equal(rowOf(of.leaves)[0], "0.0004");
+  assert.equal(rowOf(of.nothing)[0], "0.00");
+});
+
+test("the members' lines keep their printed amounts", () => {
+  assert.deepEqual(of.adds.members, [
+    ["<0.000001", "0.0000008"],
+    ["<0.000001", "0.0000007"],
+  ]);
+});
+
+test("a sum keeps every digit its members state", () => {
+  assert.deepEqual(rowOf(of.digits), ["9,007,199.755", "9,007,199.754740993000000002"]);
+});
+
+test("a member with no exact value adds its printed amount, and the receipt claims no exact sum", () => {
+  assert.deepEqual(rowOf(of.printed), ["3.75", null]);
+});
+
+test("an unknown amount leaves its group with no summed card", () => {
+  assert.equal(of.unknown, null);
+  assert.equal(of.unknownInterest, null);
+  assert.equal(of.floorAlone, null);
 });
