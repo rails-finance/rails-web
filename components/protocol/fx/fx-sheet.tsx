@@ -17,9 +17,13 @@
 // rebalance line. Limits: the pool's drift since the previous event, with the
 // pool's rebalance and liquidation lines as parameters. The protocol fee stays
 // in the price row and a liquidation's split in the notes under the sheet.
-// The read starts when the card opens (`active`); the sheet is null until it
+// The read starts when the card opens (`active`); a group's members stand on the
+// page's read of the pool's events instead. The sheet is null until it
 // lands, and undefined where the row has no balance to state (the cells stand).
 
+import { useContext } from "react";
+import { SheetCollectContext } from "@/components/shared/group-sheet";
+import { useFxSocializedReads } from "@/lib/fx/socialized-reads";
 import { fxCollateralUsd, fxMarketMove } from "@/lib/fx/usd-receipt";
 import { FX_MOVED_LABEL, fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
@@ -214,11 +218,20 @@ export function useFxSheet({
   active,
   before: prior,
 }: FxSheetArgs): EventSheet | null | undefined {
-  const { value: state, settled } = useFxEventStateRead(ctx, active ? blockNumber : undefined, txHash);
+  const own = useFxEventStateRead(ctx, active ? blockNumber : undefined, txHash);
+  // Inside a group the page's read of the pool's events answers for the
+  // member, so its group's sheet asks for nothing more.
+  const collecting = useContext(SheetCollectContext) != null;
+  const socialized = useFxSocializedReads()?.reads;
+  const held =
+    collecting && socialized != null && blockNumber != null && socialized[blockNumber] && socialized[blockNumber - 1]
+      ? { pool: ctx.pool as FxPoolKey, id: ctx.positionId, reads: socialized }
+      : null;
+  const { value: state, settled } = held ? { value: held, settled: true } : own;
   if (ctx.eventType === "transfer") return undefined;
   const opened = ctx.eventType === "operate" && ctx.isOpen === true;
   const from = opened ? undefined : prior;
-  if (!active || !settled || from === "reading") return null;
+  if (!(active || held) || !settled || from === "reading") return null;
   const { before, after } = fxBeforeAfter(state, blockNumber);
   const meta = isFxPoolKey(ctx.pool) ? FX_POOLS[ctx.pool] : undefined;
   const pool = meta?.key;

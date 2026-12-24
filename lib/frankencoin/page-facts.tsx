@@ -10,6 +10,8 @@
 // per-event share route) falls back to the general wording.
 
 import { frankencoinSlices, type FrankencoinSlice } from "@/lib/frankencoin/challenges";
+import { frankencoinHeld, type FrankencoinHeld } from "@/lib/frankencoin/held";
+import { inChainOrder } from "@/lib/shared/event-order";
 import type { ServerRead } from "@/lib/shared/server-head-read";
 import { createContext, useContext } from "react";
 
@@ -54,9 +56,11 @@ export interface FrankencoinPageFacts {
   challengePeriod: number | null;
   /** The chain read's terms; null until it lands or where it failed. */
   terms?: FrankencoinLiveTerms | null;
-  /** The newest event that carries ledger figures: the one whose state after
-   *  is the state now, so the chain read's running challenge belongs to it. */
-  latestLedgerEventId?: string | null;
+  /** The newest event: the one whose state after is the state now, so the
+   *  chain read's running challenge belongs to it. */
+  latestEventId?: string | null;
+  /** What the position held at each row that states no balance, by event id. */
+  held?: Record<string, FrankencoinHeld>;
   /** The family's original (the chain's original()), for a clone's lineage. */
   familyOriginal: string | null;
   /** Keyed `${hub}|${number}`. */
@@ -123,14 +127,12 @@ export function frankencoinPageFacts(
   let createdFor: string | null = null;
   const priceRaises: number[] = [];
   const withdrawals: number[] = [];
-  let latestLedgerEventId: string | null = null;
   let latestLedgerBlock = -1;
   let latestLedgerTx: string | null = null;
   for (const e of events) {
     const ctx = e.context.data;
     if ((ctx.collateral != null || ctx.minted != null) && e.blockNumber >= latestLedgerBlock) {
       latestLedgerBlock = e.blockNumber;
-      latestLedgerEventId = e.id;
       latestLedgerTx = e.txHash;
     }
     const priceBefore = Number(ctx.liqPriceBefore ?? NaN);
@@ -174,7 +176,8 @@ export function frankencoinPageFacts(
   return {
     priceRaises,
     withdrawals,
-    latestLedgerEventId,
+    latestEventId: inChainOrder(events).at(-1)?.id ?? null,
+    held: frankencoinHeld(events),
     latestLedgerTx,
     slices: frankencoinSlices(events),
     challengePeriod,

@@ -133,6 +133,12 @@ export function wholeDayEvents<E extends { timestamp: number }>(
   );
 }
 
+/** Whether an answer leaves the list as it was: no event more, and none fewer
+ *  to read. */
+export const addsNothing = <E extends Timed>(held: HeldRows<E>, got: PlaceAnswer<E>): boolean => {
+  const next = withAnswer(held, got);
+  return heldEvents(next) === heldEvents(held) && listTotal(next) === listTotal(held);
+};
 export const heldEvents = (held: HeldRows<unknown>) => held.rows.reduce((n, r) => n + lastOf(r) - firstOf(r) + 1, 0);
 
 const idOf = (r: ServedTimelineRow<{ id: string }>) => (r.kind === "event" ? r.event.id : r.folder.responseId);
