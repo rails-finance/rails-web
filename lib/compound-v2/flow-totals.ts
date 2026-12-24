@@ -1,0 +1,210 @@
+// A Compound V2 account's life added up by the server
+// (`/api/compound-v2/flows/daily?part=totals`), as the overview and the
+// Explanation read it in place of a replay of every event
+// (lib/shared/ctoken-life.ts, components/shared/lifetime-flows-busy.tsx). Every
+// stored price is behind it, where the page's own replay asks for at most 400.
+// Pure.
+
+import type { CompoundV2FlowsFacts } from "@/hooks/useCompoundV2Flows";
+import type { FlowsTotalsData } from "@/components/shared/lifetime-flows-busy";
+import type { CTokenLife } from "@/lib/shared/ctoken-life";
+import type { LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
+import type { SidePeakResult } from "@/lib/shared/flows-peak";
+import { formatFlowUsd, type FlowSide, type FlowWords } from "@/lib/shared/flows-timeline";
+import { roundTurnover } from "@/lib/shared/flows-busy";
+import { shownUsd } from "@/lib/shared/shown-usd";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
+import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
+
+type Line =
+  | "supplied"
+  | "received"
+  | "seized-in"
+  | "earned"
+  | "withdrawn"
+  | "sent"
+  | "seized"
+  | "borrowed"
+  | "accrued"
+  | "repaid"
+  | "liquidated";
+
+interface Peak {
+  peak: {
+    day: number;
+    usd: number;
+    /** `store`: the price is the daily store's, else an event's own. `grown`:
+     *  the balance grew by its market's index from its last event. */
+    rows: [
+      market: string,
+      balance: number,
+      price: number,
+      priceDay: number,
+      block: number,
+      store: 0 | 1,
+      grown: [recorded: number, day: number, anchor: number, index: number] | null,
+    ][];
+  } | null;
+  /** Markets held at some close with no price by then. */
+  unpriced: string[];
+}
+
+export interface CompoundV2Totals {
+  lines: [line: Line, market: string, tokens: number, usd: number, events: number, unpriced: number][];
+  /** Events by the price they are valued at. */
+  priced: { own: number; nearest: number; none: number };
+  /** Events before the oracle priced in dollars. */
+  ethEra: number;
+  /** The last life; a dollar figure is null where an event behind it has no
+   *  price. */
+  life: {
+    from: number;
+    to: number | null;
+    reopened: boolean;
+    borrowed: boolean;
+    paid: number | null;
+    earned: number | null;
+    seized: number | null;
+    liquidations: number;
+  } | null;
+  /** The most of each market held and owed, in base units; a supply is null
+   *  where one of its events has no rate. */
+  peaks: [market: string, supply: string | null, debt: string][];
+  /** A closed account's: what each side was worth on its best day. */
+  peakValues: { collateral: Peak; debt: Peak } | null;
+  /** The most the collateral was worth, within a day too. */
+  collateralHigh: number | null;
+  /** Each liquidation, and the owner's own repayment of the rest. */
+  stories: [
+    at: number,
+    market: string,
+    repaid: number,
+    debtBefore: number | null,
+    rest: [amount: number, after: number, borrowedSince: number] | null,
+  ][];
+}
+
+const symbolOf = (market: string) => COMPOUND_V2_MARKET_BY_KEY[market]?.symbol ?? market.toUpperCase();
+
+const IN: Record<FlowSide, ReadonlySet<Line>> = {
+  collateral: new Set(["supplied", "received", "seized-in", "earned"]),
+  debt: new Set(["borrowed", "accrued"]),
+};
+
+export function compoundV2TotalsLife(t: CompoundV2Totals): CTokenLife | null {
+  const { life } = t;
+  return (
+    life && {
+      ...life,
+      paid: life.paid ?? "unpriced",
+      earned: life.earned ?? "unpriced",
+      seized: life.seized ?? "unpriced",
+    }
+  );
+}
+
+export function compoundV2TotalsStories(t: CompoundV2Totals): LiquidationStory[] {
+  return t.stories.map(([at, market, repaid, debtBefore, rest]) => ({
+    at,
+    symbol: symbolOf(market),
+    repaid,
+    debtBefore,
+    ownerRepaidRest: rest && { amount: rest[0], afterSeconds: rest[1], borrowedSince: rest[2] },
+  }));
+}
+
+/** Each side's best day, for the closed card's dropdown (flows-peak.ts); null
+ *  where the answer has none, as on an open account. */
+export function compoundV2TotalsPeaks(t: CompoundV2Totals): Record<FlowSide, SidePeakResult> | null {
+  const { peakValues } = t;
+  if (!peakValues) return null;
+  const of = (side: FlowSide): SidePeakResult => {
+    const { peak, unpriced } = peakValues[side];
+    return {
+      peak: peak && {
+        day: peak.day,
+        usd: peak.usd,
+        rows: peak.rows.map(([market, amount, price, day, block, store, grown]) => ({
+          side,
+          symbol: symbolOf(market),
+          asset: market,
+          amount,
+          usd: shownUsd(amount, price),
+          priced: { day, series: store === 1, price, block: block || null },
+          ...(grown
+            ? {
+                grown: {
+                  recorded: grown[0],
+                  recordedDay: grown[1],
+                  anchor: grown[2],
+                  index: grown[3],
+                  indexDay: peak.day,
+                  basis: "ctoken-rows" as const,
+                },
+              }
+            : {}),
+        })),
+      },
+      unpriced: unpriced.map(symbolOf),
+      unmatched: [],
+      stated: t.peaks.some(([, supply, debt]) => (side === "collateral" ? supply !== "0" : debt !== "0")),
+    };
+  };
+  return { collateral: of("collateral"), debt: of("debt") };
+}
+
+/** Each market's peaks in base units, as `balancePeaks` gives them. */
+export function compoundV2TotalsBalances(t: CompoundV2Totals): Map<string, { supply: bigint | null; debt: bigint }> {
+  return new Map(
+    t.peaks.map(([market, supply, debt]) => [
+      market,
+      { supply: supply == null ? null : BigInt(supply), debt: BigInt(debt) },
+    ]),
+  );
+}
+
+/** The Explanation's facts. `borrower`: some event of the life moved debt. */
+export function compoundV2TotalsFacts(
+  t: CompoundV2Totals,
+  o: { borrower: boolean; live: boolean; fixed: Record<string, boolean> | undefined },
+): CompoundV2FlowsFacts {
+  const events = (line: Line) => t.lines.filter((l) => l[0] === line).reduce((n, l) => n + l[4], 0);
+  return {
+    borrower: o.borrower,
+    priced: t.priced.own,
+    nearest: t.priced.nearest,
+    nearestWhy: "stored",
+    ethEra: t.ethEra,
+    liquidations: t.stories.length,
+    transfersIn: events("received"),
+    transfersOut: events("sent"),
+    seizedAsLiquidator: events("seized-in"),
+    live: o.live,
+    fixed: [...new Set(t.lines.filter((l) => o.fixed?.[l[1]]).map((l) => symbolOf(l[1])))],
+    between: "store",
+  };
+}
+
+/** The Explanation's totals. `nowUsd`: what the collateral is worth today. */
+export function compoundV2TotalsData(
+  t: CompoundV2Totals,
+  o: { borrower: boolean; txs: number; nowUsd: number; words: FlowWords },
+): FlowsTotalsData {
+  const into = (side: FlowSide) => t.lines.filter((l) => IN[side].has(l[0]));
+  const usd = (side: FlowSide) => into(side).reduce((sum, l) => sum + l[3], 0);
+  const gap = (side: FlowSide) => into(side).some((l) => l[5] > 0);
+  const deposited = usd("collateral");
+  const borrowed = usd("debt");
+  const high = Math.max(o.nowUsd, t.collateralHigh ?? 0);
+  const ratio = high > 0 ? deposited / high : 0;
+  return {
+    deposited: gap("collateral") ? NO_FIGURE : formatFlowUsd(deposited),
+    borrowed: !o.borrower ? null : gap("debt") ? NO_FIGURE : borrowed > 0.5 ? formatFlowUsd(borrowed) : null,
+    txs: o.txs,
+    unit: "transaction",
+    turnover: ratio >= 2 ? roundTurnover(ratio) : null,
+    since: null,
+    priced: o.words.throughput ?? "each at the oracle price at its block",
+    formula: o.words.throughputFormula ?? "Σ amount × price at block",
+  };
+}

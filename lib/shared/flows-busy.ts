@@ -66,7 +66,7 @@ export function throughput(m: FlowModel): {
 }
 
 /** Whole numbers under 20, two significant figures above (59.7 → 60). */
-function roundTurnover(r: number): number {
+export function roundTurnover(r: number): number {
   if (r < 20) return Math.round(r);
   const p = 10 ** (Math.floor(Math.log10(r)) - 1);
   return Math.round(r / p) * p;

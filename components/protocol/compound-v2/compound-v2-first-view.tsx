@@ -34,6 +34,7 @@ import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_FIRST_VIEW as W } from "@/lib/compound-v2/first-view-words";
 import { ctokenEndedInLiquidation, ctokenLife, ctokenLifeProv, type CTokenFlows } from "@/lib/shared/ctoken-life";
+import type { CompoundV2Told } from "@/hooks/useCompoundV2Flows";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -51,6 +52,13 @@ const FIGURES: CardFigure[] = [
   { id: "liquidation-drop", label: "Liquidates on a drop of", debt: true },
 ];
 
+type Told = Pick<CompoundV2Told, "read" | "life" | "endedInLiquidation" | "peaks">;
+
+/** What the overview reads of the life, from the history where the page has
+ *  not worked it out. */
+const toldOf = (flows: CompoundV2FirstViewProps["flows"]): Told =>
+  flows.told ?? { read: flows.read, life: ctokenLife(flows), endedInLiquidation: ctokenEndedInLiquidation(flows) };
+
 export interface CompoundV2FirstViewProps {
   /** The page's card view, its debts the live read's where it landed. */
   v: CompoundV2PositionView;
@@ -60,7 +68,7 @@ export interface CompoundV2FirstViewProps {
   /** The card's borrow rate (`computeCompoundV2CardCaptions`). */
   captions?: CompoundV2CardCaptions;
   /** The page's Lifetime flows (`useCompoundV2Flows`'s result). */
-  flows: CTokenFlows & ClosedPeakFlows;
+  flows: CTokenFlows & ClosedPeakFlows & { told?: Told };
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
@@ -98,31 +106,31 @@ export function CompoundV2HeadingMenuRows({
   flows,
   ...rest
 }: Pick<CompoundV2FirstViewProps, "v" | "flows"> & Omit<Parameters<typeof AaveFamilyHeadingMenuRows>[0], "status">) {
-  const life = useMemo(() => ctokenLife(flows), [flows]);
-  const { liquidated } = ctokenLifeRead(v.status, life, flows.read);
+  const told = useMemo(() => toldOf(flows), [flows]);
+  const { liquidated } = ctokenLifeRead(v.status, told.life, told.read);
   return (
     <AaveFamilyHeadingMenuRows {...rest} status={v.status === "open" ? "open" : liquidated ? "liquidated" : "closed"} />
   );
 }
 
 export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, menu }: CompoundV2FirstViewProps) {
+  const told = useMemo(() => toldOf(flows), [flows]);
   const card = useCompoundV2CardSlots({
     v,
     surface: "detail",
     chain: live,
     captions,
-    flows: { read: flows.read, timeline: flows.timeline },
+    flows: { read: told.read, timeline: flows.timeline, peaks: told.peaks },
   });
   const chain = compoundV2LiveAnswer(live);
   const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;
-  const life = useMemo(() => ctokenLife(flows), [flows]);
-  const r = ctokenLifeRead(v.status, life, flows.read);
+  const r = ctokenLifeRead(v.status, told.life, told.read);
   const note = liquidationNote(
     {
       open: v.status === "open",
       // Until the history says a liquidation ended the borrowing, the note
       // dates the last one.
-      owes: v.borrows.length > 0 || !ctokenEndedInLiquidation(flows),
+      owes: v.borrows.length > 0 || !told.endedInLiquidation,
       everLiquidated: v.everLiquidated,
       liquidationCount: v.liquidationCount,
       liquidations: v.liquidations,

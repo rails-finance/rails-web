@@ -63,7 +63,7 @@ export function CompoundV2FlowsNote({ facts }: { facts: CompoundV2FlowsFacts | n
       {facts && (
         <p>
           {facts.nearest > 0
-            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} the nearest priced row's price on its market, since the page reads at most 400 block prices. `
+            ? `${n(facts.priced, "One row is", "rows are")} valued at the oracle price at its block; ${n(facts.nearest, "one takes", "take")} the nearest priced row's price on its market, since ${facts.nearestWhy === "cap" ? "the page reads at most 400 block prices" : "no price is stored at its block"}. `
             : "Every row is valued at the oracle price at its block. "}
           {facts.ethEra > 0
             ? `Before 17 Aug 2020 Compound's oracle priced every market in ETH: ${n(facts.ethEra, "one row", "rows")} from then ${facts.ethEra === 1 ? "is" : "are"} turned into dollars with the same oracle's USDC price at the block. `

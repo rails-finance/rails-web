@@ -23,7 +23,10 @@ export type CompoundV2Day = [
 export interface CompoundV2Days {
   totalEvents: number;
   days: CompoundV2Day[];
-  markets: { market: string; firstAt: number }[];
+  /** `lastDebtBlock`: of the last event that moved the market's debt, or null. */
+  markets: { market: string; firstAt: number; lastDebtBlock: number | null }[];
+  /** The last event that moved debt was a liquidation. */
+  endedInLiquidation: boolean;
 }
 
 /** The days as a flow history that carries no amount; null where they fall on

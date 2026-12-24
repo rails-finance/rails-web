@@ -45,6 +45,7 @@ export function CompoundV2PositionPage({
   levels,
   ...page
 }: CompoundV2PositionPageProps) {
+  const { told } = flows;
   // What each card's ledger and Figures read: the account after each event.
   const ledger = useMemo(
     () => ({ states: flows.states, brand: "Compound", pricesAt: flows.prices }),
@@ -63,13 +64,13 @@ export function CompoundV2PositionPage({
               ...flows,
               timeline: flows.timeline ?? flows.days,
               levels,
-              // The Explanation's facts are the history's.
               standing: byDays
-                ? { read: !flows.asked ? "idle" : flows.read === "withheld" ? "failed" : flows.read, ask: flows.ask }
+                ? { read: !told.asked ? "idle" : told.read === "withheld" ? "failed" : told.read, ask: told.ask }
                 : undefined,
+              totals: told.totals,
               explanation: (
                 <FlowsText>
-                  <CompoundV2FlowsNote facts={flows.facts} />
+                  <CompoundV2FlowsNote facts={told.facts} />
                 </FlowsText>
               ),
               learnMore: compoundV2FlowsContent(),

@@ -40,7 +40,7 @@
 import { useCallback, useMemo, type ReactNode } from "react";
 import { DAY_MS, flowModelOf, type FlowModel, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
-import { keepByKey, peakState, sidePeaks } from "@/lib/shared/flows-peak";
+import { keepByKey, peakState, sidePeaks, type SidePeakResult } from "@/lib/shared/flows-peak";
 import { CARD_VOCAB, NOT_RECORDED } from "@/lib/shared/card-vocab";
 import { heldDayProv } from "@/lib/shared/flows-timeline-provenance";
 import { listWords } from "@/lib/shared/flows-sum";
@@ -64,6 +64,9 @@ export interface ClosedPeakFlows {
   /** Unix seconds: days before this one do not count, where the peaks are
    *  the account's since it was last opened. */
   from?: number;
+  /** Each side's best day as the server found it, in place of the timeline's:
+   *  null while that is read. */
+  peaks?: Record<FlowSide, SidePeakResult> | null;
 }
 
 /** One asset a closed side lists: its symbol, and its key in the timeline
@@ -107,7 +110,9 @@ export function useClosedPeaks(
   const fromDay = flows?.from != null ? Math.floor(flows.from / 86_400) : null;
   // The sides' assets as a key, so a new array each render does not rescan.
   const key = JSON.stringify([held.collateral, held.debt].map((xs) => xs.map((x) => [x.symbol, x.key ?? null])));
+  const servedPeaks = closed ? flows?.peaks : undefined;
   const peaks = useMemo(() => {
+    if (servedPeaks !== undefined) return servedPeaks && { out: servedPeaks };
     if (!model) return null;
     const [coll, debt] = (JSON.parse(key) as [string, string | null][][]).map((xs) =>
       xs.map(([symbol, k]) => ({ symbol, key: k })),
@@ -144,7 +149,7 @@ export function useClosedPeaks(
         });
     }
     return { out };
-  }, [model, timeline, key, fromDay]);
+  }, [servedPeaks, model, timeline, key, fromDay]);
   return useCallback(
     (side, label) => {
       if (!closed || !has || read === "withheld") return undefined;
@@ -157,7 +162,7 @@ export function useClosedPeaks(
       // A done read with no timeline is an empty one: nothing recorded. A
       // timeline whose model is not in hand yet is still loading.
       if (!peaks)
-        return read === "done" && !timeline
+        return read === "done" && !timeline && servedPeaks === undefined
           ? words(NOT_RECORDED, "data-card-not-recorded")
           : { figure: <SkeletonBar width={96} figure /> };
       const result = peaks.out[side];
@@ -198,7 +203,7 @@ export function useClosedPeaks(
         : prov;
       return { total: { usd: peak.usd, info, at } };
     },
-    [closed, has, read, timeline, peaks],
+    [closed, has, read, timeline, peaks, servedPeaks],
   );
 }
 
