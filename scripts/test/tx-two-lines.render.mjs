@@ -222,6 +222,7 @@ const cards = (sheets) => sheets.map((sheet, i) => ({ id: `e${i}`, timestamp: T0
 const groupOf = (sheets, label) => mergeGroupSheet(cards(sheets), label);
 const side = (sheet, i) => ({
   ...text(sheet.sides[i]),
+  carry: sheet.sides[i].rows.filter((r) => r.key === "group-interest").map((r) => [r.usd?.text, r.usd?.info.formula]),
   members: (sheet.sides[i].assets ?? []).map((r) => `${r.label} ${r.amount.text}`),
 });
 
@@ -270,6 +271,33 @@ const served = saved.groups.map(({ rows, flows }) => {
   };
 });
 
+// Sheets that name no transaction and no moves, as the families whose sheet
+// states its event alone hand them up.
+const alone = (n, change, interest, total) => {
+  const fig = (v) => ({ text: `${v < 0 ? "−" : ""}${Math.abs(v)}`, symbol: "DAI" });
+  const usd = (v) => ({ text: `${v < 0 ? "−" : ""}$${Math.abs(v)}`, cents: v });
+  const accrued = [{ key: "i", label: "DAI", amount: fig(interest) }];
+  return {
+    sides: [
+      {
+        side: "collateral",
+        icons: ["DAI"],
+        carry: [
+          { key: "last", label: "Last event", usd: usd(total - change - interest) },
+          { key: "interest", label: "Interest", sub: accrued, usd: usd(interest) },
+        ],
+        rows: [
+          { key: "event", label: n === 1 ? "Supply" : h("b", null, "Withdraw"), amount: fig(change), usd: usd(change) },
+        ],
+        total: usd(total),
+        totalAmount: fig(total),
+      },
+    ],
+    panels: [],
+  };
+};
+const WITHOUT_TX = [alone(1, 200, 0, 200), alone(2, -50, 0, 150), alone(3, -30, 1.5, 121.5)];
+
 // One asset withdrawn and another supplied in a transaction.
 const TWO_MARKETS = [
   ["0", "mint", 0, 200],
@@ -303,6 +331,26 @@ process.stdout.write(
         0,
       ),
     },
+    // One event of a transaction, in a group of its own kind.
+    otherHalf: [1, 2].map((i) =>
+      side(groupOf([ctoken("compoundV2", TWO_MARKETS)[i]], i === 1 ? "Withdrawals" : "Supplies"), 0),
+    ),
+    // Interest before the second transaction, on the sheets of both its events.
+    interest: side(
+      groupOf(
+        ctoken("compoundV2", [
+          ["0", "mint", 0, 200],
+          ["1", "mint", 205, 215],
+          ["1", "redeem", 215, 195],
+        ]),
+        "Group",
+      ),
+      0,
+    ).carry,
+    apart: side(groupOf(ctoken("compoundV2", HISTORIES.supplyWithdrawSupply), "Group"), 0).members,
+    without: JSON.parse(
+      JSON.stringify(groupOf(WITHOUT_TX, "Group"), (_, v) => (v?.$$typeof ? renderToStaticMarkup(v) : v)),
+    ),
     served,
     twoMarkets: Object.fromEntries(["compoundV2", "moonwell"].map((f) => [f, words(ctoken(f, TWO_MARKETS))])),
   }),

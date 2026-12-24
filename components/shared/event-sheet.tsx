@@ -177,8 +177,8 @@ export interface SheetFootnote {
 /** The `sheet` slot. */
 export interface EventSheet {
   sides: SheetSide[];
-  /** Set where the sheet states its whole transaction, not the event alone:
-   *  the transaction's hash, whose members a group counts once. */
+  /** The transaction's hash, set where the sheet states its whole transaction:
+   *  a group counts its members of one hash once. */
   tx?: string;
   panels: SheetPanel[];
   /** Lines under Risk and Limits (the gas compensation escrow). */

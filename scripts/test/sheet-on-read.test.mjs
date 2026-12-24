@@ -6,7 +6,15 @@ import { sheetOnRead } from "../../components/shared/sheet-on-read.ts";
 
 test("a sheet is made on the first read of a part, once", () => {
   let made = 0;
-  const full = { sides: [{ side: "debt" }], panels: [], footnotes: [1], lead: "l", note: "n", breakdownNotes: "b" };
+  const full = {
+    sides: [{ side: "debt" }],
+    tx: "0x1",
+    panels: [],
+    footnotes: [1],
+    lead: "l",
+    note: "n",
+    breakdownNotes: "b",
+  };
   const sheet = sheetOnRead(() => (made++, full));
   assert.ok(sheet);
   assert.equal(made, 0);
