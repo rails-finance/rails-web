@@ -491,6 +491,8 @@ export function useSparkEventBody({
       eventType: ctx.eventType,
       eventTs,
       repaid,
+      focus,
+      eventId,
     });
   }
 

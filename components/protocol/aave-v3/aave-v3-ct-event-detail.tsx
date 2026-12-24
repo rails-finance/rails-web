@@ -845,6 +845,8 @@ export function useAaveV3EventBody({
       eventTs,
       repaid,
       balancesOnly,
+      focus,
+      eventId,
     });
   } else if (!readLane && !waiting && !unread && balanceStats.length > 0) {
     // A row with no read (a shared block, a fee's row): the row's own figures.
