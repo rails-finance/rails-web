@@ -522,10 +522,17 @@ export interface LifetimeFlowsLwProps {
   apiRef: React.MutableRefObject<FlowsLwApi | null>;
   /** The price tip, placed over the price pane. */
   tip: ReactNode;
-  /** The cursor's figures as labels on the price scale, in place of a tip's:
-   *  the scale is as wide as the widest of `texts`, so the plot holds its
-   *  width. The level's line is drawn while `level` is on. */
-  scaleLabels?: { price: ReactNode; level: ReactNode; texts: string[]; levelOn: boolean } | null;
+  /** The cursor's figures as labels on the scales, in place of a tip's: each
+   *  side's on the value scale (`value`), the price's and the level's on the
+   *  price scale. The scale is as wide as the widest of `texts`, so the plot
+   *  holds its width. The level's line is drawn while `level` is on. */
+  scaleLabels?: {
+    value: Partial<Record<Side, ReactNode>>;
+    price: ReactNode;
+    level: ReactNode;
+    texts: string[];
+    levelOn: boolean;
+  } | null;
   /** A linked chart under the events (protocol activity) takes this chart's
    *  grid and window through the link, sent on every new grid. */
   onLink?: (link: FlowsLwLink | null) => void;
@@ -719,11 +726,31 @@ export function LifetimeFlowsLw({
     marks.current?.spacer?.update();
   };
 
-  // The labels stand at their dots' heights, moved on each draw of the price
+  // The labels stand at their dots' heights, moved on each draw of their
   // pane; two that would meet are parted about their middle.
   const levelOn = scaleLabels?.levelOn ?? true;
   const priceLabel = useRef<HTMLDivElement>(null);
   const levelLabel = useRef<HTMLDivElement>(null);
+  const valueLabels = useRef<Partial<Record<Side, HTMLDivElement | null>>>({});
+  /** Puts a pane's one or two labels at their heights in it, `h` tall. */
+  const placeLabels = (h: number, [a, b]: { el: HTMLDivElement | null | undefined; y: number | null }[]) => {
+    let p = a.y;
+    let l = b?.y ?? null;
+    if (p != null && l != null && Math.abs(p - l) < LABEL_H) {
+      const up = p <= l ? 1 : -1;
+      const mid = Math.max(LABEL_H, Math.min(h - LABEL_H, (p + l) / 2));
+      p = mid - (up * LABEL_H) / 2;
+      l = mid + (up * LABEL_H) / 2;
+    }
+    for (const [el, y] of [
+      [a.el, p],
+      [b?.el, l],
+    ] as const) {
+      if (!el) continue;
+      el.style.visibility = y == null ? "hidden" : "";
+      if (y != null) el.style.top = `${Math.max(0, Math.min(h - LABEL_H, y - LABEL_H / 2))}px`;
+    }
+  };
   const setLabels = useRef<(ys: (number | null)[]) => void>(() => {});
   setLabels.current = (ys) => {
     const m = marks.current?.price;
@@ -732,25 +759,18 @@ export function LifetimeFlowsLw({
       const i = m.dots.findIndex((d) => d.series === s);
       return i < 0 ? null : ys[i];
     };
-    let p = yOf(series.current.price);
-    let l = yOf(series.current.level);
-    if (p != null && l != null) {
-      const up = p <= l ? 1 : -1;
-      const mid = Math.max(LABEL_H, Math.min(PRICE_LINE_H - LABEL_H, (p + l) / 2));
-      if (Math.abs(p - l) < LABEL_H) {
-        p = mid - (up * LABEL_H) / 2;
-        l = mid + (up * LABEL_H) / 2;
-      }
-    }
-    for (const [el, y] of [
-      [priceLabel.current, p],
-      [levelLabel.current, l],
-    ] as const) {
-      if (!el) continue;
-      el.style.visibility = y == null ? "hidden" : "";
-      if (y != null) el.style.top = `${Math.max(0, Math.min(PRICE_LINE_H - LABEL_H, y - LABEL_H / 2))}px`;
-    }
+    placeLabels(PRICE_LINE_H, [
+      { el: priceLabel.current, y: yOf(series.current.price) },
+      { el: levelLabel.current, y: yOf(series.current.level) },
+    ]);
   };
+  // A value pane's dots are its sides', in order.
+  const setValueLabels = useRef<(pane: number, ys: (number | null)[]) => void>(() => {});
+  setValueLabels.current = (pane, ys) =>
+    placeLabels(
+      valueH[pane],
+      valuePanes[pane].map((k, i) => ({ el: valueLabels.current[k], y: ys[i] ?? null })),
+    );
 
   const stemRef = useRef<HTMLSpanElement>(null);
   apiRef.current = {
@@ -1082,8 +1102,9 @@ export function LifetimeFlowsLw({
     }
     series.current = s;
     // A mark per value pane, on its first side's area.
-    const mv = valuePanes.map((ks) => {
+    const mv = valuePanes.map((ks, i) => {
       const m = new ScrubberMark(markState.current);
+      m.onDots = (ys) => setValueLabels.current(i, ys);
       s[`area-${ks[0]}`].attachPrimitive(m);
       return m;
     });
@@ -1509,6 +1530,30 @@ export function LifetimeFlowsLw({
           </div>
         </div>
       )}
+      {scaleLabels &&
+        pw > 0 &&
+        valuePanes.map((ks, i) => (
+          <div
+            key={ks.join()}
+            className="absolute right-0"
+            style={{ top: sideTop(i), left: pw }}
+            data-flow-scale-labels="value"
+          >
+            {ks.map((k) => (
+              <div
+                key={k}
+                ref={(el) => {
+                  valueLabels.current[k] = el;
+                }}
+                className="absolute inset-x-0 flex items-center bg-[var(--pane-ground,var(--background))]"
+                style={{ height: LABEL_H, visibility: "hidden" }}
+                data-flow-scale-label={k}
+              >
+                {scaleLabels.value[k]}
+              </div>
+            ))}
+          </div>
+        ))}
       {hasPrice && scaleLabels && pw > 0 && (
         <div className="absolute right-0" style={{ top: paneTop + spacerH + 1, left: pw }} data-flow-scale-labels="">
           {(

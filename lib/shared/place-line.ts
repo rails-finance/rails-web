@@ -22,31 +22,26 @@ export interface PlaceAt {
 export const beforeStart = (at: PlaceAt | null, start: number) => at != null && utcDay(at.to) < start;
 
 /** The line's date, and the time it was, as unix seconds, where the figures
- *  under it are one event's. The Chart, Flows and activity tabs draw the
- *  cursor's day, `word` ("Today" at today): `after` is the moment the Flows
- *  tab's figures stand at, where they are the position just after the event,
- *  and `start` the first day drawn (absolute UTC). `note` says what the
- *  figures are where the event's own are not drawn: the day's last, or, for an
- *  event before the first day, that day's. Every other tab describes the
- *  selected event, or its run. */
+ *  under it are one event's. The Chart and activity tabs draw the cursor's
+ *  day, `word` ("Today" at today), with `start` the first day drawn (absolute
+ *  UTC). `note` says what the figures are where the event's own are not drawn:
+ *  the day's last, or, for an event before the first day, that day's. Every
+ *  other tab describes the selected event, or its run. */
 export function placeWords(
   at: PlaceAt | null,
   tab: PaneTab,
   day: number | null,
   word: string,
-  { after = null, start = null }: { after?: number | null; start?: number | null } = {},
+  { start = null }: { start?: number | null } = {},
 ): { word: string; time: number | null; note?: string } {
   // One transaction drawn as one card has its moment, as an event does.
   const run = at != null && at.ts == null;
   const own = at && (run ? daySpan(at.from, at.to) : dayStamp(at.ts!));
-  if (tab !== "chart" && tab !== "flows" && tab !== "activity")
-    return own ? { word: own, time: at!.ts } : { word, time: null };
-  if (!at || !own || day == null)
-    return after != null && !run ? { word: dayStamp(after), time: after } : { word, time: null };
+  if (tab !== "chart" && tab !== "activity") return own ? { word: own, time: at!.ts } : { word, time: null };
+  if (!at || !own || day == null) return { word, time: null };
   if (start != null && beforeStart(at, start))
     return { word: own, time: null, ...(tab !== "activity" ? { note: `figures at ${dayStamp(start * DAY)}` } : {}) };
   if (run) return { word: own, time: null };
-  if (tab === "flows" && after != null) return { word: dayStamp(after), time: after };
   const close = tab !== "activity" && utcDay(at.ts!) === day;
   return { word, time: null, ...(close ? { note: "at the day’s close" } : {}) };
 }
