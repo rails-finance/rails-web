@@ -317,6 +317,67 @@ test("an event with no price of its own says why, and names the price it takes a
   assert.match(read.leg, new RegExp(` at block ${block.toLocaleString("en-US")}$`));
 });
 
+test("a past event whose price was not read is never valued at today's", async () => {
+  const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
+  const { events, prices, rows } = life(lives[0]);
+  const pairs = new Set(rows.map((r) => `${r.block}:${r.market}`));
+  const today = Object.fromEntries(rows.map((r) => [r.market, 777]));
+  // The prices in hand, and the account with every other one not read.
+  const read = (held, daily) => {
+    const got = { prices: new Map([...prices].filter(([k]) => held.has(k.split("#")[0]))), none: new Set() };
+    const made = s.compoundV2PricedRows(compoundV2FlowRows(events, got.prices), pairs, got);
+    const o = { vocab, now, live: null, todayPrices: today, ...(daily ? { dailyPrices: daily } : {}) };
+    return { made, o, replay: f.ctokenFlowReplay(made, o) };
+  };
+  const { made, o, replay } = read(new Set());
+  assert.ok(replay.replayed.every((r) => r.price === 0 && !r.latestRead));
+  for (const e of f.ctokenFocusEvents(replay))
+    for (const l of e.legs) {
+      assert.equal(l.price ?? null, null);
+      assert.ok(l.amount !== 0, "its tokens stand");
+      assert.match(l.priceNote, /was not read, nor one near it$/);
+    }
+  assert.deepEqual(f.ctokenPricing(replay).nearest, 0);
+  const states = f.ctokenEventStates(replay, o);
+  let seen = 0;
+  for (const e of events) {
+    const { balances, held } = states.get(e.id);
+    for (const side of ["collateral", "debt"]) {
+      if (balances[side].length === 0) continue;
+      seen++;
+      assert.equal(held[side], null);
+      assert.ok(balances[side].every((b) => b.price === null && b.unread));
+      const cell = amountsUsd("Total", balances[side], { amountNote: "as stated", via: "" });
+      assert.equal(cell.text, "—");
+      assert.match(cell.info.summary, /not read, nor one near this event\.$/);
+    }
+  }
+  assert.ok(seen > 0);
+  const timeline = f.ctokenFlowTimeline(made, o);
+  const nowDay = Math.floor(now / 86_400);
+  for (const list of Object.values(timeline.dailyPrices))
+    for (const [day, usd] of list) assert.ok(day >= nowDay || Number.isNaN(usd), `${day}: ${usd}`);
+  const model = buildFlowModel(timeline);
+  assert.ok(model.valued.length > 0);
+  for (const v of model.valued) assert.deepEqual([v.collateral, v.debt], [0, 0]);
+
+  // One price in hand stands for the events within 30 days of it alone.
+  const one = rows.find((r) => r.price != null);
+  const held = read(new Set([`${one.block}:${one.market}`])).replay.replayed;
+  for (const r of held) {
+    if (r.ownPrice) continue;
+    const close = r.ev.market === one.market && Math.abs(r.ev.ts - one.ts) <= 30 * 86_400;
+    assert.equal(r.price, close ? one.price : 0);
+  }
+  // The day's stored close still values the balances.
+  const at = made.at(-1);
+  const day = Math.floor(at.ts / 86_400);
+  const stored = Object.fromEntries(rows.map((r) => [r.market, [[day, 5]]]));
+  const closed = read(new Set(), stored);
+  const all = Object.values(f.ctokenEventStates(closed.replay, closed.o).get(at.id).balances).flat();
+  assert.ok(all.length > 0 && all.every((b) => b.price === 5));
+});
+
 test("the archive is asked only for the prices the server has not stored", async () => {
   const { fetchCompoundV2EventPrices } = await import("../../lib/api/fetch-compound-v2-event-prices.ts");
   const was = globalThis.fetch;
@@ -342,16 +403,17 @@ test("the archive is asked only for the prices the server has not stored", async
     stored = { prices: { "15450323:eth": { raw: null, unit: "usd" } }, usdc: {}, missing: [] };
     await fetchCompoundV2EventPrices(["15450323:eth"], new Set(["15450323:eth"]));
     assert.deepEqual(asked, ["/api/compound-v2/prices-at"], "a stored answer of none asks the archive nothing");
-    // A failed stored read: the archive is asked for the viewed event alone.
+    // A stored read that failed twice: the archive is asked for the viewed event alone.
     const life = Array.from({ length: 400 }, (_, i) => `${15450000 + i}:eth`);
     stored = null;
     asked.length = 0;
     const one = await fetchCompoundV2EventPrices(life, new Set([life[7]]));
-    assert.deepEqual(asked, ["/api/compound-v2/prices-at", "/api/chain/compound-v2/prices-at", life[7]]);
+    const twice = ["/api/compound-v2/prices-at", "/api/compound-v2/prices-at"];
+    assert.deepEqual(asked, [...twice, "/api/chain/compound-v2/prices-at", life[7]]);
     assert.deepEqual([...one.prices.keys()], [life[7]]);
     asked.length = 0;
     const none = await fetchCompoundV2EventPrices(life, new Set());
-    assert.deepEqual(asked, ["/api/compound-v2/prices-at"], "a position page asks it nothing");
+    assert.deepEqual(asked, twice, "a position page asks it nothing");
     assert.equal(none.prices.size + none.none.size, 0);
   } finally {
     globalThis.fetch = was;

@@ -130,7 +130,10 @@ export interface CompoundV2FlowsFacts {
   nearest: number;
   /** Why those took it: the page asks for no more than 400 prices, or the
    *  server stores none at their blocks. */
-  nearestWhy: "cap" | "stored";
+  nearestWhy: "cap" | "stored" | "unread";
+  /** Rows with a flow and no dollar figure: their price was not read, nor one
+   *  near it. */
+  noFigure?: number;
   /** Rows before the oracle's USD switch. */
   ethEra: number;
   liquidations: number;
@@ -300,8 +303,8 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
     fetchCompoundV2EventPrices(pairs, new Set(own), ac.signal)
       .then(({ prices, none }) => setRead({ key: pairsKey, map: prices, none }))
       .catch((err) => {
-        // A failed read leaves every row on the rows' own prices and the
-        // nearest priced row's; the Explanation counts them.
+        // A failed read leaves every row on the rows' own prices and one near
+        // them; the Explanation counts them.
         if ((err as { name?: string })?.name !== "AbortError")
           setRead({ key: pairsKey, map: new Map(), none: new Set() });
       });
@@ -506,7 +509,8 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       borrower: replay.borrower,
       priced: pricing.own,
       nearest: pricing.nearest,
-      nearestWhy: "cap",
+      nearestWhy: rows.some((r) => r.noPrice === "unread") ? "unread" : "cap",
+      noFigure: pricing.none,
       ethEra: compoundV2EthEraRows(rows),
       liquidations: replay.replayed.filter((r) => r.ev.kind === "liquidation").length,
       transfersIn: has(CT.received),

@@ -1,11 +1,14 @@
 // Compound's oracle price at an event's block, by `${block}:${market}`: the
 // stored prices first, the archive for the pairs the server has not stored.
-// Where the stored read failed, the archive is asked for the viewed event's
+// Where the stored read failed twice, the archive is asked for the viewed event's
 // pairs alone. A pair in neither answer was not read.
 
 import { fetchStoredV2Prices } from "@/lib/api/fetch-compound-stored-prices";
 import { fetchCompoundV2PricesAt, type CompoundV2PricesAt } from "@/lib/api/fetch-compound-v2-prices-at";
 import { storedV2None, storedV2Prices } from "@/lib/compound-v2/at-block-prices";
+
+/** The pause before the stored prices are asked for again. */
+const RETRY_MS = 600;
 
 const unlessStopped = (err: unknown): null => {
   if ((err as { name?: string })?.name === "AbortError") throw err;
@@ -20,7 +23,12 @@ export async function fetchCompoundV2EventPrices(
 ): Promise<CompoundV2PricesAt> {
   const out: CompoundV2PricesAt = { prices: new Map(), none: new Set() };
   if (pairs.length === 0) return out;
-  const stored = await fetchStoredV2Prices(pairs, signal).catch(unlessStopped);
+  const readStored = () => fetchStoredV2Prices(pairs, signal).catch(unlessStopped);
+  let stored = await readStored();
+  if (!stored) {
+    await new Promise((go) => setTimeout(go, RETRY_MS));
+    stored = await readStored();
+  }
   let rest = pairs.filter((p) => viewed.has(p));
   if (stored) {
     for (const [k, v] of storedV2Prices(stored)) out.prices.set(k, v);
