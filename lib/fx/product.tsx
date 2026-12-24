@@ -38,6 +38,7 @@ import { positionEntry } from "@/components/shared/product/position-entry";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { figureReceipt, readReceipt } from "@/lib/shared/figure-receipt";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -168,16 +169,22 @@ const ctxOf = (p: FxPoolSystem, data: FxSystemChainResponse): Ctx => ({
   blockTs: data.blockTimestamp,
 });
 
+/** A fee fraction of nine places at most, in percent. */
+const feePercent = (fraction: number) => formatExact(Number((fraction * 100).toFixed(7)));
+
 const stamp = (c: Ctx, info: Parameters<typeof stampServerRead>[0]) => stampServerRead(info, c.readBy);
 
 // ── The head ─────────────────────────────────────────────────────────────────
 
 function structureOf(c: Ctx): TicksStructure {
   const { p, label } = c;
-  const leg = (which: "min" | "anchor" | "max", value: number) => (
+  const leg = (which: "min" | "anchor" | "max", value: number, exact?: string) => (
     <Prov
-      info={stamp(c, oracleLegProv(which, label, p.address, p.oracle, p.normalizedSymbol, FX_POOLS[p.key].anchor))}
-      value={formatExact(value)}
+      {...readReceipt(
+        stamp(c, oracleLegProv(which, label, p.address, p.oracle, p.normalizedSymbol, FX_POOLS[p.key].anchor)),
+        value,
+        exact,
+      )}
     >
       ${formatNumber(value)}
     </Prov>
@@ -198,7 +205,14 @@ function structureOf(c: Ctx): TicksStructure {
       label: "Rebalance line",
       tip: `From this LTV, at the min price, a keeper can rebalance a whole tick for a ${pctOf(p.rebalanceBonus, 1)} bounty`,
       value: (
-        <Prov info={stamp(c, rungProv("rebalance", label, p.address))} value={formatExact(p.rebalanceRatio * 100)}>
+        <Prov
+          {...readReceipt(
+            stamp(c, rungProv("rebalance", label, p.address)),
+            p.rebalanceRatio,
+            p.exact?.rebalanceRatio,
+            { percent: true },
+          )}
+        >
           {pctOf(p.rebalanceRatio, 0)}
         </Prov>
       ),
@@ -207,16 +221,31 @@ function structureOf(c: Ctx): TicksStructure {
       label: "Liquidation line",
       tip: `From this LTV, at the min price, a keeper can liquidate a whole tick for a ${pctOf(p.liquidateBonus, 1)} bounty`,
       value: (
-        <Prov info={stamp(c, rungProv("liquidate", label, p.address))} value={formatExact(p.liquidateRatio * 100)}>
+        <Prov
+          {...readReceipt(
+            stamp(c, rungProv("liquidate", label, p.address)),
+            p.liquidateRatio,
+            p.exact?.liquidateRatio,
+            { percent: true },
+          )}
+        >
           {pctOf(p.liquidateRatio, 0)}
         </Prov>
       ),
     },
     oracle: {
       unit: `USD per ${p.normalizedSymbol}`,
-      min: { label: "Min price", tip: "Borrowing, rebalancing and liquidation", value: leg("min", p.priceMin) },
-      anchor: { label: "Anchor price", tip: "A position's LTV", value: leg("anchor", p.priceAnchor) },
-      max: { label: "Max price", tip: "Redemption", value: leg("max", p.priceMax) },
+      min: {
+        label: "Min price",
+        tip: "Borrowing, rebalancing and liquidation",
+        value: leg("min", p.priceMin, p.exact?.priceMin),
+      },
+      anchor: {
+        label: "Anchor price",
+        tip: "A position's LTV",
+        value: leg("anchor", p.priceAnchor, p.exact?.priceAnchor),
+      },
+      max: { label: "Max price", tip: "Redemption", value: leg("max", p.priceMax, p.exact?.priceMax) },
     },
   };
 }
@@ -375,8 +404,11 @@ function head(c: Ctx, overview: boolean): ProductHead {
         tip: `The pool's collateral, counted in ${p.normalizedSymbol}; ${usd(shownUsd(p.totalRawColl, p.priceAnchor))} at the anchor price`,
         value: (
           <Prov
-            info={stamp(c, poolCollateralProv(label, p.address, p.normalizedSymbol))}
-            value={formatExact(p.totalRawColl)}
+            {...readReceipt(
+              stamp(c, poolCollateralProv(label, p.address, p.normalizedSymbol)),
+              p.totalRawColl,
+              p.exact?.totalRawColl,
+            )}
           >
             {formatCompact(p.totalRawColl)} {p.normalizedSymbol}
           </Prov>
@@ -387,7 +419,7 @@ function head(c: Ctx, overview: boolean): ProductHead {
         label: "Borrowed",
         tip: "The fxUSD the pool's positions owe",
         value: (
-          <Prov info={stamp(c, poolDebtProv(label, p.address))} value={formatExact(p.totalRawDebt)}>
+          <Prov {...readReceipt(stamp(c, poolDebtProv(label, p.address)), p.totalRawDebt, p.exact?.totalRawDebt)}>
             {formatCompact(p.totalRawDebt)} fxUSD
           </Prov>
         ),
@@ -398,8 +430,12 @@ function head(c: Ctx, overview: boolean): ProductHead {
         tip: fxFundingTip(p.fundingRatioAnnual),
         value: (
           <Prov
-            info={stamp(c, fundingRateProv(label, p.address, p.configuration))}
-            value={formatExact(p.fundingRatioAnnual * 100)}
+            {...readReceipt(
+              stamp(c, fundingRateProv(label, p.address, p.configuration)),
+              p.fundingRatioAnnual,
+              p.exact?.fundingRatioAnnual,
+              { percent: true },
+            )}
           >
             {pctOf(p.fundingRatioAnnual, 2)}
           </Prov>
@@ -412,7 +448,7 @@ function head(c: Ctx, overview: boolean): ProductHead {
               label: "LTV",
               tip: "Borrowed ÷ the collateral's value at the anchor price, across the pool",
               value: (
-                <Prov info={stamp(c, poolDebtRatioProv(label, p.address, p.oracle))} value={formatExact(ratio * 100)}>
+                <Prov {...figureReceipt(stamp(c, poolDebtRatioProv(label, p.address, p.oracle)), ratio * 100)}>
                   {pctOf(ratio, 1)}
                 </Prov>
               ),
@@ -555,15 +591,23 @@ function LadderStrip({ c }: { c: Ctx }) {
       <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px] tabular-nums text-rb-500">
         <span>
           borrow to{" "}
-          <Prov info={stamp(c, rungProv("open", label, p.address))} value={formatExact(p.maxBorrowRatio * 100)}>
+          <Prov
+            {...readReceipt(stamp(c, rungProv("open", label, p.address)), p.maxBorrowRatio, p.exact?.maxBorrowRatio, {
+              percent: true,
+            })}
+          >
             <span className="text-foreground">{pctOf(p.maxBorrowRatio, 2)}</span>
           </Prov>
         </span>
         <span>
           rebalance line{" "}
           <Prov
-            info={stamp(c, rungProv("rebalance", label, p.address))}
-            value={formatExact(p.rebalanceRatio * 100)}
+            {...readReceipt(
+              stamp(c, rungProv("rebalance", label, p.address)),
+              p.rebalanceRatio,
+              p.exact?.rebalanceRatio,
+              { percent: true },
+            )}
             echo
           >
             <span className="text-foreground">{pctOf(p.rebalanceRatio, 0)}</span>
@@ -573,8 +617,12 @@ function LadderStrip({ c }: { c: Ctx }) {
         <span>
           liquidation line{" "}
           <Prov
-            info={stamp(c, rungProv("liquidate", label, p.address))}
-            value={formatExact(p.liquidateRatio * 100)}
+            {...readReceipt(
+              stamp(c, rungProv("liquidate", label, p.address)),
+              p.liquidateRatio,
+              p.exact?.liquidateRatio,
+              { percent: true },
+            )}
             echo
           >
             <span className="text-foreground">{pctOf(p.liquidateRatio, 0)}</span>
@@ -636,8 +684,11 @@ function Reconcile({ c }: { c: Ctx }) {
         {p.collOutsideLadder > 0 ? (
           <>
             <Prov
-              info={stamp(c, collOutsideLadderProv(label, p.address, p.normalizedSymbol))}
-              value={formatExact(p.collOutsideLadder)}
+              {...readReceipt(
+                stamp(c, collOutsideLadderProv(label, p.address, p.normalizedSymbol)),
+                p.collOutsideLadder,
+                p.exact?.collOutsideLadder,
+              )}
             >
               <span className="tabular-nums text-foreground">
                 {amt(p.collOutsideLadder)} {p.normalizedSymbol}
@@ -689,7 +740,7 @@ function TickRow({ c, t, mine }: { c: Ctx; t: FxTickRow; mine: boolean }) {
       </DataTableCell>
       <DataTableCell label="LTV" className={cell}>
         {t.debtRatio != null ? (
-          <Prov info={stamp(c, tickRatioProv(label, p.address, t.tick))} value={formatExact(t.debtRatio * 100)}>
+          <Prov {...figureReceipt(stamp(c, tickRatioProv(label, p.address, t.tick)), t.debtRatio * 100)}>
             <span className="text-foreground">{pctOf(t.debtRatio, 2)}</span>
           </Prov>
         ) : (
@@ -701,22 +752,31 @@ function TickRow({ c, t, mine }: { c: Ctx; t: FxTickRow; mine: boolean }) {
       </DataTableCell>
       <DataTableCell label="Debt" align="right" className={`${cell} text-foreground`}>
         <span className="inline-flex items-center gap-1.5">
-          <Prov info={stamp(c, tickDebtProv(label, p.address, t.tick, t.debtSharesRaw))} value={formatExact(t.rawDebt)}>
+          <Prov
+            {...readReceipt(
+              stamp(c, tickDebtProv(label, p.address, t.tick, t.debtSharesRaw)),
+              t.rawDebt,
+              t.exact?.rawDebt,
+            )}
+          >
             {t.rawDebt !== 0 && t.rawDebt < 0.01 ? formatTinyNonZero(t.rawDebt) : formatCompact(t.rawDebt)}
           </Prov>
           <AssetUnit symbol="fxUSD" address="" />
         </span>
       </DataTableCell>
       <DataTableCell label="Share of pool" align="right" className={`${cell} text-rb-500`}>
-        <Prov info={stamp(c, tickShareProv(label, p.address, t.tick))} value={formatExact(t.shareOfDebt * 100)}>
+        <Prov {...figureReceipt(stamp(c, tickShareProv(label, p.address, t.tick)), t.shareOfDebt * 100)}>
           {pctOf(t.shareOfDebt, 2)}
         </Prov>
       </DataTableCell>
       <DataTableCell label="Collateral" align="right" className={`${cell} text-foreground`}>
         <span className="inline-flex items-center gap-1.5">
           <Prov
-            info={stamp(c, tickCollProv(label, p.address, t.tick, t.collSharesRaw, p.normalizedSymbol))}
-            value={formatExact(t.rawColl)}
+            {...readReceipt(
+              stamp(c, tickCollProv(label, p.address, t.tick, t.collSharesRaw, p.normalizedSymbol)),
+              t.rawColl,
+              t.exact?.rawColl,
+            )}
           >
             {amt(t.rawColl)}
           </Prov>
@@ -838,7 +898,7 @@ function Funding({ c }: { c: Ctx }) {
         <Stat label="Default fees" note="a router can set its own">
           <Prov
             info={stamp(c, defaultFeesProv(p.configuration))}
-            value={`${formatExact(p.defaultFees.borrow * 100)} / ${formatExact(p.defaultFees.repay * 100)}`}
+            value={`${feePercent(p.defaultFees.borrow)} / ${feePercent(p.defaultFees.repay)}`}
           >
             {[
               p.defaultFees.supply > 0 ? `deposit ${pctOf(p.defaultFees.supply, 1)}` : null,
@@ -851,7 +911,11 @@ function Funding({ c }: { c: Ctx }) {
           </Prov>
         </Stat>
         <Stat label={FX_WORDS.redeemLabel} note={FX_WORDS.redeemNote}>
-          <Prov info={stamp(c, maxRedeemProv(label, p.address))} value={formatExact(p.maxRedeemPerTick * 100)}>
+          <Prov
+            {...readReceipt(stamp(c, maxRedeemProv(label, p.address)), p.maxRedeemPerTick, p.exact?.maxRedeemPerTick, {
+              percent: true,
+            })}
+          >
             {pctOf(p.maxRedeemPerTick, 0)}
           </Prov>
         </Stat>
@@ -859,7 +923,7 @@ function Funding({ c }: { c: Ctx }) {
           label="Debt index"
           note={`each debt share owes ${((p.debtIndexMultiplier - 1) * 100).toFixed(2)}% more than at the start`}
         >
-          <Prov info={stamp(c, indexProv("debt", label, p.address))} value={formatExact(p.debtIndexMultiplier)}>
+          <Prov {...figureReceipt(stamp(c, indexProv("debt", label, p.address)), p.debtIndexMultiplier)}>
             ×{p.debtIndexMultiplier.toFixed(6)}
           </Prov>
         </Stat>
@@ -867,7 +931,7 @@ function Funding({ c }: { c: Ctx }) {
           label="Collateral index"
           note={`each collateral share holds ${((1 - 1 / p.collIndexMultiplier) * 100).toFixed(1)}% less than at the start`}
         >
-          <Prov info={stamp(c, indexProv("coll", label, p.address))} value={formatExact(p.collIndexMultiplier)}>
+          <Prov {...figureReceipt(stamp(c, indexProv("coll", label, p.address)), p.collIndexMultiplier)}>
             ÷{p.collIndexMultiplier.toFixed(6)}
           </Prov>
         </Stat>
@@ -900,15 +964,21 @@ function Capacity({ c }: { c: Ctx }) {
       <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
         <Stat label="Collateral cap" note={`${p.tokenSymbol} as deposited`}>
           <Prov
-            info={stamp(c, capacityProv("collateral", label, p.tokenSymbol))}
-            value={formatExact(p.collateralBalanceToken)}
+            {...readReceipt(
+              stamp(c, capacityProv("collateral", label, p.tokenSymbol)),
+              p.collateralBalanceToken,
+              p.exact?.collateralBalanceToken,
+            )}
           >
             <AmountText value={p.collateralBalanceToken} format="compact" />
           </Prov>{" "}
           of{" "}
           <Prov
-            info={stamp(c, capacityProv("collateral", label, p.tokenSymbol))}
-            value={formatExact(p.collateralCapacityToken)}
+            {...readReceipt(
+              stamp(c, capacityProv("collateral", label, p.tokenSymbol)),
+              p.collateralCapacityToken,
+              p.exact?.collateralCapacityToken,
+            )}
             echo
           >
             <AmountText value={p.collateralCapacityToken} format="compact" />
@@ -916,11 +986,17 @@ function Capacity({ c }: { c: Ctx }) {
           {p.tokenSymbol}
         </Stat>
         <Stat label="Debt cap">
-          <Prov info={stamp(c, poolDebtProv(label, p.address))} value={formatExact(p.totalRawDebt)} echo>
+          <Prov {...readReceipt(stamp(c, poolDebtProv(label, p.address)), p.totalRawDebt, p.exact?.totalRawDebt)} echo>
             <AmountText value={p.totalRawDebt} format="compact" />
           </Prov>{" "}
           of{" "}
-          <Prov info={stamp(c, capacityProv("debt", label, p.tokenSymbol))} value={formatExact(p.debtCapacity)}>
+          <Prov
+            {...readReceipt(
+              stamp(c, capacityProv("debt", label, p.tokenSymbol)),
+              p.debtCapacity,
+              p.exact?.debtCapacity,
+            )}
+          >
             <AmountText value={p.debtCapacity} format="compact" />
           </Prov>{" "}
           fxUSD
