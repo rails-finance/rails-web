@@ -14,7 +14,7 @@ import { endedInLiquidation } from "../shared/ended-borrowing";
 import { latestLife, type LatestLife } from "../shared/latest-life";
 import type { LidoLendPositionSide, LidoLendTimelineRow } from "../shared/types/event-shape";
 import type { LidoLendMarket } from "./deployment";
-import { lidoLendFlowEvents, type LidoLendFlowRow } from "./flows";
+import { lidoLendFlowEvents, lidoLendInOrder, type LidoLendFlowRow } from "./flows";
 import { LIDO_DUST_SHARES } from "./live-view";
 import type { LidoLendPositionSummary, LidoLendStatus } from "./rows";
 import { big } from "./view";
@@ -97,9 +97,7 @@ export function lidoLendSideLife(
   open: boolean,
   m: LidoLendMarket,
 ): LidoLendSideLife | null {
-  const all = rows
-    .filter((f) => f.row.side === side)
-    .sort((a, b) => a.block - b.block || a.row.log_index - b.row.log_index);
+  const all = lidoLendInOrder(rows.filter((f) => f.row.side === side));
   const found = latestLife(
     all.map((f) => ({ timestamp: f.ts, holds: lidoLendHolds(f.row), liquidated: f.row.src === "liquidation" })),
     open,

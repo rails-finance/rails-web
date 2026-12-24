@@ -229,6 +229,7 @@ export function buildFluidTimeline(rows: FluidMvRow[], nftId: string): FluidTime
       id: `${r.event_key}`,
       txHash: tx,
       blockNumber: Number(r.block_number),
+      ...(r.tx_index != null ? { txIndex: Number(r.tx_index) } : {}),
       timestamp: r.block_timestamp != null ? Number(r.block_timestamp) : 0,
       wallet: r.owner_at ?? "",
       ...gasOnFirstRow(r, firstLog),
