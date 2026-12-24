@@ -82,7 +82,10 @@ try {
 
   // (b) the opening stop.
   const was = await date();
-  await page.locator('[data-flow-controls] [data-flow-jump="start"]').first().click();
+  await page
+    .locator('[data-flow-controls] [data-flow-step="back"]')
+    .first()
+    .click({ modifiers: ["Alt"] });
   await page.waitForFunction((w) => (document.querySelector("[data-flow-date]")?.textContent ?? "") !== w, was, {
     timeout: 30_000,
   });
