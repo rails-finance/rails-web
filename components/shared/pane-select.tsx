@@ -17,6 +17,8 @@ import type { RowAnchor } from "@/components/shared/pane-scroll";
 const REST_MS = 120;
 /** The room kept between a row brought into view and the window's edges. */
 const MARGIN = 24;
+/** The page's rest that says a scroll to a row has ended. */
+const SETTLE_MS = 120;
 
 /** A row, or a member of an open group. */
 interface Card {
@@ -150,20 +152,39 @@ export function usePaneSelect<R>({
       if (!rail || !column) return Infinity;
       return Math.max(0, column.getBoundingClientRect().bottom - rail.getBoundingClientRect().bottom);
     };
-    const reveal = (how: "smooth" | "instant" = "smooth") => {
+    /** The chosen row is in the window, and the raised sheet covers some of it. */
+    const underSheet = () => {
+      const { place, open } = pane.get();
+      if (place !== "sheet" || !open || !at?.isConnected) return false;
+      const { top, bottom } = view();
+      const r = at.getBoundingClientRect();
+      return r.bottom > bottom && r.top < window.innerHeight && r.bottom > top;
+    };
+    // Rows drawn above the window can cut a scroll to a row short: it goes on.
+    let goes = 0;
+    let settling = 0;
+    const goOn = () => {
+      window.clearTimeout(settling);
+      if (goes > 0) settling = window.setTimeout(() => !down && goes > 0 && reveal("smooth", goes - 1), SETTLE_MS);
+    };
+    const reveal = (how: "smooth" | "instant" = "smooth", more = 2) => {
+      goes = 0;
       if (!at?.isConnected) return;
       const { top, bottom } = view();
       const r = at.getBoundingClientRect();
       if (r.top >= top && r.bottom <= bottom) return;
       const room = bottom - top;
-      const by =
-        r.top < top - room / 2 || r.bottom > bottom + room / 2
+      // Under the raised sheet, the page moves only as far as clears the row.
+      const by = underSheet()
+        ? Math.min(r.bottom - bottom + MARGIN, r.top - top)
+        : r.top < top - room / 2 || r.bottom > bottom + room / 2
           ? r.top - top - (room - r.height) / 2
           : r.top < top
             ? r.top - top - MARGIN
             : r.bottom - bottom + MARGIN;
       const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       const far = Math.abs(by) > 4 * window.innerHeight;
+      goes = more;
       // Under a drag the rail stays docked, beneath the pointer.
       window.scrollBy({
         top: down ? Math.min(Math.max(by, undock()), leave()) : by,
@@ -256,7 +277,10 @@ export function usePaneSelect<R>({
       choose(cards().find((c) => c.el.dataset.paneCard === id));
       // Where the pane is a sheet, the press raises it over the row.
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => reveal());
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        reveal();
+      });
     };
     pane.step = (dir) => {
       landed = false;
@@ -362,6 +386,28 @@ export function usePaneSelect<R>({
     };
 
     const root = document.documentElement;
+    // Raised, the sheet has room under the list for its last row to clear it;
+    // lowered, the room stays until the page can lose it without moving.
+    let raised = false;
+    const spare = () => {
+      if (raised || !root.hasAttribute("data-pane-room")) return;
+      const room = parseFloat(getComputedStyle(document.body, "::after").height) || 0;
+      if (window.scrollY + window.innerHeight <= root.scrollHeight - room) root.removeAttribute("data-pane-room");
+    };
+    const unsheet = pane.subscribe(() => {
+      const { place, open } = pane.get();
+      const up = place === "sheet" && open;
+      if (up === raised) return;
+      raised = up;
+      if (!up) return spare();
+      root.setAttribute("data-pane-room", "");
+      // A pressed row brings itself into view.
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (underSheet()) reveal();
+      });
+    });
     const dock = () => {
       const seat = document.querySelector<HTMLElement>("[data-pane-dock]");
       const strip = document.querySelector<HTMLElement>("[data-pane-strip]");
@@ -371,14 +417,17 @@ export function usePaneSelect<R>({
     };
     let docking = 0;
     const onScroll = () => {
+      goOn();
       if (docking) return;
       docking = requestAnimationFrame(() => {
         docking = 0;
         dock();
+        spare();
       });
     };
     const onHand = () => {
       landed = false;
+      goes = 0;
     };
     const onDown = () => {
       down = true;
@@ -414,9 +463,12 @@ export function usePaneSelect<R>({
     window.addEventListener("pointercancel", onUp, true);
     return () => {
       window.clearTimeout(rest);
+      window.clearTimeout(settling);
       cancelAnimationFrame(frame);
       cancelAnimationFrame(docking);
       ro.disconnect();
+      unsheet();
+      root.removeAttribute("data-pane-room");
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onHand);
       window.removeEventListener("touchmove", onHand);
