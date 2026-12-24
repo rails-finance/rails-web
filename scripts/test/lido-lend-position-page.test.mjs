@@ -250,3 +250,52 @@ test("over some events the marks are those events' days, and over every event th
   );
   assert.equal(marks([]), null);
 });
+
+const { lidoLendHeld } = await import("../../lib/lido-lend/held.ts");
+const eventsOf = (name) => parts(load(name)).timeline.events;
+
+test("a market row states what the account held then, and none where it held nothing", () => {
+  const at = (name, kind) => eventsOf(name).find((e) => e.context.data.src === kind).context.held;
+  const frozen = at("sample", "frozen");
+  assert.equal(frozen.borrow.coll_after, "95900000000000000000");
+  assert.equal(frozen.borrow.coll, "0");
+  assert.equal(frozen.borrow.debt_before, frozen.borrow.debt_after);
+  assert.ok(at("closed", "frozen"), "held before the liquidation");
+  assert.equal(at("closed", "paused"), undefined, "nothing after it");
+  assert.equal(at("vault", "frozen").vault.vsh_after, "20000000000000000000");
+});
+
+test("a market row prices a lender's and a borrower's shares at the totals on its log", () => {
+  const wei = (n) => `${n}000000000000000000`;
+  const lent = { side: "lend", src: "supply", ssh_after: wei(10), supply_value_after: wei(10) };
+  const owed = { side: "borrow", src: "borrow", coll_after: wei(5), bsh_after: wei(4), debt_after: wei(4) };
+  const pause = { side: "market", src: "paused", tsa_after: wei(200), tss_after: wei(100) };
+  const totals = { tba_after: wei(300), tbs_after: wei(100) };
+  const near = (raw, n) => assert.ok(Math.abs(Number(raw) / 1e18 - n) < 1e-6, `${raw} is ${n}`);
+  const both = { ...pause, ...totals };
+  const held = lidoLendHeld([lent, owed, both]).get(both);
+  near(held.lend.supply_value_after, 20);
+  near(held.borrow.debt_after, 12);
+  near(held.borrow.interest_prev, 8);
+  // A row that carries no totals states no balance priced at them.
+  const bare = { side: "market", src: "paused" };
+  assert.equal(lidoLendHeld([lent, owed, bare]).get(bare), undefined);
+});
+
+test("the sheet's sides add up, and only a row that held nothing draws none", () => {
+  const n = (v) => Number((v ?? "0").replace("−", "-"));
+  const { sheets } = SAID();
+  const priced = sheets
+    .filter((s) => s.sides && s.side !== "vault")
+    .flatMap((s) => s.sides.map((x) => ({ ...s, ...x })));
+  assert.ok(priced.filter((s) => s.rows.length).length > 5);
+  for (const s of priced) {
+    if (s.word.includes("vault")) continue;
+    const after = n(s.before) + s.rows.reduce((a, r) => a + n(r), 0);
+    assert.ok(Math.abs(after - n(s.after)) < 1e-6, `${s.name} ${s.src} ${s.word}: ${after} is ${s.after}`);
+  }
+  assert.deepEqual(
+    [...new Set(sheets.filter((s) => !s.sides).map((s) => `${s.name} ${s.src}`))],
+    ["closed paused", "closed resumed"],
+  );
+});
