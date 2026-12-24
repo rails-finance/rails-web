@@ -287,8 +287,7 @@ export interface CTokenReplayed {
   priceBlock: number | null;
   /** A nearest read in Compound's ETH years: that row's two factors. */
   priceFactor?: { eth: number; usdcEth: number };
-  /** The UTC day of `priceBlock`, where the page knows it and the row says why
-   *  it has no price of its own (`CTokenFlowRow.noPrice`). */
+  /** The UTC day of `priceBlock`, where the page knows it. */
   priceDay?: number;
   /** The UTC day whose close the price is, where it is the daily store's. */
   priceClose?: number;
@@ -435,7 +434,7 @@ function rowPrice(
     ownPrice: false,
     priceBlock: read.block,
     ...(read.factor ? { priceFactor: read.factor } : {}),
-    ...(r.noPrice && !read.close && read.day != null ? { priceDay: read.day } : {}),
+    ...(!read.close && read.day != null ? { priceDay: read.day } : {}),
     ...(read.close ? { priceClose: read.day! } : {}),
   };
 }
@@ -670,11 +669,12 @@ const farWords = (f: FarPrice): string =>
 /** The basis a leg's dollars stand on. */
 const CTOKEN_BLOCK_BASIS = "each block's price";
 
-/** Where a price that is not the row's own stands. */
-const otherPriceNote = (r: CTokenReplayed): string =>
+/** Where a price that is not the row's own stands. The chart's notes leave out
+ *  the day: a life the server adds up states the block alone (`flow-values.ts`). */
+const otherPriceNote = (r: CTokenReplayed, dated = true): string =>
   r.priceClose != null
     ? `${closeWords(r.priceBlock, r.priceClose)}; this row is at block ${r.ev.block.toLocaleString("en-US")}`
-    : nearestPriceNote(r.priceBlock!, r.ev.block, r.priceDay);
+    : nearestPriceNote(r.priceBlock!, r.ev.block, dated ? r.priceDay : undefined);
 const closeWords = (block: number | null, day: number): string =>
   `${block != null ? `price at block ${block.toLocaleString("en-US")}` : "a block the daily store's route does not name"}, the close of ${dayWords(day)}`;
 
@@ -804,7 +804,7 @@ function flowRows(rp: CTokenFlowReplay): FlowEvent[] {
     const why = r.ownPrice
       ? null
       : r.price > 0
-        ? `${otherPriceNote(r)}: ${unpriced}.`
+        ? `${otherPriceNote(r, r.ev.noPrice != null)}: ${unpriced}.`
         : `left out of the dollar figures: ${unpriced}, nor one within 7 days of it.`;
     const unsure =
       why && r.legs.length > 0 ? balances.map((b) => ({ side: b.side, why, symbol: r.ev.symbol, held: true })) : [];
@@ -1228,7 +1228,7 @@ export function ctokenEventStates(rp: CTokenFlowReplay): CTokenEventStates {
     const missed = noPrice.get(`${t}|${m}`);
     const where = read.close
       ? closeWords(block, day!)
-      : `price at block ${n(block!)}${onDay(missed && day != null ? day : undefined)}, the nearest read on this market`;
+      : `price at block ${n(block!)}${onDay(day ?? undefined)}, the nearest read on this market`;
     const here = at != null ? `; this event is at block ${n(at)}` : "";
     return { usd, block, note: `${andThen(noPriceWhy(rp.brand, sym, missed))}${what}, ${where}${here}` };
   };
