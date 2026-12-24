@@ -859,9 +859,33 @@ function UserIcon({ size, color = "var(--color-rb-500)" }: { size: number; color
   );
 }
 
-/** Who acted, overlaid top-left of the node (ui-jobs 408): the person glyph
- *  for a third party and the gavel for governance on party pink, the test
- *  tube for the protocol on the spine's neutral ink. The owner draws none.
+/** Who acted, as a disc `size` across: the person glyph for a third party and
+ *  the gavel for governance on party pink, the cog for the protocol on the
+ *  spine's neutral ink. A page's key draws the same disc in its words. */
+export function ActorMark({ size, actor }: { size: number; actor: Exclude<SpineActor, "owner"> }) {
+  const g = Math.round(size * 0.6);
+  return (
+    <span
+      className="flex items-center justify-center rounded-full text-white"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: actor === "protocol" ? "var(--color-rb-500)" : "var(--color-pink-500)",
+      }}
+    >
+      {actor === "third-party" ? (
+        <UserGlyph size={g} />
+      ) : actor === "governance" ? (
+        <GavelGlyph size={g} />
+      ) : (
+        <Settings2 size={g + 1} strokeWidth={2.5} aria-hidden="true" />
+      )}
+    </span>
+  );
+}
+
+/** Who acted, overlaid top-left of the node (ui-jobs 408), as `ActorMark`. The
+ *  owner draws none.
  *  The top-left corner is the actor's alone; check / cross / send / swap keep
  *  the bottom-right. The badge sits off the node, 12px to the left and 2px
  *  up, so the node's own glyph stays whole under it. */
@@ -875,28 +899,13 @@ function ActorBadge({
   at?: { top: number; left: number | string };
 }) {
   if (actor === "owner") return null;
-  const r = Math.round(size * 0.5);
-  const g = Math.round(r * 0.6);
   return (
     <div
-      className="absolute rounded-full flex items-center justify-center text-white"
-      style={{
-        ...at,
-        width: r,
-        height: r,
-        backgroundColor:
-          actor === "third-party" || actor === "governance" ? "var(--color-pink-500)" : "var(--color-rb-500)",
-        boxShadow: "0 0 0 2px var(--spine-ground, var(--background))",
-      }}
+      className="absolute rounded-full"
+      style={{ ...at, boxShadow: "0 0 0 2px var(--spine-ground, var(--background))" }}
       data-spine-actor-badge={actor}
     >
-      {actor === "third-party" ? (
-        <UserGlyph size={g} />
-      ) : actor === "governance" ? (
-        <GavelGlyph size={g} />
-      ) : (
-        <Settings2 size={g + 1} strokeWidth={2.5} aria-hidden="true" />
-      )}
+      <ActorMark size={Math.round(size * 0.5)} actor={actor} />
     </div>
   );
 }

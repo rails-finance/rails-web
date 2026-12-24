@@ -6,8 +6,9 @@
 // the debt urn.art × the ilk's rate at the block, the stability fee since the
 // previous event, the OSM price and the minimum ratio the page's ilk read
 // holds for the block. A row ends in the "?" whose words are the strings file's
-// `tip_*` entries. Only a frob, a grab and a fork state a balance, so a give
-// and the auction markers keep the cells (undefined here).
+// `tip_*` entries. A give moves neither side, so its sheet is the vault as it
+// passed to the new owner. The auction markers state no balance and keep the
+// cells (undefined here).
 
 import { usePathname } from "next/navigation";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
@@ -60,6 +61,9 @@ import { fmtDai, fmtMat, fmtRatio } from "./makerdao-cells";
 import { faceParts } from "@/lib/shared/sheet-usd-rows";
 import { numberText } from "@/lib/utils/format";
 
+/** The events whose row states the vault's balances. */
+const STATED = new Set<MakerDAOContext["eventType"]>(["frob", "grab", "fork-in", "fork-out", "give"]);
+
 const DUST_COLL = 0.00005;
 const DUST_DEBT = 0.005;
 
@@ -109,7 +113,7 @@ function changeProv(what: string, formula: string): Provenance {
   };
 }
 
-/** The sheet; undefined where the cells stand: the event moves no balance, its
+/** The sheet; undefined where the cells stand: an auction marker, or a row whose
  *  running figures did not load, or the ilk read at its block is not on hand.
  *  The page reads the ilk for each row of a short history. A row of a longer
  *  one reads that block while its card is open (`open`, the card's opened
@@ -131,8 +135,7 @@ export function useMakerSheet(
   const own = useMakerIlkAt(heldPage || block == null || !reads ? null : ctx.ilk, block != null ? [block] : []);
   const held = heldPage ?? (block != null ? own?.reads.get(block) : undefined);
   const isGrab = ctx.eventType === "grab";
-  const stated = isGrab || ctx.eventType === "frob" || ctx.eventType === "fork-in" || ctx.eventType === "fork-out";
-  if (!stated || ctx.inkAfter == null || ctx.debtAfter == null) return undefined;
+  if (!STATED.has(ctx.eventType) || ctx.inkAfter == null || ctx.debtAfter == null) return undefined;
   const price = isGrab ? (ctx.priceAtBlock?.usd ?? held?.priceUsd ?? null) : (held?.priceUsd ?? null);
   const captured = isGrab && ctx.priceAtBlock?.usd != null;
   const coords = { ...rowCoords, priceExact: captured ? rowCoords.priceExact : held?.priceExact };
