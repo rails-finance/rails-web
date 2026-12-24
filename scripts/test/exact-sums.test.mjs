@@ -72,7 +72,25 @@ test("a figure that is worked out says its last digits are approximate", () => {
 });
 
 test("a sum is exact while every amount in it is", () => {
-  assert.deepEqual(rule, { one: "9007199254740993.000000000000000001", mixed: null, after: null, plain: "number" });
+  assert.equal(rule.one.digits, "9007199254740993.000000000000000001");
+  assert.equal(rule.one.approx, undefined);
+  assert.equal(rule.one.unread, undefined);
+  assert.equal(rule.plain, "number");
+  // One member held as a number leaves the sum at the places it holds.
+  assert.equal(rule.mixed.approx, 14);
+  assert.equal(rule.after.approx, 14);
+});
+
+test("an amount that does not read is counted as left out of its sum", () => {
+  assert.equal(rule.unread.unread, 2);
+  assert.equal(rule.unread.digits, rule.one.digits);
+  assert.match(rule.said, /incomplete: it leaves out 2 events whose amounts could not be read/);
+  assert.equal(rule.noRaw, 1.5, "an origin with no integer is no zero");
+});
+
+test("a group's header and its sheet cut an approximate sum alike", () => {
+  assert.equal(rule.cut, "1,234.66789012346");
+  assert.equal(rule.sheet, rule.cut);
 });
 
 test("the Economics lists state the integers' sums", () => {

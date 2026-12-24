@@ -333,6 +333,26 @@ export function roundDecimal(s: string, places: number): string {
   return minus && bare !== "0" ? `-${bare}` : bare;
 }
 
+/** Amounts summed digit for digit. `approx`: the fewest places one of them
+ *  holds, where a member's last digits are approximate. */
+export interface DecimalSum {
+  digits: string;
+  approx?: number;
+}
+
+/** `sum` with one more amount, a plain decimal string. An approximate amount
+ *  joins at the places it holds. */
+export function addDecimal(sum: DecimalSum, amount: string, approx?: number): DecimalSum {
+  const digits = decimalAdd(sum.digits, approx == null ? amount : roundDecimal(amount, approx))!;
+  return approx == null && sum.approx == null
+    ? { digits }
+    : { digits, approx: Math.min(sum.approx ?? Infinity, approx ?? Infinity) };
+}
+
+/** The sum as a receipt states it: every digit, or cut to the places held. */
+export const decimalSumText = ({ digits, approx }: DecimalSum): string =>
+  formatExactDecimal(approx == null ? digits : roundDecimal(digits, approx));
+
 /** The exact figure for a value that arrives as a decimal string: the string's
  *  own digits when it is a plain decimal (trailing zeros dropped), else the
  *  float's. A float cannot hold what an 18-decimal token carries, so the string

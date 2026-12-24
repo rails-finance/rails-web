@@ -22,6 +22,8 @@ export interface RunPriceLeg {
   verb: string;
   value: number;
   symbol: string;
+  /** Members the sum leaves out. */
+  unread?: number;
 }
 
 /** The run's debt and collateral legs and the price between them, or null
@@ -34,7 +36,8 @@ export function runEffectivePrice<L extends RunPriceLeg>(
   if (debts.length !== 1 || colls.length !== 1) return null;
   const [debt] = debts;
   const [coll] = colls;
-  if (!(coll.value > 0)) return null;
+  // A sum with an event left out states no price.
+  if (!(coll.value > 0) || debt.unread || coll.unread) return null;
   return { debt, coll, price: debt.value / coll.value };
 }
 

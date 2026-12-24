@@ -412,7 +412,7 @@ export function legAsAggregate(leg: ServedFolderLeg, note?: string): RunAggregat
   return {
     verb: leg.verb,
     value,
-    exact: shiftDecimal(leg.amount, leg.decimals ?? 0),
+    digits: shiftDecimal(leg.amount, leg.decimals ?? 0),
     symbol: shown,
     ...(leg.displaySymbol && leg.symbol ? { iconSymbol: leg.symbol } : {}),
     provWhat: leg.provWhat,

@@ -102,14 +102,14 @@ function FxRebalanceRunCard({
         {
           verb: "This position lost",
           value: Math.max(0, -change.coll),
-          exact: formatUnitsExact((-change.collRaw).toString(), 18),
+          digits: formatUnitsExact((-change.collRaw).toString(), 18),
           symbol: normSym,
           provWhat: `This position's collateral change (getPosition at each block and the block before, ${normSym})`,
         },
         {
           verb: "Debt repaid",
           value: Math.max(0, -change.debt),
-          exact: formatUnitsExact((-change.debtRaw).toString(), 18),
+          digits: formatUnitsExact((-change.debtRaw).toString(), 18),
           symbol: "fxUSD",
           provWhat: "This position's fxUSD debt change (getPosition at each block and the block before)",
         },

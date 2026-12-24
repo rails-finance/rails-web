@@ -2,7 +2,17 @@
 
 import { SheetSkeleton, sheetFigureValue } from "@/components/shared/event-sheet";
 import { isDollarStable } from "@/lib/shared/usd-display";
-import { DIFFERENCE_NOTE, exactAbs, exactNumber, formatExact, numberText } from "@/lib/utils/format";
+import {
+  addDecimal,
+  type DecimalSum,
+  decimalSumText,
+  DIFFERENCE_NOTE,
+  exactNumber,
+  formatExact,
+  numberText,
+  placesHeld,
+  toPlainDecimal,
+} from "@/lib/utils/format";
 import { signedCents } from "@/lib/shared/sheet-usd-rows";
 import { ExactTip } from "@/components/shared/amount-text";
 import { useUnreadTokenOf } from "@/components/shared/unread-tokens-context";
@@ -96,8 +106,12 @@ export interface RunAggregate {
   verb: string;
   /** Σ of the members' magnitudes for this leg. */
   value: number;
-  /** The same sum in every digit. Unset, the receipt says the last are approximate. */
-  exact?: string | null;
+  /** The sum's digits. Unset, they are the number's, to the places it holds. */
+  digits?: string;
+  /** The places after the point the digits hold, where the last are approximate. */
+  approx?: number;
+  /** Members whose amount could not be read: the sum leaves them out, and says so. */
+  unread?: number;
   symbol: string;
   /** Resolve the icon under a different symbol — a receipt token wearing its
    *  underlying's mark (see TokenChipIcon's iconOverride). */
@@ -319,7 +333,8 @@ export function TimelineRunCard({
   // scale-then-sum. It NEVER quotes the folder's id: that id is scoped to the
   // response it came in, and a receipt is a thing readers copy. The folder is
   // identified by its span and its count, which are durable facts.
-  const runProv = ({ provWhat: what, provNote, overRows, exact }: RunAggregate): Provenance => {
+  const runProv = (a: RunAggregate): Provenance => {
+    const { provWhat: what, provNote, overRows } = a;
     const summed = overRows ? `${rows} events` : `${count} ${memberPlural}`;
     return {
       kind: "chain-derived",
@@ -331,7 +346,7 @@ export function TimelineRunCard({
         folder
           ? "Opening the folder shows each event with its receipt."
           : "Expanding the run shows each event with its receipt."
-      }${exact == null ? ` ${DIFFERENCE_NOTE}` : ""}`,
+      }${sumNotes([a])}`,
       formula: `Σ ${what.toLowerCase()} over ${rows} events`,
       inputs: [
         {
@@ -851,7 +866,27 @@ function capitalFirst(s: string): string {
 }
 
 /** A sum as its receipt states it. */
-const sumExact = (a: RunAggregate): string => exactAbs(a.exact, a.value);
+const sumExact = (a: RunAggregate): string => decimalSumText(digitsOf(a));
+
+/** A sum's digits; one held as a number alone has the places a double of its size holds. */
+const digitsOf = (a: RunAggregate): DecimalSum =>
+  a.digits != null
+    ? addDecimal({ digits: "0" }, a.digits, a.approx)
+    : addDecimal({ digits: "0" }, toPlainDecimal(a.value), placesHeld(Math.abs(a.value)));
+
+/** What a receipt adds about its sums: digits that are approximate, and events left out. */
+function sumNotes(sums: RunAggregate[]): string {
+  const unread = Math.max(...sums.map((a) => a.unread ?? 0));
+  return [
+    sums.some((a) => digitsOf(a).approx != null) ? DIFFERENCE_NOTE : "",
+    unread > 0
+      ? `The total is incomplete: it leaves out ${unread} ${unread === 1 ? "event whose amount" : "events whose amounts"} could not be read.`
+      : "",
+  ]
+    .filter(Boolean)
+    .map((s) => ` ${s}`)
+    .join("");
+}
 
 /** The receipt of an adverse group's effective price: the debt it cleared
  *  over the collateral it took, both summed over the members. */

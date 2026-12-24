@@ -31,7 +31,7 @@ require.cache[guard] = Object.assign(new Module(guard), { filename: guard, loade
 const saved = (name) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${name}.json`, import.meta.url), "utf8"));
 const data = (e) => e.context.data;
 
-const { formatUnitsExact } = await import("@/lib/utils/format");
+const { addDecimal, decimalSumText, formatUnitsExact } = await import("@/lib/utils/format");
 const { PageFixtureProvider } = await import("@/components/shared/page-fixture");
 /** The elements of components named `name` that drawing `node` makes. */
 const drawn = (node, name) => {
@@ -149,7 +149,7 @@ add(
   flowsOf,
 );
 
-// The Aave V3 family's rows state a log's integer as a double: the sums are the rows' own integers.
+// The Aave V3 family's rows state a log's integer as a double: the sums are the integers.
 const metasOf = (tokens) =>
   new Map(
     Object.entries(tokens).map(([address, t]) => [
@@ -386,11 +386,21 @@ add("moonwell", MOONWELL_ACTIVITY_RUNS, eventsOf("moonwell-flows"), ({ context: 
   const { addToSum, NO_SUM, rowAmount } = await import("@/lib/shared/run-aggregates");
   const one = addToSum(addToSum(NO_SUM, "9007199254740993"), "-0.000000000000000001");
   const mixed = addToSum(one, 2);
+  const { TimelineRunCard } = await import("@/components/shared/timeline-run-card");
+  const aggregates = [
+    { verb: "Repaid", ...addToSum(addToSum(one, null), "n/a"), symbol: "GHO", provWhat: "Debt repaid" },
+  ];
+  const card = { count: 4, memberNoun: "repayment", aggregates, firstTimestamp: 1, lastTimestamp: 2 };
   out.rule = {
-    one: one.exact,
-    mixed: mixed.exact,
-    after: addToSum(mixed, "1").exact,
+    said: receiptsOf(h(TimelineRunCard, card))[0].info.summary,
+    one,
+    mixed,
+    after: addToSum(mixed, "1"),
+    unread: addToSum(addToSum(one, null), "n/a"),
     plain: typeof rowAmount("1.5"),
+    noRaw: rowAmount("1.5", { scale: 18 }),
+    cut: decimalSumText(addToSum(addToSum(NO_SUM, 0.1), 1234.5678901234567)),
+    sheet: decimalSumText(addDecimal(addDecimal({ digits: "0" }, "0.1", 15), "1234.5678901234567", 11)),
   };
 }
 
