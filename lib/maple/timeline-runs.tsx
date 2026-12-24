@@ -35,9 +35,9 @@ export const MAPLE_QUEUE_FILL_RUNS: TimelineRunSpec[] = [
             memberNoun="queue fill"
             spineIcon="external"
             byOwner={false}
-            aggregates={Array.from(paidOut, ([symbol, value]) => ({
+            aggregates={Array.from(paidOut, ([symbol, sum]) => ({
               verb: "Paid out",
-              value,
+              ...sum,
               symbol,
               provWhat: "Assets paid out",
             }))}

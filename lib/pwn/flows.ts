@@ -47,6 +47,7 @@ import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent, PwnContext } from "@/lib/shared/types/event-shape";
 import { isPwnEvent } from "@/lib/shared/types/event-shape";
 import { accrueTo } from "@/lib/pwn/economics";
+import { formatUnitsExact } from "@/lib/utils/format";
 
 const DAY_S = 86_400;
 const DUST = 1e-12;
@@ -111,6 +112,8 @@ export interface PwnFlowLoan {
   /** Units of collateral: an ERC-20's amount, an ERC-1155's count, 1 for an
    *  ERC-721. */
   collAmount: number;
+  /** `collAmount` in every digit. */
+  collExact: string;
   /** An NFT's token id, for the words. */
   collTokenId: string | null;
   creditSymbol: string;
@@ -203,7 +206,14 @@ export interface PwnReplayed {
   coll: number;
   debt: number;
   debtRaw: bigint;
+  exact: PwnExactSides;
 }
+
+/** A row's balances around it, tokens, in every digit. */
+export type PwnExactSides = Record<"collateral" | "debt", { before: string; after: string }>;
+
+/** A flow row of the replay as the cards read it, with its exact balances. */
+export type PwnFocusEvent = FocusEvent & { exact: PwnExactSides };
 
 /** The per-row replay. Null where the loan's terms do not give its debt. */
 export function replayPwn(loan: PwnFlowLoan, events: PwnFlowEvent[]): PwnReplayed[] | null {
@@ -215,7 +225,12 @@ export function replayPwn(loan: PwnFlowLoan, events: PwnFlowEvent[]): PwnReplaye
   // Interest booked on the rows so far (raw).
   let booked = ZERO;
   const out: PwnReplayed[] = [];
+  const exactly = () => ({
+    collateral: coll > 0 ? loan.collExact : "0",
+    debt: formatUnitsExact(debt.toString(), dec),
+  });
   for (const ev of events) {
+    const was = exactly();
     const legs: PwnReplayed["legs"] = [];
     const add = (bucket: string, raw: bigint) => {
       if (raw <= ZERO) return;
@@ -243,7 +258,18 @@ export function replayPwn(loan: PwnFlowLoan, events: PwnFlowEvent[]): PwnReplaye
       add(ev.kind === "paid_back" ? PWN.repaid : PWN.cleared, owed);
       debt = ZERO;
     }
-    out.push({ ev, legs, coll, debt: human(debt, dec), debtRaw: debt });
+    const now = exactly();
+    out.push({
+      ev,
+      legs,
+      coll,
+      debt: human(debt, dec),
+      debtRaw: debt,
+      exact: {
+        collateral: { before: was.collateral, after: now.collateral },
+        debt: { before: was.debt, after: now.debt },
+      },
+    });
   }
   return out;
 }
@@ -475,7 +501,7 @@ export function pwnFlowWords(
  *  tokens. Each side's figure just before and once the row had run; the
  *  debt before a closing row includes the interest built since the row
  *  before. */
-export function pwnFocusEvents(rp: PwnFlowReplay): FocusEvent[] {
+export function pwnFocusEvents(rp: PwnFlowReplay): PwnFocusEvent[] {
   const { replayed, grain: G, loan } = rp;
   const cs = loan.collSymbol;
   const ds = loan.creditSymbol;
@@ -492,6 +518,7 @@ export function pwnFocusEvents(rp: PwnFlowReplay): FocusEvent[] {
     return {
       id: r.ev.id,
       ts: r.ev.ts,
+      exact: r.exact,
       ...(r.ev.tx ? { tx: r.ev.tx } : {}),
       // The terms' rate, in force from the creation (the state card's words;
       // its figures are the model's, the contract's sum).

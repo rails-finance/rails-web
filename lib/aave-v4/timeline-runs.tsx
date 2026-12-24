@@ -34,8 +34,8 @@ export const AAVE_V4_TIMELINE_RUNS: TimelineRunSpec[] = [
           })),
         );
         const aggregates: RunAggregate[] = [
-          ...[...repaid].map(([symbol, value]) => ({ verb: "Repaid", value, symbol, provWhat: "Debt repaid" })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Seized", value, symbol, provWhat: "Collateral seized" })),
+          ...[...repaid].map(([symbol, sum]) => ({ verb: "Repaid", ...sum, symbol, provWhat: "Debt repaid" })),
+          ...[...seized].map(([symbol, sum]) => ({ verb: "Seized", ...sum, symbol, provWhat: "Collateral seized" })),
         ];
         return (
           <TimelineRunCard

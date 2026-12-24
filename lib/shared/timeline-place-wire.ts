@@ -46,6 +46,8 @@ export async function readUpstreamPlace<R>(
   sp: URLSearchParams,
   hop: SsrHop,
   assetNames: AssetNames,
+  /** Keys the family's own route takes, the same on every read. */
+  extra: Record<string, string> = {},
 ): Promise<{ upstream: UpstreamPlace<R>; response: Response } | { refused: ProxyAnswer<never> }> {
   const wallet = sp.get("wallet");
   if (!wallet) return { refused: proxyFail(400, { error: "wallet is required" }) };
@@ -56,6 +58,7 @@ export async function readUpstreamPlace<R>(
   }
   const hidden = sp.get("hideAssets");
   if (hidden) qs.set("hideAssets", assetNames(hidden));
+  for (const [k, v] of Object.entries(extra)) qs.set(k, v);
   const response = await fetch(`${hop.baseUrl}${path}?${qs.toString()}`, { headers: hop.headers });
   if (response.ok) return { upstream: (await response.json()) as UpstreamPlace<R>, response };
   const body = (await response.json().catch(() => null)) as { code?: string } | null;
@@ -127,14 +130,17 @@ export function folderPageQuery(sp: URLSearchParams, wallet: string, assetNames:
 
 /** The box's refusal of an open, passed on with its sentence and code. */
 export async function folderRefusal(response: Response): Promise<ProxyAnswer<never>> {
-  const body = (await response.json().catch(() => null)) as { code?: string; message?: string } | null;
+  type Refusal = { code?: string; message?: string };
+  const body = (await response.json().catch(() => null)) as (Refusal & { details?: Refusal[] }) | null;
+  // A refused query names its field's fault in `details`.
+  const why = body?.code ? body : body?.details?.[0];
   // Asked to wait: no statement about the folder.
   const wait = retryAfterOf(response);
   if (wait) return proxyFail(response.status, { error: "Busy" }, wait);
   return proxyFail(response.status, {
     error: "Not found",
-    code: body?.code ?? "UNKNOWN_FOLDER",
-    message: body?.message ?? response.statusText,
+    code: why?.code ?? "UNKNOWN_FOLDER",
+    message: why?.message ?? response.statusText,
   });
 }
 

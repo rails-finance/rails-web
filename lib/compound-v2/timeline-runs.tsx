@@ -52,10 +52,10 @@ export const COMPOUND_V2_LIQUIDATION_RUNS: TimelineRunSpec[] = [
             }),
         );
         const aggregates: RunAggregate[] = [
-          ...[...repaid].map(([symbol, value]) => ({ verb: "Repaid", value, symbol, provWhat: "Debt repaid" })),
-          ...[...seized].map(([symbol, value]) => ({
+          ...[...repaid].map(([symbol, sum]) => ({ verb: "Repaid", ...sum, symbol, provWhat: "Debt repaid" })),
+          ...[...seized].map(([symbol, sum]) => ({
             verb: "Seized",
-            value,
+            ...sum,
             symbol,
             iconSymbol: symbol.slice(1),
             provWhat: "Collateral seized",

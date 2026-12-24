@@ -275,16 +275,21 @@ export const figureTabKeys = (page) =>
     .locator(`${PANE} [role="tablist"][aria-label="Figures"] [data-card-tab]`)
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-card-tab")));
 /** The event's figures as text, those of every tab under Figures: the pane is
- *  on Figures, and is left on Overview. */
+ *  on Figures, and is left on Overview. Throws where a tab will not open or
+ *  its figures cannot be read, since callers assert what the text lacks and a
+ *  part read would pass them. */
 export async function figuresText(page, id) {
   const said = [];
   const tabs = await figureTabKeys(page);
   for (const tab of tabs.length ? tabs : [null]) {
-    if (tab && !(await openFigureTab(page, tab))) continue;
+    if (tab && !(await openFigureTab(page, tab)))
+      throw new Error(`figuresText: the ${tab} tab under Figures did not open`);
     said.push(
       (await paneBody(page, "figures", id)
         .textContent({ timeout: 5000 })
-        .catch(() => "")) ?? "",
+        .catch((e) => {
+          throw new Error(`figuresText: no figures for ${id}${tab ? ` on ${tab}` : ""} (${e.message.split("\n")[0]})`);
+        })) ?? "",
     );
   }
   if (tabs.length) await openFigureTab(page, "overview");

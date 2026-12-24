@@ -9,7 +9,7 @@
 //
 // Values replay the captured morpho_* events.
 
-import { formatExact } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, formatExact } from "@/lib/utils/format";
 import type { CaptureSource } from "@/lib/shared/capture-source";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -520,12 +520,17 @@ export const morphoSupplyHeldProv = (
 // the event's block (mig 112 capture): the exact price the LLTV test and the
 // liquidation-incentive math acted on.
 
+/** An oracle price as a receipt takes it: the read's digits as a string,
+ *  or a number where they are not held, which the receipt says is approximate. */
+export type MorphoPrice = string | number;
+const priceNote = (price: MorphoPrice): string => (typeof price === "string" ? "" : ` ${DIFFERENCE_NOTE}`);
+
 /** The market's own oracle at the event's block (loan per 1 collateral). */
 export const atBlockOraclePriceProv = (
   collSym: string,
   loanSym: string,
   coords: MorphoCoords,
-  price: number,
+  price: MorphoPrice,
 ): Provenance => ({
   kind: "chain",
   pclass: "oracle",
@@ -536,7 +541,7 @@ export const atBlockOraclePriceProv = (
         ? `To check: ask any archive node for the market oracle's price() at block ${coords.blockNumber} (the oracle address is in the market's immutable params).`
         : "To check: ask any archive node for the market oracle's price().",
   },
-  summary: `${collSym} priced in ${loanSym} at this event's block — the market's oracle (IOracle.price(), fixed in the market's immutable params at creation), ${coords.source === "sweep" ? "asked for its answer at that block" : "read at the block and captured into the index"}. Morpho's LLTV test and liquidation-incentive math acted on this figure. No USD figure is stated.`,
+  summary: `${collSym} priced in ${loanSym} at this event's block — the market's oracle (IOracle.price(), fixed in the market's immutable params at creation), ${coords.source === "sweep" ? "asked for its answer at that block" : "read at the block and captured into the index"}. Morpho's LLTV test and liquidation-incentive math acted on this figure. No USD figure is stated.${priceNote(price)}`,
   contract: blueOf(coords),
   via: "market oracle · price() eth_call at the event's block · 1e36-scaled, decimals-adjusted",
   inputs: [
@@ -550,13 +555,13 @@ export const liqSeizedValueProv = (
   collSym: string,
   loanSym: string,
   coords: MorphoCoords,
-  vals: { amount: string; price: number },
+  vals: { amount: string; price: MorphoPrice },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
   formula: "seized collateral × oracle price at block",
   verify: txVerify(coords),
-  summary: `What the seized collateral was worth at the moment of the liquidation — in the market's loan asset: the Liquidate log's seizedAssets times the market oracle's price at the event's block. Both factors are chain values pinned to this block; the denomination is the loan asset because that is the only unit Morpho prices in.`,
+  summary: `What the seized collateral was worth at the moment of the liquidation — in the market's loan asset: the Liquidate log's seizedAssets times the market oracle's price at the event's block. Both factors are chain values pinned to this block; the denomination is the loan asset because that is the only unit Morpho prices in.${priceNote(vals.price)}`,
   contract: blueOf(coords),
   via: `${captureVia(coords)} · Liquidate log · seizedAssets × oracle price at block`,
   inputs: [
@@ -615,14 +620,21 @@ export const morphoHealthAtEventProv = (
   collSym: string,
   loanSym: string,
   coords: MorphoCoords,
-  vals: { collateral: string; debt: string; price: number; priceBlock: number; lltv: number; liquidation?: boolean },
+  vals: {
+    collateral: string;
+    debt: string;
+    price: MorphoPrice;
+    priceBlock: number;
+    lltv: number;
+    liquidation?: boolean;
+  },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
   verify: oracleReadVerify(vals.priceBlock),
   summary: vals.liquidation
-    ? `The position's ${metric} ${side} this liquidation. Its ${collSym} collateral and ${loanSym} debt ${side} it, as this row states them, with the collateral valued at the oracle price the liquidation ran at — the read, at the end of block ${vals.priceBlock}, that reproduces seized = repaid × Liquidation Incentive Factor ÷ price. Both sides use that one price, so the move is the liquidation's alone.`
-    : `The position's ${metric} ${side} this event. Its ${collSym} collateral and ${loanSym} debt ${side} the event, as this row states them, with the collateral valued at the market's oracle at the end of block ${vals.priceBlock}. Both sides use that one price, so the move is the event's alone.`,
+    ? `The position's ${metric} ${side} this liquidation. Its ${collSym} collateral and ${loanSym} debt ${side} it, as this row states them, with the collateral valued at the oracle price the liquidation ran at — the read, at the end of block ${vals.priceBlock}, that reproduces seized = repaid × Liquidation Incentive Factor ÷ price. Both sides use that one price, so the move is the liquidation's alone.${priceNote(vals.price)}`
+    : `The position's ${metric} ${side} this event. Its ${collSym} collateral and ${loanSym} debt ${side} the event, as this row states them, with the collateral valued at the market's oracle at the end of block ${vals.priceBlock}. Both sides use that one price, so the move is the event's alone.${priceNote(vals.price)}`,
   contract: blueOf(coords),
   via: `market oracle price() at block ${vals.priceBlock} · row collateral and debt`,
   formula: metric === "health factor" ? "collateral × price × LLTV ÷ debt" : "debt ÷ (collateral × price)",
@@ -694,7 +706,7 @@ export const liqPriceUsedProv = (
   collSym: string,
   loanSym: string,
   coords: MorphoCoords,
-  price: number,
+  price: MorphoPrice,
   block: number,
 ): Provenance => ({
   kind: "chain",
@@ -702,8 +714,8 @@ export const liqPriceUsedProv = (
   verify: oracleReadVerify(block),
   summary:
     coords.blockNumber != null && block !== coords.blockNumber
-      ? `${collSym} priced in ${loanSym} by the market's oracle at the end of block ${block}, the block before the liquidation. The oracle updated later in block ${coords.blockNumber}, after the liquidation had run; this earlier price is the one that reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor.`
-      : `${collSym} priced in ${loanSym} by the market's oracle at the end of block ${block}, the liquidation's block. It reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor.`,
+      ? `${collSym} priced in ${loanSym} by the market's oracle at the end of block ${block}, the block before the liquidation. The oracle updated later in block ${coords.blockNumber}, after the liquidation had run; this earlier price is the one that reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor.${priceNote(price)}`
+      : `${collSym} priced in ${loanSym} by the market's oracle at the end of block ${block}, the liquidation's block. It reproduces the seized amount from the repaid amount and the market's Liquidation Incentive Factor.${priceNote(price)}`,
   contract: blueOf(coords),
   via: `market oracle · price() eth_call at block ${block} · 1e36-scaled, decimals-adjusted`,
   inputs: [

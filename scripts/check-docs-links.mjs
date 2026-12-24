@@ -21,12 +21,17 @@
  * generic user agent, one retry on a network error or a 5xx. An anchor counts
  * as present when the page's HTML has `id="<anchor>"` or `name="<anchor>"`,
  * quoted or not (a minified page writes `id=registry`).
+ *
+ * A 403 from a host in REFUSES is listed to open by hand and does not fail the
+ * run; any other answer from it, a 404 among them, does.
  */
 
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
+/** Hosts that answer automated checks with a 403. */
+const REFUSES = new Set(["docs.makerdao.com", "developers.skyeco.com"]);
 const args = process.argv.slice(2);
 const LIST = args.includes("--list");
 const ONLY = args.find((a) => a.startsWith("--only="))?.slice(7) ?? null;
@@ -85,10 +90,13 @@ for (const f of walk(join(ROOT, "app"), [".ts", ".tsx"])
   const baseOnly = new Set();
   for (const m of src.matchAll(/(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=\s*["'`](https?:\/\/[^"'`$]+)["'`]/g)) {
     consts[m[1]] = m[2];
-    const uses = src.match(new RegExp(`\\b${m[1].replace(/\$/g, "\\$")}\\b`, "g")).length;
+    // Printed whole (`href={DOCS}`, `source: DOCS,`, `return DOCS;`). The name in prose is no use of it.
+    const printed = new RegExp(
+      `(?:[^$]\\{|[([=:,?|&]|=>|\\breturn\\s)\\s*${m[1].replace(/\$/g, "\\$")}\\s*(?:[,)}\\];:|&]|\\n)`,
+    ).test(src);
     const inTemplates = src.split("${" + m[1] + "}").length - 1;
     const inConcats = [...src.matchAll(new RegExp(`\\b${m[1].replace(/\$/g, "\\$")}\\s*\\+\\s*["'\`]`, "g"))].length;
-    if (inTemplates + inConcats > 0 && uses === inTemplates + inConcats + 1) baseOnly.add(m[1]);
+    if (inTemplates + inConcats > 0 && !printed) baseOnly.add(m[1]);
   }
   const lines = src.split("\n");
   for (const [i, line] of lines.entries()) {
@@ -146,6 +154,7 @@ async function get(url) {
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const pages = new Map();
 const bad = [];
+const byHand = [];
 let anchorsChecked = 0;
 for (const u of urls) {
   const url = new URL(u);
@@ -155,6 +164,10 @@ for (const u of urls) {
   if (!pages.has(page)) pages.set(page, await get(page));
   const r = pages.get(page);
   const where = [...found.get(u)];
+  if (r.status === 403 && REFUSES.has(url.host)) {
+    byHand.push({ url: u, where });
+    continue;
+  }
   if (r.status !== 200) {
     bad.push({ url: u, problem: r.status ? `HTTP ${r.status}` : `no answer (${r.error})`, where });
     continue;
@@ -178,11 +191,15 @@ for (const [fam, rows] of Object.entries(byFamily).sort()) {
       `  ${b.problem}  ${b.url}\n      ${b.where.slice(0, 3).join(", ")}${b.where.length > 3 ? ` (+${b.where.length - 3})` : ""}`,
     );
 }
+if (byHand.length) {
+  console.log(`\nRefuses automated checks, open by hand:`);
+  for (const b of byHand) console.log(`  ${b.url}\n      ${b.where.slice(0, 3).join(", ")}`);
+}
 if (unresolved.length) {
   console.log(`\nTemplates not resolved (not fetched):`);
   for (const u of unresolved) console.log(`  ${u.where}  ${u.text}`);
 }
 console.log(
-  `\n${urls.length} URLs on ${pages.size} pages (${new Set(urls.map((u) => new URL(u).host)).size} hosts), ${anchorsChecked} anchors: ${bad.length} failing.`,
+  `\n${urls.length} URLs on ${pages.size} pages (${new Set(urls.map((u) => new URL(u).host)).size} hosts), ${anchorsChecked} anchors: ${bad.length} failing, ${byHand.length} to open by hand.`,
 );
 process.exit(bad.length ? 1 : 0);

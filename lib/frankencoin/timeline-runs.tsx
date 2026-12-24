@@ -44,15 +44,15 @@ export const FRANKENCOIN_AUCTION_RUNS: TimelineRunSpec[] = [
         );
         const raised = sumBySymbol(slices.map((e) => ({ symbol: "ZCHF", amount: e.context.data.bid })));
         const aggregates: RunAggregate[] = [
-          ...Array.from(sold, ([symbol, value]) => ({
+          ...Array.from(sold, ([symbol, sum]) => ({
             verb: "Sold",
-            value,
+            ...sum,
             symbol,
             provWhat: "Collateral sold in the auction",
           })),
-          ...Array.from(raised, ([symbol, value]) => ({
+          ...Array.from(raised, ([symbol, sum]) => ({
             verb: "Raised",
-            value,
+            ...sum,
             symbol,
             provWhat: "ZCHF raised in the auction",
           })),

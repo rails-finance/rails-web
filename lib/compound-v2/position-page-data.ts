@@ -23,7 +23,14 @@ import {
   readCompoundV2Positions,
   readCompoundV2Timeline,
 } from "@/lib/compound-v2/proxy-reads";
-import { NO_ROUTE_MS, placeLoader, withEventPlace, type OpeningPlace } from "@/lib/shared/timeline-place-load";
+import {
+  NO_ROUTE_MS,
+  OPENING_READ_MS,
+  placeLoader,
+  withEventPlace,
+  type OpeningPlace,
+} from "@/lib/shared/timeline-place-load";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 import type { CompoundV2Days } from "@/lib/compound-v2/flow-days";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
@@ -43,7 +50,13 @@ let noDaysUntil = 0;
 async function readDays(wallet: string, hop: SsrHop): Promise<CompoundV2Days | null> {
   if (Date.now() < noDaysUntil) return null;
   try {
-    const answer = await readCompoundV2Days(wallet, hop);
+    const answer = await withReadDeadline(
+      OPENING_READ_MS,
+      () => readCompoundV2Days(wallet, hop),
+      () => {
+        throw new Error(`no answer in ${OPENING_READ_MS} ms`);
+      },
+    );
     if (answer.ok) return answer.body;
     if (answer.status === 404) noDaysUntil = Date.now() + NO_ROUTE_MS;
   } catch (err) {

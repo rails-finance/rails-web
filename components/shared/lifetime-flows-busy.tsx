@@ -269,6 +269,8 @@ export type FlowsTotalsData = {
   txs: number;
   unit: "transaction" | "event";
   turnover: number | null;
+  /** Why the turnover is not stated, where the reader is told. */
+  turnoverWhy?: string;
   /** The bars' window's first day, where the window is cut. */
   since: string | null;
   /** How each flow is priced, and the receipt's formula
@@ -329,6 +331,7 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
       {t.turnover != null && (
         <ExplainBullet data-flow-turnover="">Turned over about {count(t.turnover)} times</ExplainBullet>
       )}
+      {t.turnoverWhy && <ExplainBullet data-flow-turnover="">{t.turnoverWhy}</ExplainBullet>}
     </>
   );
 }

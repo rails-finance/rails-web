@@ -72,7 +72,8 @@ import { fxRowFees, fxFeePct, fxScheduleFull, fxLiquidationMoved } from "@/lib/f
 import { fxCollMoved, fxFundingText, fxRowFunding } from "@/lib/fx/in-tx-funding";
 import { FX_ADDRESSES, FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxExternalActor } from "@/lib/fx/external-actor";
-import { formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
+import { fxKeptExact, fxUnpaidExact } from "@/lib/fx/exact-figures";
+import { exactAbs, formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
 import { priceText } from "@/lib/shared/shown-usd";
 
 /** What the row's read (getPosition at block − 1 and at the block) adds to the
@@ -91,8 +92,8 @@ const ZERO_ADDR = "0x0000000000000000000000000000000000000000";
 /** A delta's receipt value, as the shared row keys it (chainTruthDeltaValue in
  *  chain-truth-event.tsx, a client module): the event page's server-side title
  *  reads this file's first sentence (lib/fx/explorer.ts). */
-const deltaValue = (value: number, labeled: boolean): string =>
-  `${labeled ? "" : value < 0 ? "−" : "+"}${formatExact(Math.abs(value))}`;
+const deltaValue = (value: string | undefined, labeled: boolean): string =>
+  `${labeled ? "" : value?.startsWith("-") ? "−" : "+"}${exactAbs(value)}`;
 
 // ── figure rendering ─────────────────────────────────────────────────────────
 // A Fig bolds a figure (semibold + foreground) ONLY when it is mirrored on the
@@ -209,12 +210,12 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
 
   // ── header-mirrored delta figures (echo the header's moved-amount receipt) ──
   const collFig = () => (
-    <Fig info={collDeltaProv(sym, coords)} value={deltaValue(coll, labeled)} symbol={sym}>
+    <Fig info={collDeltaProv(sym, coords)} value={deltaValue(ctx.collDelta, labeled)} symbol={sym}>
       {fmtAmt(ctx.collDelta)} {sym}
     </Fig>
   );
   const debtFig = () => (
-    <Fig info={debtDeltaProv(coords)} value={deltaValue(debt, labeled)} symbol="fxUSD">
+    <Fig info={debtDeltaProv(coords)} value={deltaValue(ctx.debtDelta, labeled)} symbol="fxUSD">
       {fmtAmt(ctx.debtDelta)} fxUSD
     </Fig>
   );
@@ -442,19 +443,19 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
               <>This</>
             )}{" "}
             position&rsquo;s debt went from{" "}
-            <Fig info={rowStateProv("debt", "before", normSym, coords)} value={String(before.debts)}>
+            <Fig info={rowStateProv("debt", "before", normSym, coords)} value={before.debtsExact!}>
               {formatNumber(before.debts)}
             </Fig>{" "}
             to{" "}
-            <Fig info={rowStateProv("debt", "after", normSym, coords)} value={String(after.debts)}>
+            <Fig info={rowStateProv("debt", "after", normSym, coords)} value={after.debtsExact!}>
               {formatNumber(after.debts)} fxUSD
             </Fig>{" "}
             and its collateral from{" "}
-            <Fig info={rowStateProv("coll", "before", normSym, coords)} value={String(before.colls)}>
+            <Fig info={rowStateProv("coll", "before", normSym, coords)} value={before.collsExact!}>
               {formatNumber(before.colls)}
             </Fig>{" "}
             to{" "}
-            <Fig info={rowStateProv("coll", "after", normSym, coords)} value={String(after.colls)}>
+            <Fig info={rowStateProv("coll", "after", normSym, coords)} value={after.collsExact!}>
               {formatNumber(after.colls)} {normSym}
             </Fig>
             {before.ratio != null && after.ratio != null && after.colls > 0 ? (
@@ -719,7 +720,7 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
               ? clause(
                   <>
                     Its debt of{" "}
-                    <Fig info={rowStateProv("debt", "after", normSym, coords)} value={String(after.debts)}>
+                    <Fig info={rowStateProv("debt", "after", normSym, coords)} value={after.debtsExact!}>
                       {formatNumber(after.debts)} fxUSD
                     </Fig>{" "}
                     stayed on the position.
@@ -772,12 +773,13 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
         before?.colls != null && after?.colls != null && sentNorm != null
           ? before.colls - after.colls - sentNorm
           : null;
+      const share = kept != null ? fxKeptExact(kept, before!, after!, ctx, sym === normSym) : null;
       const keptClause: ClauseInput =
-        kept != null && kept > 1e-12
+        kept != null && share != null && kept > 1e-12
           ? clause(
               <>
                 The protocol kept{" "}
-                <Fig info={protocolShareProv(normSym, coords)} value={String(kept)}>
+                <Fig info={protocolShareProv(normSym, coords, share.exact)} value={share.value}>
                   {formatTinyNonZero(kept)} {normSym}
                 </Fig>
                 {read.expenseRatio != null ? (
@@ -795,7 +797,7 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
           ? clause(
               <>
                 The collateral did not cover the last{" "}
-                <Fig info={unpaidDebtProv(coords)} value={String(unpaid)}>
+                <Fig info={unpaidDebtProv(coords)} value={fxUnpaidExact(before, ctx) ?? String(unpaid)}>
                   {formatNumber(unpaid)} fxUSD
                 </Fig>{" "}
                 of debt; the pool removed it from the position and added it to every other position&rsquo;s debt.

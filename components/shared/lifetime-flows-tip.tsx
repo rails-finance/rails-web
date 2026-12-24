@@ -318,7 +318,9 @@ export function FlowPanelShell({
   if (phone)
     return (
       <MobileSheet label={label} mode="live" dismiss onClose={onClose}>
-        <div data-flow-panel="sheet">{children}</div>
+        <div data-anatomy="F3.3" data-flow-panel="sheet">
+          {children}
+        </div>
       </MobileSheet>
     );
   return createPortal(
@@ -327,6 +329,7 @@ export function FlowPanelShell({
       role="dialog"
       aria-label={label}
       tabIndex={-1}
+      data-anatomy="F3.3"
       data-flow-panel="popover"
       className="fixed z-[var(--z-popover)] max-h-[calc(100vh-24px)] overflow-y-auto rounded-2xl border p-3 text-xs text-foreground shadow-lg outline-none"
       style={{

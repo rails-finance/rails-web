@@ -996,6 +996,13 @@ function ChainTruthTimelineBody({
   const cutOff = allEvents.length - events.length;
   const [windowSize, setWindowSize] = useState(WINDOW_CHUNK);
   const nearHandle = useRef<NearRowsHandle>(null);
+  // The rows drawn change as the page scrolls, which the timeline is not drawn
+  // again for: the count is written to its root.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const markDrawn = useCallback(
+    (n: number) => rootRef.current?.setAttribute("data-timeline-rows-drawn", String(n)),
+    [],
+  );
   const nearHere = useRef(false);
   const folders = useFolderMembers();
   // A SERVED list arrives already grouped, so there is nothing to detect and
@@ -2913,7 +2920,9 @@ function ChainTruthTimelineBody({
         <div
           className="space-y-3"
           data-anatomy="P3"
-          data-timeline-rows-drawn={near ? rows.length : Math.min(windowSize, rows.length)}
+          ref={rootRef}
+          data-timeline-rows-near={near ? "" : undefined}
+          data-timeline-rows-drawn={near ? undefined : Math.min(windowSize, rows.length)}
           data-timeline-rows-loaded={rows.length}
           data-market-notes={marketNoteCount || undefined}
           data-protocol-changes={placedChanges.count || undefined}
@@ -3005,6 +3014,7 @@ function ChainTruthTimelineBody({
                       on={near}
                       upTo={Math.min(windowSize, rows.length)}
                       handle={nearHandle}
+                      onCount={markDrawn}
                     />
                     {near && rows.length > PRINTED && (
                       <p className="relative hidden bg-background text-xs print:block" data-print-note="">

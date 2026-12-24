@@ -13,7 +13,7 @@ import type { SidePeakResult } from "@/lib/shared/flows-peak";
 import { formatFlowUsd, type FlowSide, type FlowWords } from "@/lib/shared/flows-timeline";
 import { roundTurnover } from "@/lib/shared/flows-busy";
 import { shownUsd } from "@/lib/shared/shown-usd";
-import { NO_FIGURE } from "@/lib/shared/flows-sum";
+import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 
 type Line =
@@ -185,17 +185,34 @@ export function compoundV2TotalsFacts(
   };
 }
 
-/** The Explanation's totals. `nowUsd`: what the collateral is worth today. */
+/** What the collateral is worth today, and the markets the account supplies
+ *  that have no price: with one of those the worth is not known. Null where
+ *  the live read is not in hand. */
+export function collateralNow(
+  live: Record<string, { supply: number; price: number | null }> | null,
+  symbolOf: (market: string) => string,
+): { usd: number; unpriced: string[] } | null {
+  if (!live) return null;
+  const held = Object.entries(live).filter(([, m]) => m.supply > 0);
+  return {
+    usd: held.reduce((sum, [, m]) => sum + m.supply * (m.price ?? 0), 0),
+    unpriced: held.flatMap(([k, m]) => (m.price == null ? [symbolOf(k)] : [])),
+  };
+}
+
+/** The Explanation's totals. The turnover is over the most the collateral was
+ *  worth, today among it (`now`), so it is stated only where that is known. */
 export function compoundV2TotalsData(
   t: CompoundV2Totals,
-  o: { borrower: boolean; txs: number; nowUsd: number; words: FlowWords },
+  o: { borrower: boolean; txs: number; now: ReturnType<typeof collateralNow>; words: FlowWords },
 ): FlowsTotalsData {
   const into = (side: FlowSide) => t.lines.filter((l) => IN[side].has(l[0]));
   const usd = (side: FlowSide) => into(side).reduce((sum, l) => sum + l[3], 0);
   const gap = (side: FlowSide) => into(side).some((l) => l[5] > 0);
   const deposited = usd("collateral");
   const borrowed = usd("debt");
-  const high = Math.max(o.nowUsd, t.collateralHigh ?? 0);
+  const unpriced = o.now?.unpriced ?? [];
+  const high = !o.now || unpriced.length > 0 ? 0 : Math.max(o.now.usd, t.collateralHigh ?? 0);
   const ratio = high > 0 ? deposited / high : 0;
   return {
     deposited: gap("collateral") ? NO_FIGURE : formatFlowUsd(deposited),
@@ -203,6 +220,11 @@ export function compoundV2TotalsData(
     txs: o.txs,
     unit: "transaction",
     turnover: ratio >= 2 ? roundTurnover(ratio) : null,
+    ...(unpriced.length > 0
+      ? {
+          turnoverWhy: `How many times it turned over is not stated: ${listWords(unpriced)} ${unpriced.length > 1 ? "have" : "has"} no price today.`,
+        }
+      : {}),
     since: null,
     priced: o.words.throughput ?? "each at the oracle price at its block",
     formula: o.words.throughputFormula ?? "Σ amount × price at block",

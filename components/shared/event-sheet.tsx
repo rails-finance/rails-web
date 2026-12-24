@@ -756,6 +756,7 @@ export function EventSheetView({
       role="group"
       aria-label={WORDS.column}
       className="inline-flex shrink-0 rounded-md bg-sunken p-0.5 text-xs font-semibold sheet-two:hidden"
+      data-anatomy="T2.4"
       data-sheet-column=""
     >
       {(["tokens", "usd"] as const).map((c) => (

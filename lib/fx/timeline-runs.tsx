@@ -13,7 +13,7 @@ import { RevealTip } from "@/components/shared/reveal-tip";
 import { fxBlocksChange, useFxSocializedReads } from "@/lib/fx/socialized-reads";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { renderRunFolders } from "@/lib/shared/run-folders";
-import { formatNumber } from "@/lib/utils/format";
+import { formatNumber, formatUnitsExact } from "@/lib/utils/format";
 
 /** The run's noun: "tick rebalance" when every member targeted one tick,
  *  "pool-wide rebalance" when every member ran from the pool's top tick down,
@@ -102,12 +102,14 @@ function FxRebalanceRunCard({
         {
           verb: "This position lost",
           value: Math.max(0, -change.coll),
+          digits: formatUnitsExact((-change.collRaw).toString(), 18),
           symbol: normSym,
           provWhat: `This position's collateral change (getPosition at each block and the block before, ${normSym})`,
         },
         {
           verb: "Debt repaid",
           value: Math.max(0, -change.debt),
+          digits: formatUnitsExact((-change.debtRaw).toString(), 18),
           symbol: "fxUSD",
           provWhat: "This position's fxUSD debt change (getPosition at each block and the block before)",
         },

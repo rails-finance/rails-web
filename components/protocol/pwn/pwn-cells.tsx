@@ -35,7 +35,7 @@ import {
   type PwnCoords,
 } from "@/lib/pwn/event-provenance";
 import { aprText, fixedInterestRate, interestRateText, minutesText } from "@/lib/pwn/economics";
-import { decimalSub, exactAbs, formatNumber } from "@/lib/utils/format";
+import { decimalSub, exactAbs, formatExactDecimal, formatNumber } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
 import type { PwnEvent } from "@/lib/pwn/explainer-clauses";
@@ -118,9 +118,10 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
     const after = s?.after ?? 0;
     const before = s?.before ?? 0;
     const change = after - before;
+    const held = s?.exact ?? { before: "0", after: "0" };
     return {
       label,
-      value: String(after),
+      value: formatExactDecimal(held.after),
       display: formatNumber(after),
       symbol,
       prov: flowCellProv(side, symbol, coords),
@@ -129,10 +130,10 @@ export function usePwnCells({ ctx, txHash, blockNumber, timestamp, siblings = []
         ? {
             transition: {
               before: formatNumber(before),
-              beforeExact: String(before),
+              beforeExact: formatExactDecimal(held.before),
               beforeProv: flowCellBeforeProv(side, symbol, coords),
               change: `${change > 0 ? "+" : "\u2212"}${formatNumber(Math.abs(change))}`,
-              changeExact: `${change > 0 ? "+" : "\u2212"}${Math.abs(change)}`,
+              changeExact: `${change > 0 ? "+" : "\u2212"}${exactAbs(decimalSub(held.after, held.before), change)}`,
               changeProv: flowCellProv(side, symbol, coords),
               shownAsIs: true,
             },

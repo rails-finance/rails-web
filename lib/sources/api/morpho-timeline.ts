@@ -13,6 +13,7 @@ import { resolveErc20Meta, type Erc20Meta } from "@/lib/sources/chain/erc20-meta
 import { parseMarketParams, marketLabel } from "@/lib/morpho/asset-catalog";
 import type { BaseActivityEvent, AssetFlow, MorphoContext, MorphoEventType } from "@/lib/shared/types/event-shape";
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { decimalsUnreadField, unreadTokensOf } from "@/lib/shared/decimals-unread";
 
@@ -177,7 +178,8 @@ function oraclePriceOf(
   const human = (n * Math.pow(10, collDec - loanDec)) / 1e36;
   if (!Number.isFinite(human) || human <= 0) return undefined;
   const b = block != null ? Number(block) : NaN;
-  return { loanPerCollateral: human, source, ...(Number.isFinite(b) ? { block: b } : {}) };
+  const exact = formatUnitsExact(raw, 36 + loanDec - collDec);
+  return { loanPerCollateral: human, source, exact, ...(Number.isFinite(b) ? { block: b } : {}) };
 }
 
 /** The transaction's gas in ETH. The USD leg stays 0: the index carries no

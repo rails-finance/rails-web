@@ -277,7 +277,7 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
       if (liq && liq.legs && liq.used && liq.seizedValue != null) {
         v.seized_value = liq.seizedValue;
         v.cleared_value = liq.cleared;
-        v.price_used = liq.used.price;
+        v.price_used = liq.used.exact ?? liq.used.price;
         sp.say("seize.value", { seized_value: "seized_value", cleared_value: "cleared_value" });
         if (liq.seizedValue > liq.cleared) {
           v.net = liq.seizedValue - liq.cleared;
