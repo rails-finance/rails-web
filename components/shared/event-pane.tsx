@@ -47,6 +47,7 @@ import {
 import {
   figureTabSearch,
   figureTabsOf,
+  shownFigureTab,
   heldFigureTab,
   holdFigureTab,
   linkedFigureTab,
@@ -127,6 +128,8 @@ interface PaneState {
    *  the sheet is drawn whole (lib/shared/figure-tabs.ts). */
   figureParts: readonly FigurePart[] | null;
   figureTab: FigureTab;
+  /** The parts the selected row's figures hold; null until they are drawn. */
+  figureHeld: readonly FigurePart[] | null;
   sheetCol: SheetCol;
   /** The Figures card is in view, whole or part way through a swipe. */
   eventSeen: boolean;
@@ -187,6 +190,7 @@ function createPane(still = false): EventPane {
     parts: { chart: "drawn", flows: "drawn" },
     figureParts: null,
     figureTab: "overview",
+    figureHeld: null,
     sheetCol: "usd",
     eventSeen: true,
     synced: false,
@@ -248,7 +252,19 @@ export function useEventPaneState<T>(select: (s: PaneState) => T): T {
 }
 
 /** The open tab under Figures; null where the sheet is drawn whole. */
-export const useFigureTab = (): FigureTab | null => useEventPaneState((s) => (s.figureParts ? s.figureTab : null));
+export const useFigureTab = (): FigureTab | null =>
+  useEventPaneState((s) => (s.figureParts ? shownFigureTab(s.figureTab, s.figureHeld) : null));
+
+/** Tells the pane which parts the row it draws has figures for, so it offers
+ *  no tab with nothing under it. Null: not known yet, and the last row's stand. */
+export function useHeldFigures(held: readonly FigurePart[] | null): void {
+  const pane = useEventPane();
+  const key = held?.join(" ") ?? null;
+  useLayoutEffect(() => {
+    if (!pane || key == null || (pane.get().figureHeld?.join(" ") ?? null) === key) return;
+    pane.set({ figureHeld: key === "" ? [] : (key.split(" ") as FigurePart[]) });
+  }, [pane, key]);
+}
 
 /** Opens Figures on the tab the link asks for, or the visit's last, then keeps
  *  both to what is open. */
@@ -499,7 +515,11 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const figuresWhy = useEventPaneState((s) => s.figuresWhy);
   const before = useEventPaneState((s) => s.before);
   const figureParts = useEventPaneState((s) => s.figureParts);
-  const figureTab = useEventPaneState((s) => s.figureTab);
+  const figureHeld = useEventPaneState((s) => s.figureHeld);
+  const figureTab = useFigureTab() ?? "overview";
+  // A row with nothing but its overview draws no tabs.
+  const held = figureTabsOf((figureParts ?? []).filter((p) => figureHeld?.includes(p) ?? true));
+  const strip = held.length > 1 && !before;
   const shut = sheet && !open;
   const openActivity = activity?.onOpen;
   useEffect(() => {
@@ -564,14 +584,14 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const cards = {
     figures: (
       <>
-        {figureParts && !before && (
+        {strip && (
           <CardTabStrip
             className="pb-3"
             pills="chips"
             idBase="event-figures"
             label="Figures"
             anatomy="Z3.4"
-            tabs={figureTabsOf(figureParts)}
+            tabs={held}
             openTab={figureTab}
             onOpenTabChange={(k) => pane.set({ figureTab: k as FigureTab })}
           />
@@ -580,7 +600,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         <Slot
           name="figures"
           pane={pane}
-          {...(figureParts
+          {...(strip
             ? { id: "event-figures-panel", role: "tabpanel", "aria-labelledby": `event-figures-tab-${figureTab}` }
             : {})}
         />
@@ -636,7 +656,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         {/* The event's word, the same whichever card is in view. */}
         <h3
           className={`truncate text-xl font-semibold leading-7 text-foreground ${sheet ? "h-11 pt-1" : "h-13 pt-2.5"}`}
-          data-pane-title=""
+          data-pane-heading=""
           data-anatomy="Z3.5"
           data-prov-exempt=""
         >

@@ -49,8 +49,14 @@ import { usePositionCardIdentity } from "@/components/shared/position-card-edge"
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { dayStamp, cursorToEvent, viewOnChart, type FlowDayMarkProps } from "@/components/shared/flow-day-mark";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
-import { paneShowsBody, useEventPane, useEventPaneState, useFigureTab } from "@/components/shared/event-pane";
-import { NOT_SPLIT } from "@/lib/shared/figure-tabs";
+import {
+  paneShowsBody,
+  useEventPane,
+  useEventPaneState,
+  useFigureTab,
+  useHeldFigures,
+} from "@/components/shared/event-pane";
+import type { FigurePart } from "@/lib/shared/figure-tabs";
 import { formatTimestamp, shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import {
@@ -234,19 +240,20 @@ export type EventCardOpened = Partial<Pick<EventCardSlots, "cells" | "sheet" | "
 /** What stands under the sheet, or in its place: shown under Overview alone
  *  where Figures has tabs (lib/shared/figure-tabs.ts), and mounted under every
  *  tab, since a group reads its members' sheets from its notes. `unsplit`: the
- *  card has figures and no sheet to draw a part of, and a part's tab says so.
+ *  card has figures and no sheet to draw a part of, so it has no part's tab.
  *  `always`: a card with neither, whose notes are all it has. */
 function UnderOverview({ children, unsplit, always }: { children: ReactNode; unsplit?: boolean; always?: boolean }) {
   const tab = useFigureTab();
+  useHeldFigures(unsplit ? NO_PARTS : null);
   if (tab == null) return children;
-  const part = tab !== "overview" && !always;
   return (
-    <>
-      <div hidden={part}>{children}</div>
-      {part && unsplit && <p className="py-6 text-sm text-rb-500">{NOT_SPLIT}</p>}
-    </>
+    <div hidden={tab !== "overview" && !always} data-under-topline={always ? undefined : unsplit ? "alone" : ""}>
+      {children}
+    </div>
   );
 }
+
+const NO_PARTS: readonly FigurePart[] = [];
 
 /** A card with no figures but its notes: a group while its sheet is read. */
 const notesAlone = (sheet: EventSheet | null | undefined, cells: EventCells) => sheet === undefined && "none" in cells;
@@ -321,6 +328,9 @@ interface EventCardFrame {
    *  T1 leads with the word and the actor's badge, as an event row does.
    *  The group's header then states no word. */
   groupPill?: SpinePill;
+  /** A group's word ("Repayment + withdrawal"), which names it over the pane
+   *  where its closed row draws no pill. */
+  groupWord?: string;
   /** The caption as spoken ("Redemptions, 1 October 2025 to …"). */
   spokenCaption?: string;
   /** The phone control's full name; unset, the spoken caption and the legs
@@ -578,6 +588,7 @@ function EventCardView(props: EventCardProps) {
     groupMenu,
     muted,
     phoneCaption,
+    groupWord,
     spokenCaption,
     label,
     nameKey,
@@ -1316,16 +1327,17 @@ function EventCardView(props: EventCardProps) {
       </div>,
       slot,
     );
-  const paneTitle = selected && paneSlots?.title && createPortal(pillWord ?? kind, paneSlots.title);
+  const paneTitle = selected && paneSlots?.title && createPortal(pillWord ?? (groupWord || kind), paneSlots.title);
   const paneBody = selected && paneSlots && (bodyShown || bodyKept) && (
     <>
-      {inPane(
-        paneSlots.explanation,
-        <EventExplanation key={cardId} aside={txHash ? learnMore : undefined}>
-          {explanationNode}
-        </EventExplanation>,
-        "",
-      )}
+      {hasExplainer &&
+        inPane(
+          paneSlots.explanation,
+          <EventExplanation key={cardId} aside={txHash ? learnMore : undefined}>
+            {explanationNode}
+          </EventExplanation>,
+          "",
+        )}
       {inPane(paneSlots.figures, figuresNode, "This row has no figures.")}
     </>
   );

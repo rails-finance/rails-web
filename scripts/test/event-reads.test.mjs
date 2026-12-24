@@ -180,7 +180,7 @@ test("the overview's totals and their icons never overlap or leave the card", op
       const { page } = await openPage(browser, { html: shell(css), js });
       await page.evaluate(([w, t]) => window.t.wide(w, t), [width, totals]);
       const faults = await page.evaluate((width) => {
-        const parts = [...document.querySelectorAll("[data-first-view-headline] .font-bold")].flatMap((v) => [
+        const parts = [...document.querySelectorAll("[data-topline-headline] .font-bold")].flatMap((v) => [
           v.getBoundingClientRect(),
           v.nextElementSibling.getBoundingClientRect(),
         ]);

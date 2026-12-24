@@ -3776,6 +3776,10 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   clip-path: inset(0);
   pointer-events: none;
 }
+/* It keeps its place under the tabs where the window is short of both. */
+[data-pane-base] > [data-pane-foot] {
+  position: static;
+}
 [data-pane-base] > [data-pane-head] {
   height: calc(var(--pane-base-h) - var(--pane-foot-h));
 }
@@ -4150,14 +4154,14 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
     min-width: calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r));
   }
 }
-/* Beside the pane on a narrow page the ⋮ stands at the list's edge, and leaves
-   the word its room. */
+/* Beside the pane on a narrow page the row's button stands inside the row's
+   border, and leaves the word its room. */
 @media (min-width: 768px) and (max-width: 1023.98px) {
   [data-pane-list] {
-    --row-tools-w: 1rem;
+    --row-tools-w: 1.25rem;
   }
   .pane-row [data-row-tools] {
-    right: -0.5rem;
+    right: -0.25rem;
   }
 }
 .pane-row.evt-row.spine-seg > .spine-content > .spine-t1 {
@@ -4207,6 +4211,16 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 }
 [data-event-pane] [data-price-row] {
   padding-inline: 0;
+}
+/* What stands under Overview's figures lines up with them, a step below. */
+[data-event-pane] [data-under-topline]:not(:empty) {
+  margin: 1rem -1.25rem 0;
+}
+[data-event-pane] [data-under-topline] [data-price-row] {
+  padding-inline: 1.25rem;
+}
+[data-event-pane] [data-under-topline="alone"]:not(:empty) {
+  margin-top: 0;
 }
 [data-event-pane] :is([data-anatomy="T3"], [data-sheet]) {
   padding-left: 0;
