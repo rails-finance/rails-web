@@ -670,7 +670,11 @@ export function ChainTruthTimeline(props: ChainTruthTimelineProps) {
   // new event at the head the boundaries those ids name are no longer the
   // boundaries the server would compute. The position's served event count
   // and its row count move on both, so the pair is the answer's identity.
-  const tip = props.placed?.tip ?? `${props.tl.totalCount}:${props.tl.servedRowCount ?? props.tl.sortedEvents.length}`;
+  // Under a filter read over the whole history a group's members are the ones
+  // that match.
+  const { placed } = props;
+  const placedTip = placed && `${placed.tip}${placed.filterKey ?? ""}`;
+  const tip = placedTip ?? `${props.tl.totalCount}:${props.tl.servedRowCount ?? props.tl.sortedEvents.length}`;
   // The toolbar's asset filter, where it narrows: an opened card's multi-asset
   // ledger shows the same assets (ui-jobs 306).
   const assetFilter =
@@ -766,7 +770,7 @@ function ServedFolderRow({
     ? given.map(({ event, ordinal }) => ({ event, eventNumber: ordinal })).reverse()
     : state?.status === "ready" && state.events
       ? state.events
-          .map((event, i) => ({ event, eventNumber: folder.ordinalFirst + i }))
+          .map((event, i) => ({ event, eventNumber: state.pages?.ordinals[i] ?? folder.ordinalFirst + i }))
           .filter(({ event }) => !memberPasses || memberPasses(event))
           .reverse()
       : undefined;
@@ -804,6 +808,17 @@ function ServedFolderRow({
             row
           );
         });
+  // A long group is read in pages (lib/shared/folder-members.tsx).
+  const pages = given ? undefined : state?.pages;
+  const further = (side: "older" | "newer") =>
+    pages?.[side] != null && members ? (
+      <GroupPageRow
+        key={side}
+        left={pages.count - pages.ordinals.length}
+        status={state?.more?.side !== side ? "idle" : state.more.failed ? "failed" : "reading"}
+        onRead={() => folders.more(folder, side)}
+      />
+    ) : null;
   // Rule 6 (decision 0019, amended 2026-09-25): "a folder header is complete
   // about its members" — one sum per kind of event the folder holds, with its
   // count, and nothing else. `other` is what keeps that promise: with it the
@@ -870,10 +885,46 @@ function ServedFolderRow({
           </p>
         ) : undefined
       }
-      members={members}
+      members={pages && members ? [further("newer"), ...members, further("older")] : members}
       error={!given && state?.status === "error" ? state.error : null}
       stale={!given && state?.stale}
     />
+  );
+}
+
+/** The members of a long group not read yet, at the end they stand at. */
+function GroupPageRow({
+  left,
+  status,
+  onRead,
+}: {
+  left: number;
+  status: "idle" | "reading" | "failed";
+  onRead: () => void;
+}) {
+  return (
+    <p
+      className="relative z-10 py-2 text-center text-sm text-rb-500 sm:pl-[calc(var(--spine-x)+0.75rem)] sm:text-left"
+      style={{ "--spine-x": SPINE_X } as CSSProperties}
+      data-prov-exempt=""
+      data-group-page={status}
+    >
+      <span className="bg-[var(--spine-ground,var(--background))] px-2" role="status">
+        {status === "reading" ? (
+          "Loading…"
+        ) : (
+          <button
+            type="button"
+            onClick={onRead}
+            className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
+          >
+            {status === "failed"
+              ? "They did not load. Try again"
+              : `Show more of the ${left.toLocaleString("en-US")} not shown`}
+          </button>
+        )}
+      </span>
+    </p>
   );
 }
 
@@ -1299,7 +1350,7 @@ function ChainTruthTimelineBody({
   const pinnedNumber = pinnedServed
     ? tl.eventNumberOf(pinnedServed)
     : pinnedMember && pinnedFolder?.folder
-      ? pinnedFolder.folder.ordinalFirst + pinnedMemberIdx
+      ? (pinnedFolder.pages?.ordinals[pinnedMemberIdx] ?? pinnedFolder.folder.ordinalFirst + pinnedMemberIdx)
       : 0;
   // The page reads a pinned event it had not loaded (`pinnedRead`): the
   // skeleton shows while the read runs, the notice where it failed.

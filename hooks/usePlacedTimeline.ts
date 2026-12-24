@@ -60,6 +60,7 @@ export interface PlacedTimeline {
   held: number;
   /** The filter the rows were read under; null for the unfiltered rows. */
   filterKey: string | null;
+  filter: PlaceFilter | null;
   /** The filter whose read failed. */
   failedKey: string | null;
   /** The backend knows no filter: the browser narrows the rows held. */
@@ -322,6 +323,7 @@ export function usePlacedTimeline({
         total: listTotal(held),
         held: heldEvents(held),
         filterKey: view?.key ?? null,
+        filter: view?.filter ?? null,
         failedKey,
         unfiltered,
         ranks: view

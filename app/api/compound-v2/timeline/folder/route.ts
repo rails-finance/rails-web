@@ -5,9 +5,10 @@ import { LISTING_CACHE_CONTROL, proxyCacheControl } from "@/lib/api/proxy-cache"
 import { buildCompoundV2Timeline, type CompoundV2MvRow } from "@/lib/sources/api/compound-v2-timeline";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import type { UpstreamFolderMembers } from "@/lib/sources/api/timeline-folder-wire";
+import type { UpstreamFolder, UpstreamFolderMembers } from "@/lib/sources/api/timeline-folder-wire";
 import { compoundV2ServedFolder } from "@/lib/sources/api/compound-folder-wire";
 import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
+import { symbolsToMarketKeys } from "@/lib/compound-v2/proxy-reads";
 import { retryAfterOf } from "@/lib/shared/proxy-answer";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
@@ -18,7 +19,8 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 // be slow, `?event=` is the durable key and `?folder=` the response-scoped
 // one, and a refusal is passed through as its own sentence and code. A folder
 // on a segment carries the segment's `?from=`/`?to=`, and one from a place
-// read `?life=1`. Members come back in the
+// read `?life=1`, which comes in pages (`cursor`, `newer`) and takes the
+// timeline's filters. Members come back in the
 // `/timeline` row shape, so `buildCompoundV2Timeline` is reused as it is.
 // Node runtime.
 
@@ -39,10 +41,12 @@ export async function GET(request: NextRequest) {
 
   try {
     const qs = new URLSearchParams({ wallet });
-    for (const k of ["event", "folder", "from", "to", "life"]) {
+    for (const k of ["event", "folder", "from", "to", "life", "hideActions", "cursor", "newer"]) {
       const v = sp.get(k);
       if (v) qs.set(k, v);
     }
+    const hidden = sp.get("hideAssets");
+    if (hidden) qs.set("hideAssets", symbolsToMarketKeys(hidden));
     qs.set(SHAPE_RUNS_PARAM, "1");
     const response = await fetch(
       `${RAILS_API_URL}/api/compound-v2/timeline/folder?${qs.toString()}`,
@@ -58,10 +62,18 @@ export async function GET(request: NextRequest) {
         { status: response.status },
       );
     }
-    const upstream = (await response.json()) as UpstreamFolderMembers<CompoundV2MvRow>;
+    const upstream = (await response.json()) as Omit<UpstreamFolderMembers<CompoundV2MvRow>, "folder"> & {
+      // Absent on a page read by cursor.
+      folder?: UpstreamFolder;
+    };
     const data = buildCompoundV2Timeline(upstream.rows, wallet, upstream.rows.length);
-    const folder = compoundV2ServedFolder(upstream.folder);
-    return NextResponse.json(toTimelineWire({ ...data, folder }, MAINNET_CHAIN_ID), {
+    const { ordinals, total, matched, olderCursor, newerCursor } = upstream;
+    const body = {
+      ...data,
+      ...(upstream.folder ? { folder: compoundV2ServedFolder(upstream.folder) } : {}),
+      ...(ordinals ? { ordinals, total, matched, olderCursor, newerCursor } : {}),
+    };
+    return NextResponse.json(toTimelineWire(body, MAINNET_CHAIN_ID), {
       headers: proxyCacheControl(response, LISTING_CACHE_CONTROL),
     });
   } catch (error) {

@@ -276,11 +276,8 @@ export function TimelineRunCard({
   // The members read fires once and only once — the provider caches the
   // answer, so re-opening is a map lookup and a collapse mid-flight loses
   // nothing.
-  const askedRef = useRef(false);
   useEffect(() => {
-    if (!open || !onOpen || askedRef.current) return;
-    askedRef.current = true;
-    onOpen();
+    if (open) onOpen?.();
   }, [open, onOpen]);
   const hideVal = useHeaderValueHideClass();
   // The summary card's balance sheet, read from the members' own
@@ -583,7 +580,7 @@ export function TimelineRunCard({
     bullets,
     <>
       {hasSums && collector}
-      {hasSums && onOpen && !members && <AskMembers onOpen={onOpen} askedRef={askedRef} />}
+      {hasSums && onOpen && !members && <AskMembers onOpen={onOpen} />}
     </>,
   );
   /** The Figures tab: the members' merged sheet, its skeleton while they are
@@ -596,13 +593,13 @@ export function TimelineRunCard({
   ) : merged === undefined && (sheetMembers != null || (onOpen && !members)) ? (
     <div data-group-summary="">
       {collector}
-      {onOpen && !members && <AskMembers onOpen={onOpen} askedRef={askedRef} />}
+      {onOpen && !members && <AskMembers onOpen={onOpen} />}
       <SheetSkeleton />
     </div>
   ) : (
     <div data-group-summary="">
       {collector}
-      {onOpen && !members && <AskMembers onOpen={onOpen} askedRef={askedRef} />}
+      {onOpen && !members && <AskMembers onOpen={onOpen} />}
       {/* The header above names the group (`lead`) and dates it: the strip
           states the sums and their counts. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 pt-3 pb-4">
@@ -746,12 +743,8 @@ export function TimelineRunCard({
 }
 
 /** A served folder's members read, started when its summary card opens. */
-function AskMembers({ onOpen, askedRef }: { onOpen: () => void; askedRef: React.MutableRefObject<boolean> }) {
-  useEffect(() => {
-    if (askedRef.current) return;
-    askedRef.current = true;
-    onOpen();
-  }, [onOpen, askedRef]);
+function AskMembers({ onOpen }: { onOpen: () => void }) {
+  useEffect(() => onOpen(), [onOpen]);
   return null;
 }
 

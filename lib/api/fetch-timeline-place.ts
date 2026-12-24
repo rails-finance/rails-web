@@ -53,7 +53,7 @@ export interface PlaceFilter {
   dates: [number, number] | null;
 }
 
-const filterParams = (f: PlaceFilter | null): Record<string, string> => ({
+export const filterParams = (f: PlaceFilter | null): Record<string, string> => ({
   ...(f?.hideActions.length ? { hideActions: f.hideActions.join(",") } : {}),
   ...(f?.hideAssets.length ? { hideAssets: f.hideAssets.join(",") } : {}),
   ...(f?.dates ? { from: String(f.dates[0]), to: String(f.dates[1]) } : {}),

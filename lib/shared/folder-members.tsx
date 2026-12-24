@@ -35,11 +35,22 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { FolderResponseId, ServedFolder } from "@/lib/shared/timeline-folder";
-import { FolderRefusal, type FolderMembersResult } from "@/lib/api/fetch-timeline-folder";
+import { mergeMembers } from "@/lib/shared/timeline-place";
+import { FolderRefusal, type FolderPageResult, type FolderPages } from "@/lib/api/fetch-timeline-folder";
 
 /** One family's own read. The provider stays family-agnostic; each page passes
  *  this from the same module its `readTimeline` lives in. */
-export type FolderMembersReader = (ask: { event?: string; folder?: string }) => Promise<FolderMembersResult>;
+export type FolderMembersReader = (ask: FolderAsk) => Promise<FolderPageResult>;
+
+export interface FolderAsk {
+  event?: string;
+  folder?: string;
+  /** A further page of a group read in pages. */
+  cursor?: string;
+  newer?: boolean;
+  /** Every member, whatever the page's filters: a link's event is read so. */
+  whole?: boolean;
+}
 
 /** What the page knows about one folder's members. `pending` and `error` are
  *  states a card must draw, not defensive decoration: the read is genuinely
@@ -58,6 +69,12 @@ export interface FolderMembersState {
   stale?: boolean;
   /** The route's own sentence for a refusal, or a plain transport failure. */
   error?: string;
+  /** Where the group is read in pages: what is held of it. */
+  pages?: FolderPages;
+  /** Read without the page's filters. */
+  whole?: boolean;
+  /** The further page being read, or the one that did not load. */
+  more?: { side: "older" | "newer"; failed: boolean };
 }
 
 interface FolderMembersApi {
@@ -66,6 +83,8 @@ interface FolderMembersApi {
   /** Open a folder the reader clicked. Idempotent — a second call while the
    *  first is in flight, or after it landed, does nothing. */
   open: (folder: ServedFolder) => void;
+  /** The page of a group's members beside the ones held. */
+  more: (folder: ServedFolder, side: "older" | "newer") => void;
   /** The permalink path: resolve an event key to the folder of the CURRENT
    *  answer that holds it, and fetch its members. Resolves to the folder's own
    *  response-scoped id once the members are in hand, or to null when the
@@ -79,6 +98,7 @@ interface FolderMembersApi {
 const NO_FOLDERS: FolderMembersApi = {
   stateOf: () => undefined,
   open: () => {},
+  more: () => {},
   resolveEventKey: async () => null,
   enabled: false,
 };
@@ -99,6 +119,21 @@ function sameGrouping(drawn: ServedFolder, answered: ServedFolder): boolean {
     drawn.count === answered.count &&
     drawn.ordinalFirst === answered.ordinalFirst
   );
+}
+
+/** The members held with a further page of them. */
+export function withPage(had: FolderMembersState, got: FolderPageResult, side: "older" | "newer"): FolderMembersState {
+  if (!had.pages || !got.pages) return had;
+  const all = mergeMembers(
+    { events: had.events ?? [], ordinals: had.pages.ordinals },
+    { events: got.events, ordinals: got.pages.ordinals },
+  );
+  return {
+    ...had,
+    more: undefined,
+    events: all.events,
+    pages: { ...had.pages, ordinals: all.ordinals, count: got.pages.count, [side]: got.pages[side] },
+  };
 }
 
 export function FolderMembersProvider({
@@ -148,19 +183,25 @@ export function FolderMembersProvider({
   }, []);
 
   const run = useCallback(
-    async (id: string, drawn: ServedFolder | null, ask: { event?: string; folder?: string }) => {
+    async (id: string, drawn: ServedFolder | null, ask: FolderAsk) => {
       if (!readMembers) return null;
+      const map = byId.current;
       set(id, { status: "pending" });
       try {
         const answer = await enqueue(() => readMembers(ask));
+        // The history or its filter moved on: these are another list's members.
+        if (map !== byId.current) return answer;
         set(id, {
           status: "ready",
           events: answer.events,
           folder: answer.folder,
-          stale: drawn ? !sameGrouping(drawn, answer.folder) : false,
+          stale: drawn && answer.folder ? !sameGrouping(drawn, answer.folder) : false,
+          pages: answer.pages,
+          whole: ask.whole,
         });
         return answer;
       } catch (err) {
+        if (map !== byId.current) return null;
         // A refusal carries the route's own sentence; anything else is a
         // transport failure and gets one of ours. Either way the card states
         // it — never an empty expanded area.
@@ -184,19 +225,33 @@ export function FolderMembersProvider({
         if (byId.current.has(folder.responseId)) return;
         void run(folder.responseId, folder, { folder: folder.responseId });
       },
+      more: (folder, side) => {
+        const id = folder.responseId;
+        const had = byId.current.get(id);
+        const cursor = had?.pages?.[side];
+        if (!had || !cursor || (had.more && !had.more.failed)) return;
+        const map = byId.current;
+        set(id, { ...had, more: { side, failed: false } });
+        enqueue(() => readMembers({ folder: id, cursor, newer: side === "newer", whole: had.whole })).then(
+          (got) => map === byId.current && set(id, withPage(had, got, side)),
+          () => map === byId.current && set(id, { ...had, more: { side, failed: true } }),
+        );
+      },
       resolveEventKey: async (eventKey) => {
         // Keyed on the EVENT while the answer is out, because the folder it
         // belongs to is precisely what is not known yet; re-keyed onto the
         // folder's own id once it is, so a later click on that folder reads
         // the same cached answer.
-        const answer = await run(`event:${eventKey}`, null, { event: eventKey });
-        if (!answer) return null;
+        const answer = await run(`event:${eventKey}`, null, { event: eventKey, whole: true });
+        if (!answer?.folder) return null;
         byId.current.delete(`event:${eventKey}`);
         set(answer.folder.responseId, {
           status: "ready",
           events: answer.events,
           folder: answer.folder,
           stale: false,
+          pages: answer.pages,
+          whole: true,
         });
         return answer.folder.responseId;
       },

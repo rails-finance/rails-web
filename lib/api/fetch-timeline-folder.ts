@@ -53,10 +53,21 @@ export interface FolderMembersResult {
    *  the page is holding: a tip change re-groups the position, so the ordinals
    *  and the count can differ. The caller compares and says so. */
   folder: ServedFolder;
+  /** Where the group is read in pages (FolderPages). */
+  pages?: FolderPages;
   /** The members in the family's own event shape, ascending chain order —
    *  identical to what `/timeline` would have served for the same rows, so the
    *  page's own `renderCard` draws them with no second mapping. */
   events: BaseActivityEvent[];
+}
+
+/** A group read in pages: each member's number in the whole history, how many
+ *  there are to read, and the pages beside these. */
+export interface FolderPages {
+  ordinals: number[];
+  count: number;
+  older: string | null;
+  newer: string | null;
 }
 
 export interface FetchFolderMembersParams {
@@ -69,13 +80,25 @@ export interface FetchFolderMembersParams {
   event?: string;
   /** The response-scoped form. Exactly one of this and `event`. */
   folder?: string;
+  /** The page after `cursor`, older unless `newer`. */
+  cursor?: string;
+  newer?: boolean;
   signal?: AbortSignal;
 }
 
-export async function fetchTimelineFolderMembers(p: FetchFolderMembersParams): Promise<FolderMembersResult> {
+/** A page read by cursor names no folder. */
+export type FolderPageResult = Omit<FolderMembersResult, "folder"> & { folder?: ServedFolder };
+
+export async function fetchTimelineFolderMembers(
+  p: FetchFolderMembersParams & { cursor?: undefined },
+): Promise<FolderMembersResult>;
+export async function fetchTimelineFolderMembers(p: FetchFolderMembersParams): Promise<FolderPageResult>;
+export async function fetchTimelineFolderMembers(p: FetchFolderMembersParams): Promise<FolderPageResult> {
   const qs = new URLSearchParams(p.params);
   if (p.event) qs.set("event", p.event);
   if (p.folder) qs.set("folder", p.folder);
+  if (p.cursor) qs.set("cursor", p.cursor);
+  if (p.newer) qs.set("newer", "1");
   const res = await fetchPatiently(
     () => fetch(`${p.path}?${qs.toString()}`, { cache: "no-store", signal: p.signal }),
     p.signal,
@@ -85,6 +108,22 @@ export async function fetchTimelineFolderMembers(p: FetchFolderMembersParams): P
     if (body?.code && body.message) throw new FolderRefusal(body.code, body.message);
     throw new Error(`fetchTimelineFolderMembers failed: ${res.status} ${res.statusText}`);
   }
-  const json = (await res.json()) as WireTimeline<{ events: BaseActivityEvent[]; folder: ServedFolder }>;
-  return fromTimelineWire<{ events: BaseActivityEvent[]; folder: ServedFolder }>(json);
+  type Answer = {
+    events: BaseActivityEvent[];
+    folder?: ServedFolder;
+    ordinals?: number[];
+    total?: number;
+    matched?: number;
+    olderCursor?: string | null;
+    newerCursor?: string | null;
+  };
+  const got = fromTimelineWire<Answer>((await res.json()) as WireTimeline<Answer>);
+  const { events, folder, ordinals } = got;
+  const pages = ordinals && {
+    ordinals,
+    count: got.matched ?? got.total ?? events.length,
+    older: got.olderCursor ?? null,
+    newer: got.newerCursor ?? null,
+  };
+  return { events, folder, ...(pages ? { pages } : {}) };
 }

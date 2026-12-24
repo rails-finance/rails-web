@@ -140,3 +140,17 @@ export function gapAt(gaps: readonly PlaceGap[], total: number, moment: number):
   // The newest gap ends at the history's last event, any other at a row held.
   return g && (g.hi === total || g.to == null || g.to > moment) ? g : null;
 }
+
+/** Two pages of one group's members, oldest first, each with its number in the
+ *  history. A member on both, which a history that grew can send twice, is
+ *  drawn once, by the number it was last given. */
+export function mergeMembers<E extends { id: string }>(
+  held: { events: E[]; ordinals: number[] },
+  page: { events: E[]; ordinals: number[] },
+): { events: E[]; ordinals: number[] } {
+  const byId = new Map<string, { event: E; ordinal: number }>();
+  for (const { events, ordinals } of [held, page])
+    events.forEach((event, i) => byId.set(event.id, { event, ordinal: ordinals[i] }));
+  const all = [...byId.values()].sort((a, b) => a.ordinal - b.ordinal);
+  return { events: all.map((m) => m.event), ordinals: all.map((m) => m.ordinal) };
+}

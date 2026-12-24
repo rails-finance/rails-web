@@ -23,7 +23,7 @@ import { SHAPE_RUNS_PARAM } from "@/lib/shared/timeline-folder";
 // KEY. One symbol can name SEVERAL markets — WBTC is two (wbtc, wbtc2) — so
 // the map is one-to-many and every matching key is sent. Raw keys pass
 // through untouched.
-function symbolsToMarketKeys(csvValue: string): string {
+export function symbolsToMarketKeys(csvValue: string): string {
   return csvValue
     .split(",")
     .filter(Boolean)

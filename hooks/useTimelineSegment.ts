@@ -27,6 +27,8 @@ import {
 } from "@/lib/shared/timeline-folder";
 import { lifeDayCounts, lifeExtent, planSegmentAsk, segmentSpan, trimToNewest } from "@/lib/shared/timeline-segments";
 import { fetchTimelineFolderMembers } from "@/lib/api/fetch-timeline-folder";
+import { filterParams } from "@/lib/api/fetch-timeline-place";
+import type { FolderAsk } from "@/lib/shared/folder-members";
 import type { usePlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { usePageFixture } from "@/components/shared/page-fixture";
@@ -217,18 +219,20 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
 
   const { folderPath } = o;
   const folderParamsKey = JSON.stringify(o.folderParams);
+  const placeFilter = segment ? null : (o.list?.placed.filter ?? null);
   const readFolderMembers = useCallback(
-    (ask: { event?: string; folder?: string }) =>
+    ({ whole, ...ask }: FolderAsk) =>
       fetchTimelineFolderMembers({
         path: folderPath,
         params: {
           ...(JSON.parse(folderParamsKey) as Record<string, string>),
+          ...(whole ? {} : filterParams(placeFilter)),
           ...(spanFrom != null && spanTo != null ? { from: spanFrom, to: spanTo } : {}),
         },
         ...ask,
       }),
     // The two strings are the whole of the span's identity.
-    [folderPath, folderParamsKey, spanFrom, spanTo],
+    [folderPath, folderParamsKey, spanFrom, spanTo, placeFilter],
   );
 
   const list = segment ? null : (o.list ?? null);
