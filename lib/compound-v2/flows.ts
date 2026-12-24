@@ -22,7 +22,7 @@
 import { compoundV2EthFactor } from "@/lib/compound-v2/at-block-prices";
 import type { BaseActivityEvent, CompoundV2Context } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
-import { sortByLog, type LedgerKind } from "@/lib/shared/ctoken-ledger";
+import { inChainOrder, type LedgerKind } from "@/lib/shared/ctoken-ledger";
 import type { CTokenFlowRow } from "@/lib/shared/ctoken-flows";
 import { externalActor } from "@/lib/shared/external-actor";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
@@ -39,8 +39,7 @@ const num = (s: string | undefined | null): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** Oldest first: by block, then by the log index the row's id ends with. */
-const ascending = (events: readonly BaseActivityEvent[]) => sortByLog(events.filter(isCompoundV2Event));
+const ascending = (events: readonly BaseActivityEvent[]) => inChainOrder(events.filter(isCompoundV2Event));
 
 /** The oracle prices the liquidation rows carry, by `${block}:${market}`:
  *  both legs, where the row is in the oracle's USD years. */
