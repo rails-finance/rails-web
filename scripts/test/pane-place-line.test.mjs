@@ -49,6 +49,9 @@ test("Next says where it ends: today, or a closed position's close", opts, async
   assert.match(open.next, /^Next event\. .+: today$/);
   const [closed] = await walk([["e0"], false]);
   assert.match(closed.next, /^Next event\. .+: close, 15 Nov '23$/);
+  // A filter that leaves the close out ends the list at its last match.
+  const [matched] = await walk([["e1"], false, false, "filter"]);
+  assert.match(matched.next, /^Next event\. .+: the last matching event, 15 Nov '23$/);
 });
 
 test("a step from a group's row goes to its first event, each way", opts, async () => {

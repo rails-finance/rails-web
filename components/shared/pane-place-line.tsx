@@ -105,15 +105,25 @@ export function PlaceLine({
   return seat && createPortal(line, seat);
 }
 
-/** The line where no strip draws it. `last` is the newest row's moment: a
- *  closed position, which has no row for today, ends there. */
-export function ListPlaceLine({ last }: { last: number | null }) {
+interface ListEnd {
+  /** The newest row's moment: a closed position, which has no row for today,
+   *  ends there. */
+  last: number | null;
+  /** What leaves the history's newest event out of the list: a filter, or the
+   *  part of the history shown. The end is then no close. */
+  hides?: "filter" | "part" | null;
+}
+const END_WORD = { filter: "the last matching event", part: "the last event shown" };
+
+/** The line where no strip draws it. */
+export function ListPlaceLine({ last, hides }: ListEnd) {
   const pane = useEventPane();
   const strip = useEventPaneState((s) => s.placeBy === "strip");
-  return pane && !pane.still && !strip ? <ListLine pane={pane} last={last} /> : null;
+  return pane && !pane.still && !strip ? <ListLine pane={pane} last={last} hides={hides} /> : null;
 }
 
-function ListLine({ pane, last }: { pane: EventPane; last: number | null }) {
+function ListLine({ pane, last, hides }: { pane: EventPane } & ListEnd) {
+  const end = hides ? END_WORD[hides] : "close";
   const readDay = () => pane.glide().day;
   const day = useSyncExternalStore(pane.onGlide, readDay, readDay);
   const today = useEventPaneState((s) => s.today);
@@ -141,7 +151,7 @@ function ListLine({ pane, last }: { pane: EventPane; last: number | null }) {
             }}
             on={{
               name: "Next event",
-              end: today ? "today" : last != null ? `close, ${dayStamp(last)}` : "close",
+              end: today ? "today" : last != null ? `${end}, ${dayStamp(last)}` : end,
               more: !newest && !unread && !stopped,
               moreEnd: !newest,
               step: () => pane.step(1),

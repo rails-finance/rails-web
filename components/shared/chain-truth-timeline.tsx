@@ -2961,7 +2961,7 @@ function ChainTruthTimelineBody({
           {/* What the toolbar's filters narrow: an open filter panel sets this
               back, dimmed and inert (FilterSheet, `data-filters-results`). */}
           <div className="space-y-3 empty:hidden" data-filters-results="">
-            <ListPlaceLine last={rows.length > 0 ? paneRows.rowAnchor(rows[0]).top : null} />
+            <ListPlaceLine last={newestShownAt} hides={!tipIsStale ? null : tl.isFiltered ? "filter" : "part"} />
             {searched ? (
               <TimelineSearchedNotice notice={searched} tooLong={refused} loadOlder={loadOlder} />
             ) : (

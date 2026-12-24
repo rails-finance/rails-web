@@ -22,7 +22,7 @@ const anchor = (id: string): RowAnchor => {
 let root: Root | null = null;
 let pane: EventPane | null = null;
 
-function Page({ ids, today, strip }: { ids: string[]; today: boolean; strip: boolean }) {
+function Page({ ids, today, strip, hides }: { ids: string[]; today: boolean; strip: boolean; hides?: "filter" }) {
   pane = useEventPane();
   usePaneSelect({ rows: ids, rowAnchor: anchor, drawn: ids.length, draw: () => {} });
   return h(
@@ -30,7 +30,7 @@ function Page({ ids, today, strip }: { ids: string[]; today: boolean; strip: boo
     null,
     h("div", { ref: (el: HTMLElement | null) => pane?.set({ today, slots: { place: el } }) }),
     strip && h(PlaceLine, { drawnBy: "strip", word: "Today", day: null, start: 0, steps: h("i", null, "strip") }),
-    h(ListPlaceLine, { last: ids.length > 0 ? anchor(ids[0]).top : null }),
+    h(ListPlaceLine, { last: ids.length > 0 ? anchor(ids[0]).top : null, hides }),
     today && h(TodayRow),
     ids.map((id) =>
       h(
@@ -44,9 +44,9 @@ function Page({ ids, today, strip }: { ids: string[]; today: boolean; strip: boo
 }
 
 (window as unknown as { t: unknown }).t = {
-  mount: (ids: string[], today = true, strip = false) => {
+  mount: (ids: string[], today = true, strip = false, hides?: "filter") => {
     root = createRoot(document.getElementById("root")!);
-    flushSync(() => root?.render(h(EventPaneRoot, null, h(Page, { ids, today, strip }))));
+    flushSync(() => root?.render(h(EventPaneRoot, null, h(Page, { ids, today, strip, hides }))));
   },
   unmount: () => flushSync(() => root?.unmount()),
   press: (dir: "back" | "on") =>
