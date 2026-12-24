@@ -20,7 +20,7 @@ import { isSparkEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline-run-card";
 import { renderRunFolders } from "@/lib/shared/run-folders";
-import { sumBySymbol } from "@/lib/shared/run-aggregates";
+import { rowAmount, sumBySymbol } from "@/lib/shared/run-aggregates";
 import { AAVE_FAMILY_FOLDER_REGISTER } from "@/lib/shared/aave-family-folders";
 
 /** How a folder the INDEX served draws on this family — label, tone, spine
@@ -40,17 +40,23 @@ export const SPARK_TIMELINE_RUNS: TimelineRunSpec[] = [
       renderRunFolders(run, meta, (events, folder) => {
         const liqs = events.filter(isSparkEvent);
         const repaid = sumBySymbol(
-          liqs.map((e) => ({ symbol: e.context.data.reserveSymbol, amount: e.context.data.debtToCover })),
+          liqs.map((e) => ({
+            symbol: e.context.data.reserveSymbol,
+            amount: rowAmount(e.context.data.debtToCover, e.context.data.origin?.debtToCover),
+          })),
         );
         const seized = sumBySymbol(
           liqs.map((e) => ({
             symbol: e.context.data.collateralSymbol,
-            amount: e.context.data.liquidatedCollateralAmount,
+            amount: rowAmount(
+              e.context.data.liquidatedCollateralAmount,
+              e.context.data.origin?.liquidatedCollateralAmount,
+            ),
           })),
         );
         const aggregates: RunAggregate[] = [
-          ...[...repaid].map(([symbol, value]) => ({ verb: "Repaid", value, symbol, provWhat: "Debt repaid" })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Seized", value, symbol, provWhat: "Collateral seized" })),
+          ...[...repaid].map(([symbol, sum]) => ({ verb: "Repaid", ...sum, symbol, provWhat: "Debt repaid" })),
+          ...[...seized].map(([symbol, sum]) => ({ verb: "Seized", ...sum, symbol, provWhat: "Collateral seized" })),
         ];
         return (
           <TimelineRunCard
@@ -82,26 +88,29 @@ export const SPARK_TIMELINE_RUNS: TimelineRunSpec[] = [
         const received = sumBySymbol(
           moves
             .filter((e) => e.context.data.eventType === "transfer_in")
-            .map((e) => ({ symbol: e.context.data.reserveSymbol, amount: e.context.data.assetsDelta })),
+            .map((e) => ({
+              symbol: e.context.data.reserveSymbol,
+              amount: rowAmount(e.context.data.assetsDelta, e.context.data.origin?.amount, e.flows?.[0]),
+            })),
         );
         const sent = sumBySymbol(
           moves
             .filter((e) => e.context.data.eventType === "transfer_out")
             .map((e) => ({
               symbol: e.context.data.reserveSymbol,
-              amount: String(Math.abs(Number(e.context.data.assetsDelta))),
+              amount: rowAmount(e.context.data.assetsDelta, e.context.data.origin?.amount, e.flows?.[0]),
             })),
         );
         const aggregates: RunAggregate[] = [
-          ...[...received].map(([symbol, value]) => ({
+          ...[...received].map(([symbol, sum]) => ({
             verb: "Received",
-            value,
+            ...sum,
             symbol,
             provWhat: "spTokens transferred in",
           })),
-          ...[...sent].map(([symbol, value]) => ({
+          ...[...sent].map(([symbol, sum]) => ({
             verb: "Sent",
-            value,
+            ...sum,
             symbol,
             provWhat: "spTokens transferred out",
           })),

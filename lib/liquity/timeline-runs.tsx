@@ -9,23 +9,28 @@
 import { isLiquityEvent, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { RedemptionRunCard } from "@/components/shared/redemption-run-card";
+import { addToSum, NO_SUM } from "@/lib/shared/run-aggregates";
 import { renderRunFolders, runMemo } from "@/lib/shared/run-folders";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { DelegateAdjustRunCard } from "@/components/protocol/liquity/delegate-adjust-run-card";
 import { getBatchManagerName } from "@/lib/liquity/batch-managers";
 import { MIN_DELEGATE_ADJUST_RUN, MIN_REDEMPTION_RUN } from "@/lib/liquity/timeline-run-kinds";
 import { troveWords } from "@/lib/liquity/event-templates";
 import type { FirstViewRun } from "@/components/shared/first-view/events";
 
+/** A TroveOperation param's integer, scaled; undefined where the row has none. */
+const exactMove = (raw: string | undefined) => (raw ? formatUnitsExact(raw, 18) : undefined);
+
 /** A redemption run's header sums: what it took, and the debt before the
  *  earliest and after the latest. Memoised per member list (`runMemo`). */
 function redemptionSums(events: readonly BaseActivityEvent[]) {
-  let totalColl = 0;
-  let totalDebt = 0;
+  let totalColl = NO_SUM;
+  let totalDebt = NO_SUM;
   for (const e of events) {
     if (!isLiquityEvent(e)) continue;
     const op = e.context.data.troveOperation;
-    totalColl += Math.abs(op?.collChangeFromOperation ?? 0);
-    totalDebt += Math.abs(op?.debtChangeFromOperation ?? 0);
+    totalColl = addToSum(totalColl, exactMove(op?.raw?.collChangeFromOperation) ?? op?.collChangeFromOperation);
+    totalDebt = addToSum(totalDebt, exactMove(op?.raw?.debtChangeFromOperation) ?? op?.debtChangeFromOperation);
   }
   // The debt across the run, in time order: before the earliest, after the
   // latest.
@@ -191,8 +196,18 @@ export function liquityFirstViewRuns(byId: ReadonlyMap<string, BaseActivityEvent
           spine: {
             icon: "warning",
             warningLegs: [
-              { label: "Reduced", value: totalColl, symbol: first?.collateralType ?? "", direction: "left" as const },
-              { label: "Cleared", value: totalDebt, symbol: first?.assetType ?? "BOLD", direction: "right" as const },
+              {
+                label: "Reduced",
+                value: totalColl.value,
+                symbol: first?.collateralType ?? "",
+                direction: "left" as const,
+              },
+              {
+                label: "Cleared",
+                value: totalDebt.value,
+                symbol: first?.assetType ?? "BOLD",
+                direction: "right" as const,
+              },
             ].filter((l) => l.value > 0),
             warningTone: "caution",
             dotted: true,

@@ -27,7 +27,7 @@ export const DOLOMITE_LIQUIDATION_RUNS: TimelineRunSpec[] = [
         const cleared = sumBySymbol(
           debtLegs.map((e) => ({
             symbol: e.context.data.marketSymbol,
-            amount: String(Math.abs(Number(e.context.data.weiDelta) || 0)),
+            amount: e.context.data.weiDelta,
           })),
         );
         const seized = sumBySymbol(
@@ -35,12 +35,12 @@ export const DOLOMITE_LIQUIDATION_RUNS: TimelineRunSpec[] = [
             .filter((e) => e.context.data.eventType === "seize_out")
             .map((e) => ({
               symbol: e.context.data.marketSymbol,
-              amount: String(Math.abs(Number(e.context.data.weiDelta) || 0)),
+              amount: e.context.data.weiDelta,
             })),
         );
         const aggregates: RunAggregate[] = [
-          ...[...cleared].map(([symbol, value]) => ({ verb: "Cleared", value, symbol, provWhat: "Debt written down" })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Seized", value, symbol, provWhat: "Collateral seized" })),
+          ...[...cleared].map(([symbol, sum]) => ({ verb: "Cleared", ...sum, symbol, provWhat: "Debt written down" })),
+          ...[...seized].map(([symbol, sum]) => ({ verb: "Seized", ...sum, symbol, provWhat: "Collateral seized" })),
         ];
         // Count LIQUIDATIONS (debt legs), not rows — the seize leg is the same
         // liquidation's collateral side. Seize legs alone count rows.

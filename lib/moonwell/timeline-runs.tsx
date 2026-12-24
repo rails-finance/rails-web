@@ -42,7 +42,7 @@
 import type { ReactNode } from "react";
 import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline-run-card";
-import { sumBySymbol } from "@/lib/shared/run-aggregates";
+import { NO_SUM, sumBySymbol, type RunSum } from "@/lib/shared/run-aggregates";
 import { renderRunFolders, type RunFolderMeta } from "@/lib/shared/run-folders";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
 import type { BaseActivityEvent, MoonwellEventType } from "@/lib/shared/types/event-shape";
@@ -65,7 +65,7 @@ interface KindSpec {
 /** Per-symbol Σ of assetsDelta — works for both repay-kind members and
  *  liquidation-kind members: a liquidation's own row carries the debt IT
  *  repaid in the same field. */
-function repaidBySymbol(events: BaseActivityEvent[]): Map<string, number> {
+function repaidBySymbol(events: BaseActivityEvent[]): Map<string, RunSum> {
   return sumBySymbol(
     events
       .filter(isMoonwellEvent)
@@ -74,9 +74,9 @@ function repaidBySymbol(events: BaseActivityEvent[]): Map<string, number> {
 }
 
 function repaidAggregate(events: BaseActivityEvent[]): RunAggregate[] {
-  return [...repaidBySymbol(events)].map(([symbol, value]) => ({
+  return [...repaidBySymbol(events)].map(([symbol, sum]) => ({
     verb: "Repaid",
-    value,
+    ...sum,
     symbol,
     provWhat: "Debt repaid",
   }));
@@ -93,10 +93,12 @@ function repaidAggregate(events: BaseActivityEvent[]): RunAggregate[] {
  *  (a liquidation whose companion repay row this fetch does not hold), the
  *  same defensive shape `lib/moonwell/economics.ts`'s `repaid -=
  *  liquidatedDebt` carve-out uses for the position's lifetime totals. */
-function maxBySymbol(a: Map<string, number>, b: Map<string, number>): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const symbol of new Set([...a.keys(), ...b.keys()]))
-    out.set(symbol, Math.max(a.get(symbol) ?? 0, b.get(symbol) ?? 0));
+function maxBySymbol(a: Map<string, RunSum>, b: Map<string, RunSum>): Map<string, RunSum> {
+  const out = new Map<string, RunSum>();
+  for (const symbol of new Set([...a.keys(), ...b.keys()])) {
+    const [x, y] = [a.get(symbol) ?? NO_SUM, b.get(symbol) ?? NO_SUM];
+    out.set(symbol, x.value >= y.value ? x : y);
+  }
   return out;
 }
 
@@ -112,9 +114,9 @@ const LIQUIDATION_SPEC: KindSpec = {
     );
     return [
       ...repaidAggregate(events),
-      ...[...seized].map(([symbol, value]) => ({
+      ...[...seized].map(([symbol, sum]) => ({
         verb: "Seized",
-        value,
+        ...sum,
         symbol,
         iconSymbol: symbol.slice(1),
         provWhat: "Collateral seized",
@@ -155,9 +157,9 @@ function transferSpec(direction: "transfer_in" | "transfer_out"): KindSpec {
           .filter((e) => direction === "transfer_in" || !liquidationTxs.has(e.txHash))
           .map((e) => ({ symbol: `m${e.context.data.marketSymbol}`, amount: e.context.data.mTokensDelta })),
       );
-      return [...sums].map(([symbol, value]) => ({
+      return [...sums].map(([symbol, sum]) => ({
         verb,
-        value,
+        ...sum,
         symbol,
         iconSymbol: symbol.slice(1),
         provWhat: `mTokens ${direction === "transfer_in" ? "received" : "sent"}`,
@@ -220,9 +222,9 @@ function activityAggregates(buckets: Map<MoonwellEventType, BaseActivityEvent[]>
   const repayMembers = buckets.get("repay") ?? [];
   const liquidationMembers = buckets.get("liquidation") ?? [];
   const combinedRepaid = maxBySymbol(repaidBySymbol(repayMembers), repaidBySymbol(liquidationMembers));
-  const repaidPairs = [...combinedRepaid].map(([symbol, value]) => ({
+  const repaidPairs = [...combinedRepaid].map(([symbol, sum]) => ({
     verb: "Repaid",
-    value,
+    ...sum,
     symbol,
     provWhat: "Debt repaid",
   }));

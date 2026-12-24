@@ -22,7 +22,7 @@ import {
 import { FilterDropdown, DisplaySettingsIcon, type FilterOption } from "@/components/shared/filter-dropdown";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { formatNumber, formatExact } from "@/lib/utils/format";
+import { decimalAdd, exactAbs, formatExactDecimal, formatNumber } from "@/lib/utils/format";
 import {
   type ChainTruthTowerData,
   type TowerLine,
@@ -56,6 +56,9 @@ const TOWER_H = 180;
 function flowPattern(l: TowerLine, bucketDefault: CSSProperties): CSSProperties {
   return l.flowKind === "redeemed" || l.flowKind === "external" ? REDEMPTION_PATTERN : bucketDefault;
 }
+
+/** A line's amount in every digit it holds. */
+const exactOf = (l: TowerLine): string => (l.exact != null ? formatExactDecimal(l.exact) : formatNumber(l.amount));
 
 /** Format a line for tooltips: USD when valued, else token amount + symbol. */
 function lineText(l: TowerLine, valued: boolean): string {
@@ -140,6 +143,7 @@ function mergeBucket(lines: TowerLine[], valued: boolean, keyPrefix: string): Di
         key: `${keyPrefix}-merged`,
         symbol: lines[0].symbol,
         amount: lines.reduce((s, l) => s + l.amount, 0),
+        exact: lines.reduce<string | null>((s, l) => (s && l.exact ? decimalAdd(s, l.exact) : null), "0") ?? undefined,
         usd: allPriced ? lines.reduce((s, l) => s + (l.usd ?? 0), 0) : null,
         // Same symbol does not settle the identity — two lines can share one
         // and name different contracts — so the merged row keeps an address
@@ -482,7 +486,7 @@ function buildSide(
   // allows). USD (valued) rows are already compact via formatCompactUsd.
   const fmt = (l: TowerLine) => (valued && l.usd != null ? usdRow(l.usd) : `${cmp(l.amount)} ${l.symbol}`);
   const fmtExact = (l: TowerLine): string | undefined =>
-    valued && l.usd != null ? undefined : `${formatNumber(l.amount)} ${l.symbol}`;
+    valued && l.usd != null ? undefined : `${exactOf(l)} ${l.symbol}`;
   // The denomination rule: a row about ONE token carries the chip (even when
   // its figure displays as USD); a cross-symbol merged row has no single token
   // and stays chip-less.
@@ -534,7 +538,11 @@ function buildSide(
       // Full token amounts (a Morpho-only opt-in) name their token, as the
       // other rows do, and the label wraps rather than clipping beside them.
       amount: valued ? usdRow(side.lifetimeInflow) : cmpUnit(side.lifetimeInflow, sideSymbol ?? undefined),
-      exact: valued ? undefined : formatNumber(side.lifetimeInflow),
+      exact: valued
+        ? undefined
+        : side.lifetimeInflowExact != null
+          ? formatExactDecimal(side.lifetimeInflowExact)
+          : formatNumber(side.lifetimeInflow),
       icon: sideSymbol ? chip(sideSymbol, sideAddress) : undefined,
       swatchStyle: { backgroundColor: flowColor },
       prov: {
@@ -645,7 +653,7 @@ function buildSide(
       sign: "",
       label: l.heldLabel ?? l.symbol,
       amount: l.heldLabel ? cmpUnit(l.amount, l.symbol) : cmp(l.amount),
-      exact: formatNumber(l.amount),
+      exact: exactOf(l),
       symbol: l.symbol,
       icon: chip(l.symbol, l.address),
       usdHint: hintUsd(l) != null ? usdRow(hintUsd(l)!) : undefined,
@@ -688,7 +696,7 @@ function buildSide(
       sign: "+",
       label: opts.interestLabel ?? "Accrued interest",
       amount: cmpUnit(interestLine.amount, interestLine.symbol),
-      exact: formatNumber(interestLine.amount),
+      exact: exactOf(interestLine),
       symbol: interestLine.symbol,
       usdHint: hintUsd(interestLine) != null ? usdRow(hintUsd(interestLine)!) : undefined,
       usdProv: hintUsd(interestLine) != null ? usdHintProv(interestLine) : undefined,
@@ -705,7 +713,7 @@ function buildSide(
     sign,
     label: l.flowLabel ?? l.symbol,
     amount: cmp(l.amount),
-    exact: formatNumber(l.amount),
+    exact: exactOf(l),
     symbol: l.symbol,
     icon: flowIcon(l),
     usdHint: hintUsd(l) != null ? usdRow(hintUsd(l)!) : undefined,
@@ -730,7 +738,7 @@ function buildSide(
         sign: "+",
         label: l.mergedLabel ?? l.flowLabel ?? l.symbol,
         amount: cmp(l.amount),
-        exact: formatNumber(l.amount),
+        exact: exactOf(l),
         symbol: l.symbol,
         usdHint: hintUsd(l) != null ? usdRow(hintUsd(l)!) : undefined,
         usdProv: hintUsd(l) != null ? usdHintProv(l) : undefined,
@@ -931,7 +939,7 @@ function ReserveList({ lines }: { lines: TowerLine[] }) {
             <TokenChipIcon symbol={l.symbol} address={l.address} size={14} filterable={false} />
             {l.symbol}
           </span>
-          <Prov value={formatExact(l.amount)} info={l.prov}>
+          <Prov value={exactAbs(l.exact, l.amount)} info={l.prov}>
             <span className="text-sm tabular-nums text-foreground">
               <AmountText value={l.amount} format="compact" />
             </span>
@@ -964,7 +972,7 @@ export function GatedEconomics({ data }: { data: ChainTruthTowerData }) {
           {collInterest != null && collInterest.amount > 0 && (
             <div className="text-[11px] text-rb-500">
               incl.{" "}
-              <Prov value={formatExact(collInterest.amount)} info={collInterest.prov}>
+              <Prov value={exactAbs(collInterest.exact, collInterest.amount)} info={collInterest.prov}>
                 <span className="tabular-nums">
                   <AmountText value={collInterest.amount} format="compact" /> {collInterest.symbol}
                 </span>
@@ -974,7 +982,7 @@ export function GatedEconomics({ data }: { data: ChainTruthTowerData }) {
           )}
           {(data.collateral.earned ?? []).map((line) => (
             <div key={line.key} className="text-[11px] text-rb-500">
-              <Prov value={formatExact(line.amount)} info={line.prov}>
+              <Prov value={exactAbs(line.exact, line.amount)} info={line.prov}>
                 <span className="tabular-nums">
                   <AmountText value={line.amount} format="compact" /> {line.symbol}
                 </span>

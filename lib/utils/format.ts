@@ -255,6 +255,10 @@ export function decimalSub(a: string, b: string): string | null {
   return neg && out !== "0" ? `-${out}` : out;
 }
 
+/** a + b on plain decimal strings, exactly. Null when either is not a plain decimal. */
+export const decimalAdd = (a: string, b: string): string | null =>
+  decimalSub(a, b.startsWith("-") ? b.slice(1) : `-${b}`);
+
 /** a ÷ b on plain decimal strings to `scale` decimals, truncated toward zero (the floor a uint256 division takes:
  *  Liquity's ETHLot = LUSDLot × 10^18 ÷ price is a wei figure, 18 decimals cut). Trailing zeros dropped. Null when
  *  either is not a plain decimal or b is zero. */
@@ -328,6 +332,28 @@ export function roundDecimal(s: string, places: number): string {
   const bare = body.includes(".") ? body.replace(/\.?0+$/, "") : body;
   return minus && bare !== "0" ? `-${bare}` : bare;
 }
+
+/** Amounts summed digit for digit. `approx`: the fewest places one of them
+ *  holds, where a member's last digits are approximate. */
+export interface DecimalSum {
+  digits: string;
+  approx?: number;
+}
+
+/** `sum` with one more amount. An approximate amount joins at the places it
+ *  holds. Null where the amount is no plain decimal string. */
+export function addDecimal(sum: DecimalSum, amount: string, approx?: number): DecimalSum | null {
+  if (!PLAIN_DECIMAL.test(amount)) return null;
+  const digits = decimalAdd(sum.digits, approx == null ? amount : roundDecimal(amount, approx));
+  if (digits == null) return null;
+  return approx == null && sum.approx == null
+    ? { digits }
+    : { digits, approx: Math.min(sum.approx ?? Infinity, approx ?? Infinity) };
+}
+
+/** The sum as a receipt states it: every digit, or cut to the places held. */
+export const decimalSumText = ({ digits, approx }: DecimalSum): string =>
+  formatExactDecimal(approx == null ? digits : roundDecimal(digits, approx));
 
 /** The exact figure for a value that arrives as a decimal string: the string's
  *  own digits when it is a plain decimal (trailing zeros dropped), else the

@@ -33,12 +33,12 @@ const near = (actual, expected, what) =>
 for (const fork of ["ebisu", "asymmetry", "basedollar"]) {
   test(`${fork}: the LBTC redemption counts the act's collateral in the run total`, () => {
     const { lbtc, pair } = OUT[fork];
-    near(lbtc.totalColl, 0.0000533, "run collateral (coll_change_from_operation)");
-    near(lbtc.totalDebt, 5.3, "run debt (debt_change_from_operation)");
+    near(lbtc.totalColl.value, 0.0000533, "run collateral (coll_change_from_operation)");
+    near(lbtc.totalDebt.value, 5.3, "run debt (debt_change_from_operation)");
     // The net change, after − before, carries the redistribution's 0.01415679.
     near(lbtc.oldColl, 0.01410349, "the net change the old sum read");
-    near(pair.totalColl, 0.0010533, "run collateral with an ordinary redemption beside it");
-    near(pair.totalDebt, 105.3, "run debt with an ordinary redemption beside it");
+    near(pair.totalColl.value, 0.0010533, "run collateral with an ordinary redemption beside it");
+    near(pair.totalDebt.value, 105.3, "run debt with an ordinary redemption beside it");
   });
 
   test(`${fork}: an adjust classifies by the act's collateral`, () => {

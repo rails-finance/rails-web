@@ -24,8 +24,13 @@ import {
 import { transmuterEarlyClaim } from "@/lib/alchemix/transmuter-early-claim";
 import type { AlchemixTransmuterPositionSummary } from "@/types/api/alchemix";
 import { TRANSMUTER_WORDS as TW } from "@/lib/alchemix/transmuter-words";
+import { formatUnitsExact } from "@/lib/utils/format";
 
-const scaled = (raw: string): number => Number(raw.split(".")[0]) / 1e18;
+/** An integer as a line states it: the number drawn, and every digit. */
+const scaled = (raw: string | bigint) => ({
+  amount: Number(String(raw).split(".")[0]) / 1e18,
+  exact: formatUnitsExact(String(raw), 18),
+});
 
 export interface TransmuterEconomicsCoords {
   /** The stake's own log, for the receipts on the stake side. */
@@ -55,7 +60,7 @@ export function computeTransmuterEconomics(
       exited.push({
         key: "stake-converted",
         symbol: sym,
-        amount: Number(convertedRaw) / 1e18,
+        ...scaled(convertedRaw),
         usd: null,
         prov: early
           ? transmuterEarlyClaimProv("converted", sym, early, claimCoords)
@@ -67,7 +72,7 @@ export function computeTransmuterEconomics(
       exited.push({
         key: "stake-exit-fee",
         symbol: sym,
-        amount: Number(early.exitFeeRaw) / 1e18,
+        ...scaled(early.exitFeeRaw),
         usd: null,
         prov: transmuterEarlyClaimProv("exit-fee", sym, early, claimCoords),
         flowLabel: TW.earlyExitFee,
@@ -77,7 +82,7 @@ export function computeTransmuterEconomics(
       exited.push({
         key: "stake-returned",
         symbol: sym,
-        amount: Number(returnedRaw) / 1e18,
+        ...scaled(returnedRaw),
         usd: null,
         prov: transmuterEmittedProv("amount_unclaimed", sym, claim.unclaimed.raw, claimCoords),
         flowLabel: TW.returned,
@@ -94,7 +99,7 @@ export function computeTransmuterEconomics(
               {
                 key: "stake-current",
                 symbol: sym,
-                amount: staked,
+                ...staked,
                 usd: null,
                 prov: transmuterEmittedProv("amount_staked", sym, p.staked.raw, coords.stake),
               },
@@ -102,7 +107,8 @@ export function computeTransmuterEconomics(
           : [],
       exited,
       liquidated: [],
-      lifetimeInflow: staked,
+      lifetimeInflow: staked.amount,
+      lifetimeInflowExact: staked.exact,
     },
     debt: {
       // The payout is the side's one figure, drawn once as its bar; there is no
@@ -113,7 +119,7 @@ export function computeTransmuterEconomics(
               {
                 key: "payout",
                 symbol: myt,
-                amount: scaled(claim.claimed.raw),
+                ...scaled(claim.claimed.raw),
                 usd: null,
                 prov: transmuterEmittedProv("amount_claimed", myt, claim.claimed.raw, claimCoords),
               },

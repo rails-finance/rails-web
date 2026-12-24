@@ -34,6 +34,8 @@ export interface TowerLine {
   symbol: string;
   /** Token units (always present). */
   amount: number;
+  /** The amount in every digit, a plain decimal, where the feeder has its integer. */
+  exact?: string;
   /** USD value when the protocol can price it; null in amounts-only tiers. */
   usd: number | null;
   /** The token's own contract address, where the feeder holds it.
@@ -116,6 +118,8 @@ export interface TowerSideData {
   /** Lifetime gross inflow magnitude for the faded side bar (Σ deposited /
    *  Σ borrowed), in this side's scalar (USD when valued, else token amount). */
   lifetimeInflow: number;
+  /** `lifetimeInflow` in every digit, token mode, where the feeder has the integer. */
+  lifetimeInflowExact?: string;
   /** `lifetimeInflow` per asset, where the feeder states it (the Aave V3
    *  family's debt side): the breakdown gives each asset its own row, merged
    *  as the other flow rows are when assets are grouped. Its sum is
