@@ -13,6 +13,11 @@ export function fxLess(first: string | null | undefined, ...rest: (string | null
   return rest.reduce<string | null>((n, x) => (n == null ? null : decimalSub(n, x ?? "")), first ?? null);
 }
 
+/** What a balance moved by between two reads; null where they print alike: a
+ *  difference past a double's digits draws no change. */
+export const fxMoved = (after: string | null | undefined, before: string | null | undefined): string | null =>
+  Number(after) === Number(before) ? null : fxLess(after, before);
+
 /** The debt a liquidation left unpaid: the debt just before it, less both repayments. */
 export const fxUnpaidExact = (before: FxSide | null, ctx: FxContext): string | null =>
   fxLess(before?.debtsExact ?? ctx.debtBefore, ctx.liqFxusdDebts ?? "0", ctx.liqStableDebts ?? "0");

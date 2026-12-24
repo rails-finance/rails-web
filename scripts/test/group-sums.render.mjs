@@ -679,7 +679,8 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
   };
   {
     const f = saved("alchemix-flows").fixtures.find((x) => x.events.some((e) => e.blockNumber === 24903259));
-    const unreadAt = (block, eventType) =>
+    const UNREAD = { status: "unavailable", blockNumber: null, reason: "no-reading-at-block" };
+    const unreadAt = (block, eventType, stateAtBlockFromReading = UNREAD) =>
       f.events.map((e) =>
         e.blockNumber !== block
           ? e
@@ -690,7 +691,7 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
                 data: {
                   ...data(e),
                   eventType: eventType ?? data(e).eventType,
-                  stateAtBlockFromReading: { status: "unavailable", blockNumber: null, reason: "no-reading-at-block" },
+                  stateAtBlockFromReading,
                 },
               },
             },
@@ -701,6 +702,8 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
       next: cardAt(f, f.events, 25133291),
       // The same event as a deposit the sweep did not read.
       unread: cardAt(f, unreadAt(24903259, "deposit"), 25114017),
+      // The same deposit on a row that names no reading at all.
+      unnamed: cardAt(f, unreadAt(24903259, "deposit", null), 25114017),
       // The transfer, after a mint the sweep did not read.
       transferAfterUnread: cardAt(f, unreadAt(24892544), 25114017),
     };

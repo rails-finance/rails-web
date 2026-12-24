@@ -61,7 +61,7 @@ import {
   type FxCoords,
 } from "@/lib/fx/event-provenance";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
-import { fxKeptExact, fxLess, fxUnpaidExact } from "@/lib/fx/exact-figures";
+import { fxKeptExact, fxMoved, fxUnpaidExact } from "@/lib/fx/exact-figures";
 import { formatExact, formatExactDecimal, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
 import { FX_MOVED_LABEL, fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
@@ -161,7 +161,7 @@ function readStat(
       b != null
         ? reconstructTransition({
             after: exactOf(after),
-            change: fxLess(exactOf(after), exactOf(before)),
+            change: fxMoved(exactOf(after), exactOf(before)),
             changeProv: rowChangeProv(side, symbol, coords),
             beforeProv,
           })
@@ -423,7 +423,7 @@ export function useFxOpened({
         collBefore != null
           ? reconstructTransition({
               after: collExact,
-              change: fxLess(collExact, before?.collsExact ?? ctx.collBefore),
+              change: fxMoved(collExact, before?.collsExact ?? ctx.collBefore),
               changeProv: before
                 ? rowChangeProv("coll", normalizedSymbol, coords)
                 : chainChangeProv("coll", normalizedSymbol, coords),
@@ -453,7 +453,7 @@ export function useFxOpened({
         debtBefore != null
           ? reconstructTransition({
               after: debtExact,
-              change: fxLess(debtExact, before?.debtsExact ?? ctx.debtBefore),
+              change: fxMoved(debtExact, before?.debtsExact ?? ctx.debtBefore),
               changeProv: before
                 ? rowChangeProv("debt", normalizedSymbol, coords)
                 : ctx.eventType === "liquidation"

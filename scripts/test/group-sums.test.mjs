@@ -326,6 +326,7 @@ test("Alchemix: after a transfer with no reading, debt and collateral hold and t
 test("Alchemix: an event with no reading that may have moved the position leaves the next card's figures unstated", () => {
   for (const [name, block] of [
     ["unread", 24903259],
+    ["unnamed", 24903259],
     ["transferAfterUnread", 24892544],
   ]) {
     const [coll, debt] = made.alchemix[name].sides;

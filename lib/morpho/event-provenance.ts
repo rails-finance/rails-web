@@ -520,7 +520,7 @@ export const morphoSupplyHeldProv = (
 // the event's block (mig 112 capture): the exact price the LLTV test and the
 // liquidation-incentive math acted on.
 
-/** An oracle price as a receipt takes it: the read's own digits as a string,
+/** An oracle price as a receipt takes it: the read's digits as a string,
  *  or a number where they are not held, which the receipt says is approximate. */
 export type MorphoPrice = string | number;
 const priceNote = (price: MorphoPrice): string => (typeof price === "string" ? "" : ` ${DIFFERENCE_NOTE}`);

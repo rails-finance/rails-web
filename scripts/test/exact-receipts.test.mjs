@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { formatExact } from "../../lib/utils/format.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const { morphoSays, ...families } = JSON.parse(
+const { morphoSays, fxDust, ...families } = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -41,6 +41,17 @@ for (const family of ["aaveV3", "fx", "liquityV2", "pwn", "llamalend", "morpho"]
       [],
     );
   });
+
+test("f(x): a balance that moved by less than it prints draws no change", () => {
+  assert.deepEqual(fxDust.moved.slice(0, 2), [
+    ["collateral", "+1"],
+    ["debt", "+1"],
+  ]);
+  assert.deepEqual(fxDust.dust.slice(0, 2), [
+    ["collateral", null],
+    ["debt", null],
+  ]);
+});
 
 test("morpho: a price held without its digits says so", () => {
   assert.deepEqual(morphoSays, { exact: false, rounded: true });

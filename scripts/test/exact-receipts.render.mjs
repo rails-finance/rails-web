@@ -146,6 +146,38 @@ const add = (family, event, what, raw, decimals, drawn) =>
   }
 }
 
+// A balance that moved by less than a double tells apart draws no change.
+{
+  const { buildFxTimeline } = await import("@/lib/sources/api/fx-timeline");
+  const { useFxOpened } = await import("@/components/protocol/fx/fx-cells");
+  const { FxFixtureReadsProvider } = await import("@/lib/fx/fixture-reads");
+  const { FX_POOLS } = await import("@/lib/fx/asset-catalog");
+  const f = saved("fx-flows").fixtures.find((x) =>
+    buildFxTimeline(x.resp).events.some((e) => data(e).eventType === "operate" && x.reads[e.blockNumber]?.debts > 0),
+  );
+  const e = buildFxTimeline(f.resp).events.find(
+    (x) => data(x).eventType === "operate" && f.reads[x.blockNumber]?.debts > 0,
+  );
+  const drawn = (off) => {
+    const now = { ...f.reads[e.blockNumber], colls: "5000000000000000000001", debts: "7000000000000000000001" };
+    const was = { ...now, colls: String(BigInt(now.colls) - off), debts: String(BigInt(now.debts) - off) };
+    const reads = { ...f.reads, [e.blockNumber]: now, [e.blockNumber - 1]: was };
+    const args = {
+      ctx: data(e),
+      txHash: e.txHash,
+      blockNumber: e.blockNumber,
+      normalizedSymbol: FX_POOLS[data(e).pool].normalizedSymbol,
+      before: undefined,
+    };
+    const { cells } = read(
+      () => useFxOpened(args),
+      (x) => h(FxFixtureReadsProvider, { value: { reads } }, x),
+    );
+    return cells.filter((c) => c.key !== "ratio").map((c) => [c.key, c.value.delta?.value ?? null]);
+  };
+  out.fxDust = { dust: drawn(1n), moved: drawn(10n ** 18n) };
+}
+
 // ── Liquity V2 ──
 {
   const { useLiquityEventProse } = await import("@/components/protocol/liquity/event-prose-render");
