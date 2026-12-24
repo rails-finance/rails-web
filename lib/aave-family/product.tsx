@@ -13,6 +13,8 @@
 // time in the head's stamp with the block and contracts in its receipt, the
 // Pool and oracle pages in the head's ⋮.
 
+import { USAGE_UNSTATED, noPriceWords, withoutWords } from "@/lib/shared/left-out";
+import { Without } from "@/components/shared/product/left-out";
 import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-groups";
 import { readStampProv } from "@/components/shared/read-stamp";
 import { Prov } from "@/components/shared/provenance";
@@ -44,8 +46,6 @@ import {
   aaveMarketContractNames,
   aaveMarketReadContracts,
   aaveMarketVocab,
-  noPriceWords,
-  withoutWords,
   type AaveMarketVocab,
   marketUsdReceipt,
   pricedRow,
@@ -165,10 +165,10 @@ function totalOf(view: AaveMarketView, side: "supplied" | "borrowed") {
  *  against. `unstated`: why it is "—". */
 function usageOf(view: AaveMarketView) {
   const unstated = (["supplied", "borrowed"] as const).some((side) => totalOf(view, side).none)
-    ? "it needs a dollar total on both sides"
+    ? USAGE_UNSTATED.noTotal
     : view.leftOutAlike
       ? null
-      : "a reserve with no oracle price is left out of one of the two totals and not the other";
+      : USAGE_UNSTATED.unlike("reserve");
   if (unstated) return { display: "—", without: null, unstated, note: ` Not stated: ${unstated}.` };
   if (!(view.suppliedUsd > 0)) return null;
   const out = view.leftOut.supplied;
@@ -179,14 +179,6 @@ function usageOf(view: AaveMarketView) {
     note: out.length > 0 ? ` ${noPriceWords(out)}` : "",
   };
 }
-
-/** The reserves a total leaves out, under it. */
-const Without = ({ words }: { words: string | null }) =>
-  words && (
-    <span className="text-[11px] font-normal leading-4 text-rb-500" data-total-unpriced="">
-      {words}
-    </span>
-  );
 
 // ── The head ─────────────────────────────────────────────────────────────────
 

@@ -30,6 +30,7 @@
 // market roster, so this vocabulary states only the GLOBAL constants the ladder
 // is built from and points the reader at each position page for the override.
 
+import { noPriceWords } from "@/lib/shared/left-out";
 import type { Provenance } from "@/components/shared/provenance";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { DOLOMITE_ADDRESSES } from "@/lib/dolomite/asset-catalog";
@@ -280,13 +281,14 @@ export const dolRateProv = stamped((side: "supply" | "borrow", c: DolomiteMarket
 
 // ── roster summary ───────────────────────────────────────────────────────────
 
-/** A roster-wide value total — Σ over the priced markets of each one's value. */
+/** A roster-wide value total — Σ over the markets of each one's value; `out`
+ *  names what has no oracle price (lib/shared/left-out.ts). */
 export const dolSummaryValueProv = stamped(
-  (side: "supplied" | "borrowed", c: DolomiteMarketCoords): Provenance => ({
+  (side: "supplied" | "borrowed", out: readonly string[], c: DolomiteMarketCoords): Provenance => ({
     kind: "chain-derived",
     pclass: "oracle",
     source: { block: c.blockNumber },
-    summary: `Total ${side} — Σ over the priced roster of each market's ${side} value${atBlock(c)} ((par × current index) × getMarketPrice). Every leg a live core read; the sum is ours.`,
+    summary: `Total ${side} — Σ over ${out.length > 0 ? "each market with an oracle price, of its" : "every market, of its"} ${side} value${atBlock(c)} ((par × current index) × getMarketPrice). Every leg a live core read; the sum is ours.${out.length > 0 ? ` ${noPriceWords(out)}` : ""}`,
     contract: marginContract(),
     via: `${LANE} · Σ per-market ${side} value @ head`,
     formula: `Σ ${side} value`,
