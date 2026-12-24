@@ -1088,6 +1088,8 @@ export interface LidoLendTimelineRow {
   supply_value_after: string | null;
   tx: string;
   log_index: number;
+  /** The transaction's index in its block; absent from an api that predates it. */
+  tx_index?: number | null;
   block_number: string;
   block_timestamp: string | null;
   /** The transaction sender and the event's caller, present only when neither

@@ -235,3 +235,46 @@ test("Morpho: the event before a repayment is the borrow of the block's earlier 
     assert.equal(at[morphoRows[1].id].prev.kind, "borrow");
   }
 });
+
+// ── Lido Lend ──
+const { lidoLendFlowEvents } = await import("../../lib/lido-lend/flows.ts");
+const { lidoLendSideLife } = await import("../../lib/lido-lend/life.ts");
+const { WETH_WSTETH_MARKET } = await import("../../lib/lido-lend/deployment.ts");
+
+test("Lido Lend: a lender who withdraws and supplies again in one block holds the second supply", () => {
+  const weth = (n) => `${n}000000000000000000`;
+  const row = (tx, txIndex, log, src, before, after, more = {}) => ({
+    id: `${tx}:${log}:lend`,
+    ts: T,
+    block: BLOCK,
+    tx,
+    owner: WALLET,
+    row: {
+      src,
+      side: "lend",
+      tx,
+      log_index: log,
+      tx_index: txIndex,
+      supply: weth(after - before),
+      ssh_after: weth(after),
+      supply_value_before: weth(before),
+      supply_value_after: weth(after),
+    },
+    ...more,
+  });
+  const rows = [
+    row(`0x${"c3".repeat(32)}`, 0, 1, "supply", 0, 10, { ts: T - 9e6, block: BLOCK - 9000 }),
+    row(TX1, 4, 9, "withdraw", 10, 0),
+    row(TX2, 7, 2, "supply", 0, 25),
+  ];
+  // An api that does not serve the index answers oldest first.
+  const unserved = rows.map((f) => ({ ...f, row: { ...f.row, tx_index: undefined } }));
+  for (const list of [rows, [...rows].reverse(), unserved]) {
+    const flows = lidoLendFlowEvents(list, WETH_WSTETH_MARKET);
+    assert.deepEqual(
+      flows.map((e) => e.supplyAfter),
+      [10, 0, 25],
+    );
+    assert.equal(lidoLendSideLife(list, "lend", true, WETH_WSTETH_MARKET).from, T);
+  }
+});
