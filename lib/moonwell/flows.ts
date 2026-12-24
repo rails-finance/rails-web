@@ -24,7 +24,8 @@
 
 import type { BaseActivityEvent, MoonwellContext } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
-import { inChainOrder, type LedgerKind } from "@/lib/shared/ctoken-ledger";
+import type { LedgerKind } from "@/lib/shared/ctoken-ledger";
+import { inChainOrder } from "@/lib/shared/event-order";
 import type { CTokenFlowRow } from "@/lib/shared/ctoken-flows";
 import { externalActor } from "@/lib/shared/external-actor";
 

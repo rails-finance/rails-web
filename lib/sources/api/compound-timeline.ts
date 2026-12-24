@@ -297,6 +297,7 @@ export async function buildCompoundTimeline(
       id: `${tx}-${r.log_index}`,
       txHash: tx,
       blockNumber: block,
+      ...(r.tx_index != null ? { txIndex: Number(r.tx_index) } : {}),
       timestamp: ts,
       wallet,
       etherscanUrl: explorerUrl(MAINNET_CHAIN_ID, "tx-logs", tx),

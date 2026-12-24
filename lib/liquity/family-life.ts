@@ -51,7 +51,7 @@ export interface FamilyLifeOptions {
 /** A Trove's last life from its whole history, in the flows' event shape;
  *  null where the events hold no opening (a history that starts part-way). */
 export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOptions = {}): FamilyLife | null {
-  // The replay orders by time, block and log index, and replays the
+  // The replay puts the events in the chain's order, and replays the
   // balances from the first event.
   const replayed = replayLiquity([...events]);
   if (replayed.length === 0) return null;

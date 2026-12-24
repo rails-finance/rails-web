@@ -4,6 +4,7 @@
 // started (the health factor can move between the two with no event: a price,
 // or interest).
 
+import { inChainOrder, type PlacedEvent } from "@/lib/shared/event-order";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 
@@ -16,18 +17,12 @@ export interface AaveV3Neighbours<E extends NeighbourEvent = AaveV3TimelineEvent
 }
 
 /** What the neighbour walk reads of a row; SparkLend's rows walk the same way. */
-type NeighbourEvent = Pick<BaseActivityEvent, "id" | "blockNumber" | "txHash">;
-
-/** The log index a served id ends with ("kind:pool:tx:logIndex"); 0 when absent. */
-const logIndexOf = (id: string): number => {
-  const n = Number(id.slice(id.lastIndexOf(":") + 1));
-  return Number.isFinite(n) ? n : 0;
-};
+type NeighbourEvent = PlacedEvent;
 
 export function aaveV3Neighbours<E extends NeighbourEvent = AaveV3TimelineEvent>(
   events: readonly E[],
 ): Map<string, AaveV3Neighbours<E>> {
-  const asc = [...events].sort((a, b) => a.blockNumber - b.blockNumber || logIndexOf(a.id) - logIndexOf(b.id));
+  const asc = inChainOrder(events);
   const byTx = new Map<string, E[]>();
   for (const e of asc) {
     const tx = e.txHash?.toLowerCase();
