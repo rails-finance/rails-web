@@ -95,12 +95,19 @@ export function parseSheetNumber(text: unknown): number | null {
 /** The places after the point a sheet figure states. */
 export const placesOf = (text: string) => /\.(\d+)/.exec(text)?.[1].length ?? 0;
 
-function sumProv(what: string, n: number): Provenance {
+function sumProv(what: string, over: string): Provenance {
   return {
     kind: "chain-derived",
-    summary: `${what} across this group. The total over its ${n} events. Opening the group shows each event with its receipt.`,
-    formula: `Σ over ${n} events`,
+    summary: `${what} across this group. The total over its ${over}. Opening the group shows each event with its receipt.`,
+    formula: `Σ over ${over}`,
   };
+}
+
+/** The numbers of the members a line sums: "#4", "#2–#3", "#2, #4". */
+function memberNumbers(numbers: number[]): string {
+  const ns = [...numbers].sort((a, b) => a - b);
+  const [lo, hi] = [ns[0], ns[ns.length - 1]];
+  return ns.length > 1 && hi - lo === ns.length - 1 ? `#${lo}–#${hi}` : ns.map((n) => `#${n}`).join(", ");
 }
 
 /** A group's dollar figure where a member's has none: "—", never a
@@ -121,20 +128,22 @@ function amountOf(r: SheetRow): number | null {
   return exact != null ? Math.sign(shown) * Math.abs(exact) : shown;
 }
 
-/** One summed row per asset of the members' rows, or, where the rows name their
- *  moves and the asset went both ways, one per move; null where a figure does
- *  not read. */
-function summedRows(rows: SheetRow[], groupLabel: string, n: number): SheetRow[] | null {
+/** One summed row per asset of the members' rows; null where a figure does not
+ *  read. Where the rows name their moves, an asset that went both ways has a
+ *  row per move, and so has one that no member moved: it comes from the rest
+ *  of a member's transaction, which the group's word does not name. */
+function summedRows(rows: SheetRow[], groupLabel: string, over: string): SheetRow[] | null {
   const bySymbol = new Map<string, SheetRow[]>();
   for (const r of rows) {
     const k = r.amount?.symbol ?? "";
     bySymbol.set(k, [...(bySymbol.get(k) ?? []), r]);
   }
   const out: SheetRow[] = [];
-  const sets: { symbol: string; rs: SheetRow[]; move?: string; out?: boolean }[] = [];
+  const sets: { symbol: string; rs: SheetRow[]; move?: string; out?: boolean; signed?: boolean }[] = [];
   for (const [symbol, rs] of bySymbol) {
     const signs = new Set(rs.map((r) => (amountOf(r) ?? 0) < 0));
-    if (signs.size < 2 || rs.some((r) => !r.move)) {
+    const signed = signs.size > 1;
+    if (rs.some((r) => !r.move) || (!signed && rs.some((r) => r.move!.own))) {
       sets.push({ symbol, rs });
       continue;
     }
@@ -143,10 +152,10 @@ function summedRows(rows: SheetRow[], groupLabel: string, n: number): SheetRow[]
       const out = (amountOf(r) ?? 0) < 0;
       const set = sets.find((x) => x.symbol === symbol && x.move === move && x.out === out);
       if (set) set.rs.push(r);
-      else sets.push({ symbol, rs: [r], move, out });
+      else sets.push({ symbol, rs: [r], move, out, signed });
     }
   }
-  for (const { symbol, rs, move, out: wentOut } of sets) {
+  for (const { symbol, rs, move, out: wentOut, signed } of sets) {
     const label = move ?? groupLabel;
     let amount = 0;
     let places = 0;
@@ -164,7 +173,7 @@ function summedRows(rows: SheetRow[], groupLabel: string, n: number): SheetRow[]
       }
       if (usdKnown) usd = centsOf(usd + (r.usd!.cents as number));
     }
-    const amountText = `${amount < 0 ? "−" : move ? "+" : ""}${numberText(Math.abs(amount), {
+    const amountText = `${amount < 0 ? "−" : signed ? "+" : ""}${numberText(Math.abs(amount), {
       minimumFractionDigits: places,
       maximumFractionDigits: places,
     })}`;
@@ -172,10 +181,10 @@ function summedRows(rows: SheetRow[], groupLabel: string, n: number): SheetRow[]
       key: `group-${symbol || "row"}${move ? `-${move}-${wentOut ? "out" : "in"}` : ""}`,
       label,
       amount: rs[0].amount
-        ? { text: amountText, symbol: symbol || undefined, address: rs[0].amount.address, info: sumProv(label, n) }
+        ? { text: amountText, symbol: symbol || undefined, address: rs[0].amount.address, info: sumProv(label, over) }
         : undefined,
       usd: usdKnown
-        ? { text: sheetUsd(usd, move != null), info: sumProv(`${label} in USD`, n), cents: usd }
+        ? { text: sheetUsd(usd, signed), info: sumProv(`${label} in USD`, over), cents: usd }
         : usdSome
           ? noGroupFigure(`${label} in USD`)
           : undefined,
@@ -189,7 +198,7 @@ function summedRows(rows: SheetRow[], groupLabel: string, n: number): SheetRow[]
 function sumFigure(
   figs: (SheetRow["amount"] | SheetRow["usd"] | undefined)[],
   what: string,
-  n: number,
+  over: string,
   usd: boolean,
 ): SheetRow["amount"] | null | undefined {
   const present = figs.filter((f) => f != null);
@@ -216,7 +225,7 @@ function sumFigure(
     text,
     symbol: first?.symbol,
     address: first?.address,
-    info: sumProv(what, n),
+    info: sumProv(what, over),
     ...(usd ? { cents: total } : {}),
   };
 }
@@ -225,7 +234,7 @@ function sumFigure(
  *  interest, the market move), each summed over the group: what accrued or
  *  moved between the members belongs to the group's account as much as what
  *  accrued before the first. Null where a figure does not read. */
-function summedCarry(memberSides: SheetSide[], n: number): SheetRow[] | null {
+function summedCarry(memberSides: SheetSide[], over: string): SheetRow[] | null {
   const byKey = new Map<string, (SheetRow & { sub?: SheetRow[] })[]>();
   for (const side of memberSides)
     for (const r of side.carry) if (r.key !== "last") byKey.set(r.key, [...(byKey.get(r.key) ?? []), r]);
@@ -238,13 +247,13 @@ function summedCarry(memberSides: SheetSide[], n: number): SheetRow[] | null {
     const amount = sumFigure(
       rs.flatMap((r) => lines(r).map((x) => x.amount)),
       what,
-      n,
+      over,
       false,
     );
     const usd = sumFigure(
       rs.map((r) => r.usd),
       `${what} in USD`,
-      n,
+      over,
       true,
     );
     if (amount === null || usd === null) return null;
@@ -273,43 +282,53 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
   // the member that moved it.
   const txOf = sheets.map((sh, i) => sh!.tx ?? cards[i].id);
   const firstOfTx = txOf.map((t, i) => txOf.indexOf(t) === i);
+  const events = `${cards.length} events`;
+  const txs = new Set(txOf).size;
+  const carriedOver = sheets.some((sh) => sh!.tx) ? `${txs} transaction${txs === 1 ? "" : "s"}` : events;
   for (const s of first.sides) {
     const memberSides = sheets.map((sh) => sh!.sides.find((x) => keyOf(x) === keyOf(s)));
     const lastSide = memberSides[memberSides.length - 1];
     if (memberSides.some((x) => !x) || !lastSide) return null;
-    // The member each transaction's row is taken from.
-    const from = new Map<string, { i: number; own: boolean }>();
+    // The member each transaction's row is taken from, and the numbers of all
+    // that moved it.
+    const from = new Map<string, { i: number; own: boolean; numbers: number[] }>();
     memberSides.forEach((x, i) => {
       for (const r of x!.rows) {
         const k = `${txOf[i]}|${r.key}`;
         const own = r.move?.own ?? false;
         const had = from.get(k);
-        if (!had || (own && !had.own)) from.set(k, { i, own });
+        const number = cards[i].number;
+        const numbers = number == null ? [] : [number];
+        if (!had || (own && !had.own)) from.set(k, { i, own, numbers });
+        else if (own) had.numbers.push(...numbers);
       }
     });
     const legs = memberSides.flatMap((x, i) =>
-      x!.rows
-        .filter((r) => from.get(`${txOf[i]}|${r.key}`)!.i === i)
-        .map((r) => ({
+      x!.rows.flatMap((r) => {
+        const { i: at, numbers } = from.get(`${txOf[i]}|${r.key}`)!;
+        if (at !== i) return [];
+        const by = numbers.length > 0 ? memberNumbers(numbers) : null;
+        return {
           ...r,
           key: `${cards[i].id}-${r.key}`,
           label:
-            cards[i].number == null ? (
+            by == null ? (
               r.label
             ) : typeof r.label === "string" ? (
-              `#${cards[i].number} ${r.label}`
+              `${by} ${r.label}`
             ) : (
               <>
-                #{cards[i].number} {r.label}
+                {by} {r.label}
               </>
             ),
-        })),
+        };
+      }),
     );
-    const rows = legs.length > 0 ? summedRows(legs, label, cards.length) : [];
+    const rows = legs.length > 0 ? summedRows(legs, label, events) : [];
     if (rows == null) return null;
     const carried = summedCarry(
       (memberSides as SheetSide[]).filter((_, i) => firstOfTx[i]),
-      cards.length,
+      carriedOver,
     );
     if (carried == null) return null;
     const lastEvent = s.carry.find((r) => r.key === "last");
@@ -487,7 +506,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
           text: signedText(a.moved, a.fmt),
           symbol: a.symbol,
           address: a.address,
-          info: sumProv(`${a.symbol} moved`, a.legs.length),
+          info: sumProv(`${a.symbol} moved`, `${a.legs.length} events`),
           value: String(a.moved),
         },
         usd: a.legs.every(({ lane }) => lane.price != null)
