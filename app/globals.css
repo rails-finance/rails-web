@@ -3645,28 +3645,24 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   padding-block: 0.5rem;
 }
 [data-event-pane] {
-  /* A card on the page, closed at its foot by the pane's (`data-pane-foot`). */
-  border: 1px solid var(--edge-raised);
-  border-bottom: 0;
-  border-radius: 1rem 1rem 0 0;
-  background-color: var(--pane-ground);
   position: sticky;
   top: calc(var(--header-compact-h, 0px) + var(--pane-strip-h, 9rem) + var(--pane-gap));
   height: calc(
     100vh - var(--header-compact-h, 0px) - var(--pane-strip-h, 9rem) - var(--pane-base-h) - 2 * var(--pane-gap)
   );
-  padding-inline: var(--pane-pad);
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-/* The pane's cards, side by side between its place line and its tabs, each the
-   pane's whole width (swipe-cards.tsx). */
+/* The pane's cards, side by side between its place line and its tabs, which
+   stand on the page's ground; each is the pane's whole width
+   (swipe-cards.tsx). */
 [data-swipe-cards] {
   display: flex;
   flex: 1 1 0;
   min-height: 0;
-  margin-inline: calc(-1 * var(--pane-pad));
+  gap: var(--pane-gap);
+  border-radius: var(--pane-radius);
   overflow: auto hidden;
   overscroll-behavior-x: contain;
   scroll-snap-type: x mandatory;
@@ -3675,7 +3671,10 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
 [data-swipe-card] {
   flex: 0 0 100%;
   min-width: 0;
-  padding: 0 var(--pane-pad) 0.5rem;
+  padding: 1rem var(--pane-pad);
+  border: 1px solid var(--edge-raised);
+  border-radius: var(--pane-radius);
+  background-color: var(--pane-ground);
   scroll-snap-align: start;
   scroll-snap-stop: always;
   /* A row's band and a figure's box run past the card's edge: they are cut
@@ -3684,6 +3683,7 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   scrollbar-width: thin;
 }
 [data-pane-sheet] [data-swipe-card] {
+  padding-block: 0.5rem;
   overscroll-behavior-y: contain;
 }
 /* The run of the tabs and the foot beside the timeline: from under the pane's
@@ -3707,28 +3707,23 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   bottom: 0;
   z-index: 20;
   margin-top: auto;
-  padding: 0 var(--pane-pad) var(--pane-gap);
+  padding-inline: var(--pane-pad);
   background-color: var(--background);
   pointer-events: auto;
 }
+/* It cuts the card where the window ends, so it rounds the card's corners. */
 [data-pane-base]::before {
   content: "";
   position: absolute;
-  inset: 0 0 var(--pane-gap);
-  z-index: -1;
-  border: 1px solid var(--edge-raised);
-  border-top: 0;
-  border-radius: 0 0 1rem 1rem;
-  background-color: var(--pane-ground);
+  inset: auto 0 100%;
+  height: var(--pane-radius);
+  border-radius: 0 0 var(--pane-radius) var(--pane-radius);
+  box-shadow: 0 0 0 var(--pane-radius) var(--background);
+  clip-path: inset(0);
+  pointer-events: none;
 }
 [data-pane-base] > [data-pane-head] {
   height: calc(var(--pane-base-h) - var(--pane-foot-h));
-}
-/* Its line runs the card's whole width. */
-[data-pane-base] > [data-pane-foot] {
-  margin-inline: calc(-1 * var(--pane-pad));
-  padding-inline: var(--pane-pad);
-  background-color: transparent;
 }
 /* The pane's foot stands at the bottom of the window, or of the open sheet. */
 [data-pane-foot] {
@@ -3742,13 +3737,12 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   container-type: inline-size;
   height: var(--pane-foot-h);
   margin-top: auto;
-  border-top: 1px solid var(--edge-raised);
-  background-color: var(--pane-ground, var(--background));
   font-size: 0.75rem;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
 }
 [data-pane-sheet] [data-pane-foot] {
+  padding-inline: var(--pane-pad);
   box-sizing: content-box;
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -3774,8 +3768,10 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   --pane-foot-h: 3rem;
   /* With the tabs over it. */
   --pane-base-h: 7.25rem;
-  /* The pane's ground, its room at the sides, and the room round its card. */
+  /* The ground of the pane's cards, their corners, their room at the sides, and
+     the room round them. */
   --pane-ground: var(--surface-raised);
+  --pane-radius: 1.5rem;
   --pane-pad: 1.25rem;
   --pane-gap: 0.75rem;
   /* The ground of the tabs' pill, a step off the pane's. */
@@ -3788,10 +3784,12 @@ body:has([data-pane-foot]):not(:has([data-page-wait])) [data-feedback-button] {
   z-index: 45;
   height: 50vh;
   height: 50dvh;
-  --pane-pad: 1rem;
+  --pane-pad: 0.75rem;
+  --pane-radius: 1rem;
+  padding-inline: 0.5rem;
   border-top: 1px solid var(--edge-raised);
   border-radius: 1rem 1rem 0 0;
-  background-color: var(--pane-ground);
+  background-color: var(--background);
   box-shadow: 0 -8px 24px rgb(0 0 0 / 0.18);
   transition: transform 260ms cubic-bezier(0.32, 0.72, 0, 1);
 }

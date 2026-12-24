@@ -597,7 +597,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
       data-anatomy="Z3"
       {...(sheet ? { "data-pane-sheet": open ? "open" : "shut", role: "region", "aria-label": "Event details" } : {})}
     >
-      <div ref={place} className="flow-root shrink-0">
+      <div ref={place} className="flow-root shrink-0 px-[var(--pane-pad)]">
         {sheet ? (
           <div className="relative min-h-6">
             <SheetHandle open={open} box={box} onSet={(to) => pane.set({ open: to })} />
@@ -607,8 +607,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
             </div>
           </div>
         ) : (
-          // Beside the timeline the event's word stands level with its row.
-          <div className="h-[calc(var(--pane-duck)-var(--pane-gap))]">
+          <div className="h-[3.25rem]">
             <Slot name="place" pane={pane} />
           </div>
         )}

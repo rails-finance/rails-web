@@ -12,6 +12,12 @@ export interface SwipeCard {
   node: ReactNode;
 }
 
+/** From one card's start to the next's, the gap between them included. */
+const stepOf = (el: HTMLElement) => {
+  const [a, b] = [el.children[0], el.children[1]] as (HTMLElement | undefined)[];
+  return a && b ? b.offsetLeft - a.offsetLeft : el.clientWidth;
+};
+
 export function SwipeCards({
   cards,
   at,
@@ -52,7 +58,7 @@ export function SwipeCards({
     if (!el) return;
     const stand = () => {
       aim.current = null;
-      el.scrollTo({ left: now.current.index * el.clientWidth, behavior: "instant" });
+      el.scrollTo({ left: now.current.index * stepOf(el), behavior: "instant" });
     };
     const ro = new ResizeObserver(stand);
     ro.observe(el);
@@ -68,7 +74,7 @@ export function SwipeCards({
       return;
     }
     swiped.current = null;
-    const left = index * el.clientWidth;
+    const left = index * stepOf(el);
     if (Math.abs(el.scrollLeft - left) < 2) return;
     aim.current = index;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -80,11 +86,11 @@ export function SwipeCards({
     if (!el) return;
     let seen = "";
     const read = () => {
-      const w = el.clientWidth;
+      const w = stepOf(el);
       if (!w) return;
       const x = el.scrollLeft / w;
       const { keys: ks, index: i } = now.current;
-      const show = ks.filter((_, n) => Math.abs(n - x) < 0.995);
+      const show = ks.filter((_, n) => Math.abs(n - x) * w < el.clientWidth - 2);
       if (show.join() !== seen) {
         seen = show.join();
         now.current.onSeen(show);
