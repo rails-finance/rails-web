@@ -1,15 +1,10 @@
-// This event's immutable share card — reads the SAME server tail the
-// position page's own `opengraph-image.tsx` reads (`loadCompoundV2PositionTail`,
-// cached per request), finds this id in it, and maps it with the
-// family-agnostic `eventCardModel`. No new read path, no per-family card
-// model.
-//
-// ⚠️ The windowed families (this one included) serve only the newest
-// `TIMELINE_WINDOW_ROWS` rows — an OLDER event than that falls back to the
-// static roster card today. A server-side read by (wallet, event coordinate)
-// rather than by "the served window" is a later phase.
+// This event's immutable share card — reads the same server tail the event's
+// page does (`loadCompoundV2EventTail`: the newest rows, and the rows round an
+// older event), and maps the event with the family-agnostic `eventCardModel`.
+// An event the backend does not answer for falls back to the static roster
+// card.
 
-import { loadCompoundV2PositionTail } from "@/lib/compound-v2/position-page-data";
+import { loadCompoundV2EventTail } from "@/lib/compound-v2/position-page-data";
 import { decodeEventId, shortSubject } from "@/lib/shared/page-metadata";
 import { eventCardModel } from "@/lib/share/event-model";
 import { eventImage } from "@/lib/share/event-image";
@@ -34,10 +29,9 @@ export default async function Image({ params }: Props) {
     load: async () => {
       if (!ADDRESS.test(raw)) return null;
       const decoded = decodeEventId(eventId);
-      const tail = await loadCompoundV2PositionTail(wallet);
-      const event = tail.events?.find((e) => e.id === decoded);
-      if (!event) return null;
-      return eventCardModel(event, { session: "compound-v2", subject: shortSubject(wallet) });
+      const { event: found } = await loadCompoundV2EventTail(wallet, false, decoded);
+      if (!found) return null;
+      return eventCardModel(found.event, { session: "compound-v2", subject: shortSubject(wallet) });
     },
   });
 }
