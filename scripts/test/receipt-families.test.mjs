@@ -1163,7 +1163,7 @@ test("a Liquity V2 redemption's profit or loss has a receipt: both amounts, both
     // Its debt all cleared: what is left to claim, and the line at today's price.
     const z = await collectFamilyCard(page, "liquity-v2-redemption-zombie|timeline");
     assert.equal(z.error, undefined);
-    const left = z.entries.find((e) => /left in the trove after this redemption/.test(e.label));
+    const left = z.entries.find((e) => /left in the Trove after this redemption/.test(e.label));
     assert.equal(left.display, "1.2346");
     assert.match(left.via, /TroveUpdated log · _coll: 1234567890123456789 · ÷10\^18/);
     assert.ok(left.inputs.some((i) => i.label === "block" && /^\d+$/.test(i.value)));

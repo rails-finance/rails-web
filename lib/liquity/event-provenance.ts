@@ -1,5 +1,5 @@
-// Concrete-coordinate primitives for the Liquity V2 trove view — the Liquity
-// analogue of Aave's position-provenance helpers. The trove cards build their
+// Concrete-coordinate primitives for the Liquity V2 Trove view — the Liquity
+// analogue of Aave's position-provenance helpers. The Trove cards build their
 // `<Prov>` objects inline (TroveManager contract, before/after state, derived
 // CR), but the figures that come straight off an event log were naming only a
 // Solidity field — never WHICH delivery (rails-server index vs live Etherscan
@@ -158,7 +158,7 @@ const changeVerify = (coords?: EventCoords): ProvVerify | undefined =>
       }
     : undefined;
 
-/** The trove's recorded annual interest rate AFTER this event. The detail
+/** The Trove's recorded annual interest rate AFTER this event. The detail
  *  grid's Interest Rate metric is the receipt's primary; the header's rate
  *  pills (RatePill / DelegateRatePill) echo it — the shared exact value keeps
  *  the receipt key stable whatever precision each surface renders. */
@@ -172,7 +172,7 @@ export function rateAfterProv(ctx: LiquityContext, coords?: EventCoords): Figure
       pclass: "emitted",
       verify: changeVerify(coords),
       summary:
-        "Annual interest rate after this event — the rate the contract logged for the trove at this event. The trove pays interest at this rate until it next changes.",
+        "Annual interest rate after this event — the rate the contract logged for the Trove at this event. The Trove pays interest at this rate until it next changes.",
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
       via: `${streamVia()} · ${originSeg(stateAfter.origin?.annualInterestRate, {
         event: "TroveUpdated",
@@ -191,7 +191,7 @@ export function rateAfterProv(ctx: LiquityContext, coords?: EventCoords): Figure
 }
 
 /** The upfront fee this operation charged — emitted on the TroveOperation log
- *  and already included in the trove's recorded debt after the event (the
+ *  and already included in the Trove's recorded debt after the event (the
  *  detail's "N fee" sub-line). */
 export function upfrontFeeProv(
   ctx: LiquityContext,
@@ -223,7 +223,7 @@ export function upfrontFeeProv(
       kind: "chain",
       pclass: "emitted",
       verify: changeVerify(coords),
-      summary: `Upfront Borrowing Fee (${debtSym}) charged by this operation — a one-off borrowing fee added to the trove's debt.`,
+      summary: `Upfront Borrowing Fee (${debtSym}) charged by this operation — a one-off borrowing fee added to the Trove's debt.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
       via: `${streamVia()} · ${originSeg(troveOperation.origin?.debtIncreaseFromUpfrontFee, {
         event: "TroveOperation",
@@ -343,7 +343,7 @@ export function claimableCollProv(ctx: LiquityContext, coords?: EventCoords): Fi
       kind: "chain",
       pclass: "emitted",
       verify: changeVerify(coords),
-      summary: `Collateral (${coll}) left in the trove after this redemption cleared all its debt. The owner can claim it by closing the trove.`,
+      summary: `Collateral (${coll}) left in the Trove after this redemption cleared all its debt. The owner can claim it by closing the Trove.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[coll.toLowerCase()] },
       via: `${streamVia()} · ${originSeg(after?.origin?.coll, field)}`,
       scaling: scalingOf(after?.origin?.coll, field, { token: coll }),
@@ -411,8 +411,8 @@ export function redistArrivalProv(
       verify: changeVerify(coords),
       summary:
         leg === "debt"
-          ? `Debt (${sym}) passed to this trove from a liquidated trove on the branch, applied at this touch.`
-          : `Collateral (${sym}) passed to this trove with that debt, applied at this touch.`,
+          ? `Debt (${sym}) passed to this Trove from a liquidated Trove on the branch, applied at this touch.`
+          : `Collateral (${sym}) passed to this Trove with that debt, applied at this touch.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
       via: `${streamVia()} · ${originSumSeg(
         {
@@ -472,9 +472,9 @@ export function collChangeProv(
         ? actOnly
           ? ctx.operation === "adjustTrove"
             ? `Collateral (${collSym}) the owner added or took out in this operation.`
-            : `Collateral (${collSym}) this operation added or took out — the log's _collChangeFromOperation. A share of a liquidated trove's collateral applied at the same touch is stated apart.`
-          : `Collateral (${collSym}) moved by this operation — the amount this operation added or took out, plus any share of a liquidated trove's collateral passed to this trove.`
-        : `Collateral (${collSym}) moved by this operation — the balance the contract logged after this event, minus the balance it logged at the trove's previous change.`,
+            : `Collateral (${collSym}) this operation added or took out — the log's _collChangeFromOperation. A share of a liquidated Trove's collateral applied at the same touch is stated apart.`
+          : `Collateral (${collSym}) moved by this operation — the amount this operation added or took out, plus any share of a liquidated Trove's collateral passed to this Trove.`
+        : `Collateral (${collSym}) moved by this operation — the balance the contract logged after this event, minus the balance it logged at the Trove's previous change.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
       via: troveOperation
         ? `${streamVia()} · ${originSumSeg(
@@ -521,8 +521,8 @@ export function debtChangeProv(ctx: LiquityContext, coords?: EventCoords): Chang
       summary: troveOperation
         ? actOnly
           ? `Debt (${debtSym}) change from the owner's act in this operation — the amount borrowed or repaid, plus any upfront fee.`
-          : `Debt (${debtSym}) change from this operation — the amount borrowed or repaid, plus any share of a liquidated trove's debt passed to this trove and any upfront fee.`
-        : `Debt (${debtSym}) change from this operation — the debt the contract logged after this event, minus the debt it logged at the trove's previous change.`,
+          : `Debt (${debtSym}) change from this operation — the amount borrowed or repaid, plus any share of a liquidated Trove's debt passed to this Trove and any upfront fee.`
+        : `Debt (${debtSym}) change from this operation — the debt the contract logged after this event, minus the debt it logged at the Trove's previous change.`,
       contract: { name: "TroveManager", address: TROVE_MANAGER[(ctx.collateralType ?? "").toLowerCase()] },
       via: troveOperation
         ? `${streamVia()} · ${originSumSeg(
