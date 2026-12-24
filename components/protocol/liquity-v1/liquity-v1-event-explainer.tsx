@@ -106,7 +106,7 @@ export function LiquityV1EventExplainer({
   ownerOutcome,
   part,
 }: LiquityV1EventExplainerProps) {
-  const coords: LiquityV1Coords = { txHash, blockNumber };
+  const coords: LiquityV1Coords = { txHash, blockNumber, priceExact: ctx.priceAtBlock?.exact };
   // The same read the opened grid makes; the hooks share one request.
   const { read } = useLiquityV1EventReadState(txHash, wallet);
   const collDecimals = useLedgerDecimals("collateral");

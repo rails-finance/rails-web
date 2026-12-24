@@ -107,7 +107,7 @@ export function useLiquityV1Sheet({ ctx, txHash, blockNumber, wallet, active }: 
   const price = liquityV1EventPrice(ctx, read);
   if (!active || (price == null && pending)) return null;
 
-  const coords: LiquityV1Coords = { txHash, blockNumber, wallet };
+  const coords: LiquityV1Coords = { txHash, blockNumber, wallet, priceExact: ctx.priceAtBlock?.exact };
   const ethUsd = (what: "move" | "before" | "after", amount: number) =>
     liquityV1EthUsdCell(what, amount, price ?? null, blockNumber ?? null);
   const s = sidesOf(ctx);

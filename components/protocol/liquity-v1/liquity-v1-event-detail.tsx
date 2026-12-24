@@ -171,7 +171,7 @@ export function useLiquityV1Opened({
   currentPrice,
   gas,
 }: LiquityV1OpenedArgs): EventCardOpened {
-  const coords: LiquityV1Coords = { txHash, blockNumber, wallet };
+  const coords: LiquityV1Coords = { txHash, blockNumber, wallet, priceExact: ctx.priceAtBlock?.exact };
   const { read, pending: readPending } = useLiquityV1EventReadState(txHash, wallet);
   const s = sidesOf(ctx);
   const full = !!redemptionSplit(ctx)?.full;

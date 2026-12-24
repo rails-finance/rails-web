@@ -71,7 +71,20 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
         const read = t.closeRead?.txHash === row.txHash.toLowerCase() ? t.closeRead : null;
         const usd = row.context.data.priceAtBlock?.usd ?? read?.priceUsd;
         return usd != null && usd > 0
-          ? [{ ...ETH, price: usd, info: eventPriceProv({ txHash: row.txHash, blockNumber: row.blockNumber }, usd) }]
+          ? [
+              {
+                ...ETH,
+                price: usd,
+                info: eventPriceProv(
+                  {
+                    txHash: row.txHash,
+                    blockNumber: row.blockNumber,
+                    priceExact: row.context.data.priceAtBlock?.exact,
+                  },
+                  usd,
+                ),
+              },
+            ]
           : undefined;
       })
     : undefined;
