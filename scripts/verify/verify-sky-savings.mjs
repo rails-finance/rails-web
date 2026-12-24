@@ -58,6 +58,7 @@ import {
 } from "./lib/event-pane.mjs";
 import { armInspector } from "./lib/prov-inspector.mjs";
 import { BASE } from "./lib/host.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const env = Object.fromEntries(
@@ -524,7 +525,9 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   });
   await p2.goto(`${BASE}/ethereum/sky-savings/${HOLDERS.mixed}`, { waitUntil: "networkidle", timeout: 120000 });
   // Each event's explanation and figures, read in the pane as its row is
-  // selected. A rate change's row is no event of the holder's.
+  // selected. A rate change's row is no event of the holder's. Beside a pane a
+  // long list draws only the rows near the window, so it is drawn whole first.
+  await drawWholeList(p2);
   const ids = await p2.evaluate(
     (ROW) =>
       [...document.querySelectorAll("[data-event-id]")]

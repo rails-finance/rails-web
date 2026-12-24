@@ -451,7 +451,9 @@ const STRETCHES_16745 = [
   [25547112, 25634095, 8.5, 9.5, 1.0],
   // Re-pinned 24 Dec 2026 from the served timeline: the vault was touched at
   // 26,457,691, after ETH-A went from 9.50% to 10.50% (118 events now, 114 on
-  // the last pin). The Jug has not been read for these two figures.
+  // the last pin). The Jug reads ETH-A's duty 1000000002877801985002875644
+  // at 25,791,820 and 1000000003166074807451009595 at 26,457,691, base 0 at
+  // both: 9.50% and 10.50% a year (read 24 Dec 2026).
   [25791820, 26457691, 9.5, 10.5, 1.0],
 ];
 

@@ -1689,7 +1689,17 @@ async function checkRatio(page, tag, pg) {
   const heading = await page.$eval(names, headingText).catch(() => "");
   check(`${tag}: the chart opens on the ${name}`, heading.includes(r.label), heading);
   const toggle = page.locator("[data-flow-level-toggle]");
-  if ((await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+  // Where the line waits on the button ("ask"), its reads start on the press:
+  // the level is read once they land.
+  const asks = (await toggle.getAttribute("data-flow-level-toggle")) === "ask";
+  if (asks || (await toggle.getAttribute("aria-pressed")) !== "true") await toggle.click();
+  if (asks)
+    await page
+      .waitForSelector('[data-flow-level-toggle="on"], [data-flow-level-toggle="off"], [data-flow-level-none]', {
+        timeout: 120000,
+      })
+      .catch(() => {});
+  if (asks && (await toggle.getAttribute("data-flow-level-toggle").catch(() => null)) === "off") await toggle.click();
   await page.waitForTimeout(150);
   const sl = page.locator(PRICE_STRIP).first();
   const tipNow = () =>
