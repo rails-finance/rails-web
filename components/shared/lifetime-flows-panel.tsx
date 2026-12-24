@@ -64,6 +64,14 @@ import type { FlowsRead } from "@/lib/shared/flows-read";
 
 export type { FlowsRead };
 
+/** A page that reads the position's Explanation when it is opened. */
+export interface StandingAsk {
+  /** "idle" until the reader opens it. */
+  read: "idle" | "reading" | "failed" | "done";
+  /** Starts the read: on the first opening, and on "Try again". */
+  ask: () => void;
+}
+
 export interface LifetimeFlowsPanelProps {
   /** `<LifetimeFlowsScrubber>`, or null while its timeline is not in hand. */
   scrubber: ReactNode | null;
@@ -75,6 +83,11 @@ export interface LifetimeFlowsPanelProps {
   building?: FlowsBuilding | null;
   /** The Explanation's prose; the scrubber's Key follows it. */
   explanation?: ReactNode;
+  /** Beside a pane, where the Explanation is read when it is opened: its button
+   *  stands from the start, and `explanation`, `outcome` and the totals are
+   *  drawn once the read is done. Unset, they are drawn from the history in
+   *  hand. */
+  standing?: StandingAsk;
   /** The "?" FAQ at the foot of the Explanation. */
   learnMore?: LearnMoreContent | null;
   /** Section heading. */
@@ -99,9 +112,29 @@ export interface LifetimeFlowsPanelProps {
   againstHolding: Feature<AgainstHolding | undefined>;
 }
 
+/** What the opened Explanation says until its read is in. */
+export function StandingWait({ read, ask }: StandingAsk) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 text-rb-500" data-standing-read={read}>
+      <span role="status">
+        {read === "failed" ? "The position’s summary did not load." : "Reading the position’s summary…"}
+      </span>
+      {read === "failed" && (
+        <button
+          type="button"
+          onClick={ask}
+          className="min-h-8 cursor-pointer rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] pointer-coarse:min-h-11"
+        >
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
 const FLOWS_ANATOMY = { explanation: "F8", learnMore: "F9" };
 
-/** What the pane's Chart and Flows tabs have, by the life and by the read. */
+/** What the pane's Chart tab has, by the life and by the read. */
 const LIFE_PARTS: Record<FlowsLife, PaneParts> = {
   full: { chart: "drawn", flows: "drawn" },
   price: { chart: "drawn", flows: { why: "Every event is on one day, so no flows are drawn." } },
@@ -178,6 +211,7 @@ export function LifetimeFlowsPanel({
   read,
   building,
   explanation,
+  standing: standingAsk,
   learnMore,
   title = "Lifetime flows",
   collapseKey: collapseKeyProp,
@@ -215,10 +249,12 @@ export function LifetimeFlowsPanel({
   // The timeline's event count, for the waiting cue's scale line.
   const lifeCount = useLifeCount(pathname);
   const { compact, toggle: viewButton } = useFlowsView(bodyId);
-  // Beside a pane the panel is the strip alone, with no header or ground; its
-  // Explanation stands under the pane's charts (event-pane.tsx).
+  // Beside a pane the panel is the strip alone, with no header or ground: its
+  // Explanation stands under the overview's summary (first-view.tsx), and how
+  // the chart is drawn under the pane's chart (event-pane.tsx).
   const pane = useEventPane();
   const paneFoot = useEventPaneState((s) => s.slots.foot);
+  const standing = useEventPaneState((s) => s.slots.standing);
   const parts = scrubber == null ? READ_PARTS[read] : LIFE_PARTS[life];
   useLayoutEffect(() => {
     pane?.set({ parts });
@@ -233,11 +269,25 @@ export function LifetimeFlowsPanel({
   if (scrubber == null && (read === "done" || read === "withheld")) return null;
   const loading = scrubber == null && read !== "failed";
   const none = scrubber != null && life === "none";
+  const chartWords = scrubber != null &&
+    flowsKey &&
+    (flowsKey.basis || flowsKey.priceBasis || (flowsKey.chart && flowsKey.chart.length > 0)) && (
+      <ExplainGroup title="Chart" data-flow-chart-words="">
+        {flowsKey.basis && <ExplainBullet data-flow-basis="">{flowsKey.basis}</ExplainBullet>}
+        {flowsKey.priceBasis && <ExplainBullet data-flow-price-basis="">{flowsKey.priceBasis}</ExplainBullet>}
+        {flowsKey.chart?.map((t) => (
+          <ExplainBullet key={t}>{t}</ExplainBullet>
+        ))}
+      </ExplainGroup>
+    );
+  const unread = pane && standingAsk && standingAsk.read !== "done" ? standingAsk : null;
   const infoTabs = (
     <ProvenanceInfoTabs
       className="mt-3"
       explanation={
-        explanation == null && !outcome && !flowsKey ? undefined : (
+        unread ? (
+          <StandingWait {...unread} />
+        ) : explanation == null && !outcome && !flowsKey?.totals && (pane || !chartWords) ? undefined : (
           <>
             {explanation}
             {(flowsKey?.totals || outcome || (scrubber != null && againstHolding)) && (
@@ -247,28 +297,17 @@ export function LifetimeFlowsPanel({
                 {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
               </ExplainGroup>
             )}
-            {scrubber != null && flowsKey && (
-              <>
-                {(flowsKey.basis || flowsKey.priceBasis || (flowsKey.chart && flowsKey.chart.length > 0)) && (
-                  <ExplainGroup title="Chart" data-flow-chart-words="">
-                    {flowsKey.basis && <ExplainBullet data-flow-basis="">{flowsKey.basis}</ExplainBullet>}
-                    {flowsKey.priceBasis && (
-                      <ExplainBullet data-flow-price-basis="">{flowsKey.priceBasis}</ExplainBullet>
-                    )}
-                    {flowsKey.chart?.map((t) => (
-                      <ExplainBullet key={t}>{t}</ExplainBullet>
-                    ))}
-                  </ExplainGroup>
-                )}
-              </>
-            )}
+            {!pane && chartWords}
           </>
         )
       }
       learnMore={learnMore}
       anatomy={FLOWS_ANATOMY}
       label={`${title} explanation`}
-      onExplanationToggle={setInfoOpen}
+      onExplanationToggle={(open) => {
+        setInfoOpen(open);
+        if (open && unread?.read === "idle") unread.ask();
+      }}
     />
   );
   const drawn = (
@@ -306,7 +345,15 @@ export function LifetimeFlowsPanel({
             </p>
           )}
         </section>
-        {paneFoot && createPortal(<div data-prov-scope="flows">{infoTabs}</div>, paneFoot)}
+        {standing && createPortal(<div data-prov-scope="flows">{infoTabs}</div>, standing)}
+        {paneFoot &&
+          chartWords &&
+          createPortal(
+            <div data-prov-scope="flows">
+              <ProvenanceInfoTabs className="mt-3" explanation={chartWords} label="how the chart is drawn" />
+            </div>,
+            paneFoot,
+          )}
       </ProvReceiptsScope>
     );
 

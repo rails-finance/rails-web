@@ -22,27 +22,21 @@ test("Explanation, Figures and Map name the selected event, wherever the cursor 
     ]);
 });
 
-test("Chart and Flows name the cursor's day, with no event's time over the day's last figures", () => {
-  for (const tab of ["chart", "flows", "activity"])
+test("Chart and activity name the cursor's day, with no event's time over the day's last figures", () => {
+  for (const tab of ["chart", "activity"])
     assert.deepEqual(got.event[tab], [
       { word: "Today", time: null },
       { word: "3 Dec '26", time: null },
     ]);
 });
 
-test("on the event's day, Flows gives its time where the figures are the event's; the day's close is said to be", () => {
-  const close = { word: "20 Nov '26", time: null, note: "at the day’s close" };
-  assert.deepEqual(got.held.flows, [close, { word: "20 Nov '26", time: got.ts }]);
-  assert.deepEqual(got.held.chart, [close, close]);
-  assert.deepEqual(got.held.activity, [
-    { word: "20 Nov '26", time: null },
-    { word: "20 Nov '26", time: null },
-  ]);
+test("on the event's day, Chart says its figures are the day's close", () => {
+  assert.deepEqual(got.held.chart, { word: "20 Nov '26", time: null, note: "at the day’s close" });
+  assert.deepEqual(got.held.activity, { word: "20 Nov '26", time: null });
 });
 
 test("an event before the first day drawn gives its date, and the day the figures are of", () => {
   assert.deepEqual(got.before.chart, { word: "20 Nov '26", time: null, note: "figures at 3 Dec '26" });
-  assert.deepEqual(got.before.flows, { word: "20 Nov '26", time: null, note: "figures at 3 Dec '26" });
   assert.deepEqual(got.before.figures, { word: "20 Nov '26", time: got.ts });
 });
 

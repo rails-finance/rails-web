@@ -288,7 +288,7 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
       after: WORDS.after,
     });
   }
-  return { sides, panels: last.panels, footnotes: last.footnotes };
+  return { sides, panels: last.panels, footnotes: last.footnotes, topline: last.topline };
 }
 
 // ── A group read from its members' rows ─────────────────────────────────

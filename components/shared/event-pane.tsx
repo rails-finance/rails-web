@@ -58,12 +58,12 @@ export type PaneSlot =
   | "rail"
   | "place"
   | "chart"
-  | "flows"
   | "activity"
   | "explanation"
   | "figures"
   | "switch"
-  | "foot";
+  | "foot"
+  | "standing";
 
 /** The event, or the run's hidden events, at the line: their numbers and first
  *  and last moments, and a single event's transaction, moment and page. */
@@ -77,6 +77,9 @@ export interface PanePlace {
   from: number;
   to: number;
 }
+
+/** The value column a sheet draws in the pane (event-sheet.tsx). */
+export type SheetCol = "tokens" | "usd";
 
 interface PaneState {
   /** Beside the timeline, or a sheet at the foot of the screen. */
@@ -102,7 +105,7 @@ interface PaneState {
   noMatch: number | null;
   /** How many events the timeline holds. */
   total: number;
-  /** What the Chart and the Flows tab have to draw (lib/shared/pane-tabs.ts). */
+  /** What the Chart tab, and the flows over its chart, have to draw (lib/shared/pane-tabs.ts). */
   parts: PaneParts;
   /** A part of the strip is open in it: the filters, Display or the dates. */
   stripOpen: boolean;
@@ -110,6 +113,7 @@ interface PaneState {
    *  the sheet is drawn whole (lib/shared/figure-tabs.ts). */
   figureParts: readonly FigurePart[] | null;
   figureTab: FigureTab;
+  sheetCol: SheetCol;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
   synced: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -167,6 +171,7 @@ function createPane(still = false): EventPane {
     parts: { chart: "drawn", flows: "drawn" },
     figureParts: null,
     figureTab: "overview",
+    sheetCol: "usd",
     synced: false,
     stripOpen: false,
     slots: {},
@@ -323,7 +328,6 @@ export function PaneStrip({ children }: { children: ReactNode }) {
 
 const TABS: { key: PaneTab; label: string }[] = [
   { key: "chart", label: "Chart" },
-  { key: "flows", label: "Flows" },
   { key: "activity", label: "Activity" },
   { key: "explanation", label: "Explanation" },
   { key: "figures", label: "Figures" },
@@ -352,7 +356,7 @@ export function PaneSplit({
   figureParts,
 }: {
   children: ReactNode;
-  /** What the Chart and Flows tabs have where no flows panel is on the page to
+  /** What the Chart tab has where no flows panel is on the page to
    *  say; null where one is (lifetime-flows-panel.tsx). */
   flows: PaneParts | null;
   map?: ReactNode;
@@ -546,6 +550,7 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           <Slot name="chart" pane={pane} />
           {/* TradingView's notice, a condition of the charts' licence: these
               pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
+          <Slot name="foot" pane={pane} />
           {tab === "chart" && <PaneLwNotice />}
         </div>
         {none && (
@@ -562,10 +567,6 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
         )}
         <Slot name="activity" pane={pane} hidden={show("activity")} />
         {tab === "activity" && !none && activity?.read === "done" && <PaneLwNotice />}
-        <div hidden={show("flows")}>
-          <Slot name="flows" pane={pane} />
-          <Slot name="foot" pane={pane} />
-        </div>
         <Slot name="explanation" pane={pane} hidden={show("explanation")} />
         <Slot
           name="figures"
@@ -594,6 +595,14 @@ export function PlaceCount({ className }: { className?: string }) {
       {n(total)}
     </span>
   );
+}
+
+/** Under the overview's summary, the position as it stands today in full, which
+ *  the flows panel draws here (lifetime-flows-panel.tsx). Nothing on a page
+ *  with no pane. */
+export function StandingSlot() {
+  const pane = useEventPane();
+  return pane && <Slot name="standing" pane={pane} />;
 }
 
 /** TradingView's notice under a chart the pane draws (H8.2's words). */

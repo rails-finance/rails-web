@@ -2824,6 +2824,25 @@ table.dt > tbody > tr[data-dt-child] > :first-child {
 .dt-lead-mark {
   display: none;
 }
+/* An event's sheet (components/shared/event-sheet.tsx) in one value column: in
+   the position page's pane, and under sm. `sheet-two` is every other sheet. */
+@custom-variant sheet-one {
+  @media (width < 40rem) {
+    @slot;
+  }
+  @media (width >= 40rem) {
+    &:where([data-sheet-one], [data-sheet-one] *) {
+      @slot;
+    }
+  }
+}
+@custom-variant sheet-two {
+  @media (width >= 40rem) {
+    &:where(:not([data-sheet-one], [data-sheet-one] *)) {
+      @slot;
+    }
+  }
+}
 @custom-variant dt-cards {
   @media (width < 40rem) {
     @slot;
@@ -3888,8 +3907,13 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 .pane-row:has(:is(.disc-row, [data-spine-toggle]):focus-visible) {
   outline-color: var(--focus-ring);
 }
+/* The drawing's column is the flanks' width; a right flank's figure too long
+   for it ("<0.000001") widens its own row's column, so the word stands
+   the column gap clear of it, and every other row keeps its place. */
 .pane-row.evt-row.spine-seg {
-  grid-template-columns: calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r)) minmax(0, 1fr);
+  grid-template-columns:
+    minmax(calc(var(--spine-node-x) + var(--spine-inset) + var(--spine-flank-r)), max-content)
+    minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   column-gap: 0.75rem;
 }
@@ -3903,7 +3927,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 .pane-row .spine-pill-grid {
   width: auto;
   padding-left: var(--spine-gutter);
-  grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) var(--spine-flank-r);
+  grid-template-columns: var(--spine-flank-l) var(--spine-pill-w, max-content) minmax(var(--spine-flank-r), max-content);
 }
 /* The disc's slot is measured from the row's top. */
 .pane-row > .spine-end-slot {
