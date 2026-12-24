@@ -251,10 +251,10 @@ export default function CompoundV2PositionView({
   });
 
   // The event page's rows round its event are a stretch of the history.
-  const heldWindow: TimelineWindow =
-    onEventPage && list?.placed.gapped
-      ? { state: "pending", cutoffBlock: v2Events[0]?.blockNumber ?? 0, opening: null }
-      : historyWindow;
+  const roundEvent = onEventPage && list?.placed.gapped === true;
+  const heldWindow: TimelineWindow = roundEvent
+    ? { state: "pending", cutoffBlock: v2Events[0]?.blockNumber ?? 0, opening: null }
+    : historyWindow;
 
   // ⚠️ On a windowed page every lifetime surface must read the MERGED history,
   // not the window's. `lifetimeEvents` is undefined until the opening balance
@@ -464,7 +464,13 @@ export default function CompoundV2PositionView({
           totalEvents: lifetimeFiguresKnown(heldWindow) ? tl.totalCount : null,
         },
         history: markdownHistoryScope(exported.window, exported.events, exported.folders),
-        scopeNote: exportScopeNote(exported.window, exported.events, "this wallet's whole history", exported.folders),
+        scopeNote: exportScopeNote(
+          exported.window,
+          exported.events,
+          "this wallet's whole history",
+          exported.folders,
+          exported.window === heldWindow && roundEvent,
+        ),
       })
     : null;
 
