@@ -791,8 +791,11 @@ test("Compound V2: a closed account states its last life; one that reopened says
   // The history still being read: the peak, the summary and the figures wait,
   // since a second life would take the peak away.
   // Two peak headlines, the summary, Open for and Interest earned.
-  assert.equal((got.v2ClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
-  assert.match(got.v2ClosedReading.html, /data-first-view-summary=""><span class="block" data-first-view-pending="">/);
+  assert.equal((got.v2ClosedReading.html.match(/data-first-view-pending="[a-z]*"/g) ?? []).length, 5);
+  assert.match(
+    got.v2ClosedReading.html,
+    /data-first-view-summary=""><span class="block" data-first-view-pending="life">/,
+  );
   lacks("v2ClosedReading", "At its peak");
   // The history not read: "—" with why; a never-borrowed account names no debt.
   // The read ended without the history: the peaks are "—" (it may have
@@ -851,6 +854,9 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
     "This account on Moonwell was liquidated on 24 Jul 2026, after it last started again from nothing.",
   );
   has("mwLiquidated", "Peak supplied, all time");
+  // A line for each market of its last life: the peaks are that life's.
+  has("mwLast", "Since it was last opened, on 3 Jul 2026, it supplied at most 64.7K USDT and owed at most 29.7K USDT");
+  lacks("mwLast", "all time");
   has("mwLiquidated", "to the event that emptied it. 21 days");
   // Its liquidation's debt leg and seized supply are two rows of one transaction.
   assert.equal(got.mwCount.text, "1");
@@ -871,15 +877,38 @@ test("Moonwell and Compound V2: a closed account whose peaks have no price names
   assert.match(got.mwPriced.text, /At its peak it supplied 1\.20 WETH and owed 3\.1K USDT/);
 });
 
+test("Compound V2: the page is held for the life only where it waits for that read", () => {
+  const marks = (k) => [...got[k].html.matchAll(/data-first-view-pending="([a-z]*)"/g)].map((m) => m[1]);
+  assert.ok(marks("v2ClosedWaited").includes("life"));
+  assert.deepEqual(marks("v2OpenWaited"), ["life"], "the liquidation note");
+  // A history read in the sum's place holds no page past its live reads.
+  assert.ok(marks("v2ClosedInstead").length > 0);
+  assert.ok(!marks("v2ClosedInstead").includes("life"));
+  assert.deepEqual(marks("v2OpenInstead"), []);
+  // Nothing asked for it: no wait, and the figures say it is not read.
+  assert.deepEqual(marks("v2ClosedUnasked"), []);
+  assert.deepEqual(marks("v2OpenUnasked"), []);
+  has("v2ClosedUnasked", "has not read the account's whole history");
+  has("v2ClosedUnasked", "Try again");
+  lacks("v2OpenUnasked", "Try again");
+});
+
 test("Compound V3: the history read tells whether a closed account reopened", () => {
   // Still being read: the peaks, the summary and the figures wait.
-  assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
+  assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending="[a-z]*"/g) ?? []).length, 5);
   lacks("compoundClosedReading", "At its peak");
   // weth-repaid emptied and started again: its peaks are the whole history's.
   has("compoundReopened", "was closed on 1 Oct 2026, after it last started again from nothing.");
   has("compoundReopened", "Peak collateral, all time");
   has("compoundReopened", "Peak debt, all time");
   lacks("compoundReopened", "At its peak");
+  // Its lines cover what it last held: the peaks are the rows' since then.
+  has(
+    "compoundLast",
+    "Since it was last opened, on 1 Oct 2026, it held at most 914.67 wstETH and owed at most 1.0K WETH",
+  );
+  has("compoundLast", "1,000.09886158222");
+  lacks("compoundLast", "all time");
   // usdt-unlogged keeps a balance after its absorb: the index's word stands,
   // with no note leaning on a life that never ended.
   has("compoundUnended", "Liquidated 22 Dec 2025");
@@ -1101,7 +1130,11 @@ test("Dolomite: a closed account states its last life", () => {
   has("dlLiquidated", "This account on Dolomite was liquidated on 10 Oct 2025. At its peak it supplied ");
   has("dlLiquidated", "Collateral seized");
   has("dlLiquidated", "to the event that emptied it. 26 days");
-  // Before the index's word follows the latest life, and after.
+  // Reopened with a tenth of the first life's balances.
+  has("dlLast", "it supplied at most 6.6K WLFI and owed at most 8.0K USD1");
+  lacks("dlLast", "all time");
+  // Before the index's word follows the latest life, and after. A market its
+  // last life held has no line, so the peaks are the whole history's.
   for (const k of ["dlReopened_liquidated", "dlReopened_closed"]) {
     has(k, "after it last started again from nothing.");
     has(k, "It was liquidated on 10 Oct 2025, before it last started from nothing.");
@@ -1187,7 +1220,14 @@ test("Aave V4: a closed position states its last life", () => {
   has("v4Reopened", "Outcome Closed 21 Apr 2026");
   has("v4Reopened", "It was liquidated on 6 Jan 2026, before it last started from nothing.");
   for (const w of ["At its peak", "Collateral seized"]) lacks("v4Reopened", w);
-  has("v4Reopened", "Peak collateral, all time");
+  has("v4Reopened", "Since it was last opened, on 11 Apr 2026, it supplied at most $2.0K and owed at most $1.0K");
+  // The first life owed $1.0K at its peak and the last $897.
+  has("v4Last", "Since it was last opened, on 11 Apr 2026, it supplied at most $2.0K and owed at most $897.00");
+  has("v4Last", "the highest since the position was last opened");
+  lacks("v4Last", "all time");
+  // No price in the last life: the whole history's peaks, and said to be.
+  has("v4LastUnpriced", "Peak debt, all time");
+  has("v4LastUnpriced", "$1.0K");
   has("v4Unended", "so no event emptied it. —");
 });
 

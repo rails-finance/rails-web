@@ -25,6 +25,7 @@ import {
   ctokenClosedFigures,
   ctokenLifeRead,
   ctokenOverviewSlots,
+  sinceOpened,
 } from "@/components/shared/first-view/ctoken-overview";
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { FirstViewHeadline, FirstViewSlots } from "@/components/shared/first-view/slots";
@@ -157,7 +158,7 @@ export interface AaveV4FirstViewProps {
 }
 
 export function AaveV4FirstView({
-  spoke,
+  spoke: served,
   live,
   events,
   historyComplete,
@@ -168,17 +169,20 @@ export function AaveV4FirstView({
   menu,
 }: AaveV4FirstViewProps) {
   const chain = live && live !== "failed" && !live.chainStale ? live : null;
+  const holds = !served.isClosed;
+  const status = holds ? "open" : served.ending.liquidated ? "liquidated" : "closed";
+  const life = aaveV4LifeOf(served.lastLife, holds);
+  const r = ctokenLifeRead(status, life, life ? "done" : "withheld");
+  // The life told decides the peaks, their labels and the date together.
+  const last = r.told?.reopened ? served.lastLifePeaks : undefined;
+  const spoke = last ? { ...served, ...last } : served;
   const { owes } = spoke;
   const known = !spoke.openUnknown;
-  const holds = !spoke.isClosed;
   const card = useAaveV4SpokeCardSlots({ spoke, showInfo: false, owner, txCount, riskPremium, exports: null });
   const words = aaveV4FirstViewWords(spoke.name);
   const W = { ...words, unread: historyComplete ? words.unstated : words.unread };
   if (card.surface !== "detail") return null;
 
-  const status = holds ? "open" : spoke.ending.liquidated ? "liquidated" : "closed";
-  const life = aaveV4LifeOf(spoke.lastLife, holds);
-  const r = ctokenLifeRead(status, life, life ? "done" : "withheld");
   const { liquidations, endedDebt } = aaveV4Liquidations(events);
   const note = liquidationNote(
     {
@@ -211,7 +215,7 @@ export function AaveV4FirstView({
       ...(!unseen && spoke.supplyingSymbols.length === 0 ? ["supplied"] : []),
       ...(spoke.borrowingSymbols.length === 0 ? ["debt"] : []),
     ],
-    words: W,
+    words: last && r.told ? sinceOpened(W, r.told.from) : W,
     hook: "aave-v4-first-view",
     noun: POSITION_NOUN["aave-v4"],
     protocol: { icon: "aave-v4", name: "Aave V4" },
@@ -237,14 +241,15 @@ export function AaveV4FirstView({
         aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt, spoke.peakDebtUnpriced),
       ].some((s) => s != null && s.prov == null),
     closedFigures: ctokenClosedFigures(r, borrowedEver, W, AAVE_V4_LIFE_PROV),
-    borrowedAtPeak: borrowedEver,
+    borrowedAtPeak: last ? spoke.lastLife?.borrowed === true : borrowedEver,
     liquidated: r.liquidated,
     priceAssets,
     pricesPending: holds && prices === "pending",
     menu,
   });
   if (!slots) return null;
-  if (!holds) return <FirstViewWithReceipts slots={ctokenOverviewSlots(slots, r, status, W, note, NAME)} />;
+  if (!holds)
+    return <FirstViewWithReceipts slots={ctokenOverviewSlots(slots, r, status, W, note, NAME, last != null)} />;
 
   if (!known) {
     const waiting = live === null;
@@ -253,7 +258,7 @@ export function AaveV4FirstView({
         slots={{
           ...slots,
           glance: null,
-          ...(waiting ? lifePending(slots) : { summary: W.openUnread }),
+          ...(waiting ? lifePending(slots, "") : { summary: W.openUnread }),
           ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
         }}
       />

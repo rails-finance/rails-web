@@ -19,6 +19,7 @@ import {
 import { FirstViewSummary } from "@/components/shared/first-view/first-view";
 import type { FirstViewFigure, FirstViewSlots } from "@/components/shared/first-view/slots";
 import { Prov, type Provenance } from "@/components/shared/provenance";
+import { StandingWait } from "@/components/shared/lifetime-flows-panel";
 import { formatDate } from "@/lib/date";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import type { CTokenLife, CTokenTotal, LifeProv } from "@/lib/shared/ctoken-life";
@@ -54,6 +55,8 @@ export interface CTokenLifeRead {
   liquidated: boolean;
   /** The flows are still being read. */
   reading: boolean;
+  /** The page is not shown until that read ends. */
+  waited: boolean;
   /** The read ended without the history (failed, or withheld). */
   unread: boolean;
 }
@@ -62,6 +65,7 @@ export function ctokenLifeRead(
   status: "open" | "closed" | "liquidated" | "unread",
   life: CTokenLife | null,
   read: FlowsRead,
+  waited = true,
 ): CTokenLifeRead {
   const ended = status === "closed" || status === "liquidated";
   const told = ended && life?.to == null ? null : life;
@@ -71,6 +75,7 @@ export function ctokenLifeRead(
     // The status is the last life's: a liquidation before it is the note's.
     liquidated: status === "liquidated" && (told == null || told.liquidations > 0),
     reading: read === "reading",
+    waited,
     unread: life == null && (read === "failed" || read === "withheld"),
   };
 }
@@ -151,6 +156,24 @@ export function ctokenClosedFigures(
   ];
 }
 
+/** The words of an account whose peaks are since it was last opened. */
+export function sinceOpened<W extends { ended: { closedUnread: string; liquidatedUnread: string } }>(
+  W: W,
+  from: number,
+) {
+  const { closedUnread, liquidatedUnread } = W.ended;
+  const since = `Since it was last opened, on ${formatDate(from)}, it supplied at most {supplied}`;
+  return {
+    ...W,
+    ended: {
+      ...W.ended,
+      closed: `${closedUnread} ${since} and owed at most {debt}.`,
+      closedNoDebt: `${closedUnread} ${since}.`,
+      liquidated: `${liquidatedUnread} ${since} and owed at most {debt}.`,
+    },
+  };
+}
+
 /** The overview's slots told by the last life: the open summary names the
  *  supplies; a closed account that emptied and filled again says its peaks
  *  are the whole history's (bars while that is not known yet, "—" where the
@@ -169,7 +192,17 @@ export function ctokenOverviewSlots(
 ): FirstViewSlots | null {
   if (!slots) return null;
   const { told, liquidated } = r;
-  const notes: { note?: ReactNode } = note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {};
+  // A read of the life can change the note, on an open account too.
+  const waits = r.reading && r.life == null;
+  const notes: { note?: ReactNode } = note
+    ? {
+        note: (
+          <p className="text-sm text-rb-500" {...(waits && r.waited ? { "data-first-view-pending": "life" } : {})}>
+            {note}
+          </p>
+        ),
+      }
+    : {};
   if (!slots.outcome) {
     // The card heads its supplies "Supplied"; the summary says what they are.
     const named = {
@@ -183,14 +216,13 @@ export function ctokenOverviewSlots(
       ? { ...slots.outcome, word: "Closed", tone: "muted" as const, date: formatDate(told.to) }
       : slots.outcome;
   // The peaks are the whole history's (the index's), save with `lastPeaks`.
-  const waits = r.reading && r.life == null;
   const again = told?.reopened === true;
   const last = liquidated ? W.ended.liquidatedLast : W.ended.closedLast;
   const bare = liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread;
   const ended: FirstViewSlots = {
     ...slots,
     outcome,
-    ...(waits ? lifePending(slots) : {}),
+    ...(waits ? lifePending(slots, r.waited ? "life" : "") : {}),
     ...(r.unread && bare ? lifeUnread(slots, fillNodes(bare, { ended: outcome.date ?? "—" }, name), W.unread) : {}),
     ...(again && lastPeaks ? { headlines: lastLifePeaks(slots.headlines) } : {}),
     ...(again && !lastPeaks && last
@@ -202,4 +234,19 @@ export function ctokenOverviewSlots(
     ...notes,
   };
   return { ...ended, summaryRoom: true, headlines: roomForAllTime(slots.headlines, ended.headlines) };
+}
+
+/** A closed overview with the way to ask again for the life it was shown
+ *  without; the slots as they are without one. */
+export function withAgain(slots: FirstViewSlots | null, again: (() => void) | undefined): FirstViewSlots | null {
+  if (!slots?.outcome || !again) return slots;
+  return {
+    ...slots,
+    note: (
+      <div className="space-y-3 text-sm">
+        {slots.note}
+        <StandingWait read="failed" ask={again} />
+      </div>
+    ),
+  };
 }

@@ -179,6 +179,9 @@ export interface CTokenFlowRow {
   supplyAfter: number | null;
   debtBefore: number | null;
   debtAfter: number | null;
+  /** The side the row moved and its two balances in every digit, where the row
+   *  states them; absent where it moved neither. */
+  exact?: { side: "supply" | "debt"; before?: string; after?: string };
   /** Underlying per whole cToken at the row's block (supply rows). */
   exchangeRate: number | null;
   /** The row's own underlying amount, for the checks. */

@@ -58,6 +58,7 @@ import { CompoundRateNote, useCompoundRates } from "@/components/protocol/compou
 import type { EventSheet } from "@/components/shared/event-sheet";
 import type { Provenance } from "@/components/shared/provenance";
 import { compoundEventSheet } from "./compound-event-sheet";
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
 import { useCometMarket } from "@/lib/compound/deployment-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
@@ -456,6 +457,7 @@ export function useCompoundCells({
     showRates ? previous?.blockNumber : undefined,
     showRates ? blockNumber : undefined,
   );
+  const unlisted = useContext(UnlistedDebtContext);
   const absorbRead = useAbsorbFactors(coords, m.key, ctx.eventType === "absorb_debt");
 
   // The balance sheet (ui-jobs 330): from the replay where the page has one,
@@ -477,6 +479,7 @@ export function useCompoundCells({
             rates,
             absorb: absorbRead,
             unsettled: unreadBalanceText(balanceRead),
+            unlisted,
           })
         : undefined;
 

@@ -26,6 +26,7 @@ import { sumRows } from "@/lib/shared/sum-receipt";
 import type { Provenance } from "@/components/shared/provenance";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import {
+  debtUnseen,
   SHEET_WORDS,
   type EventSheet,
   type SheetRow,
@@ -35,6 +36,7 @@ import {
 import { useContext } from "react";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
@@ -408,6 +410,7 @@ export function useCompoundV2Sheet({
   const focus = useFlowFocus();
   const data = useContext(CTokenLedgerContext);
   const pending = useFlowModelPending();
+  const unseen = useContext(UnlistedDebtContext);
   if (!focus || !data) return undefined;
   const model = focus.model;
   const { states } = data;
@@ -468,8 +471,9 @@ export function useCompoundV2Sheet({
       return w?.size === 1 ? [...w][0] : label;
     };
     const addresses = model.addresses;
-    const sides = (["collateral", "debt"] as const).map((side) =>
-      sheetSide(
+    const owes = state.balances.debt.some((b) => b.amount > DUST);
+    const sides = (["collateral", "debt"] as const).map((side) => {
+      const drawn = sheetSide(
         side,
         state,
         prev,
@@ -481,13 +485,13 @@ export function useCompoundV2Sheet({
         side === "debt" ? repaid : undefined,
         moves(side),
         eventId,
-      ),
-    );
+      );
+      return side === "debt" && !owes && unseen ? { ...drawn, ...debtUnseen(W.sheet_debt_unseen) } : drawn;
+    });
     // Risk and Limits: the Comptroller at the event's block, which the page
     // does not read.
     const unread = { none: W.sheet_unread };
-    const owes = state.balances.debt.some((b) => b.amount > DUST);
-    const againstDebt = owes ? unread : { none: W.sheet_no_debt };
+    const againstDebt = owes ? unread : unseen ? { none: "—", why: W.sheet_debt_unseen } : { none: W.sheet_no_debt };
     // Compound's docs name no ratio for the account: no health factor row (ui-jobs 631).
     const risk: SheetStat[] = [
       { key: "collateral-can-fall", label: W.sheet_fall, tip: W.tip_fall, value: againstDebt },

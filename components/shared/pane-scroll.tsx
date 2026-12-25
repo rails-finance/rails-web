@@ -30,6 +30,7 @@ import {
 } from "@/components/shared/group-list";
 import type { PlaceGap } from "@/lib/shared/timeline-place";
 import { utcDay } from "@/components/shared/flow-day-mark";
+import { readWait } from "@/components/shared/read-wait";
 import { TODAY_CARD, useEventPane, type PanePlace } from "@/components/shared/event-pane";
 import { paneAt, paneMap, paneY, type PaneMap, type PaneRow } from "@/lib/shared/pane-scroll";
 
@@ -197,6 +198,7 @@ export function usePaneScroll<R>({
     let quiet = 0;
     // A step that waits for rows not yet read or drawn.
     let waiting: (() => void) | null = null;
+    const reads = readWait(() => live.current.placed?.gaps);
     /** The step under way is one that waited. */
     let going = false;
     // The gap a step last read into: one a read leaves as it was is
@@ -567,6 +569,7 @@ export function usePaneScroll<R>({
       const after = (got: Promise<boolean>) => {
         const on = () => pane.step(dir);
         waiting = on;
+        if (opened) reads.start(on, opened, got, () => waiting === on && goOn.current());
         void got.then((ok) => {
           if (ok || waiting !== on) return;
           waiting = null;
@@ -687,6 +690,7 @@ export function usePaneScroll<R>({
       into = now.length === ids.length && map ? seen + offset - map.rows[row].y : 0;
     };
     goOn.current = () => {
+      if (reads.holds(waiting)) return;
       const then = waiting;
       waiting = null;
       going = true;

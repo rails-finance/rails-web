@@ -26,6 +26,7 @@ import { replayedIndex } from "@/lib/compound/flows";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
+  debtUnseen,
   SHEET_WORDS,
   type EventSheet,
   type SheetRow,
@@ -137,12 +138,14 @@ export interface CompoundSheetInput {
   absorb: AbsorbFactors | null;
   /** Words for a swept row's base balance that is still being read. */
   unsettled: string;
+  /** The live read finds a debt the events do not show. */
+  unlisted?: boolean;
 }
 
 /** The sheet of a Compound V3 event; `undefined` where the replay does not
  *  hold the event (the cells stand). */
 export function compoundEventSheet(input: CompoundSheetInput): EventSheet | undefined {
-  const { rp, eventId, ctx, coords, label, previous, move, rates, absorb, unsettled } = input;
+  const { rp, eventId, ctx, coords, label, previous, move, rates, absorb, unsettled, unlisted } = input;
   const i = replayedIndex(rp.replayed, eventId);
   if (i < 0) return undefined;
   return sheetOnRead(() => {
@@ -464,24 +467,35 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
       };
     }
 
-    const sides = (["collateral", "debt"] as const).map(sheetSide);
+    const owes = Math.max(0, -r.base) > dust;
+    // A row states the account's base balance after it; one that does not
+    // leaves the debt then to the events.
+    const unseen = unlisted === true && r.ev.units.after == null;
+    const sides = (["collateral", "debt"] as const).map((side) => {
+      const drawn = sheetSide(side);
+      return side === "debt" && !owes && unseen ? { ...drawn, ...debtUnseen(COMPOUND_WORDS.sheet_debt_unseen) } : drawn;
+    });
 
     // ── Risk and Limits ──
     const unread = { none: COMPOUND_WORDS.sheet_unread };
-    const owes = Math.max(0, -r.base) > dust;
+    const againstDebt = owes
+      ? unread
+      : unseen
+        ? { none: "—", why: COMPOUND_WORDS.sheet_debt_unseen }
+        : { none: COMPOUND_WORDS.sheet_no_debt };
     const posts = collHoldings.some((h) => h.after > DUST);
     const risk: SheetStat[] = [
       {
         key: "limit-used",
         label: COMPOUND_WORDS.sheet_limit_used,
         tip: COMPOUND_WORDS.tip_limit_used,
-        value: owes ? unread : { none: COMPOUND_WORDS.sheet_no_debt },
+        value: againstDebt,
       },
       {
         key: "collateral-can-fall",
         label: COMPOUND_WORDS.sheet_fall,
         tip: COMPOUND_WORDS.tip_fall,
-        value: owes ? unread : { none: COMPOUND_WORDS.sheet_no_debt },
+        value: againstDebt,
       },
     ];
 

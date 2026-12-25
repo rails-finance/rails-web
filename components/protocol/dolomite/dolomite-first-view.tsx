@@ -7,6 +7,7 @@
 // values, which its margin ratio divides, and the mark is the account's own
 // line; a closed account's figures are its last life's (lib/dolomite/life.ts).
 
+import { UNREAD_FLOWS, useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import {
@@ -38,6 +39,8 @@ import {
   ctokenClosedFigures,
   ctokenLifeRead,
   ctokenOverviewSlots,
+  sinceOpened,
+  withAgain,
 } from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { accountLabelTip, accountNumberId } from "@/lib/dolomite/asset-catalog";
@@ -46,6 +49,7 @@ import { DOLOMITE_FIRST_VIEW as W } from "@/lib/dolomite/first-view-words";
 import { DOLOMITE_LIFE_PROV, dolomiteLifeOf, type DolomiteLifeFlows } from "@/lib/dolomite/life";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { shortPositionId } from "@/lib/shared/position-name";
+import { dolomiteLastPeaks } from "@/lib/dolomite/closed-record";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
 // check:prov reads this.
@@ -116,7 +120,21 @@ export function DolomiteHeadingMenuRows({
   );
 }
 
-export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu }: DolomiteFirstViewProps) {
+export function DolomiteFirstView({
+  v: served,
+  live,
+  captions,
+  flows: loaded,
+  priceAssets,
+  menu,
+}: DolomiteFirstViewProps) {
+  const { kept, release } = useUnreadAtShow(
+    loaded.read === "reading" && (served.status !== "open" || served.everLiquidated),
+    true,
+  );
+  const flows = kept ? UNREAD_FLOWS : loaded;
+  const last = useMemo(() => (served.status === "open" ? null : dolomiteLastPeaks(flows, served)), [flows, served]);
+  const v = last ? { ...served, ...last.peaks } : served;
   const chain = dolomiteLiveAnswer(live);
   const card = useDolomiteCardSlots({
     v,
@@ -125,7 +143,7 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
     chainPending: live === null,
     holdsRisk: true,
     captions,
-    flows: { read: flows.read, timeline: flows.timeline },
+    flows: { read: flows.read, timeline: flows.timeline, ...(last ? { from: last.from } : {}) },
   });
   const { life, liquidations, endedDebt } = useMemo(() => dolomiteLifeOf(flows), [flows]);
   const r = ctokenLifeRead(v.status, life, flows.read);
@@ -155,7 +173,7 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
               ? { ...card, outcome: { ...card.outcome, dates: [{ at: liquidatedAt }] } }
               : card,
           empty: emptySides(v),
-          words: W,
+          words: last ? sinceOpened(W, last.from) : W,
           hook: "dolomite-first-view",
           noun: POSITION_NOUN.dolomite,
           protocol: { icon: "dolomite", name: "Dolomite" },
@@ -192,7 +210,10 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
           menu,
         })
       : null;
-  const told = ctokenOverviewSlots(slots, r, v.status, W, note, "the Dolomite overview's summary");
+  const told = withAgain(
+    ctokenOverviewSlots(slots, r, v.status, W, note, "the Dolomite overview's summary", last != null),
+    kept ? release : undefined,
+  );
   return (
     <FirstViewWithReceipts
       slots={

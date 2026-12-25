@@ -13,7 +13,8 @@ export interface PageHas {
   history: boolean;
   /** The overview has no figure still waiting for its live read. */
   overview: boolean;
-  /** The flows and the scrubber are built, or are not to be drawn. */
+  /** The flows and the scrubber are built, or are not to be drawn, and the
+   *  overview has the life it is told by. */
   flows: boolean;
   /** The chart is drawn, or is not to be. */
   chart: boolean;

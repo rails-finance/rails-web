@@ -7,6 +7,8 @@
 // closed account's lifetime figures come from the page's Lifetime flows
 // (`compoundLife`).
 
+import { withAgain } from "@/components/shared/first-view/ctoken-overview";
+import { UNREAD_FLOWS, useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
 import { cvCollateralFactorProv } from "@/lib/compound/markets-provenance";
@@ -23,6 +25,7 @@ import { compoundLiveAnswer, type CompoundLiveRead } from "@/components/protocol
 import {
   cardFirstViewSlots,
   FirstViewWithReceipts,
+  lastLifePeaks,
   lifePending,
   lifeUnread,
   liquidationNote,
@@ -47,6 +50,7 @@ import { COMPOUND_FIRST_VIEW as W } from "@/lib/compound/first-view-words";
 import {
   clearedProv,
   compoundEndedInAbsorb,
+  compoundLastPeaks,
   compoundLifeOf,
   earnedProv,
   paidProv,
@@ -233,6 +237,35 @@ export function CompoundHeadingMenuRows({
   return <FirstViewMenuRows {...rest} id={null} status={status} />;
 }
 
+/** The debt the live read finds that the account's events do not show. An
+ *  account whose events leave a balance behind has it in them. */
+export function unlistedOf(
+  v: CompoundPositionView,
+  live: CompoundLiveRead,
+  history: LoadedHistory | undefined,
+  life: ReturnType<typeof compoundLifeOf>,
+) {
+  const chain = compoundLiveAnswer(live);
+  return chain && !(v.status !== "open" && life != null && life.to == null)
+    ? unlistedDebts(
+        [
+          {
+            key: "base",
+            symbol: v.base.symbol,
+            amount: scaleCompoundChainBalance(chain.borrowBalanceRaw || "0", chain.baseDecimals),
+            raw: chain.borrowBalanceRaw || "0",
+            decimals: chain.baseDecimals,
+            priceUsd: chain.quoteUnit === "USD" ? chain.basePrice : null,
+          },
+        ],
+        v.status === "open" && v.side === "borrow" ? ["base"] : [],
+        history,
+        chain.blockNumber,
+        (d) => [["base", d.baseAfter == null ? null : -Number(d.baseAfter)]],
+      )
+    : [];
+}
+
 export interface CompoundFirstViewProps {
   /** The page's account view, its balance the live read's where it landed. */
   v: CompoundPositionView;
@@ -247,7 +280,24 @@ export interface CompoundFirstViewProps {
   history?: LoadedHistory;
 }
 
-export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }: CompoundFirstViewProps) {
+export function CompoundFirstView({
+  v: served,
+  live,
+  flows: loaded,
+  history,
+  priceAssets,
+  menu,
+}: CompoundFirstViewProps) {
+  const { kept, release } = useUnreadAtShow(
+    loaded.read === "reading" && (served.status !== "open" || served.everLiquidated),
+    true,
+  );
+  const flows = kept ? UNREAD_FLOWS : loaded;
+  const last = useMemo(
+    () => (served.status === "open" ? null : compoundLastPeaks(flows, served.peak, served.base.decimals)),
+    [flows, served],
+  );
+  const v = last ? { ...served, peak: last.peak } : served;
   const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null });
   const life = useMemo(() => compoundLifeOf(flows), [flows]);
   const reading = flows.read === "reading" && life == null;
@@ -301,26 +351,8 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
     ...(tips[h.hook] ? { tip: tips[h.hook] } : {}),
   });
   // An open account's headline is the read's debt already; the events may still
-  // not show it. An account whose events leave a balance behind has it in them.
-  const unlisted =
-    chain && !(v.status !== "open" && life != null && life.to == null)
-      ? unlistedDebts(
-          [
-            {
-              key: "base",
-              symbol: v.base.symbol,
-              amount: scaleCompoundChainBalance(chain.borrowBalanceRaw || "0", chain.baseDecimals),
-              raw: chain.borrowBalanceRaw || "0",
-              decimals: chain.baseDecimals,
-              priceUsd: chain.quoteUnit === "USD" ? chain.basePrice : null,
-            },
-          ],
-          v.status === "open" && v.side === "borrow" ? ["base"] : [],
-          history,
-          chain.blockNumber,
-          (d) => [["base", d.baseAfter == null ? null : -Number(d.baseAfter)]],
-        )
-      : [];
+  // not show it.
+  const unlisted = unlistedOf(v, live, history, life);
   const slots = cardFirstViewSlots({
     card,
     empty: [
@@ -370,18 +402,21 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
     endedSummary: ({ coll, debt, ended, liquidated }) =>
       fillNodes(
         thenClosed(
-          told?.reopened
-            ? liquidated
-              ? W.ended.liquidatedLast
-              : W.ended.closedLast
-            : liquidated
-              ? W.ended.liquidated
-              : borrowedAtPeak
-                ? W.ended.closed
-                : W.ended.closedNoDebt,
+          last
+            ? W.lastPeaks(liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread, borrowedAtPeak)
+            : told?.reopened
+              ? liquidated
+                ? W.ended.liquidatedLast
+                : W.ended.closedLast
+              : liquidated
+                ? W.ended.liquidated
+                : borrowedAtPeak
+                  ? W.ended.closed
+                  : W.ended.closedNoDebt,
         ),
         {
           market: v.marketLabel,
+          opened: last ? formatDate(last.from) : "—",
           ended: closedAt != null ? formatDate(closedAt) : (ended ?? "—"),
           liquidated: absorbedAt != null ? formatDate(absorbedAt) : "—",
           coll: said["peak-collateral"] ?? coll,
@@ -405,9 +440,11 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
     ...slots,
     headlines: slots.headlines.map(worded),
     outcome,
-    // The peaks are the whole history's (the index's): one that emptied
-    // and filled again says so.
-    ...(slots.outcome && told?.reopened ? { headlines: wholeHistoryPeaks(slots.headlines.map(worded)) } : {}),
+    // One that emptied and filled again says whether its peaks are the last
+    // life's or the whole history's (the index's).
+    ...(slots.outcome && told?.reopened
+      ? { headlines: (last ? lastLifePeaks : wholeHistoryPeaks)(slots.headlines.map(worded)) }
+      : {}),
     // Until the history is read, whether it reopened is not known; where
     // the read ended without it, the peaks are "—" and the summary names none.
     ...(slots.outcome && reading ? lifePending(slots) : {}),
@@ -431,15 +468,24 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
           ),
         }
       : {}),
-    ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
+    ...(note
+      ? {
+          note: (
+            <p className="text-sm text-rb-500" {...(reading ? { "data-first-view-pending": "life" } : {})}>
+              {note}
+            </p>
+          ),
+        }
+      : {}),
   };
   return (
     <FirstViewWithReceipts
-      slots={
+      slots={withAgain(
         drawn?.outcome
           ? { ...drawn, summaryRoom: true, headlines: roomForAllTime(slots!.headlines.map(worded), drawn.headlines) }
-          : drawn
-      }
+          : drawn,
+        kept ? release : undefined,
+      )}
     />
   );
 }

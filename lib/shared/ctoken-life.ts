@@ -13,6 +13,7 @@ import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
 import { CT, type CTokenFlowReplay } from "@/lib/shared/ctoken-flows";
 import type { LeftOut } from "@/lib/shared/flows-sum";
+import { linesSince, type PeakLine } from "@/lib/shared/ctoken-peaks";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 
 /** Under a cent, a balance is dust. */
@@ -132,6 +133,37 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
     // block, where two liquidations would count as one.
     liquidations: new Set(rows.filter((r) => r.ev.kind === "liquidation").map((r) => r.ev.tx ?? r.ev.block)).size,
   };
+}
+
+/** A closed account's peak lines since it was last opened, where it had emptied
+ *  before; null else, and where the page has not read its whole history. */
+export function ctokenLastPeaks<L extends PeakLine>(
+  { read, replay }: CTokenFlows,
+  lines: { peakSupplies: readonly L[]; peakBorrows: readonly L[] },
+): { from: number; peaks: { peakSupplies: L[]; peakBorrows: L[] } } | null {
+  if (read !== "done" || !replay) return null;
+  const lives = ctokenLives(replay);
+  const last = lives.at(-1);
+  if (!last || last.to == null || lives.length < 2) return null;
+  const decimals = new Map([...lines.peakSupplies, ...lines.peakBorrows].map((l) => [l.market, l.decimals]));
+  const peaks = linesSince(
+    replay.replayed.slice(last.first, last.last + 1).flatMap(({ ev }) => {
+      if (!ev.exact) return [];
+      const { side, before, after } = ev.exact;
+      return [
+        {
+          market: ev.market,
+          decimals: decimals.get(ev.market) ?? 18,
+          side,
+          ...(side === "supply"
+            ? { supplyBefore: before, supplyAfter: after }
+            : { debtBefore: before, debtAfter: after }),
+        } as const,
+      ];
+    }),
+    lines,
+  );
+  return peaks && { from: last.from, peaks };
 }
 
 export type LifeProv = Record<"paid" | "earned" | "seized", Provenance>;

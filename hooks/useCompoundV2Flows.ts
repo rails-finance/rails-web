@@ -182,6 +182,9 @@ export interface CompoundV2Told {
   served: CompoundV2Totals | null;
   asked: boolean;
   ask: () => void;
+  /** The page is not shown until it is read: the server's sum, or a history the
+   *  page reads unasked. False where the history is read in the sum's place. */
+  waited: boolean;
 }
 
 /** One of the server's sums over the life, read when asked and again only after
@@ -599,6 +602,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
         served: null,
         asked,
         ask,
+        waited: unasked || p.wholeEvents != null,
       };
     }
     const { got } = totals;
@@ -624,8 +628,25 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
       served: got,
       asked: totals.asked,
       ask: totals.ask,
+      waited: true,
     };
-  }, [summed, counted, history, replay, facts, asked, ask, totals, now, live, unread, p.open, p.fixedPrices]);
+  }, [
+    unasked,
+    p.wholeEvents,
+    summed,
+    counted,
+    history,
+    replay,
+    facts,
+    asked,
+    ask,
+    totals,
+    now,
+    live,
+    unread,
+    p.open,
+    p.fixedPrices,
+  ]);
   const basis = useMemo(
     () => ({
       opts,

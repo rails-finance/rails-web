@@ -72,3 +72,26 @@ export function withBalancePeaks<L extends PeakLine>(
     return { ...l, amount, amountRaw: v.toString() };
   });
 }
+
+/** A closed account's peak lines over the rows since it was last opened, in the
+ *  markets it then held. Null where one of its balances is not stated, or a
+ *  market it held has no line: the whole history's peaks stand. */
+export function linesSince<L extends PeakLine>(
+  rows: readonly PeakRow[],
+  lines: { peakSupplies: readonly L[]; peakBorrows: readonly L[] },
+): { peakSupplies: L[]; peakBorrows: L[] } | null {
+  const stated = (r: PeakRow) =>
+    (r.side === "supply" ? [r.supplyBefore, r.supplyAfter] : [r.debtBefore, r.debtAfter]).every((v) => v != null);
+  if (lines.peakSupplies.length + lines.peakBorrows.length === 0 || !rows.every(stated)) return null;
+  const peaks = balancePeaks(rows);
+  const named = (side: "supply" | "debt", all: readonly L[]) =>
+    [...peaks].every(([m, p]) => (p[side] ?? BigInt(0)) <= BigInt(0) || all.some((l) => l.market === m));
+  if (!named("supply", lines.peakSupplies) || !named("debt", lines.peakBorrows)) return null;
+  const of = (side: "supply" | "debt", all: readonly L[]) =>
+    withBalancePeaks(
+      all.filter((l) => (peaks.get(l.market)?.[side] ?? BigInt(0)) > BigInt(0)),
+      peaks,
+      side,
+    );
+  return { peakSupplies: of("supply", lines.peakSupplies), peakBorrows: of("debt", lines.peakBorrows) };
+}

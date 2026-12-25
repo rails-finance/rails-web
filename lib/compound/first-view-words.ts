@@ -48,6 +48,9 @@ export const COMPOUND_FIRST_VIEW = {
     closedUnread: "This {market} account on Compound V3 was closed on {ended}.",
     liquidatedUnread: "This {market} account on Compound V3 was liquidated on {ended}.",
   },
+  /** The summary where the peaks are since the account was last opened. */
+  lastPeaks: (text: string, borrowed: boolean) =>
+    `${text} Since it was last opened, on {opened}, it held at most {coll}${borrowed ? " and owed at most {debt}" : ""}.`,
   /** A liquidated account's summary where a later event emptied it. */
   thenClosed: (text: string, sameDay: boolean) =>
     text.replace(

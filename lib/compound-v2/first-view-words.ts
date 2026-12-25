@@ -59,10 +59,3 @@ export const COMPOUND_V2_FIRST_VIEW = {
   liquidatedBefore: (date: string) => `It was liquidated on ${date}, before it last started from nothing.`,
   unpriced: "An event behind this figure has no oracle price, so it is not shown.",
 } as const satisfies AaveFamilyFirstViewWords & Record<string, unknown>;
-
-/** What follows the way an account ended where its peaks are since it was last
- *  opened. */
-export const COMPOUND_V2_LAST_PEAKS = {
-  borrowed: "Since it was last opened, on {opened}, it supplied at most {supplied} and owed at most {debt}.",
-  noDebt: "Since it was last opened, on {opened}, it supplied at most {supplied}.",
-};

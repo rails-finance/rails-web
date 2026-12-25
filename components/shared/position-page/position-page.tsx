@@ -37,6 +37,7 @@ import { featureOn, isOff, type Feature } from "@/lib/shared/feature-off";
 import { buildFlowModel, DAY_MS, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { LifeCount } from "@/lib/shared/life-count-store";
 import type { FigurePart } from "@/lib/shared/figure-tabs";
+import { PageWaitingContext } from "@/components/shared/position-page/page-shown";
 import { FLOWS_PARTS } from "@/lib/shared/pane-tabs";
 
 /** What the strip and the Chart tab draw. */
@@ -227,8 +228,6 @@ function PageBody({
     </>
   );
 }
-
-const PageWaitingContext = createContext(true);
 
 /** Starts the charts' read after the page has shown, where they show. */
 function AskWhenShown({ ask }: { ask: () => void }) {
