@@ -3,12 +3,12 @@
 // sealed ledger rails-server replays from them, or the LitePSM fee that prices
 // USDS in USDC. The rules are rails-ops reference/sky-savings-pipeline.md.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { SkySavingsEventType } from "@/lib/shared/types/event-shape";
 import { explorerUrl } from "@/lib/shared/chains";
 import { RAY, jugRpow } from "@/lib/makerdao/drip";
 import { LITE_PSM, SKY_CHAIN_ID, SUSDS, USDS_PSM_WRAPPER } from "@/lib/sky-savings/constants";
-import type { SkyAsOf, SkyDrip } from "@/lib/sky-savings/types";
+import type { SkyAsOf, SkyDrip, SkyRateChange } from "@/lib/sky-savings/types";
 
 const SUSDS_CONTRACT = { name: "sUSDS (Savings USDS)", address: SUSDS.address };
 const LEDGER = "Rails index · sky-savings ledger, sealed at the page's block";
@@ -172,6 +172,75 @@ export const chiProv = (asOf: SkyAsOf): Provenance => {
     source: { block },
   };
 };
+
+/** The operands of a completed day's share price, for its receipt. `ssr` is the
+ *  last change at or before the day's last Drip: a File('ssr') lands only in a
+ *  block that also dripped. rails-server's answer states the result and that
+ *  Drip's block, and neither the chi nor the time of the Drip: the page holds
+ *  those where one of the position's events (`at`) is in that block. */
+export function chiDayInputs(
+  c: { day: number; lastDripBlock: number; chiAtDayEnd: string },
+  changes: readonly Pick<SkyRateChange, "blockNumber" | "ssr">[],
+  at?: { chi: string; timestamp: number },
+): ProvInput[] {
+  const set = changes
+    .filter((r) => r.blockNumber <= c.lastDripBlock)
+    .reduce<(typeof changes)[number] | null>((a, r) => (a && a.blockNumber > r.blockNumber ? a : r), null);
+  const end = (c.day + 1) * 86_400;
+  const drip = `block ${n(c.lastDripBlock)}`;
+  const grown = set && at ? jugRpow(BigInt(set.ssr), BigInt(end - at.timestamp), RAY) : null;
+  const apart = grown != null && at && (grown * BigInt(at.chi)) / RAY !== BigInt(c.chiAtDayEnd);
+  const lacks = [...(at ? [] : ["chi", "rho"]), ...(set ? [] : ["ssr"])];
+  return [
+    {
+      label: "chi at the day's last Drip (27 decimals)",
+      value: at?.chi ?? "—",
+      note: at
+        ? `at ${drip}, from this position's event there`
+        : `the Drip log at ${drip} states it; rails-server's rates answer leaves it out`,
+      kind: "chain",
+    },
+    {
+      label: "ssr (per second, 27 decimals)",
+      value: set?.ssr ?? "—",
+      note: set
+        ? `set at block ${n(set.blockNumber)}, in force at ${drip}`
+        : `the page holds no Savings Rate change at or before ${drip}`,
+      kind: "chain",
+    },
+    { label: "day end", value: String(end), note: utc(end), kind: "chain-derived", definition: true },
+    {
+      label: "rho, the time of that Drip",
+      value: at ? String(at.timestamp) : "—",
+      note: at
+        ? `${utc(at.timestamp)}, the time of ${drip}`
+        : `the time of ${drip}; rails-server's rates answer leaves it out`,
+      kind: "chain",
+    },
+    {
+      label: "rpow",
+      value: grown?.toString() ?? "—",
+      step: true,
+      note:
+        grown != null && at
+          ? `ssr to the power day end − rho (${n(end - at.timestamp)} seconds), at 27 decimals, rounded half up`
+          : `ssr to the power day end − rho: it needs ${lacks.filter((x) => x !== "chi").join(" and ")}`,
+      kind: "chain-derived",
+    },
+    {
+      label: "the result, 27 decimals",
+      value: c.chiAtDayEnd,
+      note: `worked by rails-server from the Drip at ${drip}${
+        lacks.length
+          ? `; it cannot be reworked here without ${lacks.length > 1 ? `${lacks.slice(0, -1).join(", ")} and ${lacks.at(-1)}` : lacks[0]}`
+          : apart
+            ? "; the rows above give a different figure"
+            : ""
+      }`,
+      kind: "chain-derived",
+    },
+  ];
+}
 
 export const rateProv = (block: number, ssr: string, annual: string): Provenance => ({
   kind: "chain",

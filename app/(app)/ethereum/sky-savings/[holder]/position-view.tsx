@@ -155,15 +155,17 @@ export default function SkySavingsPositionView({
   const totals = useMemo(() => (days ? skyLifetimeTotals(days) : null), [days]);
   const flowTimeline = useMemo(
     () =>
-      days && rates ? withChanges(skyFlowTimeline(days, rates, position, asOf, todayDay), skyFlowChanges(rates)) : null,
-    [days, rates, position, asOf, todayDay],
+      days && rates
+        ? withChanges(skyFlowTimeline(days, rates, position, asOf, todayDay, skyEvents), skyFlowChanges(rates))
+        : null,
+    [days, rates, position, asOf, todayDay, skyEvents],
   );
 
   const over = useCallback(
     (only: ReadonlySet<string>) => {
       const left = skyEvents.filter((e) => only.has(e.id));
       const rows = skyDaysFromEvents(left, left.length);
-      return rows && rates ? skyFlowTimeline(rows, rates, position, asOf, todayDay) : null;
+      return rows && rates ? skyFlowTimeline(rows, rates, position, asOf, todayDay, skyEvents) : null;
     },
     [skyEvents, rates, position, asOf, todayDay],
   );

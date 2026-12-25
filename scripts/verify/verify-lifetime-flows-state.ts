@@ -2789,7 +2789,7 @@ test("Sky Savings: the share price in place of the sUSDS price, chi per day at i
     { day: 99, date: "", lastDripBlock: 60, chiAtDayEnd: RAY(1.0101).toString() },
     { day: 101, date: "", lastDripBlock: 80, chiAtDayEnd: RAY(1.0103).toString() },
   ];
-  const s = skyShareLine(chiDaily, 100, { block: 99, chi: RAY(1.0105).toString() }, 102)!;
+  const s = skyShareLine({ chiDaily, ssr: [] }, 100, { block: 99, chi: RAY(1.0105).toString() }, 102)!;
   assert.deepEqual(
     s.points.map((p) => [p[0], +p[1].toFixed(6), p[2]]),
     [
