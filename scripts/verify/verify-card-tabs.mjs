@@ -34,7 +34,8 @@
 //   p. the strip under the pane's cards reads Chart, Figures, Redemptions (on a
 //      Trove; then Map, where maps are drawn), each a tab controlling the one
 //      card in view; Figures has its second row, Overview, Collateral, Debt,
-//      Risk and limits. Under Overview the event's sheet stands with its
+//      Risk and limits, less a side whose headline in the sheet has no
+//      figure. Under Overview the event's sheet stands with its
 //      breakdown off and its explanation under it, Learn more inside; under
 //      each part the sheet stands with its breakdown on and the explanation
 //      hidden; on Chart the chart is in view and Figures is not. The pane
@@ -90,8 +91,10 @@ const PANE_SUBJECTS = [
     tabs: ["Chart", "Figures"],
   },
 ];
-/** The second row under Figures (lib/shared/figure-tabs.ts), the same on each. */
+/** The second row under Figures (lib/shared/figure-tabs.ts): Overview, then a
+ *  tab for each part the event's sheet states something of. */
 const FIGURE_TABS = ["Overview", "Collateral", "Debt", "Risk and limits"];
+const PART_OF = { Collateral: "collateral", Debt: "debt", "Risk and limits": "risk" };
 /** Learn more: T4, or the "?" a family passes into the footer
  *  (verify-anatomy-codes.mjs reads it the same way). */
 const LEARN_MORE = '[data-anatomy~="T4"], button[aria-label^="Learn more"]';
@@ -478,6 +481,14 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
           sheetShown: sheets.some(shown),
           breakdown: sheets[0]?.getAttribute("data-sheet-breakdown") ?? null,
           topline: pane.querySelectorAll("[data-sheet-topline]").length,
+          // The sides whose headline has no figure other than zero, by tab.
+          unstated: ["Collateral", "Debt"].filter((t) => {
+            const side = body("figures")
+              ?.querySelector(`[data-topline-headline="${t.toLowerCase()}"]`)
+              ?.cloneNode(true);
+            side?.querySelectorAll("[data-reveal-tip], [data-prov-hidden]").forEach((e) => e.remove());
+            return !/[1-9]/.test(side?.textContent ?? "");
+          }),
           chart: !!chart && shown(chart),
           switches: document.querySelectorAll(
             "[data-event-pane] [data-sheet-switch], [data-pane-head] [data-sheet-switch]",
@@ -507,9 +518,10 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     .catch(() => {});
   const over = await readPane(s.id).catch(() => null);
   const second = await figureTabWords(page);
+  const want = FIGURE_TABS.filter((t) => !over?.unstated.includes(t));
   check(
-    `p. ${s.name} @${width}: the pane's tabs read ${TABS.join(", ")}, Figures chosen, and under it ${FIGURE_TABS.join(", ")}`,
-    !!over && tabsOk(over, "figures") && over.figure === "overview" && second?.join() === FIGURE_TABS.join(),
+    `p. ${s.name} @${width}: the pane's tabs read ${TABS.join(", ")}, Figures chosen, and under it ${want.join(", ")}`,
+    !!over && tabsOk(over, "figures") && over.figure === "overview" && second?.join() === want.join(),
     JSON.stringify(over && { tabs: over.tabs.map((t) => t.text), open: over.open, named: over.named, second }),
   );
   check(
@@ -525,7 +537,7 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
       over.switches === 0,
     said(over),
   );
-  for (const part of ["collateral", "debt", "risk"]) {
+  for (const part of want.slice(1).map((t) => PART_OF[t])) {
     const pressed = await openFigureTab(page, part);
     const r = await readPane(s.id).catch(() => null);
     check(
@@ -562,9 +574,15 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     .waitFor({ state: "attached", timeout: 60000 })
     .catch(() => {});
   const next = await readPane(other ?? "").catch(() => null);
+  const nextTabs = await figureTabWords(page);
   check(
-    `q. ${s.name} @${width}: another event selected keeps Figures and its Debt tab, and shows its own sheet`,
-    moved && !!next && next.open === "figures" && next.figure === "debt" && next.sheet && next.sheets === 1,
+    `q. ${s.name} @${width}: another event selected keeps Figures and its Debt tab, or Overview where it states no debt, and shows its own sheet`,
+    moved &&
+      !!next &&
+      next.open === "figures" &&
+      next.figure === (nextTabs?.includes("Debt") ? "debt" : "overview") &&
+      next.sheet &&
+      next.sheets === 1,
     said(next),
   );
   check(`p. ${s.name} @${width}: no page error`, errors.length === 0, errors.join("; "));
