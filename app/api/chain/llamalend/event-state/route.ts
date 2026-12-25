@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { answerBlocks } from "@/lib/api/grouped-blocks";
 import { readLlamalendEventState } from "@/lib/sources/chain/llamalend-event-state";
 import { UnknownLlamalendMarketError } from "@/lib/sources/chain/llamalend-position";
 import { normalizeAddressParam } from "@/lib/llamalend/asset-catalog";
@@ -15,7 +16,14 @@ import { readerIpFromRequest } from "@/lib/api/reader-ip";
 
 export const runtime = "nodejs";
 
+/** The blocks of a group (`blocks=`, lib/api/grouped-blocks.ts) read together. */
+const AT_ONCE = 6;
+
 export async function GET(request: NextRequest) {
+  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+}
+
+async function atBlock(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const controller = normalizeAddressParam(sp.get("controller") ?? "");
   const user = normalizeAddressParam(sp.get("user") ?? "");
