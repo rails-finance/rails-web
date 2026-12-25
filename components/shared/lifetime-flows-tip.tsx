@@ -32,7 +32,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
 import { Prov, provInspector } from "@/components/shared/provenance";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -44,7 +44,15 @@ import {
   flowRemainderProv,
   flowSegmentProv,
 } from "@/lib/shared/flows-timeline-provenance";
-import { apportionDollars, NO_FIGURE, sideSumRows, smallAmountText, sumBasis, wholeUsd } from "@/lib/shared/flows-sum";
+import {
+  apportionDollars,
+  NO_FIGURE,
+  sideSumRows,
+  smallAmountText,
+  sumBasis,
+  wholeUsd,
+  withoutWords,
+} from "@/lib/shared/flows-sum";
 import { roundAway } from "@/lib/shared/shown-usd";
 import { barShare, shownValue } from "@/lib/shared/flows-timeline";
 import type {
@@ -215,6 +223,9 @@ export const KEEP_PANEL = { "data-flow-keep-panel": "" } as const;
 /** One asset's part of a segment, as the segment's panel lists it. */
 export type PanelPart = { symbol: string; usd: number; token?: boolean };
 
+/** Lets a tip's body ask its popover for a panel's width, while its list is open. */
+const PanelWideContext = createContext<(wide: boolean) => void>(() => {});
+
 /** Rows a segment's panel lists before it counts the rest. */
 const PANEL_ROWS = 6;
 const POP_W = 336;
@@ -227,7 +238,7 @@ export function FlowPanelShell({
   anchor,
   onClose,
   focusOnOpen,
-  width: popW = POP_W,
+  width: asked = POP_W,
   children,
 }: {
   label: string;
@@ -242,6 +253,8 @@ export function FlowPanelShell({
   const phone = useMediaQuery(PHONE_QUERY);
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  const [wide, setWide] = useState(false);
+  const popW = wide ? POP_W : asked;
   const latest = useRef({ anchor, onClose });
   useLayoutEffect(() => {
     latest.current = { anchor, onClose };
@@ -316,11 +329,12 @@ export function FlowPanelShell({
   }, [focusOnOpen, phone, pos]);
 
   if (typeof document === "undefined") return null;
+  const body = <PanelWideContext.Provider value={setWide}>{children}</PanelWideContext.Provider>;
   if (phone)
     return (
       <MobileSheet label={label} mode="live" dismiss onClose={onClose}>
-        <div data-anatomy="F3.3" data-flow-panel="sheet">
-          {children}
+        <div className="text-sm" data-anatomy="F3.3" data-flow-panel="sheet">
+          {body}
         </div>
       </MobileSheet>
     );
@@ -355,17 +369,19 @@ export function FlowPanelShell({
       >
         <X size={14} aria-hidden />
       </button>
-      {children}
+      {body}
     </div>,
     document.body,
   );
 }
 
+const capitalised = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
 /** The panel's first line: the date its figures are at, with the cursor's
  *  steps either side. */
 function PanelDate({ cursor }: { cursor: FlowCursor | null }) {
   if (!cursor) return null;
-  const words = cursor.at.charAt(0).toUpperCase() + cursor.at.slice(1);
+  const words = capitalised(cursor.at);
   const btn =
     "inline-flex size-7 shrink-0 items-center justify-center rounded-md text-rb-500 hover:text-foreground disabled:opacity-30 disabled:hover:text-rb-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rb-400";
   return (
@@ -395,7 +411,9 @@ function PanelDate({ cursor }: { cursor: FlowCursor | null }) {
 
 /** A segment's tip on the Aave and Liquity families: the date its figures are at, its
  *  swatch and line, its value and its share of its bar's length (everything
- *  that came in on that side); on a busy bar, what is held. */
+ *  that came in on that side); on a busy bar, what is held. A figure that
+ *  stands without an asset ends by saying so. On what is held, "What's in this
+ *  total" opens the side's sum and each asset in it. */
 export function SegmentTipBody({
   side,
   seg,
@@ -404,6 +422,9 @@ export function SegmentTipBody({
   isLive,
   daily,
   share: withShare = true,
+  held,
+  swatch,
+  words,
 }: {
   side: FlowSide;
   seg: FlowSegment;
@@ -413,7 +434,13 @@ export function SegmentTipBody({
   daily: boolean;
   /** False on a busy bar, drawn at the scale of what is held. */
   share?: boolean;
-}) {
+} & Pick<Parameters<typeof SideSumTable>[0], "held" | "swatch" | "words">) {
+  const [listed, setListed] = useState(false);
+  const setWide = useContext(PanelWideContext);
+  useLayoutEffect(() => {
+    setWide(listed);
+    return () => setWide(false);
+  }, [setWide, listed]);
   const hues = useFlowHues();
   const cursor = useContext(FlowCursorContext);
   const unit = useFlowUnit(side);
@@ -424,7 +451,7 @@ export function SegmentTipBody({
     <div className="flex flex-col gap-1" data-flow-seg-tip={side}>
       {cursor && (
         <p className="pr-7 text-rb-500 tabular-nums" data-flow-panel-date="">
-          {cursor.at.charAt(0).toUpperCase() + cursor.at.slice(1)}
+          {capitalised(cursor.at)}
         </p>
       )}
       <div className="flex items-center gap-2 pr-6 text-sm font-semibold">
@@ -440,6 +467,35 @@ export function SegmentTipBody({
         <p className="text-rb-500" data-flow-seg-share="" data-prov-exempt="">
           {pct} of the {side === "collateral" ? "collateral" : "debt"} bar
         </p>
+      )}
+      {seg.without && seg.without.length > 0 && !listed && (
+        <p className="text-rb-500" data-flow-seg-without="" data-prov-exempt="">
+          {capitalised(withoutWords(seg.without))}
+        </p>
+      )}
+      {seg.fill === "held" && (
+        <button
+          type="button"
+          aria-expanded={listed}
+          onClick={() => setListed(!listed)}
+          className="focus-ring inline-flex min-h-6 cursor-pointer items-center gap-1 self-start rounded text-rb-500 underline underline-offset-2 hover:text-foreground"
+          data-flow-seg-list={listed ? "open" : "shut"}
+        >
+          {"What's in this total"}
+          <ChevronDown size={12} aria-hidden className={listed ? "rotate-180" : undefined} />
+        </button>
+      )}
+      {listed && seg.fill === "held" && (
+        <SideSumTable
+          side={side}
+          st={st}
+          held={held}
+          when={when}
+          isLive={isLive}
+          daily={daily}
+          swatch={swatch}
+          words={words}
+        />
       )}
     </div>
   );

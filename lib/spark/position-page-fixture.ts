@@ -18,6 +18,7 @@ export const SPARK_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "reopened-open",
   "reopened-closed",
   "liquidated-last",
+  "left-out",
 ]);
 
 /** The fixture file `name` names, or null. */
