@@ -205,8 +205,8 @@ export interface FrankencoinMove {
   before?: string | null;
 }
 
-/** A row's move on one axis. The first MintingUpdate's collateral and debt
- *  start at zero. */
+/** A row's move on one axis. The opening's collateral and debt start at zero,
+ *  and so do the first MintingUpdate's. */
 export const moveOf = (ctx: FrankencoinContext, what: "minted" | "collateral" | "price"): FrankencoinMove => {
   const [after, before] =
     what === "minted"
@@ -214,7 +214,8 @@ export const moveOf = (ctx: FrankencoinContext, what: "minted" | "collateral" | 
       : what === "collateral"
         ? [ctx.collateral, ctx.collateralBefore]
         : [ctx.liqPrice, ctx.liqPriceBefore];
-  return { after, before: before ?? (what !== "price" && (ctx.firstState || ctx.isOpen) ? "0" : null) };
+  const first = ctx.firstState || ctx.isOpen || ctx.eventType === "open" || ctx.eventType === "clone";
+  return { after, before: before ?? (what !== "price" && first ? "0" : null) };
 };
 
 const moveText = (v: string | null | undefined): string =>

@@ -5,24 +5,12 @@
   "ebisu": [
     "min(ETH/USD × weETH/ETH, ETH/USD × weETH rate)"
   ],
-  "spark": [
-    "scaled × index now ÷ #e# − scaled × index then ÷ #e#"
-  ],
   "morpho": [
     "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))"
   ],
   "makerdao": [
     "((duty + base) ÷ #²⁷)^(seconds in a year) − #",
     "Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³"
-  ],
-  "compound-v3": [
-    "per-second rate × #"
-  ],
-  "frankencoin-closed": [
-    "after − before"
-  ],
-  "dolomite": [
-    "borrow APR × utilisation × earnings rate"
   ],
   "lido": [
     "shares × postTotalPooledEther ÷ postTotalShares"
