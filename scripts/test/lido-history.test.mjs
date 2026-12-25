@@ -132,6 +132,16 @@ test("a stETH row before the share logs takes its ETH figure as the logged amoun
   assert.match(rated.formula, /postTotalPooledEther/);
 });
 
+test("a transfer's receipts name the index's checkpoint block, from the object the api sends", () => {
+  const { checkpoint } = fixture.history;
+  assert.deepEqual(Object.keys(checkpoint), ["block", "updatedAt", "ageSeconds"]);
+  for (const key of ["amount", "shares", "eth", "counterparty"])
+    assert.match(
+      transferProv(key, rows[0], { owner: fixture.address, checkpoint }).via,
+      new RegExp(`through block ${checkpoint.block.toLocaleString("en-US")}$`),
+    );
+});
+
 test("an event id parses strictly and round-trips", () => {
   assert.deepEqual(parseEventRowId("steth-14860300-12-187"), {
     token: "steth",

@@ -41,7 +41,11 @@
   "history": {
     "chainId": 1,
     "owner": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
-    "checkpoint": 24010000,
+    "checkpoint": {
+      "block": 24010000,
+      "updatedAt": "2025-12-14T00:00:00.000Z",
+      "ageSeconds": 5
+    },
     "rows": [
       {
         "token": "wsteth",

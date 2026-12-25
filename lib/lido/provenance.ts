@@ -308,7 +308,7 @@ export function transferProv(
   const base = {
     source: { block: row.block, txHash: row.txHash },
     contract: token,
-    via: indexVia(read.checkpoint),
+    via: indexVia(read.checkpoint.block),
   };
   const transfer = logged(`Transfer · ${row.direction} · block ${n(row.block)}`, row.amount);
   switch (key) {
