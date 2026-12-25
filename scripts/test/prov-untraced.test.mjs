@@ -60,7 +60,11 @@ test("a Trove's lifetime sum says when the page does not hold its events", () =>
     ["last", "9 Mar 2024"],
   ];
   const two = [1_700_000_000, 1_710_000_000];
-  assert.deepEqual(rows(E.troveRedemptionsProvFor("BOLD", 1, two)), more);
+  const both = E.troveRedemptionsProvFor("BOLD", 1, two);
+  assert.deepEqual(rows(both), more);
+  assert.equal(both.formula, "redemptions · Σ redemption debt changes");
+  assert.deepEqual(untraced(both), []);
+  assert.match(E.troveRedemptionsProvFor("BOLD", 2, two).formula, /^count\(redemption events\)/);
   assert.deepEqual(rows(E.troveRedemptionDebtProvFor("BOLD", 1, two)), more);
   assert.equal(E.troveRedemptionCountProv(1, two).inputs[0].pclass, "indexed");
 });

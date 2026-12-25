@@ -108,7 +108,8 @@ export const troveEndedProv = (block: number | undefined, txHash: string | undef
 export const troveRedemptionsProvFor = (debtSymbol: string, count: number, times: Times): Provenance => ({
   ...flow({
     summary: `Redemptions — how many redemptions reached the trove, and the ${debtSymbol} debt they cleared from it, added up across its redemption events.`,
-    formula: "count(redemption events) · Σ redemption debt changes",
+    // The figure is the index's count: the events added where they are as many.
+    formula: `${times.length === count ? "count(redemption events)" : "redemptions"} · Σ redemption debt changes`,
   }),
   inputs: [...countApart(count, times), ...added(times).inputs],
 });
