@@ -11,7 +11,8 @@ const URL_RE = /\b[a-z][a-z0-9+.-]*:\/\/\S+/gi;
 const BARE_HOST_PATH_RE = /\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?\/\S*/gi;
 const KEY_PARAM_RE = /\b(api[-_]?key|key|token|access[-_]?token|secret|auth)=[^\s&"',]+/gi;
 // A server variable's name ("ALCHEMY_URL not set").
-const VAR_NAME_RE = /\b[A-Z][A-Z0-9_]*_(?:URL|API_KEY|(?:BEARER|BOT)_TOKEN)\b(?: environment variable)?/g;
+const VAR_NAME_RE =
+  /\b[A-Z][A-Z0-9_]*_(?:URL|KEY|SECRET|DSN|PASSWORD|(?:BEARER|BOT)_TOKEN)\b(?: environment variable)?/g;
 // viem detail lines that echo the request or point at its docs.
 const DROPPED_LINE_RE = /^\s*(URL|Request body|Request Arguments|Raw Call Arguments|Docs|Version):/i;
 

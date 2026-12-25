@@ -54,6 +54,15 @@ test("a server variable's name is replaced, and a contract's own words are kept"
     publicErrorMessage(new Error("ETHEREUM_BACKFILL_RPC_URL not set — Ethereum history sweeps")),
     "a server setting not set — Ethereum history sweeps",
   );
+  for (const name of [
+    "SOME_ACCESS_KEY",
+    "SOME_API_KEY",
+    "SOME_BYPASS_SECRET",
+    "SOME_DSN",
+    "SOME_DB_PASSWORD",
+    "API_BEARER_TOKEN",
+  ])
+    assert.equal(publicErrorMessage(new Error(`${name} not set`)), "a server setting not set", name);
   assert.equal(publicErrorMessage(new Error("reverted: INVALID_TOKEN")), "reverted: INVALID_TOKEN");
 });
 
