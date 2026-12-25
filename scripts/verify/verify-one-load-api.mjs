@@ -6,7 +6,11 @@
 // not in these counts; nor is the liquidation button's, which waits for a press.
 //
 // A page is held to LIMIT reads (30, run-all's API_LIMIT a view); the counts
-// are printed whatever they are, as a table and as JSON with OUT=<file>.
+// are printed whatever they are, as a table and as JSON with OUT=<file>. So that
+// a page over 30 is counted and the run goes on, the browser's own stop
+// (lib/browser.mjs, API_LIMIT) is raised to 100 here unless API_LIMIT is set.
+// A page that did not load, landed elsewhere (the deployment's login), made no
+// /api read, or was still reading after 90 s is NOT CHECKED, never a pass.
 //
 // The pages are those the 24 Dec pass loaded, one a family. A family with none
 // there is found on its listing: the first link to a page under the family's
@@ -17,9 +21,12 @@
 //
 // Usage: BASE=http://localhost:3000 [ONLY=…] [LIMIT=30] [OUT=counts.json] node scripts/verify/verify-one-load-api.mjs
 import { writeFileSync } from "node:fs";
-import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { shownRoute } from "./lib/shown-chains.mjs";
+
+process.env.API_LIMIT ??= "100";
+const { chromium } = await import("./lib/browser.mjs");
+const ORIGIN = new URL(BASE).origin;
 
 const LIMIT = Number(process.env.LIMIT ?? 30);
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",").map((s) => s.trim())) : null;
@@ -96,7 +103,7 @@ async function oneLoad(ctx, path) {
   let last = Date.now();
   page.on("request", (r) => {
     const u = new URL(r.url());
-    if (u.pathname.startsWith("/api/")) {
+    if (u.origin === ORIGIN && u.pathname.startsWith("/api/")) {
       reads.push(u.pathname + u.search);
       last = Date.now();
     }
@@ -105,7 +112,9 @@ async function oneLoad(ctx, path) {
   const res = await page.goto(BASE + path, { waitUntil: "domcontentloaded", timeout: 180_000 }).catch(() => null);
   await page.waitForLoadState("load", { timeout: 60_000 }).catch(() => {});
   while (Date.now() - last < 3_000 && Date.now() - t0 < 90_000) await page.waitForTimeout(500);
-  return { page, reads, status: res?.status() ?? null, ms: Date.now() - t0 };
+  const capped = Date.now() - last < 3_000;
+  const landed = new URL(page.url()).pathname;
+  return { page, reads, status: res?.status() ?? null, landed, capped, ms: Date.now() - t0 };
 }
 
 const browser = await chromium.launch();
@@ -132,9 +141,13 @@ for (const [family, listed] of PAGES) {
       skip(`${family}: a position page`, `its listing (${listing.reads.length} /api) linked none`);
       continue;
     }
+    console.log(`· ${family}: its listing's first page is ${path}`);
   }
-  if (!shownRoute(path)) continue;
-  const { page, reads, status, ms } = await oneLoad(ctx, path);
+  if (!shownRoute(path)) {
+    skip(`${family}: ${path}`, "on a paused chain (PAUSED_CHAINS)");
+    continue;
+  }
+  const { page, reads, status, landed, capped, ms } = await oneLoad(ctx, path);
   await page.close();
   const counts = new Map();
   for (const r of reads) counts.set(r, (counts.get(r) ?? 0) + 1);
@@ -146,7 +159,12 @@ for (const [family, listed] of PAGES) {
     `${family.padEnd(13)} ${String(reads.length).padStart(3)} /api, ${String(counts.size).padStart(3)} distinct, ${String(chain).padStart(2)} chain  ${(ms / 1000).toFixed(1)} s  ${path}`,
   );
   for (const r of repeats.slice(0, 4)) console.log(`      repeats: ${r}`);
-  if (status != null && status >= 400) skip(`${family}: the page`, `answered ${status}`);
+  const want = new URL(path, "http://x").pathname;
+  if (status == null) skip(`${family}: the page`, "did not load");
+  else if (status >= 400) skip(`${family}: the page`, `answered ${status}`);
+  else if (landed !== want) skip(`${family}: the page`, `landed on ${landed}`);
+  else if (reads.length === 0) skip(`${family}: the page`, "made no /api read");
+  else if (capped) skip(`${family}: the page`, "INCOMPLETE — still reading 90 s after the load");
   else check(`${family}: one load makes at most ${LIMIT} /api reads`, reads.length <= LIMIT, `${reads.length}`);
 }
 
