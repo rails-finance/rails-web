@@ -250,7 +250,7 @@ export function AlchemixV2PositionView({
           closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
           session={deployment.session}
           wallet={p.account}
-          owner={{ wallet: p.account }}
+          owner={{ wallet: p.account, position: { market: name.market } }}
           closed
           // The card's ⋮ carries the menu; an event page draws no Tools.
           tools={false}

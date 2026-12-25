@@ -69,6 +69,8 @@ export interface TrailCase {
   session: SessionProtocol;
   pathname: string;
   search?: string;
+  /** The route's event, on an event page. */
+  eventId?: string;
   owner: PositionOwner;
   /** A Polaris page: the owner takes Polaris's trail inputs (ui-jobs 944). */
   polaris?: boolean;
@@ -92,7 +94,7 @@ function Page({ c, extra }: { c: TrailCase; extra?: ReactNode }) {
         { value: search as never },
         h(
           PathParamsContext.Provider,
-          { value: {} },
+          { value: c.eventId ? { eventId: c.eventId } : {} },
           h(
             PositionCardStripProvider,
             null,

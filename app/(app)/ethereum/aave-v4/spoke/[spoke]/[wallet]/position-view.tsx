@@ -87,7 +87,7 @@ export default function AaveV4PositionView({
       wallet={wallet}
       // The trail's protocol menu leads with the Aave V4 map and links the
       // wallet's other spokes.
-      owner={{ wallet, trail: aaveV4Trail(wallet, "ethereum") }}
+      owner={{ wallet, trail: aaveV4Trail(wallet, "ethereum"), position: { market: spokeName } }}
       assets={stripAssets}
       closed={closed}
       tools={false}

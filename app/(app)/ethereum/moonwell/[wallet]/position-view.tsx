@@ -305,7 +305,7 @@ export default function MoonwellPositionView({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="moonwell"
       wallet={wallet}
-      owner={{ wallet }}
+      owner={{ wallet, position: {} }}
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}

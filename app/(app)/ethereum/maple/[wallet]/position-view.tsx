@@ -538,7 +538,7 @@ export default function MaplePositionView({
             closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
             session="maple"
             wallet={wallet}
-            owner={{ wallet }}
+            owner={{ wallet, position: {} }}
             assets={stripAssets}
             priceReason={ORACLE_USD_REASON.maple}
             closed={view != null && view.status !== "open"}

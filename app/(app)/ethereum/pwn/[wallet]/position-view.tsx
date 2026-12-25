@@ -29,6 +29,7 @@ import {
   type TimelineOpeningBalance,
 } from "@/lib/shared/timeline-opening-balance";
 import { fetchPwnBundleContents, type PwnBundleAsset } from "@/lib/api/fetch-pwn-bundle";
+import { positionNounOne } from "@/lib/shared/protocols";
 import { isPwnBundler } from "@/lib/pwn/asset-catalog";
 import type { PwnPositionSummary } from "@/lib/sources/api/pwn-positions";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
@@ -508,6 +509,7 @@ export default function PwnLoanView({
               view && (wallet === view.lender || wallet === view.borrower) ? (
                 <span className="text-rb-500">{wallet === view.lender ? "Lender" : "Borrower"}</span>
               ) : undefined,
+            position: view ? { noun: positionNounOne("pwn"), id: view.loanId } : loading ? "reading" : null,
           }}
           showStamp={false}
           // The card's ⋮ carries the menu; an event page draws no Tools.

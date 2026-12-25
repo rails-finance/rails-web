@@ -480,7 +480,7 @@ export default function CompoundV2PositionView({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="compound-v2"
       wallet={wallet}
-      owner={{ wallet }}
+      owner={{ wallet, position: {} }}
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}

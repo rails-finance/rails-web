@@ -318,7 +318,7 @@ export default function FrankencoinPositionView({
     <DetailTopRow
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="frankencoin"
-      owner={{ wallet: view?.owner, pending: loading }}
+      owner={{ wallet: view?.owner, pending: loading, position: named }}
       assets={stripAssets}
       priceReason={ORACLE_USD_REASON.frankencoin}
       closed={view != null && view.status !== "open"}

@@ -581,10 +581,18 @@ export default function MakerVaultDetailView({
       : [];
   const closed = view != null && view.status !== "open";
   const owner = cardView?.owner ?? null;
+  const noun = POSITION_NOUN.makerdao;
+  const id = cardView ? (cardView.cdpId ?? cardView.urn) : vault;
+  const named = { market: cardView?.ilk, noun, id };
   const topRow = (
     <DetailTopRow
       session="makerdao"
-      owner={{ wallet: owner, pending: loading || !chainSettled, searchedName: searchedNameFor(searched, owner) }}
+      owner={{
+        wallet: owner,
+        pending: loading || !chainSettled,
+        searchedName: searchedNameFor(searched, owner),
+        position: named,
+      }}
       assets={priceAssets}
       closed={closed}
       closing={closing}
@@ -601,9 +609,6 @@ export default function MakerVaultDetailView({
       </div>
     );
 
-  const noun = POSITION_NOUN.makerdao;
-  const id = cardView ? (cardView.cdpId ?? cardView.urn) : vault;
-  const named = { market: cardView?.ilk, noun, id };
   const identityText = () => positionTitle("MakerDAO", named);
   const name = positionName(named).text;
   const overview = cardView ? (

@@ -552,7 +552,7 @@ export default function SparkPositionDetail({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="spark"
       wallet={wallet}
-      owner={{ wallet, trail: sparkTrail(wallet) }}
+      owner={{ wallet, trail: sparkTrail(wallet), position: {} }}
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}

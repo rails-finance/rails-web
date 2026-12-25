@@ -94,7 +94,7 @@ export function LiquityV1PositionPage(seed: LiquityV1TroveSeed) {
     <DetailTopRow
       session="liquity-v1"
       wallet={wallet}
-      owner={{ wallet }}
+      owner={{ wallet, position: {} }}
       assets={assets}
       closed={closed}
       closing={closing}

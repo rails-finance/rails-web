@@ -392,7 +392,11 @@ export default function FxPositionView({
   const topRow = (
     <DetailTopRow
       session="fx"
-      owner={{ wallet: view?.owner, pending: loading }}
+      owner={{
+        wallet: view?.owner,
+        pending: loading,
+        position: parsed ? { market: FX_POOLS[parsed.pool].tokenSymbol, id: parsed.positionId } : null,
+      }}
       assets={stripAssets}
       closed={closed}
       closing={closing}

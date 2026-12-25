@@ -622,7 +622,7 @@ export default function AaveV3PositionDetail({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="aave-v3"
       wallet={wallet}
-      owner={{ wallet, trail: aaveV3Trail(wallet) }}
+      owner={{ wallet, trail: aaveV3Trail(wallet), position: { market: marketName } }}
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}

@@ -313,6 +313,7 @@ export function TransmuterPositionView({
           owner={{
             wallet: holder,
             chain: deployment.chainId,
+            position: { market: name.market, id: p.nftId },
             prefix: p.owner ? undefined : <span>{transmuterClaimedByPrefix(p)}</span>,
           }}
           closed={p.status === "claimed"}

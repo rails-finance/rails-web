@@ -9,7 +9,8 @@
 // The protocol's name is plain text, with no menu and no link. The
 // heading is the position's name, with no status dot, and its ⋯ (the card's
 // ⋮, or the first view's ⋯) at the line's end. An event page's heading is its
-// position's name, linking back to it; a map page's is the map's title, with
+// position's name, linking back to it, from what the page read
+// (`PositionOwner.position`); a map page's is the map's title, with
 // no ⋯; a page with no position name draws none. The wallet's other
 // protocols (H13.2) are rows of the address menu (`positionsRows`).
 //
@@ -19,7 +20,7 @@
 // wallet summary read (`useWalletTrail`), made once per page.
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, type ReactNode } from "react";
 import { HEADER_STAGES, HEADING_PROTOCOL, type HeaderStageValues } from "@/lib/shared/ui-grammar";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
@@ -31,9 +32,11 @@ import {
   type TrailInput,
   type WalletTrail,
 } from "@/components/shared/wallet-positions-menu";
-import { protocolForPathname } from "@/lib/shared/protocols";
+import { POSITION_NOUN, protocolForPathname } from "@/lib/shared/protocols";
+import type { SessionProtocol } from "@/lib/shared/sessions";
+import { positionPathOf, subjectQueryOf } from "@/lib/shared/event-page-href";
 import { protocolEntryOf, summaryCrumb } from "@/lib/wallet/position-protocol";
-import { positionSegments } from "@/lib/shared/position-name";
+import { positionCrumb, positionName, positionSegments } from "@/lib/shared/position-name";
 import { chainMeta } from "@/lib/shared/chains";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
@@ -65,6 +68,33 @@ type Title =
   | { kind: "map"; text: string }
   | null;
 
+/** The position an event page belongs to, from what the page has read: its
+ *  market, and its noun and id where they are not the explorer's noun and
+ *  the wallet's address. */
+export type HeadingPosition =
+  | { market?: string | null; noun?: string; id?: string | number | bigint }
+  | "reading"
+  | null;
+
+/** An event page's heading: its position's name, as the position's own page
+ *  names it, linking back there. */
+function eventTitle(
+  position: Exclude<HeadingPosition, "reading" | null>,
+  p: { wallet: string; session?: SessionProtocol; chainName?: string; pathname: string; search: string },
+): Title {
+  const name = positionName({
+    market: position.market,
+    noun: position.noun ?? (p.session ? POSITION_NOUN[p.session] : "Position"),
+    id: position.id ?? p.wallet,
+  });
+  const query = subjectQueryOf(p.search);
+  return {
+    kind: "event",
+    text: positionCrumb(name, p.wallet, p.chainName),
+    href: `${positionPathOf(p.pathname)}${query ? `?${query}` : ""}`,
+  };
+}
+
 /** The heading's model: the protocol, its menus and the title. */
 export function usePositionHeading({
   wallet,
@@ -72,6 +102,8 @@ export function usePositionHeading({
   searchedName,
   trail,
   titleReserve = true,
+  position,
+  session,
 }: {
   /** The wallet; null while the page has not read it: the protocol alone. */
   wallet: string | null | undefined;
@@ -80,8 +112,11 @@ export function usePositionHeading({
   trail?: TrailInput;
   /** False where no card will publish the name: no line is held for it. */
   titleReserve?: boolean;
+  position?: HeadingPosition;
+  session?: SessionProtocol;
 }) {
   const pathname = usePathname();
+  const search = useSearchParams()?.toString() ?? "";
   const words = useProtocolRowWords();
   const card = usePositionCardName();
   const cardMenu = usePositionCardMenu();
@@ -117,28 +152,38 @@ export function usePositionHeading({
     );
 
   const title: Title =
-    page === "event"
-      ? t.eventPosition?.href
-        ? { kind: "event", text: summaryCrumb(t.eventPosition, t.address), href: t.eventPosition.href }
+    page === "event" && position !== undefined
+      ? position && position !== "reading" && wallet
+        ? eventTitle(position, {
+            wallet,
+            session,
+            chainName: entry ? chainMeta(entry.chainId).name : undefined,
+            pathname: pathname ?? "",
+            search,
+          })
         : null
-      : t.mapIsPage && t.map
-        ? { kind: "map", text: t.map.title }
-        : page === "position" && !t.crumb?.current && pieces.length > 0
-          ? {
-              kind: "position",
-              text: pieces.map((s, i) => (
-                <Fragment key={i}>
-                  {i > 0 && HEADING_PROTOCOL.join}
-                  {tipped(s, i)}
-                </Fragment>
-              )),
-              menu: words
-                ? words.menu
-                : cardMenu && card
-                  ? cardMenu({ label: `${card.name.noun} menu`, pill: card.name.noun })
-                  : null,
-            }
-          : null;
+      : page === "event"
+        ? t.eventPosition?.href
+          ? { kind: "event", text: summaryCrumb(t.eventPosition, t.address), href: t.eventPosition.href }
+          : null
+        : t.mapIsPage && t.map
+          ? { kind: "map", text: t.map.title }
+          : page === "position" && !t.crumb?.current && pieces.length > 0
+            ? {
+                kind: "position",
+                text: pieces.map((s, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && HEADING_PROTOCOL.join}
+                    {tipped(s, i)}
+                  </Fragment>
+                )),
+                menu: words
+                  ? words.menu
+                  : cardMenu && card
+                    ? cardMenu({ label: `${card.name.noun} menu`, pill: card.name.noun })
+                    : null,
+              }
+            : null;
 
   return {
     t,
@@ -150,7 +195,10 @@ export function usePositionHeading({
     /** A position page whose name the card publishes after hydration: the
      *  heading's line is held until it arrives. */
     reserve:
-      titleReserve && title === null && page === "position" && !!wallet && !t.crumb?.current && !(t.mapIsPage && t.map),
+      titleReserve &&
+      title === null &&
+      !!wallet &&
+      (page === "event" ? position === "reading" : page === "position" && !t.crumb?.current && !(t.mapIsPage && t.map)),
     /** The wallet's other protocols, for the address menu. */
     positionsRows: t.menu ? (close: () => void) => <PositionsSection t={t} close={close} /> : null,
   };

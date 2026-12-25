@@ -197,7 +197,7 @@ export default function LidoLendPositionView({
             <DetailTopRow
               session="lido-lend"
               wallet={account}
-              owner={{ wallet: account, trail: lidoLendTrail(account) }}
+              owner={{ wallet: account, trail: lidoLendTrail(account), position: named }}
               assets={stripAssets}
               priceReason={ORACLE_USD_REASON["lido-lend"]}
               closed={position != null && !open}

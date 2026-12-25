@@ -380,6 +380,7 @@ export function SpDepositPage({
               owner={{
                 wallet: depositor,
                 href: spWalletHref(dep, depositor),
+                position: { market: row.collateral_type, noun: "Deposit" },
                 vault: v2 ? sboldDepositorVault(depositor) : undefined,
               }}
               fallbackHref={dep.spPath}

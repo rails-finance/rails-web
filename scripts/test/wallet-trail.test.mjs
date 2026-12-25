@@ -10,6 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { bundle, launch, openPage, REPO } from "./dom-harness.mjs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 
 const { TRAIL_SUMMARY, TRAIL_WALLET } = await import("./wallet-trail.cases.ts");
@@ -252,4 +253,57 @@ test("a first view's row reads its name by the card's rule: the same segments, n
   } finally {
     await browser.close();
   }
+});
+
+test("an event page's heading names its position from the page's own read, linked back to it", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    // The summary route answers nothing: the heading does not wait for it.
+    const { page } = await openPage(browser, { html, js, json: {} });
+    const heading = async (name) => {
+      await page.evaluate((n) => window.probe.render(n), name);
+      const at = page.locator("[data-position-heading]");
+      const out =
+        (await at.count()) === 0
+          ? null
+          : [await at.locator("a").textContent(), await at.locator("a").getAttribute("href")];
+      const held = await page.locator("[data-position-heading-reserve]").count();
+      await page.evaluate(() => window.probe.render(null));
+      return { out, held };
+    };
+    const { TROVE } = await import("./wallet-trail.cases.ts");
+    const W = TRAIL_WALLET;
+    assert.deepEqual((await heading("event-trove")).out, [
+      "WETH · 224125…2759",
+      `/ethereum/liquity-v2/trove/weth/${TROVE}`,
+    ]);
+    // The market is kept, the list's order is not.
+    assert.deepEqual((await heading("event-aave")).out, ["Prime", `/ethereum/aave-v3/${W}?market=prime`]);
+    assert.deepEqual((await heading("event-one-market")).out, ["Ethereum", `/ethereum/spark/${W}`]);
+    assert.deepEqual((await heading("event-vault")).out, ["yvUSDC", `/ethereum/yearn/vaults/0x1/${W}`]);
+    // While the page reads the market, the line is held for it.
+    assert.deepEqual(await heading("event-reading"), { out: null, held: 1 });
+  } finally {
+    await browser.close();
+  }
+});
+
+test("every page with an event route names its position to the heading", () => {
+  const heads = execFileSync("git", ["grep", "-lE", "<DetailTopRow", "--", "app", "components"], {
+    cwd: REPO,
+    encoding: "utf8",
+  })
+    .trim()
+    .split("\n");
+  const missing = heads.filter((f) => {
+    const src = readFileSync(path.join(REPO, f), "utf8");
+    return /eventId|onEventPage/.test(src) && !/\bposition: /.test(src);
+  });
+  // Polaris is frozen: its heading reads the wallet summary for the name.
+  assert.deepEqual(
+    missing.filter((f) => !f.includes("/polaris/") && f !== "components/shared/detail-back-row.tsx"),
+    [],
+  );
 });

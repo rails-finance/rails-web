@@ -315,7 +315,7 @@ export default function DolomitePositionView({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="dolomite"
       wallet={owner}
-      owner={{ wallet: owner }}
+      owner={{ wallet: owner, position: named }}
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}

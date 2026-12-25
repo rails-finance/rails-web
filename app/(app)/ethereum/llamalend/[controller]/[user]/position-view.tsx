@@ -277,7 +277,7 @@ export default function LlamalendPositionView({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="llamalend"
       wallet={user}
-      owner={{ wallet: user }}
+      owner={{ wallet: user, position: liveView ? named : "reading" }}
       assets={stripAssets}
       closed={liveView != null && liveView.status !== "open"}
       tools={false}

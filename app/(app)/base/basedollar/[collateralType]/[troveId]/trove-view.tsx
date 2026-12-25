@@ -543,6 +543,7 @@ export default function BasedollarTroveDetail({
             wallet: view?.owner ?? view?.lastOwner ?? null,
             pending: loading,
             chain: BASE_CHAIN_ID,
+            position: { market: view?.collateralType ?? collateralType, id: troveId },
             // "last holder" on a closed Trove whose NFT changed hands: the
             // one-Trove read says so (ui-jobs 715).
             // Its receipt lists the TroveNFT's transfers (ui-jobs 717, interim).
