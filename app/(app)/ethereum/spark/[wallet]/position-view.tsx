@@ -356,7 +356,7 @@ export default function SparkPositionDetail({
     [wholeHistory, partial, sparkEvents],
   );
   const life = useMemo(
-    () => aaveFamilyLastLife(lives, sparkEvents) ?? seed.lastLife,
+    () => (lives ? aaveFamilyLastLife(lives, sparkEvents) : seed.lastLife),
     [lives, sparkEvents, seed.lastLife],
   );
   const openedAt = useMemo(

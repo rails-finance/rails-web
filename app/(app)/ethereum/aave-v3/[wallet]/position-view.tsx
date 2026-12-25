@@ -524,7 +524,7 @@ export default function AaveV3PositionDetail({
     [wholeHistory, partial, aaveEvents],
   );
   const life = useMemo(
-    () => aaveFamilyLastLife(lives, aaveEvents) ?? seed.lastLife,
+    () => (lives ? aaveFamilyLastLife(lives, aaveEvents) : seed.lastLife),
     [lives, aaveEvents, seed.lastLife],
   );
   const openedAt = useMemo(

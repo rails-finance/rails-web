@@ -1,4 +1,4 @@
-// What the pages' own rule makes of a saved Aave-family life: its last life in
+// What the pages' rule makes of a saved Aave-family life: its last life in
 // the server's words (rails-server services/aave-family-last-life.ts). Its
 // caller registers the "@/" resolver first.
 
@@ -14,9 +14,7 @@ export async function pageLastLife({ family, rows, swaps, tokens }) {
     ]),
   );
   const wallet = "0x00000000000000000000000000000000000000aa";
-  // The pages read a life's lives from priced legs, so a liquidation needs its debt's price.
-  const debtPrice = { debt_price_usd: "1", debt_price_source: "iaave-oracle" };
-  const full = rows.map((r) => ({ amount: "1", wallet, market: "core", ...debtPrice, ...r }));
+  const full = rows.map((r) => ({ amount: "1", wallet, market: "core", ...r }));
   let events;
   let lives;
   if (family === "spark") {
