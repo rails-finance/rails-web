@@ -127,6 +127,10 @@ export interface FirstViewHeadline {
   /** The amount as the summary says it, where `value` leaves its asset to
    *  the icon ("25.76 WETH"); absent, `value`. */
   said?: ReactNode;
+  /** The side's assets, where none of them has an amount that was read: the
+   *  headline keeps their names beside a dash, and the summary says the side
+   *  was not read. */
+  unreadAssets?: readonly string[];
   /** Drawn in the muted ink: a closed position's peak, a past amount. */
   muted?: boolean;
   /** The amount waits on a read: a placeholder bar stands in its place
@@ -138,6 +142,12 @@ export interface FirstViewHeadline {
   /** The read ended without it: `value` says why, and the summary takes
    *  `said` alone. */
   unavailable?: true;
+  /** The side holds nothing, and the page knows it: the summary says so in
+   *  words. A side whose amount is not known leaves it unset. */
+  none?: boolean;
+  /** The notice says what the read finds on this side, so the summary leaves
+   *  it out. */
+  noticed?: boolean;
   /** A small line under the amount: a closed side's other assets. */
   below?: ReactNode;
   /** The assets behind the amount, opened by a press on it. */
@@ -243,6 +253,9 @@ export interface FirstViewSlots {
   outcome?: FirstViewOutcome | null;
   /** Up to two; the glance sits beside them. */
   headlines: FirstViewHeadline[];
+  /** The debt where no headline states it: nothing owed, or not read. Unset
+   *  while it is being read, or where the notice says it. */
+  debt?: "none" | "unread";
   /** What a reader must know of the balances, directly under them: the card's
    *  notice, or that the live read no longer finds them. */
   notice?: ReactNode;
@@ -273,6 +286,9 @@ export interface FirstViewFromCard extends Omit<FirstViewSlots, "headlines" | "f
   foot: Omit<FirstViewFoot, "counters">;
   /** The card's heads that lead, by id. Absent, its amounts lead. */
   headlines?: string[];
+  /** The heads whose side a stated 0 says holds nothing, by id. A head with no
+   *  value that is not here is one whose amount is not known. */
+  empty?: readonly string[];
   /** The figures, by head or panel-row id, in order. Absent, the heads
    *  that do not lead, then the panel's rows, column by column. */
   figures?: string[];
@@ -342,7 +358,7 @@ function partOf(
  *  measures and panel rows become the figures, its status heads the menu
  *  and its counters end the info bar. */
 export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstViewFromCard): FirstViewSlots {
-  const { headlines: leadIds, figures: figureIds, besides, tipFigures, heading, foot, ...own } = rest;
+  const { headlines: leadIds, empty = [], figures: figureIds, besides, tipFigures, heading, foot, ...own } = rest;
   const tipped = (id: string) => (tipFigures?.[id]?.length ? { tipFigures: tipFigures[id] } : {});
   const lead = (leadIds ? card.heads.filter((h) => leadIds.includes(h.id)) : card.heads.filter(isAmount)).slice(
     0,
@@ -376,6 +392,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
     ? figureIds.flatMap((id) => pool.filter((p) => p.id === id).map((p) => p.figure))
     : pool.map((p) => p.figure);
   const { extra: _extra, ...counters } = card.counters ?? {};
+  const nothing = (h: PositionCardHead) => !h.pending && !h.unavailable && (h.value === "None" || empty.includes(h.id));
   const reading = card.heads.some((h) => h.pending) || (card.panel ?? []).flat().some((r) => r.pending);
   return {
     ...own,
@@ -387,9 +404,10 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       label: h.label,
       tip: tipOf(h.labelTip),
       ...tipped(h.id),
-      value: shown(h.value, h.unavailable),
+      value: nothing(h) && h.value !== "None" ? "—" : shown(h.value, h.unavailable),
+      ...(nothing(h) ? { none: true } : {}),
       assets: h.assets,
-      usd: h.usd,
+      usd: nothing(h) ? undefined : h.usd,
       ...(h.below != null ? { below: h.below } : {}),
       ...waits(h),
       ...partOf(card, h, besides?.[h.id] ?? []),

@@ -139,7 +139,16 @@ function legStats(
       });
       // A logged zero (Base at 0 bps) is no fee: the card states none either.
       const fee = ctx.resolvedAtCapture?.collateralFee ?? null;
-      if (fee != null && feeListed(fee)) {
+      if (fee == null) {
+        stats.push({
+          label: "Fee taken in shares",
+          value: "—",
+          symbol: "",
+          display: "— (not read from the transaction)",
+          changed: false,
+          prov: resolvedAtCaptureProv("collateral fee", mytSymbol, null, coords),
+        });
+      } else if (feeListed(fee)) {
         stats.push({
           label: "Fee taken in shares",
           value: rawExact(fee),

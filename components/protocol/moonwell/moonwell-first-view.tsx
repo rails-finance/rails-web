@@ -16,6 +16,7 @@ import { useMemo } from "react";
 import {
   AaveFamilyHeadingMenuRows,
   aaveFamilyFirstViewSlots,
+  emptySides,
   headUnpriced,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { saidAmounts } from "@/components/protocol/compound/said-amounts";
@@ -224,6 +225,7 @@ export function MoonwellFirstView({
     card.surface === "detail"
       ? aaveFamilyFirstViewSlots({
           card,
+          empty: emptySides(v),
           words: last ? sinceOpened(W, last.from) : W,
           hook: "moonwell-first-view",
           noun,

@@ -14,6 +14,7 @@ import { useMemo } from "react";
 import {
   AaveFamilyHeadingMenuRows,
   aaveFamilyFirstViewSlots,
+  emptySides,
   headUnpriced,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { saidAmounts } from "@/components/protocol/compound/said-amounts";
@@ -123,6 +124,10 @@ function saidSides(v: CompoundV2PositionView, card: PositionCardSlots): Record<s
     "peak-debt": peak(v.peakBorrows),
   };
 }
+
+/** The assets of a side none of whose amounts was read. */
+const unreadSide = (legs: readonly { unread?: boolean; symbol: string }[]): string[] =>
+  legs.every((l) => l.unread) ? legs.map((l) => l.symbol) : [];
 
 /** The rows of the page's ⋯ menu, the status the overview's. */
 export function CompoundV2HeadingMenuRows({
@@ -274,6 +279,7 @@ export function CompoundV2FirstView({
     card.surface === "detail"
       ? aaveFamilyFirstViewSlots({
           card,
+          empty: emptySides(v),
           words: lastPeaks && r.told ? sinceOpened(W, r.told.from) : W,
           hook: "compound-v2-first-view",
           noun,
@@ -310,6 +316,7 @@ export function CompoundV2FirstView({
           // The debt at which the account can be liquidated, in dollars.
           besides: { debt: ["liquidation-line"] },
           said: saidSides(v, card),
+          unreadAssets: { collateral: unreadSide(v.supplies), debt: unreadSide(v.borrows) },
           closedHeadlines: PEAKS,
           peakUnpriced: v.peakWithheld || headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Compound")),

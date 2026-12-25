@@ -347,6 +347,10 @@ export function CompoundFirstView({
   const unlisted = unlistedOf(v, live, history, life);
   const slots = cardFirstViewSlots({
     card,
+    empty: [
+      ...(side !== "lend" && v.collateral.length === 0 ? ["collateral"] : []),
+      ...(side !== "borrow" ? ["debt"] : []),
+    ],
     hook: "compound-first-view",
     noun,
     heading: {
