@@ -198,7 +198,7 @@ export function morphoGasOf(r: Pick<RawMorphoTimelineRow, "tx_gas_used" | "tx_ga
 export function debtFieldsOf(
   r: Pick<RawMorphoTimelineRow, "debt_before" | "debt_after" | "interest_prev">,
   loanDec: number,
-): Pick<MorphoContext, "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious"> {
+): Pick<MorphoContext, "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious" | "debtLast"> {
   if (r.debt_after == null || r.debt_before == null) return {};
   const before = bigintOf(r.debt_before);
   const after = bigintOf(r.debt_after);
@@ -207,6 +207,8 @@ export function debtFieldsOf(
     debtBefore: fmtUnits(before, loanDec),
     debtAfter: fmtUnits(after, loanDec),
     debtChange: fmtUnits(after - before, loanDec),
+    // A debt never shrinks between events, so none before means none at the last.
+    ...(r.interest_prev != null || before === ZERO ? { debtLast: fmtUnits(before - accrued, loanDec) } : {}),
     ...(accrued > BigInt(1) ? { interestSincePrevious: fmtUnits(accrued, loanDec) } : {}),
   };
 }

@@ -20,16 +20,16 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText, type SwapFigure } from "@/components/shared/change-swap-value";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { LidoLendHeld, LidoLendTimelineRow } from "@/lib/shared/types/event-shape";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
-import { formatUnitsExact } from "@/lib/utils/format";
+import { formatExact, formatUnitsExact } from "@/lib/utils/format";
 import { fmtMorphoAmount as fmt } from "@/lib/morpho/figure-format";
 import { fallTextTenths } from "@/lib/shared/price-fall";
-import { VAULT_SHARE_DECIMALS, type LidoLendMarket, type LidoLendToken } from "@/lib/lido-lend/deployment";
+import { type LidoLendMarket, type LidoLendToken } from "@/lib/lido-lend/deployment";
 import { ltvAt, oraclePlaces } from "@/lib/lido-lend/head";
 import type { LidoLendAtBlock } from "@/lib/lido-lend/use-at-block";
-import { vaultAssetsOf } from "@/lib/lido-lend/vault";
+import { vaultAssetsOf, vaultTotalAssets } from "@/lib/lido-lend/vault";
 import { big, units } from "@/lib/lido-lend/view";
 import { LIDO_SHEET as W } from "@/lib/lido-lend/words";
 import {
@@ -41,6 +41,8 @@ import {
   fallAtEventProv,
   ltvAtEventProv,
   marketLltvProv,
+  rowInput,
+  shareRows,
   splitAfterProv,
   suppliedProv,
   vaultAtEventProv,
@@ -106,6 +108,10 @@ function collateralSide({ row, m, coords, label, log }: Args, read: LidoLendAtBl
                 "The collateral after it less what it moved; collateral earns no interest.",
                 "collateral after − the event's amount",
                 coords,
+                [
+                  rowInput("collateral after", `${units(after, m.collateral.decimals)} ${sym}`),
+                  rowInput("the event's amount", `${units(moved, m.collateral.decimals)} ${sym}`),
+                ],
               ),
             ),
             tip: W.tipCollBefore,
@@ -141,6 +147,8 @@ function loanSide(
     after: bigint;
     since: bigint | null;
     total: Provenance;
+    /** The shares before the event and the market's totals then. */
+    was: ProvInput[];
     tips: { last: string; interest: string; before: string; event: string; total: string };
     name?: string;
     id?: string;
@@ -150,6 +158,20 @@ function loanSide(
   const sym = m.loan.symbol;
   const what = s.side === "debt" ? "owed" : "supplied";
   const change = s.after - s.before;
+  const figureRow = (label: string, raw: bigint) => rowInput(label, `${units(raw, m.loan.decimals)} ${sym}`);
+  // The previous row's stored figure, or, where the page does not hold that
+  // row, a step worked back from this one's interest.
+  const lastRow = (): ProvInput => {
+    const held = s.side === "debt" ? big(coords.previous?.debtAfter) : null;
+    return held != null
+      ? { ...figureRow("after the last", held), note: `that row's debt after, block ${coords.previous!.block}` }
+      : {
+          ...figureRow("after the last", s.before - (since ?? ZERO)),
+          kind: "derived",
+          step: true,
+          note: "before this event less the interest: the previous row is not loaded",
+        };
+  };
   const since = s.since != null && (s.since > DUST || s.since < -DUST) ? s.since : null;
   return {
     side: s.side,
@@ -164,12 +186,20 @@ function loanSide(
               label: SHEET_WORDS.last,
               amount: amount(
                 s.before - since,
-                acrossEventProv(
-                  `${sym} ${what} at the last event`,
-                  "The balance just before this event less the interest between the two.",
-                  "before this event − interest since the last",
-                  coords,
-                ),
+                coords.previous && s.side === "debt"
+                  ? {
+                      ...debtProv(sym, { ...coords, txHash: undefined, blockNumber: coords.previous.block }, {}),
+                      summary: `${sym} owed at the last event. That row's debt after it, its borrow shares at the market's totals then.`,
+                      formula: undefined,
+                      inputs: [lastRow()],
+                    }
+                  : acrossEventProv(
+                      `${sym} ${what} at the last event`,
+                      "The balance just before this event less the interest between the two.",
+                      "before this event − interest since the last",
+                      coords,
+                      [figureRow("before this event", s.before), figureRow("interest since the last", since)],
+                    ),
               ),
               tip: s.tips.last,
             },
@@ -183,6 +213,7 @@ function loanSide(
                   "The position's shares at the market's totals now, less the same shares at the last event's.",
                   "before this event − after the last",
                   coords,
+                  [figureRow("before this event", s.before), lastRow()],
                 ),
               ),
               tip: s.tips.interest,
@@ -198,9 +229,12 @@ function loanSide(
               s.before,
               acrossEventProv(
                 `${sym} ${what} just before this event`,
-                "The shares the position held then at the market's totals, interest included.",
-                "shares × market assets ÷ market shares",
+                `The shares the position held then at the market's totals, interest included, rounded ${s.side === "debt" ? "up" : "down"} as the core rounds them.`,
+                s.side === "debt"
+                  ? "ceil(shares × (totalBorrowAssets + 1) ÷ (totalBorrowShares + 10^6))"
+                  : "floor(shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6))",
                 coords,
+                s.was,
               ),
             ),
             tip: s.tips.before,
@@ -219,6 +253,7 @@ function loanSide(
                   "The balance after this event less the balance before it, both at the market's totals.",
                   "after − before",
                   coords,
+                  [figureRow("after", s.after), figureRow("before", s.before)],
                 ),
               ),
               tip: s.tips.event,
@@ -241,7 +276,19 @@ function debtSide(a: Args): SheetSide {
     before,
     after,
     since: big(a.row.interest_prev),
-    total: debtProv(a.m.loan.symbol, a.coords, {}),
+    total: debtProv(a.m.loan.symbol, a.coords, {
+      raw: after.toString(),
+      shares: a.row.bsh_after,
+      totals:
+        a.row.tba_after != null && a.row.tbs_after != null
+          ? { borrowAssets: a.row.tba_after, borrowShares: a.row.tbs_after }
+          : undefined,
+    }),
+    was: shareRows("Borrow", {
+      shares: ((big(a.row.bsh_after) ?? ZERO) - (big(a.row.bsh) ?? ZERO)).toString(),
+      assets: a.row.tba_before,
+      total: a.row.tbs_before,
+    }),
     tips: W.debt,
   });
 }
@@ -256,7 +303,16 @@ function suppliedSide(a: Args, id?: string): SheetSide {
     before: big(a.row.supply_value_before) ?? after,
     after,
     since: null,
-    total: suppliedProv(a.m.loan.symbol, a.coords, {}),
+    total: suppliedProv(a.m.loan.symbol, a.coords, {
+      raw: after.toString(),
+      shares: a.row.ssh_after,
+      totals: { supplyAssets: a.row.tsa_after ?? null, supplyShares: a.row.tss_after ?? null },
+    }),
+    was: shareRows("Supply", {
+      shares: ((big(a.row.ssh_after) ?? ZERO) - (big(a.row.ssh) ?? ZERO)).toString(),
+      assets: a.row.tsa_before,
+      total: a.row.tss_before,
+    }),
     tips: W.supply,
   });
 }
@@ -277,11 +333,18 @@ function vaultSide({ row, held, m, coords, label, log }: Args, id?: string): She
   const valueOf = (what: string, s: bigint) => {
     const abs = s < ZERO ? -s : s;
     const v = vaultAssetsOf(abs, rate);
-    return v == null
+    const vaultAssets = vaultTotalAssets(rate);
+    return v == null || vaultAssets == null || rate.vaultSupply == null
       ? null
       : {
           raw: s < ZERO ? -v : v,
-          info: vaultAtEventProv(what, m, coords, units(abs, VAULT_SHARE_DECIMALS), block),
+          info: vaultAtEventProv(
+            what,
+            m,
+            coords,
+            { shares: abs.toString(), vaultAssets: vaultAssets.toString(), vaultSupply: rate.vaultSupply },
+            block,
+          ),
         };
   };
   const after = shares == null ? null : valueOf("The account's vault shares", shares);
@@ -316,8 +379,18 @@ function vaultSide({ row, held, m, coords, label, log }: Args, id?: string): She
 function splitStats({ row, steps, m, coords }: Args): SheetStat[] {
   const last = [row, ...steps].reduce((a, b) => (b.log_index > a.log_index ? b : a));
   const amount = amountOf(m.collateral);
+  const part = (label: string, raw: string | null | undefined) =>
+    raw == null ? [] : [rowInput(label, `${units(big(raw) ?? ZERO, m.collateral.decimals)} ${m.collateral.symbol}`)];
+  const parts = [
+    ...part("collateral", last.coll_after),
+    ...part("activating", last.activating_after),
+    ...part("dust", last.dust_after),
+  ];
   const stat = (key: string, label: "Active" | "Activating" | "Dust", raw: bigint, tip: string): SheetStat => {
-    const { text, info, value } = amount(raw, splitAfterProv(label, m.collateral.symbol, m, coords));
+    const { text, info, value } = amount(
+      raw,
+      splitAfterProv(label, m.collateral.symbol, m, coords, label === "Active" ? parts : []),
+    );
     return {
       key,
       label: label === "Active" ? W.active : label,
@@ -363,12 +436,13 @@ function riskPanels(a: Args, read: LidoLendAtBlock | null): SheetPanel[] {
   const unread = read.status === "loading" ? SHEET_PENDING : { none: W.noRead };
   const figure = (make: () => SwapFigure | { none: string }): SheetStat["value"] =>
     debtAfter > 0 ? (v && after != null ? make() : unread) : { none: W.noDebt };
-  const across = (what: string, formula: string) =>
+  const across = (what: string, name: string, a: number, b: number) =>
     acrossEventProv(
       `${what}, its move across this event`,
       `The figure after less the figure before, both at the oracle's price at the end of block ${v ? v.priceBlock.toLocaleString("en-US") : ""}.`,
-      formula,
+      `${name} after − ${name} before`,
       coords,
+      [rowInput(`${name} after`, `${formatExact(a * 100)}%`), rowInput(`${name} before`, `${formatExact(b * 100)}%`)],
     );
   const fall = (l: number) => 1 - l / m.lltv;
   const risk: SheetStat[] = [
@@ -382,7 +456,7 @@ function riskPanels(a: Args, read: LidoLendAtBlock | null): SheetPanel[] {
         value: String(after),
       })),
       change: moves
-        ? { text: changeText((after - before) * 100, pts), info: across("The LTV", "LTV after − LTV before") }
+        ? { text: changeText((after - before) * 100, pts), info: across("The LTV", "LTV", after, before) }
         : null,
     },
     {
@@ -398,7 +472,7 @@ function riskPanels(a: Args, read: LidoLendAtBlock | null): SheetPanel[] {
         moves && fall(after) > 0 && fall(before) > 0
           ? {
               text: changeText((fall(after) - fall(before)) * 100, pts),
-              info: across("How far the collateral can fall", "fall after − fall before"),
+              info: across("How far the collateral can fall", "fall", fall(after), fall(before)),
             }
           : null,
     },

@@ -15,14 +15,14 @@
 // scripts/verify-morpho-chain.mjs. The summaries say so.
 
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { MORPHO_ADDRESSES, morphoBlueContract } from "./asset-catalog";
 import { publishedText } from "./oracle-age";
 import { MORPHO_APY_FORMULA } from "./terms";
 import { formatUnitsExact } from "@/lib/utils/format";
 import { priceOperand } from "@/lib/shared/price-operand";
-import type { MorphoPositionDigits } from "@/lib/morpho/position-digits";
-import type { MorphoOracleFeed } from "@/lib/api/fetch-morpho-position";
+import { morphoPositionDigits, type MorphoPositionDigits } from "@/lib/morpho/position-digits";
+import type { MorphoChainPositionResponse, MorphoOracleFeed } from "@/lib/api/fetch-morpho-position";
 
 const MORPHO = { name: "Morpho Blue", address: MORPHO_ADDRESSES.MORPHO_BLUE };
 const LANE = "GET /api/chain/morpho/position";
@@ -41,10 +41,53 @@ const marketNote = (c?: MorphoChainCoords): string => (c?.marketLabel ? ` in the
 const marketInputs = (c?: MorphoChainCoords) =>
   c?.marketId ? [{ label: "market", value: c.marketId, kind: "chain" as const, note: "Morpho market id" }] : [];
 
+/** The figures the head read answers, as inputs of the receipts worked from
+ *  them. */
+export const morphoHeadRows = (r: MorphoChainPositionResponse) => {
+  const digits = morphoPositionDigits(r);
+  const unit = r.loanSymbol;
+  return {
+    collateral: {
+      label: "collateral",
+      value: `${formatUnitsExact(r.collateralRaw, r.collateralDecimals)} ${r.collateralSymbol}`,
+      kind: "chain",
+      pclass: "state",
+      note: "position(id, user).collateral",
+    },
+    oraclePrice: {
+      label: "oracle price",
+      kind: "chain",
+      pclass: "oracle",
+      ...priceOperand(
+        r.oraclePrice ?? 0,
+        r.oraclePriceRaw != null
+          ? formatUnitsExact(r.oraclePriceRaw, 36 + r.loanDecimals - r.collateralDecimals)
+          : null,
+        { unit, note: `per ${r.collateralSymbol}` },
+      ),
+    },
+    collateralValue: {
+      label: "collateral value",
+      kind: "chain-derived",
+      ...priceOperand(r.collateralValue ?? 0, digits.collateralValue?.digits, {
+        unit,
+        note: "collateral × oracle price",
+      }),
+    },
+    debt: {
+      label: "live debt",
+      kind: "chain-derived",
+      ...priceOperand(r.currentDebt, digits.debt?.digits, { unit, note: "borrow shares at the market's totals" }),
+    },
+    lltv: { label: "lltv", value: String(r.lltv), kind: "chain", pclass: "state", note: "market params" },
+  } satisfies Record<string, ProvInput>;
+};
+
 /** A capacity / LTV aggregate — products and ratios of same-head chain reads. */
 export const capacityProv = (
   label: string,
   formula: string,
+  inputs: ProvInput[],
   c?: MorphoChainCoords,
   readBy?: ServerRead | null,
 ): Provenance =>
@@ -56,14 +99,20 @@ export const capacityProv = (
       contract: blueOf(c),
       via: `${LANE} · ${formula}`,
       formula,
-      inputs: marketInputs(c),
+      inputs: [...inputs, ...marketInputs(c)],
     },
     readBy,
   );
 
 /** The position's loan-to-value at the read. */
-export const morphoLtvProv = (c?: MorphoChainCoords, readBy?: ServerRead | null): Provenance =>
-  capacityProv("Loan-to-value", "live debt ÷ collateral value", c, readBy);
+export const morphoLtvProv = (
+  r: MorphoChainPositionResponse,
+  c?: MorphoChainCoords,
+  readBy?: ServerRead | null,
+): Provenance => {
+  const rows = morphoHeadRows(r);
+  return capacityProv("Loan-to-value", "live debt ÷ collateral value", [rows.debt, rows.collateralValue], c, readBy);
+};
 
 /** The health factor as the docs define it (docs.morpho.org, "Collateral,
  *  LTV & Health"): the collateral's value at the market's oracle times the

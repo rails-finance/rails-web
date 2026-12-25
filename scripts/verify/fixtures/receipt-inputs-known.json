@@ -1,98 +1,233 @@
 {
+  "liquity-v2": [
+    "(repaid + redeemed + liquidated + debt now) − borrowed",
+    "count(adjustTroveInterestRate events)",
+    "count(redemption events)",
+    "count(setInterestBatchManager + openTroveAndJoinBatch events)",
+    "debt after − debt before this event − upfront fee − redistributed debt",
+    "debt ÷ (collateral × #%) after each event, with interest accruing between",
+    "Σ amount × price at block",
+    "Σ redemption debt changes"
+  ],
   "liquity-v2-redeemed": [
-    "debt after − debt before − operation − upfront fee − redistributed debt"
+    "(repaid + redeemed + liquidated + debt now) − borrowed",
+    "count(adjustTroveInterestRate events)",
+    "count(redemption events)",
+    "count(setInterestBatchManager + openTroveAndJoinBatch events)",
+    "debt after − debt before this event − upfront fee − redistributed debt",
+    "debt after − debt before − operation − upfront fee − redistributed debt",
+    "debt ÷ (collateral × #%) after each event, with interest accruing between",
+    "Σ amount × price at block",
+    "Σ redemption debt changes"
   ],
   "liquity-v1": [
-    "debt in front ÷ Σ debt of all listed troves"
+    "count(redemption events)",
+    "debt in front ÷ Σ debt of all listed troves",
+    "debt × #% ÷ collateral after each event",
+    "entire collateral × price ÷ #% − entire debt",
+    "Σ amount × price at block",
+    "Σ borrowing fees",
+    "Σ recorded debt of the Troves with a lower collateral ratio",
+    "Σ redemption debt changes"
   ],
   "asymmetry": [
-    "debt ÷ (collateral × Max LTV), Max LTV = # ÷ MCR"
+    "# ÷ ICR",
+    "USDaf × $#",
+    "count(adjustTroveInterestRate events)",
+    "count(redemption events)",
+    "debt ÷ (collateral × #%) after each event, with interest accruing between",
+    "debt ÷ (collateral × Max LTV), Max LTV = # ÷ MCR",
+    "min(tBTC/USD, BTC/USD)",
+    "Σ (debt after − debt before − operation − upfront fee − redistributed debt)",
+    "Σ amount × price at block",
+    "Σ redemption debt changes"
+  ],
+  "ebisu": [
+    "count(adjustTroveInterestRate events)",
+    "count(redemption events)",
+    "debt × #% ÷ collateral after each event, with interest accruing between",
+    "ebUSD × $#",
+    "min(ETH/USD × weETH/ETH, ETH/USD × weETH rate)",
+    "Σ (debt after − debt before − operation − upfront fee − redistributed debt)",
+    "Σ amount × price at block",
+    "Σ redemption debt changes"
+  ],
+  "aave-v3": [
+    "# − # ÷ health factor",
+    "scaled balance × index ÷ #e#",
+    "Σ (rate × debt USD) ÷ Σ debt USD",
+    "Σ amount × price at block"
+  ],
+  "aave-v3-closed": [
+    "last event − first event",
+    "scaled balance × index ÷ #e#",
+    "Σ amount × price at block"
+  ],
+  "aave-v4": [
+    "after − before",
+    "price → liquidation price · # − # ÷ health factor",
+    "shares × addedAssets ÷ addedShares",
+    "Σ amount × price at block",
+    "Σ(debt × price) ÷ Σ(supplied × price)"
   ],
   "spark": [
-    "scaled value × index at transfer"
+    "# − # ÷ health factor",
+    "balance × oracle price",
+    "scaled value × index at transfer",
+    "scaled × index now ÷ #e# − scaled × index then ÷ #e#",
+    "Σ amount × price at block"
   ],
   "morpho": [
-    "# − # ÷ health factor",
+    "above the LLTV the position can be liquidated",
     "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))",
-    "collateral value × lltv − live debt",
-    "collateral × oracle price",
-    "debt before − interest since the previous event",
-    "live debt ÷ collateral value",
-    "shares × (ratio now − ratio at the previous row)"
+    "debt ÷ (collateral × market oracle price)",
+    "Σ amount × price"
   ],
   "lido-lend": [
-    "# − debt ÷ (collateral × LLTV) ÷ oracle price",
-    "after − before",
-    "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))",
-    "collateral after − the event's amount",
-    "collateral × price ÷ #e#",
-    "collateral − activating − dust",
-    "debt ÷ (collateral × LLTV)",
-    "debt ÷ (collateral × price ÷ #e#)",
-    "shares × market assets ÷ market shares"
+    "above the LLTV the position can be liquidated",
+    "debt ÷ (collateral × market oracle price)",
+    "Σ amount × price"
   ],
   "lido-lend-vault": [
-    "shares × (vault supply in the market + #) ÷ (vault share supply + #)"
+    "Σ taken out + supply now − Σ put in"
   ],
   "lido-lend-closed": [
-    "after − before",
-    "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))",
-    "collateral after − the event's amount",
-    "collateral − activating − dust",
-    "shares × market assets ÷ market shares"
+    "above the LLTV the position can be liquidated",
+    "debt ÷ (collateral × market oracle price)",
+    "max(collateral before or after each event)",
+    "max(debt before or after each event)",
+    "Σ (emptied − opened)",
+    "Σ amount × price",
+    "Σ debt cleared − Σ borrowed",
+    "Σ repaidAssets of its Liquidate logs + Σ borrowAssetsCanceled of its Settle logs",
+    "Σ seizedAssets of its Liquidate and Settle logs"
   ],
   "makerdao": [
-    "((base + duty) ÷ RAY) ^ # − #",
+    "((duty + base) ÷ #²⁷)^(seconds in a year) − #",
     "Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³",
-    "art after × rate ÷ #^#",
-    "art before × (rate − previous rate) ÷ #^#",
-    "art × rate ÷ #e#",
-    "artAfter × rateAtBlock ÷ #e#",
-    "dart × rate ÷ #^#",
-    "due × chop",
-    "ink × price ÷ debt × #",
-    "ink × price ÷ mat − debt",
-    "lot − lot left",
-    "tab − due",
-    "Σ owe"
+    "below the minimum ratio the vault can be liquidated",
+    "collateral × OSM price ÷ debt",
+    "Σ amount × price at block"
   ],
   "fluid": [
-    "before − after"
+    "above the liquidation threshold the position can be liquidated",
+    "after − change",
+    "before − after",
+    "borrow ÷ (supply × liquidation threshold)",
+    "borrow ÷ (supply × oracle price)",
+    "debt ÷ (collateral × vault oracle price)",
+    "supply × oracle price × collateral factor − borrow",
+    "Σ amount × price at block"
   ],
   "fx": [
+    "above the liquidation line the position can be liquidated",
     "after − before",
-    "wstETH × rate"
+    "collateral before − collateral at the previous event",
+    "collateral × yearly funding rate",
+    "debts ÷ (colls × line)",
+    "debts ÷ (colls × oracle price)",
+    "funding + rebalances + redemptions + pool-wide liquidations",
+    "fxUSD × $#",
+    "rebalances + redemptions + pool-wide liquidations",
+    "wstETH × rate",
+    "Σ (collateral taken × min price)",
+    "Σ (collateral taken × min price) − Σ debt cleared",
+    "Σ (collateral taken × min price) − Σ debt cleared − Σ (debt cleared × bounty)",
+    "Σ (debt cleared × bounty)",
+    "Σ (rawDebts before one event − rawDebts after the event before)",
+    "Σ amount × price at block",
+    "Σ debt cleared"
   ],
   "compound-v3": [
     "# − debt value ÷ liquidation capacity",
     "(Σ collateral × price × borrow factor − debt value) ÷ base price",
+    "after − before",
+    "balance at this row",
     "basePaidOut − debt cleared",
     "debt value ÷ borrow capacity",
+    "per-second rate × #",
+    "Σ amount × price at block",
     "Σ usdValue across the liquidation's AbsorbCollateral logs",
     "−(base balance after this event − this event's move)",
-    "−base balance at the previous row"
+    "−base balance at the previous row",
+    "−base balance at this row"
   ],
   "compound-v3-closed": [
+    "after − before",
+    "balance at this row",
     "basePaidOut − debt cleared",
+    "Σ (emptied − opened)",
+    "Σ AbsorbCollateral amounts",
+    "Σ AbsorbDebt base moves up to zero",
+    "Σ amount × price at block",
+    "Σ interest on the borrow balance between rows",
+    "Σ interest on the supplied balance between rows",
     "Σ usdValue across the liquidation's AbsorbCollateral logs",
     "−(base balance after this event − this event's move)",
-    "−base balance at the previous row"
+    "−base balance at the previous row",
+    "−base balance at this row"
   ],
   "compound-v2": [
     "# − debt value ÷ CF-weighted capacity (replica)",
     "after − before",
-    "debt value ÷ CF-weighted capacity (replica)"
+    "before this event − after the last event",
+    "debt value ÷ CF-weighted capacity (replica)",
+    "Σ (APY × weight) ÷ Σ weight",
+    "Σ amount × price at block"
   ],
   "moonwell": [
     "(credit limit − debt value) ÷ credit limit",
     "after − before",
+    "balance × oracle price",
+    "before this event − after the last event",
+    "Σ (APY × weight) ÷ Σ weight",
+    "Σ amount × price at block",
     "Σ entered supply × price × collateral factor"
   ],
   "alchemix": [
+    "collateral after − collateral before",
     "collateral at block # − collateral at block #",
+    "convertToAssets(# mixUSDC) at the block",
+    "debt after − debt before",
     "debt at block # − debt at block #",
+    "earmarked debt ÷ share price × (# + fee)",
     "shares × convertToAssets(#e#) ÷ #e#",
-    "Σ (debt cleared × # − shares taken × share price) over # redemptions = -# USDC, of which the #% redemption fee is −# USDC"
+    "Σ (debt before − debt after) over the redemptions",
+    "Σ (debt cleared × # − shares taken × share price) over # redemptions = -# USDC, of which the #% redemption fee is −# USDC",
+    "Σ (shares before − shares after) over the redemptions",
+    "Σ amount × price at block"
+  ],
+  "frankencoin": [
+    "after − before",
+    "collateral × price − minted",
+    "price ÷ #^(# − WETH decimals)",
+    "Σ amount × price at block"
+  ],
+  "frankencoin-closed": [
+    "after − before",
+    "price ÷ #^(# − WETH decimals)",
+    "Σ (emptied − opened)",
+    "Σ amount × price at block"
+  ],
+  "dolomite": [
+    "# − line ÷ collateralisation",
+    "adjusted supply ÷ adjusted borrow",
+    "after − before",
+    "balance × oracle price",
+    "before this event − after the last event",
+    "borrow APR × utilisation × earnings rate",
+    "Σ (rate × weight) ÷ Σ weight",
+    "Σ amount × price at block"
+  ],
+  "llamalend": [
+    "base_price · ((A−#)/A)^(n#+#)",
+    "base_price · ((A−#)/A)^n#",
+    "deposited − withdrawn − held now",
+    "Σ amount × price at block"
+  ],
+  "sky": [
+    "rpow(ssr, t − rho) × chi ÷ #^#",
+    "Σ amount × price at block"
   ],
   "lido": [
     "shares × postTotalPooledEther ÷ postTotalShares, from the last oracle report"

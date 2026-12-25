@@ -18,6 +18,8 @@ import { existsSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const ROOT = ${JSON.stringify(ROOT)};
 export async function resolve(spec, ctx, next) {
+  // \`server-only\` is the build's guard; under plain node it is a no-op.
+  if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   let url = null;
   if (spec.startsWith("@/")) url = ROOT + spec.slice(2);
   else if (spec.startsWith("./") || spec.startsWith("../")) url = new URL(spec, ctx.parentURL).href;
@@ -468,4 +470,14 @@ test("the line takes the close the sums take: before the first day, and over a l
   );
   const day4 = liquidated.t.dailyPrices.coll.find(([d]) => d === D0 + 4)[1] / liquidated.grain;
   assert.deepEqual([day4, priceReadout(liquidated.price, D0 + 4, 7).point[1]], [15, 15]);
+});
+
+test("the debt at the last event is the debt before less the served interest, and unknown without it", async () => {
+  const { debtFieldsOf } = await import(ROOT + "lib/sources/api/morpho-timeline.ts");
+  const at = (interest_prev, debt_before = "12000000") =>
+    debtFieldsOf({ debt_before, debt_after: "15000000", interest_prev }, 6);
+  assert.equal(Number(at("500000").debtLast), 11.5);
+  assert.equal(Number(at("0").debtLast), 12);
+  assert.equal(at(null).debtLast, undefined);
+  assert.equal(Number(at(null, "0").debtLast), 0);
 });

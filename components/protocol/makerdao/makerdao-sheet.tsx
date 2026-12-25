@@ -25,6 +25,7 @@ import {
   debtAtGiveProv,
   debtBeforeProv,
   debtChangeProv,
+  debtLastProv,
   dinkProv,
   eventInputs,
   eventRatioProv,
@@ -107,11 +108,15 @@ const usdCell = (r: { prov: Provenance; usd: number } | null, sign = 1) =>
   r ? { text: sheetUsd(sign < 0 ? -r.usd : r.usd), info: r.prov, cents: sign < 0 ? -r.usd : r.usd } : undefined;
 
 /** A figure's change over this event: the figure after less the figure before. */
-function changeProv(what: string, formula: string): Provenance {
+function changeProv(what: string, after: string, before: string): Provenance {
   return {
     kind: "derived",
     summary: `${what}. The figure after this event less the figure just before it, at the OSM price of this block.`,
-    formula,
+    formula: "after − before",
+    inputs: [
+      { label: "after", value: after, kind: "derived" },
+      { label: "before", value: before, kind: "derived" },
+    ],
   };
 }
 
@@ -205,10 +210,10 @@ export function useMakerSheet(
 
     // A transfer moves nothing, so its receipts name no change.
     const given = ctx.eventType === "give";
-    const inkBeforeInfo = given ? inkAtGiveProv(collSym, coords) : inkBeforeProv(collSym, coords);
+    const inkBeforeInfo = given ? inkAtGiveProv(collSym, coords) : inkBeforeProv(collSym, coords, ctx);
     const inkAfterInfo = given ? inkAtGiveProv(collSym, coords) : inkAfterProv(collSym, coords);
-    const debtBeforeInfo = given ? debtAtGiveProv(debtSym, coords) : debtBeforeProv(debtSym, coords);
-    const debtAfterInfo = given ? debtAtGiveProv(debtSym, coords) : debtAfterProv(debtSym, coords);
+    const debtBeforeInfo = given ? debtAtGiveProv(debtSym, coords, ctx) : debtBeforeProv(debtSym, coords, ctx);
+    const debtAfterInfo = given ? debtAtGiveProv(debtSym, coords, ctx) : debtAfterProv(debtSym, coords, ctx);
 
     // ── Collateral ──
     const collAfterUsd = price != null ? collUsdAt("Collateral after this event", inkAfter, price, coords) : null;
@@ -276,7 +281,7 @@ export function useMakerSheet(
         amount: {
           text: debtFig(debtMove),
           symbol: debtSym,
-          info: debtChangeProv(debtSym, coords),
+          info: debtChangeProv(debtSym, coords, ctx),
           value: chainTruthDeltaValue(debtMove, true, ctx.debtChange ?? undefined),
         },
         usd: usdCell(faceUsd(debtSym, "Debt this event moved", debtMove), debtMove),
@@ -284,11 +289,14 @@ export function useMakerSheet(
       });
     const debtCarry: SheetSide["carry"] = [];
     const debtLast = debtBefore - interest;
-    if (hasPrev && debtLast > DUST_DEBT) {
+    // With no rate read for the previous event, its debt is not known.
+    if (hasPrev && ctx.debtAfter != null && ctx.previousRateAtBlock == null && debtBefore > DUST_DEBT)
+      debtCarry.push({ key: "last", label: SHEET_WORDS.last, amount: { text: "—" }, tip: TIP.debtLast });
+    else if (hasPrev && debtLast > DUST_DEBT) {
       debtCarry.push({
         key: "last",
         label: SHEET_WORDS.last,
-        amount: { text: fmtDai(debtLast), symbol: debtSym, info: debtBeforeInfo },
+        amount: { text: fmtDai(debtLast), symbol: debtSym, info: debtLastProv(debtSym, coords, ctx) },
         usd: usdCell(faceUsd(debtSym, "Debt after the previous event", debtLast)),
         tip: TIP.debtLast,
       });
@@ -296,15 +304,19 @@ export function useMakerSheet(
         debtCarry.push({
           key: "interest",
           label: SHEET_WORDS.interest,
-          usd: { ...faceParts(interest), info: interestSincePreviousProv(debtSym, coords) },
+          usd: { ...faceParts(interest), info: interestSincePreviousProv(debtSym, coords, ctx) },
           tip: TIP.debtInterest,
           sub: [
             {
               key: `interest-${debtSym}`,
               label: debtSym,
               note: "$1.00 face",
-              amount: { text: fmtDai(interest), symbol: debtSym, info: interestSincePreviousProv(debtSym, coords) },
-              usd: { ...faceParts(interest), info: interestSincePreviousProv(debtSym, coords) },
+              amount: {
+                text: fmtDai(interest),
+                symbol: debtSym,
+                info: interestSincePreviousProv(debtSym, coords, ctx),
+              },
+              usd: { ...faceParts(interest), info: interestSincePreviousProv(debtSym, coords, ctx) },
               tip: TIP.debtInterestAsset,
             },
           ],
@@ -369,7 +381,11 @@ export function useMakerSheet(
           ratioAfter != null && ratioBefore != null
             ? {
                 text: changeText(ratioAfter - ratioBefore, pts),
-                info: changeProv("Collateral ratio change over this event, in percentage points", "after − before"),
+                info: changeProv(
+                  "Collateral ratio change over this event, in percentage points",
+                  fmtRatio(ratioAfter),
+                  fmtRatio(ratioBefore),
+                ),
               }
             : null,
       },
@@ -393,7 +409,7 @@ export function useMakerSheet(
           liqAfter != null && liqBefore != null
             ? {
                 text: changeText(liqAfter - liqBefore, usd2),
-                info: changeProv("Liquidation price change over this event", "after − before"),
+                info: changeProv("Liquidation price change over this event", usd2(liqAfter), usd2(liqBefore)),
               }
             : null,
       },
@@ -410,7 +426,11 @@ export function useMakerSheet(
         tip: TIP.drawable,
         value:
           roomAfter != null
-            ? { text: `${fmtDai(roomAfter)} ${debtSym}`, info: roomAtBlockProv(coords), value: fmtDai(roomAfter) }
+            ? {
+                text: `${fmtDai(roomAfter)} ${debtSym}`,
+                info: roomAtBlockProv(coords, { ...ratioInputs("after"), mat: fmtMat(mat!) }),
+                value: fmtDai(roomAfter),
+              }
             : {
                 none:
                   mat == null
@@ -423,7 +443,11 @@ export function useMakerSheet(
           roomAfter != null && roomBefore != null
             ? {
                 text: changeText(roomAfter - roomBefore, (a) => `${fmtDai(a)} ${debtSym}`),
-                info: changeProv(`${debtSym} the collateral allows, change over this event`, "after − before"),
+                info: changeProv(
+                  `${debtSym} the collateral allows, change over this event`,
+                  `${fmtDai(roomAfter)} ${debtSym}`,
+                  `${fmtDai(roomBefore)} ${debtSym}`,
+                ),
               }
             : null,
       },

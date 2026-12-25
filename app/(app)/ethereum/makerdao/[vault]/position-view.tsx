@@ -11,6 +11,7 @@
 // the replay summary if the RPC read is unavailable; the risk surfaces then
 // decline rather than guess (the replay can't supply mat/duty/dust).
 
+import { formatUnitsExact } from "@/lib/utils/format";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -493,6 +494,7 @@ export default function MakerVaultDetailView({
         block: chainState.atBlock,
         timestamp: chainState.blockTimestamp,
         debtNow: chainState.debtDai,
+        debtOf: { art: formatUnitsExact(chainState.artRaw, 18), rate: chainState.rate },
       },
       noteFolders,
     );

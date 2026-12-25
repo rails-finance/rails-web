@@ -53,7 +53,7 @@ import {
   type LidoLendSideLife,
 } from "@/lib/lido-lend/life";
 import { LIDO_DUST_SHARES, lidoLendLiveSummary } from "@/lib/lido-lend/live-view";
-import { headFigureProv, headRateProv, marketLltvProv } from "@/lib/lido-lend/provenance";
+import { headFigureProv, headRateProv, headRows, marketLltvProv } from "@/lib/lido-lend/provenance";
 import type { LidoLendPositionSummary, LidoLendStatus } from "@/lib/lido-lend/rows";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
@@ -249,6 +249,7 @@ function fallSentence(live: LidoLendHeadResponse | null | undefined, m: LidoLend
   // Past the line, the page's notice says so.
   if (!live || !pos || pos.healthy === false || pos.liquidationPrice == null || !(live.market.oraclePrice > 0))
     return null;
+  const read = headRows(m, pos, live.market.priceRaw);
   return fillNodes(
     W.fall,
     {
@@ -259,6 +260,7 @@ function fallSentence(live: LidoLendHeadResponse | null | undefined, m: LidoLend
             source: "core",
             formula: "1 − debt ÷ (collateral × LLTV) ÷ oracle price",
             body: "How far the oracle's price would have to fall for the debt to reach the LLTV on all of the collateral.",
+            inputs: [read.debt, read.collateral, read.lltv, read.oraclePrice],
           })}
         >
           {((1 - pos.liquidationPrice / live.market.oraclePrice) * 100).toFixed(1)}%

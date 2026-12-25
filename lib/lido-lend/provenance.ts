@@ -12,7 +12,9 @@
 import { LIDO_MATURED_LINE } from "./words";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { formatExactDecimal, shiftDecimal } from "@/lib/utils/format";
+import { vaultTotalAssets } from "@/lib/lido-lend/vault";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import type { LidoLendHeadPosition } from "@/lib/lido-lend/head";
 import { LIDO_LEND_CONTRACTS, type LidoLendMarket } from "@/lib/lido-lend/deployment";
 
 export interface LidoLendCoords {
@@ -20,6 +22,8 @@ export interface LidoLendCoords {
   blockNumber?: number;
   marketId: string;
   account?: string;
+  /** The account's previous row on the borrow side, where the page holds it. */
+  previous?: { debtAfter: string; block: number };
 }
 
 const n = (v: number) => v.toLocaleString("en-US");
@@ -92,6 +96,8 @@ export const splitAfterProv = (
   sym: string,
   m: LidoLendMarket,
   c: LidoLendCoords,
+  /** The rows Active is worked from: the collateral less the other two. */
+  parts: ProvInput[] = [],
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
@@ -102,19 +108,34 @@ export const splitAfterProv = (
   contract: controllerOf(m),
   via: `${VIA} · controller collateral logs`,
   ...(bucket === "Active" ? { formula: "collateral − activating − dust" } : {}),
-  inputs: coordsInputs(c),
+  inputs: [...parts, ...coordsInputs(c)],
+});
+
+/** One figure of a row, as a receipt's input. */
+export const rowInput = (label: string, value: string, note?: string): ProvInput => ({
+  label,
+  value,
+  kind: "chain-derived",
+  pclass: "indexed",
+  ...(note ? { note } : {}),
 });
 
 /** A balance just before an event, a change across it, or the interest since
  *  the last one: each from the row's balances either side of the event. */
-export const acrossEventProv = (what: string, body: string, formula: string, c: LidoLendCoords): Provenance => ({
+export const acrossEventProv = (
+  what: string,
+  body: string,
+  formula: string,
+  c: LidoLendCoords,
+  inputs: ProvInput[],
+): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   summary: `${what}. ${body}`,
   contract: CORE,
   via: `${VIA} · the position's balances either side of the event`,
   formula,
-  inputs: coordsInputs(c),
+  inputs: [...inputs, ...coordsInputs(c)],
 });
 
 /** A depositor's vault shares in the loan token at the end of an event's
@@ -123,7 +144,8 @@ export const vaultAtEventProv = (
   what: string,
   m: LidoLendMarket,
   c: LidoLendCoords,
-  shares: string,
+  /** Integers as the contracts store them. */
+  v: { shares: string; vaultAssets: string; vaultSupply: string },
   block: string,
 ): Provenance => ({
   kind: "chain-derived",
@@ -133,7 +155,18 @@ export const vaultAtEventProv = (
   contract: { name: m.vault.name, address: m.vault.address },
   via: `${VIA} · vault Transfer logs, the market's totals`,
   formula: "shares × (vault supply in the market + 1) ÷ (vault share supply + 1)",
-  inputs: [{ label: "shares", value: shares, kind: "chain-derived", pclass: "indexed" }, ...coordsInputs(c)],
+  inputs: [
+    rowInput("shares", v.shares, "the contract's integer"),
+    {
+      label: "vault supply in the market",
+      value: v.vaultAssets,
+      kind: "derived",
+      step: true,
+      note: `${m.loan.symbol}, the contract's integer: the vault's supply shares at the market's totals`,
+    },
+    rowInput("vault share supply", v.vaultSupply, "the contract's integer"),
+    ...coordsInputs(c),
+  ],
 });
 
 /** How far the oracle's price can fall before the LTV after an event reaches
@@ -339,12 +372,46 @@ export const vaultSharesProv = (m: LidoLendMarket, c: LidoLendCoords): Provenanc
   inputs: coordsInputs(c),
 });
 
+/** What the vault's supply shares are worth at the market's totals, where the
+ *  page holds them. */
+function vaultAssetsRow(
+  m: LidoLendMarket,
+  v: { vaultCoreShares: string | null; totals: { supplyAssets: string | null; supplyShares: string | null } | null },
+): ProvInput[] {
+  const assets = vaultTotalAssets({
+    tsa: v.totals?.supplyAssets,
+    tss: v.totals?.supplyShares,
+    coreShares: v.vaultCoreShares,
+    vaultSupply: null,
+    loanDecimals: m.loan.decimals,
+  });
+  return assets == null
+    ? []
+    : [
+        {
+          label: "vault supply in the market",
+          value: assets.toString(),
+          kind: "derived",
+          step: true,
+          note: `${m.loan.symbol}, the contract's integer: the vault's supply shares at the market's totals`,
+        },
+        rowInput("totalSupplyAssets", v.totals!.supplyAssets!),
+        rowInput("totalSupplyShares", v.totals!.supplyShares!),
+      ];
+}
+
 /** A depositor's vault shares in WETH at the index's sealed block
  *  (lib/lido-lend/vault.ts). */
 export const vaultValueProv = (
   m: LidoLendMarket,
   c: LidoLendCoords,
-  v: { shares: string; vaultTotalShares: string | null; vaultCoreShares: string | null },
+  v: {
+    /** Integers as the contracts store them. */
+    shares: string;
+    vaultTotalShares: string | null;
+    vaultCoreShares: string | null;
+    totals: { supplyAssets: string | null; supplyShares: string | null } | null;
+  },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
@@ -354,7 +421,8 @@ export const vaultValueProv = (
   via: `${VIA} · vault Transfer logs, the market's totals`,
   formula: "shares × (vault supply in the market + 1) ÷ (vault share supply + 1)",
   inputs: [
-    { label: "shares", value: v.shares, kind: "chain-derived", pclass: "indexed" },
+    rowInput("shares", v.shares, "the contract's integer"),
+    ...vaultAssetsRow(m, v),
     ...(v.vaultTotalShares
       ? [{ label: "vault share supply", value: v.vaultTotalShares, kind: "chain-derived" as const }]
       : []),
@@ -397,6 +465,60 @@ export const headOraclePriceProv = (m: LidoLendMarket, block: number, raw: strin
   scaling: { raw, from: "call", places: 36, why: "the oracle scales by 1e36 for two 18-decimal tokens" },
   inputs: headInputs(m, block),
 });
+
+/** The figures the head read answers, as inputs of the receipts worked from
+ *  them. */
+export const headRows = (m: LidoLendMarket, pos: LidoLendHeadPosition, priceRaw: string) => {
+  const row = (label: string, value: string, note?: string): ProvInput => ({
+    label,
+    value,
+    kind: "chain",
+    pclass: "state",
+    ...(note ? { note } : {}),
+  });
+  const wsteth = (raw: string) =>
+    `${formatExactDecimal(shiftDecimal(raw, m.collateral.decimals))} ${m.collateral.symbol}`;
+  const weth = (raw: string) => `${formatExactDecimal(shiftDecimal(raw, m.loan.decimals))} ${m.loan.symbol}`;
+  return {
+    debt: row("debt", weth(pos.debt.raw), "interest to the block included"),
+    collateral: row("collateral", wsteth(pos.collateral.raw), "active, activating and dust"),
+    active: row("active", pos.split ? wsteth(pos.split.active.raw) : "", "controller positionOf"),
+    activating: row("activating", pos.split ? wsteth(pos.split.activating.raw) : "", "controller positionOf"),
+    price: {
+      ...row("price", priceRaw, "price(), at its 1e36 scale"),
+      pclass: "oracle" as const,
+      contract: oracleOf(m),
+    },
+    oraclePrice: {
+      ...row("oracle price", `${formatExactDecimal(shiftDecimal(priceRaw, 36))} ${m.loan.symbol}`, "price() ÷ 1e36"),
+      pclass: "oracle" as const,
+      contract: oracleOf(m),
+    },
+    lltv: row("LLTV", `${formatExactDecimal(shiftDecimal(m.lltvRaw, 16))}%`, "market params"),
+    ...(pos.minActivation
+      ? {
+          minActivation: row(
+            "minActivationAmount",
+            wsteth(pos.minActivation.raw),
+            "the controller's activation config",
+          ),
+        }
+      : {}),
+    weth,
+  };
+};
+
+/** A share balance and the market's totals it is valued at, as the core
+ *  stores them. */
+export const shareRows = (
+  side: "Borrow" | "Supply",
+  v: { shares: string; assets: string | null | undefined; total: string | null | undefined },
+): ProvInput[] => [
+  rowInput("shares", v.shares, `${side.toLowerCase()} shares`),
+  ...(v.assets != null && v.total != null
+    ? [rowInput(`total${side}Assets`, v.assets), rowInput(`total${side}Shares`, v.total)]
+    : []),
+];
 
 /** A figure the core, the oracle and the controller give at the head, with
  *  the arithmetic that joins them. */
