@@ -21,6 +21,12 @@ export const COW_SHAPES: readonly CowSurplusShape[] = ["received", "returned", "
 
 export type CowUnpricedReason = "no-price" | "no-decimals";
 
+/** The first and last trade a figure counts, unix seconds; absent from an answer made before rails-server served them. */
+export interface CowAaveDates {
+  first?: number | null;
+  last?: number | null;
+}
+
 export interface CowAaveTotals {
   family: CowAaveFamily;
   chainId: 1;
@@ -36,11 +42,16 @@ export interface CowAaveTotals {
     noFee: number;
     flashPremiumRead: number;
   };
-  surplus: { usd: number; byShape: Record<CowSurplusShape, { usd: number; trades: number }> };
-  fees: { usd: number; trades: number; medianBp: number | null };
+  surplus: {
+    usd: number;
+    byShape: Record<CowSurplusShape, { usd: number; trades: number } & CowAaveDates>;
+  } & CowAaveDates;
+  fees: { usd: number; trades: number; medianBp: number | null } & CowAaveDates;
   priceAge: { maxBlocks: number; medianBlocks: number | null; p90Blocks: number | null; over7200: number };
   unpricedTokens: { address: string; symbol: string | null; trades: number; reason: CowUnpricedReason }[];
   freshnessBlocks: number;
+  /** Set where the answer is a saved sample's (lib/cow/page-fixture.ts). */
+  fixture?: true;
 }
 
 export interface CowAaveSwap {
@@ -67,6 +78,8 @@ export interface CowAaveSwap {
     surplus: string;
     feeGap: string;
     feeBp: number;
+    /** The trade at the settlement's clearing price, base units of `token`; absent from an older answer. */
+    atClearing?: string | null;
     price: { usd: string; block: number; source: string; asset: string } | null;
     unpriced: CowUnpricedReason | null;
     surplusUsd: number | null;

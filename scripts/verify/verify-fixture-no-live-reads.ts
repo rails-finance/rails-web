@@ -62,6 +62,7 @@ import { MOONWELL_PAGE_FIXTURE_NAMES } from "../../lib/moonwell/position-page-fi
 import { DOLOMITE_PAGE_FIXTURE_NAMES } from "../../lib/dolomite/position-page-fixture";
 import { SPARK_PAGE_FIXTURE_NAMES } from "../../lib/spark/position-page-fixture";
 import { LIDO_HISTORY_FIXTURE_NAMES } from "../../lib/lido/history-fixture";
+import { COW_PAGE_FIXTURE_NAMES } from "../../lib/cow/page-fixture";
 import { eventRowId } from "../../lib/lido/history";
 import { lidoEventHref } from "../../lib/lido/explorer";
 import { LIDO_LEND_PAGE_FIXTURE_NAMES } from "../../lib/lido-lend/position-page-fixture";
@@ -74,7 +75,7 @@ import {
 } from "../../lib/lido-lend/deployment";
 import { RAIL_SHAPE_FIXTURES } from "../../lib/shared/rail-map/shapes/fixtures";
 import { fullMapExit } from "../../lib/shared/position-maps";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pausedReason, shownRoute } from "./lib/shown-chains.mjs";
 
@@ -157,6 +158,14 @@ function lidoPages(name: string): FixturePage[] {
   ];
 }
 
+/** The page of the first trade of the first saved CoW settlement. */
+function cowPages(name: string): FixturePage[] {
+  const dir = path.join(ROOT, "scripts/fixtures/cow-settlement");
+  const s = JSON.parse(readFileSync(path.join(dir, readdirSync(dir)[0]), "utf8"));
+  const t = s.trades[0];
+  return [{ family: "cow", url: `/ethereum/cow/${t.owner}/event/${s.blockNumber}-0-${t.logIndex}?fixture=${name}` }];
+}
+
 const MADE_UP = "0x9630000000000000000000000000000000000001";
 
 const listed: FixturePage[] = [
@@ -237,6 +246,8 @@ const listed: FixturePage[] = [
     return positionPages("llamalend", "llamalend-position-page", n, `/ethereum/llamalend/${controller}`, "user");
   }),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
+  // The Aave swap listings are not here: they read their sample through /api/.
+  ...[...COW_PAGE_FIXTURE_NAMES].flatMap(cowPages),
   // The rail map shape page: every shape, then each opened.
   { family: "map-shapes", url: "/dev/map-shapes" },
   ...RAIL_SHAPE_FIXTURES.map((f) => ({ family: "map-shapes", url: `/dev/map-shapes?shape=${f.key}` })),
@@ -262,6 +273,7 @@ const FIXTURE_MARK = [
   "[data-compound-v3-map-fixture]",
   "[data-morpho-map-fixture]",
   "[data-lido-fixture]",
+  "[data-cow-fixture]",
   "[data-lido-lend-fixtures]",
   "[data-map-shapes-fixture]",
 ].join(", ");

@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { publicErrorMessage } from "@/lib/api/public-error";
+import { cowPageFixture, cowAaveSwapsFixture } from "@/lib/cow/page-fixture";
 import { CowReadError, readCowAaveSwaps } from "@/lib/sources/api/cow";
 import { COW_AAVE_FAMILIES, parseCowSwapsQuery, type CowAaveFamily } from "@/lib/cow/aave-totals";
 
 // The listing behind a CoW figure (/ethereum/<family>/cow-swaps): rails-server's
 // /api/cow/ethereum/aave/:family/swaps, read with the bearer token.
+// `?fixture=` answers from the saved sample (lib/cow/page-fixture.ts).
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,13 +28,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   ) {
     return NextResponse.json({ success: false, error: "Invalid family, offset or limit" }, { status: 400 });
   }
+  const q = { ...parseCowSwapsQuery(sp), offset, limit: Math.min(limit, PAGE_MAX) };
+  if (cowPageFixture(sp.get("fixture")))
+    return NextResponse.json({ success: true, ...(await cowAaveSwapsFixture(family as CowAaveFamily, q)) });
   try {
-    const page = await readCowAaveSwaps(
-      family as CowAaveFamily,
-      { ...parseCowSwapsQuery(sp), offset, limit: Math.min(limit, PAGE_MAX) },
-      readerIpFromRequest(request),
-      request.signal,
-    );
+    const page = await readCowAaveSwaps(family as CowAaveFamily, q, readerIpFromRequest(request), request.signal);
     return NextResponse.json({ success: true, ...page }, { headers: { "Cache-Control": "public, max-age=300" } });
   } catch (error) {
     const timedOut = error instanceof DOMException && error.name === "TimeoutError";

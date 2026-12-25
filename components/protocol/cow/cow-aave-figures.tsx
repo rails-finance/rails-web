@@ -39,8 +39,10 @@ import {
 export const COW_FIGURES_HEADING = "CoW swaps";
 
 /** The family's figures, read with the retry rule of useCowAaveRead. */
-export function useCowAaveTotals(family: CowAaveFamily): CowAaveRead<CowAaveTotals> {
-  return useCowAaveRead<CowAaveTotals>(`/api/cow/ethereum/aave/${family}/totals`);
+export function useCowAaveTotals(family: CowAaveFamily, fixture?: string | null): CowAaveRead<CowAaveTotals> {
+  return useCowAaveRead<CowAaveTotals>(
+    `/api/cow/ethereum/aave/${family}/totals${fixture ? `?${new URLSearchParams({ fixture })}` : ""}`,
+  );
 }
 
 /** The block's line while the figures are not in hand: reading, still not ready, or failed. */

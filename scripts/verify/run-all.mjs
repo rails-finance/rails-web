@@ -147,6 +147,7 @@ const SPLIT = {
         "lido",
         "lido-event",
       ],
+      ["cow-event", "cow-event-no-fee", "cow-swaps", "cow-swaps-fees", "cow-swaps-no-price"],
     ],
   },
   "verify-event-share.mjs": {
