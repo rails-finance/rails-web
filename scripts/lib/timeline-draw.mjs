@@ -103,7 +103,9 @@ async function leaveNearRows(page) {
     return { synced, near: false };
   } catch (err) {
     console.warn(`The list still draws only the rows near the window: ${String(err?.message ?? err).split("\n")[0]}`);
-    return { synced, near: true };
+    // A press that threw after Sync went on still left it on.
+    const near = (await page.locator("[data-timeline-rows-near]").count()) > 0;
+    return { synced: synced || !near, near };
   }
 }
 

@@ -94,19 +94,14 @@ export async function restoreInspector(page, state) {
     }, state.saved)
     .catch(() => {});
   if (state.armed) return;
-  // A page armed on arrival keeps its mode until Escape puts it down.
-  const gone = () =>
-    page
-      .locator(`${ARMED}:visible`)
-      .first()
-      .waitFor({ state: "hidden", timeout: 3_000 })
-      .then(
-        () => true,
-        () => false,
-      );
-  if (!(await gone())) {
+  // A page armed on arrival keeps its mode until Escape puts it down, and an
+  // Escape can be lost while a menu or dialog is open: pressed until the
+  // receipt and the indicator are both gone, up to four times.
+  const up = async () =>
+    (await page.locator(".prov-inspect-pop").count()) > 0 || (await page.locator(`${ARMED}:visible`).count()) > 0;
+  for (let i = 0; i < 4 && (await up()); i++) {
     await page.keyboard.press("Escape");
-    await gone();
+    await page.waitForTimeout(400);
   }
 }
 
