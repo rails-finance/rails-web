@@ -193,13 +193,15 @@ const COW_AAVE_MS = 15_000;
 const timeoutOr = (signal?: AbortSignal) =>
   signal ? AbortSignal.any([signal, AbortSignal.timeout(COW_AAVE_MS)]) : AbortSignal.timeout(COW_AAVE_MS);
 
-/** The CoW figures across one Aave family's swaps (rails-server GET /api/cow/ethereum/aave/:family/totals). */
+/** The CoW figures across one Aave family's swaps (rails-server GET /api/cow/ethereum/aave/:family/totals).
+ *  `inputs=1` here and below asks for the dates and the clearing amount the receipts list; a server without them
+ *  ignores it. */
 export function readCowAaveTotals(
   family: CowAaveFamily,
   readerIp?: string,
   signal?: AbortSignal,
 ): Promise<CowAaveTotals> {
-  return read<CowAaveTotals>(`/${family}/totals`, readerIp, timeoutOr(signal), "/api/cow/ethereum/aave");
+  return read<CowAaveTotals>(`/${family}/totals?inputs=1`, readerIp, timeoutOr(signal), "/api/cow/ethereum/aave");
 }
 
 /** One page of the swaps behind a figure (rails-server GET /api/cow/ethereum/aave/:family/swaps). */
@@ -209,6 +211,12 @@ export function readCowAaveSwaps(
   readerIp?: string,
   signal?: AbortSignal,
 ): Promise<CowAaveSwapsPage> {
-  const p = new URLSearchParams({ figure: q.figure, sort: q.sort, offset: String(q.offset), limit: String(q.limit) });
+  const p = new URLSearchParams({
+    figure: q.figure,
+    sort: q.sort,
+    offset: String(q.offset),
+    limit: String(q.limit),
+    inputs: "1",
+  });
   return read<CowAaveSwapsPage>(`/${family}/swaps?${p}`, readerIp, timeoutOr(signal), "/api/cow/ethereum/aave");
 }
