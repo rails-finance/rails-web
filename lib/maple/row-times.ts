@@ -143,13 +143,20 @@ function holdingNeeds(
   return out;
 }
 
-/** Per pool, the folders its held stretches wait for the reader to open. A
- *  pool that also needs a folder the page reads by itself is left out. */
+/** What a pool's held stretches wait for: the folders the reader has to open,
+ *  and the pool's first row, on the page or in a folder (unix seconds). */
+export interface MapleHoldingWait {
+  folders: ServedFolder[];
+  firstAt: number;
+}
+
+/** Per pool, that wait. A pool that also needs a folder the page reads by
+ *  itself is left out. */
 export function mapleHoldingWaits(
   events: readonly BaseActivityEvent[],
   folders: readonly ServedFolder[] | null | undefined,
   read: ReadonlySet<string>,
-): Map<string, ServedFolder[]> {
+): Map<string, MapleHoldingWait> {
   const firstAt = new Map<string, number>();
   for (const e of events) {
     if (!isMapleEvent(e)) continue;
@@ -157,7 +164,12 @@ export function mapleHoldingWaits(
     firstAt.set(pool, Math.min(firstAt.get(pool) ?? Infinity, e.timestamp));
   }
   return new Map(
-    [...holdingNeeds(firstAt, folders, read)].filter(([, need]) => need.every((f) => f.count > MAPLE_READ_MOST)),
+    [...holdingNeeds(firstAt, folders, read)]
+      .filter(([, need]) => need.every((f) => f.count > MAPLE_READ_MOST))
+      .map(([pool, need]) => [
+        pool,
+        { folders: need, firstAt: Math.min(firstAt.get(pool) ?? Infinity, ...need.map((f) => f.firstAt)) },
+      ]),
   );
 }
 

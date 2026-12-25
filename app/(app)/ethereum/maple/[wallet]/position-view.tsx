@@ -461,12 +461,12 @@ export default function MaplePositionView({
     () => (cutoffBlock == null ? mapleHoldings(rowEvents, servedFolders, readFolders) : undefined),
     [rowEvents, servedFolders, readFolders, cutoffBlock],
   );
-  // The pools whose stretches wait for a large folder's rows. Until they land
-  // the header names no stretch and does not say the wallet has been in the
-  // pool throughout.
+  // Without the whole history, the pools whose stretches wait for a large
+  // folder to be opened. Until then the header names no stretch and does not
+  // say the wallet has been in the pool throughout.
   const holdingWaits = useMemo(
-    () => (cutoffBlock == null ? mapleHoldingWaits(rowEvents, servedFolders, readFolders) : undefined),
-    [rowEvents, servedFolders, readFolders, cutoffBlock],
+    () => (alone && cutoffBlock == null ? mapleHoldingWaits(rowEvents, servedFolders, readFolders) : undefined),
+    [alone, rowEvents, servedFolders, readFolders, cutoffBlock],
   );
   const holdingWaited = !!holdingWaits?.size;
   const lives = useMemo(() => (holdings && !holdingWaited ? mapleLives(holdings) : null), [holdings, holdingWaited]);
@@ -583,7 +583,7 @@ export default function MaplePositionView({
                       captions={captions}
                       externalActivity={externalActivity}
                       holdings={holdings}
-                      holdingWaits={alone ? holdingWaits : undefined}
+                      holdingWaits={holdingWaits}
                       cancelledRequests={cancelledRequests}
                       receivedPools={receivedPools}
                     />

@@ -28,8 +28,7 @@ import { useEnsName } from "@/lib/ens/use-ens-names";
 import { operatorLead, type ExternalActorSummary } from "@/lib/shared/external-actor";
 import { AmountText } from "@/components/shared/amount-text";
 import { formatDate, formatDateRange } from "@/lib/date";
-import { waitedGroups, type MaplePoolHolding } from "@/lib/maple/row-times";
-import type { ServedFolder } from "@/lib/shared/timeline-folder";
+import { waitedGroups, type MapleHoldingWait, type MaplePoolHolding } from "@/lib/maple/row-times";
 import { formatCompactTitled as bandCompact } from "@/lib/shared/format-compact";
 
 /** The figure the card's claim line asserts — the current redeemable value
@@ -97,7 +96,7 @@ export function MaplePositionExplanation({
    *  end: the window a yield figure covers. Omit to state none. */
   holdings?: Map<string, MaplePoolHolding>;
   /** Per pool, the folders that window waits for the reader to open. */
-  holdingWaits?: Map<string, ServedFolder[]>;
+  holdingWaits?: Map<string, MapleHoldingWait>;
   /** Requests the wallet cancelled, where the page holds its whole history. */
   cancelledRequests?: number;
   /** The assets of the pools the wallet received shares in by transfer. */
@@ -312,17 +311,13 @@ export function MaplePositionExplanation({
     }
 
     // A window under a week states no yield, so one that short waits for none.
-    const waits = holdingWaits?.get(p.pool);
-    if (
-      st != null &&
-      waits &&
-      Date.now() / 1000 - Math.min(...waits.map((f) => f.firstAt)) >= YIELD_LEAST_DAYS * 86400
-    ) {
+    const wait = holdingWaits?.get(p.pool);
+    if (st != null && wait && Date.now() / 1000 - wait.firstAt >= YIELD_LEAST_DAYS * 86400) {
       bullets.push(
         <span key={`yield-${p.pool}`} data-maple-waits="yield">
           How much {multi ? `the ${p.assetSymbol} pool` : "the pool"}&rsquo;s rate rose while the wallet held shares:
-          &mdash;. It is worked out once {waitedGroups(waits)} in the timeline {waits.length === 1 ? "is" : "are"}{" "}
-          opened.
+          &mdash;. It is worked out once {waitedGroups(wait.folders)} in the timeline{" "}
+          {wait.folders.length === 1 ? "is" : "are"} opened.
         </span>,
       );
     }

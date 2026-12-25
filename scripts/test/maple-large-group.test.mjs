@@ -115,3 +115,20 @@ test("a group whose header shows it left some of the holding keeps no yield wait
   assert.match(await p.text(), /In the pool (since|for)/);
   await p.ctx.close();
 });
+
+test(
+  "a whole history cut short by the index's row ceiling counts as not read, and the figures wait",
+  opts,
+  async () => {
+    const p = await open(SAMPLES.lender(900, { ceiling: 600 }));
+    assert.deepEqual(p.asked(), ["positions", "timeline", "whole history"]);
+    assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [1, 1]);
+    await p.ctx.close();
+  },
+);
+
+test("the yield waits for a group of the last days where the holding is older", opts, async () => {
+  const p = await open(SAMPLES.late(300), { chartFails: true });
+  assert.deepEqual([await waits(p, "since-last"), await waits(p, "yield")], [1, 1]);
+  await p.ctx.close();
+});

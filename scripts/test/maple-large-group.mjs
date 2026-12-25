@@ -14,11 +14,13 @@ const EACH = 1_000_000_000n; // 1,000 USDC or shares
 /** `kinds` in order, one event each: the lanes run as the index replays them,
  *  at a rate rising from 1.0 by a tenth over the history. `perTx` rows share a
  *  transaction. */
-function rowsOf(kinds, perTx) {
+function rowsOf(kinds, perTx, lately) {
   let shares = 0n;
   let escrow = 0n;
   let principal = 0n;
   const gap = Math.max(60, Math.floor((300 * DAY) / kinds.length));
+  const now = Math.floor(Date.now() / 1000);
+  const at = (t) => (!lately ? START + t * gap : t === 0 ? now - 300 * DAY : now - 3 * DAY + t * 60);
   return kinds.map((action, i) => {
     const t = Math.floor(i / perTx);
     const hash = (t + 1).toString(16).padStart(64, "0");
@@ -32,7 +34,7 @@ function rowsOf(kinds, perTx) {
     const claim = (held) => String((held * rateAssets) / 1_000_000n);
     return {
       event_key: `${action}:${hash}:${i % perTx}`,
-      block_timestamp: String(START + t * gap),
+      block_timestamp: String(at(t)),
       block_number: String(22_000_000 + t * 10),
       tx_index: 1,
       log_index: i % perTx,
@@ -117,10 +119,11 @@ function headerOf(rows, first) {
 }
 
 /** The history: `kinds`, the rows of `groups` (`[from, to)` pairs) served as
- *  one folder each and the rest as events; `held` false is a contract the
+ *  one folder each and the rest as events; `lately`: the first row is 300 days
+ *  old and the others are of the last 3 days; `held` false is a contract the
  *  listing leaves out, which has no position. */
-export function sample({ kinds, perTx = 1, groups, held = true }) {
-  const rows = rowsOf(kinds, perTx);
+export function sample({ kinds, perTx = 1, groups, held = true, ceiling, lately }) {
+  const rows = rowsOf(kinds, perTx, lately);
   const last = rows.at(-1);
   const plan = [];
   const loose = [];
@@ -194,7 +197,12 @@ export function sample({ kinds, perTx = 1, groups, held = true }) {
         return wire({ ...built(rows.slice(folder.ordinalFirst - 1, folder.ordinalLast)), folder });
       }
       const whole = { cutoffBlock: null, span: null, totalEvents: rows.length };
-      if (query.get("group") !== "1") return wire({ ...built(rows), ...whole });
+      if (query.get("group") !== "1") {
+        // The newest `ceiling` rows, as the index serves a history past its own row ceiling.
+        const served = ceiling ? rows.slice(-ceiling) : rows;
+        const rowCeiling = ceiling ? { rowCeiling: { shown: ceiling, total: rows.length } } : {};
+        return wire({ ...built(served), ...whole, ...rowCeiling });
+      }
       return wire({
         ...built(loose),
         ...whole,
@@ -211,7 +219,15 @@ const run = (n, ...kinds) => Array.from({ length: n * kinds.length }, (_, i) => 
 
 export const SAMPLES = {
   /** A lender: `n` deposits in a row, nothing after them. */
-  lender: (n) => sample({ kinds: run(n, "deposit"), groups: [[0, n]] }),
+  lender: (n, how) => sample({ kinds: run(n, "deposit"), groups: [[0, n]], ...how }),
+  /** A lender for 300 days, then `n` transactions of the last 3 days, each a deposit and shares sent. */
+  late: (n) =>
+    sample({
+      kinds: ["deposit", "deposit", ...run(n, "deposit", "transfer_out")],
+      perTx: 2,
+      groups: [[2, 2 + 2 * n]],
+      lately: true,
+    }),
   /** Maple's deposit router: `n` transactions, each a deposit and the shares sent on. */
   router: (n) => sample({ kinds: run(n, "deposit", "transfer_out"), perTx: 2, groups: [[0, 2 * n]], held: false }),
   /** Deposits and requests as their own rows, then `n` fills in a row that leave one request waiting. */
