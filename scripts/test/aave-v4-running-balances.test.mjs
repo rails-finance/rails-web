@@ -134,6 +134,19 @@ test("the interest a full repayment paid lowers no later balance", () => {
   near(calculateAaveEconomics(closed).reserves.find((r) => r.symbol === "USDC").peakDebt, 15278.950914, "repaid");
 });
 
+test("a peak a repayment started from says so in its receipt", () => {
+  const got = calculateAaveEconomics(saved.closed);
+  const note = (what, peak) => aaveV4PeakState(what, peak, []).prov.inputs.find((i) => /amount$/.test(i.label)).note;
+  assert.equal(got.peakDebt.before, true);
+  assert.equal(
+    note("The peak debt", got.peakDebt),
+    "the position's balance just before the event at block 25,983,898, from its events",
+  );
+  const first = calculateAaveEconomics(saved.closed.slice(0, 2));
+  assert.equal(first.peakDebt.before, undefined);
+  assert.match(note("The peak debt", first.peakDebt), /balance at block 24,935,167/);
+});
+
 test("amounts alone never go below zero, and settle only a draw from nothing", () => {
   const run = new RunningBalances();
   const seen = [];
@@ -153,7 +166,7 @@ test("a peak the events do not settle has no figure, and says why", () => {
   const said = aaveV4PeakState("The peak debt", card.peakDebt, card.peakDebtUnpriced, card.peakDebtWithheld);
   assert.equal(
     aaveV4NoFigureLine(said),
-    "— (the index has not read the hub at one of the USDC events, and the event's amount leaves the interest out)",
+    "— (the index has not read the hub, or not named it, at one of the USDC events, so the balance with its interest is not known)",
   );
   // One draw each side: the amounts are the balances.
   const drawn = buildAaveV4SpokeCards(without(saved.acting), undefined, {}, true)[0];
@@ -172,7 +185,7 @@ test("a window of the position's rows has no peak", () => {
 const toggle = (from, enabled, n) => ({
   ...from,
   id: `t${n}`,
-  timestamp: from.timestamp + 1_000_000 + n,
+  timestamp: saved["two-hubs"].at(-1).timestamp + n,
   context: { ...from.context, data: { ...from.context.data, eventType: "collateral_toggle", enabled } },
 });
 test("two hubs whose last switches differ leave the token's collateral unsaid", () => {
@@ -185,5 +198,17 @@ test("two hubs whose last switches differ leave the token's collateral unsaid", 
   };
   assert.deepEqual(of(toggle(core, true, 1), toggle(prime, false, 2)), [undefined, true, true]);
   assert.deepEqual(of(toggle(core, true, 1), toggle(prime, true, 2)), [true, undefined, undefined]);
+  // Nothing held: the token's last switch, whichever hub was switched first.
+  const emptied = [core, prime].map((e, i) => {
+    const { supplyAfter } = e.context.data;
+    const data = { eventType: "withdraw", amount: supplyAfter, supplyBefore: supplyAfter, supplyAfter: "0" };
+    return {
+      ...e,
+      id: `w${i}`,
+      timestamp: events.at(-1).timestamp + 1000,
+      context: { ...e.context, data: { ...e.context.data, ...data } },
+    };
+  });
+  assert.equal(of(toggle(core, true, 1), toggle(prime, false, 2), toggle(core, true, 3), ...emptied)[0], true);
   assert.deepEqual(of(toggle(core, false, 1), toggle(prime, false, 2)), [false, undefined, undefined]);
 });

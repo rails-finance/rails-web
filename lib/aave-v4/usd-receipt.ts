@@ -119,6 +119,7 @@ export function aaveV4PeakReceipt(
     block: number;
     legs: readonly { symbol: string; amount: number; price: number; priceBlock: number }[];
     skipped?: boolean;
+    before?: true;
   },
 ): AaveV4UsdResult | null {
   const r = peakReceipt(what, peak);
@@ -131,14 +132,18 @@ export function aaveV4PeakReceipt(
 
 function peakReceipt(
   what: string,
-  peak: { block: number; legs: readonly { symbol: string; amount: number; price: number; priceBlock: number }[] },
+  peak: {
+    block: number;
+    legs: readonly { symbol: string; amount: number; price: number; priceBlock: number }[];
+    before?: true;
+  },
 ): AaveV4UsdResult | null {
   return aaveV4UsdReceipt({
     what,
     rows: peak.legs.map((l) => ({
       symbol: l.symbol,
       amount: l.amount,
-      amountNote: `the position's balance at block ${peak.block.toLocaleString("en-US")}, from its events`,
+      amountNote: `the position's balance ${peak.before ? "just before the event at" : "at"} block ${peak.block.toLocaleString("en-US")}, from its events`,
       price: {
         usd: l.price,
         block: l.priceBlock,

@@ -162,6 +162,9 @@ export interface AaveV4Peak {
   /** Instants the walk skipped for an unpriced holding: the figure is then a
    *  lower bound. */
   skipped?: boolean;
+  /** The amounts are those the event at `block` started from, not the ones it
+   *  left: a read at the end of the block does not give them. */
+  before?: true;
 }
 
 /** Why a side's peak has no figure, though its prices were read: an event's
@@ -670,10 +673,12 @@ export function calculateAaveEconomics(
   for (const e of sorted) blockCount.set(e.blockNumber, (blockCount.get(e.blockNumber) ?? 0) + 1);
   // Each reserve's last collateral switch, by token and reserve.
   const switches = new Map<string, Map<string, boolean>>();
+  const lastSwitch = new Map<string, boolean>();
   const switched = (ctx: AaveV4Context, on: boolean) => {
     const of = switches.get(ctx.reserveSymbol ?? "?") ?? new Map<string, boolean>();
     of.set(reserveKey(ctx.reserveId, ctx.hub), on);
     switches.set(ctx.reserveSymbol ?? "?", of);
+    lastSwitch.set(ctx.reserveSymbol ?? "?", on);
   };
   // Per-symbol price at that reserve's most-recent event ("price-at-the-time").
   // Populated from the historic price plumbed on each event's context
@@ -928,7 +933,7 @@ export function calculateAaveEconomics(
       }
       return { block: event.blockNumber, legs, usd: Math.round(usd * 100) / 100 };
     };
-    running.apply(ctx, blockCount.get(event.blockNumber) === 1, () => {
+    running.apply(ctx, blockCount.get(event.blockNumber) === 1, (before) => {
       for (const [sym, amount] of perToken(running.supply)) {
         const of = reserveMap.get(sym);
         if (of && amount > of.peakSupply) of.peakSupply = amount;
@@ -940,12 +945,12 @@ export function calculateAaveEconomics(
       const sNow = instant("supply", peakSupplyUnpriced);
       if (sNow && sNow.usd > peakSupplyUsd) {
         peakSupplyUsd = sNow.usd;
-        peakSupply = { block: sNow.block, legs: sNow.legs };
+        peakSupply = { block: sNow.block, legs: sNow.legs, ...(before ? { before } : {}) };
       }
       const dNow = instant("debt", peakDebtUnpriced);
       if (dNow && dNow.usd > peakDebtUsd) {
         peakDebtUsd = dNow.usd;
-        peakDebt = { block: dNow.block, legs: dNow.legs };
+        peakDebt = { block: dNow.block, legs: dNow.legs, ...(before ? { before } : {}) };
       }
     });
     if (ctx.eventType === "borrow" || ctx.eventType === "repay" || ctx.eventType === "liquidation")
@@ -961,7 +966,7 @@ export function calculateAaveEconomics(
     if (!stats) continue;
     // The reserves still supplied; one with no switch seen is not collateral.
     const held = running.supply.filter((r) => r.symbol === symbol && r.amount > TRACE);
-    const on = held.length > 0 ? held.map((r) => of.get(reserveKey(r.id, r.hub)) ?? false) : [[...of.values()].at(-1)!];
+    const on = held.length > 0 ? held.map((r) => of.get(reserveKey(r.id, r.hub)) ?? false) : [lastSwitch.get(symbol)];
     if (on.every((x) => x === on[0])) stats.collateralEnabled = on[0];
     else stats.collateralUnclear = true;
   }

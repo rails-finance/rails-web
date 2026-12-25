@@ -1207,7 +1207,7 @@ test("Aave V4: a price never decides whether the position is open or owes", () =
 
 test("Aave V4: a peak the events do not settle stands as a dash with its reason", () => {
   has("v4Unsettled", "Peak collateral $2.0K");
-  has("v4Unsettled", "The index has not read the hub at one of the USDC events");
+  has("v4Unsettled", "The index has not read the hub, or not named it, at one of the USDC events");
   has("v4Unsettled", "so this figure is not shown. — Outcome Closed 11 Jan 2026");
   lacks("v4Unsettled", "At its peak");
 });

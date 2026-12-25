@@ -1,6 +1,7 @@
 // Each reserve's balance as a position's events move it, a token on two hubs
-// kept as two. Where the event states the chain's balances
-// (`balanceBasis: "chain"`, interest included) the balance is the stated one.
+// kept as two. Where the event states its balances with the interest in them
+// (`balanceBasis: "chain"`: the shares its events moved, added up, at the hub's
+// state at the block) the balance is the stated one.
 // Without them it is the sum of the amounts moved, which leaves the interest
 // out: exact on a draw from nothing, and otherwise unsettled until an event
 // states the balance again. No sum goes below zero.
@@ -107,10 +108,10 @@ export class RunningBalances {
   }
 
   /** Move the balances by one event. `at` is called at each instant the
-   *  balances can be read: just before the event where it states them, and
-   *  once it has run. `alone`: no other event stands in its block, so its
+   *  balances can be read: just before the event where it states them (`before`),
+   *  and once it has run. `alone`: no other event stands in its block, so its
    *  snapshot holds the other reserves as they stood through it. */
-  apply(ctx: AaveV4Context, alone: boolean, at: () => void): void {
+  apply(ctx: AaveV4Context, alone: boolean, at: (before?: true) => void): void {
     const moves = movesOf(ctx).map((m) => ({ m, r: this.reserveOf(m) }));
     if (moves.length === 0) return at();
     const known = (x: string | undefined) => Number.isFinite(parseFloat(x ?? ""));
@@ -122,7 +123,7 @@ export class RunningBalances {
       }
       if (moves.every(({ m }) => known(m.before))) {
         for (const { m, r } of moves) Object.assign(r, { amount: Number(m.before), settled: true });
-        at();
+        at(true);
       }
       for (const { m, r } of moves) Object.assign(r, { amount: Number(m.after), settled: true });
       return at();

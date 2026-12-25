@@ -59,7 +59,7 @@ export const aaveV4NoPriceLine = (names: string[]): string =>
 export const aaveV4PeakWithheldLine = (state: "unsettled" | "partial", names: string[]): string =>
   state === "partial"
     ? "the page has not read the position's whole history"
-    : `the index has not read the hub at one of the ${list(names)} events, and the event's amount leaves the interest out`;
+    : `the index has not read the hub, or not named it, at one of the ${list(names)} events, so the balance with its interest is not known`;
 
 /** What stands where a figure cannot, from a result with no figure. */
 export const aaveV4NoFigureLine = (r: {
