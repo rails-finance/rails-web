@@ -72,16 +72,54 @@ export async function armInspector(page) {
   return (await page.locator(`${ARMED}:visible`).count()) > 0;
 }
 
+/** The saved choice (`rails-prov-inspector`, lib/shared/prov-preference.ts),
+ *  and whether the page shows the inspector armed. */
+export async function inspectorState(page) {
+  return {
+    saved: await page.evaluate(() => localStorage.getItem("rails-prov-inspector")).catch(() => null),
+    armed: (await page.locator(`${ARMED}:visible`).count()) > 0,
+  };
+}
+
+/** Put the saved choice back to `state.saved` the way the app's own switch
+ *  does (setProvPreference: write or remove the key, then its change event),
+ *  so this page and the next page of the context arrive as they would have.
+ *  Where it was not armed, waits for the indicator to go. */
+export async function restoreInspector(page, state) {
+  await page
+    .evaluate((v) => {
+      if (v == null) localStorage.removeItem("rails-prov-inspector");
+      else localStorage.setItem("rails-prov-inspector", v);
+      window.dispatchEvent(new Event("rails:prov-preference"));
+    }, state.saved)
+    .catch(() => {});
+  if (state.armed) return;
+  // A page armed on arrival keeps its mode until Escape puts it down, and an
+  // Escape can be lost while a menu or dialog is open: pressed until the
+  // receipt and the indicator are both gone, up to four times.
+  const up = async () =>
+    (await page.locator(".prov-inspect-pop").count()) > 0 || (await page.locator(`${ARMED}:visible`).count()) > 0;
+  for (let i = 0; i < 4 && (await up()); i++) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+  }
+}
+
 /** The receipt behind a traced value in `scope` (a locator): the first
  *  `span.prov-locate-box` whose text matches `valueText`, or `valueText`
- *  itself where it is a locator. Arms through the switch, picks, reads the
- *  popover, then puts the inspector down with two Escapes (the receipt, then
- *  the mode and the saved choice), so the page and the next load are left
- *  unarmed. Null where nothing matched or the route does not arm. Event pages
- *  are not on the switch's routes, so a card is read on its timeline. */
-export async function receiptIn(scope, valueText) {
+ *  itself where it is a locator. Arms through the switch, picks and reads the
+ *  popover, shuts it with Escape, then puts the inspector back as it found
+ *  it, the saved choice included, so the page and the context's next page
+ *  are left as they were. `{ keep: true }` leaves it armed. Null where
+ *  nothing matched or the route does not arm. Event pages are not on the
+ *  switch's routes, so a card is read on its timeline. */
+export async function receiptIn(scope, valueText, { keep = false } = {}) {
   const page = scope.page();
-  if (!(await armInspector(page))) return null;
+  const found = await inspectorState(page);
+  if (!(await armInspector(page))) {
+    if (!keep) await restoreInspector(page, found);
+    return null;
+  }
   try {
     const target =
       typeof valueText === "string"
@@ -96,7 +134,7 @@ export async function receiptIn(scope, valueText) {
     return null;
   } finally {
     if (await page.$(".prov-inspect-pop")) await page.keyboard.press("Escape");
-    if (await page.$(ARMED)) await page.keyboard.press("Escape");
     await page.waitForTimeout(200);
+    if (!keep) await restoreInspector(page, found);
   }
 }

@@ -75,8 +75,8 @@ const TROVE = "/ethereum/liquity-v1/0x56356afabaa06b555029a1f1fee3fcecf21d3692?e
 // sorts them into. New reserves would be a real change worth seeing, and the
 // check has now seen one: RLUSD, a single event, arrived by 2026-09-25 and is
 // added here rather than left as a standing red. It is the wallet moving, not
-// the page.
-const EXPECTED = ["USDT", "USDS", "USDC", "DAI", "PYUSD", "WETH", "RLUSD"];
+// the page. USDG (3 events) arrived by 24 Dec 2026, likewise.
+const EXPECTED = ["USDT", "USDS", "USDC", "DAI", "PYUSD", "WETH", "RLUSD", "USDG"];
 /** Its event count on 2026-08-28. The index only grows, so this is a floor. */
 const FLOOR = 28065;
 
@@ -365,7 +365,11 @@ await page.goto(BASE + ALL_FOLDERS, NAV);
 const whole = await settled();
 const WHOLE = whole?.total ?? 0;
 check("all-folders: a whole history, stated as events", whole?.windowed === false && WHOLE > 0, `"${whole?.text}"`);
-const loose = await page.locator("[data-event-id]").count();
+// A member of an open folder is no loose event: the page opens on its newest
+// event, which can sit inside a folder and open it.
+const loose = await page.evaluate(
+  () => [...document.querySelectorAll("[data-event-id]")].filter((el) => !el.closest("[data-group-frame]")).length,
+);
 check(
   "all-folders: no event is loose — the arm is the folders' count or nothing",
   loose === 0,
@@ -399,14 +403,24 @@ async function exactArm(heading, id) {
   // The folders the filter SPLIT open, and their members answer it. No event
   // on this page is loose, so every card drawn is a member of an opened folder
   // (checked above), and none is drawn while every folder stays shut.
-  const drawn = await page
-    .waitForSelector("[data-event-id]", { timeout: 120000 })
-    .then(() => page.locator("[data-event-id]").count())
-    .catch(() => 0);
+  // A folder of over 500 events, or one held in part, mounts no member and
+  // states the index's sums between its ends (`data-group-ends`,
+  // group-ends.tsx): that is how it opens onto its members.
+  const opened = await page
+    .waitForSelector('[data-group-frame="open"] [data-event-id], [data-group-frame="open"] [data-group-ends]', {
+      timeout: 120000,
+    })
+    .then(() =>
+      page.evaluate(() => ({
+        members: document.querySelectorAll('[data-group-frame="open"] [data-event-id]').length,
+        sums: document.querySelectorAll('[data-group-frame="open"] [data-group-ends]').length,
+      })),
+    )
+    .catch(() => ({ members: 0, sums: 0 }));
   check(
     `all-folders ${id} [${heading}]: the folders it splits open onto their members`,
-    drawn > 0,
-    `${drawn} member card(s) drawn`,
+    opened.members > 0 || opened.sums > 0,
+    `${opened.members} member card(s) drawn, ${opened.sums} folder(s) stating their sums`,
   );
   const back = await toggle(heading, biggest.key);
   check(

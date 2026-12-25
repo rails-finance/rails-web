@@ -43,6 +43,7 @@
 import { chromium } from "./lib/browser.mjs";
 
 import { startInjectingProxy } from "./injecting-proxy.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 import { openPaneTab, paneBody, rowById, selectRow, ungroupBesidePane } from "./lib/event-pane.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3021";
@@ -88,6 +89,13 @@ const MODAL_SEL = ".fixed.inset-0.overflow-y-auto";
  *  a hard error, never a silently passing no-op (every "does NOT say X"
  *  assertion below would pass vacuously against empty text). */
 async function explainRow(page, labelRe) {
+  // Beside a pane a long list draws only the rows near the window.
+  await page
+    .locator("[data-pane-card]")
+    .first()
+    .waitFor({ state: "attached", timeout: 60_000 })
+    .catch(() => {});
+  await drawWholeList(page);
   const id = await page
     .waitForFunction(
       (src) => {
@@ -133,7 +141,13 @@ console.log("§1 fork explainer — UNBATCHED rate adjust (real chain data)");
 
 // ── §2 fork explainer, BATCHED (synthesised row) ────────────────────────────
 console.log("§2 fork explainer — BATCHED rate adjust (timeline response rewritten)");
-{
+// The proxy reaches the server's own timeline read only where the server is a
+// local dev server behind it: a deployment reads its api from its own host,
+// so the rewrite would patch nothing. There the section is not checked.
+const injectable = ["localhost", "127.0.0.1"].includes(new URL(BASE).hostname);
+if (!injectable)
+  console.log(`  NOT CHECKED: §2 needs a local dev server behind the injecting proxy; ${BASE} is a deployment`);
+if (injectable) {
   const page = await browser.newPage();
   await ungroupBesidePane(page);
   let patched = 0;

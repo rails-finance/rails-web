@@ -27,6 +27,11 @@
 //   · A miss is forwarded upstream and counted. The count is what a pass costs
 //     the key: GET /__count prints it as JSON, and the proxy prints it on exit.
 //
+//   · RPC_LIMIT=<n> caps the calls sent upstream in this proxy's life. A call
+//     past it is not sent: it is answered HTTP 503 with an "RPC_LIMIT" error,
+//     and /__count reports `limited`, which run-all.mjs reads to end the pass
+//     INCOMPLETE. No limit unless set.
+//
 // ⇒ WHAT IT DOES NOT DO. It caches; it never rotates keys or providers. A 429
 //   from upstream is passed to the server as a 429 (rails-ops, the
 //   no-routing-around-free-tiers rule).
@@ -72,6 +77,22 @@ const KEEP_PINS = process.env.RPC_PIN === "keep";
 /** The shared default cache's pins are written only by a proxy that started from them. */
 const WRITES_PINS = KEEP_PINS || resolve(CACHE_DIR) !== resolve(SHARED_CACHE_DIR);
 const QUIET = process.env.RPC_QUIET === "1";
+const RPC_LIMIT = (() => {
+  const v = process.env.RPC_LIMIT;
+  if (v == null || v === "") return Infinity;
+  const n = Number(v);
+  if (!Number.isInteger(n) || n < 0) throw new Error(`RPC_LIMIT=${v} is not a whole number`);
+  return n || Infinity;
+})();
+/** Calls refused because RPC_LIMIT was spent. */
+let overLimit = 0;
+/** Whether `n` more upstream calls fit under RPC_LIMIT; past it, counts the refusal. */
+function underLimit(n) {
+  if (totals().upstream + n <= RPC_LIMIT) return true;
+  overLimit += n;
+  return false;
+}
+const LIMIT_ERROR = () => `RPC_LIMIT: the ${RPC_LIMIT} upstream calls this run may send are spent`;
 
 // ── the lanes ───────────────────────────────────────────────────────────────
 
@@ -243,6 +264,10 @@ async function pinFor(lane, tag = "latest") {
           tag === "latest"
             ? { jsonrpc: "2.0", id: 1, method: "eth_blockNumber", params: [] }
             : { jsonrpc: "2.0", id: 1, method: "eth_getBlockByNumber", params: [tag, false] };
+        if (!underLimit(1)) {
+          pinning.delete(key);
+          throw new Error(LIMIT_ERROR());
+        }
         count(lane, "upstream", body.method);
         const { status, json } = await forward(upstream, body, lane.name);
         let hex = tag === "latest" ? json?.result : json?.result?.number;
@@ -277,9 +302,10 @@ function laneCounters(name) {
     cached: 0,
     errors: 0,
     byMethod: {},
-    /** What the upstream answered, by outcome: a bare HTTP status for a refusal,
-     *  `200/<code> "<first 80 characters of the message>"` for a JSON-RPC error
-     *  inside a 200, `timeout`, or `network <code>`. */
+    /** What the upstream answered, by method and outcome: `<method> <status>`
+     *  for a refusal, `<method> 200/<code> "<first 80 characters of the
+     *  message>"` for a JSON-RPC error inside a 200, `<method> timeout`, or
+     *  `<method> network <code>`. A batch counts each of its calls. */
     outcomes: {},
   });
 }
@@ -344,6 +370,7 @@ function summaryLines() {
   }
   const pinned = Object.entries(pins).map(([c, h]) => `${c} ${parseInt(h, 16)}`);
   if (pinned.length) lines.push(`  pins: ${pinned.join(", ")}`);
+  if (overLimit) lines.push(`  RPC_LIMIT ${RPC_LIMIT} spent: ${overLimit} call(s) not sent`);
   return lines;
 }
 
@@ -354,6 +381,17 @@ function summaryLines() {
 const UPSTREAM_TIMEOUT_MS = Number(process.env.UPSTREAM_TIMEOUT_MS ?? 300_000);
 
 async function forward(upstream, body, laneName) {
+  const calls = Array.isArray(body) ? body : [body];
+  // An error is matched to its call by id, each call once, so two calls that
+  // share an id are both named; an id no call carries names "?".
+  const open = calls.map((c) => ({ id: c?.id, method: c?.method ?? "?" }));
+  const methodFor = (id) => {
+    const k = open.findIndex((c) => c.id === id);
+    return k < 0 ? (calls.length === 1 ? (calls[0]?.method ?? "?") : "?") : open.splice(k, 1)[0].method;
+  };
+  const each = (key) => {
+    for (const c of calls) outcome(laneName, `${c?.method ?? "?"} ${key}`);
+  };
   let res;
   let text;
   try {
@@ -367,7 +405,7 @@ async function forward(upstream, body, laneName) {
   } catch (err) {
     const code = err?.cause?.code ?? err?.code ?? "";
     const timedOut = err?.name === "TimeoutError" || /TIMEOUT/.test(String(code));
-    outcome(laneName, timedOut ? "timeout" : `network ${code || clip(err?.message, 40)}`);
+    each(timedOut ? "timeout" : `network ${code || clip(err?.message, 40)}`);
     throw err;
   }
   let json;
@@ -376,11 +414,12 @@ async function forward(upstream, body, laneName) {
   } catch {
     json = undefined;
   }
-  if (res.status !== 200) outcome(laneName, String(res.status));
-  else if (json === undefined) outcome(laneName, "200 not JSON");
+  if (res.status !== 200) each(String(res.status));
+  else if (json === undefined) each("200 not JSON");
   else
     for (const item of Array.isArray(json) ? json : [json])
-      if (item?.error !== undefined) outcome(laneName, `200/${item.error?.code} "${clip(item.error?.message)}"`);
+      if (item?.error !== undefined)
+        outcome(laneName, `${methodFor(item?.id)} 200/${item.error?.code} "${clip(item.error?.message)}"`);
   return { status: res.status, text, json };
 }
 
@@ -426,13 +465,18 @@ async function handle(lane, body, res) {
     // Answer as the upstream would have, so viem's own handling applies.
     lane.counters.errors += 1;
     const msg = String(err?.message ?? err);
-    const status = /answered 429/.test(msg) ? 429 : 502;
+    const status = /answered 429/.test(msg) ? 429 : /^RPC_LIMIT/.test(msg) ? 503 : 502;
     res.writeHead(status, { "content-type": "application/json" });
     res.end(JSON.stringify({ error: msg }));
     return;
   }
 
   const toSend = resolved.filter((r) => r.upstream).map((r) => r.upstream);
+  if (toSend.length && !underLimit(toSend.length)) {
+    res.writeHead(503, { "content-type": "application/json" });
+    res.end(JSON.stringify({ error: LIMIT_ERROR() }));
+    return;
+  }
   for (const c of toSend) count(lane, "upstream", c.method);
   const answers = new Map();
   if (toSend.length) {
@@ -504,6 +548,9 @@ const server = http.createServer((req, res) => {
         pins,
         totals: totals(),
         lanesCount: counters,
+        limit: RPC_LIMIT === Infinity ? null : RPC_LIMIT,
+        limited: overLimit > 0,
+        overLimit,
       });
     if (url.pathname === "/__pins") return json(pins);
     if (url.pathname === "/__reset") {

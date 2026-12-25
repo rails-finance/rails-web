@@ -15,7 +15,7 @@
 
 import { chromium } from "playwright";
 import { BASE, bypassHeaders } from "./lib/host.mjs";
-import { armInspector, receiptIn } from "./lib/prov-inspector.mjs";
+import { armInspector, inspectorState, receiptIn, restoreInspector } from "./lib/prov-inspector.mjs";
 import {
   openFigureTab,
   openHeldPanel,
@@ -61,10 +61,14 @@ try {
   /** The held figure's receipt, refused where reading it moved the date. */
   const held = async (tag) => {
     const at = await date();
-    // Armed first: the panel closes on a press outside it.
+    // Armed first: the panel closes on a press outside it. receiptIn finds
+    // it armed and leaves it so; it is put back here, so the steps and the
+    // row selection after are not picks.
+    const found = await inspectorState(page);
     await armInspector(page);
     const panel = await openHeldPanel(page, "collateral");
     const text = panel && (await receiptIn(panel, panel.locator("span.prov-locate-box").first()));
+    await restoreInspector(page, found);
     const after = await date();
     print(tag, at === after ? text : null);
     if (at !== after) console.log(`${tag}: the date moved from ${oneLine(at)} to ${oneLine(after)} during the read`);
