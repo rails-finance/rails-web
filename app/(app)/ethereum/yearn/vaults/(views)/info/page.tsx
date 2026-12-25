@@ -21,7 +21,13 @@ import { GlossaryLink, ProtocolInfoPage, type InfoTerm, type InfoView } from "@/
 import { Prov } from "@/components/shared/provenance";
 import { loadYearnEthereumVaultDirectory } from "@/lib/sources/chain/yearn-ethereum-vault-directory";
 import { loadYearnCensus } from "@/lib/yearn/vault-census";
-import { yearnEndorsedCountProv, yearnRosterCensusProv } from "@/lib/yearn/vault-provenance";
+import { holdersCensusBlockProv } from "@/lib/vaults/census-provenance";
+import {
+  yearnEndorsedCountProv,
+  yearnOldRegistryProv,
+  yearnRosterAssetsProv,
+  yearnRosterCensusProv,
+} from "@/lib/yearn/vault-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import { loadYearnVaultRoster } from "@/lib/yearn/vault-roster";
@@ -101,7 +107,12 @@ export default async function YearnVaultsInfoPage() {
   const coords = { blockNumber: data.blockNumber || undefined, readBy: serverReadOf(data) };
   const endorsed = data.rows.filter((r) => r.endorsed === true).length;
   const holdersBlock = census.length > 0 ? Math.max(...census.map((c) => c.censusBlock)) : null;
-  const stalePointers = factories.filter((f) => f.onStalePointer).length;
+  const made = factories.map((f) => ({
+    ...f,
+    vaults: vaults.filter((v) => v.factory.toLowerCase() === f.address.toLowerCase()).length,
+  }));
+  const assets = new Set(vaults.map((v) => v.asset.address)).size;
+  const missed = factories.filter((f) => !f.onStalePointer);
   const views: readonly [InfoView, ...InfoView[]] = [
     {
       heading: "The roster",
@@ -110,7 +121,7 @@ export default async function YearnVaultsInfoPage() {
         <div data-intro-roster>
           <p data-figure="roster-census">
             The roster is every vault the {word(factories.length)} V3 factories deployed,{" "}
-            <Prov info={yearnRosterCensusProv(coords, { catalogSize: vaults.length, censusBlock })}>
+            <Prov info={yearnRosterCensusProv(coords, { catalogSize: vaults.length, censusBlock, factories: made })}>
               {n(vaults.length)} of them at block {n(censusBlock)}
             </Prov>
             .
@@ -146,10 +157,13 @@ export default async function YearnVaultsInfoPage() {
             Yearn&rsquo;s registry is a different list: the endorsed shortlist mixed with tokenized strategies no
             factory made.
           </li>
-          {stalePointers > 0 && (
+          {missed.length > 0 && (
             <li>
-              The registry&rsquo;s pointer to the release registry has fallen behind at {word(stalePointers)} of the{" "}
-              {word(factories.length)} factories.
+              Yearn&rsquo;s registry points to an older release registry, which misses{" "}
+              <Prov info={yearnOldRegistryProv(factories, censusBlock)}>
+                {word(missed.length)} of the {word(factories.length)} factories
+              </Prov>
+              .
             </li>
           )}
           <li data-intro-scope>Yearn V2 is a separate registry with different vault code, and is not listed here.</li>
@@ -191,7 +205,7 @@ export default async function YearnVaultsInfoPage() {
         <ul className={UL} data-intro-units>
           <li>
             Every amount is a quantity of one vault&rsquo;s asset, and the roster holds{" "}
-            {n(new Set(vaults.map((v) => v.asset.address)).size)} different assets.
+            <Prov info={yearnRosterAssetsProv(assets, vaults.length, censusBlock)}>{n(assets)} different assets</Prov>.
           </li>
           <li>
             Nothing is priced in USD, so two assets are never ordered or added together, and the page has no total.
@@ -206,8 +220,9 @@ export default async function YearnVaultsInfoPage() {
           </li>
           {holdersBlock != null && (
             <li>
-              Holders counts every address holding a share at census block {n(holdersBlock)}. It is a floor, since one
-              address is often a wrapper.
+              Holders counts every address holding a share at{" "}
+              <Prov info={holdersCensusBlockProv(census)}>census block {n(holdersBlock)}</Prov>. It is a floor, since
+              one address is often a wrapper.
             </li>
           )}
           <li>

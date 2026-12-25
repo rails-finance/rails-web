@@ -45,6 +45,7 @@ export const YEARN_V3_FACTORIES: readonly {
   address: string;
   firstBlock: number;
   vaults: number;
+  /** True: the old release registry the V3 Registry points to still lists this factory. False: it misses it. */
   onStalePointer: boolean;
 }[] = [
   {

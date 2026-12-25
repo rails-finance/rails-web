@@ -37,6 +37,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import type { VaultPositionValue } from "@/lib/aave-vaults/vault-position";
 import {
   AAVE_ADDRESS_BOOK_COMMIT,
+  AAVE_STATA_FACTORY,
   AAVE_UMBRELLA,
   type AaveVaultAttestation,
   type AaveVaultFamily,
@@ -77,6 +78,8 @@ export interface AaveVaultCoords {
    *  `convertToAssets`. */
   chainId?: number;
 }
+
+const count = (v: number) => v.toLocaleString("en-US");
 
 const vaultContract = (c: AaveVaultCoords): Provenance["contract"] => ({
   name: c.vaultName ? `${c.vaultName} (ERC-4626)` : "the vault",
@@ -121,8 +124,43 @@ const aaveVaultCatalogueProv_ = (
   },
   summary: `Vaults listed — ${counts.catalogSize}: sGHO, the ${counts.stakeCount} stake tokens Umbrella lists and the ${counts.stataCount} static aTokens the static aToken factory lists, every one of them read${atBlock(c)}. The list is complete at this block, so it is neither a census nor a floor: Umbrella and the factory each return their whole family in one read, and Aave's address book names sGHO. A vault deployed one block earlier is in it. What is outside it is named after this figure.`,
   via: `${LANE} · getStataTokens() + getStkTokens() + GhoEthereum.SGHO @ the pinned block`,
-  formula: "1 (sGHO) + getStkTokens().length + getStataTokens().length",
+  rule: "sGHO, plus the stake tokens and the static aTokens the two lists return",
+  inputs: [
+    { label: "sGHO", value: "1", kind: "offchain", pclass: "offchain", note: "named by Aave's address book" },
+    { label: "stake tokens", value: count(counts.stakeCount), kind: "chain", pclass: "state", note: "getStkTokens()" },
+    {
+      label: "static aTokens",
+      value: count(counts.stataCount),
+      kind: "chain",
+      pclass: "state",
+      note: "getStataTokens()",
+    },
+  ],
 });
+
+/** One family's part of the catalogue: how many addresses its enumerator returned. */
+const aaveVaultFamilyCountProv_ = (
+  c: AaveVaultCoords,
+  family: Exclude<AaveVaultFamily, "sgho">,
+  size: number,
+): Provenance => {
+  const stata = family === "stata";
+  const call = stata ? "StataTokenFactory.getStataTokens()" : "Umbrella.getStkTokens()";
+  return {
+    kind: "chain",
+    pclass: "state",
+    source: { block: c.blockNumber },
+    verify: {
+      kind: "recompute",
+      text: `To check: ask any Ethereum archive node${atBlock(c)} for ${call} and count what it returns.`,
+    },
+    summary: `${stata ? "Static aTokens" : "Stake tokens"} listed — ${count(size)}: every ${stata ? "static aToken Aave's static aToken factory" : "stake token Umbrella"} lists${atBlock(c)}, returned whole in one read.`,
+    contract: stata
+      ? { name: "StataTokenFactory", address: AAVE_STATA_FACTORY }
+      : { name: "Umbrella", address: AAVE_UMBRELLA },
+    via: `${LANE} · ${call} @ the pinned block`,
+  };
+};
 
 // ── what a vault says about itself ───────────────────────────────────────────
 
@@ -736,6 +774,7 @@ const aaveVaultUnpricedProv_ = (c: AaveVaultCoords, v: VaultPositionValue): Prov
 
 // Receipts over a page's reads stamp rails-server's head read when the coordinates carry it.
 export const aaveVaultCatalogueProv = withServerRead(aaveVaultCatalogueProv_);
+export const aaveVaultFamilyCountProv = withServerRead(aaveVaultFamilyCountProv_);
 export const aaveVaultNameProv = withServerRead(aaveVaultNameProv_);
 export const aaveVaultTotalAssetsProv = withServerRead(aaveVaultTotalAssetsProv_);
 export const aaveVaultTotalSupplyProv = withServerRead(aaveVaultTotalSupplyProv_);

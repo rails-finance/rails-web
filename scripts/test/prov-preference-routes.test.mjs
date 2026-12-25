@@ -68,7 +68,7 @@ test("the allow-list reads", () => {
   assert.ok(provPreferenceAllows("/ethereum/yearn/vaults", {}));
   assert.ok(provPreferenceAllows("/vaults/compare", {}));
   assert.ok(!provPreferenceAllows("/vaults/fronts", {}));
-  assert.ok(!provPreferenceAllows("/ethereum/aave-v3/vaults/info", {}));
+  assert.ok(!provPreferenceAllows("/ethereum/vaults/sbold", {}));
   assert.ok(!provPreferenceAllows(null, {}));
   // Every page that mounts the inspector layer is listed (ui-jobs 625): an
   // event page, an info page, a market page.
@@ -76,6 +76,8 @@ test("the allow-list reads", () => {
   assert.ok(provPreferenceAllows("/ethereum/spark/info", {}));
   assert.ok(provPreferenceAllows("/ethereum/lido-lend/info", {}));
   assert.ok(provPreferenceAllows("/ethereum/ipor-fusion/vaults/info", {}));
+  assert.ok(provPreferenceAllows("/ethereum/aave-v3/vaults/info", {}));
+  assert.ok(provPreferenceAllows("/ethereum/yearn/vaults/info", {}));
   assert.ok(provPreferenceAllows("/arbitrum/aave-v3/markets", {}));
   // Polaris's deposit and reserve-loan pages, beside its CDP pages.
   assert.ok(
