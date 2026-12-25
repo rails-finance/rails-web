@@ -162,7 +162,7 @@ import { MemberRevealContext, MemberRow, WholeRunContext } from "@/components/sh
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
 import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
-import { matchDays } from "@/lib/shared/match-days";
+import { matchDays, sameDays, wholeGroup } from "@/lib/shared/match-days";
 import { FilterPillChip, PILL_NEUTRAL, PILL_SET_TONE } from "@/components/shared/filter-bar/filter-pill";
 import {
   folderAggregates,
@@ -1522,15 +1522,15 @@ function ChainTruthTimelineBody({
         events: tl.displayedEvents,
         groups: tl.displayedRows?.flatMap((r) => (r.kind === "folder" ? [r] : [])) ?? [],
         axes: tl.folderAxes,
-        membersOf: (folder) => {
-          const state = folders.stateOf(folder.responseId);
-          return state?.status === "ready" ? state.events : undefined;
-        },
+        membersOf: (folder) => wholeGroup(folders.stateOf(folder.responseId)),
         passes: tl.memberPasses,
       }) ?? "unread"
     );
   }, [paneHere, tl, folders]);
-  useLayoutEffect(() => pane?.set({ matches: found }), [pane, found]);
+  // The same days again keep the set the bars drew.
+  useLayoutEffect(() => {
+    if (pane && !sameDays(pane.get().matches, found)) pane.set({ matches: found });
+  }, [pane, found]);
   const scrubbed = useEventPaneState((s) => s.placeBy === "strip");
   const rows = useMemo<TimelineRow[]>(() => {
     if (servedRows) return servedRows;

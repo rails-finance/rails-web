@@ -34,8 +34,8 @@ export interface FlowBarAt extends DayFlow {
   /** The days it stands for, first and last. */
   from: number;
   to: number;
-  /** How many of them moved something. */
-  days: number;
+  /** Those of them that moved something, in order. */
+  days: number[];
   /** An event in it matches the filters, or none is on. */
   on: boolean;
 }
@@ -131,9 +131,9 @@ export function flowBars(
     if (!f || (sum(f.into) + sum(f.out) <= 0 && !hasGap(f))) continue;
     const n = tight ? Math.floor(px / BIN_PX) : d;
     let bar = by.get(n);
-    if (!bar) by.set(n, (bar = { x: tight ? (n + 0.5) * BIN_PX : px, from: d, to: d, days: 0, on: false, ...none() }));
+    if (!bar) by.set(n, (bar = { x: tight ? (n + 0.5) * BIN_PX : px, from: d, to: d, days: [], on: false, ...none() }));
     bar.to = d;
-    bar.days++;
+    bar.days.push(d);
     bar.on ||= !match || match.has(d);
     for (const to of ["into", "out"] as const) for (const s of ["collateral", "debt"] as const) bar[to][s] += f[to][s];
     if (f.gaps) {

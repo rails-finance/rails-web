@@ -17,13 +17,33 @@ export interface MatchRow {
   members?: readonly { event: BaseActivityEvent }[];
 }
 
+/** A read group's events where the read holds every one: a group read in pages
+ *  has more on a side whose cursor stands, and a stale answer is of another
+ *  group than the page drew. */
+export const wholeGroup = (
+  read:
+    | {
+        status: string;
+        events?: BaseActivityEvent[];
+        stale?: boolean;
+        pages?: { older: string | null; newer: string | null };
+      }
+    | undefined,
+): readonly BaseActivityEvent[] | undefined =>
+  read?.status === "ready" && !read.stale && !read.pages?.older && !read.pages?.newer ? read.events : undefined;
+
+type Found = ReadonlySet<number> | "unread" | null;
+/** The two name the same days. */
+export const sameDays = (a: Found, b: Found): boolean =>
+  a === b || (a instanceof Set && b instanceof Set && a.size === b.size && [...a].every((d) => b.has(d)));
+
 /** Null where a group's matches are not known by day. */
 export function matchDays(p: {
   /** The matches that stand outside a group. */
   events: readonly BaseActivityEvent[];
   groups: readonly MatchRow[];
   axes: FolderFilterAxes;
-  /** A group's events, where the page has read them. */
+  /** A group's events, where the page has read every one (`wholeGroup`). */
   membersOf: (folder: ServedFolder) => readonly BaseActivityEvent[] | undefined;
   passes: (e: BaseActivityEvent) => boolean;
 }): ReadonlySet<number> | null {

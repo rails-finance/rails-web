@@ -3157,7 +3157,7 @@ function MarksStrip({
   const chosen = at == null ? undefined : bars.find((b) => at >= b.from && at <= b.to);
   const missing = chosen ? gapAssets(chosen).map((s) => s ?? "a token") : [];
   const left = missing.length > 0 ? `Not in this bar: ${listWords(missing)}, with no price at the event's block` : null;
-  const shared = bars.some((b) => b.days > 1);
+  const shared = bars.some((b) => b.days.length > 1);
   // The day of the mark a press landed on, which the press then goes to.
   const marked = useRef<number | null>(null);
   const stopOf = (d: number) => {
@@ -3257,9 +3257,9 @@ function MarksStrip({
       )}
       {/* Its line is kept while any bar adds up days, so a press moves nothing. */}
       {shared && (
-        <p className="min-h-4 text-xs leading-4 text-rb-500" data-flow-bar-days={chosen?.days ?? ""}>
-          {chosen && chosen.days > 1
-            ? `This bar adds up ${chosen.days} days, ${daysInWords(Array.from({ length: chosen.to - chosen.from + 1 }, (_, i) => startDay + chosen.from + i))}.`
+        <p className="min-h-4 text-xs leading-4 text-rb-500" data-flow-bar-days={chosen?.days.length ?? ""}>
+          {chosen && chosen.days.length > 1
+            ? `This bar adds up ${chosen.days.length} days, ${daysInWords(chosen.days.map((d) => startDay + d))}.`
             : ""}
         </p>
       )}
