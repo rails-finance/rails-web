@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { asV3Market } from "@/lib/aave-v3/asset-catalog";
@@ -25,7 +26,7 @@ export const dynamic = "force-dynamic";
 // `loadAaveV3EventTail` is the same `cache()`-wrapped read the parent page
 // and its own opengraph-image already call, so finding the event here costs
 // no second backend round trip within one request.
-export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+async function readEvent({ params, searchParams }: Props) {
   const { wallet: raw, eventId } = await params;
   const wallet = raw.toLowerCase();
   const sp = await searchParams;
@@ -48,6 +49,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     ? eventIn((await readAaveV3PageFixture(file, wallet, market))?.events, decoded)
     : (await loadAaveV3EventTail(wallet, market, grouped, decoded)).event;
   const event = found?.event ?? null;
+  return { wallet, market, decoded, found, event };
+}
+
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const { wallet, market, decoded, found, event } = await readEvent(props);
   // The rows of the event's transaction: a liquidation's fee transfer names
   // itself from them, as the card's h1 does.
   const siblings = event ? found?.events.filter((e) => e.txHash === event.txHash && isAaveV3Event(e)) : undefined;
@@ -55,7 +61,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     session: "aave-v3",
     subject: wallet,
     market: MARKET_NAME[market],
-    canonicalPath: `/ethereum/aave-v3/${wallet}/event/${encodeURIComponent(decoded)}`,
+    canonicalPath: `/ethereum/aave-v3/${wallet}/event/${encodeURIComponent(event?.id ?? decoded)}`,
     event: event
       ? {
           actionLabel: aaveV3EventHeading(event, "ethereum", siblings as Parameters<typeof aaveV3EventHeading>[2]),
@@ -76,5 +82,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 // same promise through is still structurally valid (the parent only reads
 // `wallet` and `market` off it).
 export default async function AaveV3EventPage({ params, searchParams }: Props) {
+  // A swap is one event under its first leg's id. Its second leg's page is that one.
+  const { wallet, decoded, event } = await readEvent({ params, searchParams });
+  if (event && event.id !== decoded) {
+    const query = new URLSearchParams(
+      Object.entries(await searchParams).flatMap(([k, v]) => [v ?? []].flat().map((x) => [k, x])),
+    ).toString();
+    redirect(`/ethereum/aave-v3/${wallet}/event/${encodeURIComponent(event.id)}${query ? `?${query}` : ""}`);
+  }
   return AaveV3PositionPage({ params, searchParams });
 }

@@ -10,6 +10,7 @@
 // render (lib/aave-v3/proxy-reads.ts), in place of a fetch of each route.
 
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
+import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import { isEmodeEventId } from "@/lib/aave-v3/account-switches";
 import { opensOnWholeLife, placeSeed, type AaveFamilyOpeningPlace } from "@/lib/aave-v3/family-place";
 import { placeLoader, withEventPlace } from "@/lib/shared/timeline-place-load";
@@ -147,8 +148,13 @@ export const loadAaveV3EventTail = cache(
       return { ...tail, place: place === "too long" ? null : place, event: null };
     }
     const tail = await loadAaveV3PositionTail(wallet, market, grouped);
-    return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) =>
-      places.readRoundEvent({ wallet, market }, hop, eventId),
+    return withEventPlace(
+      tail,
+      eventId,
+      await boxOnlyHop(),
+      (hop) => places.readRoundEvent({ wallet, market }, hop, eventId),
+      // A swap also answers to its second leg's id.
+      (e) => isAaveV3Event(e) && e.context.data.swap?.receivedEventKey === eventId,
     );
   },
 );

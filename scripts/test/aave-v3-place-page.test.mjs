@@ -164,6 +164,23 @@ test("an older event's page reads the rows round it, in its market", async () =>
   assert.ok(asked.some(([p, q]) => p === PLACE && q.get("event") === id(100) && q.get("market") === "prime"));
 });
 
+test("a swap's second leg is found as the swap, in the newest rows and in older ones", async () => {
+  const legs = (n) => {
+    const answer = place(n - 1, n + 1, 400);
+    const { event } = answer.rows[1];
+    const received = { ...event, event_key: "received:1", action: "repay" };
+    Object.assign(event, {
+      action: "transfer_out",
+      swap: { role: "given", kind: "collateral_swap", route: "paraswap", pair_event_key: "received:1", received },
+    });
+    return [200, answer];
+  };
+  const { got } = await served({ placed: (q) => (q.get("event") ? legs(100) : newest()) }, () =>
+    loadAaveV3EventTail(wallet(10), "core", true, "received:1"),
+  );
+  assert.equal(got.event.event.id, id(100));
+});
+
 test("hidden assets are named from the wallet's history once, and a busy answer keeps its wait", async () => {
   const counts = { ...place(1, 1, 1), counts: [{ action: "supply", assets: [WETH], count: 1, inSpan: 1 }] };
   const ask = (n, names) =>
