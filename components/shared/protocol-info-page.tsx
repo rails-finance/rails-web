@@ -23,6 +23,7 @@ import { FOOT_LINK, INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddress } from "@/lib/shared/asset-roster";
 import { InfoHistoryLine } from "@/components/shared/history-tag";
 import { Prov, type Provenance } from "@/components/shared/provenance";
+import { InfoReceiptsScope } from "@/components/shared/info-receipts-scope";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvSection, SectionHeading } from "@/components/shared/section-menu";
 
@@ -507,66 +508,68 @@ export function ProtocolInfoPage({
       {entry?.history && <InfoHistoryLine id={entry.id} />}
       <div className="mt-3 text-sm text-rb-500 sm:grid sm:grid-cols-[minmax(0,1fr)_15rem] sm:gap-8 lg:grid-cols-[minmax(0,1fr)_19rem] lg:gap-12">
         <div className="min-w-0 max-w-3xl" data-intro-drawer={layer ? "" : undefined}>
-          <div className="space-y-2" data-anatomy="I2" data-info-section="intro">
-            <p>{tracks}</p>
-            <h2 className={`${H3} mt-4`}>How it works</h2>
-            <ul className={UL}>
-              {howItWorks.map((item, i) => (
-                <li key={i}>{item}</li>
-              ))}
-            </ul>
-            {introViews.map((v) => (
-              <div key={v.heading}>
-                <h3 className={H3}>{v.heading}</h3>
-                <div className="mt-1.5 space-y-2">{v.body}</div>
-              </div>
-            ))}
-            {!hasPositions && readingLines}
-          </div>
-
-          {drawn.map((s) => (
-            <section key={s.key} className={`mt-6 ${HAIRLINE}`} data-info-section={s.key}>
-              <h2 className={H2}>{s.label}</h2>
-              {s.parts.map((p) => (
-                <div key={p.heading}>
-                  {s.parts.length > 1 && <h3 className={H3}>{p.heading}</h3>}
-                  <div className="mt-1.5 space-y-2">{p.body}</div>
+          <InfoReceiptsScope>
+            <div className="space-y-2" data-anatomy="I2" data-info-section="intro">
+              <p>{tracks}</p>
+              <h2 className={`${H3} mt-4`}>How it works</h2>
+              <ul className={UL}>
+                {howItWorks.map((item, i) => (
+                  <li key={i}>{item}</li>
+                ))}
+              </ul>
+              {introViews.map((v) => (
+                <div key={v.heading}>
+                  <h3 className={H3}>{v.heading}</h3>
+                  <div className="mt-1.5 space-y-2">{v.body}</div>
                 </div>
               ))}
-              {s.key === POSITIONS_KEY && readingLines}
-            </section>
-          ))}
-
-          {figures && <div className={`mt-6 ${HAIRLINE}`}>{figures}</div>}
-
-          {sources && <div className={`mt-6 ${HAIRLINE} [&>section]:mt-0 [&>section]:mb-0`}>{sources}</div>}
-
-          {reads && (
-            <div className={`mt-6 ${HAIRLINE} [&>section>h2]:mt-0`}>
-              <InfoReadsSection reads={reads} chainId={chainId} />
+              {!hasPositions && readingLines}
             </div>
-          )}
 
-          {docsAndChain && docsAndChain.length > 0 && (
-            <div className={`mt-6 ${HAIRLINE} [&>div]:mt-0`}>
-              <InfoDocsAndChainSection items={docsAndChain} />
+            {drawn.map((s) => (
+              <section key={s.key} className={`mt-6 ${HAIRLINE}`} data-info-section={s.key}>
+                <h2 className={H2}>{s.label}</h2>
+                {s.parts.map((p) => (
+                  <div key={p.heading}>
+                    {s.parts.length > 1 && <h3 className={H3}>{p.heading}</h3>}
+                    <div className="mt-1.5 space-y-2">{p.body}</div>
+                  </div>
+                ))}
+                {s.key === POSITIONS_KEY && readingLines}
+              </section>
+            ))}
+
+            {figures && <div className={`mt-6 ${HAIRLINE}`}>{figures}</div>}
+
+            {sources && <div className={`mt-6 ${HAIRLINE} [&>section]:mt-0 [&>section]:mb-0`}>{sources}</div>}
+
+            {reads && (
+              <div className={`mt-6 ${HAIRLINE} [&>section>h2]:mt-0`}>
+                <InfoReadsSection reads={reads} chainId={chainId} />
+              </div>
+            )}
+
+            {docsAndChain && docsAndChain.length > 0 && (
+              <div className={`mt-6 ${HAIRLINE} [&>div]:mt-0`}>
+                <InfoDocsAndChainSection items={docsAndChain} />
+              </div>
+            )}
+
+            <div className={`mt-6 ${HAIRLINE}`}>
+              <p data-anatomy="I3">
+                {notCovered && <span className="block">{notCovered}</span>}
+                <Link href={`/coverage/${CHAINS[chainId].slug}`} className={FOOT_LINK}>
+                  See what Rails covers on each {CHAINS[chainId].name} explorer
+                </Link>
+              </p>
+              <p className="mt-2" data-anatomy="I7">
+                Official documentation:{" "}
+                <a href={docs.href} className={INLINE_LINK} target="_blank" rel="noopener">
+                  {docs.label}
+                </a>
+              </p>
             </div>
-          )}
-
-          <div className={`mt-6 ${HAIRLINE}`}>
-            <p data-anatomy="I3">
-              {notCovered && <span className="block">{notCovered}</span>}
-              <Link href={`/coverage/${CHAINS[chainId].slug}`} className={FOOT_LINK}>
-                See what Rails covers on each {CHAINS[chainId].name} explorer
-              </Link>
-            </p>
-            <p className="mt-2" data-anatomy="I7">
-              Official documentation:{" "}
-              <a href={docs.href} className={INLINE_LINK} target="_blank" rel="noopener">
-                {docs.label}
-              </a>
-            </p>
-          </div>
+          </InfoReceiptsScope>
         </div>
 
         <aside

@@ -7,6 +7,8 @@ import assert from "node:assert/strict";
 import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { PROV_PREFERENCE_ROUTES, provPreferenceAllows, routeMatches } from "../../lib/shared/prov-preference-routes.ts";
+import { MAPS_HELD, PROV_PREFERENCE_OFF } from "../../lib/shared/prov-preference-off.ts";
+import { FULL_MAP_EXITS, fullMapShown } from "../../lib/shared/position-maps.ts";
 
 /** Every page.tsx under app/, as a template without route groups. */
 function appTemplates(dir = "app", at = []) {
@@ -48,6 +50,19 @@ test("catch-all segments", () => {
   assert.ok(!routeMatches("/start/[...path]", "/start", {}));
 });
 
+test("a map page is left off only while its map is held", () => {
+  const held = Object.keys(PROV_PREFERENCE_OFF).filter((r) => PROV_PREFERENCE_OFF[r] === MAPS_HELD);
+  assert.ok(held.length > 0);
+  for (const route of held) {
+    const exit = FULL_MAP_EXITS[route.replace(/\/\[address\]$/, "")];
+    assert.ok(exit, `${route} is no held map page`);
+    assert.ok(
+      !fullMapShown(exit.family),
+      `${route} opens again: sweep it for figures without a receipt, then move it to prov-preference-routes.ts`,
+    );
+  }
+});
+
 test("the allow-list reads", () => {
   assert.ok(provPreferenceAllows("/vaults", {}));
   assert.ok(provPreferenceAllows("/ethereum/yearn/vaults", {}));
@@ -59,6 +74,8 @@ test("the allow-list reads", () => {
   // event page, an info page, a market page.
   assert.ok(provPreferenceAllows("/ethereum/aave-v3/0xabc/event/0x1_2", { wallet: "0xabc", eventId: "0x1_2" }));
   assert.ok(provPreferenceAllows("/ethereum/spark/info", {}));
+  assert.ok(provPreferenceAllows("/ethereum/lido-lend/info", {}));
+  assert.ok(provPreferenceAllows("/ethereum/ipor-fusion/vaults/info", {}));
   assert.ok(provPreferenceAllows("/arbitrum/aave-v3/markets", {}));
   // Polaris's deposit and reserve-loan pages, beside its CDP pages.
   assert.ok(
