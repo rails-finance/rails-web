@@ -73,6 +73,7 @@ export const TODAY_CARD = "today";
 export type PaneSlot =
   | "filters"
   | "rail"
+  | "marks"
   | "place"
   | "title"
   | "chart"
@@ -155,6 +156,9 @@ interface PaneState {
   sheetCol: SheetCol;
   /** The Figures card is in view, whole or part way through a swipe. */
   eventSeen: boolean;
+  /** A press on the chart or the strip under it is under way, or the list still
+   *  moves from one: the upright scrubber shows. */
+  scrubbing: boolean;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
   synced: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -222,6 +226,7 @@ function createPane(still = false): EventPane {
     sheetCol: "usd",
     eventSeen: true,
     synced: false,
+    scrubbing: false,
     stripOpen: false,
     figuresWhy: null,
     slots: {},
@@ -439,6 +444,7 @@ export function PaneSplit({
   useLayoutEffect(() => {
     if (flows) pane?.set({ parts: flows });
   }, [pane, flows]);
+  const scrubbing = useEventPaneState((s) => s.scrubbing);
   // The rail is sized by the window, which a picture of the page has none of.
   const railed = rail && pane?.still !== true;
   // The rail and the pane run on to the page's end, past the list and what
@@ -477,7 +483,7 @@ export function PaneSplit({
           ? "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-x-6 lg:grid-cols-2 lg:gap-x-10"
           : undefined
       }
-      {...(pane && railed ? { "data-pane-railed": side ? "left" : "right" } : {})}
+      {...(pane && railed ? { "data-pane-railed": side ? "over" : "right" } : {})}
     >
       {/* The pane stands before the list for the Tab key, which reaches the
           steps from the strip, and is drawn after it. */}
@@ -489,6 +495,7 @@ export function PaneSplit({
           {!pane.still && (
             <div data-pane-foot-rail="">
               <div data-pane-base="">
+                {railed && <Slot name="marks" pane={pane} />}
                 <PaneTabs pane={pane} map={map} activity={activity} />
                 <PaneFoot />
               </div>
@@ -500,7 +507,11 @@ export function PaneSplit({
         {children}
       </div>
       {pane && railed && (
-        <div data-pane-rail-column="">
+        // Beside the pane it is a picture, drawn while a press moves the day.
+        <div
+          data-pane-rail-column={side && !scrubbing ? "away" : ""}
+          {...(side ? { "aria-hidden": true, inert: true } : {})}
+        >
           <div data-pane-rail="" data-anatomy="Z2.4">
             <Slot name="rail" pane={pane} />
           </div>

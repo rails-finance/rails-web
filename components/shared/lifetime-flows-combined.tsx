@@ -38,7 +38,7 @@ import {
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import { beforeStart, placeWords } from "@/lib/shared/place-line";
-import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
 import { PlaceLine } from "@/components/shared/pane-place-line";
 import { Activity, ChevronDown, Link2 } from "lucide-react";
@@ -631,6 +631,8 @@ export function CombinedFlows({
   const step = (i: number) => (split ? pane.seek(paneDay(i), "scroll") : go(i));
   const paneSlot = useEventPaneState((s) => s.slots.chart);
   const railSlot = useEventPaneState((s) => s.slots.rail);
+  const marksSlot = useEventPaneState((s) => s.slots.marks);
+  const scrubbing = useScrubPress(split ? pane : null);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
   const atNewest = useEventPaneState((s) => s.newest);
   const stopped = useEventPaneState((s) => s.stopped);
@@ -1081,6 +1083,14 @@ export function CombinedFlows({
   };
   // The protocol's changes inside the life, a marker a day (ruling 10).
   const changeDays = useMemo(() => changesByDay(model.changes, startDay, today), [model.changes, startDay, today]);
+  // What both scrubbers draw: the upright one, and the one under the charts.
+  const scrubber: ScrubberMarks = {
+    ticks,
+    startDay,
+    today,
+    day: cur.live ? null : curDay,
+    changeDays,
+  };
   const debtHue = hues.debt.name === "Violet" ? "Violet" : "Green";
   const marks = useMemo(() => eventsHelp(model, hasDebt, changeDays, debtHue), [model, hasDebt, changeDays, debtHue]);
   const priceBrief = priced
@@ -1194,6 +1204,7 @@ export function CombinedFlows({
         valueText={valueText}
         onPick={go}
         freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
+        onPress={split ? scrubbing : undefined}
         ariaLabel={priced ? `${sliderLabel}, over the ${priced.asset.symbol} price` : sliderLabel}
         nearestAt={stopAtPx}
         edge={chartAxis ? chartAxis.plotW : null}
@@ -1291,6 +1302,7 @@ export function CombinedFlows({
           valueText={valueText}
           onPick={go}
           freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
+          onPress={split ? scrubbing : undefined}
           ariaLabel={sliderLabel}
           nearestAt={stopAtPx}
           edge={chartAxis ? chartAxis.plotW : null}
@@ -1400,18 +1412,22 @@ export function CombinedFlows({
           {split &&
             !priceOnly &&
             railSlot &&
+            createPortal(<LoupeRail {...scrubber} stops={stepStops} word={cursorWord} onPick={go} />, railSlot)}
+          {split &&
+            !priceOnly &&
+            marksSlot &&
             createPortal(
-              <LoupeRail
-                ticks={ticks}
-                startDay={startDay}
-                today={today}
-                stops={stepStops}
-                day={cur.live ? null : cursorDay}
-                word={cursorWord}
+              <MarksStrip
+                {...scrubber}
+                stops={stops}
+                span={span}
+                axis={chartAxis}
+                plotW={lwAxis?.plotW ?? null}
+                valueText={valueText}
+                onPress={scrubbing}
                 onPick={go}
-                changeDays={changeDays}
               />,
-              railSlot,
+              marksSlot,
             )}
           {split &&
             activitySlot &&
@@ -1535,6 +1551,7 @@ function StripSlider({
   ariaLabel,
   valueText,
   onPick,
+  onPress,
   freeze,
   nearestAt,
   edge = null,
@@ -1547,6 +1564,8 @@ function StripSlider({
   ariaLabel: string;
   valueText: string;
   onPick: (i: number) => void;
+  /** Told as a press lands. */
+  onPress?: () => void;
   /** On a page that ties the panel to its timeline: a click or a tap (a press
    *  that does not drag) freezes the cursor. */
   freeze: { frozen: boolean; onTap: (i: number) => void } | null;
@@ -1610,6 +1629,7 @@ function StripSlider({
     pressX.current = e.clientX;
     dragged.current = false;
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    onPress?.();
     if (!freeze) onPick(i);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -2463,13 +2483,27 @@ function Stem({ x, w }: { x: number; w: number }) {
 /** The loupe's height round one event; a run's adds the stretch it covers. */
 const LOUPE_H = 20;
 
+/** The strip's height under the charts. */
+const MARKS_H = 44;
 /** The longest bar each way from the line. */
 const BIN_LONG = 15;
 const BIN_LEAST = 2;
 
 /** The rail of a busy life: a bar each way for every short stretch, its length
  *  the movements in it, the collateral's next to the line. */
-function RailBins({ ticks, h, seat }: { ticks: FlowModel["ticks"]; h: number; seat: (day: number) => number }) {
+function RailBins({
+  ticks,
+  h,
+  seat,
+  lying = false,
+}: {
+  ticks: FlowModel["ticks"];
+  /** The line's length. */
+  h: number;
+  seat: (day: number) => number;
+  /** Along the strip, in over the line and out under it. */
+  lying?: boolean;
+}) {
   const paths = useMemo(() => {
     const { bins, most } = railBins(ticks, seat);
     const byHue: Record<FlowSide, string> = { collateral: "", debt: "" };
@@ -2483,20 +2517,198 @@ function RailBins({ ticks, h, seat }: { ticks: FlowModel["ticks"]; h: number; se
           const w = (long * b[to][s]) / n;
           if (w === 0) continue;
           const x = to === "into" ? 20 + from : 20 - from - w;
-          byHue[s] += `M${x.toFixed(1)} ${b.y}h${w.toFixed(1)}v${BIN_PX - 1}h${(-w).toFixed(1)}z`;
+          const y = to === "into" ? MARKS_H / 2 - from - w : MARKS_H / 2 + from;
+          byHue[s] += lying
+            ? `M${b.y} ${y.toFixed(1)}v${w.toFixed(1)}h${BIN_PX - 1}v${(-w).toFixed(1)}z`
+            : `M${x.toFixed(1)} ${b.y}h${w.toFixed(1)}v${BIN_PX - 1}h${(-w).toFixed(1)}z`;
           from += w;
         }
       }
     return byHue;
     // `seat` follows the height and the days, which `ticks` and `h` carry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ticks, h]);
+  }, [ticks, h, lying]);
   return (
     <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-rail-bins="">
       {(["collateral", "debt"] as const).map((s) => (
         <path key={s} d={paths[s]} fill={FLOW_TICK[s]} opacity={0.85} />
       ))}
     </svg>
+  );
+}
+
+/** What a scrubber draws: the life's marks, and the day selected on it. */
+interface ScrubberMarks {
+  ticks: FlowModel["ticks"];
+  startDay: number;
+  today: number;
+  /** The cursor's day; null at today. */
+  day: number | null;
+  changeDays: ChangeDay[];
+}
+
+/** The list has come to rest once it has not moved for this long. */
+const REST_MS = 180;
+
+/** Says a press on the chart or the strip is under way (`scrubbing`), from the
+ *  press until the pointer is up and the list has come to rest. */
+function useScrubPress(pane: EventPane | null): () => void {
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), [pane]);
+  return () => {
+    if (!pane) return;
+    stop.current?.();
+    let up = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const rest = () => {
+      if (!up) return;
+      if (timer != null) clearTimeout(timer);
+      timer = setTimeout(() => stop.current?.(), REST_MS);
+    };
+    const lift = () => {
+      up = true;
+      rest();
+    };
+    // A press on anything else (a step) ends it.
+    const next = () => up && stop.current?.();
+    const off = pane.onGlide(rest);
+    window.addEventListener("scroll", rest, { passive: true });
+    window.addEventListener("pointerup", lift);
+    window.addEventListener("pointercancel", lift);
+    window.addEventListener("pointerdown", next, true);
+    stop.current = () => {
+      if (timer != null) clearTimeout(timer);
+      off();
+      window.removeEventListener("scroll", rest);
+      window.removeEventListener("pointerup", lift);
+      window.removeEventListener("pointercancel", lift);
+      window.removeEventListener("pointerdown", next, true);
+      stop.current = null;
+      pane.set({ scrubbing: false });
+    };
+    pane.set({ scrubbing: true });
+  };
+}
+
+/** Room kept for the chart's scale before the chart is laid out. */
+const SCALE_ROOM = 56;
+
+/** The life under the pane's cards, on every tab: the marks lie on the chart's
+ *  date axis and follow its range while a chart shows, else the whole life. A
+ *  press or a drag moves the day as one on the chart does. */
+function MarksStrip({
+  ticks,
+  startDay,
+  today,
+  day,
+  changeDays,
+  stops,
+  span,
+  axis,
+  plotW,
+  valueText,
+  onPress,
+  onPick,
+}: ScrubberMarks & {
+  stops: CombinedStop[];
+  span: number;
+  /** The chart's axis while it shows. */
+  axis: FlowsLwAxis | null;
+  /** Its plot's width, once it has been laid out. */
+  plotW: number | null;
+  valueText: string;
+  onPress: () => void;
+  onPick: (i: number) => void;
+}) {
+  const pane = useEventPane();
+  const [ref, room] = useWidth();
+  const w = Math.min(plotW ?? Infinity, Math.max(0, room - (plotW == null ? SCALE_ROOM : 0)));
+  const whole = useMemo(() => lifeAxis(w, startDay, span), [w, startDay, span]);
+  const x = (d: number) => (axis ? axis.xClose(d) : whole(Math.min(d, today)));
+  const inside = (d: number) => x(d) >= -0.5 && x(d) <= w + 0.5;
+  const seen = axis ? ticks.filter((t) => inside(startDay + t.day)) : ticks;
+  const busy = crowded(seen.length, w);
+  const marks = busy
+    ? seen.filter((t) => t.tick === "liquidation" || t.tick === "redemption" || t.tick === "caution")
+    : seen;
+  const nearestAt = (px: number): number | null => {
+    if (!axis)
+      return nearestStopAt(
+        stops.map((s) => x(s.live ? today : startDay + s.stop)),
+        px,
+      );
+    const stop = axis.dayAt(px) - startDay;
+    return stop <= 0 ? 0 : (stopForDay(stops, stop) ?? nearestStop(stops, stop));
+  };
+  // The loupe runs with the list and the chart's line, a frame at a time.
+  const loupe = useRef<HTMLSpanElement>(null);
+  const draw = () => {
+    const el = loupe.current;
+    if (!el) return;
+    const g = pane?.glide().day ?? today;
+    const lo = Math.floor(g);
+    const at = x(lo) + (g > lo ? (x(lo + 1) - x(lo)) * (g - lo) : 0);
+    el.style.transform = `translateX(${(at - LOUPE_H / 2).toFixed(1)}px)`;
+    el.style.visibility = at < -1 || at > w + 1 ? "hidden" : "visible";
+  };
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
+  useLayoutEffect(() => drawRef.current());
+  useEffect(() => pane?.onGlide(() => drawRef.current()), [pane]);
+  return (
+    <div ref={ref} className="pt-1.5" data-flow-marks-strip="" data-prov-exempt="">
+      {w > 0 && (
+        <div style={{ width: w }}>
+          <StripSlider
+            stops={stops}
+            at={0}
+            valueText={valueText}
+            ariaLabel=""
+            onPress={onPress}
+            onPick={onPick}
+            freeze={null}
+            nearestAt={nearestAt}
+            edge={axis ? w : null}
+            priceOnly={false}
+            mirror
+          >
+            <div
+              className="relative"
+              style={{ height: MARKS_H }}
+              data-flow-pips=""
+              data-flow-life={`${startDay}-${today}`}
+              data-anatomy="F4.1"
+            >
+              <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-foreground/20" />
+              <span
+                ref={loupe}
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0.5 left-0 rounded-lg border-[1.5px] border-foreground/60 bg-background"
+                style={{ width: LOUPE_H }}
+                data-anatomy="Z2.3"
+                data-strip-loupe={day == null ? "today" : "event"}
+              />
+              {busy && <RailBins ticks={seen} h={w} seat={(d) => pipX(x(startDay + d), w)} lying />}
+              <div aria-hidden>
+                {visiblePips(marks, (d) => x(startDay + d)).map((t) => (
+                  <FlowPip
+                    key={t.day}
+                    tick={t.tick}
+                    flow={t.flow}
+                    byOther={t.byOther}
+                    left={pipX(x(startDay + t.day), w)}
+                    opacity={startDay + t.day === day ? 1 : 0.7}
+                  />
+                ))}
+              </div>
+              {changeClusters(axis ? changeDays.filter((d) => inside(d.day)) : changeDays, x).map((m) => (
+                <ChangeMarker key={m.days[0].day} days={m.days} left={m.x} w={w} faded={false} />
+              ))}
+            </div>
+          </StripSlider>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -2515,16 +2727,10 @@ function LoupeRail({
   word,
   onPick,
   changeDays,
-}: {
-  ticks: FlowModel["ticks"];
-  startDay: number;
-  today: number;
+}: ScrubberMarks & {
   stops: CombinedStop[];
-  /** The cursor's day; null at today. */
-  day: number | null;
   word: string;
   onPick: (i: number) => void;
-  changeDays: ChangeDay[];
 }) {
   const at = useEventPaneState((s) => s.at);
   const tab = useEventPaneState((s) => s.tab);
@@ -2539,7 +2745,11 @@ function LoupeRail({
     setH(el.clientHeight);
     return () => ro.disconnect();
   }, []);
-  const [dragging, setDragging] = useState(false);
+  const [held, setDragging] = useState(false);
+  // Beside the pane it is a picture: the strip under the charts takes the press.
+  const scrubbing = useEventPaneState((s) => s.scrubbing);
+  const picture = side === "left";
+  const dragging = picture ? scrubbing : held;
   const axis = useMemo(() => lifeAxis(h, startDay, axisSpanDays(startDay, today)), [h, startDay, today]);
   const y = (d: number) => h - axis(Math.min(d, today));
   const seat = (d: number) => pipX(y(Math.max(startDay, d)), h);
@@ -2580,10 +2790,14 @@ function LoupeRail({
     <div
       ref={row}
       className="relative h-full w-10 cursor-pointer touch-none select-none active:cursor-grabbing"
-      data-flow-pips=""
-      // The life's first and last UTC day, for the verifiers.
-      data-flow-life={`${startDay}-${today}`}
-      data-anatomy="F4.1"
+      {...(picture
+        ? {}
+        : {
+            "data-flow-pips": "",
+            // The life's first and last UTC day, for the verifiers.
+            "data-flow-life": `${startDay}-${today}`,
+            "data-anatomy": "F4.1",
+          })}
       // Safari would select the page's text under a drag.
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => {

@@ -3781,7 +3781,7 @@ body:has([data-pane-sheet]) [data-strip-part-scroll] {
   position: static;
 }
 [data-pane-base] > [data-pane-head] {
-  height: calc(var(--pane-base-h) - var(--pane-foot-h));
+  height: calc(var(--pane-base-h) - var(--pane-foot-h) - var(--pane-marks-h, 0px));
 }
 /* The pane's foot stands at the bottom of the window, or of the open sheet. */
 [data-pane-foot] {
@@ -3896,9 +3896,6 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
 [data-pane-railed] {
   position: relative;
 }
-[data-pane-railed="left"] {
-  padding-left: 2.5rem;
-}
 [data-pane-railed="right"] {
   padding-right: 1.5rem;
 }
@@ -3907,8 +3904,28 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   inset-block: 0 calc(-1 * var(--pane-run, 0px));
   z-index: 1;
 }
-[data-pane-railed="left"] > [data-pane-rail-column] {
-  left: -0.5rem;
+/* Beside the pane it stands over the page, for show, while a press on the chart
+   or the strip under it moves the day. */
+[data-pane-railed="over"] > [data-pane-rail-column] {
+  left: -1.75rem;
+  pointer-events: none;
+  transition: opacity 180ms ease-out;
+}
+[data-pane-rail-column="away"] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-pane-railed="over"] > [data-pane-rail-column] {
+    transition: none;
+  }
+}
+/* The strip under the pane's cards, on every tab. */
+body:has([data-pane-railed="over"]) {
+  --pane-marks-h: 3.25rem;
+  --pane-base-h: calc(7.25rem + var(--pane-marks-h));
+}
+[data-pane-base] > [data-pane-slot="marks"] {
+  height: var(--pane-marks-h);
 }
 [data-pane-railed="right"] > [data-pane-rail-column] {
   right: -1rem;
@@ -3923,15 +3940,12 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   height: 100%;
 }
 @media (min-width: 768px) and (max-width: 1023.98px) {
-  [data-pane-railed="left"] {
+  [data-pane-railed="over"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (min-width: 1400px) {
-  [data-pane-railed="left"] {
-    padding-left: 0;
-  }
-  [data-pane-railed="left"] > [data-pane-rail-column] {
+  [data-pane-railed="over"] > [data-pane-rail-column] {
     left: -3rem;
   }
 }
