@@ -156,17 +156,22 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     let readUrl = null;
     const asked = new Set();
     const answered = new Set();
+    const isLevelRead = (u) =>
+      u.pathname === "/api/chain/compound/factors-at-block" ||
+      (u.pathname === "/api/chain/ctoken-liquidity-at" && !!u.searchParams.get("factors"));
+    // Asked is counted as the request leaves, so one that fails or never
+    // answers stays asked and unanswered.
+    page.on("request", (q) => {
+      if (isLevelRead(new URL(q.url()))) for (const name of askedOf(q.url())) asked.add(name);
+    });
     page.on("response", async (r) => {
       const u = new URL(r.url());
-      const isRead =
-        u.pathname === "/api/chain/compound/factors-at-block" ||
-        (u.pathname === "/api/chain/ctoken-liquidity-at" && u.searchParams.get("factors"));
+      const isRead = isLevelRead(u);
       // One block (`block=`) or a group of up to 12 (`blocks=`), each block's
       // answer kept as the route gave it for that block.
       if (isRead && r.ok()) {
         readUrl = readPathOf(r.url());
         try {
-          for (const name of askedOf(r.url())) asked.add(name);
           for (const [block, answer] of answersOf(r.url(), await r.json())) {
             reads[block] = answer;
             answered.add(block);

@@ -114,17 +114,27 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     let switches = null;
     const asked = new Set();
     const answered = new Set();
+    // Asked is counted as the request leaves, so one that fails or never
+    // answers stays asked and unanswered.
+    page.on("request", (q) => {
+      if (READ_PATHS.has(new URL(q.url()).pathname)) for (const name of askedOf(q.url())) asked.add(name);
+    });
     page.on("response", async (r) => {
       const u = new URL(r.url());
       // One block (`block=`) or a group of up to 12 (`blocks=`), each named
       // `<block>:<tx>`.
       if (READ_PATHS.has(u.pathname) && r.ok()) {
         try {
-          for (const name of askedOf(r.url())) asked.add(name);
-          for (const [name, s] of answersOf(r.url(), await r.json())) {
-            reads[`${s.block}:${s.txHash}`] = { route: u.pathname, ...cut(s) };
-            answered.add(name);
-          }
+          const body = await r.json();
+          // A read naming no block (a transaction alone) is one state, kept as
+          // before and not counted against the blocks asked for.
+          if (askedOf(r.url()).length === 0) {
+            if (body?.block != null) reads[`${body.block}:${body.txHash}`] = { route: u.pathname, ...cut(body) };
+          } else
+            for (const [name, s] of answersOf(r.url(), body)) {
+              reads[`${s.block}:${s.txHash}`] = { route: u.pathname, ...cut(s) };
+              answered.add(name);
+            }
         } catch {}
       }
       if (u.pathname.endsWith("/account-switches") && r.ok()) {
