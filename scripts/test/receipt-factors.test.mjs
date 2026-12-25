@@ -124,8 +124,23 @@ test("MakerDAO's price lists spot, par and mat where the read holds them and the
   const off = priced("3054.261600000000000000000000002");
   assert.equal(off.inputs[0].label, "ETH price");
   assert.doesNotMatch(off.summary, /rounded down/);
+  assert.match(off.summary, /give \$3,054\.261600000000000000000000001, which is not the price shown/);
+  // A liquidation's stored price is the whole product rounded once, to the places stored.
+  const grab = (priceExact) =>
+    Maker.atBlockPriceProv("ETH", { blockNumber: 1, ilkAt: last, priceExact }, Number(priceExact));
+  const stored = grab("3054.2616000000000000");
+  assert.equal(stored.inputs[0].label, "Vat.ilks(ilk).spot");
+  assert.match(stored.summary, /rounded to 16 decimal places, as Rails stores it/);
+  // A price rounded to whole dollars, or another one, is not the values' price.
+  for (const other of ["3054", "3054.27"]) {
+    const p = grab(other);
+    assert.equal(p.inputs[0].label, "ETH price");
+    assert.match(p.summary, /not the price shown, so they are not listed\. Rails stored the price/);
+  }
+  // Without the three values the receipt says what it said before.
   const without = Maker.eventPriceProv("ETH", { blockNumber: at.block }, at.priceUsd);
   assert.equal(without.inputs[0].label, "ETH price");
+  assert.doesNotMatch(without.summary, /not listed|rounded/);
   // Another price than the three give, or a null mat, lists the price alone.
   for (const [ilk, price] of [
     [at, at.priceUsd + 1],
