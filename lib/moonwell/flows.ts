@@ -138,6 +138,8 @@ export function moonwellFlowRows(
       supplyAfter: supply ? num(c.supplyAfter) : null,
       debtBefore: debt ? num(c.debtBefore) : null,
       debtAfter: debt ? num(c.debtAfter) : null,
+      ...(supply ? { exact: { side: "supply" as const, before: c.supplyBefore, after: c.supplyAfter } } : {}),
+      ...(debt ? { exact: { side: "debt" as const, before: c.debtBefore, after: c.debtAfter } } : {}),
       exchangeRate: supply && exchangeRate != null && Number.isFinite(exchangeRate) ? exchangeRate : null,
       amount: c.assetsDelta != null && c.eventType !== "liquidation" ? Math.abs(Number(c.assetsDelta)) : null,
       price: price != null && price > 0 ? price : null,
