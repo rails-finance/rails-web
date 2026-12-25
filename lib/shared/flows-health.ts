@@ -52,7 +52,7 @@ import { grownBalance, type FlowSide, type FlowTimeline } from "@/lib/shared/flo
 import type { ProvInput } from "@/components/shared/provenance";
 import type { DayObs, PriceLevel, PriceMarks, PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import { smallWithout } from "@/lib/shared/near-price";
-import { smallAmountText } from "@/lib/shared/flows-sum";
+import { listWords, smallAmountText } from "@/lib/shared/flows-sum";
 import { amountText, priceText, shownPrice } from "@/lib/shared/shown-usd";
 import { numberText } from "@/lib/utils/format";
 
@@ -414,6 +414,8 @@ export function healthView(
   // What each day's point is worked from, for its receipt; none on the live
   // point, which is the card's figure.
   const atDay = new Map<number, { lines: HealthLine[]; line?: number; warn?: number; without?: LeftOut[] }>();
+  // The assets that left a day in debt with no point for want of a price.
+  const unpriced = new Map<number, string[]>();
   const push = (to: Map<string, PricePoint[]>, asset: string, p: PricePoint) => {
     const run = to.get(asset);
     if (run) run.push(p);
@@ -448,29 +450,31 @@ export function healthView(
     // Each asset's balance on each side at the day's close, and its price.
     const lines = new Map<string, { coll: number; debt: number; price: number }>();
     const without: { asset: string; amount: number }[] = [];
-    let priced = true;
+    const bare: string[] = [];
+    let owing = false;
     for (const h of held.values()) {
       if (!(h.amount > 0)) continue;
+      if (h.side === "debt") owing = true;
       const amount = grownBalance(t.indexes, h.asset, h.side, h.amount, h.day, h.index, day).amount;
       const price = (live ? t.todayPrices?.[h.asset] : undefined) ?? obsAt(t.dailyPrices[h.asset], day);
       if (price == null) {
-        if (inDollars && h.side === "collateral") {
-          without.push({ asset: h.asset, amount });
-          continue;
-        }
-        priced = false;
-        break;
+        if (inDollars && h.side === "collateral") without.push({ asset: h.asset, amount });
+        else bare.push(h.asset);
+        continue;
       }
       const line = lines.get(h.asset) ?? { coll: 0, debt: 0, price };
       if (h.side === "collateral") line.coll += amount;
       else line.debt += amount;
       lines.set(h.asset, line);
     }
-    if (!priced) continue;
     if (without.length > 0) {
       const owed = [...lines.values()].reduce((sum, l) => sum + l.debt * l.price, 0);
       const small = smallWithout(without.map((x) => ({ amount: x.amount, last: lastPrice(x.asset, day) })));
-      if (!small || owed < WITHOUT_DEBT_MIN) continue;
+      if (!small || owed < WITHOUT_DEBT_MIN) bare.push(...without.map((x) => x.asset));
+    }
+    if (bare.length > 0) {
+      if (owing) unpriced.set(day, [...new Set(bare.map((a) => symbols.get(a) ?? a))]);
+      continue;
     }
     let w = 0;
     let debt = 0;
@@ -545,6 +549,10 @@ export function healthView(
     unit: ratio ? "ratio" : "health",
     grain: "daily",
     noCarry: true,
+    noneWhy: (day: number) => {
+      const xs = unpriced.get(day);
+      return xs ? `${listWords(xs)} ${xs.length > 1 ? "have" : "has"} no recent price` : null;
+    },
     source: `${src.pool}'s ${factors} ${src.readAt ?? "at each day's last event"}, with ${src.oracle} price ${src.priceAt?.[0] ?? "recorded each day"}`,
     points: hfPoints,
     inputs: (day: number) =>

@@ -44,6 +44,9 @@ export interface PriceSeries {
    *  derived series such as the health factor, which has no figure on a day
    *  with no debt). */
   noCarry?: true;
+  /** Why a day has no point, to stand after "No health factor: ", or null where
+   *  the day has one or no reason is known. */
+  noneWhy?: (day: number) => string | null;
   /** Days on or before `through` have no point because the store has not
    *  read them yet (a backfill that runs newest first): the readout says
    *  `text` there, where a day with none says no price was recorded. */

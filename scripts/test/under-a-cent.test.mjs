@@ -266,10 +266,16 @@ test("a day's health takes no price over 7 days old", async () => {
     undefined,
     "Summed.",
   );
-  const { points } = healthView(t, [{ day: D, block: 1, lt: { [WETH]: 0.8, [USDG]: 0.7 } }], {}).health;
+  const { points, noneWhy } = healthView(t, [{ day: D, block: 1, lt: { [WETH]: 0.8, [USDG]: 0.7 } }], {}).health;
   assert.deepEqual(
     points.map((p) => p[0] - D),
     [0, 1, 2, 3, 4, 5, 6, 7, 14, 15, 16, 17, 18, 19, 20],
+  );
+  // The tip's "No health factor" takes its reason from here.
+  const why = "USDG has no recent price";
+  assert.deepEqual(
+    [7, 8, 13, 14].map((d) => noneWhy(D + d)),
+    [null, why, why, null],
   );
 });
 
