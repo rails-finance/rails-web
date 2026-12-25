@@ -33,6 +33,9 @@ const RAILS_API_URL = process.env.RAILS_API_URL;
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const TX_HASH = /^0x[0-9a-fA-F]{64}$/;
 
+// A group's answer is out by 20 s (lib/api/grouped-blocks.ts).
+export const maxDuration = 30;
+
 /** The blocks of a group (`blocks=`, lib/api/grouped-blocks.ts) read together. */
 const AT_ONCE = 2;
 

@@ -17,6 +17,9 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// A group's answer is out by 20 s (lib/api/grouped-blocks.ts).
+export const maxDuration = 30;
+
 /** The blocks of a group (`blocks=`, lib/api/grouped-blocks.ts) read together. */
 const AT_ONCE = 2;
 

@@ -16,6 +16,9 @@ import { readerIpFromRequest } from "@/lib/api/reader-ip";
 
 export const runtime = "nodejs";
 
+// A group's answer is out by 20 s (lib/api/grouped-blocks.ts).
+export const maxDuration = 30;
+
 /** The blocks of a group (`blocks=`, lib/api/grouped-blocks.ts) read together. */
 const AT_ONCE = 6;
 

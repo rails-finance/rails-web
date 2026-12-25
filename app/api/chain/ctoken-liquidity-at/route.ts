@@ -47,6 +47,9 @@ async function fromServer<T>(
   return { body: (await response.json()) as T, cache: proxyCacheControl(response) };
 }
 
+// A group's answer is out by 20 s (lib/api/grouped-blocks.ts).
+export const maxDuration = 30;
+
 /** The blocks of a group read together. */
 const AT_ONCE = 3;
 
