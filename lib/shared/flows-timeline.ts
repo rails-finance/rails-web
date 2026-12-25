@@ -2262,6 +2262,7 @@ export const unitAmount = (v: number, unit: FlowUnit): number => v / 10 ** unit.
 /** "12.3K USDC" · "4.21 WETH" · "0.0315 WBTC": the token at about three
  *  significant digits, thousands and millions shortened as the dollars are. */
 export function formatFlowToken(v: number, unit: FlowUnit, symbol = true): string {
+  if (!Number.isFinite(v)) return "—";
   const x = unitAmount(v, unit);
   const a = Math.abs(x);
   const sign = x < 0 && a >= 0.5 / 10 ** unit.scale ? "−" : "";
@@ -2280,6 +2281,7 @@ export function formatFlowToken(v: number, unit: FlowUnit, symbol = true): strin
 
 /** "12 thousand USDC" — a token figure for a screen reader. */
 export function spokenToken(v: number, unit: FlowUnit): string {
+  if (!Number.isFinite(v)) return "no figure";
   const x = unitAmount(v, unit);
   const a = Math.abs(x);
   const sign = x < 0 ? "minus " : "";
