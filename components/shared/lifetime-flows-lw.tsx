@@ -524,6 +524,8 @@ export interface LifetimeFlowsLwProps {
   tip: ReactNode;
   /** The balance pane's height where both sides share it. */
   valueHeight?: number;
+  /** The day's line runs on over the time axis, to what stands under it. */
+  stem?: boolean;
   /** The cursor's figures as labels on the scales, in place of a tip's: each
    *  side's on the value scale (`value`), the price's and the level's on the
    *  price scale. The scale is as wide as the widest of `texts`, so the plot
@@ -560,6 +562,7 @@ export function LifetimeFlowsLw({
   tip,
   scaleLabels = null,
   valueHeight = VALUE_H,
+  stem = true,
   onLink,
 }: LifetimeFlowsLwProps) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -1592,7 +1595,7 @@ export function LifetimeFlowsLw({
         </div>
       )}
       {/* The cursor line carried over the time axis to the stem under it. */}
-      {cx != null && cx >= 0 && cx <= pw && (
+      {stem && cx != null && cx >= 0 && cx <= pw && (
         <span
           aria-hidden
           className="pointer-events-none absolute w-px bg-foreground"

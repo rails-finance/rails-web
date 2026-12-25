@@ -21,6 +21,30 @@ export interface FlowBarAt extends DayFlow {
   to: number;
 }
 
+/** A mark's width with the room beside it, and what a count adds. */
+const MARK_GAP = 14;
+const COUNT_GAP = 7;
+
+/** Marks that would overlap stand as one, at the first one's place: `rank` says
+ *  which of them it is drawn as, the later on a tie. */
+export function markGroups<T extends { day: number }>(
+  marks: readonly T[],
+  x: (day: number) => number,
+  rank: (m: T) => number,
+): { x: number; as: T; all: T[] }[] {
+  const out: { x: number; as: T; all: T[] }[] = [];
+  for (const m of [...marks].sort((a, b) => a.day - b.day)) {
+    const at = x(m.day);
+    const last = out.at(-1);
+    const n = last?.all.length ?? 0;
+    if (last && at - last.x < MARK_GAP + (n > 1 ? COUNT_GAP * String(n).length : 0)) {
+      last.all.push(m);
+      if (rank(m) >= rank(last.as)) last.as = m;
+    } else out.push({ x: at, as: m, all: [m] });
+  }
+  return out;
+}
+
 const none = (): DayFlow => ({ into: { collateral: 0, debt: 0 }, out: { collateral: 0, debt: 0 } });
 
 /** Each active day's movements by side, in the model's unit: a supply or a

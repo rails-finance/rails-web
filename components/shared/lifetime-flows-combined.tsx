@@ -103,7 +103,7 @@ import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { flowLinePoints, type FlowBinSeries } from "@/lib/shared/flows-series";
 import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
-import { dayFlows, flowBars, VALUE_H, type DayFlow } from "@/lib/shared/flow-bars";
+import { dayFlows, flowBars, markGroups, VALUE_H, type DayFlow } from "@/lib/shared/flow-bars";
 import { BIN_PX, binShare, crowded, railBins, sum } from "@/lib/shared/rail-bins";
 import { changesByDay, changeWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { ChangeValues } from "@/components/shared/protocol-change-row";
@@ -329,11 +329,20 @@ function ChangeMarker({
   w,
   faded,
   rail,
+  icon,
+  lead,
+  onDay,
 }: {
   days: ChangeDay[];
   left: number;
   w: number;
   faded: boolean;
+  /** Drawn in the diamond's place, where the marker stands for the account's
+   *  marks too, and what they are, first in the tip. */
+  icon?: ReactNode;
+  lead?: string;
+  /** A press goes to its day too. */
+  onDay?: () => void;
   /** On the upright rail: how far down it, the rail's height, and the side of
    *  the list it stands on. */
   rail?: { y: number; h: number; side: "left" | "right" };
@@ -359,7 +368,10 @@ function ChangeMarker({
   const tipW = Math.min(CHANGE_TIP_W, w);
   const tipLeft = Math.max(-left, Math.min(w - left - tipW, -tipW / 2));
   const dateOf = (day: number) => dayStamp(day * 86_400);
-  const label = days.map((d) => `${d.changes.map(changeWords).join("; ")}, ${dateOf(d.day)}`).join(". ");
+  const label = [
+    ...(lead ? [lead] : []),
+    ...days.map((d) => `${d.changes.map(changeWords).join("; ")}, ${dateOf(d.day)}`),
+  ].join(". ");
   return (
     <span
       ref={wrapRef}
@@ -392,10 +404,13 @@ function ChangeMarker({
         aria-describedby={open ? tipId : undefined}
         // The row scrubs on a press; a press on the marker opens its tip instead.
         onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => setPinned((v) => !v)}
+        onClick={() => {
+          setPinned((v) => !v);
+          onDay?.();
+        }}
         data-flow-change-button=""
       >
-        <ExternalDiamond opacity={faded ? 0.35 : 1} />
+        {icon ?? <ExternalDiamond opacity={faded ? 0.35 : 1} />}
       </button>
       {open && (
         <span
@@ -415,6 +430,7 @@ function ChangeMarker({
           }}
           data-flow-change-tip=""
         >
+          {lead && <span className="mb-1 block">{lead}</span>}
           {days.map((d) => (
             <span key={d.day} className="block [&+&]:mt-1" data-flow-change-day={d.day}>
               {d.changes.map((c, i) => (
@@ -634,8 +650,8 @@ export function CombinedFlows({
   const paneSlot = useEventPaneState((s) => s.slots.chart);
   const railSlot = useEventPaneState((s) => s.slots.rail);
   const marksSlot = useEventPaneState((s) => s.slots.marks);
-  const scrubbing = useScrubPress(split ? pane : null);
   const trial = useJoinedBars(split && !noBars && !model.sideUnits);
+  const scrubbing = useScrubPress(split && !trial ? pane : null);
   // While the page has the days alone there is nothing to draw bars from.
   const joined = trial && !model.daysOnly;
   const valueHeight = useBarsInView(joined ? paneSlot : null);
@@ -1225,6 +1241,7 @@ export function CombinedFlows({
           hasDebt={hasDebt}
           value={noBars ? null : model.sideUnits ? "split" : "one"}
           valueHeight={valueHeight}
+          stem={!joined}
           priced={joined ? null : priced}
           priceScale={priced && !joined ? priceScales.get(priced.key)! : null}
           startDay={startDay}
@@ -1403,7 +1420,7 @@ export function CombinedFlows({
                     <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" />
                   </div>
                 ) : (
-                  <div className="mb-6" data-pane-flows="">
+                  <div className={joined ? "mb-3" : "mb-6"} data-pane-flows="">
                     <FlowBarsSlimContext.Provider value>
                       <Steady>{barsBlock}</Steady>
                     </FlowBarsSlimContext.Provider>
@@ -2686,7 +2703,7 @@ function useJoinedBars(can: boolean): boolean {
 }
 
 /** The balance chart's least height, and the room left under the bars. */
-const VALUE_MIN_H = 56;
+const VALUE_MIN_H = 52;
 const BARS_ROOM = 8;
 
 /** The balance chart's height in the Chart tab: less in a short window, so the
@@ -2828,6 +2845,7 @@ function RiskPriceChart({
           scale={lineScale}
           hasDebt={hasDebt}
           value={null}
+          stem={false}
           priced={priced}
           priceScale={scale}
           startDay={startDay}
@@ -2932,6 +2950,104 @@ function DayBars({
   );
 }
 
+/** The line of marks under the bars. */
+const MARK_LINE_H = 22;
+
+/** An event that a bar does not say: a warning, a rate change, or another
+ *  account's act. */
+const isMark = (t: FlowModel["ticks"][number]) => tickRank(t.tick) > 1 || t.byOther === true;
+
+type LineMark = { day: number; tick?: FlowModel["ticks"][number]; change?: ChangeDay };
+
+/** A mark's shape, a little larger than on the strip, and how many it stands for. */
+function MarkShape({ tick, n, opacity }: { tick: FlowTick | null; n: number; opacity: number }) {
+  const warns = tick === "liquidation" || tick === "redemption" || tick === "caution";
+  return (
+    <span className="relative flex" style={{ opacity }} data-flow-mark={tick ?? "change"}>
+      {warns ? (
+        <svg width={11} height={11} viewBox="1.5 2.5 21 19" aria-hidden>
+          <path d={WARNING_TRIANGLE_PATH} fill={FLOW_TICK[tick]} />
+        </svg>
+      ) : tick === "rate-owner" ? (
+        <i className="size-[9px] rounded-full border-2" style={{ borderColor: FLOW_TICK[tick] }} />
+      ) : (
+        <ExternalDiamond size={10} />
+      )}
+      {n > 1 && (
+        <span className="absolute left-full top-1/2 -translate-y-1/2 pl-0.5 text-[10px] font-semibold leading-none tabular-nums text-foreground">
+          {n}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** The marks under the bars, on the bars' days: the account's and the
+ *  protocol's changes. Marks that would overlap are one with a count, drawn as
+ *  the strongest of them. A press goes to its day. */
+function MarkLine({
+  ticks,
+  changeDays,
+  startDay,
+  x,
+  w,
+  day,
+  onDay,
+}: {
+  ticks: FlowModel["ticks"];
+  changeDays: ChangeDay[];
+  startDay: number;
+  x: (day: number) => number;
+  w: number;
+  day: number | null;
+  /** A mark's day, and whether the scrubber takes the press and goes there. */
+  onDay: (day: number, held: boolean) => void;
+}) {
+  const marks: LineMark[] = [
+    ...ticks.map((t) => ({ day: startDay + t.day, tick: t })),
+    ...changeDays.map((c) => ({ day: c.day, change: c })),
+  ];
+  const groups = markGroups(marks, x, (m) => (m.tick ? tickRank(m.tick.tick) : 0));
+  return (
+    <div className="absolute inset-x-0" style={{ top: BARS_H, height: MARK_LINE_H }} data-flow-mark-line="">
+      {groups.map(({ x: at, as, all }) => {
+        const left = pipX(at, w);
+        const opacity = day != null && all[0].day > day ? 0.45 : 1;
+        const shape = <MarkShape tick={as.tick?.tick ?? null} n={all.length} opacity={opacity} />;
+        const own = all.flatMap((m) => (m.tick ? [m.tick] : []));
+        const words = own.map((t) => `${dayStamp((startDay + t.day) * 86_400)}: ${t.kinds.join(", ")}`);
+        const said = [...words.slice(0, 6), ...(words.length > 6 ? [`and ${words.length - 6} more days`] : [])].join(
+          "; ",
+        );
+        const changes = all.flatMap((m) => (m.change ? [m.change] : []));
+        return changes.length > 0 ? (
+          <span key={all[0].day} className="absolute inset-x-0 top-1">
+            <ChangeMarker
+              days={changes}
+              left={left}
+              w={w}
+              faded={false}
+              icon={shape}
+              lead={said || undefined}
+              onDay={() => onDay(as.day, false)}
+            />
+          </span>
+        ) : (
+          <span
+            key={all[0].day}
+            className="absolute inset-y-0 flex w-3.5 -translate-x-1/2 items-center justify-center"
+            style={{ left }}
+            title={said}
+            onPointerDown={(e) => e.button === 0 && onDay(as.day, true)}
+          >
+            {shape}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The life under the pane's cards, on every tab: the marks lie on the chart's
  *  date axis and follow its range while a chart shows, else the whole life. A
  *  press or a drag moves the day as one on the chart does. With `flows` it is
@@ -2973,19 +3089,23 @@ function MarksStrip({
   const inside = (d: number) => x(d) >= -0.5 && x(d) <= w + 0.5;
   const seen = axis ? ticks.filter((t) => inside(startDay + t.day)) : ticks;
   const busy = !flows && crowded(seen.length, w);
-  // A bar stands for a movement; a mark for what is none, or a warning.
-  const marks =
-    busy || flows
-      ? seen.filter(
-          (t) =>
-            t.tick === "liquidation" ||
-            t.tick === "redemption" ||
-            t.tick === "caution" ||
-            (flows && t.flow.into.length + t.flow.out.length === 0),
-        )
-      : seen;
-  const tall = flows ? BARS_H : MARKS_H;
+  const marks = busy
+    ? seen.filter((t) => t.tick === "liquidation" || t.tick === "redemption" || t.tick === "caution")
+    : seen;
+  const lined = flows != null && (changeDays.length > 0 || ticks.some(isMark));
+  const tall = flows ? BARS_H + (lined ? MARK_LINE_H : 0) : MARKS_H;
+  // The day of the mark a press landed on, which the press then goes to.
+  const marked = useRef<number | null>(null);
+  const stopOf = (d: number) => {
+    const stop = d - startDay;
+    return stop <= 0 ? 0 : (stopForDay(stops, stop) ?? nearestStop(stops, stop));
+  };
   const nearestAt = (px: number): number | null => {
+    if (marked.current != null) {
+      const to = stopOf(marked.current);
+      marked.current = null;
+      return to;
+    }
     if (flows) {
       let best: number | null = null;
       let near = Infinity;
@@ -3001,8 +3121,7 @@ function MarksStrip({
         stops.map((s) => x(s.live ? today : startDay + s.stop)),
         px,
       );
-    const stop = axis.dayAt(px) - startDay;
-    return stop <= 0 ? 0 : (stopForDay(stops, stop) ?? nearestStop(stops, stop));
+    return stopOf(axis.dayAt(px));
   };
   // The loupe runs with the list and the chart's line, a frame at a time.
   const loupe = useRef<HTMLSpanElement>(null);
@@ -3022,7 +3141,7 @@ function MarksStrip({
   return (
     <div
       ref={ref}
-      className={flows ? "pt-3" : "pt-1.5"}
+      className={flows ? "pt-2" : "pt-1.5"}
       data-flow-marks-strip={flows ? "bars" : ""}
       data-prov-exempt=""
     >
@@ -3051,7 +3170,11 @@ function MarksStrip({
               data-flow-life={`${startDay}-${today}`}
               data-anatomy="F4.1"
             >
-              <span aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-foreground/20" />
+              <span
+                aria-hidden
+                className="absolute inset-x-0 h-px bg-foreground/20"
+                style={{ top: (flows ? BARS_H : MARKS_H) / 2 }}
+              />
               <span
                 ref={loupe}
                 aria-hidden
@@ -3070,21 +3193,39 @@ function MarksStrip({
                 />
               )}
               {busy && <RailBins ticks={seen} h={w} seat={(d) => pipX(x(startDay + d), w)} lying />}
-              <div aria-hidden>
-                {visiblePips(marks, (d) => x(startDay + d)).map((t) => (
-                  <FlowPip
-                    key={t.day}
-                    tick={t.tick}
-                    flow={t.flow}
-                    byOther={t.byOther}
-                    left={pipX(x(startDay + t.day), w)}
-                    opacity={startDay + t.day === day ? 1 : 0.7}
-                  />
-                ))}
-              </div>
-              {changeClusters(axis ? changeDays.filter((d) => inside(d.day)) : changeDays, x).map((m) => (
-                <ChangeMarker key={m.days[0].day} days={m.days} left={m.x} w={w} faded={false} />
-              ))}
+              {lined && (
+                <MarkLine
+                  ticks={seen.filter(isMark)}
+                  changeDays={axis ? changeDays.filter((d) => inside(d.day)) : changeDays}
+                  startDay={startDay}
+                  x={x}
+                  w={w}
+                  day={day}
+                  onDay={(d, held) => {
+                    if (held) marked.current = d;
+                    else onPick(stopOf(d));
+                  }}
+                />
+              )}
+              {!flows && (
+                <>
+                  <div aria-hidden>
+                    {visiblePips(marks, (d) => x(startDay + d)).map((t) => (
+                      <FlowPip
+                        key={t.day}
+                        tick={t.tick}
+                        flow={t.flow}
+                        byOther={t.byOther}
+                        left={pipX(x(startDay + t.day), w)}
+                        opacity={startDay + t.day === day ? 1 : 0.7}
+                      />
+                    ))}
+                  </div>
+                  {changeClusters(axis ? changeDays.filter((d) => inside(d.day)) : changeDays, x).map((m) => (
+                    <ChangeMarker key={m.days[0].day} days={m.days} left={m.x} w={w} faded={false} />
+                  ))}
+                </>
+              )}
             </div>
           </StripSlider>
         </div>

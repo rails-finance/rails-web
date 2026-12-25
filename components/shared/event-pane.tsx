@@ -524,7 +524,7 @@ export function PaneSplit({
       <div className="min-w-0" {...(pane ? { "data-pane-list": synced ? "sync" : "free" } : {})}>
         {children}
       </div>
-      {pane && railed && (
+      {pane && railed && !bare && (
         // Beside the pane it is a picture, drawn while a press moves the day.
         <div
           data-pane-rail-column={side && !scrubbing ? "away" : ""}
