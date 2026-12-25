@@ -9,7 +9,6 @@
 // rather than by "the served window" is a later phase.
 
 import { loadSparkPositionTail } from "@/lib/spark/position-page-data";
-import { LABELS } from "@/lib/sources/api/spark-timeline";
 import { decodeEventId, shortSubject } from "@/lib/shared/page-metadata";
 import { eventCardModel } from "@/lib/share/event-model";
 import { eventCardFromId, eventImage } from "@/lib/share/event-image";
@@ -33,7 +32,7 @@ export default async function Image({ params }: Props) {
   const card = { session: "spark", subject: shortSubject(wallet) } as const;
   return eventImage({
     session: "spark",
-    unread: ADDRESS.test(raw) ? eventCardFromId(decoded, LABELS, card) : null,
+    unread: ADDRESS.test(raw) ? eventCardFromId(decoded, card) : null,
     load: async () => {
       if (!ADDRESS.test(raw)) return null;
       const tail = await loadSparkPositionTail(wallet);

@@ -4,7 +4,6 @@
 
 import { asV3Market } from "@/lib/aave-v3/asset-catalog";
 import { loadAaveV3EventTail } from "@/lib/aave-v3/position-page-data";
-import { LABELS } from "@/lib/aave-v3/event-label";
 import { decodeEventId, shortSubject } from "@/lib/shared/page-metadata";
 import { eventCardModel } from "@/lib/share/event-model";
 import { eventCardFromId, eventImage } from "@/lib/share/event-image";
@@ -28,7 +27,7 @@ export default async function Image({ params }: Props) {
   const card = { session: "aave-v3", subject: shortSubject(wallet) } as const;
   return eventImage({
     session: "aave-v3",
-    unread: ADDRESS.test(raw) ? eventCardFromId(decoded, LABELS, card) : null,
+    unread: ADDRESS.test(raw) ? eventCardFromId(decoded, card) : null,
     load: async () => {
       if (!ADDRESS.test(raw)) return null;
       // A plain `/…/event/<id>` unfurl carries no `?market=` — Core is what
