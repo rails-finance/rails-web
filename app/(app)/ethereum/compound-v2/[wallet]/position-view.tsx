@@ -57,6 +57,7 @@ import {
 import { CompoundV2AccountNotice } from "@/components/protocol/compound-v2/compound-v2-account-notice";
 import {
   CompoundV2FirstView,
+  unlistedOf,
   CompoundV2HeadingMenuRows,
 } from "@/components/protocol/compound-v2/compound-v2-first-view";
 import { CompoundV2PositionPage } from "@/components/protocol/compound-v2/position-page";
@@ -71,8 +72,9 @@ import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
 import type { CompoundV2Days, CompoundV2Life } from "@/lib/compound-v2/flow-days";
-import { compoundV2TotalsBalances, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
+import { compoundV2PeakLines, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -365,8 +367,8 @@ export default function CompoundV2PositionView({
         ...(liveView.status === "open"
           ? {}
           : {
-              peakSupplies: withBalancePeaks(liveView.peakSupplies, compoundV2TotalsBalances(served), "supply"),
-              peakBorrows: withBalancePeaks(liveView.peakBorrows, compoundV2TotalsBalances(served), "debt"),
+              peakSupplies: compoundV2PeakLines(served, liveView.peakSupplies, "supply"),
+              peakBorrows: compoundV2PeakLines(served, liveView.peakBorrows, "debt"),
             }),
       };
     if (!whole) return counted;
@@ -514,61 +516,64 @@ export default function CompoundV2PositionView({
         </div>
       ),
     );
+  const history = { events: v2Events, folders: servedFolders };
   return (
-    <CompoundV2PositionPage
-      wallet={wallet}
-      heading={topRow}
-      overview={
-        cardView ? (
-          <CompoundV2FirstView
-            v={cardView}
-            live={live}
-            captions={captions ?? undefined}
-            flows={flows}
-            history={{ events: v2Events, folders: servedFolders }}
-            priceAssets={stripAssets}
-            menu={
-              <DetailMenu
-                pill={{ noun }}
-                menu={{
-                  leading: () => (
-                    <CompoundV2HeadingMenuRows
-                      v={cardView}
-                      flows={flows}
-                      noun={noun}
-                      wallet={wallet}
-                      pagePath={`/ethereum/compound-v2/${wallet}`}
-                      identityText={identityText}
-                      name={name}
-                    />
-                  ),
-                  exports: exports ?? undefined,
-                }}
-                identityText={identityText}
-                name={name}
-              />
-            }
-          />
-        ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
-        )
-      }
-      positionNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
-      onEventPage={onEventPage}
-      pinnedRead={eventFailed ? "failed" : undefined}
-      siblings={siblingsByTx}
-      read={liveView != null}
-      flows={flows}
-      byDays={initialDays != null}
-      stretches={stretches}
-      levels={levels}
-      tl={tl}
-      closed={closed}
-      segments={segments}
-      placed={list?.placed}
-      tooLong={tooLong}
-      readFolderMembers={readMembers}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
-    />
+    <UnlistedDebtContext.Provider value={cardView != null && unlistedOf(cardView, live, history).length > 0}>
+      <CompoundV2PositionPage
+        wallet={wallet}
+        heading={topRow}
+        overview={
+          cardView ? (
+            <CompoundV2FirstView
+              v={cardView}
+              live={live}
+              captions={captions ?? undefined}
+              flows={flows}
+              history={history}
+              priceAssets={stripAssets}
+              menu={
+                <DetailMenu
+                  pill={{ noun }}
+                  menu={{
+                    leading: () => (
+                      <CompoundV2HeadingMenuRows
+                        v={cardView}
+                        flows={flows}
+                        noun={noun}
+                        wallet={wallet}
+                        pagePath={`/ethereum/compound-v2/${wallet}`}
+                        identityText={identityText}
+                        name={name}
+                      />
+                    ),
+                    exports: exports ?? undefined,
+                  }}
+                  identityText={identityText}
+                  name={name}
+                />
+              }
+            />
+          ) : (
+            <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
+          )
+        }
+        positionNotice={cardView && <CompoundV2AccountNotice view={cardView} live={live} />}
+        onEventPage={onEventPage}
+        pinnedRead={eventFailed ? "failed" : undefined}
+        siblings={siblingsByTx}
+        read={liveView != null}
+        flows={flows}
+        byDays={initialDays != null}
+        stretches={stretches}
+        levels={levels}
+        tl={tl}
+        closed={closed}
+        segments={segments}
+        placed={list?.placed}
+        tooLong={tooLong}
+        readFolderMembers={readMembers}
+        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+      />
+    </UnlistedDebtContext.Provider>
   );
 }

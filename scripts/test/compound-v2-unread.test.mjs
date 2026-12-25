@@ -70,7 +70,8 @@ test("a debt: true zero, and not read", () => {
   noHealth(x);
   assert.match(x.card, /Debt Debt, explain — USDC /);
   assert.ok(says(x, /The USDC debt was not read\. The market's `borrowBalanceStored` gave no answer/));
-  assert.match(x.first, /and — USDC of debt/);
+  assert.match(x.first, /— USDC /);
+  assert.match(x.first, /holds 20\.00 DAI of supplied assets ?\. Its USDC debt was not read\./);
   assert.match(x.markdown, /\*\*USDC \(cUSDC\):\*\* — \(borrowBalanceStored not read; 4 USDC at the last/);
   assert.equal(x.notice.match(PART)[1], "USDC");
   assert.doesNotMatch(x.notice + x.card + x.first, /owes nothing|No debt|Closed/);
@@ -87,7 +88,8 @@ test("an exchange rate: the supply and what needs it, on the page and the listin
     assert.match(card, /Supplied (Supplied, explain )?— DAI /);
     assert.doesNotMatch(card, /19\.00/);
   }
-  assert.match(x.first, /holds — DAI of supplied assets/);
+  assert.match(x.first, /— DAI /);
+  assert.match(x.first, /owes 5\.00 USDC ?\. Its supplied DAI was not read\./);
   assert.deepEqual(x.listing.held[0], [["DAI", null]]);
   assert.deepEqual(x.listing.share, [{ label: "Debt", value: "$4" }]);
   assert.deepEqual(x.listing.shareByTransfer, []);

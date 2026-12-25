@@ -62,6 +62,7 @@ import {
   troveOpenedProv,
   troveOpenForProv,
   troveRateChangesProv,
+  holdsRedemptions,
   troveRedemptionCountProv,
   troveRedemptionDebtProvFor,
   troveRedemptionsProvFor,
@@ -288,6 +289,7 @@ export function TroveFirstView({
             {formatHeadlineAmount(coll, collSymbol)} {collSymbol}
           </Prov>
         ),
+        none: coll <= 0,
         assets: <TokenChipIcon symbol={collSymbol} size={28} filterable={false} />,
         usd:
           collUsd != null ? (
@@ -313,6 +315,7 @@ export function TroveFirstView({
             {formatHeadlineAmount(debt, debtSymbol)} {debtSymbol}
           </Prov>
         ),
+        none: debt <= 0,
         assets: <TokenChipIcon symbol={debtSymbol} size={28} filterable={false} />,
         usd: debtUsd != null ? <Prov info={debtUsdProv(debtSymbol, debtUsd, fp.debt)}>{usdCents(debtUsd)}</Prov> : null,
       },
@@ -594,9 +597,15 @@ function historyFacts(
       present: h.redeemed.present,
       said: troveNodes("first_view_history_redeemed", {
         times: timesNode(h.redeemed.count, troveRedemptionCountProv(h.redeemed.count, h.redeemed.times)),
-        debt_cleared: (
+        debt_cleared: !holdsRedemptions(h.redeemed.count, h.redeemed.times) ? (
+          <Prov info={troveRedemptionDebtProvFor(debtSymbol, h.redeemed.count, h.redeemed.times)}>—</Prov>
+        ) : (
           <Prov
-            {...figureReceipt(troveRedemptionDebtProvFor(debtSymbol, h.redeemed.times), redeemedDebt, digits.redeemed)}
+            {...figureReceipt(
+              troveRedemptionDebtProvFor(debtSymbol, h.redeemed.count, h.redeemed.times),
+              redeemedDebt,
+              digits.redeemed,
+            )}
             symbol={debtSymbol}
           >
             {sum(redeemedDebt, debtSymbol)}
@@ -668,7 +677,9 @@ function closedSlots({
     whole
       ? events.filter((e) => isLiquityMinimal(e) && e.context.data.operation === operation).map((e) => e.timestamp)
       : [];
-  const cleared = econ?.redemption?.totalDebtCleared ?? null;
+  const cleared = holdsRedemptions(redemptions, timesOf("redeemCollateral"))
+    ? (econ?.redemption?.totalDebtCleared ?? null)
+    : null;
   const seized = econ?.liquidation?.totalCollateralSeized ?? null;
   const liquidatedDebt = econ?.liquidation?.totalDebtCleared ?? 0;
   const surplus = econ?.liquidation?.totalCollateralSurplus ?? 0;

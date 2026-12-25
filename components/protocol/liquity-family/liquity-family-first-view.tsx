@@ -212,6 +212,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   const said = p.said;
   const headlines = slots.headlines.map((h) => ({
     ...h,
+    none: h.hook === "debt" ? noDebt : p.glance.collUsd === 0,
     said: (
       <>
         {h.value} {h.hook === "debt" ? said.debt : said.coll}
@@ -423,7 +424,7 @@ function historyFacts(p: LiquityFamilyFirstViewProps, life: FamilyLife, open: bo
               debt_cleared: (
                 <Prov
                   {...figureReceipt(
-                    troveRedemptionDebtProvFor(debt, life.times.redeemed),
+                    troveRedemptionDebtProvFor(debt, life.redeemed.count, life.times.redeemed),
                     life.redeemed.debtCleared,
                     life.digits.redeemed,
                   )}

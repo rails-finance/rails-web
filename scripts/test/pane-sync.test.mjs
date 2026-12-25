@@ -40,6 +40,14 @@ test("the end reads the opening and goes to it", opts, async () => {
   await ctx.close();
 });
 
+test("rows drawn while the opening is being read do not end the wait for it", opts, async () => {
+  const { ctx, step, asked, ends } = await open({ late: true });
+  await step("oldest", "1 oldest opening");
+  assert.deepEqual(await asked(), ["opening"]);
+  assert.equal(await ends(), "1 oldest opening");
+  await ctx.close();
+});
+
 test("a read that failed leaves the row, and the next press asks again", opts, async () => {
   const { ctx, step, asked } = await open({ fails: true });
   assert.equal(await step("oldest"), "9 newest");

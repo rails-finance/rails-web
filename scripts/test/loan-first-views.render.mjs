@@ -299,6 +299,11 @@ const lidoAt = (position) => {
   const head = lidoHead("borrower");
   return lido("borrower", { live: { ...head, position: { ...head.position, ...position } } });
 };
+const fxHolds = (settled) => {
+  const f = FX.find((x) => fxView(x.name).status === "open").name;
+  const v = fxNow(f, 3000);
+  return fxv(f, { v: { ...v, settled: { ...v.settled, ...settled } }, reads: fxReads(3000) });
+};
 const llOpen = LL.find((x) => x.status === "open").name;
 const llAt = (o) => ll(llOpen, { chain: llChain(llOpen, o) });
 
@@ -583,6 +588,20 @@ const states = {
   llReading: ll("open-in-bands", { pending: true }),
   llFailed: ll("open-in-bands"),
   // The live read finds no loan.
+  llOwesOnly: ll("open-in-bands", { v: { collateral: 0, collateralRaw: "0" }, chain: llChain("open-in-bands") }),
+  llDebtFailed: ll("open-in-bands", { v: { debt: 0, debtRaw: "0" } }),
+  // The index owes nothing and the Controller has a loan.
+  llLoanUntold: ll("open-in-bands", { v: { debt: 0, debtRaw: "0" }, chain: llChain("open-in-bands") }),
+  llUnstated: ll("open-in-bands", { v: { collateral: null, collateralRaw: null }, chain: llChain("open-in-bands") }),
+  fxOwesOnly: fxHolds({ colls: 0, collsRaw: "0" }),
+  fxUnstated: fxHolds({ colls: null, collsRaw: null }),
+  fxNoDebt: fxHolds({ debts: 0, debtsRaw: "0" }),
+  // The market's totals were not read, so its shares have no amount.
+  lidoDebtUnstated: lido("borrower", {
+    live: null,
+    p: { borrow: { ...lidoSummary("borrower").borrow, debt: null } },
+  }),
+  lidoOwesOnly: lidoAt({ collateral: { n: 0, raw: "0" } }),
   llNoLoanAgreed: ll("open-in-bands", {
     v: { debt: 0, debtRaw: "0" },
     chain: llChain("open-in-bands", { hasLoan: false, blockNumber: 24_400_000 }),

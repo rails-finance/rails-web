@@ -8,6 +8,8 @@ import { parseUnits } from "viem";
 import type { DolomiteEvent } from "@/lib/dolomite/explainer-clauses";
 import type { DolomitePeakAmount } from "@/lib/sources/api/dolomite-positions";
 import { liquidationStories, type LiquidationStory } from "@/lib/shared/ctoken-liquidation-story";
+import type { DolomiteLifeFlows } from "@/lib/dolomite/life";
+import { dolomiteLives } from "@/lib/dolomite/lives";
 import { externalActor } from "@/lib/shared/external-actor";
 
 const ZERO = BigInt(0);
@@ -26,10 +28,11 @@ interface MarketPeak {
   debt: bigint | null;
 }
 
-function tokenPeaks(events: readonly DolomiteEvent[]): Map<number, MarketPeak> {
+type BalanceRow = Pick<DolomiteEvent["context"]["data"], "marketId" | "decimals" | "balanceBefore" | "balanceAfter">;
+
+function tokenPeaks(rows: readonly BalanceRow[]): Map<number, MarketPeak> {
   const out = new Map<number, MarketPeak>();
-  for (const e of events) {
-    const d = e.context.data;
+  for (const d of rows) {
     if (d.marketId < 0) continue;
     const cur = out.get(d.marketId) ?? { supply: ZERO, debt: ZERO };
     const before = rawOf(d.balanceBefore, d.decimals);
@@ -55,7 +58,14 @@ export function withTokenPeaks(
   events: readonly DolomiteEvent[],
   side: "supply" | "debt",
 ): DolomitePeakAmount[] {
-  const peaks = tokenPeaks(events);
+  return atPeaks(lines, tokenPeaks(events.map((e) => e.context.data)), side);
+}
+
+function atPeaks(
+  lines: readonly DolomitePeakAmount[],
+  peaks: Map<number, MarketPeak>,
+  side: "supply" | "debt",
+): DolomitePeakAmount[] {
   return lines.map((l) => {
     const p = peaks.get(l.marketId);
     const v = p ? (side === "supply" ? p.supply : p.debt) : null;
@@ -64,6 +74,43 @@ export function withTokenPeaks(
     const amount = Number(v / div) + Number(v % div) / Number(div);
     return { ...l, amount, amountRaw: v.toString(), tokens: true };
   });
+}
+
+/** A closed account's peak lines since it was last opened, in the markets it
+ *  then held, where it had emptied before. Null else, where the page has not
+ *  read its whole history, and where a market it held has no line or no known decimals. */
+export function dolomiteLastPeaks(
+  { read, replay }: DolomiteLifeFlows,
+  lines: { peakSupplies: readonly DolomitePeakAmount[]; peakBorrows: readonly DolomitePeakAmount[] },
+): { from: number; peaks: { peakSupplies: DolomitePeakAmount[]; peakBorrows: DolomitePeakAmount[] } } | null {
+  const all = [...lines.peakSupplies, ...lines.peakBorrows];
+  if (read !== "done" || !replay || all.length === 0 || all.some((l) => l.decimalsUnread)) return null;
+  const rows = replay.replayed.map((r) => r.ev);
+  const lives = dolomiteLives(rows);
+  const last = lives.at(-1);
+  if (!last || last.to == null || lives.length < 2) return null;
+  const peaks = tokenPeaks(
+    rows.slice(last.first, last.last + 1).map((r) => ({
+      marketId: Number(r.market),
+      decimals: r.decimals,
+      balanceBefore: r.exact?.before,
+      balanceAfter: r.exact?.after,
+    })),
+  );
+  if ([...peaks.values()].some((p) => p.supply == null)) return null;
+  const named = (side: "supply" | "debt", lines: readonly DolomitePeakAmount[]) =>
+    [...peaks].every(([id, p]) => (p[side] ?? ZERO) <= ZERO || lines.some((l) => l.marketId === id));
+  if (!named("supply", lines.peakSupplies) || !named("debt", lines.peakBorrows)) return null;
+  const at = (side: "supply" | "debt", lines: readonly DolomitePeakAmount[]) =>
+    atPeaks(
+      lines.filter((l) => (peaks.get(l.marketId)?.[side] ?? ZERO) > ZERO),
+      peaks,
+      side,
+    );
+  return {
+    from: last.from,
+    peaks: { peakSupplies: at("supply", lines.peakSupplies), peakBorrows: at("debt", lines.peakBorrows) },
+  };
 }
 
 /** What each liquidation of the account did (the debt leg's repaid amount

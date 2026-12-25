@@ -27,7 +27,7 @@ import { usdShown } from "@/lib/shared/usd-display";
 import { assetTokenSum, eventAssetSum, eventSideSum, eventSideSumByAsset, focusEventOf } from "@/lib/shared/flow-focus";
 import { assetLedgers, dollarLedger, tokenLedger } from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
-import { flowSegmentProv, ledgerPartProv } from "@/lib/shared/flows-timeline-provenance";
+import { sideBalancesProv } from "@/lib/shared/flows-timeline-provenance";
 import { compoundSideBalances, replayedIndex, type CompoundFlowReplay } from "@/lib/compound/flows";
 import { noTotalWords } from "@/lib/shared/sheet-usd-rows";
 import { partialSide } from "@/components/shared/partial-total";
@@ -62,15 +62,8 @@ function CompoundSideLedger({ side, eventId, eventTs }: { side: FlowSide; eventI
     </p>
   );
   const heldUsd = sb.held ?? 0;
-  const held: FlowSegment = {
-    key: `${side}-held`,
-    label: side === "collateral" ? "Held" : "Owed",
-    fill: "held",
-    width: heldUsd,
-    value: heldUsd,
-  };
-  const totalProv = flowSegmentProv(held, side, at, false, model.daily);
-  const beforeProv = ledgerPartProv(SIDE_NAME[side], "USD", at, "held-before");
+  const totalProv = sideBalancesProv(SIDE_NAME[side], at, sb.balances, "after");
+  const beforeProv = sideBalancesProv(SIDE_NAME[side], at, sb.balances, "before");
   const note = <DayCloseNote cum={cum} eventTs={eventTs} />;
   const bySum = eventAssetSum(model, focus.events, side, cum, eventId, sb.balances);
   if (bySum) {

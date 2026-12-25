@@ -689,6 +689,21 @@ const cv3Later = (replay, bases) => {
   }));
   return { ...replay, replayed: [...replayed, ...more] };
 };
+/** A market's view of a replay: its base token, and a peak line for each token
+ *  posted, a hundred times too high so a peak read from the rows shows. */
+const cv3Lines = (key, { replayed }) => {
+  const m = marketOf(key);
+  const base = { symbol: m.baseSymbol, address: m.baseToken, decimals: m.baseDecimals, amount: 0, amountRaw: "0" };
+  const tokens = new Map(replayed.filter((r) => !r.ev.isBase).map((r) => [r.ev.token, r.ev.symbol]));
+  const collateral = [...tokens].map(([address, symbol]) => ({
+    symbol,
+    address,
+    decimals: 18,
+    amount: 900,
+    amountRaw: "0",
+  }));
+  return { market: key, marketLabel: m.baseSymbol, base, peak: { collateral, lentBase: 0, borrowedBase: 900 } };
+};
 const cv3Ended = (o) => compoundView({ baseAmount: 0, collateral: [], current: null, status: "closed", ...o });
 const compound = (v, live, replay = null, read = replay ? "done" : "failed", history = undefined) =>
   draw(
@@ -1027,6 +1042,23 @@ function mwFlows(name, to = Infinity) {
   const o = { vocab: { brand: "Moonwell", receipt: "mToken" }, now: 1_790_883_600, live: null };
   return { read: "done", timeline: ctokenFlowTimeline(rows, o), replay: ctokenFlowReplay(rows, o) };
 }
+/** Its peak lines over the whole history, one for each market of its rows. */
+function mwLines(name) {
+  const { replayed } = mwFlows(name).replay;
+  const lines = (before, after) => {
+    const most = new Map();
+    for (const { ev } of replayed) {
+      const v = Math.max(ev[before] ?? 0, ev[after] ?? 0);
+      if (v > (most.get(ev.market)?.amount ?? 0))
+        most.set(ev.market, mwLine(ev.market, ev.symbol, MOONWELL_MARKET_BY_KEY[ev.market].decimals, v));
+    }
+    return [...most.values()];
+  };
+  return {
+    peakSupplies: lines("supplyBefore", "supplyAfter"),
+    peakBorrows: lines("debtBefore", "debtAfter"),
+  };
+}
 const MW_RATE = { supplyInterestUsd: null, debtInterestUsd: null, borrowRate: { pct: 6.2, avg: true } };
 const mw = (v, live, flows = V2_UNREAD, history = undefined) =>
   draw(
@@ -1098,6 +1130,8 @@ function dlFlowsOf(rows, price = 1) {
   const o = { now: DL_FLOWS.capturedAt, live: null };
   return { read: "done", timeline: dolomiteFlowTimeline(priced, o), replay: dolomiteFlowReplay(priced, o) };
 }
+/** A row's balances with ten times as much of each. */
+const tenfold = (r) => ({ before: String(r.before * 10), after: String(r.after * 10) });
 /** The rows again, `days` after their last, as a second life. */
 const dlLater = (rows, days) => {
   const by = rows.at(-1).ts - rows[0].ts + days * 86400;
@@ -1348,6 +1382,7 @@ function familyParts(useCard, props) {
       words: aaveFamilyFirstViewWords("SparkLend", null),
       hook: "probe",
       noun: "Account",
+      empty: [],
       protocol: { icon: "spark", name: "SparkLend" },
       chain: null,
       figures: [],
@@ -1436,6 +1471,14 @@ process.stdout.write(
     v4Lent: v4([v4Repaid(0)[0], v4Repaid(0)[3]], v4Chain(0, 0)),
     v4Taken: v4(v4Taken(0), v4Chain(0, 0)),
     v4Reopened: v4([...v4Taken(0), ...v4Repaid(100)], v4Chain(0, 0)),
+    v4Last: v4([...v4Repaid(0), ...v4Taken(100)], v4Chain(0, 0)),
+    v4LastUnpriced: v4(
+      [
+        ...v4Repaid(0),
+        ...v4Taken(100).map((e) => ({ ...e, context: { ...e.context, data: { ...e.context.data, price: null } } })),
+      ],
+      v4Chain(0, 0),
+    ),
     v4Window: v4(v4Repaid(0).slice(1), v4Chain(0, 0), { whole: false }),
     v4Unstated: v4(
       v4Repaid(0).map((e, i) =>
@@ -1536,6 +1579,12 @@ process.stdout.write(
         ),
       ]),
     ),
+    // The same account again: each market its last life held has a line.
+    dlLast: dl(
+      dlEnded("closed-repaid"),
+      null,
+      dlFlowsOf([...dlRepaidRows.map((r) => ({ ...r, exact: tenfold(r) })), ...dlLater(dlRepaidRows, 200)]),
+    ),
     // The index says closed and the history leaves a balance.
     dlUnended: dl(
       dlEnded("liquidated-closed", { status: "liquidated" }),
@@ -1624,6 +1673,21 @@ process.stdout.write(
             debtBefore: null,
           },
         ],
+        lastActivityAt: mwLiq.events.at(-1).timestamp,
+      }),
+      null,
+      mwFlows("eth-liquidated-closed"),
+    ),
+    // The same with a line for each market its last life held.
+    mwLast: mw(
+      mwView({
+        wallet: mwLiq.wallet,
+        status: "liquidated",
+        supplies: [],
+        borrows: [],
+        ...mwLines("eth-liquidated-closed"),
+        liquidationCount: 1,
+        liquidations: [],
         lastActivityAt: mwLiq.events.at(-1).timestamp,
       }),
       null,
@@ -1746,6 +1810,45 @@ process.stdout.write(
       owedChain,
       life(T0 - 86400 * 100, T0),
     ),
+    // One side empty, or not known.
+    v2OwesOnly: v2(v2View({ supplies: [] }), v2Chain),
+    v2OwesOnlyFailed: v2(v2View({ supplies: [] }), "failed"),
+    v2LegUnread: v2(v2View({ supplies: [{ ...v2Supply("eth", "ETH", 18, 10), unread: true }] }), v2Chain),
+    v2DebtUnread: v2(v2View({ borrows: [], peakBorrows: [] }), "failed"),
+    v2Neither: v2(v2View({ supplies: [], borrows: [], peakBorrows: [] }), {
+      ...v2Chain,
+      markets: [],
+      collateralValueUsd: 0,
+      collateralCapacityUsd: 0,
+      debtValueUsd: 0,
+      healthReplica: null,
+    }),
+    // An account with no state recorded.
+    aaveNoState: aaveOpen({ status: "unread", supplies: [], borrows: [] }, null),
+    mwNoState: mw(mwView({ status: "unread", supplies: [], borrows: [], peakBorrows: [] }), "failed"),
+    mwOwesOnly: mw(mwView({ supplies: [] }), mwChain),
+    mwOwesOnlyFailed: mw(mwView({ supplies: [] }), "failed"),
+    dlOwesOnly: dl(dlView("crossings", { supplies: [] }), dlFixture("crossings").chain),
+    dlOwesOnlyFailed: dl(dlView("crossings", { supplies: [] }), "failed"),
+    dlLender: dl(dlView("crossings", { borrows: [] }), {
+      ...dlFixture("crossings").chain,
+      borrowValueUsd: 0,
+    }),
+    v4OwesOnly: v4([v4Debt(1, "borrow", 1000, [0, 1000])], v4Chain(0, 1000)),
+    // Its live read finds no collateral, its events' prices still out.
+    v4OwesOnlyPrices: v4([v4Debt(1, "borrow", 1000, [0, 1000])], v4Chain(0, 1000), { oracleRead: null }),
+    v4SuppliedNotBacking: v4([v4Coll(0, "supply", 1, [1, 0])], v4Chain(1, 0)),
+    compoundOwesOnly: compound(compoundView({ collateral: [] }), compoundLive({ collateral: [] })),
+    compoundOwesOnlyFailed: compound(compoundView({ collateral: [] }), "failed"),
+    morphoOwesOnly: morpho(morphoView({ collateral: 0 }), {
+      ...morphoLive,
+      collateral: 0,
+      collateralRaw: "0",
+      collateralValue: 0,
+      healthFactor: 0,
+    }),
+    morphoOwesOnlyFailed: morpho(morphoView({ collateral: 0 }), undefined),
+    makerOwesOnly: maker(makerView({ ink: 0, collateralUsd: 0 })),
     v2Unlisted: v2(v2View({ borrows: [], peakBorrows: [] }), v2Owed),
     v2UnlistedClosed: v2(v2Ended({ peakBorrows: [] }), v2Owed),
     mwUnlisted: mw(mwView({ borrows: [], peakBorrows: [] }), {
@@ -1807,6 +1910,29 @@ process.stdout.write(
       null,
       v2Flows("closed-repaid-transfers"),
     ),
+    // The peaks are since it was last opened.
+    v2ClosedLast: v2(
+      v2Ended({
+        peakSupplies: [v2Peak("eth", "ETH", 18, 714.07)],
+        peakBorrows: [v2Peak("dai", "DAI", 18, 100000)],
+        lastActivityAt: V2_FLOWS.find((x) => x.name === "closed-repaid-transfers").events.at(-1).timestamp,
+      }),
+      null,
+      {
+        ...v2Flows("closed-repaid-transfers"),
+        told: {
+          read: "done",
+          life: ctokenLife(v2Flows("closed-repaid-transfers")),
+          endedInLiquidation: false,
+          lastPeaks: true,
+        },
+      },
+    ),
+    v2Withheld: v2(v2Ended({ peakSupplies: [], peakBorrows: [], peakWithheld: true }), null, {
+      read: "done",
+      timeline: null,
+      replay: null,
+    }),
     // The same account with a liquidation in its first life (Jun 2021): the
     // note dates it, and the outcome is the last life's.
     v2ClosedLiqBefore: v2(
@@ -1877,6 +2003,27 @@ process.stdout.write(
       read: "failed",
       told: { read: "failed", life: null, endedInLiquidation: false, peaks: null, ask: () => {} },
     }),
+    // An event page opened by place, where nothing asks for the life; and a
+    // history read in the place of the server's sum.
+    ...Object.fromEntries(
+      [
+        ["Unasked", { asked: false, waited: false }],
+        ["Instead", { asked: true, waited: false }],
+        ["Waited", { asked: true, waited: true }],
+      ].flatMap(([k, how]) => {
+        const flows = {
+          read: "reading",
+          timeline: null,
+          replay: null,
+          told: { read: "reading", life: null, endedInLiquidation: false, ask: () => {}, ...how },
+        };
+        const once = { everLiquidated: true, liquidationCount: 1 };
+        return [
+          [`v2Closed${k}`, v2(v2Ended(once), null, flows)],
+          [`v2Open${k}`, v2(v2View(once), v2Chain, flows)],
+        ];
+      }),
+    ),
     v2ClosedReading: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
     sparkBareParts: familyParts(useSparkCardSlots, {
@@ -2005,6 +2152,10 @@ process.stdout.write(
     },
     compoundClosedReading: compound(cv3Ended({}), null, null, "reading"),
     // weth-repaid: emptied, then a second life opened and closed on 1 Oct 2026.
+    compoundLast: (() => {
+      const replay = cv3Replay("weth-repaid");
+      return compound(cv3Ended({ ...cv3Lines("weth", replay) }), null, replay);
+    })(),
     compoundReopened: compound(cv3Ended({}), null, cv3Replay("weth-repaid")),
     // usdt-unlogged: the index says liquidated; the replay keeps 9.53 USDT
     // after the absorb, so no event ends its life.

@@ -15,16 +15,18 @@
 // The replay states a transaction whole, so a liquidation and its seize legs
 // draw one sheet. Risk (how far the collateral can fall) and
 // Limits (borrow limit used, account liquidity, each collateral factor) need
-// the Comptroller at the event's block, which the page does not read: their
-// rows stand with their labels and tips, unread. The cToken figures (the
-// cToken balance, a liquidation's seized cTokens) leave the body; the
-// liquidation breakdown under the sheet keeps the seized cTokens.
+// the collateral factors at the event's block, which the page does not read:
+// each row stands with its label and tip and says so, or that nothing is owed.
+// The cToken figures (the cToken balance, a liquidation's seized cTokens)
+// leave the body; the liquidation breakdown under the sheet keeps the seized
+// cTokens.
 
 import { amountRow } from "@/lib/shared/leg-rows";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import type { Provenance } from "@/components/shared/provenance";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import {
+  debtUnseen,
   SHEET_WORDS,
   type EventSheet,
   type SheetRow,
@@ -34,6 +36,7 @@ import {
 import { useContext } from "react";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
 import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
@@ -118,7 +121,7 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
       : `The market's ${side === "collateral" ? "supply" : "debt"} after its event less before it, as its row states it.`
   }`,
   formula: "Σ (after − before)",
-  inputs: sumRows({ events: n }),
+  inputs: sumRows({ events: n, within: "one transaction" }),
 });
 
 /** A market's balance once the transaction had run. */
@@ -407,6 +410,7 @@ export function useCompoundV2Sheet({
   const focus = useFlowFocus();
   const data = useContext(CTokenLedgerContext);
   const pending = useFlowModelPending();
+  const unseen = useContext(UnlistedDebtContext);
   if (!focus || !data) return undefined;
   const model = focus.model;
   const { states } = data;
@@ -467,8 +471,9 @@ export function useCompoundV2Sheet({
       return w?.size === 1 ? [...w][0] : label;
     };
     const addresses = model.addresses;
-    const sides = (["collateral", "debt"] as const).map((side) =>
-      sheetSide(
+    const owes = state.balances.debt.some((b) => b.amount > DUST);
+    const sides = (["collateral", "debt"] as const).map((side) => {
+      const drawn = sheetSide(
         side,
         state,
         prev,
@@ -480,15 +485,19 @@ export function useCompoundV2Sheet({
         side === "debt" ? repaid : undefined,
         moves(side),
         eventId,
-      ),
-    );
+      );
+      return side === "debt" && !owes && unseen ? { ...drawn, ...debtUnseen(W.sheet_debt_unseen) } : drawn;
+    });
     // Risk and Limits: the Comptroller at the event's block, which the page
     // does not read.
     const unread = { none: W.sheet_unread };
+    const againstDebt = owes ? unread : unseen ? { none: "—", why: W.sheet_debt_unseen } : { none: W.sheet_no_debt };
     // Compound's docs name no ratio for the account: no health factor row (ui-jobs 631).
-    const risk: SheetStat[] = [{ key: "collateral-can-fall", label: W.sheet_fall, tip: W.tip_fall, value: unread }];
+    const risk: SheetStat[] = [
+      { key: "collateral-can-fall", label: W.sheet_fall, tip: W.tip_fall, value: againstDebt },
+    ];
     const limits: SheetStat[] = [
-      { key: "limit-used", label: W.sheet_limit_used, tip: W.tip_limit_used, value: unread },
+      { key: "limit-used", label: W.sheet_limit_used, tip: W.tip_limit_used, value: againstDebt },
       { key: "borrowable", label: W.sheet_borrowable, tip: W.tip_borrowable, value: unread },
     ];
     const params: SheetStat[] = state.balances.collateral

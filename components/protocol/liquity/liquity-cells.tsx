@@ -12,6 +12,7 @@ import { collSheetUsd } from "@/lib/liquity/sheet-usd";
 import { DIFFERENCE_NOTE, differenceValue, formatExact, formatUsdValue, numberText } from "@/lib/utils/format";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
+import { approximateReceipt } from "@/lib/shared/figure-receipt";
 import { exactDebtChange } from "@/lib/liquity/utils/interest-calculator";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
 import { L1_WORDS, L2_WORDS, troveWords } from "@/lib/liquity/event-templates";
@@ -507,7 +508,7 @@ export function useLiquityCells({
         ]
       : []),
   ];
-  const accrualProv: Provenance =
+  const accrualInfo: Provenance =
     accrual.source === "ledger"
       ? {
           kind: "derived",
@@ -526,7 +527,20 @@ export function useLiquityCells({
             kind: "derived",
             summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. Worked from the recorded debt and rate: Liquity accrues it simply, per second, over a 365-day year.`,
             formula: "recorded debt × (rate + fee) × seconds ÷ 31,536,000",
+            inputs: [
+              ["recorded debt", accrual.worked && bold(accrual.worked.debt), "the previous event's"],
+              ["rate", accrual.worked && `${formatExact(accrual.worked.rate)}%`, "a year, from the previous event"],
+              ["fee", accrual.worked && `${formatExact(accrual.worked.fee)}%`, "the batch's management fee a year"],
+              ["seconds", accrual.worked?.seconds.toLocaleString("en-US"), "since the previous event"],
+            ].map(([label, value, note]) => ({
+              label: label as string,
+              value: value ?? "—",
+              kind: "chain" as const,
+              note: value ? note : "the previous event is not loaded",
+            })),
           };
+  // Its balances are worked in floating point.
+  const accrualProv = approximateReceipt(accrualInfo);
   const batchFeeProv: Provenance | undefined = batchFee
     ? batchFee.source === "log"
       ? {

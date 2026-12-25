@@ -573,7 +573,15 @@ function SideSumTable({
   };
   const provFor = (kind: string, seg: FlowSegment) =>
     kind === "rest"
-      ? flowRemainderProv(seg.label, side, when, seg.note, seg.market)
+      ? flowRemainderProv(
+          seg.label,
+          side,
+          when,
+          seg.note,
+          seg.market,
+          { held: sum.total.dollars, lines: sum.lines.filter((l) => l.kind !== "rest") },
+          unit,
+        )
       : kind === "opening"
         ? flowOpeningProv(seg, side, unit)
         : flowSegmentProv(seg, side, when, isLive, daily, unit);

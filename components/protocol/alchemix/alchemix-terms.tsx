@@ -16,7 +16,7 @@ import {
   type AlchemixCoords,
 } from "@/lib/alchemix/event-provenance";
 import { ALCHEMIX_FIRST_VIEW } from "@/lib/alchemix/first-view-words";
-import { protocolFeeNow } from "@/lib/alchemix/protocol-fee";
+import { feePercent, protocolFeeNow } from "@/lib/alchemix/protocol-fee";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatUnitsExact } from "@/lib/utils/format";
@@ -47,7 +47,9 @@ export function AlchemixTerms({
   const price = u?.sharePriceRaw ? Number(u.sharePriceRaw) / 10 ** u.decimals : null;
   const fee = protocolFeeNow(coords.chainId, coords.lineKey);
   const earmarked = live.earmarked && live.earmarked.formatted > 0 ? live.earmarked : null;
-  const shares = earmarked && price ? (earmarked.formatted / price) * (1 + (fee?.bps ?? 0) / 10_000) : null;
+  // The cost takes the fee in, so with no fee read there is no cost.
+  const shares = earmarked && price && fee ? (earmarked.formatted / price) * (1 + fee.bps / 10_000) : null;
+  const costUnread = earmarked != null && !!price && !fee;
   const liquidations = live.health?.lineLiquidations ?? null;
   const lines: ReactNode[] = [];
   if (u && price != null)
@@ -91,7 +93,7 @@ export function AlchemixTerms({
   if (earmarked)
     lines.push(
       fillNodes(
-        shares != null ? W.earmarkedCost : W.earmarked,
+        shares != null ? W.earmarkedCost : costUnread ? W.earmarkedCostUnread : W.earmarked,
         {
           earmarked: receipted(
             earmarked.formatted,
@@ -120,20 +122,23 @@ export function AlchemixTerms({
                     },
                     {
                       label: "fee",
-                      value: `${(fee?.bps ?? 0) / 100}%`,
+                      value: feePercent(fee?.bps),
                       kind: "chain",
                       pclass: "state",
-                      note: fee ? `protocolFee: ${fee.bps} basis points` : "no fee on record for this market",
+                      ...(fee ? { note: `protocolFee: ${fee.bps} basis points` } : {}),
                     },
                   ],
                   source: { block: live.asOfBlock },
                 })
-              : null,
+              : costUnread
+                ? feePercent(null)
+                : null,
         },
         NAME,
       ),
     );
-  if (fee && fee.bps > 0)
+  if (!fee) lines.push(fillNodes(W.feeUnread, { fee: feePercent(null) }, NAME));
+  else if (fee.bps > 0)
     lines.push(
       fillNodes(
         W.fee,
@@ -150,7 +155,7 @@ export function AlchemixTerms({
               }}
               value={String(fee.bps / 100)}
             >
-              {(fee.bps / 100).toLocaleString("en-US")}%
+              {feePercent(fee.bps)}
             </Prov>
           ),
         },

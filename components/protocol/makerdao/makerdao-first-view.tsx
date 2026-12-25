@@ -215,6 +215,7 @@ export function MakerdaoFirstView({
   const mat = v.matRatio != null && v.matRatio > 0 ? v.matRatio : null;
   const slots = cardFirstViewSlots({
     card,
+    empty: [...(v.ink <= 0 ? ["collateral"] : []), ...(v.art <= 0 ? ["debt"] : [])],
     hook: "makerdao-first-view",
     noun,
     heading: {

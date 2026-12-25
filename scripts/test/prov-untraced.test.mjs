@@ -25,6 +25,35 @@ test("the rule flags a token the inputs do not carry", () => {
   assert.deepEqual(untraced({ formula: "shares × rate", inputs: [{ label: "borrowShares" }, { label: "rate" }] }), []);
 });
 
+test("a formula with no rows names every operand as missing", () => {
+  assert.deepEqual(untraced({ formula: "debt × price" }), ["debt", "price"]);
+  assert.deepEqual(untraced({ formula: "debt × price", inputs: [{ label: "block" }] }), ["debt", "price"]);
+  assert.deepEqual(untraced({ rule: "The debt times the price." }), []);
+});
+
+test("a Trove's lifetime sum says when the page does not hold its events", () => {
+  for (const f of [E.collClaimableProv, E.debtLiquidatedProv])
+    assert.deepEqual(
+      f([]).inputs.map((i) => [i.value, i.note]),
+      [
+        ["—", "the page does not hold every one of the events"],
+        ["—", "the page does not hold the dates"],
+      ],
+    );
+  // Two redemptions counted, one held: the debt is no figure, the count is the index's.
+  const rows = (p) => p.inputs.map((i) => [i.label, i.value]);
+  const one = [
+    ["held redemptions added", "1"],
+    ["first", "14 Nov 2023"],
+    ["redemptions", "2"],
+  ];
+  const debt = E.troveRedemptionDebtProvFor("BOLD", 2, [1_700_000_000]);
+  assert.deepEqual(rows(debt), one);
+  assert.match(debt.summary, /no figure: the page holds 1 of the 2 redemptions/);
+  assert.equal(E.holdsRedemptions(2, [1_700_000_000]), false);
+  assert.deepEqual(rows(E.troveRedemptionCountProv(2, [1_700_000_000])), [["redemptions", "2"]]);
+});
+
 test("the debt's dollars at face trace every operand, for every Liquity family's symbol", () => {
   for (const sym of ["BOLD", "LUSD", "ebUSD", "USDaf", "BD"])
     for (const which of ["before", "after"]) {
@@ -48,27 +77,77 @@ test("the Lifetime flows receipts trace their operands", () => {
     troveDelegateJoinsProv: [times],
     troveCollSeizedProv: [{ taken: { digits: "3" }, surplus: { digits: "1" } }],
     troveRedemptionsProvFor: ["BOLD", times],
-    troveRedemptionCountProv: [2, times],
-    troveRedemptionDebtProvFor: ["BOLD", times],
+    troveRedemptionCountProv: [times.length, times],
+    troveRedemptionDebtProvFor: ["BOLD", times.length, times],
     troveInterestReplayedProv: [true, times],
     troveLiquidatedDebtProvFor: ["BOLD", "-3"],
   };
-  const all = Object.entries(E).flatMap(([k, v]) =>
-    typeof v === "function" ? [[k, v(...(args[k] ?? ["WETH"]))]] : [[k, v]],
-  );
+  const all = Object.entries(E)
+    .filter(([k]) => k !== "holdsRedemptions")
+    .flatMap(([k, v]) => (typeof v === "function" ? [[k, v(...(args[k] ?? ["WETH"]))]] : [[k, v]]));
   assert.ok(all.length > 10);
   for (const [k, p] of all) assert.deepEqual(untraced(p), [], k);
+  const span = { events: 2, first: 1_700_000_000, last: 1_700_086_400 };
   for (const side of ["collateral", "debt"]) {
     for (const p of [
-      F.flowRemainderProv("Remainder", side, "the event"),
-      F.flowOpeningProv({ label: "Opening" }, side),
+      F.flowRemainderProv("Remainder", side, "the event", undefined, undefined, {
+        held: 9,
+        lines: [
+          { label: "Deposited", dollars: 7 },
+          { label: "Withdrawn", dollars: -1 },
+        ],
+      }),
+      F.flowOpeningProv({ label: "Opening", heldRows: [{ side, symbol: "WETH", amount: 2, usd: 6 }] }, side),
       F.flowOpeningProv({ label: "Opening", unpriced: ["WETH"] }, side),
-      F.flowInterestUsdProv("Interest", "the event"),
-      F.ledgerAssetUsdProv("Interest", "WETH", "the event", "interest"),
-      F.ledgerAssetUsdProv("Market move", "WETH", "the event", "market"),
+      F.flowTokenProv("Interest", "WETH", "the event", "interest", { of: { balance: 3, flows: 2 } }),
+      F.flowTokenProv("Deposited", "WETH", "the event", "line", { span: () => span }),
+      F.ledgerPartProv("This deposit", "WETH", "the event", "event", { moved: [{ amount: 2, usd: null }] }),
+      F.ledgerPartProv("This deposit", "USD", "the event", "event", {
+        moved: [
+          { amount: 2, usd: 6 },
+          { amount: 1, usd: 3 },
+        ],
+      }),
+      F.ledgerPartProv("Deposited before", "WETH", "the event", "before", { span: () => span }),
+      F.heldBeforeProv("Collateral", "WETH", "the event", { after: "3", moved: "2" }),
     ])
       assert.deepEqual(untraced(p), []);
+    // An operand the page lacks is named: a "—" row traces nothing.
+    assert.deepEqual(untraced(F.flowRemainderProv("Remainder", side, "the event")).length > 0, true);
+    assert.deepEqual(untraced(F.flowOpeningProv({ label: "Opening" }, side)), ["balance", "price"]);
+    assert.deepEqual(untraced(F.ledgerPartProv("This deposit", "WETH", "the event", "event")), ["amount"]);
+    assert.ok(untraced(F.flowTokenProv("Deposited", "WETH", "the event", "line")).length > 0);
   }
+});
+
+test("a market move lists the lines it is taken from, never the figure's difference", () => {
+  const p = F.flowRemainderProv("Market move", "debt", "the event", undefined, undefined, {
+    held: 9,
+    lines: [
+      { label: "Borrowed", dollars: 7 },
+      { label: "Repaid", dollars: -1 },
+    ],
+  });
+  const flows = p.inputs.find((i) => i.label === "flows");
+  assert.match(flows.value, /6/);
+  assert.match(flows.note, /Borrowed .*7.*, Repaid −.*1/);
+});
+
+test("a sum with a missing first or last date is short of it", () => {
+  const rows = (first, last) => [
+    { label: "events added", value: "2" },
+    { label: "first", value: first },
+    { label: "last", value: last },
+  ];
+  assert.deepEqual(untracedInputs("Σ amount", rows("1 Jan 2025", "2 Jan 2025")), []);
+  assert.deepEqual(untracedInputs("Σ amount", rows("—", "2 Jan 2025")), ["first"]);
+  assert.deepEqual(untracedInputs("Σ amount", rows("1 Jan 2025", "—")), ["last"]);
+});
+
+test("a Fluid balance before the event leaves an unknown change unstated", async () => {
+  const { colBeforeProv } = await import("../../lib/fluid/event-provenance.ts");
+  const p = colBeforeProv("ETH", { blockNumber: 1, vault: "0x1", vaultId: 1 }, { after: "2", change: undefined }, true);
+  assert.equal(p.inputs.find((i) => i.label === "change").value, "—");
 });
 
 test("a gas receipt states the gas used and the price the index's cost works out to", async () => {

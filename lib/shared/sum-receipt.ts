@@ -6,27 +6,47 @@
 
 import type { ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
-import { SUMMED } from "@/lib/shared/prov-untraced";
+import { FIRST, LAST, SUMMED, WITHIN } from "@/lib/shared/prov-untraced";
 
 export interface SumSpan {
-  /** How many events (or days) the figure adds. */
-  events: number;
+  /** How many events (or days) the figure adds; null where the page does not
+   *  hold them all. */
+  events: number | null;
   /** Unix seconds of the first and the last of them. */
   first?: number | null;
   last?: number | null;
   /** The events left out for want of a price, in words ("2 ETH events"). */
   leftOut?: string;
+  /** Where all of them stand at one block, in words ("one transaction"): in
+   *  the dates' place. */
+  within?: string;
   /** What is added, where it is not events ("days"). */
   of?: string;
 }
 
-export function sumRows({ events, first, last, leftOut, of = "events" }: SumSpan): ProvInput[] {
-  const row = (label: string, value: string): ProvInput => ({ label, value, kind: "derived" });
+/** A line's span as the ledgers and the chart count it: the events with no
+ *  price its dollars leave out, by asset, for the receipt to word. */
+export type LineSpan = Omit<SumSpan, "leftOut"> & { out?: { symbol: string; events: number }[] };
+
+export function sumRows({ events, first, last, leftOut, within, of = "events" }: SumSpan): ProvInput[] {
+  const row = (label: string, value: string, note?: string): ProvInput => ({
+    label,
+    value,
+    kind: "derived",
+    ...(note ? { note } : {}),
+  });
   const day = (ts: number) => formatDate(ts);
   return [
-    row(`${of} ${SUMMED}`, events.toLocaleString("en-US")),
-    ...(first && events > 0 ? [row("first", day(first))] : []),
-    ...(last && events > 1 ? [row("last", day(last))] : []),
+    events == null
+      ? row(`${of} ${SUMMED}`, "—", `the page does not hold every one of the ${of}`)
+      : row(`${of} ${SUMMED}`, events.toLocaleString("en-US")),
+    within
+      ? row(WITHIN, within)
+      : first && events !== 0
+        ? row(FIRST, day(first))
+        : row(FIRST, events === 0 ? "none" : "—", events === 0 ? undefined : "the page does not hold the dates"),
+    ...(last && events !== 0 && events !== 1 ? [row(LAST, day(last))] : []),
+    ...(!last && !within && events != null && events > 1 ? [row(LAST, "—", "the page does not hold the dates")] : []),
     ...(leftOut ? [row("left out", leftOut)] : []),
   ];
 }

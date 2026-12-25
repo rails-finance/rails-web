@@ -109,6 +109,8 @@ export interface CompoundV2PositionView {
   /** Highest recorded per-market supply / debt (closed/liquidated cards). */
   peakSupplies: CompoundV2PeakAmount[];
   peakBorrows: CompoundV2PeakAmount[];
+  /** The server withheld a plumbing wallet's peaks (rails-ops decision 0024). */
+  peakWithheld?: true;
   liquidationCount: number;
   /** Non-liquidation transaction count (activity-meta). */
   txCount: number;
@@ -523,7 +525,9 @@ export function useCompoundV2CardSlots({
         value: null,
         ...(detail
           ? {
-              labelTip: `The most the account ${side === "supply" ? "supplied to" : "owed"} each market, replayed from the account's events.`,
+              labelTip: v.peakWithheld
+                ? "Not shown: this account mostly supplies and withdraws within one transaction, so its highest balances are not amounts it held."
+                : `The most the account ${side === "supply" ? "supplied to" : "owed"} each market, replayed from the account's events.`,
             }
           : {}),
         ...(lines.length > 0
@@ -817,6 +821,7 @@ export function viewFromSummary(s: CompoundV2PositionSummary): CompoundV2Positio
     borrows: s.borrows,
     peakSupplies: s.peakSupplies,
     peakBorrows: s.peakBorrows,
+    peakWithheld: s.peakWithheld,
     liquidationCount: s.liquidationCount,
     txCount: s.txCount,
     lastActivityAt: s.lastActivityAt,

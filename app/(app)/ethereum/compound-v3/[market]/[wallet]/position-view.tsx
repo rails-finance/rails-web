@@ -65,7 +65,13 @@ import { shortAddr } from "@/lib/shared/format-event";
 import { marketOf } from "@/lib/compound/asset-catalog";
 import { viewFromSummary, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import { CompoundAccountNotice } from "@/components/protocol/compound/compound-account-notice";
-import { CompoundFirstView, CompoundHeadingMenuRows } from "@/components/protocol/compound/compound-first-view";
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
+import { compoundLifeOf } from "@/lib/compound/life";
+import {
+  CompoundFirstView,
+  CompoundHeadingMenuRows,
+  unlistedOf,
+} from "@/components/protocol/compound/compound-first-view";
 import { CompoundV3PositionPage } from "@/components/protocol/compound/position-page";
 import { DetailMenu } from "@/components/shared/position-card";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
@@ -422,69 +428,74 @@ export default function CompoundPositionView({
         </div>
       ),
     );
+  const history = { events: compoundEvents, folders: servedFolders };
   return (
-    <CompoundV3PositionPage
-      wallet={wallet}
-      market={cometMarket}
-      heading={topRow}
-      overview={
-        cardView ? (
-          <CompoundFirstView
-            v={cardView}
-            live={live}
-            flows={flows}
-            history={{ events: compoundEvents, folders: servedFolders }}
-            priceAssets={stripAssets}
-            menu={
-              <DetailMenu
-                pill={{ noun }}
-                menu={{
-                  leading: () => (
-                    <CompoundHeadingMenuRows
-                      v={cardView}
-                      flows={flows}
-                      noun={noun}
-                      wallet={wallet}
-                      pagePath={`/ethereum/compound-v3/${market}/${wallet}`}
-                      identityText={identityText}
-                      name={name}
-                    />
-                  ),
-                  exports: exports ?? undefined,
-                }}
-                identityText={identityText}
-                name={name}
-              />
-            }
-          />
-        ) : (
-          <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
-        )
-      }
-      positionNotice={cardView && <CompoundAccountNotice view={cardView} live={live} />}
-      onEventPage={onEventPage}
-      neighbours={neighbours}
-      read={view != null}
-      flows={flows}
-      levels={levels}
-      tl={tl}
-      closed={closed}
-      segments={segments}
-      readFolderMembers={readFolderMembers}
-      emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
-      notice={
-        lineFilter.clear && boxFilter ? (
-          <RailRouteFilterNotice
-            shown={lineFilter.shown}
-            total={lineFilter.total}
-            route={boxFilter.route}
-            onWords={boxFilter.onWords}
-            mapName={boxFilter.mapName}
-            anatomy="L13·compound-v3"
-            onClear={lineFilter.clear}
-          />
-        ) : undefined
-      }
-    />
+    <UnlistedDebtContext.Provider
+      value={cardView != null && unlistedOf(cardView, live, history, compoundLifeOf(flows)).length > 0}
+    >
+      <CompoundV3PositionPage
+        wallet={wallet}
+        market={cometMarket}
+        heading={topRow}
+        overview={
+          cardView ? (
+            <CompoundFirstView
+              v={cardView}
+              live={live}
+              flows={flows}
+              history={history}
+              priceAssets={stripAssets}
+              menu={
+                <DetailMenu
+                  pill={{ noun }}
+                  menu={{
+                    leading: () => (
+                      <CompoundHeadingMenuRows
+                        v={cardView}
+                        flows={flows}
+                        noun={noun}
+                        wallet={wallet}
+                        pagePath={`/ethereum/compound-v3/${market}/${wallet}`}
+                        identityText={identityText}
+                        name={name}
+                      />
+                    ),
+                    exports: exports ?? undefined,
+                  }}
+                  identityText={identityText}
+                  name={name}
+                />
+              }
+            />
+          ) : (
+            <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
+          )
+        }
+        positionNotice={cardView && <CompoundAccountNotice view={cardView} live={live} />}
+        onEventPage={onEventPage}
+        neighbours={neighbours}
+        read={view != null}
+        flows={flows}
+        levels={levels}
+        tl={tl}
+        closed={closed}
+        segments={segments}
+        readFolderMembers={readFolderMembers}
+        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        notice={
+          lineFilter.clear && boxFilter ? (
+            <RailRouteFilterNotice
+              shown={lineFilter.shown}
+              total={lineFilter.total}
+              route={boxFilter.route}
+              onWords={boxFilter.onWords}
+              mapName={boxFilter.mapName}
+              anatomy="L13·compound-v3"
+              onClear={lineFilter.clear}
+            />
+          ) : undefined
+        }
+      />
+    </UnlistedDebtContext.Provider>
   );
 }

@@ -1,18 +1,5 @@
-// Liquity V2 economics Explanation — the bullets the bespoke
-// components/protocol/liquity/trove-economics.tsx built as `economicsItems`,
-// carried over verbatim (the redemption net outcome is a Totals bullet via
-// `liquityRedemptionOutcome`; the batch/delegate wording is kept) now that the tower itself is the shared
-// <ChainTruthTower>. The "?" FAQ stays `liquityLifetimeFlowsContent` from
-// lib/shared/learn-more-content.ts — unchanged, so it isn't duplicated here.
-//
-// The Explanation takes only `economics` + `meta` (no raw events) so it
-// re-derives the few figures the bespoke
-// component computed inline — entireDebt, the interest/delegate-fee split,
-// and net-of-surplus liquidated collateral — using the exact same formulas
-// as lib/liquity/economics.ts's computeLiquityEconomics. `hasLiquidationEvents`
-// substitutes for the bespoke tower's raw-event scan: `economics.liquidation`
-// is non-null under precisely the same condition (the replay sets it exactly
-// when a `liquidate` operation was seen).
+// The words over a Liquity V2 Trove's Lifetime flows, from the replay's figures
+// (lib/liquity/economics.ts).
 
 import type { ReactNode } from "react";
 import type { TroveEconomics as TroveEconomicsType } from "@/types/api/trove";
@@ -31,8 +18,7 @@ const LIQUIDATION_RESERVE_ETH = 0.0375;
 
 const DUST = 1e-9;
 
-/** The figures the Explanations re-derive, by the same formulas as
- *  computeLiquityEconomics (see that file for the comments on each). */
+/** The figures the Explanations work out from the replay's. */
 function deriveFigures(economics: TroveEconomicsType, meta: TroveMeta, now: number) {
   const { position, costs, redemption, liquidation } = economics;
   const entireDebt =

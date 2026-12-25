@@ -314,16 +314,21 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     if (by) return leftOutWords([...keys].flatMap((k) => by[k] ?? []));
     return leftOutWords(leftOutOf(model.rows.flatMap((r) => r.legs.filter((l) => keys.has(l.bucket)))));
   };
-  // How many events the inflows add up, and the first and last of them; the
+  // How many events the inflows add up, each once whatever its legs (a borrow's
+  // debt, interest and fee), and the first and last of them; the
   // days they came in on where the rows carry no legs (`FlowDayRow.legs`).
   const span = (side: FlowSide): SumSpan | undefined => {
     const keys = new Set(model.buckets.filter((b) => b.side === side && b.dir === "in").map((b) => b.key));
-    const out: SumSpan = { events: 0, first: null, last: null, leftOut: left(side) || undefined };
+    const out: SumSpan & { events: number } = { events: 0, first: null, last: null, leftOut: left(side) || undefined };
+    const counted = new Set<string>();
     for (const r of model.rows)
       for (const l of r.legs) {
         const n = (l.sumOf?.events ?? 1) - (l.leftOut ?? 0);
         if (!keys.has(l.bucket) || n <= 0) continue;
-        out.events += n;
+        // A leg that stands for several events of one asset counts them all.
+        const id = l.sumOf ? undefined : l.event;
+        if (id == null || !counted.has(id)) out.events += n;
+        if (id != null) counted.add(id);
         const ts = l.ts ?? (model.start + r.day * 86_400_000) / 1000;
         out.first = Math.min(out.first ?? ts, ts);
         out.last = Math.max(out.last ?? ts, ts);

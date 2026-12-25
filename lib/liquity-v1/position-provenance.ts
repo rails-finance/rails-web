@@ -338,7 +338,7 @@ export function debtInFrontProv(troves: number | null): Provenance {
     contract: MULTI_TROVE_GETTER,
     via: `${CHAIN_VIA} · MultiTroveGetter sweep of SortedTroves @ head · Σ recorded debt below this Trove · ÷10^18`,
     formula: "Σ recorded debt of the Troves with a lower collateral ratio",
-    ...(troves != null ? { inputs: sumRows({ events: troves, of: "Troves" }) } : {}),
+    ...(troves != null ? { inputs: sumRows({ events: troves, of: "Troves", within: "one read of the list" }) } : {}),
   };
 }
 
@@ -353,7 +353,7 @@ export function trovesAheadProv(troves: number): Provenance {
     contract: MULTI_TROVE_GETTER,
     via: `${CHAIN_VIA} · MultiTroveGetter sweep of SortedTroves @ head · count below this Trove`,
     formula: "count(Troves with a lower collateral ratio)",
-    inputs: sumRows({ events: troves, of: "Troves" }),
+    inputs: sumRows({ events: troves, of: "Troves", within: "one read of the list" }),
   };
 }
 

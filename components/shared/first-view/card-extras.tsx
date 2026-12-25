@@ -13,6 +13,7 @@ import {
   type FirstViewFigure,
   type FirstViewFromCard,
   type FirstViewGlance,
+  type FirstViewHeadline,
   type FirstViewOutcome,
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
@@ -21,6 +22,7 @@ import { unavailableWords } from "@/components/shared/position-card-panel";
 import { FirstView } from "@/components/shared/first-view/first-view";
 import {
   Prov,
+  ProvNote,
   ProvReceiptsScope,
   useReceiptRegistry,
   type ProvInput,
@@ -213,8 +215,11 @@ export interface CardFirstViewSpec {
   /** Why a figure the read answered for has no value (`FigureWhys.why`). A
    *  family names each such case: one it does not name reads "not read". */
   why?: FigureWhys["why"];
-  /** The position owes nothing, where the card states a zero debt; unset,
-   *  a debt head with no value says so. */
+  /** The open heads whose side a stated 0 says holds nothing, by id. A head
+   *  with no value that is not here reads "not read". */
+  empty: readonly string[];
+  /** The position owes nothing, whatever the live read's state; unset, a debt
+   *  head in `empty` says so while that read has not failed. */
   noDebt?: boolean;
   /** A closed position's figures, its lifetime facts. */
   closedFigures: FirstViewFigure[];
@@ -242,7 +247,7 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   if (card.surface !== "detail") return null;
   const ended = card.outcome != null;
   const [collHead, debtHead] = spec.headlines.open;
-  const noDebt = !ended && (spec.noDebt ?? !card.heads.some((h) => h.id === debtHead && h.value != null));
+  const noDebt = !ended && (spec.noDebt ?? spec.empty.includes(debtHead));
   // A debt the read alone finds has its figures, though no headline.
   const unlisted = !!spec.live?.unlisted?.length;
   const debtless = noDebt && !unlisted;
@@ -261,6 +266,17 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   // of a debt no longer owed has no place in the figures or the summary.
   const repaid = differs?.stale === true && spec.live?.owes === false && !unlisted && states(debtHead);
   const figures = spec.figures.filter((f) => !(debtless && f.debt) && !(repaid && isBorrowRate(f)));
+  // With no headline for the debt, the summary says there is none, or that a
+  // read that failed leaves it unknown. It says neither where the read finds one.
+  // A card with no debt head at all has not stated the debt.
+  const unstated = !ended && !noDebt && !reading && !card.heads.some((h) => h.id === debtHead);
+  const debtSide = unstated
+    ? ("unread" as const)
+    : !debtless || spec.live?.owes === true || (spec.noDebt !== true && stillReads(card))
+      ? undefined
+      : spec.noDebt === true || spec.glance?.unavailable !== NOT_READ
+        ? ("none" as const)
+        : ("unread" as const);
   const slots = firstViewFromCard(card, {
     ...(differs ? { notice: differs.line } : {}),
     hook: spec.hook,
@@ -269,6 +285,7 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
     // The bars would weigh balances the read no longer finds.
     glance: ended || debtless || differs?.stale ? null : spec.glance,
     outcome: ended ? outcomeFromCard(card, spec.outcomeLabel, spec.endedAt) : null,
+    ...(ended ? {} : { empty: spec.empty }),
     headlines: ended ? [...spec.headlines.closed] : noDebt ? [collHead] : [collHead, debtHead],
     figures: ended ? [] : cardFigureIds(figures),
     ...(spec.besides && !ended ? { besides: spec.besides } : {}),
@@ -279,12 +296,19 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
     return {
       ...slots,
       ...(differs?.stale ? { past: true } : {}),
+      ...(debtSide ? { debt: debtSide } : {}),
       headlines: slots.headlines.map((h) =>
-        h.value === "—" && !h.pending && !differs && spec.glance?.unavailable === NOT_READ
-          ? stillReads(card)
-            ? { ...h, value: null, pending: true }
-            : { ...h, value: NOT_READ, unavailable: true as const }
-          : h,
+        h.none && h.hook === collHead && spec.live?.holds === true
+          ? { ...h, none: false, noticed: true }
+          : h.value === "—" && !h.pending && !differs && spec.glance?.unavailable === NOT_READ
+            ? stillReads(card)
+              ? { ...h, value: null, pending: true }
+              : { ...h, none: false, value: NOT_READ, unavailable: true as const }
+            : h.value === "—" && !h.pending && !h.unavailable && !differs
+              ? h.none
+                ? { ...h, value: "None" }
+                : { ...h, value: NOT_READ, unavailable: true as const }
+              : h,
       ),
       figures: cardFigures(card, slots, figures, {
         glance: spec.glance?.unavailable,
@@ -358,18 +382,81 @@ export function liquidationNote(
 /** A closed overview's peaks and summary while the life they are told by is
  *  still being read: bars in their places (the summary's two lines, as a
  *  closed summary wraps), so whole-history peaks never stand in for a last
- *  life's, and little moves when the life lands. */
-export function lifePending(slots: FirstViewSlots): Pick<FirstViewSlots, "headlines" | "summary"> {
+ *  life's, and little moves when the life lands. The page is not shown until it has
+ *  (`life`), where `by` does not say it is a live read. */
+export function lifePending(
+  slots: FirstViewSlots,
+  by: "life" | "" = "life",
+): Pick<FirstViewSlots, "headlines" | "summary"> {
   return {
-    headlines: slots.headlines.map((h) => ({ ...h, value: null, pending: true })),
+    headlines: slots.headlines.map((h) => ({ ...h, value: null, valueRoom: h.value, pending: true })),
     summary: (
-      <span className="block" data-first-view-pending="">
+      <span className="block" data-first-view-pending={by}>
         <SkeletonBar width="100%" height={28} className="flex" />
         <SkeletonBar width="60%" height={28} className="flex" />
       </span>
     ),
   };
 }
+
+const REOPENED =
+  "The balance reached zero and the position was opened again, so this is the highest over its whole history.";
+
+const LAST_OPENED = "The balance had reached zero before, so this is the highest since the position was last opened.";
+
+const allTime = (label: string) => `${label}, all time`;
+
+/** A closed overview's peaks with room for the longest label they can take, so
+ *  the one the read brings moves nothing. */
+export const roomForAllTime = (headlines: readonly FirstViewHeadline[], drawn = headlines): FirstViewHeadline[] => {
+  const labelRoom = headlines.map((h) => allTime(h.label)).reduce((a, b) => (b.length > a.length ? b : a), "");
+  return drawn.map((h) => ({ ...h, labelRoom }));
+};
+
+/** The peaks of a closed position that emptied and was opened again: the whole
+ *  history's, which each label and receipt says. */
+export const wholeHistoryPeaks = (headlines: readonly FirstViewHeadline[]) => notedPeaks(headlines, REOPENED, allTime);
+
+/** The same position's peaks since it was last opened: each tip and receipt
+ *  says so. */
+export const lastLifePeaks = (headlines: readonly FirstViewHeadline[]) => notedPeaks(headlines, LAST_OPENED);
+
+const notedPeaks = (
+  headlines: readonly FirstViewHeadline[],
+  note: string,
+  label = (l: string) => l,
+): FirstViewHeadline[] =>
+  headlines.map((h) => {
+    if (h.value === "—") return h;
+    const noted = (x: ReactNode) => (x == null ? x : <ProvNote note={note}>{x}</ProvNote>);
+    const part = h.assetsPart;
+    const total = part?.peak?.total;
+    return {
+      ...h,
+      label: label(h.label),
+      tip: typeof h.tip === "string" ? `${h.tip} ${note}` : (h.tip ?? note),
+      value: noted(h.value),
+      ...(h.below != null ? { below: noted(h.below) } : {}),
+      ...(part
+        ? {
+            assetsPart: {
+              ...part,
+              label: label(part.label),
+              ...(part.list != null ? { list: noted(part.list) } : {}),
+              ...(part.lead ? { lead: { ...part.lead, value: noted(part.lead.value) } } : {}),
+              ...(total
+                ? {
+                    peak: {
+                      ...part.peak,
+                      total: { ...total, info: { ...total.info, summary: `${total.info.summary} ${note}` } },
+                    },
+                  }
+                : {}),
+            },
+          }
+        : {}),
+    };
+  });
 
 /** A closed overview's peaks and summary where the read ended without its
  *  history: whether the account emptied and started again is not known, so

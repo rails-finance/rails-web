@@ -165,7 +165,8 @@ export const SHEET_PENDING = { pending: true } as const;
 export interface SheetStat {
   key: string;
   label: ReactNode;
-  value: SwapFigure | { none: string } | typeof SHEET_PENDING;
+  /** `why`: the reason a "—" opens. */
+  value: SwapFigure | { none: string; why?: string } | typeof SHEET_PENDING;
   /** The change since the previous event, which the value swaps to. */
   change?: SwapFigure | null;
   /** The level's tone, where it carries one (a ratio's zone colour). */
@@ -246,6 +247,14 @@ export const SHEET_WORDS = {
 /** The total line's USD cell on a family whose page carries no dollar
  *  (Morpho, Fluid): its total states the amount in the asset column. */
 export const SHEET_NO_USD = { none: "" };
+/** The debt side's total after an event that leaves no debt the events show,
+ *  where the live read finds one they do not
+ *  (components/shared/unlisted-debt-context.ts). */
+export const debtUnseen = (why: string): Pick<SheetSide, "total" | "totalAmount" | "totalTip"> => ({
+  total: { none: "—" },
+  totalAmount: undefined,
+  totalTip: why,
+});
 
 // Dollars as the sheet prints them (lib/shared/sheet-usd-rows.ts).
 export { sheetUsd } from "@/lib/shared/sheet-usd-rows";
@@ -603,7 +612,9 @@ function StatRows({ rows, muted, name }: { rows: SheetStat[]; muted?: boolean; n
             {"pending" in r.value ? (
               <StatPending />
             ) : "none" in r.value ? (
-              <span className="text-rb-500">{r.value.none}</span>
+              <span className="text-rb-500">
+                <HeadingTip text={r.value.none} tip={r.value.why} name={`${nameOf(r.label, r.key)}: not known`} />
+              </span>
             ) : (
               <ChangeSwapValue
                 level={r.value}

@@ -195,7 +195,11 @@ words:
   sheet_collateral_factor: |-
     {market_symbol} collateral factor
   sheet_unread: |-
-    Not read on this page
+    Not shown for past events
+  sheet_no_debt: |-
+    No debt
+  sheet_debt_unseen: |-
+    The account now owes a debt its events do not show. What it owed after this event is not known.
   sheet_no_price: |-
     A market here has no price
   # The sheet's read-more, one per row: what the figure is and where it is read.
@@ -236,11 +240,11 @@ words:
   tip_debt_total: |-
     The debt's total in dollars after this transaction: each market's accountBorrows at Compound's latest oracle price by this event. Where the side holds one market, its amount stands beside the dollars.
   tip_fall: |-
-    How far the collateral's total value can fall, the debt's value held, before the account liquidity reaches zero: one less the debt over the borrow limit.
+    How far the collateral's total value can fall, the debt's value held, before the account liquidity reaches zero: one less the debt over the borrow limit. It needs every market's collateral factor at the event's block, which this page does not read.
   tip_limit_used: |-
-    The debt as a share of the borrow limit, each entered market's collateral times its collateral factor; the same factor sets the liquidation line, so Compound liquidates at 100%.
+    The debt as a share of the borrow limit, each entered market's collateral times its collateral factor; the same factor sets the liquidation line, so Compound liquidates at 100%. It needs every market's collateral factor at the event's block, which this page does not read.
   tip_borrowable: |-
-    The room left to borrow, in dollars, after this event: the borrow limit less the debt, as the Comptroller's getAccountLiquidity states it.
+    The room left to borrow, in dollars, after this event: the borrow limit less the debt, as the Comptroller's getAccountLiquidity states it. It needs every market's collateral factor at the event's block, which this page does not read.
   tip_collateral_factor: |-
     The share of the {market_symbol} supplied that counts toward the borrow limit, set by governance in the Comptroller's markets() for the market.
   # The timeline head (rails-ops decision 0045, TO-DO-ui-jobs 367): the kind

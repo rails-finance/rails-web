@@ -156,7 +156,7 @@ import { noteDayStamp } from "@/components/shared/market-note-row";
 import { TIMELINE_PAGE_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { folderTerminus } from "@/lib/shared/run-folders";
 import { GROUP_MIN_TRANSACTIONS, settleRunRows } from "@/lib/shared/timeline-chunks";
-import { GROUP_LIST_EVENT, useGroupLate } from "@/components/shared/group-list";
+import { GROUP_LIST_EVENT, isStepsPress, useGroupLate } from "@/components/shared/group-list";
 import { folderEnds, GROUP_SHEET_MOST } from "@/lib/shared/group-ends";
 import { MemberRevealContext, MemberRow, WholeRunContext } from "@/components/shared/group-frame";
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
@@ -878,7 +878,7 @@ function ServedFolderRow({
         name={`${folder.responseId} ${side}`}
         left={pages.count - pages.ordinals.length}
         status={state?.more?.side !== side ? "idle" : state.more.failed ? "failed" : "reading"}
-        onRead={() => folders.more(folder, side)}
+        onRead={(pressed) => folders.more(folder, side, pressed)}
         onLate={() => folders.late(folder)}
       />
     ) : null;
@@ -999,7 +999,8 @@ function GroupPageRow({
   name: string;
   left: number;
   status: "idle" | "reading" | "failed";
-  onRead: () => void;
+  /** `pressed`: by the reader; a step's press is the page's. */
+  onRead: (pressed: boolean) => void;
   /** A step or a jump gave up waiting for them. */
   onLate: () => void;
 }) {
@@ -1030,7 +1031,7 @@ function GroupPageRow({
         ) : (
           <button
             type="button"
-            onClick={onRead}
+            onClick={() => onRead(!isStepsPress())}
             className={`${INPLACE_TEXT} rounded font-medium focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500`}
           >
             {status === "failed"

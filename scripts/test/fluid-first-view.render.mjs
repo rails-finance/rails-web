@@ -199,6 +199,17 @@ process.stdout.write(
       },
     }),
     supplyOnly: draw("supply-only"),
+    owesOnly: draw("supply-only", {
+      v: { settled: { supply: "0", borrow: "50", updatedBlock: 1 }, colNet: "0", debtNet: "50" },
+      c: { chain: { supply: 0, supplyExact: "0", borrow: 50, borrowExact: "50" } },
+    }),
+    owesOnlyFailed: draw("supply-only", {
+      v: { settled: { supply: "0", borrow: "50", updatedBlock: 1 }, colNet: "0", debtNet: "50" },
+      live: null,
+    }),
+    // An amount that does not parse.
+    unparsed: draw("supply-only", { v: { settled: { supply: "?", borrow: "50", updatedBlock: 1 } }, live: null }),
+    debtUnparsed: draw("supply-only", { v: { settled: { supply: "5", borrow: "?", updatedBlock: 1 } }, live: null }),
     supplyReading: draw("supply-only", { live: null, pending: true }),
     dust: draw("unrecorded-fall"),
     closed: draw("closed-repaid"),

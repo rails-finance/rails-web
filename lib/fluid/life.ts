@@ -132,6 +132,7 @@ const sum = (summary: string, formula: string) => (times: readonly number[]) =>
 
 /** The overview's figures' receipts. */
 export const FLUID_LIFE_PROV = {
+  // A peak is one reading picked from the timeline, read as it is: a rule in words.
   peakCollateral: prov(
     "Peak collateral. The highest collateral the vault settled for the position just before or after an event, interest included.",
     { rule: "the highest collateral before or after any event" },

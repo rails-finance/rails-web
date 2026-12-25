@@ -33,6 +33,7 @@ function eventsRead(life: Life): ProvInput[] {
   return count ? [{ ...count, label: "events read" }, ...dates] : [];
 }
 
+// A peak is one reading picked from the timeline, read as it is: a rule in words.
 const peak = (summary: string, what: string) => (life: Life) =>
   prov(summary, { rule: `The highest of ${what} before and after each event.` }, eventsRead(life));
 

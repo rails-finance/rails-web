@@ -23,9 +23,10 @@ import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
 import { StandingSlot } from "@/components/shared/event-pane";
-import { Prov, ProvInert } from "@/components/shared/provenance";
+import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
+import { listWords } from "@/lib/shared/flows-sum";
 import { formatUsdValue } from "@/lib/utils/format";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type {
@@ -40,7 +41,7 @@ import type {
 } from "@/components/shared/first-view/slots";
 import { unavailableWords } from "@/components/shared/position-card-panel";
 import { historySentences } from "@/components/shared/first-view/history";
-import { FIRST_VIEW_NAMED_UNITS } from "@/components/shared/first-view/slots";
+import { FIRST_VIEW_NAMED_UNITS, NOT_READ } from "@/components/shared/first-view/slots";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -197,18 +198,14 @@ export function Headline({
   small?: boolean;
   toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
 }) {
-  const amount = h.pending ? (
-    <span className="flex h-9 items-center sm:h-10" data-first-view-pending="">
-      <SkeletonBar width={96} figure />
-    </span>
-  ) : (
+  const figure = (
     // An icon keeps its size where the column is narrow: it goes under the amount.
     <span className="flex flex-col items-start [&_[data-asset-amount]]:flex-wrap [&_[data-asset-amount]]:gap-y-1 [&_img]:max-w-none [&_img]:shrink-0">
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span
           className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
         >
-          {h.value}
+          {h.pending ? h.valueRoom : h.value}
         </span>
         {h.assets}
       </span>
@@ -216,13 +213,36 @@ export function Headline({
       {h.below != null && <span className="mt-0.5 text-xs font-normal text-rb-500">{h.below}</span>}
     </span>
   );
+  const bar = (
+    <span className="flex h-9 items-center sm:h-10" data-first-view-pending="">
+      <SkeletonBar width={96} figure />
+    </span>
+  );
+  // The amount the bar stands for, unseen, keeps its place's height.
+  const amount = !h.pending ? (
+    figure
+  ) : h.valueRoom == null ? (
+    bar
+  ) : (
+    <span className="grid *:[grid-area:1/1]">
+      <span className="invisible" aria-hidden>
+        <ProvDetached>{figure}</ProvDetached>
+      </span>
+      {bar}
+    </span>
+  );
   const part = h.assetsPart;
   return (
     <div className="min-w-0" {...{ [small ? "data-topline-headline" : "data-first-view-headline"]: h.hook }}>
-      <div className="text-sm text-rb-500">
-        <Tipped tip={h.tip} figures={h.tipFigures} label={h.label}>
-          {h.label}
-        </Tipped>
+      <div
+        className={`text-sm text-rb-500 ${h.labelRoom ? "grid items-end before:invisible before:[grid-area:1/1] before:content-[attr(data-label-room)]" : ""}`}
+        {...(h.labelRoom ? { "data-label-room": h.labelRoom } : {})}
+      >
+        <div className="[grid-area:1/1]">
+          <Tipped tip={h.tip} figures={h.tipFigures} label={h.label}>
+            {h.label}
+          </Tipped>
+        </div>
       </div>
       {part && toggle ? (
         <button
@@ -255,8 +275,12 @@ export function Headline({
       ) : (
         <div className="mt-1">{amount}</div>
       )}
-      {h.usd != null && !h.pending && (
-        <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">{h.usd}</div>
+      {h.usd != null && (!h.pending || h.valueRoom != null) && (
+        <div
+          className={`mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400 ${h.pending ? "invisible" : ""}`}
+        >
+          {h.pending ? <ProvDetached>{h.usd}</ProvDetached> : h.usd}
+        </div>
       )}
     </div>
   );
@@ -388,22 +412,117 @@ function listed(parts: ReactNode[]): ReactNode {
   ));
 }
 
+/** What the summary can say of a side: its amount, that it is nothing, that
+ *  the page did not read it, or that it has no price. Undefined while it is
+ *  being read. */
+type SideState = "known" | "none" | "unread" | "unpriced";
+
+function sideState(h: FirstViewHeadline): SideState | undefined {
+  if (h.pending || h.noticed) return undefined;
+  if (h.none) return "none";
+  if (h.unreadAssets?.length) return "unread";
+  if (h.said != null || (!h.unavailable && h.value != null && h.value !== "—")) return "known";
+  return h.unavailable && h.value !== "—" && h.value !== NOT_READ ? "unpriced" : "unread";
+}
+
+const SUPPLIED = "Supplied";
+
+/** A side with its assets before it: "USDC debt". */
+const named = (assets: readonly string[], kind: string | null | undefined) =>
+  assets.length > 0 ? `${listWords(assets)} ${kind}` : kind;
+
+/** The two sides in words: "holds 25 WETH of collateral and 12K DAI of debt".
+ *  A side with nothing in it says so ("owes 12K DAI, with nothing supplied"),
+ *  and `missing` says a side whose amount is not known. Null where neither
+ *  side has an amount. */
+function sidesInWords(slots: FirstViewSlots): { said: ReactNode; missing: string[] } {
+  const debt = slots.headlines.find((h) => h.hook === "debt");
+  const held = slots.headlines.find((h) => h !== debt);
+  const holds = held && sideState(held);
+  const owes = debt ? sideState(debt) : slots.debt;
+  const past = slots.past === true;
+  const verb = { hold: past ? "held" : "holds", owe: past ? "owed" : "owes", supply: past ? "supplied" : "supplies" };
+  const amount = (h: FirstViewHeadline) => h.said ?? h.value;
+  const name = held && inSentence(held.label);
+  const supplied = held != null && /^supplied/i.test(held.label);
+  const nothingHeld = supplied ? "nothing supplied" : `no ${name}`;
+  const heldAssets = held?.unreadAssets ?? [];
+  const owedAssets = debt?.unreadAssets ?? [];
+  const heldKind = held?.label === SUPPLIED ? "supplied assets" : name;
+  const owedKind = debt ? inSentence(debt.label) : "debt";
+  const suppliedAssets = supplied && heldAssets.length > 0;
+  const missing = [
+    {
+      state: holds,
+      side: suppliedAssets ? `supplied ${listWords(heldAssets)}` : named(heldAssets, heldKind),
+      many: suppliedAssets ? heldAssets.length > 1 : heldKind?.endsWith("s"),
+    },
+    { state: owes, side: named(owedAssets, owedKind), many: owedKind.endsWith("s") },
+  ].flatMap(({ state, side, many }) => {
+    if (state !== "unread" && state !== "unpriced") return [];
+    return [
+      `Its ${side} ${state === "unread" ? `${many ? "were" : "was"} not read` : `${many ? "have" : "has"} no price`}.`,
+    ];
+  });
+  // With neither read, whether the position is open is not known either.
+  if (holds === "unread" && owes === "unread")
+    return { said: `${past ? "had" : "has"} balances that were not read`, missing: [] };
+  const said = ((): ReactNode => {
+    if (held && holds === "known") {
+      const lead =
+        held.label === SUPPLIED ? (
+          <>
+            {verb.supply} {amount(held)}
+          </>
+        ) : (
+          <>
+            {verb.hold} {amount(held)} of {name}
+          </>
+        );
+      if (owes === "none")
+        return (
+          <>
+            {lead} and {verb.owe} nothing
+          </>
+        );
+      if (!debt || owes !== "known") return lead;
+      if (held.label === SUPPLIED)
+        return (
+          <>
+            {lead} and {verb.owe} {amount(debt)}
+          </>
+        );
+      return (
+        <>
+          {lead} and {amount(debt)} of {inSentence(debt.label)}
+        </>
+      );
+    }
+    if (debt && owes === "known")
+      return (
+        <>
+          {verb.owe} {amount(debt)}
+          {holds === "none" && `, with ${nothingHeld}`}
+        </>
+      );
+    if (holds === "none")
+      return owes === "none" ? `${verb.hold} nothing and ${verb.owe} nothing` : `has ${nothingHeld}`;
+    return owes === "none" ? `${verb.owe} nothing` : null;
+  })();
+  return { said, missing };
+}
+
 /** The shared summary (Miles, 15 Dec 2026: "shared with overrides"): the
  *  position in words from its slots, its headlines and its first two
  *  figures. A family passes `summary` to say more. `following`: the close
  *  of a history, which has named the position, said as one sentence. */
 export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; following?: boolean }) {
-  const { heading, headlines, figures, noun } = slots;
+  const { heading, figures, noun } = slots;
   const unit = FIRST_VIEW_NAMED_UNITS.has(noun) ? noun : noun.toLowerCase();
   // An amount or figure still being read waits for its read; the summary
   // says what has come.
-  const held = headlines
-    .filter((h) => !h.pending && (!h.unavailable || h.said != null))
-    .map((h) => (
-      <Fragment key={h.hook}>
-        {h.said ?? h.value} of {inSentence(h.label)}
-      </Fragment>
-    ));
+  const sides = sidesInWords(slots);
+  const missing = sides.missing.length > 0 && ` ${sides.missing.join(" ")}`;
   // A figure not read or unavailable is left out, and none is promoted into its place.
   const read = figures.slice(0, 2).filter((f) => {
     if (f.pending || (f.unavailable && f.said == null)) return false;
@@ -418,22 +537,16 @@ export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; 
   if (following)
     return (
       <>
-        Today it holds {listed(held)}
-        {said.length > 0 && <>; {listed(said)}</>}.
+        Today it {sides.said ?? "is open"}
+        {said.length > 0 && <>; {listed(said)}</>}.{missing}
       </>
     );
   return (
     <>
       {slots.past ? "At the last event we hold, this" : "This"} {unit} on {heading.protocol.label}
       {heading.market ? ` (${heading.market.label})` : ""}
-      {held.length > 0 ? (
-        <>
-          {slots.past ? " held " : " holds "}
-          {listed(held)}.
-        </>
-      ) : (
-        "."
-      )}
+      {sides.said != null ? <> {sides.said}.</> : missing ? " is open." : "."}
+      {missing}
       {said.length > 0 && <> {listed(said)}.</>}
     </>
   );
@@ -498,7 +611,11 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
               </div>
               <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
                 <div className="max-w-3xl">
-                  <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+                  <p
+                    className={`text-[15px] leading-7 text-rb-500 ${slots.summaryRoom ? "min-h-28 min-[360px]:min-h-21 sm:min-h-14" : ""}`}
+                    data-anatomy="Z1.5"
+                    data-first-view-summary=""
+                  >
                     {history ? (
                       <FirstViewHistorySummary history={history} />
                     ) : (

@@ -27,6 +27,7 @@ import {
   assetTokenSumFor,
   signedShownUsd,
   fmtTokens,
+  interestLegs,
   interestLine,
   interestParts,
   NO_INTEREST_REST,
@@ -37,6 +38,7 @@ import {
 import {
   flowLeg,
   hasParts,
+  lineSpan,
   symbolsOf,
   unitOf,
   type FlowBucket,
@@ -83,6 +85,12 @@ export interface LedgerRow {
    *  figure prints "—" and names its unpriced assets, or says why
    *  (`market`). */
   usd: LedgerUsd | null;
+  /** The events the row's tokens add, on a running total. */
+  span?: TokenSum["lines"][number]["span"];
+  /** What the event's legs on the line moved, on its row. */
+  moved?: { amount: number; usd: number | null }[];
+  /** On an interest row: the balance, and the flows in it. */
+  of?: { balance: number; flows: number };
 }
 
 export interface LedgerUsd {
@@ -259,17 +267,19 @@ function eventPart(
   key: string,
   symbol?: string,
   accrual = false,
-): { amount: number; usd: number; legs: FlowLeg[]; unpriced: string[] } | null {
+): { amount: number; usd: number; legs: FlowLeg[]; unpriced: string[]; moved: NonNullable<LedgerRow["moved"]> } | null {
   let amount = 0;
   let usd = 0;
   let act = false;
   const legs: FlowLeg[] = [];
+  const moved: NonNullable<LedgerRow["moved"]> = [];
   const unpriced: string[] = [];
   for (const l of ev?.legs ?? []) {
     if (l.bucket !== key || !!l.accrual !== accrual) continue;
     if (symbol != null && l.symbol !== symbol) continue;
     act = true;
     amount += l.amount ?? 0;
+    moved.push({ amount: l.amount ?? 0, usd: l.usd });
     if (hasParts(l)) {
       legs.push({ ...l, ts: ev?.ts });
       if (l.usd == null) {
@@ -277,7 +287,7 @@ function eventPart(
       } else usd = toCents(usd + l.usd);
     } else usd += l.usd ?? 0;
   }
-  return act ? { amount, usd, legs, unpriced } : null;
+  return act ? { amount, usd, legs, unpriced, moved } : null;
 }
 
 const usdTotal = (dollars: number, before: number | null, unit?: FlowUnit, cents?: number) => ({
@@ -348,7 +358,12 @@ export function tokenLedger({
       dollars == null
         ? null
         : typeof dollars === "number"
-          ? { dollars, text: signedUsd(dollars), ...(servedOf(line) ? { served: servedOf(line) } : {}) }
+          ? {
+              dollars,
+              text: signedUsd(dollars),
+              ...(servedOf(line) ? { served: servedOf(line) } : {}),
+              ...(role === "interest" && usdOf.get(line)?.seg?.legs ? { legs: usdOf.get(line)?.seg?.legs } : {}),
+            }
           : dollars,
   });
   /** The sentence a served series' line states in its receipt. */
@@ -410,11 +425,16 @@ export function tokenLedger({
                 servedSays(u?.seg, part.legs),
               );
       }
-      if (beforeUnits !== 0) rows.push(row(l.key, l.key, words.before, "before", seg, beforeUnits, beforeUsd));
+      if (beforeUnits !== 0)
+        rows.push({ ...row(l.key, l.key, words.before, "before", seg, beforeUnits, beforeUsd), span: l.span });
       else evUsd = lineUsd;
-      rows.push(row(`${l.key}#event`, l.key, eventLabel, "event", seg, evUnits, evUsd));
+      rows.push({ ...row(`${l.key}#event`, l.key, eventLabel, "event", seg, evUnits, evUsd), moved: part.moved });
     } else
-      rows.push(row(l.key, l.key, words.plain, l.kind === "interest" ? "interest" : "flow", seg, l.units, lineUsd));
+      rows.push({
+        ...row(l.key, l.key, words.plain, l.kind === "interest" ? "interest" : "flow", seg, l.units, lineUsd),
+        ...(l.span ? { span: l.span } : {}),
+        ...(l.kind === "interest" ? { of: { balance: sum.held, flows: sum.held - (sum.after[l.key] ?? 0) } } : {}),
+      });
   }
   if (usd)
     for (const u of usd.lines) {
@@ -510,8 +530,10 @@ export function dollarLedger({
     role: LedgerRole,
     seg: FlowSegment | null,
     d: number | LedgerUsd,
+    more: Pick<LedgerRow, "span" | "moved"> = {},
   ) =>
     rows.push({
+      ...more,
       key,
       line,
       label,
@@ -547,10 +569,24 @@ export function dollarLedger({
     const sign = l.kind === "out" ? -1 : 1;
     if (!inCents) {
       const evDollars = part ? sign * Math.round(part.usd) : 0;
+      const whole = (d: number): LedgerUsd => ({
+        dollars: d,
+        text: signedUsd(d, unit),
+        ...(l.seg?.served ? { served: l.seg.served } : {}),
+        ...(interest && l.seg?.legs ? { legs: l.seg.legs } : {}),
+      });
+      const span: LedgerRow["span"] = ev
+        ? (earlier) =>
+            lineSpan(model, model.rows.length - 1, l.key, undefined, { ts: ev.ts, id: ev.id, before: earlier })
+        : undefined;
       if (part && evDollars !== 0) {
-        if (l.dollars !== evDollars) row(l.key, l.key, words.before, "before", seg, l.dollars - evDollars);
-        row(`${l.key}#event`, l.key, words.event, "event", seg, evDollars);
-      } else row(l.key, l.key, interest ? l.label : words.plain, interest ? "interest" : "flow", seg, l.dollars);
+        if (l.dollars !== evDollars)
+          row(l.key, l.key, words.before, "before", seg, whole(l.dollars - evDollars), { span });
+        row(`${l.key}#event`, l.key, words.event, "event", seg, evDollars, { moved: part.moved });
+      } else
+        row(l.key, l.key, interest ? l.label : words.plain, interest ? "interest" : "flow", seg, whole(l.dollars), {
+          ...(interest ? {} : { span }),
+        });
       continue;
     }
     const whole = lineUsd(l);
@@ -649,7 +685,17 @@ export function assetLedgers({
           l.kind === "interest"
             ? Math.round(interest ? productOf(interestParts(interest)) : 0)
             : (l.kind === "out" ? -1 : 1) * Math.round(sum.usd[l.key]?.[symbol] ?? 0);
-        lines.push({ key: l.key, label: l.label, kind: l.kind === "interest" ? "in" : l.kind, seg: null, dollars: d });
+        lines.push({
+          key: l.key,
+          label: l.label,
+          kind: l.kind === "interest" ? "in" : l.kind,
+          // The interest's amount and price, for its receipt.
+          seg:
+            l.kind === "interest" && interest
+              ? { key: l.key, label: l.label, fill: "in", width: 0, value: d, legs: interestLegs(side, interest) }
+              : null,
+          dollars: d,
+        });
       }
       const rest = assetUsd - lines.reduce((a, l) => a + l.dollars, 0);
       if (rest !== 0)
@@ -661,21 +707,6 @@ export function assetLedgers({
   });
   return { assets, usd: usdTotal(total, heldBefore) };
 }
-
-/** An asset's interest row as legs: its amount as the balance less the flows, at
- *  the balance read's price; a leg a market where two hold it at two prices. */
-const interestLegs = (side: FlowSide, i: AssetSum["interest"][number]): FlowLeg[] =>
-  (i.markets ?? [{ ...i, market: null }]).map((x) => {
-    const note = x.priceNote ?? "the price the side's balance read carries";
-    return flowLeg({
-      bucket: interestLine(side).key,
-      symbol: i.symbol,
-      amount: Math.abs(x.amount),
-      price: x.price,
-      block: x.block ?? null,
-      priceNote: x.market ? `${x.market}: ${note}` : note,
-    });
-  });
 
 function assetLedgersInCents({
   model,

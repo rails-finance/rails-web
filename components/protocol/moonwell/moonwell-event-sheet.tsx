@@ -110,7 +110,7 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
       : `The market's ${side === "collateral" ? "supply" : "debt"} after its event less before it, as its row states it.`
   }`,
   formula: "Σ (after − before)",
-  inputs: sumRows({ events: n }),
+  inputs: sumRows({ events: n, within: "one transaction" }),
 });
 
 /** A market's balance once the transaction had run. */

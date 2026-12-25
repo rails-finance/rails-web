@@ -12,6 +12,7 @@
 // (components/shared/latest-prices.tsx), published by symbol with each one's
 // receipt; the cards read them here, so the two never disagree.
 
+import { amountText, priceText } from "@/lib/shared/shown-usd";
 import {
   createContext,
   useCallback,
@@ -136,11 +137,31 @@ export function useTodayBasisPrices(): (symbol: string | null | undefined) => nu
 export const TODAY_PRICE_WORDS = "at the latest block’s price";
 
 /** A figure valued at the latest block's price, for its receipt. */
-export function todayUsdProv(what: string, symbol: string): Provenance {
+export function todayUsdProv(
+  what: string,
+  symbol: string,
+  /** Each asset's amount and price. */
+  legs: readonly { symbol: string; amount: number; price: number }[],
+): Provenance {
   return {
     kind: "chain-derived",
     summary: `${what} ${TODAY_PRICE_WORDS}. The amount at the event times ${symbol}'s oracle price at the latest block, which the page's Prices chip states.`,
-    formula: "amount × price at the latest block",
+    formula: `${legs.length > 1 ? "Σ " : ""}amount × price`,
+    inputs: legs.flatMap((l) => [
+      {
+        label: `${l.symbol} amount`,
+        value: `${amountText(l.amount)} ${l.symbol}`,
+        kind: "chain" as const,
+        note: "at the event",
+      },
+      {
+        label: `${l.symbol} price`,
+        value: priceText(l.price),
+        kind: "chain" as const,
+        pclass: "oracle" as const,
+        note: "at the latest block",
+      },
+    ]),
   };
 }
 

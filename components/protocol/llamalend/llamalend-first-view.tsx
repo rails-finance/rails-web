@@ -304,6 +304,8 @@ export function LlamalendFirstView({
   // A row whose block has no time is stated without a date.
   const lastLiquidation = told?.liquidations.at(-1)?.at || null;
   const missing = historyComplete ? W.unended : W.unread;
+  // The read and the events agree there is no loan.
+  const noLoan = read != null && !read.chainStale && !read.hasLoan && v.debt <= 0;
   const slots = cardFirstViewSlots({
     card: overviewCard(card, v, told, chainPending && !chain),
     hook: "llamalend-first-view",
@@ -321,6 +323,7 @@ export function LlamalendFirstView({
       read && !read.chainStale && !read.hasLoan && v.debt > 0
         ? { reader: "The Controller", block: read.blockNumber, owes: false }
         : null,
+    empty: [...(v.collateral === 0 && !chain?.converted ? ["collateral"] : []), ...(noLoan ? ["debt"] : [])],
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     noDebt: false,
     figures: FIGURES,
@@ -404,9 +407,12 @@ export function LlamalendFirstView({
         ...slots,
         headlines: slots.headlines.map((h) => ({
           ...h,
+          ...(h.hook === "debt" && noLoan ? { value: "None", none: true, unavailable: undefined } : {}),
           said:
             h.hook === "debt"
-              ? said(v.debt, v.borrowedSymbol)
+              ? v.debt > 0
+                ? said(v.debt, v.borrowedSymbol)
+                : undefined
               : v.collateral != null
                 ? said(v.collateral, v.collateralSymbol)
                 : W.unstated,
