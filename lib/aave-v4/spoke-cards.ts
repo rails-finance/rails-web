@@ -1208,7 +1208,10 @@ export function buildSpokeCards(
       wasLiquidated,
       ending: aaveV4Ending(lastLife, statusBySpoke?.[g.name], aaveV4LiquidationTimes(g.events)),
       lastLife,
-      ...(since && !since.peakSupplyUnpriced?.length && !since.peakDebtUnpriced?.length
+      ...(since?.peakSupply &&
+      (since.peakDebt || !lastLife?.borrowed) &&
+      !since.peakSupplyUnpriced?.length &&
+      !since.peakDebtUnpriced?.length
         ? {
             lastLifePeaks: {
               peakSupply: since.peakSupply,

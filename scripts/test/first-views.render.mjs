@@ -1963,6 +1963,27 @@ process.stdout.write(
       read: "failed",
       told: { read: "failed", life: null, endedInLiquidation: false, peaks: null, ask: () => {} },
     }),
+    // An event page opened by place, where nothing asks for the life; and a
+    // history read in the place of the server's sum.
+    ...Object.fromEntries(
+      [
+        ["Unasked", { asked: false, waited: false }],
+        ["Instead", { asked: true, waited: false }],
+        ["Waited", { asked: true, waited: true }],
+      ].flatMap(([k, how]) => {
+        const flows = {
+          read: "reading",
+          timeline: null,
+          replay: null,
+          told: { read: "reading", life: null, endedInLiquidation: false, ...how },
+        };
+        const once = { everLiquidated: true, liquidationCount: 1 };
+        return [
+          [`v2Closed${k}`, v2(v2Ended(once), null, flows)],
+          [`v2Open${k}`, v2(v2View(once), v2Chain, flows)],
+        ];
+      }),
+    ),
     v2ClosedReading: v2(v2Ended({ peakSupplies: [v2Peak("eth", "ETH", 18, 10)], peakBorrows: [] }), null),
     sparkParts: familyParts(useSparkCardSlots, severalProps),
     sparkBareParts: familyParts(useSparkCardSlots, {

@@ -7,6 +7,7 @@
 // page's live Comptroller read; a closed account's figures from the last life
 // in the page's Lifetime flows, as Compound V2's do.
 
+import { useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import { useMoonwellDeployment } from "@/lib/moonwell/deployment-context";
 import { moonwellCollateralFactorProv } from "@/lib/moonwell/position-provenance";
 import { serverReadOf, stampServerRead } from "@/lib/shared/server-head-read";
@@ -154,15 +155,23 @@ function rateOver(v: MoonwellPositionView, markets: MoonwellChainResponse["marke
   }).borrowRate;
 }
 
+/** The history as a page shown without it has it. */
+const NO_FLOWS: MoonwellFirstViewProps["flows"] = { read: "failed", timeline: null, replay: null };
+
 export function MoonwellFirstView({
   v: served,
   live,
   captions: listed,
-  flows,
+  flows: loaded,
   history,
   priceAssets,
   menu,
 }: MoonwellFirstViewProps) {
+  const { kept } = useUnreadAtShow(
+    loaded.read === "reading" && (served.status !== "open" || served.liquidationCount > 0),
+    true,
+  );
+  const flows = kept ? NO_FLOWS : loaded;
   const unlisted = unlistedOf(served, live, history);
   // An open account's debts are the live read's, those included: the headline
   // and the rate count them.

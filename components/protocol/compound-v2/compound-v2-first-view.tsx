@@ -49,6 +49,7 @@ import {
   ctokenLifeProv,
   type CTokenFlows,
 } from "@/lib/shared/ctoken-life";
+import { useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import type { CompoundV2Told } from "@/hooks/useCompoundV2Flows";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
@@ -70,7 +71,7 @@ const FIGURES: CardFigure[] = [
 ];
 
 type Told = Pick<CompoundV2Told, "read" | "life" | "endedInLiquidation" | "peaks" | "lastPeaks"> &
-  Partial<Pick<CompoundV2Told, "ask">>;
+  Partial<Pick<CompoundV2Told, "ask" | "asked" | "waited">>;
 
 /** What the overview reads of the life, from the history where the page has
  *  not worked it out. */
@@ -92,6 +93,9 @@ export interface CompoundV2FirstViewProps {
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
+
+/** The history as a page shown without it has it. */
+const NO_FLOWS: CTokenFlows & ClosedPeakFlows = { read: "failed", timeline: null, replay: null };
 
 const PEAKS = ["peak-collateral", "peak-debt"] as const;
 
@@ -193,15 +197,42 @@ function rateOver(v: CompoundV2PositionView, markets: CompoundV2ChainResponse["m
 }
 
 export function CompoundV2FirstView({
-  v: served,
+  v: current,
   live,
   captions: listed,
-  flows,
+  flows: loaded,
   history,
   priceAssets,
   menu,
 }: CompoundV2FirstViewProps) {
-  const told = useMemo(() => toldOf(flows), [flows]);
+  const landed = useMemo<Told>(() => {
+    const got = toldOf(loaded);
+    // Nothing on the page has asked for it.
+    return got.read === "reading" && got.waited === false && got.asked === false ? { ...got, read: "withheld" } : got;
+  }, [loaded]);
+  const { kept, release } = useUnreadAtShow(
+    (landed.read === "reading" || landed.read === "withheld") &&
+      landed.life == null &&
+      (current.status !== "open" || current.everLiquidated),
+    { told: landed, v: current },
+  );
+  const told = useMemo<Told>(
+    () => (kept ? { ...kept.told, read: kept.told.read === "reading" ? "failed" : kept.told.read } : landed),
+    [kept, landed],
+  );
+  const flows = kept ? NO_FLOWS : loaded;
+  const served = useMemo(
+    () =>
+      kept
+        ? {
+            ...current,
+            liquidations: kept.v.liquidations,
+            peakSupplies: kept.v.peakSupplies,
+            peakBorrows: kept.v.peakBorrows,
+          }
+        : current,
+    [kept, current],
+  );
   const unlisted = unlistedOf(served, live, history);
   const extra = served.status === "open" && unlisted.length > 0;
   // The server's peaks where it has them, else those of the page's rows.
@@ -222,7 +253,7 @@ export function CompoundV2FirstView({
   });
   const chain = compoundV2LiveAnswer(live);
   const unpriced = chain ? ctokenUnpriced(chain.markets) : undefined;
-  const r = ctokenLifeRead(v.status, told.life, told.read);
+  const r = ctokenLifeRead(v.status, told.life, told.read, told.waited);
   const note = liquidationNote(
     {
       open: v.status === "open",
@@ -296,7 +327,7 @@ export function CompoundV2FirstView({
       : null;
   const overview = ctokenOverviewSlots(slots, r, v.status, W, note, "the Compound V2 overview's summary", lastPeaks);
   // A closed account's peaks and figures come from the read that failed.
-  const again = overview?.outcome && told.read === "failed" ? told.ask : undefined;
+  const again = overview?.outcome && told.read === "failed" ? (kept ? release : told.ask) : undefined;
   return (
     <FirstViewWithReceipts
       slots={

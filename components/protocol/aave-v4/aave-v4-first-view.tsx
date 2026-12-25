@@ -169,19 +169,20 @@ export function AaveV4FirstView({
   menu,
 }: AaveV4FirstViewProps) {
   const chain = live && live !== "failed" && !live.chainStale ? live : null;
-  const last = served.lastLifePeaks;
+  const holds = !served.isClosed;
+  const status = holds ? "open" : served.ending.liquidated ? "liquidated" : "closed";
+  const life = aaveV4LifeOf(served.lastLife, holds);
+  const r = ctokenLifeRead(status, life, life ? "done" : "withheld");
+  // The life told decides the peaks, their labels and the date together.
+  const last = r.told?.reopened ? served.lastLifePeaks : undefined;
   const spoke = last ? { ...served, ...last } : served;
   const { owes } = spoke;
   const known = !spoke.openUnknown;
-  const holds = !spoke.isClosed;
   const card = useAaveV4SpokeCardSlots({ spoke, showInfo: false, owner, txCount, riskPremium, exports: null });
   const words = aaveV4FirstViewWords(spoke.name);
   const W = { ...words, unread: historyComplete ? words.unstated : words.unread };
   if (card.surface !== "detail") return null;
 
-  const status = holds ? "open" : spoke.ending.liquidated ? "liquidated" : "closed";
-  const life = aaveV4LifeOf(spoke.lastLife, holds);
-  const r = ctokenLifeRead(status, life, life ? "done" : "withheld");
   const { liquidations, endedDebt } = aaveV4Liquidations(events);
   const note = liquidationNote(
     {

@@ -7,6 +7,7 @@
 // values, which its margin ratio divides, and the mark is the account's own
 // line; a closed account's figures are its last life's (lib/dolomite/life.ts).
 
+import { useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import type { ReactNode } from "react";
 import { useMemo } from "react";
 import {
@@ -117,7 +118,22 @@ export function DolomiteHeadingMenuRows({
   );
 }
 
-export function DolomiteFirstView({ v: served, live, captions, flows, priceAssets, menu }: DolomiteFirstViewProps) {
+/** The history as a page shown without it has it. */
+const NO_FLOWS: DolomiteFirstViewProps["flows"] = { read: "failed", timeline: null, replay: null };
+
+export function DolomiteFirstView({
+  v: served,
+  live,
+  captions,
+  flows: loaded,
+  priceAssets,
+  menu,
+}: DolomiteFirstViewProps) {
+  const { kept } = useUnreadAtShow(
+    loaded.read === "reading" && (served.status !== "open" || served.everLiquidated),
+    true,
+  );
+  const flows = kept ? NO_FLOWS : loaded;
   const last = useMemo(() => (served.status === "open" ? null : dolomiteLastPeaks(flows, served)), [flows, served]);
   const v = last ? { ...served, ...last.peaks } : served;
   const chain = dolomiteLiveAnswer(live);

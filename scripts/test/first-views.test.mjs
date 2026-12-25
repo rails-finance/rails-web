@@ -877,6 +877,20 @@ test("Moonwell and Compound V2: a closed account whose peaks have no price names
   assert.match(got.mwPriced.text, /At its peak it supplied 1\.20 WETH and owed 3\.1K USDT/);
 });
 
+test("Compound V2: the page is held for the life only where it waits for that read", () => {
+  const marks = (k) => [...got[k].html.matchAll(/data-first-view-pending="([a-z]*)"/g)].map((m) => m[1]);
+  assert.ok(marks("v2ClosedWaited").includes("life"));
+  assert.deepEqual(marks("v2OpenWaited"), ["life"], "the liquidation note");
+  // A history read in the sum's place holds no page past its live reads.
+  assert.ok(marks("v2ClosedInstead").length > 0);
+  assert.ok(!marks("v2ClosedInstead").includes("life"));
+  assert.deepEqual(marks("v2OpenInstead"), []);
+  // Nothing asked for it: no wait, and the figures say it is not read.
+  assert.deepEqual(marks("v2ClosedUnasked"), []);
+  assert.deepEqual(marks("v2OpenUnasked"), []);
+  has("v2ClosedUnasked", "has not read the account's whole history");
+});
+
 test("Compound V3: the history read tells whether a closed account reopened", () => {
   // Still being read: the peaks, the summary and the figures wait.
   assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending="[a-z]*"/g) ?? []).length, 5);

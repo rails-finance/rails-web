@@ -54,6 +54,8 @@ export interface CTokenLifeRead {
   liquidated: boolean;
   /** The flows are still being read. */
   reading: boolean;
+  /** The page is not shown until that read ends. */
+  waited: boolean;
   /** The read ended without the history (failed, or withheld). */
   unread: boolean;
 }
@@ -62,6 +64,7 @@ export function ctokenLifeRead(
   status: "open" | "closed" | "liquidated" | "unread",
   life: CTokenLife | null,
   read: FlowsRead,
+  waited = true,
 ): CTokenLifeRead {
   const ended = status === "closed" || status === "liquidated";
   const told = ended && life?.to == null ? null : life;
@@ -71,6 +74,7 @@ export function ctokenLifeRead(
     // The status is the last life's: a liquidation before it is the note's.
     liquidated: status === "liquidated" && (told == null || told.liquidations > 0),
     reading: read === "reading",
+    waited,
     unread: life == null && (read === "failed" || read === "withheld"),
   };
 }
@@ -192,7 +196,7 @@ export function ctokenOverviewSlots(
   const notes: { note?: ReactNode } = note
     ? {
         note: (
-          <p className="text-sm text-rb-500" {...(waits ? { "data-first-view-pending": "life" } : {})}>
+          <p className="text-sm text-rb-500" {...(waits && r.waited ? { "data-first-view-pending": "life" } : {})}>
             {note}
           </p>
         ),
@@ -217,7 +221,7 @@ export function ctokenOverviewSlots(
   const ended: FirstViewSlots = {
     ...slots,
     outcome,
-    ...(waits ? lifePending(slots) : {}),
+    ...(waits ? lifePending(slots, r.waited ? "life" : "") : {}),
     ...(r.unread && bare ? lifeUnread(slots, fillNodes(bare, { ended: outcome.date ?? "—" }, name), W.unread) : {}),
     ...(again && lastPeaks ? { headlines: lastLifePeaks(slots.headlines) } : {}),
     ...(again && !lastPeaks && last
