@@ -35,7 +35,9 @@ test("each fork's overview carries its own hook and draws no map row", () => {
   assert.match(got.basedollarUnread.html, /data-basedollar-first-view=""/);
   assert.match(got.v1Open.html, /data-liquity-v1-first-view=""/);
   const { carried: _, ...drawn } = got;
-  for (const s of Object.values(drawn)) assert.doesNotMatch(s.html, /data-first-view-map/);
+  // Liquity V2 has a map row.
+  for (const [k, s] of Object.entries(drawn))
+    if (!k.startsWith("v2")) assert.doesNotMatch(s.html, /data-first-view-map/, k);
 });
 
 test("an open Trove read live: the card's amounts lead and four figures follow", () => {
@@ -279,4 +281,13 @@ test("A fork's glance tip lists its limit only where the branch's MCR has a reco
   // Ebisu's LBTC branch records no log that set its MCR.
   has("ebisuWaiting", "Minimum Collateral Ratio (MCR), 135%: there the Trove can be liquidated.");
   lacks("ebisuWaiting", "(MCR) 135%.");
+});
+
+test("Liquity V2: a delegate no longer maintained is said under the balances of an open Trove", () => {
+  assert.match(got.v2Deprecated.html, /data-first-view-notice=""/);
+  has("v2Deprecated", "The ARM delegate is no longer maintained");
+  assert.doesNotMatch(got.v2Closed.html, /data-first-view-notice/);
+  // A Trove redeemed to no debt says why it has no figures.
+  has("v2NoDebt", "no debt");
+  assert.doesNotMatch(got.v2NoDebt.html, /data-first-view-notice|>—</);
 });

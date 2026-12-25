@@ -320,6 +320,36 @@ function v1(o, endedBy, history = null, live = null, more = {}) {
 
 const UNPRICED = { priceUsd: null, collateralUsd: null, collateralRatio: null };
 
+// Liquity V2's own overview, its Trove's rate set by a delegate no longer
+// maintained (data/batch-managers.json).
+const { TroveFirstView } = await import("@/components/trove/TroveFirstView");
+const v2 = (over = {}) => {
+  const el = h(TroveFirstView, {
+    trove: {
+      id: "10851767869639799745630534548176706472384436299647911680437434736210555500720",
+      status: "open",
+      collateralType: "wstETH",
+      assetType: "BOLD",
+      collateral: { amount: 10, peakAmount: 10 },
+      debt: { current: 12000, peak: 12000 },
+      metrics: { interestRate: 5 },
+      batch: { isMember: true, manager: "0x8869a6fb59a8df330f90d9fbf46ebfaff6d4bc14", managementFee: 0 },
+      activity: { transactionCount: 2, redemptionCount: 0, lastActivityAt: T0, createdAt: T0 },
+      ...over,
+    },
+    prices: { wsteth: 3600 },
+    priceAssets: [],
+    menu: null,
+    flowTimeline: null,
+    readBlock: null,
+    events: [],
+    whole: false,
+    map: null,
+    mapHref: null,
+  });
+  return { text: text(el), html: markup(el) };
+};
+
 process.stdout.write(
   JSON.stringify({
     // Asymmetry's tBTC branch at 18 decimals, read live.
@@ -331,6 +361,9 @@ process.stdout.write(
       livePending: true,
     }),
     asymmetryFailedUnpriced: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED }, 0),
+    v2Deprecated: v2(),
+    v2NoDebt: v2({ debt: { current: 0, peak: 12000 }, batch: { isMember: false, manager: null } }),
+    v2Closed: v2({ status: "closed" }),
     asymmetryNoDebt: fork("asymmetry", { collateralType: "tBTC", ...UNPRICED, debt: 0 }, 0),
     // Read live, its branch's price missing and not.
     v1Waiting: v1({}, null, null, null, { riskPending: true }),

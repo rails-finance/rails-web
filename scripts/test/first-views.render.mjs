@@ -1956,7 +1956,7 @@ process.stdout.write(
     aaveUnpricedNoDebt: aaveOpen({ ...SEVERAL_UNPRICED, borrows: [] }, { ...sparkChain, ...POOL_NO_DEBT }),
     aaveUnpricedDebt: aaveOpen({ priceByAddress: { [WETH]: 3000 } }, { ...sparkChain, totalDebtUsd: 0 }),
     aaveRepaid: aaveOpen({}, { ...sparkChain, ...POOL_NO_DEBT }),
-    aaveEmptied: aaveOpen({}, { ...sparkChain, ...POOL_NO_DEBT, totalCollateralUsd: 0 }),
+    aaveEmptied: aaveOpen({ healthFactor: null }, { ...sparkChain, ...POOL_NO_DEBT, totalCollateralUsd: 0 }),
     sparkEmptied: spark(sparkView({ healthFactor: null }), { ...sparkChain, ...POOL_NO_DEBT, totalCollateralUsd: 0 }),
     sparkUnpricedNoDebt: spark(sparkView({ ...SEVERAL_UNPRICED, borrows: [] }), { ...sparkChain, ...POOL_NO_DEBT }),
     sparkSeveral: spark(
