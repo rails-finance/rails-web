@@ -8,7 +8,7 @@
 // Both sides come from one pass over the days. Imports types only, so
 // scripts/test reads it directly.
 
-import type { FlowAssetHeld, FlowSide } from "@/lib/shared/flows-timeline";
+import type { FlowAssetHeld, FlowSide, SmallHeld } from "@/lib/shared/flows-timeline";
 
 export interface SidePeak {
   /** UTC day number (unix seconds / 86400). */
@@ -17,6 +17,8 @@ export interface SidePeak {
   usd: number;
   /** The side's held rows that day, for the receipt. */
   rows: FlowAssetHeld[];
+  /** Collateral the figure stands without (`FlowModel.heldWithout`). */
+  without?: SmallHeld[];
 }
 
 export interface SidePeakResult {

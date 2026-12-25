@@ -12,7 +12,7 @@
 //
 // Pure: tested offline in scripts/verify/verify-lifetime-flows-state.ts.
 
-import { DAY_MS, stateAt, type FlowModel, type FlowState } from "@/lib/shared/flows-timeline";
+import { DAY_MS, holdsAtEnd, stateAt, type FlowModel, type FlowState } from "@/lib/shared/flows-timeline";
 import type { FlowBinSeries } from "@/lib/shared/flows-series";
 import type { FlowChange } from "@/lib/shared/flows-changes";
 
@@ -37,8 +37,7 @@ export interface CombinedStop {
  *  ends there (rails-ops reference/lifetime-price-chart.md, ruling 14). */
 export function closeStop(model: FlowModel): number | null {
   if (model.daysOnly) return model.daysOnly.open ? null : model.lastDay;
-  const held = model.heldAt[model.heldAt.length - 1] ?? [];
-  return held.some((h) => h.unread || (h.amount ?? 0) > 0) ? null : model.lastDay;
+  return holdsAtEnd(model) ? null : model.lastDay;
 }
 
 /** What the Lifetime flows panel draws for a life (the one-day rule, rails-ops

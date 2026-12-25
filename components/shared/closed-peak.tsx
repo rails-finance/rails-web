@@ -42,7 +42,7 @@ import { DAY_MS, flowModelOf, type FlowModel, type FlowSide, type FlowTimeline }
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { keepByKey, peakState, sidePeaks, type SidePeakResult } from "@/lib/shared/flows-peak";
 import { CARD_VOCAB, NOT_RECORDED } from "@/lib/shared/card-vocab";
-import { heldDayProv } from "@/lib/shared/flows-timeline-provenance";
+import { heldDayProv, withoutSentence } from "@/lib/shared/flows-timeline-provenance";
 import { listWords } from "@/lib/shared/flows-sum";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -136,6 +136,8 @@ export function useClosedPeaks(
     );
     for (const side of ["collateral", "debt"] as const) {
       const p = out[side].peak;
+      const without = side === "collateral" && p ? model.heldWithout.get(p.day - startDay) : undefined;
+      if (p && without) p.without = without;
       if (p) p.rows = p.rows.map((r) => ({ ...r, symbol: nameOf.get(r.asset?.toLowerCase() ?? "") ?? r.symbol }));
       // In development, say why a side has no peak: rows the card's assets
       // did not match, unpriced days, or no held row above zero at a close.
@@ -185,6 +187,7 @@ export function useClosedPeaks(
       if (state === "not-recorded" || !peak) return words(NOT_RECORDED, "data-card-not-recorded");
       const at = formatDate(peak.day * 86_400);
       const prov = heldDayProv(`Peak value, ${label.toLowerCase()}`, at, peak.rows, formatCompactUsd);
+      if (peak.without) prov.summary += withoutSentence(peak.without);
       // Days a held asset had no price carry no dollar figure, so the peak
       // is the highest of the others.
       const info: Provenance = unpriced.length

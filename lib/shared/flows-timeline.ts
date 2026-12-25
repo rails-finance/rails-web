@@ -26,6 +26,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
+import { smallWithout } from "@/lib/shared/near-price";
 import type { LineSpan } from "@/lib/shared/sum-receipt";
 import type { LevelReads } from "@/lib/shared/level-reads";
 import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
@@ -329,6 +330,12 @@ export interface FlowAssetHeld {
   /** Grown by interest since the event that recorded it (`FlowIndexes`):
    *  `amount` is `recorded` × `index` ÷ `anchor`. */
   grown?: FlowGrowth;
+}
+
+/** Collateral a side's figure stands without (`smallWithout`, near-price.ts). */
+export interface SmallHeld {
+  symbol: string;
+  amount: number;
 }
 
 /** How a balance between events was grown by interest. */
@@ -859,6 +866,10 @@ export interface FlowModel {
    *  figure there has none (ui-jobs 743). */
   heldUnpriced: Map<number, Record<FlowSide, string[]>>;
   liveHeld: FlowAssetHeld[];
+  /** Per stop, and at the live one, the collateral the figure stands without
+   *  (`smallWithout`, near-price.ts): in no list of what is held. */
+  heldWithout: Map<number, SmallHeld[]>;
+  liveWithout: SmallHeld[];
   /** The shared x-axis, fixed for the position so bars never rescale. */
   axis: { max: number; ticks: number[] };
   /** Each bar's length at the live stop, for the "today" outline. */
@@ -874,6 +885,7 @@ export interface FlowModel {
     held: FlowAssetHeld[];
     /** The assets held then with no price: their side states no figure. */
     unpriced?: Record<FlowSide, string[]>;
+    without?: SmallHeld[];
     events: number;
     txs: number | null;
   };
@@ -913,6 +925,8 @@ export interface FlowSegment {
   notRead?: true;
   /** On the held segment, those of `unpriced` whose balance today was not read. */
   unread?: string[];
+  /** On the held and opening collateral, what the figure stands without. */
+  without?: SmallHeld[];
   /** On a line whose legs carry no parts: how many events it adds, and the
    *  first and last of them (not enumerable). */
   adds?: (symbol?: string) => LineSpan;
@@ -1342,9 +1356,16 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const held = new Map<string, { symbol: string; side: FlowSide; amount: number; index?: number; day: number }>();
   const eventPrice = new Map<string, PriceAt>();
   const seriesCursor = new Map<string, { i: number }>();
+  /** The asset's last price recorded by a stop, however old. */
+  const lastPrice = (asset: string, stop: number): number | undefined => {
+    const s = (series.get(asset) ?? []).findLast((o) => o.day <= stop && o.usd > 0);
+    const e = eventPrice.get(asset);
+    return s && e ? (e.day > s.day ? e.usd : s.usd) : (s ?? e)?.usd;
+  };
   const valued: FlowModel["valued"] = [];
   const heldAt: FlowAssetHeld[][] = [];
   const heldUnpriced: FlowModel["heldUnpriced"] = new Map();
+  const heldWithout: FlowModel["heldWithout"] = new Map();
   const inDollars = !t.unit && !t.sideUnits;
   const faceSides = new Set(t.words?.moment?.face ?? []);
   const stale: FlowModel["stale"] = new Map();
@@ -1419,7 +1440,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     let coll = 0;
     let debt = 0;
     const staleHere: StalePrice[] = [];
-    const lines: {
+    let lines: {
       asset: string;
       h: { symbol: string; side: FlowSide; amount: number };
       usd: number;
@@ -1483,6 +1504,17 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
         const old = daily ? stop - p.day > gapDays : (startDay + stop + 1) * DAY_S - p.ts > gapDays * DAY_S;
         if (old) staleHere.push({ symbol: h.symbol, side: h.side, pricedAt: p.ts, usd });
       }
+    }
+    // Collateral under a cent with no price: the day's figure stands without it.
+    const noFigure = unpricedHere.collateral.length ? lines.filter((l) => !l.p && l.h.side === "collateral") : [];
+    if (inDollars && smallWithout(noFigure.map((l) => ({ amount: l.h.amount, last: lastPrice(l.asset, stop) })))) {
+      heldWithout.set(
+        stop,
+        noFigure.map(({ h }) => ({ symbol: h.symbol, amount: h.amount })),
+      );
+      unpricedHere.collateral = [];
+      lines = lines.filter((l) => !noFigure.includes(l));
+      coll = lines.reduce((a, l) => (l.h.side === "collateral" ? addCents(a, l.usd) : a), 0);
     }
     // A repricing: a held asset whose price was stale at the previous stop
     // gets a newer one, and the step moves its side by REPRICE_SHARE or more.
@@ -1583,10 +1615,15 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
         t.live.old,
       ),
     inDollars,
+    (symbol) => {
+      const of = [...held].filter(([k, h]) => k.startsWith("collateral:") && h.symbol === symbol);
+      return of.length === 1 ? lastPrice(of[0][0].slice("collateral:".length), liveStop) : undefined;
+    },
   );
   const live = stated.live;
   const liveHeld = stated.rows;
   const liveStated = stated.stated;
+  const liveWithout = stated.without;
   const liveUnsure = stated.unsure;
   const last = rows[rows.length - 1];
   const liveDrawn = drawnLive({ live, liveHeld });
@@ -1673,6 +1710,8 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     ...(t.addresses ? { addresses: t.addresses } : {}),
     heldAt,
     heldUnpriced,
+    heldWithout,
+    liveWithout,
     liveHeld,
     liveStated,
     liveUnsure,
@@ -1768,13 +1807,16 @@ function liveFromRows(
   live: FlowLive,
   rows: FlowAssetHeld[],
   inDollars: boolean,
+  /** A collateral asset's last recorded price, however old. */
+  lastPrice: (symbol: string) => number | undefined,
 ): {
   live: FlowLive;
   rows: FlowAssetHeld[];
+  without: SmallHeld[];
   stated: FlowSide[];
   unsure: { side: FlowSide; why: string; symbol?: string }[];
 } {
-  if (!inDollars) return { live, rows, stated: [], unsure: live.unsure ?? [] };
+  if (!inDollars) return { live, rows, without: [], stated: [], unsure: live.unsure ?? [] };
   const unsure: { side: FlowSide; why: string; symbol?: string }[] = [];
   const held = (r: FlowAssetHeld) => r.unread || (r.amount ?? 0) > 0 || Math.abs(r.usd) >= 0.005;
   // A held asset with no price row has no figure: its side draws "—", never
@@ -1782,6 +1824,10 @@ function liveFromRows(
   rows = rows.map((r) =>
     held(r) && !r.unpriced && !((r.amount ?? 0) > 0 && r.priced?.price != null) ? { ...r, unpriced: true as const } : r,
   );
+  // Collateral under a cent with no price: today's figure stands without it.
+  const noFigure = rows.filter((r) => r.side === "collateral" && r.unpriced && !r.unread && (r.amount ?? 0) > 0);
+  const small = smallWithout(noFigure.map((r) => ({ amount: r.amount as number, last: lastPrice(r.symbol) })));
+  if (small) rows = rows.filter((r) => !noFigure.includes(r));
   const sum = (side: FlowSide): number | null => {
     let c = 0;
     for (const r of rows) {
@@ -1822,10 +1868,18 @@ function liveFromRows(
       debtUsd: ok(debt) ? debt : live.debtUsd,
     },
     rows,
+    without: small ? noFigure.map((r) => ({ symbol: r.symbol, amount: r.amount as number })) : [],
     // The sides stated in rows: both, on a model in dollars.
     stated: (["collateral", "debt"] as const).filter((x) => (x === "collateral" ? coll : debt) != null),
     unsure,
   };
+}
+
+/** Whether anything is held or owed after the last day's events, collateral
+ *  its figure stands without included. */
+export function holdsAtEnd(m: FlowModel): boolean {
+  const end = m.heldAt.length - 1;
+  return m.heldWithout.has(end) || (m.heldAt[end] ?? []).some((h) => h.unread || (h.amount ?? 0) > 0);
 }
 
 /** Each asset's part of the position at a stop: what is held and owed, and
@@ -2101,7 +2155,7 @@ function sideState(
   now: number,
   interest: number | null,
   parts?: PartsSource,
-  held?: { rows: FlowAssetHeld[]; unpriced: string[]; unread?: string[]; notRead?: true },
+  held?: { rows: FlowAssetHeld[]; unpriced: string[]; unread?: string[]; notRead?: true; without?: SmallHeld[] },
 ): FlowSideState {
   const bs = m.buckets.filter((b) => b.side === side);
   const outs = bs.filter((b) => b.dir === "out");
@@ -2128,6 +2182,7 @@ function sideState(
       ...(held?.unpriced.length ? { unpriced: held.unpriced } : {}),
       ...(held?.notRead ? { notRead: true as const } : {}),
       ...(held?.unread?.length ? { unread: held.unread } : {}),
+      ...(held?.without?.length ? { without: held.without } : {}),
     },
     ...outs.map((b) => {
       const v = Math.max(0, cum[b.key] ?? 0);
@@ -2169,6 +2224,7 @@ function sideState(
       value: v,
       ...(openUnpriced.length ? { unpriced: openUnpriced } : {}),
       ...(openUnread.length ? { unread: openUnread } : {}),
+      ...(side === "collateral" && m.opening.without ? { without: m.opening.without } : {}),
     });
   }
   const rest = total - exact.reduce((s, x) => s + x.value, 0);
@@ -2279,6 +2335,7 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
       rows: isLive ? here.filter((h) => m.liveStated.includes(h.side)) : here,
       unpriced,
       unread: here.filter((h) => h.side === side && h.unread).map((h) => h.symbol),
+      without: side === "debt" ? [] : isLive ? m.liveWithout : (m.heldWithout.get(vi) ?? []),
     };
   };
   const unitRows = (side: FlowSide) =>
@@ -2463,6 +2520,7 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
     unsureFlows: m.unsureFlows.map((u) => ({ ...u, stop: Math.max(0, u.stop - from) })),
     heldAt: m.heldAt.slice(from),
     heldUnpriced: new Map([...m.heldUnpriced].filter(([k]) => k >= from).map(([k, v]) => [k - from, v])),
+    heldWithout: new Map([...m.heldWithout].filter(([k]) => k >= from).map(([k, v]) => [k - from, v])),
     axis: axisFor(peak),
     ...(m.sideAxes ? { sideAxes: { collateral: axisFor(sidePeak.collateral), debt: axisFor(sidePeak.debt) } } : {}),
     today,
@@ -2472,6 +2530,7 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
       debt: before?.debt ?? 0,
       held: m.heldAt[from - 1] ?? [],
       ...(m.heldUnpriced.has(from - 1) ? { unpriced: m.heldUnpriced.get(from - 1) } : {}),
+      ...(m.heldWithout.has(from - 1) ? { without: m.heldWithout.get(from - 1) } : {}),
       events: baseRow?.events ?? 0,
       txs: baseRow?.txs ?? null,
     },
