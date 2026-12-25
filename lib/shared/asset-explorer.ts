@@ -17,7 +17,9 @@
 //
 // Pure: the server builds the cards, the page's client island filters them.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
+import { formatDate } from "@/lib/date";
+import { DIFFERENCE_NOTE } from "@/lib/utils/format";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import type { ChipUse } from "@/lib/shared/asset-uses";
 import { assetHref, type LinkKind, type RosterLinkRef } from "@/lib/shared/asset-roster";
@@ -84,30 +86,63 @@ export interface CardFigure {
   asOf: { block: number; ts: number } | null;
   /** The figure in a sentence, for its title. */
   title: string;
-  /** Where its receipt reads it: transfers added up by the index, a contract's
-   *  total, or the open Troves' debts, with how many there are. */
-  from: { kind: "transfers" } | { kind: "contract"; name: string; address: string } | { kind: "troves"; count: number };
+  /** Where its receipt reads it. */
+  from: FigureSource;
 }
+
+export type FigureSource =
+  /** Transfers added up by the index up to `block`, on top of what the token
+   *  had at `start`: nothing where the index holds every one since the token was
+   *  deployed, its totalSupply() at the block where it does not. */
+  | {
+      kind: "transfers";
+      block: number;
+      start?: { kind: "whole" | "anchored"; block: number; amount: string };
+    }
+  | { kind: "contract"; name: string; address: string }
+  /** The open Troves' debts: how many, over how many reads of the list, and when
+   *  the last of them was made (Unix seconds). */
+  | { kind: "troves"; count: number; reads: number; readAt: number };
+
+/** Short of its count and dates: scripts/verify/fixtures/receipt-inputs-known.json. */
+export const SUPPLY_FORMULA = "supply at the start + Σ mints − Σ burns";
+
+/** "25 Dec 2026, 09:14 UTC". */
+const readTime = (ts: number) => `${formatDate(ts)}, ${new Date(ts * 1000).toISOString().slice(11, 16)} UTC`;
 
 /** A card figure's receipt (A5.11). */
 export function cardFigureProv(f: CardFigure): Provenance {
-  const summary = `${f.unit} ${f.label.toLowerCase()} — ${f.title.charAt(0).toLowerCase()}${f.title.slice(1)}.`;
+  const name = `${f.unit} ${f.label.toLowerCase()}`;
+  const said = `${f.title.charAt(0).toLowerCase()}${f.title.slice(1)}`;
   const source = f.asOf ? { source: { block: f.asOf.block } } : {};
   switch (f.from.kind) {
-    case "transfers":
+    case "transfers": {
+      const { start, block } = f.from;
+      const startRow: ProvInput = {
+        label: "supply at the start",
+        value: start ? `${start.amount} ${f.unit}` : "—",
+        kind: "chain",
+        note: !start
+          ? "the server's answer does not state it"
+          : start.kind === "whole"
+            ? "the index holds every transfer since the token was deployed"
+            : `totalSupply() at block ${start.block.toLocaleString("en-US")}, where the index starts`,
+      };
       return {
         kind: "chain-derived",
         pclass: "indexed",
-        summary,
+        summary: `${name} — ${said}. The server sends the total alone, without how many mints and burns it adds or their dates.`,
         via: "rails-server · Rails's index of the token's Transfer logs",
-        rule: "The token's mints less its burns, added up by the index. The page reads the total alone.",
-        ...source,
+        formula: SUPPLY_FORMULA,
+        inputs: [startRow, ...sumRows({ events: null, of: "mints and burns" })],
+        source: { block },
       };
+    }
     case "contract":
       return {
         kind: "chain",
         pclass: "state",
-        summary,
+        summary: `${name} — ${said}.`,
         contract: { name: f.from.name, address: f.from.address },
         via: "totalSupply() @ head",
         ...source,
@@ -116,10 +151,14 @@ export function cardFigureProv(f: CardFigure): Provenance {
       return {
         kind: "derived",
         pclass: "indexed",
-        summary,
+        summary: `${name} — ${said}. The list states no block, and a Trove that changed while it was read can stand at either debt. ${DIFFERENCE_NOTE}`,
         via: "the explorer's list of open Troves",
         formula: "Σ current debt",
-        inputs: sumRows({ events: f.from.count, of: "open Troves", within: "one read of the list" }),
+        inputs: sumRows({
+          events: f.from.count,
+          of: "open Troves",
+          within: `${f.from.reads === 1 ? "one read" : `${f.from.reads.toLocaleString("en-US")} reads`} of the list, ${readTime(f.from.readAt)}`,
+        }),
       };
   }
 }

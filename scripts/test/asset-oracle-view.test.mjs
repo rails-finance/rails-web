@@ -399,13 +399,22 @@ test("the 30-day change lists the two stored prices it is between", () => {
   assert.deepEqual(
     c.inputs.map((i) => [i.value, i.note]),
     [
-      ["$110", "the close of 18 Nov 2025"],
-      ["$100", "the close of 19 Oct 2025"],
+      ["$110", "the stored close of 18 Nov 2025"],
+      ["$100", "the stored close of 19 Oct 2025"],
     ],
   );
+  assert.match(c.summary, /last stored price, 18 Nov 2025, against the one of 19 Oct 2025, 30 days before it/);
+  const older = view.changeProv({ ...row, changeFrom: [20373, 100] }, "WETH");
+  assert.match(older.summary, /the one of 12 Oct 2025, 37 days before it/);
   const live = view.changeProv({ ...row, asOf: { ts: 1, block: 24000000 } }, "WETH");
   assert.equal(live.inputs[0].note, "in force at block 24,000,000");
-  assert.equal(view.changeProv({ ...row, change: null, changeFrom: undefined }, "WETH"), null);
+  const none = view.changeProv({ ...row, change: null, changeFrom: undefined }, "WETH");
+  assert.ok(!none.formula && !none.inputs);
+  assert.match(
+    none.summary,
+    /The page holds no price within 7 days of 19 Oct 2025, 30 days before the last stored one/,
+  );
+  assert.equal(view.changeProv({ ...row, price: null }, "WETH"), null);
 });
 
 // ── Also listed by (A2.7) ──────────────────────────────────────────────────

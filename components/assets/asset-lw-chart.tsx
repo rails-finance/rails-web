@@ -29,6 +29,7 @@ import { fetchPriceRounds, type RoundsAnswer } from "@/lib/api/fetch-price-round
 import { formatDate } from "@/lib/date";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { formatPrice } from "@/lib/shared/flows-price";
+import { formatExact } from "@/lib/utils/format";
 import type { PageLine } from "@/lib/shared/asset-roster";
 import type { PriceCell } from "@/lib/shared/asset-oracle-view";
 import {
@@ -139,13 +140,21 @@ function HeadNow({ head }: { head: HeadPrice }) {
           data-asset-price-change={head.change}
         >
           {head.changeInfo ? (
-            <Prov info={head.changeInfo} value={String(head.change * 100)}>
+            <Prov info={head.changeInfo} value={formatExact(head.change * 100)}>
               {fmtChange(head.change)}
             </Prov>
           ) : (
             fmtChange(head.change)
           )}{" "}
           <span className="text-rb-500">30D</span>
+        </span>
+      )}
+      {head.change == null && head.changeInfo && (
+        <span className="text-sm text-rb-500" data-asset-price-change="">
+          <Prov info={head.changeInfo} value="—">
+            —
+          </Prov>{" "}
+          30D
         </span>
       )}
       {head.updated && (

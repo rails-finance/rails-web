@@ -14,7 +14,8 @@
 
 import { formatDate } from "../date";
 import { formatExact } from "../utils/format";
-import type { ChainPrice } from "./asset-prices";
+import { NEAR_DAYS } from "./near-price";
+import { ROW_DAYS, type ChainPrice } from "./asset-prices";
 import { delayedLine, protocolFamily, type PageLine, type PageSeries } from "./asset-roster";
 import { seriesExplorer } from "./asset-via";
 import type { AssetPricesNow, LinePriceNow } from "./asset-prices-now";
@@ -481,34 +482,41 @@ export function priceProv(line: Pick<PageLine, "oracle">, p: LinePriceNow, symbo
   };
 }
 
-/** The header's 30-day change's receipt: the two stored prices it is between.
- *  Null where the row has no change. */
+/** Why a series whose last stored price is `day`'s has no 30-day change. */
+export const noChangeWhy = (day: number) =>
+  `30-day change — not worked out. The page holds no price within ${NEAR_DAYS} days of ${formatDate(new Date((day - ROW_DAYS) * DAY_MS))}, ${ROW_DAYS} days before the last stored one.`;
+
+/** The header's 30-day change's receipt: the two stored prices it is between,
+ *  or, on the "—" of a row with none near enough, why. Null where the row has
+ *  no price. */
 export function changeProv(
   row: Pick<ChainPrice, "oracle" | "price" | "day" | "asOf" | "change" | "changeFrom">,
   symbol: string,
 ): Provenance | null {
-  if (row.change == null || row.price == null || row.day == null || !row.changeFrom) return null;
-  const [day, price] = row.changeFrom;
+  if (row.price == null || row.day == null) return null;
   const on = (d: number) => formatDate(new Date(d * DAY_MS));
-  const input = (label: string, value: number, note: string): ProvInput => ({
+  if (row.change == null || !row.changeFrom) return { kind: "derived", summary: noChangeWhy(row.day) };
+  const [day, price] = row.changeFrom;
+  const input = (label: string, value: number, note: string, kind: ProvInput["kind"] = "chain-derived"): ProvInput => ({
     label,
     value: `$${formatExact(value)}`,
-    kind: "chain",
+    kind,
     pclass: "oracle",
     note,
   });
   return {
     kind: "derived",
-    summary: `30-day change — ${symbol}'s last stored price against the one 30 days before it, both from ${row.oracle ?? "the charted oracle"}. The price beside it is read now, so it can differ from the last stored one.`,
+    summary: `30-day change — ${symbol}'s last stored price, ${on(row.day)}, against the one of ${on(day)}, ${row.day - day} days before it, both from ${row.oracle ?? "the charted oracle"}. The price beside it is read now, so it can differ from the last stored one.`,
     via: "the oracle prices Rails stores",
     formula: "last price ÷ earlier price − 1",
     inputs: [
       input(
         "last price",
         row.price,
-        row.asOf ? `in force at block ${row.asOf.block.toLocaleString("en-US")}` : `the close of ${on(row.day)}`,
+        row.asOf ? `in force at block ${row.asOf.block.toLocaleString("en-US")}` : `the stored close of ${on(row.day)}`,
+        row.asOf ? "chain" : undefined,
       ),
-      input("earlier price", price, `the close of ${on(day)}`),
+      input("earlier price", price, `the stored close of ${on(day)}`),
     ],
   };
 }
