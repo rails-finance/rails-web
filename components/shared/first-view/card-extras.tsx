@@ -13,13 +13,14 @@ import {
   type FirstViewFigure,
   type FirstViewFromCard,
   type FirstViewGlance,
+  type FirstViewHeadline,
   type FirstViewOutcome,
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
 import { liveDiffers, type LiveSides } from "@/components/shared/first-view/live-differs";
 import { unavailableWords } from "@/components/shared/position-card-panel";
 import { FirstView } from "@/components/shared/first-view/first-view";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import { Prov, ProvNote, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
 
@@ -364,7 +365,7 @@ export function liquidationNote(
  *  life's, and little moves when the life lands. */
 export function lifePending(slots: FirstViewSlots): Pick<FirstViewSlots, "headlines" | "summary"> {
   return {
-    headlines: slots.headlines.map((h) => ({ ...h, value: null, pending: true })),
+    headlines: slots.headlines.map((h) => ({ ...h, value: null, valueRoom: h.value, pending: true })),
     summary: (
       <span className="block" data-first-view-pending="">
         <SkeletonBar width="100%" height={28} className="flex" />
@@ -373,6 +374,65 @@ export function lifePending(slots: FirstViewSlots): Pick<FirstViewSlots, "headli
     ),
   };
 }
+
+const REOPENED =
+  "The balance reached zero and the position was opened again, so this is the highest over its whole history.";
+
+const LAST_OPENED = "The balance had reached zero before, so this is the highest since the position was last opened.";
+
+const allTime = (label: string) => `${label}, all time`;
+
+/** A closed overview's peaks with room for the longest label they can take, so
+ *  the one the read brings moves nothing. */
+export const roomForAllTime = (headlines: readonly FirstViewHeadline[], drawn = headlines): FirstViewHeadline[] => {
+  const labelRoom = headlines.map((h) => allTime(h.label)).reduce((a, b) => (b.length > a.length ? b : a), "");
+  return drawn.map((h) => ({ ...h, labelRoom }));
+};
+
+/** The peaks of a closed position that emptied and was opened again: the whole
+ *  history's, which each label and receipt says. */
+export const wholeHistoryPeaks = (headlines: readonly FirstViewHeadline[]) => notedPeaks(headlines, REOPENED, allTime);
+
+/** The same position's peaks since it was last opened: each tip and receipt
+ *  says so. */
+export const lastLifePeaks = (headlines: readonly FirstViewHeadline[]) => notedPeaks(headlines, LAST_OPENED);
+
+const notedPeaks = (
+  headlines: readonly FirstViewHeadline[],
+  note: string,
+  label = (l: string) => l,
+): FirstViewHeadline[] =>
+  headlines.map((h) => {
+    if (h.value === "—") return h;
+    const noted = (x: ReactNode) => (x == null ? x : <ProvNote note={note}>{x}</ProvNote>);
+    const part = h.assetsPart;
+    const total = part?.peak?.total;
+    return {
+      ...h,
+      label: label(h.label),
+      tip: typeof h.tip === "string" ? `${h.tip} ${note}` : (h.tip ?? note),
+      value: noted(h.value),
+      ...(h.below != null ? { below: noted(h.below) } : {}),
+      ...(part
+        ? {
+            assetsPart: {
+              ...part,
+              label: label(part.label),
+              ...(part.list != null ? { list: noted(part.list) } : {}),
+              ...(part.lead ? { lead: { ...part.lead, value: noted(part.lead.value) } } : {}),
+              ...(total
+                ? {
+                    peak: {
+                      ...part.peak,
+                      total: { ...total, info: { ...total.info, summary: `${total.info.summary} ${note}` } },
+                    },
+                  }
+                : {}),
+            },
+          }
+        : {}),
+    };
+  });
 
 /** A closed overview's peaks and summary where the read ended without its
  *  history: whether the account emptied and started again is not known, so

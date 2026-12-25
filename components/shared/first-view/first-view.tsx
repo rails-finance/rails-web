@@ -23,7 +23,7 @@ import { AssetBreakdownPanel } from "@/components/shared/asset-donut";
 import { PeakLine } from "@/components/shared/closed-peak";
 import { PaneToday } from "@/components/shared/first-view/pane-today";
 import { StandingSlot } from "@/components/shared/event-pane";
-import { Prov, ProvInert } from "@/components/shared/provenance";
+import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -197,18 +197,14 @@ export function Headline({
   small?: boolean;
   toggle?: { open: boolean; panelId: string; onToggle: () => void; buttonRef: (el: HTMLButtonElement | null) => void };
 }) {
-  const amount = h.pending ? (
-    <span className="flex h-9 items-center sm:h-10" data-first-view-pending="">
-      <SkeletonBar width={96} figure />
-    </span>
-  ) : (
+  const figure = (
     // An icon keeps its size where the column is narrow: it goes under the amount.
     <span className="flex flex-col items-start [&_[data-asset-amount]]:flex-wrap [&_[data-asset-amount]]:gap-y-1 [&_img]:max-w-none [&_img]:shrink-0">
       <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span
           className={`font-bold tabular-nums ${small ? "text-2xl" : "text-3xl sm:text-4xl"} ${h.muted ? "text-rb-500" : "text-foreground/90"}`}
         >
-          {h.value}
+          {h.pending ? h.valueRoom : h.value}
         </span>
         {h.assets}
       </span>
@@ -216,13 +212,36 @@ export function Headline({
       {h.below != null && <span className="mt-0.5 text-xs font-normal text-rb-500">{h.below}</span>}
     </span>
   );
+  const bar = (
+    <span className="flex h-9 items-center sm:h-10" data-first-view-pending="">
+      <SkeletonBar width={96} figure />
+    </span>
+  );
+  // The amount the bar stands for, unseen, keeps its place's height.
+  const amount = !h.pending ? (
+    figure
+  ) : h.valueRoom == null ? (
+    bar
+  ) : (
+    <span className="grid *:[grid-area:1/1]">
+      <span className="invisible" aria-hidden>
+        <ProvDetached>{figure}</ProvDetached>
+      </span>
+      {bar}
+    </span>
+  );
   const part = h.assetsPart;
   return (
     <div className="min-w-0" {...{ [small ? "data-topline-headline" : "data-first-view-headline"]: h.hook }}>
-      <div className="text-sm text-rb-500">
-        <Tipped tip={h.tip} figures={h.tipFigures} label={h.label}>
-          {h.label}
-        </Tipped>
+      <div
+        className={`text-sm text-rb-500 ${h.labelRoom ? "grid items-end before:invisible before:[grid-area:1/1] before:content-[attr(data-label-room)]" : ""}`}
+        {...(h.labelRoom ? { "data-label-room": h.labelRoom } : {})}
+      >
+        <div className="[grid-area:1/1]">
+          <Tipped tip={h.tip} figures={h.tipFigures} label={h.label}>
+            {h.label}
+          </Tipped>
+        </div>
       </div>
       {part && toggle ? (
         <button
@@ -255,8 +274,12 @@ export function Headline({
       ) : (
         <div className="mt-1">{amount}</div>
       )}
-      {h.usd != null && !h.pending && (
-        <div className="mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400">{h.usd}</div>
+      {h.usd != null && (!h.pending || h.valueRoom != null) && (
+        <div
+          className={`mt-1 text-sm font-semibold tabular-nums text-green-600 dark:text-green-400 ${h.pending ? "invisible" : ""}`}
+        >
+          {h.pending ? <ProvDetached>{h.usd}</ProvDetached> : h.usd}
+        </div>
       )}
     </div>
   );
@@ -573,7 +596,11 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
               </div>
               <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
                 <div className="max-w-3xl">
-                  <p className="text-[15px] leading-7 text-rb-500" data-anatomy="Z1.5" data-first-view-summary="">
+                  <p
+                    className={`text-[15px] leading-7 text-rb-500 ${slots.summaryRoom ? "min-h-28 min-[360px]:min-h-21 sm:min-h-14" : ""}`}
+                    data-anatomy="Z1.5"
+                    data-first-view-summary=""
+                  >
                     {history ? (
                       <FirstViewHistorySummary history={history} />
                     ) : (

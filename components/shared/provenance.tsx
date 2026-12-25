@@ -298,6 +298,13 @@ export function ProvInert({ children }: { children: ReactNode }) {
   return <ProvInertCtx.Provider value={true}>{children}</ProvInertCtx.Provider>;
 }
 
+const ProvNoteCtx = createContext<string | null>(null);
+
+/** A subtree whose receipts each end their summary with one more sentence. */
+export function ProvNote({ note, children }: { note: string; children: ReactNode }) {
+  return <ProvNoteCtx.Provider value={note}>{children}</ProvNoteCtx.Provider>;
+}
+
 /** A subtree whose figures read as plain text: a tooltip that repeats a
  *  figure the card already traces registers no second receipt. */
 export function ProvDetached({ children }: { children: ReactNode }) {
@@ -1081,7 +1088,7 @@ export function locateEntries(getTargets: () => ProvReceiptEntry[], opts: { scro
  *  stray lozenges around a value that's lost its pill. Nest the other way —
  *  `<StatValue><Prov>…</Prov></StatValue>`. */
 export function Prov({
-  info,
+  info: given,
   value,
   symbol,
   echo,
@@ -1116,6 +1123,8 @@ export function Prov({
   unscoped?: boolean;
   children: ReactNode;
 }) {
+  const note = useContext(ProvNoteCtx);
+  const info = useMemo(() => (note ? { ...given, summary: `${given.summary} ${note}` } : given), [given, note]);
   const scope = useContext(ProvReceiptsScopeCtx);
   const unscopedBySite = useContext(ProvUnscopedCtx);
   const source = useContext(ProvSourceCtx);
