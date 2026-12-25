@@ -1,0 +1,88 @@
+// The chart's share price on a past day lists what it is worked from, or says
+// which input the page lacks (lib/sky-savings/flows.ts skyShareLine).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import "tsx";
+import "../verify/lib/server-only-hook.mjs";
+
+const load = async (p) => {
+  const m = await import(p);
+  return m.default ?? m;
+};
+const { skyShareLine } = await load("../../lib/sky-savings/flows.ts");
+const { jugRpow, RAY } = await load("../../lib/makerdao/drip.ts");
+const { untracedInputs } = await load("../../lib/shared/prov-untraced.ts");
+
+const SSR = "1000000001319814646461804288";
+const CHI = "1118752132185543907710450541";
+const DAY = 20_790;
+const END = (DAY + 1) * 86_400;
+const RHO = END - 5_000;
+const result = ((jugRpow(BigInt(SSR), 5_000n, RAY) * BigInt(CHI)) / RAY).toString();
+const ssr = [
+  { blockNumber: 90, ssr: "1000000001000000000000000000" },
+  { blockNumber: 100, ssr: SSR },
+  { blockNumber: 101, ssr: "1000000002000000000000000000" },
+];
+const line = (chiAtDayEnd, events, changes = ssr) =>
+  skyShareLine(
+    { chiDaily: [{ day: DAY, date: "", lastDripBlock: 100, chiAtDayEnd }], ssr: changes },
+    DAY,
+    { block: 200, chi: CHI },
+    DAY + 1,
+    events,
+  );
+const event = [{ blockNumber: 100, timestamp: RHO, context: { data: { chi: CHI } } }];
+const row = (rows, label) => rows.find((r) => r.label.startsWith(label));
+
+test("with an event in the last Drip's block, the rows give the printed price", () => {
+  const s = line(result, event);
+  const rows = s.inputs(DAY);
+  assert.deepEqual(untracedInputs(s.here.formula, rows), []);
+  const v = (label) => BigInt(row(rows, label).value);
+  assert.equal(v("ssr"), BigInt(SSR), "the rate set in the Drip's block is in force");
+  const worked = (v("chi") * jugRpow(v("ssr"), v("day end") - v("rho"), RAY)) / 10n ** 27n;
+  assert.equal(worked.toString(), result);
+  assert.equal(Number(worked) / 1e27, s.points[0][1]);
+  assert.doesNotMatch(row(rows, "the result").note, /different|cannot/);
+});
+
+test("rows that give another figure say so", () => {
+  const rows = line((BigInt(result) + 1n).toString(), event).inputs(DAY);
+  assert.match(row(rows, "the result").note, /the rows above give a different figure/);
+});
+
+test("without one, chi and rho are — with the reason, and ssr and the day end stand", () => {
+  const s = line(result, []);
+  const rows = s.inputs(DAY);
+  assert.deepEqual(untracedInputs(s.here.formula, rows), ["chi", "rpow", "rho"]);
+  assert.equal(row(rows, "ssr").value, SSR);
+  assert.equal(row(rows, "day end").value, String(END));
+  for (const l of ["chi", "rho"]) assert.match(row(rows, l).note, /block 100.*leaves it out/);
+  assert.match(row(rows, "the result").note, /without chi and rho$/);
+  assert.match(row(line(result, [], []).inputs(DAY), "ssr").note, /no Savings Rate change/);
+});
+
+test("today's point is the card's share price, whose receipt is there", () => {
+  assert.equal(line(result, event).inputs(DAY + 1), null);
+});
+
+test("the sample page's days each list the day end and the result", () => {
+  const f = JSON.parse(
+    readFileSync(new URL("../fixtures/sky-savings-position-page/sample.json", import.meta.url), "utf8"),
+  );
+  const { chiDaily } = f.rates.data;
+  const s = skyShareLine(
+    f.rates.data,
+    chiDaily[0].day,
+    f.position.asOf,
+    chiDaily.at(-1).day + 1,
+    f.timeline.data.events,
+  );
+  for (const [day, value] of s.points.slice(0, -1)) {
+    const rows = s.inputs(day);
+    assert.equal(row(rows, "day end").value, String((day + 1) * 86_400));
+    assert.equal(Number(row(rows, "the result").value) / 1e27, value);
+  }
+});

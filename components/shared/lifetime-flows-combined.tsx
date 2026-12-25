@@ -2777,6 +2777,7 @@ function healthProv(s: FlowPriceSeries, r: PriceAt, dayWord: string): Provenance
  *  cursor's day, read at its block. */
 function readoutProv(s: FlowPriceSeries, r: PriceAt, dayWord: string, pointWord: string, isLive: boolean): Provenance {
   const block = r.point[2];
+  const inputs = s.inputs?.(r.point[0]);
   // A series in its family's words (Sky's share price); a day worked between
   // two reads (Maple's pool rate) in its own.
   if (s.here)
@@ -2791,7 +2792,9 @@ function readoutProv(s: FlowPriceSeries, r: PriceAt, dayWord: string, pointWord:
       )
         .replace("{block}", block?.toLocaleString("en-US") ?? "")
         .replace("{day}", r.carried ? `${dayWord}, carried from ${pointWord}` : dayWord),
-      ...(s.here.formula ? { formula: s.here.formula } : {}),
+      // Today's point is the card's figure, whose receipt there has the working.
+      ...(s.here.formula && !(s.inputs && !inputs) ? { formula: s.here.formula } : {}),
+      ...(inputs ? { inputs } : {}),
       ...(block != null ? { source: { block } } : {}),
     };
   return {
