@@ -154,3 +154,21 @@ for (const [name, call] of Object.entries(CLIENTS)) {
     assert.deepEqual(seen, []);
   });
 }
+
+test("the Aave V4 health factor asks for the event's own reserve, and names the one answered", async (t) => {
+  const side = { status: [false, true], debt: ["1", "0"] };
+  const account = ["0", "0", "0", "0", "0", "0", "0"];
+  const seen = stubFetch(() =>
+    json(
+      { block: 100, before: account, after: account, reserve: { id: 7, decimals: "6", before: side, after: side } },
+      200,
+    ),
+  );
+  t.after(() => test.mock.restoreAll());
+  skew += 60_000;
+  const got = await serverAaveV4HealthFactorAround(WALLET, WALLET, 100, WALLET, 27);
+  assert.equal(new URL(seen.at(-1)).searchParams.get("reserve"), "27");
+  assert.equal(got.reserveId, 7);
+  await serverAaveV4HealthFactorAround(WALLET, WALLET, 100, WALLET);
+  assert.equal(new URL(seen.at(-1)).searchParams.has("reserve"), false);
+});

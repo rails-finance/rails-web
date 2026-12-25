@@ -128,7 +128,7 @@ function openBullets(
   lead =
     !supplyStr && borrowStr && spoke.totalSupplyUsd <= 0
       ? positionNodes("lead_debt_only", { debt_assets: name(borrowStr) })
-      : noPrices && supplyStr && borrowStr
+      : (noPrices || spoke.collateralUnclear) && supplyStr && borrowStr
         ? positionNodes("lead_unpriced", { supply_assets: name(supplyStr), debt_assets: name(borrowStr) })
         : collStr && borrowStr
           ? positionNodes("lead", {

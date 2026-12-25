@@ -73,8 +73,8 @@ import {
 import { partialSumProv } from "@/lib/aave-v4/unpriced";
 import { aaveV4PeakState, type AaveV4UsdResult } from "@/lib/aave-v4/usd-receipt";
 import { aaveV4SpokeSideUsd } from "@/lib/aave-v4/spoke-usd";
-import type { AaveV4Peak } from "@/lib/aave-v4/spoke-cards";
-import { aaveV4NoFigureLine, AAVE_V4_PEAK_WHAT } from "@/lib/aave-v4/price-notes";
+import type { AaveV4Peak, AaveV4PeakWithheld } from "@/lib/aave-v4/spoke-cards";
+import { aaveV4NoFigureLine, aaveV4PeakWithheldLine, AAVE_V4_PEAK_WHAT } from "@/lib/aave-v4/price-notes";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
 import { PanelFigure } from "@/components/shared/position-card-panel";
@@ -87,7 +87,7 @@ export type { AaveSpokeCardInfo };
 const isPending = (r: AaveV4UsdResult | null): boolean => r != null && r.prov == null && r.state === "pending";
 
 /** What stands where a side's figure cannot: the assets it has no on-chain price for. */
-function NoPriceLine({ r }: { r: { missing: string[]; state?: "pending" | "failed" } }) {
+function NoPriceLine({ r }: { r: { missing: string[]; state?: "pending" | "failed" | "unsettled" | "partial" } }) {
   // While the price read is pending the head pulses (`pending`); no words yet.
   if (r.state === "pending") return null;
   return (
@@ -140,17 +140,34 @@ function oneAssetHead(
 
 /** A peak's figure from its receipt, or where no instant could be priced,
  *  the reserves it lacks a price for (aaveV4PeakState, which the markdown
- *  export reads too); $0 on the plain receipt where the side held nothing. */
-function peakValue(
+ *  export reads too); $0 on the plain receipt where the side held nothing.
+ *  One with no figure for another reason is "—", the reason in its label's tip
+ *  and its receipt. */
+function peakHead(
   peak: AaveV4Peak | undefined,
   unpriced: string[] | undefined,
+  withheld: AaveV4PeakWithheld | undefined,
   what: string,
   plain: Provenance,
-): ReactNode {
-  const state = aaveV4PeakState(what, peak, unpriced);
-  if (state == null) return <PeakUsd usd={0} info={plain} />;
-  if (state.prov == null) return <NoPriceLine r={state} />;
-  return <PeakUsd usd={state.usd} info={state.prov} />;
+): Pick<PositionCardHead, "value" | "labelTip"> {
+  const state = aaveV4PeakState(what, peak, unpriced, withheld);
+  if (withheld) {
+    const line = aaveV4PeakWithheldLine(withheld.state, withheld.symbols.map(aaveV4DisplaySymbol));
+    const why = `${line[0].toUpperCase()}${line.slice(1)}, so this figure is not shown.`;
+    return {
+      labelTip: why,
+      value: (
+        <Prov info={{ kind: "derived", summary: why }}>
+          <span className="text-rb-500" data-peak-withheld={withheld.state}>
+            {NO_FIGURE}
+          </span>
+        </Prov>
+      ),
+    };
+  }
+  if (state == null) return { value: <PeakUsd usd={0} info={plain} /> };
+  if (state.prov == null) return { value: <NoPriceLine r={state} /> };
+  return { value: <PeakUsd usd={state.usd} info={state.prov} /> };
 }
 
 /** A closed card's peak, muted as a historic figure. */
@@ -411,7 +428,13 @@ export function useAaveV4SpokeCardSlots({
       {
         id: "peak-collateral",
         label: supplyOnly ? CARD_VOCAB.peakSupply : CARD_VOCAB.peakCollateral,
-        value: peakValue(spoke.peakSupply, spoke.peakSupplyUnpriced, AAVE_V4_PEAK_WHAT.supply, PEAK_COLL_PROV),
+        ...peakHead(
+          spoke.peakSupply,
+          spoke.peakSupplyUnpriced,
+          spoke.peakSupplyWithheld,
+          AAVE_V4_PEAK_WHAT.supply,
+          PEAK_COLL_PROV,
+        ),
       },
       ...(supplyOnly
         ? []
@@ -419,7 +442,13 @@ export function useAaveV4SpokeCardSlots({
             {
               id: "peak-debt",
               label: CARD_VOCAB.peakDebt,
-              value: peakValue(spoke.peakDebt, spoke.peakDebtUnpriced, AAVE_V4_PEAK_WHAT.debt, PEAK_DEBT_PROV),
+              ...peakHead(
+                spoke.peakDebt,
+                spoke.peakDebtUnpriced,
+                spoke.peakDebtWithheld,
+                AAVE_V4_PEAK_WHAT.debt,
+                PEAK_DEBT_PROV,
+              ),
             },
           ]),
     ];
@@ -468,7 +497,7 @@ export function useAaveV4SpokeCardSlots({
   // Supplies not enabled as collateral: they cannot be seized and do not move
   // the health factor; a line under the Collateral headline (TO-DO-position-card 341).
   const nonCollSub: ReactNode =
-    !supplyOnly && nonCollR ? (
+    !supplyOnly && !spoke.collateralUnclear && nonCollR ? (
       nonCollR.prov == null ? (
         <span data-collateral-sub="not-collateral">
           + <NoPriceLine r={nonCollR} /> supplied, not collateral
@@ -511,13 +540,16 @@ export function useAaveV4SpokeCardSlots({
           id: "collateral",
           label: CARD_VOCAB.collateral,
           sub: nonCollSub,
-          ...(oneColl
-            ? oneAssetHead(oneColl, "Current collateral", chainBalances, collR)
-            : {
-                pending: isPending(collR),
-                assets: cluster(spoke.supplyBreakdown.collateralSymbols),
-                value: <HeadlineUsd r={collR} />,
-              }),
+          // Which supplies are collateral is the live read's to say.
+          ...(spoke.collateralUnclear
+            ? { value: null }
+            : oneColl
+              ? oneAssetHead(oneColl, "Current collateral", chainBalances, collR)
+              : {
+                  pending: isPending(collR),
+                  assets: cluster(spoke.supplyBreakdown.collateralSymbols),
+                  value: <HeadlineUsd r={collR} />,
+                }),
         },
         {
           id: "debt",

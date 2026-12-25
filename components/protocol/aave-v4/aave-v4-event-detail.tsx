@@ -282,6 +282,7 @@ export function useAaveV4Cells({
     ctx.owner ?? wallet,
     blockNumber,
     ctx.reserveSymbol,
+    ctx.reserveId,
   );
   const hfAround: HealthFactorAround = !isToggle && !active ? { status: "loading" } : hfRead;
 
@@ -496,8 +497,8 @@ export function useAaveV4Cells({
                       sharesBefore: leg.raw?.drawnSharesBefore,
                       sharesAfter: leg.raw?.drawnSharesAfter,
                       a: leg.raw?.hubDrawnIndex,
-                      premiumBefore: premiumAt(hfAround, "before"),
-                      premiumAfter: premiumAt(hfAround, "after"),
+                      premiumBefore: premiumAt(hfAround, "before", leg.reserveId),
+                      premiumAfter: premiumAt(hfAround, "after", leg.reserveId),
                     }
                   : undefined
               }

@@ -19,6 +19,7 @@ import { isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
 import { aaveV4OpenState } from "@/lib/aave-v4/holds";
 import { aaveV4Ending, aaveV4LatestLife, aaveV4LiquidationTimes } from "@/lib/aave-v4/latest-life";
 import { calculateAaveEconomics } from "@/lib/aave-v4/spoke-cards";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { scaleChainBalance, type AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { isAaveV4Event } from "@/lib/shared/types/event-shape";
 import type { AaveV4ServedStatus } from "@/lib/api/fetch-aave-v4";
@@ -139,11 +140,16 @@ export function aaveV4SpokeShareCardModel(
     // The live card's outcome word.
     const { liquidated } = aaveV4Ending(life, tail.servedStatus, aaveV4LiquidationTimes(spokeEvents));
     if (state) status = liquidated ? "Liquidated" : "Closed";
+    // A peak the events do not settle, or a window of them, names no amount.
     const topSupply = largest(peakSupplies);
-    if (topSupply)
+    if (topSupply && (!whole || economics?.peakSupplyWithheld))
+      stats.push({ label: CARD_VOCAB.peakCollateral, value: NO_FIGURE });
+    else if (topSupply)
       stats.push({ label: CARD_VOCAB.peakCollateral, value: `${formatCompact(topSupply.amount)} ${topSupply.symbol}` });
     const topDebt = largest(peakBorrows);
-    if (topDebt)
+    if (topDebt && (!whole || economics?.peakDebtWithheld))
+      stats.push({ label: CARD_VOCAB.peakDebt, value: NO_FIGURE });
+    else if (topDebt)
       stats.push({ label: CARD_VOCAB.peakDebt, value: `${formatCompact(topDebt.amount)} ${topDebt.symbol}` });
   }
 

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { usePageRead } from "@/hooks/usePageRead";
 import { fetchParsed, pageRead } from "@/lib/shared/page-read";
+import type { AaveV4PremiumAt } from "@/lib/aave-v4/position-provenance";
 import { healthFactorFromWad } from "@/lib/aave-family/health";
 
 /** One end of an event's health-factor read: the spoke's figure at the end of a
@@ -33,6 +34,8 @@ export type HealthFactorAround =
       /** The premium debt on the event's reserve either side of the block, in
        *  token units, when the read was asked for it and found it. */
       premiumDebt?: { before: string; after: string };
+      /** The spoke's id of the reserve those two are of. */
+      reserveId?: number;
     };
 
 type Loaded = {
@@ -40,6 +43,7 @@ type Loaded = {
   after: HealthFactorRead;
   collateral?: { before: boolean; after: boolean };
   premiumDebt?: { before: string; after: string };
+  reserveId?: number;
 };
 
 // One request per (spoke, wallet, block): the opened card's grid and its
@@ -48,13 +52,19 @@ const reads = pageRead<Loaded>(
   fetchParsed((body) => {
     const d = body as Partial<Loaded>;
     return d.before && d.after
-      ? { before: d.before, after: d.after, collateral: d.collateral, premiumDebt: d.premiumDebt }
+      ? {
+          before: d.before,
+          after: d.after,
+          collateral: d.collateral,
+          premiumDebt: d.premiumDebt,
+          reserveId: d.reserveId,
+        }
       : null;
   }),
 );
 
-const urlOf = (spoke: string, wallet: string, block: number, asset?: string) =>
-  `/api/chain/aave-v4/health-factor?spoke=${spoke}&wallet=${wallet}&block=${block}${asset ? `&asset=${encodeURIComponent(asset)}` : ""}`;
+const urlOf = (spoke: string, wallet: string, block: number, asset?: string, reserveId?: number) =>
+  `/api/chain/aave-v4/health-factor?spoke=${spoke}&wallet=${wallet}&block=${block}${asset ? `&asset=${encodeURIComponent(asset)}` : ""}${asset && reserveId != null ? `&reserve=${reserveId}` : ""}`;
 
 /** Start the read a card will make when it opens (pointer-over or focus of
  *  its row), so the opened grid finds it in the cache. */
@@ -63,15 +73,16 @@ export function prefetchHealthFactorAround(
   wallet: string | undefined,
   blockNumber?: number,
   asset?: string,
+  reserveId?: number,
 ): void {
   if (!spoke || !wallet || blockNumber == null) return;
-  void reads.load(urlOf(spoke, wallet, blockNumber, asset));
+  void reads.load(urlOf(spoke, wallet, blockNumber, asset, reserveId));
 }
 
 /** The health factor at the end of the block before an event and of its own
  *  block, read from the spoke, with the position's risk premium. Read when
  *  `enabled`, once the reader has rested on the event (hooks/usePageRead.ts). `asset` (the event's reserve symbol) also reads its
- *  collateral flag and premium debt; the grid and the explanation pass the same
+ *  collateral flag and premium debt, on the reserve `reserveId` names; the grid and the explanation pass the same
  *  one so they share the request. */
 export function useHealthFactorAround(
   enabled: boolean,
@@ -79,26 +90,39 @@ export function useHealthFactorAround(
   wallet: string | undefined,
   blockNumber?: number,
   asset?: string,
+  reserveId?: number,
 ): HealthFactorAround {
   // A page fixture reads nothing live.
   const fixture = usePageFixture() != null;
   const url =
-    fixture || !enabled || !spoke || !wallet || blockNumber == null ? null : urlOf(spoke, wallet, blockNumber, asset);
+    fixture || !enabled || !spoke || !wallet || blockNumber == null
+      ? null
+      : urlOf(spoke, wallet, blockNumber, asset, reserveId);
   const state = usePageRead(reads, url, true);
   return useMemo(() => (state.status === "ok" ? { status: "ok", ...state.value } : state), [state]);
 }
 
 export const hfOf = (wad: string | null): number | null => (wad == null ? null : healthFactorFromWad(BigInt(wad)));
 
+/** Whether the read's reserve is the event's. A server that does not take the
+ *  id finds it by its token, which a spoke can list once per hub. */
+export const readsReserve = (hf: HealthFactorAround, reserveId: number | undefined): boolean =>
+  hf.status === "ok" && hf.reserveId != null && hf.reserveId === reserveId;
+
 /** The position's premium at one end of the read, for a debt receipt: its risk
- *  premium and, where the reserve was found, its premium debt there. Undefined
- *  until the read lands or where an older answer lacks the premium. */
+ *  premium and, where the read is of the receipt's reserve, its premium debt
+ *  there. Undefined until the read lands or where an older answer lacks the
+ *  premium. */
 export function premiumAt(
   hf: HealthFactorAround,
   end: "before" | "after",
-): { block: number; riskPremiumBps: number; premiumDebt: string | null } | undefined {
+  reserveId: number | undefined,
+): AaveV4PremiumAt | undefined {
   if (hf.status !== "ok") return undefined;
   const bps = hf[end].riskPremiumBps;
   if (bps == null) return undefined;
-  return { block: hf[end].block, riskPremiumBps: bps, premiumDebt: hf.premiumDebt?.[end] ?? null };
+  const at = { block: hf[end].block, riskPremiumBps: bps };
+  return readsReserve(hf, reserveId) && hf.premiumDebt
+    ? { ...at, premiumDebt: hf.premiumDebt[end] }
+    : { ...at, premiumDebt: null };
 }
