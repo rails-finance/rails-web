@@ -9,14 +9,20 @@
 // `data-prov-scope`).
 //
 // Its tabs are cards side by side (`data-swipe-card`), every one in the DOM and
-// unhidden: Figures, Chart, the market's activity where there is one, and Map.
+// unhidden: Chart, Figures, the market's activity where there is one, and Map.
+// A page opens on Chart where the position's life is drawn there, else on
+// Figures.
 // The strip that chooses one (`data-pane-head`) stands under them, outside
 // `[data-event-pane]` from 768px. Figures holds the event's sheet and, at its
 // foot, its explanation. On a family with a second row of tabs
 // (lib/shared/figure-tabs.ts) Overview draws the sheet's topline and the
 // explanation, and Collateral, Debt and Risk and limits a part of the sheet
-// each, its breakdown on. The Lifetime flows' headlines, bars and charts stand
-// in Chart, and the position today in full under the page's overview.
+// each, its breakdown on. The Lifetime flows' bars, each side's icons before
+// its bar, stand in Chart over the balance chart, and the scrubber under it
+// (`data-flow-marks-strip`): what moved each day as bars, and a line of marks.
+// The price chart stands under Risk and limits (`data-risk-price`) where the
+// family has that tab, else in Chart; `openPriceChart` lands on it either way.
+// The position today in full stands under the page's overview.
 //
 //   import { selectRow, openPaneTab, paneBody } from "./lib/event-pane.mjs";
 //   if ((await selectRow(page, id)) && (await openPaneTab(page, "figures")))
@@ -70,7 +76,8 @@ const quoted = (id) => id.replace(/"/g, '\\"');
 export const rowById = (page, id) => page.locator(`[data-event-id="${quoted(id)}"]`).first();
 /** The pane's tab button. */
 export const paneTabButton = (page, tab) => page.locator(`[data-pane-head] [data-card-tab="${tab}"]`).first();
-/** What the pane draws in a part of it: `figures`, `explanation`, `chart` or `activity`. */
+/** What the pane draws in a part of it: `figures`, `risk` (the price chart),
+ *  `explanation`, `chart` or `activity`. */
 export const paneSlot = (page, part) => page.locator(`${PANE} [data-pane-slot="${part}"]`).first();
 /** The event's own body in the `explanation` or `figures` slot: nothing while
  *  another row is selected. */
@@ -291,6 +298,44 @@ export async function openFigureTab(page, tab, { tries = 6 } = {}) {
     await page.waitForTimeout(200);
   }
   return chosen();
+}
+
+/** The part of the page that holds the price chart: Risk and limits where the
+ *  pane stands it there, else the pane, or the panel on a page with none. */
+export const PRICE_CHART =
+  ":is([data-risk-price], [data-event-pane]:has([data-pane-charts]):not(:has([data-risk-price])), body:not(:has([data-event-pane] [data-pane-charts])) [data-flows-combined])";
+/** Land on the price chart wherever the page's pane stands it: Risk and limits
+ *  under Figures, or Chart. Returns the place, "risk" or "chart", or null where
+ *  the page draws none in time or its tab never showed. */
+export async function openPriceChart(page, { timeout = 60_000 } = {}) {
+  const at = await page
+    .waitForFunction(
+      (pane) => {
+        const slot = (name) => document.querySelector(`${pane} [data-pane-slot="${name}"]`);
+        if (slot("risk")?.querySelector("[data-pane-charts]")) return "risk";
+        return slot("chart")?.querySelector("[data-price-lines], [data-price-line]") ? "chart" : false;
+      },
+      PANE,
+      { timeout, polling: 100 },
+    )
+    .then((h) => h.jsonValue())
+    .catch(() => null);
+  if (!at) return null;
+  if (at === "chart") return (await openPaneTab(page, "chart")) ? at : null;
+  if (!(await openPaneTab(page, "figures")) || !(await openFigureTab(page, "risk"))) return null;
+  // The chart is measured, and its labels drawn, once its tab shows.
+  await page
+    .waitForFunction(
+      (pane) => {
+        const risk = document.querySelector(`${pane} [data-pane-slot="risk"]`);
+        const chart = risk?.querySelector("[data-flow-chart-engine]");
+        return !chart || Number(chart.getAttribute("data-flow-lw-plot-w")) > 0;
+      },
+      PANE,
+      { timeout: 10_000 },
+    )
+    .catch(() => {});
+  return at;
 }
 
 /** The keys of the tabs under Figures, for `openFigureTab`: empty where the

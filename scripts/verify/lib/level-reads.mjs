@@ -7,10 +7,10 @@
 // to 12 (`blocks=a,b,…`, answered `{ reads: { <name>: answer|null }, refused? }`),
 // and a block named alone still goes as `block=`.
 
-import { PANE, openPaneTab } from "./event-pane.mjs";
+import { PANE, openPriceChart } from "./event-pane.mjs";
 
-/** Where the chart's strips and markers stand: the page's chart, or the
- *  pane's Chart tab. */
+/** Where the events row and the protocol's change markers stand: under the
+ *  page's chart, or in the pane's Chart tab, whichever tab is open. */
 export const CHART = ":is([data-flows-combined], [data-event-pane])";
 
 /** `[name, answer]` for each block a level read's response answers: one for a
@@ -62,11 +62,11 @@ export function readPathOf(url) {
 }
 
 /** Press the liquidation button where it asks, and wait for its reads to land.
- *  Beside a pane the pane's Chart tab is opened first. Returns what the
+ *  Beside a pane the tab that holds the price chart is opened first. Returns what the
  *  button says after: "on", "off", "none" (no level to read), "absent" (no
  *  button: the page reads its levels unasked) or "timeout". */
 export async function pressLevels(page, { timeout = 120_000 } = {}) {
-  if ((await page.locator(PANE).count()) > 0) await openPaneTab(page, "chart").catch(() => false);
+  if ((await page.locator(PANE).count()) > 0) await openPriceChart(page).catch(() => null);
   const ask = page.locator('[data-flow-level-toggle="ask"]').first();
   if (
     !(await ask.waitFor({ timeout: 30_000 }).then(

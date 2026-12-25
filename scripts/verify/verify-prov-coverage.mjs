@@ -13,8 +13,8 @@
 // bars and the selected event's explanation and figures into the pane, which
 // stands outside the tripwire's bookends. The script sweeps them with the
 // tripwire's rule, its patterns read from its source: the charts with the bars
-// over them, and the figures over every tab under Figures, must each hold a
-// traced figure, the explanation its words, and no part an untraced figure.
+// over them, the price chart where Risk and limits holds it, and the figures
+// over every tab under Figures, must each hold a traced figure, the explanation its words, and no part an untraced figure.
 // The position today in full, under the overview, is opened and held to the
 // same.
 //
@@ -81,6 +81,7 @@ import {
   firstPaneRow,
   openFigureTab,
   openPaneTab,
+  openPriceChart,
   openStanding,
   OVERVIEW_ONLY,
   PANE,
@@ -196,6 +197,13 @@ async function readPane(page) {
   if (await openPaneTab(page, "chart", { timeout: 10_000 })) {
     await page.waitForTimeout(QUIET_MS);
     await sweep("the pane's charts and bars", `${slotOf("chart")}, ${slotOf("place")}`);
+    // Where Risk and limits holds the price chart, its figures are swept there.
+    if ((await page.locator(`${slotOf("risk")} [data-risk-price]`).count()) > 0) {
+      if ((await openPriceChart(page, { timeout: 10_000 })) === "risk") {
+        await page.waitForTimeout(QUIET_MS);
+        await sweep("the price chart", slotOf("risk"));
+      } else wrong.push("the price chart under Risk and limits never showed");
+    }
   } else wrong.push("the pane's Chart tab never showed");
   if (!(await openPaneTab(page, "explanation", { timeout: 10_000 }))) {
     wrong.push("the pane's figures and explanation never showed");

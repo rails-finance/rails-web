@@ -1,5 +1,5 @@
 // A position page's chrome in the combined design (rails-ops TO-DO-ui-jobs
-// 1140 and the upright scrubber), on Liquity V2's sample Trove fixture, which
+// 1140 and the scrubber under the balance chart), on Liquity V2's sample Trove fixture, which
 // reads no /api/ for its events. One page view serves most checks; the file
 // holds only what the design settled, so it can be changed or dropped whole.
 //
@@ -9,17 +9,19 @@
 //      position of 1,000 events or more (LONG_FROM), which no fixture holds;
 //      its words are held by scripts/test/page-wait.test.mjs.
 //   F  no app footer beside a pane; the copyright, Privacy Policy and Terms
-//      at the wallet panel's foot; TradingView's notice in the pane.
+//      at the wallet panel's foot; TradingView's notice under the timeline.
 //   S  free scrolling: with "Sync timeline" off (the default) the reader's
 //      scroll leaves the chosen row and the pane alone; on, the scroll
 //      chooses the row at the line.
-//   R  the upright scrubber's behaviour, no pixels: a press on it chooses an
-//      event, the list brings that row into view and the pane shows it, and a
-//      drag states the date beside the loupe.
+//   R  the scrubber's behaviour, no pixels: it stands in the Chart tab, under
+//      the balance chart and as wide as its plot, with its bars and its marks;
+//      a drag on it moves the loupe and the date over the pane; a press chooses
+//      an event, the list brings that row into view and the pane shows it.
 //
 // Run: BASE=http://localhost:3000 node scripts/verify/verify-page-chrome-design.mjs
 import { readFileSync } from "node:fs";
 import { chromium, pageShown } from "./lib/browser.mjs";
+import { openPaneTab } from "./lib/event-pane.mjs";
 
 const BASE = (process.env.BASE || "http://localhost:3000").replace(/\/$/, "");
 const trove = (name) => {
@@ -34,6 +36,7 @@ let failed = 0;
 const check = (name, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
   if (!ok) failed++;
+  return ok;
 };
 
 const browser = await chromium.launch();
@@ -103,8 +106,11 @@ check(
 console.log("[F footer, legal row, notice]");
 const foot = await page.evaluate(() => {
   const footer = document.querySelector('footer[data-anatomy="H8"]');
-  const notice = document.querySelector('[data-event-pane] [data-lw-attribution="pane"]');
+  const notice = document.querySelector("[data-pane-list] [data-lw-notice]");
+  const list = document.querySelector("[data-pane-list] [data-spine-list]");
   return {
+    under: !!notice && !!list && notice.getBoundingClientRect().top >= list.getBoundingClientRect().bottom - 1,
+    inPane: document.querySelectorAll("[data-event-pane] [data-lw-notice]").length,
     footer: footer ? getComputedStyle(footer).display : "absent",
     notice: notice?.textContent?.trim() ?? null,
     link: notice?.querySelector("a")?.getAttribute("href") ?? null,
@@ -112,8 +118,8 @@ const foot = await page.evaluate(() => {
 });
 check("F beside a pane the page draws no app footer", foot.footer === "absent" || foot.footer === "none", foot.footer);
 check(
-  "F TradingView's notice stands in the pane, with its link",
-  /TradingView/.test(foot.notice ?? "") && /tradingview\.com/.test(foot.link ?? ""),
+  "F TradingView's notice stands under the timeline, with its link, and none in the pane",
+  foot.under && foot.inPane === 0 && /TradingView/.test(foot.notice ?? "") && /tradingview\.com/.test(foot.link ?? ""),
   JSON.stringify(foot),
 );
 await page.locator('[data-brand-corner] button[data-anatomy="H15.1"]').click();
@@ -177,30 +183,55 @@ check(
 await toggleSync();
 check("S Sync timeline goes off again", (await list()) === "free", String(await list()));
 
-// ── R. The upright scrubber ──
-console.log("[R upright scrubber]");
-const rail = page.locator("[data-pane-rail] [data-flow-pips]").first();
-// The rail is sticky under the header: scrolled to where it has stuck, its
-// whole height is in the window.
-await rail
-  .evaluate((el) => {
-    const stick = parseFloat(getComputedStyle(el.closest("[data-pane-rail]")).top) || 0;
-    window.scrollTo(0, window.scrollY + el.getBoundingClientRect().top - stick);
-  })
-  .catch(() => {});
+// ── R. The scrubber ──
+console.log("[R scrubber under the chart]");
+check("R the pane's Chart tab shows", await openPaneTab(page, "chart"));
 await still();
-const box = await rail.boundingBox().catch(() => null);
-check("R the scrubber stands upright beside the list", !!box && box.height > box.width * 4, JSON.stringify(box));
-if (box) {
+const strip = page.locator('[data-pane-slot="chart"] [data-flow-marks-strip] [data-flow-pips]').first();
+const stands = await page.evaluate(() => {
+  const chart = document.querySelector('[data-pane-slot="chart"]');
+  const row = chart?.querySelector("[data-flow-marks-strip] [data-flow-pips]");
+  const plot = chart?.querySelector("[data-flow-chart-engine]");
+  const over = plot?.querySelector("[data-flow-lw-box]")?.getBoundingClientRect();
+  if (!row || !over) return null;
+  return {
+    strips: document.querySelectorAll("[data-flow-marks-strip]").length,
+    under: row.getBoundingClientRect().top >= over.bottom - 1,
+    wide: row.clientWidth,
+    plot: Number(plot.getAttribute("data-flow-lw-plot-w")),
+    bars: row.querySelectorAll("[data-flow-bar]").length,
+    marks: row.querySelectorAll("[data-flow-mark-line] [data-flow-mark]").length,
+  };
+});
+check(
+  "R the one scrubber stands under the balance chart, as wide as its plot",
+  stands != null && stands.strips === 1 && stands.under && stands.plot > 0 && Math.abs(stands.wide - stands.plot) <= 1,
+  JSON.stringify(stands),
+);
+check("R it draws the days' bars, and the marks on their line", stands?.bars > 0 && stands?.marks > 0);
+const box = await strip.boundingBox().catch(() => null);
+if (check("R the scrubber is on screen to press", !!box && box.y >= 0 && box.y + 20 < 900, JSON.stringify(box))) {
+  const loupe = () =>
+    page.evaluate(() => {
+      const el = document.querySelector("[data-flow-marks-strip] [data-strip-loupe]");
+      return {
+        at: el?.getAttribute("data-strip-loupe") ?? null,
+        x: el ? Math.round(el.getBoundingClientRect().left) : null,
+        date: document.querySelector("[data-event-pane] [data-flow-cursor-word]")?.textContent?.trim() ?? "",
+      };
+    });
   const r0 = await shown();
-  const x = box.x + box.width / 2;
-  await page.mouse.move(x, box.y + box.height * 0.75);
+  const l0 = await loupe();
+  // On the bars, over the line of marks: a mark's press goes to its own day.
+  const y = box.y + 12;
+  await page.mouse.move(box.x + box.width * 0.5, y);
   await page.mouse.down();
-  await page.mouse.move(x, box.y + box.height * 0.8, { steps: 4 });
-  const date = await page
-    .locator("[data-loupe-date]")
-    .textContent({ timeout: 2000 })
-    .catch(() => "");
+  await page.mouse.move(box.x + box.width * 0.35, y, { steps: 4 });
+  await page.waitForTimeout(300);
+  const l1 = await loupe();
+  await page.mouse.move(box.x + box.width * 0.2, y, { steps: 4 });
+  await page.waitForTimeout(300);
+  const l2 = await loupe();
   await page.mouse.up();
   await still();
   await page.waitForTimeout(400);
@@ -210,14 +241,28 @@ if (box) {
     return !!r && r.bottom > 0 && r.top < innerHeight;
   }, r1.row);
   check(
-    "R a drag states the date beside the loupe",
-    /\d{4}|\d{1,2} [A-Z][a-z]{2}/.test(date ?? ""),
-    JSON.stringify(date),
+    "R a drag moves the loupe back in time and states its date over the pane",
+    l1.at === "event" &&
+      l2.x < l1.x &&
+      l2.date !== l1.date &&
+      [l1, l2].every((l) => /^\d{1,2} [A-Z][a-z]{2} '\d{2}$/.test(l.date)),
+    `${JSON.stringify(l0)} → ${JSON.stringify(l1)} → ${JSON.stringify(l2)}`,
   );
   check(
-    "R a press chooses an older event: the list brings its row into view and the pane shows it",
-    r1.row != null && r1.row !== r0.row && r1.pane !== r0.pane && inView,
+    "R the event it ends on is an older one: the list brings its row into view and the pane shows it",
+    r1.row != null && r1.row !== r0.row && r1.pane != null && r1.pane !== r0.pane && inView,
     `${JSON.stringify(r0)} → ${JSON.stringify(r1)}, in view ${inView}`,
+  );
+  // A press with no drag, to the right of the drag's end: a later day.
+  await page.mouse.click(box.x + box.width * 0.6, y);
+  await still();
+  await page.waitForTimeout(400);
+  const r2 = await shown();
+  const l3 = await loupe();
+  check(
+    "R a press further right moves the loupe on and shows another event",
+    l3.x > l2.x && l3.date !== l2.date && r2.row != null && r2.row !== r1.row && r2.pane !== r1.pane,
+    `${l2.date} → ${l3.date}; ${JSON.stringify(r1)} → ${JSON.stringify(r2)}`,
   );
 }
 check("no page error on the fixture page", errors.length === 0, errors.slice(0, 3).join(" | "));
