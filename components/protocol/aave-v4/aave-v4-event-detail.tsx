@@ -282,6 +282,7 @@ export function useAaveV4Cells({
     ctx.owner ?? wallet,
     blockNumber,
     ctx.reserveSymbol,
+    ctx.reserveId,
   );
   const hfAround: HealthFactorAround = !isToggle && !active ? { status: "loading" } : hfRead;
 

@@ -63,8 +63,8 @@ const reads = pageRead<Loaded>(
   }),
 );
 
-const urlOf = (spoke: string, wallet: string, block: number, asset?: string) =>
-  `/api/chain/aave-v4/health-factor?spoke=${spoke}&wallet=${wallet}&block=${block}${asset ? `&asset=${encodeURIComponent(asset)}` : ""}`;
+const urlOf = (spoke: string, wallet: string, block: number, asset?: string, reserveId?: number) =>
+  `/api/chain/aave-v4/health-factor?spoke=${spoke}&wallet=${wallet}&block=${block}${asset ? `&asset=${encodeURIComponent(asset)}` : ""}${asset && reserveId != null ? `&reserve=${reserveId}` : ""}`;
 
 /** Start the read a card will make when it opens (pointer-over or focus of
  *  its row), so the opened grid finds it in the cache. */
@@ -73,15 +73,16 @@ export function prefetchHealthFactorAround(
   wallet: string | undefined,
   blockNumber?: number,
   asset?: string,
+  reserveId?: number,
 ): void {
   if (!spoke || !wallet || blockNumber == null) return;
-  void reads.load(urlOf(spoke, wallet, blockNumber, asset));
+  void reads.load(urlOf(spoke, wallet, blockNumber, asset, reserveId));
 }
 
 /** The health factor at the end of the block before an event and of its own
  *  block, read from the spoke, with the position's risk premium. Read when
  *  `enabled`, once the reader has rested on the event (hooks/usePageRead.ts). `asset` (the event's reserve symbol) also reads its
- *  collateral flag and premium debt; the grid and the explanation pass the same
+ *  collateral flag and premium debt, on the reserve `reserveId` names; the grid and the explanation pass the same
  *  one so they share the request. */
 export function useHealthFactorAround(
   enabled: boolean,
@@ -89,19 +90,22 @@ export function useHealthFactorAround(
   wallet: string | undefined,
   blockNumber?: number,
   asset?: string,
+  reserveId?: number,
 ): HealthFactorAround {
   // A page fixture reads nothing live.
   const fixture = usePageFixture() != null;
   const url =
-    fixture || !enabled || !spoke || !wallet || blockNumber == null ? null : urlOf(spoke, wallet, blockNumber, asset);
+    fixture || !enabled || !spoke || !wallet || blockNumber == null
+      ? null
+      : urlOf(spoke, wallet, blockNumber, asset, reserveId);
   const state = usePageRead(reads, url, true);
   return useMemo(() => (state.status === "ok" ? { status: "ok", ...state.value } : state), [state]);
 }
 
 export const hfOf = (wad: string | null): number | null => (wad == null ? null : healthFactorFromWad(BigInt(wad)));
 
-/** Whether the read's reserve is the event's. The read finds it by its token,
- *  which a spoke can list once per hub, so the ids decide. */
+/** Whether the read's reserve is the event's. A server that does not take the
+ *  id finds it by its token, which a spoke can list once per hub. */
 export const readsReserve = (hf: HealthFactorAround, reserveId: number | undefined): boolean =>
   hf.status === "ok" && hf.reserveId != null && hf.reserveId === reserveId;
 

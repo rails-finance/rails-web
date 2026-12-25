@@ -123,6 +123,7 @@ export function AaveV4EventExplainer({
     ctx.owner ?? event.wallet,
     event.blockNumber,
     ctx.reserveSymbol,
+    ctx.reserveId,
   );
   const hf =
     hfRead.status === "ok"

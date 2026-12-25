@@ -107,12 +107,14 @@ export async function serverAaveV4HealthFactorAround(
   walletRaw: string,
   block: number,
   underlying?: string,
+  reserveId?: number,
 ): Promise<AaveV4HealthFactorResponse | null> {
   const raw = await ask<HealthFactorReads>("health-factor", {
     spoke: spokeAddress.toLowerCase(),
     wallet: walletRaw.toLowerCase(),
     block: String(block),
     ...(underlying ? { underlying } : {}),
+    ...(underlying && reserveId != null ? { reserve: String(reserveId) } : {}),
   });
   if (!raw || raw.block !== block || !Array.isArray(raw.before) || !Array.isArray(raw.after)) return null;
   const big = (xs: string[]) => xs.map((x) => BigInt(x));

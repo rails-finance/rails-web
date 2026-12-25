@@ -204,7 +204,13 @@ export function AaveV4EventCard({
   const fixture = usePageFixture() != null;
   const prefetch = () => {
     if (isCollateralToggle || fixture) return;
-    prefetchHealthFactorAround(ctx.spokeAddress, ctx.owner ?? event.wallet, event.blockNumber, ctx.reserveSymbol);
+    prefetchHealthFactorAround(
+      ctx.spokeAddress,
+      ctx.owner ?? event.wallet,
+      event.blockNumber,
+      ctx.reserveSymbol,
+      ctx.reserveId,
+    );
   };
   // T2: the snapshot as a balance sheet (ui-jobs 330), a collateral toggle as
   // its cell, the prices at this block and the gas in the price row (309).
