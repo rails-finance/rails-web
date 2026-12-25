@@ -449,7 +449,11 @@ export function useMorphoCardSlots({
     // The line under Collateral: the collateral's value at the market's oracle,
     // in the loan token (ui-jobs 398), at the two places the USD line writes
     // its cents. A listing reads no market (decision 0018) and draws none.
-    const collValue = listed ? listed.L.collateralValue : chain ? chain.collateralValue : undefined;
+    const collValue = listed
+      ? listed.L.collateralValue
+      : chain && chain.oraclePrice > 0
+        ? chain.collateralValue
+        : undefined;
     const oracleLine =
       !detail || !hasColl || v.loanDecimalsUnread ? undefined : collValue != null ? (
         <RevealTip tip={ORACLE_LINE_TIP} wrap>
@@ -477,7 +481,7 @@ export function useMorphoCardSlots({
             <span className="whitespace-nowrap text-rb-500">at the market&apos;s oracle</span>
           </span>
         </RevealTip>
-      ) : listed ? (
+      ) : listed || chain ? (
         <RevealTip tip="The market's oracle gave no price at the block the card was read at." wrap>
           <span className="text-rb-500">no oracle price at that block</span>
         </RevealTip>

@@ -227,7 +227,8 @@ function daySums(model: FlowModel, events: FocusEvent[], sums: ModelSums, stop: 
     addLegs(move, events[i]);
     addLegs(run, events[i]);
     for (const l of events[i].legs) {
-      if (l.usd == null) priced = false;
+      // A sum in tokens stands without a price.
+      if (l.usd == null) priced &&= model.unit != null;
       else if (l.bucket in run) {
         let s = after.get(l.bucket);
         if (!s) after.set(l.bucket, (s = newSteps()));

@@ -189,7 +189,7 @@ export function MorphoPositionExplanation({
 
   const bullets: Bullet[] = [];
 
-  if (hasDebt)
+  if (hasDebt && chain.oraclePrice > 0)
     bullets.push(
       bulletOf(
         "holdings",

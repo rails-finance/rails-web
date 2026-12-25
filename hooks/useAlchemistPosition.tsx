@@ -23,7 +23,7 @@ import { useWalletContext } from "@/components/nav/wallet-context";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isAlchemistEvent, isAlchemixV2Event } from "@/lib/shared/types/event-shape";
 import { type AlchemixV2Event } from "@/components/protocol/alchemix/v2-event-card";
-import { v3PositionPath } from "@/lib/alchemix/lines";
+import { linesForChain, v3PositionPath } from "@/lib/alchemix/lines";
 import { alchemixPriceAssets, alchemixPriceReason } from "@/lib/alchemix/price-list";
 import {
   AlchemixIdentity,
@@ -364,6 +364,15 @@ export function useAlchemistPosition({
   // in the asset under the vault, every balance a reading (lib/alchemix/flows.ts).
   // Rule 5: V3 rows only. A windowed page withholds the panel.
   const flowUnder = live?.collateral.underlying ?? position.figures.collateral?.underlying ?? null;
+  // No reading and no event states a share price, so no figure is scaled by the
+  // asset's decimals: the line names it, and the debt side is drawn.
+  const unpricedUnder = useMemo(
+    () =>
+      flowUnder == null && !alchemistEvents.some((e) => e.context.data.stateAtBlockFromReading?.sharePriceRaw != null)
+        ? (linesForChain(chainId).find((l) => l.key === lineKey)?.underlying ?? null)
+        : null,
+    [flowUnder, alchemistEvents, chainId, lineKey],
+  );
   const flowLive = useMemo(() => {
     if (!live) return null;
     const lu = live.collateral.underlying;
@@ -378,8 +387,8 @@ export function useAlchemistPosition({
     wholeEvents: olderCount === 0 ? alchemistEvents : null,
     chainId,
     lineKey,
-    underlyingSymbol: flowUnder?.symbol ?? null,
-    underlyingDecimals: flowUnder?.decimals ?? null,
+    underlyingSymbol: flowUnder?.symbol ?? unpricedUnder,
+    underlyingDecimals: flowUnder?.decimals ?? (unpricedUnder != null ? 0 : null),
     mytSymbol,
     mytAddress: live?.collateral.mytAddress ?? null,
     syntheticSymbol: sym,

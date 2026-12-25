@@ -73,6 +73,15 @@ test("a borrower's head read: LTV over all collateral, capacity from active only
   assert.equal(p.banned, false);
 });
 
+test("with no oracle price, what rests on it is unknown, and the debt and liquidation price stand", () => {
+  const raw = fixtureHeadRaw(A.borrower);
+  raw.price = "0";
+  const p = lidoLendHead(raw, M, A.borrower, true).position;
+  assert.deepEqual([p.ltv, p.healthy, p.capacity, p.roomToBorrow], [null, null, null, null]);
+  assert.deepEqual([p.ifMatured.capacity, p.ifMatured.roomToBorrow], [null, null]);
+  assert.ok(p.debt.n > 0 && p.liquidationPrice > 0 && p.ifMatured.active.n > 0);
+});
+
 test("active collateral under minActivationAmount backs nothing", () => {
   const raw = fixtureHeadRaw(A.borrower);
   raw.borrower.active = String(WAD * BigInt(5));

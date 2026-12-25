@@ -332,7 +332,7 @@ export async function loadMorphoPositionFromChain(
     // Debt + health, BigInt-exact in raw loan units (the _isHealthy replica).
     const debtRaw = borrowShares > ZERO ? toAssetsUp(borrowShares, liveBorrowAssets, totalBorrowShares) : ZERO;
     const maxBorrowRaw = price > ZERO ? wMulDown((collateral * price) / ORACLE_SCALE, lltv) : ZERO;
-    const healthy = debtRaw > ZERO ? maxBorrowRaw >= debtRaw : null;
+    const healthy = debtRaw > ZERO && price > ZERO ? maxBorrowRaw >= debtRaw : null;
 
     // Human figures — all loan-token units. The oracle price is scaled
     // 1e(36 + loanDecimals − collateralDecimals) per whole collateral token.

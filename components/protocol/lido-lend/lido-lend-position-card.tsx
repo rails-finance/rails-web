@@ -17,6 +17,7 @@
 // (lido-lend-position-notice.tsx). Every figure is in the market's tokens:
 // Lido Lend has no USD oracle, so the card states no dollar value.
 
+import { RevealTip } from "@/components/shared/reveal-tip";
 import { PositionCard, type PositionCardHead, type PositionCardSlots } from "@/components/shared/position-card";
 import type { PositionPanelRow } from "@/components/shared/position-card-panel";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -68,6 +69,8 @@ type Head = { block: number; pos: NonNullable<LidoLendHeadResponse["position"]>;
 
 /** The rows at the head: the liquidation price, the rate, and what the active
  *  collateral backs with the room it leaves. */
+const NO_ORACLE_PRICE = "The market's oracle gave no price at the block the card was read at.";
+
 function borrowRows(
   head: Head,
   m: LidoLendMarket,
@@ -117,11 +120,16 @@ function borrowRows(
     });
   const cap = g ? g.capacity : head.pos.capacity;
   const room = g ? g.roomToBorrow : head.pos.roomToBorrow;
-  if (cap)
+  // With no price the two rest on nothing.
+  const priced = head.mkt.oraclePrice > 0;
+  const noPrice = <RevealTip tip={NO_ORACLE_PRICE}>—</RevealTip>;
+  if (cap || !priced)
     rows.push({
       id: "borrow-capacity",
       label: "Borrow capacity",
-      value: (
+      value: !cap ? (
+        noPrice
+      ) : (
         <Prov
           info={headFigureProv("Borrow capacity", m, head.block, {
             account,
@@ -145,11 +153,13 @@ function borrowRows(
       ),
       tip: "How much the position can owe in all: its active collateral at the market's oracle times the LLTV. Activating collateral and dust protect the position from liquidation but back no borrowing.",
     });
-  if (room && hasDebt)
+  if ((room || !priced) && hasDebt)
     rows.push({
       id: "room-to-borrow",
       label: "Room to borrow",
-      value: (
+      value: !room ? (
+        noPrice
+      ) : (
         <Prov
           info={headFigureProv("Room to borrow", m, head.block, {
             account,
@@ -281,7 +291,11 @@ export function lidoLendCardSlots({ p, surface = "listing", live }: LidoLendPosi
           : null,
       ...(head && b.collateral.n > 0
         ? {
-            usd: (
+            usd: !(head.mkt.oraclePrice > 0) ? (
+              <RevealTip tip={NO_ORACLE_PRICE} wrap>
+                <span className="text-rb-500">no oracle price at that block</span>
+              </RevealTip>
+            ) : (
               <span className="text-rb-500">
                 <Prov
                   info={headFigureProv("The collateral's value in WETH", m, head.block, {

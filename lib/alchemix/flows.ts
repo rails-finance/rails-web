@@ -402,8 +402,9 @@ export interface AlchemixReplayed {
   ev: AlchemixFlowEvent;
   legs: AlchemixLeg[];
   /** The share price the row's collateral legs are valued at (the reading's,
-   *  else the last before it), and whether it was the row's. */
-  sharePrice: number;
+   *  else the last before it; null where no reading has one), and whether it
+   *  was the row's. */
+  sharePrice: number | null;
   ownPrice: boolean;
   shares: number;
   debt: number;
@@ -414,7 +415,7 @@ export function replayAlchemix(rows: AlchemixFlowEvent[]): AlchemixReplayed[] {
   const out: AlchemixReplayed[] = [];
   let shares = 0;
   let debt = 0;
-  let price = rows.find((r) => r.reading?.sharePrice != null)?.reading?.sharePrice ?? 0;
+  let price = rows.find((r) => r.reading?.sharePrice != null)?.reading?.sharePrice ?? null;
   // A liquidation's debt leg: the readings' fall over the block, less the
   // block's other debt legs.
   const prevDebtAt = new Map<number, AlchemixFlowReading>();
@@ -501,10 +502,10 @@ export function alchemixFlowReplay(rows: AlchemixFlowEvent[]): AlchemixFlowRepla
   for (const r of replayed) {
     for (const l of r.legs) {
       if (OUT_KEYS.has(l.bucket)) continue;
-      if (COLL_KEYS.has(l.bucket)) inColl += l.amount * r.sharePrice;
+      if (COLL_KEYS.has(l.bucket)) inColl += l.amount * (r.sharePrice ?? 0);
       else inDebt += l.amount;
     }
-    peak = Math.max(peak, inColl, inDebt, r.shares * r.sharePrice, r.debt);
+    peak = Math.max(peak, inColl, inDebt, r.shares * (r.sharePrice ?? 0), r.debt);
   }
   const scale = unitScaleFor(peak);
   return { rows, replayed, grain: 10 ** scale, scale };
@@ -569,11 +570,14 @@ function flowRows({ replayed, grain: G }: AlchemixFlowReplay, o: AlchemixFlowOpt
     if (!r.ownPrice && (r.shares > DUST || r.legs.some((l) => COLL_KEYS.has(l.bucket))))
       unsure.push({
         side: "collateral",
-        why: `${o.mytSymbol} valued at the share price of the last reading before this row: its reading carries none.`,
+        why:
+          r.sharePrice == null
+            ? `${o.mytSymbol} has no share price: no reading of this position carries one.`
+            : `${o.mytSymbol} valued at the share price of the last reading before this row: its reading carries none.`,
         held: true,
       });
     const prices: FlowEvent["prices"] = [{ asset: DEBT, usd: G }];
-    if (r.ownPrice) prices.push({ asset: MYT, usd: r.sharePrice * G });
+    if (r.ownPrice && r.sharePrice != null) prices.push({ asset: MYT, usd: r.sharePrice * G });
     const k = r.ev.kind;
     return {
       id: r.ev.id,
@@ -593,7 +597,9 @@ function flowRows({ replayed, grain: G }: AlchemixFlowReplay, o: AlchemixFlowOpt
                   : "collateral",
       legs: r.legs.map((l) =>
         COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * r.sharePrice * G, symbol: o.mytSymbol }
+          ? r.sharePrice == null
+            ? { bucket: l.bucket, usd: null, price: null, amount: l.amount, symbol: o.mytSymbol }
+            : { bucket: l.bucket, usd: l.amount * r.sharePrice * G, symbol: o.mytSymbol }
           : { bucket: l.bucket, usd: l.amount * G, symbol: o.syntheticSymbol },
       ),
       tx: r.ev.tx,
@@ -656,10 +662,21 @@ export function alchemixFlowTimeline(rp: AlchemixFlowReplay, o: AlchemixFlowOpti
   const mytObs: [number, number, number | null][] = share.map(([d, p, b]) => [d, p * G, b]);
   if (mytObs.length > 0 && mytObs[0][0] > firstDay) mytObs.unshift([firstDay, mytObs[0][1], mytObs[0][2]]);
 
+  // No reading has a share price: no past day has a figure.
+  if (last.sharePrice == null)
+    for (const d of new Set(replayed.map((r) => Math.floor(r.ev.ts / DAY_S)))) mytObs.push([d, Number.NaN, null]);
+  mytObs.sort((x, y) => x[0] - y[0]);
+
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
   if (open) {
     if (nowShares > DUST)
-      assets.push({ side: "collateral", symbol: o.mytSymbol, amount: nowShares, usd: nowShares * priceNow * G });
+      assets.push({
+        side: "collateral",
+        symbol: o.mytSymbol,
+        amount: nowShares,
+        usd: nowShares * (priceNow ?? 0) * G,
+        ...(priceNow == null ? { unpriced: true as const } : {}),
+      });
     if (nowDebt > DUST) assets.push({ side: "debt", symbol: o.syntheticSymbol, amount: nowDebt, usd: nowDebt * G });
   }
   const shareLine = alchemixShareLine(share, o);
@@ -669,11 +686,11 @@ export function alchemixFlowTimeline(rp: AlchemixFlowReplay, o: AlchemixFlowOpti
     buckets,
     days,
     live: {
-      collateralUsd: open ? nowShares * priceNow * G : 0,
+      collateralUsd: open ? nowShares * (priceNow ?? 0) * G : 0,
       debtUsd: open ? nowDebt * G : 0,
       assets,
     },
-    todayPrices: { [MYT]: priceNow * G, [DEBT]: G },
+    todayPrices: { ...(priceNow != null ? { [MYT]: priceNow * G } : {}), [DEBT]: G },
     dailyPrices: { [MYT]: mytObs, [DEBT]: [[firstDay, G]] },
     seriesCarry: true,
     priceSource: "the vault's share price at each reading",
@@ -739,14 +756,17 @@ export function alchemixFocusEvents(rp: AlchemixFlowReplay, o: AlchemixFlowOptio
     const prev = firstIdx > 0 ? replayed[firstIdx - 1] : null;
     const sharesBefore = prev ? prev.shares : 0;
     const debtBefore = prev ? prev.debt : 0;
-    const p = lastOf.sharePrice * G;
+    // No share price: the figures are not numbers, and print "—".
+    const p = (lastOf.sharePrice ?? Number.NaN) * G;
     return {
       id: r.ev.id,
       ts: r.ev.ts,
       tx: r.ev.tx,
       legs: r.legs.map((l) =>
         COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * r.sharePrice * G, amount: l.amount, symbol: o.mytSymbol }
+          ? r.sharePrice == null
+            ? { bucket: l.bucket, usd: null, price: null, amount: l.amount, symbol: o.mytSymbol }
+            : { bucket: l.bucket, usd: l.amount * r.sharePrice * G, amount: l.amount, symbol: o.mytSymbol }
           : { bucket: l.bucket, usd: l.amount * G, amount: l.amount, symbol: o.syntheticSymbol },
       ),
       sides: {
@@ -782,8 +802,9 @@ export interface AlchemixFlowFacts {
   unresolved: number;
   /** Closes (self-liquidations). */
   closes: number;
-  /** Rows valued at an earlier reading's share price. */
+  /** Rows valued at an earlier reading's share price, and rows with none. */
   nearest: number;
+  unpriced: number;
 }
 
 export function alchemixFlowFacts(rp: AlchemixFlowReplay): AlchemixFlowFacts {
@@ -796,6 +817,7 @@ export function alchemixFlowFacts(rp: AlchemixFlowReplay): AlchemixFlowFacts {
     repaySharesIn: repays.reduce((s, x) => s + x.outsideShares, 0),
     unresolved: rp.rows.filter((x) => x.unstated.some((u) => u.why.includes("not resolved"))).length,
     closes: rp.rows.filter((x) => x.kind === "self_liquidated").length,
-    nearest: r.filter((x) => !x.ownPrice && x.legs.some((l) => COLL_KEYS.has(l.bucket))).length,
+    nearest: r.filter((x) => !x.ownPrice && x.sharePrice != null && x.legs.some((l) => COLL_KEYS.has(l.bucket))).length,
+    unpriced: r.filter((x) => x.sharePrice == null && x.legs.some((l) => COLL_KEYS.has(l.bucket))).length,
   };
 }

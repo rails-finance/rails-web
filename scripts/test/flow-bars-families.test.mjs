@@ -12,8 +12,11 @@ const lib = async (path) => {
   const m = await import(`../../lib/${path}.ts`);
   return m.default ?? m;
 };
-const { dayFlows } = await lib("shared/flow-bars");
-const { buildFlowModel } = await lib("shared/flows-timeline");
+const { dayFlows, gapAssets } = await lib("shared/flow-bars");
+const { buildFlowModel, partialAt, shownNow, stateAt, windowModel } = await lib("shared/flows-timeline");
+const { sideSumRows } = await lib("shared/flows-sum");
+const { eventCum, eventTokenSum } = await lib("shared/flow-focus");
+const { flowLinePoints, binInputFromTimeline, binSeries } = await lib("shared/flows-series");
 const ll = await lib("llamalend/flows");
 const fc = await lib("frankencoin/flows");
 const mo = await lib("morpho/flows");
@@ -187,5 +190,154 @@ test("Lido Lend: a borrower's settlement and liquidation, and a vault depositor'
     const o = { loanSymbol: "WETH", collSymbol: "wstETH", lltv: m.lltv, now: NOW, live: null };
     const t = mo.morphoFlowTimeline(events, o);
     holds(name, t, ["collateral", "debt"], [mo.MO.earned, mo.MO.accrued], []);
+  }
+});
+
+/** A history none of whose reads has a price: the collateral states no figure
+ *  anywhere, with the reason, and the debt and the tokens stand as they were. */
+function noPriced(name, plain, bare, focusPlain, focusBare, symbol, collKeys) {
+  const was = buildFlowModel(plain);
+  const m = buildFlowModel(bare);
+  const flows = dayFlows(m);
+  const before = dayFlows(was);
+  const share = 10 ** (was.unit.scale - m.unit.scale);
+  let gaps = 0;
+  let held = 0;
+  for (const [i, r] of m.rows.entries()) {
+    const moved = bare.days[i].acts.some((a) => a.legs.some((l) => collKeys.includes(l.bucket)));
+    const f = flows.get(r.day);
+    assert.deepEqual(gapAssets(f), moved ? [symbol] : [], `${name}: day ${r.day} names ${symbol} where it moved`);
+    if (moved) gaps++;
+    for (const to of ["into", "out"])
+      assert.ok(
+        Math.abs(f[to].debt * share - before.get(r.day)[to].debt) <= 1e-6 * Math.max(1, before.get(r.day)[to].debt),
+      );
+  }
+  assert.ok(gaps > 0, `${name}: collateral moved`);
+  for (let stop = 0; stop <= m.liveStop; stop++) {
+    const [a, b] = [stateAt(m, stop), stateAt(was, stop)];
+    const near = 1e-6 * Math.max(1, b.debt.now);
+    assert.ok(Math.abs(a.debt.now * share - b.debt.now) <= near, `${name}: the debt on day ${stop}`);
+    const rows = stop < m.liveStop ? m.heldAt[stop] : m.liveHeld;
+    const holds = rows.some((h) => h.side === "collateral" && h.symbol === symbol && h.amount > 0);
+    if (holds) held++;
+    assert.equal(Number.isNaN(shownNow(a.collateral)), holds, `${name}: held on day ${stop}`);
+    const sum = sideSumRows(a.collateral, m.unit);
+    if (holds) assert.equal(sum.total.amount, "—", `${name}: the total on day ${stop}`);
+    // Every line that moved is listed, and nothing is worked out from one with no figure.
+    const lines = sideSumRows(b.collateral, was.unit).lines.filter((l) => collKeys.includes(l.key));
+    for (const l of lines)
+      assert.equal(sum.lines.find((x) => x.key === l.key)?.amount, "—", `${name}: ${l.key} on day ${stop}`);
+    const rest = sum.lines.find((l) => l.kind === "rest");
+    if (rest && lines.length) assert.equal(rest.amount, "—");
+    if (holds || lines.length)
+      assert.match(partialAt(m, stop, "collateral").join(" "), /has no (share )?price|no figure: the oracle/);
+  }
+  assert.ok(held > 0, `${name}: collateral was held`);
+  const line = flowLinePoints(m, binSeries(binInputFromTimeline(bare), "day"));
+  for (const p of line) {
+    const at = Math.min(p.to - m.start / 86_400_000, m.liveStop);
+    const none = Number.isNaN(shownNow(stateAt(m, at).collateral));
+    if (none) assert.equal(p.collateral, null, `${name}: the line on day ${at}`);
+  }
+  if (m.liveStop > 3) {
+    const w = windowModel(m, Math.floor(m.liveStop / 2));
+    const opening = w !== m && stateAt(w, w.liveStop).collateral.sources.find((x) => x.key === "collateral-opening");
+    if (w !== m && m.heldUnpriced.get(Math.floor(m.liveStop / 2) - 1)?.collateral.length)
+      assert.deepEqual(opening?.unpriced, [symbol], `${name}: what the window opens on`);
+  }
+  // The cards' ledgers count tokens, and do not change; a liquidation's bad debt
+  // is told from what was repaid by the price, and says so without one.
+  const liquidated = bare.days.some((d) =>
+    d.acts.some((a) => a.tick === "liquidation" && a.unsure?.some((u) => u.side === "debt")),
+  );
+  if (liquidated) assert.match(partialAt(m, m.liveStop, "debt").join(" "), /bad debt is counted as repaid/);
+  for (const e of focusBare)
+    for (const side of liquidated ? ["collateral"] : ["collateral", "debt"]) {
+      const of = (model, events) => {
+        const x = eventTokenSum(model, events, side, eventCum(model, events, e.id), e.id);
+        return [x.total, x.before, x.move, ...x.lines.map((l) => [l.key, l.sign, l.amount])];
+      };
+      assert.deepEqual(of(m, focusBare), of(was, focusPlain), `${name}: ${side} at ${e.id}`);
+    }
+}
+
+test("Morpho with no price at any event: the collateral has no figure, the debt and the tokens stand", () => {
+  const { MO } = mo;
+  let n = 0;
+  for (const f of saved("morpho")) {
+    const o = { loanSymbol: f.loanSymbol, collSymbol: f.collateralSymbol, lltv: f.lltv, now: NOW, live: null };
+    const rows = mo.morphoFlowEvents(f.events, 1, new Map());
+    const [a, b] = [2, null].map((price) => rows.map((r) => ({ ...r, price })));
+    if (!mo.morphoFlowReplay(b, o).roles.borrower) continue;
+    n++;
+    const focus = (x) => mo.morphoFocusEvents(mo.morphoFlowReplay(x, o), o.loanSymbol, o.collSymbol);
+    const t = mo.morphoFlowTimeline(b, o);
+    const keys = [MO.collIn, MO.collOut, MO.collSeized];
+    noPriced(f.name, mo.morphoFlowTimeline(a, o), t, focus(a), focus(b), o.collSymbol, keys);
+    // A price now values what is held now, and no flow or past day.
+    const live = { price: 2, coll: 5, debt: 1 };
+    if (rows.at(-1).collAfter > 0) {
+      const m = buildFlowModel(mo.morphoFlowTimeline(b, { ...o, live }));
+      const now = stateAt(m, m.liveStop).collateral;
+      assert.equal(shownNow(now) / 10 ** m.unit.scale, 10);
+      assert.ok(sideSumRows(now, m.unit).lines.every((l) => l.amount === "—"));
+      assert.ok(Number.isNaN(shownNow(stateAt(m, 0).collateral)));
+    }
+  }
+  assert.ok(n >= 2);
+  // A liquidation that emptied it: what its liquidator repaid is not known.
+  const f = saved("morpho")[0];
+  const o = { loanSymbol: f.loanSymbol, collSymbol: f.collateralSymbol, lltv: f.lltv, now: NOW, live: null };
+  const rows = mo
+    .morphoFlowEvents(f.events, 1, new Map())
+    .filter((r) => r.kind === "borrow" || r.kind === "supply_collateral");
+  const at = { ...rows.at(-1), price: null };
+  const end = { ...at, id: "end", block: at.block + 9, ts: at.ts + 9, kind: "liquidation", collAfter: 0, debtAfter: 0 };
+  const m = buildFlowModel(mo.morphoFlowTimeline([at, end], o));
+  assert.match(partialAt(m, m.liveStop, "debt").join(" "), /any bad debt is counted as repaid/);
+});
+
+test("Lido Lend with no price at any event: the wstETH has no figure, the debt and the tokens stand", () => {
+  const m = WETH_WSTETH_MARKET;
+  const { MO } = mo;
+  for (const name of ["sample", "closed"]) {
+    const { timeline } = JSON.parse(
+      readFileSync(new URL(`../fixtures/lido-lend-position-page/${name}.json`, import.meta.url), "utf8"),
+    );
+    const rows = timeline.rows.map((row, i) => ({
+      id: String(i),
+      ts: Number(row.block_timestamp),
+      block: Number(row.block_number),
+      tx: row.tx,
+      owner: timeline.owner,
+      row,
+    }));
+    const o = { loanSymbol: "WETH", collSymbol: "wstETH", lltv: m.lltv, now: NOW, live: null };
+    const events = lido.lidoLendFlowEvents(rows, m);
+    const [a, b] = [2, null].map((price) => events.map((r) => ({ ...r, price })));
+    const focus = (x) => mo.morphoFocusEvents(mo.morphoFlowReplay(x, o), "WETH", "wstETH");
+    const keys = [MO.collIn, MO.collOut, MO.collSettled, MO.collSeized];
+    noPriced(name, mo.morphoFlowTimeline(a, o), mo.morphoFlowTimeline(b, o), focus(a), focus(b), "wstETH", keys);
+  }
+});
+
+test("Alchemix V3 with no share price at any reading: the shares have no figure, the debt and the tokens stand", () => {
+  const { AX } = ax;
+  for (const f of saved("alchemix")) {
+    const { mytSymbol, syntheticSymbol, underlyingSymbol, chainId, lineKey } = f;
+    const o = { mytSymbol, syntheticSymbol, underlyingSymbol, chainId, lineKey, now: NOW, live: null };
+    const [a, b] = [2, null].map((sharePrice) =>
+      ax.alchemixFlowReplay(
+        ax
+          .alchemixFlowEvents(f.events, f.underlyingDecimals)
+          .map((r) => (r.reading ? { ...r, reading: { ...r.reading, sharePrice } } : r)),
+      ),
+    );
+    const focus = (x) => ax.alchemixFocusEvents(x, o);
+    const t = ax.alchemixFlowTimeline(b, o);
+    const keys = t.buckets.filter((k) => k.side === "collateral").map((k) => k.key);
+    assert.ok(keys.includes(AX.repayFee));
+    noPriced(f.name, ax.alchemixFlowTimeline(a, o), t, focus(a), focus(b), mytSymbol, keys);
   }
 });
