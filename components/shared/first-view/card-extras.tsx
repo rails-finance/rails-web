@@ -217,20 +217,28 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   const ended = card.outcome != null;
   const [collHead, debtHead] = spec.headlines.open;
   const noDebt = !ended && (spec.noDebt ?? !card.heads.some((h) => h.id === debtHead && h.value != null));
-  const figures = noDebt ? spec.figures.filter((f) => !f.debt) : spec.figures;
+  // A debt the read alone finds has its figures, though no headline.
+  const unlisted = !!spec.live?.unlisted?.length;
+  const debtless = noDebt && !unlisted;
+  const figures = debtless ? spec.figures.filter((f) => !f.debt) : spec.figures;
   // A head that says None states no balance for a read to disagree with.
   const states = (id: string) =>
     card.heads.some((h) => h.id === id && h.value != null && h.value !== "None" && !h.unavailable);
   const reading = card.heads.some((h) => h.pending);
   const differs =
-    ended || reading ? null : liveDiffers(spec.live, { holds: states(collHead), owes: !noDebt && states(debtHead) });
+    !spec.live || (reading && !ended)
+      ? null
+      : ended
+        ? // A closed position shows no balance to differ: only a debt is said.
+          liveDiffers({ ...spec.live, holds: undefined, owes: undefined }, { holds: false, owes: false })
+        : liveDiffers(spec.live, { holds: states(collHead), owes: !noDebt && states(debtHead) });
   const slots = firstViewFromCard(card, {
     ...(differs ? { notice: differs.line } : {}),
     hook: spec.hook,
     noun: spec.noun,
     heading: spec.heading,
     // The bars would weigh balances the read no longer finds.
-    glance: ended || noDebt || differs?.stale ? null : spec.glance,
+    glance: ended || debtless || differs?.stale ? null : spec.glance,
     outcome: ended ? outcomeFromCard(card, spec.outcomeLabel, spec.endedAt) : null,
     headlines: ended ? [...spec.headlines.closed] : noDebt ? [collHead] : [collHead, debtHead],
     figures: ended ? [] : cardFigureIds(figures),

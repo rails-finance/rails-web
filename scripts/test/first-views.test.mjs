@@ -1259,3 +1259,66 @@ test("Aave V3: a debt the Pool counts nothing behind says so, under the balances
   // The overview says None, and the read agrees.
   assert.doesNotMatch(got.aaveBare.html, /data-first-view-notice/);
 });
+
+/** The words of the line under the balances, an amount's hover left out. */
+const noticeOf = (name) => {
+  const html = got[name].html;
+  const from = html.indexOf('data-first-view-notice=""');
+  if (from < 0) return null;
+  return html
+    .slice(html.indexOf(">", from) + 1, html.indexOf("</div>", from))
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/ (?=\.)/g, "")
+    .trim();
+};
+
+test("a debt the live read finds and the events do not show is said, with its amount and block", () => {
+  const said = {
+    aaveUnlisted: [/^The Pool reads a debt of 12\.0K USDC 12,000 USDC/, "24,400,000"],
+    aaveUnlistedSecond: [/^The Pool reads a debt of 12\.0K USDC 12,000 USDC/, "24,400,000"],
+    aaveUnlistedRepaid: [/^The Pool reads a debt of 12\.0K USDC 12,000 USDC/, "24,400,000"],
+    sparkUnlisted: [/^The Pool reads a debt of 12\.0K USDC 12,000 USDC/, "24,400,000"],
+    sparkUnlistedClosed: [/^The Pool reads a debt of 12\.0K USDC 12,000 USDC/, "24,400,000"],
+    v2Unlisted: [/^Compound V2 reads a debt of 12\.0K DAI 12,000 DAI/, "24,400,000"],
+    v2UnlistedClosed: [/^Compound V2 reads a debt of 12\.0K DAI 12,000 DAI/, "24,400,000"],
+    mwUnlisted: [/^Moonwell reads a debt of 1\.2K USDC 1,179\.459222 USDC/, "26,099,776"],
+    compoundUnlisted: [/^The Comet reads a debt of 12\.0K USDC 12,000 USDC/, "24,400,000"],
+    morphoUnlisted: [/^Morpho reads a debt of 18\.20? WETH 18\.2 WETH/, "24,400,000"],
+  };
+  for (const [name, [words, block]] of Object.entries(said)) {
+    assert.match(noticeOf(name) ?? "", words, name);
+    assert.ok(noticeOf(name).endsWith(`at block ${block} that the events we hold do not show.`), noticeOf(name));
+  }
+  // Listed beside the one that is missing, a debt is not called missing.
+  assert.ok(!noticeOf("aaveUnlistedSecond").includes("DAI"), noticeOf("aaveUnlistedSecond"));
+});
+
+test("nothing is said of a debt a loaded event or group shows, of dust, or by a read older than the last event", () => {
+  for (const name of [
+    "aaveUnlistedDust",
+    "aaveUnlistedInRows",
+    "aaveUnlistedInGroup",
+    "aaveUnlistedLater",
+    "compoundUnlistedInRows",
+    "compoundUnlistedInGroup",
+    "morphoUnlistedInRows",
+    "morphoUnlistedInGroup",
+  ])
+    assert.equal(noticeOf(name), null, name);
+});
+
+test("with a debt only the read finds, the figures resting on the debt are the read's", () => {
+  for (const name of ["aaveUnlisted", "sparkUnlisted", "v2Unlisted", "mwUnlisted"]) {
+    const { text, html } = got[name];
+    const ratio = { v2Unlisted: "Liquidation line used", mwUnlisted: "Credit remaining" }[name] ?? "Health factor";
+    assert.ok(html.includes(`data-first-view-figure="${ratio}"`), `${name}: ${text}`);
+    assert.ok(text.includes("At a glance"), name);
+    assert.ok(!/no debt|supplied only/i.test(text), `${name}: ${text}`);
+  }
+  // Compound V2's and Moonwell's debts are the read's: the debt has its headline.
+  for (const name of ["v2Unlisted", "mwUnlisted"])
+    assert.ok(got[name].html.includes('data-first-view-headline="debt"'), name);
+  // An average the page has no price for says so.
+  assert.match(got.aaveUnlistedSecond.text, /Average borrow rate [^$]*price unavailable|Borrow rate price unavailable/);
+});

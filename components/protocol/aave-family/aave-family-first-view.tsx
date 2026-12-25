@@ -64,6 +64,10 @@ interface AccountProps {
   /** What was read, where the page's balances are its events' and can fall
    *  behind it ("The Pool"): a side the read no longer finds is said. */
   reader?: string;
+  /** The debts the read finds that the events do not show, with receipts. */
+  unlisted?: NonNullable<Parameters<typeof cardFirstViewSlots>[0]["live"]>["unlisted"];
+  /** How many debts the account has, those included. */
+  debts?: number;
   /** Why a figure the read answered for has no value. */
   why?: Parameters<typeof cardFirstViewSlots>[0]["why"];
   /** A read the glance's sides need, beside `chain`, ended with no answer. */
@@ -215,6 +219,7 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
           block: chain.blockNumber,
           ...(backs && !p.noCollateral && !p.unpriced?.held && coll != null ? { holds: coll > 0 } : {}),
           ...(!p.unpriced?.owed && debt != null ? { owes: debt > 0 } : {}),
+          unlisted: p.unlisted,
         }
       : null;
   const slots = cardFirstViewSlots({
@@ -225,7 +230,11 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       p.why?.(id) ??
       (id !== "borrow-rate" && chain && !p.unread && !p.unpriced?.held && coll === 0 && (debt ?? 0) > 0
         ? NO_FIGURE_WHY.nothingCounts
-        : undefined),
+        : // The average weighs each debt by its price, and one the events do not
+          // show can have none.
+          id === "borrow-rate" && p.unlisted?.length && (p.debts ?? 0) > 1
+          ? "price unavailable"
+          : undefined),
     card: p.card,
     hook: p.hook,
     noun: p.noun,
@@ -318,19 +327,20 @@ export function AaveFamilyFirstView(props: AaveFamilyFirstViewProps) {
         )}
       </>
     ) : undefined;
-  const summary = suppliedOnly
-    ? fillNodes(
-        words.suppliedOnly,
-        { supplied: slots.headlines[0]?.value ?? "—" },
-        "the Aave family overview's summary",
-      )
-    : bare
+  const summary =
+    suppliedOnly && !props.unlisted?.length
       ? fillNodes(
-          words.noCollateral!,
-          { debt: slots.headlines[1]?.said ?? slots.headlines[1]?.value ?? "—" },
+          words.suppliedOnly,
+          { supplied: slots.headlines[0]?.value ?? "—" },
           "the Aave family overview's summary",
         )
-      : slots.summary;
+      : bare
+        ? fillNodes(
+            words.noCollateral!,
+            { debt: slots.headlines[1]?.said ?? slots.headlines[1]?.value ?? "—" },
+            "the Aave family overview's summary",
+          )
+        : slots.summary;
   // A side with no figure stays out of the summary, and one the closed account
   // never held says so.
   const headlines = slots.headlines.map((h) =>
