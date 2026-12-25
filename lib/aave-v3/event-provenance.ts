@@ -22,6 +22,7 @@
 // would count it twice. The card's balances come from a different lane (the
 // scaled-delta reduction, decisions 0008/0011) and say so.
 
+import { formatUsdValue } from "@/lib/utils/format";
 import { allDigits } from "@/lib/shared/leg-rows";
 import { laneBalanceRows, laneInterestRows, transferRows, type LaneRow } from "@/lib/aave-family/lane-rows";
 import { interestRows } from "@/lib/shared/interest-rows";
@@ -1685,14 +1686,23 @@ export const laneNetProv = (sym: string, side: "supply" | "debt"): Provenance =>
 export const heldAtEventProv = (
   coords: V3Coords,
   vals: { parts: { symbol: string; usd: number }[]; total: number },
+  when: "after" | "before" = "after",
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  summary: `Held at this event — every supplied balance once this transaction had run, its collateral switch on or off, at the oracle's price at this block, added up in US dollars. The lifetime flows count every supply, so the sum lands here.`,
+  summary: `Held ${when === "before" ? "before" : "at"} this event — every supplied balance ${when === "before" ? "before this transaction ran" : "once this transaction had run"}, its collateral switch on or off, at the oracle's price at this block, added up in US dollars. The lifetime flows count every supply, so the sum lands here.`,
   contract: poolOf(coords),
   via: `${vals.parts.map((p) => `${p.symbol} $${p.usd.toFixed(2)}`).join(" + ")} = $${vals.total.toFixed(2)}`,
   formula: "Σ supplied × price",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(
+    coords,
+    vals.parts.map((p) => ({
+      label: `${p.symbol} supplied × price`,
+      value: formatUsdValue(p.usd),
+      kind: "chain-derived" as const,
+      pclass: "oracle" as const,
+    })),
+  ),
 });
 
 /** The move in a side's total at this event: after less before, both the

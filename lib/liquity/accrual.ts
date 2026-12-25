@@ -38,6 +38,9 @@ export interface LiquityAccrual {
   split: boolean;
   /** Where the figure comes from. */
   source: "ledger" | "logs" | "rate";
+  /** What it is worked from, where the rate gives it: the debt the previous
+   *  event recorded, its rate and fee (percent a year), and the seconds since. */
+  worked?: { debt: number; rate: number; fee: number; seconds: number };
 }
 
 export const NO_ACCRUAL: LiquityAccrual = {
@@ -103,6 +106,16 @@ export function liquityAccrual(
       batched,
       split: feeKnown,
       source: "rate",
+      ...(prevCtx
+        ? {
+            worked: {
+              debt: exactDebtAfter(prevCtx),
+              rate: exactRateAfter(prevCtx),
+              fee: batchFeeInForce(prevCtx, ctx) ?? 0,
+              seconds: currentEvent.timestamp - previousEvent.timestamp,
+            },
+          }
+        : {}),
     };
   }
   return { ...NO_ACCRUAL, batched };

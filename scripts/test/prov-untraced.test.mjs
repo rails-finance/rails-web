@@ -35,12 +35,15 @@ test("a Trove's lifetime sum says when the page does not hold its events", () =>
   for (const f of [E.collClaimableProv, E.debtLiquidatedProv])
     assert.deepEqual(
       f([]).inputs.map((i) => [i.value, i.note]),
-      [["—", "the page does not hold every event"]],
+      [
+        ["—", "the page does not hold every one of the events"],
+        ["—", "the page does not hold the dates"],
+      ],
     );
-  // Two redemptions counted, one held: the count without the dates.
+  // Two redemptions counted, one held: the index's count beside the gap.
   assert.deepEqual(
     E.troveRedemptionsProvFor("BOLD", 2, [1_700_000_000]).inputs.map((i) => i.value),
-    ["2"],
+    ["—", "—", "2"],
   );
 });
 
@@ -83,8 +86,17 @@ test("the Lifetime flows receipts trace their operands", () => {
       F.flowOpeningProv({ label: "Opening" }, side),
       F.flowOpeningProv({ label: "Opening", unpriced: ["WETH"] }, side),
       F.flowInterestUsdProv("Interest", "the event"),
-      F.ledgerAssetUsdProv("Interest", "WETH", "the event", "interest"),
-      F.ledgerAssetUsdProv("Market move", "WETH", "the event", "market"),
+      F.flowTokenProv("Interest", "WETH", "the event", "interest"),
+      F.flowTokenProv("Deposited", "WETH", "the event", "line"),
+      F.ledgerPartProv("This deposit", "WETH", "the event", "event"),
+      F.ledgerPartProv("This deposit", "USD", "the event", "event", {
+        moved: [
+          { amount: 2, usd: 6 },
+          { amount: 1, usd: 3 },
+        ],
+      }),
+      F.ledgerPartProv("Deposited before", "WETH", "the event", "before"),
+      F.heldBeforeProv("Collateral", "WETH", "the event", { after: "3", moved: "2" }),
     ])
       assert.deepEqual(untraced(p), []);
   }

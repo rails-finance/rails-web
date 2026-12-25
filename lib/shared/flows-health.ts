@@ -171,7 +171,8 @@ export interface HealthSource {
     /** What the ratio's and the levels' formulas call the day's price and the
      *  line, for the receipts' rows. */
     inputs: RatioInputs;
-    /** The line's rule and receipt; `here`, the sentence on a day's line
+    /** The line's rule and receipt: a rule in words, since the line is a
+     *  threshold read as it is. `here`, the sentence on a day's line
      *  where the line steps. */
     line: { rule: string; summary: string; here?: { live: string; read: string } };
     /** The view's sentence in the charts' how-to-read. */

@@ -1,7 +1,6 @@
 // The receipts of a Liquity-family Trove's lifetime figures.
 
 import type { Provenance } from "@/components/shared/provenance";
-import { SUMMED } from "@/lib/shared/prov-untraced";
 import { type SumSpan, sumRows, sumRowsOf } from "@/lib/shared/sum-receipt";
 import { type DecimalSum, decimalSumText, formatExact } from "@/lib/utils/format";
 
@@ -10,15 +9,24 @@ import { type DecimalSum, decimalSumText, formatExact } from "@/lib/utils/format
 type Times = readonly number[];
 
 const added = (times: Times, more?: Pick<SumSpan, "leftOut" | "of">) => ({
-  inputs: times.length
-    ? sumRowsOf(times, more)
-    : [{ label: `events ${SUMMED}`, value: "—", kind: "derived" as const, note: "the page does not hold every event" }],
+  inputs: times.length ? sumRowsOf(times, more) : sumRows({ events: null, ...more }),
 });
 
-/** The redemptions a figure adds: the index's count of them, with their dates
- *  where the page holds every one. */
+/** The redemptions a figure adds: those the page holds, and the index's count
+ *  of them where it is another. */
 const redeemed = (count: number, times: Times) => ({
-  inputs: times.length === count ? sumRowsOf(times) : sumRows({ events: count }),
+  inputs:
+    times.length === count
+      ? sumRowsOf(times)
+      : [
+          ...sumRows({ events: null }),
+          {
+            label: "redemptions",
+            value: count.toLocaleString("en-US"),
+            kind: "derived" as const,
+            note: "the index's count",
+          },
+        ],
 });
 
 /** What the interest is the rest of, each added up over the trove's life. */

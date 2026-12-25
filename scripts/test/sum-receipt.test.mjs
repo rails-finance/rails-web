@@ -12,14 +12,18 @@ const short = (formula, ...labels) =>
 
 test("the count row stands for the terms of a sum or a count", () => {
   assert.deepEqual(short("Σ amount × price at block", "events added", "first"), []);
-  assert.deepEqual(short("Σ (debt after − debt before)", "events added"), []);
-  assert.deepEqual(short("count(redemption events) · Σ redemption debt changes", "events added"), []);
-  assert.deepEqual(short("Σ seizedAssets of its Liquidate logs + Σ canceled", "events added"), []);
+  assert.deepEqual(short("Σ (debt after − debt before)", "events added", "first"), []);
+  assert.deepEqual(short("count(redemption events) · Σ redemption debt changes", "events added", "first"), []);
+  assert.deepEqual(short("Σ seizedAssets of its Liquidate logs + Σ canceled", "events added", "first"), []);
 });
 
 test("what stands outside the sum is still an input", () => {
-  assert.deepEqual(short("Σ taken out + supply now − Σ put in", "events added"), ["supply", "now"]);
-  assert.deepEqual(short("Σ taken out + supply now − Σ put in", "events added", "supply now"), []);
+  assert.deepEqual(short("Σ taken out + supply now − Σ put in", "events added", "first"), ["supply", "now"]);
+  assert.deepEqual(short("Σ taken out + supply now − Σ put in", "events added", "first", "supply now"), []);
+});
+
+test("a sum with a count and no date is short of its dates", () => {
+  assert.deepEqual(short("Σ amount", "events added"), ["first"]);
 });
 
 test("without the count row a sum's terms are inputs", () => {

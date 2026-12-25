@@ -211,6 +211,7 @@ const shares = (label: string, raw: bigint | null, sym: string, step?: true): Pr
 
 /** The receipts of the figures a life states. */
 export const ALCHEMIX_LIFE_PROV = {
+  // A peak is one reading picked from the timeline, read as it is: a rule in words.
   peakDeposit: prov(
     "Peak deposit. The highest worth of the position's vault shares at a reading: the shares getCDP states, at the share price read with them.",
     { rule: "the highest shares × share price at any reading" },

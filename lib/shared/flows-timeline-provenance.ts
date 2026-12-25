@@ -4,6 +4,7 @@
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMove } from "@/lib/shared/flows-timeline";
+import { type SumSpan, sumRows } from "@/lib/shared/sum-receipt";
 import { FACE_WORDS as FACE, holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { pricedApart } from "@/lib/shared/market-balances";
@@ -15,6 +16,7 @@ import {
   noPriceWords,
   noUnitFigure,
   segLeftOut,
+  wholeUsd,
 } from "@/lib/shared/flows-sum";
 import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
@@ -97,7 +99,7 @@ const sumRow = (legs: readonly FlowLeg[]): ProvInput => ({
 
 /** A receipt whose rows are built on first read, when it opens; `key`
  *  stands for them in the registry's signature. */
-function lazyProv(base: Omit<Provenance, "inputs" | "key">, key: string, build: () => ProvInput[]): Provenance {
+export function lazyProv(base: Omit<Provenance, "inputs" | "key">, key: string, build: () => ProvInput[]): Provenance {
   let rows: ProvInput[] | null = null;
   const p = { ...base, key } as Provenance;
   Object.defineProperty(p, "inputs", { enumerable: true, get: () => (rows ??= build()) });
@@ -135,7 +137,9 @@ function legRows(all: readonly FlowLeg[], what: string): ProvInput[] {
       token: l.symbol ?? "Token",
       label: labels[legs.indexOf(l)],
       amount: l.amount ?? 0,
-      amountNote: "the amount its event moved",
+      amountNote: l.bucket.endsWith("-index-interest")
+        ? "the balance less every flow in it"
+        : "the amount its event moved",
       price: l.price ?? 0,
       priceNote: l.priceNote ?? "the price at its block",
       ...(l.face ? { face: true } : {}),
@@ -226,6 +230,22 @@ export function legsProv(
     () => legRows(legs, what),
   );
 }
+
+const NOT_HELD = "this figure's card does not hold it";
+
+/** An operand of a figure worked from a few: "—" where the card lacks it. */
+const operand = (label: string, value: string | null | undefined, note?: string): ProvInput => ({
+  label,
+  value: value ?? "—",
+  kind: "derived",
+  ...(value == null ? { note: NOT_HELD } : note ? { note } : {}),
+});
+
+const tokenText = (v: number, symbol: string): string => `${v < 0 ? "−" : ""}${amountText(Math.abs(v))} ${symbol}`;
+
+/** A running total whose rows are its count and dates, read when it opens. */
+const summedProv = (base: Omit<Provenance, "inputs" | "key">, key: string, span?: () => SumSpan): Provenance =>
+  lazyProv(base, key, () => sumRows(span?.() ?? { events: null }));
 
 /** Market move in cents: what is held or owed to the cent less the lines
  *  above it, each a sum of shown products; or no figure, and why. */
@@ -423,6 +443,10 @@ export function flowSegmentProv(
   // A held figure in rows, the live stop's too (ui-jobs 743).
   if (s.fill === "held" && !unit && s.heldRows?.some((r) => r.priced?.price != null))
     return heldDayProv(s.label, isLive ? "now" : when, s.heldRows, shownAs);
+  if (s.fill === "held" && unit && s.unitRows?.length)
+    return unitHeldProv(s.label, isLive ? "now" : `at ${when}`, s.unitRows, unit);
+  // Rules, with nothing listed: a card's held figure, whose assets the card
+  // or the segment's tip lists with their receipts.
   if (s.fill === "held")
     return isLive
       ? {
@@ -452,12 +476,42 @@ export function flowSegmentProv(
         : s.note
           ? `${s.label} at ${when}. The bar's length less the sources beside it: ${s.note}. No token moved.`
           : `${s.label} at ${when}. The bar's length less the sources beside it; what prices and interest added to what came in. No token moved.`,
-      rule: s.key.endsWith("-interest") ? undefined : "What came in less the sources beside it.",
+      ...(s.key.endsWith("-interest")
+        ? {}
+        : {
+            formula: "length − sources",
+            inputs: [
+              operand("length", s.of && wholeUsd(s.of.whole, unit), "everything that came in"),
+              operand("sources", s.of && signedWhole(s.of.beside, unit), "the sources beside it, added up"),
+            ],
+          }),
     };
+  return summedProv(
+    {
+      kind: "chain-derived",
+      summary: `${s.label} up to ${when}. Every such flow the position's events record by then, each at the oracle price at its block, added up.`,
+      formula: "Σ amount × price at block",
+    },
+    `${s.key}:${when}:${s.value}`,
+    s.adds && (() => s.adds!()),
+  );
+}
+
+const signedWhole = (v: number, unit?: FlowUnit): string => `${v < 0 ? "−" : ""}${wholeUsd(Math.abs(v), unit)}`;
+
+/** A side held in a token's units: each asset's balance and its price in the
+ *  unit, added up. */
+function unitHeldProv(label: string, when: string, rows: readonly FlowAssetHeld[], unit: FlowUnit): Provenance {
+  const scale = 10 ** (unit.scale ?? 0);
+  const held = rows.filter((r) => (r.amount ?? 0) > 0);
   return {
     kind: "chain-derived",
-    summary: `${s.label} up to ${when}. Every such flow the position's events record by then, each at the oracle price at its block, added up.`,
-    rule: "Each amount times the price at its block, added up.",
+    summary: `${label} ${when}. Each asset's balance times its price in ${unit.symbol}, added up.`,
+    formula: "Σ balance × price",
+    inputs: held.flatMap((r) => [
+      operand(`${r.symbol} balance`, tokenText(r.amount as number, r.symbol)),
+      operand(`${r.symbol} price`, tokenText(r.usd / scale / (r.amount as number), unit.symbol)),
+    ]),
   };
 }
 
@@ -469,6 +523,9 @@ export function flowRemainderProv(
   when: string,
   note?: string,
   market?: MarketMove,
+  /** The two figures it is the difference of, in whole dollars or grains. */
+  of?: { held: number; flows: number },
+  unit?: FlowUnit,
 ): Provenance {
   if (market) return marketMoveProv(label, side, when === "now" ? "now" : `at ${when}`, market);
   const held = side === "collateral" ? "held" : "owed";
@@ -476,7 +533,11 @@ export function flowRemainderProv(
   return {
     kind: "chain-derived",
     summary: `${label} ${when === "now" ? "now" : `at ${when}`}. The remainder; what the position has ${held} ${when === "now" ? "now" : "at that date"} less every flow above it, each flow valued at the oracle price at its block. ${holds}. No token moved.`,
-    rule: `What is ${held} less every flow above.`,
+    formula: `${held} − flows`,
+    inputs: [
+      operand(held, of && wholeUsd(of.held, unit)),
+      operand("flows", of && signedWhole(of.flows, unit), "the lines above, in less out"),
+    ],
   };
 }
 
@@ -490,10 +551,17 @@ export function flowOpeningProv(seg: FlowSegment, side: FlowSide, unit?: FlowUni
       kind: "chain-derived",
       summary: `${label}. ${unit ? noUnitFigure(unpriced, unit) : `No dollar figure: ${noHeldWords(unpriced, unread)}.`}`,
     };
+  const rows = seg.heldRows ?? [];
+  if (!unit && rows.length > 0 && rows.every((r) => r.priced?.price != null))
+    return heldDayProv(label, "the close of the day before the bars' window opens", rows);
+  if (unit && rows.length > 0) return unitHeldProv(label, "at the close of the day before", rows, unit);
   return {
     kind: "chain-derived",
     summary: `${label}. What the position had ${held} at the close of the day before the bars' window opens; each asset's balance after its last event by then, at the last oracle price recorded that day, added up.`,
-    rule: "Each balance times its price at the day's end, added up.",
+    formula: "Σ balance × price at the day's end",
+    inputs: rows.length
+      ? rows.map((r) => operand(`${r.symbol} balance × price`, wholeUsd(r.usd, unit), "at the day's end"))
+      : [operand("balance × price", null), operand("day's end", null)],
   };
 }
 
@@ -540,6 +608,9 @@ export function flowAssetProv(
   }
   if (s.fill === "held") {
     const held = side === "collateral" ? "held" : "owed";
+    const own = unit ? s.unitRows?.filter((r) => r.symbol === symbol) : undefined;
+    if (unit && own?.length) return unitHeldProv(`${symbol} ${held}`, isLive ? "now" : `at ${when}`, own, unit);
+    // A rule: the figure is a balance as its read states it, at its price.
     return {
       kind: "chain-derived",
       summary: isLive
@@ -548,86 +619,165 @@ export function flowAssetProv(
       rule: daily && !isLive ? "The balance times the price at the day's end." : "The balance times the price.",
     };
   }
-  return {
-    kind: "chain-derived",
-    summary: `${s.label} in ${symbol} up to ${when}. Every ${symbol} flow of this kind the position's events record by then, each at the oracle price at its block, added up.`,
-    rule: "Each amount times the price at its block, added up.",
-  };
+  return summedProv(
+    {
+      kind: "chain-derived",
+      summary: `${s.label} in ${symbol} up to ${when}. Every ${symbol} flow of this kind the position's events record by then, each at the oracle price at its block, added up.`,
+      formula: "Σ amount × price at block",
+    },
+    `${s.key}:${symbol}:${when}:${s.value}`,
+    s.adds && (() => s.adds!(symbol)),
+  );
+}
+
+/** What a ledger's row or total gives its receipt (`LedgerRow`). */
+export interface RowOperands {
+  /** The events a running total adds. */
+  span?: () => SumSpan;
+  /** An interest row's balance, and the flows in it. */
+  of?: { balance: number; flows: number };
+  /** The event's legs on its row. */
+  moved?: readonly { amount: number; usd: number | null }[];
 }
 
 /** A figure of an event card's sum in the side's token (lib/shared/flow-focus.ts
- *  `eventTokenSum`): a line's running total, what is held or owed, or the
- *  transaction's move. `when`
- *  is "this event (5 Jul '25)". */
+ *  `eventTokenSum`): a line's running total, its interest, or what is held or
+ *  owed. `when` is "this event (5 Jul '25)". */
 export function flowTokenProv(
   label: string,
   symbol: string,
   when: string,
-  figure: "line" | "held" | "move" | "interest",
+  figure: "line" | "held" | "interest",
+  o: RowOperands = {},
 ): Provenance {
   if (figure === "interest")
     return {
       kind: "chain-derived",
       summary: `${label} in ${symbol} at ${when}. The ${symbol} balance at the block less every ${symbol} flow before it; what the reserve's index added.`,
-      rule: "The balance less every flow before it.",
+      formula: "balance − flows",
+      inputs: [
+        operand("balance", o.of && tokenText(o.of.balance, symbol), "once the event's transaction had run"),
+        operand("flows", o.of && tokenText(o.of.flows, symbol), "the rows above, in less out"),
+      ],
     };
-  if (figure === "move")
-    return {
-      kind: "chain-derived",
-      summary: `${label}'s move at ${when}. The ${symbol} the event's transaction added or took, its legs added up; the interest built since the last event is not the transaction's.`,
-      rule: "The transaction's legs, added up.",
-    };
+  // A rule: the balance is read as it is, with no working behind it.
   if (figure === "held")
     return {
       kind: "chain-derived",
       summary: `${label} at ${when}. The ${symbol} balance once the event's transaction had run, as the position's events record it.`,
       rule: "The balance the event records.",
     };
-  return {
-    kind: "chain-derived",
-    summary: `${label} in ${symbol} up to ${when}. Every ${symbol} amount of this kind the position's events record by then, added up. The lines are rounded together to the printed decimals, so they add to the total.`,
-    rule: "Every such amount, added up.",
-  };
+  return summedProv(
+    {
+      kind: "chain-derived",
+      summary: `${label} in ${symbol} up to ${when}. Every ${symbol} amount of this kind the position's events record by then, added up. The lines are rounded together to the printed decimals, so they add to the total.`,
+      formula: "Σ amount",
+    },
+    `${label}:${symbol}:${when}`,
+    o.span,
+  );
 }
 
-/** The interest line of a side's sum by asset in dollars (lib/shared/flow-focus.ts
- *  `eventSideSumByAsset`). */
+/** The interest of a side in dollars where its ledger holds no legs for it. */
 export function flowInterestUsdProv(label: string, when: string): Provenance {
   return {
     kind: "chain-derived",
     summary: `${label} at ${when}. Each asset's interest in its token (its balance at the block less every flow in it) at the oracle price at the block, an asset no longer held at the price of its latest flow, added up.`,
-    rule: "Each asset's balance less its flows, times its price, added up.",
+    formula: "Σ interest × price",
+    inputs: [operand("interest", null), operand("price", null)],
   };
 }
 
 /** A figure of an event card's ledger (lib/shared/event-ledger.ts) that
- *  splits a line around the event: the line's earlier movements, the event's
- *  movement, or what was held or owed just before the transaction. `unit` is the
- *  token, or "USD". `when` is "this event (5 Jul '25)". */
+ *  splits a line around the event: the line's earlier movements, or the event's
+ *  movement. `unit` is the token, or "USD". `when` is "this event (5 Jul '25)". */
 export function ledgerPartProv(
   label: string,
   unit: string,
   when: string,
-  part: "before" | "event" | "held-before",
+  part: "before" | "event",
+  o: RowOperands = {},
 ): Provenance {
   const usd = unit === "USD";
-  if (part === "held-before")
-    return {
-      kind: "chain-derived",
-      summary: `${label} just before ${when}. The ${unit} balance before the event's transaction ran; the balance after it less the transaction's legs.`,
-      rule: "The balance after less the transaction's legs.",
-    };
-  if (part === "event")
+  if (part === "event") {
+    const moved = o.moved ?? [];
+    const nth = (i: number) => (moved.length > 1 ? ` ${i + 1}` : "");
     return {
       kind: "chain-derived",
       summary: `${label} at ${when}. The ${usd ? "USD of the" : unit} legs of this kind the event moved, added up${usd ? ", each at the oracle price at its block" : ""}.`,
-      rule: usd ? "Each amount times the price at its block, added up." : "The legs, added up.",
+      formula: `${moved.length > 1 ? "Σ " : ""}amount${usd ? " × price at block" : ""}`,
+      inputs: moved.length
+        ? moved.flatMap((m, i) => [
+            operand(`amount${nth(i)}`, usd ? amountText(m.amount) : tokenText(m.amount, unit), "the event's log"),
+            ...(usd
+              ? [
+                  operand(
+                    `price at block${nth(i)}`,
+                    m.usd != null && m.amount ? formatUsdValue(m.usd / m.amount) : null,
+                  ),
+                ]
+              : []),
+          ])
+        : [operand("amount", null), ...(usd ? [operand("price at block", null)] : [])],
     };
+  }
+  return summedProv(
+    {
+      kind: "chain-derived",
+      summary: `${label} up to ${when}. Every amount of this kind the position's events record before this one, added up${usd ? ", each at the oracle price at its block" : ` in ${unit}`}. The rows are rounded together, so they add to the total.`,
+      formula: usd ? "Σ amount × price at block" : "Σ amount",
+    },
+    `${label}:${unit}:${when}:before`,
+    o.span,
+  );
+}
+
+/** What a side held or owed in its token just before the event's transaction:
+ *  the balance after it less what the transaction moved, both as printed. */
+export function heldBeforeProv(
+  label: string,
+  symbol: string,
+  when: string,
+  of: { after: string; moved: string },
+): Provenance {
   return {
     kind: "chain-derived",
-    summary: `${label} up to ${when}. Every amount of this kind the position's events record before this one, added up${usd ? ", each at the oracle price at its block" : ` in ${unit}`}. The rows are rounded together, so they add to the total.`,
-    rule: usd ? "Each amount times the price at its block, added up." : "Every such amount, added up.",
+    summary: `${label} just before ${when}. The ${symbol} balance before the event's transaction ran; the balance after it less what the transaction moved.`,
+    formula: "balance after − moved",
+    inputs: [
+      operand("balance after", `${of.after} ${symbol}`),
+      operand("moved", `${of.moved} ${symbol}`, "by the transaction"),
+    ],
   };
+}
+
+/** A side in dollars once the event's transaction had run, or just before it:
+ *  each asset's balance times its price at the block, summed. */
+export function sideBalancesProv(
+  label: string,
+  when: string,
+  balances: readonly AssetBalance[],
+  which: "after" | "before",
+): Provenance {
+  const at = which === "after" ? `at ${when}` : `just before ${when}`;
+  return holderUsdReceipt({
+    what: `${label} ${at}`,
+    legs: balances
+      .map((b) => ({ ...b, amount: which === "after" ? b.amount : b.before }))
+      .filter((b) => b.amount > 0 && b.price != null)
+      .map((b) => ({
+        token: b.symbol,
+        amount: b.amount,
+        amountNote:
+          which === "after" ? "the balance once the event's transaction had run" : "the balance before the transaction",
+        price: b.price as number,
+        priceNote: `${b.priceNote ?? "the price the side's balance read carries"}${b.block != null ? `, ${blockWords(b.block)}` : ""}`,
+      })),
+    byValue: true,
+    blocksPerRow: true,
+    via: "the side's balances · each asset's balance × its price · summed",
+    caveat: FACE,
+  }).prov;
 }
 
 /** An amount as a number: a number as given, a printed figure ("1,234.5",
@@ -674,25 +824,4 @@ export function faceUsdProv(
     formula: "debt × $1",
     inputs: faceRows(symbol, amount, { label: "debt", note: which }),
   };
-}
-
-/** An asset's dollar rows in a side's ledger by asset: its interest at
- *  the block's price, or the price's effect on it. */
-export function ledgerAssetUsdProv(
-  label: string,
-  symbol: string,
-  when: string,
-  part: "interest" | "market",
-): Provenance {
-  return part === "interest"
-    ? {
-        kind: "chain-derived",
-        summary: `${label} in ${symbol} at ${when}, in USD. The ${symbol} interest (its balance at the block less every flow in it) at the oracle price at the block, or at its latest flow's price where it is no longer held.`,
-        rule: "The balance less every flow in it, times the price.",
-      }
-    : {
-        kind: "chain-derived",
-        summary: `${label} on ${symbol} at ${when}. The remainder; the ${symbol} balance at the oracle price at the block less every ${symbol} row above it. It is the change in ${symbol}'s price since its flows. No token moved.`,
-        rule: "The balance times the price, less every row above.",
-      };
 }

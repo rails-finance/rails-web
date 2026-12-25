@@ -149,6 +149,7 @@ const overLiquidations = (summary: string, formula: string) => (times: readonly 
 
 /** The overview's figures' receipts. */
 export const LLAMALEND_LIFE_PROV = {
+  // A peak is one reading picked from the timeline, read as it is: a rule in words.
   peakCollateral: prov(
     "Peak collateral. The highest collateral the Controller's events state for the loan, just before or after an event.",
     { rule: "the highest collateral before or after any event" },

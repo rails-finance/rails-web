@@ -319,7 +319,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
   // days they came in on where the rows carry no legs (`FlowDayRow.legs`).
   const span = (side: FlowSide): SumSpan | undefined => {
     const keys = new Set(model.buckets.filter((b) => b.side === side && b.dir === "in").map((b) => b.key));
-    const out: SumSpan = { events: 0, first: null, last: null, leftOut: left(side) || undefined };
+    const out: SumSpan & { events: number } = { events: 0, first: null, last: null, leftOut: left(side) || undefined };
     const counted = new Set<string>();
     for (const r of model.rows)
       for (const l of r.legs) {

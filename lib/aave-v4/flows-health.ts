@@ -73,6 +73,7 @@ export const AAVE_V4_HEALTH_SOURCE: AaveHealthSource = {
   reader: "aave-v4-spoke",
   levels: {
     of: aaveV4Levels,
+    // A rule: solved over every balance the position holds that day.
     rule: "the price at which the health factor reaches 1, every other balance and price held at the day's; with one collateral, its price ÷ the health factor",
     label: AAVE_V4_TERMS.liquidationPrice,
     summary:

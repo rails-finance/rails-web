@@ -6,11 +6,12 @@
 
 import type { ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
-import { SUMMED } from "@/lib/shared/prov-untraced";
+import { FIRST, SUMMED } from "@/lib/shared/prov-untraced";
 
 export interface SumSpan {
-  /** How many events (or days) the figure adds. */
-  events: number;
+  /** How many events (or days) the figure adds; null where the page does not
+   *  hold them all. */
+  events: number | null;
   /** Unix seconds of the first and the last of them. */
   first?: number | null;
   last?: number | null;
@@ -21,12 +22,21 @@ export interface SumSpan {
 }
 
 export function sumRows({ events, first, last, leftOut, of = "events" }: SumSpan): ProvInput[] {
-  const row = (label: string, value: string): ProvInput => ({ label, value, kind: "derived" });
+  const row = (label: string, value: string, note?: string): ProvInput => ({
+    label,
+    value,
+    kind: "derived",
+    ...(note ? { note } : {}),
+  });
   const day = (ts: number) => formatDate(ts);
   return [
-    row(`${of} ${SUMMED}`, events.toLocaleString("en-US")),
-    ...(first && events > 0 ? [row("first", day(first))] : []),
-    ...(last && events > 1 ? [row("last", day(last))] : []),
+    events == null
+      ? row(`${of} ${SUMMED}`, "—", `the page does not hold every one of the ${of}`)
+      : row(`${of} ${SUMMED}`, events.toLocaleString("en-US")),
+    first && events !== 0
+      ? row(FIRST, day(first))
+      : row(FIRST, events === 0 ? "none" : "—", events === 0 ? undefined : "the page does not hold the dates"),
+    ...(last && events !== 0 && events !== 1 ? [row("last", day(last))] : []),
     ...(leftOut ? [row("left out", leftOut)] : []),
   ];
 }

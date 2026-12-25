@@ -526,7 +526,18 @@ export function useLiquityCells({
         : {
             kind: "derived",
             summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. Worked from the recorded debt and rate: Liquity accrues it simply, per second, over a 365-day year.`,
-            rule: "The recorded debt times the rate and fee, times the seconds since, over 31,536,000.",
+            formula: "recorded debt × (rate + fee) × seconds ÷ 31,536,000",
+            inputs: [
+              ["recorded debt", accrual.worked && bold(accrual.worked.debt), "the previous event's"],
+              ["rate", accrual.worked && `${formatExact(accrual.worked.rate)}%`, "a year, from the previous event"],
+              ["fee", accrual.worked && `${formatExact(accrual.worked.fee)}%`, "the batch's management fee a year"],
+              ["seconds", accrual.worked?.seconds.toLocaleString("en-US"), "since the previous event"],
+            ].map(([label, value, note]) => ({
+              label: label as string,
+              value: value ?? "—",
+              kind: "chain" as const,
+              note: value ? note : "the previous event is not loaded",
+            })),
           };
   // Its balances are worked in floating point.
   const accrualProv = approximateReceipt(accrualInfo);
