@@ -152,8 +152,9 @@ export interface ReserveFlows {
   /** Per leg, the part of its amount whose events carried an oracle price at
    *  their block, and that part's value at those prices. A leg summed
    *  elsewhere (an opening balance, a folder) has none; the tower values the
-   *  rest of a leg at today's price. */
-  atEvent?: Partial<Record<FlowLeg, { amount: number; usd: number }>>;
+   *  rest of a leg at today's price. `leftOut`: an event behind it has no price
+   *  within 7 days, `usd` leaves it out, and the leg has no value. */
+  atEvent?: Partial<Record<FlowLeg, { amount: number; usd: number; leftOut?: true }>>;
   /** Of `liquidatedCollateral`, the liquidation fee sent to the Aave treasury. */
   treasuryFee?: number;
   /** Set when the token's `decimals` did not load (a swept lane's sums): the
@@ -973,6 +974,7 @@ export function computeAaveV3Economics(
   const legUsd = (r: ReserveFlows, leg: FlowLeg): number | null => {
     const amount = r[leg] ?? 0;
     const p = r.atEvent?.[leg];
+    if (p?.leftOut) return null;
     if (!p || p.amount <= DUST) return usdOf(r.address, amount);
     if (settledAtEvent(r, leg)) return p.usd;
     const rest = usdOf(r.address, amount - p.amount);

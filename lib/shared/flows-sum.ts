@@ -65,6 +65,10 @@ export const LEFT_OUT_REST = "No dollar figure: the lines above leave out events
 /** Why a turnover worked out from such a sum is not stated. */
 export const TURNOVER_LEFT_OUT = "How many times it turned over is not stated: a deposit with no price is left out.";
 
+/** Why it is not where no day with an event has a price for all the collateral. */
+export const highUnknown = (assets: readonly string[]): string =>
+  `How many times it turned over is not stated: ${listWords([...assets])} ${assets.length > 1 ? "have" : "has"} no price within ${NEAR_DAYS} days of any day with an event.`;
+
 /** The events a sum leaves out for want of a price, by asset. */
 export type LeftOut = { symbol: string; events: number }[];
 
@@ -83,9 +87,13 @@ export const leftOutOf = (legs: readonly FlowLeg[]): LeftOut =>
 
 const toCents = centsOf;
 
+/** The events with no price a line's dollars leave out: its legs', or a served line's. */
+export const segLeftOut = (seg: Pick<FlowSegment, "legs" | "leftOutBy">): LeftOut =>
+  seg.leftOutBy ?? leftOutOf(seg.legs ?? []);
+
 /** A line's note of what its dollars leave out; none where they leave out none. */
 const leftOutOn = (seg: FlowSegment): Pick<SumLine, "leftOut"> => {
-  const leftOut = seg.leftOut ? leftOutWords(leftOutOf(seg.legs ?? [])) : "";
+  const leftOut = seg.leftOut ? leftOutWords(segLeftOut(seg)) : "";
   return leftOut ? { leftOut } : {};
 };
 
@@ -108,8 +116,9 @@ export function sideSumRows(st: FlowSideState, unit?: FlowUnit): SideSumRows {
   // worked out from one (ui-jobs 743).
   if (unit && [...st.sources, ...st.bar].some((x) => x.unpriced?.length)) return unitGapRows(st, held, unit);
   if (!unit && held.unpriced?.length) return heldUnpricedRows(st, held);
-  // A side whose lines carry their legs (ui-jobs 743) sums in cents.
-  if (!unit && [...st.sources, ...st.bar].some((x) => x.legs)) return centsSumRows(st, held);
+  // A side whose lines carry their legs (ui-jobs 743) sums in cents, and one a
+  // served line of which leaves an event out.
+  if (!unit && [...st.sources, ...st.bar].some((x) => x.legs || x.leftOutBy)) return centsSumRows(st, held);
   const totalDollars = roundAway(heldCents(held, unit) ?? st.now);
   const raw: Omit<SumLine, "sign" | "amount">[] = [];
   for (const seg of st.sources) {
@@ -264,7 +273,7 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
   const none = `No dollar figure: ${noHeldWords(held.unpriced ?? [], held.unread)}.`;
   const raw: SumLine[] = [];
   for (const seg of st.sources)
-    if (seg.fill === "in" && seg.value)
+    if (seg.fill === "in" && (seg.value || seg.leftOutBy))
       raw.push({
         key: seg.key,
         label: seg.label,
@@ -276,7 +285,7 @@ function heldUnpricedRows(st: FlowSideState, held: FlowSegment): SideSumRows {
         ...leftOutOn(seg),
       });
   for (const seg of st.bar)
-    if (seg.fill === "out" && seg.value)
+    if (seg.fill === "out" && (seg.value || seg.leftOutBy))
       raw.push({
         key: seg.key,
         label: seg.label,

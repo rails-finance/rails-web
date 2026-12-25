@@ -6,10 +6,21 @@
 // GET /api/{aave-v3,spark,aave-v4}/flows/daily through the Next hops
 // (app/api/{aave-v3,spark,aave-v4}/flows/route.ts). One shape for every family
 // (the server's `FlowSeriesWire`, services/aave-v3-flow-series.ts); rails-ops
-// reference/lifetime-flows-scrubber.md states it.
+// reference/lifetime-flows-scrubber.md states it. The hops ask with `near=1`: a
+// figure behind which an event has no price within 7 days is null, its priced part
+// beside it. An older server answers without either.
 
 import type { FlowEvent, FlowIndexes } from "@/lib/shared/flows-timeline";
 import type { FlowBinSeries, SeriesBin } from "@/lib/shared/flows-series";
+
+/** The priced part of a day's null figures: `cum` by [bucket index, USD],
+ *  `cumAsset` by [bucket index, symbol, USD]; `high`, the addresses behind a null
+ *  collateral high. */
+export interface FlowDayPart {
+  cum?: [number, number][];
+  cumAsset?: [number, string, number][];
+  high?: string[];
+}
 
 export interface FlowSeries {
   wallet: string;
@@ -26,28 +37,52 @@ export interface FlowSeries {
    *  [side, asset, amount, the side's index at the event that recorded it?],
    *  prices carried, transactions through it, the running USD of each
    *  [bucket index, symbol] the day moved, the most the collateral side held
-   *  after any event that day in USD (null or absent where unknown)] */
+   *  after any event that day in USD (null or absent where unknown), the priced
+   *  part of each null figure] */
   days: [
     number,
     number,
     FlowEvent["tick"],
-    number[],
+    (number | null)[],
     ["collateral" | "debt", string, number, number?][],
     [string, number, number][],
     number?,
-    [number, string, number][]?,
+    [number, string, number | null][]?,
     (number | null)?,
+    FlowDayPart?,
   ][];
+  /** The rule's days, where the answer keeps it. */
+  priceDays?: number;
+  /** The events left out of the figures, a line's of one day and asset together. */
+  leftOut?: { day: number; bucket: string; asset: string; symbol: string; events: number }[];
   assets: Record<string, { symbol: string; decimals: number }>;
   /** Per held asset: [day, usd, block] on each day a new price was recorded
    *  (the block absent on an older server, null where none was stored), and
    *  the longest run of held days that recorded none. */
-  prices: Record<string, { obs: [number, number, (number | null)?][]; maxGapDays: number }>;
-  live: { collateralUsd: number; debtUsd: number };
+  prices: Record<
+    string,
+    {
+      obs: [number, number, (number | null)?][];
+      maxGapDays: number;
+      /** The held days whose last price is over 7 days old: [first, last, the
+       *  day it was recorded]. */
+      old?: [number, number, number | null][];
+    }
+  >;
+  /** A side is null where an asset on it has no price within 7 days (`old`). */
+  live: {
+    collateralUsd: number | null;
+    debtUsd: number | null;
+    pricedCollateralUsd?: number;
+    pricedDebtUsd?: number;
+    old?: [string, number | null][];
+  };
   unpricedLegs: number;
   /** The Aave V3 Pool family: the whole history per [bucket, asset, token
    *  units, USD at the legs' prices], counted as the bars count it. */
-  lifetime?: [string, string, number, number][];
+  lifetime?: [string, string, number, number | null][];
+  /** The priced part of each null value in `lifetime`: [bucket, asset, USD]. */
+  pricedLifetime?: [string, string, number][];
   /** Of the liquidated collateral, what the treasury took: [asset, token units]. */
   treasuryFees?: [string, number][];
   /** Per held asset, the reserve's indexes at each completed held day's close

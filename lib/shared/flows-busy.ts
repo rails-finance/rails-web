@@ -25,10 +25,22 @@ function inflowAt(m: FlowModel, side: "collateral" | "debt", row = m.rows[m.rows
 /** Events and transactions before the model's first stop (a window's opening). */
 const baseCounts = (m: FlowModel) => ({ events: m.opening?.events ?? 0, txs: m.opening?.txs ?? 0 });
 
+/** The days with events that have no high, a held asset having no price within 7
+ *  days of them: how many, the assets, and whether they are all the days. */
+export function highLeftOut(m: Pick<FlowModel, "rows">): { days: number; assets: string[]; all: boolean } {
+  const left = m.rows.filter((r) => r.noHigh);
+  return {
+    days: left.length,
+    assets: [...new Set(left.flatMap((r) => r.noHigh ?? []))],
+    all: left.length > 0 && left.length === m.rows.length,
+  };
+}
+
 /** The most the collateral has been in the model's stops, today included: each
  *  stop's high (`FlowModel.collateralHigh`), so a position opened and closed
- *  inside one day counts what it held between. */
-const collateralPeak = (m: FlowModel) => Math.max(m.live.collateralUsd, ...m.collateralHigh);
+ *  inside one day counts what it held between. 0 where no day with an event has
+ *  one: it is not known. */
+const collateralPeak = (m: FlowModel) => (highLeftOut(m).all ? 0 : Math.max(m.live.collateralUsd, ...m.collateralHigh));
 
 /** Busy: more than BUSY_EVENTS events in the model's stops, or deposits over
  *  BUSY_TURNOVER times the most the collateral has been in them. Measured

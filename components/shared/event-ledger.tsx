@@ -41,7 +41,7 @@ import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { todayUsdProv, useTodayBasisPrice, useTodayBasisPrices } from "@/components/shared/price-basis";
 import { OFF_PAR_BAND, OffParFigure } from "@/components/shared/usd-figure";
 import { eventPriceText, offPar, todayPriceText, type OffPar } from "@/lib/shared/usd-display";
-import { leftOutOf, leftOutWords, wholeUsd } from "@/lib/shared/flows-sum";
+import { leftOutWords, segLeftOut, wholeUsd } from "@/lib/shared/flows-sum";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import { eventCum, type EventCum } from "@/lib/shared/flow-focus";
@@ -59,6 +59,7 @@ import {
   ledgerPartProv,
   legsProv,
   marketMoveProv,
+  servedLineProv,
 } from "@/lib/shared/flows-timeline-provenance";
 
 /** Each side's hue, as the bars draw it. */
@@ -648,7 +649,7 @@ function LedgerRows({
     if (own) return own;
     // A served series names no legs: its receipt says what sums it, with no
     // oracle claim.
-    if (r.usd?.served) return { kind: "derived", summary: `${r.label} up to ${at}. ${r.usd.served}` };
+    if (r.usd?.served) return servedLineProv(r.label, `up to ${at}`, r.usd.served, r.usd);
     return ledgerUsdProv(r);
   };
   const ledgerUsdProv = (r: LedgerRow): Provenance => {
@@ -679,7 +680,7 @@ function LedgerRows({
       {ledger.rows.map((r) => {
         // The price's effect has no token amount: it goes with the USD column.
         const hideRow = two && r.tokens == null ? hideUsd : "";
-        const leftOut = r.usd?.cents != null && ledger.usd ? leftOutWords(leftOutOf(r.usd.legs ?? [])) : "";
+        const leftOut = r.usd?.cents != null && ledger.usd ? leftOutWords(segLeftOut(r.usd)) : "";
         return (
           <div
             key={r.key}

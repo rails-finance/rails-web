@@ -28,6 +28,7 @@
 
 import type { LevelReads } from "@/lib/shared/level-reads";
 import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
+import type { LeftOut } from "@/lib/shared/flows-sum";
 import type { FlowChange } from "@/lib/shared/flows-changes";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
@@ -272,6 +273,9 @@ export interface FlowLive {
    *  and batch fee, from getLatestTroveData). With no price, `usd` is null and
    *  its bucket draws no figure there. */
   pending?: { bucket: string; symbol: string; usd: number | null }[];
+  /** The held assets whose last price is over 7 days old today: with no price of
+   *  today's, they have none. */
+  old?: string[];
   /** On a model in a token's units: why a figure of today's is not complete. */
   unsure?: { side: FlowSide; why: string; symbol?: string }[];
 }
@@ -479,6 +483,11 @@ export interface FlowDayRow {
    *  asset had one (`daysFromEvents`). Unset, the model takes the day's
    *  collateral inflow over its events as the least the day's high was. */
   collateralHigh?: number;
+  /** The held assets for want of whose price a server gives the day no high. */
+  noHigh?: string[];
+  /** The day's events with no price within 7 days, which `cum` leaves out, on rows
+   *  a server serves. */
+  leftOut?: { bucket: string; symbol: string; events: number }[];
   /** The day's events in order. Unset on rows a server
    *  serves. */
   acts?: FlowEvent[];
@@ -746,6 +755,11 @@ interface FlowRow {
   unpriced: Record<string, string[]>;
   /** The lines with a leg left out of their dollars. */
   left?: string[];
+  /** The day's events a served row leaves out, and through this row by line. */
+  leftOut?: FlowDayRow["leftOut"];
+  leftBy?: Record<string, LeftOut>;
+  /** The assets behind a day with no high (`FlowDayRow.noHigh`). */
+  noHigh?: string[];
 }
 
 export interface FlowModel {
@@ -802,7 +816,8 @@ export interface FlowModel {
   valued: { collateral: number; debt: number }[];
   /** The most the collateral was worth during each stop before the live one:
    *  the day row's `collateralHigh`, else the day's collateral inflow over its
-   *  events, and never under the stop's close. The busy rule's peak
+   *  events, and never under the stop's close; 0 on a day with none
+   *  (`FlowDayRow.noHigh`). The busy rule's peak
    *  (`lib/shared/flows-busy.ts`). */
   collateralHigh: number[];
   /** Held assets on an old price, per stop (only stops that have any). */
@@ -880,6 +895,8 @@ export interface FlowSegment {
   unpriced?: string[];
   /** The line's dollars leave out events with no price. */
   leftOut?: true;
+  /** Which, on a served series' line, which has no legs to say it. */
+  leftOutBy?: LeftOut;
   /** On the live held segment in a token's units: `unpriced` are the assets
    *  whose current price was not read. */
   notRead?: true;
@@ -1156,6 +1173,7 @@ function markLegs(rows: FlowRow[]): void {
   // The lines with a leg left out, and those with dollars.
   const left = new Map<string, Set<string>>();
   const counted = new Set<string>();
+  const by: Record<string, LeftOut> = {};
   for (const r of rows) {
     for (const l of r.legs) {
       if (!hasParts(l)) continue;
@@ -1166,6 +1184,13 @@ function markLegs(rows: FlowRow[]): void {
     }
     r.withLegs = [...seen];
     r.unpriced = Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, [...v]]));
+    for (const { bucket, ...of } of r.leftOut ?? []) {
+      by[bucket] = [...(by[bucket] ?? []), of];
+      left.set(bucket, (left.get(bucket) ?? new Set()).add(of.symbol));
+    }
+    // A served line has dollars once its total does.
+    for (const k of Object.keys(by)) if (Math.abs(r.cum[k] ?? 0) >= 0.005) counted.add(k);
+    r.leftBy = Object.keys(by).length > 0 ? { ...by } : undefined;
     if (left.size === 0) continue;
     r.left = [...left.keys()];
     for (const [k, symbols] of left)
@@ -1203,6 +1228,8 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     legs: d.legs ?? [],
     withLegs: [],
     unpriced: {},
+    ...(d.leftOut ? { leftOut: d.leftOut } : {}),
+    ...(d.noHigh ? { noHigh: d.noHigh } : {}),
   }));
   markLegs(rows);
   const lastDay = rows[rows.length - 1].day;
@@ -1477,6 +1504,10 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const collateralHigh = valued.map((v) => v.collateral);
   days.forEach((d, i) => {
     const stop = d.day - startDay;
+    if (d.noHigh) {
+      collateralHigh[stop] = 0;
+      return;
+    }
     const count = Math.max(1, d.events - (i > 0 ? days[i - 1].events : 0));
     const high = d.collateralHigh ?? (collIn(d.cum) - (i > 0 ? collIn(days[i - 1].cum) : 0)) / count;
     collateralHigh[stop] = Math.max(collateralHigh[stop], high);
@@ -1493,6 +1524,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
         inDollars,
         t.todayBlock,
         startDay + liveStop,
+        t.live.old,
       ),
     inDollars,
   );
@@ -1599,6 +1631,7 @@ function liveHeldFromBalances(
   inDollars: boolean,
   todayBlock: number | null | undefined,
   todayDay: number,
+  old: readonly string[] = [],
 ): FlowAssetHeld[] {
   const out: FlowAssetHeld[] = [];
   for (const [key, h] of held) {
@@ -1610,12 +1643,12 @@ function liveHeldFromBalances(
     const usd = priced ? h.amount * p : (prev?.usd ?? 0);
     // No price today and none carried from the last stop: the asset has no
     // figure, and the line breaks at the live point (ui-jobs 743).
-    const none = inDollars && !priced && (prev == null || prev.unpriced);
+    const none = inDollars && !priced && (prev == null || prev.unpriced || old.includes(asset));
     // The price row: today's, at its read's block where it names one; else
     // the last stop's price, carried and named with its block, not complete.
     const row = priced
       ? livePriced(p, todayBlock, todayDay * 86_400)
-      : prev?.priced?.price != null && !prev.priced.face && !prev.unpriced
+      : !none && prev?.priced?.price != null && !prev.priced.face && !prev.unpriced
         ? { ...prev.priced, carried: true as const }
         : undefined;
     out.push({
@@ -1808,7 +1841,17 @@ export interface BucketLegs {
   unpriced: Record<string, string[]>;
   /** The lines with a leg left out of their dollars. */
   left?: string[];
+  /** Which events those are, by line, where no leg says it. */
+  leftBy?: Record<string, LeftOut>;
 }
+
+/** What a served row says of its lines, which have no legs. */
+export const servedParts = (row: Pick<FlowRow, "unpriced" | "left" | "leftBy">): BucketLegs => ({
+  legs: {},
+  unpriced: row.unpriced,
+  ...(row.left ? { left: row.left } : {}),
+  ...(row.leftBy ? { leftBy: row.leftBy } : {}),
+});
 
 export function bucketLegs(legs: Iterable<FlowLeg>): BucketLegs {
   const out: BucketLegs = { legs: {}, unpriced: {} };
@@ -1839,6 +1882,7 @@ export interface PartsSource {
   legs: (key: string) => FlowLeg[];
   unpriced: Record<string, string[]>;
   left?: string[];
+  leftBy?: Record<string, LeftOut>;
 }
 
 /** A BucketLegs as a parts source. */
@@ -1847,12 +1891,14 @@ export const partsFrom = (b: BucketLegs): PartsSource => ({
   legs: (k) => b.legs[k] ?? [],
   unpriced: b.unpriced,
   ...(b.left ? { left: b.left } : {}),
+  ...(b.leftBy ? { leftBy: b.leftBy } : {}),
 });
 
 /** The model's legs through row `i`, read only when a receipt asks. */
 function rowParts(m: FlowModel, i: number): PartsSource | undefined {
-  if (!m.hasLegs || i < 0) return undefined;
+  if (i < 0) return undefined;
   const row = m.rows[i];
+  if (!m.hasLegs) return row.leftBy && partsFrom(servedParts(row));
   let built: BucketLegs | null = null;
   const has = new Set(row.withLegs);
   return {
@@ -1868,11 +1914,12 @@ const partsOf = (
   parts: PartsSource | undefined,
   key: string,
   served?: string,
-): Pick<FlowSegment, "unpriced" | "served" | "leftOut"> => {
-  if (served) return { served };
+): Pick<FlowSegment, "unpriced" | "served" | "leftOut" | "leftOutBy"> => {
+  const by = parts?.leftBy?.[key];
+  const line = { ...(served ? { served } : {}), ...(by ? { leftOutBy: by } : {}) };
   const unpriced = parts?.unpriced[key];
-  if (unpriced?.length) return { unpriced };
-  return parts?.left?.includes(key) ? { leftOut: true } : {};
+  if (unpriced?.length) return { ...line, unpriced };
+  return parts?.left?.includes(key) ? { ...line, leftOut: true } : line;
 };
 
 /** Each line's legs on its segment, read when asked: not enumerable, so a

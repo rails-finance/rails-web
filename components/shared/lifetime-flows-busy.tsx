@@ -37,7 +37,7 @@ import {
   useFlowUnit,
 } from "@/components/shared/lifetime-flows-tip";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
-import { leftOutOf, leftOutWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
+import { highUnknown, leftOutOf, leftOutWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
 import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
@@ -61,7 +61,7 @@ import {
 import { OldPriceLabel, OldPriceTip } from "@/components/shared/flow-old-price";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { ExplainBullet } from "@/components/shared/explain-groups";
-import { flowBins, throughput, type FlowBin } from "@/lib/shared/flows-busy";
+import { flowBins, highLeftOut, throughput, type FlowBin } from "@/lib/shared/flows-busy";
 
 /** Set by the combined panel (`lifetime-flows-combined.tsx`): each side's
  *  headline, drawn on its own line over its bar, the bars 32px tall, and no
@@ -272,6 +272,8 @@ export type FlowsTotalsData = {
   turnover: number | null;
   /** Why the turnover is not stated, where the reader is told. */
   turnoverWhy?: string;
+  /** Days with events have no high: the turnover is over the others. */
+  turnoverPart?: true;
   /** The bars' window's first day, where the window is cut. */
   since: string | null;
   /** How each flow is priced, and the receipt's formula
@@ -295,10 +297,13 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
   const left = (side: FlowSide) => {
     const keys = new Set(model.buckets.filter((b) => b.side === side && b.dir === "in").map((b) => b.key));
     if (!model.rows.at(-1)?.left?.some((k) => keys.has(k))) return "";
+    const by = model.rows.at(-1)?.leftBy;
+    if (by) return leftOutWords([...keys].flatMap((k) => by[k] ?? []));
     return leftOutWords(leftOutOf(model.rows.flatMap((r) => r.legs.filter((l) => keys.has(l.bucket)))));
   };
   const collLeft = left("collateral");
   const debtLeft = left("debt");
+  const high = highLeftOut(model);
   return {
     deposited: gapIn("collateral") ? NO_FIGURE : formatFlowUsd(t.deposited, unitOf(model, "collateral")),
     borrowed: !hasDebt
@@ -311,7 +316,13 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     txs: t.txs,
     unit: t.unit,
     turnover: collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
-    ...(collLeft ? { turnoverWhy: TURNOVER_LEFT_OUT } : {}),
+    ...(collLeft
+      ? { turnoverWhy: TURNOVER_LEFT_OUT }
+      : high.all
+        ? { turnoverWhy: highUnknown(high.assets) }
+        : high.days > 0
+          ? { turnoverPart: true as const }
+          : {}),
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
     formula: model.words.throughputFormula ?? "Σ amount × price at block",
@@ -321,7 +332,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
 }
 
 /** The Totals bullets: "Deposited $2.5M, borrowed $2.3M, 92 transactions",
- *  "Turned over about 4 times". */
+ *  "Turned over about 4 times", "over the days with a price" where some have none. */
 export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
   const fig = (v: string, what: string) => (
     <Prov info={throughputProv(what, v, t.priced, t.formula)}>
@@ -347,7 +358,9 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
         </>
       </ExplainBullet>
       {t.turnover != null && (
-        <ExplainBullet data-flow-turnover="">Turned over about {count(t.turnover)} times</ExplainBullet>
+        <ExplainBullet data-flow-turnover="">
+          Turned over about {count(t.turnover)} times{t.turnoverPart && ", over the days with a price"}
+        </ExplainBullet>
       )}
       {t.turnoverWhy && <ExplainBullet data-flow-turnover="">{t.turnoverWhy}</ExplainBullet>}
     </>

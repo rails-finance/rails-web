@@ -7,7 +7,16 @@ import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMov
 import { FACE_WORDS as FACE, holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { pricedApart } from "@/lib/shared/market-balances";
-import { leftOutOf, leftOutWords, listWords, noHeldWords, noPriceWords, noUnitFigure } from "@/lib/shared/flows-sum";
+import {
+  leftOutOf,
+  leftOutWords,
+  listWords,
+  noHeldWords,
+  noPriceWords,
+  noUnitFigure,
+  segLeftOut,
+} from "@/lib/shared/flows-sum";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
 
@@ -147,6 +156,21 @@ function legRows(all: readonly FlowLeg[], what: string): ProvInput[] {
     if (leg && !order.includes(leg)) order.push(leg);
     return leg && order.indexOf(leg) >= LEG_CAP ? { ...r, dust: true as const } : r;
   });
+}
+
+/** A served series' line: what the server sums it from, and the events it leaves
+ *  out for want of a price; or no figure, where those are all of them. */
+export function servedLineProv(
+  label: string,
+  when: string,
+  served: string,
+  of: Pick<FlowSegment, "leftOutBy" | "unpriced">,
+): Provenance {
+  const out = leftOutWords(segLeftOut(of));
+  const why = of.unpriced?.length
+    ? ` No dollar figure: ${noPriceWords(of.unpriced)}, nor within ${NEAR_DAYS} days.`
+    : "";
+  return { kind: "derived", summary: `${label} ${when}. ${served}${why || (out && ` ${out}.`)}` };
 }
 
 /** A line's receipt from its legs: each amount × price at its block, the
@@ -386,8 +410,7 @@ export function flowSegmentProv(
     return legsProv(s.label, isLive ? "now" : `up to ${when}`, s.legs, s.unpriced);
   if (s.market) return marketMoveProv(s.label, side, isLive ? "now" : `at ${when}`, s.market);
   // A served series' line: what the server sums it from, and no oracle claim.
-  if (s.served && (s.fill === "in" || s.fill === "out"))
-    return { kind: "derived", summary: `${s.label} up to ${when}. ${s.served}` };
+  if (s.served && (s.fill === "in" || s.fill === "out")) return servedLineProv(s.label, `up to ${when}`, s.served, s);
   // A past day's held figure: each asset's balance × that day's price as
   // shown, at its block, summed; or no figure, naming the asset (ui-jobs 743).
   if (s.fill === "held" && s.unpriced?.length && !unit)
