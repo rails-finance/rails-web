@@ -12,21 +12,28 @@
 // may the line stand beside a faded bar, the line must go within WAIT_S (180),
 // and then some bars, not all, are faded.
 //
-// Reads: one page view, its /api reads in pages. A read past API_MAX (120) is
-// not sent and the run ends NOT CHECKED. The liquidation button is never
-// pressed: on this account its reads are about 60.
+// Reads: one page view. By the code, the filter's apply sends one /api read,
+// the whole history read for the filter's matches (hooks/usePlacedTimeline.ts
+// `narrow`, 60 rows each side of the place; a second only where a day is
+// chosen, which this never does), and its groups none: a group's match days come
+// from the members that answer carries or its header's count
+// (lib/shared/match-days.ts). With the page's opening reads (16 on a Compound V2
+// account, manager 25 Dec) that is 17; API_MAX is a quarter above it, 22, and a
+// read past it is not sent and the run ends NOT CHECKED. A gap in the matches
+// is read only on a scroll or a pick (pane-scroll.tsx, pane-select.tsx), so an
+// account with more matches than one answer holds keeps the line, and §2 is
+// NOT CHECKED (INCOMPLETE) there. The liquidation button is never pressed: on
+// this account its reads are about 60.
 //
 // Usage: BASE=http://localhost:3000 [PAGE=/ethereum/compound-v2/0x…] [KEEP=Repay] node scripts/verify/verify-filter-fade-wait.mjs
+import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
 import { axisRows, keepOnly, openAxis, optionsOf } from "./lib/timeline-pills.mjs";
-
-process.env.API_LIMIT ??= "150";
-const { chromium } = await import("./lib/browser.mjs");
 
 const PAGE = process.env.PAGE ?? "/ethereum/compound-v2/0x8888882f8f843896699869179fb6e4f7e3b58888";
 const KEEP = process.env.KEEP ?? "Repay";
 const WAIT_S = Number(process.env.WAIT_S ?? 180);
-const API_MAX = Number(process.env.API_MAX ?? 120);
+const API_MAX = Number(process.env.API_MAX ?? 22);
 const LINE = "All days shown until every match is loaded";
 const ORIGIN = new URL(BASE).origin;
 
