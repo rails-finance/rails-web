@@ -54,19 +54,15 @@ async function withinLimit<T>(load: () => Promise<T>, ms: number): Promise<T | "
 }
 
 /**
- * The card a link's id fills alone: the action, transaction and account, with
- * no figure. Null where the id does not begin with one of the family's actions
- * or holds no transaction hash.
+ * The card a link's id fills alone: the account and transaction, with no
+ * action or figure. A swap's id holds one leg's action, so the card says
+ * "<protocol> event". Null where the id holds no transaction hash.
  */
-export function eventCardFromId(
-  id: string,
-  labels: Readonly<Record<string, string>>,
-  ctx: { session: SessionProtocol; subject: string },
-): EventCardModel | null {
-  const action = id.split(":")[0];
+export function eventCardFromId(id: string, ctx: { session: SessionProtocol; subject: string }): EventCardModel | null {
   const txHash = id.split(":").find((part) => /^0x[0-9a-f]{64}$/i.test(part));
-  if (!txHash || !Object.hasOwn(labels, action)) return null;
-  return { ...ctx, actionLabel: labels[action], flows: [], txHash };
+  if (!txHash) return null;
+  const label = protocolForSession(ctx.session)?.label ?? "Rails";
+  return { ...ctx, actionLabel: `${label} event`, flows: [], txHash };
 }
 
 /**

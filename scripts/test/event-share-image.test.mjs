@@ -24,28 +24,27 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { eventCardFromId, eventImage } = await import(ROOT + "lib/share/event-image.ts");
-const { LABELS } = await import(ROOT + "lib/aave-v3/event-label.ts");
 
 const tx = `0x${"ab".repeat(32)}`;
 const pool = `0x${"cd".repeat(20)}`;
 const card = { session: "aave-v3", subject: "0x1dff…6d1f" };
 
-test("the id gives the action and the transaction, and no figure", () => {
-  assert.deepEqual(eventCardFromId(`repay:${pool}:${tx}:19`, LABELS, card), {
+test("the id gives the transaction, and no action or figure", () => {
+  assert.deepEqual(eventCardFromId(`repay:${pool}:${tx}:19`, card), {
     ...card,
-    actionLabel: "Repay",
+    actionLabel: "Aave V3 event",
     flows: [],
     txHash: tx,
   });
-  assert.equal(eventCardFromId(`supply:${tx}:711`, LABELS, card).txHash, tx);
-  assert.equal(eventCardFromId(`constructor:${tx}:1`, LABELS, card), null);
-  assert.equal(eventCardFromId("supply:1", LABELS, card), null);
+  assert.equal(eventCardFromId(`supply:${tx}:711`, card).txHash, tx);
+  assert.equal(eventCardFromId(`supply:${tx}:711`, { ...card, session: "spark" }).actionLabel, "SparkLend event");
+  assert.equal(eventCardFromId("supply:1", card), null);
 });
 
 const cache = (res) => res.headers.get("cache-control");
 
 test("a late event draws the id's card, cached briefly; one read in time is kept", async () => {
-  const unread = eventCardFromId(`repay:${pool}:${tx}:19`, LABELS, card);
+  const unread = eventCardFromId(`repay:${pool}:${tx}:19`, card);
   const found = { ...unread, at: new Date(0), blockNumber: 1 };
   const late = await eventImage({ session: "aave-v3", unread, limitMs: 20, load: () => new Promise(() => {}) });
   assert.equal(late.status, 200);
