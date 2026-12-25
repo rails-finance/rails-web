@@ -1760,6 +1760,9 @@ process.stdout.write(
       debtValueUsd: 0,
       healthReplica: null,
     }),
+    // An account with no state recorded.
+    aaveNoState: aaveOpen({ status: "unread", supplies: [], borrows: [] }, null),
+    mwNoState: mw(mwView({ status: "unread", supplies: [], borrows: [], peakBorrows: [] }), "failed"),
     mwOwesOnly: mw(mwView({ supplies: [] }), mwChain),
     mwOwesOnlyFailed: mw(mwView({ supplies: [] }), "failed"),
     dlOwesOnly: dl(dlView("crossings", { supplies: [] }), dlFixture("crossings").chain),

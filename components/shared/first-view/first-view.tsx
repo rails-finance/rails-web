@@ -427,6 +427,8 @@ function sidesInWords(slots: FirstViewSlots): { said: ReactNode; missing: string
       `Its ${side} ${state === "unread" ? `${many ? "were" : "was"} not read` : `${many ? "have" : "has"} no price`}.`,
     ];
   });
+  // With neither read, whether the position is open is not known either.
+  if (holds === "unread" && owes === "unread") return { said: "has balances that were not read", missing: [] };
   const said = ((): ReactNode => {
     if (held && holds === "known") {
       const lead =

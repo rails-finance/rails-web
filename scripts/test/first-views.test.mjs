@@ -1401,6 +1401,13 @@ test("a side with nothing in it says so in words, and one not read says that ins
   }
 });
 
+test("an account with no state recorded is not said to hold or owe nothing, or to be open", () => {
+  for (const name of ["aaveNoState", "mwNoState"]) {
+    assert.match(summaryOf(got[name].html), /has balances that were not read\./, name);
+    assert.doesNotMatch(got[name].text, /None|nothing/, name);
+  }
+});
+
 test("an empty side's headline says None, and one not known never does", () => {
   const headOf = (name) =>
     got[name].html

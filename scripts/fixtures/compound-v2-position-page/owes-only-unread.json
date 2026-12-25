@@ -1,4 +1,5 @@
 {
+  "_note": "SYNTHETIC: `owes-only` where the live account read failed.",
   "wallet": "0x1111111111111111111111111111111111111111",
   "position": {
     "wallet": "0x1111111111111111111111111111111111111111",

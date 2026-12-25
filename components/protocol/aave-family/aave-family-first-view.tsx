@@ -204,11 +204,16 @@ function endedWords(p: AaveFamilyFirstViewProps): { text: string; ended?: number
 export const headUnpriced = (card: PositionCardSlots, heads: readonly string[]): boolean =>
   card.heads.some((h) => heads.includes(h.id) && h.list != null && h.state == null);
 
-/** The heads of a family whose balances are lists of what each side holds. */
-export const emptySides = (v: { supplies: readonly unknown[]; borrows: readonly unknown[] }): string[] => [
-  ...(v.supplies.length === 0 ? ["collateral"] : []),
-  ...(v.borrows.length === 0 ? ["debt"] : []),
-];
+/** The empty heads of a family whose balances are lists of what each side
+ *  holds. An account with no state recorded has empty lists that say nothing. */
+export const emptySides = (v: {
+  status: string;
+  supplies: readonly unknown[];
+  borrows: readonly unknown[];
+}): string[] =>
+  v.status === "unread"
+    ? []
+    : [...(v.supplies.length === 0 ? ["collateral"] : []), ...(v.borrows.length === 0 ? ["debt"] : [])];
 
 export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamilySlotsProps): FirstViewSlots | null {
   const { words, chain, said } = p;
