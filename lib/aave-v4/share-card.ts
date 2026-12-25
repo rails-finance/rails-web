@@ -52,9 +52,10 @@ function chainAmounts(
   chain: AaveV4SpokePositionChainResponse,
   pick: (r: AaveV4SpokePositionChainResponse["reserves"][number]) => string,
 ): Amount[] {
-  return chain.reserves
-    .map((r) => ({ symbol: r.symbol, amount: scaleChainBalance(pick(r), r.decimals) }))
-    .filter((a) => a.amount > 0);
+  // A token held on two hubs is one amount, both balances added.
+  const by = new Map<string, number>();
+  for (const r of chain.reserves) by.set(r.symbol, (by.get(r.symbol) ?? 0) + scaleChainBalance(pick(r), r.decimals));
+  return [...by].map(([symbol, amount]) => ({ symbol, amount })).filter((a) => a.amount > 0);
 }
 
 export function aaveV4SpokeShareCardModel(

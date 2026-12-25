@@ -48,6 +48,18 @@ placeholders:
     rounding: text
     means: |-
       The hub a borrow came from or a repayment went back to.
+  other_hub:
+    rounding: text
+    means: |-
+      The position's other hubs in the moved token, by name where the row names them.
+  still_owed:
+    rounding: spoke_amount
+    means: |-
+      What those hubs are owed of the token after the event.
+  still_held:
+    rounding: spoke_amount
+    means: |-
+      What the position supplies of the token to those hubs after the event.
   manager:
     rounding: address
     means: |-
@@ -327,6 +339,12 @@ words:
     the {spoke} spoke
   spoke_unnamed: |-
     this spoke
+  hub_one: |-
+    the {hubs} hub
+  hub_many: |-
+    the {hubs} hubs
+  hub_unnamed: |-
+    another hub
   act_supply: |-
     supplied {symbol}
   act_withdraw: |-
@@ -607,6 +625,16 @@ shared_sentences:
       the event left no debt where there was some, supply remains, and nothing is borrowed later in the transaction
     text: |-
       With no debt left, the position cannot be liquidated.
+  hub.owed:
+    when: |-
+      the event cleared a token's debt on one hub while the position owes it to another
+    text: |-
+      The position still owes {still_owed} {symbol} to {other_hub}.
+  hub.owed_also:
+    when: |-
+      as hub.owed, where the position owes other tokens too
+    text: |-
+      The position still owes {still_owed} {symbol} to {other_hub}, and its {other_debt} debt remains.
   closed:
     when: |-
       the event left nothing supplied and nothing owed on the spoke
@@ -716,6 +744,11 @@ templates:
           the withdrawal took the whole supply of the asset and the position stays open
         text: |-
           That was the whole {symbol} supply on this spoke.
+      withdraw.hub_held:
+        when: |-
+          the withdrawal took the whole supply of the asset on one hub while another holds some
+        text: |-
+          The position still supplies {still_held} {symbol} to {other_hub}.
     order:
       [
         withdraw.what,
@@ -727,6 +760,7 @@ templates:
         sibling,
         for_account,
         withdraw.all,
+        withdraw.hub_held,
         closed,
         hf.at_line,
         hf.close,
@@ -744,9 +778,10 @@ templates:
           for_account,
           withdraw.all,
         ]
-      leaves: [closed, hf.at_line, hf.close]
+      leaves: [withdraw.hub_held, closed, hf.at_line, hf.close]
     alternates:
       - [withdraw.what, withdraw.via]
+      - [withdraw.all, withdraw.hub_held]
       - [signed.owner, signed.other, signed.owner_tx, signed.other_tx, sibling, for_account]
       - [closed, hf.at_line, hf.close]
 
@@ -769,7 +804,7 @@ templates:
           Borrowed {amount} {symbol}.
       borrow.what_hub:
         when: |-
-          default, on a spoke that borrows from more than one hub
+          default, on a spoke that borrows from more than one hub or where another hub is owed the asset
         text: |-
           Borrowed {amount} {symbol} from the {hub} hub.
       borrow.first:
@@ -826,9 +861,9 @@ templates:
     L5: repay
     variants:
       default: |-
-        a repayment that leaves some of the asset's debt
+        a repayment that leaves some of the asset's debt, to this hub or another
       cleared: |-
-        a repayment that cleared the asset's debt
+        a repayment that cleared the asset's debt, on every hub it was owed to
       dust: |-
         a repayment too small to move the debt
     sentences:
@@ -839,7 +874,7 @@ templates:
           Repaid {amount} {symbol}.
       repay.what_hub:
         when: |-
-          default or dust, on a spoke that borrows from more than one hub
+          default or dust, on a spoke that borrows from more than one hub or where another hub is owed the asset
         text: |-
           Repaid {amount} {symbol} to the {hub} hub.
       repay.all:
@@ -886,6 +921,8 @@ templates:
         for_account,
         repay.dust,
         repay.life,
+        hub.owed,
+        hub.owed_also,
         repay.other,
         repay.after_tx,
         closed,
@@ -910,12 +947,13 @@ templates:
           repay.dust,
         ]
       adds_up: [repay.life]
-      leaves: [repay.other, repay.after_tx, closed, hf.cleared, hf.at_line, hf.close, rate.moved]
+      leaves:
+        [hub.owed, hub.owed_also, repay.other, repay.after_tx, closed, hf.cleared, hf.at_line, hf.close, rate.moved]
     alternates:
       - [repay.what, repay.what_hub, repay.all, repay.all_hub]
       - [by_manager, by_manager_alone, by_manager_tx, by_manager_alone_tx, sibling, for_account]
       - [repay.dust, repay.life, rate.moved]
-      - [repay.other, repay.after_tx]
+      - [hub.owed, hub.owed_also, repay.other, repay.after_tx]
       - [closed, hf.cleared, hf.at_line, hf.close]
 
   - id: aave4.liquidation
@@ -970,7 +1008,7 @@ templates:
           This cleared the {debt_symbol} debt; the {other_debt} debt remains.
       liq.again:
         when: |-
-          some of the debt asset remains
+          some of the debt asset remains on this hub
         text: |-
           Debt remains, so the position can be liquidated again while its health factor is below 1.
     order:
@@ -983,15 +1021,17 @@ templates:
         liq.bonus,
         liq.cleared_only,
         liq.cleared_one,
+        hub.owed,
+        hub.owed_also,
         liq.again,
       ]
     groups:
       happened: [liq.what, liq.what_cleared, liq.what_seized, liq.by]
       adds_up: [liq.value, liq.bonus]
-      leaves: [liq.cleared_only, liq.cleared_one, liq.again]
+      leaves: [liq.cleared_only, liq.cleared_one, hub.owed, hub.owed_also, liq.again]
     alternates:
       - [liq.what, liq.what_cleared, liq.what_seized]
-      - [liq.cleared_only, liq.cleared_one, liq.again]
+      - [liq.cleared_only, liq.cleared_one, hub.owed, hub.owed_also, liq.again]
 
   - id: aave4.toggle
     title: |-

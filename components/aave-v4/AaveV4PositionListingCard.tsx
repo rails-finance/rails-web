@@ -95,8 +95,8 @@ export function AaveV4PositionListingCard({
 
     return {
       ...result,
-      supplyingSymbols,
-      borrowingSymbols,
+      supplyingSymbols: [...new Set(supplyingSymbols)],
+      borrowingSymbols: [...new Set(borrowingSymbols)],
       breakdown: computeSupplyBreakdown(supplies),
     };
   }, [row.reserves]);
@@ -308,7 +308,7 @@ export function AaveV4PositionListingCard({
         ),
     };
   };
-  const symbols = supplyOnly ? calc.supplyingSymbols : calc.breakdown.collateralSymbols;
+  const symbols = supplyOnly ? calc.supplyingSymbols : [...new Set(calc.breakdown.collateralSymbols)];
   const oneColl = collateralReserves.length === 1 && symbols.length === 1 ? collateralReserves[0] : null;
   const oneDebt = debtReserves.length === 1 ? debtReserves[0] : null;
   const heads: PositionCardHead[] = [

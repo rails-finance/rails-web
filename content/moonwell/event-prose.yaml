@@ -446,7 +446,7 @@ templates:
     L5: borrow
     variants:
       first: |-
-        the position's first debt in this market
+        the account owed nothing in this market before
       more: |-
         the market already held debt
     sentences:
@@ -454,7 +454,7 @@ templates:
         when: |-
           first
         text: |-
-          Borrowed {amount} {symbol} against the account's supplied collateral, the position's first debt in this market.
+          Borrowed {amount} {symbol} against the account's supplied collateral. The account owed no {symbol} before this.
       borrow.what:
         when: |-
           more

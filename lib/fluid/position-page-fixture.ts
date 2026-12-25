@@ -17,7 +17,8 @@ import type { FluidTimelineResponse } from "../api/fetch-fluid-timeline";
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` is open after four liquidations; `reopened` was
  *  repaid, funded again and absorbed; `past` is the sample at a price that
- *  puts it past its threshold; `supply-only` never borrowed; `shares` owed DEX
+ *  puts it past its threshold; `supply-only` never borrowed;
+ *  `first-borrow` is that position with a borrow after it; `shares` owed DEX
  *  pool shares, was liquidated 119 times and then absorbed; `unpriced`
  *  is the sample with two events' prices taken out; `no-price` is the
  *  sample where the vault's oracle gives no price. */
@@ -26,6 +27,7 @@ export const FLUID_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "past",
   "reopened",
   "supply-only",
+  "first-borrow",
   "shares",
   "unpriced",
   "no-price",

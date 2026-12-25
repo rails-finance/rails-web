@@ -1,0 +1,939 @@
+{
+  "_note": "One token held on two hubs, on both sides, then Prime's debt repaid in full and its wstETH withdrawn: Core's stay. Composed: made-up addresses, hashes and figures.",
+  "wallet": "0x5555555555555555555555555555555555555555",
+  "spoke": "Main",
+  "positions": {
+    "wallet": "0x5555555555555555555555555555555555555555",
+    "positions": [
+      {
+        "spoke": "main",
+        "spokeName": "Main",
+        "reserveId": "1",
+        "reserveSymbol": "wstETH",
+        "reserveAddress": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+        "reserveDecimals": 18,
+        "supply": "6.0005",
+        "debt": "0",
+        "lastActivityAt": 1792662660,
+        "lastBlockNumber": 26247263,
+        "lastTxHash": "0x7777777777777777777777777777777777777777777777777777777777777777"
+      },
+      {
+        "spoke": "main",
+        "spokeName": "Main",
+        "reserveId": "21",
+        "reserveSymbol": "wstETH",
+        "reserveAddress": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+        "reserveDecimals": 18,
+        "supply": "0",
+        "debt": "0",
+        "lastActivityAt": 1792662660,
+        "lastBlockNumber": 26247263,
+        "lastTxHash": "0x7777777777777777777777777777777777777777777777777777777777777777"
+      },
+      {
+        "spoke": "main",
+        "spokeName": "Main",
+        "reserveId": "7",
+        "reserveSymbol": "USDC",
+        "reserveAddress": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "reserveDecimals": 6,
+        "supply": "0",
+        "debt": "10098.377860",
+        "lastActivityAt": 1792662660,
+        "lastBlockNumber": 26247263,
+        "lastTxHash": "0x7777777777777777777777777777777777777777777777777777777777777777"
+      },
+      {
+        "spoke": "main",
+        "spokeName": "Main",
+        "reserveId": "27",
+        "reserveSymbol": "USDC",
+        "reserveAddress": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "reserveDecimals": 6,
+        "supply": "0",
+        "debt": "0",
+        "lastActivityAt": 1792662660,
+        "lastBlockNumber": 26247263,
+        "lastTxHash": "0x7777777777777777777777777777777777777777777777777777777777777777"
+      }
+    ]
+  },
+  "timeline": {
+    "wallet": "0x5555555555555555555555555555555555555555",
+    "events": [
+      {
+        "id": "0x2222222222222222222222222222222222222222222222222222222222222221-41",
+        "txHash": "0x2222222222222222222222222222222222222222222222222222222222222221",
+        "blockNumber": 26103703,
+        "timestamp": 1790932860,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "etherscanUrl": "https://etherscan.io/tx/0x2222222222222222222222222222222222222222222222222222222222222221",
+        "gas": {
+          "gasUsed": 210000,
+          "gasCostEth": 0.000294,
+          "gasCostUsd": 0
+        },
+        "actionType": "supply",
+        "actionLabel": "Supply & Enable Collateral",
+        "flows": [
+          {
+            "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "tokenSymbol": "wstETH",
+            "tokenDecimals": 18,
+            "amount": "6000000000000000000",
+            "amountFormatted": 6,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v4",
+          "data": {
+            "eventType": "supply",
+            "owner": "0x5555555555555555555555555555555555555555",
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "caller": "0x5555555555555555555555555555555555555555",
+            "amount": "6",
+            "reserveSymbol": "wstETH",
+            "reserveId": 1,
+            "spokeName": "Main",
+            "spokeAddress": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+            "hub": "core",
+            "supplyBefore": "0",
+            "supplyAfter": "6",
+            "balanceBasis": "chain",
+            "allSupplies": [
+              {
+                "symbol": "wstETH",
+                "amount": "6",
+                "hub": "core",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26103703
+                }
+              }
+            ],
+            "allDebts": [],
+            "alsoToggledCollateral": true,
+            "enabled": true,
+            "supplyAPR": "0.0004",
+            "price": {
+              "usd": 3718.1111,
+              "source": "iaave-oracle",
+              "block": 26103703
+            },
+            "raw": {
+              "amount": "6000000000000000000",
+              "shares": "5940000000000000000",
+              "supplyBefore": "0",
+              "supplyAfter": "6000000000000000000",
+              "supplySharesBefore": "0",
+              "supplySharesAfter": "5940000000000000000"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x3333333333333333333333333333333333333333333333333333333333333332-42",
+        "txHash": "0x3333333333333333333333333333333333333333333333333333333333333332",
+        "blockNumber": 26103723,
+        "timestamp": 1790933100,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "etherscanUrl": "https://etherscan.io/tx/0x3333333333333333333333333333333333333333333333333333333333333332",
+        "gas": {
+          "gasUsed": 210000,
+          "gasCostEth": 0.000294,
+          "gasCostUsd": 0
+        },
+        "actionType": "supply",
+        "actionLabel": "Supply & Enable Collateral",
+        "flows": [
+          {
+            "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "tokenSymbol": "wstETH",
+            "tokenDecimals": 18,
+            "amount": "4000000000000000000",
+            "amountFormatted": 4,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v4",
+          "data": {
+            "eventType": "supply",
+            "owner": "0x5555555555555555555555555555555555555555",
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "caller": "0x5555555555555555555555555555555555555555",
+            "amount": "4",
+            "reserveSymbol": "wstETH",
+            "reserveId": 21,
+            "spokeName": "Main",
+            "spokeAddress": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+            "hub": "prime",
+            "supplyBefore": "0",
+            "supplyAfter": "4",
+            "balanceBasis": "chain",
+            "allSupplies": [
+              {
+                "symbol": "wstETH",
+                "amount": "6",
+                "hub": "core",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26103723
+                }
+              },
+              {
+                "symbol": "wstETH",
+                "amount": "4",
+                "hub": "prime",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26103723
+                }
+              }
+            ],
+            "allDebts": [],
+            "alsoToggledCollateral": true,
+            "enabled": true,
+            "supplyAPR": "0.0004",
+            "price": {
+              "usd": 3718.1111,
+              "source": "iaave-oracle",
+              "block": 26103723
+            },
+            "raw": {
+              "amount": "4000000000000000000",
+              "shares": "3960000000000000000",
+              "supplyBefore": "0",
+              "supplyAfter": "4000000000000000000",
+              "supplySharesBefore": "0",
+              "supplySharesAfter": "3960000000000000000"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x4444444444444444444444444444444444444444444444444444444444444443-43",
+        "txHash": "0x4444444444444444444444444444444444444444444444444444444444444443",
+        "blockNumber": 26103743,
+        "timestamp": 1790933340,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "etherscanUrl": "https://etherscan.io/tx/0x4444444444444444444444444444444444444444444444444444444444444443",
+        "gas": {
+          "gasUsed": 210713,
+          "gasCostEth": 0.000294998,
+          "gasCostUsd": 0
+        },
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "10000000000",
+            "amountFormatted": 10000,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v4",
+          "data": {
+            "eventType": "borrow",
+            "owner": "0x5555555555555555555555555555555555555555",
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "caller": "0x5555555555555555555555555555555555555555",
+            "amount": "10000",
+            "reserveSymbol": "USDC",
+            "reserveId": 7,
+            "spokeName": "Main",
+            "spokeAddress": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+            "hub": "core",
+            "debtBefore": "0",
+            "debtAfter": "10000",
+            "balanceBasis": "chain",
+            "allSupplies": [
+              {
+                "symbol": "wstETH",
+                "amount": "6",
+                "hub": "core",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26103743
+                }
+              },
+              {
+                "symbol": "wstETH",
+                "amount": "4",
+                "hub": "prime",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26103743
+                }
+              }
+            ],
+            "allDebts": [
+              {
+                "symbol": "USDC",
+                "amount": "10000",
+                "hub": "core",
+                "price": {
+                  "usd": 0.999981,
+                  "source": "iaave-oracle",
+                  "block": 26103743
+                }
+              }
+            ],
+            "borrowAPR": "0.0470",
+            "price": {
+              "usd": 0.999981,
+              "source": "iaave-oracle",
+              "block": 26103743
+            },
+            "raw": {
+              "amount": "10000000000",
+              "shares": "9900000000",
+              "debtBefore": "0",
+              "debtAfter": "10000000000",
+              "drawnSharesBefore": "0",
+              "drawnSharesAfter": "9900000000",
+              "hubDrawnIndex": "10000000000"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x5555555555555555555555555555555555555555555555555555555555555554-44",
+        "txHash": "0x5555555555555555555555555555555555555555555555555555555555555554",
+        "blockNumber": 26175453,
+        "timestamp": 1791797460,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "etherscanUrl": "https://etherscan.io/tx/0x5555555555555555555555555555555555555555555555555555555555555554",
+        "gas": {
+          "gasUsed": 210713,
+          "gasCostEth": 0.000294998,
+          "gasCostUsd": 0
+        },
+        "actionType": "borrow",
+        "actionLabel": "Borrow",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "5000000000",
+            "amountFormatted": 5000,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v4",
+          "data": {
+            "eventType": "borrow",
+            "owner": "0x5555555555555555555555555555555555555555",
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "caller": "0x5555555555555555555555555555555555555555",
+            "amount": "5000",
+            "reserveSymbol": "USDC",
+            "reserveId": 27,
+            "spokeName": "Main",
+            "spokeAddress": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+            "hub": "prime",
+            "debtBefore": "0",
+            "debtAfter": "5000",
+            "balanceBasis": "chain",
+            "allSupplies": [
+              {
+                "symbol": "wstETH",
+                "amount": "6",
+                "hub": "core",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26175453
+                }
+              },
+              {
+                "symbol": "wstETH",
+                "amount": "4",
+                "hub": "prime",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26175453
+                }
+              }
+            ],
+            "allDebts": [
+              {
+                "symbol": "USDC",
+                "amount": "10000",
+                "hub": "core",
+                "price": {
+                  "usd": 0.999981,
+                  "source": "iaave-oracle",
+                  "block": 26175453
+                }
+              },
+              {
+                "symbol": "USDC",
+                "amount": "5000",
+                "hub": "prime",
+                "price": {
+                  "usd": 0.999981,
+                  "source": "iaave-oracle",
+                  "block": 26175453
+                }
+              }
+            ],
+            "borrowAPR": "0.0470",
+            "price": {
+              "usd": 0.999981,
+              "source": "iaave-oracle",
+              "block": 26175453
+            },
+            "raw": {
+              "amount": "5000000000",
+              "shares": "4950000000",
+              "debtBefore": "0",
+              "debtAfter": "5000000000",
+              "drawnSharesBefore": "0",
+              "drawnSharesAfter": "4950000000",
+              "hubDrawnIndex": "5000000000"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x6666666666666666666666666666666666666666666666666666666666666666-45",
+        "txHash": "0x6666666666666666666666666666666666666666666666666666666666666666",
+        "blockNumber": 26247163,
+        "timestamp": 1792661460,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "etherscanUrl": "https://etherscan.io/tx/0x6666666666666666666666666666666666666666666666666666666666666666",
+        "gas": {
+          "gasUsed": 210713,
+          "gasCostEth": 0.000294998,
+          "gasCostUsd": 0
+        },
+        "actionType": "repay",
+        "actionLabel": "Repay",
+        "flows": [
+          {
+            "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+            "tokenSymbol": "USDC",
+            "tokenDecimals": 6,
+            "amount": "5025000000",
+            "amountFormatted": 5025,
+            "direction": "out"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v4",
+          "data": {
+            "eventType": "repay",
+            "owner": "0x5555555555555555555555555555555555555555",
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "caller": "0x5555555555555555555555555555555555555555",
+            "amount": "5025",
+            "reserveSymbol": "USDC",
+            "reserveId": 27,
+            "spokeName": "Main",
+            "spokeAddress": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+            "hub": "prime",
+            "debtBefore": "5025",
+            "debtAfter": "0",
+            "balanceBasis": "chain",
+            "allSupplies": [
+              {
+                "symbol": "wstETH",
+                "amount": "6",
+                "hub": "core",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26247163
+                }
+              },
+              {
+                "symbol": "wstETH",
+                "amount": "4",
+                "hub": "prime",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26247163
+                }
+              }
+            ],
+            "allDebts": [
+              {
+                "symbol": "USDC",
+                "amount": "10050",
+                "hub": "core",
+                "price": {
+                  "usd": 0.999981,
+                  "source": "iaave-oracle",
+                  "block": 26247163
+                }
+              }
+            ],
+            "borrowAPR": "0.0470",
+            "price": {
+              "usd": 0.999981,
+              "source": "iaave-oracle",
+              "block": 26247163
+            },
+            "raw": {
+              "amount": "5025000000",
+              "shares": "4950000000",
+              "debtBefore": "5025000000",
+              "debtAfter": "0",
+              "drawnSharesBefore": "4950000000",
+              "drawnSharesAfter": "0",
+              "hubDrawnIndex": "5025000000"
+            }
+          }
+        }
+      },
+      {
+        "id": "0x7777777777777777777777777777777777777777777777777777777777777777-46",
+        "txHash": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "blockNumber": 26247263,
+        "timestamp": 1792662660,
+        "wallet": "0x5555555555555555555555555555555555555555",
+        "etherscanUrl": "https://etherscan.io/tx/0x7777777777777777777777777777777777777777777777777777777777777777",
+        "gas": {
+          "gasUsed": 210000,
+          "gasCostEth": 0.000294,
+          "gasCostUsd": 0
+        },
+        "actionType": "withdraw",
+        "actionLabel": "Withdraw",
+        "flows": [
+          {
+            "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+            "tokenSymbol": "wstETH",
+            "tokenDecimals": 18,
+            "amount": "4000200000000000000",
+            "amountFormatted": 4.0002,
+            "direction": "in"
+          }
+        ],
+        "context": {
+          "protocol": "aave-v4",
+          "data": {
+            "eventType": "withdraw",
+            "owner": "0x5555555555555555555555555555555555555555",
+            "txFrom": "0x5555555555555555555555555555555555555555",
+            "caller": "0x5555555555555555555555555555555555555555",
+            "amount": "4.0002",
+            "reserveSymbol": "wstETH",
+            "reserveId": 21,
+            "spokeName": "Main",
+            "spokeAddress": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+            "hub": "prime",
+            "supplyBefore": "4.0002",
+            "supplyAfter": "0",
+            "balanceBasis": "chain",
+            "allSupplies": [
+              {
+                "symbol": "wstETH",
+                "amount": "6.0003",
+                "hub": "core",
+                "price": {
+                  "usd": 3718.1111,
+                  "source": "iaave-oracle",
+                  "block": 26247263
+                }
+              }
+            ],
+            "allDebts": [
+              {
+                "symbol": "USDC",
+                "amount": "10050",
+                "hub": "core",
+                "price": {
+                  "usd": 0.999981,
+                  "source": "iaave-oracle",
+                  "block": 26247263
+                }
+              }
+            ],
+            "enabled": true,
+            "supplyAPR": "0.0004",
+            "price": {
+              "usd": 3718.1111,
+              "source": "iaave-oracle",
+              "block": 26247263
+            },
+            "raw": {
+              "amount": "4000200000000000000",
+              "shares": "3960000000000000000",
+              "supplyBefore": "4000200000000000000",
+              "supplyAfter": "0",
+              "supplySharesBefore": "3960000000000000000",
+              "supplySharesAfter": "0"
+            }
+          }
+        }
+      }
+    ],
+    "totalEvents": 6,
+    "eventsBySpoke": {
+      "Main": 6
+    },
+    "cutoffBlock": null,
+    "statusBySpoke": {
+      "Main": "open"
+    },
+    "swaps": {
+      "paired": 0,
+      "merged": 0
+    }
+  },
+  "chain": {
+    "wallet": "0x5555555555555555555555555555555555555555",
+    "spoke": "main",
+    "spokeName": "Main",
+    "blockNumber": 26670039,
+    "healthFactor": 1.5310445477199646,
+    "avgCollateralFactor": 0.81,
+    "riskPremiumRaw": "0",
+    "supplyAssetCount": 1,
+    "debtAssetCount": 1,
+    "chainStale": false,
+    "reserves": [
+      {
+        "reserveId": 1,
+        "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+        "symbol": "wstETH",
+        "decimals": 18,
+        "supplyBalanceRaw": "6000500000000000000",
+        "debtBalanceRaw": "0",
+        "isCollateral": true,
+        "hasBorrow": false,
+        "lt": 0.81,
+        "hub": "core",
+        "suppliedSharesRaw": "5940000000000000000",
+        "drawnSharesRaw": "0"
+      },
+      {
+        "reserveId": 21,
+        "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+        "symbol": "wstETH",
+        "decimals": 18,
+        "supplyBalanceRaw": "0",
+        "debtBalanceRaw": "0",
+        "isCollateral": false,
+        "hasBorrow": false,
+        "lt": 0.845,
+        "hub": "prime",
+        "suppliedSharesRaw": "0",
+        "drawnSharesRaw": "0"
+      },
+      {
+        "reserveId": 7,
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "symbol": "USDC",
+        "decimals": 6,
+        "supplyBalanceRaw": "0",
+        "debtBalanceRaw": "10098377860",
+        "isCollateral": false,
+        "hasBorrow": true,
+        "lt": 0.78,
+        "hub": "core",
+        "suppliedSharesRaw": "0",
+        "drawnSharesRaw": "9900000000"
+      },
+      {
+        "reserveId": 27,
+        "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+        "symbol": "USDC",
+        "decimals": 6,
+        "supplyBalanceRaw": "0",
+        "debtBalanceRaw": "0",
+        "isCollateral": false,
+        "hasBorrow": false,
+        "lt": 0.78,
+        "hub": "prime",
+        "suppliedSharesRaw": "0",
+        "drawnSharesRaw": "0"
+      }
+    ]
+  },
+  "oracle": {
+    "prices": {
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+        "usd": 3183.6509,
+        "source": "iaave-oracle",
+        "symbol": "WETH"
+      },
+      "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
+        "usd": 3180,
+        "source": "iaave-oracle",
+        "symbol": "wstETH"
+      },
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": {
+        "usd": 0.999678,
+        "source": "iaave-oracle",
+        "symbol": "USDC"
+      },
+      "0xdac17f958d2ee523a2206206994597c13d831ec7": {
+        "usd": 0.999678,
+        "source": "iaave-oracle",
+        "symbol": "USDT"
+      },
+      "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f": {
+        "usd": 1,
+        "source": "iaave-oracle",
+        "symbol": "GHO"
+      }
+    },
+    "blockNumber": 26670039,
+    "blockTimestamp": null
+  },
+  "flows": {
+    "wallet": "0x5555555555555555555555555555555555555555",
+    "market": "main",
+    "buckets": ["deposited", "borrowed"],
+    "today": 20807,
+    "totalEvents": 4,
+    "totalTxs": 4,
+    "days": [
+      [
+        20728,
+        3,
+        "both",
+        [37181.11, 9999.81],
+        [
+          ["collateral", "wsteth", 10.000000075341362],
+          ["debt", "usdc", 10000]
+        ],
+        [
+          ["wsteth", 3718.1009, 1790933460],
+          ["usdc", 0.999981, 1790933460]
+        ],
+        3,
+        [
+          [0, "wstETH", 37181.11],
+          [1, "USDC", 9999.81]
+        ],
+        37181.111000000004
+      ],
+      [
+        20738,
+        4,
+        "debt",
+        [37181.11, 14999.72],
+        [
+          ["collateral", "wsteth", 10.000000075341362],
+          ["debt", "usdc", 15000]
+        ],
+        [
+          ["wsteth", 3718.1009, 1791797460],
+          ["usdc", 0.999981, 1791797460]
+        ],
+        4,
+        [
+          [0, "wstETH", 37181.11],
+          [1, "USDC", 14999.72]
+        ],
+        37181.111000000004
+      ]
+    ],
+    "assets": {
+      "wsteth": {
+        "symbol": "wstETH",
+        "decimals": 18
+      },
+      "usdc": {
+        "symbol": "USDC",
+        "decimals": 6
+      }
+    },
+    "prices": {
+      "wsteth": {
+        "obs": [
+          [20728, 3717.3437, 26108047],
+          [20729, 3716.617, 26115217],
+          [20730, 3716.5659, 26122387],
+          [20731, 3717.1914, 26129557],
+          [20732, 3718.4923, 26136727],
+          [20733, 3720.4652, 26143898],
+          [20734, 3723.1041, 26151068],
+          [20735, 3726.4009, 26158238],
+          [20736, 3730.3451, 26165408],
+          [20737, 3734.924, 26172578],
+          [20738, 3740.1227, 26179748],
+          [20739, 3745.9243, 26186918],
+          [20740, 3752.3095, 26194088],
+          [20741, 3759.2573, 26201259],
+          [20742, 3766.7446, 26208429],
+          [20743, 3774.7463, 26215599],
+          [20744, 3783.2358, 26222769],
+          [20745, 3792.1846, 26229939],
+          [20746, 3801.5627, 26237109],
+          [20747, 3811.3386, 26244279],
+          [20748, 3821.4793, 26251449],
+          [20749, 3831.9508, 26258620],
+          [20750, 3842.7177, 26265790],
+          [20751, 3853.7436, 26272960],
+          [20752, 3864.9913, 26280130],
+          [20753, 3876.4229, 26287300],
+          [20754, 3887.9996, 26294470],
+          [20755, 3899.6824, 26301640],
+          [20756, 3911.4316, 26308810],
+          [20757, 3923.2075, 26315981],
+          [20758, 3934.9703, 26323151],
+          [20759, 3946.6801, 26330321],
+          [20760, 3958.2972, 26337491],
+          [20761, 3969.7824, 26344661],
+          [20762, 3981.0968, 26351831],
+          [20763, 3992.2021, 26359001],
+          [20764, 4003.0607, 26366171],
+          [20765, 4013.6359, 26373342],
+          [20766, 4023.8918, 26380512],
+          [20767, 4033.794, 26387682],
+          [20768, 4043.309, 26394852],
+          [20769, 4052.4046, 26402022],
+          [20770, 4061.0502, 26409192],
+          [20771, 4069.2167, 26416362],
+          [20772, 4076.8767, 26423532],
+          [20773, 4084.0045, 26430703],
+          [20774, 4090.5762, 26437873],
+          [20775, 4096.5699, 26445043],
+          [20776, 4101.9657, 26452213],
+          [20777, 4106.7456, 26459383],
+          [20778, 4110.894, 26466553],
+          [20779, 4114.3973, 26473723],
+          [20780, 4117.2441, 26480893],
+          [20781, 4119.4254, 26488064],
+          [20782, 4120.9345, 26495234],
+          [20783, 4121.7668, 26502404],
+          [20784, 4121.9204, 26509574],
+          [20785, 4121.3954, 26516744],
+          [20786, 4120.1944, 26523914],
+          [20787, 4118.3225, 26531084],
+          [20788, 4115.7868, 26538254],
+          [20789, 4112.5969, 26545425],
+          [20790, 4108.7647, 26552595],
+          [20791, 4104.3041, 26559765],
+          [20792, 4099.2315, 26566935],
+          [20793, 4093.5651, 26574105],
+          [20794, 4087.3253, 26581275],
+          [20795, 4080.5346, 26588445],
+          [20796, 4073.2172, 26595615],
+          [20797, 4065.3992, 26602786],
+          [20798, 4057.1086, 26609956],
+          [20799, 4048.3747, 26617126],
+          [20800, 4039.2286, 26624296],
+          [20801, 4029.7029, 26631466],
+          [20802, 4019.8311, 26638636],
+          [20803, 4009.6485, 26645806],
+          [20804, 3999.1909, 26652976],
+          [20805, 3988.4954, 26660147],
+          [20806, 3977.5998, 26667317],
+          [20807, 3973.4191, 26670039]
+        ],
+        "maxGapDays": 0
+      },
+      "usdc": {
+        "obs": [
+          [20728, 0.999989, 26108047],
+          [20729, 0.999997, 26115217],
+          [20730, 1, 26122387],
+          [20731, 0.999996, 26129557],
+          [20732, 0.999987, 26136727],
+          [20733, 0.999972, 26143898],
+          [20734, 0.999951, 26151068],
+          [20735, 0.999925, 26158238],
+          [20736, 0.999894, 26165408],
+          [20737, 0.99986, 26172578],
+          [20738, 0.999822, 26179748],
+          [20739, 0.999781, 26186918],
+          [20740, 0.99974, 26194088],
+          [20741, 0.999697, 26201259],
+          [20742, 0.999654, 26208429],
+          [20743, 0.999612, 26215599],
+          [20744, 0.999572, 26222769],
+          [20745, 0.999535, 26229939],
+          [20746, 0.999501, 26237109],
+          [20747, 0.999471, 26244279],
+          [20748, 0.999446, 26251449],
+          [20749, 0.999426, 26258620],
+          [20750, 0.999411, 26265790],
+          [20751, 0.999403, 26272960],
+          [20752, 0.9994, 26280130],
+          [20753, 0.999404, 26287300],
+          [20754, 0.999413, 26294470],
+          [20755, 0.999429, 26301640],
+          [20756, 0.99945, 26308810],
+          [20757, 0.999476, 26315981],
+          [20758, 0.999506, 26323151],
+          [20759, 0.999541, 26330321],
+          [20760, 0.999579, 26337491],
+          [20761, 0.999619, 26344661],
+          [20762, 0.999661, 26351831],
+          [20763, 0.999704, 26359001],
+          [20764, 0.999746, 26366171],
+          [20765, 0.999788, 26373342],
+          [20766, 0.999828, 26380512],
+          [20767, 0.999865, 26387682],
+          [20768, 0.999899, 26394852],
+          [20769, 0.999929, 26402022],
+          [20770, 0.999954, 26409192],
+          [20771, 0.999974, 26416362],
+          [20772, 0.999989, 26423532],
+          [20773, 0.999997, 26430703],
+          [20774, 1, 26437873],
+          [20775, 0.999996, 26445043],
+          [20776, 0.999987, 26452213],
+          [20777, 0.999971, 26459383],
+          [20778, 0.99995, 26466553],
+          [20779, 0.999924, 26473723],
+          [20780, 0.999894, 26480893],
+          [20781, 0.999859, 26488064],
+          [20782, 0.999821, 26495234],
+          [20783, 0.999781, 26502404],
+          [20784, 0.999739, 26509574],
+          [20785, 0.999696, 26516744],
+          [20786, 0.999653, 26523914],
+          [20787, 0.999612, 26531084],
+          [20788, 0.999572, 26538254],
+          [20789, 0.999534, 26545425],
+          [20790, 0.9995, 26552595],
+          [20791, 0.999471, 26559765],
+          [20792, 0.999445, 26566935],
+          [20793, 0.999425, 26574105],
+          [20794, 0.999411, 26581275],
+          [20795, 0.999402, 26588445],
+          [20796, 0.9994, 26595615],
+          [20797, 0.999404, 26602786],
+          [20798, 0.999413, 26609956],
+          [20799, 0.999429, 26617126],
+          [20800, 0.99945, 26624296],
+          [20801, 0.999476, 26631466],
+          [20802, 0.999507, 26638636],
+          [20803, 0.999541, 26645806],
+          [20804, 0.999579, 26652976],
+          [20805, 0.99962, 26660147],
+          [20806, 0.999662, 26667317],
+          [20807, 0.999678, 26670039]
+        ],
+        "maxGapDays": 0
+      }
+    },
+    "live": {
+      "collateralUsd": 31802.544,
+      "debtUsd": 15142.689273493621
+    },
+    "unpricedLegs": 0
+  }
+}

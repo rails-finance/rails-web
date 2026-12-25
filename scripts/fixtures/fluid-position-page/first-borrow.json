@@ -1,0 +1,285 @@
+{
+  "nft": "348",
+  "recordedAt": "2026-10-01",
+  "composed": "The position row, the borrow, and in the live read the debt, the vault's limits, its oracle's address, the raw figures and the tick",
+  "position": {
+    "nftId": "348",
+    "vault": "0xbfadea65591235f38809076e14803ac84acf3f97",
+    "vaultId": "8",
+    "vaultType": 10000,
+    "supplySymbol": "sUSDe",
+    "borrowSymbol": "USDT",
+    "supplyPoolPair": null,
+    "borrowPoolPair": null,
+    "supplyDecimals": 18,
+    "borrowDecimals": 6,
+    "owner": "0x9800020b610194dba52cf606e8aa142f9f256166",
+    "status": "open",
+    "wasLiquidated": false,
+    "lastLifeLiquidated": false,
+    "fullyLiquidated": false,
+    "colNet": "193.95976510364443",
+    "debtNet": "100",
+    "settled": {
+      "supply": "193.95976510364443",
+      "borrow": "110",
+      "updatedBlock": 26100049
+    },
+    "eventCount": 4,
+    "txCount": 3,
+    "liquidationCount": 0,
+    "lastLiquidationAt": null,
+    "firstActivityAt": 1712498903,
+    "lastActivityAt": 1713657600,
+    "lastBlockNumber": 19700000,
+    "lastTxHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "peakCol": "193.95976510364443",
+    "peakDebt": "100",
+    "peakBasis": "chain"
+  },
+  "events": [
+    {
+      "id": "mint:a30eac959a78233273d81f903a4535278de5f58b993d6b2be7a433ad4dc22a48:255:348",
+      "blockNumber": 19604313,
+      "timestamp": 1712498903,
+      "txHash": "0xa30eac959a78233273d81f903a4535278de5f58b993d6b2be7a433ad4dc22a48",
+      "wallet": "0x9800020b610194dba52cf606e8aa142f9f256166",
+      "etherscanUrl": "https://etherscan.io/tx/0xa30eac959a78233273d81f903a4535278de5f58b993d6b2be7a433ad4dc22a48#eventlog",
+      "actionType": "mint",
+      "actionLabel": "Position minted",
+      "flows": [],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "mint",
+          "vault": "0xbfadea65591235f38809076e14803ac84acf3f97",
+          "vaultId": "8",
+          "vaultType": 10000,
+          "supplySymbol": "sUSDe",
+          "borrowSymbol": "USDT",
+          "nftId": "348",
+          "isOpen": true,
+          "colBefore": "0",
+          "colAfter": "0",
+          "debtBefore": "0",
+          "debtAfter": "0",
+          "balanceBasis": "chain",
+          "ownerAt": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "txFrom": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "0",
+            "colBefore": "0",
+            "colAfter": "0",
+            "debtBefore": "0",
+            "debtAfter": "0"
+          },
+          "transferFrom": "0x0000000000000000000000000000000000000000",
+          "transferTo": "0x9800020b610194dba52cf606e8aa142f9f256166"
+        }
+      }
+    },
+    {
+      "id": "deposit:a30eac959a78233273d81f903a4535278de5f58b993d6b2be7a433ad4dc22a48:260:348",
+      "blockNumber": 19604313,
+      "timestamp": 1712498903,
+      "txHash": "0xa30eac959a78233273d81f903a4535278de5f58b993d6b2be7a433ad4dc22a48",
+      "wallet": "0x9800020b610194dba52cf606e8aa142f9f256166",
+      "etherscanUrl": "https://etherscan.io/tx/0xa30eac959a78233273d81f903a4535278de5f58b993d6b2be7a433ad4dc22a48#eventlog",
+      "actionType": "deposit",
+      "actionLabel": "Deposit",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "sUSDe",
+          "tokenDecimals": 18,
+          "amount": "50000000000000000000",
+          "amountFormatted": 50,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "deposit",
+          "vault": "0xbfadea65591235f38809076e14803ac84acf3f97",
+          "vaultId": "8",
+          "vaultType": 10000,
+          "supplySymbol": "sUSDe",
+          "borrowSymbol": "USDT",
+          "nftId": "348",
+          "isOpen": false,
+          "colBefore": "0",
+          "colAfter": "50",
+          "debtBefore": "0",
+          "debtAfter": "0",
+          "balanceBasis": "chain",
+          "ownerAt": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "initiator": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "txFrom": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "raw": {
+            "colAmt": "50000000000000000000",
+            "debtAmt": "0",
+            "colBefore": "0",
+            "colAfter": "50000000000000000000",
+            "debtBefore": "0",
+            "debtAfter": "0"
+          },
+          "colDelta": "50",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "deposit:07380348e53991484eebd92b6604084fa5d047cfee5747fcc0d076ac6690e64b:420:348",
+      "blockNumber": 19604335,
+      "timestamp": 1712499167,
+      "txHash": "0x07380348e53991484eebd92b6604084fa5d047cfee5747fcc0d076ac6690e64b",
+      "wallet": "0x9800020b610194dba52cf606e8aa142f9f256166",
+      "etherscanUrl": "https://etherscan.io/tx/0x07380348e53991484eebd92b6604084fa5d047cfee5747fcc0d076ac6690e64b#eventlog",
+      "actionType": "deposit",
+      "actionLabel": "Deposit",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "sUSDe",
+          "tokenDecimals": 18,
+          "amount": "143959765103644436002",
+          "amountFormatted": 143.95976510364443,
+          "direction": "out"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "deposit",
+          "vault": "0xbfadea65591235f38809076e14803ac84acf3f97",
+          "vaultId": "8",
+          "vaultType": 10000,
+          "supplySymbol": "sUSDe",
+          "borrowSymbol": "USDT",
+          "nftId": "348",
+          "isOpen": false,
+          "colBefore": "49.99999999999999843",
+          "colAfter": "193.959765103644434432",
+          "debtBefore": "0",
+          "debtAfter": "0",
+          "balanceBasis": "chain",
+          "ownerAt": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "initiator": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "txFrom": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "raw": {
+            "colAmt": "143959765103644436002",
+            "debtAmt": "0",
+            "colBefore": "49999999999999998430",
+            "colAfter": "193959765103644434432",
+            "debtBefore": "0",
+            "debtAfter": "0"
+          },
+          "colDelta": "143.959765103644436002",
+          "debtDelta": "0"
+        }
+      }
+    },
+    {
+      "id": "borrow:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc:420:348",
+      "blockNumber": 19700000,
+      "timestamp": 1713657600,
+      "txHash": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "wallet": "0x9800020b610194dba52cf606e8aa142f9f256166",
+      "etherscanUrl": "https://etherscan.io/tx/0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc#eventlog",
+      "actionType": "borrow",
+      "actionLabel": "Borrow",
+      "flows": [
+        {
+          "token": "",
+          "tokenSymbol": "USDT",
+          "tokenDecimals": 6,
+          "amount": "100000000",
+          "amountFormatted": 100,
+          "direction": "in"
+        }
+      ],
+      "context": {
+        "protocol": "fluid",
+        "data": {
+          "eventType": "borrow",
+          "vault": "0xbfadea65591235f38809076e14803ac84acf3f97",
+          "vaultId": "8",
+          "vaultType": 10000,
+          "supplySymbol": "sUSDe",
+          "borrowSymbol": "USDT",
+          "nftId": "348",
+          "isOpen": false,
+          "colBefore": "193.959765103644434432",
+          "colAfter": "193.959765103644434432",
+          "debtBefore": "0",
+          "debtAfter": "100",
+          "balanceBasis": "chain",
+          "ownerAt": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "initiator": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "txFrom": "0x9800020b610194dba52cf606e8aa142f9f256166",
+          "raw": {
+            "colAmt": "0",
+            "debtAmt": "100000000",
+            "colBefore": "193959765103644434432",
+            "colAfter": "193959765103644434432",
+            "debtBefore": "0",
+            "debtAfter": "100000000"
+          },
+          "colDelta": "0",
+          "debtDelta": "100"
+        }
+      }
+    }
+  ],
+  "chain": {
+    "nftId": "348",
+    "blockNumber": 26100049,
+    "found": true,
+    "vault": "0xbfadea65591235f38809076e14803ac84acf3f97",
+    "vaultId": 8,
+    "vaultType": 10000,
+    "isSmartCol": false,
+    "isSmartDebt": false,
+    "owner": "0x9800020b610194dba52cf606e8aa142f9f256166",
+    "isLiquidated": false,
+    "isSupplyPosition": false,
+    "isEmpty": false,
+    "tick": null,
+    "supplyRaw": "0",
+    "supply": 193.95976510364443,
+    "supplyExact": "193.95976510364443",
+    "borrowRaw": "110000000",
+    "borrow": 110,
+    "borrowExact": "110",
+    "supplySymbol": "sUSDe",
+    "supplyDecimals": 18,
+    "borrowSymbol": "USDT",
+    "borrowDecimals": 6,
+    "supplyPoolPair": null,
+    "borrowPoolPair": null,
+    "collateralFactor": 0.87,
+    "liquidationThreshold": 0.92,
+    "liquidationMaxLimit": 0.95,
+    "liquidationPenalty": 0.01,
+    "oracle": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "oraclePriceOperateRaw": "0",
+    "oraclePriceLiquidateRaw": "0",
+    "oraclePriceDebtPerCol": 1.250915661760864,
+    "oraclePriceLiquidateDebtPerCol": 1.250915661760864,
+    "ratio": 0.4533702366118151,
+    "liqPriceDebtPerCol": 0.6164434016890741,
+    "colValueInDebt": 242.62730791960712,
+    "supplyRatePct": 0,
+    "borrowRatePct": 5.74,
+    "vaultTotalPositions": 1,
+    "vaultTotalSupply": null,
+    "vaultTotalBorrow": null,
+    "chainStale": false
+  },
+  "reads": {
+    "daily": null,
+    "thresholds": null
+  }
+}

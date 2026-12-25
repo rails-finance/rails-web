@@ -37,6 +37,7 @@ import { amountText, priceText } from "@/lib/shared/shown-usd";
 import { aaveV4PriceNote } from "@/lib/aave-v4/price-notes";
 import { UNPRICED_DUST_TOKENS } from "@/lib/aave-v4/unpriced";
 import { fmtV4Amount, hfLabelV4, HF_CAP } from "@/lib/aave-v4/format";
+import { hubSuffix, movedRow, pairRows, rowName, UNCLEAR } from "@/lib/aave-v4/hub-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { hfOf, premiumAt, type HealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
 import {
@@ -94,7 +95,7 @@ const TIPS = {
 
 type Side = "supply" | "debt";
 type Price = { usd: number; source: AaveV4PriceSource; block?: number };
-type Holding = { symbol: string; amount: string; price?: Price };
+type Holding = { symbol: string; amount: string; hub?: string; price?: Price };
 
 /** Exact decimal arithmetic on the wire's decimal strings: a − b. */
 function decSub(a: string, b: string): string {
@@ -131,8 +132,11 @@ function rawPriceOf(ctx: AaveV4Context, item: Holding): Price | undefined {
   return item.symbol === ctx.reserveSymbol ? ctx.price : undefined;
 }
 
-/** The asset an event moved on a side, with its balances either side. */
-function movedOn(ctx: AaveV4Context, leg: Side): { symbol: string; before: string; after: string } | null {
+/** The reserve an event moved on a side, with its balances either side. */
+function movedOn(
+  ctx: AaveV4Context,
+  leg: Side,
+): { symbol: string; hub?: string; before: string; after: string } | null {
   const liq = ctx.eventType === "liquidation";
   if (leg === "supply") {
     const sym = liq
@@ -140,13 +144,16 @@ function movedOn(ctx: AaveV4Context, leg: Side): { symbol: string; before: strin
       : ctx.eventType === "supply" || ctx.eventType === "withdraw"
         ? ctx.reserveSymbol
         : undefined;
-    return sym ? { symbol: sym, before: ctx.supplyBefore ?? "0", after: ctx.supplyAfter ?? "0" } : null;
+    // A liquidation's hub is the debt's; it does not say its collateral's.
+    return sym
+      ? { symbol: sym, hub: liq ? undefined : ctx.hub, before: ctx.supplyBefore ?? "0", after: ctx.supplyAfter ?? "0" }
+      : null;
   }
   const sym = liq || ctx.eventType === "borrow" || ctx.eventType === "repay" ? ctx.reserveSymbol : undefined;
-  return sym ? { symbol: sym, before: ctx.debtBefore ?? "0", after: ctx.debtAfter ?? "0" } : null;
+  return sym ? { symbol: sym, hub: ctx.hub, before: ctx.debtBefore ?? "0", after: ctx.debtAfter ?? "0" } : null;
 }
 
-type Moved = { symbol: string; before: string; after: string; src: AaveV4Context };
+type Moved = { symbol: string; hub?: string; before: string; after: string; src: AaveV4Context };
 
 /** Every asset an event moved on a side: its own, and on a position swap the
  *  received leg's (lib/aave-v4/swaps.ts). */
@@ -164,7 +171,7 @@ function holdingsOf(ctx: AaveV4Context, leg: Side): Holding[] {
   const snap: AaveV4SnapshotItem[] | undefined = leg === "supply" ? ctx.allSupplies : ctx.allDebts;
   if (snap) return snap.filter((s) => Number(s.amount) > 0);
   const m = movedOn(ctx, leg);
-  return m && Number(m.after) > 0 ? [{ symbol: m.symbol, amount: m.after }] : [];
+  return m && Number(m.after) > 0 ? [{ symbol: m.symbol, hub: m.hub, amount: m.after }] : [];
 }
 
 // Each dollar cell is its rows' cents, shown to the dollar, each price named
@@ -226,6 +233,16 @@ const notRead = (what: string, prev: AaveV4Context, leg: Side, block: number | u
   },
 });
 
+/** A figure that needs each reserve's balance paired with its last one, where
+ *  a token stands in two and the balances do not say which is which. */
+const notToldApart = (what: string, symbols: string[]): SheetFigure => ({
+  text: NO_FIGURE,
+  info: {
+    kind: "derived",
+    summary: `${what}. Not stated: the position has ${symbols.join(" and ")} on more than one hub, and the balances do not say which hub's changed.`,
+  },
+});
+
 function sheetSide({
   ctx,
   prev,
@@ -253,9 +270,71 @@ function sheetSide({
   const moved = moves[0] ?? null;
   const chain = ctx.balanceBasis === "chain";
 
-  // The event's rows: each asset it moved on this side.
+  // The reserve each move stands at in the snapshot after the event, by token and hub.
+  const moveAt = new Map<number, Moved>();
+  const gone: Moved[] = [];
+  // Moves two rows could be, their balances the same: the side's sums stand,
+  // and nothing says which hub moved.
+  const unclear = new Map<number, Moved>();
+  for (const m of moves) {
+    const i = movedRow(after, m, new Set([...moveAt.keys(), ...unclear.keys()]));
+    if (i === UNCLEAR) {
+      const off = (k: number) => Math.abs(Number(after[k].amount) - Number(m.after));
+      const like = after
+        .map((_, k) => k)
+        .filter((k) => after[k].symbol === m.symbol && !(m.hub && after[k].hub) && !moveAt.has(k) && !unclear.has(k))
+        .sort((a, b) => off(a) - off(b));
+      unclear.set(like[0], m);
+    } else if (i < 0) gone.push(m);
+    else {
+      moveAt.set(i, m);
+      m.hub ??= after[i].hub;
+    }
+  }
+  // The balances just before this event: the snapshot, with each moved reserve
+  // at its before-balance, and one the event emptied put back.
+  const beforeItems: Holding[] = after.map((h, i) => {
+    const m = moveAt.get(i);
+    const u = unclear.get(i);
+    return m ? { ...h, amount: m.before } : u ? { ...h, amount: u.before, hub: undefined } : h;
+  });
+  const emptied = new Map<Holding, Moved>();
+  for (const m of gone)
+    if (Number(m.before) > 0) {
+      const fromSnap = (leg === "supply" ? ctx.allSupplies : ctx.allDebts)?.find((s) => s.symbol === m.symbol);
+      const item: Holding = {
+        symbol: m.symbol,
+        hub: m.hub,
+        amount: m.before,
+        price: fromSnap?.price ?? priceOf(m.src, { symbol: m.symbol, amount: m.before }),
+      };
+      beforeItems.push(item);
+      emptied.set(item, m);
+    }
+  const prevItems = prev ? holdingsOf(prev, leg) : [];
+  const thenAt = pairRows(beforeItems, prevItems);
+  // The tokens whose reserves the balances do not tell apart.
+  const alike = [
+    ...new Set([
+      ...[...unclear.values()].map((m) => m.symbol),
+      ...beforeItems.flatMap((h, i) => (thenAt[i] === UNCLEAR ? [h.symbol] : [])),
+    ]),
+  ].map(aaveV4DisplaySymbol);
+  // An emptied reserve whose hub the event leaves out takes the previous snapshot's.
+  if (alike.length === 0)
+    beforeItems.forEach((h, i) => {
+      if (h.hub || thenAt[i] < 0) return;
+      h.hub = prevItems[thenAt[i]].hub;
+      const m = emptied.get(h);
+      if (m) m.hub ??= h.hub;
+    });
+  // Every reserve the side held around the event: what a row's name is told apart in.
+  const named = beforeItems;
+
+  // The event's rows: each reserve it moved on this side.
   const rows: SheetRow[] = [];
   for (const moved of moves) {
+    const at = hubSuffix(named, moved);
     const delta = decSub(moved.after, moved.before);
     const n = Number(delta);
     if (n !== 0) {
@@ -263,48 +342,31 @@ function sheetSide({
       const p = priceOf(moved.src, { symbol: moved.symbol, amount: moved.after });
       const abs = delta.replace(/^-/, "");
       rows.push({
-        key: `event-${sym}`,
-        label,
+        key: `event-${sym}${at}`,
+        label: `${label}${at}`,
         amount: {
           text: `${n < 0 ? "−" : ""}${fmtV4Amount(abs)}`,
           symbol: moved.symbol,
           address: moved.src === ctx ? address : undefined,
-          info: deltaProv({ ...coord, asset: sym }, moved),
+          info: deltaProv({ ...coord, asset: `${sym}${at}` }, moved),
           value: `${n < 0 ? "−" : "+"}${abs}`,
         },
         usd: cellOf(
-          amountsUsd(`The ${sym} this event moved, in USD`, [pricedOf(sym, n, p, coord.blockNumber)], {
+          amountsUsd(`The ${sym}${at} this event moved, in USD`, [pricedOf(sym, n, p, coord.blockNumber)], {
             amountNote: "the balance after the event less the balance before it",
             via: VIA,
           }),
         ),
-        tip: TIPS.event(sym, side),
+        tip: TIPS.event(`${sym}${at}`, side),
       });
     }
   }
-
-  // The balances just before this event: the snapshot, with the moved asset
-  // at its before-balance.
-  const beforeItems: Holding[] = after.map((h) => {
-    const m = moves.find((x) => x.symbol === h.symbol);
-    return m ? { ...h, amount: m.before } : h;
-  });
-  for (const m of moves)
-    if (!after.some((h) => h.symbol === m.symbol) && Number(m.before) > 0) {
-      const fromSnap = (leg === "supply" ? ctx.allSupplies : ctx.allDebts)?.find((s) => s.symbol === m.symbol);
-      beforeItems.push({
-        symbol: m.symbol,
-        amount: m.before,
-        price: fromSnap?.price ?? priceOf(m.src, { symbol: m.symbol, amount: m.before }),
-      });
-    }
 
   // The carry-forward layer, from the previous event's snapshot on this spoke.
   const carry: SheetSide["carry"] = [];
   let beforeRow: SheetRow | undefined;
   // A side that held nothing then and nothing before this event has no carry.
   const heldBefore = beforeItems.some((h) => Number(h.amount) > 0);
-  const prevItems = prev ? holdingsOf(prev, leg) : [];
   const snapped = statesSide(ctx, leg);
   if (prev && !(statesSide(prev, leg) && snapped)) {
     if (heldBefore || prevItems.length > 0) {
@@ -350,33 +412,53 @@ function sheetSide({
       usd: cellOf(last.cell),
       tip: TIPS.last(side),
     });
+    if (alike.length > 0) {
+      const unstated = (what: string) => notToldApart(`${what} since the previous event`, alike);
+      carry.push(
+        {
+          key: "interest",
+          label: SHEET_WORDS.interest,
+          usd: unstated(`Interest on the ${side}`),
+          tip: TIPS.interest(side),
+        },
+        {
+          key: "market",
+          label: SHEET_WORDS.market,
+          usd: unstated(`Market move on the ${side}`),
+          tip: TIPS.market(side),
+        },
+      );
+    }
     // Interest per asset: the balance before this event less the balance after
     // the previous one; no event moved the shares between them.
     const legs: PricedAmount[] = [];
-    let complete = true;
+    // A reserve held then and in no row now leaves the interest unstated.
+    let complete = alike.length === 0 && prevItems.every((_, i) => thenAt.includes(i));
     const sub: SheetRow[] = [];
-    for (const h of beforeItems) {
-      const then = prevItems.find((x) => x.symbol === h.symbol);
+    for (const [i, h] of alike.length > 0 ? [] : beforeItems.entries()) {
+      const then: Holding | undefined = prevItems[thenAt[i]];
       if (!then) {
-        complete = false;
+        // Nothing before this event: no interest to state.
+        if (Number(h.amount) > 0) complete = false;
         continue;
       }
       const gain = decSub(h.amount, then.amount);
       const g = Number(gain);
       if (!(g > 0)) continue;
       const sym = aaveV4DisplaySymbol(h.symbol);
+      const name = rowName(named, h);
       const p = priceOf(ctx, h);
       const leg1 = pricedOf(sym, g, p, coord.blockNumber);
       legs.push(leg1);
       sub.push({
-        key: `interest-${sym}`,
-        label: sym,
+        key: `interest-${name}`,
+        label: name,
         note: priceNote(p),
         amount: {
           text: fmtV4Amount(gain),
           symbol: h.symbol,
           address: moved && h.symbol === moved.symbol ? address : undefined,
-          info: interestSincePreviousProv({ ...coord, asset: sym }, leg, {
+          info: interestSincePreviousProv({ ...coord, asset: name }, leg, {
             interest: gain,
             before: h.amount,
             previousAfter: then.amount,
@@ -384,12 +466,12 @@ function sheetSide({
           value: gain,
         },
         usd: cellOf(
-          amountsUsd(`Interest on ${sym} since the previous event, in USD`, [leg1], {
+          amountsUsd(`Interest on ${name} since the previous event, in USD`, [leg1], {
             amountNote: "the balance before this event less the balance once the previous one had run",
             via: VIA,
           }),
         ),
-        tip: TIPS.interestAsset(sym, side),
+        tip: TIPS.interestAsset(name, side),
       });
     }
     const interestCell =
@@ -435,12 +517,10 @@ function sheetSide({
   }
 
   /** A balance after the event, with its receipt. */
-  const amountAfter = (h: Holding): SheetRow["amount"] => {
-    const sym = aaveV4DisplaySymbol(h.symbol);
-    const mv = moves.find((m) => m.symbol === h.symbol);
+  const amountAfter = (h: Holding, mv: Moved | undefined): SheetRow["amount"] => {
     const isMoved = mv != null;
     const raw = mv?.src.raw;
-    const detail = { ...coord, asset: sym };
+    const detail = { ...coord, asset: rowName(named, h) };
     return {
       text: fmtV4Amount(h.amount),
       symbol: h.symbol,
@@ -470,21 +550,22 @@ function sheetSide({
     };
   };
   // With the breakdown, every asset the side holds after the event.
-  const assets: SheetRow[] = after.map((h) => {
+  const assets: SheetRow[] = after.map((h, i) => {
     const sym = aaveV4DisplaySymbol(h.symbol);
+    const name = rowName(named, h);
     const p = priceOf(ctx, h);
     return {
-      key: `asset-${sym}`,
-      label: sym,
+      key: `asset-${name}`,
+      label: name,
       note: priceNote(p),
-      amount: amountAfter(h),
+      amount: amountAfter(h, moveAt.get(i)),
       usd: cellOf(
-        amountsUsd(`The ${sym} after this event, in USD`, [pricedOf(sym, Number(h.amount), p, coord.blockNumber)], {
+        amountsUsd(`The ${name} after this event, in USD`, [pricedOf(sym, Number(h.amount), p, coord.blockNumber)], {
           amountNote: "the balance in the spoke's snapshot",
           via: VIA,
         }),
       ),
-      tip: TIPS.asset(sym, side),
+      tip: TIPS.asset(name, side),
     };
   });
 
@@ -503,7 +584,7 @@ function sheetSide({
     usd: snapped && total.missing.length === 0 ? total.usd : null,
     side: {
       side,
-      icons: after.map((h) => h.symbol),
+      icons: [...new Set(after.map((h) => h.symbol))],
       carry,
       before: beforeRow,
       rows,
@@ -514,7 +595,7 @@ function sheetSide({
         : total.missing.length === 0
           ? cellOf(total.cell)
           : { none: WORDS.no_price(total.missing) },
-      totalAmount: sole && amountAfter(sole),
+      totalAmount: sole && amountAfter(sole, after.length === 1 ? moveAt.get(0) : (moved ?? undefined)),
       totalTip: TIPS.total(side),
     },
   };
@@ -536,11 +617,12 @@ function ltvInputs(ctx: AaveV4Context): ProvInput[] {
     rows.push({ label: "debt", value: "$0", kind: "chain-derived", pclass: "state", note: "none is owed" });
   for (const side of ["debt", "supply"] as const)
     for (const h of holdingsOf(ctx, side)) {
+      const at = hubSuffix(holdingsOf(ctx, side), h);
       const p = priceOf(ctx, h);
       if (!p) continue;
       const sym = aaveV4DisplaySymbol(h.symbol);
       rows.push({
-        label: `${sym} ${side === "debt" ? "debt" : "supplied"}`,
+        label: `${sym} ${side === "debt" ? "debt" : "supplied"}${at}`,
         value: `${amountText(Number(h.amount))} ${sym}`,
         kind: "chain-derived",
         pclass: "state",

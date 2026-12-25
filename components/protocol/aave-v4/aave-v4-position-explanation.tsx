@@ -233,8 +233,8 @@ function openBullets(
       ) : null;
     // The rate names its asset where the position has borrowed more than one.
     const sym =
-      spoke.debtReserveHistory.length > 1 && spoke.latestBorrowRateSymbol
-        ? aaveV4DisplaySymbol(spoke.latestBorrowRateSymbol)
+      (spoke.debtReserveHistory.length > 1 || spoke.latestBorrowRateAt) && spoke.latestBorrowRateSymbol
+        ? `${aaveV4DisplaySymbol(spoke.latestBorrowRateSymbol)}${spoke.latestBorrowRateAt ?? ""}`
         : null;
     add(
       "rate",

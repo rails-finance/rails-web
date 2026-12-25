@@ -20,7 +20,8 @@ import type { OracleRead } from "./use-oracle-prices";
  *  `past-line` has a health factor under 1; `closed` was repaid and
  *  withdrawn; `windowed` serves the newest 14 of 60 events; `acting` holds
  *  no position and sent two transactions for another account; `two-hubs`
- *  supplies one token to two hubs and owes another from two. */
+ *  supplies one token to two hubs and owes another from two; `one-hub-repaid`
+ *  is that position with one hub repaid and withdrawn from. */
 export const AAVE_V4_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "past-line",
@@ -28,6 +29,7 @@ export const AAVE_V4_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "windowed",
   "acting",
   "two-hubs",
+  "one-hub-repaid",
 ]);
 
 /** The fixture file `name` names, or null. */
