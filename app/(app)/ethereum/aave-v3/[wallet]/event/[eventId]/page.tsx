@@ -3,8 +3,9 @@ import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { asV3Market } from "@/lib/aave-v3/asset-catalog";
 import { aaveV3PageFixturePath, readAaveV3PageFixture } from "@/lib/aave-v3/position-page-fixture";
-import { loadAaveV3PositionTail } from "@/lib/aave-v3/position-page-data";
+import { loadAaveV3EventTail } from "@/lib/aave-v3/position-page-data";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
+import { eventIn } from "@/lib/shared/timeline-place-load";
 import { MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { aaveV3EventHeading, aaveV3EventPageDescription } from "@/lib/aave-v3/explorer";
 import AaveV3PositionPage from "../../page";
@@ -21,7 +22,7 @@ export const dynamic = "force-dynamic";
 
 // NOT reused from the parent (`../../page`'s own `generateMetadata`) — this
 // segment names the EVENT, which the parent's metadata knows nothing about.
-// `loadAaveV3PositionTail` is the same `cache()`-wrapped read the parent page
+// `loadAaveV3EventTail` is the same `cache()`-wrapped read the parent page
 // and its own opengraph-image already call, so finding the event here costs
 // no second backend round trip within one request.
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -43,13 +44,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     process.env,
     process.cwd(),
   );
-  const tail = file
-    ? await readAaveV3PageFixture(file, wallet, market)
-    : await loadAaveV3PositionTail(wallet, market, grouped);
-  const event = tail?.events?.find((e) => e.id === decoded) ?? null;
+  const found = file
+    ? eventIn((await readAaveV3PageFixture(file, wallet, market))?.events, decoded)
+    : (await loadAaveV3EventTail(wallet, market, grouped, decoded)).event;
+  const event = found?.event ?? null;
   // The rows of the event's transaction: a liquidation's fee transfer names
   // itself from them, as the card's h1 does.
-  const siblings = event ? tail?.events?.filter((e) => e.txHash === event.txHash && isAaveV3Event(e)) : undefined;
+  const siblings = event ? found?.events.filter((e) => e.txHash === event.txHash && isAaveV3Event(e)) : undefined;
   return eventMetadata({
     session: "aave-v3",
     subject: wallet,
