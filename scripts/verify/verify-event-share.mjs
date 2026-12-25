@@ -2074,7 +2074,7 @@ async function verifyServedFolders(name, { listingPath, rowHrefRe, apiPath, para
   await exhaustPaging(failPage);
   // A folder is a group frame since ui-jobs 250; its ⋮ opens the members.
   await failPage.waitForSelector(CLOSED_GROUP, { timeout: 60000 }).catch(() => {});
-  await openGroup(failPage, failPage.locator(CLOSED_GROUP).first()).catch(() => {});
+  await openGroup(failPage, failPage.locator(CLOSED_GROUP).first(), { allMembers: false }).catch(() => {});
   await failPage.waitForTimeout(2000);
   check(
     `${name}: a failed members read states itself (5)`,
@@ -2817,7 +2817,7 @@ async function idInsideACollapsedRun(positionPath) {
   const shown = new Set(await eventIds(grouped.page));
   const frame = grouped.page.locator(CLOSED_GROUP).first();
   let hidden = null;
-  if ((await frame.count()) > 0 && (await openGroup(grouped.page, frame))) {
+  if ((await frame.count()) > 0 && (await openGroup(grouped.page, frame, { allMembers: false }))) {
     hidden = (await eventIds(grouped.page)).find((id) => !shown.has(id)) ?? null;
   }
   const after = (await eventIds(grouped.page)).length;
