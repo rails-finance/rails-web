@@ -57,6 +57,7 @@ import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import {
   flowAssetProv,
   flowRemainderProv,
+  interestUsdProv,
   flowSegmentProv,
   flowTokenProv,
   heldLegs,
@@ -695,6 +696,7 @@ function LedgerRows({
       });
     if (r.role === "before" || r.role === "event")
       return ledgerPartProv(r.label, "USD", at, r.role, operandsOf(r, true));
+    if (r.role === "interest") return interestUsdProv(r.label, at);
     const seg: FlowSegment = r.seg ?? { key: r.line, label: r.label, fill: "in", width: 0, value: 0 };
     return flowSegmentProv(r.span ? { ...seg, adds: () => r.span!(false, true) } : seg, side, at, false, daily);
   };

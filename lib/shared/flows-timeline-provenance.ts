@@ -657,6 +657,14 @@ export interface RowOperands {
   moved?: readonly { amount: number; usd: number | null }[];
 }
 
+/** An asset's interest in dollars where the card holds no leg of it. */
+export const interestUsdProv = (label: string, when: string): Provenance => ({
+  kind: "chain-derived",
+  summary: `${label} at ${when}. What the reserve's index added to the balance, times the oracle price at the block.`,
+  formula: "interest × price at block",
+  inputs: [operand("interest", null), operand("price at block", null)],
+});
+
 /** A figure of an event card's sum in the side's token (lib/shared/flow-focus.ts
  *  `eventTokenSum`): a line's running total, its interest, or what is held or
  *  owed. `when` is "this event (5 Jul '25)". */

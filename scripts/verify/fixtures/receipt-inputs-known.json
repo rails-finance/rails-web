@@ -1,10 +1,4 @@
 {
-  "asymmetry": [
-    "min(tBTC/USD, BTC/USD)"
-  ],
-  "ebisu": [
-    "min(ETH/USD × weETH/ETH, ETH/USD × weETH rate)"
-  ],
   "morpho": [
     "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))"
   ],

@@ -52,6 +52,17 @@ test("a Trove's lifetime sum says when the page does not hold its events", () =>
   assert.match(debt.summary, /no figure: the page holds 1 of the 2 redemptions/);
   assert.equal(E.holdsRedemptions(2, [1_700_000_000]), false);
   assert.deepEqual(rows(E.troveRedemptionCountProv(2, [1_700_000_000])), [["redemptions", "2"]]);
+  // More held than counted: the printed count stands beside the events added.
+  const more = [
+    ["redemptions", "1"],
+    ["events added", "2"],
+    ["first", "14 Nov 2023"],
+    ["last", "9 Mar 2024"],
+  ];
+  const two = [1_700_000_000, 1_710_000_000];
+  assert.deepEqual(rows(E.troveRedemptionsProvFor("BOLD", 1, two)), more);
+  assert.deepEqual(rows(E.troveRedemptionDebtProvFor("BOLD", 1, two)), more);
+  assert.equal(E.troveRedemptionCountProv(1, two).inputs[0].pclass, "indexed");
 });
 
 test("the debt's dollars at face trace every operand, for every Liquity family's symbol", () => {
@@ -76,7 +87,7 @@ test("the Lifetime flows receipts trace their operands", () => {
     troveRateChangesProv: [times],
     troveDelegateJoinsProv: [times],
     troveCollSeizedProv: [{ taken: { digits: "3" }, surplus: { digits: "1" } }],
-    troveRedemptionsProvFor: ["BOLD", times],
+    troveRedemptionsProvFor: ["BOLD", times.length, times],
     troveRedemptionCountProv: [times.length, times],
     troveRedemptionDebtProvFor: ["BOLD", times.length, times],
     troveInterestReplayedProv: [true, times],
@@ -97,7 +108,10 @@ test("the Lifetime flows receipts trace their operands", () => {
           { label: "Withdrawn", dollars: -1 },
         ],
       }),
-      F.flowOpeningProv({ label: "Opening", heldRows: [{ side, symbol: "WETH", amount: 2, usd: 6 }] }, side),
+      F.flowOpeningProv(
+        { label: "Opening", heldRows: [{ side, symbol: "WETH", amount: 2, usd: 6, priced: { price: 3 } }] },
+        side,
+      ),
       F.flowOpeningProv({ label: "Opening", unpriced: ["WETH"] }, side),
       F.flowTokenProv("Interest", "WETH", "the event", "interest", { of: { balance: 3, flows: 2 } }),
       F.flowTokenProv("Deposited", "WETH", "the event", "line", { span: () => span }),
@@ -115,6 +129,9 @@ test("the Lifetime flows receipts trace their operands", () => {
     // An operand the page lacks is named: a "—" row traces nothing.
     assert.deepEqual(untraced(F.flowRemainderProv("Remainder", side, "the event")).length > 0, true);
     assert.deepEqual(untraced(F.flowOpeningProv({ label: "Opening" }, side)), ["balance", "price"]);
+    // A price is the one read, never the dollars over the amount.
+    const unread = { label: "Opening", heldRows: [{ side, symbol: "WETH", amount: 2, usd: 6 }] };
+    assert.deepEqual(untraced(F.flowOpeningProv(unread, side)), ["price"]);
     assert.deepEqual(untraced(F.ledgerPartProv("This deposit", "WETH", "the event", "event")), ["amount"]);
     assert.ok(untraced(F.flowTokenProv("Deposited", "WETH", "the event", "line")).length > 0);
   }

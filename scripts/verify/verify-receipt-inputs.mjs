@@ -89,7 +89,8 @@ const PAGES = {
   lido: `/ethereum/lido/${held("lido-history", "sample").address}?fixture=sample`,
 };
 
-/** The receipts drawn now, each read off the figure's React props: a formula and its input rows. */
+/** The receipts drawn now, each read off the figure's React props: a formula and its input rows; or,
+ *  on a figure that prints "—" and has neither a formula nor a rule, its summary, which says why. */
 const drawn = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("[data-prov-covered]")].flatMap((el) => {
@@ -105,7 +106,9 @@ const drawn = (page) =>
                   rows: (info.inputs ?? []).map((x) => ({ label: x.label, value: x.value || "—" })),
                 },
               ]
-            : [];
+            : !info.rule && el.textContent.trim() === "—"
+              ? [{ none: true, summary: info.summary }]
+              : [];
       }
       return [];
     }),
@@ -164,9 +167,13 @@ for (const name of names) {
   });
   const page = await context.newPage();
   const seen = new Map();
+  const none = new Set();
   const read = async () => {
     await settled(page);
-    for (const r of await drawn(page)) seen.set(`${r.formula}|${r.summary}`, r);
+    for (const r of await drawn(page)) {
+      if (r.none) none.add(r.summary);
+      else seen.set(`${r.formula}|${r.summary}`, r);
+    }
   };
   try {
     await page.goto(BASE + PAGES[name], { waitUntil: "load", timeout: 180_000 });
@@ -225,7 +232,10 @@ for (const name of names) {
   checks += seen.size;
   needed[name] = [...short.keys()].sort();
   const listed = new Set(known[name] ?? []);
-  console.log(`${name}: ${seen.size} receipts with a formula, ${short.size} formulas naming an input not listed`);
+  console.log(
+    `${name}: ${seen.size} receipts with a formula, ${short.size} formulas naming an input not listed, ${none.size} "—" figures with a reason and no formula`,
+  );
+  if (process.env.PRINT) for (const s of none) console.log(`  — ${s}`);
   if (!seen.size) fail(`${name}: no receipt with a formula was drawn`);
   for (const [entry, { missing, summary }] of short)
     if (!listed.has(entry)) fail(`${name}: "${entry}" names ${missing.join(", ")}, not among its inputs (${summary})`);

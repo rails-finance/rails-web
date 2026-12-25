@@ -134,6 +134,16 @@ function legInputs(g: LiquityForkPriceGrade): ProvInput[] {
   }));
 }
 
+/** What a graded price is worked from: its formula, or a rule where the
+ *  PriceFeed takes the lower of two prices. The page reads the PriceFeed's
+ *  answer alone and holds neither price, so the working cannot be shown. */
+function gradeWorking(g: LiquityForkPriceGrade): Pick<Provenance, "formula" | "rule"> {
+  const [, a, b] = /^min\((.+), (.+)\)$/.exec(g.formula) ?? [];
+  return a && b
+    ? { rule: `The lower of ${a} and ${b}. The page reads the PriceFeed's answer alone.` }
+    : { formula: g.formula };
+}
+
 /** One sentence naming the source chain, appended to a price summary. The
  *  cadence clause appears only when every oracle leg shares one provider,
  *  deviation, heartbeat and staleness threshold and no fallback stands in for
@@ -240,7 +250,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
   // The graded price receipt: the PriceFeed's formula over its named legs.
   const gradedPrice = (sym: string, withFailure = false) => {
     const g = grade(sym);
-    return g ? { formula: g.formula, inputs: legInputs(g), sentence: gradeSentence(g, withFailure) } : null;
+    return g ? { working: gradeWorking(g), inputs: legInputs(g), sentence: gradeSentence(g, withFailure) } : null;
   };
   // The price's class: "oracle" unless the grade says no oracle feeds it.
   const pricePclass = (sym: string) => grade(sym)?.pclass ?? "oracle";
@@ -269,7 +279,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
         (g?.sentence ?? ""),
       contract: pfContract(sym),
       via: `${lane} · PriceFeed.${stale ? "lastGoodPrice" : "fetchPrice (simulated)"} @ head`,
-      ...(g && { formula: g.formula, inputs: g.inputs }),
+      ...(g && { ...g.working, inputs: g.inputs }),
     };
   };
 
@@ -335,7 +345,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
           (g?.sentence ?? ""),
         contract: pfContract(sym),
         via: `${LANE_VIA} · PriceFeed.${stale ? "lastGoodPrice" : "fetchPrice (simulated)"} @ head`,
-        ...(g && { formula: g.formula, inputs: g.inputs }),
+        ...(g && { ...g.working, inputs: g.inputs }),
       };
     },
     constantProv: (what, name, sym) => ({
