@@ -665,6 +665,11 @@ export function Rescaled({
         const word = side === "collateral" ? model.labels.collateral : model.labels.debt;
         const axis = axes?.[side] ?? sharedAxis;
         const u = unitOf(model, side);
+        const sum = {
+          held: assets.held.filter((h) => h.side === side),
+          swatch: sumSwatch(side, hues),
+          words: { rest: st.sources.find((x) => x.fill === "estimate")?.label ?? "Market move and interest" },
+        };
         return (
           <div
             key={side}
@@ -725,6 +730,7 @@ export function Rescaled({
                       isLive={isLive}
                       daily={model.daily}
                       share={false}
+                      {...sum}
                     />
                   ) : (
                     <SegmentPanelBody
@@ -733,14 +739,10 @@ export function Rescaled({
                       title={word}
                       parts={[]}
                       st={st}
-                      held={assets.held.filter((h) => h.side === side)}
                       when={when}
                       isLive={isLive}
                       daily={model.daily}
-                      swatch={sumSwatch(side, hues)}
-                      words={{
-                        rest: st.sources.find((x) => x.fill === "estimate")?.label ?? "Market move and interest",
-                      }}
+                      {...sum}
                     />
                   )}
                 </FlowPanelShell>

@@ -20,6 +20,7 @@
 import { amountRow } from "@/lib/shared/leg-rows";
 import { sumRows } from "@/lib/shared/sum-receipt";
 import type { Provenance } from "@/components/shared/provenance";
+import { leftOutRows } from "@/components/shared/partial-total";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import { SHEET_WORDS, type EventSheet, type SheetRow, type SheetSide } from "@/components/shared/event-sheet";
@@ -364,6 +365,14 @@ function sheetSide(
         }))
       : undefined;
 
+  // The collateral the total leaves out has its row; the rest is in the total.
+  const leftOut = leftOutRows(heldCell, (symbol, amount) => ({
+    text: fmtPositionAmount(amount),
+    symbol,
+    address: addr(symbol),
+    info: (after.find((b) => b.symbol === symbol)?.grown ? grownProv : balanceProv)(side, symbol),
+  }));
+
   // One market held after the transaction, or none after it emptied the one it
   // moved: the total states its amount (decision 0042, point 9).
   const sole = after.length === 1 ? after[0] : after.length === 0 && acted.length === 1 ? acted[0] : undefined;
@@ -374,7 +383,7 @@ function sheetSide(
     carry,
     before,
     rows,
-    ...(side === "debt" ? { assets, repaid, repaidTip: MOONWELL_WORDS.tip_debt_repaid } : {}),
+    ...(side === "debt" ? { assets, repaid, repaidTip: MOONWELL_WORDS.tip_debt_repaid } : { assets: leftOut }),
     total: cellOf(heldCell),
     oldPrice: oldPriceOf(after),
     totalAmount: sole && {

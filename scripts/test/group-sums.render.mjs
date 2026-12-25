@@ -162,6 +162,30 @@ const fxExport = [];
 const made = {};
 const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
 
+/** What each card's Collateral total leaves out, and the rows the side lists. */
+const leftOut = (made.leftOut = {});
+const listOut = (family, sheet) => {
+  const s = sheet?.sides.find((x) => x.side === "collateral");
+  if (!s) return;
+  (leftOut[family] ??= []).push({
+    out: s.total.partial?.out.map((x) => x.symbol) ?? [],
+    rows: (s.assets ?? []).map((x) => [x.label, x.amount.symbol, /[1-9]/.test(x.amount.text), x.usd.text]),
+  });
+};
+/** The states with two more collateral assets the events left alone, one
+ *  with no price; the assets of a fixture that saved none are at $1. */
+const unpricedStates = (states) => ({
+  ...states,
+  get: (id) => {
+    const st = states.get(id);
+    if (!st) return st;
+    const still = (symbol, price) => ({ symbol, amount: 5, before: 5, price, ...(price ? {} : { noPrice: "none" }) });
+    const collateral = st.balances.collateral.map((b) => ({ ...b, price: b.price ?? 1 }));
+    collateral.push(still("DAI2", 1), still("FEI", null));
+    return { ...st, balances: { ...st.balances, collateral } };
+  },
+});
+
 // ── Maple ──
 {
   const { buildMapleTimeline } = await import("@/lib/sources/api/maple-timeline");
@@ -259,31 +283,38 @@ const add = (family, list) => (out[family] = [...(out[family] ?? []), ...list]);
   for (const f of saved("compound-v3-flows").fixtures.filter((x) => !x.deployment)) {
     const { events } = rehydrateChainTimelineWire({ events: f.events, ...(f.wire ? { wire: f.wire } : {}) });
     const m = marketOf(f.market);
-    const prices = new Map(Object.entries(f.prices).map(([b, p]) => [Number(b), p]));
-    const rp = V3.compoundFlowReplay(V3.compoundFlowEvents(events, m.baseToken, m.baseDecimals, prices), {
-      baseToken: m.baseToken,
-      baseSymbol: m.baseSymbol,
-      baseDecimals: m.baseDecimals,
-      now: 1_800_000_000,
-      live: null,
-    });
+    /** The replay, with no price for `without`. */
+    const replay = (without) => {
+      const priced = (p) => Object.fromEntries(Object.entries(p).filter(([token]) => token !== without));
+      const prices = new Map(Object.entries(f.prices).map(([b, p]) => [Number(b), priced(p)]));
+      return V3.compoundFlowReplay(V3.compoundFlowEvents(events, m.baseToken, m.baseDecimals, prices), {
+        baseToken: m.baseToken,
+        baseSymbol: m.baseSymbol,
+        baseDecimals: m.baseDecimals,
+        now: 1_800_000_000,
+        live: null,
+      });
+    };
+    const rp = replay();
     const rowOf = new Map(events.map((e) => [e.id, { ...e, baseAfter: data(e).baseAfter }]));
     const before = new Map(rp.replayed.slice(1).map((r, i) => [r.ev.id, rowOf.get(rp.replayed[i].ev.id)]));
+    const sheetIn = (rp) => (e) =>
+      compoundEventSheet({
+        rp,
+        eventId: e.id,
+        ctx: data(e),
+        coords: {},
+        label: data(e).eventType,
+        previous: before.get(e.id),
+        move: { info: prov, delta: data(e).assetsDelta },
+        rates: null,
+        absorb: null,
+        unsettled: "",
+      });
+    const posted = [...new Set(Object.values(f.prices).flatMap(Object.keys))].filter((x) => x !== m.baseToken);
+    for (const st of [rp, ...posted.map(replay)]) for (const e of events) listOut("compoundV3", sheetIn(st)(e));
     const how = {
-      cardFor: (e) => ({
-        sheet: compoundEventSheet({
-          rp,
-          eventId: e.id,
-          ctx: data(e),
-          coords: {},
-          label: data(e).eventType,
-          previous: before.get(e.id),
-          move: { info: prov, delta: data(e).assetsDelta },
-          rates: null,
-          absorb: null,
-          unsettled: "",
-        }),
-      }),
+      cardFor: (e) => ({ sheet: sheetIn(rp)(e) }),
       // The base is lent above zero and owed below it.
       movesOf: (evs) =>
         evs.flatMap((e) => {
@@ -315,14 +346,15 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
       read: "done",
     };
     const states = C.ctokenEventStates(rp);
+    const sheetIn = (states) => (e) =>
+      read(
+        () => useSheet({ ctx: data(e), eventId: e.id, label: e.actionLabel ?? data(e).eventType, coords: {} }),
+        (x) =>
+          h(FlowFocusContext.Provider, { value }, h(CTokenLedgerContext.Provider, { value: { states, brand } }, x)),
+      );
+    for (const st of [states, unpricedStates(states)]) for (const e of f.events) listOut(family, sheetIn(st)(e));
     const how = {
-      cardFor: (e) => ({
-        sheet: read(
-          () => useSheet({ ctx: data(e), eventId: e.id, label: e.actionLabel ?? data(e).eventType, coords: {} }),
-          (x) =>
-            h(FlowFocusContext.Provider, { value }, h(CTokenLedgerContext.Provider, { value: { states, brand } }, x)),
-        ),
-      }),
+      cardFor: (e) => ({ sheet: sheetIn(states)(e) }),
       movesOf: (evs) =>
         evs.map((e) => {
           const c = data(e);
@@ -384,18 +416,19 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
       read: "done",
     };
     const states = D.dolomiteEventStates(rp, opts);
+    const sheetIn = (states) => (event) =>
+      read(
+        () => useDolomiteSheet({ event, siblings: events.filter((e) => e.txHash === event.txHash), coords: {} }),
+        (x) =>
+          h(
+            FlowFocusContext.Provider,
+            { value },
+            h(CTokenLedgerContext.Provider, { value: { states, brand: "Dolomite" } }, x),
+          ),
+      );
+    for (const st of [states, unpricedStates(states)]) for (const e of events) listOut("dolomite", sheetIn(st)(e));
     const how = {
-      cardFor: (event) => ({
-        sheet: read(
-          () => useDolomiteSheet({ event, siblings: events.filter((e) => e.txHash === event.txHash), coords: {} }),
-          (x) =>
-            h(
-              FlowFocusContext.Provider,
-              { value },
-              h(CTokenLedgerContext.Provider, { value: { states, brand: "Dolomite" } }, x),
-            ),
-        ),
-      }),
+      cardFor: (event) => ({ sheet: sheetIn(states)(event) }),
       // A market is lent above zero and owed below it.
       movesOf: (evs) =>
         evs.flatMap((e) => {

@@ -454,7 +454,7 @@ function SideBlock({
   for (const b of model.buckets) if (b.side === side) split.set(b.key, assets.flows.get(b.key) ?? []);
   const rest = st.sources.find((x) => x.fill === "estimate")?.label ?? "Market move and interest";
   // On a page that ties the panel to its timeline, a segment opens a short
-  // tip with its line, value and share instead of its panel.
+  // tip with its line, value and share, and the side's sum on a press.
   const focus = useContext(SegmentTipContext) != null;
   const heads = useContext(FlowBarsHeadsContext);
   const slim = useContext(FlowBarsSlimContext);
@@ -479,7 +479,18 @@ function SideBlock({
           focus={focus}
           panel={(s) =>
             focus ? (
-              <SegmentTipBody side={side} seg={s} st={st} when={when} isLive={isLive} daily={model.daily} />
+              <SegmentTipBody
+                key={s.key}
+                side={side}
+                seg={s}
+                st={st}
+                held={sideHeld}
+                when={when}
+                isLive={isLive}
+                daily={model.daily}
+                swatch={sumSwatch(side, hues)}
+                words={{ rest }}
+              />
             ) : (
               <SegmentPanelBody
                 side={side}

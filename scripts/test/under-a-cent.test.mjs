@@ -279,6 +279,32 @@ test("a day's health takes no price over 7 days old", async () => {
   );
 });
 
+test("a gap in the health line names an old price and an asset never priced apart", async () => {
+  const { healthView } = await import("../../lib/shared/flows-health.ts");
+  const wire = served(5, {
+    extra: [
+      ["debt", WETH, 0.1],
+      ["collateral", "0xfei", 3],
+      ["collateral", "0xrai", 3],
+    ],
+  });
+  wire.assets["0xfei"] = { symbol: "FEI", decimals: 18 };
+  wire.assets["0xrai"] = { symbol: "RAI", decimals: 18 };
+  const why = (prices) => {
+    const t = flowSeriesTimeline(wire, AAVE_V3_FLOW_BUCKETS, null, undefined, "Summed.");
+    // The last asset is unpriced until day 15, so the line has points after it.
+    Object.assign(t.dailyPrices, prices);
+    const lt = { [WETH]: 0.8, [USDG]: 0.7, "0xfei": 0.7, "0xrai": 0.7 };
+    return healthView(t, [{ day: D, block: 1, lt }], {}).health.noneWhy;
+  };
+  const late = [[D + 15, 1, 1]];
+  const one = why({ "0xfei": late, "0xrai": [[D, 1, 1]] });
+  assert.equal(one(D + 2), "FEI has no price");
+  assert.equal(one(D + 10), "USDG has no recent price and FEI has no price");
+  assert.equal(one(D + 16), null);
+  assert.equal(why({ "0xfei": late, "0xrai": late })(D + 2), "FEI and RAI have no price");
+});
+
 test("a day's health leaves the asset out against a debt of a dollar or more, and its receipt names it", async () => {
   const { healthView } = await import("../../lib/shared/flows-health.ts");
   const usdc = "0xusdc";

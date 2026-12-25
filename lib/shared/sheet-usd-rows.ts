@@ -74,6 +74,8 @@ export interface PartialTotal {
   words: string;
   /** The same in full, for the tip and the receipt: each amount, and why it has no price. */
   note: string;
+  /** Each asset it leaves out, for its row (`leftOutRows`, components/shared/partial-total.tsx). */
+  out: readonly PricedAmount[];
   cents: number;
   whole: { text: string; info: Provenance };
 }
@@ -180,7 +182,13 @@ export function sideTotals(
       text: c.text,
       info: { ...c.info, summary: `${c.info.summary} ${note}` },
       usd: null,
-      partial: { words: withoutWords(out), note, cents: c.usd, whole: { text: whole[at].text, info: whole[at].info } },
+      partial: {
+        words: withoutWords(out),
+        note,
+        out: gone(xs[at]),
+        cents: c.usd,
+        whole: { text: whole[at].text, info: whole[at].info },
+      },
     };
   };
   return { before: rest("before"), after: rest("after") };
