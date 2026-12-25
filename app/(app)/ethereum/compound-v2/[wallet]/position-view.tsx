@@ -35,6 +35,7 @@ import { useOpeningBalance } from "@/hooks/useOpeningBalance";
 import { usePositionTail } from "@/hooks/usePositionTail";
 import {
   lifetimeFiguresKnown,
+  type TimelineWindow,
   TIMELINE_WINDOW_ROWS,
   type TimelineOpeningBalance,
   WHOLE_HISTORY,
@@ -242,13 +243,19 @@ export default function CompoundV2PositionView({
     protocolKey: "compound-v2",
   });
 
+  // The event page's rows round its event are a stretch of the history.
+  const roundEvent = onEventPage && list?.placed.gapped === true;
+  const heldWindow: TimelineWindow = roundEvent
+    ? { state: "pending", cutoffBlock: v2Events[0]?.blockNumber ?? 0, opening: null }
+    : historyWindow;
+
   // ⚠️ On a windowed page every lifetime surface must read the MERGED history,
   // not the window's. `lifetimeEvents` is undefined until the opening balance
   // is known, and the reducers treat an absent event list as "no lifetime
   // layer" rather than as an empty one — so the surfaces state nothing while
   // they cannot state the whole, which is the only correct answer between the
   // two requests.
-  const lifetimeKnown = lifetimeFiguresKnown(historyWindow);
+  const lifetimeKnown = lifetimeFiguresKnown(heldWindow);
   const lifetimeEvents = lifetimeKnown ? v2Events : undefined;
   const precomputedLifetime = useMemo(
     () => compoundV2LifetimeWithOpening(v2Events, opening, servedFolders),
@@ -273,11 +280,7 @@ export default function CompoundV2PositionView({
   // interest splits; the rates ride the listing row's per-market chain read.
   // A card's liquidation stories and a closed card's peaks need every row on
   // the page.
-  const wholeRows =
-    historyWindow.state === "whole" &&
-    (servedFolders?.length ?? 0) === 0 &&
-    v2Events.length > 0 &&
-    !(onEventPage && list?.placed.gapped);
+  const wholeRows = heldWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 && v2Events.length > 0;
 
   // The Lifetime flows panel replays the account's whole history
   // (lib/shared/ctoken-flows.ts): the page's rows where they are all of it,
@@ -301,7 +304,7 @@ export default function CompoundV2PositionView({
   const exported =
     everyEvent && whole
       ? { events: whole, window: WHOLE_HISTORY, folders: undefined }
-      : { events: v2Events, window: historyWindow, folders: servedFolders };
+      : { events: v2Events, window: heldWindow, folders: servedFolders };
   const flows = useCompoundV2Flows({
     wholeEvents: wholeRows ? v2Events : null,
     fetchAll: fetchForFlows,
@@ -448,14 +451,20 @@ export default function CompoundV2PositionView({
         csvFilename: `compound-v2-${wallet.slice(0, 10)}-activity.csv`,
         // A folder's members are not in the page's events, so a grouped page
         // reads the whole history for the CSV as a windowed one does.
-        fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
+        fetchAllEvents: heldWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
         queued: {
           protocol: "compound-v2",
           params: { wallet },
-          totalEvents: lifetimeFiguresKnown(historyWindow) ? tl.totalCount : null,
+          totalEvents: lifetimeFiguresKnown(heldWindow) ? tl.totalCount : null,
         },
         history: markdownHistoryScope(exported.window, exported.events, exported.folders),
-        scopeNote: exportScopeNote(exported.window, exported.events, "this wallet's whole history", exported.folders),
+        scopeNote: exportScopeNote(
+          exported.window,
+          exported.events,
+          "this wallet's whole history",
+          exported.folders,
+          exported.window === heldWindow && roundEvent,
+        ),
       })
     : null;
 

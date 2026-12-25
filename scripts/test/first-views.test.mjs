@@ -1051,6 +1051,10 @@ test("Dolomite: a side with no dollar total is said in one run, whatever its hea
     assert.doesNotMatch(summary(k), /flex-col/, k);
   }
   has("dlTwoUnread", "holds — WETH and — USDC of supplied assets and — USDT and — USD1 of debt.");
+  // A dash stays on the line of its token, in the headline too.
+  for (const s of ["WETH", "USDC", "USDT", "USD1"]) {
+    assert.match(got.dlTwoUnread.html, new RegExp(`data-index-unread="">—\\u00a0${s}<`));
+  }
   assert.match(got.dlTwoUnpriced.text, /holds 2(\.0+)? WETH and 40(\.0+)? USDC of supplied assets/);
   assert.match(got.dlTwoPriced.text, /holds \$3\.0K of supplied assets and \$30\.00 of debt\./);
 });

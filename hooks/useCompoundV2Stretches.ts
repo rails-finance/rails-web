@@ -14,6 +14,7 @@ import { fetchCompoundV2State } from "@/lib/api/fetch-compound-v2-state";
 import type { FolderPageResult } from "@/lib/api/fetch-timeline-folder";
 import {
   compoundV2Opening,
+  compoundV2PriceDays,
   compoundV2PricedRows,
   compoundV2StretchPrices,
   compoundV2StretchRows,
@@ -74,7 +75,7 @@ export function useNumberedEvents(
   );
   const known = list?.known;
   const numbers = list?.placed.numbers;
-  // Ahead of a card's own effect, which reads the events round it.
+  // Ahead of a card's effect, which reads the events round it.
   useLayoutEffect(() => {
     for (const e of known ?? []) {
       const n = numbers?.get(e.id);
@@ -118,9 +119,10 @@ export function useCompoundV2Stretches({
       const { id } = event;
       const was = got.current.get(id);
       if (was && was !== "failed") return;
-      askDaily();
       const n = held.byId.get(id);
       const round = n == null ? [event] : eventsRound(held.byNumber, n);
+      // The event page shows one event; a position page's reader opens many.
+      askDaily(readsPrices ? compoundV2PriceDays(round) : undefined);
       const mark = (events: readonly BaseActivityEvent[], to: Stretch | "reading" | "failed") => {
         for (const e of events) {
           const had = got.current.get(e.id);
@@ -175,7 +177,7 @@ export function useCompoundV2Stretches({
           events: ctokenFocusEvents(replay),
           read: "done",
         },
-        ledger: { states: ctokenEventStates(replay, o), brand: "Compound", pricesAt: compoundV2StretchPrices(s.rows) },
+        ledger: { states: ctokenEventStates(replay), brand: "Compound", pricesAt: compoundV2StretchPrices(s.rows) },
       };
       made.set(s, account);
       return account;

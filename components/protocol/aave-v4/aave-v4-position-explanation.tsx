@@ -43,8 +43,8 @@ import {
   COLL_USD_PROV,
   SUPPLY_USD_PROV,
   DEBT_USD_PROV,
-  BORROW_RATE_PROV,
-  YEARLY_COST_PROV,
+  borrowRateProv,
+  yearlyCostProv,
 } from "@/lib/aave-v4/position-provenance";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
@@ -146,7 +146,7 @@ function openBullets(
   if (spoke.healthFactor != null) {
     const hf = (
       <H>
-        <Prov info={healthFactorProv(spoke.healthFactorBasis)}>{hfProseV4(spoke.healthFactor)}</Prov>
+        <Prov info={healthFactorProv(spoke)}>{hfProseV4(spoke.healthFactor)}</Prov>
       </H>
     );
     add("risk", "hf", positionNodes("hf_only", { hf }));
@@ -218,14 +218,17 @@ function openBullets(
   if (spoke.latestBorrowRate != null) {
     const rate = (
       <H>
-        <Prov info={BORROW_RATE_PROV}>{(v4Apy(spoke.latestBorrowRate / 100) * 100).toFixed(2)}%</Prov>
+        <Prov info={borrowRateProv(spoke.latestBorrowRate / 100)}>
+          {(v4Apy(spoke.latestBorrowRate / 100) * 100).toFixed(2)}%
+        </Prov>
       </H>
     );
     const y = yearlyDebtCost(spoke);
     const yearly =
       y && y.amount > 0 ? (
         <H>
-          <Prov info={YEARLY_COST_PROV}>{formatCompact(y.amount)}</Prov> {aaveV4DisplaySymbol(y.symbol)}
+          <Prov info={yearlyCostProv(spoke, spoke.latestBorrowRate / 100)}>{formatCompact(y.amount)}</Prov>{" "}
+          {aaveV4DisplaySymbol(y.symbol)}
         </H>
       ) : null;
     // The rate names its asset where the position has borrowed more than one.

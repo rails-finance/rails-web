@@ -373,6 +373,9 @@ export function TimelineRunCard({
   // identified by its span and its count, which are durable facts.
   const runProv = (a: RunAggregate): Provenance => {
     const { provWhat: what, provNote, overRows } = a;
+    // The figure's name, less what it is read from, which the summary says.
+    const bare = what.replace(/\s*\([^()]*\)$/, "");
+    const each = /^[A-Z][a-z' ]/.test(bare) ? bare.charAt(0).toLowerCase() + bare.slice(1) : bare;
     const summed = overRows ? `${rows} events` : `${count} ${memberPlural}`;
     return {
       kind: "chain-derived",
@@ -385,10 +388,10 @@ export function TimelineRunCard({
           ? "Opening the folder shows each event with its receipt."
           : "Expanding the run shows each event with its receipt."
       }${sumNotes([a])}`,
-      formula: `Σ ${what.toLowerCase()} over ${rows} events`,
+      formula: `Σ ${each}`,
       inputs: [
         {
-          label: "member events",
+          label: `${each}, each event`,
           value: `${summed}, ${range}`,
           kind: "chain",
           note: summedByIndex ? "each has a receipt; opening the folder loads them" : "each has a receipt",

@@ -143,17 +143,23 @@ async function readTail(
   };
 }
 
+/** The rows round an event: one read a request, whoever asks. */
+const readRound = cache(async (wallet: string, eventId: string) => {
+  const hop = await boxOnlyHop();
+  return hop ? places.readRoundEvent({ wallet }, hop, eventId) : null;
+});
+
 /** What an event's page opens on: the rows round the event, with what its
  *  figures need of the life; where they are not read by place, the newest rows.
  *  A page that names no folders (`?folders=0`) reads the newest rows first. */
 export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boolean, eventId: string) => {
   if (!grouped) {
     const tail = await loadCompoundV2PositionTail(wallet, false);
-    return withEventPlace(tail, eventId, await boxOnlyHop(), (hop) => places.readRoundEvent({ wallet }, hop, eventId));
+    return withEventPlace(tail, eventId, await boxOnlyHop(), () => readRound(wallet, eventId));
   }
   let failed = false;
   const tail = await readTail(wallet, true, async (hop) => {
-    const [place, days] = await Promise.all([places.readRoundEvent({ wallet }, hop, eventId), readDays(wallet, hop)]);
+    const [place, days] = await Promise.all([readRound(wallet, eventId), readDays(wallet, hop)]);
     failed = place === "failed";
     if (!place || typeof place === "string") return null;
     return { ...place, cutoffBlock: null, days: null, life: days && compoundV2LifeOf(days) };
@@ -164,8 +170,7 @@ export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boo
 
 /** One event for its share card, by the smallest read that holds it. */
 export async function loadCompoundV2Event(wallet: string, eventId: string): Promise<BaseActivityEvent | null> {
-  const hop = await boxOnlyHop();
-  const place = hop ? await places.readRoundEvent({ wallet }, hop, eventId) : null;
+  const place = await readRound(wallet, eventId);
   const found = place && typeof place !== "string" ? eventIn(place.events, eventId) : null;
   // A grouped event is not among them.
   return (found ?? (await loadCompoundV2EventTail(wallet, false, eventId)).event)?.event ?? null;

@@ -9,6 +9,7 @@
 // first row sits mid-history, and a sum from zero there is short by the balance
 // at the cut. A row without the columns states "Not loaded".
 
+import type { GasCost } from "@/lib/shared/types/event-shape";
 import { resolveErc20Meta, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { parseMarketParams, marketLabel } from "@/lib/morpho/asset-catalog";
 import type { BaseActivityEvent, AssetFlow, MorphoContext, MorphoEventType } from "@/lib/shared/types/event-shape";
@@ -184,13 +185,11 @@ function oraclePriceOf(
 
 /** The transaction's gas in ETH. The USD leg stays 0: the index carries no
  *  ETH price at the block, and the explainer states the ETH figure alone. */
-export function morphoGasOf(
-  r: Pick<RawMorphoTimelineRow, "tx_gas_used" | "tx_gas_price">,
-): { gasUsed: number; gasCostEth: number; gasCostUsd: number } | undefined {
+export function morphoGasOf(r: Pick<RawMorphoTimelineRow, "tx_gas_used" | "tx_gas_price">): GasCost | undefined {
   const used = r.tx_gas_used != null ? Number(r.tx_gas_used) : NaN;
   const price = r.tx_gas_price != null ? Number(r.tx_gas_price) : NaN;
   if (!Number.isFinite(used) || !Number.isFinite(price) || used <= 0 || price <= 0) return undefined;
-  return { gasUsed: used, gasCostEth: (used * price) / 1e18, gasCostUsd: 0 };
+  return { gasUsed: used, gasPriceWei: r.tx_gas_price!, gasCostEth: (used * price) / 1e18, gasCostUsd: 0 };
 }
 
 /** The chain debt on a row: before, after, the exact change between them and

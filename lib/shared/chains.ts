@@ -215,6 +215,10 @@ export function explorerPageOf(href: string): { chainId: ChainId; kind: Explorer
   return explorerUrl(chain.id, kind, m[3]) === href ? { chainId: chain.id, kind, value: m[3] } : null;
 }
 
+/** The chains that post their transactions to Ethereum: a transaction's cost
+ *  can hold the fee for that beyond gas used × gas price. */
+export const ROLLUP_CHAINS: readonly ChainId[] = [BASE_CHAIN_ID, ARBITRUM_CHAIN_ID];
+
 /** The chains paused on the site (Miles, 15 Dec 2026: Base and Arbitrum until
  *  the 20 Dec cost review). A paused chain drops off every listing surface (the
  *  roster helpers in protocols.ts read this), and its routes render the paused

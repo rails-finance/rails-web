@@ -63,7 +63,7 @@ function depositorGas(r: LiquityV2DepositEventRow<string>): EventGas | undefined
   if (!r.tx_from || r.tx_from.toLowerCase() !== r.depositor.toLowerCase()) return undefined;
   if (!r.gas_used || !r.effective_gas_price) return undefined;
   const eth = units(big(r.gas_used) * big(r.effective_gas_price));
-  return eth > 0 ? { eth, usd: 0, gasUsed: Number(r.gas_used) } : undefined;
+  return eth > 0 ? { eth, usd: 0, gasUsed: Number(r.gas_used), gasPriceWei: r.effective_gas_price } : undefined;
 }
 
 /** The row's sentences, the sender's linked to its wallet page, or to its

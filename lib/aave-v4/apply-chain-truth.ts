@@ -16,6 +16,12 @@
 // fetched from the spoke contract. History-derived fields (peakDebt,
 // debtSeries, flowEvents, eventCount) are left intact — they describe what
 // happened, not what's true now.
+//
+// RULE: a reserve's collateral factor (`lt`) is the one at the dynamic config
+// key the position last took, getDynamicReserveConfig(id, key).collateralFactor,
+// which can be older than the reserve's current key (Kelp rsETH: 95% on key 0,
+// 0% on key 1). There is no table of factors here and no stand-in: where one
+// was not read, the figures it weighs are withheld (`factorUnread`).
 
 import type { AaveSpokeCardInfo, ReserveStats } from "./spoke-cards";
 import type { AaveV4SpokePositionChainResponse } from "@/lib/api/fetch-aave-v4-spoke-position";
@@ -147,6 +153,7 @@ export function patchSpokeCardWithChain(
         price: resolvePrice(r.symbol, prices) ?? 0,
         lt: r.lt ?? 0,
         collateralEnabled: r.isCollateral,
+        hub: r.hub,
       })),
     debts: chain.reserves
       .filter((r) => scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0)
@@ -155,9 +162,13 @@ export function patchSpokeCardWithChain(
         address: r.address,
         amount: scaleChainBalance(r.debtBalanceRaw, r.decimals),
         price: resolvePrice(r.symbol, prices) ?? 0,
+        hub: r.hub,
       })),
   };
   const calc = calculateAaveV4Position(calcInputs);
+  const factorUnread = chain.reserves.some(
+    (r) => r.isCollateral && r.lt == null && scaleChainBalance(r.supplyBalanceRaw, r.decimals) > 0,
+  );
 
   // Symbol lists from chain. supplyingSymbols = currently-active supplies
   // (positive balance), borrowingSymbols = currently-active debts.
@@ -167,7 +178,7 @@ export function patchSpokeCardWithChain(
   // Dominant-collateral liq price = the largest USD supply with a valid
   // calculated liq price. Matches what the listing/detail headline expects.
   let liqPrice: AaveSpokeCardInfo["liqPrice"] = null;
-  if (calc.totalDebtUsd > 0) {
+  if (calc.totalDebtUsd > 0 && !factorUnread) {
     const withShare = calcInputs.supplies
       .map((s, i) => {
         const usd = s.amount * s.price;
@@ -199,8 +210,8 @@ export function patchSpokeCardWithChain(
         symbol: s.symbol,
         address: addrLookup.get(s.symbol),
         currentPrice: s.price,
-        liqPrice: calc.assetLiqPrices[i]?.liqPrice ?? null,
-        headroomPct: calc.assetLiqPrices[i]?.headroomPct ?? null,
+        liqPrice: factorUnread ? null : (calc.assetLiqPrices[i]?.liqPrice ?? null),
+        headroomPct: factorUnread ? null : (calc.assetLiqPrices[i]?.headroomPct ?? null),
         usdShare: (usd / totalSupplyUsd) * 100,
       };
     })
@@ -228,7 +239,7 @@ export function patchSpokeCardWithChain(
     collValueUsd += usd;
     collWeightedLtUsd += usd * s.lt;
   }
-  const blendedLt = collValueUsd > 0 ? collWeightedLtUsd / collValueUsd : card.blendedLt;
+  const blendedLt = factorUnread ? null : collValueUsd > 0 ? collWeightedLtUsd / collValueUsd : card.blendedLt;
 
   // RULE: Rails never invents a price (lib/aave-v4/unpriced.ts). A reserve with
   // no price source enters the calculation at zero — it keeps its place in the symbol
@@ -255,19 +266,21 @@ export function patchSpokeCardWithChain(
   // balances at the current oracle price, so its getUserAccountData figure can
   // disagree with the totals beside it. The balances already carry the premium
   // debt (getUserTotalDebt), so the calculation matches the spoke's own at the
-  // same prices. The read's figure stands in when a leg has no price.
-  const calcHf = pricesHaveLoaded(prices) && unpricedSymbols.length === 0 ? calc.healthFactor : null;
+  // same prices. The read's figure stands in when a leg has no price or a
+  // collateral factor was not read.
+  const calcHf = pricesHaveLoaded(prices) && unpricedSymbols.length === 0 && !factorUnread ? calc.healthFactor : null;
   const healthFactor = calcHf ?? chain.healthFactor;
   const healthFactorBasis: "calc" | "chain" = calcHf != null ? "calc" : "chain";
 
   return {
     ...card,
+    factorUnread: factorUnread || undefined,
     debtHubs: debtHubsOf(
       chain.reserves.map((r) => ({ hub: r.hub, hasDebt: scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0 })),
     ),
     unpricedSymbols,
     totalSupplyUsd: calc.totalCollateralUsd,
-    weightedCollateralUsd: calc.weightedCollateralUsd,
+    weightedCollateralUsd: factorUnread ? 0 : calc.weightedCollateralUsd,
     blendedLt,
     totalDebtUsd: calc.totalDebtUsd,
     collRatio: calc.totalDebtUsd > 0 ? calc.totalCollateralUsd / calc.totalDebtUsd : null,
@@ -279,7 +292,7 @@ export function patchSpokeCardWithChain(
     assetLiqPrices,
     debtLegs: calcInputs.debts,
     supplyLegs: calcInputs.supplies,
-    borrowingPowerUsd: calc.borrowCapacityUsd,
+    borrowingPowerUsd: factorUnread ? 0 : calc.borrowCapacityUsd,
     supplyBreakdown: computeSupplyBreakdown(calcInputs.supplies),
     heldReserves: chain.reserves
       .map((r) => ({

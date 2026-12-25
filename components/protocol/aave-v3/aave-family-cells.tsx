@@ -638,7 +638,11 @@ export function interestSubs(
     parts.map((p, i) => (
       <span key={p.reserve}>
         {i > 0 && ", "}
-        <Prov info={prevEventInterestProv(p.symbol, side, coords)} value={p.interest} symbol={p.symbol}>
+        <Prov
+          info={prevEventInterestProv(p.symbol, side, coords, { interest: p.interest, previousAfter: p.prevAfter })}
+          value={p.interest}
+          symbol={p.symbol}
+        >
           <span title={p.interest}>
             <AmountText value={Number(p.interest)} />
           </span>

@@ -41,6 +41,13 @@ const { eventAssetSum, eventCum } = await import("../../lib/shared/flow-focus.ts
 const now = 1_790_000_000;
 const vocab = { brand: "Compound", receipt: "cToken" };
 
+/** The rows once the page has asked for each price and got none more. */
+const unread = (rows) =>
+  s.compoundV2PricedRows(rows, new Set(rows.map((r) => `${r.block}:${r.market}`)), {
+    prices: new Map(),
+    none: new Set(),
+  });
+
 function life({ rows: raw }) {
   const wallet = "0x00000000000000000000000000000000000000aa";
   const events = buildCompoundV2Timeline(raw, wallet, raw.length).events;
@@ -53,9 +60,25 @@ function life({ rows: raw }) {
     for (const [m, usd] of compoundV2UsdAtBlock(block, [r.market], read)) prices.set(`${block}:${m}`, usd);
   }
   // A quiet market's daily price, newer than its last event's.
-  const o = { vocab, now, live: null, dailyPrices: { eth: [[19109, 3100]], usdc: [[19109, 1.01]] } };
-  const rows = compoundV2FlowRows(events, prices);
-  return { events, prices, o, rows, replay: f.ctokenFlowReplay(rows, o) };
+  // Each day's closing block, which gives a price's block its day.
+  const closes = {};
+  for (const e of events) {
+    const day = Math.floor(e.timestamp / 86_400);
+    closes[day - 1] ??= e.blockNumber - 1;
+    closes[day] = Math.max(closes[day] ?? 0, e.blockNumber);
+  }
+  const o = {
+    vocab,
+    now,
+    live: null,
+    dailyPrices: { eth: [[19109, 3100]], usdc: [[19109, 1.01]] },
+    dailyBlocks: { days: closes },
+  };
+  // The page asked for each price; the server values an event with none at the
+  // nearest one on its market.
+  const plain = compoundV2FlowRows(events, prices);
+  const rows = unread(plain);
+  return { events, prices, o, rows, replay: f.ctokenFlowReplay(rows, o), served: f.ctokenFlowReplay(plain, o) };
 }
 
 const parts = (prices, block, market) => {
@@ -64,7 +87,8 @@ const parts = (prices, block, market) => {
 };
 
 /** The account before the event numbered `from`, as `/timeline/state` puts it. */
-function stateOf({ replay, prices }, from, to) {
+function stateOf({ served, replay: read, prices }, from, to) {
+  const replay = served ?? read;
   const markets = new Map();
   const lines = new Map();
   const at = (r) => (r.ownPrice ? r.ev.block : (r.priceBlock ?? 0));
@@ -125,11 +149,17 @@ const near = (v) =>
           ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, near(x)]))
           : v;
 
+/** A state less the name an asset's one market has where there are several. */
+const unnamed = ({ balances: { collateral, debt }, ...state }) => {
+  const plain = ({ market: _, ...b }) => b;
+  return { ...state, balances: { collateral: collateral.map(plain), debt: debt.map(plain) } };
+};
+
 /** What a card and its sheet state of an event. */
 function figures(timeline, replay, o, id) {
   const model = buildFlowModel(timeline);
   const focus = f.ctokenFocusEvents(replay);
-  const state = f.ctokenEventStates(replay, o).get(id);
+  const state = f.ctokenEventStates(replay).get(id);
   const cum = eventCum(model, focus, id);
   const sums = ["collateral", "debt"].map((side) => {
     const sum = eventAssetSum(model, focus, side, cum, id, state.balances[side]);
@@ -143,11 +173,17 @@ function figures(timeline, replay, o, id) {
     };
   });
   const keep = (by) => Object.fromEntries(Object.entries(by).filter(([, v]) => v !== 0));
-  return near({ state, after: keep(cum.after), before: keep(cum.before), sums });
+  // The market's name is for the sums: a stretch before the second market has none.
+  for (const b of [...state.balances.collateral, ...state.balances.debt]) assert.ok(!b.market || !b.markets);
+  return near({ state: unnamed(state), after: keep(cum.after), before: keep(cum.before), sums });
 }
 
-test("an event's figures are the same from a stretch as from the whole life", () => {
+/** Every event's figures from every stretch that holds it, against the whole
+ *  life's; `seen` is given each one's sums and whether no event
+ *  of the stretch had moved WBTC by then. */
+function compareStretches(lives, seen = () => {}) {
   let compared = 0;
+  let beyond = 0;
   for (const one of lives) {
     const all = life(one);
     const { replay, events, o } = all;
@@ -156,28 +192,129 @@ test("an event's figures are the same from a stretch as from the whole life", ()
     const want = replay.replayed.map((r) => figures(whole, replay, o, r.ev.id));
     const byId = new Map(events.map((e) => [e.id, e]));
     const inOrder = replay.replayed.map((r) => byId.get(r.ev.id));
+    const rowOf = new Map(replay.replayed.map((r) => [r.ev.id, r.ev]));
     for (let from = 0; from < txs.length; from++)
       for (let to = from; to < txs.length; to++) {
         if ((from > 0 && txs[from] === txs[from - 1]) || txs[to] === txs[to + 1]) continue;
         const state = stateOf(all, from, to);
-        const rows = s.compoundV2StretchRows(inOrder.slice(from, to + 1), state);
+        const rows = unread(s.compoundV2StretchRows(inOrder.slice(from, to + 1), state));
         const opening = s.compoundV2Opening(state, replay.borrower);
         const so = { ...o, opening };
         const part = f.ctokenFlowReplay(rows, so);
         const timeline = f.ctokenStretchTimeline(part, so);
+        const later = new Set(replay.replayed.slice(to + 1).map((r) => `${r.ev.symbol}|${r.ev.block}`));
         for (let i = from; i <= to; i++) {
-          assert.deepEqual(figures(timeline, part, so, inOrder[i].id), want[i], `${one.name}: ${i} of ${from}-${to}`);
+          // A market the event left alone can be nearest a price read after the
+          // stretch, which only the whole life holds.
+          const { collateral, debt } = want[i].state.balances;
+          const reads = [...collateral, ...debt].flatMap((b) =>
+            (b.markets ?? [b]).map((m) => `${b.symbol}|${m.block}`),
+          );
+          if (reads.some((x) => later.has(x))) {
+            beyond++;
+            continue;
+          }
+          const got = figures(timeline, part, so, inOrder[i].id);
+          assert.deepEqual(got, want[i], `${one.name}: ${i} of ${from}-${to}`);
+          seen(got.sums, from > 0 && !inOrder.slice(from, i + 1).some((e) => rowOf.get(e.id).symbol === "WBTC"));
           compared++;
         }
         // The sheet reads the transaction before the stretch from the opening.
         if (from > 0) {
-          const was = f.ctokenEventStates(part, so).get(f.CTOKEN_OPENING_ID);
-          const then = f.ctokenEventStates(replay, o).get(inOrder[from - 1].id);
+          const was = f.ctokenEventStates(part).get(f.CTOKEN_OPENING_ID);
+          const then = f.ctokenEventStates(replay).get(inOrder[from - 1].id);
           assert.deepEqual(near(was.held), near(then.held), `${one.name}: before ${from}`);
         }
       }
   }
+  return { compared, beyond };
+}
+
+test("an event's figures are the same from a stretch as from the whole life", () => {
+  const { compared, beyond } = compareStretches(lives);
+  assert.ok(compared > 400 && beyond < compared / 4, `${compared} compared, ${beyond} not`);
+});
+
+test("the days round a stretch price its events as the life's days do", () => {
+  let compared = 0;
+  for (const one of lives) {
+    const all = life(one);
+    const { replay, events } = all;
+    const markets = [...new Set(replay.replayed.map((r) => r.ev.market))];
+    const first = Math.floor(events[0].timestamp / 86_400);
+    const last = Math.floor(events.at(-1).timestamp / 86_400) + 30;
+    // A price each day, and one market whose prices stopped on the first.
+    const daily = Object.fromEntries(
+      markets.map((m, k) => {
+        const days = k === 0 ? 1 : last - first;
+        return [m, Array.from({ length: days }, (_, d) => [first + d, 100 * (k + 1) + d / 7])];
+      }),
+    );
+    const cut = ({ from, to }) =>
+      Object.fromEntries(markets.map((m) => [m, daily[m].filter(([d]) => d >= from && d <= to)]));
+    const byId = new Map(events.map((e) => [e.id, e]));
+    const inOrder = replay.replayed.map((r) => byId.get(r.ev.id));
+    const txs = inOrder.map((e) => e.txHash);
+    for (let from = 0; from < txs.length; from++)
+      for (let to = from; to < txs.length; to++) {
+        if ((from > 0 && txs[from] === txs[from - 1]) || txs[to] === txs[to + 1]) continue;
+        const state = stateOf(all, from, to);
+        const round = inOrder.slice(from, to + 1);
+        const rows = unread(s.compoundV2StretchRows(round, state));
+        const opening = s.compoundV2Opening(state, replay.borrower);
+        const [whole, near] = [daily, cut(s.compoundV2PriceDays(round))].map((dailyPrices) => {
+          const o = { ...all.o, dailyPrices, opening };
+          const part = f.ctokenFlowReplay(rows, o);
+          const timeline = f.ctokenStretchTimeline(part, o);
+          return round.map((e) => figures(timeline, part, o, e.id));
+        });
+        assert.deepEqual(near, whole, `${one.name}: ${from}-${to}`);
+        compared += round.length;
+      }
+  }
   assert.ok(compared > 500, `${compared} compared`);
+});
+
+test("two WBTC markets: a stretch divides each figure as the whole life does", () => {
+  // Two of a life's markets made the two that hold WBTC, in its 8 decimals.
+  const decimals = { usdc: 6, usdt: 6, wbtc: 8, eth: 18, dai: 18 };
+  const scaled = (raw, places) =>
+    raw == null ? raw : String(places < 0 ? BigInt(raw) / 10n ** BigInt(-places) : BigInt(raw) * 10n ** BigInt(places));
+  const as = (one, was) => ({
+    ...one,
+    rows: one.rows.map((r) => {
+      if (!was[r.market]) return r;
+      const places = 8 - decimals[r.market];
+      const amounts = ["amount", "supply_before", "supply_after", "debt_before", "debt_after", "exchange_rate"];
+      return {
+        ...r,
+        market: was[r.market],
+        ...Object.fromEntries(amounts.map((k) => [k, scaled(r[k], places)])),
+        price_raw: scaled(r.price_raw, -places),
+      };
+    }),
+  });
+  const two = [
+    as(lives[1], { usdc: "wbtc", usdt: "wbtc2" }),
+    as(lives[1], { eth: "wbtc", usdc: "wbtc2" }),
+    as(lives[3], { dai: "wbtc", usdc: "wbtc2" }),
+    as(lives[3], { usdc: "wbtc", eth: "wbtc2" }),
+    as(lives[0], { usdc: "wbtc", wbtc: "wbtc2" }),
+  ];
+  let divided = 0;
+  let opened = 0;
+  const { compared } = compareStretches(two, (sums, onlyOpening) => {
+    for (const sum of sums)
+      for (const p of sum?.interest ?? []) {
+        assert.equal(p.none, undefined);
+        if (p.symbol !== "WBTC" || !p.markets) continue;
+        divided++;
+        if (onlyOpening) opened++;
+        const parts = p.markets.reduce((a, m) => a + m.amount, 0);
+        assert.ok(Math.abs(parts - p.amount) <= 1e-6 * Math.max(1, Math.abs(p.amount)), `${parts} of ${p.amount}`);
+      }
+  });
+  assert.ok(compared > 200 && divided > 0 && opened > 0, `${compared} compared, ${divided} divided, ${opened} opened`);
 });
 
 test("a stretch of other events than the page's is refused", () => {
@@ -205,8 +342,8 @@ test("a read takes the events that follow on by number, and whole transactions",
   assert.equal(ids(3, 0), "e2 e3");
 });
 
-test("an event's dollars at an old price say so, whichever way it is read", async () => {
-  const { oldPriceOf } = await import("../../lib/shared/sheet-usd-rows.ts");
+test("a market the event left alone has no dollars from a price over 7 days old, whichever way it is read", async () => {
+  const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
   // The last event, 60 days after the ones that priced the other markets.
   const raw = structuredClone(lives[0].rows);
   raw.at(-1).block_timestamp = String(Number(raw.at(-1).block_timestamp) + 60 * 86_400);
@@ -218,19 +355,25 @@ test("an event's dollars at an old price say so, whichever way it is read", asyn
     const state = stateOf({ replay, prices }, rows.length - 2, rows.length - 1);
     const so = { ...at, opening: s.compoundV2Opening(state, true) };
     const stretch = f.ctokenFlowReplay(s.compoundV2StretchRows(events.slice(-2), state), so);
-    return [f.ctokenEventStates(replay, at).get(id), f.ctokenEventStates(stretch, so).get(id)].map(({ balances }) => [
-      oldPriceOf(balances.collateral),
-      oldPriceOf(balances.debt),
-    ]);
+    return [f.ctokenEventStates(f.ctokenFlowReplay(rows, at)).get(id), f.ctokenEventStates(stretch).get(id)].map(
+      (got) =>
+        ["collateral", "debt"].map((side) => {
+          const { text, info } = amountsUsd("Total", got.balances[side], { amountNote: "as stated", via: "" });
+          assert.equal(got.held[side] == null, text === "—");
+          assert.ok(got.balances[side].every((b) => b.amount > 0));
+          return text === "—" ? info.summary : null;
+        }),
+    );
   };
-  // The daily prices refused: each other market is at its last event's.
-  const refused = [
-    { word: "Old price", lines: ["No newer price recorded: WBTC from 16 Nov '23."] },
-    { word: "Old price", lines: ["No newer price recorded: DAI from 23 Nov '23."] },
-  ];
+  // No daily price in hand, or one 8 days old: the nearest stands too far off.
+  const far = (symbol, when) =>
+    `Total. No dollar figure: the nearest ${symbol} price is from ${when}, more than 7 days from this event.`;
+  const refused = [far("WBTC", "16 Nov 2023"), far("DAI", "23 Nov 2023")];
   assert.deepEqual(notes(undefined), [refused, refused]);
-  // In hand, for the day before the event: none is old.
-  const read = { wbtc: [[day - 1, 40_000]], dai: [[day - 1, 1]] };
+  const old = [far("WBTC", f.dayWords(day - 8)), far("DAI", f.dayWords(day - 8))];
+  assert.deepEqual(notes({ wbtc: [[day - 8, 40_000]], dai: [[day - 8, 1]] }), [old, old]);
+  // A close within 7 days of the event: every balance has its dollars.
+  const read = { wbtc: [[day - 7, 40_000]], dai: [[day - 1, 1]] };
   assert.deepEqual(notes(read), [
     [null, null],
     [null, null],
@@ -249,7 +392,7 @@ test("a balance the event left alone says its interest, on the page's live read 
     const opts = { ...o, now: ts + 86_400, live };
     const again = f.ctokenFlowReplay(rows.rows, opts);
     return f
-      .ctokenEventStates(again, opts)
+      .ctokenEventStates(again)
       .get(id)
       .balances.debt.find((b) => b.symbol === "DAI");
   };
@@ -293,7 +436,7 @@ test("an event with no price of its own says why, and names the price it takes a
       opening: s.compoundV2Opening(state, true),
     };
     const rp = f.ctokenFlowReplay(made, at);
-    const balances = f.ctokenEventStates(rp, at).get(id).balances;
+    const balances = f.ctokenEventStates(rp).get(id).balances;
     const balance = [...balances.collateral, ...balances.debt].find((b) => b.symbol === symbol);
     const leg = f.ctokenFocusEvents(rp).at(-1).legs[0];
     return { row: made.at(-1), balance: balance?.priceNote, leg: leg.priceNote };
@@ -330,15 +473,15 @@ test("a past event whose price was not read is never valued at today's", async (
     return { made, o, replay: f.ctokenFlowReplay(made, o) };
   };
   const { made, o, replay } = read(new Set());
-  assert.ok(replay.replayed.every((r) => r.price === 0 && !r.latestRead));
+  assert.ok(replay.replayed.every((r) => r.price === 0));
   for (const e of f.ctokenFocusEvents(replay))
     for (const l of e.legs) {
       assert.equal(l.price ?? null, null);
       assert.ok(l.amount !== 0, "its tokens stand");
-      assert.match(l.priceNote, /was not read, nor one near it$/);
+      assert.match(l.priceNote, /was not read, nor one within 7 days of it$/);
     }
   assert.deepEqual(f.ctokenPricing(replay).nearest, 0);
-  const states = f.ctokenEventStates(replay, o);
+  const states = f.ctokenEventStates(replay);
   let seen = 0;
   for (const e of events) {
     const { balances, held } = states.get(e.id);
@@ -346,10 +489,10 @@ test("a past event whose price was not read is never valued at today's", async (
       if (balances[side].length === 0) continue;
       seen++;
       assert.equal(held[side], null);
-      assert.ok(balances[side].every((b) => b.price === null && b.unread));
+      assert.ok(balances[side].every((b) => b.price === null && b.noPrice === "unread"));
       const cell = amountsUsd("Total", balances[side], { amountNote: "as stated", via: "" });
       assert.equal(cell.text, "—");
-      assert.match(cell.info.summary, /not read, nor one near this event\.$/);
+      assert.match(cell.info.summary, /near this event w(as|ere) not read\.$/);
     }
   }
   assert.ok(seen > 0);
@@ -361,12 +504,13 @@ test("a past event whose price was not read is never valued at today's", async (
   assert.ok(model.valued.length > 0);
   for (const v of model.valued) assert.deepEqual([v.collateral, v.debt], [0, 0]);
 
-  // One price in hand stands for the events within 30 days of it alone.
+  // One price in hand stands for the events within 7 days of it alone.
   const one = rows.find((r) => r.price != null);
   const held = read(new Set([`${one.block}:${one.market}`])).replay.replayed;
   for (const r of held) {
     if (r.ownPrice) continue;
-    const close = r.ev.market === one.market && Math.abs(r.ev.ts - one.ts) <= 30 * 86_400;
+    const close =
+      r.ev.market === one.market && Math.abs(Math.floor(r.ev.ts / 86_400) - Math.floor(one.ts / 86_400)) <= 7;
     assert.equal(r.price, close ? one.price : 0);
   }
   // The day's stored close still values the balances.
@@ -374,8 +518,109 @@ test("a past event whose price was not read is never valued at today's", async (
   const day = Math.floor(at.ts / 86_400);
   const stored = Object.fromEntries(rows.map((r) => [r.market, [[day, 5]]]));
   const closed = read(new Set(), stored);
-  const all = Object.values(f.ctokenEventStates(closed.replay, closed.o).get(at.id).balances).flat();
+  const all = Object.values(f.ctokenEventStates(closed.replay).get(at.id).balances).flat();
   assert.ok(all.length > 0 && all.every((b) => b.price === 5));
+});
+
+test("an event the oracle gave no price is left out of the totals, which say so", async () => {
+  const { amountsUsd } = await import("../../lib/shared/sheet-usd-rows.ts");
+  const { events, prices, rows } = life(lives[0]);
+  const today = Object.fromEntries(rows.map((r) => [r.market, 777]));
+  const o = { vocab, now, live: null, todayPrices: today };
+  const pairs = new Set(rows.map((r) => `${r.block}:${r.market}`));
+  // Every event's price is a year from the first one's, which has none.
+  const seen = new Set();
+  const flows = compoundV2FlowRows(events, prices);
+  const first = flows.find((r) => r.price != null);
+  const gone = flows.filter((r) => r.market === first.market && Math.abs(r.ts - first.ts) <= 8 * 86_400);
+  const goneKeys = new Set(gone.map((r) => `${r.block}:${r.market}`));
+  const got = {
+    prices: new Map([...prices].filter(([k]) => !goneKeys.has(k.split("#")[0]))),
+    none: goneKeys,
+  };
+  const made = s.compoundV2PricedRows(compoundV2FlowRows(events, got.prices), pairs, got);
+  const replay = f.ctokenFlowReplay(made, o);
+  const without = replay.replayed.filter((r) => goneKeys.has(`${r.ev.block}:${r.ev.market}`) && !(r.price > 0));
+  assert.ok(without.length > 0);
+  const id = replay.replayed.find((r) => r === without[0]).ev.id;
+  const b = Object.values(f.ctokenEventStates(replay).get(id).balances)
+    .flat()
+    .find((x) => x.noPrice);
+  assert.equal(b.noPrice, "none");
+  const cell = amountsUsd("Total", [b], { amountNote: "as stated", via: "" });
+  assert.equal(cell.text, "—");
+  assert.match(cell.info.summary, /the oracle gave no .* near this event\.$/);
+
+  // Each line sums the events with a price, and has a figure where one has.
+  const model = buildFlowModel(f.ctokenFlowTimeline(made, o));
+  const last = model.rows.at(-1);
+  for (const { key } of model.buckets) {
+    const legs = replay.replayed.flatMap((r) =>
+      r.legs.filter((l) => l.bucket === key).map((l) => ({ priced: r.price > 0, usd: l.amount * r.price })),
+    );
+    if (legs.length === 0) continue;
+    const priced = legs.filter((l) => l.priced);
+    assert.equal(!!last.left?.includes(key), priced.length < legs.length, key);
+    assert.equal(!!last.unpriced[key]?.length, priced.length === 0, key);
+    const sum = priced.reduce((a, l) => a + l.usd, 0);
+    assert.ok(
+      Math.abs(last.cum[key] - sum) <= 0.011 * legs.length + Math.abs(sum) * 1e-4,
+      `${key}: ${last.cum[key]} ${sum}`,
+    );
+    if (priced.length > 0) seen.add(priced.length < legs.length);
+  }
+  assert.ok(seen.has(true), "a line sums some of its events and leaves others out");
+  // The life's figures do the same.
+  const { lifeTotals } = await import("../../lib/shared/ctoken-life.ts");
+  const legs = [{ bucket: "a", amount: 2 }];
+  const keys = { paid: "a", earned: "b", seized: "c" };
+  assert.deepEqual(
+    lifeTotals(
+      [
+        { price: 3, legs },
+        { price: 0, legs, leftOut: "WBTC" },
+      ],
+      keys,
+    ),
+    {
+      paid: 6,
+      earned: 0,
+      seized: 0,
+      leftOut: { paid: [{ symbol: "WBTC", events: 1 }] },
+    },
+  );
+  assert.equal(lifeTotals([{ price: 0, legs, leftOut: "WBTC" }], keys).paid, "unpriced");
+  assert.equal(
+    lifeTotals(
+      [
+        { price: 3, legs },
+        { price: 0, legs },
+      ],
+      keys,
+    ).paid,
+    "unpriced",
+  );
+});
+
+test("a row the page never asked for keeps to a price within 7 days, and none is today's", () => {
+  const { events, prices, rows } = life(lives[0]);
+  const today = Object.fromEntries(rows.map((r) => [r.market, 777]));
+  const o = { vocab, now, live: null, todayPrices: today };
+  // Past the 400 pairs, a row is handed on with no word on its price.
+  const none = f.ctokenFlowReplay(compoundV2FlowRows(events, new Map()), o);
+  assert.ok(none.replayed.every((r) => r.price === 0));
+  const one = rows.find((r) => r.price != null);
+  const held = new Map([...prices].filter(([k]) => k.split("#")[0] === `${one.block}:${one.market}`));
+  const { replayed } = f.ctokenFlowReplay(compoundV2FlowRows(events, held), o);
+  const days = (r) => Math.abs(Math.floor(r.ev.ts / 86_400) - Math.floor(one.ts / 86_400));
+  const far = replayed.filter((r) => r.ev.market === one.market && days(r) > 7);
+  for (const r of replayed)
+    if (!r.ownPrice) assert.equal(r.price, r.ev.market === one.market && days(r) <= 7 ? one.price : 0);
+  // The note names the day of the price that stands too far off.
+  assert.ok(far.length > 0);
+  const legs = f.ctokenFocusEvents({ ...none, replayed: far }).flatMap((e) => e.legs);
+  for (const l of legs)
+    assert.match(l.priceNote, /the nearest one read for the \w+ market is from \d+ \w+ \d{4}, more/);
 });
 
 test("the archive is asked only for the prices the server has not stored", async () => {

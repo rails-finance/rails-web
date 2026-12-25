@@ -5,7 +5,7 @@
 //
 // Crucially, the risk datapoints here (HF, liq price, borrowing power,
 // dominant-asset headroom %) derive from the events the API already returns
-// plus the chain-read liquidation thresholds (lib/aave-v4/liquidation-thresholds.ts). Interest
+// plus the chain-read liquidation thresholds (lib/aave-v4/apply-chain-truth.ts). Interest
 // carry (computeAaveV4InterestPnl) additionally consumes chain-state balances.
 
 import { aaveV4OpenState } from "@/lib/aave-v4/holds";
@@ -31,7 +31,6 @@ import type { AaveV4Context } from "@/lib/shared/types/protocols/aave-v4";
 import { type PriceEntry, resolvePrice } from "@/lib/aave/prices";
 import { pricesHaveLoaded, UNPRICED_DUST_TOKENS, unpricedFloor } from "@/lib/aave-v4/unpriced";
 import { SPOKE_HUB, type HubTier } from "@/components/protocol/aave-v4/aave-v4-spoke-constants";
-import { AAVE_V4_FALLBACK_LT } from "@/lib/aave-v4/liquidation-thresholds";
 import {
   calculateAaveV4Position,
   computeSupplyBreakdown,
@@ -98,8 +97,8 @@ export interface ReserveStats {
   currentBorrowed?: number;
   /** Chain-state liquidation threshold for this (spoke, reserve), when an
    *  on-chain read has been applied (see `patchReservesWithChain`). Undefined
-   *  on purely event-derived reserves — the calculation then falls back to
-   *  `AAVE_V4_FALLBACK_LT`. */
+   *  on purely event-derived reserves — the card then works out no figure from it
+   *  (`factorUnread`). */
   lt?: number;
 }
 
@@ -260,10 +259,21 @@ export interface AaveSpokeCardInfo {
     usdShare: number;
   }[];
   /** The debt held now, per asset, at the price the card values it. */
-  debtLegs?: { symbol: string; address?: string; amount: number; price: number }[];
+  debtLegs?: { symbol: string; address?: string; amount: number; price: number; hub?: string | null }[];
   /** The supplies held now, per asset, at the price the card values them: a
    *  side of one asset states its amount (ui-jobs 377). */
-  supplyLegs?: { symbol: string; amount: number; price: number; collateralEnabled: boolean }[];
+  supplyLegs?: {
+    symbol: string;
+    amount: number;
+    price: number;
+    lt?: number;
+    collateralEnabled: boolean;
+    hub?: string | null;
+  }[];
+  /** The collateral factor of a supply used as collateral was not read, so nothing weighed by it
+   *  is worked out: the health factor, the room to borrow, the liquidation
+   *  prices and the collateral factor have no figure. */
+  factorUnread?: true;
   /** The spoke reserves the position holds now, by reserve id, from the
    *  chain read: a collateral-enabled supply, a debt, or both. Absent before
    *  the chain read lands. */
@@ -1081,9 +1091,9 @@ export function buildSpokeCards(
         if (netSupply <= 0.0001) return null;
         const price = resolvePrice(r.symbol, prices);
         if (price == null) return null;
-        // Chain-state LT when the reserve has been chain-patched; otherwise the
-        // conservative fallback (no per-spoke table any more — see liquidation-thresholds).
-        const lt = r.lt ?? AAVE_V4_FALLBACK_LT;
+        // A factor that was not read counts nothing here: `factorUnread` below
+        // withholds every figure it would weigh.
+        const lt = r.lt ?? 0;
         const collateralEnabled = r.collateralEnabled ?? true;
         return { symbol: r.symbol, amount: netSupply, price, lt, collateralEnabled };
       })
@@ -1099,9 +1109,16 @@ export function buildSpokeCards(
       .filter(Boolean) as { symbol: string; amount: number; price: number }[];
 
     const calcResult = calculateAaveV4Position({ supplies: calcSupplies, debts: calcDebts });
+    // A supply that is not collateral weighs nothing, read or not. A debt with
+    // no collateral known has its collateral still to read.
+    const collateral = g.result.reserves.filter(
+      (r) => r.supplied - r.withdrawn > 0.0001 && (r.collateralEnabled ?? true),
+    );
+    const factorUnread =
+      collateral.some((r) => r.lt == null) || (collateral.length === 0 && calcResult.totalDebtUsd > 0);
 
     let liqPrice: AaveSpokeCardInfo["liqPrice"] = null;
-    if (calcResult.totalDebtUsd > 0 && calcSupplies.length > 0) {
+    if (calcResult.totalDebtUsd > 0 && calcSupplies.length > 0 && !factorUnread) {
       const dominant = [...calcSupplies].sort((a, b) => b.amount * b.price - a.amount * a.price)[0];
       const liq = calcResult.assetLiqPrices.find((a) => a.symbol === dominant.symbol);
       if (liq && liq.liqPrice != null && liq.liqPrice > 0 && liq.headroomPct != null) {
@@ -1120,8 +1137,8 @@ export function buildSpokeCards(
       .map((a) => ({
         symbol: a.symbol,
         currentPrice: a.currentPrice,
-        liqPrice: a.liqPrice,
-        headroomPct: a.headroomPct,
+        liqPrice: factorUnread ? null : a.liqPrice,
+        headroomPct: factorUnread ? null : a.headroomPct,
         usdShare: usdBySym.get(a.symbol) ?? 0,
       }))
       .sort((a, b) => b.usdShare - a.usdShare);
@@ -1139,34 +1156,22 @@ export function buildSpokeCards(
       statusBySpoke?.[g.name],
     );
 
-    // Collateral-only blended LT on the chain-state basis:
-    // Σ(collateralUsd × lt) / Σ(collateralUsd) over collateral-enabled reserves,
-    // using currentSupplied when chain-patched, else the net supply, and the
-    // fallback LT where the spoke reports none.
-    let collValueUsd = 0;
-    let collWeightedLtUsd = 0;
-    for (const r of g.result.reserves) {
-      if (!(r.collateralEnabled ?? true)) continue;
-      const amount = r.currentSupplied ?? Math.max(0, r.supplied - r.withdrawn - r.liquidatedCollateral);
-      if (amount <= 0) continue;
-      // A USD-weighted blend can't weigh an unpriced reserve, so it is left out
-      // of both sums (RULE: lib/aave-v4/unpriced.ts).
-      const price = resolvePrice(r.symbol, prices);
-      if (price == null) continue;
-      const usd = amount * price;
-      collValueUsd += usd;
-      collWeightedLtUsd += usd * (r.lt ?? AAVE_V4_FALLBACK_LT);
-    }
-    const blendedLt = collValueUsd > 0 ? collWeightedLtUsd / collValueUsd : null;
+    // The collateral factor the health factor weighs at, over the legs its
+    // receipt lists: Σ(collateralUsd × lt) / Σ(collateralUsd).
+    const counted = calcSupplies.filter((s) => s.collateralEnabled && s.lt > 0);
+    const countedUsd = counted.reduce((n, s) => n + s.amount * s.price, 0);
+    const blendedLt =
+      countedUsd > 0 && !factorUnread ? counted.reduce((n, s) => n + s.amount * s.price * s.lt, 0) / countedUsd : null;
 
     return {
+      ...(factorUnread ? { factorUnread: true as const } : {}),
       name: g.name,
       hub: g.hub,
       debtHubs: [],
       totalSupplyUsd: g.totalSupplyUsd,
       unpricedSymbols: g.unpricedSymbols,
       unpricedHoldings: unpricedHoldingsOf(g.result.reserves, prices),
-      weightedCollateralUsd: calcResult.weightedCollateralUsd,
+      weightedCollateralUsd: factorUnread ? 0 : calcResult.weightedCollateralUsd,
       blendedLt,
       totalDebtUsd: g.totalDebtUsd,
       peakSupplyUsd,
@@ -1188,12 +1193,12 @@ export function buildSpokeCards(
       latestBorrowRateSymbol: spokeBorrowRateSymbol,
       suppliedSymbolsEver: g.result.reserves.filter((r) => r.supplied > 0).map((r) => r.symbol),
       debtReserveHistory,
-      healthFactor: calcResult.healthFactor,
+      healthFactor: factorUnread ? null : calcResult.healthFactor,
       liqPrice,
       assetLiqPrices,
       debtLegs: calcDebts,
       supplyLegs: calcSupplies,
-      borrowingPowerUsd: calcResult.borrowCapacityUsd,
+      borrowingPowerUsd: factorUnread ? 0 : calcResult.borrowCapacityUsd,
       wasLiquidated,
       ending: aaveV4Ending(lastLife, statusBySpoke?.[g.name], aaveV4LiquidationTimes(g.events)),
       lastLife,
@@ -1272,6 +1277,10 @@ export interface LiquidationBuffer {
  * null `liqPrice` (the calculation returns null for assets that don't back debt).
  */
 export function liquidationBuffer(spoke: AaveSpokeCardInfo): LiquidationBuffer {
+  // Which assets back the debt is told by their factors: with one unread, only
+  // a health factor under 1, the spoke's read, is said.
+  if (spoke.factorUnread && !(spoke.healthFactor != null && spoke.healthFactor < 1))
+    return liquidationBufferFrom(null, spoke.totalDebtUsd, []);
   return liquidationBufferFrom(spoke.healthFactor, spoke.totalDebtUsd, spoke.assetLiqPrices, spoke.debtLegs);
 }
 

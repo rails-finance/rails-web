@@ -37,7 +37,11 @@ export async function fetchCompoundV2EventPrices(
     rest = pairs.filter((p) => missing.has(p));
   }
   if (rest.length > 0) {
-    const read = await fetchCompoundV2PricesAt(rest, signal).catch(unlessStopped);
+    const read = await fetchCompoundV2PricesAt(
+      rest,
+      signal,
+      rest.every((p) => viewed.has(p)),
+    ).catch(unlessStopped);
     for (const [k, v] of read?.prices ?? []) out.prices.set(k, v);
     for (const k of read?.none ?? []) out.none.add(k);
   }
