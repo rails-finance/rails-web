@@ -139,6 +139,7 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
             lltv: market.lltv,
             now,
             live: p.open ? flowLive : null,
+            anyAge: true,
           }
         : null,
     [now, market, p.open, flowLive],
@@ -194,7 +195,7 @@ export function useLidoLendFlows(p: LidoLendFlowsInput): {
           l.bucket === MO.collSettled,
       ),
     );
-    const nearest = morphoUnpriced(replay);
+    const nearest = morphoUnpriced(replay).near;
     const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
     return {
       roles: replay.roles,

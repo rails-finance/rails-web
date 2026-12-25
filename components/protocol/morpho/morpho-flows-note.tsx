@@ -4,8 +4,10 @@
 
 import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
+import { TryAgain } from "@/components/shared/try-again";
 import type { MorphoFlowsNoteFacts } from "@/hooks/useMorphoFlows";
 import { MORPHO_PRICE_DAYS } from "@/lib/morpho/price-days";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 
 const DOCS = {
   MARKET: "https://docs.morpho.org/learn/concepts/blue/",
@@ -19,9 +21,20 @@ export interface MorphoFlowsNoteProps {
   collSymbol: string | null;
   /** "Morpho Blue" or "Morpho Blue on Base". */
   name: string;
+  /** Reads again what `facts.unreadDays` and `facts.nowUnread` say was not. */
+  again?: () => void;
+  /** The days with no price take the last one, old after 7 days (Ethereum). */
+  nearOnly?: boolean;
 }
 
-export function MorphoFlowsNote({ facts, loanSymbol, collSymbol, name }: MorphoFlowsNoteProps): ReactNode {
+export function MorphoFlowsNote({
+  facts,
+  loanSymbol,
+  collSymbol,
+  name,
+  again,
+  nearOnly,
+}: MorphoFlowsNoteProps): ReactNode {
   const n = (k: number, one: string, many: string) => (k === 1 ? one : `${k.toLocaleString("en-US")} ${many}`);
   const coll = collSymbol ?? "the collateral";
   const borrower = facts?.roles.borrower ?? true;
@@ -68,13 +81,38 @@ export function MorphoFlowsNote({ facts, loanSymbol, collSymbol, name }: MorphoF
       )}
       {borrower && facts && (
         <p>
-          Every collateral flow takes the oracle&apos;s price after the last event of its UTC day; a liquidation keeps
-          the price it ran on.
+          {facts.closes
+            ? "Every collateral flow takes the oracle's price at the close of its UTC day, and one today the price after the day's last event; a liquidation keeps the price it ran on."
+            : "Every collateral flow takes the oracle's price after the last event of its UTC day; a liquidation keeps the price it ran on."}
+          {facts.closes && facts.closes.unstored > 0
+            ? ` No closing price is stored for ${n(facts.closes.unstored, "one day", "days")} with collateral flows, so the flows on ${facts.closes.unstored === 1 ? "it" : "them"} take the price after the day's last event.`
+            : ""}
           {facts.nearest > 0
-            ? ` ${n(facts.nearest, "One collateral flow takes", "collateral flows take")} the nearest priced day's price (the page prices at most ${MORPHO_PRICE_DAYS} days).`
+            ? ` ${n(facts.nearest, "One collateral flow falls on a day with no price, and takes", "collateral flows fall on days with no price, and take")} the nearest within ${NEAR_DAYS} days; the asterisk beside the figure names each day.`
+            : ""}
+          {facts.noFigure > 0
+            ? ` ${n(facts.noFigure, "One collateral flow has", "collateral flows have")} no figure in ${loanSymbol}, with no price within ${NEAR_DAYS} days.`
+            : ""}
+          {facts.nearest + facts.noFigure > 0 && !facts.closes
+            ? ` The page prices at most ${MORPHO_PRICE_DAYS} days.`
             : ""}{" "}
-          No daily oracle price is recorded, so between days with events the collateral keeps the price of the latest
-          priced day, and a price more than 30 days old is stated as such.
+          {facts.closes
+            ? `Between days with events the collateral takes the price at each day's close; a day with none takes the nearest within ${NEAR_DAYS} days, and beyond that the line breaks.`
+            : `No daily oracle price is recorded, so between days with events the collateral keeps the price of the latest priced day, and a price more than ${nearOnly ? NEAR_DAYS : 30} days old is stated as such.`}
+        </p>
+      )}
+      {facts && (facts.unreadDays > 0 || facts.nowUnread) && again && (
+        <p>
+          <TryAgain ask={again}>
+            {[
+              facts.nowUnread ? `${coll}'s current price was not read.` : null,
+              facts.unreadDays > 0
+                ? `${coll}'s price was not read for ${n(facts.unreadDays, "one day", "days")} with events.`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" ")}
+          </TryAgain>
         </p>
       )}
     </div>

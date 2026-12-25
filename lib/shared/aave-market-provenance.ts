@@ -30,6 +30,7 @@
 // stored read and why; `readBy: null` (the web read the chain) names the block
 // alone. A caller that passes no `readBy` keeps "@ head".
 
+import { noPriceWords } from "@/lib/shared/left-out";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { aaveMarketConfig, type AaveMarketKey } from "@/lib/shared/aave-market-configs";
 import type { Provenance } from "@/components/shared/provenance";
@@ -194,19 +195,6 @@ const unpricedRows = (rows: readonly PricedTokens[]) =>
 export const aaveMarketUnpriced = (rows: readonly PricedTokens[]): string[] => [
   ...new Set(unpricedRows(rows).map((r) => r.symbol)),
 ];
-
-const named = (xs: readonly string[]) =>
-  xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : (xs[0] ?? "");
-
-/** The words beside a total that leaves reserves out: up to three by name. */
-export const withoutWords = (symbols: readonly string[]): string =>
-  symbols.length > 3
-    ? `without ${symbols.slice(0, 2).join(", ")} and ${symbols.length - 2} more`
-    : `without ${named(symbols)}`;
-
-/** The same said in full, each reserve named. */
-export const noPriceWords = (symbols: readonly string[]): string =>
-  `No oracle price was read for ${named(symbols)}, so the dollar total leaves ${symbols.length > 1 ? "them" : "it"} out.`;
 
 /** What a cap-used receipt states: the amount counted, the ceiling, where the
  *  ceiling came from, and (supply side) the treasury's unminted share. */
