@@ -32,6 +32,7 @@ import {
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewOutcome,
+  notStated,
 } from "@/components/shared/first-view/slots";
 import { FirstViewMenuRows, useCopied } from "@/components/shared/first-view/menu-rows";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -319,6 +320,7 @@ export function FrankencoinFirstView({
     );
   const headlines = slots.headlines.map((h) => ({
     ...h,
+    ...(h.hook === "collateral" && v.collateral == null ? notStated(h) : {}),
     said: h.hook === "debt" ? said(v.minted, "ZCHF") : v.collateral != null ? said(v.collateral, sym) : W.unstated,
   }));
   return (

@@ -8,6 +8,12 @@ import { listWords } from "@/lib/shared/flows-sum";
 export const saidAmounts = (legs: readonly { amount: number | null; symbol: string }[]): ReactNode =>
   legs.length === 0 ? null : (
     <span data-prov-exempt="">
-      {listWords(legs.map((l) => `${l.amount == null ? "—" : formatHeadlineAmount(l.amount, l.symbol)} ${l.symbol}`))}
+      {listWords(
+        legs.map((l) =>
+          l.amount == null
+            ? `${l.symbol} (amount not read)`
+            : `${formatHeadlineAmount(l.amount, l.symbol)} ${l.symbol}`,
+        ),
+      )}
     </span>
   );

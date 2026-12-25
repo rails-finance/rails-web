@@ -31,6 +31,7 @@ import {
   glanceShare,
   type FirstViewFigure,
   type FirstViewSlots,
+  notStated,
 } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
@@ -503,7 +504,11 @@ export function LidoLendFirstView({ p: served, live: read, rows, priceAssets, me
   const drawn: FirstViewSlots = open
     ? {
         ...slots,
-        headlines: slots.headlines.map((h) => ({ ...h, said: amounts[h.hook] ?? h.said })),
+        headlines: slots.headlines.map((h) => ({
+          ...h,
+          ...(amounts[h.hook] == null ? notStated(h) : {}),
+          said: amounts[h.hook] ?? h.said,
+        })),
         figures: side === "borrow" ? slots.figures : supplyFigures(life, m, live, supplyNow, missing),
       }
     : {

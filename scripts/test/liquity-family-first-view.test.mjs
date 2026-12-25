@@ -291,3 +291,9 @@ test("Liquity V2: a delegate no longer maintained is said under the balances of 
   has("v2NoDebt", "no debt");
   assert.doesNotMatch(got.v2NoDebt.html, /data-first-view-notice|>—</);
 });
+
+test("a Trove with nothing on one side says so in words", () => {
+  has("v2NoDebt", "holds 10.00 wstETH of collateral and owes nothing.");
+  has("asymmetryNoDebt", "of collateral and owes nothing.");
+  assert.match(got.v2OwesOnly.text, /owes 12\.0K BOLD ?, with no collateral\./);
+});

@@ -242,6 +242,14 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   // of a debt no longer owed has no place in the figures or the summary.
   const repaid = differs?.stale === true && spec.live?.owes === false && !unlisted && states(debtHead);
   const figures = spec.figures.filter((f) => !(debtless && f.debt) && !(repaid && isBorrowRate(f)));
+  // With no headline for the debt, the summary says there is none, or that a
+  // read that failed leaves it unknown. It says neither where the read finds one.
+  const debtSide =
+    !debtless || spec.live?.owes === true || (spec.noDebt !== true && stillReads(card))
+      ? undefined
+      : spec.noDebt === true || spec.glance?.unavailable !== NOT_READ
+        ? ("none" as const)
+        : ("unread" as const);
   const slots = firstViewFromCard(card, {
     ...(differs ? { notice: differs.line } : {}),
     hook: spec.hook,
@@ -260,12 +268,17 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
     return {
       ...slots,
       ...(differs?.stale ? { past: true } : {}),
+      ...(debtSide ? { debt: debtSide } : {}),
       headlines: slots.headlines.map((h) =>
-        h.value === "—" && !h.pending && !differs && spec.glance?.unavailable === NOT_READ
-          ? stillReads(card)
-            ? { ...h, value: null, pending: true }
-            : { ...h, value: NOT_READ, unavailable: true as const }
-          : h,
+        h.none && h.hook === collHead && spec.live?.holds === true
+          ? { ...h, none: false, noticed: true }
+          : h.value === "—" && !h.pending && !differs && spec.glance?.unavailable === NOT_READ
+            ? stillReads(card)
+              ? { ...h, value: null, pending: true }
+              : { ...h, none: false, value: NOT_READ, unavailable: true as const }
+            : h.none && h.value === "—" && !differs
+              ? { ...h, value: "None" }
+              : h,
       ),
       figures: cardFigures(card, slots, figures, {
         glance: spec.glance?.unavailable,

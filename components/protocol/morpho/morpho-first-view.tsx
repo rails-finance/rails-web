@@ -310,9 +310,8 @@ export function MorphoFirstView({
   const told = ({ hook, value, said: summary }: FirstViewHeadline): ReactNode => {
     if (hook !== "collateral" && hook !== "debt") return summary;
     if (v.collateralDecimalsUnread || v.loanDecimalsUnread) return value;
-    return hook === "collateral"
-      ? said(v.collateral, collSym)
-      : said(v.currentDebt?.amount ?? v.borrowed, v.loanSymbol);
+    const amount = hook === "collateral" ? v.collateral : (v.currentDebt?.amount ?? v.borrowed);
+    return amount > 0 ? said(amount, hook === "collateral" ? collSym : v.loanSymbol) : undefined;
   };
   const peakColl = v.collateralDecimalsUnread ? "—" : said(v.peakCollateral, collSym);
   const peakDebt = v.loanDecimalsUnread ? "—" : said(v.peakDebtOwed ?? v.peakBorrowed, v.loanSymbol);

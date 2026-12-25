@@ -165,6 +165,8 @@ process.stdout.write(
       // The index's row states neither side of the glance.
       waitingBare: overview(sample, null, { pending: true, view: { collateral: null, liqPrice: null } }),
       failedBare: overview(sample, null, { view: { collateral: null, liqPrice: null } }),
+      owesOnly: overview(sample, { ...quiet, collateral: 0, collateralRaw: "0" }),
+      noDebt: overview(sample, { ...quiet, minted: 0, mintedRaw: "0" }),
       expired: overview(expired, expired.chain),
       expiredEmpty: overview(
         expired,

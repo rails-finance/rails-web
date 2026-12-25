@@ -261,14 +261,27 @@ export function AaveV4FirstView({
     const side = aaveV4SpokeSideUsd(spoke, hook === "supplied" ? "supply" : hook === "debt" ? "debt" : "collateral");
     return side != null && side.prov == null && side.state !== "pending";
   };
+  // The read finds a debt and nothing enabled as collateral.
+  const bare = chain != null && !chain.reserves.some((r) => r.isCollateral && BigInt(r.supplyBalanceRaw) > BigInt(0));
   const said: FirstViewSlots = {
     ...slots,
-    headlines: slots.headlines.map((h) => (unpriced(h) ? { ...h, said: W.unpricedAmount } : h)),
+    headlines: slots.headlines.map((h) =>
+      h.hook === "collateral" && bare
+        ? { ...h, value: "None", none: true }
+        : unpriced(h)
+          ? { ...h, said: W.unpricedAmount }
+          : h,
+    ),
   };
   const [supplied] = said.headlines;
   const debtSaid = said.headlines.find((h) => h.hook === "debt" && !h.pending);
   const summary = unseen ? (
-    debtSaid && fillNodes(W.owesOnly, { debt: debtSaid.said ?? debtSaid.value }, NAME)
+    debtSaid && (
+      <>
+        {fillNodes(W.owesOnly, { debt: debtSaid.said ?? debtSaid.value }, NAME)}
+        {live !== null && ` ${W.collateralUnread}`}
+      </>
+    )
   ) : owes || !supplied || supplied.pending ? (
     <FirstViewSummary slots={said} />
   ) : (

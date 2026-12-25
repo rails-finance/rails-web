@@ -430,7 +430,7 @@ export function FluidFirstView({
           ...(h.hook === "collateral" && earns
             ? { tip: [h.tip, W.supplyRateTip(earns)].filter(Boolean).join(" ") }
             : {}),
-          said: h.hook === "debt" ? said(Math.max(0, owed), debt) : said(Math.max(0, held), coll),
+          said: h.hook === "debt" ? (owed > 0 ? said(owed, debt) : undefined) : held > 0 ? said(held, coll) : undefined,
         })),
       }
     : {

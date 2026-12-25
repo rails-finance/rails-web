@@ -92,6 +92,11 @@ export function glanceShare(held: number | null, owed: number | null): Pick<Firs
 /** What a figure says where the read it needs ended with no answer. */
 export const NOT_READ = "not read";
 
+/** A headline whose card had no value because the figure was never stated: the
+ *  slots took it for a side with nothing in it. */
+export const notStated = (h: FirstViewHeadline): FirstViewHeadline =>
+  h.none ? { ...h, value: NOT_READ, unavailable: true, none: false } : h;
+
 /** The glance where the live read its sides come from ended with no answer. */
 export const GLANCE_NOT_READ: Pick<FirstViewGlance, "share" | "unavailable"> = { share: null, unavailable: NOT_READ };
 
@@ -133,6 +138,12 @@ export interface FirstViewHeadline {
   /** The read ended without it: `value` says why, and the summary takes
    *  `said` alone. */
   unavailable?: true;
+  /** The side holds nothing, and the page knows it: the summary says so in
+   *  words. A side whose amount is not known leaves it unset. */
+  none?: boolean;
+  /** The notice says what the read finds on this side, so the summary leaves
+   *  it out. */
+  noticed?: boolean;
   /** A small line under the amount: a closed side's other assets. */
   below?: ReactNode;
   /** The assets behind the amount, opened by a press on it. */
@@ -238,6 +249,9 @@ export interface FirstViewSlots {
   outcome?: FirstViewOutcome | null;
   /** Up to two; the glance sits beside them. */
   headlines: FirstViewHeadline[];
+  /** The debt where no headline states it: nothing owed, or not read. Unset
+   *  while it is being read, or where the notice says it. */
+  debt?: "none" | "unread";
   /** What a reader must know of the balances, directly under them: the card's
    *  notice, or that the live read no longer finds them. */
   notice?: ReactNode;
@@ -380,6 +394,7 @@ export function firstViewFromCard(card: PositionCardDetailSlots, rest: FirstView
       tip: tipOf(h.labelTip),
       ...tipped(h.id),
       value: shown(h.value, h.unavailable),
+      ...((h.value == null || h.value === "None") && !h.pending && !h.unavailable ? { none: true } : {}),
       assets: h.assets,
       usd: h.usd,
       ...(h.below != null ? { below: h.below } : {}),

@@ -380,3 +380,10 @@ test("a sale's card says who left the stake unbought, and its last sale what bec
     [["won.unbought"], ["won.unbought", "won.closed"]],
   );
 });
+
+test("a side with nothing in it says so in words, and a collateral never stated says that instead", () => {
+  const o = R().overview;
+  assert.match(text(o.owesOnly), /owes 33\.0K ZCHF, with no collateral\./);
+  assert.match(text(o.failedBare), /holds an unstated amount of collateral and 33\.0K ZCHF of debt\./);
+  assert.match(text(o.noDebt), /of collateral and owes nothing\./);
+});

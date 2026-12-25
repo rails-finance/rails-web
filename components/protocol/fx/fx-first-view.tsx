@@ -32,6 +32,7 @@ import {
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewSlots,
+  notStated,
 } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
@@ -397,7 +398,8 @@ export function FxOverview({
           const tip = h.hook === "debt" ? null : withdrawTip(v, reads);
           return {
             ...h,
-            ...(n != null ? { said: said(n, sym) } : {}),
+            ...(n == null ? notStated(h) : { none: n <= DUST }),
+            ...(n != null && n > DUST ? { said: said(n, sym) } : {}),
             ...(tip ? { tip: [h.tip, tip].filter(Boolean).join(" ") } : {}),
           };
         }),

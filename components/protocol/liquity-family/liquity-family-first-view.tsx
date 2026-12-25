@@ -212,6 +212,7 @@ export function liquityFamilyFirstViewSlots(p: LiquityFamilyFirstViewProps): Fir
   const said = p.said;
   const headlines = slots.headlines.map((h) => ({
     ...h,
+    none: h.hook === "debt" ? noDebt : h.none,
     said: (
       <>
         {h.value} {h.hook === "debt" ? said.debt : said.coll}

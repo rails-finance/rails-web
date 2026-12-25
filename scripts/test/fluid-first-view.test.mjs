@@ -157,3 +157,9 @@ test("a pair in pool shares says Rails has no price for them, with the vault's r
   lacks("sharesClosed", "The ratio is the vault's");
   lacks("sharesClosed", "For the owner");
 });
+
+test("a side with nothing in it says so in words, and one not read says that instead", () => {
+  has("owesOnly", "owes 50.00 USDT, with no collateral.");
+  has("owesOnlyFailed", "owes 50.00 USDT. Its collateral was not read.");
+  has("supplyOnly", "of collateral and owes nothing.");
+});

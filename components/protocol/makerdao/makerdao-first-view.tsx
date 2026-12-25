@@ -271,5 +271,7 @@ export function MakerdaoFirstView({
     // The card's date is its last activity, which may not be the liquidation.
     ...(endedAs === "liquidatedUndated" ? { date: null } : {}),
   };
-  return <FirstViewWithReceipts slots={{ ...slots, outcome, note: makerVaultNote(v, liquidatedBefore) }} />;
+  // The card states an empty side as 0.
+  const headlines = slots.headlines.map((h) => (h.hook === "collateral" ? { ...h, none: !(v.ink > 0) } : h));
+  return <FirstViewWithReceipts slots={{ ...slots, headlines, outcome, note: makerVaultNote(v, liquidatedBefore) }} />;
 }

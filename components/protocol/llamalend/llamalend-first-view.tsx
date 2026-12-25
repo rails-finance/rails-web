@@ -399,14 +399,19 @@ export function LlamalendFirstView({
       </div>
     ) : null;
 
+  const noLoan = read != null && !read.chainStale && !read.hasLoan && v.debt <= 0;
   const drawn: FirstViewSlots = open
     ? {
         ...slots,
         headlines: slots.headlines.map((h) => ({
           ...h,
+          // The read and the events agree there is no loan.
+          ...(h.hook === "debt" && noLoan ? { value: "None", none: true, unavailable: undefined } : {}),
           said:
             h.hook === "debt"
-              ? said(v.debt, v.borrowedSymbol)
+              ? v.debt > 0
+                ? said(v.debt, v.borrowedSymbol)
+                : undefined
               : v.collateral != null
                 ? said(v.collateral, v.collateralSymbol)
                 : W.unstated,
