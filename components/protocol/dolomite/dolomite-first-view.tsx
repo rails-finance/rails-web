@@ -39,6 +39,7 @@ import {
   ctokenLifeRead,
   ctokenOverviewSlots,
   sinceOpened,
+  withAgain,
 } from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { accountLabelTip, accountNumberId } from "@/lib/dolomite/asset-catalog";
@@ -126,7 +127,7 @@ export function DolomiteFirstView({
   priceAssets,
   menu,
 }: DolomiteFirstViewProps) {
-  const { kept } = useUnreadAtShow(
+  const { kept, release } = useUnreadAtShow(
     loaded.read === "reading" && (served.status !== "open" || served.everLiquidated),
     true,
   );
@@ -207,7 +208,10 @@ export function DolomiteFirstView({
           menu,
         })
       : null;
-  const told = ctokenOverviewSlots(slots, r, v.status, W, note, "the Dolomite overview's summary", last != null);
+  const told = withAgain(
+    ctokenOverviewSlots(slots, r, v.status, W, note, "the Dolomite overview's summary", last != null),
+    kept ? release : undefined,
+  );
   return (
     <FirstViewWithReceipts
       slots={

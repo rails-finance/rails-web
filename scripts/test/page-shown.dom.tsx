@@ -38,6 +38,7 @@ const fetchAll = () => {
   return new Promise<never>(() => {});
 };
 let told = "";
+let ask: () => void;
 /** `placed`: an event page's, opened on the rows round its event. */
 function V2({ placed }: { placed: boolean }) {
   const f = useCompoundV2Flows({
@@ -53,6 +54,7 @@ function V2({ placed }: { placed: boolean }) {
     wallet: "0x0000000000000000000000000000000000000001",
     fixturePrices: { atBlock: {}, daily: {} },
   } as unknown as Parameters<typeof useCompoundV2Flows>[0]);
+  ask = f.told.ask;
   told = `${f.told.read} ${f.told.asked ? "asked" : "not asked"} ${f.told.waited ? "waited" : "not waited"}`;
   return null;
 }
@@ -63,5 +65,6 @@ const root = () => createRoot(document.getElementById("root")!);
   move: (a: Asked) => flushSync(() => set(a)),
   release: () => flushSync(() => release()),
   flows: (placed: boolean) => flushSync(() => root().render(<V2 placed={placed} />)),
+  ask: () => flushSync(() => ask()),
   state: () => ({ shown, drawn, told, histories }),
 };

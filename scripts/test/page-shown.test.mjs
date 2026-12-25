@@ -45,6 +45,8 @@ test("Compound V2: an event page opened by place asks for no history and is not 
   const placed = await open();
   const got = await placed.t("flows", true);
   assert.deepEqual([got.told, got.histories], ["reading not asked not waited", 0]);
+  const pressed = await placed.t("ask");
+  assert.deepEqual([pressed.told, pressed.histories], ["reading asked not waited", 1], "Try again reads it");
   await placed.ctx.close();
   // A page with neither its days nor a life reads the history unasked, and
   // the chart waits for it as the life does.

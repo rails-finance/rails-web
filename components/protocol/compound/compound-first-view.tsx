@@ -7,6 +7,7 @@
 // closed account's lifetime figures come from the page's Lifetime flows
 // (`compoundLife`).
 
+import { withAgain } from "@/components/shared/first-view/ctoken-overview";
 import { UNREAD_FLOWS, useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
@@ -279,7 +280,7 @@ export function CompoundFirstView({
   priceAssets,
   menu,
 }: CompoundFirstViewProps) {
-  const { kept } = useUnreadAtShow(
+  const { kept, release } = useUnreadAtShow(
     loaded.read === "reading" && (served.status !== "open" || served.everLiquidated),
     true,
   );
@@ -467,11 +468,12 @@ export function CompoundFirstView({
   };
   return (
     <FirstViewWithReceipts
-      slots={
+      slots={withAgain(
         drawn?.outcome
           ? { ...drawn, summaryRoom: true, headlines: roomForAllTime(slots!.headlines.map(worded), drawn.headlines) }
-          : drawn
-      }
+          : drawn,
+        kept ? release : undefined,
+      )}
     />
   );
 }

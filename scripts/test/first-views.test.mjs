@@ -889,6 +889,8 @@ test("Compound V2: the page is held for the life only where it waits for that re
   assert.deepEqual(marks("v2ClosedUnasked"), []);
   assert.deepEqual(marks("v2OpenUnasked"), []);
   has("v2ClosedUnasked", "has not read the account's whole history");
+  has("v2ClosedUnasked", "Try again");
+  lacks("v2OpenUnasked", "Try again");
 });
 
 test("Compound V3: the history read tells whether a closed account reopened", () => {

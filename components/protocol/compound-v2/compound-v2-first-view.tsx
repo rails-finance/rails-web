@@ -34,8 +34,8 @@ import {
   ctokenLifeRead,
   ctokenOverviewSlots,
   sinceOpened,
+  withAgain,
 } from "@/components/shared/first-view/ctoken-overview";
-import { StandingWait } from "@/components/shared/lifetime-flows-panel";
 import type { PositionCardSlots } from "@/components/shared/position-card";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { computeCompoundV2CardCaptions, type CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
@@ -205,18 +205,15 @@ export function CompoundV2FirstView({
   const landed = useMemo<Told>(() => {
     const got = toldOf(loaded);
     // Nothing on the page has asked for it.
-    return got.read === "reading" && got.waited === false && got.asked === false ? { ...got, read: "withheld" } : got;
+    return got.read === "reading" && got.waited === false && got.asked === false ? { ...got, read: "failed" } : got;
   }, [loaded]);
   const { kept, release } = useUnreadAtShow(
-    (landed.read === "reading" || landed.read === "withheld") &&
+    (landed.read === "reading" || landed.asked === false) &&
       landed.life == null &&
       (current.status !== "open" || current.everLiquidated),
     { told: landed, v: current },
   );
-  const told = useMemo<Told>(
-    () => (kept ? { ...kept.told, read: kept.told.read === "reading" ? "failed" : kept.told.read } : landed),
-    [kept, landed],
-  );
+  const told = useMemo<Told>(() => (kept ? { ...kept.told, read: "failed" } : landed), [kept, landed]);
   const flows = kept ? UNREAD_FLOWS : loaded;
   const served = useMemo(
     () =>
@@ -324,22 +321,12 @@ export function CompoundV2FirstView({
       : null;
   const overview = ctokenOverviewSlots(slots, r, v.status, W, note, "the Compound V2 overview's summary", lastPeaks);
   // A closed account's peaks and figures come from the read that failed.
-  const again = overview?.outcome && told.read === "failed" ? (kept ? release : told.ask) : undefined;
-  return (
-    <FirstViewWithReceipts
-      slots={
-        overview && again
-          ? {
-              ...overview,
-              note: (
-                <div className="space-y-3 text-sm">
-                  {overview.note}
-                  <StandingWait read="failed" ask={again} />
-                </div>
-              ),
-            }
-          : overview
-      }
-    />
-  );
+  const again =
+    told.read !== "failed" || !told.ask
+      ? undefined
+      : () => {
+          release();
+          told.ask?.();
+        };
+  return <FirstViewWithReceipts slots={withAgain(overview, again)} />;
 }

@@ -34,6 +34,7 @@ import {
   ctokenLifeRead,
   ctokenOverviewSlots,
   sinceOpened,
+  withAgain,
 } from "@/components/shared/first-view/ctoken-overview";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { PositionCardSlots } from "@/components/shared/position-card";
@@ -164,7 +165,7 @@ export function MoonwellFirstView({
   priceAssets,
   menu,
 }: MoonwellFirstViewProps) {
-  const { kept } = useUnreadAtShow(
+  const { kept, release } = useUnreadAtShow(
     loaded.read === "reading" && (served.status !== "open" || served.liquidationCount > 0),
     true,
   );
@@ -261,7 +262,10 @@ export function MoonwellFirstView({
       : null;
   return (
     <FirstViewWithReceipts
-      slots={ctokenOverviewSlots(slots, r, v.status, W, note, "the Moonwell overview's summary", last != null)}
+      slots={withAgain(
+        ctokenOverviewSlots(slots, r, v.status, W, note, "the Moonwell overview's summary", last != null),
+        kept ? release : undefined,
+      )}
     />
   );
 }
