@@ -1408,7 +1408,7 @@ test("a side with nothing in it says so in words, and one not read says that ins
     sparkNoDebt: /of collateral and owes nothing\./,
     // The debt not read, one amount not read, and neither side holding.
     v2DebtUnread: "This position on Compound V2 holds $35.0K of supplied assets. Its debt was not read.",
-    v2LegUnread: "This position on Compound V2 holds ETH (amount not read) of supplied assets and 12.0K DAI of debt.",
+    v2LegUnread: "This position on Compound V2 owes 12.0K DAI. Its supplied ETH was not read.",
     v2Neither: "This position on Compound V2 holds nothing and owes nothing.",
     // Supplied, and none of it collateral.
     aaveUnbacked: /supplies 10\.00.* and owes 12\.0K/,

@@ -413,7 +413,7 @@ export function spokenSide(
 }
 
 /** "WETH", "WETH and USDC", "WETH, USDC and DAI". */
-export const listWords = (xs: string[]): string =>
+export const listWords = (xs: readonly string[]): string =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 /** The line under a side's sum that says how it is valued and what its

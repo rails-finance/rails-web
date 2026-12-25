@@ -26,6 +26,7 @@ import { StandingSlot } from "@/components/shared/event-pane";
 import { Prov, ProvDetached, ProvInert } from "@/components/shared/provenance";
 import { QuietTipsContext } from "@/components/shared/reveal-tip";
 import { BreakdownOverlay, assetsWords } from "@/components/shared/stat-breakdown";
+import { listWords } from "@/lib/shared/flows-sum";
 import { formatUsdValue } from "@/lib/utils/format";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type {
@@ -419,11 +420,16 @@ type SideState = "known" | "none" | "unread" | "unpriced";
 function sideState(h: FirstViewHeadline): SideState | undefined {
   if (h.pending || h.noticed) return undefined;
   if (h.none) return "none";
+  if (h.unreadAssets?.length) return "unread";
   if (h.said != null || (!h.unavailable && h.value != null && h.value !== "—")) return "known";
   return h.unavailable && h.value !== "—" && h.value !== NOT_READ ? "unpriced" : "unread";
 }
 
 const SUPPLIED = "Supplied";
+
+/** A side with its assets before it: "USDC debt". */
+const named = (assets: readonly string[], kind: string | null | undefined) =>
+  assets.length > 0 ? `${listWords(assets)} ${kind}` : kind;
 
 /** The two sides in words: "holds 25 WETH of collateral and 12K DAI of debt".
  *  A side with nothing in it says so ("owes 12K DAI, with nothing supplied"),
@@ -440,18 +446,27 @@ function sidesInWords(slots: FirstViewSlots): { said: ReactNode; missing: string
   const name = held && inSentence(held.label);
   const supplied = held != null && /^supplied/i.test(held.label);
   const nothingHeld = supplied ? "nothing supplied" : `no ${name}`;
+  const heldAssets = held?.unreadAssets ?? [];
+  const owedAssets = debt?.unreadAssets ?? [];
+  const heldKind = held?.label === SUPPLIED ? "supplied assets" : name;
+  const owedKind = debt ? inSentence(debt.label) : "debt";
+  const suppliedAssets = supplied && heldAssets.length > 0;
   const missing = [
-    { state: holds, side: held?.label === SUPPLIED ? "supplied assets" : name },
-    { state: owes, side: debt ? inSentence(debt.label) : "debt" },
-  ].flatMap(({ state, side }) => {
+    {
+      state: holds,
+      side: suppliedAssets ? `supplied ${listWords(heldAssets)}` : named(heldAssets, heldKind),
+      many: suppliedAssets ? heldAssets.length > 1 : heldKind?.endsWith("s"),
+    },
+    { state: owes, side: named(owedAssets, owedKind), many: owedKind.endsWith("s") },
+  ].flatMap(({ state, side, many }) => {
     if (state !== "unread" && state !== "unpriced") return [];
-    const many = side?.endsWith("s");
     return [
       `Its ${side} ${state === "unread" ? `${many ? "were" : "was"} not read` : `${many ? "have" : "has"} no price`}.`,
     ];
   });
   // With neither read, whether the position is open is not known either.
-  if (holds === "unread" && owes === "unread") return { said: "has balances that were not read", missing: [] };
+  if (holds === "unread" && owes === "unread")
+    return { said: `${past ? "had" : "has"} balances that were not read`, missing: [] };
   const said = ((): ReactNode => {
     if (held && holds === "known") {
       const lead =

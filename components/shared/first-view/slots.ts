@@ -127,6 +127,10 @@ export interface FirstViewHeadline {
   /** The amount as the summary says it, where `value` leaves its asset to
    *  the icon ("25.76 WETH"); absent, `value`. */
   said?: ReactNode;
+  /** The side's assets, where none of them has an amount that was read: the
+   *  headline keeps their names beside a dash, and the summary says the side
+   *  was not read. */
+  unreadAssets?: readonly string[];
   /** Drawn in the muted ink: a closed position's peak, a past amount. */
   muted?: boolean;
   /** The amount waits on a read: a placeholder bar stands in its place
