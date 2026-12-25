@@ -264,7 +264,9 @@ const groupDebt = (sheet) => {
     after: Object.fromEntries(d.assets.filter((r) => r.key.startsWith("after-")).map((r) => [r.label, r.amount.text])),
   };
 };
-const { aaveGroupLanes } = await import("@/components/protocol/aave-v3/aave-family-sheet");
+const { aaveGroupLanes, aaveRowSheet, rowSheetUnseen } = await import(
+  "@/components/protocol/aave-v3/aave-family-sheet"
+);
 const aaveLanes = mergeLaneSheet(
   [
     [50, 7],
@@ -285,6 +287,26 @@ const aaveLanes = mergeLaneSheet(
   })),
   "Repays",
 );
+// One row's own sheet, drawn while its account's state is not read.
+const rowSheet = aaveRowSheet({
+  balances: [
+    {
+      side: "debt",
+      symbol: "DAI",
+      address: "0xda1",
+      change: "-43",
+      changeProv: saidAt,
+      after: { value: "7", prov: saidAt },
+    },
+  ],
+  label: "Repay",
+  eventType: "repay",
+  noTotal: "Not read",
+});
+const rowOf = (sheet) => {
+  const d = sheet.sides.find((s) => s.side === "debt");
+  return { total: d.total.none, moved: d.rows.map((r) => r.amount.text), owed: d.assets.map((r) => r.amount.text) };
+};
 // The amounts the pane's Overview lists for the debt.
 const { SheetTopline } = await import("@/components/shared/event-sheet-topline");
 const overview = (sheet) => {
@@ -554,6 +576,7 @@ console.log(
       aave: groupDebt(laneSheetUnseen(aaveLanes, unseenIn("DAI"))),
       overview: [overview(lanes), overview(laneSheetUnseen(lanes, unseenIn("DAI")))],
       market: marketUnseen,
+      row: [rowOf(rowSheet), rowOf(rowSheetUnseen(rowSheet, unseenIn("DAI")))],
     },
     ends,
     says,

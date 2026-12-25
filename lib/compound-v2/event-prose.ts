@@ -39,7 +39,7 @@ export interface CompoundV2ProseInput {
 
 const EPS = 1e-9;
 
-/** The sentence that rests on the market's debts before this event. What the
+/** The sentence that rests on the market's debt before this event. What the
  *  event's log states of its debt is kept. */
 const EARLIER_DEBT: ReadonlySet<string> = new Set(["borrow.first"]);
 

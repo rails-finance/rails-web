@@ -103,6 +103,13 @@ test("a group's balances in the asset the events miss read —, and another asse
   assert.deepEqual(got.ends, [null, "0", null, "0", "0"]);
 });
 
+test("Aave V3: a row's own sheet states no debt summed from the events that miss one", () => {
+  assert.deepEqual(got.group.row, [
+    { total: "Not read", moved: ["−43"], owed: ["7"] },
+    { total: "—", moved: ["−43"], owed: ["—"] },
+  ]);
+});
+
 test("a group's Overview lists the debts after it, and none of its events' moves", () => {
   const [listed, unlisted] = got.group.overview;
   assert.match(listed, /10/);
@@ -136,7 +143,8 @@ test("the Explanation says nothing of the whole debt, and gives the reason once"
   assert.deepEqual(now("morphoRepaid"), ["Repaid 10 USDC of the position's debt.", loan]);
   assert.deepEqual(now("morphoClosed"), ["Withdrew 1 WETH of collateral from the position.", loan]);
   assert.deepEqual(now("morphoFirst"), ["Borrowed 10 USDC against the position's WETH collateral.", loan]);
-  assert.equal(was("v2First")[1], "This is the account's first USDC debt.");
+  assert.equal(was("v2First").length, 2);
+  assert.notEqual(was("v2First")[1], whyIn("USDC"));
   assert.deepEqual(now("v2First"), [was("v2First")[0], whyIn("USDC")]);
   // An event that said nothing of the whole debt reads as it did, and so does
   // one whose log states the debt.

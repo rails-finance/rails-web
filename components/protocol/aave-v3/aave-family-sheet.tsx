@@ -1008,6 +1008,16 @@ const fromRowField = (p: Provenance, field: string, value: string): Provenance =
   via: `${p.via ? `${p.via} · ` : ""}row field ${field} = ${value}`,
 });
 
+/** A row's own sheet where the live read finds a debt its account's events do
+ *  not show. The row's debt is summed from those events, on the chain's index
+ *  or as principal, so it misses that debt too. */
+export const rowSheetUnseen = (sheet: EventSheet, unseen: UnseenDebt): EventSheet => ({
+  ...sheet,
+  sides: sheet.sides.map((s) =>
+    s.side === "debt" && s.rows.length + (s.assets?.length ?? 0) > 0 ? debtUnseen(s, unseen) : s,
+  ),
+});
+
 /** What an Aave-family card hands its group's sheet (`GroupLane`): each
  *  balance its row states, before and after, with the receipt of the row
  *  field it reads (`chain_supply_before`, `debt_after`, `price_usd`). */
