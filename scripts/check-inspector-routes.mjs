@@ -7,9 +7,9 @@
 // its reason.
 //
 // What a page draws is read from the source: from its default export (and its
-// layouts'), through every declaration that one names, to a
-// `<ProvInspectorLayer>`. A page that only imports something else from a file
-// that draws the layer does not count.
+// layouts' and templates'), through every declaration that one names, to the
+// layer's, under whatever name a file imports it. A page that only imports
+// something else from a file that draws the layer does not count.
 //
 //   node --experimental-strip-types scripts/check-inspector-routes.mjs
 //   PRINT=1 …   list the pages found off the list, with where each draws it
@@ -35,7 +35,8 @@ function fileOf(from, spec) {
   return null;
 }
 
-/** A file's declarations: the names each one uses, and whether it draws the layer. */
+/** A file's declarations: the names each one uses, and the members it takes of a
+ *  name (`X.Y`), which stand for X where X is a module's namespace. */
 const files = new Map();
 function read(file) {
   if (files.has(file)) return files.get(file);
@@ -43,11 +44,13 @@ function read(file) {
   const f = { decls: new Map(), imports: new Map(), exports: new Map(), stars: [] };
   files.set(file, f);
   const declare = (name, node) => {
-    const d = { uses: new Set(), modules: [], draws: false };
+    const d = { uses: new Set(), members: [], modules: [] };
     const visit = (n) => {
       if (ts.isTypeNode(n)) return;
-      if ((ts.isJsxSelfClosingElement(n) || ts.isJsxOpeningElement(n)) && n.tagName.getText(sf) === LAYER)
-        d.draws = true;
+      if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression)) {
+        d.members.push([n.expression.text, n.name.text]);
+        return;
+      }
       if (
         ts.isCallExpression(n) &&
         n.expression.kind === ts.SyntaxKind.ImportKeyword &&
@@ -86,6 +89,7 @@ function read(file) {
           const from = (e.propertyName ?? e.name).text;
           f.exports.set(e.name.text, to ? [to, from] : [file, `=${from}`]);
         }
+      else if (to && s.exportClause) f.exports.set(s.exportClause.name.text, [to, "*"]);
       else if (to) f.stars.push(to);
     } else if (ts.isExportAssignment(s)) {
       declare("default", s.expression);
@@ -119,33 +123,48 @@ function resolveExport(file, name, seen = new Set()) {
   const f = read(file);
   if (name === "*") return [...f.exports.keys()].flatMap((n) => resolveExport(file, n, seen));
   const at = f.exports.get(name);
-  if (at) return at[1].startsWith("=") ? [at] : resolveExport(at[0], at[1], seen);
+  if (at?.[1].startsWith("=")) {
+    // A name imported and exported again.
+    const via = f.decls.has(at[1].slice(1)) ? null : f.imports.get(at[1].slice(1));
+    return via ? resolveExport(...via, seen) : [at];
+  }
+  if (at) return resolveExport(at[0], at[1], seen);
   return f.stars.flatMap((s) => resolveExport(s, name, seen));
 }
 
 /** The file whose component draws the layer for a page, or null. */
 function drawnBy(starts) {
-  const queue = starts.flatMap((s) => resolveExport(s, "default"));
+  const queue = [];
+  const reach = (from, targets) => queue.push(...targets.map((t) => [...t, from]));
+  for (const s of starts) reach(s, resolveExport(s, "default"));
   const seen = new Set();
   while (queue.length) {
-    const [file, local] = queue.shift();
+    const [file, local, from] = queue.shift();
     const key = `${file}|${local}`;
     if (seen.has(key)) continue;
     seen.add(key);
     const f = read(file);
     const name = local.slice(1);
+    if (name === LAYER && f.decls.has(name)) return relative(ROOT, from);
     const d = f.decls.get(name);
     if (!d) {
       const via = f.imports.get(name);
-      if (via) queue.push(...resolveExport(...via));
+      if (via) reach(file, resolveExport(...via));
       continue;
     }
-    if (d.draws) return relative(ROOT, file);
-    for (const u of d.uses) {
-      if (f.decls.has(u)) queue.push([file, `=${u}`]);
-      else if (f.imports.has(u)) queue.push(...resolveExport(...f.imports.get(u)));
+    const use = (u) => {
+      if (f.decls.has(u)) reach(file, [[file, `=${u}`]]);
+      else if (f.imports.has(u)) reach(file, resolveExport(...f.imports.get(u)));
+    };
+    for (const u of d.uses) use(u);
+    for (const [x, member] of d.members) {
+      const via = f.imports.get(x);
+      // A namespace: `import * as X`, or an `export * as X` it was imported by.
+      const ns = via && (via[1] === "*" ? via : read(via[0]).exports.get(via[1]));
+      if (ns?.[1] === "*") reach(file, resolveExport(ns[0], member));
+      else use(x);
     }
-    for (const [to, names] of d.modules) for (const n of names) queue.push(...resolveExport(to, n));
+    for (const [to, names] of d.modules) for (const n of names) reach(file, resolveExport(to, n));
   }
   return null;
 }
@@ -153,7 +172,10 @@ function drawnBy(starts) {
 /** Every page under app/ as its route, with the files that draw it. */
 function pages(dir = join(ROOT, "app"), at = [], layouts = []) {
   const names = readdirSync(dir);
-  const over = names.includes("layout.tsx") ? [...layouts, join(dir, "layout.tsx")] : layouts;
+  const over = [
+    ...layouts,
+    ...["layout.tsx", "template.tsx"].filter((n) => names.includes(n)).map((n) => join(dir, n)),
+  ];
   return names.flatMap((n) => {
     const p = join(dir, n);
     if (statSync(p).isDirectory())

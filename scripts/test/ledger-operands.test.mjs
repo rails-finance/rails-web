@@ -99,3 +99,45 @@ test("a chart line with no legs of its own states its events' count and dates", 
     ],
   );
 });
+
+test("an event with several legs on a line counts once, added or left out", () => {
+  const events = [deposit("a", 0, 1, 1), deposit("b", 5, 2, 3), deposit("c", 9, 4, 7)];
+  const gone = { bucket: "in", symbol: "WETH", amount: 1, usd: null, price: null, leftOut: 1 };
+  events[0].legs = [gone, { ...gone, amount: 2 }];
+  events[1].legs = [events[1].legs[0], { ...events[1].legs[0] }];
+  const model = modelOf(events);
+  const span = { events: 2, first: events[1].ts, last: events[2].ts, out: [{ symbol: "WETH", events: 1 }] };
+  assert.deepEqual(lineSpan(model, 9, "in"), span);
+  const sum = eventAssetSum(model, events, "collateral", eventCum(model, events, "c"), "c", [
+    { symbol: "WETH", amount: 7, before: 3, price: 10 },
+  ]);
+  const line = assetTokenSum(sum).lines.find((l) => l.key === "in");
+  assert.deepEqual(line.span(false, true), span);
+  assert.equal(line.span(false).events, 3);
+});
+
+test("a dollar ledger counts a line's events up to where its figures stop", () => {
+  // b and c share a second in two transactions; d is a day on.
+  const events = [deposit("a", 0, 1, 1), deposit("b", 5, 2, 3), deposit("c", 5, 4, 7), deposit("d", 6, 1, 8)];
+  const model = modelOf(events);
+  const { cut } = eventCum(model, events, "b");
+  assert.deepEqual([...cut.later], ["c"]);
+  assert.equal(lineSpan(model, 9, "in", undefined, cut).events, 2);
+  assert.equal(lineSpan(model, 9, "in", undefined, cut, true).events, 1);
+  // One transaction: its totals run to its last event.
+  events[2].tx = events[1].tx;
+  const whole = eventCum(modelOf(events), [...events], "b").cut;
+  assert.equal(whole.later.size, 0);
+  assert.equal(lineSpan(model, 9, "in", undefined, whole).events, 3);
+  // The day's close, where the page cannot split the day.
+  const close = { ts: (D0 + 6) * DAY - 1, later: new Set(), event: { id: "b", ts: events[1].ts } };
+  assert.equal(lineSpan(model, 9, "in", undefined, close).events, 3);
+});
+
+test("a day of events with no parts counts before the cut, not after it, and has no split inside it", () => {
+  const events = [deposit("a", 0, 1, 1, true), deposit("b", 5, 2, 3, true), deposit("c", 9, 4, 7, true)];
+  const model = modelOf(events);
+  const { cut } = eventCum(model, events, "b");
+  assert.equal(lineSpan(model, 9, "in", undefined, cut).events, 2);
+  assert.equal(lineSpan(model, 9, "in", undefined, cut, true).events, null);
+});

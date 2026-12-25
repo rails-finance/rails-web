@@ -115,7 +115,7 @@
                   "event": "TroveUpdated",
                   "param": "_annualInterestRate",
                   "scale": 16,
-                  "raw": "52000000010000000"
+                  "raw": "45000000000000000"
                 }
               },
               "interestBatchManager": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
@@ -138,19 +138,19 @@
                   "event": "TroveUpdated",
                   "param": "_debt",
                   "scale": 18,
-                  "raw": "97028094097110978090839"
+                  "raw": "77028090000000000000000"
                 },
                 "coll": {
                   "event": "TroveUpdated",
                   "param": "_coll",
                   "scale": 18,
-                  "raw": "133126500000000000000"
+                  "raw": "119595600000000000000"
                 },
                 "annualInterestRate": {
                   "event": "TroveUpdated",
                   "param": "_annualInterestRate",
                   "scale": 16,
-                  "raw": "52000000010000000"
+                  "raw": "45000000000000000"
                 }
               },
               "interestBatchManager": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"
@@ -292,7 +292,7 @@
                   "event": "TroveUpdated",
                   "param": "_annualInterestRate",
                   "scale": 16,
-                  "raw": "52000000010000000"
+                  "raw": "45000000000000000"
                 }
               },
               "interestBatchManager": "0xb1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1"

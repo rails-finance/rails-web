@@ -156,7 +156,6 @@ const cvRateProvUnstamped = (side: "supply" | "borrow", coords: CompoundMarketCo
         pclass: "state",
         note: `Comet.${method}(utilization) @ head`,
       },
-      { label: "utilization", kind: "chain", pclass: "state", note: "Comet.getUtilization @ head" },
     ],
   };
 };

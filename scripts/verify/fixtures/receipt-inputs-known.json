@@ -1,9 +1,9 @@
 {
   "asymmetry": [
-    "min(tBTC/USD, BTC/USD)"
+    "The lower of tBTC/USD and BTC/USD. The page reads the PriceFeed's answer alone."
   ],
   "ebisu": [
-    "min(ETH/USD × weETH/ETH, ETH/USD × weETH rate)"
+    "The lower of ETH/USD × weETH/ETH and ETH/USD × weETH rate. The page reads the PriceFeed's answer alone."
   ],
   "morpho": [
     "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))"

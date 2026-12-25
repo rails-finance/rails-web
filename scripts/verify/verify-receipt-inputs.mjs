@@ -9,10 +9,11 @@
 // no receipt to open, and is not read.
 //
 // An input counts as listed where it states a value, and a receipt that lists
-// none is short of every one.
+// none is short of every one. A receipt that states a rule in the formula's place
+// falls short where it lists an input with no value.
 //
 // scripts/verify/fixtures/receipt-inputs-known.json holds the receipts known to
-// fall short, by page, each figure in a formula as "#". A receipt that falls short and is
+// fall short, by page, each figure in a formula or a rule as "#". A receipt that falls short and is
 // not in it fails, and so does an entry no receipt needs any more, so the list
 // only gets shorter. Its "polaris (frozen)" entries are a record alone: Polaris
 // stays as it is (decision 0074), and no page here is one of its.
@@ -89,7 +90,9 @@ const PAGES = {
   lido: `/ethereum/lido/${held("lido-history", "sample").address}?fixture=sample`,
 };
 
-/** The receipts drawn now, each read off the figure's React props: a formula and its input rows. */
+/** The receipts drawn now, each read off the figure's React props: a formula and its input rows; a
+ *  rule and the input rows it lists; or,
+ *  on a figure that prints "—" and has neither a formula nor a rule, its summary, which says why. */
 const drawn = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("[data-prov-covered]")].flatMap((el) => {
@@ -97,15 +100,17 @@ const drawn = (page) =>
       for (let f = key && el[key], i = 0; f && i < 12; f = f.return, i++) {
         const info = f.memoizedProps?.info;
         if (info?.summary)
-          return info.formula
+          return info.formula || (info.rule && info.inputs?.length)
             ? [
                 {
-                  formula: info.formula,
+                  ...(info.formula ? { formula: info.formula } : { rule: info.rule }),
                   summary: info.summary,
                   rows: (info.inputs ?? []).map((x) => ({ label: x.label, value: x.value || "—" })),
                 },
               ]
-            : [];
+            : !info.rule && el.textContent.trim() === "—"
+              ? [{ none: true, summary: info.summary }]
+              : [];
       }
       return [];
     }),
@@ -132,7 +137,7 @@ async function settled(page) {
     await page.waitForTimeout(100);
   }
 }
-/** A receipt's entry: its formula, each figure in it as "#". */
+/** A receipt's entry: its formula or its rule, each figure in it as "#". */
 const entryOf = (formula) => formula.replace(/\d[\d,.]*/g, "#");
 
 const known = json("./fixtures/receipt-inputs-known.json");
@@ -164,9 +169,13 @@ for (const name of names) {
   });
   const page = await context.newPage();
   const seen = new Map();
+  const none = new Set();
   const read = async () => {
     await settled(page);
-    for (const r of await drawn(page)) seen.set(`${r.formula}|${r.summary}`, r);
+    for (const r of await drawn(page)) {
+      if (r.none) none.add(r.summary);
+      else seen.set(`${r.formula ?? r.rule}|${r.summary}`, r);
+    }
   };
   try {
     await page.goto(BASE + PAGES[name], { waitUntil: "load", timeout: 180_000 });
@@ -215,20 +224,26 @@ for (const name of names) {
   const short = new Map();
   for (const r of seen.values()) {
     const rows = r.rows.filter((x) => !["block", "tx"].includes(x.label.toLowerCase()));
-    const missing = untracedInputs(
-      r.formula,
-      // A receipt that lists none is short of every one; the audit alone passes it.
-      rows.length ? rows : [{ label: "\u0000" }],
-    );
-    if (missing.length) short.set(entryOf(r.formula), { missing, summary: r.summary });
+    const missing = r.formula
+      ? untracedInputs(
+          r.formula,
+          // A receipt that lists none is short of every one; the audit alone passes it.
+          rows.length ? rows : [{ label: "\u0000" }],
+        )
+      : rows.filter((x) => x.value === "—").map((x) => x.label);
+    if (missing.length) short.set(entryOf(r.formula ?? r.rule), { missing, summary: r.summary });
   }
   checks += seen.size;
   needed[name] = [...short.keys()].sort();
   const listed = new Set(known[name] ?? []);
-  console.log(`${name}: ${seen.size} receipts with a formula, ${short.size} formulas naming an input not listed`);
-  if (!seen.size) fail(`${name}: no receipt with a formula was drawn`);
+  console.log(
+    `${name}: ${seen.size} receipts with a formula or a rule over inputs, ${short.size} of them short of an input, ${none.size} "—" figures with a reason and no formula`,
+  );
+  if (process.env.PRINT) for (const s of none) console.log(`  — ${s}`);
+  if (!seen.size) fail(`${name}: no receipt with a formula or a rule over inputs was drawn`);
   for (const [entry, { missing, summary }] of short)
-    if (!listed.has(entry)) fail(`${name}: "${entry}" names ${missing.join(", ")}, not among its inputs (${summary})`);
+    if (!listed.has(entry))
+      fail(`${name}: "${entry}" is short of ${missing.join(", ")}: no input states it (${summary})`);
   for (const entry of listed)
     if (!short.has(entry)) fail(`${name}: "${entry}" is listed as known and no receipt needs it`);
 }

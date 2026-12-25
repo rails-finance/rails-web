@@ -43,6 +43,7 @@ import {
   unitOf,
   type FlowBucket,
   type FlowLeg,
+  type LineCut,
   type MarketMove,
   type FlowModel,
   type FlowSegment,
@@ -510,10 +511,13 @@ export function dollarLedger({
   dollars,
   before,
   cents,
+  cut,
 }: {
   model: FlowModel;
   side: FlowSide;
   ev: FocusEvent | null;
+  /** Where the lines stop (`EventCum.cut`): the count of what each adds stops there too. */
+  cut?: LineCut;
   lines: UsdLine[];
   dollars: number;
   before: number | null;
@@ -575,9 +579,8 @@ export function dollarLedger({
         ...(l.seg?.served ? { served: l.seg.served } : {}),
         ...(interest && l.seg?.legs ? { legs: l.seg.legs } : {}),
       });
-      const span: LedgerRow["span"] = ev
-        ? (earlier) =>
-            lineSpan(model, model.rows.length - 1, l.key, undefined, { ts: ev.ts, id: ev.id, before: earlier })
+      const span: LedgerRow["span"] = cut
+        ? (earlier) => lineSpan(model, model.rows.length - 1, l.key, undefined, cut, earlier)
         : undefined;
       if (part && evDollars !== 0) {
         if (l.dollars !== evDollars)
