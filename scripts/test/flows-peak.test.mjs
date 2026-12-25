@@ -42,9 +42,11 @@ test("a day with an unpriced held asset is left out and the asset named", () => 
     [row("collateral", "WETH", 1, 2000)],
     [row("collateral", "WETH", 1, 2100), row("collateral", "XYZ", 10, 0, null)],
   ];
-  const { peak, unpriced } = sidePeaks(heldAt, 0).collateral;
+  const { peak, unpriced, daysLeftOut } = sidePeaks(heldAt, 0).collateral;
   assert.equal(peak.day, 0);
   assert.equal(peak.usd, 2000);
+  assert.equal(daysLeftOut, 1);
+  assert.equal(sidePeaks(heldAt, 0).debt.daysLeftOut, 0);
   assert.deepEqual(unpriced, ["XYZ"]);
 });
 

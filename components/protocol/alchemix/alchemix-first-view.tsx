@@ -144,10 +144,10 @@ function overviewCard(
         peak(
           "peak-deposit",
           W.peakDeposit,
-          W.peakDepositTip(under),
+          W.peakDepositTip(under, life?.depositDaysLeftOut ?? 0),
           life?.peakDeposit,
           under,
-          life ? P.peakDeposit(life.peakAt.deposit, o.myt, under) : undefined,
+          life ? P.peakDeposit(life.peakAt.deposit, o.myt, under, life.depositDaysLeftOut) : undefined,
         ),
         peak(
           "peak-debt",
@@ -320,8 +320,12 @@ export function AlchemixFirstView({
               ? W.peakDebtAlone
               : ""
             : life.peakDebt > 0
-              ? W.peaks
-              : W.peakColl),
+              ? life.depositDaysLeftOut > 0
+                ? W.peaksPart
+                : W.peaks
+              : life.depositDaysLeftOut > 0
+                ? W.peakCollPart
+                : W.peakColl),
         {
           market: sym,
           ended: formatDate(life.to),

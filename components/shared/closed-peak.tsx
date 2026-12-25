@@ -91,6 +91,12 @@ export interface PeakHeadFigure {
 const READ_FAILED = "Unavailable";
 const WITHIN_DAY = "held within a day";
 
+/** Beside the assets with no price: the days a peak leaves out, counted where the count is known. */
+const leftOutNote = (days: number | undefined): string =>
+  days
+    ? `${days.toLocaleString("en-US")} day${days === 1 ? "" : "s"} when one of these had no price ${days === 1 ? "is" : "are"} left out, so the peak may have been higher`
+    : "days when one of these had no price are left out";
+
 /** The card's peak per side, from the page's flows timeline. `held` names
  *  each side's assets as the card lists them. The returned function is
  *  undefined-valued where the card has no timeline (a listing row) or the
@@ -181,7 +187,7 @@ export function useClosedPeaks(
           ],
         });
       if (state === "within-day") return words(WITHIN_DAY, "data-card-held-within-day");
-      const { peak, unpriced } = result;
+      const { peak, unpriced, daysLeftOut } = result;
       if (state === "not-recorded" || !peak) return words(NOT_RECORDED, "data-card-not-recorded");
       const at = formatDate(peak.day * 86_400);
       const prov = heldDayProv(`Peak value, ${label.toLowerCase()}`, at, peak.rows, formatCompactUsd);
@@ -196,7 +202,7 @@ export function useClosedPeaks(
                 label: "assets without a price",
                 value: listWords(unpriced),
                 kind: "derived",
-                note: "days when one of these had no price are left out",
+                note: leftOutNote(daysLeftOut),
               },
             ],
           }

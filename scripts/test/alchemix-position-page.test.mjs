@@ -84,6 +84,50 @@ test("a reopened position's life starts at the deposit into the empty one", () =
   assert.equal(life.reopened.ending, null);
 });
 
+const priceAt = (f, block) =>
+  Number(f.timeline.events.find((e) => e.blockNumber === block).context.data.stateAtBlockFromReading.sharePriceRaw) /
+  1e18;
+
+test("the peak deposit is of the days with a share price near them, and counts the days left out", () => {
+  // The day it opened, when it held the most, has no price within 7 days.
+  const part = life.closedFirstUnpriced;
+  assert.equal(life.closed.peakAt.deposit.block, 25336000);
+  assert.equal(life.closed.depositDaysLeftOut, 0);
+  assert.equal(part.depositDaysLeftOut, 1);
+  assert.ok(part.peakDeposit > 0 && part.peakDeposit < life.closed.peakDeposit);
+  assert.equal(part.peakAt.deposit.priceBlock, part.peakAt.deposit.block);
+  assert.equal(part.peakDebt, life.closed.peakDebt);
+  assert.match(summary(overview.closedFirstUnpriced), /The most it held was .+, over the days with a price, and/);
+  assert.doesNotMatch(summary(overview.closed), /over the days with a price/);
+});
+
+test("a reading with no share price takes one read within 7 days, and names its block", () => {
+  const { peakAt, peakDeposit, depositDaysLeftOut } = life.reopenedNear;
+  assert.equal(depositDaysLeftOut, 0);
+  assert.deepEqual([peakAt.deposit.block, peakAt.deposit.priceBlock], [26048800, 26056000]);
+  near(peakDeposit, peakAt.deposit.shares * priceAt(reopened, 26056000));
+});
+
+test("a life with no share price has no peak deposit, and keeps its peak debt", () => {
+  const { peakDeposit, peakDebt, depositDaysLeftOut } = life.closedUnpriced;
+  assert.equal(peakDeposit, null);
+  assert.equal(peakDebt, life.closed.peakDebt);
+  assert.equal(depositDaysLeftOut, 5);
+  assert.match(summary(overview.closedUnpriced), /The most it owed was/);
+  assert.doesNotMatch(summary(overview.closedUnpriced), /NaN|The most it held/);
+});
+
+test("shares held only on days with no share price have no peak, though the close has one", () => {
+  const { peakDeposit, depositDaysLeftOut } = life.closedHeldUnpriced;
+  assert.equal(peakDeposit, null);
+  assert.equal(depositDaysLeftOut, 5);
+  for (const page of [overview.closedHeldUnpriced, overview.closedUnpriced]) {
+    assert.match(text(page), /Peak deposit(?: [^\d]*)? —/);
+    assert.doesNotMatch(summary(page), /The most it held/);
+  }
+  assert.match(text(overview.closed), /Peak deposit(?: [^\d]*)? [\d,]+/);
+});
+
 test("a life the rows do not reach is not told", () => {
   assert.equal(life.unreadRows, null);
   // Still holding something on its newest row, and closed by the index's word.

@@ -54,6 +54,20 @@ for (const [family, counts] of Object.entries(COUNTS))
     assert.deepEqual([compared, approximate], counts);
   });
 
+test("Alchemix: the saved positions' peak deposits", () => {
+  assert.deepEqual(
+    Object.fromEntries(families.alchemix.filter((r) => r.figure === "peakDeposit").map((r) => [r.name, r.n])),
+    {
+      "base-closed": 498.7593202533597,
+      "base-open": 310441.1380631465,
+      "base-repaid": 6000.677434704976,
+      "closed-self-liquidated": 0.3897642018432465,
+      "open-redeemed": 1719138.810384822,
+      "open-repaid": 39.13480168252003,
+    },
+  );
+});
+
 test("Alchemix: a closed position's debt is what was paid and redeemed, to the contract's rounding", () => {
   const of = (name, figure) => BigInt(families.alchemix.find((r) => r.name === name && r.figure === figure).receipt);
   const WEI = BigInt(10) ** BigInt(22);
