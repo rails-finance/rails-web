@@ -30,6 +30,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 
 const LANE = "live Comet reads (/compound/markets)";
@@ -47,6 +48,8 @@ export interface CompoundMarketCoords {
   baseSymbol?: string;
   /** The market's quote unit — "USD" or "ETH". */
   quoteUnit?: string;
+  /** The market's per-second rates, raw 1e18 integers; unset where the read did not carry them. */
+  ratePerSecond?: { supply: string; borrow: string };
   /** Collateral-level: the collateral token's symbol + address. */
   collateralSymbol?: string;
   collateralAsset?: string;
@@ -146,7 +149,13 @@ const cvRateProvUnstamped = (side: "supply" | "borrow", coords: CompoundMarketCo
     via: `${LANE} · Comet.${method}(utilization) × seconds/year @ head`,
     formula: "per-second rate × 31,536,000",
     inputs: [
-      { label: "per-second rate", kind: "chain", pclass: "state", note: `Comet.${method}(utilization) @ head` },
+      {
+        label: "per-second rate",
+        value: coords.ratePerSecond ? formatUnitsExact(coords.ratePerSecond[side], 18) : undefined,
+        kind: "chain",
+        pclass: "state",
+        note: `Comet.${method}(utilization) @ head`,
+      },
       { label: "utilization", kind: "chain", pclass: "state", note: "Comet.getUtilization @ head" },
     ],
   };

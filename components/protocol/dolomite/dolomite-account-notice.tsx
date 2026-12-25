@@ -223,7 +223,14 @@ export function DolomiteAccountNotice({
             node: (
               <>
                 The supplied markets earn up to{" "}
-                <Prov info={dolomiteSupplyRateProv(top.symbol, top.marketId, serverReadOf(chain))}>
+                <Prov
+                  info={dolomiteSupplyRateProv(
+                    top.symbol,
+                    top.marketId,
+                    { ...top, earningsRate: chain.earningsRate },
+                    serverReadOf(chain),
+                  )}
+                >
                   {top.supplyAprPct!.toFixed(2)}%
                 </Prov>{" "}
                 APR.

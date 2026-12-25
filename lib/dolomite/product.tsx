@@ -180,8 +180,21 @@ function Tags({ m }: { m: DolomiteMarketRow }) {
   );
 }
 
-function marketRow(m: DolomiteMarketRow, axisMax: number, block: number, readBy: ServerRead | undefined) {
-  const coords: DolomiteMarketCoords = { blockNumber: block, marketId: m.marketId, symbol: m.symbol, readBy };
+function marketRow(
+  m: DolomiteMarketRow,
+  axisMax: number,
+  block: number,
+  earningsRate: number | null,
+  readBy: ServerRead | undefined,
+) {
+  const coords: DolomiteMarketCoords = {
+    blockNumber: block,
+    marketId: m.marketId,
+    symbol: m.symbol,
+    borrowRatePerSecond: m.borrowRatePerSecond,
+    supplyRate: { ...m, earningsRate },
+    readBy,
+  };
   // The table's amount cells (D1, decision 0047): the token amount over its
   // oracle dollars (getMarketPrice at the read's block), the amount an echo of
   // the dollar figure's receipt. Null where the cell keeps one line: no price
@@ -682,7 +695,7 @@ function table(data: DolomiteMarketsResponse, readBy: ServerRead | undefined): R
       { key: "spread", label: "Spread", align: R, className: NUM, tip: TIP.spread },
       { key: "util", label: "Utilisation", wide: true, tip: TIP.util },
     ],
-    rows: data.markets.map((m) => marketRow(m, axisMax, data.blockNumber, readBy)),
+    rows: data.markets.map((m) => marketRow(m, axisMax, data.blockNumber, data.risk.earningsRate, readBy)),
     defaultSort: { key: "supplied", dir: "desc" },
     emptyFiltered: "No markets match this filter.",
     tools: {

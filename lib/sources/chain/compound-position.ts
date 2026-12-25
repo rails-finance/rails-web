@@ -257,6 +257,7 @@ async function loadCompoundPositions(
       utilization: Number(utilization[i]) / FACTOR,
       supplyApr: (Number(p3[tail + 1] as bigint) * SECONDS_PER_YEAR) / FACTOR,
       borrowApr: (Number(p3[tail + 2] as bigint) * SECONDS_PER_YEAR) / FACTOR,
+      ratePerSecond: { supply: String(p3[tail + 1]), borrow: String(p3[tail + 2]) },
       baseBorrowMin: Number(p1[b + 6] as bigint) / 10 ** m.baseDecimals,
       chainStale: false,
     } satisfies CompoundMarketChainResponse;
@@ -436,6 +437,7 @@ async function loadStatedRosterPositions(
       utilization: Number(utilization[i]) / FACTOR,
       supplyApr: (Number(rates[i * 2] as bigint) * SECONDS_PER_YEAR) / FACTOR,
       borrowApr: (Number(rates[i * 2 + 1] as bigint) * SECONDS_PER_YEAR) / FACTOR,
+      ratePerSecond: { supply: String(rates[i * 2]), borrow: String(rates[i * 2 + 1]) },
       baseBorrowMin: Number(r[6] as bigint) / 10 ** m.baseDecimals,
       chainStale: false,
     };

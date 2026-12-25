@@ -620,6 +620,7 @@
         "marginPremium": 0,
         "borrowAprPct": 1.7,
         "supplyAprPct": 0.7,
+        "utilisation": 0.514705882352941,
         "isClosing": false
       },
       {
@@ -635,6 +636,7 @@
         "marginPremium": 0,
         "borrowAprPct": 5.1,
         "supplyAprPct": 3.2,
+        "utilisation": 0.784313725490196,
         "isClosing": false
       },
       {
@@ -650,6 +652,7 @@
         "marginPremium": 0.08974358974358973,
         "borrowAprPct": 0.9,
         "supplyAprPct": 0.13,
+        "utilisation": 0.180555555555556,
         "isClosing": false
       },
       {
@@ -665,6 +668,7 @@
         "marginPremium": 0,
         "borrowAprPct": 4.6,
         "supplyAprPct": 2.6,
+        "utilisation": 0.706521739130435,
         "isClosing": false
       }
     ],
@@ -680,6 +684,7 @@
     },
     "marginRatio": 0.17647058823529413,
     "liquidationSpread": 0.05,
+    "earningsRate": 0.8,
     "override": { "active": false, "marginRatio": null, "liquidationSpread": null },
     "marginRatioForAccount": 0.17647058823529413,
     "requiredCollateralization": 1.1764705882352942,

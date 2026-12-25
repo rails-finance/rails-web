@@ -54,8 +54,12 @@ export interface DolomiteChainBalance {
   marginPremium: number | null;
   /** Borrow APR (%) — getMarketInterestRate × seconds/year, at head. */
   borrowAprPct: number | null;
+  /** getMarketInterestRate, a raw 1e18 integer. */
+  borrowRatePerSecond?: string | null;
   /** Supply APR (%) — borrow × utilisation × earningsRate. */
   supplyAprPct: number | null;
+  /** Borrowed ÷ supplied in this market (fraction). Null where not read. */
+  utilisation?: number | null;
   /** New borrowing switched off for this market (getMarketIsClosing). Null where not
    *  read. */
   isClosing: boolean | null;
@@ -86,6 +90,8 @@ export interface DolomiteChainResponse {
   marginRatio: number | null;
   /** Global getLiquidationSpread (fraction, e.g. 0.05). */
   liquidationSpread: number | null;
+  /** Global getEarningsRate: the share of borrow interest suppliers get (fraction). */
+  earningsRate?: number | null;
   /** ⚠️ The carve-out: getAccountRiskOverrideByAccount. `active` when nonzero —
    *  the account's threshold is the override and the premiums are skipped. */
   override: { active: boolean | null; marginRatio: number | null; liquidationSpread: number | null };

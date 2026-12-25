@@ -2,7 +2,8 @@
 // decision 0062 point 6, ui-jobs 571). A route joins once the dev coverage
 // tripwire sweeps it clean: no `data-prov-uncovered`, no unscoped `<Prov>`
 // warning. The switch is the one way to arm the inspector (ui-jobs 625), so
-// every page that mounts `<ProvInspectorLayer>` is listed. The routes added
+// every page that mounts `<ProvInspectorLayer>` is here or, with its reason, in
+// lib/shared/prov-preference-off.ts (`npm run check:inspector`). The routes added
 // under ui-jobs 625 (event pages and info pages) were swept under ui-jobs 641
 // (13 Nov 2026); what that sweep left open is ui-jobs 648-651
 // and the infra list's "rails-api answers 502 read_failed for three at-block
@@ -203,6 +204,8 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/lido/info",
   "/ethereum/lido-lend/[positionId]",
   "/ethereum/lido-lend/[positionId]/event/[eventId]",
+  "/ethereum/lido-lend/map/[address]",
+  "/ethereum/lido-lend/markets/[marketId]",
   "/ethereum/liquity-v1",
   "/ethereum/liquity-v1/[wallet]",
   "/ethereum/liquity-v1/[wallet]/event/[eventId]",

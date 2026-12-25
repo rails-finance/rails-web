@@ -252,6 +252,7 @@ export function compoundRateRow(side: "supply" | "borrow", live: CompoundLiveRea
     baseSymbol: chain.baseSymbol,
     quoteUnit: chain.quoteUnit,
     blockNumber: chain.blockNumber,
+    ratePerSecond: chain.ratePerSecond,
     readBy: serverReadOf(chain),
   };
   return { ...base, value: <Prov info={cvRateProv(side, coords)}>{(apr * 100).toFixed(2)}%</Prov> };

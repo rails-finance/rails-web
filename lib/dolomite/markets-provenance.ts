@@ -34,6 +34,8 @@ import { noPriceWords } from "@/lib/shared/left-out";
 import type { Provenance } from "@/components/shared/provenance";
 import { stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { DOLOMITE_ADDRESSES } from "@/lib/dolomite/asset-catalog";
+import { supplyRateRows, type SupplyRateTerms } from "@/lib/dolomite/supply-rate-rows";
+import { formatUnitsExact } from "@/lib/utils/format";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 
 const LANE = "live DolomiteMargin reads (/dolomite/markets)";
@@ -49,6 +51,10 @@ export interface DolomiteMarketCoords {
   marketId?: number;
   /** The market's token symbol (display only). */
   symbol?: string;
+  /** getMarketInterestRate, a raw 1e18 integer. */
+  borrowRatePerSecond?: string | null;
+  /** What the market's supply rate is worked from. */
+  supplyRate?: SupplyRateTerms;
 }
 
 /** A builder's receipt, stamped with the rails-server read its coordinates
@@ -256,7 +262,15 @@ export const dolRateProv = stamped((side: "supply" | "borrow", c: DolomiteMarket
       contract: marginContract(),
       via: `${LANE} · getMarketInterestRate × seconds/year @ head`,
       formula: "per-second rate × seconds per year",
-      inputs: [{ label: "per-second rate", kind: "chain", pclass: "state", note: "getMarketInterestRate @ head" }],
+      inputs: [
+        {
+          label: "per-second rate",
+          value: c.borrowRatePerSecond ? formatUnitsExact(c.borrowRatePerSecond, 18) : undefined,
+          kind: "chain",
+          pclass: "state",
+          note: "getMarketInterestRate @ head",
+        },
+      ],
     };
   }
   return {
@@ -266,16 +280,7 @@ export const dolRateProv = stamped((side: "supply" | "borrow", c: DolomiteMarket
     contract: marginContract(),
     via: `${LANE} · borrow APR × utilisation × getEarningsRate @ head`,
     formula: "borrow APR × utilisation × earnings rate",
-    inputs: [
-      {
-        label: "borrow APR",
-        kind: "chain-derived",
-        pclass: "state",
-        note: "getMarketInterestRate × seconds/year @ head",
-      },
-      { label: "utilisation", kind: "chain-derived", pclass: "state", note: "borrowed ÷ supplied @ head" },
-      { label: "earnings rate", kind: "chain", pclass: "state", note: "getEarningsRate @ head" },
-    ],
+    inputs: supplyRateRows(c.supplyRate),
   };
 });
 

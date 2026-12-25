@@ -863,8 +863,9 @@
     "isBorrowCollateralized": true,
     "isLiquidatable": false,
     "utilization": 0.82,
-    "supplyApr": 0.0341,
-    "borrowApr": 0.0512,
+    "supplyApr": 0.034100000011152,
+    "borrowApr": 0.0512000000136,
+    "ratePerSecond": { "supply": "1081303907", "borrow": "1623541350" },
     "baseBorrowMin": 100,
     "chainStale": false
   },

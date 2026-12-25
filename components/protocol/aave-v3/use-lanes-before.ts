@@ -1,8 +1,10 @@
 "use client";
 
 // The scaled balance each side of an event started from: the last earlier row
-// on the page that stored one for the same reserve and side
-// (lib/aave-family/lane-rows.ts). Aave V3 and SparkLend.
+// for the same reserve and side whose stored one comes to this event's balance
+// before (lib/aave-family/lane-rows.ts). A liquidation's fee transfer is an
+// earlier log of its transaction, and its balance is past the liquidation's.
+// Aave V3 and SparkLend.
 
 import { useContext } from "react";
 import { PreviousEventContext } from "@/components/shared/chain-truth-event";
@@ -16,16 +18,15 @@ export function useLanesBefore(id: string | undefined, row: LaneRow): Partial<Re
   const previousOf = useContext(PreviousEventContext);
   const of = (side: LaneSide) => {
     const symbol = laneSymbol(row, side);
-    const stores = (e: BaseActivityEvent) => {
-      const r = rowOf(e);
-      const scaled = side === "supply" ? r?.raw?.supplyScaledAfter : r?.raw?.debtScaledAfter;
-      return !!r && !!symbol && scaled != null && laneSymbol(r, side) === symbol;
-    };
-    const last = id ? previousOf?.(id, stores) : null;
-    return laneBefore(last ? rowOf(last) : undefined, side, {
+    const here = {
       rawBefore: side === "supply" ? row.raw?.supplyBefore : row.raw?.debtBefore,
       index: side === "supply" ? row.raw?.supplyIndex : row.raw?.debtIndex,
-    });
+    };
+    const from = (e: BaseActivityEvent | null | undefined) => {
+      const r = e ? rowOf(e) : undefined;
+      return laneBefore(r && symbol && laneSymbol(r, side) === symbol ? r : undefined, side, here);
+    };
+    return from(id ? previousOf?.(id, (e) => from(e) != null) : null);
   };
   return { supply: of("supply"), debt: of("debt") };
 }

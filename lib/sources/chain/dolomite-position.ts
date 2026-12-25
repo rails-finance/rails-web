@@ -231,7 +231,9 @@ export async function loadDolomitePositionFromChain(
         valueUsd: priceUsd != null ? Math.abs(weiScaled) * priceUsd : null,
         marginPremium: premium,
         borrowAprPct,
+        borrowRatePerSecond: rateRaw?.value.toString() ?? null,
         supplyAprPct,
+        utilisation,
         isClosing: ok<boolean>(second[base + 5]),
       };
     });
@@ -259,6 +261,7 @@ export async function loadDolomitePositionFromChain(
       },
       marginRatio,
       liquidationSpread,
+      earningsRate,
       override,
       marginRatioForAccount,
       requiredCollateralization: marginRatioForAccount != null ? 1 + marginRatioForAccount : null,
