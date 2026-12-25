@@ -907,8 +907,8 @@ export function CombinedFlows({
         const stop = day >= today ? model.liveStop : Math.max(0, day - startDay);
         const h = combinedAt(model, bars, { stop, barStop: null }).head;
         v = {
-          collateral: h.collateral.now,
-          debt: h.debt.now,
+          collateral: figureOf(h.collateral),
+          debt: figureOf(h.debt),
           price: priced ? (priceReadout(priced, day, model.gapDays)?.point[1] ?? null) : null,
           level: priced ? (levelAt(priced, day)?.[1] ?? null) : null,
           warn: priced?.warn ? (levelAt(priced, day, "warn")?.[1] ?? null) : null,
@@ -944,8 +944,8 @@ export function CombinedFlows({
     const b = day > lo ? valuesAt(lo + 1) : a;
     const mix = (p: number | null, q: number | null) => (p == null || q == null ? p : p + (q - p) * (day - lo));
     lwApi.current.glide(day, g != null, {
-      collateral: mix(a.collateral, b.collateral) ?? 0,
-      debt: mix(a.debt, b.debt) ?? 0,
+      collateral: mix(a.collateral, b.collateral),
+      debt: mix(a.debt, b.debt),
       price: mix(a.price, b.price),
       level: mix(a.level, b.level),
       warn: mix(a.warn, b.warn),
@@ -1212,8 +1212,8 @@ export function CombinedFlows({
           cursorDay={cursorDay}
           dim={dim}
           at={{
-            collateral: head.collateral.now,
-            debt: head.debt.now,
+            collateral: figureOf(head.collateral),
+            debt: figureOf(head.debt),
             price: cursorPrice,
             level: cursorLevel,
             warn: cursorWarn,
@@ -1511,6 +1511,12 @@ function Steady({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/** A side's figure on the chart, null where its label reads "—". */
+const figureOf = (st: Parameters<typeof shownNow>[0]): number | null => {
+  const v = shownNow(st);
+  return Number.isFinite(v) ? v : null;
+};
 
 /** The flows line's points (`flowLinePoints`: a break on each day an asset
  *  held there has no price), and its axis labels: compact ("$4M", "$250k"),
