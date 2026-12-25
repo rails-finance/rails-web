@@ -28,6 +28,7 @@ import type { NearRowsHandle } from "@/components/shared/near-rows";
 import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import { gapAt, type PlaceGap } from "@/lib/shared/timeline-place";
 import type { RowAnchor } from "@/components/shared/pane-scroll";
+import { gapName, readWait } from "@/components/shared/read-wait";
 
 /** The strip's rest before the pane draws a dragged-to row's body. */
 const REST_MS = 120;
@@ -121,6 +122,7 @@ export function usePaneSelect<R>({
     let owed = false;
     // What waits for rows not yet drawn.
     let waiting: (() => void) | null = null;
+    const reads = readWait(() => live.current.placed?.gaps);
     // The gap a step last read into, and whether the step under way is
     // the one that waited for it.
     let opened: string | null = null;
@@ -500,6 +502,17 @@ export function usePaneSelect<R>({
         reveal();
       });
     };
+    /** `on` goes on once the read of a gap has its rows in the list. */
+    const waitRead = (on: () => void, gap: string, got: Promise<boolean> | undefined) => {
+      waiting = on;
+      if (!got) return;
+      reads.start(on, gap, got, () => waiting === on && changed.current());
+      void got.then((ok) => {
+        if (ok || waiting !== on) return;
+        waiting = null;
+        showGap(gap);
+      });
+    };
     const step: typeof pane.step = (dir) => {
       landed = false;
       const mine = waits.next();
@@ -527,28 +540,18 @@ export function usePaneSelect<R>({
           step(dir);
           going = false;
         };
-        waiting = on;
-        void live.current.placed?.readOn(gap, from).then((ok) => {
-          if (ok || waiting !== on) return;
-          waiting = null;
-          showGap(name);
-        });
+        waitRead(on, name, live.current.placed?.readOn(gap, from));
       };
       // A gap that a read left as it was is not read again on its own.
-      const name = first ? `${first.lo}-${first.hi}` : null;
+      const name = first ? gapName(first) : null;
       if (dir === "oldest" && placed && first && !(going && name === opened)) {
         opened = name;
-        waiting = () => {
+        const on = () => {
           going = true;
           step("oldest");
           going = false;
         };
-        void placed.readDay(first, utcDay(first.from ?? 0)).then((ok) => {
-          if (ok) return;
-          waiting = null;
-          if (name) showGap(name);
-        });
-        return;
+        return waitRead(on, gapName(first), placed.readDay(first, utcDay(first.from ?? 0)));
       }
       if (dir === "oldest")
         return whenDrawn(
@@ -659,6 +662,7 @@ export function usePaneSelect<R>({
 
     // The list's rows changed (a filter, a group opened, more rows drawn).
     changed.current = () => {
+      if (reads.holds(waiting)) return;
       const then = waiting;
       waiting = null;
       if (then) return then();

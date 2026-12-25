@@ -20,8 +20,15 @@ const anchor = (id: string): RowAnchor => {
   };
 };
 let pane: EventPane | null = null;
-let o: { reads?: boolean; tooLong?: boolean; fails?: boolean; stuck?: boolean; oneTime?: boolean; still?: boolean } =
-  {};
+let o: {
+  reads?: boolean;
+  tooLong?: boolean;
+  fails?: boolean;
+  stuck?: boolean;
+  late?: boolean;
+  oneTime?: boolean;
+  still?: boolean;
+} = {};
 const asked: string[] = [];
 let add: (n: number) => void;
 
@@ -29,6 +36,7 @@ function List() {
   // Events 9 to 6 are held; 5 to 1 are not.
   const [low, setLow] = useState(6);
   const [, setMore] = useState(0);
+  const [draws, setDraws] = useState(0);
   // Rows a later read puts above the ones held.
   const [added, setAdded] = useState(0);
   add = setAdded;
@@ -37,7 +45,9 @@ function List() {
   const gap = { lo: 1, hi: low - 1, from: 0, to: 0 };
   const read = (to: number) => async () => {
     asked.push(to === 1 ? "opening" : "next");
-    await new Promise((r) => setTimeout(r, 20));
+    // The list draws other rows while the read is out.
+    if (o.late) setTimeout(() => setDraws((n) => n + 1), 20);
+    await new Promise((r) => setTimeout(r, o.late ? 300 : 20));
     if (o.fails) return false;
     // The rows are drawn again, with no event more where the read is stuck.
     setMore((n) => n + 1);
@@ -47,7 +57,7 @@ function List() {
   usePaneScroll({
     rows,
     rowAnchor: anchor,
-    drawn: rows.length,
+    drawn: rows.length + draws,
     draw: () => {},
     placed: { total: 9, tooLong: o.tooLong, gaps: low > 1 ? [gap] : [], readOn: read(4), readDay: read(1) },
     gapPast: () => (o.reads === false || o.tooLong || low === 1 ? null : gap),
