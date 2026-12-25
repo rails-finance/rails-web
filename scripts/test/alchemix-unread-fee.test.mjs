@@ -53,6 +53,15 @@ test("a repay's fee not read is said on its card and marks its day in the flows"
   );
 });
 
+test("the receipt behind a figure not read says it was not read, with no figure or sum", () => {
+  const { fee, debt, zero } = shown.receipts;
+  assert.match(fee.summary, /^Redemption fee not read — /);
+  assert.match(debt.summary, /^Debt cleared not read — /);
+  for (const r of [fee, debt]) assert.deepEqual([r.formula, r.scaling, r.verify], [undefined, undefined, "none"]);
+  assert.match(zero.summary, /the collateral fee this event carried/);
+  assert.equal(zero.scaling.raw, "0");
+});
+
 test("a redemption's words claim no fee only where the rate was read as zero", () => {
   for (const { read, zero, unread } of [shown.redemption, shown.redemptionUntaken]) {
     assert.match(read, /redemption fee\.$/);

@@ -18,6 +18,7 @@ const { AlchemixPositionExplanation } = await import(
   "../../components/protocol/alchemix/alchemix-position-explanation.tsx"
 );
 const { alchemixEventClauses } = await import("../../lib/alchemix/explainer-clauses.tsx");
+const { resolvedAtCaptureProv } = await import("../../lib/alchemix/event-provenance.ts");
 const { alchemixFlowEvents } = await import("../../lib/alchemix/flows.ts");
 
 const h = React.createElement;
@@ -107,11 +108,25 @@ const redemptionCtx = {
 };
 const redemption = (protocolFeeBps, collateralTakenRaw) =>
   clauses(redemptionCtx, { protocolFeeBps, collateralTakenRaw });
+const receipt = (what, raw) => {
+  const { summary, formula, scaling, verify } = resolvedAtCaptureProv(what, "mixUSDC", raw, {
+    chainId: 1,
+    lineKey: "eth-alusd",
+    tokenId: "1",
+    emitter: "0x0000000000000000000000000000000000000001",
+  });
+  return { summary, formula, scaling, verify: verify.kind };
+};
 const three = (f) => ({ read: f(25), zero: f(0), unread: f(null) });
 
 process.stdout.write(
   JSON.stringify({
     terms: { read: terms(1, "eth-alusd"), zero: terms(8453, "base-alusdb"), unread: terms(1, "a-new-market") },
+    receipts: {
+      fee: receipt("collateral fee", null),
+      debt: receipt("debt credit", null),
+      zero: receipt("collateral fee", "0"),
+    },
     explanation: three(explanation),
     repay: { read: repay("2500000000000000"), zero: repay("0"), unread: repay(null) },
     redemption: three((bps) => redemption(bps, "1900000000000000000")),
