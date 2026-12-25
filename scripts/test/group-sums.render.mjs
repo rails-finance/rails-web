@@ -909,6 +909,18 @@ const labels = (sheet) => sheet.sides.map((s) => s.rows.map((r) => `${r.label} $
     const [side] = mergeGroupSheet(cards, "Repay").sides;
     made.without = [side.before.usd, side.total].map((f) => [f.text, f.partial ?? null]);
   }
+  // A closed cell's side with an unpriced asset the event left alone, and one it moved.
+  {
+    const { partialSide } = await import("@/components/shared/partial-total");
+    const dai = { symbol: "DAI", amount: 300, before: 100, price: 1 };
+    const fei = { symbol: "FEI", amount: 5, before: 5, price: null, noPrice: "none" };
+    const text = (f) => f && renderToStaticMarkup(f.text).replace(/<[^>]+>/g, "|");
+    const cell = (moved) => partialSide("collateral", [fei, dai], moved, "a replay");
+    const { note, figures } = cell(["DAI"]);
+    made.partial = { note, before: text(figures.before), after: text(figures.after) };
+    made.partialMoved = cell(["DAI", "FEI"]);
+    made.partialStill = Object.keys(cell([]).figures);
+  }
   // The amounts of `moves` below, as a header adds them.
   made.header = headed(1 / 3, "0.100000000000000001");
   made.sums = {

@@ -15,7 +15,7 @@ import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
 import { pricedApart } from "@/lib/shared/market-balances";
 import { oldPriceLine, STALE_FLOOR_USD, type FlowSide, type OldPriceNote } from "@/lib/shared/flows-timeline";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
-import { formatUsdValue, numberText } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, formatUsdValue, numberText } from "@/lib/utils/format";
 
 /** Dollars as the sheet prints them: cents under $10, whole dollars above;
  *  `signed` puts "+" on a gain (a loss always reads "−"). */
@@ -172,11 +172,10 @@ export function sideTotals(
       xs[at].filter((x) => !gone(xs[at]).includes(x)),
     );
     if (c.usd == null) return whole[at];
-    const left = gone(xs[at]).map((x) => {
-      const amount = Math.abs(x.amount) < 1e-6 ? "under 0.000001" : numberText(x.amount, { maximumFractionDigits: 6 });
-      return `${amount} ${x.symbol}: ${whyNoPrice(x)}`;
-    });
-    const note = `The total leaves out ${left.join("; and ")}.`;
+    const left = gone(xs[at]).map((x) => ({ amount: numberText(x.amount, { maximumFractionDigits: 20 }), x }));
+    // The balance is a double: past 14 digits its last ones are noise.
+    const long = left.some((l) => l.amount.replace(/\D/g, "").replace(/^0+/, "").length > 14);
+    const note = `The total leaves out ${left.map((l) => `${l.amount} ${l.x.symbol}: ${whyNoPrice(l.x)}`).join("; and ")}.${long ? ` ${DIFFERENCE_NOTE}` : ""}`;
     return {
       text: c.text,
       info: { ...c.info, summary: `${c.info.summary} ${note}` },

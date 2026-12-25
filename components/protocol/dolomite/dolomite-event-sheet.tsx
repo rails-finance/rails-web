@@ -33,7 +33,7 @@ import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
-import { actedOn, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
+import { actedOn, movedBalances, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import {
   amountsUsd,
@@ -184,9 +184,7 @@ function sheetSide(
   eventId: string,
 ): SheetSide {
   const balances = state.balances[side];
-  const moved = state.moved[side]
-    ? balances.filter((b) => Math.abs(b.amount - b.before) > Math.max(DUST, Math.abs(b.before) * 1e-12))
-    : [];
+  const moved = movedBalances(state, side);
   const addr = (sym: string) => addresses?.[sym] ?? legs.find((l) => l.ctx.marketSymbol === sym)?.ctx.marketToken;
   const sideWord = side === "collateral" ? "Collateral" : "Debt";
   const amounts = (bs: readonly AssetBalance[], pick: (b: AssetBalance) => number) =>

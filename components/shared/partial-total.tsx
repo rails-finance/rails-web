@@ -21,41 +21,43 @@ export const WithoutLine = ({ partial }: { partial: PartialTotal | undefined }):
 export const tipWithout = (tip: string | undefined, f: { partial?: PartialTotal } | { none: string } | undefined) =>
   f && "partial" in f && f.partial ? [tip, f.partial.note].filter(Boolean).join(" ") : tip;
 
-/** The side's figures before and after an event where they leave the same
- *  assets out; null where the side has its whole total, or none. */
+/** A side's totals before and after an event where they leave the same assets
+ *  out; null where the side has its whole total, or none. `moved`: the symbols
+ *  the event moved, as its sheet has them. */
 export function partialSide(
   side: FlowSide,
   balances: readonly AssetBalance[],
+  moved: readonly string[],
   via: string,
-): Pick<EventCellValue, "before" | "after"> | null {
-  const moved = balances.filter((b) => Math.abs(b.amount - b.before) > Math.max(1e-9, Math.abs(b.before) * 1e-12));
+): { note: string; figures: Pick<EventCellValue, "before" | "after"> } | null {
   const { before, after } = sideTotals(
     side,
     {
       before: balances.map((b) => balanceAt(b, (x) => x.before)),
       after: balances.map((b) => balanceAt(b, (x) => x.amount)),
     },
-    moved.map((b) => b.symbol),
+    moved,
     (at) => ({ amountNote: `the balance ${at}`, via }),
   );
   if (!before.partial || !after.partial) return null;
-  const figure = (c: typeof after, words: boolean) => {
+  const figure = (c: typeof after) => {
     const { text, info, value } = cellOf(c);
     return {
-      text: words ? (
+      text: (
         <span className="inline-block">
           {text}
           <WithoutLine partial={c.partial} />
         </span>
-      ) : (
-        text
       ),
       info,
       value,
     };
   };
   return {
-    ...(moved.length > 0 && before.text !== after.text ? { before: figure(before, false) } : {}),
-    after: figure(after, true),
+    note: after.partial.note,
+    figures: {
+      ...(moved.length > 0 && before.text !== after.text ? { before: figure(before) } : {}),
+      after: figure(after),
+    },
   };
 }

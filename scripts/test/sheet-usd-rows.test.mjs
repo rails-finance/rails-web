@@ -160,3 +160,21 @@ test("a debt with an unpriced part has no total", () => {
   for (const c of [t.before, t.after]) assert.deepEqual([c.text, c.partial], ["—", undefined]);
   assert.match(t.after.info.summary, /^Debt after this event, in USD/);
 });
+
+test("the assets left out are the same whatever their order, and one of nothing is not among them", () => {
+  const rai = { symbol: "RAI", amount: 7, price: null, noPrice: "none" };
+  const empty = { symbol: "TUSD", amount: 0, price: null };
+  const t = both([fei, wbtc, rai, empty], [rai, fei, wbtc], []);
+  assert.equal(t.before.partial.words, "without FEI and RAI");
+  assert.equal(t.after.partial.words, "without FEI and RAI");
+  assert.doesNotMatch(t.before.partial.note, /TUSD/);
+});
+
+test("the amount left out is stated in every digit held, and a long one says its last are approximate", () => {
+  const long = { ...fei, amount: 26.360597123456789 };
+  const [note, short] = [both([wbtc, long], [wbtc, long]), both([wbtc, fei], [wbtc, fei])].map(
+    (t) => t.after.partial.note,
+  );
+  assert.match(note, /leaves out 26\.360597123456788 FEI: .*\. The last digits are approximate\.$/);
+  assert.doesNotMatch(short, /approximate/);
+});

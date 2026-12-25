@@ -35,7 +35,7 @@ import { CTokenLedgerContext } from "@/components/shared/ctoken-event-ledger";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import type { CTokenEventState } from "@/lib/shared/ctoken-flows";
 import { assetsMovedTo, txEventsOf, type AssetBalance } from "@/lib/shared/flow-focus";
-import { actedOn, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
+import { actedOn, movedBalances, moveOf, txMoves, type TxLine, type TxMoves } from "@/lib/shared/tx-lines";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import {
   amountsUsd,
@@ -160,12 +160,6 @@ function rowChange(
   return { info, value: exact.startsWith("-") ? `−${exact.slice(1)}` : `+${exact}` };
 }
 
-/** The markets the transaction moved on a side. */
-const movedOn = (state: CTokenEventState, side: FlowSide): AssetBalance[] =>
-  state.moved[side]
-    ? state.balances[side].filter((b) => Math.abs(b.amount - b.before) > Math.max(DUST, Math.abs(b.before) * 1e-12))
-    : [];
-
 /** One side's panel. */
 function sheetSide(
   side: FlowSide,
@@ -181,7 +175,7 @@ function sheetSide(
   eventId: string,
 ): SheetSide {
   const balances = state.balances[side];
-  const moved = movedOn(state, side);
+  const moved = movedBalances(state, side);
   const addr = (sym: string) => addresses?.[sym];
   const sideWord = side === "collateral" ? "Collateral" : "Debt";
   const amounts = (bs: readonly AssetBalance[], pick: BalancePick) => bs.map((b) => balanceAt(b, pick));
@@ -418,7 +412,7 @@ export function useCompoundV2Sheet({
   const moves = (side: FlowSide) => txMoves(model.buckets, txEventsOf(focus.events, eventId)?.events ?? [], side);
   if (
     (["collateral", "debt"] as const).every(
-      (s) => movedOn(state, s).length === 0 && ![...moves(s).values()].some((m) => m.both),
+      (s) => movedBalances(state, s).length === 0 && ![...moves(s).values()].some((m) => m.both),
     )
   )
     return undefined;

@@ -305,7 +305,7 @@ export function useCompoundCells({
         changed: sb.balances.some((b) => Math.abs(b.amount - b.before) > 1e-12),
         value: {
           cluster: sb.balances.map((b) => b.symbol),
-          ...(partialSide(side, sb.balances, COMPOUND_REPLAY_VIA) ?? {
+          ...(partialSide(side, sb.balances, sb.moved, COMPOUND_REPLAY_VIA)?.figures ?? {
             after: {
               text: NO_FIGURE,
               info: { kind: "derived", summary: noTotalWords(`${SIDE_NAME[side]} at this event`, sb.balances) },
