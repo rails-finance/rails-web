@@ -70,6 +70,7 @@ export function toRow(r: BackendPositionRow, chainId: number, census: VaultCensu
       shape: r.shape != null && isVaultPositionShape(r.shape) ? r.shape : null,
       shapeDetail: r.shapeDetail,
       sharePpm: r.sharePpm ?? null,
+      ...(census ? { loadedAt: census.loadedAt } : {}),
     },
     live: null,
     asset: null,

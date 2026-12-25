@@ -38,6 +38,7 @@ import { loadMetaMorphoVaultRoster, type MetaMorphoChainId } from "@/lib/metamor
 import { vaultDirectoryCensusProv } from "@/lib/morpho-base/vault-provenance";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { chainMeta } from "@/lib/shared/chains";
+import { censusDays } from "@/lib/vaults/census-age";
 import { metaMorphoLead } from "@/lib/vaults/family-leads";
 import { MORPHO_VAULT_V1_ROLES_DOCS } from "@/lib/vaults/family-docs";
 
@@ -116,6 +117,7 @@ export async function MetaMorphoVaultsInfo({ chainId }: { chainId: MetaMorphoCha
   const neverHeld = census.filter((c) => c.participants === 0).length;
   const unproven = census.filter((c) => !c.sumMatches);
   const censusBlock = census.length > 0 ? Math.max(...census.map((c) => c.censusBlock)) : null;
+  const censusOn = censusDays(census);
   const menu: readonly [MenuSection, ...MenuSection[]] = [
     { key: "roster", label: "Vault roster", href: metaMorphoVaultRosterHref(chainId) },
     { key: "positions", label: "Vault positions", href: metaMorphoVaultsListingHref(chainId) },
@@ -170,8 +172,9 @@ export async function MetaMorphoVaultsInfo({ chainId }: { chainId: MetaMorphoCha
           </li>
           {censusBlock != null && (
             <li>
-              Holders counts every address holding a share at census block {n(censusBlock)}. It is a floor, since one
-              address is often a wrapper.
+              Holders counts every address holding a share at the vault&rsquo;s last census (
+              {censusOn && `${censusOn}, `}up to block {n(censusBlock)}). It is a floor, since one address is often a
+              wrapper.
             </li>
           )}
         </ul>

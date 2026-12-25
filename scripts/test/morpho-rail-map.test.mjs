@@ -400,6 +400,26 @@ test("adapter: a vault's family, holding, share, census and counts; older answer
   assert.deepEqual(zones(noCensus), zones(withCensus));
 });
 
+test("vault zones: a holding whose census is over two days old gives its date, listed vaults too", () => {
+  const dated = (at) =>
+    MA.morphoRailAnswer({ ...json, vaults: fixture("vault").vaults.map((x) => ({ ...x, census_at: at })) });
+  const now = Date.parse("2026-12-25T13:00:00Z");
+  const asOf = (at) =>
+    M.morphoRailGroups(dated(at), now)
+      .filter((g) => g.kind === "vault")
+      .map((g) => g.asOf);
+  assert.deepEqual(asOf("2026-12-14T15:20:00.000Z"), ["as of 14 Dec", "as of 14 Dec", "as of 14 Dec"]);
+  assert.deepEqual(asOf("2026-12-24T15:20:00.000Z"), [null, null, null]);
+  assert.deepEqual(asOf(undefined), [null, null, null], "an answer without the date");
+  const notes = MF.morphoRailFamily(M.morphoRailGroups(dated("2026-12-14T15:20:00.000Z"), now))
+    .view(null)
+    .zones.flatMap((z) => z.note?.lines.filter((l) => l.startsWith("as of")) ?? []);
+  assert.deepEqual(notes, ["as of 14 Dec", "as of 14 Dec", "as of 14 Dec"]);
+  const one = dated("2026-12-14T15:20:00.000Z");
+  const many = { ...one, vaults: Array.from({ length: 40 }, () => one.vaults[0]) };
+  assert.equal(M.morphoMoreVaults(many, now)[0].asOf, "as of 14 Dec");
+});
+
 test("vault zones: the title names the family, the line under it the holding; a closed one dims and reads Closed", () => {
   const groups = M.morphoRailGroups(MA.morphoRailAnswer(fixture("vault")));
   assert.deepEqual(
