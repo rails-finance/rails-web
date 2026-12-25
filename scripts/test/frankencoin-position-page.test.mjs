@@ -33,7 +33,6 @@ const {
 const {
   answerFrankencoinEventReads,
   frankencoinEventReadUrl,
-  loadFrankencoinEventRead,
   loadFrankencoinEventReads,
   prefetchFrankencoinEventReads,
 } = await import(ROOT + "lib/frankencoin/use-event-read.ts");
@@ -103,7 +102,7 @@ test("a fixture's receipt reads are answered from the file and never fetched", a
     for (const e of f.timeline.events) {
       const url = frankencoinEventReadUrl(e.context.data, e.txHash, e.id);
       if (!url) continue;
-      const read = await loadFrankencoinEventRead(url);
+      const read = (await loadFrankencoinEventReads([e])).get(e.id);
       assert.deepEqual(read, f.reads[e.id] ?? null, `${name} ${e.id}`);
       // Every row that shows ZCHF moving has its receipt in the file.
       if (e.actionType !== "ownership_transferred") assert.ok(read, `${name} ${e.id}`);
@@ -113,7 +112,7 @@ test("a fixture's receipt reads are answered from the file and never fetched", a
   // Another position's read still goes out.
   const e = events.find((x) => x.actionType === "mint");
   const other = { ...e.context.data, position: `0x${"9".repeat(40)}` };
-  await loadFrankencoinEventRead(frankencoinEventReadUrl(other, e.txHash, e.id));
+  await loadFrankencoinEventReads([{ ...e, context: { ...e.context, data: other } }]);
   assert.equal(new Set(asked).size, 1);
 });
 
@@ -150,8 +149,8 @@ test("a position's receipts are asked for twelve a request, once between the car
     [12, 12, 6],
   );
   assert.equal(asked[0][0], `129:${rows[29].txHash}:29:mint`);
-  // A card opened afterwards asks for nothing.
-  await loadFrankencoinEventRead(frankencoinEventReadUrl(rows[0].context.data, rows[0].txHash, rows[0].id));
+  // Asked again, a row the page holds sends nothing.
+  await loadFrankencoinEventReads([rows[0]]);
   assert.equal(asked.length, 3);
 });
 

@@ -80,9 +80,6 @@ function load(url: string): Promise<FrankencoinEventRead | null> {
   return p;
 }
 
-/** One event's read by its URL, from the page's cache. */
-export const loadFrankencoinEventRead = (url: string): Promise<FrankencoinEventRead | null> => load(url);
-
 interface RowPick {
   id: string;
   url: string;
