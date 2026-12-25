@@ -6,7 +6,7 @@
 
 import type { ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
-import { FIRST, SUMMED } from "@/lib/shared/prov-untraced";
+import { FIRST, SUMMED, WITHIN } from "@/lib/shared/prov-untraced";
 
 export interface SumSpan {
   /** How many events (or days) the figure adds; null where the page does not
@@ -17,11 +17,14 @@ export interface SumSpan {
   last?: number | null;
   /** The events left out for want of a price, in words ("2 ETH events"). */
   leftOut?: string;
+  /** Where all of them stand at one block, in words ("one transaction"): in
+   *  the dates' place. */
+  within?: string;
   /** What is added, where it is not events ("days"). */
   of?: string;
 }
 
-export function sumRows({ events, first, last, leftOut, of = "events" }: SumSpan): ProvInput[] {
+export function sumRows({ events, first, last, leftOut, within, of = "events" }: SumSpan): ProvInput[] {
   const row = (label: string, value: string, note?: string): ProvInput => ({
     label,
     value,
@@ -33,9 +36,11 @@ export function sumRows({ events, first, last, leftOut, of = "events" }: SumSpan
     events == null
       ? row(`${of} ${SUMMED}`, "—", `the page does not hold every one of the ${of}`)
       : row(`${of} ${SUMMED}`, events.toLocaleString("en-US")),
-    first && events !== 0
-      ? row(FIRST, day(first))
-      : row(FIRST, events === 0 ? "none" : "—", events === 0 ? undefined : "the page does not hold the dates"),
+    within
+      ? row(WITHIN, within)
+      : first && events !== 0
+        ? row(FIRST, day(first))
+        : row(FIRST, events === 0 ? "none" : "—", events === 0 ? undefined : "the page does not hold the dates"),
     ...(last && events !== 0 && events !== 1 ? [row("last", day(last))] : []),
     ...(leftOut ? [row("left out", leftOut)] : []),
   ];

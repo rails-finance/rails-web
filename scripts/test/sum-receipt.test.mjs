@@ -24,6 +24,7 @@ test("what stands outside the sum is still an input", () => {
 
 test("a sum with a count and no date is short of its dates", () => {
   assert.deepEqual(short("Σ amount", "events added"), ["first"]);
+  assert.deepEqual(short("Σ amount", "events added", "all in"), [], "one block stands for the dates");
 });
 
 test("without the count row a sum's terms are inputs", () => {

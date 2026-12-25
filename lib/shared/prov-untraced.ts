@@ -35,6 +35,8 @@ const UNIT = /(?<![\w.^,])(\d[\d,]*(?:\.\d+)?) (?:[a-z0-9]*[A-Z]\w*|(?:second|mi
 export const SUMMED = "added";
 /** The label of its first date's row, which every such receipt lists. */
 export const FIRST = "first";
+/** The label of the row in the dates' place, where all it adds stand at one block. */
+export const WITHIN = "all in";
 
 /** The formula without its sums and counts: each "Σ" or "count" goes with its
  *  term, up to the next sign outside brackets. */
@@ -58,13 +60,13 @@ function withoutSums(formula: string): string {
 /** The words a formula names that no input label carries; every one
  *  where it lists no input. A sum over many events is traced by
  *  its count row in place of its terms, and is short of its dates without a
- *  first one. */
+ *  first one or the one block all of them stand at. */
 export function untracedInputs(formula: string | undefined, leaves: readonly { label: string }[]): string[] {
   if (!formula) return [];
   const summed = leaves.some((l) => l.label.endsWith(` ${SUMMED}`));
   const named = summed ? withoutSums(formula) : formula;
   return [
-    ...(summed && !leaves.some((l) => l.label === FIRST) ? [FIRST] : []),
+    ...(summed && !leaves.some((l) => l.label === FIRST || l.label === WITHIN) ? [FIRST] : []),
     ...new Set(
       (named.replace(UNIT, "$1").match(/\b[A-Za-z_][A-Za-z0-9_]{2,}\b/g) ?? []).filter((t) => {
         const lt = t.toLowerCase();
