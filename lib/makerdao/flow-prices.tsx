@@ -8,7 +8,7 @@
 import { createContext, useContext } from "react";
 import type { MakerRowPrice } from "./price-notes";
 
-export type MakerFlowPrices = ReadonlyMap<string, { price: number; at: MakerRowPrice }>;
+export type MakerFlowPrices = ReadonlyMap<string, { price: number | null; at: MakerRowPrice }>;
 
 export const MakerFlowPricesContext = createContext<MakerFlowPrices | null>(null);
 

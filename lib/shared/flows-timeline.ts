@@ -268,8 +268,9 @@ export interface FlowLive {
   assets?: FlowAssetHeld[];
   /** Flows a live read states that no event has recorded yet, added to their
    *  buckets at the live stop only (a Liquity Trove's pending redistribution
-   *  and batch fee, from getLatestTroveData). */
-  pending?: { bucket: string; symbol: string; usd: number }[];
+   *  and batch fee, from getLatestTroveData). With no price, `usd` is null and
+   *  its bucket draws no figure there. */
+  pending?: { bucket: string; symbol: string; usd: number | null }[];
   /** On a model in a token's units: why a figure of today's is not complete. */
   unsure?: { side: FlowSide; why: string; symbol?: string }[];
 }
@@ -1744,6 +1745,7 @@ export function assetsAt(
   for (let i = 0; i <= upto; i++) for (const c of m.rows[i].cells) cells.set(`${c.bucket}|${c.symbol}`, c);
   if (isLive)
     for (const p of m.live.pending ?? []) {
+      if (p.usd == null) continue;
       const k = `${p.bucket}|${p.symbol}`;
       const had = cells.get(k);
       cells.set(k, { bucket: p.bucket, symbol: p.symbol, usd: (had?.usd ?? 0) + p.usd });
@@ -2007,13 +2009,15 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
   if (isLive && m.live.pending?.length) {
     cum = { ...cum };
     const pending = new Set<string>();
+    const gaps = { ...parts?.unpriced };
     for (const p of m.live.pending) {
-      cum[p.bucket] = (cum[p.bucket] ?? 0) + p.usd;
+      cum[p.bucket] = (cum[p.bucket] ?? 0) + (p.usd ?? 0);
       pending.add(p.bucket);
+      if (p.usd == null) gaps[p.bucket] = [...new Set([...(gaps[p.bucket] ?? []), p.symbol])];
     }
     // A pending flow is a raw figure: its line's legs no longer add to it.
     const base = parts;
-    if (base) parts = { ...base, has: (k) => !pending.has(k) && base.has(k) };
+    if (base) parts = { ...base, has: (k) => !pending.has(k) && base.has(k), unpriced: gaps };
   }
   const vi = Math.min(stop, m.valued.length - 1);
   const v = !isLive && stop >= 0 ? m.valued[vi] : undefined;

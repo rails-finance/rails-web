@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
+import { fxFixturePath, readFxFixture } from "@/lib/fx/position-page-fixture";
 import { FX_POOLS, parseFxPositionSlug } from "@/lib/fx/asset-catalog";
 import { loadFxPositionTail } from "@/lib/fx/position-page-data";
 import { fxEventHeading, fxEventPageDescription } from "@/lib/fx/explorer";
@@ -20,11 +21,18 @@ export const dynamic = "force-dynamic";
 // `loadFxPositionTail` is the same `cache()`-wrapped read the parent page and
 // its own opengraph-image already call, so finding the event here costs no
 // second backend round trip within one request.
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { position: slug, eventId } = await params;
   const decoded = decodeEventId(eventId);
   const parsed = parseFxPositionSlug(slug ?? "");
-  const tail = parsed ? await loadFxPositionTail(parsed.pool, parsed.positionId) : null;
+  // A fixture page reads nothing live, for its title either.
+  const { fixture } = await searchParams;
+  const file = fxFixturePath(Array.isArray(fixture) ? fixture[0] : fixture, process.env, process.cwd());
+  const tail = file
+    ? await readFxFixture(file, slug)
+    : parsed
+      ? await loadFxPositionTail(parsed.pool, parsed.positionId)
+      : null;
   const event = tail?.events?.find((e) => e.id === decoded) ?? null;
   return eventMetadata({
     session: "fx",

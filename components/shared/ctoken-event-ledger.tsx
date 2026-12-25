@@ -46,12 +46,16 @@ import {
   type AssetSum,
   focusEventOf,
   onRead,
+  txEventsOf,
+  type FocusEvent,
 } from "@/lib/shared/flow-focus";
 import { assetLedgers, tokenLedger } from "@/lib/shared/event-ledger";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { noTotalWords } from "@/lib/shared/sheet-usd-rows";
+import { partialSide } from "@/components/shared/partial-total";
 import type { CTokenEventState, CTokenEventStates } from "@/lib/shared/ctoken-flows";
-import type { FlowSide } from "@/lib/shared/flows-timeline";
+import type { FlowModel, FlowSide } from "@/lib/shared/flows-timeline";
+import { actedOn, movedBalances, txMoves } from "@/lib/shared/tx-lines";
 import { unreadBalanceTip } from "@/lib/shared/flows-read";
 
 /** Each event's account, by event id, from the page's replay; the family's
@@ -92,6 +96,22 @@ function heldProv(
     formula: "Σ balance × price",
   };
 }
+
+const REPLAY_VIA = "the page's replay of the account's rows · each market's amount × its price at its block";
+
+/** The symbols the event's transaction moved on a side, as its sheet reads them. */
+const movedSymbols = (
+  model: FlowModel,
+  events: FocusEvent[],
+  eventId: string,
+  state: CTokenEventState,
+  side: FlowSide,
+): string[] =>
+  actedOn(
+    state.balances[side],
+    movedBalances(state, side),
+    txMoves(model.buckets, txEventsOf(events, eventId)?.events ?? [], side),
+  ).map((b) => b.symbol);
 
 function tokenProv(
   side: FlowSide,
@@ -137,7 +157,8 @@ function SideLedger({
   // With an asset unpriced the side has no dollars: why, over its tokens.
   const missing = held == null && (
     <p className="mb-2 text-sm text-rb-500" data-ledger-missing={side}>
-      {noTotalWords(name, state.balances[side])}
+      {partialSide(side, state.balances[side], movedSymbols(model, focus.events, eventId, state, side), REPLAY_VIA)
+        ?.note ?? noTotalWords(name, state.balances[side])}
     </p>
   );
   const shownFor = (sym: string) => {
@@ -226,12 +247,13 @@ function sideCell(
   eventTs: number,
   decimals: () => number | null,
   data: CTokenLedgerData,
+  acted: () => string[],
 ): EventLedgerCellSpec {
   // The figures are put into words when the cell is drawn: a card whose event
   // draws a sheet never draws it.
   const cell = { kind: "ledger" as const, side, key: side, label: SIDE_NAME[side], changed: state.moved[side] };
   let made: CellFigures | null = null;
-  const figures = () => (made ??= sideFigures(side, state, eventTs, decimals(), data));
+  const figures = () => (made ??= sideFigures(side, state, eventTs, decimals(), data, acted));
   onRead(cell, "value", () => figures().value);
   onRead(cell, "usd", () => figures().usd);
   return cell as typeof cell & CellFigures;
@@ -245,6 +267,7 @@ function sideFigures(
   eventTs: number,
   decimals: number | null,
   data: CTokenLedgerData,
+  acted: () => string[],
 ): CellFigures {
   const { brand, receipt, words } = data;
   const at = atWords(eventTs);
@@ -295,12 +318,12 @@ function sideFigures(
     value: {
       cluster: assets.map((a) => a.symbol),
       ...(held == null
-        ? {
+        ? (partialSide(side, assets, acted(), REPLAY_VIA)?.figures ?? {
             after: {
               text: NO_FIGURE,
               info: { kind: "derived", summary: noTotalWords(`${SIDE_NAME[side]} at ${at}`, assets) },
             },
-          }
+          })
         : {
             before:
               moved && before != null && Math.round(before) !== Math.round(held)
@@ -377,7 +400,14 @@ export function useCTokenLedgerCells(
   return {
     cells: sides.map((side) => {
       const sum = sums?.[side] ?? null;
-      return sideCell(side, state, eventTs, () => (sum ? assetSumDecimals(sum) : null), data);
+      return sideCell(
+        side,
+        state,
+        eventTs,
+        () => (sum ? assetSumDecimals(sum) : null),
+        data,
+        () => movedSymbols(model, focus.events, eventId, state, side),
+      );
     }),
     ledgers,
   };

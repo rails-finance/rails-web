@@ -154,6 +154,49 @@ test("a flows row names the store's block beside the event's, and the nearest da
   assert.equal(near.usd, 9300);
 });
 
+test("a row takes the nearest price within 7 days, either side of it, the earlier of two as near", () => {
+  const DAY = 86_400;
+  const ev = (id, day, inkAfter, price = null) => ({
+    id,
+    ts: day * DAY + 3600,
+    block: day,
+    kind: price == null ? "frob" : "grab",
+    debtChange: 0,
+    inkAfter,
+    debtAfter: 0,
+    rate: 1,
+    price,
+    returned: false,
+  });
+  const run = (rows, daily, more = {}) =>
+    replayMaker(rows, { collSymbol: "ETH", debtSymbol: "DAI", now: 20_100 * DAY, live: null, daily, ...more }).map(
+      (r) => [r.price, r.priceFrom],
+    );
+  const one = [ev("a", 20_010, 1)];
+  assert.deepEqual(run(one, [[20_003, 1]]), [[1, "store-near"]]);
+  assert.deepEqual(run(one, [[20_002, 1]]), [[null, "none"]]);
+  assert.deepEqual(run(one, [[20_017, 2]]), [[2, "store-near"]]);
+  assert.deepEqual(run(one, [[20_018, 2]]), [[null, "none"]]);
+  assert.deepEqual(
+    run(one, [
+      [20_005, 1],
+      [20_012, 2],
+    ]),
+    [[2, "store-near"]],
+  );
+  const live = { price: 9, ink: 1, debt: 0, rate: 1, feeApr: 0 };
+  // Today's price is for an event today alone; the store's row for a day still open is left out.
+  assert.deepEqual(run([ev("a", 20_099, 1), ev("b", 20_100, 2)], [[20_100, 5]], { now: 20_100 * DAY + 7200, live }), [
+    [null, "none"],
+    [9, "today"],
+  ]);
+  assert.deepEqual(run([ev("a", 20_004, 1), ev("g", 20_010, 0, 7), ev("b", 20_018, 1)], null), [
+    [7, "nearest"],
+    [7, "row"],
+    [null, "none"],
+  ]);
+});
+
 test("a missing price draws no figure", () => {
   assert.equal(
     makerCollateralUsd({ what: "x", symbol: "ETH", ink: 1, inkSource: "api", price: null, priceBlock: 1 }),

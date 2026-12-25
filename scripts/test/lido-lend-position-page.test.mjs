@@ -338,3 +338,9 @@ test("the sheet's sides add up, and only a row that held nothing draws none", ()
     ["closed paused", "closed resumed"],
   );
 });
+
+test("a borrower's collateral says so where its price was not read", () => {
+  const { noPrice } = SAID();
+  assert.ok(noPrice.length > 0);
+  for (const said of noPrice) assert.deepEqual(said, ["", "No price read at this block"]);
+});

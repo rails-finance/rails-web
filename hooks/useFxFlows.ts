@@ -87,7 +87,7 @@ export interface FxRisk {
 
 export interface FxFlowsNoteFacts {
   /** Collateral-moving rows priced at their snapshot, at the block's min
-   *  leg, at the nearest priced row, and at today's read. */
+   *  leg, at the nearest priced row's within 7 days, and with no figure. */
   pricing: Record<FxPriceFrom, number>;
   /** Rows of each kind the pool made. */
   rebalances: number;
@@ -167,11 +167,8 @@ export function useFxFlows(p: FxFlowsInput): {
   useEffect(() => setNow(Date.now() / 1000), []);
 
   const result = useMemo(
-    () =>
-      rows && reads && now != null && p.liveSettled
-        ? replayFx(rows, reads, { normalizes: p.normalizes, livePrice: p.live?.price ?? null, now })
-        : null,
-    [rows, reads, now, p.liveSettled, p.normalizes, p.live],
+    () => (rows && reads && now != null && p.liveSettled ? replayFx(rows, reads, { normalizes: p.normalizes }) : null),
+    [rows, reads, now, p.liveSettled, p.normalizes],
   );
   useEffect(() => {
     if (result && !result.ok) console.warn(`Lifetime flows: f(x) replay stopped (${result.reason})`, result.blocks);

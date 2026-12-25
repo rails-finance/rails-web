@@ -57,7 +57,8 @@ import {
 import { SheetTopline, ToplineSkeleton } from "@/components/shared/event-sheet-topline";
 import { heldParts } from "@/lib/shared/figure-tabs";
 import type { FlowSide, OldPriceNote } from "@/lib/shared/flows-timeline";
-import { signedCents } from "@/lib/shared/sheet-usd-rows";
+import { tipWithout, WithoutLine } from "@/components/shared/partial-total";
+import { signedCents, type PartialTotal } from "@/lib/shared/sheet-usd-rows";
 
 /** A figure on the sheet, with its receipt. */
 export interface SheetFigure {
@@ -75,6 +76,8 @@ export interface SheetFigure {
   /** A dollar figure's cents, where its rows give them (ui-jobs 743): a
    *  group's sheet sums these, not the faces. */
   cents?: number;
+  /** A total that leaves assets out: its words are drawn under it. */
+  partial?: PartialTotal;
 }
 
 /** A row of a side panel. */
@@ -275,14 +278,19 @@ const WORDS = {
 export const sheetFigureValue = (f: SheetFigure): string | undefined =>
   f.value ?? (f.cents != null ? signedCents(f.cents) : undefined);
 
-const Fig = ({ f }: { f: SheetFigure }) =>
-  f.info ? (
-    <Prov info={f.info} value={sheetFigureValue(f)} symbol={f.symbol}>
-      {f.text}
-    </Prov>
-  ) : (
-    <>{f.text}</>
-  );
+export const SheetFig = ({ f }: { f: SheetFigure }) => (
+  <>
+    {f.info ? (
+      <Prov info={f.info} value={sheetFigureValue(f)} symbol={f.symbol}>
+        {f.text}
+      </Prov>
+    ) : (
+      f.text
+    )}
+    <WithoutLine partial={f.partial} />
+  </>
+);
+const Fig = SheetFig;
 
 const nameOf = (label: ReactNode, key: string) => (typeof label === "string" ? label : key);
 
@@ -368,7 +376,7 @@ function Row({
   return (
     <div className="contents" data-sheet-row={r.key}>
       <span className={`min-w-0 ${pad} ${t} ${indent ? "pl-4" : ""}`}>
-        <HeadingTip text={r.label} tip={r.tip} name={nameOf(r.label, r.key)} />
+        <HeadingTip text={r.label} tip={tipWithout(r.tip, r.usd)} name={nameOf(r.label, r.key)} />
         {r.note != null && <span className="text-rb-500"> · {r.note}</span>}
       </span>
       <span className={`${pad} text-right tabular-nums ${t} sheet-one:hidden`} data-sheet-col="amount">
@@ -534,7 +542,7 @@ function SidePanel({
                 on a side the event moved, the side's words elsewhere. */}
             <HeadingTip
               text={touched ? (s.after ?? WORDS.after) : (s.untouched ?? WORDS.untouched)}
-              tip={s.totalTip}
+              tip={tipWithout(s.totalTip, s.total)}
               name={WORDS.total(name)}
             />
           </span>
@@ -561,6 +569,12 @@ function SidePanel({
               data-sheet-col="phone"
             >
               <AmountCell r={totalAmount} />
+              {/* The dollars were asked for: why the amount stands in their place. */}
+              {col === "usd" && "none" in s.total && s.total.none && (
+                <span className="ml-auto block max-w-28 whitespace-normal text-xs font-normal text-rb-500">
+                  {s.total.none}
+                </span>
+              )}
             </span>
           )}
         </div>
