@@ -54,7 +54,7 @@ export const poolDebtProv = (sym: string, route: string, readBy?: ServerRead | n
       kind: "chain",
       pclass: "state",
       verify: { kind: "recompute", text: "To check: call balanceOf on the reserve's variable debt token on any node." },
-      summary: `The ${sym} this wallet owes, as the reserve's variable debt token gives it at the latest block, interest included.`,
+      summary: `${sym} debt. What this wallet owes, as the reserve's variable debt token gives it at the latest block, interest included.`,
       via: `${route} · variableDebtToken.balanceOf @ head`,
     },
     readBy,

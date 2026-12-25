@@ -1260,6 +1260,24 @@ test("Aave V3: a debt the Pool counts nothing behind says so, under the balances
   assert.doesNotMatch(got.aaveBare.html, /data-first-view-notice/);
 });
 
+test("a debt the live read finds gone leaves its rate out of the figures and the summary", () => {
+  const rate = (name) => /data-first-view-figure="[^"]*(rate|AP[RY])"/i.test(got[name].html);
+  for (const name of [
+    "aaveEmptied",
+    "aaveRepaid",
+    "sparkEmptied",
+    "v2Repaid",
+    "mwRepaid",
+    "compoundRepaid",
+    "morphoRepaid",
+  ]) {
+    assert.ok(!rate(name), name);
+    assert.doesNotMatch(got[name].text, /borrow (rate|AP[RY]) is /i, name);
+  }
+  // Collateral alone gone: the debt still stands at its rate.
+  assert.ok(rate("morphoSeized"));
+});
+
 /** The words of the line under the balances, an amount's hover left out. */
 const noticeOf = (name) => {
   const html = got[name].html;

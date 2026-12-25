@@ -211,6 +211,8 @@ export interface CardFirstViewSpec {
   foot: FirstViewFromCard["foot"];
 }
 
+const isBorrowRate = (f: CardFigure) => [f.id].flat().some((id) => id === "borrow-rate" || id === "borrow-apr");
+
 /** A family's overview from its card: the amounts lead, the figures follow
  *  in order, one with no value saying why; a position with no debt drops the debt
  *  side, the glance and the debt's figures; a closed one shows its outcome
@@ -225,7 +227,6 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   // A debt the read alone finds has its figures, though no headline.
   const unlisted = !!spec.live?.unlisted?.length;
   const debtless = noDebt && !unlisted;
-  const figures = debtless ? spec.figures.filter((f) => !f.debt) : spec.figures;
   // A head that says None states no balance for a read to disagree with.
   const states = (id: string) =>
     card.heads.some((h) => h.id === id && h.value != null && h.value !== "None" && !h.unavailable);
@@ -237,6 +238,10 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
         ? // A closed position shows no balance to differ: only a debt is said.
           liveDiffers({ ...spec.live, holds: undefined, owes: undefined }, { holds: false, owes: false })
         : liveDiffers(spec.live, { holds: states(collHead), owes: !noDebt && states(debtHead) });
+  // The read finds the debt shown gone: the line under it says so, and the rate
+  // of a debt no longer owed has no place in the figures or the summary.
+  const repaid = differs?.stale === true && spec.live?.owes === false && !unlisted && states(debtHead);
+  const figures = spec.figures.filter((f) => !(debtless && f.debt) && !(repaid && isBorrowRate(f)));
   const slots = firstViewFromCard(card, {
     ...(differs ? { notice: differs.line } : {}),
     hook: spec.hook,
