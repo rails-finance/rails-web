@@ -15,7 +15,7 @@ const leg = (asset, assetKeyKind, symbol, decimals, verb = "Sent") => ({
   decimals,
 });
 const ends = (legs, stateBefore, stateAfter) =>
-  folderEnds({ legs, stateBefore, stateAfter }).map((e) => [e.side, e.symbol, e.decimals, e.before, e.after]);
+  folderEnds({ legs, stateBefore, stateAfter }, false).map((e) => [e.side, e.symbol, e.decimals, e.before, e.after]);
 
 test("a balance is named and scaled by the group's own sum of the asset", () => {
   assert.deepEqual(
@@ -63,9 +63,13 @@ test("a Compound V3 base balance is owed below zero, and left out where it cross
 });
 
 test("only Aave's stored amounts may be the principal in the balance's place", () => {
-  const states = (legs, state) => folderEnds({ legs, stateBefore: state, stateAfter: null }).map((e) => e.orPrincipal);
+  const states = (legs, state, onAave = false) =>
+    folderEnds({ legs, stateBefore: state, stateAfter: null }, onAave).map((e) => e.orPrincipal);
   const aave = [leg("0xaa", "tokenAddress", "WETH", 18), leg("0xbb", "tokenAddress", "USDC", 6)];
-  assert.deepEqual(states(aave, { "supply:0xaa": "10", "debt:0xbb": "5" }), [true, true]);
+  const state = { "supply:0xaa": "10", "debt:0xbb": "5" };
+  assert.deepEqual(states(aave, state, true), [true, true]);
+  // Moonwell on Base names its balances the same way.
+  assert.deepEqual(states(aave, state), [false, false]);
   assert.deepEqual(states([leg("collateral", "position", "wstETH", 18)], { collateral: "9" }), [false]);
   assert.deepEqual(states([leg("cUSDC", "marketKey", "USDC", 6, "Supplied")], { "supply:cusdc": "10" }), [false]);
 });

@@ -39,8 +39,8 @@ function baseSide(values: (string | undefined)[]): GroupEnd["side"] | null {
 }
 
 /** The balances the ends state, of the assets the group's sums name: only
- *  those have a name and decimals here. */
-export function folderEnds(folder: ServedFolder): GroupEnd[] {
+ *  those have a name and decimals here. `aave`: a page of the Aave family. */
+export function folderEnds(folder: ServedFolder, aave: boolean): GroupEnd[] {
   const { stateBefore: before, stateAfter: after } = folder;
   const keys = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
   const out: GroupEnd[] = [];
@@ -66,7 +66,7 @@ export function folderEnds(folder: ServedFolder): GroupEnd[] {
       decimals: leg.decimals as number,
       before: raw(before?.[key]),
       after: raw(after?.[key]),
-      orPrincipal: leg.assetKeyKind === "tokenAddress" && (name === "supply" || (name === "debt" && asset != null)),
+      orPrincipal: aave,
     });
   }
   return out;

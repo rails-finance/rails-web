@@ -718,12 +718,18 @@ export function TimelineRunCard({
   // The frame draws its members as a list (`WindowedMembers`), so each line
   // that stands in their place carries a key.
   let body: ReactNode = children;
-  const reading = { "data-group-page": "reading", "data-group-page-of": `${membersId} first`, ref: late };
+  const reading = {
+    "data-anatomy": "L6.1",
+    "data-group-page": "reading",
+    "data-group-page-of": `${membersId} first`,
+    ref: late,
+  };
   if (onOpen) {
     if (error) {
       body = (
         <p
           key="error"
+          data-anatomy="L6.1"
           data-group-page="failed"
           data-group-page-of={`${membersId} first`}
           className="px-5 text-[11px] leading-relaxed text-rb-500"

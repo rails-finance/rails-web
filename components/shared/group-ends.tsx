@@ -161,7 +161,7 @@ export function GroupEnds({
   const stated = ends && range ? ends.map((e) => fromState(e, range)) : [];
   const rows = stated.length > 0 ? stated : members ? fromCards(cards.first, cards.last) : [];
   return (
-    <div className="flex flex-col gap-2 px-5 pt-3 pb-4" data-group-ends="">
+    <div className="flex flex-col gap-2 px-5 pt-3 pb-4" data-anatomy="L6.2" data-group-ends="">
       {stated.length === 0 && members && <EndCards first={members.first} last={members.last} onCards={onCards} />}
       <EndLine word={GROUP_ENDS_WORDS.before} rows={rows} end="before" />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-group-sums="">
