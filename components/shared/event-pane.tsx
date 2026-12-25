@@ -459,8 +459,8 @@ export function PaneSplit({
     if (flows) pane?.set({ parts: flows });
   }, [pane, flows]);
   const scrubbing = useEventPaneState((s) => s.scrubbing);
-  // The Chart tab has the scrubber's bars, so no strip stands under it.
-  const bare = useEventPaneState((s) => s.joined && s.tab === "chart" && s.parts.chart === "drawn");
+  // The scrubber is the Chart tab's bars, so no strip stands under the cards.
+  const bare = useEventPaneState((s) => s.joined);
   // The rail is sized by the window, which a picture of the page has none of.
   const railed = rail && pane?.still !== true;
   // The rail and the pane run on to the page's end, past the list and what

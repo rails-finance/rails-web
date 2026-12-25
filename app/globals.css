@@ -3919,7 +3919,8 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
     transition: none;
   }
 }
-/* The strip under the pane's cards, on every tab. */
+/* The strip under the pane's cards, on every tab, but where the scrubber is the
+   Chart tab's bars (`data-pane-bare`). */
 body:has([data-pane-railed="over"]:not([data-pane-bare])) {
   --pane-marks-h: 3.25rem;
   --pane-base-h: calc(7.25rem + var(--pane-marks-h));

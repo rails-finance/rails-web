@@ -1438,7 +1438,7 @@ export function CombinedFlows({
           {split &&
             !priceOnly &&
             marksSlot &&
-            !(joined && paneTab === "chart") &&
+            !trial &&
             createPortal(
               <MarksStrip
                 {...scrubber}
