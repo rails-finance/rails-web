@@ -289,7 +289,10 @@ export function useMakerSheet(
       });
     const debtCarry: SheetSide["carry"] = [];
     const debtLast = debtBefore - interest;
-    if (hasPrev && debtLast > DUST_DEBT) {
+    // With no rate read for the previous event, its debt is not known.
+    if (hasPrev && ctx.debtAfter != null && ctx.previousRateAtBlock == null && debtBefore > DUST_DEBT)
+      debtCarry.push({ key: "last", label: SHEET_WORDS.last, amount: { text: "—" }, tip: TIP.debtLast });
+    else if (hasPrev && debtLast > DUST_DEBT) {
       debtCarry.push({
         key: "last",
         label: SHEET_WORDS.last,

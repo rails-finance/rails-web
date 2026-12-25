@@ -53,8 +53,6 @@ export interface MakerAuctionOutcome {
   tabDai: string;
   /** tab − due: the liquidation penalty, in DAI. */
   penaltyDai: string;
-  /** tab ÷ due (1.13 = a 13% penalty). */
-  chop: number;
   /** The minimum collateral ratio at the bark block (Spotter mat), a multiplier. */
   mat: number | null;
   takes: MakerAuctionTake[];

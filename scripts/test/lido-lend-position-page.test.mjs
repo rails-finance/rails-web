@@ -339,10 +339,20 @@ test("the sheet's sides add up, and only a row that held nothing draws none", ()
   );
 });
 
-test("the interest receipt lists the previous row's stored debt, and marks a worked-back one as a step", () => {
-  const { lastHeld, lastNotHeld } = SAID();
-  assert.match(lastHeld.value, /^110(\.0+)? WETH$/);
-  assert.match(lastHeld.note, /block 26548800/);
-  assert.equal(lastHeld.step, undefined);
-  assert.equal(lastNotHeld.step, true);
+test("the last debt and the interest are the previous row's stored debt and what is left of the debt before", () => {
+  const { carriedHeld, carriedNotHeld } = SAID();
+  const values = (lines) => lines.map((l) => [l.key, Number(l.value)]);
+  const last = (lines) => lines[1].inputs.find((i) => i.label === "after the last");
+  assert.deepEqual(values(carriedHeld), [
+    ["last", 109.9],
+    ["interest", 0.3],
+  ]);
+  assert.match(last(carriedHeld).value, /^109\.90* WETH$/);
+  assert.match(last(carriedHeld).note, /block 26548800/);
+  assert.equal(last(carriedHeld).step, undefined);
+  assert.deepEqual(values(carriedNotHeld), [
+    ["last", 110],
+    ["interest", 0.2],
+  ]);
+  assert.equal(last(carriedNotHeld).step, true);
 });

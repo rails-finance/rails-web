@@ -959,6 +959,8 @@ export interface MorphoContext {
    *  this row's debtBefore less that row's debtAfter. Absent on the first row
    *  and where it is zero. */
   interestSincePrevious?: string;
+  /** What the position owed after its previous row. Absent where that is not known. */
+  debtLast?: string;
   /** The lender axis after this event (human-readable loan token), set only on
    *  the Base lane, whose rows include Supply and Withdraw; its presence is
    *  what tells the detail grid to draw the supplied axis. Where the row

@@ -5,8 +5,8 @@
 // explanation and the Learn More from morpho-event-explainer.tsx. The pane draws
 // every bullet: whether it groups them waits on the market read at the block.
 
-import { isMorphoEvent, type BaseActivityEvent, type MorphoContext } from "@/lib/shared/types/event-shape";
-import { usePreviousEvent } from "@/components/shared/chain-truth-event";
+import type { BaseActivityEvent, MorphoContext } from "@/lib/shared/types/event-shape";
+import { useMorphoRow } from "./use-morpho-row";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import { gasPrice } from "@/components/shared/event-price-row";
 import { useMorphoNeighbours } from "@/lib/morpho/timeline-neighbours";
@@ -47,7 +47,7 @@ const DIRECTION: Record<MorphoContext["eventType"], "right" | "left"> = {
 };
 
 export function MorphoEventCard({ event, isLast, eventNumber }: MorphoEventCardProps) {
-  const ctx = event.context.data;
+  const { ctx, previous } = useMorphoRow(event.id, event.context.data);
   const isLiq = ctx.eventType === "liquidation";
   const sym = ctx.side === "collateral" ? ctx.collateralSymbol : ctx.loanSymbol;
   const delta = Number(ctx.assetsDelta) || 0;
@@ -68,10 +68,8 @@ export function MorphoEventCard({ event, isLast, eventNumber }: MorphoEventCardP
 
   // The chain and the capture lane are route facts read from context, so the
   // receipts name the right explorer and the right custody on a Base page.
-  const previous = usePreviousEvent(event.id, isMorphoEvent);
-  const previousDebt = previous && isMorphoEvent(previous) ? previous.context.data.debtAfter : undefined;
   const coords: MorphoCoords = {
-    ...(previous && previousDebt != null ? { previous: { debtAfter: previousDebt, block: previous.blockNumber } } : {}),
+    ...(previous ? { previous } : {}),
     txHash: event.txHash,
     blockNumber: event.blockNumber,
     marketId: ctx.marketId,

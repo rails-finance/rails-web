@@ -625,6 +625,7 @@ export const CARDS: Record<string, () => ReactNode> = {
         inkAfter: "1235.367890123456789012",
         artAfter: "2001.1",
         rateAtBlock: "1.1",
+        previousRateAtBlock: "1.0998",
         debtAfter: "2201.21",
         debtChange: "0.33",
       }),

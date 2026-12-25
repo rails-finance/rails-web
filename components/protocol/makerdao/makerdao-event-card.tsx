@@ -7,8 +7,7 @@
 // generator (lib/makerdao/event-prose.ts). The index
 // carries no gas for Maker's rows, so the price row states none.
 
-import { isMakerDAOEvent, type BaseActivityEvent, type MakerDAOContext } from "@/lib/shared/types/event-shape";
-import { usePreviousEvent } from "@/components/shared/chain-truth-event";
+import type { BaseActivityEvent, MakerDAOContext } from "@/lib/shared/types/event-shape";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { SpineColumnProps, SpineWarningLeg } from "@/components/shared/spine-column";
 import { EventPageContext } from "@/components/shared/event-page-aside";
@@ -60,10 +59,7 @@ export function MakerDAOEventCard({ event, isLast, eventNumber }: MakerDAOEventC
     ? null
     : externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.txTo }, ctx.ownerAt ?? event.wallet);
 
-  const previous = usePreviousEvent(event.id, isMakerDAOEvent);
-  const last = previous && isMakerDAOEvent(previous) ? previous.context.data : null;
   const coords: MakerCoords = {
-    ...(previous && last ? { previous: { rateAtBlock: last.rateAtBlock, block: previous.blockNumber } } : {}),
     txHash: event.txHash,
     blockNumber: event.blockNumber,
     urn: ctx.urn,

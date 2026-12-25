@@ -148,7 +148,6 @@ async function readAuctionOnce(txHash: `0x${string}`, urn: string): Promise<Make
     dueDai: formatUnits(bark.due, 45),
     tabDai: formatUnits(kick.tab, 45),
     penaltyDai: formatUnits(penalty > BigInt(0) ? penalty : BigInt(0), 45),
-    chop: bark.due > BigInt(0) ? Number(kick.tab) / Number(bark.due) : 0,
     mat: spotIlk[1] > BigInt(0) ? Number(formatUnits(spotIlk[1], 27)) : null,
     takes,
     raisedDai: formatUnits(raised, 45),

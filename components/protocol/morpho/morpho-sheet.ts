@@ -448,11 +448,11 @@ function owedSide(
   const before = ctx.debtBefore;
   if (before != null && !ctx.isOpen && (num(before) > DUST || num(after) > DUST)) {
     const interest = ctx.interestSincePrevious;
-    const last = interest ? subDecimal(before, interest) : before;
+    const last = ctx.debtLast;
     carry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: amount(fmtMorphoAmount(last), debtLastProv(sym, coords, ctx), last),
+      amount: last != null ? amount(fmtMorphoAmount(last), debtLastProv(sym, coords, ctx), last) : { text: "—" },
       tip: fillText(MORPHO_WORDS.tip_debt_last, { symbol: sym }),
     });
     if (interest)

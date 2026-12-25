@@ -489,6 +489,7 @@ function MakerAuctionNotes({
     const tab = Number(a.tabDai);
     const due = Number(a.dueDai);
     const penalty = Number(a.penaltyDai);
+    const share = Math.round((penalty / due) * 100);
     lines.push(
       <NoteLine key="tab" label="Auction had to raise">
         <Prov
@@ -509,7 +510,22 @@ function MakerAuctionNotes({
           >
             {fmtDai(penalty)}
           </Prov>{" "}
-          penalty, {Math.round((a.chop - 1) * 100)}%)
+          penalty
+          {due > 0 ? (
+            <>
+              ,{" "}
+              <Prov
+                info={auctionProv("penalty share", coords, { ...vals, value: `${share}%` }, [
+                  operand("penalty", a.penaltyDai, "tab − due"),
+                  operand("due", a.dueDai, "Dog Bark · due"),
+                ])}
+                value={`${share}%`}
+              >
+                {share}%
+              </Prov>
+            </>
+          ) : null}
+          )
         </span>
       </NoteLine>,
     );

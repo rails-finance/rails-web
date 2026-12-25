@@ -20,6 +20,9 @@ const load = (name) => {
   return { head: j.head, ...lidoLendPageParts(j.positionId.split("-")[1], j.positions, j.timeline) };
 };
 const { lidoLendSheet } = await import("../../components/protocol/lido-lend/lido-lend-sheet.ts");
+const { useLidoLendRow } = await import("../../components/protocol/lido-lend/use-lido-lend-row.ts");
+const { PreviousEventContext } = await import("../../components/shared/chain-truth-event.tsx");
+const { previousEventOf } = await import("../../lib/shared/event-order.ts");
 const { WETH_WSTETH_MARKET } = await import("../../lib/lido-lend/deployment.ts");
 /** Each event's sheet as its figures: a side's balance before, its rows and its balance after. */
 const sheetsOf = (name) =>
@@ -50,33 +53,44 @@ const sheetsOf = (name) =>
       })),
     };
   });
-/** The interest line's receipt on a settlement that ran after some interest,
- *  with the previous row's debt held on the page and without it. */
-const interestInputs = (previous) => {
-  const e = load("sample").timeline.events.find((x) => x.context.data.src === "settle");
-  const row = {
-    ...e.context.data,
+/** The debt side's carry lines on a settlement whose served interest (0.2)
+ *  differs from its debt before less the previous row's stored debt (0.3), with
+ *  that row on the page and without it. The previous row's activation step
+ *  holds the last debt of its transaction. */
+const carriedLines = (held) => {
+  const settled = load("sample").timeline.events.find((x) => x.context.data.src === "settle");
+  const event = (id, blockNumber, data, riders = []) => ({
+    ...settled,
+    id,
+    blockNumber,
+    context: { ...settled.context, data: { ...settled.context.data, ...data }, riders },
+  });
+  const step = { ...settled.context.data, src: "collateral_activated", log_index: 7, block_number: "26548800" };
+  const before = event("before", 26548800, { src: "borrow", log_index: 6, debt_after: "1000000000000000000" }, [
+    { data: { ...step, debt_after: "109900000000000000000" } },
+  ]);
+  const now = event("now", settled.blockNumber, {
     debt_before: "110200000000000000000",
     debt_after: "105200000000000000000",
     interest_prev: "200000000000000000",
-  };
-  const sheet = lidoLendSheet(
-    {
-      row,
-      steps: [],
-      held: undefined,
-      m: WETH_WSTETH_MARKET,
-      coords: { marketId: WETH_WSTETH_MARKET.id, previous },
-      label: "Settled",
-    },
-    { status: "loading" },
-  );
-  const infos = [];
-  JSON.stringify(sheet, (key, v) => {
-    if (v?.formula === "before this event − after the last") infos.push(v.inputs);
-    return v;
   });
-  return infos[0]?.find((i) => i.label === "after the last") ?? null;
+  let lines;
+  const Probe = () => {
+    const { row, previous } = useLidoLendRow(now.id, now.context.data);
+    const coords = { marketId: WETH_WSTETH_MARKET.id, previous };
+    const sheet = lidoLendSheet(
+      { row, steps: [], held: undefined, m: WETH_WSTETH_MARKET, coords, label: "Settled" },
+      { status: "loading" },
+    );
+    lines = sheet.sides
+      .find((s) => s.side === "debt")
+      .carry.map((r) => ({ key: r.key, value: String(r.amount.value), inputs: r.amount.info.inputs }));
+    return null;
+  };
+  const numberOf = (e) => (e === now ? 5 : held ? 4 : 3);
+  const value = previousEventOf([before, now], numberOf);
+  renderToString(React.createElement(PreviousEventContext.Provider, { value }, React.createElement(Probe)));
+  return lines;
 };
 const h = React.createElement;
 const clean = (html) => html.replace(/<!-- -->/g, "");
@@ -120,8 +134,8 @@ const segments = (p) => {
 process.stdout.write(
   JSON.stringify({
     sheets: ["sample", "vault", "closed"].flatMap(sheetsOf),
-    lastHeld: interestInputs({ debtAfter: "110000000000000000000", block: 26548800 }),
-    lastNotHeld: interestInputs(undefined),
+    carriedHeld: carriedLines(true),
+    carriedNotHeld: carriedLines(false),
     sample: draw(position, head),
     reading: draw(position, null),
     failed: draw(position, undefined),

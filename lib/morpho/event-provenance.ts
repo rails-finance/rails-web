@@ -198,7 +198,10 @@ export const debtAfterProv = (sym: string, coords: MorphoCoords): Provenance => 
 });
 
 /** The debt fields of a row its debt receipts are worked from. */
-export type MorphoDebtRow = Pick<MorphoContext, "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious">;
+export type MorphoDebtRow = Pick<
+  MorphoContext,
+  "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious" | "debtLast"
+>;
 
 const PREVIOUS_DEBT = "debt after the previous event";
 
@@ -216,21 +219,10 @@ const previousDebtRow = (row: MorphoDebtRow, sym: string, coords: MorphoCoords):
   coords.previous
     ? owedRow(PREVIOUS_DEBT, coords.previous.debtAfter, sym, `that row's debt after, block ${coords.previous.block}`)
     : {
-        ...owedRow(
-          PREVIOUS_DEBT,
-          debtLastOf(row),
-          sym,
-          "debt before less the interest: the previous row is not loaded",
-        ),
+        ...owedRow(PREVIOUS_DEBT, row.debtLast, sym, "debt before less the interest: the previous row is not loaded"),
         kind: "derived",
         step: true,
       };
-
-/** What the position owed once its previous event had run. */
-const debtLastOf = (row: MorphoDebtRow): string | null =>
-  row.debtBefore != null && row.interestSincePrevious != null
-    ? decimalSub(row.debtBefore, row.interestSincePrevious)
-    : null;
 
 /** Debt owed BEFORE this event, on the same basis. */
 export const debtBeforeProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
@@ -261,7 +253,11 @@ export const debtLastProv = (sym: string, coords: MorphoCoords, row: MorphoDebtR
         formula: "debt before − interest since the previous event",
         inputs: eventInputs(coords, [
           owedRow("debt before", row.debtBefore, sym, "owed just before this event"),
-          owedRow("interest since the previous event", row.interestSincePrevious, sym),
+          owedRow(
+            "interest since the previous event",
+            row.interestSincePrevious ?? (row.debtLast != null ? "0" : null),
+            sym,
+          ),
         ]),
       }),
 });
