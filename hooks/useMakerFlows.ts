@@ -44,6 +44,8 @@ import {
 } from "@/lib/makerdao/flows";
 
 const DAY_S = 86_400;
+/** How long one read of the daily prices may take. */
+const DAILY_WAIT_MS = 15_000;
 const NO_EVENTS: never[] = [];
 
 /** One series of the store's answer: its `[day, usd]` prices and the block
@@ -200,7 +202,11 @@ export function useMakerFlows(p: MakerFlowsInput): {
       return;
     }
     const ac = new AbortController();
-    const read = () => fetchDailyAnswer(1, [key], { from: want.from, signal: ac.signal }).catch(() => null);
+    const read = () =>
+      fetchDailyAnswer(1, [key], {
+        from: want.from,
+        signal: AbortSignal.any([ac.signal, AbortSignal.timeout(DAILY_WAIT_MS)]),
+      }).catch(() => null);
     void (async () => {
       const body = (await read()) ?? (ac.signal.aborted ? null : await read());
       if (!ac.signal.aborted) land(body);

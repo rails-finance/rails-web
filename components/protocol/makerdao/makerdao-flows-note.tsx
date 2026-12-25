@@ -62,7 +62,7 @@ export function MakerFlowsNote({ facts, collSymbol, debtSymbol, ilk, capped, aga
             : ""}
           {p && p.today > 0 ? `, ${count(p.today, "an event", "events")} at the latest read's price` : ""}
           {p && near > 0
-            ? `, and ${count(near, "one event", "events")} on a day the store holds no price for at the nearest within ${NEAR_DAYS} days`
+            ? `, and ${count(near, "one event", "events")} with no closing price stored for ${near === 1 ? "its day" : "their days"} at the nearest within ${NEAR_DAYS} days`
             : ""}
           {p && p.none > 0
             ? `, and ${count(p.none, "one event", "events")} with no price within ${NEAR_DAYS} days stated in ${collSymbol} only`

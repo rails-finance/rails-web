@@ -393,7 +393,7 @@ test("the unpriced sample: an event with no price near it is a gap with its reas
       .join() ?? "";
   assert.match(
     why(t, 20_279),
-    /^ETH has no figure at an event where no price is stored for its day, nor any price within 7 days/,
+    /^ETH has no figure at an event where no closing price is stored for its day, nor any price within 7 days/,
   );
   assert.match(why(t, 20_397), /the nearest day's price, at the close of 4 Nov 2025/);
 
