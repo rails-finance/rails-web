@@ -121,11 +121,29 @@ const anchorHtml = html.replace(
   "<head></head>",
   `<head><style>:root{--surface-raised:#FFFFFF;--background:#FAFAFA;--focus-ring:rgba(59, 130, 246, 0.4)}${railHoverRules()}</style></head>`,
 );
+/** Scrolls to the first map and waits for it to stand still. The page's
+ *  heading band (components/shared/header-band.tsx) closes its padding in the
+ *  frame after a scroll. In the app's styles the band is fixed and the map
+ *  does not move; with no stylesheet it is in the flow and the map moves up
+ *  19px, so a press that scrolls to its target can end off it. */
+const toMap = (page) =>
+  page.evaluate(async () => {
+    document.querySelector("[data-rail-svg]").scrollIntoView();
+    // The band is placed in the first frame; the second is after it.
+    for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
+  });
+async function openAnchorPage(browser) {
+  const opened = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+  await opened.page.waitForSelector("[data-rail-svg]");
+  await toMap(opened.page);
+  return opened;
+}
+
 test("Bootstrap's station opens its pop-up beside it, and no stretch takes a press (ui-jobs 957)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     await page.waitForSelector('[data-rail-station="bootstrap"]');
     // No stretch carries a role, a tab stop or a pointer cursor.
     const live = await page.evaluate(
@@ -163,7 +181,7 @@ test("a route out of the map: a press on its arrow opens its pop-up, and keyboar
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     const sel = '[data-rail-station="other-addresses"]';
     await page.waitForSelector(`${sel} [data-rail-arrow]`);
     const ring = () =>
@@ -197,7 +215,7 @@ test("the parked Swap router opens its pop-up above it, inside the map (ui-jobs 
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     await page.waitForSelector('[data-rail-router="parked"]');
     await page.locator('[data-rail-router="parked"]').click();
     await page.waitForSelector('[data-rail-popup="router:router"]');
@@ -228,7 +246,7 @@ test("a station that opens an untouched route says its status once (ui-jobs 957)
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     await page.waitForSelector('[data-rail-station="floor-loan"][data-rail-opener="floor-loan"]');
     await page.locator('[data-rail-station="floor-loan"]').click();
     await page.waitForSelector('[data-rail-popup="station:floor-loan"]');
@@ -264,7 +282,7 @@ test("hover: Bootstrap's count's pill fills in its ink, from its count or its ci
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     await page.waitForSelector('[data-rail-count="bootstrap"]');
     // The map scrolled into view and left to settle before any pointer
     // move, so a hover's scroll cannot shift the map under the pointer; and
@@ -320,7 +338,7 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     await page.waitForSelector('[data-rail-count="bootstrap"]');
     // The pill sits below the fold: scroll it in and let it settle first, as
     // the hover test does, so the hover's look is read after its transition.
@@ -361,7 +379,7 @@ test("a route's count opens its modal: its drawing by the title, a section per d
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     await page.waitForSelector('[data-rail-opener~="peg-swap:usdp"]');
     await page.locator('[data-rail-opener~="peg-swap:usdp"]').first().dispatchEvent("click");
     await page.waitForSelector('[data-rail-popup="route:peg-swap:usdp"]');
@@ -455,7 +473,7 @@ test("a map pop-up's amounts sit one to a row: the pools' three tokens sent and 
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     await page.waitForSelector('[data-rail-opener~="pools"]');
     await page.locator('[data-rail-opener~="pools"]').first().dispatchEvent("click");
     await page.waitForSelector('[data-rail-popup="route:pools"]');
@@ -479,7 +497,7 @@ test("the route modal: opened from the count, a modal dialog over the page, Tab 
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     const id = "peg-swap:usdp";
     await page.waitForSelector(`[data-rail-opener="${id}"][data-rail-count]`, { state: "attached" });
     // From the keyboard: Tab to the count, Enter.
@@ -562,7 +580,7 @@ test("the key's modal: the (i) button under the map opens it, a modal dialog ove
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
-    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const { page } = await openAnchorPage(browser);
     await page.waitForSelector("[data-rail-key-open]");
     // Nothing of the key under the map until the button opens it.
     assert.equal(await page.locator("[data-rail-key]").count(), 0, "no key on the page");
@@ -659,6 +677,8 @@ test("the key's entries follow the view: one for each kind of marker the map dra
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-key.dom.tsx") });
+    await page.waitForSelector("[data-rail-svg]");
+    await toMap(page);
     await page.waitForSelector('[data-case="earnNoSummary"] [data-rail-key-open]');
     const keys = {};
     for (const name of ["c513", "txZap", "sample", "earnSheet", "earnNoSummary"]) {
@@ -734,6 +754,8 @@ test("a route's modal says each way once and links one page: no Sent or Received
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-key.dom.tsx") });
+    await page.waitForSelector("[data-rail-svg]");
+    await toMap(page);
     const read = async (route) => {
       await page.locator(`[data-case="sample"] [data-rail-opener~="${route}"][data-rail-count]`).dispatchEvent("click");
       await page.waitForSelector(`[data-rail-popup="route:${route}"]`);
@@ -789,6 +811,8 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-key.dom.tsx") });
+    await page.waitForSelector("[data-rail-svg]");
+    await toMap(page);
     await page.waitForSelector('[data-case="sample"] [data-rail-station-mark="setting"]');
     // The overview: the mark, its station and the flows' words inside a
     // group's zone take no focus, press or words of their own.
