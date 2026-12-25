@@ -11,6 +11,7 @@ import { AAVE_V3_CATALOG } from "@/lib/aave-v3/asset-catalog";
 import { timelineCacheHeaders } from "@/lib/shared/decimals-unread";
 import { withRowCeiling } from "@/lib/shared/timeline-row-ceiling";
 import { buildAaveV3Timeline, type MvRow } from "@/lib/sources/api/aave-v3-timeline";
+import type { UpstreamPlace } from "@/lib/shared/timeline-place-wire";
 import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
@@ -48,6 +49,33 @@ function symbolsToAddresses(symbols: string[]): string[] {
   const out = new Set<string>();
   for (const s of symbols) for (const addr of SYMBOL_TO_ADDRESSES.get(s) ?? []) out.add(addr);
   return [...out];
+}
+
+/** A timeline filter's hidden assets by address, from the names the page has.
+ *  Many reserves are outside the catalog, so a name it lacks is looked up among
+ *  the assets of the wallet's own history. One in neither fails the read: left
+ *  out, its events would come back as if they were not hidden. */
+export async function hiddenReserves(sp: URLSearchParams, hop: SsrHop): Promise<string> {
+  const names = csv(sp.get("hideAssets"));
+  const listed = (name: string) =>
+    name.startsWith("0x") && name.length === 42 ? [name.toLowerCase()] : SYMBOL_TO_ADDRESSES.get(name);
+  const byName = new Map<string, string[]>();
+  if (names.some((n) => !listed(n))) {
+    const ask = new URLSearchParams({ at: "0", older: "1", newer: "0", counts: "1" });
+    for (const k of ["wallet", "market"]) if (sp.get(k)) ask.set(k, sp.get(k)!);
+    const response = await fetch(`${hop.baseUrl}/api/aave-v3/timeline/place?${ask}`, { headers: hop.headers });
+    if (!response.ok) throw new Error(`the history's assets were not read: ${response.status}`);
+    const { counts } = (await response.json()) as Pick<UpstreamPlace<MvRow>, "counts">;
+    for (const m of (await resolveV3Tokens([...new Set((counts ?? []).flatMap((c) => c.assets))])).values())
+      byName.set(m.symbol, [...(byName.get(m.symbol) ?? []), m.address]);
+  }
+  return names
+    .flatMap((n) => {
+      const found = listed(n) ?? byName.get(n);
+      if (!found) throw new Error(`no Aave V3 reserve in this history is named ${n}`);
+      return found;
+    })
+    .join(",");
 }
 
 interface TimelineRowsResponse {
