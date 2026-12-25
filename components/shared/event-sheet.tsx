@@ -139,6 +139,9 @@ export interface SheetSide {
   assetsMuted?: boolean;
   /** With the breakdown on, the assets the side once held and holds none of. */
   repaid?: string[];
+  /** The page does not hold every event before this one, so `repaid` may miss
+   *  some. */
+  repaidShort?: boolean;
   /** The side's total after the event, in dollars; `none` names why there is
    *  none (`SHEET_NO_USD` where the family states no dollar). */
   total: SheetFigure | { none: string };
@@ -342,6 +345,8 @@ const WORDS = {
   tipRisk: "How far the position stands from liquidation after this event.",
   tipLimits: "The protocol's limits on the position and the room left inside them after this event.",
   repaid: (n: number) => `${n} repaid ${n === 1 ? "asset" : "assets"}`,
+  atLeast: (words: string) => `At least ${words}`,
+  short: "Part of the history before this event is not loaded, so there may be others.",
   gone: (n: number) => `${n} ${n === 1 ? "asset" : "assets"} no longer held`,
   column: "Column shown",
   show: "Show breakdown",
@@ -601,11 +606,13 @@ function SidePanel({
                 <Row
                   r={{
                     key: "repaid",
-                    label: (s.side === "debt" ? WORDS.repaid : WORDS.gone)(s.repaid!.length),
+                    label: (s.repaidShort ? WORDS.atLeast : String)(
+                      (s.side === "debt" ? WORDS.repaid : WORDS.gone)(s.repaid!.length),
+                    ),
                     note: s.repaid!.join(", "),
                     amount: { text: "0.00" },
                     usd: { text: "$0" },
-                    tip: s.repaidTip,
+                    tip: s.repaidShort ? [s.repaidTip, WORDS.short].filter(Boolean).join(" ") : s.repaidTip,
                   }}
                   tone="muted"
                   col={col}

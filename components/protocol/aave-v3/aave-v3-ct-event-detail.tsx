@@ -857,7 +857,8 @@ export function useAaveV3EventBody({
     const past: Partial<Record<FlowSide, string[]>> = {};
     const order: Record<FlowSide, string[]> = { collateral: [], debt: [] };
     const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
-    if (focus?.model && at >= 0) {
+    const buckets = focus?.kinds ?? focus?.model?.buckets;
+    if (focus && buckets && at >= 0) {
       for (const side of ["collateral", "debt"] as const) {
         const leg = side === "debt" ? "debt" : "supply";
         const holds = new Set(
@@ -865,8 +866,8 @@ export function useAaveV3EventBody({
             .filter((r) => BigInt(r[leg].after || "0") > BigInt(0) || balanceUnknown(ready, r, leg))
             .map(reserveSymbol),
         );
-        past[side] = assetsMovedTo(focus.model, focus.events, side, at).filter((s) => !holds.has(s));
-        order[side] = assetsMovedTo(focus.model, focus.events, side, focus.events.length - 1);
+        past[side] = assetsMovedTo({ buckets }, focus.events, side, at).filter((s) => !holds.has(s));
+        order[side] = assetsMovedTo({ buckets }, focus.events, side, focus.events.length - 1);
       }
     }
     sheet = aaveFamilySheet({

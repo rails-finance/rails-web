@@ -267,6 +267,14 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
     const have = new Set(told?.events.map((e) => e.id));
     return inChainOrder([...(told?.events ?? []), ...days.filter((e) => !have.has(e.id))]);
   }, [partial, list, told, familyEvents, isEvent]);
+  // From when `counted` misses some of the account's events: the start where
+  // older ones are left out, else the first group, whose members it has not.
+  const unheldFrom =
+    !told || told.cutoffBlock != null
+      ? 0
+      : told.folders?.length
+        ? Math.min(...told.folders.map((f) => f.firstAt))
+        : null;
   const countedIds = useMemo(() => new Set(counted.map((e) => e.id)), [counted]);
   // Asked for by the page where the answer did not say what stood before the
   // opening rows: their notes wait for it. More rows alone ask for nothing; an
@@ -334,6 +342,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
     later,
     told,
     counted,
+    unheldFrom,
     countedIds,
     seedEvents,
     seedStart,

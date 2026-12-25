@@ -17,14 +17,14 @@ const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() 
 const { wallet } = sample;
 
 (window as unknown as { t: unknown }).t = {
-  mount(eventId?: string) {
+  mount(eventId?: string, cutoffBlock: number | null = null) {
     const page = h(AaveV3PositionView, {
       wallet,
       market: "prime",
       initialPosition: sample.positions.rows[0] as never,
       seed: {
         events: sample.timeline.events as never,
-        cutoffBlock: null,
+        cutoffBlock,
         opening: null,
         grouped: null,
         positionsFailed: false,

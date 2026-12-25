@@ -554,9 +554,10 @@ export function useSparkEventBody({
   if (market && ready && risk) {
     let repaid: string[] | undefined;
     const at = focus && eventId ? focusIndexOf(focus.events, eventId) : -1;
-    if (focus?.model && at >= 0) {
+    const buckets = focus?.kinds ?? focus?.model?.buckets;
+    if (focus && buckets && at >= 0) {
       const owes = new Set(ready.reserves.filter((r) => BigInt(r.debt.after || "0") > BigInt(0)).map(reserveSymbol));
-      repaid = assetsMovedTo(focus.model, focus.events, "debt", at).filter((s) => !owes.has(s));
+      repaid = assetsMovedTo({ buckets }, focus.events, "debt", at).filter((s) => !owes.has(s));
     }
     // A block the owner has other transactions in is not read (`market` is unset
     // there, components/protocol/spark/position-page.tsx), so the sheet never

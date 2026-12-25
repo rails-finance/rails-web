@@ -1,8 +1,8 @@
-// What an Aave V3 account's page and an event's page ask for. The day rows
-// are read once on either: the page's bars and its line share them
-// (lib/api/fetch-aave-v3-flow-series.ts), and an event's figures name from
-// them the assets the account no longer holds. The configurator log is read on
-// the account's page alone (hooks/useAaveFamilyHealth.ts). Run: npm test
+// What an Aave V3 account's page and an event's page ask for. The account's
+// page reads the day rows once: its bars and its line share them
+// (lib/api/fetch-aave-v3-flow-series.ts). An event's page reads neither them
+// nor the configurator log (hooks/useAaveFamilyHealth.ts): its card names the
+// assets the account no longer holds from the page's events. Run: npm test
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -70,18 +70,18 @@ const STATE = {
   notes: [],
 };
 
-/** The page, its day rows answered or refused, and the paths it asked for. */
-async function open({ eventId, flows = true } = {}) {
+/** The page and the paths it asked for. */
+async function open({ eventId, cutoffBlock = null } = {}) {
   const { page, ctx } = await openPage(browser, { html: shell(""), js });
   const asked = [];
   await page.route("**/api/**", (r) => {
     const { pathname } = new URL(r.request().url());
     asked.push(pathname);
-    if (pathname === "/api/aave-v3/flows" && flows) return r.fulfill({ json: sample.flows });
+    if (pathname === "/api/aave-v3/flows") return r.fulfill({ json: sample.flows });
     if (pathname.endsWith("/position-state")) return r.fulfill({ json: STATE });
     return r.fulfill({ status: 503, json: {} });
   });
-  await page.evaluate((id) => window.t.mount(id), eventId);
+  await page.evaluate(([id, cut]) => window.t.mount(id, cut), [eventId, cutoffBlock]);
   await page.waitForTimeout(1500);
   return { page, ctx, count: (p) => asked.filter((a) => a === p).length, asked };
 }
@@ -100,24 +100,27 @@ test("an account's page reads its day rows once, for the bars and the line", opt
 });
 
 test(
-  "an event's page draws the assets the account no longer holds from the day rows, and reads no configurator log",
+  "an event's page names the assets no longer held from its own events, and asks for no day rows and no log",
   opts,
   async () => {
-    const gone = async (flows) => {
-      const { page, ctx, count, asked } = await open({ eventId: event.id, flows });
-      assert.equal(count(DAYS), 1);
-      assert.equal(count(LOG), 0);
-      assert.ok(asked.some((a) => a.endsWith("/position-state")));
-      const words = await page.locator('[data-sheet-layer="assets"]').allInnerTexts();
-      await ctx.close();
-      return words;
-    };
-    const words = await gone(true);
+    const { page, ctx, count, asked } = await open({ eventId: event.id });
+    assert.equal(count(DAYS), 0);
+    assert.equal(count(LOG), 0);
+    assert.ok(asked.some((a) => a.endsWith("/position-state")));
+    const words = await page.locator('[data-sheet-layer="assets"]').allInnerTexts();
     assert.equal(words.length, 2);
+    assert.match(words[0], /^1 asset no longer held/m);
     assert.match(words[0], /PT-sUSDE-27NOV2025/);
-    assert.deepEqual(await gone(false), []);
+    await ctx.close();
   },
 );
+
+test("an event's page that opened on part of the history counts at least that many", opts, async () => {
+  const { page, ctx } = await open({ eventId: event.id, cutoffBlock: 1 });
+  const [words] = await page.locator('[data-sheet-layer="assets"]').allInnerTexts();
+  assert.match(words, /^At least 1 asset no longer held/m);
+  await ctx.close();
+});
 
 test("the logs that mark a family's chart are not read on an event's page", () => {
   const src = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");

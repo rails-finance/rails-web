@@ -173,6 +173,23 @@ test("an asset the event emptied keeps its row, and both sides count what they n
   assert.ok(html.includes("1 asset no longer held") && html.includes("1 repaid asset"));
 });
 
+test("where the page misses events before this one, the count is at least that many", () => {
+  const drawn = (unheldFrom, eventTs = 1000) => {
+    const sheet = sheetOf(stateOf(HELD), {
+      gone: ["WETH"],
+      repaid: ["GHO"],
+      eventTs,
+      focus: { model: null, events: [], unheldFrom },
+    });
+    return P.html(P.h(P.EventSheetView, { sheet, breakdown: true }));
+  };
+  for (const from of [0, 1000]) {
+    assert.ok(drawn(from).includes("At least 1 asset no longer held"));
+    assert.ok(drawn(from).includes("At least 1 repaid asset"));
+  }
+  for (const from of [null, undefined, 1001]) assert.ok(!drawn(from).includes("At least"));
+});
+
 test("a price or a balance the read could not state says so", () => {
   const unpriced = { ...HELD, wstETH: { supplied: [100, 100], priced: false } };
   const usd = (o) => side(sheetOf(stateOf(unpriced, o)), "collateral").assets[2].usd.text;
