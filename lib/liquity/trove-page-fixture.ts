@@ -17,6 +17,7 @@ export const TROVE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "liquidated",
   "redeemed",
   "runs",
+  "delegate-retired",
 ]);
 
 /** The rail-map fixture beside each Trove fixture: its owner's answer
@@ -28,6 +29,7 @@ const MAP_FIXTURES: Record<string, string> = {
   liquidated: "trove-page",
   redeemed: "trove-page",
   runs: "trove-page",
+  "delegate-retired": "trove-page-2",
 };
 
 /** The map fixture the Trove fixture `name` pairs with, or null. */
