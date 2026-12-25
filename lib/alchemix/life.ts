@@ -28,7 +28,7 @@ export interface AlchemixLife {
   /** When the life before it ended; null where it is the first. */
   reopenedAfter: number | null;
   /** The highest readings: the deposit in the underlying, over the days with a
-   *  share price near them (null where there is none), the debt in the
+   *  share price near them (null where no day it held shares has one), the debt in the
    *  synthetic. */
   peakDeposit: number | null;
   /** The days with a reading that held shares and no share price near it. */
@@ -197,6 +197,10 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
     rows.some((r) => (r.ev.kind === "redemption") === redemption && r.ev.unstated.some((u) => u.side === side));
   const top = (of: (b: BlockRow) => number) => within.reduce((a, b) => (of(b) > of(a) ? b : a));
   const [deposit, debt] = [top((b) => b.shares * (b.price ?? 0)), top((b) => b.debt)];
+  const worth = deposit.shares * (deposit.price ?? 0);
+  const depositDaysLeftOut = new Set(
+    within.flatMap((b) => (b.price == null && b.shares > DUST ? [dayOf(b.timestamp)] : [])),
+  ).size;
   const reading = ({ block, shares, price, priceBlock, debt, debtExact }: BlockRow): PeakReading => ({
     block,
     shares,
@@ -210,10 +214,9 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
       from: last.from,
       to: last.to,
       reopenedAfter: lives.length > 1 ? lives[lives.length - 2].to : null,
-      depositDaysLeftOut: new Set(
-        within.flatMap((b) => (b.price == null && b.shares > DUST ? [dayOf(b.timestamp)] : [])),
-      ).size,
-      peakDeposit: within.some((b) => b.price != null) ? deposit.shares * (deposit.price ?? 0) : null,
+      depositDaysLeftOut,
+      // Shares held on days with no price alone: how much they were worth is not known.
+      peakDeposit: (deposit.shares > DUST && worth > 0) || depositDaysLeftOut === 0 ? worth : null,
       peakDebt: debt.debt,
       peakAt: { deposit: reading(deposit), debt: reading(debt) },
       minted,
@@ -288,7 +291,7 @@ export const ALCHEMIX_LIFE_PROV = {
                   label: "days left out",
                   value: daysLeftOut.toLocaleString("en-US"),
                   kind: "derived" as const,
-                  note: `days with a reading and no share price within ${NEAR_DAYS} days`,
+                  note: `days with a reading and no share price within ${NEAR_DAYS} days, so the peak may have been higher`,
                 },
               ]
             : []),
@@ -309,7 +312,7 @@ export const ALCHEMIX_LIFE_PROV = {
     }),
   /** Beside the peak deposit's "—". */
   noPeakDeposit: prov(
-    `Peak deposit. No figure: no reading of this position has a share price within ${NEAR_DAYS} days of it.`,
+    `Peak deposit. No figure: no day the position held shares has a share price within ${NEAR_DAYS} days.`,
     {
       rule: "shares × share price, at the highest reading",
     },

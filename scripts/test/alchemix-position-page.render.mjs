@@ -141,6 +141,11 @@ const unpriced = (f, ...blocks) => ({
     }),
   },
 });
+/** The blocks whose reading holds shares. */
+const held = (f) =>
+  f.timeline.events.flatMap((e) =>
+    Number(e.context.data.stateAtBlockFromReading?.collateralRaw) > 0 ? [e.blockNumber] : [],
+  );
 /** The fixture emptied by a redemption where its close stood. */
 const redeemed = (f) => {
   const close = f.timeline.events.find((e) => e.actionType === "self_liquidated");
@@ -283,12 +288,14 @@ process.stdout.write(
       batchUnread: alchemixLifeOf(replayOf(batchUnread(closed)), false).life,
       closedFirstUnpriced: alchemixLifeOf(replayOf(unpriced(closed, 25336000)), false).life,
       closedUnpriced: alchemixLifeOf(replayOf(unpriced(closed)), false).life,
+      closedHeldUnpriced: alchemixLifeOf(replayOf(unpriced(closed, ...held(closed))), false).life,
       reopenedNear: alchemixLifeOf(replayOf(unpriced(reopened, 26048800)), true).life,
       endMissing: alchemixLifeOf(replayOf(sample), false).life,
     },
     overview: {
       closedFirstUnpriced: overview(unpriced(closed, 25336000)),
       closedUnpriced: overview(unpriced(closed)),
+      closedHeldUnpriced: overview(unpriced(closed, ...held(closed))),
       sample: overview(sample),
       debtless: overview(sample, { live: debtless }),
       pending: overview(sample, { live: null, pending: true }),

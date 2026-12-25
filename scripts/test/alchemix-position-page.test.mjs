@@ -117,6 +117,17 @@ test("a life with no share price has no peak deposit, and keeps its peak debt", 
   assert.doesNotMatch(summary(overview.closedUnpriced), /NaN|The most it held/);
 });
 
+test("shares held only on days with no share price have no peak, though the close has one", () => {
+  const { peakDeposit, depositDaysLeftOut } = life.closedHeldUnpriced;
+  assert.equal(peakDeposit, null);
+  assert.equal(depositDaysLeftOut, 5);
+  for (const page of [overview.closedHeldUnpriced, overview.closedUnpriced]) {
+    assert.match(text(page), /Peak deposit(?: [^\d]*)? —/);
+    assert.doesNotMatch(summary(page), /The most it held/);
+  }
+  assert.match(text(overview.closed), /Peak deposit(?: [^\d]*)? [\d,]+/);
+});
+
 test("a life the rows do not reach is not told", () => {
   assert.equal(life.unreadRows, null);
   // Still holding something on its newest row, and closed by the index's word.

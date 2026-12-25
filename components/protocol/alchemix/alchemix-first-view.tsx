@@ -144,7 +144,7 @@ function overviewCard(
         peak(
           "peak-deposit",
           W.peakDeposit,
-          W.peakDepositTip(under),
+          W.peakDepositTip(under, life?.depositDaysLeftOut ?? 0),
           life?.peakDeposit,
           under,
           life ? P.peakDeposit(life.peakAt.deposit, o.myt, under, life.depositDaysLeftOut) : undefined,
