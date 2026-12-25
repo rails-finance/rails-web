@@ -77,8 +77,6 @@ export interface GroupLane {
    *  743). */
   priceBlock?: number | null;
   priceNote?: string;
-  /** The balances were read from the chain at the row's block. */
-  stated?: boolean;
   /** A token amount as the family prints it. */
   fmt: (v: number) => string;
 }
@@ -396,6 +394,7 @@ export function mergeGroupSheet(cards: CollectedCard[], label: string): EventShe
         return {
           ...r,
           key: `${cards[i].id}-${r.key}`,
+          moved: true as const,
           label:
             by == null ? (
               r.label
@@ -607,6 +606,7 @@ function laneSide(side: FlowSide, accs: LaneAcc[], label: string): SheetSide {
       legs.push({
         at,
         key: `${card.id}-${a.symbol}`,
+        moved: true,
         label: card.number == null ? lane.label : `#${card.number} ${lane.label}`,
         tip: LANE_TIPS.leg(a.symbol),
         amount: {
@@ -731,10 +731,9 @@ export function mergeLaneSheet(cards: CollectedCard[], label: string): EventShee
 }
 
 /** A lane sheet where the live read finds a debt the rows do not show: its
- *  balances by the rule in `balanceUnseen`, and no total. Where every row read
- *  them from the chain, the sheet stands. */
-export function laneSheetUnseen(sheet: EventSheet, unseen: UnseenDebt, cards: CollectedCard[]): EventSheet {
-  if (cards.every((c) => c.lanes?.every((l) => l.side !== "debt" || l.stated))) return sheet;
+ *  balances, which are summed from the events, by the rule in `balanceUnseen`,
+ *  and no total. */
+export function laneSheetUnseen(sheet: EventSheet, unseen: UnseenDebt): EventSheet {
   return {
     ...sheet,
     sides: sheet.sides.map((s) =>
@@ -748,7 +747,14 @@ export function laneSheetUnseen(sheet: EventSheet, unseen: UnseenDebt, cards: Co
             // market move from the side's totals. The moves are stated.
             rows: s.rows.map((r) =>
               r.key === "group-market"
-                ? { ...r, usd: r.usd && { text: NO_FIGURE }, tip: unseen.why }
+                ? {
+                    ...r,
+                    usd: r.usd && {
+                      text: NO_FIGURE,
+                      info: { kind: "derived" as const, summary: `${WORDS.market}. No total: ${unseen.why}` },
+                    },
+                    tip: unseen.why,
+                  }
                 : r.key.startsWith("interest-")
                   ? unseenBalance(r, unseen)
                   : r,
@@ -850,7 +856,7 @@ export function GroupSheetCollector({
     const ordered = inOrder(cards.values());
     if (!merge && ordered.every((c) => c.lanes)) {
       const lanes = mergeLaneSheet(ordered, label);
-      const sheet = lanes && unseen ? laneSheetUnseen(lanes, unseen, ordered) : lanes;
+      const sheet = lanes && unseen ? laneSheetUnseen(lanes, unseen) : lanes;
       return sheet ? { sheet, price: mergeLanePrice(ordered) } : null;
     }
     const sheet = merge ? merge(ordered) : mergeGroupSheet(ordered, label);

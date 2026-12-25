@@ -245,25 +245,86 @@ const debtLane = (symbol, address, before, after) => ({
   price: 1,
   fmt: String,
 });
-const laneCards = (stated, some = true) =>
-  [
-    ["a", debtLane("DAI", "0xda1", 50, 7)],
-    ["b", debtLane("USDC", "0xa0b", 90, 0)],
-    ["c", debtLane("GHO", "0x40d", 70, 20)],
-    ["d", debtLane("DAI", "0xda1", 9, 0)],
-    ["e", debtLane("GHO", "0x40d", 23, 10)],
-  ].map(([id, lane], n) => ({ id, timestamp: n, lanes: [{ ...lane, stated: stated && (some || n > 0) }] }));
-const lanes = mergeLaneSheet(laneCards(false), "Repays");
+const laneCards = [
+  ["a", debtLane("DAI", "0xda1", 50, 7)],
+  ["b", debtLane("USDC", "0xa0b", 90, 0)],
+  ["c", debtLane("GHO", "0x40d", 70, 20)],
+  ["d", debtLane("DAI", "0xda1", 9, 0)],
+  ["e", debtLane("GHO", "0x40d", 23, 10)],
+].map(([id, lane], n) => ({ id, timestamp: n, lanes: [lane] }));
+const lanes = mergeLaneSheet(laneCards, "Repays");
 const groupDebt = (sheet) => {
   const d = sheet.sides.find((s) => s.side === "debt");
   return {
     total: d.total.none ?? d.total.text,
+    first: d.before?.amount?.text ?? d.before?.usd?.text,
     rows: Object.fromEntries(d.rows.map((r) => [r.key, r.amount?.text ?? r.usd?.text])),
     legs: d.assets.filter((r) => !r.key.startsWith("after-")).map((r) => r.amount.text),
     before: Object.fromEntries(d.carry.map((r) => [r.label, r.amount.text])),
     after: Object.fromEntries(d.assets.filter((r) => r.key.startsWith("after-")).map((r) => [r.label, r.amount.text])),
   };
 };
+const { aaveGroupLanes, aaveRowSheet, rowSheetUnseen } = await import(
+  "@/components/protocol/aave-v3/aave-family-sheet"
+);
+const aaveLanes = mergeLaneSheet(
+  [
+    [50, 7],
+    [7, 0],
+  ].map(([before, after], n) => ({
+    id: `x${n}`,
+    timestamp: n,
+    lanes: aaveGroupLanes(
+      [
+        {
+          ...{ side: "debt", symbol: "DAI", address: "0xda1", change: String(after - before), changeProv: saidAt },
+          ...{ before: String(before), beforeProv: saidAt, after: String(after), afterProv: saidAt },
+          ...{ price: 1, priceField: "price_usd", chain: true },
+        },
+      ],
+      "Repay",
+    ),
+  })),
+  "Repays",
+);
+// One row's own sheet, drawn while its account's state is not read.
+const rowSheet = aaveRowSheet({
+  balances: [
+    {
+      side: "debt",
+      symbol: "DAI",
+      address: "0xda1",
+      change: "-43",
+      changeProv: saidAt,
+      after: { value: "7", prov: saidAt },
+    },
+  ],
+  label: "Repay",
+  eventType: "repay",
+  noTotal: "Not read",
+});
+const rowOf = (sheet) => {
+  const d = sheet.sides.find((s) => s.side === "debt");
+  return { total: d.total.none, moved: d.rows.map((r) => r.amount.text), owed: d.assets.map((r) => r.amount.text) };
+};
+// The amounts the pane's Overview lists for the debt.
+const { SheetTopline } = await import("@/components/shared/event-sheet-topline");
+const overview = (sheet) => {
+  const html = renderToStaticMarkup(h(SheetTopline, { sheet }));
+  const debt = html.slice(html.indexOf('data-topline-headline="debt"'));
+  return debt
+    .replace(/<svg.*?<\/svg>/g, "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+};
+const marketRow = { key: "group-market", label: "Market move", usd: { text: "$3", cents: 3 } };
+const marketUnseen = laneSheetUnseen(
+  { ...lanes, sides: lanes.sides.map((s) => (s.side === "debt" ? { ...s, rows: [...s.rows, marketRow] } : s)) },
+  unseenIn("DAI"),
+)
+  .sides.find((s) => s.side === "debt")
+  .rows.find((r) => r.key === "group-market").usd;
 const end = (symbol, asset, after, more) => ({
   key: symbol,
   symbol,
@@ -312,7 +373,17 @@ const morphoSays = (ctx) =>
       }),
     unseenIn("USDC", "position"),
   );
+const { compoundV2EventProse } = await import("@/lib/compound-v2/event-prose");
+const v2Says = (ctx, missing) =>
+  both((unlisted) => {
+    const e = { context: { protocol: "compound-v2", data: { market: "usdc", marketSymbol: "USDC", ...ctx } } };
+    return compoundV2EventProse({ ctx: e.context.data, siblings: [e], self: e, unlisted });
+  }, unseenIn(missing));
+const v2Borrow = { eventType: "borrow", assetsDelta: "10", debtAfter: "10" };
 const says = {
+  v2First: v2Says(v2Borrow, "USDC"),
+  v2Other: v2Says(v2Borrow, "DAI"),
+  v2Cleared: v2Says({ eventType: "repay", assetsDelta: "-10", debtAfter: "0" }, "USDC"),
   aaveCleared: aaveSays({ eventType: "repay", debtAfter: "0" }, { hfBefore: 2, hfAfter: null }),
   aaveSameAsset: aaveSays({ eventType: "repay", debtAfter: "0" }, undefined, "USDC"),
   aaveNear: aaveSays({ eventType: "withdraw", supplyAfter: "5" }, { hfBefore: 1.5, hfAfter: 1.15, prevHf: 1.9 }),
@@ -500,9 +571,12 @@ console.log(
     v3: { stated: v3(true), replayed: v3(false) },
     group: {
       listed: groupDebt(lanes),
-      unlisted: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(false))),
-      stated: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(true))),
-      mixed: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(true, false))),
+      unlisted: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"))),
+      // Aave rows' `chain_debt_*`: the events' scaled amounts at the block's index.
+      aave: groupDebt(laneSheetUnseen(aaveLanes, unseenIn("DAI"))),
+      overview: [overview(lanes), overview(laneSheetUnseen(lanes, unseenIn("DAI")))],
+      market: marketUnseen,
+      row: [rowOf(rowSheet), rowOf(rowSheetUnseen(rowSheet, unseenIn("DAI")))],
     },
     ends,
     says,

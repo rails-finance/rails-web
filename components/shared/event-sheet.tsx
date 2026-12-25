@@ -101,6 +101,8 @@ export interface SheetRow {
   /** The row's read-more: what the figure is and where it comes from, behind
    *  a "?" at the end of the label. */
   tip?: string;
+  /** On a group's list: what one of its events moved, not a balance. */
+  moved?: true;
 }
 
 /** One side of the sheet. */

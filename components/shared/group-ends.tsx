@@ -81,7 +81,6 @@ const fromCards = (first: CollectedCard | undefined, last: CollectedCard | undef
       address: l.address,
       side: l.side,
       asset: l.address,
-      stated: l.stated,
       before: null,
       after: null,
     };

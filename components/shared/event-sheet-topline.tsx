@@ -19,6 +19,7 @@ import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import { tipWithout } from "@/components/shared/partial-total";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { Prov } from "@/components/shared/provenance";
+import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 
 const NAME = { collateral: "Collateral", debt: "Debt" };
@@ -58,7 +59,10 @@ function SideHeadline({ s }: { s: SheetSide }) {
   const markOf = useFlowMark();
   const usd = "none" in s.total ? null : s.total;
   const none = "none" in s.total ? s.total.none : "";
-  const held = s.totalAmount || usd ? [] : (s.assets ?? []).filter((r) => r.amount);
+  // A group's list holds each event's move too, and a balance not known is
+  // what the total's "—" says.
+  const held =
+    s.totalAmount || usd ? [] : (s.assets ?? []).filter((r) => r.amount && !r.moved && r.amount.text !== NO_FIGURE);
   if (held.length > 0)
     return (
       <div data-topline-headline={s.id ?? s.side}>

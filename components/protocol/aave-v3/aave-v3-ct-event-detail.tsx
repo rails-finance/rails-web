@@ -88,9 +88,16 @@ import {
 } from "@/components/shared/liquidation-forensics";
 import { signedAmountRaw } from "./aave-v3-ct-event-header";
 import { aaveV3CtLabel } from "@/lib/aave-v3/event-label";
-import { aaveFamilySheet, aaveGroupLanes, aaveRowSheet, balanceUnknown, ROW_SHEET_WORDS } from "./aave-family-sheet";
+import {
+  aaveFamilySheet,
+  aaveGroupLanes,
+  aaveRowSheet,
+  balanceUnknown,
+  rowSheetUnseen,
+  ROW_SHEET_WORDS,
+} from "./aave-family-sheet";
 import type { GroupLane } from "@/components/shared/group-sheet";
-import { debtUnseen, type EventSheet } from "@/components/shared/event-sheet";
+import type { EventSheet } from "@/components/shared/event-sheet";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { exactLeg, exactUsd, reserveSymbol, statePricePills, type TouchedLeg } from "./aave-v3-position-state";
 import { exactAbs, exactNumber, formatNumber, formatUsdValue } from "@/lib/utils/format";
@@ -900,16 +907,7 @@ export function useAaveV3EventBody({
       eventType: feeOf ? undefined : ctx.eventType,
       noTotal: feeOf ? ROW_SHEET_WORDS.fee : ROW_SHEET_WORDS.unread,
     });
-    // The row's balances are its events', but where it read them from the chain.
-    sheet =
-      unlisted && !axes.some((a) => a.side === "debt" && a.chain)
-        ? {
-            ...row,
-            sides: row.sides.map((s) =>
-              s.side === "debt" && s.rows.length + (s.assets?.length ?? 0) > 0 ? debtUnseen(s, unlisted) : s,
-            ),
-          }
-        : row;
+    sheet = unlisted ? rowSheetUnseen(row, unlisted) : row;
   }
 
   // The row's balances for its group's sheet: each lane's before and after as
