@@ -40,6 +40,7 @@ export async function resolve(spec, ctx, next) {
   }
   if (spec === "next/cache") return { url: ${JSON.stringify(CACHE)}, shortCircuit: true };
   if (spec === "next/headers") return { url: ${JSON.stringify(HEADERS)}, shortCircuit: true };
+  if (spec === "next/server") return next("next/server.js", ctx);
   if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   return next(spec, ctx);
 }
