@@ -12,21 +12,23 @@ const added = (times: Times, more?: Pick<SumSpan, "leftOut" | "of">) => ({
   inputs: times.length ? sumRowsOf(times, more) : sumRows({ events: null, ...more }),
 });
 
-/** The redemptions a figure adds: those the page holds, and the index's count
- *  of them where it is another. */
+const indexCount = (count: number) => ({
+  label: "redemptions",
+  value: count.toLocaleString("en-US"),
+  kind: "derived" as const,
+  note: "the index's count",
+});
+
+/** The redemptions the index counts, with their dates where the page holds
+ *  every one. */
 const redeemed = (count: number, times: Times) => ({
-  inputs:
-    times.length === count
-      ? sumRowsOf(times)
-      : [
-          ...sumRows({ events: null }),
-          {
-            label: "redemptions",
-            value: count.toLocaleString("en-US"),
-            kind: "derived" as const,
-            note: "the index's count",
-          },
-        ],
+  inputs: times.length === count ? sumRowsOf(times) : [...sumRows({ events: null }), indexCount(count)],
+});
+
+/** The redemptions a debt figure adds up, which are those the page holds, and
+ *  the index's count where that is another. */
+const cleared = (count: number, times: Times) => ({
+  inputs: [...added(times).inputs, ...(times.length === count ? [] : [indexCount(count)])],
 });
 
 /** What the interest is the rest of, each added up over the trove's life. */
@@ -113,7 +115,7 @@ export const troveRedemptionsProvFor = (debtSymbol: string, count: number, times
     formula: "count(redemption events) · Σ redemption debt changes",
   }),
   via: "the trove's redemption count from the index · its redemption events, added up",
-  ...redeemed(count, times),
+  ...cleared(count, times),
 });
 
 /** The count alone. `times` are the redemption events the page holds; where it
@@ -136,7 +138,7 @@ export const troveRedemptionDebtProvFor = (debtSymbol: string, count: number, ti
     formula: "Σ redemption debt changes",
   }),
   via: "the trove's redemption events, added up",
-  ...redeemed(count, times),
+  ...cleared(count, times),
 });
 
 /** Liquity V1's borrowing fees: it charges no interest. */

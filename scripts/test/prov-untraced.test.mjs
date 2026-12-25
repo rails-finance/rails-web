@@ -40,11 +40,20 @@ test("a Trove's lifetime sum says when the page does not hold its events", () =>
         ["—", "the page does not hold the dates"],
       ],
     );
-  // Two redemptions counted, one held: the index's count beside the gap.
-  assert.deepEqual(
-    E.troveRedemptionsProvFor("BOLD", 2, [1_700_000_000]).inputs.map((i) => i.value),
-    ["—", "—", "2"],
-  );
+  // Two redemptions counted, one held: the debt adds the one, the count is the index's.
+  const rows = (p) => p.inputs.map((i) => [i.label, i.value]);
+  const one = [
+    ["events added", "1"],
+    ["first", "14 Nov 2023"],
+    ["redemptions", "2"],
+  ];
+  assert.deepEqual(rows(E.troveRedemptionDebtProvFor("BOLD", 2, [1_700_000_000])), one);
+  assert.deepEqual(rows(E.troveRedemptionsProvFor("BOLD", 2, [1_700_000_000])), one);
+  assert.deepEqual(rows(E.troveRedemptionCountProv(2, [1_700_000_000])), [
+    ["events added", "—"],
+    ["first", "—"],
+    ["redemptions", "2"],
+  ]);
 });
 
 test("the debt's dollars at face trace every operand, for every Liquity family's symbol", () => {
