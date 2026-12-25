@@ -563,7 +563,7 @@ function makerDayEvents(replayed: MakerReplayed[], collSymbol: string, debtSymbo
     // A row at its own day's close is the decided basis, stated once in the
     // flows note (makerdao-flows-note.tsx); a row priced from another day
     // stays incomplete and says which price it took (ui-jobs 743).
-    const gone = r.priceAt.unread ? "the daily prices were not read" : "no price is stored for its day";
+    const gone = r.priceAt.unread ? "the daily prices were not read" : "no closing price is stored for its day";
     const why =
       r.priceFrom === "none"
         ? `${collSymbol} has no figure at an event where ${gone}, nor any price within ${NEAR_DAYS} days of it.`

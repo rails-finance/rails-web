@@ -159,3 +159,28 @@ test("a fixture answers for its own position alone, on a preview or in local dev
     assert.equal(await readFluidPageFixture(file(name), "999999"), null);
   }
 });
+
+test("the unpriced sample: an event with no price near it is a gap with its reason, one beside another takes that one", () => {
+  const f = load("unpriced");
+  const list = fluidFlowEvents(f.events);
+  const t = fluidFlowTimeline(list, opts);
+  const [none, near] = list.filter((r) => r.price == null);
+  assert.deepEqual(t.priceStands.coll, [
+    [20_043, null],
+    [20_408, 20_407],
+  ]);
+  const day = (r) => t.days.find((d) => d.day === Math.floor(r.ts / DAY));
+  const why = (r) =>
+    day(r)
+      .unsure.map((u) => u.why)
+      .join();
+  assert.match(why(none), /^WBTC has no figure at an event where .* nor one within 7 days of it\.$/);
+  assert.match(why(near), /^WBTC priced at the vault oracle's price of 15 Nov 2025, the nearest/);
+  const [gap, stood] = [none, near].map((r) => fluidFlowReplay(list, opts).replayed.find((x) => x.ev.id === r.id));
+  assert.equal(gap.price, null);
+  assert.equal(stood.price, list.filter((r) => Math.floor(r.ts / DAY) === 20_407).at(-1).price);
+  // With no live read long after its last event the position has no price today.
+  const late = fluidFlowTimeline(list, { ...opts, live: { ...opts.live, price: null } });
+  assert.equal(late.todayPrices.coll, undefined);
+  assert.equal(late.live.assets[0].unpriced, true);
+});

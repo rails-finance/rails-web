@@ -22,12 +22,13 @@
 // its printed total; each event card's sum is exact, its token lines add to
 // the recorded balance and its ledger adds; the daily line's points are the
 // bars' figures; the live stop meets the live read; a liquidation row is
-// priced by its row and the rest by the nearest priced moment; and the state
+// priced by its row and the rest by the nearest price within 7 days, or none; and the state
 // card between events states the chart's grown figures.
 //
 // Three modes of every fixture. As read (`<name>`): the rows priced at
 // liquidation blocks only, as the index served them before the server's event
-// filler. Stored (`<name>+stored`): every balance-bearing row carries the
+// filler, so most flows have no figure and the sums are held in the other two.
+// Stored (`<name>+stored`): every balance-bearing row carries the
 // price the filler stores (fixtures/fluid-stored-prices.json: server
 // scripts/lib/fluid-prices.mjs's one batched read per block, each equal to
 // the liquidation filler's single reads), mapped by the timeline transform.
@@ -133,7 +134,9 @@ function withDaily(f: Fixture): Fixture {
 
 const STORED_ALL = ALL.map(withStored);
 const MODES = [...ALL, ...STORED_ALL, ...STORED_ALL.map(withDaily)];
-const MODE_NAMES = MODES.map((f) => f.name);
+/** The modes whose every flow has a price, so whose sides have a total; the
+ *  position that never borrowed needs none. */
+const MODE_NAMES = MODES.filter((f) => f.name.includes("+") || f.name === "supply-only").map((f) => f.name);
 const fx = (name: string) => MODES.find((f) => f.name === name) as Fixture;
 const base = (name: string) => name.split("+")[0];
 const OUT = new Set<string>([FL.collOut, FL.collSeized, FL.repaid, FL.debtLiquidated]);
@@ -172,7 +175,7 @@ test("the fixtures are the positions the header names", () => {
   ]);
 });
 
-for (const name of MODE_NAMES) {
+for (const name of MODES.map((f) => f.name)) {
   test(`${name}: the replay meets every row's recorded balances`, () => {
     const f = fx(name);
     const ev = rows(f);
@@ -240,23 +243,29 @@ test("the interest is the rows' gaps, and the open position's both sides earn an
   }
 });
 
-test("prices: a liquidation row's own, the rest the nearest priced moment", () => {
+test("prices: a liquidation row's own, the rest the nearest within 7 days or none, never today's", () => {
   const open = fluidFlowReplay(rows(fx("open-interest")), opts(fx("open-interest")));
-  assert.deepEqual(
-    fluidPricing(open),
-    { row: 0, rowLiq: 0, nearest: 0, today: 3 },
-    "no liquidation: today's oracle read",
-  );
-  for (const r of open.replayed) assert.equal(r.price, fx("open-interest").live.price);
+  assert.deepEqual(fluidPricing(open), { row: 0, rowLiq: 0, nearest: 0, none: 3 }, "no liquidation, so no price");
+  for (const r of open.replayed) assert.equal(r.price, null);
   const absorbed = fluidFlowReplay(rows(fx("absorbed")), opts(fx("absorbed")));
-  // Deposited Dec 2024 and Jan 2025, absorbed Feb 2025: the absorb is nearer
-  // than today.
-  const p = fluidPricing(absorbed);
-  assert.equal(p.row, 1);
-  assert.equal(p.today, 0);
-  assert.equal(p.nearest, 2);
   const absorbRow = absorbed.replayed.find((r) => r.ev.kind === "absorbed")!;
-  for (const r of absorbed.replayed) assert.equal(r.price, absorbRow.price);
+  const days = (a: number, b: number) => Math.abs(Math.floor(a / DAY) - Math.floor(b / DAY));
+  for (const r of absorbed.replayed)
+    assert.equal(r.price, days(r.ev.ts, absorbRow.ev.ts) <= 7 ? absorbRow.price : null, r.ev.id);
+  assert.equal(fluidPricing(absorbed).row, 1);
+  // A stored day within 7 days stands, before or after the event; a later one does not.
+  const f = fx("open-interest");
+  const first = Math.floor(rows(f)[0].ts / DAY);
+  const at = (d: number) => fluidFlowReplay(rows(f), { ...opts(f), daily: [[first + d, 1234]] }).replayed[0].price;
+  assert.deepEqual([at(-8), at(-7), at(0), at(7), at(8)], [null, 1234, 1234, 1234, null]);
+});
+
+test("as read, a side with an unpriced flow in it has no total, and the debt keeps its own", () => {
+  const f = fx("open-interest");
+  const m = model(f);
+  const st = stateAt(m, Math.floor(m.liveStop / 2));
+  assert.equal(sideSumRows(st.collateral, m.unit).total.amount, "—");
+  assert.notEqual(sideSumRows(st.debt, m.unit).total.amount, "—");
 });
 
 test("a position that never borrowed is one bar in its collateral token", () => {
@@ -464,7 +473,7 @@ test("stored prices: every collateral flow is valued at its own block, a liquida
     const asRead = fluidFlowReplay(rows(fx(name)), opts(fx(name)));
     const stored = fluidFlowReplay(rows(fx(`${name}+stored`)), opts(fx(`${name}+stored`)));
     const p = fluidPricing(stored);
-    assert.equal(p.nearest + p.today, 0, `${name}: nothing priced from another moment`);
+    assert.equal(p.nearest + p.none, 0, `${name}: nothing priced from another moment`);
     if (stored.borrower) assert.ok(p.row > 0, `${name}: priced by the rows`);
     stored.replayed.forEach((r, i) => {
       const a = asRead.replayed[i];
@@ -474,7 +483,7 @@ test("stored prices: every collateral flow is valued at its own block, a liquida
   }
   // #6 never liquidated: as read, every flow took today's oracle read.
   const open = fluidFlowReplay(rows(fx("open-interest+stored")), opts(fx("open-interest+stored")));
-  assert.deepEqual(fluidPricing(open), { row: 3, rowLiq: 0, nearest: 0, today: 0 });
+  assert.deepEqual(fluidPricing(open), { row: 3, rowLiq: 0, nearest: 0, none: 0 });
   assert.ok(
     open.replayed.every((r) => r.price !== fx("open-interest").live.price),
     "no row at today's price",
@@ -489,7 +498,7 @@ test("the daily store: a quiet day takes the store's price, an event day its row
     if (!rp.borrower) continue;
     const G = rp.grain;
     const obs = new Map(t.dailyPrices!.coll.map(([d, p]) => [d, p]));
-    const eventDays = new Map(rp.replayed.map((r) => [Math.floor(r.ev.ts / DAY), r.price * G]));
+    const eventDays = new Map(rp.replayed.map((r) => [Math.floor(r.ev.ts / DAY), r.price! * G]));
     let quiet = 0;
     for (const [d, p] of f.daily!) {
       const want = eventDays.get(d) ?? p * G;
