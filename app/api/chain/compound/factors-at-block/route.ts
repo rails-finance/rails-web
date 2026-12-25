@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { answerBlocks } from "@/lib/api/grouped-blocks";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
@@ -24,7 +25,14 @@ const RAILS_API_URL = process.env.RAILS_API_URL;
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 const MAX_ASSETS = 24;
 
+/** The blocks of a group (`blocks=`, lib/api/grouped-blocks.ts) read together. */
+const AT_ONCE = 3;
+
 export async function GET(request: NextRequest) {
+  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+}
+
+async function atBlock(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const deployment = cometDeploymentOf(compoundDeploymentParam(q.get("deployment")));
   const market = deployment.markets.find((m) => m.key === (q.get("market") ?? "").toLowerCase());
