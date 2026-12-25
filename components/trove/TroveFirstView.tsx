@@ -62,6 +62,7 @@ import {
   troveOpenedProv,
   troveOpenForProv,
   troveRateChangesProv,
+  holdsRedemptions,
   troveRedemptionCountProv,
   troveRedemptionDebtProvFor,
   troveRedemptionsProvFor,
@@ -596,7 +597,9 @@ function historyFacts(
       present: h.redeemed.present,
       said: troveNodes("first_view_history_redeemed", {
         times: timesNode(h.redeemed.count, troveRedemptionCountProv(h.redeemed.count, h.redeemed.times)),
-        debt_cleared: (
+        debt_cleared: !holdsRedemptions(h.redeemed.count, h.redeemed.times) ? (
+          <Prov info={troveRedemptionDebtProvFor(debtSymbol, h.redeemed.count, h.redeemed.times)}>—</Prov>
+        ) : (
           <Prov
             {...figureReceipt(
               troveRedemptionDebtProvFor(debtSymbol, h.redeemed.count, h.redeemed.times),
@@ -674,7 +677,9 @@ function closedSlots({
     whole
       ? events.filter((e) => isLiquityMinimal(e) && e.context.data.operation === operation).map((e) => e.timestamp)
       : [];
-  const cleared = econ?.redemption?.totalDebtCleared ?? null;
+  const cleared = holdsRedemptions(redemptions, timesOf("redeemCollateral"))
+    ? (econ?.redemption?.totalDebtCleared ?? null)
+    : null;
   const seized = econ?.liquidation?.totalCollateralSeized ?? null;
   const liquidatedDebt = econ?.liquidation?.totalDebtCleared ?? 0;
   const surplus = econ?.liquidation?.totalCollateralSurplus ?? 0;
@@ -815,7 +820,7 @@ function closedSlots({
                   {troveWords("first_view_redemptions_none")}
                 </Prov>
               ) : cleared != null ? (
-                <Prov info={troveRedemptionsProvFor(debtSymbol, redemptions, timesOf("redeemCollateral"))}>
+                <Prov info={troveRedemptionsProvFor(debtSymbol, timesOf("redeemCollateral"))}>
                   {redemptions} · {amount(cleared)} {debtSymbol}
                 </Prov>
               ) : (

@@ -4,7 +4,8 @@
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMove } from "@/lib/shared/flows-timeline";
-import { type SumSpan, sumRows } from "@/lib/shared/sum-receipt";
+import { priceText } from "@/lib/shared/shown-usd";
+import { type LineSpan, sumRows } from "@/lib/shared/sum-receipt";
 import { FACE_WORDS as FACE, holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { pricedApart } from "@/lib/shared/market-balances";
@@ -244,8 +245,12 @@ const operand = (label: string, value: string | null | undefined, note?: string)
 const tokenText = (v: number, symbol: string): string => `${v < 0 ? "−" : ""}${amountText(Math.abs(v))} ${symbol}`;
 
 /** A running total whose rows are its count and dates, read when it opens. */
-const summedProv = (base: Omit<Provenance, "inputs" | "key">, key: string, span?: () => SumSpan): Provenance =>
-  lazyProv(base, key, () => sumRows(span?.() ?? { events: null }));
+const summedProv = (base: Omit<Provenance, "inputs" | "key">, key: string, span?: () => LineSpan): Provenance =>
+  lazyProv(base, key, () => {
+    const { out, ...rest } = span?.() ?? { events: null };
+    const leftOut = out ? leftOutWords(out) : "";
+    return sumRows({ ...rest, ...(leftOut ? { leftOut } : {}) });
+  });
 
 /** Market move in cents: what is held or owed to the cent less the lines
  *  above it, each a sum of shown products; or no figure, and why. */
@@ -523,8 +528,8 @@ export function flowRemainderProv(
   when: string,
   note?: string,
   market?: MarketMove,
-  /** The two figures it is the difference of, in whole dollars or grains. */
-  of?: { held: number; flows: number },
+  /** What is held or owed, and the lines it is taken from, as printed. */
+  of?: { held: number; lines: readonly { label: string; dollars: number }[] },
   unit?: FlowUnit,
 ): Provenance {
   if (market) return marketMoveProv(label, side, when === "now" ? "now" : `at ${when}`, market);
@@ -536,7 +541,16 @@ export function flowRemainderProv(
     formula: `${held} − flows`,
     inputs: [
       operand(held, of && wholeUsd(of.held, unit)),
-      operand("flows", of && signedWhole(of.flows, unit), "the lines above, in less out"),
+      operand(
+        "flows",
+        of &&
+          signedWhole(
+            of.lines.reduce((a, l) => a + l.dollars, 0),
+            unit,
+          ),
+        of &&
+          `the lines above: ${of.lines.map((l) => `${l.label} ${signedWhole(l.dollars, unit)}`).join(", ") || "none"}`,
+      ),
     ],
   };
 }
@@ -558,10 +572,13 @@ export function flowOpeningProv(seg: FlowSegment, side: FlowSide, unit?: FlowUni
   return {
     kind: "chain-derived",
     summary: `${label}. What the position had ${held} at the close of the day before the bars' window opens; each asset's balance after its last event by then, at the last oracle price recorded that day, added up.`,
-    formula: "Σ balance × price at the day's end",
+    formula: "Σ balance × price",
     inputs: rows.length
-      ? rows.map((r) => operand(`${r.symbol} balance × price`, wholeUsd(r.usd, unit), "at the day's end"))
-      : [operand("balance × price", null), operand("day's end", null)],
+      ? rows.flatMap((r) => [
+          operand(`${r.symbol} balance`, r.amount != null ? tokenText(r.amount, r.symbol) : null),
+          operand(`${r.symbol} price`, r.amount ? priceText(r.usd / r.amount) : null, "at the day's end"),
+        ])
+      : [operand("balance", null), operand("price", null)],
   };
 }
 
@@ -633,7 +650,7 @@ export function flowAssetProv(
 /** What a ledger's row or total gives its receipt (`LedgerRow`). */
 export interface RowOperands {
   /** The events a running total adds. */
-  span?: () => SumSpan;
+  span?: () => LineSpan;
   /** An interest row's balance, and the flows in it. */
   of?: { balance: number; flows: number };
   /** The event's legs on its row. */
@@ -676,16 +693,6 @@ export function flowTokenProv(
     `${label}:${symbol}:${when}`,
     o.span,
   );
-}
-
-/** The interest of a side in dollars where its ledger holds no legs for it. */
-export function flowInterestUsdProv(label: string, when: string): Provenance {
-  return {
-    kind: "chain-derived",
-    summary: `${label} at ${when}. Each asset's interest in its token (its balance at the block less every flow in it) at the oracle price at the block, an asset no longer held at the price of its latest flow, added up.`,
-    formula: "Σ interest × price",
-    inputs: [operand("interest", null), operand("price", null)],
-  };
 }
 
 /** A figure of an event card's ledger (lib/shared/event-ledger.ts) that

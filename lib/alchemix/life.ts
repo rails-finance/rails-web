@@ -12,7 +12,7 @@ import { accountLifeRows } from "@/lib/aave-family/account-lives";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import type { SelfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
 import { digitsOf, digitsSum, negated } from "@/lib/shared/figure-receipt";
-import { formatUnitsExact, type DecimalSum } from "@/lib/utils/format";
+import { formatExact, formatExactDecimal, formatUnitsExact, type DecimalSum } from "@/lib/utils/format";
 import { AX, type AlchemixFlowEvent, type AlchemixFlowReplay } from "@/lib/alchemix/flows";
 import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
 
@@ -30,6 +30,8 @@ export interface AlchemixLife {
    *  synthetic. */
   peakDeposit: number;
   peakDebt: number;
+  /** The reading each peak stands at. */
+  peakAt: Record<"deposit" | "debt", PeakReading>;
   minted: number;
   /** The debt the owner cleared; null where a repay's figure is unstated. */
   paid: number | null;
@@ -49,6 +51,16 @@ export interface AlchemixLife {
   times: Record<"minted" | "paid" | "redeemed" | "redeemedShares" | "liquidated", number[]>;
 }
 
+/** What a block's reading states, for a peak's receipt. */
+export interface PeakReading {
+  block: number;
+  shares: number;
+  price: number;
+  priceBlock: number;
+  debt: number;
+  debtExact?: string;
+}
+
 export interface AlchemixLifeRead {
   life: AlchemixLife | null;
   /** The liquidations of the lives before it. */
@@ -56,6 +68,7 @@ export interface AlchemixLifeRead {
 }
 
 interface BlockRow {
+  block: number;
   timestamp: number;
   holds: boolean;
   liquidated: boolean;
@@ -66,6 +79,8 @@ interface BlockRow {
   debt: number;
   debtExact?: string;
   price: number;
+  /** The block of the reading the share price is from. */
+  priceBlock: number;
   rows: AlchemixFlowEvent[];
 }
 
@@ -75,17 +90,17 @@ const legSum = (legs: readonly { bucket: string; amount: number }[], keys: reado
 const isLiquidation = (e: AlchemixFlowEvent) => e.kind === "liquidated";
 
 function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
-  const out: (BlockRow & { block: number })[] = [];
-  let [shares, debt, price] = [0, 0, 0];
+  const out: BlockRow[] = [];
+  let [shares, debt, price, priceBlock] = [0, 0, 0, 0];
   let debtExact: string | undefined = "0";
   for (const r of rows) {
     if (r.reading) {
       shares = r.reading.shares;
       debt = r.reading.debt;
       debtExact = r.reading.debtExact;
-      price = r.reading.sharePrice ?? price;
+      if (r.reading.sharePrice != null) [price, priceBlock] = [r.reading.sharePrice, r.block];
     }
-    const at = { holds: shares > DUST || debt > DUST, shares, debt, debtExact, price };
+    const at = { holds: shares > DUST || debt > DUST, shares, debt, debtExact, price, priceBlock };
     const last = out.at(-1);
     if (last?.block === r.block) {
       last.rows.push(r);
@@ -154,13 +169,24 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
   const liquidated = sumOf(theirs, ...LIQUIDATED) + within.reduce((t, b) => t + b.batchDebt, 0);
   const unstated = (redemption: boolean, side: "collateral" | "debt") =>
     rows.some((r) => (r.ev.kind === "redemption") === redemption && r.ev.unstated.some((u) => u.side === side));
+  const top = (of: (b: BlockRow) => number) => within.reduce((a, b) => (of(b) > of(a) ? b : a));
+  const [deposit, debt] = [top((b) => b.shares * b.price), top((b) => b.debt)];
+  const reading = ({ block, shares, price, priceBlock, debt, debtExact }: BlockRow): PeakReading => ({
+    block,
+    shares,
+    price,
+    priceBlock,
+    debt,
+    ...(debtExact != null ? { debtExact } : {}),
+  });
   return {
     life: {
       from: last.from,
       to: last.to,
       reopenedAfter: lives.length > 1 ? lives[lives.length - 2].to : null,
-      peakDeposit: Math.max(...within.map((b) => b.shares * b.price)),
-      peakDebt: Math.max(...within.map((b) => b.debt)),
+      peakDeposit: deposit.shares * deposit.price,
+      peakDebt: debt.debt,
+      peakAt: { deposit: reading(deposit), debt: reading(debt) },
       minted,
       paid: unstated(false, "debt") ? null : paid,
       redeemed: unstated(true, "debt") ? null : redeemed,
@@ -209,16 +235,39 @@ const shares = (label: string, raw: bigint | null, sym: string, step?: true): Pr
   ...(step ? { step } : {}),
 });
 
+const atReading = (label: string, value: string, block: number): ProvInput => ({
+  label,
+  value,
+  kind: "chain",
+  pclass: "state",
+  note: `the reading at block ${block.toLocaleString("en-US")}`,
+});
+
 /** The receipts of the figures a life states. */
 export const ALCHEMIX_LIFE_PROV = {
-  // A peak is one reading picked from the timeline, read as it is: a rule in words.
-  peakDeposit: prov(
-    "Peak deposit. The highest worth of the position's vault shares at a reading: the shares getCDP states, at the share price read with them.",
-    { rule: "the highest shares × share price at any reading" },
-  ),
-  peakDebt: prov("Peak debt. The highest debt getCDP states at a reading on the timeline.", {
-    rule: "the highest debt at any reading",
-  }),
+  peakDeposit: (at: PeakReading, myt: string, under: string) =>
+    prov(
+      "Peak deposit. The highest worth of the position's vault shares at a reading: the shares getCDP states, at the share price read with them.",
+      {
+        formula: "shares × share price",
+        inputs: [
+          atReading("shares", `${formatExact(at.shares)} ${myt}`, at.block),
+          atReading("share price", `${formatExact(at.price)} ${under}`, at.priceBlock),
+        ],
+      },
+    ),
+  // A rule: one reading's debt, read as it is.
+  peakDebt: (at: PeakReading, sym: string) =>
+    prov("Peak debt. The highest debt getCDP states at a reading on the timeline.", {
+      rule: "the highest debt at any reading",
+      inputs: [
+        atReading(
+          "debt",
+          `${at.debtExact != null ? formatExactDecimal(at.debtExact) : formatExact(at.debt)} ${sym}`,
+          at.block,
+        ),
+      ],
+    }),
   minted: sum("Minted. The amounts of the position's Mint events.", "Σ each Mint event's amount"),
   paid: sum(
     "Paid off by the owner. The debt cleared by burns, by repayments in vault shares and by a close with the collateral.",

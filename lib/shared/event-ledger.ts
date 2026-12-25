@@ -38,6 +38,7 @@ import {
 import {
   flowLeg,
   hasParts,
+  lineSpan,
   symbolsOf,
   unitOf,
   type FlowBucket,
@@ -357,7 +358,12 @@ export function tokenLedger({
       dollars == null
         ? null
         : typeof dollars === "number"
-          ? { dollars, text: signedUsd(dollars), ...(servedOf(line) ? { served: servedOf(line) } : {}) }
+          ? {
+              dollars,
+              text: signedUsd(dollars),
+              ...(servedOf(line) ? { served: servedOf(line) } : {}),
+              ...(role === "interest" && usdOf.get(line)?.seg?.legs ? { legs: usdOf.get(line)?.seg?.legs } : {}),
+            }
           : dollars,
   });
   /** The sentence a served series' line states in its receipt. */
@@ -524,8 +530,10 @@ export function dollarLedger({
     role: LedgerRole,
     seg: FlowSegment | null,
     d: number | LedgerUsd,
+    more: Pick<LedgerRow, "span" | "moved"> = {},
   ) =>
     rows.push({
+      ...more,
       key,
       line,
       label,
@@ -561,10 +569,24 @@ export function dollarLedger({
     const sign = l.kind === "out" ? -1 : 1;
     if (!inCents) {
       const evDollars = part ? sign * Math.round(part.usd) : 0;
+      const whole = (d: number): LedgerUsd => ({
+        dollars: d,
+        text: signedUsd(d, unit),
+        ...(l.seg?.served ? { served: l.seg.served } : {}),
+        ...(interest && l.seg?.legs ? { legs: l.seg.legs } : {}),
+      });
+      const span: LedgerRow["span"] = ev
+        ? (earlier) =>
+            lineSpan(model, model.rows.length - 1, l.key, undefined, { ts: ev.ts, id: ev.id, before: earlier })
+        : undefined;
       if (part && evDollars !== 0) {
-        if (l.dollars !== evDollars) row(l.key, l.key, words.before, "before", seg, l.dollars - evDollars);
-        row(`${l.key}#event`, l.key, words.event, "event", seg, evDollars);
-      } else row(l.key, l.key, interest ? l.label : words.plain, interest ? "interest" : "flow", seg, l.dollars);
+        if (l.dollars !== evDollars)
+          row(l.key, l.key, words.before, "before", seg, whole(l.dollars - evDollars), { span });
+        row(`${l.key}#event`, l.key, words.event, "event", seg, evDollars, { moved: part.moved });
+      } else
+        row(l.key, l.key, interest ? l.label : words.plain, interest ? "interest" : "flow", seg, whole(l.dollars), {
+          ...(interest ? {} : { span }),
+        });
       continue;
     }
     const whole = lineUsd(l);
@@ -663,7 +685,17 @@ export function assetLedgers({
           l.kind === "interest"
             ? Math.round(interest ? productOf(interestParts(interest)) : 0)
             : (l.kind === "out" ? -1 : 1) * Math.round(sum.usd[l.key]?.[symbol] ?? 0);
-        lines.push({ key: l.key, label: l.label, kind: l.kind === "interest" ? "in" : l.kind, seg: null, dollars: d });
+        lines.push({
+          key: l.key,
+          label: l.label,
+          kind: l.kind === "interest" ? "in" : l.kind,
+          // The interest's amount and price, for its receipt.
+          seg:
+            l.kind === "interest" && interest
+              ? { key: l.key, label: l.label, fill: "in", width: 0, value: d, legs: interestLegs(side, interest) }
+              : null,
+          dollars: d,
+        });
       }
       const rest = assetUsd - lines.reduce((a, l) => a + l.dollars, 0);
       if (rest !== 0)

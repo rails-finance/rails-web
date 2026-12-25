@@ -26,7 +26,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
-import type { SumSpan } from "@/lib/shared/sum-receipt";
+import type { LineSpan } from "@/lib/shared/sum-receipt";
 import type { LevelReads } from "@/lib/shared/level-reads";
 import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
 import type { LeftOut } from "@/lib/shared/flows-sum";
@@ -915,7 +915,7 @@ export interface FlowSegment {
   unread?: string[];
   /** On a line whose legs carry no parts: how many events it adds, and the
    *  first and last of them (not enumerable). */
-  adds?: (symbol?: string) => SumSpan;
+  adds?: (symbol?: string) => LineSpan;
   /** On the held segment of a side in a token's units: its assets, each at its
    *  value in the unit (not enumerable). */
   unitRows?: FlowAssetHeld[];
@@ -1981,12 +1981,29 @@ const partsOf = (
   return parts?.left?.includes(key) ? { ...line, leftOut: true } : line;
 };
 
-/** The events a line adds through row `i`, or one asset's on it, each counted
- *  once; no count where the rows hold a figure and not its events. */
-export function lineSpan(m: Pick<FlowModel, "rows">, i: number, key: string, symbol?: string): SumSpan {
+/** The events a leg adds to its line's dollars, and those it leaves out for
+ *  want of a price. */
+export function legEvents(l: Pick<FlowLeg, "usd" | "sumOf" | "leftOut">): { added: number; out: number } {
+  const events = l.sumOf?.events ?? 1;
+  const out = l.leftOut ?? (l.usd == null ? events : 0);
+  return { added: events - out, out };
+}
+
+/** The events a line's dollars add through row `i`, or one asset's on it, each
+ *  counted once, and those left out for want of a price; no count where the
+ *  rows hold a figure and not its events. `to` stops at an event, or before
+ *  it. */
+export function lineSpan(
+  m: Pick<FlowModel, "rows">,
+  i: number,
+  key: string,
+  symbol?: string,
+  to?: { ts: number; id: string; before: boolean },
+): LineSpan {
   let events = 0;
   let first = Infinity;
   let last = -Infinity;
+  const out: NonNullable<LineSpan["out"]> = [];
   const add = (n: number, from: number, to: number) => {
     events += n;
     first = Math.min(first, from);
@@ -1997,16 +2014,22 @@ export function lineSpan(m: Pick<FlowModel, "rows">, i: number, key: string, sym
     const row = m.rows[k];
     for (const l of row.legs) {
       if (l.bucket !== key || (symbol != null && l.symbol !== symbol) || l.ts == null) continue;
+      if (to && (l.ts > to.ts || (to.before && l.event === to.id))) continue;
+      const n = legEvents(l);
+      if (n.out > 0) out.push({ symbol: l.symbol ?? "", events: n.out });
       const id = l.sumOf ? undefined : l.event;
-      if (id != null && seen.has(id)) continue;
+      if (n.added <= 0 || (id != null && seen.has(id))) continue;
       if (id != null) seen.add(id);
-      add(l.sumOf?.events ?? 1, l.ts, l.ts);
+      add(n.added, l.ts, l.ts);
     }
     const plain = row.plain?.[symbol == null ? key : `${key}|${symbol}`];
+    // A day's part-less events are one count: a day the event stands in has no split.
+    if (plain && to && plain.last >= to.ts && (to.before || plain.last > to.ts)) return { events: null };
     if (plain) add(plain.events, plain.first, plain.last);
   }
-  if (events > 0) return { events, first, last };
-  return { events: m.rows[Math.min(i, m.rows.length - 1)]?.cum[key] ? null : 0 };
+  const left = out.length > 0 ? { out } : {};
+  if (events > 0) return { events, first, last, ...left };
+  return { events: m.rows[Math.min(i, m.rows.length - 1)]?.cum[key] ? null : 0, ...left };
 }
 
 /** What a stop's receipts read that its state does not carry, set on the
@@ -2139,7 +2162,7 @@ function sideState(
   const estimate = sources.find((x) => x.fill === "estimate");
   if (estimate)
     Object.defineProperty(estimate, "of", {
-      value: { whole: total, beside: total - estimate.value },
+      value: { whole: total, beside: sources.reduce((a, x) => a + (x === estimate ? 0 : x.value), 0) },
       enumerable: false,
       configurable: true,
     });

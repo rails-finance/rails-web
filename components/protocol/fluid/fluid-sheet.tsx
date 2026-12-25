@@ -297,7 +297,7 @@ function sheetSide(args: {
     });
     const d = num(delta);
     change = d != null && d !== 0 ? d : null;
-    before = opening ? 0 : change != null ? after - change : after;
+    before = opening ? 0 : d != null ? after - d : null;
   }
 
   const rows: SheetRow[] = [];

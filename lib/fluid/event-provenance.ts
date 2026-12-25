@@ -189,7 +189,7 @@ const beforeProv = (
   chain: boolean,
 ): Provenance => {
   const after = tokenValue(move.after, sym);
-  const change = tokenValue(move.change ?? "0", sym);
+  const change = tokenValue(move.change, sym);
   const field = side === "collateral" ? "colAmt_" : "debtAmt_";
   return chain
     ? {

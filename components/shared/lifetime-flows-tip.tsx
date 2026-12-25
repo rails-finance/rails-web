@@ -571,7 +571,7 @@ function SideSumTable({
     const style = s ? swatch(s) : null;
     return <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-[2px]" style={style ?? undefined} />;
   };
-  const provFor = (kind: string, seg: FlowSegment, dollars: number) =>
+  const provFor = (kind: string, seg: FlowSegment) =>
     kind === "rest"
       ? flowRemainderProv(
           seg.label,
@@ -579,7 +579,7 @@ function SideSumTable({
           when,
           seg.note,
           seg.market,
-          { held: sum.total.dollars, flows: sum.total.dollars - dollars },
+          { held: sum.total.dollars, lines: sum.lines.filter((l) => l.kind !== "rest") },
           unit,
         )
       : kind === "opening"
@@ -601,7 +601,7 @@ function SideSumTable({
                 {l.leftOut && <span className="block text-[11px] leading-snug">{l.leftOut}</span>}
               </td>
               <td className="whitespace-nowrap py-0.5 text-right">
-                <Prov info={provFor(l.kind, l.seg, l.dollars)}>{l.amount}</Prov>
+                <Prov info={provFor(l.kind, l.seg)}>{l.amount}</Prov>
               </td>
             </tr>
           ))}

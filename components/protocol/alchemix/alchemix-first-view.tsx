@@ -123,19 +123,40 @@ function overviewCard(
   if (card.surface !== "detail" || card.outcome) return card;
   const { life, sym, under } = o;
   if (o.ended) {
-    const peak = (id: string, label: string, tip: string, n: number | undefined, s: string, info: Provenance) => ({
+    const peak = (
+      id: string,
+      label: string,
+      tip: string,
+      n: number | undefined,
+      s: string,
+      info: Provenance | undefined,
+    ) => ({
       id,
       label,
       labelTip: tip,
-      value: n == null ? null : receiptedBare(n, s, info),
+      value: n == null || !info ? null : receiptedBare(n, s, info),
       assets: n == null ? undefined : alchemixChip(s),
     });
     return {
       ...card,
       status: { word: W.word[o.ended], tone: o.ended === "liquidated" ? "danger" : "muted" },
       heads: [
-        peak("peak-deposit", W.peakDeposit, W.peakDepositTip(under), life?.peakDeposit, under, P.peakDeposit),
-        peak("peak-debt", W.peakDebt, W.peakDebtTip, life?.peakDebt, sym, P.peakDebt),
+        peak(
+          "peak-deposit",
+          W.peakDeposit,
+          W.peakDepositTip(under),
+          life?.peakDeposit,
+          under,
+          life ? P.peakDeposit(life.peakAt.deposit, o.myt, under) : undefined,
+        ),
+        peak(
+          "peak-debt",
+          W.peakDebt,
+          W.peakDebtTip,
+          life?.peakDebt,
+          sym,
+          life ? P.peakDebt(life.peakAt.debt, sym) : undefined,
+        ),
       ],
       panel: undefined,
       outcome: { word: W.word[o.ended], tip: W.outcomeTip[o.ended] },

@@ -89,7 +89,7 @@ const PAGES = {
   lido: `/ethereum/lido/${held("lido-history", "sample").address}?fixture=sample`,
 };
 
-/** The receipts drawn now, each read off the figure's React props: a formula and its input labels. */
+/** The receipts drawn now, each read off the figure's React props: a formula and its input rows. */
 const drawn = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("[data-prov-covered]")].flatMap((el) => {
@@ -102,7 +102,7 @@ const drawn = (page) =>
                 {
                   formula: info.formula,
                   summary: info.summary,
-                  labels: (info.inputs ?? []).filter((x) => x.value && x.value !== "—").map((x) => x.label),
+                  rows: (info.inputs ?? []).map((x) => ({ label: x.label, value: x.value || "—" })),
                 },
               ]
             : [];
@@ -214,11 +214,11 @@ for (const name of names) {
   // The block and the transaction are the receipt's coordinates, not operands.
   const short = new Map();
   for (const r of seen.values()) {
-    const labels = r.labels.filter((l) => !["block", "tx"].includes(l.toLowerCase()));
+    const rows = r.rows.filter((x) => !["block", "tx"].includes(x.label.toLowerCase()));
     const missing = untracedInputs(
       r.formula,
       // A receipt that lists none is short of every one; the audit alone passes it.
-      (labels.length ? labels : ["\u0000"]).map((label) => ({ label })),
+      rows.length ? rows : [{ label: "\u0000" }],
     );
     if (missing.length) short.set(entryOf(r.formula), { missing, summary: r.summary });
   }

@@ -6,7 +6,9 @@ import assert from "node:assert/strict";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
-const { buildFlowModel, daysFromEvents, flowLeg, stateAt } = await import("../../lib/shared/flows-timeline.ts");
+const { buildFlowModel, daysFromEvents, flowLeg, lineSpan, stateAt } = await import(
+  "../../lib/shared/flows-timeline.ts"
+);
 const { eventCum, eventAssetSum, assetTokenSum } = await import("../../lib/shared/flow-focus.ts");
 const { tokenLedger } = await import("../../lib/shared/event-ledger.ts");
 const { flowSegmentProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
@@ -66,6 +68,21 @@ test("a deposit's ledger counts the earlier deposits, dates them, and lists the 
   );
   assert.equal(by.interest.of.balance, 7.3);
   assert.ok(Math.abs(by.interest.of.flows - 7) < 1e-9);
+});
+
+test("a dollar sum leaves an event with no price out of its count, and names it", () => {
+  const events = [deposit("a", 0, 1, 1), deposit("b", 5, 2, 3), deposit("c", 9, 4, 7)];
+  events[0].legs = [{ bucket: "in", symbol: "WETH", amount: 1, usd: null, price: null, leftOut: 1 }];
+  const model = modelOf(events);
+  const span = { events: 2, first: events[1].ts, last: events[2].ts, out: [{ symbol: "WETH", events: 1 }] };
+  assert.deepEqual(lineSpan(model, 9, "in"), span);
+  const cum = eventCum(model, events, "c");
+  const sum = eventAssetSum(model, events, "collateral", cum, "c", [
+    { symbol: "WETH", amount: 7, before: 3, price: 10 },
+  ]);
+  const line = assetTokenSum(sum).lines.find((l) => l.key === "in");
+  assert.deepEqual(line.span(false, true), span);
+  assert.equal(line.span(false).events, 3);
 });
 
 test("a chart line with no legs of its own states its events' count and dates", () => {

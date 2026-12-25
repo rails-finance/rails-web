@@ -56,7 +56,6 @@ import {
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import {
   flowAssetProv,
-  flowInterestUsdProv,
   flowRemainderProv,
   flowSegmentProv,
   flowTokenProv,
@@ -665,8 +664,8 @@ function LedgerRows({
   const { two, hideTok, hideUsd } = cols;
   const unit = ledger.symbol ?? "USD";
   // What a row's receipt lists: its events' count and dates, or its operands.
-  const operandsOf = (r: LedgerRow): RowOperands => ({
-    ...(r.span ? { span: () => r.span!(r.role === "before") } : {}),
+  const operandsOf = (r: LedgerRow, usd = false): RowOperands => ({
+    ...(r.span ? { span: () => r.span!(r.role === "before", usd) } : {}),
     ...(r.of ? { of: r.of } : {}),
     ...(r.moved ? { moved: r.moved } : {}),
   });
@@ -689,17 +688,15 @@ function LedgerRows({
     return ledgerUsdProv(r);
   };
   const ledgerUsdProv = (r: LedgerRow): Provenance => {
-    if (r.role === "market") {
-      const total = ledger.usd?.dollars ?? 0;
+    if (r.role === "market")
       return flowRemainderProv(r.label, side, at, "the change in the price since each flow", undefined, {
-        held: total,
-        flows: total - (r.usd?.dollars ?? 0),
+        held: ledger.usd?.dollars ?? 0,
+        lines: ledger.rows.flatMap((l) => (l !== r && l.usd ? [{ label: l.label, dollars: l.usd.dollars }] : [])),
       });
-    }
-    if (r.role === "interest") return flowInterestUsdProv(r.label, at);
-    if (r.role === "before" || r.role === "event") return ledgerPartProv(r.label, "USD", at, r.role, operandsOf(r));
+    if (r.role === "before" || r.role === "event")
+      return ledgerPartProv(r.label, "USD", at, r.role, operandsOf(r, true));
     const seg: FlowSegment = r.seg ?? { key: r.line, label: r.label, fill: "in", width: 0, value: 0 };
-    return flowSegmentProv(r.span ? { ...seg, adds: () => r.span!(false) } : seg, side, at, false, daily);
+    return flowSegmentProv(r.span ? { ...seg, adds: () => r.span!(false, true) } : seg, side, at, false, daily);
   };
   const tone = (r: LedgerRow) => (r.role === "event" ? "font-semibold text-foreground" : "text-rb-500");
   const total = ledger.tokens;
@@ -1010,7 +1007,7 @@ export function AssetLedgers({
               r.role === "flow" && r.seg
                 ? flowAssetProv(
                     a.symbol ?? "",
-                    r.span ? { ...r.seg, adds: () => r.span!(false) } : r.seg,
+                    r.span ? { ...r.seg, adds: () => r.span!(false, true) } : r.seg,
                     side,
                     at,
                     false,

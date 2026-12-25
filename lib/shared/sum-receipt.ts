@@ -6,7 +6,7 @@
 
 import type { ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
-import { FIRST, SUMMED, WITHIN } from "@/lib/shared/prov-untraced";
+import { FIRST, LAST, SUMMED, WITHIN } from "@/lib/shared/prov-untraced";
 
 export interface SumSpan {
   /** How many events (or days) the figure adds; null where the page does not
@@ -23,6 +23,10 @@ export interface SumSpan {
   /** What is added, where it is not events ("days"). */
   of?: string;
 }
+
+/** A line's span as the ledgers and the chart count it: the events with no
+ *  price its dollars leave out, by asset, for the receipt to word. */
+export type LineSpan = Omit<SumSpan, "leftOut"> & { out?: { symbol: string; events: number }[] };
 
 export function sumRows({ events, first, last, leftOut, within, of = "events" }: SumSpan): ProvInput[] {
   const row = (label: string, value: string, note?: string): ProvInput => ({
@@ -41,7 +45,8 @@ export function sumRows({ events, first, last, leftOut, within, of = "events" }:
       : first && events !== 0
         ? row(FIRST, day(first))
         : row(FIRST, events === 0 ? "none" : "—", events === 0 ? undefined : "the page does not hold the dates"),
-    ...(last && events !== 0 && events !== 1 ? [row("last", day(last))] : []),
+    ...(last && events !== 0 && events !== 1 ? [row(LAST, day(last))] : []),
+    ...(!last && !within && events != null && events > 1 ? [row(LAST, "—", "the page does not hold the dates")] : []),
     ...(leftOut ? [row("left out", leftOut)] : []),
   ];
 }

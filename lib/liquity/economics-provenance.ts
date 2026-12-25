@@ -19,17 +19,9 @@ const indexCount = (count: number) => ({
   note: "the index's count",
 });
 
-/** The redemptions the index counts, with their dates where the page holds
- *  every one. */
-const redeemed = (count: number, times: Times) => ({
-  inputs: times.length === count ? sumRowsOf(times) : [...sumRows({ events: null }), indexCount(count)],
-});
-
-/** The redemptions a debt figure adds up, which are those the page holds, and
- *  the index's count where that is another. */
-const cleared = (count: number, times: Times) => ({
-  inputs: [...added(times).inputs, ...(times.length === count ? [] : [indexCount(count)])],
-});
+/** Whether the page holds every redemption the index counts: a debt added up
+ *  over fewer is no figure. */
+export const holdsRedemptions = (count: number, times: Times): boolean => times.length >= count;
 
 /** What the interest is the rest of, each added up over the trove's life. */
 export interface InterestTerms {
@@ -106,40 +98,43 @@ export const troveEndedProv = (block: number | undefined, txHash: string | undef
     : {}),
 });
 
-/** The count is the index's redemption count for the trove; the debt is
- *  added up across its redemption events. `debtSymbol` is the deployment's
- *  stablecoin. */
-export const troveRedemptionsProvFor = (debtSymbol: string, count: number, times: Times): Provenance => ({
+/** The count and the debt together, where the page holds every redemption
+ *  (`holdsRedemptions`). `debtSymbol` is the deployment's stablecoin. */
+export const troveRedemptionsProvFor = (debtSymbol: string, times: Times): Provenance => ({
   ...flow({
     summary: `Redemptions — how many redemptions reached the trove, and the ${debtSymbol} debt they cleared from it, added up across its redemption events.`,
     formula: "count(redemption events) · Σ redemption debt changes",
   }),
-  via: "the trove's redemption count from the index · its redemption events, added up",
-  ...cleared(count, times),
+  ...added(times),
 });
 
-/** The count alone. `times` are the redemption events the page holds; where it
- *  holds fewer than the index counts, the receipt states the count without
- *  dates. */
+/** The count alone. Where the page holds fewer redemptions than the index
+ *  counts, a rule: the index's count, read as it is. */
 export const troveRedemptionCountProv = (count: number, times: Times): Provenance => ({
-  ...flow({
-    summary: "Redemptions — how many redemptions reached the trove, from the index's count for it.",
-    formula: "count(redemption events)",
-  }),
+  kind: "derived",
+  summary: "Redemptions — how many redemptions reached the trove, from the index's count for it.",
   via: "the trove's redemption count from the index",
-  ...redeemed(count, times),
+  ...(times.length === count
+    ? { formula: "count(redemption events)", inputs: sumRowsOf(times) }
+    : { rule: "The index's count for the trove.", inputs: [indexCount(count)] }),
 });
 
 /** The cleared debt alone, where the count stands beside it with its own
- *  receipt. */
-export const troveRedemptionDebtProvFor = (debtSymbol: string, count: number, times: Times): Provenance => ({
-  ...flow({
-    summary: `Debt redeemed — the ${debtSymbol} debt redemptions cleared from the trove, added up across its redemption events.`,
-    formula: "Σ redemption debt changes",
-  }),
-  via: "the trove's redemption events, added up",
-  ...cleared(count, times),
-});
+ *  receipt; no figure, and why, where the page lacks some of the redemptions. */
+export const troveRedemptionDebtProvFor = (debtSymbol: string, count: number, times: Times): Provenance =>
+  holdsRedemptions(count, times)
+    ? {
+        ...flow({
+          summary: `Debt redeemed — the ${debtSymbol} debt redemptions cleared from the trove, added up across its redemption events.`,
+          formula: "Σ redemption debt changes",
+        }),
+        ...added(times),
+      }
+    : {
+        kind: "derived",
+        summary: `Debt redeemed — no figure: the page holds ${times.length.toLocaleString("en-US")} of the ${count.toLocaleString("en-US")} redemptions the index counts for the trove, so the ${debtSymbol} debt they cleared cannot be added up.`,
+        inputs: [...(times.length ? sumRowsOf(times, { of: "held redemptions" }) : []), indexCount(count)],
+      };
 
 /** Liquity V1's borrowing fees: it charges no interest. */
 export const troveBorrowingFeesProv = (times: Times): Provenance => ({

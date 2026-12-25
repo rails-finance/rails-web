@@ -10,7 +10,7 @@
 // store at the foot is the one piece of state the panel, the timeline and the
 // cards share (components/shared/flow-focus-context.tsx).
 
-import type { SumSpan } from "@/lib/shared/sum-receipt";
+import type { LineSpan } from "@/lib/shared/sum-receipt";
 import { interestApart } from "@/lib/shared/market-balances";
 import {
   apportionSigned,
@@ -27,6 +27,7 @@ import {
   DAY_MS,
   flowLeg,
   hasParts,
+  legEvents,
   isGap,
   symbolsOf,
   servedParts,
@@ -336,17 +337,26 @@ const legPrice = (l: FlowLeg): { price: number; block?: number | null; priceNote
  *  `at` the indexes of the events with a leg on it. */
 const spanOf =
   (at: number[], events: FocusEvent[], last: number, card: number, key: string, symbol?: string) =>
-  (earlier: boolean): SumSpan => {
-    const out: SumSpan = { events: 0 };
+  (earlier: boolean, usd = false): LineSpan => {
+    const out: LineSpan = { events: 0 };
+    const unpriced: NonNullable<LineSpan["out"]> = [];
     let n = 0;
     for (const i of at.slice(0, countTo(at, last))) {
       if (earlier && i === card) continue;
       const own = events[i].legs.filter((l) => l.bucket === key && (symbol == null || l.symbol === symbol));
-      n += Math.max(1, ...own.map((l) => l.sumOf?.events ?? 1));
+      if (usd)
+        for (const l of own) {
+          const { out: gone } = legEvents(l);
+          if (gone > 0) unpriced.push({ symbol: l.symbol ?? "", events: gone });
+        }
+      // A dollar sum adds the events with a price; a token sum adds them all.
+      const added = Math.max(0, ...own.map((l) => (usd ? legEvents(l).added : (l.sumOf?.events ?? 1))));
+      if (added === 0) continue;
+      n += added;
       out.first ??= events[i].ts;
       out.last = events[i].ts;
     }
-    return { ...out, events: n };
+    return { ...out, events: n, ...(unpriced.length > 0 ? { out: unpriced } : {}) };
   };
 
 /** `span` on a line, not enumerable: a sum's figures compare without it. */
@@ -539,7 +549,7 @@ export interface TokenSumLine {
   before: string | null;
   /** The events the line adds, or those before this one (`earlier`): read when
    *  a receipt opens. Not on an interest line, which adds none. */
-  span?: (earlier: boolean) => SumSpan;
+  span?: (earlier: boolean, usd?: boolean) => LineSpan;
 }
 
 export interface TokenSum {
