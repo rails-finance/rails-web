@@ -52,6 +52,7 @@ import { assetPage, mainLine, type AssetPage } from "@/lib/shared/asset-roster";
 import {
   alsoListed,
   alsoReads,
+  changeDays,
   changeProv,
   listedRows,
   oracleRows,
@@ -298,6 +299,7 @@ export async function ProtocolAssetPage({ id, token }: { id: string; token: stri
       symbol,
       change: head?.row?.change ?? null,
       changeInfo: head?.row ? changeProv(head.row, symbol) : null,
+      changeDays: changeDays(head?.row ?? { day: null }),
       updated: headTime(read, Date.now()),
     };
   });

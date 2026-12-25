@@ -405,6 +405,9 @@ test("the 30-day change lists the two stored prices it is between", () => {
   );
   assert.match(c.summary, /last stored price, 18 Nov 2025, against the one of 19 Oct 2025, 30 days before it/);
   const older = view.changeProv({ ...row, changeFrom: [20373, 100] }, "WETH");
+  assert.equal(view.changeDays(row), 30);
+  assert.equal(view.changeDays({ ...row, changeFrom: [20387, 100] }), 23);
+  assert.equal(view.changeDays({ day: 20410 }), 30);
   assert.match(older.summary, /the one of 12 Oct 2025, 37 days before it/);
   const live = view.changeProv({ ...row, asOf: { ts: 1, block: 24000000 } }, "WETH");
   assert.equal(live.inputs[0].note, "in force at block 24,000,000");

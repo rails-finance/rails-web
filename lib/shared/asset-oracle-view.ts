@@ -521,6 +521,11 @@ export function changeProv(
   };
 }
 
+/** The days a row's change spans: ROW_DAYS, or the days between the two stored
+ *  prices where the nearest one stands on another day. */
+export const changeDays = (row: Pick<ChainPrice, "day" | "changeFrom">): number =>
+  row.day != null && row.changeFrom ? row.day - row.changeFrom[0] : ROW_DAYS;
+
 /** A gap's receipt: the line's price over the page line's, less one, at the one block. */
 export function gapProv(
   row: Pick<OracleRow, "name">,

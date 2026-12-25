@@ -105,6 +105,8 @@ export interface HeadPrice {
   symbol: string;
   change: number | null;
   changeInfo: Provenance | null;
+  /** The days the change spans. */
+  changeDays: number;
   updated: string | null;
 }
 
@@ -146,7 +148,7 @@ function HeadNow({ head }: { head: HeadPrice }) {
           ) : (
             fmtChange(head.change)
           )}{" "}
-          <span className="text-rb-500">30D</span>
+          <span className="text-rb-500">{head.changeDays}D</span>
         </span>
       )}
       {head.change == null && head.changeInfo && (
@@ -154,7 +156,7 @@ function HeadNow({ head }: { head: HeadPrice }) {
           <Prov info={head.changeInfo} value="—">
             —
           </Prov>{" "}
-          30D
+          {head.changeDays}D
         </span>
       )}
       {head.updated && (
