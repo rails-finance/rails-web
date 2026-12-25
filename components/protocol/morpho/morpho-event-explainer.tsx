@@ -22,6 +22,7 @@ import {
 } from "@/lib/morpho/event-provenance";
 import { morphoEventProse, morphoExplanationRuns, type MorphoEchoKey } from "@/lib/morpho/event-prose";
 import { morphoEventModal } from "@/lib/morpho/event-templates";
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useMorphoAtBlock } from "@/hooks/useMorphoAtBlock";
 import { useCaptureSource } from "@/lib/shared/capture-source";
@@ -108,8 +109,10 @@ function useMorphoProse({ ctx, txHash, blockNumber, eventId }: MorphoEventExplai
   const neighbours = useMorphoNeighbours(eventId);
   const rateEvent = ctx.eventType === "borrow" || ctx.eventType === "repay";
   const prevEventRead = useMorphoAtBlock(ctx.marketId, rateEvent ? neighbours?.prevBlock : undefined, chainId);
+  const unlisted = useUnseenDebt();
   const prose = morphoEventProse({
     ctx,
+    unlisted,
     read,
     prevEventRead,
     earlierInTx: neighbours?.earlierInTx,

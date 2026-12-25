@@ -12,7 +12,7 @@
 // The index follows a position's collateral and borrowing; a supply is read
 // from the live chain lane alone.
 
-import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState } from "react";
@@ -551,9 +551,10 @@ export default function MorphoPositionView({
   };
   const loadedHistory = { events: morphoEvents, folders: servedFolders };
   const unlisted =
-    !supplyOnly &&
-    liveView != null &&
-    morphoUnlistedDebts(liveView.loanSymbol, chain, indexOwes, loadedHistory).length > 0;
+    supplyOnly || liveView == null
+      ? []
+      : // Named by the loan's symbol: its rows key it by nothing else.
+        morphoUnlistedDebts(liveView.loanSymbol, chain, indexOwes, loadedHistory).map(({ symbol }) => ({ symbol }));
   const overview = supplyOnly ? (
     <MorphoSupplyFirstView
       chain={supplyOnly}
@@ -578,7 +579,7 @@ export default function MorphoPositionView({
     <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
   );
   return (
-    <UnlistedDebtContext.Provider value={unlisted}>
+    <UnseenDebtProvider debts={unlisted} noun="position">
       <MorphoPositionPage
         positionId={positionId}
         market={
@@ -609,6 +610,6 @@ export default function MorphoPositionView({
           ) : undefined
         }
       />
-    </UnlistedDebtContext.Provider>
+    </UnseenDebtProvider>
   );
 }

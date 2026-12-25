@@ -31,6 +31,7 @@ import { v3StateRead } from "@/lib/aave-v3/event-state";
 import { useAaveV3PositionState } from "@/hooks/useAaveV3PositionState";
 import type { AaveV3Neighbours, AaveV3TimelineEvent } from "@/lib/aave-v3/event-neighbours";
 import { feeLiquidation } from "@/lib/aave-v3/liquidation-fee";
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { useChainId } from "@/lib/shared/chain-context";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
@@ -232,8 +233,12 @@ export function AaveV3EventExplainer({
     here?.status === "ready" ? here.data : undefined,
     before?.status === "ready" ? before.data : undefined,
   );
+  const unseen = useUnseenDebt();
+  // A read of the chain at the block has every debt.
+  const atBlock = here?.status === "ready" && here.data.sources.balances === "chain-read-at-block";
   const prose = aaveV3EventProse({
     ctx,
+    unlisted: atBlock ? null : unseen,
     protocol: v3Protocol(pool),
     chainId,
     state,

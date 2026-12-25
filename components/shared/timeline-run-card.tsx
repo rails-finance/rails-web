@@ -883,7 +883,8 @@ export function sheetFig(f: SheetFigure, symbol?: string): ReactNode {
 
 /** "The debt went from X to Y BOLD." for each side of a group's merged sheet
  *  that states its before and after and is not in `covered` (side ids); a
- *  side the group left where it found it says nothing. */
+ *  side the group left where it found it says nothing. Where the group moved a
+ *  debt whose total is not known, the reason stands there. */
 export function sheetSideBullets(sheet: EventSheet | undefined, covered: Set<string>): ReactNode[] {
   const W = GROUP_EXPLANATION_WORDS;
   // Dollar figures compare their cents: $2,000.80 and $2,001.10 both read $2,001.
@@ -899,6 +900,10 @@ export function sheetSideBullets(sheet: EventSheet | undefined, covered: Set<str
     if (covered.has(key)) continue;
     covered.add(key);
     const name = s.name ? `The ${s.name.toLowerCase()}` : W.side[s.side];
+    if (s.unseen) {
+      if (s.before && s.rows.length > 0 && s.totalTip) out.push(s.totalTip);
+      continue;
+    }
     const b = s.before?.amount;
     const a = s.totalAmount;
     const symbol = b?.symbol ?? a?.symbol;

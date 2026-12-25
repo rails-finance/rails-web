@@ -18,6 +18,7 @@
 // health factor and LTV, the oracle price, the borrow rate) stay on the card.
 
 import type { MorphoContext } from "@/lib/shared/types/event-shape";
+import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import { morphoHealthMove, morphoLiquidationPrice, type MorphoAtBlock } from "@/lib/morpho/use-market-at-block";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
@@ -43,7 +44,26 @@ export interface MorphoProseInput {
   /** The page's chain, whose adapter rule reads a bundler caller as the
    *  owner. */
   chainId?: number;
+  /** The debt the live read finds that the position's events do not show. */
+  unlisted?: UnseenDebt | null;
 }
+
+/** The sentences that rest on the position's whole debt. */
+const WHOLE_DEBT: ReadonlySet<string> = new Set([
+  "liq.safer",
+  "liq.less_safe",
+  "liq.after",
+  "liq.below",
+  "liq.dust",
+  "liq.none",
+  "seize.remainder",
+]);
+
+/** The variant that claims nothing of the whole debt, where one that does is
+ *  picked: a first debt, a debt cleared in full, a position closed. The reason
+ *  then stands under the id of the liquidation line. */
+const OPEN_VARIANT: Record<string, string> = { first: "more", full: "partial", closed: "partial", emptied: "partial" };
+const DEBT_VARIANT: ReadonlySet<string> = new Set(["morpho.borrow", "morpho.repay", "morpho.withdraw_collateral"]);
 
 /** A magnitude below this is a rounding leftover.
  *
@@ -161,9 +181,11 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
   const delta = Number(ctx.assetsDelta) || 0;
   const liq = ctx.eventType === "liquidation" ? legsOf(ctx, read, rs, input.blockNumber) : null;
   const sel = pick(ctx, rs, delta, liq);
-  const variant = sel.variant;
+  const open = input.unlisted && DEBT_VARIANT.has(sel.id) ? OPEN_VARIANT[sel.variant] : undefined;
+  const variant = open ?? sel.variant;
   const run = PROSE.start(PROSE.template(sel.id), null);
   const { t, values, sp } = run;
+  if (input.unlisted) sp.withhold(WHOLE_DEBT, input.unlisted.why);
   const v = values;
 
   v.loan_symbol = ctx.loanSymbol;
@@ -231,6 +253,7 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
       if (variant === "first") sp.say("borrow.what_first", echo);
       else sp.say("borrow.what", echo);
       if (third) sp.say("actor.authorized");
+      if (open) sp.say("liq.after");
       risk();
       rates();
       break;
@@ -244,6 +267,7 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
         if (interestKnown) sp.say("repay.covers");
         else if (rs.principalOvershoot) sp.say("repay.overshoot");
       }
+      if (open) sp.say("liq.none");
       risk();
       if (variant === "partial") rates();
       break;
@@ -260,6 +284,7 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
       else sp.say("withdraw.what", echo);
       if (third) sp.say("actor.authorized");
       if (variant === "emptied" && earlierInTx?.includes("repay")) sp.say("withdraw.same_tx");
+      if (open) sp.say("liq.none");
       risk();
       break;
     }
