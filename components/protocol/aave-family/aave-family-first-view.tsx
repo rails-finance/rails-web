@@ -115,6 +115,8 @@ interface AccountProps {
   /** Each headline's amount as the summary says it, by the head's id, where
    *  the headline leaves its asset to an icon. */
   said?: Readonly<Record<string, ReactNode>>;
+  /** The assets of an open side with no amount read, by the head's id. */
+  unreadAssets?: Readonly<Record<string, readonly string[]>>;
   /** False where the closed account never borrowed: its summary names no
    *  debt (`words.ended.closedNoDebt`). */
   borrowedAtPeak?: boolean;
@@ -306,7 +308,14 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
     },
   });
   return slots && said
-    ? { ...slots, headlines: slots.headlines.map((h) => (said[h.hook] ? { ...h, said: said[h.hook] } : h)) }
+    ? {
+        ...slots,
+        headlines: slots.headlines.map((h) => ({
+          ...h,
+          ...(said[h.hook] ? { said: said[h.hook] } : {}),
+          ...(p.unreadAssets?.[h.hook]?.length ? { unreadAssets: p.unreadAssets[h.hook] } : {}),
+        })),
+      }
     : slots;
 }
 

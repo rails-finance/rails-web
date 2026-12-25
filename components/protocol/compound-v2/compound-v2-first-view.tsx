@@ -116,6 +116,10 @@ function saidSides(v: CompoundV2PositionView, card: PositionCardSlots): Record<s
   };
 }
 
+/** The assets of a side none of whose amounts was read. */
+const unreadSide = (legs: readonly { unread?: boolean; symbol: string }[]): string[] =>
+  legs.every((l) => l.unread) ? legs.map((l) => l.symbol) : [];
+
 /** The rows of the page's ⋯ menu, the status the overview's. */
 export function CompoundV2HeadingMenuRows({
   v,
@@ -273,6 +277,7 @@ export function CompoundV2FirstView({
           // The debt at which the account can be liquidated, in dollars.
           besides: { debt: ["liquidation-line"] },
           said: saidSides(v, card),
+          unreadAssets: { collateral: unreadSide(v.supplies), debt: unreadSide(v.borrows) },
           closedHeadlines: PEAKS,
           peakUnpriced: headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Compound")),
