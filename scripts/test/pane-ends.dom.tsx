@@ -10,8 +10,8 @@ import type { RowAnchor } from "@/components/shared/pane-scroll";
 
 const DAY = 86_400;
 const noon = (ago: number) => (utcDay(Date.now() / 1000) - ago) * DAY + 3600;
-/** Two events today, then one a day. */
-const AGO: Record<string, number> = { a: 0, b: 0, c: 3, d: 9 };
+/** Two events today, then one a day; `e` is read later. */
+const AGO: Record<string, number> = { a: 0, b: 0, c: 3, d: 9, e: 20 };
 const find = (id: string) => document.querySelector<HTMLElement>(`[data-event-id="${id}"]`);
 const anchor = (id: string): RowAnchor => {
   const ts = noon(AGO[id]);
@@ -25,19 +25,29 @@ const anchor = (id: string): RowAnchor => {
 };
 let pane: EventPane | null = null;
 let setRows: (ids: string[]) => void = () => {};
-let gap: { lo: number; hi: number; reads?: boolean; stuck?: boolean } | null = null;
+let gap: { lo: number; hi: number; reads?: boolean; stuck?: boolean; late?: boolean } | null = null;
 let reads = 0;
 
 function List() {
-  const [rows, set] = useState(Object.keys(AGO));
+  const [rows, set] = useState(["a", "b", "c", "d"]);
   setRows = set;
   pane = useEventPane();
+  const [draws, setDraws] = useState(0);
+  const [read, setRead] = useState(false);
   const placed = gap
     ? {
         total: 9,
-        gaps: [{ ...gap, from: 0, to: 0 }],
+        gaps: read ? [] : [{ ...gap, from: 0, to: 0 }],
         readDay: async () => {
           reads++;
+          if (gap?.late) {
+            // The list draws other rows while the read is out.
+            setTimeout(() => setDraws((n) => n + 1), 20);
+            await new Promise((r) => setTimeout(r, 200));
+            set((was) => [...was, "e"]);
+            setRead(true);
+            return true;
+          }
           await new Promise((r) => setTimeout(r, 10));
           // The rows come back with no event more.
           if (gap?.stuck) set((was) => [...was]);
@@ -48,7 +58,7 @@ function List() {
   usePaneSelect({
     rows,
     rowAnchor: anchor,
-    drawn: rows.length,
+    drawn: rows.length + draws,
     draw: () => {},
     placed,
     gapPast: () => (gap?.reads === false ? null : gap),
