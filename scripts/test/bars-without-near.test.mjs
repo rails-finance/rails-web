@@ -31,8 +31,11 @@ const { ctokenFlowTimeline } = await import("../../lib/shared/ctoken-flows.ts");
 const { moonwellFlowRows } = await import("../../lib/moonwell/flows.ts");
 const { MOONWELL_MARKET_BY_KEY } = await import("../../lib/moonwell/asset-catalog.ts");
 const { flowSeriesTimeline, AAVE_V3_FLOW_BUCKETS } = await import("../../lib/aave-v3/flows-timeline.ts");
-const { barShare, buildFlowModel, spokenUsd, stateAt, unitOf } = await import("../../lib/shared/flows-timeline.ts");
-const { spokenSide } = await import("../../lib/shared/flows-sum.ts");
+const { barShare, buildFlowModel, spokenUsd, stateAt, unitOf, windowModel } = await import(
+  "../../lib/shared/flows-timeline.ts"
+);
+const { flowOpeningProv } = await import("../../lib/shared/flows-timeline-provenance.ts");
+const { sideSumRows, spokenSide } = await import("../../lib/shared/flows-sum.ts");
 
 const saved = (name) => JSON.parse(readFileSync(new URL(`../verify/fixtures/${name}.json`, import.meta.url), "utf8"));
 const NOW = 1_790_885_540;
@@ -119,3 +122,30 @@ for (const [name, t] of TIMELINES)
     assert.ok(read > 0);
     assert.equal(gone > 0, name.endsWith("an asset with no price"));
   });
+
+test("what was held when a window opens has no figure where an asset in it had no price, and says why", () => {
+  let [gone, whole] = [0, 0];
+  for (const [, t] of TIMELINES) {
+    const m = buildFlowModel(t);
+    for (const from of m.eventDays.filter((d) => d > 0)) {
+      const w = windowModel(m, from);
+      const s = stateAt(w, w.liveStop);
+      for (const side of ["collateral", "debt"]) {
+        const line = sideSumRows(s[side], unitOf(w, side)).lines.find((l) => l.kind === "opening");
+        const lacks = m.heldUnpriced.get(from - 1)?.[side] ?? [];
+        if (lacks.length) {
+          assert.equal(line.amount, "—");
+          assert.match(
+            flowOpeningProv(line.seg, side).summary,
+            /^Held on .+ \d{4}\. No dollar figure: .+ no price at this block\.$/,
+          );
+          gone++;
+        } else if (line) {
+          assert.notEqual(line.amount, "—");
+          whole++;
+        }
+      }
+    }
+  }
+  assert.ok(gone > 0 && whole > 0);
+});

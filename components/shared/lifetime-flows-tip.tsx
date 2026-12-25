@@ -575,7 +575,7 @@ function SideSumTable({
     kind === "rest"
       ? flowRemainderProv(seg.label, side, when, seg.note, seg.market)
       : kind === "opening"
-        ? flowOpeningProv(seg.label, side)
+        ? flowOpeningProv(seg, side, unit)
         : flowSegmentProv(seg, side, when, isLive, daily, unit);
   return (
     <div className="mt-1.5 border-t pt-1.5" style={{ borderColor: "var(--rb-tooltip-border)" }}>

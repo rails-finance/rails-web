@@ -481,9 +481,15 @@ export function flowRemainderProv(
 }
 
 /** What was held or owed when the bars' window opens: the first line of a
- *  windowed side's sum. */
-export function flowOpeningProv(label: string, side: FlowSide): Provenance {
+ *  windowed side's sum; no figure, and why, where an asset held then has no price. */
+export function flowOpeningProv(seg: FlowSegment, side: FlowSide, unit?: FlowUnit): Provenance {
+  const { label, unpriced, unread } = seg;
   const held = side === "collateral" ? "held" : "owed";
+  if (unpriced?.length)
+    return {
+      kind: "chain-derived",
+      summary: `${label}. ${unit ? noUnitFigure(unpriced, unit) : `No dollar figure: ${noHeldWords(unpriced, unread)}.`}`,
+    };
   return {
     kind: "chain-derived",
     summary: `${label}. What the position had ${held} at the close of the day before the bars' window opens; each asset's balance after its last event by then, at the last oracle price recorded that day, added up.`,

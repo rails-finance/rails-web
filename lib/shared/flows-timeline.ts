@@ -2026,6 +2026,7 @@ function sideState(
     };
   });
   const openUnpriced = m.opening?.unpriced?.[side] ?? [];
+  const openUnread = (m.opening?.held ?? []).filter((h) => h.side === side && h.unread).map((h) => h.symbol);
   if (m.opening) {
     const v = side === "collateral" ? m.opening.collateral : m.opening.debt;
     exact.unshift({
@@ -2036,6 +2037,7 @@ function sideState(
       width: openUnpriced.length ? 0 : v,
       value: v,
       ...(openUnpriced.length ? { unpriced: openUnpriced } : {}),
+      ...(openUnread.length ? { unread: openUnread } : {}),
     });
   }
   const rest = total - exact.reduce((s, x) => s + x.value, 0);
@@ -2318,7 +2320,7 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
       collateral: before?.collateral ?? 0,
       debt: before?.debt ?? 0,
       held: m.heldAt[from - 1] ?? [],
-      ...(m.near && m.heldUnpriced.has(from - 1) ? { unpriced: m.heldUnpriced.get(from - 1) } : {}),
+      ...(m.heldUnpriced.has(from - 1) ? { unpriced: m.heldUnpriced.get(from - 1) } : {}),
       events: baseRow?.events ?? 0,
       txs: baseRow?.txs ?? null,
     },
