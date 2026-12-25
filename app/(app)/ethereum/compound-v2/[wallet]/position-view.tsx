@@ -72,7 +72,7 @@ import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
-import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import type { CompoundV2Days, CompoundV2Life } from "@/lib/compound-v2/flow-days";
 import { compoundV2PeakLines, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
@@ -518,7 +518,7 @@ export default function CompoundV2PositionView({
     );
   const history = { events: v2Events, folders: servedFolders };
   return (
-    <UnlistedDebtContext.Provider value={cardView != null && unlistedOf(cardView, live, history).length > 0}>
+    <UnseenDebtProvider debts={cardView == null ? [] : unlistedOf(cardView, live, history)}>
       <CompoundV2PositionPage
         wallet={wallet}
         heading={topRow}
@@ -574,6 +574,6 @@ export default function CompoundV2PositionView({
         readFolderMembers={readMembers}
         emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
       />
-    </UnlistedDebtContext.Provider>
+    </UnseenDebtProvider>
   );
 }

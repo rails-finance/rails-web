@@ -12,6 +12,11 @@ export interface GroupEnd {
   symbol: string;
   address: string | null;
   decimals: number;
+  /** What the state's key names after its colon: a token, or a market. */
+  asset: string | null;
+  /** The end's event states the balance (`balanceUnseen`): Compound V3's base,
+   *  and Compound V2's debt, which only a row whose log has it stores. */
+  stated: boolean;
   /** Base units; null where the end's event states no such balance. */
   before: string | null;
   after: string | null;
@@ -66,6 +71,8 @@ export function folderEnds(folder: ServedFolder, aave: boolean): GroupEnd[] {
       decimals: leg.decimals as number,
       before: raw(before?.[key]),
       after: raw(after?.[key]),
+      asset: asset ?? null,
+      stated: name === "base" || (name === "debt" && leg.assetKeyKind === "marketKey"),
       orPrincipal: aave,
     });
   }

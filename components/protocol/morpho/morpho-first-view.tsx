@@ -261,6 +261,35 @@ function owedRaw(c: MorphoChainPositionResponse): string {
   return ((owed + shares - BigInt(1)) / shares).toString();
 }
 
+/** The debt the live read finds that neither the index's row nor the loaded
+ *  events show. */
+export function morphoUnlistedDebts(
+  loanSymbol: string,
+  live: MorphoChainPositionResponse | null | undefined,
+  indexOwes: boolean,
+  history: LoadedHistory | undefined,
+) {
+  const chain = live && !live.chainStale ? live : null;
+  // Borrow shares at or under the dust line are no debt, as on the page.
+  return chain && morphoHasDebt(chain.borrowSharesRaw)
+    ? unlistedDebts(
+        [
+          {
+            key: "loan",
+            symbol: loanSymbol,
+            amount: chain.currentDebt,
+            raw: owedRaw(chain),
+            decimals: chain.loanDecimals,
+          },
+        ],
+        indexOwes ? ["loan"] : [],
+        history,
+        chain.blockNumber,
+        (d) => [["loan", d.debtAfter ?? d.borrowedAfter]],
+      )
+    : [];
+}
+
 export function MorphoFirstView({
   v,
   live,
@@ -275,25 +304,7 @@ export function MorphoFirstView({
 }: MorphoFirstViewProps) {
   const card = useMorphoCardSlots({ v, surface: "detail", live, exports: null });
   const chain = live && !live.chainStale ? live : null;
-  // Borrow shares at or under the dust line are no debt, as on the page.
-  const unlisted =
-    chain && morphoHasDebt(chain.borrowSharesRaw)
-      ? unlistedDebts(
-          [
-            {
-              key: "loan",
-              symbol: v.loanSymbol,
-              amount: chain.currentDebt,
-              raw: owedRaw(chain),
-              decimals: chain.loanDecimals,
-            },
-          ],
-          indexOwes ? ["loan"] : [],
-          history,
-          chain.blockNumber,
-          (d) => [["loan", d.debtAfter ?? d.borrowedAfter]],
-        )
-      : [];
+  const unlisted = morphoUnlistedDebts(v.loanSymbol, chain, indexOwes, history);
   const noun = POSITION_NOUN.morpho;
   const lltv = chain?.lltv ?? (v.lltv > 0 ? v.lltv : null);
   // A position liquidated in part can be closed by its owner later.

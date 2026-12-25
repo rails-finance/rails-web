@@ -20,6 +20,7 @@
 // the account owes nothing or posts nothing. The borrow rate is the read the
 // rate note (or the absorb breakdown) makes at the block before the event.
 
+import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { amountRow } from "@/lib/shared/leg-rows";
 import { balanceRows } from "@/lib/shared/interest-rows";
 import { replayedIndex } from "@/lib/compound/flows";
@@ -27,6 +28,7 @@ import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   debtUnseen,
+  restsOnUnseen,
   SHEET_WORDS,
   type EventSheet,
   type SheetRow,
@@ -138,8 +140,8 @@ export interface CompoundSheetInput {
   absorb: AbsorbFactors | null;
   /** Words for a swept row's base balance that is still being read. */
   unsettled: string;
-  /** The live read finds a debt the events do not show. */
-  unlisted?: boolean;
+  /** The debt the live read finds that the events do not show. */
+  unlisted?: UnseenDebt | null;
 }
 
 /** The sheet of a Compound V3 event; `undefined` where the replay does not
@@ -470,19 +472,15 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
     const owes = Math.max(0, -r.base) > dust;
     // A row states the account's base balance after it; one that does not
     // leaves the debt then to the events.
-    const unseen = unlisted === true && r.ev.units.after == null;
+    const unseen = r.ev.units.after == null ? unlisted : null;
     const sides = (["collateral", "debt"] as const).map((side) => {
       const drawn = sheetSide(side);
-      return side === "debt" && !owes && unseen ? { ...drawn, ...debtUnseen(COMPOUND_WORDS.sheet_debt_unseen) } : drawn;
+      return side === "debt" && unseen ? debtUnseen(drawn, unseen) : drawn;
     });
 
     // ── Risk and Limits ──
     const unread = { none: COMPOUND_WORDS.sheet_unread };
-    const againstDebt = owes
-      ? unread
-      : unseen
-        ? { none: "—", why: COMPOUND_WORDS.sheet_debt_unseen }
-        : { none: COMPOUND_WORDS.sheet_no_debt };
+    const againstDebt = unseen ? restsOnUnseen(unseen.why) : owes ? unread : { none: COMPOUND_WORDS.sheet_no_debt };
     const posts = collHoldings.some((h) => h.after > DUST);
     const risk: SheetStat[] = [
       {
@@ -528,7 +526,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
         key: "borrowable",
         label: COMPOUND_WORDS.sheet_borrowable,
         tip: COMPOUND_WORDS.tip_borrowable,
-        value: posts ? unread : { none: COMPOUND_WORDS.sheet_no_collateral },
+        value: posts ? (unseen ? againstDebt : unread) : { none: COMPOUND_WORDS.sheet_no_collateral },
       },
       {
         key: "borrow-rate",

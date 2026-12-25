@@ -138,6 +138,7 @@
 import { chromium } from "./lib/browser.mjs";
 import { BASE as HOST_BASE, hostFetch } from "./lib/host.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { answerFrom, isBlockRead, keepAnswers } from "./lib/saved-block-reads.mjs";
 import {
   drawsPane,
   FLOWS,
@@ -1287,6 +1288,9 @@ const OPEN_API_MAX = 30;
 /** With the reads in groups of up to 12 blocks (TO-DO-ui-jobs 1161), a press
  *  sends about 5 requests; a fall back to a block at a time would pass 60. */
 const PRESS_API_MAX = 10;
+/** The answers each fixture's 1280 view read at a block, for its 390 view's
+ *  press (lib/saved-block-reads.mjs). */
+const savedReads = {};
 
 const DAY = 86_400;
 /** A day in the panel's words ("26 Oct '26") as a UTC day number. */
@@ -5028,6 +5032,46 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     page.on("request", (r) => {
       if (new URL(r.url()).pathname.startsWith("/api/")) apiCalls[pressed.has(page) ? "press" : "open"]++;
     });
+    // Reads at a block (`block=` or `blocks=`): the 1280 view keeps every
+    // answer, and at 390 a press is answered from them, so the chain is read
+    // once a fixture (manager, 25 Dec 2026). The 390 view's opening reads go
+    // to the page as before; a press's block with no saved answer is answered
+    // null and named in the check below.
+    const saved = (savedReads[pg.id] ??= new Map());
+    const replay = { served: 0, missing: [] };
+    // The bodies still being read when the view ends, awaited before it closes.
+    const keeping = [];
+    if (width >= 640) {
+      page.on("response", (r) => {
+        const u = new URL(r.url());
+        if (!u.pathname.startsWith("/api/") || !r.ok() || !isBlockRead(u)) return;
+        keeping.push(
+          r
+            .json()
+            .then((body) => keepAnswers(saved, u, body))
+            .catch(() => {}),
+        );
+      });
+    } else {
+      await page.route(
+        (url) => url.pathname.startsWith("/api/") && isBlockRead(url),
+        async (route) => {
+          const u = new URL(route.request().url());
+          const { body, served, missing } = answerFrom(saved, u);
+          // An opening read the 1280 view did not make goes to the page. A
+          // press is marked by the click, so a read whose answers are all
+          // saved is served from them whichever side of the mark it falls.
+          if (!pressed.has(page) && missing.length > 0) return route.continue();
+          replay.served += served;
+          replay.missing.push(...missing);
+          await route.fulfill({
+            status: body == null ? 404 : 200,
+            contentType: "application/json",
+            body: JSON.stringify(body),
+          });
+        },
+      );
+    }
     const errors = [];
     helpLowersSheet = 0;
     page.on("pageerror", (e) => errors.push(e.message));
@@ -5392,6 +5436,13 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
         apiCalls.press <= PRESS_API_MAX,
         `${apiCalls.press}`,
       );
+    if (pressed.has(page) && width < 640)
+      check(
+        `${tag}: the press is answered from the 1280 view's reads, none from the chain`,
+        replay.missing.length === 0,
+        `${replay.served} answered; no saved answer for ${replay.missing.slice(0, 6).join(", ") || "none"}`,
+      );
+    await Promise.allSettled(keeping);
     await ctx.close();
   }
 }

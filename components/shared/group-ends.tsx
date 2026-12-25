@@ -6,6 +6,7 @@
 
 import { useCallback, useState, type ReactNode } from "react";
 import { ExactTip } from "@/components/shared/amount-text";
+import { balanceUnseen, useUnseenDebt, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { SheetCollectContext, type CollectedCard, type GroupLane } from "@/components/shared/group-sheet";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
@@ -31,6 +32,12 @@ interface EndRow {
   address?: string | null;
   before: EndFigure | null;
   after: EndFigure | null;
+  side: GroupEnd["side"];
+  /** The token or market the row's state names. */
+  asset?: string | null;
+  stated?: boolean;
+  /** Why its ends state nothing. */
+  why?: string;
 }
 
 const sideWord = { collateral: "supplied", debt: "owed" };
@@ -54,6 +61,9 @@ const fromState = (e: GroupEnd, [lo, hi]: [number, number]): EndRow => {
     key: `${e.side} ${e.symbol}`,
     symbol: e.symbol,
     address: e.address,
+    side: e.side,
+    asset: e.asset,
+    stated: e.stated,
     before: at(e.before, "before"),
     after: at(e.after, "after"),
   };
@@ -65,13 +75,30 @@ const fromCards = (first: CollectedCard | undefined, last: CollectedCard | undef
     const got = l[end];
     if (!got) return;
     const key = `${l.side} ${l.symbol}`;
-    const row = rows.get(key) ?? { key, symbol: l.symbol, address: l.address, before: null, after: null };
+    const row = rows.get(key) ?? {
+      key,
+      symbol: l.symbol,
+      address: l.address,
+      side: l.side,
+      asset: l.address,
+      stated: l.stated,
+      before: null,
+      after: null,
+    };
     rows.set(key, { ...row, [end]: { value: got.value, info: got.prov } });
   };
   for (const l of first?.lanes ?? []) add(l, "before");
   for (const l of last?.lanes ?? []) add(l, "after");
   return [...rows.values()];
 };
+
+/** Both ends of each balance, by the rule in `balanceUnseen`. */
+export const endsUnseen = (rows: EndRow[], unseen: UnseenDebt | null): EndRow[] =>
+  rows.map((r) =>
+    unseen && r.side === "debt" && balanceUnseen(unseen, { key: r.asset, symbol: r.symbol, stated: r.stated })
+      ? { ...r, before: null, after: null, why: unseen.why }
+      : r,
+  );
 
 /** The cards of a group's first and last events, out of sight, for the
  *  balances they state. */
@@ -122,7 +149,9 @@ function EndLine({ word, rows, end }: { word: string; rows: EndRow[]; end: "befo
               <Prov
                 info={{
                   kind: "derived",
-                  summary: `${r.symbol}. Not stated: the group's ${end === "before" ? "first" : "last"} event does not state this balance.`,
+                  summary: r.why
+                    ? `${r.symbol} owed. ${r.why}`
+                    : `${r.symbol}. Not stated: the group's ${end === "before" ? "first" : "last"} event does not state this balance.`,
                 }}
               >
                 <span className="font-bold text-foreground">{NO_FIGURE}</span>
@@ -159,7 +188,10 @@ export function GroupEnds({
     [],
   );
   const stated = ends && range ? ends.map((e) => fromState(e, range)) : [];
-  const rows = stated.length > 0 ? stated : members ? fromCards(cards.first, cards.last) : [];
+  const rows = endsUnseen(
+    stated.length > 0 ? stated : members ? fromCards(cards.first, cards.last) : [],
+    useUnseenDebt(),
+  );
   return (
     <div className="flex flex-col gap-2 px-5 pt-3 pb-4" data-anatomy="L6.2" data-group-ends="">
       {stated.length === 0 && members && <EndCards first={members.first} last={members.last} onCards={onCards} />}

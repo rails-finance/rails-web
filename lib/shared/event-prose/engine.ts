@@ -54,6 +54,7 @@ export class Speaker<E extends string = string> {
   private env: FmtEnv;
   private sentenceOf: (t: EventTemplate, id: string) => SentenceTemplate;
   private fill: Fill<E>;
+  private held: { ids: ReadonlySet<string>; why: string; stated: boolean } | null = null;
   constructor(
     t: EventTemplate,
     env: FmtEnv,
@@ -65,9 +66,20 @@ export class Speaker<E extends string = string> {
     this.sentenceOf = sentenceOf;
     this.fill = fill;
   }
+  /** Leaves out the sentences in `ids`, which rest on a figure not known:
+   *  `why` stands in place of the first of them the generator says. */
+  withhold(ids: ReadonlySet<string>, why: string): void {
+    this.held = { ids, why, stated: false };
+  }
   /** `links`: placeholders whose words open a page inside Rails. */
   say(id: string, emph?: Record<string, E | "bold">, links?: ProseLinks): void {
     const s = this.sentenceOf(this.t, id);
+    if (this.held?.ids.has(id)) {
+      const { why, stated } = this.held;
+      if (!stated) this.said.set(id, { sentence_id: id, text: why, uses: [], segs: [{ text: why }] });
+      this.held.stated = true;
+      return;
+    }
     const f = this.fill(s.text, this.env, emph, links);
     this.said.set(id, { sentence_id: id, text: f.text, uses: f.uses, segs: f.segs });
   }

@@ -57,7 +57,9 @@ import {
 import { SheetTopline, ToplineSkeleton } from "@/components/shared/event-sheet-topline";
 import { heldParts } from "@/lib/shared/figure-tabs";
 import type { FlowSide, OldPriceNote } from "@/lib/shared/flows-timeline";
+import { balanceUnseen, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { tipWithout, WithoutLine } from "@/components/shared/partial-total";
+import { exactNumber } from "@/lib/utils/format";
 import { signedCents, type PartialTotal } from "@/lib/shared/sheet-usd-rows";
 
 /** A figure on the sheet, with its receipt. */
@@ -156,6 +158,8 @@ export interface SheetSide {
   totalTip?: string;
   /** The repaid assets row's read-more. */
   repaidTip?: string;
+  /** The events miss a debt (`debtUnseen`). */
+  unseen?: boolean;
 }
 
 /** A figure whose chain read has not landed: a bar stands in its place. */
@@ -247,14 +251,78 @@ export const SHEET_WORDS = {
 /** The total line's USD cell on a family whose page carries no dollar
  *  (Morpho, Fluid): its total states the amount in the asset column. */
 export const SHEET_NO_USD = { none: "" };
-/** The debt side's total after an event that leaves no debt the events show,
- *  where the live read finds one they do not
- *  (components/shared/unlisted-debt-context.ts). */
-export const debtUnseen = (why: string): Pick<SheetSide, "total" | "totalAmount" | "totalTip"> => ({
-  total: { none: "—" },
-  totalAmount: undefined,
-  totalTip: why,
-});
+
+/** A balance's row by the rule in `balanceUnseen`. By symbol, the one name
+ *  every family's rows and debts share. */
+export function unseenBalance<R extends SheetRow>(r: R, unseen: UnseenDebt, stated = false): R {
+  const symbol = r.amount?.symbol;
+  if (!r.amount || !symbol || !balanceUnseen(unseen, { symbol, stated })) return r;
+  return {
+    ...r,
+    amount: {
+      symbol,
+      address: r.amount.address,
+      text: "—",
+      info: { kind: "derived", summary: `${symbol} owed. ${unseen.why}` },
+    },
+    usd: r.usd && { text: "—" },
+    tip: unseen.why,
+  };
+}
+
+/** What a repayment leaves behind: no debt. */
+const DUST = 1e-6;
+
+/** The debt side where the live read finds a debt the events do not show
+ *  (components/shared/unlisted-debt-context.tsx): the debts in other assets
+ *  keep their rows, a sole one its amount in a row, and no total is stated,
+ *  nor the interest and market move, which add up to it.
+ *  `stated`: whether the event states the balance in an asset. */
+export function debtUnseen(
+  s: SheetSide,
+  unseen: UnseenDebt,
+  stated: (symbol: string) => boolean = () => false,
+): SheetSide {
+  const { why } = unseen;
+  const dash = (f: SheetFigure | undefined) =>
+    f && { text: "—", info: { kind: "derived" as const, summary: `Debt. No total: ${why}` } };
+  const noTotal = <R extends SheetRow>(r: R): R => ({ ...r, amount: dash(r.amount), usd: dash(r.usd), tip: why });
+  const sole = s.totalAmount;
+  const assets: SheetSide["assets"] =
+    !s.assets?.length && sole && exactNumber(sole.value ?? String(sole.text)) > DUST
+      ? [
+          {
+            key: `asset-${sole.symbol}`,
+            label: sole.symbol,
+            amount: sole,
+            usd: "text" in s.total ? s.total : undefined,
+          },
+        ]
+      : s.assets;
+  return {
+    ...s,
+    carry: s.carry.map((r) => {
+      if (r.key !== "interest") return noTotal(r);
+      // Per asset, as a balance: interest is worked out from two of them.
+      const symbol = r.amount?.symbol;
+      const lines =
+        r.sub ?? (symbol ? [{ key: `interest-${symbol}`, label: symbol, amount: r.amount, usd: r.usd }] : []);
+      const kept = r.sub ? lines : lines.filter(() => !unseen.has({ symbol: symbol! }));
+      return { ...noTotal(r), sub: kept.map((l) => unseenBalance(l, unseen)) };
+    }),
+    before: s.before && noTotal(s.before),
+    assets: assets?.map((r) => unseenBalance(r, unseen, stated(r.amount?.symbol ?? ""))),
+    repaid: s.repaid?.filter((symbol) => !balanceUnseen(unseen, { symbol, stated: stated(symbol) })),
+    total: { none: "—" },
+    totalAmount: undefined,
+    totalTip: why,
+    oldPrice: undefined,
+    unseen: true,
+  };
+}
+
+/** A figure that rests on that debt. */
+export const restsOnUnseen = (why: string) => ({ none: "—", why });
 
 // Dollars as the sheet prints them (lib/shared/sheet-usd-rows.ts).
 export { sheetUsd } from "@/lib/shared/sheet-usd-rows";

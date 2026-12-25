@@ -11,6 +11,7 @@
 // via <Prov>; the side this event didn't touch is muted.
 
 import type { ReactNode } from "react";
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { AssetFlow, MorphoContext } from "@/lib/shared/types/event-shape";
 import {
   chainTruthDeltaValue,
@@ -362,6 +363,7 @@ export function useMorphoOpened(
   label: string,
 ): EventCardOpened {
   const read = useMorphoAtBlock(ctx.marketId, coords.blockNumber, coords.chainId ?? 1);
+  const unlisted = useUnseenDebt();
   const lender = ctx.eventType === "supply" || ctx.eventType === "withdraw";
   const debtSide = ctx.eventType === "borrow" || ctx.eventType === "repay";
   const anyDebt = Number(ctx.debtBefore ?? 0) > 1e-6 || Number(ctx.debtAfter ?? ctx.borrowedAfter ?? 0) > 1e-6;
@@ -371,9 +373,19 @@ export function useMorphoOpened(
   const move = morphoHealthMove(ctx, read, coords.blockNumber);
   const inputs = ["collateral", "debt"];
 
+  // A row's debt is its events' shares, which miss that one.
+  const unseenCell = (key: string, label: string): EventCellSpec => ({
+    kind: "stat",
+    key,
+    label,
+    changed: false,
+    value: { after: { text: "—", info: { kind: "derived", summary: `${label}. ${unlisted?.why}` } } },
+  });
   const riskCells: EventCellSpec[] = [];
+  // They wait for no read: none would settle them.
+  if (risk && unlisted) riskCells.push(unseenCell("health", "Health factor"), unseenCell("ltv", "LTV"));
   if (risk && read.status === "loading") {
-    riskCells.push(pendingCell("health", "Health factor", inputs), pendingCell("ltv", "LTV", inputs));
+    if (!unlisted) riskCells.push(pendingCell("health", "Health factor", inputs), pendingCell("ltv", "LTV", inputs));
     if (debtSide) riskCells.push(pendingCell("rate", "Market borrow rate"));
   } else if (risk && read.status === "ok" && move) {
     const vals = (side: "before" | "after") => ({
@@ -413,26 +425,27 @@ export function useMorphoOpened(
       },
       ...(sub ? { sub: [{ content: sub }] } : {}),
     });
-    riskCells.push(
-      pair(
-        "health",
-        "Health factor",
-        "health factor",
-        hfText(move.hfBefore),
-        hfText(move.hfAfter),
-        <>
-          at the market oracle at {atBlockText(move.priceBlock, move.priceBlockTime)}
-          {move.liquidationPrice ? ": the price the liquidation ran at" : ""}
-        </>,
-      ),
-      pair(
-        "ltv",
-        `LTV (liquidation at ${(move.lltv * 100).toFixed(1)}%)`,
-        "LTV",
-        ltvText(move.ltvBefore),
-        ltvText(move.ltvAfter),
-      ),
-    );
+    if (!unlisted)
+      riskCells.push(
+        pair(
+          "health",
+          "Health factor",
+          "health factor",
+          hfText(move.hfBefore),
+          hfText(move.hfAfter),
+          <>
+            at the market oracle at {atBlockText(move.priceBlock, move.priceBlockTime)}
+            {move.liquidationPrice ? ": the price the liquidation ran at" : ""}
+          </>,
+        ),
+        pair(
+          "ltv",
+          `LTV (liquidation at ${(move.lltv * 100).toFixed(1)}%)`,
+          "LTV",
+          ltvText(move.ltvBefore),
+          ltvText(move.ltvAfter),
+        ),
+      );
     const apr = read.at.borrowApr;
     if (debtSide && apr != null)
       riskCells.push({
@@ -478,8 +491,13 @@ export function useMorphoOpened(
 
   const forensics = ctx.eventType === "liquidation" ? buildMorphoLiqForensics(ctx, coords, flows, read) : undefined;
   return {
-    cells: [...cells, ...riskCells],
-    sheet: morphoSheet({ ctx, coords, flows, label, read, move }),
+    cells: [
+      ...cells.map((c) =>
+        unlisted && c.key === "debt" ? unseenCell("debt", ctx.debtAfter != null ? "Debt" : "Borrowed") : c,
+      ),
+      ...riskCells,
+    ],
+    sheet: morphoSheet({ ctx, coords, flows, label, read, move, unlisted }),
     // The forensics' price pill gives way to the price row's chip.
     notes: forensics ? (
       <LiquidationForensics {...forensics} pricePills={chip ? [] : forensics.pricePills} />

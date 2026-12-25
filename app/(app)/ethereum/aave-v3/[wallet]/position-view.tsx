@@ -23,6 +23,8 @@
 // strip and timeline from the index) never waits on RPC round-trips; the risk surfaces
 // stream in when the read lands, and a chainStale response simply leaves them
 // unrendered (the index-derived surfaces are already on screen).
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
+import { aaveFamilyUnlistedDebts } from "@/lib/aave-family/unlisted-debt";
 import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
 import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import { useReportPositionRead } from "@/components/shared/position-read";
@@ -627,6 +629,16 @@ export default function AaveV3PositionDetail({
       {...(onEventPage ? {} : { showPrices: false, showStamp: false })}
     />
   );
+  const loadedHistory = { events: aaveEvents, folders: servedFolders };
+  const unlisted =
+    cardView == null
+      ? []
+      : aaveFamilyUnlistedDebts(
+          chain && !chain.chainStale ? chain : null,
+          cardView.borrows,
+          loadedHistory,
+          cardView.priceByAddress,
+        );
   const overview = cardView && (
     <AaveV3FirstView
       card={{
@@ -642,7 +654,7 @@ export default function AaveV3PositionDetail({
       }}
       market={market}
       chain={chain}
-      history={{ events: aaveEvents, folders: servedFolders }}
+      history={loadedHistory}
       life={life}
       liquidations={liquidations}
       openedAt={openedAt}
@@ -707,61 +719,63 @@ export default function AaveV3PositionDetail({
     );
   return (
     <V3PoolProvider pool={poolIdentity}>
-      <AaveV3PositionPage
-        wallet={wallet}
-        market={market}
-        heading={topRow}
-        overview={overview ?? <PositionsLegSlot status={read.positionsLeg} onRetry={read.retryTail} />}
-        onEventPage={onEventPage}
-        listed={read.known ?? aaveEvents}
-        history={partial ? history : null}
-        counted={read.countedIds}
-        noted={read.seedIds}
-        readBefore={read.readBefore}
-        neighbours={read.neighbours}
-        sharedBlocks={read.sharedBlocks}
-        pool={poolIdentity}
-        tower={towerData}
-        flowTimeline={flowTimeline}
-        flowSeries={flowSeriesSource}
-        flowFocus={flowFocus}
-        flowsRead={peakFlows.read}
-        levels={levels}
-        tl={tl}
-        closed={closed}
-        notes={notes}
-        liveNotes={liveNotes}
-        liveNotesPending={liveNotesPending}
-        segments={segments}
-        placed={list?.placed}
-        tooLong={seed.tooLong}
-        readFolderMembers={readMembers}
-        emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
-        notice={
-          lineFilter.clear && boxFilter ? (
-            <RailRouteFilterNotice
-              shown={lineFilter.shown}
-              total={lineFilter.total}
-              route={boxFilter.route}
-              onWords={boxFilter.onWords}
-              mapName={boxFilter.mapName}
-              anatomy="L13·aave-family"
-              onClear={lineFilter.clear}
-            />
-          ) : partial && historyRead === "failed" ? (
-            <p className="text-sm text-rb-500" data-history-unread="">
-              <TryAgain ask={readHistory}>
-                The older events were not read, so some rate notes and figures are left out.
-              </TryAgain>
-            </p>
-          ) : undefined
-        }
-        countNote={
-          read.switchesFailed && (
-            <EmodeReadLine read={read.switchesRead} rows={allEmodeRows.length} ask={read.retrySwitches} />
-          )
-        }
-      />
+      <UnseenDebtProvider debts={unlisted}>
+        <AaveV3PositionPage
+          wallet={wallet}
+          market={market}
+          heading={topRow}
+          overview={overview ?? <PositionsLegSlot status={read.positionsLeg} onRetry={read.retryTail} />}
+          onEventPage={onEventPage}
+          listed={read.known ?? aaveEvents}
+          history={partial ? history : null}
+          counted={read.countedIds}
+          noted={read.seedIds}
+          readBefore={read.readBefore}
+          neighbours={read.neighbours}
+          sharedBlocks={read.sharedBlocks}
+          pool={poolIdentity}
+          tower={towerData}
+          flowTimeline={flowTimeline}
+          flowSeries={flowSeriesSource}
+          flowFocus={flowFocus}
+          flowsRead={peakFlows.read}
+          levels={levels}
+          tl={tl}
+          closed={closed}
+          notes={notes}
+          liveNotes={liveNotes}
+          liveNotesPending={liveNotesPending}
+          segments={segments}
+          placed={list?.placed}
+          tooLong={seed.tooLong}
+          readFolderMembers={readMembers}
+          emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
+          notice={
+            lineFilter.clear && boxFilter ? (
+              <RailRouteFilterNotice
+                shown={lineFilter.shown}
+                total={lineFilter.total}
+                route={boxFilter.route}
+                onWords={boxFilter.onWords}
+                mapName={boxFilter.mapName}
+                anatomy="L13·aave-family"
+                onClear={lineFilter.clear}
+              />
+            ) : partial && historyRead === "failed" ? (
+              <p className="text-sm text-rb-500" data-history-unread="">
+                <TryAgain ask={readHistory}>
+                  The older events were not read, so some rate notes and figures are left out.
+                </TryAgain>
+              </p>
+            ) : undefined
+          }
+          countNote={
+            read.switchesFailed && (
+              <EmodeReadLine read={read.switchesRead} rows={allEmodeRows.length} ask={read.retrySwitches} />
+            )
+          }
+        />
+      </UnseenDebtProvider>
     </V3PoolProvider>
   );
 }

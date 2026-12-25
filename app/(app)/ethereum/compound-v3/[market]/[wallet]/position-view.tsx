@@ -65,7 +65,7 @@ import { shortAddr } from "@/lib/shared/format-event";
 import { marketOf } from "@/lib/compound/asset-catalog";
 import { viewFromSummary, type CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import { CompoundAccountNotice } from "@/components/protocol/compound/compound-account-notice";
-import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
+import { UnseenDebtProvider } from "@/components/shared/unlisted-debt-context";
 import { compoundLifeOf } from "@/lib/compound/life";
 import {
   CompoundFirstView,
@@ -430,9 +430,7 @@ export default function CompoundPositionView({
     );
   const history = { events: compoundEvents, folders: servedFolders };
   return (
-    <UnlistedDebtContext.Provider
-      value={cardView != null && unlistedOf(cardView, live, history, compoundLifeOf(flows)).length > 0}
-    >
+    <UnseenDebtProvider debts={cardView == null ? [] : unlistedOf(cardView, live, history, compoundLifeOf(flows))}>
       <CompoundV3PositionPage
         wallet={wallet}
         market={cometMarket}
@@ -496,6 +494,6 @@ export default function CompoundPositionView({
           ) : undefined
         }
       />
-    </UnlistedDebtContext.Provider>
+    </UnseenDebtProvider>
   );
 }
