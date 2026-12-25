@@ -16,8 +16,9 @@ import type { RawLidoLendTimelineResponse } from "./wire";
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` is an open borrower next in the settlement queue with
  *  collateral activating; `closed` was settled in part, then liquidated;
- *  `vault` holds the lender vault's shares and once sent them to itself. */
-export const LIDO_LEND_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed", "vault"]);
+ *  `vault` holds the lender vault's shares and once sent them to itself;
+ *  `unpriced` is the sample opened 20 days sooner, with no oracle price there. */
+export const LIDO_LEND_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed", "vault", "unpriced"]);
 
 /** The fixture file `name` names, or null. */
 export function lidoLendPageFixturePath(
