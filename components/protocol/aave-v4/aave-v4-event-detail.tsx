@@ -210,7 +210,11 @@ function V4PositionRow({
       {row}
       <StatSubline>
         Interest since previous event:{" "}
-        <Prov info={interestSincePreviousProv(detail, side)} value={interest} symbol={aaveV4DisplaySymbol(symbol)}>
+        <Prov
+          info={interestSincePreviousProv(detail, side, { interest, before })}
+          value={interest}
+          symbol={aaveV4DisplaySymbol(symbol)}
+        >
           <ExactTip text={fmtV4Amount(interest)} exact={interest} symbol={aaveV4DisplaySymbol(symbol)} />
         </Prov>{" "}
         {aaveV4DisplaySymbol(symbol)}

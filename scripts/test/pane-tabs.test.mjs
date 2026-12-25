@@ -2,7 +2,7 @@
 // and says so (lib/shared/pane-tabs.ts). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FLOWS_PARTS, hasPaneTab, paneWhy, shownPaneTab, withRetry } from "../../lib/shared/pane-tabs.ts";
+import { FLOWS_PARTS, failedParts, hasPaneTab, paneWhy, shownPaneTab, withRetry } from "../../lib/shared/pane-tabs.ts";
 
 const ALL = ["figures", "chart", "activity", "map"];
 const drawn = { chart: "drawn", flows: "drawn" };
@@ -43,5 +43,18 @@ test("a failed history the page can read again keeps its tab and hands over the 
   assert.equal(
     withRetry(drawn, () => {}),
     drawn,
+  );
+});
+
+test("a failed read names what was not read, the history by default", () => {
+  const prices = "the collateral's prices were";
+  assert.match(paneWhy("chart", failedParts()).why, /because the history was not read\. Reload/);
+  assert.match(paneWhy("chart", failedParts(prices)).why, /because the collateral's prices were not read\. Reload/);
+  assert.equal(
+    paneWhy(
+      "chart",
+      withRetry(failedParts(prices), () => {}, prices),
+    ).why,
+    "No chart is drawn, because the collateral's prices were not read.",
   );
 });

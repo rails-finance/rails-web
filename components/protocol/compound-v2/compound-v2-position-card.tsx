@@ -66,7 +66,11 @@ import {
   peakSupplyProv,
   peakDebtProv,
 } from "@/lib/compound-v2/event-provenance";
-import { compoundV2LiveDebtProv } from "@/lib/compound-v2/position-provenance";
+import {
+  compoundV2DebtUnreadProv,
+  compoundV2LiveDebtProv,
+  compoundV2SupplyUnreadProv,
+} from "@/lib/compound-v2/position-provenance";
 import type { CompoundV2ChainResponse } from "@/lib/api/fetch-compound-v2-position";
 import type { CompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
@@ -157,9 +161,9 @@ function lineUsd(v: CompoundV2PositionView, market: string, amount: number): num
 /** Each line's oracle USD for the dust rule (components/shared/dust-reserves);
  *  null (held) where the oracle didn't price it. */
 const supplyLineUsd = (v: CompoundV2PositionView) => (r: CompoundV2PositionView["supplies"][number]) =>
-  lineUsd(v, r.market, supplyAmount(r));
+  r.unread ? null : lineUsd(v, r.market, supplyAmount(r));
 const borrowLineUsd = (v: CompoundV2PositionView) => (r: CompoundV2PositionView["borrows"][number]) =>
-  lineUsd(v, r.market, r.amount);
+  r.unread ? null : lineUsd(v, r.market, r.amount);
 
 function isFixed(v: CompoundV2PositionView, market: string): boolean {
   return v.priceFixedByMarket?.[market] === true;
@@ -207,19 +211,54 @@ const marketReadBy = (v: CompoundV2PositionView): ServerRead | undefined =>
 
 const ctokenOf = (market: string) => COMPOUND_V2_MARKET_BY_KEY[market]?.ctoken;
 const supplyProv = (r: CompoundV2SupplyAmount, marketBy?: ServerRead) =>
-  r.current != null
-    ? stampServerRead(positionSupplyCurrentProv(r.symbol, r.cSymbol, ctokenOf(r.market)), marketBy)
-    : positionSupplyPrincipalProv(r.symbol, ctokenOf(r.market));
+  r.unread
+    ? compoundV2SupplyUnreadProv(r.symbol, r.cSymbol, ctokenOf(r.market), formatUnitsExact(r.cTokensRaw, 8))
+    : r.current != null
+      ? stampServerRead(positionSupplyCurrentProv(r.symbol, r.cSymbol, ctokenOf(r.market)), marketBy)
+      : positionSupplyPrincipalProv(r.symbol, ctokenOf(r.market));
 
 /** Debt-line provenance: the live borrowBalanceStored lane when the detail
  *  page's chain read upgraded this row, the emitted-accountBorrows lane
  *  otherwise. */
 const borrowProv = (r: CompoundV2BorrowAmount, readBy?: ServerRead, debtBlock?: number) => {
   const m = COMPOUND_V2_MARKET_BY_KEY[r.market];
+  if (r.unread)
+    return compoundV2DebtUnreadProv(r.symbol, r.cSymbol, m?.ctoken, {
+      amount: formatUnitsExact(r.amountRaw, r.decimals),
+      block: debtBlock,
+    });
   return r.live
     ? compoundV2LiveDebtProv(r.symbol, r.cSymbol, m?.ctoken, readBy)
     : positionDebtProv(r.symbol, debtBlock, m?.ctoken);
 };
+
+/** A supply's amount with its token, a dash where its exchange rate was not
+ *  read. */
+const supplyFigure = (r: CompoundV2SupplyAmount) =>
+  r.unread ? (
+    <span data-supply-unread="">— {r.symbol}</span>
+  ) : (
+    <AssetAmount
+      value={supplyAmount(r)}
+      symbol={r.symbol}
+      address={underlyingOf(r.market)}
+      exact={r.current != null ? formatUnitsExact(r.cTokensRaw, 8) : String(r.principal)}
+      {...(r.current != null ? { exactUnit: r.cSymbol } : {})}
+    />
+  );
+
+/** A debt's amount with its token, a dash where the live read left it out. */
+const debtFigure = (r: CompoundV2BorrowAmount) =>
+  r.unread ? (
+    <span data-debt-unread="">— {r.symbol}</span>
+  ) : (
+    <AssetAmount
+      value={r.amount}
+      symbol={r.symbol}
+      address={underlyingOf(r.market)}
+      exact={formatUnitsExact(r.amountRaw, r.decimals)}
+    />
+  );
 
 /** "price fixed, no feed" — the inline flag on a line whose oracle price is a
  *  stored constant (the markets view's wording, carried across surfaces). */
@@ -374,7 +413,11 @@ export function useCompoundV2CardSlots({
     amountNote: debtNote(v, r),
   });
   const oneOrMany = (n: number): CompoundV2Face => (n === 1 ? "cents" : "compact");
-  const collUsd = sideUsd(v, "Supplied in USD", v.supplies.map(supplyLine), oneOrMany(v.supplies.length), marketBy);
+  const supplyUnread = v.supplies.filter((r) => r.unread);
+  const collUsd =
+    supplyUnread.length > 0
+      ? null
+      : sideUsd(v, "Supplied in USD", v.supplies.map(supplyLine), oneOrMany(v.supplies.length), marketBy);
   // The position page states debt dollars only on the live read: without it a
   // debt stands at its last event, interest since then left out, and the
   // token amount says so. The listing reads no live debt and names that block.
@@ -519,27 +562,12 @@ export function useCompoundV2CardSlots({
 
   const supplyUnit = (r: CompoundV2SupplyAmount) => (
     <div key={r.market}>
-      <Prov info={supplyProv(r, marketBy)}>
-        <AssetAmount
-          value={supplyAmount(r)}
-          symbol={r.symbol}
-          address={underlyingOf(r.market)}
-          exact={r.current != null ? formatUnitsExact(r.cTokensRaw, 8) : String(r.principal)}
-          {...(r.current != null ? { exactUnit: r.cSymbol } : {})}
-        />
-      </Prov>
+      <Prov info={supplyProv(r, marketBy)}>{supplyFigure(r)}</Prov>
     </div>
   );
   const borrowUnit = (r: CompoundV2BorrowAmount) => (
     <div key={r.market}>
-      <Prov info={borrowProv(r, serverReadOf(chain), v.debtBlockByMarket?.[r.market])}>
-        <AssetAmount
-          value={r.amount}
-          symbol={r.symbol}
-          address={underlyingOf(r.market)}
-          exact={formatUnitsExact(r.amountRaw, r.decimals)}
-        />
-      </Prov>
+      <Prov info={borrowProv(r, serverReadOf(chain), v.debtBlockByMarket?.[r.market])}>{debtFigure(r)}</Prov>
     </div>
   );
 
@@ -579,17 +607,7 @@ export function useCompoundV2CardSlots({
     const r = v.supplies[0];
     heads[0] = {
       ...heads[0],
-      value: (
-        <Prov info={supplyProv(r, marketBy)}>
-          <AssetAmount
-            value={supplyAmount(r)}
-            symbol={r.symbol}
-            address={underlyingOf(r.market)}
-            exact={r.current != null ? formatUnitsExact(r.cTokensRaw, 8) : String(r.principal)}
-            {...(r.current != null ? { exactUnit: r.cSymbol } : {})}
-          />
-        </Prov>
-      ),
+      value: <Prov info={supplyProv(r, marketBy)}>{supplyFigure(r)}</Prov>,
       assets: undefined,
       usd:
         collUsd != null ? (
@@ -603,16 +621,7 @@ export function useCompoundV2CardSlots({
     const r = v.borrows[0];
     heads[1] = {
       ...heads[1],
-      value: (
-        <Prov info={borrowProv(r, serverReadOf(chain), v.debtBlockByMarket?.[r.market])}>
-          <AssetAmount
-            value={r.amount}
-            symbol={r.symbol}
-            address={underlyingOf(r.market)}
-            exact={formatUnitsExact(r.amountRaw, r.decimals)}
-          />
-        </Prov>
-      ),
+      value: <Prov info={borrowProv(r, serverReadOf(chain), v.debtBlockByMarket?.[r.market])}>{debtFigure(r)}</Prov>,
       assets: undefined,
       usd:
         debtUsd != null ? (
@@ -639,18 +648,23 @@ export function useCompoundV2CardSlots({
     };
   // The headlines' read-mores on a detail card. A supply the live read lacks
   // stands at its deposits, so the tip names those.
-  const atDeposit = v.supplies.filter((r) => r.current == null);
+  const atDeposit = v.supplies.filter((r) => r.current == null && !r.unread);
   const HEAD_TIP = {
-    collateral: `What the account supplies to Compound's markets, entered or not, in dollars at Compound's oracle prices, ${
-      atDeposit.length === 0
-        ? "the interest earned included"
-        : atDeposit.length === v.supplies.length
-          ? "as deposited, without interest"
-          : `the interest earned included, except ${listWords(atDeposit.map((r) => r.symbol))} as deposited, without interest`
-    }. Only the markets entered as collateral back its borrowing.`,
-    debt: debtUnread
-      ? "What the account owes Compound's markets, as each stated it at the account's last borrow, repay or liquidation event. The interest since then is not included."
-      : "What the account owes Compound's markets, in dollars at Compound's oracle prices, including the interest accrued at each market's borrow rate.",
+    collateral:
+      supplyUnread.length > 0
+        ? `What the account supplies to Compound's markets, entered or not. The exchange rate of ${listWords(supplyUnread.map((r) => r.symbol))} was not read, so there is no total.`
+        : `What the account supplies to Compound's markets, entered or not, in dollars at Compound's oracle prices, ${
+            atDeposit.length === 0
+              ? "the interest earned included"
+              : atDeposit.length === v.supplies.length
+                ? "as deposited, without interest"
+                : `the interest earned included, except ${listWords(atDeposit.map((r) => r.symbol))} as deposited, without interest`
+          }. Only the markets entered as collateral back its borrowing.`,
+    debt: v.borrows.some((r) => r.unread)
+      ? `What the account owes Compound's markets. The live read left out ${listWords(v.borrows.filter((r) => r.unread).map((r) => r.symbol))}, so there is no total.`
+      : debtUnread
+        ? "What the account owes Compound's markets, as each stated it at the account's last borrow, repay or liquidation event. The interest since then is not included."
+        : "What the account owes Compound's markets, in dollars at Compound's oracle prices, including the interest accrued at each market's borrow rate.",
   };
   const tipped = (h: PositionCardHead): PositionCardHead =>
     h.labelTip || !(h.id === "collateral" || h.id === "debt")
@@ -666,7 +680,7 @@ export function useCompoundV2CardSlots({
   };
   const supplyBreakdown: AssetBreakdown = {
     assets: supplyLines.lines.map((r) => {
-      const usd = lineUsd(v, r.market, supplyAmount(r));
+      const usd = supplyLineUsd(v)(r);
       return {
         id: `supply-${r.market}`,
         ...markOf(r),
@@ -674,17 +688,21 @@ export function useCompoundV2CardSlots({
         amount: (
           <>
             <Prov info={supplyProv(r, marketBy)}>
-              <ExactSpan
-                exact={r.current != null ? formatUnitsExact(r.cTokensRaw, 8) : String(r.principal)}
-                symbol={r.current != null ? r.cSymbol : r.symbol}
-              >
-                {formatCompact(supplyAmount(r))}
-              </ExactSpan>
+              {r.unread ? (
+                <span data-supply-unread="">—</span>
+              ) : (
+                <ExactSpan
+                  exact={r.current != null ? formatUnitsExact(r.cTokensRaw, 8) : String(r.principal)}
+                  symbol={r.current != null ? r.cSymbol : r.symbol}
+                >
+                  {formatCompact(supplyAmount(r))}
+                </ExactSpan>
+              )}
             </Prov>
             {isFixed(v, r.market) && <FixedPriceFlag v={v} r={r} marketBy={marketBy} />}
           </>
         ),
-        usdText: usdCell(supplyLine(r), `${r.symbol} supplied in USD`),
+        usdText: r.unread ? undefined : usdCell(supplyLine(r), `${r.symbol} supplied in USD`),
       };
     }),
     dust: supplyLines.control ?? undefined,
@@ -700,11 +718,15 @@ export function useCompoundV2CardSlots({
         amount: (
           <>
             <Prov info={borrowProv(r, serverReadOf(chain), v.debtBlockByMarket?.[r.market])}>
-              <ExactSpan exact={formatUnitsExact(r.amountRaw, r.decimals)} symbol={r.symbol}>
-                {formatCompact(r.amount)}
-              </ExactSpan>
+              {r.unread ? (
+                <span data-debt-unread="">—</span>
+              ) : (
+                <ExactSpan exact={formatUnitsExact(r.amountRaw, r.decimals)} symbol={r.symbol}>
+                  {formatCompact(r.amount)}
+                </ExactSpan>
+              )}
             </Prov>
-            {!r.live && <StaleDebtNote block={v.debtBlockByMarket?.[r.market]} />}
+            {!r.live && !r.unread && <StaleDebtNote block={v.debtBlockByMarket?.[r.market]} />}
             {isFixed(debtView, r.market) && <FixedPriceFlag v={debtView} r={r} marketBy={debtBy} />}
           </>
         ),

@@ -9,6 +9,8 @@
 // got it: a delivery phrase + via, and copyable block / tx / asset chips
 // threaded from the event.
 
+import { approximateReceipt } from "@/lib/shared/figure-receipt";
+import { gasWorking } from "@/lib/shared/gas-working";
 import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
@@ -357,26 +359,22 @@ export function claimableCollProv(ctx: LiquityContext, coords?: EventCoords): Fi
  *  at ETH's price at the block. A no-change run's figure sums its
  *  transactions. */
 export function eventGasProv(
-  gas: { eth: number; usd: number; gasUsed?: number; run?: number | null },
+  gas: { eth: number; usd: number; gasUsed?: number; gasPriceWei?: string; run?: number | null },
   coords?: EventCoords,
 ): Provenance {
   const run = gas.run != null && gas.run > 1;
-  return {
+  const working = gasWorking(gas);
+  const info: Provenance = {
     kind: "chain-derived",
     pclass: "emitted",
     summary: run
       ? `Gas across the ${gas.run} transactions this row stands for — each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
       : "Gas for this transaction — the gas used times the effective gas price, in ETH, and in USD at ETH's price at the block.",
-    formula: "gasUsed × effectiveGasPrice",
+    formula: working.formula,
     via: `${streamVia()} · transaction receipt`,
-    inputs: eventInputs(run ? undefined : coords, [
-      ...(gas.gasUsed != null && !run
-        ? [{ label: "gas used", value: gas.gasUsed.toLocaleString("en-US"), kind: "chain" as const }]
-        : []),
-      { label: "gas cost", value: `${gas.eth} ETH`, kind: "chain" as const },
-      ...(gas.usd > 0 ? [{ label: "USD", value: `$${gas.usd.toFixed(2)}`, kind: "chain-derived" as const }] : []),
-    ]),
+    inputs: eventInputs(run ? undefined : coords, working.inputs),
   };
+  return working.approximate ? approximateReceipt(info) : info;
 }
 
 /** A liquidated neighbour's redistribution that an adjust applied: the

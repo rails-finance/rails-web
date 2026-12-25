@@ -32,6 +32,13 @@ const HUB_TIER_BY_KEY: Record<string, HubTier> = {
   paxos: "Paxos",
   equities: "Equities",
 };
+/** A reserve's hub as a receipt names it ("Core hub"); null where the read did
+ *  not name it. */
+export const hubLabel = (hub: string | null | undefined): string | null => {
+  const tier = hub ? HUB_TIER_BY_KEY[hub.toLowerCase()] : undefined;
+  return tier ? `${HUB_TIER_LABEL[tier]} hub` : null;
+};
+
 const HUB_ORDER: HubTier[] = ["Core", "Plus", "Prime", "Paxos", "Equities"];
 
 /** The hubs a position borrows from: one entry per hub behind a reserve with

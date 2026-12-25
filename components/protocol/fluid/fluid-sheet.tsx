@@ -359,7 +359,10 @@ function sheetSide(args: {
         text: fig(interest),
         symbol: sym,
         address,
-        info: interestSincePreviousProv(side, sym, coords),
+        info: interestSincePreviousProv(side, sym, coords, {
+          interest: interestStr,
+          before: side === "collateral" ? ctx.colBefore : ctx.debtBefore,
+        }),
         value: interestStr,
       },
       tip: TIPS.interest(side, sym),

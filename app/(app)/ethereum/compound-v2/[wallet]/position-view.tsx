@@ -65,6 +65,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import { shortAddr } from "@/lib/shared/format-event";
 import type { CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
+import { compoundV2WithLiveDebts } from "@/lib/compound-v2/live-view";
 import { compoundV2Exports } from "@/components/protocol/compound-v2/compound-v2-export-menu";
 import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/lib/compound-v2/economics";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
@@ -187,15 +188,7 @@ export default function CompoundV2PositionView({
   // exchangeRateStored basis).
   const liveView = useMemo<CompoundV2PositionView | null>(() => {
     if (!view || !chain || view.status !== "open") return view;
-    return {
-      ...view,
-      borrows: view.borrows.map((b) => {
-        const m = chain.markets.find((x) => x.market === b.market);
-        return m && m.borrowUnderlying > 0
-          ? { ...b, amount: m.borrowUnderlying, amountRaw: m.borrowBalanceRaw, live: true }
-          : b;
-      }),
-    };
+    return compoundV2WithLiveDebts(view, chain);
   }, [view, chain]);
 
   const v2Events = useMemo(() => events.filter(isCompoundV2Event), [events]);
@@ -304,6 +297,7 @@ export default function CompoundV2PositionView({
     open: view ? view.status === "open" : null,
     tells: view != null && (view.status !== "open" || view.everLiquidated),
     chain,
+    chainFailed: live === "failed" || chain?.chainStale === true,
     todayPrices: view?.priceByMarket,
     fixedPrices: view?.priceFixedByMarket,
     wallet,

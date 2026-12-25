@@ -16,6 +16,8 @@
 // paused on all of Compound V2, every Base borrow cap closed) is said once on
 // the head; a row carries only what sets it apart.
 
+import { marketTotals, noPriceWords, sideText, usageNote, usageText, withoutOf } from "@/lib/shared/left-out";
+import { Without } from "@/components/shared/product/left-out";
 import { readSum, whenRead } from "@/lib/shared/read-digits";
 import { readReceipt, valueReceipt } from "@/lib/shared/figure-receipt";
 import { assetPageFrom } from "@/lib/shared/asset-via-links";
@@ -38,7 +40,7 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { priceText } from "@/lib/shared/shown-usd";
 import { ratePercentText } from "@/lib/shared/rate-percent";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { chainMeta, explorerUrl } from "@/lib/shared/chains";
+import { MAINNET_CHAIN_ID, chainMeta, explorerUrl } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
 import { capShows, type CapState } from "@/lib/shared/aave-market-view";
 import { DEPRECATED_CONSEQUENCE } from "@/lib/compound-v2/deprecated-markets";
@@ -576,9 +578,9 @@ function marketsMarkdown(x: Ctx): string {
     `# ${x.f.name} markets on ${chain}`,
     "",
     `- Markets listed: ${x.read.markets.length}`,
-    `- Supplied: ${usdText(t.supplied)}`,
-    `- Borrowed: ${usdText(t.borrowed)}`,
-    `- Utilization: ${pct(t.u)}`,
+    `- Supplied: ${sideText(t.supplied, usdText(t.supplied.usd))}`,
+    `- Borrowed: ${sideText(t.borrowed, usdText(t.borrowed.usd))}`,
+    `- Utilization: ${usageText(t, pct(t.usage))}`,
     "",
     "| Asset | Market | Supplied | Borrowed | Available | Supply APY | Borrow APY | Collateral factor | Utilization |",
     "|---|---|---|---|---|---|---|---|---|",
@@ -593,12 +595,28 @@ function marketsMarkdown(x: Ctx): string {
 
 // ── The market page (R2) ─────────────────────────────────────────────────────
 
+/** Both totals and borrowed over supplied. On Ethereum each names what it
+ *  leaves out for want of a price; Base's pages state neither. */
 function totals(x: Ctx) {
+  const t = marketTotals(
+    x.read.markets.map((m) => {
+      const part = { symbol: m.symbol, priced: m.priceUsd != null };
+      return {
+        supplied: { ...part, amount: m.supplied, usd: usdOf(m, m.supplied) },
+        borrowed: { ...part, amount: m.borrowed, usd: usdOf(m, m.borrowed) },
+      };
+    }),
+    "market",
+  );
+  if (x.f.chainId === MAINNET_CHAIN_ID) return t;
   const priced = x.read.markets.filter((m) => m.priceUsd != null);
-  // Missing where one market's amount was not read.
-  const supplied = readSum(priced.map((m) => usdOf(m, m.supplied)));
-  const borrowed = readSum(priced.map((m) => usdOf(m, m.borrowed)));
-  return { supplied, borrowed, u: borrowed != null && above(supplied) ? borrowed / supplied : null };
+  const [supplied, borrowed] = (["supplied", "borrowed"] as const).map((side) => ({
+    usd: readSum(priced.map((m) => usdOf(m, m[side]))),
+    out: [],
+    noTotal: false,
+  }));
+  const usage = borrowed.usd != null && above(supplied.usd) ? borrowed.usd / supplied.usd : null;
+  return { supplied, borrowed, usage, unstated: null };
 }
 
 /** The counts the head's notes and (i) state. */
@@ -630,6 +648,7 @@ const marketsWord = (n: number, total: number) =>
 
 function MarketsExplainer({ x }: { x: Ctx }) {
   const t = totals(x);
+  const out = [...new Set([...t.supplied.out, ...t.borrowed.out])];
   const k = counts(x);
   const c = coordsOf(x);
   const chain = chainMeta(x.f.chainId).name;
@@ -642,12 +661,13 @@ function MarketsExplainer({ x }: { x: Ctx }) {
           {x.f.name} lists <Fig bold>{k.total}</Fig> markets on {chain}, each one token that wallets supply and borrow.
         </ExplainBullet>
         <ExplainBullet>
-          Suppliers have put in <Fig bold>{usdText(t.supplied)}</Fig> and borrowers owe{" "}
-          <Fig bold>{usdText(t.borrowed)}</Fig>.
+          Suppliers have put in <Fig bold>{usdText(t.supplied.usd)}</Fig> and borrowers owe{" "}
+          <Fig bold>{usdText(t.borrowed.usd)}</Fig>.
         </ExplainBullet>
-        {t.u != null && (
+        {out.length > 0 && <ExplainBullet>{noPriceWords(out)}</ExplainBullet>}
+        {t.usage != null && (
           <ExplainBullet>
-            Utilization <Fig bold>{pct(t.u)}</Fig> is the share of the supply on loan.
+            Utilization <Fig bold>{pct(t.usage)}</Fig> is the share of the supply on loan.
           </ExplainBullet>
         )}
         {k.fixedPrice > 0 && (
@@ -895,23 +915,40 @@ function marketHead(x: Ctx): ProductHead {
       {
         slot: "sizeIn",
         label: "Supplied",
-        value: whenRead(t.supplied, (n) => (
-          <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "supplied"), n)}>{usdText(n)}</Prov>
-        )),
+        value: (
+          <span className="flex min-w-0 flex-col items-start">
+            {whenRead(t.supplied.usd, (n) => (
+              <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "supplied", t.supplied.out), n)}>{usdText(n)}</Prov>
+            ))}
+            <Without words={withoutOf(t.supplied.out)} />
+          </span>
+        ),
+        ...(t.supplied.out.length > 0 ? { tip: noPriceWords(t.supplied.out) } : {}),
       },
       {
         slot: "sizeOut",
         label: "Borrowed",
-        value: whenRead(t.borrowed, (n) => (
-          <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "borrowed"), n)}>{usdText(n)}</Prov>
-        )),
+        value: (
+          <span className="flex min-w-0 flex-col items-start">
+            {whenRead(t.borrowed.usd, (n) => (
+              <Prov {...readReceipt(cmSummaryValueProv(x.v, c, "borrowed", t.borrowed.out), n)}>{usdText(n)}</Prov>
+            ))}
+            <Without words={withoutOf(t.borrowed.out)} />
+          </span>
+        ),
+        ...(t.borrowed.out.length > 0 ? { tip: noPriceWords(t.borrowed.out) } : {}),
       },
       {
         slot: "usage",
         label: "Utilization",
         // A ratio of the two traced figures beside it.
-        value: <span data-prov-exempt="">{pct(t.u)}</span>,
-        tip: "Borrowed ÷ supplied, both in USD at the oracle's prices: the two figures beside it in this band.",
+        value: (
+          <span className="flex min-w-0 flex-col items-start">
+            <span data-prov-exempt="">{pct(t.usage)}</span>
+            <Without words={t.usage != null ? withoutOf(t.supplied.out) : null} />
+          </span>
+        ),
+        tip: `Borrowed ÷ supplied, both in USD at the oracle's prices: the two figures beside it in this band.${usageNote(t)}`,
       },
     ],
     notes: <HeadNotes x={x} />,

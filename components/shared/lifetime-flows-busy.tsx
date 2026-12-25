@@ -174,7 +174,7 @@ export function BusyFlows({ model }: BusyFlowsProps) {
   const s = stateAt(model, stop);
   const assets = useMemo(() => assetsAt(model, stop), [model, stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
-  const closed = !(model.heldAt[model.heldAt.length - 1] ?? []).some((h) => (h.amount ?? 0) > 0);
+  const closed = !(model.heldAt[model.heldAt.length - 1] ?? []).some((h) => h.unread || (h.amount ?? 0) > 0);
   const closeDay = dayStamp(dayStart(model, model.lastDay));
   const atClose = s.isLive && closed;
   const dateText = atClose
@@ -298,7 +298,7 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
           : null,
     txs: t.txs,
     unit: t.unit,
-    turnover: t.turnover,
+    turnover: model.unit && gapIn("collateral") ? null : t.turnover,
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
     formula: model.words.throughputFormula ?? "Σ amount × price at block",
@@ -405,7 +405,7 @@ export function Headline({
 }) {
   const slim = useContext(FlowBarsSlimContext);
   const word = side === "collateral" ? model.labels.collateral : model.labels.debt;
-  const tokens = assets.held.filter((h) => h.side === side && (h.amount ?? 0) > 0).map((h) => h.symbol);
+  const tokens = assets.held.filter((h) => h.side === side && (h.unread || (h.amount ?? 0) > 0)).map((h) => h.symbol);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       {slim ? (

@@ -559,7 +559,7 @@ function SideSumTable({
   const coll = side === "collateral";
   const heldWord = coll ? "Held" : "Owed";
   const at = cursor?.at ?? (isLive ? "now" : `at ${when}`);
-  const heldAssets = held.filter((h) => h.usd >= 0.5 || (h.amount ?? 0) > 0);
+  const heldAssets = held.filter((h) => h.unread || h.usd >= 0.5 || (h.amount ?? 0) > 0);
   const heldDollars = unit
     ? apportionDollars(
         heldAssets.map((h) => h.usd),
@@ -616,7 +616,7 @@ function SideSumTable({
               <td />
               <td className="py-0.5 pr-2">
                 <span className="inline-flex items-center gap-1.5 pl-2">
-                  {h.amount != null && (
+                  {(h.amount != null || h.unread) && (
                     <TokenChipIcon symbol={h.symbol} address={markOf(h.symbol).address ?? undefined} size={14} />
                   )}
                   {h.symbol}
@@ -624,7 +624,7 @@ function SideSumTable({
               </td>
               <td className="whitespace-nowrap py-0.5 text-right">
                 <Prov info={flowAssetProv(h.symbol, sum.total.seg, side, when, isLive, daily, unit)}>
-                  {!unit && h.unpriced ? NO_FIGURE : wholeUsd(heldDollars[i], unit)}
+                  {h.unpriced ? NO_FIGURE : wholeUsd(heldDollars[i], unit)}
                 </Prov>
               </td>
             </tr>

@@ -239,7 +239,10 @@ export function useDolomiteFlows(p: DolomiteFlowsInput): {
   const chain = p.chain && !p.chain.chainStale ? p.chain : null;
   const risk = useMemo<DolomiteRisk | null>(
     () =>
-      chain && chain.requiredCollateralization > 0
+      chain &&
+      chain.requiredCollateralization != null &&
+      chain.requiredCollateralization > 0 &&
+      chain.override.active != null
         ? {
             block: chain.blockNumber,
             required: chain.requiredCollateralization,

@@ -312,6 +312,8 @@ export interface TimelineEventsState {
   /** The filters as a read of the whole history takes them; null with none on,
    *  or where the list holds every event. */
   placeFilter: PlaceFilter | null;
+  /** Names every filter in force. */
+  filterKey: string;
   /** The events the filters admit. From this hook it counts the LOOSE events
    *  only: a folder's members are not on the page until they are read, so
    *  ChainTruthTimeline adds each standing folder's share before the toolbar
@@ -1385,6 +1387,16 @@ export function useTimelineEvents(
     gapped,
     reach: !gapped || !isFiltered ? null : reachOf(placed, placeKey),
     placeFilter,
+    filterKey: JSON.stringify([
+      hiddenActions,
+      hiddenAssets,
+      hiddenCounterparties,
+      hiddenVersions,
+      hiddenPlaces,
+      dateRange,
+      sizeView,
+      [...(hideIds ?? [])],
+    ]),
     // …and this one IS the page's: how many of the LOADED rows survive the
     // filters. The opening balance is not re-cut by a filter (see
     // lib/shared/timeline-opening-balance.ts), so it is stated beside this

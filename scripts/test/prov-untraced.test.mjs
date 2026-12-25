@@ -49,3 +49,113 @@ test("the Lifetime flows receipts trace their operands", () => {
       assert.deepEqual(untraced(p), []);
   }
 });
+
+test("a gas receipt states the gas used and the price the index's cost works out to", async () => {
+  const { gasWorking } = await import("../../lib/shared/gas-working.ts");
+  const one = gasWorking({ eth: 0.0045, usd: 12, gasUsed: 300_000 });
+  assert.deepEqual(untraced(one), []);
+  const price = (g) => g.inputs.find((i) => i.label === "effective gas price");
+  assert.equal(price(one).value, "≈ 15 gwei");
+  assert.ok(price(one).step && one.approximate);
+  // The read price stands in every digit.
+  const read = gasWorking({ eth: 0.0037, usd: 0, gasUsed: 300_000, gasPriceWei: "12345678901" });
+  assert.equal(price(read).value, "12.345678901 gwei");
+  assert.ok(!price(read).step && !read.approximate);
+  assert.equal(read.inputs.find((i) => i.label === "gas cost").value, "0.0037037036703 ETH");
+  // Base and Arbitrum keep the receipt they had: no price row.
+  for (const chain of [8453, 42161]) {
+    const p = gasWorking({ eth: 0.0045, usd: 0, gasUsed: 300_000, gasPriceWei: "15000000000" }, chain);
+    assert.deepEqual(
+      [p.formula, p.inputs.map((i) => i.label), p.approximate],
+      ["gasUsed × effectiveGasPrice", ["gas used", "gas cost"], undefined],
+    );
+  }
+  // No gas used, or a run of several transactions: the cost alone.
+  for (const g of [
+    { eth: 0.0045, usd: 0 },
+    { eth: 0.0045, usd: 0, gasUsed: 300_000, run: 3 },
+  ]) {
+    const p = gasWorking(g);
+    assert.equal(p.formula, undefined);
+    assert.deepEqual(
+      p.inputs.map((i) => i.label),
+      ["gas cost"],
+    );
+  }
+});
+
+test("interest since the previous event states the balance either side, in each family", async () => {
+  const V4 = await import("../../lib/aave-v4/position-provenance.ts");
+  const V3 = await import("../../lib/aave-v3/event-provenance.ts");
+  const FL = await import("../../lib/fluid/event-provenance.ts");
+  const C3 = await import("../../lib/compound/event-provenance.ts");
+  const held = { interest: "0.5", previousAfter: "1000.25" };
+  for (const p of [
+    V4.interestSincePreviousProv({}, "debt", held),
+    V3.prevEventInterestProv("USDC", "debt", {}, held),
+    FL.interestSincePreviousProv("debt", "USDC", {}, { interest: "0.5", before: "1000.75" }),
+    C3.baseInterestProv("USDC", "borrow", {}, held),
+  ]) {
+    assert.deepEqual(untraced(p), []);
+    assert.deepEqual(
+      p.inputs.slice(0, 2).map((i) => i.value),
+      ["1,000.75", "1,000.25"],
+    );
+    // The balance the page did not read is marked as worked out.
+    assert.equal(p.inputs.slice(0, 2).filter((i) => i.step).length, 1);
+  }
+});
+
+test("a balance already grouped is printed as it stands", async () => {
+  const { interestRows } = await import("../../lib/shared/interest-rows.ts");
+  assert.deepEqual(
+    interestRows({ interest: "0.5", before: "639,757.5" }).map((i) => i.value),
+    ["639,757.5", undefined],
+  );
+  // Nothing to work the other from: no row is marked as worked out.
+  assert.ok(!interestRows({ interest: null, previousAfter: "5" }).some((i) => i.step));
+});
+
+test("Aave V4's position receipts carry each leg's figures", async () => {
+  const P = await import("../../lib/aave-v4/position-provenance.ts");
+  const spoke = {
+    healthFactorBasis: "calc",
+    supplyLegs: [
+      { symbol: "WETH", amount: 2, price: 3000, lt: 0.83, collateralEnabled: true },
+      { symbol: "USDC", amount: 50, price: 1, lt: 0.78, collateralEnabled: false },
+    ],
+    debtLegs: [{ symbol: "USDC", amount: 1000, price: 1 }],
+  };
+  const rows = (p) => p.inputs.map((i) => `${i.label}: ${i.value}`);
+  const collateral = ["WETH collateral: 2 WETH", "WETH price: $3,000.00", "WETH collateral factor: 83%"];
+  const debt = ["USDC debt: 1,000 USDC", "USDC price: $1.00"];
+  for (const p of [P.healthFactorProv(spoke), P.borrowRoomProv(spoke)]) {
+    assert.deepEqual(untraced(p), []);
+    assert.deepEqual(rows(p), [...collateral, ...debt]);
+  }
+  assert.match(P.healthFactorProv(spoke).summary, /does not count and is not listed/);
+  // One token in two reserves: each is listed, named by its hub.
+  const leg = (amount, lt, hub) => ({ symbol: "WETH", amount, price: 3000, lt, hub, collateralEnabled: true });
+  const two = { ...spoke, supplyLegs: [leg(1, 0.83, "core"), leg(2, 0.8, "prime")] };
+  assert.deepEqual(rows(P.healthFactorProv(two)).slice(0, 5), [
+    "WETH collateral (Core hub): 1 WETH",
+    "WETH price: $3,000.00",
+    "WETH collateral factor (Core hub): 83%",
+    "WETH collateral (Prime hub): 2 WETH",
+    "WETH collateral factor (Prime hub): 80%",
+  ]);
+  assert.deepEqual(untraced(P.healthFactorProv(two)), []);
+  assert.doesNotMatch(P.healthFactorProv(two).summary, /not listed/);
+  assert.deepEqual(untraced(P.blendedLtProv(spoke)), []);
+  assert.deepEqual(rows(P.blendedLtProv(spoke)), collateral);
+  // A supply-only position names no debt.
+  assert.deepEqual(untraced(P.borrowRoomProv({ ...spoke, debtLegs: [] })), []);
+  assert.deepEqual(untraced(P.borrowRateProv(0.05)), []);
+  assert.deepEqual(untraced(P.yearlyCostProv(spoke, 0.05)), []);
+  assert.deepEqual(rows(P.yearlyCostProv(spoke, 0.05)), ["debt: 1,000 USDC", "borrow APY: 0.051271096334"]);
+  for (const side of ["supply", "debt"]) {
+    const p = P.chainBalanceProv("Balance after this event", {}, side, { shares: "1234567", a: "3", b: "2" });
+    assert.deepEqual(untraced(p), []);
+    assert.equal(p.inputs[0].value, "1,234,567");
+  }
+});

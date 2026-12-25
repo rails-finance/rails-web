@@ -409,7 +409,7 @@ export function buildPolarisTimeline(
       // the sender's — so the figure travels on every row and the clause is
       // withheld at the card.
       ...(gasUsed != null && gasPrice != null
-        ? { gas: { gasUsed, gasCostEth: (gasUsed * gasPrice) / 1e18, gasCostUsd: 0 } }
+        ? { gas: { gasUsed, gasPriceWei: r.tx_gas_price!, gasCostEth: (gasUsed * gasPrice) / 1e18, gasCostUsd: 0 } }
         : {}),
       actionType: kind,
       actionLabel: kind === "adjust" ? adjustLabel(dColl, dDebt) : LABELS[kind],

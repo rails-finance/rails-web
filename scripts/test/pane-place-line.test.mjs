@@ -1,0 +1,71 @@
+// The pane's date line and steps on a page that draws no strip, a life on one
+// UTC day among them (components/shared/pane-place-line.tsx).
+// Run: npm test
+import { after, test } from "node:test";
+import assert from "node:assert/strict";
+import { bundle, launch, openPage, shell } from "./dom-harness.mjs";
+
+const [browser, js] = await Promise.all([launch(), bundle("pane-place-line.dom.tsx")]);
+after(() => browser?.close());
+const opts = { skip: browser ? false : "Chromium did not start" };
+
+/** Mounts the page, then reads it after each press. */
+async function walk(args, presses = []) {
+  const { page, ctx } = await openPage(browser, { html: shell("body{margin:0}"), js });
+  try {
+    await page.evaluate((a) => window.t.mount(...a), args);
+    const out = [await page.evaluate(() => window.t.read())];
+    for (const p of presses) {
+      await page.evaluate((d) => window.t.press(d), p);
+      out.push(await page.evaluate(() => window.t.read()));
+    }
+    return out;
+  } finally {
+    await ctx.close();
+  }
+}
+
+test("one event and the row for today: the buttons step between the two", opts, async () => {
+  const [open, back, on] = await walk([["e0"]], ["back", "on"]);
+  assert.deepEqual([open.lines, open.word, open.at, open.off], [1, "Today,now", "today", ["on"]]);
+  assert.deepEqual([back.at, back.off], ["e0", ["back"]]);
+  assert.match(back.word, /^15 Nov '23 ?12:00/);
+  assert.deepEqual([on.word, on.at, on.off], ["Today,now", "today", ["on"]]);
+});
+
+test("a closed position starts on its last event, and the first step back leaves it", opts, async () => {
+  const [open, back, on] = await walk([["e0", "e1"], false], ["back", "on"]);
+  assert.deepEqual([open.at, open.off], ["e0", ["on"]]);
+  assert.match(open.word, /12:00$/);
+  assert.deepEqual([back.at, back.off], ["e1", ["back"]]);
+  assert.match(back.word, /11:00$/);
+  assert.deepEqual([on.at, on.off], ["e0", ["on"]]);
+  const [only] = await walk([["e0"], false]);
+  assert.deepEqual(only.off, ["back", "on"]);
+});
+
+test("Next says where it ends: today, or a closed position's close", opts, async () => {
+  const [open] = await walk([["e0"]]);
+  assert.match(open.next, /^Next event\. .+: today$/);
+  const [closed] = await walk([["e0"], false]);
+  assert.match(closed.next, /^Next event\. .+: close, 15 Nov '23$/);
+  // A filter that leaves the close out ends the list at its last match.
+  const [matched] = await walk([["e1"], false, false, "filter"]);
+  assert.match(matched.next, /^Next event\. .+: the last matching event, 15 Nov '23$/);
+});
+
+test("a step from a group's row goes to its first event, each way", opts, async () => {
+  const [open, one, two, back, group] = await walk([["g1", "e3"], false], ["back", "back", "on", "on"]);
+  assert.deepEqual([open.at, one.at, two.at, back.at, group.at], ["g1", "e1", "e2", "e1", "g1"]);
+  const from = await walk([["e0", "g1", "e3"], false], ["back", "back", "back", "back"]);
+  assert.deepEqual(
+    from.map((r) => r.at),
+    ["e0", "g1", "e1", "e2", "e3"],
+  );
+});
+
+test("a strip that draws the line has the pane's only one", opts, async () => {
+  const [read] = await walk([["e0"], true, true]);
+  assert.equal(read.lines, 1);
+  assert.match(read.word, /strip/);
+});

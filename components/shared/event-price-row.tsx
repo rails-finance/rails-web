@@ -6,6 +6,10 @@
 // press for all of them. The shell draws it from
 // the card's `price` slot; a family supplies figures and words.
 
+import { useChainId } from "@/lib/shared/chain-context";
+import type { ChainId } from "@/lib/shared/chains";
+import { approximateReceipt } from "@/lib/shared/figure-receipt";
+import { gasWorking } from "@/lib/shared/gas-working";
 import type { ReactNode } from "react";
 import { Fuel } from "lucide-react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -27,6 +31,8 @@ export interface EventGas {
   run?: number | null;
   /** The transaction receipt's gas used, where the index sends it. */
   gasUsed?: number;
+  /** Its gas price as read, in wei. */
+  gasPriceWei?: string;
   /** The figure's receipt; where a family gives none, the transaction
    *  receipt's own (gasReceipt). */
   info?: Provenance;
@@ -36,24 +42,19 @@ export interface EventGas {
  *  Liquity V2 states it (lib/liquity/event-provenance.ts eventGasProv): the
  *  gas used times the effective gas price, in ETH, and in USD at ETH's price
  *  at the block; a run's figure sums its transactions. */
-export function gasReceipt(gas: EventGas): Provenance {
+export function gasReceipt(gas: EventGas, chainId?: ChainId): Provenance {
+  const { approximate, ...working } = gasWorking(gas, chainId);
   const run = gas.run != null && gas.run > 1;
-  return {
+  const info: Provenance = {
     kind: "chain-derived",
     pclass: "emitted",
     summary: run
       ? `Gas across the ${gas.run} transactions this row stands for. Each one's gas used times its effective gas price, summed, in ETH and in USD at ETH's price at each block.`
       : "Gas for this transaction. The gas used times the effective gas price, in ETH, and in USD at ETH's price at the block.",
-    formula: "gasUsed × effectiveGasPrice",
     via: "transaction receipt",
-    inputs: [
-      ...(gas.gasUsed != null && !run
-        ? [{ label: "gas used", value: gas.gasUsed.toLocaleString("en-US"), kind: "chain" as const }]
-        : []),
-      { label: "gas cost", value: `${gas.eth} ETH`, kind: "chain" as const },
-      ...(gas.usd > 0 ? [{ label: "USD", value: `$${gas.usd.toFixed(2)}`, kind: "chain-derived" as const }] : []),
-    ],
+    ...working,
   };
+  return approximate ? approximateReceipt(info) : info;
 }
 
 /** A symbol's price at the event, as a then/today chip the row's clock
@@ -131,7 +132,9 @@ export interface EventCardPrice {
 /** An index's or a receipt's gas, as the row states it; none where nothing
  *  was paid. */
 export function eventGas(gas: GasCost | null | undefined): EventGas | undefined {
-  return gas && gas.gasCostEth > 0 ? { eth: gas.gasCostEth, usd: gas.gasCostUsd, gasUsed: gas.gasUsed } : undefined;
+  return gas && gas.gasCostEth > 0
+    ? { eth: gas.gasCostEth, usd: gas.gasCostUsd, gasUsed: gas.gasUsed, gasPriceWei: gas.gasPriceWei }
+    : undefined;
 }
 
 /** The slot for a card whose row states gas alone; none without gas. */
@@ -174,6 +177,8 @@ const GAS_UNIT_WORD: Record<GasUnit, string> = { usd: "USD", eth: "ETH" };
  *  figure hover as one; with the inspector armed the figure is a receipt
  *  pick and the rest of the button keeps the press. */
 export function EventGasButton({ gas }: { gas: EventGas }) {
+  const chainId = useChainId();
+  const receipt = gas.info ?? gasReceipt(gas, chainId);
   const { prefs, update } = usePreferences();
   const units = GAS_UNITS.filter((u) => u !== "usd" || gas.usd > 0);
   const unit: GasUnit = units.includes(prefs.gasUnit) ? prefs.gasUnit : units[0];
@@ -189,7 +194,7 @@ export function EventGasButton({ gas }: { gas: EventGas }) {
     <>
       <Fuel size={14} aria-hidden className="shrink-0" />
       <span>
-        <Prov info={gas.info ?? gasReceipt(gas)}>{figure(unit)}</Prov>
+        <Prov info={receipt}>{figure(unit)}</Prov>
       </span>
     </>
   );
@@ -200,7 +205,7 @@ export function EventGasButton({ gas }: { gas: EventGas }) {
         <Fuel size={14} aria-hidden className="shrink-0" />
         <span>
           <span className="sr-only">{gas.run != null ? `Gas across ${gas.run} transactions ` : "Gas "}</span>
-          <Prov info={gas.info ?? gasReceipt(gas)}>{figure(unit)}</Prov>
+          <Prov info={receipt}>{figure(unit)}</Prov>
         </span>
       </span>
     );

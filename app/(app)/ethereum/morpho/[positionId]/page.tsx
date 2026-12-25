@@ -9,6 +9,8 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadMorphoPositionTail } from "@/lib/morpho/position-page-data";
 import { morphoPageFixturePath, readMorphoPageFixture } from "@/lib/morpho/position-page-fixture";
+import { morphoMarketOracle } from "@/lib/morpho/market-oracle";
+import { splitMorphoPositionId } from "@/lib/morpho/position-id";
 import MorphoPositionView from "./position-view";
 
 interface Props {
@@ -108,6 +110,7 @@ export default async function MorphoPositionPage({ params, searchParams }: Props
           initialOpening={tail.opening}
           initialGrouped={tail.grouped}
           initialPositionsFailed={tail.positionsFailed}
+          marketOracle={morphoMarketOracle(splitMorphoPositionId(positionId).market)}
           fixture={fixture ? { chain: fixture.chain, prices: fixture.prices } : undefined}
         />
       </PositionReadProvider>
