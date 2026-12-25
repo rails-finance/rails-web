@@ -18,6 +18,10 @@ const VAULT = "0x0000000000000000000000000000000000000abc";
 const HOLDER = "0x0000000000000000000000000000000000000def";
 const STRATEGY = "0x0000000000000000000000000000000000000123";
 const c = { blockNumber: 24_000_000, vault: VAULT, vaultName: "USDC-1 yVault", assetSymbol: "USDC" };
+const factories = [
+  { apiVersion: "3.0.3", address: `0x${"3".repeat(40)}`, vaults: 282, onStalePointer: true },
+  { apiVersion: "3.0.4", address: `0x${"4".repeat(40)}`, vaults: 130, onStalePointer: false },
+];
 const row = { ...c, holder: HOLDER, shareSymbol: "yvUSDC-1", txHash: "0x" + "ab".repeat(32) };
 const reconcile = (over = {}) => ({
   reconciled: true,
@@ -35,7 +39,7 @@ const reconcile = (over = {}) => ({
 
 /** Every receipt the two Yearn files build, each arm of each ternary once. */
 const receipts = () => [
-  ["census", V.yearnRosterCensusProv(c, { catalogSize: 412, censusBlock: 24_000_000 })],
+  ["census", V.yearnRosterCensusProv(c, { catalogSize: 412, censusBlock: 24_000_000, factories })],
   ["name", V.yearnVaultNameProv(c)],
   ["total assets", V.yearnVaultTotalAssetsProv(c)],
   ["share price", V.yearnVaultSharePriceProv(c)],
@@ -44,6 +48,8 @@ const receipts = () => [
   ["shut down", V.yearnVaultShutdownProv(c)],
   ["empty count", V.yearnEmptyCountProv(c, 40, 412)],
   ["endorsed count", V.yearnEndorsedCountProv(c, 120, 412)],
+  ["different assets", V.yearnRosterAssetsProv(72, 412, 24_000_000)],
+  ["older registry", V.yearnOldRegistryProv(factories, 24_000_000)],
   ["shares issued", V.yearnVaultTotalSupplyProv(c)],
   ["idle", V.yearnVaultIdleProv(c)],
   ["debt", V.yearnVaultDebtProv(c)],

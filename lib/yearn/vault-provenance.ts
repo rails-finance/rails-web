@@ -75,7 +75,12 @@ const asset = (c: YearnVaultCoords) => c.assetSymbol ?? "the vault's asset";
  *  what that count does and does not include. */
 const yearnRosterCensusProv_ = (
   c: YearnVaultCoords,
-  census: { catalogSize: number; censusBlock: number },
+  census: {
+    catalogSize: number;
+    censusBlock: number;
+    /** The vaults each factory made, in release order. */
+    factories: readonly { apiVersion: string; address: string; vaults: number; onStalePointer: boolean }[];
+  },
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
@@ -84,9 +89,17 @@ const yearnRosterCensusProv_ = (
     kind: "recompute",
     text: `To check: ask any Ethereum archive node for each factories(i) on the ReleaseRegistry at 0x0377b4daDDA86C89A0091772B79ba67d0E5F7198, read each factory's NewVault logs up to block ${n(census.censusBlock)}, and count the vaults.`,
   },
-  summary: `Vaults catalogued — ${n(census.catalogSize)}: every vault the five Yearn V3 factories had deployed on Ethereum at block ${n(census.censusBlock)}, each one recorded by its factory when it was created and checked against the factory, version and asset the vault reports. The roster is a floor: a Yearn V3 vault deployed without a factory leaves no such record and is absent from it, and a vault created since that block is absent until the census runs again. The factories come from the live release registry. The release registry the Yearn V3 Registry points to knows three of the five and misses many of these vaults, and the Registry's list of endorsed vaults mixes them with tokenized strategies no factory made.`,
-  via: `${LANE} · NewVault on the five V3 factories, censused to block ${n(census.censusBlock)} · FACTORY(), apiVersion(), asset() on each vault`,
-  formula: "count of NewVault logs across the five V3 factories up to the census block",
+  summary: `Vaults catalogued — ${n(census.catalogSize)}: every vault the ${n(census.factories.length)} Yearn V3 factories had deployed on Ethereum at block ${n(census.censusBlock)}, each one recorded by its factory when it was created and checked against the factory, version and asset the vault reports. The roster is a floor: a Yearn V3 vault deployed without a factory leaves no such record and is absent from it, and a vault created since that block is absent until the census runs again. The factories come from the live release registry. The release registry the Yearn V3 Registry points to lists ${n(census.factories.filter((f) => f.onStalePointer).length)} of the ${n(census.factories.length)}, and the Registry's list of endorsed vaults mixes them with tokenized strategies no factory made.`,
+  via: `${LANE} · NewVault on the ${n(census.factories.length)} V3 factories, censused to block ${n(census.censusBlock)} · FACTORY(), apiVersion(), asset() on each vault`,
+  rule: "count of NewVault logs across the V3 factories up to the census block",
+  inputs: census.factories.map((f) => ({
+    label: `${f.apiVersion} factory`,
+    value: n(f.vaults),
+    kind: "chain-derived",
+    pclass: "emitted",
+    note: "vaults it made",
+    contract: { name: `Yearn V3 factory ${f.apiVersion}`, address: f.address },
+  })),
 });
 
 /** `name()` — read live because it MOVES: 3.0.4 and 3.1.0 vaults let the role
@@ -170,7 +183,47 @@ const yearnEndorsedCountProv_ = (c: YearnVaultCoords, count: number, catalogSize
   summary: `${n(count)} of the ${n(catalogSize)} catalogued vaults are endorsed${atBlock(c)} — the Yearn V3 Registry asked once for each vault, and the answers counted. Yearn can undo an endorsement, so this count belongs to this block.`,
   contract: registryContract,
   via: `${LANE} · count of Registry.isEndorsed(vault) = true @ the pinned block`,
-  formula: "count of catalogued vaults where Registry.isEndorsed(vault) is true",
+  rule: "count of catalogued vaults where Registry.isEndorsed(vault) is true",
+});
+
+/** The factories the V3 Registry's old release registry does not list, counted
+ *  from `onStalePointer: false` (lib/yearn/vault-catalog.ts). */
+export const yearnOldRegistryProv = (
+  factories: readonly { apiVersion: string; address: string; onStalePointer: boolean }[],
+  censusBlock: number,
+): Provenance => {
+  const missed = factories.filter((f) => !f.onStalePointer);
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    source: { block: censusBlock },
+    verify: {
+      kind: "recompute",
+      text: `To check: ask any Ethereum archive node for releaseRegistry() on the Yearn V3 Registry ${YEARN_REGISTRY} at block ${n(censusBlock)}, then for each factories(i) on the address it answers, and compare them with those of the live release registry.`,
+    },
+    summary: `Factories the older release registry misses — ${missed.map((f) => f.apiVersion).join(" and ")}, ${n(missed.length)} of the ${n(factories.length)} V3 factories on the live release registry at block ${n(censusBlock)}. The Yearn V3 Registry points to the older one. The roster is counted from the live one, so it includes the vaults these factories made.`,
+    contract: registryContract,
+    via: "Yearn V3 roster census · Registry.releaseRegistry() and factories(i) @ the census block",
+    rule: "count of factories the older release registry does not list",
+    inputs: factories.map((f) => ({
+      label: `${f.apiVersion} factory`,
+      value: f.onStalePointer ? "listed" : "missed",
+      kind: "chain",
+      pclass: "state",
+      note: "in the older release registry",
+      contract: { name: `Yearn V3 factory ${f.apiVersion}`, address: f.address },
+    })),
+  };
+};
+
+/** How many different assets the roster's vaults take. */
+export const yearnRosterAssetsProv = (count: number, catalogSize: number, censusBlock: number): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  source: { block: censusBlock },
+  summary: `Different assets — ${n(count)} token addresses among the assets of the ${n(catalogSize)} catalogued vaults, each vault asked for its asset when the census ran to block ${n(censusBlock)}. Two tokens with the same symbol count as two.`,
+  via: "Yearn V3 roster census · asset() on each vault",
+  rule: "count of different asset addresses across the catalogued vaults",
 });
 
 // ── one vault's factsheet ────────────────────────────────────────────────────

@@ -89,7 +89,13 @@ test("a Yearn roster row carries its census row's counts and block", () => {
   const [held, unheld] = yearnVaultSummaries(directory([directoryRow(VAULT, true), directoryRow(OTHER, false)]), [
     censusRow(VAULT, 13230, 25000),
   ]);
-  assert.deepEqual(held.census, { holders: 25000, live: 13230, sumMatches: true, atBlock: 26390577 });
+  assert.deepEqual(held.census, {
+    holders: 25000,
+    live: 13230,
+    sumMatches: true,
+    atBlock: 26390577,
+    loadedAt: "2026-11-11T08:48:45.962Z",
+  });
   assert.equal(unheld.census, null);
   assert.equal(yearnVaultSummaries(directory([directoryRow(VAULT, true)]))[0].census, null);
 });

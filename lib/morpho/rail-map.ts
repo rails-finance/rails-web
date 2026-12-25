@@ -45,6 +45,7 @@ import type {
   RailWholeModel,
 } from "../shared/rail-map/types";
 import type { MapReceipt } from "../shared/protocol-map/types";
+import { censusAsOf } from "../vaults/census-age";
 import { LIDO_MATURED_LINE, LIDO_MATURING_RULE, lidoLendUnlockWords } from "../lido-lend/words";
 
 import {
@@ -146,8 +147,9 @@ function usedMarkets(a: MorphoRailAnswer): Set<string> {
 
 /** The map's groups from the answer: each market the address used, in the
  *  answer's order ("usdc-wsteth-86"), with its delegates, then each vault
- *  it holds ("vault-steakusdc"). A market it never used is not drawn. */
-export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
+ *  it holds ("vault-steakusdc"). A market it never used is not drawn. `nowMs`
+ *  dates a vault holding whose census is old. */
+export function morphoRailGroups(a: MorphoRailAnswer, nowMs = Date.now()): MorphoRailGroup[] {
   const out: MorphoRailGroup[] = [];
   const free = (k: string, id: string) => (out.some((g) => g.key === k) ? `${k}-${id.slice(2, 8)}` : k);
   const used = usedMarkets(a);
@@ -202,6 +204,7 @@ export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
       family: v.family,
       title: v.family ? `${v.name} · ${MORPHO_VAULT_FAMILY[v.family]}` : v.name,
       holding: morphoVaultHolding(v),
+      asOf: morphoVaultHolding(v) == null ? null : censusAsOf(v.censusAt, nowMs),
       closed: !v.live,
       counted: v.counted,
     });
@@ -246,13 +249,14 @@ export function morphoVaultHolding(v: MorphoRailVaultRead): string | null {
 export const MORPHO_TX_PAST_BOUND = "This transaction moved value in a vault listed under the map.";
 
 /** The vaults past the bound, as the "N more vaults" list names them. */
-export function morphoMoreVaults(a: MorphoRailAnswer): MorphoMoreVault[] {
+export function morphoMoreVaults(a: MorphoRailAnswer, nowMs = Date.now()): MorphoMoreVault[] {
   return a.vaults.slice(MORPHO_VAULT_ZONES).map((v) => ({
     address: v.address,
     name: v.name,
     family: v.family,
     share: morphoVaultShare(v.sharePpm),
     live: v.live,
+    asOf: censusAsOf(v.censusAt, nowMs),
   }));
 }
 
@@ -262,6 +266,7 @@ export interface MorphoMoreVault {
   family: MorphoRailVaultRead["family"];
   share: string | null;
   live: boolean;
+  asOf: string | null;
 }
 
 // ── The model ────────────────────────────────────────────────────────────────

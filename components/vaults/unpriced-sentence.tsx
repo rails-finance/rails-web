@@ -9,7 +9,9 @@
 // header shape. It now lives here and is read by both sections' about pages —
 // the one place the sentence is drawn since the drawers became pages.
 
+import { Prov } from "@/components/shared/provenance";
 import { vaultIsUnpricedByOracle, type VaultCensusRow } from "@/lib/aave-vaults/vault-position";
+import { unpricedPositionsProv, unpricedVaultsProv } from "@/lib/vaults/census-provenance";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -41,9 +43,16 @@ export function UnpricedSentence({ census }: { census: readonly VaultCensusRow[]
   const positions = declined.reduce((s, c) => s + c.liveCount, 0);
   return (
     <span data-intro-unpriced data-unpriced-vaults={declined.length} data-unpriced-assets={assets.join(",")}>
-      The oracle does not price {assets.length === 1 ? "the asset of" : "the assets of"} {n(declined.length)} held
-      vaults ({assets.join(", ")}). Their {n(positions)} open positions carry no USD figure. An oracle answer of zero
-      counts as a decline.
+      The oracle does not price {assets.length === 1 ? "the asset of" : "the assets of"}{" "}
+      <Prov info={unpricedVaultsProv(declined, held.length)}>
+        {n(declined.length)} held vault{declined.length === 1 ? "" : "s"}
+      </Prov>{" "}
+      ({assets.join(", ")}
+      ). {declined.length === 1 ? "Its" : "Their"}{" "}
+      <Prov info={unpricedPositionsProv(declined)}>
+        {n(positions)} open position{positions === 1 ? "" : "s"}
+      </Prov>{" "}
+      {positions === 1 ? "carries" : "carry"} no USD figure. An oracle answer of zero counts as a decline.
     </span>
   );
 }

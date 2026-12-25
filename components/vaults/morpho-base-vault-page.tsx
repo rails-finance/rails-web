@@ -20,6 +20,7 @@ import { ExplainBullet, ExplainGroup, Fig } from "@/components/shared/explain-gr
 import { PanelFigure, type PositionPanelRow } from "@/components/shared/position-card-panel";
 import type { PositionCardHead } from "@/components/shared/position-card";
 import { AssetUnit } from "@/components/shared/asset-unit";
+import { CensusAsOf, CensusHeld } from "@/components/vaults/census-as-of";
 import { CreatedBullet, VaultCard, YieldBullets, type VaultMenuLink } from "@/components/vaults/vault-card";
 import { ALLOCATION_SCOPE, allocationBar, VaultAssets, type VaultAssetRow } from "@/components/vaults/vault-assets";
 import { VaultFinder } from "@/components/vaults/vault-finder";
@@ -420,8 +421,7 @@ export function MorphoBaseVaultPage({
         />
         {v.census && (
           <ExplainBullet>
-            <Fig>{n(v.census.holders)}</Fig> addresses have held a share; <Fig>{n(v.census.live)}</Fig> hold one at the
-            last census.
+            <CensusHeld census={v.census} />
           </ExplainBullet>
         )}
       </ExplainGroup>
@@ -557,7 +557,11 @@ export function MorphoBaseVaultPage({
               <Prov info={vaultHoldersProv(v, c)}>{n(c.live)}</Prov>
             </Link>
           ),
-          sub: <Prov info={vaultHoldersProv(v, c)}>{`${n(c.holders)} have held it`}</Prov>,
+          sub: (
+            <>
+              <Prov info={vaultHoldersProv(v, c)}>{`${n(c.holders)} have held it`}</Prov> <CensusAsOf at={c.loadedAt} />
+            </>
+          ),
         };
       return h;
     },

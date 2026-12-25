@@ -123,9 +123,10 @@ export interface VaultSummary {
   /** The block the vault was created in, where the catalogue holds it. */
   createdBlock: number | null;
   /** The position census for this vault: every address it counted, live and
-   *  closed (a floor), and how many held shares at its block. Null where the
+   *  closed (a floor), and how many held shares at its block; `loadedAt` is when
+   *  its row was written. Null where the
    *  read names no census (Maple) or the census did not answer. */
-  census: { holders: number; live: number; sumMatches: boolean; atBlock: number } | null;
+  census: { holders: number; live: number; sumMatches: boolean; atBlock: number; loadedAt?: string } | null;
   /** The block every figure above was read at, and when that read was taken. */
   readAt: { block: number; timestamp: string };
 }
@@ -155,7 +156,13 @@ export function censusByVault(rows: readonly VaultCensusRow[]): Map<string, Vaul
 function censusOf(c: VaultCensusRow | undefined): VaultSummary["census"] {
   return c == null
     ? null
-    : { holders: c.participants, live: c.liveCount, sumMatches: c.sumMatches, atBlock: c.censusBlock };
+    : {
+        holders: c.participants,
+        live: c.liveCount,
+        sumMatches: c.sumMatches,
+        atBlock: c.censusBlock,
+        loadedAt: c.loadedAt,
+      };
 }
 
 /** A MetaMorpho vault, on the directory's chain. The steward is `curator()`,

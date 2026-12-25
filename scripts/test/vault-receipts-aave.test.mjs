@@ -68,6 +68,8 @@ const reconcile = (over = {}) => ({
 
 const receipts = () => [
   ["catalogue", V.aaveVaultCatalogueProv(c, { catalogSize: 70, stataCount: 64, stakeCount: 5 })],
+  ["static aTokens", V.aaveVaultFamilyCountProv(c, "stata", 64)],
+  ["stake tokens", V.aaveVaultFamilyCountProv(c, "umbrella-stake", 5)],
   ["name, book", V.aaveVaultNameProv(c, book)],
   ["name, enumerator", V.aaveVaultNameProv(c, K.STATA_ENUMERATOR)],
   ...["sgho", "stata", "umbrella-stake"].map((f) => [`total assets ${f}`, V.aaveVaultTotalAssetsProv(c, f)]),

@@ -14,6 +14,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { Prov, type Provenance } from "@/components/shared/provenance";
+import { CensusAsOf } from "@/components/vaults/census-as-of";
 import { VaultLead, vaultHeads } from "@/components/vaults/vault-heads";
 import { HolderDonut } from "@/components/vaults/holder-donut";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -125,7 +126,8 @@ const DIFFERENCES: readonly Row[] = [
     cell: (c) =>
       c.vault.census ? (
         <span className="font-semibold text-foreground">
-          <Prov info={vaultHoldersProv(c.vault, c.vault.census)}>{n(c.vault.census.live)}</Prov>
+          <Prov info={vaultHoldersProv(c.vault, c.vault.census)}>{n(c.vault.census.live)}</Prov>{" "}
+          <CensusAsOf at={c.vault.census.loadedAt} className={`whitespace-nowrap text-xs font-normal ${MUTED}`} />
         </span>
       ) : (
         <span className={MUTED}>{c.holders.kind === "none" ? c.holders.why : "—"}</span>
@@ -173,6 +175,9 @@ const RECORD: readonly Row[] = [
     cell: (c) => (
       <div data-prov-exempt="the census's holder shares; the vault's holders page traces each">
         <Holders h={c.holders} />
+        {c.holders.kind === "donut" && (
+          <CensusAsOf at={c.vault.census?.loadedAt} className={`mt-1 block text-xs ${MUTED}`} />
+        )}
       </div>
     ),
   },

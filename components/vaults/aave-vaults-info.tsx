@@ -34,11 +34,13 @@ import {
 import { AaveFirstPartySources } from "@/components/vaults/aave-first-party-sources";
 import { Prov } from "@/components/shared/provenance";
 import { loadAaveEthereumVaultDirectory } from "@/lib/sources/chain/aave-ethereum-vault-directory";
-import { aaveVaultCatalogueProv } from "@/lib/aave-vaults/vault-provenance";
+import { aaveVaultCatalogueProv, aaveVaultFamilyCountProv } from "@/lib/aave-vaults/vault-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { ethereumVaultRosterHref, ethereumVaultsListingHref } from "@/lib/vaults/routes";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { AAVE_VAULTS_LEAD } from "@/lib/vaults/family-leads";
+import { neverHeldCountProv } from "@/lib/vaults/census-provenance";
+import { LastCensus, UnprovenSentence } from "@/components/vaults/census-sentences";
 import { hasUnpricedSentence, UnpricedSentence } from "@/components/vaults/unpriced-sentence";
 import { fetchVaultPositions } from "@/lib/api/fetch-vault-positions";
 import { ssrHop } from "@/lib/shared/listing-ssr";
@@ -134,8 +136,8 @@ const MENU: readonly [MenuSection, ...MenuSection[]] = [
 export async function AaveVaultsInfo() {
   const [census, data] = await Promise.all([loadCensus(), loadAaveEthereumVaultDirectory()]);
   const coords = { blockNumber: data.blockNumber || undefined, readBy: serverReadOf(data) };
-  const censusBlock = census.length > 0 ? Math.max(...census.map((c) => c.censusBlock)) : null;
   const empty = census.filter((c) => c.participants === 0);
+  const emptyBlocks = new Set(empty.map((c) => c.censusBlock));
   const unproven = census.filter((c) => !c.sumMatches);
 
   const views: readonly [InfoView, ...InfoView[]] = [
@@ -157,8 +159,15 @@ export async function AaveVaultsInfo() {
                 <Prov info={aaveVaultCatalogueProv(coords, data)}>
                   Aave&rsquo;s contracts name {n(data.catalogSize)} vaults at block {n(data.blockNumber)}
                 </Prov>
-                : savings GHO, {n(data.stataCount)} static aTokens from <code>getStataTokens()</code> and{" "}
-                {n(data.stakeCount)} stake tokens from <code>getStkTokens()</code>.
+                : savings GHO,{" "}
+                <Prov info={aaveVaultFamilyCountProv(coords, "stata", data.stataCount)}>
+                  {n(data.stataCount)} static aTokens
+                </Prov>{" "}
+                from <code>getStataTokens()</code> and{" "}
+                <Prov info={aaveVaultFamilyCountProv(coords, "umbrella-stake", data.stakeCount)}>
+                  {n(data.stakeCount)} stake tokens
+                </Prov>{" "}
+                from <code>getStkTokens()</code>.
               </>
             )}
           </p>
@@ -190,8 +199,10 @@ export async function AaveVaultsInfo() {
             Yield is Rails&rsquo;s figure: the share price&rsquo;s growth over 30 days, annualised simply.
             Umbrella&rsquo;s rewards are paid outside the share and are not in it.
           </li>
-          {censusBlock != null && (
-            <li>Holders counts every address holding a share at census block {n(censusBlock)}.</li>
+          {census.length > 0 && (
+            <li>
+              Holders counts every address holding a share at <LastCensus census={census} />.
+            </li>
           )}
           <li>The deposit cap, the wrapped aToken and the cooldown are on each vault&rsquo;s page.</li>
         </ul>
@@ -213,8 +224,12 @@ export async function AaveVaultsInfo() {
           <li>Transfers, first seen, last activity and the kind of holding address all come from that sweep.</li>
           {empty.length > 0 && (
             <li data-intro-empty>
-              {empty.length === 1 ? "One catalogued vault has" : `${n(empty.length)} catalogued vaults have`} never been
-              held as of block {n(empty[0].censusBlock)}:{" "}
+              <Prov info={neverHeldCountProv(census)}>
+                {empty.length === 1 ? "One catalogued vault has" : `${n(empty.length)} catalogued vaults have`} never
+                been held as of {emptyBlocks.size > 1 && "each one\u2019s last census, up to "}block{" "}
+                {n(Math.max(...emptyBlocks))}
+              </Prov>
+              :{" "}
               {empty.map((c, i) => (
                 <span key={c.vault} data-empty-vault={c.vault}>
                   {i > 0 ? (i === empty.length - 1 ? " and " : ", ") : ""}
@@ -226,8 +241,7 @@ export async function AaveVaultsInfo() {
           )}
           {unproven.length > 0 && (
             <li data-intro-unproven>
-              {n(unproven.length)} vaults failed the Σ <code>balanceOf</code> check at the last sweep, so their holder
-              sets are not stated as whole: {unproven.map((c) => c.symbol ?? c.vault).join(", ")}.
+              <UnprovenSentence census={census} />
             </li>
           )}
         </ul>

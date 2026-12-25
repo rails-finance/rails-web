@@ -64,7 +64,7 @@ const iporRosterCensusProv_ = (
   },
   summary: `Vaults catalogued — ${n(census.catalogSize)}: every vault the IPOR Fusion factory had made on ${chainName(c)} at block ${n(census.censusBlock)}, each named by its creation event. The factory is open to anyone, so a vault on this list is not one IPOR curates. The list is a floor: a vault deployed by hand, or by an earlier factory, emits no such event and is absent, and a vault made since that block joins when the census runs again.`,
   via: `${lane(c)} · FusionInstanceCreated on the factory proxy, censused to block ${n(census.censusBlock)}`,
-  formula: "count of FusionInstanceCreated logs up to the census block",
+  rule: "count of FusionInstanceCreated logs up to the census block",
 });
 
 const iporEmptyCountProv_ = (c: IporFusionCoords, count: number, total: number): Provenance => ({

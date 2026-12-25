@@ -25,6 +25,7 @@ import { NotLoaded } from "@/components/shared/not-loaded";
 import { BlockRef } from "@/components/shared/block-ref";
 import { pctText, shortAddress } from "@/components/protocol/morpho-base/vault-exposure-parts";
 import { AAVE_FAMILY_SINGULAR } from "@/components/vaults/aave-vault-format";
+import { CensusAsOf } from "@/components/vaults/census-as-of";
 import { VaultVenueMark } from "@/components/vaults/vault-venue-mark";
 import { formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { formatDate } from "@/lib/date";
@@ -227,15 +228,20 @@ function vaultCardSlots({ row, lane }: VaultPositionCardProps): PositionCardSlot
           </Prov>
         </Figure>
       ),
-    sub: [
-      lane === "stored"
-        ? "the census was not read on this visit"
-        : priced
-          ? `Aave V3 oracle at census block ${n(pricedBlock)}`
-          : row.value.pricedBlock == null
-            ? "the census has not priced this vault yet"
-            : `the oracle declined ${row.value.assetSymbol ?? "the asset"}`,
-    ].join(" · "),
+    sub: (
+      <>
+        {lane === "stored"
+          ? "the census was not read on this visit"
+          : priced
+            ? `Aave V3 oracle at census block ${n(pricedBlock)}`
+            : row.value.pricedBlock == null
+              ? "the census has not priced this vault yet"
+              : `the oracle declined ${row.value.assetSymbol ?? "the asset"}`}
+        {lane !== "stored" && (priced || !row.live) && (
+          <CensusAsOf at={row.census.loadedAt} lead="· " className="ml-1 whitespace-nowrap" />
+        )}
+      </>
+    ),
   };
   const fractionHead: PositionCardHead = {
     id: "share-of-vault",

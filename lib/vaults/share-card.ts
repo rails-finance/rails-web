@@ -20,6 +20,7 @@
 import { fetchVaultPositions } from "@/lib/api/fetch-vault-positions";
 import { vaultPositionStatus, type VaultPositionRow } from "@/lib/aave-vaults/vault-position";
 import { shareText } from "@/lib/shared/vault-amount-text";
+import { censusDays } from "@/lib/vaults/census-age";
 import { formatDate } from "@/lib/date";
 import { shortSubject } from "@/lib/shared/page-metadata";
 import type { PositionCardModel } from "@/lib/share/position-card";
@@ -84,7 +85,8 @@ export async function vaultShareCardModel(opts: {
       // alone where it did not, rather than a date inferred from a height.
       value: row.firstSeenAt != null ? formatDate(row.firstSeenAt) : `block ${n(row.census.firstBlock)}`,
     },
-    { label: "Census block", value: n(row.census.block) },
+    // The figures' day, beside the card's drawn-on date, and their block.
+    { label: "Census", value: [censusDays([row.census]), `block ${n(row.census.block)}`].filter(Boolean).join(", ") },
   ];
 
   return {
