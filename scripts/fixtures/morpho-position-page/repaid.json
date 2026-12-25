@@ -81,6 +81,12 @@
             "borrowedAfter": "0",
             "debtBefore": "0",
             "debtAfter": "0",
+            "debtWorking": {
+              "shares": "0",
+              "totalBorrowAssets": "100477327381285",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "0",
             "isOpen": true
           }
@@ -124,6 +130,12 @@
             "borrowedAfter": "18000",
             "debtBefore": "0",
             "debtAfter": "18000.000001",
+            "debtWorking": {
+              "shares": "17914489238646573",
+              "totalBorrowAssets": "100477327381285",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "18000.000001",
             "isOpen": false
           }
@@ -167,6 +179,12 @@
             "borrowedAfter": "20500",
             "debtBefore": "18093.249477",
             "debtAfter": "20593.249477",
+            "debtWorking": {
+              "shares": "20389789386027414",
+              "totalBorrowAssets": "100997852832712",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "2500",
             "interestSincePrevious": "93.249476",
             "isOpen": false
@@ -211,6 +229,12 @@
             "borrowedAfter": "0",
             "debtBefore": "20795.622597",
             "debtAfter": "0",
+            "debtWorking": {
+              "shares": "0",
+              "totalBorrowAssets": "100997852832712",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "-20795.622597",
             "interestSincePrevious": "202.37312",
             "isOpen": false
@@ -254,6 +278,12 @@
             "borrowedAfter": "0",
             "debtBefore": "0",
             "debtAfter": "0",
+            "debtWorking": {
+              "shares": "0",
+              "totalBorrowAssets": "100997852832712",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "0",
             "isOpen": false
           }

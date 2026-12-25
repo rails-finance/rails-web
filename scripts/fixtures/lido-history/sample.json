@@ -54,7 +54,9 @@
         "counterparty": "0x0000000000000000000000000000000000000000",
         "amount": "850000000000000000",
         "shares": "850000000000000000",
-        "eth": "1028500000000000000"
+        "eth": "1028500000000000000",
+        "postTotalPooledEther": "9438000149382714704938271",
+        "postTotalShares": "7800000123456789012345678"
       },
       {
         "token": "steth",
@@ -67,7 +69,9 @@
         "counterparty": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
         "amount": "1028500000000000000",
         "shares": "850000000000000000",
-        "eth": "1028500000000000000"
+        "eth": "1028500000000000000",
+        "postTotalPooledEther": "9438000149382714704938271",
+        "postTotalShares": "7800000123456789012345678"
       },
       {
         "token": "steth",
@@ -80,7 +84,9 @@
         "counterparty": "0x889edc2edab5f40e902b864ad4d7ade8e412f9b1",
         "amount": "400000000000000000",
         "shares": "333333333333333376",
-        "eth": "400000000000000000"
+        "eth": "400000000000000000",
+        "postTotalPooledEther": "9360000148148145616734795",
+        "postTotalShares": "7800000123456789012345678"
       },
       {
         "token": "steth",
@@ -93,7 +99,9 @@
         "counterparty": "0x1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d",
         "amount": "500000000000000000",
         "shares": "420000000000000000",
-        "eth": "500000000000000000"
+        "eth": "500000000000000000",
+        "postTotalPooledEther": "9285714432686653586125808",
+        "postTotalShares": "7800000123456789012345678"
       },
       {
         "token": "wsteth",
@@ -106,7 +114,9 @@
         "counterparty": "0xc0ffee0000000000000000000000000000c0ffee",
         "amount": "250000000000000000",
         "shares": "250000000000000000",
-        "eth": null
+        "eth": null,
+        "postTotalPooledEther": null,
+        "postTotalShares": null
       },
       {
         "token": "wsteth",
@@ -119,7 +129,9 @@
         "counterparty": "0x0000000000000000000000000000000000000000",
         "amount": "500000000000000000",
         "shares": "500000000000000000",
-        "eth": "585000000000000000"
+        "eth": "585000000000000000",
+        "postTotalPooledEther": "9126000144444443144444444",
+        "postTotalShares": "7800000123456789012345678"
       },
       {
         "token": "steth",
@@ -132,7 +144,9 @@
         "counterparty": "0x0000000000000000000000000000000000000000",
         "amount": "2000000000000000000",
         "shares": "1754385964912280832",
-        "eth": "2000000000000000000"
+        "eth": "2000000000000000000",
+        "postTotalPooledEther": "8892000140740738813931983",
+        "postTotalShares": "7800000123456789012345678"
       },
       {
         "token": "steth",
@@ -145,7 +159,9 @@
         "counterparty": "0xbe1100000000000000000000000000000000be11",
         "amount": "300000000000000000",
         "shares": "272727272727272704",
-        "eth": "300000000000000000"
+        "eth": "300000000000000000",
+        "postTotalPooledEther": "8580000135802468645740258",
+        "postTotalShares": "7800000123456789012345678"
       },
       {
         "token": "steth",
@@ -158,7 +174,9 @@
         "counterparty": "0xa11ce000000000000000000000000000000a11ce",
         "amount": "700000000000000000",
         "shares": null,
-        "eth": "700000000000000000"
+        "eth": "700000000000000000",
+        "postTotalPooledEther": null,
+        "postTotalShares": null
       },
       {
         "token": "steth",
@@ -171,7 +189,9 @@
         "counterparty": "0x0000000000000000000000000000000000000000",
         "amount": "1000000000000000000",
         "shares": null,
-        "eth": "1000000000000000000"
+        "eth": "1000000000000000000",
+        "postTotalPooledEther": null,
+        "postTotalShares": null
       }
     ],
     "truncated": true

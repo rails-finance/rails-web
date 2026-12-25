@@ -357,7 +357,9 @@ export function transferProv(
         formula: "shares × postTotalPooledEther ÷ postTotalShares",
         inputs: [
           row.shares != null ? logged("shares", row.shares) : transfer,
-          derived("worth in ETH (wei)", row.eth ?? ""),
+          ...(row.postTotalPooledEther && row.postTotalShares
+            ? [logged("postTotalPooledEther", row.postTotalPooledEther), logged("postTotalShares", row.postTotalShares)]
+            : [derived("worth in ETH (wei)", row.eth ?? "")]),
         ],
       };
   }

@@ -499,7 +499,7 @@ function owedSide(
         : undefined,
     rows,
     total: NO_USD,
-    totalAmount: amount(fmtMorphoAmount(after), debtAfterProv(sym, coords), after),
+    totalAmount: amount(fmtMorphoAmount(after), debtAfterProv(sym, coords, ctx.debtWorking), after),
     totalTip: fillText(MORPHO_WORDS.tip_debt_total, { symbol: sym }),
   };
 }
@@ -690,7 +690,7 @@ export function morphoGroupLanes(
       change: debtChange,
       changeProv: debtChangeProv(loanSym, coords),
       before: { value: ctx.debtBefore, prov: debtBeforeProv(loanSym, coords, ctx) },
-      after: { value: ctx.debtAfter, prov: debtAfterProv(loanSym, coords) },
+      after: { value: ctx.debtAfter, prov: debtAfterProv(loanSym, coords, ctx.debtWorking) },
       fmt: fmtMorphoAmount,
     },
   ];

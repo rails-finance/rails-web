@@ -9,7 +9,7 @@
 //
 // Every value replays from the chain-captured maker_* tables (the rails-server index).
 
-import { priceOperand } from "@/lib/shared/price-operand";
+import { priceDigits, priceOperand } from "@/lib/shared/price-operand";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { MAKER_ADDRESSES } from "./asset-catalog";
 import { MAKER_PRICE_FORMULA, makerPriceNote } from "./price-notes";
@@ -17,7 +17,8 @@ import { priceText } from "@/lib/shared/shown-usd";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { MakerDripRead } from "./drip";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
-import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, formatExactDecimal, groupDigits, shiftDecimal } from "@/lib/utils/format";
+import type { MakerIlkAt } from "./chain-history-types";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const CDP_MANAGER = { name: "CdpManager", address: MAKER_ADDRESSES.CDP_MANAGER };
@@ -32,6 +33,8 @@ export interface MakerCoords {
   blockNumber?: number;
   /** The price at the event's block in every digit the row holds. */
   priceExact?: string;
+  /** The block's risk state, where the page has read it. */
+  ilkAt?: Pick<MakerIlkAt, "spotRaw" | "parRaw" | "matRaw">;
   urn?: string;
   ilk?: string;
 }
@@ -372,6 +375,63 @@ export const daiDebtProv = (
 
 const SPOTTER = { name: "Spot (Spotter)", address: MAKER_ADDRESSES.SPOTTER };
 
+const RAY = BigInt(10) ** BigInt(27);
+
+/** An OSM price's working. `rows` are the three values it is worked from, listed
+ *  only where they give the printed price to its last digit; `says` states the
+ *  rounding that takes them there or, where they give another price, that price
+ *  and `why`. Neither is given where the row's read holds no values. */
+function priceWorking(coords: MakerCoords, priceUsd: number, why: string): { rows?: ProvInput[]; says: string } {
+  const { spotRaw, parRaw, matRaw } = coords.ilkAt ?? {};
+  if (!spotRaw || !parRaw || !matRaw) return { says: "" };
+  const [spot, par, mat] = [BigInt(spotRaw), BigInt(parRaw), BigInt(matRaw)];
+  // The at-block read's price: each product divided by RAY and rounded down.
+  const worked = shiftDecimal(((((spot * par) / RAY) * mat) / RAY).toString(), 27);
+  const printed = coords.priceExact;
+  let says: string | null = null;
+  if (printed != null ? worked === printed : Number(worked) === priceUsd)
+    says = " Each multiplication is divided by RAY and rounded down, and the result is in units of 10^-27.";
+  else if (printed != null && Math.abs(Number(worked) - Number(printed)) <= 1e-12 * Number(worked))
+    says = roundedOnce(spot * par * mat, printed);
+  if (says == null)
+    return {
+      says: ` Spot, par and mat at this block give $${priceDigits(Number(worked), worked)}, which is not the price shown, so they are not listed. ${why}`,
+    };
+  const ray = (label: string, raw: string): ProvInput => ({
+    label,
+    value: groupDigits(raw),
+    kind: "chain",
+    pclass: "state",
+    note: "as stored, in units of 10^-27",
+  });
+  return {
+    rows: [
+      ray("Vat.ilks(ilk).spot", spotRaw),
+      ray("Spotter.par", parRaw),
+      ray("Spotter.ilks(ilk).mat", matRaw),
+      { label: "RAY", value: groupDigits(RAY.toString()), kind: "derived", definition: true, note: "10^27" },
+    ],
+    says,
+  };
+}
+
+/** The words for a price stored as the whole product (in units of 10^-81)
+ *  rounded once to the places its column holds, as a liquidation's is
+ *  (rails-server scripts/fill-maker-prices.mjs); null where it is not that. */
+function roundedOnce(product: bigint, printed: string): string | null {
+  const [whole, fraction = ""] = printed.split(".");
+  const places = fraction.length;
+  if (!/^\d+$/.test(whole + fraction) || places > 81) return null;
+  const unit = BigInt(10) ** BigInt(81 - places);
+  if ((product + unit / BigInt(2)) / unit !== BigInt(whole + fraction)) return null;
+  return ` The result is rounded to ${places} decimal ${places === 1 ? "place" : "places"}, as Rails stores it.`;
+}
+
+/** Why a liquidation's stored price can differ from the values read at its block. */
+const STORED_APART = "Rails stored the price with the event, from a separate read.";
+/** The same for a price that comes with its values. */
+const ONE_ANSWER = "The price and the three values come in one answer, and the page can't tell which is wrong.";
+
 /** The ilk's own OSM price at the grab block. */
 export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd: number): Provenance => ({
   kind: "chain-derived",
@@ -384,15 +444,17 @@ export const atBlockPriceProv = (collSym: string, coords: MakerCoords, priceUsd:
         ? `Re-run the Vat.ilks, Spotter.par and Spotter.ilks eth_calls at block ${coords.blockNumber.toLocaleString("en-US")} (archive node) and multiply spot × par × mat`
         : "Re-run the Vat.ilks, Spotter.par and Spotter.ilks eth_calls (archive node) and multiply spot × par × mat",
   },
-  summary: `${collSym}:USD at this event's block. The OSM price recovered from the protocol's risk state${atBlock(coords)}. Spotter.poke writes spot = price ÷ par ÷ mat, so spot × par × mat gives the OSM's figure back, the price the Dog's unsafety test (ink × spot < art × rate) judged this vault against. Read from public Vat and Spotter views at the block and captured into the index; the OSM is read-whitelisted.`,
+  summary: `${collSym}:USD at this event's block. The OSM price recovered from the protocol's risk state${atBlock(coords)}. Spotter.poke writes spot = price ÷ par ÷ mat, so spot × par × mat gives the OSM's figure back, the price the Dog's unsafety test (ink × spot < art × rate) judged this vault against. Read from public Vat and Spotter views at the block and captured into the index; the OSM is read-whitelisted.${priceWorking(coords, priceUsd, STORED_APART).says}`,
   contract: SPOTTER,
   via: "Vat.ilks · spot × Spotter.par × Spotter.ilks · mat at the event's block",
   inputs: [
-    {
-      label: `${collSym} price`,
-      kind: "chain",
-      ...priceOperand(priceUsd, coords.priceExact, { before: "$", note: makerPriceNote(coords.blockNumber) }),
-    },
+    ...(priceWorking(coords, priceUsd, STORED_APART).rows ?? [
+      {
+        label: `${collSym} price`,
+        kind: "chain" as const,
+        ...priceOperand(priceUsd, coords.priceExact, { before: "$", note: makerPriceNote(coords.blockNumber) }),
+      },
+    ]),
     ...eventInputs(coords),
   ],
 });
@@ -915,7 +977,7 @@ export const peakDebtProv = (symbol: string, coords?: MakerCoords, lastLife = fa
 export const eventPriceProv = (collSym: string, coords: MakerCoords, priceUsd: number): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  formula: "Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³",
+  formula: MAKER_PRICE_FORMULA,
   verify: {
     kind: "recompute",
     text:
@@ -923,15 +985,17 @@ export const eventPriceProv = (collSym: string, coords: MakerCoords, priceUsd: n
         ? `Re-run the Vat.ilks and Spotter.ilks eth_calls at block ${coords.blockNumber} (archive node) and multiply spot × mat`
         : "Re-run the Vat.ilks and Spotter.ilks eth_calls (archive node) and multiply spot × mat",
   },
-  summary: `${collSym} OSM price at this event — the price the Vat checked this change against${atBlock(coords)}: the Spotter stores spot = price ÷ par ÷ mat, so spot × par × mat gives the price back. Read by eth_call at the block.`,
+  summary: `${collSym} OSM price at this event — the price the Vat checked this change against${atBlock(coords)}: the Spotter stores spot = price ÷ par ÷ mat, so spot × par × mat gives the price back. Read by eth_call at the block.${priceWorking(coords, priceUsd, ONE_ANSWER).says}`,
   contract: SPOTTER,
   via: "Vat.ilks · spot × Spotter.par × Spotter.ilks · mat, eth_call at the event's block",
   inputs: [
-    {
-      label: `${collSym} price`,
-      kind: "chain",
-      ...priceOperand(priceUsd, coords.priceExact, { note: "spot × par × mat" }),
-    },
+    ...(priceWorking(coords, priceUsd, ONE_ANSWER).rows ?? [
+      {
+        label: `${collSym} price`,
+        kind: "chain" as const,
+        ...priceOperand(priceUsd, coords.priceExact, { note: "spot × par × mat" }),
+      },
+    ]),
     ...eventInputs(coords),
   ],
 });

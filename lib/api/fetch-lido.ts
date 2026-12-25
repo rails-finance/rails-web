@@ -37,7 +37,7 @@ export function fetchLidoProtocol(): Promise<UniAnswer<LidoProtocolRead>> {
 export async function fetchLidoHistory(owner: string): Promise<LidoHistoryAnswer> {
   const base = process.env.RAILS_API_URL;
   if (!base) return { kind: "unavailable" };
-  const path = `/api/lido/history?${new URLSearchParams({ owner: owner.toLowerCase() })}`;
+  const path = `/api/lido/history?${new URLSearchParams({ owner: owner.toLowerCase(), inputs: "1" })}`;
   try {
     return await apiSlot(async (): Promise<LidoHistoryAnswer> => {
       const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate: 60 } }));
@@ -65,6 +65,7 @@ export async function fetchLidoHistoryEvent(owner: string, key: LidoHistoryEvent
     block: String(key.block),
     tx: String(key.txIndex),
     log: String(key.logIndex),
+    inputs: "1",
   });
   const path = `/api/lido/history/event?${qs}`;
   try {

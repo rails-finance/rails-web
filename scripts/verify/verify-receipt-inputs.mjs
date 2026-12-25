@@ -91,15 +91,15 @@ const PAGES = {
 };
 
 /** The receipts drawn now, each read off the figure's React props: a formula and its input rows; a
- *  rule and the input rows it lists; or,
- *  on a figure that prints "—" and has neither a formula nor a rule, its summary, which says why. */
+ *  rule and the input rows it lists; or, on a figure that prints "—" and has neither a formula nor a
+ *  rule, its summary, which says why. */
 const drawn = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("[data-prov-covered]")].flatMap((el) => {
       const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$"));
       for (let f = key && el[key], i = 0; f && i < 12; f = f.return, i++) {
         const info = f.memoizedProps?.info;
-        if (info?.summary)
+        if (info?.kind && typeof info === "object")
           return info.formula || (info.rule && info.inputs?.length)
             ? [
                 {
@@ -108,8 +108,8 @@ const drawn = (page) =>
                   rows: (info.inputs ?? []).map((x) => ({ label: x.label, value: x.value || "—" })),
                 },
               ]
-            : !info.rule && el.textContent.trim() === "—"
-              ? [{ none: true, summary: info.summary }]
+            : !info.rule && el.textContent.trim().split(/\s/)[0] === "—"
+              ? [{ none: true, summary: (info.summary ?? "").trim() }]
               : [];
       }
       return [];
@@ -237,8 +237,9 @@ for (const name of names) {
   needed[name] = [...short.keys()].sort();
   const listed = new Set(known[name] ?? []);
   console.log(
-    `${name}: ${seen.size} receipts with a formula or a rule over inputs, ${short.size} of them short of an input, ${none.size} "—" figures with a reason and no formula`,
+    `${name}: ${seen.size} receipts with a formula or a rule over inputs, ${short.size} of them short of an input, ${none.size} "—" figures with no formula`,
   );
+  if (none.has("")) fail(`${name}: a "—" figure has neither a formula nor a reason`);
   if (process.env.PRINT) for (const s of none) console.log(`  — ${s}`);
   if (!seen.size) fail(`${name}: no receipt with a formula or a rule over inputs was drawn`);
   for (const [entry, { missing, summary }] of short)

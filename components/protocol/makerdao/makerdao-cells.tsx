@@ -290,7 +290,11 @@ export function useMakerOpened(
   // A grab carries its price (the index's, the Dog's test); a frob reads it.
   const price = isGrab ? (ctx.priceAtBlock?.usd ?? ilkAt?.priceUsd ?? null) : (ilkAt?.priceUsd ?? null);
   const captured = isGrab && ctx.priceAtBlock?.usd != null;
-  const coords = { ...rowCoords, priceExact: captured ? rowCoords.priceExact : ilkAt?.priceExact };
+  const coords: MakerCoords = {
+    ...rowCoords,
+    priceExact: captured ? rowCoords.priceExact : ilkAt?.priceExact,
+    ...(ilkAt ? { ilkAt } : {}),
+  };
   const mat = ilkAt?.mat ?? null;
   const ratios = ctx.eventType === "frob" ? rowRatios(ctx, price) : null;
   const stats = useMakerStats(ctx, coords, eventId, price, ilkAt?.priceCap ?? null);

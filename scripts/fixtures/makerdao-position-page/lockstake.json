@@ -647,7 +647,9 @@
           "txHash": "0x7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7cf000",
           "logIndex": 5,
           "aprPct": 8,
-          "derivedAprPct": 8
+          "derivedAprPct": 8,
+          "dutyRaw": "1000000002440418608258400032",
+          "baseRaw": "0"
         },
         {
           "ordinal": 2,
@@ -656,7 +658,9 @@
           "txHash": "0x7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7c7cf001",
           "logIndex": 5,
           "aprPct": 11,
-          "derivedAprPct": 11
+          "derivedAprPct": 11,
+          "dutyRaw": "1000000003309234382829738809",
+          "baseRaw": "0"
         }
       ],
       "artefacts": [],
@@ -670,6 +674,9 @@
         "block": 24496660,
         "priceUsd": 0.05,
         "mat": 1.2,
+        "spotRaw": "41666666666666666666666667",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1200000000000000000000000000",
         "dustDai": 30000,
         "priceCap": { "capUsd": 0.05, "oracleUsd": 0.06783913 }
       },
@@ -677,6 +684,9 @@
         "block": 24794302,
         "priceUsd": 0.05,
         "mat": 1.2,
+        "spotRaw": "41666666666666666666666667",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1200000000000000000000000000",
         "dustDai": 30000,
         "priceCap": { "capUsd": 0.05, "oracleUsd": 0.065177771 }
       },
@@ -684,6 +694,9 @@
         "block": 25151408,
         "priceUsd": 0.05,
         "mat": 1.2,
+        "spotRaw": "41666666666666666666666667",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1200000000000000000000000000",
         "dustDai": 30000,
         "priceCap": { "capUsd": 0.05, "oracleUsd": 0.062513129 }
       },
@@ -691,6 +704,9 @@
         "block": 25649815,
         "priceUsd": 0.05,
         "mat": 1.2,
+        "spotRaw": "41666666666666666666666667",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1200000000000000000000000000",
         "dustDai": 30000,
         "priceCap": { "capUsd": 0.05, "oracleUsd": 0.057289624 }
       },
@@ -698,6 +714,9 @@
         "block": 25839376,
         "priceUsd": 0.05,
         "mat": 1.2,
+        "spotRaw": "41666666666666666666666667",
+        "parRaw": "1000000000000000000000000000",
+        "matRaw": "1200000000000000000000000000",
         "dustDai": 30000,
         "priceCap": { "capUsd": 0.05, "oracleUsd": 0.054586519 }
       }

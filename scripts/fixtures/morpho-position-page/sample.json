@@ -91,6 +91,12 @@
             "borrowedAfter": "0",
             "debtBefore": "0",
             "debtAfter": "0",
+            "debtWorking": {
+              "shares": "0",
+              "totalBorrowAssets": "100477327381285",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "0",
             "isOpen": true
           }
@@ -134,6 +140,12 @@
             "borrowedAfter": "18000",
             "debtBefore": "0",
             "debtAfter": "18000.000001",
+            "debtWorking": {
+              "shares": "17914489238646573",
+              "totalBorrowAssets": "100477327381285",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "18000.000001",
             "isOpen": false
           }
@@ -177,6 +189,12 @@
             "borrowedAfter": "20500",
             "debtBefore": "18093.249477",
             "debtAfter": "20593.249477",
+            "debtWorking": {
+              "shares": "20389789386027414",
+              "totalBorrowAssets": "100997852832712",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "2500",
             "interestSincePrevious": "93.249476",
             "isOpen": false
@@ -221,6 +239,12 @@
             "borrowedAfter": "0",
             "debtBefore": "20795.622597",
             "debtAfter": "0",
+            "debtWorking": {
+              "shares": "0",
+              "totalBorrowAssets": "102635008720587",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "-20795.622597",
             "interestSincePrevious": "202.37312",
             "isOpen": false
@@ -264,6 +288,12 @@
             "borrowedAfter": "0",
             "debtBefore": "0",
             "debtAfter": "0",
+            "debtWorking": {
+              "shares": "0",
+              "totalBorrowAssets": "102635008720587",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "0",
             "isOpen": false
           }
@@ -306,6 +336,12 @@
             "borrowedAfter": "0",
             "debtBefore": "0",
             "debtAfter": "0",
+            "debtWorking": {
+              "shares": "0",
+              "totalBorrowAssets": "102635008720587",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "0",
             "isOpen": false
           }
@@ -349,6 +385,12 @@
             "borrowedAfter": "26000",
             "debtBefore": "0",
             "debtAfter": "26000.000001",
+            "debtWorking": {
+              "shares": "25332486765585164",
+              "totalBorrowAssets": "102635008720587",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "26000.000001",
             "isOpen": false
           }
@@ -391,6 +433,12 @@
             "borrowedAfter": "26000",
             "debtBefore": "26159.118559",
             "debtAfter": "26159.118559",
+            "debtWorking": {
+              "shares": "25332486765585164",
+              "totalBorrowAssets": "103263129281637",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "0",
             "interestSincePrevious": "159.118558",
             "isOpen": false,
@@ -445,6 +493,12 @@
             "borrowedAfter": "16000",
             "debtBefore": "26300.097572",
             "debtAfter": "16300.097572",
+            "debtWorking": {
+              "shares": "15700398254737784",
+              "totalBorrowAssets": "103819643983115",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "-10000",
             "interestSincePrevious": "140.979013",
             "isOpen": false,
@@ -494,6 +548,12 @@
             "borrowedAfter": "16000",
             "debtBefore": "16300.529766",
             "debtAfter": "16300.529766",
+            "debtWorking": {
+              "shares": "15700398254737784",
+              "totalBorrowAssets": "103822396741312",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "0",
             "interestSincePrevious": "0.432194",
             "isOpen": false
@@ -538,6 +598,12 @@
             "borrowedAfter": "12000",
             "debtBefore": "16368.382428",
             "debtAfter": "12368.382428",
+            "debtWorking": {
+              "shares": "11863635929641773",
+              "totalBorrowAssets": "104254568341035",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "-4000",
             "interestSincePrevious": "67.852662",
             "isOpen": false
@@ -582,6 +648,12 @@
             "borrowedAfter": "14500",
             "debtBefore": "12448.254232",
             "debtAfter": "14948.254232",
+            "debtWorking": {
+              "shares": "14246226232782718",
+              "totalBorrowAssets": "104927817288215",
+              "totalBorrowShares": "100000000000000000000",
+              "decimals": 6
+            },
             "debtChange": "2500",
             "interestSincePrevious": "79.871804",
             "isOpen": false

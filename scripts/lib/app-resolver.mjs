@@ -16,6 +16,7 @@ import { createRequire } from "node:module";
 const ROOT = ${JSON.stringify(ROOT)};
 const EXT = [".ts", "/index.ts", ".mjs", ".js"];
 export async function resolve(spec, ctx, next) {
+  if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   let s = spec;
   if (s.startsWith("@/")) s = new URL(s.slice(2), ROOT).href;
   if (s.startsWith(".") || s.startsWith("file:")) {

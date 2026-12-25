@@ -18,7 +18,7 @@ const priceOf = (p: { usd: number; source?: string } | undefined): number =>
 
 /** One row per side an event moved: the interest since the reserve's last
  *  event, and a liquidation's seized collateral. */
-function lifeRow(e: BaseActivityEvent): { price: number; legs: { bucket: string; amount: number }[] }[] {
+function lifeRow(e: BaseActivityEvent): { ts: number; price: number; legs: { bucket: string; amount: number }[] }[] {
   if (!isAaveV4Event(e)) return [];
   const c = e.context.data;
   const legs = (rows: [bucket: string, amount: string | undefined][]) =>
@@ -26,13 +26,18 @@ function lifeRow(e: BaseActivityEvent): { price: number; legs: { bucket: string;
   const liquidated = c.eventType === "liquidation";
   return [
     {
+      ts: e.timestamp,
       price: priceOf(liquidated ? c.collateralPrice : c.price),
       legs: legs([
         ["earned", c.supplyInterestSincePrevious],
         ["seized", liquidated ? c.liquidatedCollateralAmount : undefined],
       ]),
     },
-    { price: priceOf(liquidated ? c.debtPrice : c.price), legs: legs([["paid", c.debtInterestSincePrevious]]) },
+    {
+      ts: e.timestamp,
+      price: priceOf(liquidated ? c.debtPrice : c.price),
+      legs: legs([["paid", c.debtInterestSincePrevious]]),
+    },
   ];
 }
 

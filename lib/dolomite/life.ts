@@ -57,7 +57,10 @@ export function dolomiteLifeOf({ read, replay }: DolomiteLifeFlows): DolomiteLif
       to: last.to,
       reopened: lives.length > 1,
       borrowed: rows.some((r) => r.ev.before < 0 || r.ev.after < 0),
-      ...lifeTotals(rows, { paid: DL.accrued, earned: DL.earned, seized: DL.seized }),
+      ...lifeTotals(
+        rows.map((r) => ({ ...r, ts: r.ev.ts })),
+        { paid: DL.accrued, earned: DL.earned, seized: DL.seized },
+      ),
       liquidations: liquidationsIn(rows).length,
     },
     liquidations,
