@@ -137,7 +137,7 @@ const life = (from, to, o = {}) => ({
   opened: 1,
   liquidatedAt: null,
   endedByLiquidation: false,
-  peaks: new Map(),
+  peaks: {},
   ...o,
 });
 const spark = (v, chain, last = null, more = {}) =>

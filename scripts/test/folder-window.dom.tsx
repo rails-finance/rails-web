@@ -234,6 +234,7 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
         whole: false,
         earlier: null,
         sinceZero: null,
+        lastLife: null,
         tooLong: false,
       },
       fixtureChain: sample.chain as never,

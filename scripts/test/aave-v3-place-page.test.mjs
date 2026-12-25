@@ -133,6 +133,7 @@ test("the page opens on one market's newest rows by place, and reads no other hi
     market: "prime",
     held: "1",
     lanes: "1",
+    life: "1",
     whole: "200",
   });
   assert.ok(asked.every(([p, s]) => p !== TODAY && s.get("market") === "prime"));
