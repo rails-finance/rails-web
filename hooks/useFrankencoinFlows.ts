@@ -7,10 +7,10 @@
 // history is a failed read, since a replay of part of a history would state
 // the wrong lifetime. Every mint and repayment is split by its transaction's
 // receipt (/api/chain/frankencoin/event, the read its card makes, shared
-// through the page's cache), six at a time. Frankencoin runs no oracle and is
-// not in the shared daily price store: nothing is priced, each side is stated
-// in its own token. It also gives the page the value that ties the panel to
-// the timeline (components/shared/flow-focus-context.tsx).
+// through the page's cache), several a request. Frankencoin runs no oracle and
+// is not in the shared daily price store: nothing is priced, each side is
+// stated in its own token. It also gives the page the value that ties the panel
+// to the timeline (components/shared/flow-focus-context.tsx).
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
@@ -19,11 +19,7 @@ import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent, FrankencoinContext } from "@/lib/shared/types/event-shape";
 import { isFrankencoinEvent } from "@/lib/shared/types/event-shape";
 import type { FrankencoinEventRead } from "@/lib/sources/chain/frankencoin-event";
-import {
-  frankencoinEventMovesZchf,
-  frankencoinEventReadUrl,
-  loadFrankencoinEventRead,
-} from "@/lib/frankencoin/use-event-read";
+import { frankencoinEventMovesZchf, loadFrankencoinEventReads } from "@/lib/frankencoin/use-event-read";
 import {
   frankencoinFlowEvents,
   frankencoinFlowFacts,
@@ -34,20 +30,6 @@ import {
   type FrankencoinFlowFacts,
   type FrankencoinLive,
 } from "@/lib/frankencoin/flows";
-
-/** Runs `load` over `items`, six at a time. */
-async function sixAtATime<T, R>(items: T[], load: (t: T) => Promise<R | null>, live: () => boolean) {
-  const out = new Map<T, R | null>();
-  let next = 0;
-  const worker = async () => {
-    while (live() && next < items.length) {
-      const t = items[next++];
-      out.set(t, await load(t));
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(6, items.length) }, worker));
-  return out;
-}
 
 export interface FrankencoinFlowsInput {
   /** The page's events, when they are the whole history; null otherwise. */
@@ -107,41 +89,31 @@ export function useFrankencoinFlows(p: FrankencoinFlowsInput): {
     () => p.wholeEvents ?? (fetched.events ? prepare(fetched.events) : null),
     [p.wholeEvents, fetched.events, prepare],
   );
-  // The receipt reads: each row that moved the debt through a wallet.
-  const urls = useMemo(() => {
-    if (!source) return null;
-    const out: { id: string; url: string }[] = [];
-    for (const e of source) {
-      if (!isFrankencoinEvent(e)) continue;
-      const ctx = e.context.data as FrankencoinContext;
-      if (!frankencoinEventMovesZchf(ctx)) continue;
-      const url = frankencoinEventReadUrl(ctx, e.txHash, e.id);
-      if (url) out.push({ id: e.id, url });
-    }
-    return out;
-  }, [source]);
-  const urlsKey = urls ? urls.map((u) => u.url).join("|") : null;
+  // The receipt reads: each row that moved the debt through a wallet, newest first.
+  const rowsRead = useMemo(
+    () =>
+      source
+        ? source
+            .filter((e) => isFrankencoinEvent(e) && frankencoinEventMovesZchf(e.context.data as FrankencoinContext))
+            .reverse()
+        : null,
+    [source],
+  );
+  const readKey = rowsRead ? rowsRead.map((e) => e.id).join("|") : null;
   const [reads, setReads] = useState<{ key: string; map: Map<string, FrankencoinEventRead | null> } | null>(null);
   useEffect(() => {
-    if (!urls || urlsKey == null) return;
+    if (!rowsRead || readKey == null) return;
     let live = true;
-    sixAtATime(
-      urls,
-      (u) => loadFrankencoinEventRead(u.url),
-      () => live,
-    ).then((got) => {
-      if (!live) return;
-      const map = new Map<string, FrankencoinEventRead | null>();
-      for (const [u, v] of got) map.set(u.id, v);
-      setReads({ key: urlsKey, map });
+    loadFrankencoinEventReads(rowsRead, () => live).then((map) => {
+      if (live) setReads({ key: readKey, map });
     });
     return () => {
       live = false;
     };
-    // `urlsKey` stands for the reads.
+    // `readKey` stands for the rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [urlsKey]);
-  const got = reads != null && reads.key === urlsKey ? reads.map : null;
+  }, [readKey]);
+  const got = reads != null && reads.key === readKey ? reads.map : null;
   const rows = useMemo(() => (source && got ? frankencoinFlowEvents(source, got) : null), [source, got]);
 
   // Set on mount, so the server's render and the first client render agree.

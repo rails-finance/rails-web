@@ -23,6 +23,8 @@ export interface FetchLiquityV1TimelineOptions {
    *  handful of wallets and the only one for a caller that reduces the array
    *  itself without seeding from a summary. */
   recent?: number;
+  /** The Trove life whose rows bring their stored reads; the latest without it. */
+  life?: string | null;
 }
 
 export async function fetchLiquityV1Timeline(
@@ -31,6 +33,7 @@ export async function fetchLiquityV1Timeline(
 ): Promise<LiquityV1TimelineResult> {
   const qs = new URLSearchParams({ wallet });
   if (opts.recent) qs.set("recent", String(opts.recent));
+  if (opts.life) qs.set("life", opts.life);
   const url = `${opts.baseUrl ?? ""}/api/liquity-v1/timeline?${qs.toString()}`;
   const done = settleFetchMark("liquity-v1-timeline");
   const res = await fetch(url, { cache: "no-store", headers: opts.headers });

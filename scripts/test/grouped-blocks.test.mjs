@@ -341,6 +341,21 @@ for (const { name, reader } of SINGLE)
       assert.ok(url.includes(`&block=${picks[i].blockNumber}`) && !url.includes("blocks="), url);
   });
 
+test("a name's transaction, log and kind reach the route's own answer", async () => {
+  const tx = (n) => `0x${String(n).repeat(64)}`;
+  const names = [`5:${tx(1)}:41:mint`, `5:${tx(1)}:43:repay`, `6:${tx(2)}`];
+  const res = await answerBlocks(
+    new NextRequest(`https://rails.example/api/x?position=0x1&blocks=${names.join(",")}`),
+    2,
+    async (request) => Response.json(Object.fromEntries(request.nextUrl.searchParams)),
+  );
+  assert.deepEqual((await res.json()).reads, {
+    [names[0]]: { position: "0x1", block: "5", tx: tx(1), log: "41", kind: "mint" },
+    [names[1]]: { position: "0x1", block: "5", tx: tx(1), log: "43", kind: "repay" },
+    [names[2]]: { position: "0x1", block: "6", tx: tx(2) },
+  });
+});
+
 test("past the deadline nothing starts, and what is done goes out with the rest missed", async () => {
   const started = [];
   const t0 = Date.now();
@@ -382,7 +397,11 @@ test("a new event moves the last group and leaves the others", () => {
     { name: "5", block: "5" },
     { name: `6:${tx}`, block: "6", tx },
   ]);
-  for (const bad of ["", "5,x", "0", "-1", "1.5", "5:0x12", null]) assert.equal(parseBlocks(bad), null);
+  assert.deepEqual(parseBlocks(`6:${tx}:41:mint`), [
+    { name: `6:${tx}:41:mint`, block: "6", tx, log: "41", kind: "mint" },
+  ]);
+  for (const bad of ["", "5,x", "0", "-1", "1.5", "5:0x12", `6:${tx}:41`, `6:${tx}:x:mint`, "6:41:mint", null])
+    assert.equal(parseBlocks(bad), null);
 });
 
 test("a governance change's block has a route of its own on Aave V3, and no request mixes the two", async () => {

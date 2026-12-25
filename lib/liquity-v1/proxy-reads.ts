@@ -96,7 +96,12 @@ export async function readLiquityV1Timeline(sp: URLSearchParams, hop: SsrHop): P
   const recent = sp.get("recent");
 
   const recentQs = recent ? `&recent=${encodeURIComponent(recent)}` : "";
-  const url = `${hop.baseUrl}/api/liquity-v1/timeline?wallet=${encodeURIComponent(wallet)}${recentQs}`;
+  // `reads=1`: each row of one life (`life`, the latest without it) with its
+  // transaction's stored event read. An api without the parameters leaves the
+  // rows as they are.
+  const life = sp.get("life");
+  const lifeQs = life && /^\d{1,6}$/.test(life) ? `&life=${life}` : "";
+  const url = `${hop.baseUrl}/api/liquity-v1/timeline?wallet=${encodeURIComponent(wallet)}&reads=1${lifeQs}${recentQs}`;
   const response = await fetch(url, { headers: hop.headers });
   if (!response.ok) {
     console.error(`Backend API error: ${response.status} ${response.statusText}`);

@@ -32,8 +32,8 @@
 // end of the row's block (`user_state`), where the row is the position's last
 // in its block: stored by the server (rails-server mig 373, served on each
 // row of the timeline route), else read from the archive per page view
-// (/api/chain/llamalend/event-state, the read the card's detail makes), up to
-// LLAMALEND_STATE_READS rows. A row still unstated keeps the collateral as it
+// (/api/chain/llamalend/event-state, the read the card's detail makes), among
+// the newest LLAMALEND_BLOCK_READS blocks not stored. A row still unstated keeps the collateral as it
 // stood, or lowers each side by its amounts, and the next row that states its
 // balances settles both.
 //
@@ -53,8 +53,8 @@
 //
 // Prices. The rows carry none: each row's block is priced at the AMM's
 // price_oracle there, stored by the server, else the event-state read's at the
-// block per page view (/api/chain/llamalend/event-state), up to
-// LLAMALEND_PRICE_READS blocks a position. A row with neither takes the nearest
+// block per page view (/api/chain/llamalend/event-state), under the same
+// cap. A row with neither takes the nearest
 // priced row's within 7 days (lib/shared/near-price.ts), else its collateral has
 // no figure; today's live price values today alone. LlamaLend is not in the
 // daily price store, so between events the collateral keeps its latest event's
@@ -82,6 +82,7 @@ import type { BaseActivityEvent, LlamalendContext, LlamalendEventType } from "@/
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import { scale1e18 } from "@/lib/llamalend/band-math";
 import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
+import { GROUP_BLOCKS } from "@/lib/shared/grouped-blocks";
 import type { PriceStands } from "@/lib/shared/price-series";
 import { formatDate } from "@/lib/date";
 
@@ -90,13 +91,11 @@ const ONE_YEAR_S = 31_557_600;
 const DUST = 1e-12;
 const ZERO = BigInt(0);
 
-/** At most this many blocks' price reads per position, among the rows the
- *  server has not stored; the rest take the nearest within 7 days, and the
- *  Explanation counts them. */
-export const LLAMALEND_PRICE_READS = 250;
-/** At most this many unstated rows' balances read per position, among the
- *  rows the server has not stored. */
-export const LLAMALEND_STATE_READS = 100;
+/** At most this many blocks read per position, prices and balances together,
+ *  among those the server has not stored: three requests. The rest take the
+ *  nearest price within 7 days or stay unstated, and the Explanation counts
+ *  both. */
+export const LLAMALEND_BLOCK_READS = 3 * GROUP_BLOCKS;
 
 /** Bucket keys. */
 export const LL = {
@@ -336,12 +335,12 @@ export function llamalendFlowEvents(
   });
 }
 
-/** The blocks whose price the page reads, newest first, at most `cap`: the
- *  rows the server has not priced. */
-export function llamalendPriceBlocks(events: LlamalendFlowEvent[], cap = LLAMALEND_PRICE_READS): number[] {
+/** The blocks with no stored price, newest first: the rows the server has not
+ *  priced. */
+export function llamalendPriceBlocks(events: LlamalendFlowEvent[]): number[] {
   const out: number[] = [];
   const seen = new Set<number>();
-  for (let i = events.length - 1; i >= 0 && out.length < cap; i--) {
+  for (let i = events.length - 1; i >= 0; i--) {
     if (events[i].price != null) continue;
     const b = events[i].block;
     if (seen.has(b)) continue;
@@ -351,18 +350,25 @@ export function llamalendPriceBlocks(events: LlamalendFlowEvent[], cap = LLAMALE
   return out;
 }
 
-/** The blocks whose position the page reads: each row with no after-image
- *  that is the position's last row in its block and whose state the server
- *  has not stored, at most `cap`. */
-export function llamalendStateBlocks(events: LlamalendFlowEvent[], cap = LLAMALEND_STATE_READS): number[] {
+/** The blocks with no stored position: each row with no after-image that is
+ *  the position's last row in its block. */
+export function llamalendStateBlocks(events: LlamalendFlowEvent[]): number[] {
   const out: number[] = [];
-  for (let i = 0; i < events.length && out.length < cap; i++) {
+  for (let i = 0; i < events.length; i++) {
     const e = events[i];
     if (e.collAfter != null && e.debtAfter != null) continue;
     if (events[i + 1]?.block === e.block) continue;
     out.push(e.block);
   }
   return out;
+}
+
+/** The blocks the page reads, newest first, at most `cap`: one read of a block
+ *  gives its price and the position there. */
+export function llamalendReadBlocks(events: LlamalendFlowEvent[], cap = LLAMALEND_BLOCK_READS): number[] {
+  return [...new Set([...llamalendPriceBlocks(events), ...llamalendStateBlocks(events)])]
+    .sort((a, b) => b - a)
+    .slice(0, cap);
 }
 
 /** Where a row's price came from: its block's price (stored or read), the
@@ -705,7 +711,7 @@ function flowRows(rp: LlamalendFlowReplay, o: LlamalendFlowOptions, withConv: bo
         why: unpricedWhy(o.collSymbol, r),
         held: true,
       });
-    const unread = `Balances at this row not read: it states none, the server has not stored its block yet, and the page reads up to ${LLAMALEND_STATE_READS} such rows; the next row that states its balances settles both sides.`;
+    const unread = `Balances at this row not read: it states none, the server has not stored its block yet, and the page reads the newest ${LLAMALEND_BLOCK_READS} blocks not stored; the next row that states its balances settles both sides.`;
     if (!r.collStated) unsure.push({ side: "collateral", why: unread, untilNext: true });
     if (!r.debtStated) unsure.push({ side: "debt", why: unread, untilNext: true });
     if (r.convUnread)

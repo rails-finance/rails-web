@@ -92,8 +92,10 @@ const num = (s: string | undefined | null): number => {
 };
 
 /** The owner transactions whose receipts the flows read: every open, adjust
- *  and close, draws first (their fee), at most `cap`. */
+ *  and close. Those whose row brought its read all count; at most `cap` of the
+ *  others are asked for, draws first (their fee). */
 export function liquityV1FlowTxs(events: BaseActivityEvent[], cap = 250): string[] {
+  const held: string[] = [];
   const draws: string[] = [];
   const rest: string[] = [];
   const seen = new Set<string>();
@@ -105,9 +107,9 @@ export function liquityV1FlowTxs(events: BaseActivityEvent[], cap = 250): string
     const tx = e.txHash.toLowerCase();
     if (seen.has(tx)) continue;
     seen.add(tx);
-    (num(c.debtDelta) > EPS ? draws : rest).push(tx);
+    (c.eventRead ? held : num(c.debtDelta) > EPS ? draws : rest).push(tx);
   }
-  return [...draws, ...rest].slice(0, cap);
+  return [...held, ...[...draws, ...rest].slice(0, cap)];
 }
 
 export function liquityV1FlowEvents(input: LiquityV1FlowInput): LiquityV1FlowEvents {

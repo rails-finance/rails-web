@@ -123,6 +123,15 @@ const partial = await readsOf(
   (events) => events.map((e) => e.txHash),
 );
 
+// A long life: every row that brought its read counts, and the cap is on the others.
+const long = buildLiquityV1Timeline(
+  Array.from({ length: 600 }, (_, i) =>
+    row(1000 + i, "adjustTrove", 2210, 2210, i < 300 ? { event_read: readOf(1000 + i, 1500) } : {}),
+  ),
+  wallet,
+).events;
+const longTxs = liquityV1FlowTxs(long);
+
 process.stdout.write(
   JSON.stringify({
     served,
@@ -137,6 +146,7 @@ process.stdout.write(
       askedFlows: askedCloseFlows,
     },
     partial: partial.asked,
+    long: { read: longTxs.length, held: longTxs.filter((tx) => Number(tx.slice(2)) < 1300).length },
     hash: Object.fromEntries([1, 2, 3, 4, 31, 32, 33].map((n) => [n, hash(n)])),
   }),
 );
