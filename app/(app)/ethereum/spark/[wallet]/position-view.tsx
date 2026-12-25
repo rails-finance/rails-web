@@ -337,7 +337,7 @@ export default function SparkPositionDetail({
     }),
     [chain],
   );
-  const { notes, liveNotes, liveNotesPending } = useAaveFamilyNotes({
+  const { notes, notesFrom, liveNotes, liveNotesPending } = useAaveFamilyNotes({
     read,
     earlier: seed.earlier,
     chainId: MAINNET_CHAIN_ID,
@@ -525,6 +525,7 @@ export default function SparkPositionDetail({
         events: sparkEvents,
         notes,
         liveNotes,
+        notesFrom,
         csvFilename: `spark-${wallet.slice(0, 10)}-activity.csv`,
         // A folder's members are not in the page's events, so a grouped page
         // reads the whole history for the CSV as a windowed one does.

@@ -69,6 +69,15 @@ test("a history too long to read by place ends at its last row held", opts, asyn
   await ctx.close();
 });
 
+test("a still pane keeps its newest row: a step there goes nowhere", opts, async () => {
+  const { ctx, step, asked } = await open({ still: true });
+  const [was, ...now] = [await step(1), await step(-1), await step("oldest")];
+  assert.match(was, /^9/);
+  assert.deepEqual(now, [was, was]);
+  assert.deepEqual(await asked(), []);
+  await ctx.close();
+});
+
 test("rows of one moment: the row being read stays where it is as the list changes", opts, async () => {
   const { ctx, page } = await openPage(browser, { html: shell(""), js, viewport: { width: 1000, height: 400 } });
   await page.evaluate(() => window.t.mount({ reads: false, oneTime: true }));

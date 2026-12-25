@@ -5,9 +5,10 @@ import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { positionMetadata } from "@/lib/shared/page-metadata";
+import { decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
 import { asV3Market, MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
-import { loadAaveV3PositionTail } from "@/lib/aave-v3/position-page-data";
+import { loadAaveV3EventTail, loadAaveV3PositionTail } from "@/lib/aave-v3/position-page-data";
+import { aaveFamilySeed, NO_PLACE } from "@/lib/aave-v3/family-place";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
 import { aaveV3FixturePath, readAaveV3FixtureOr } from "@/lib/aave-v3/rail-map-fixture";
@@ -25,7 +26,7 @@ import { positionView } from "@/lib/shared/position-view";
 import { PositionViewScope } from "@/components/shared/first-view/default";
 
 interface Props {
-  params: Promise<{ wallet: string }>;
+  params: Promise<{ wallet: string; eventId?: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
@@ -59,7 +60,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 }
 
 export default async function AaveV3PositionPage({ params, searchParams }: Props) {
-  const { wallet: raw } = await params;
+  const { wallet: raw, eventId } = await params;
   if (!ADDRESS.test(raw)) notFound();
   // The client half lower-cased this off useParams; every read below is keyed on
   // it, so it is normalised once, here, before anything is fetched.
@@ -97,15 +98,6 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   // A fixture made for another account or market (a link without its
   // `?market=`) is a 404: a fixture page never falls through to live reads.
   if (fixtureFile && !fixture) notFound();
-  const [tail, read, boxFilter] = await Promise.all([
-    fixture
-      ? { ...fixture, opening: null, grouped: null, laneInterest: null, positionsFailed: false }
-      : loadAaveV3PositionTail(wallet, market, grouped),
-    // A fixture page states its newest event's block in place of the index head.
-    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
-    aaveV3BoxFilter(sp),
-  ]);
-  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
   // The first view on `?view=first`, a layout under review:
   // the default page stays the full one until Miles rules. It draws the
   // account's market on the map, streamed; where maps are held, `?view=first`
@@ -113,6 +105,18 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   const maps = positionMapsShown("aave-v3");
   const view = positionView(maps ? sp.view : undefined, false);
   const first = !view.detail;
+  const [tail, read, boxFilter] = await Promise.all([
+    fixture
+      ? { ...fixture, opening: null, grouped: null, ...NO_PLACE, laneInterest: null, positionsFailed: false }
+      : eventId
+        ? loadAaveV3EventTail(wallet, market, grouped, decodeEventId(eventId))
+        : // The first view has no list to grow.
+          loadAaveV3PositionTail(wallet, market, grouped && !first ? "place" : grouped),
+    // A fixture page states its newest event's block in place of the index head.
+    fixture ? null : indexReadAt(MAINNET_CHAIN_ID),
+    aaveV3BoxFilter(sp),
+  ]);
+  const fixtureRead = fixture ? fixtureReadOf(fixture) : null;
   const mapFixture = fixture ? aaveV3PageMapFixture(fixtureName) : null;
   // The market's debt now, from its position row: the map's supply rides
   // Collateral only where the account owes.
@@ -148,12 +152,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
             wallet={wallet}
             market={market}
             initialPosition={tail.position}
-            initialEvents={tail.events}
-            initialCutoffBlock={tail.cutoffBlock}
-            initialOpening={tail.opening}
-            initialGrouped={tail.grouped}
-            initialPositionsFailed={tail.positionsFailed}
-            initialLaneInterest={tail.laneInterest}
+            seed={aaveFamilySeed(tail)}
             boxFilter={boxFilter}
             boxAsked={boxAsked(sp)}
             fixtureChain={fixture ? fixture.chain : undefined}

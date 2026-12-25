@@ -20,7 +20,8 @@ const anchor = (id: string): RowAnchor => {
   };
 };
 let pane: EventPane | null = null;
-let o: { reads?: boolean; tooLong?: boolean; fails?: boolean; stuck?: boolean; oneTime?: boolean } = {};
+let o: { reads?: boolean; tooLong?: boolean; fails?: boolean; stuck?: boolean; oneTime?: boolean; still?: boolean } =
+  {};
 const asked: string[] = [];
 let add: (n: number) => void;
 
@@ -75,7 +76,7 @@ function List() {
   mount: (how: typeof o) => {
     o = how;
     const root = createRoot(document.getElementById("root")!);
-    flushSync(() => root.render(h(EventPaneRoot, null, h(List))));
+    flushSync(() => root.render(h(EventPaneRoot, { still: o.still, children: h(List) })));
   },
   step: (dir: -1 | 1 | "oldest") => pane!.step(dir),
   ends: () => {

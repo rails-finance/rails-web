@@ -18,9 +18,21 @@ const COUNT = 5050;
 /** The most members drawn at once, whatever the group holds. */
 const DRAWN = 80;
 
-async function open({ paged = false, at, width = 1440, count = COUNT, sync = false, foot = false } = {}) {
+/** Members of three heights, so the height a stand-in guesses is wrong. */
+const UNEVEN = `[data-group-members] > [data-event-id*="5:"] { padding-bottom: 70px }
+[data-group-members] > [data-event-id*="8:"] { padding-bottom: 31px }`;
+
+async function open({
+  paged = false,
+  at,
+  width = 1440,
+  count = COUNT,
+  sync = false,
+  foot = false,
+  uneven = false,
+} = {}) {
   const { ctx, page } = await openPage(browser, {
-    html: shell(css),
+    html: shell(uneven ? css + UNEVEN : css),
     js,
     viewport: { width, height: width > 500 ? 900 : 640 },
   });
@@ -226,14 +238,19 @@ test("a jump to a day inside a closed group chooses the group", { skip }, async 
 });
 
 test("a step up into an open group reads its last members first", { skip }, async () => {
-  for (const paged of [false, true]) {
-    const { ctx, show, step, under, until } = await open({ paged });
+  for (const [paged, sync] of [
+    [false, false],
+    [true, false],
+    [true, true],
+  ]) {
+    const { ctx, show, step, under, until } = await open({ paged, sync });
     await show();
     await under();
     await until((r) => r.at === "row");
     await step(1);
     const got = await until((r) => r.at === 1);
     assert.deepEqual([got.at, got.asked], [1, paged ? 11 : 1]);
+    assert.ok(got.drawn <= DRAWN, `${got.drawn} drawn`);
     await ctx.close();
   }
 });
@@ -301,8 +318,7 @@ for (const sync of [false, true])
       const { at } = await read();
       await release();
       await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
-      // Synced, the list draws down to the reader a batch at a time.
-      const now = await until((r) => r.at === at && (!sync || r.drawn === 900));
+      const now = await until((r) => r.at === at);
       assert.deepEqual([now.at, now.part, now.asked], [at, false, asked]);
       await page
         .waitForFunction(
@@ -417,19 +433,146 @@ test("a reader who scrolled into a group keeps their place as Sync timeline goes
   await ctx.close();
 });
 
-test("with the timeline synced, a step on from the last row drawn draws the rest of its group", { skip }, async () => {
-  const { ctx, page, step, show, until } = await open({ count: 300, foot: true, sync: true });
+test(
+  "with the timeline synced, a step lands on its row where its scrolls break off and the rows come late",
+  { skip },
+  async () => {
+    const { ctx, page, show, step, under } = await open({ paged: true, count: 900, sync: true, uneven: true });
+    // Each frame's work waits, and the first smooth scrolls stop half way.
+    await page.evaluate(() => {
+      const frame = window.requestAnimationFrame.bind(window);
+      window.requestAnimationFrame = (f) => window.setTimeout(() => frame(f), 80);
+      window.cancelAnimationFrame = (id) => window.clearTimeout(id);
+      const to = window.scrollTo.bind(window);
+      let cut = 3;
+      window.scrollTo = (o) =>
+        o.behavior === "smooth" && cut-- > 0 ? to({ top: (window.scrollY + o.top) / 2, behavior: "instant" }) : to(o);
+    });
+    await show();
+    // Every row chosen on the way, and the most members drawn.
+    await page.evaluate(() => {
+      window.seen = { rows: [], drawn: 0 };
+      new MutationObserver(() => {
+        const id = document.querySelector("[data-pane-at]")?.closest("[data-event-id]")?.dataset.eventId;
+        const n = document.querySelectorAll("[data-group-members] > [data-event-id]").length;
+        window.seen.drawn = Math.max(window.seen.drawn, n);
+        const row = id?.startsWith("transfer_out") ? parseInt(id.split(":")[2], 16) : id ? "row" : null;
+        if (row != null && window.seen.rows.at(-1) !== row) window.seen.rows.push(row);
+      }).observe(document.body, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ["data-pane-at"],
+      });
+    });
+    await under();
+    await page.waitForTimeout(1500);
+    await step(1);
+    await page.waitForFunction(() => window.seen.rows.at(-1) === 1, null, { timeout: 9000 });
+    await page.waitForTimeout(1500);
+    const { rows, drawn, off } = await page.evaluate(() => {
+      const at = document.querySelector("[data-pane-at]").getBoundingClientRect().top;
+      const strip = document.querySelector("[data-pane-strip]").getBoundingClientRect().bottom;
+      const line = parseFloat(getComputedStyle(document.querySelector("[data-pane-list]"), "::before").height) || 0;
+      return { ...window.seen, off: at - strip - line };
+    });
+    assert.deepEqual(rows, ["row", 1]);
+    assert.ok(Math.abs(off) <= 2, `${off} px from the line`);
+    assert.ok(drawn <= DRAWN, `${drawn} drawn`);
+    await ctx.close();
+  },
+);
+
+test("with the timeline synced, a reader's row stays where members come in above it", { skip }, async () => {
+  const o = await open({ paged: true, count: 900, sync: true, uneven: true });
+  const { ctx, page, hang, release, show, step, under, until } = o;
   await show();
-  const n = await page.evaluate(() => document.querySelectorAll("[data-group-members] > [data-event-id]").length);
-  assert.ok(n < 300, `${n} drawn`);
-  // Scrolled to the foot by the reader, with every row drawn above the line.
-  const last = await page.evaluate(() => {
-    const all = document.querySelectorAll("[data-group-members] > [data-event-id]");
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    window.t.pane().step(-1);
-    return parseInt(all[all.length - 1].dataset.eventId.split(":")[2], 16);
-  });
-  assert.equal((await until((r) => r.at === last - 1)).at, last - 1);
+  await under();
+  await until((r) => r.at === "row");
+  await page.waitForTimeout(500);
+  await hang(true);
+  const { asked } = await o.read();
+  await step(1);
+  await until((r) => r.asked > asked);
+  // The reader moves on, which drops the step.
+  await page.mouse.move(300, 600);
+  await page.mouse.wheel(0, 40);
+  await page.waitForTimeout(800);
+  const row = () =>
+    page.evaluate(() => {
+      const group = document.querySelector("[data-flow-folder]");
+      const c = [...document.querySelectorAll("[data-pane-card]")].find(
+        (c) => !group.contains(c) && group.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      return Math.round(c.getBoundingClientRect().top);
+    });
+  const was = await row();
+  await release();
+  await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+  await page.waitForTimeout(800);
+  const now = await row();
+  assert.ok(Math.abs(now - was) <= 2, `${was} then ${now}`);
+  // Up through the group, no row moves but by the wheel.
+  const moved = [];
+  for (let i = 0; i < 12; i++) {
+    const mark = await page.evaluate(() => {
+      const el = [...document.querySelectorAll("[data-group-members] > [data-event-id]")].find(
+        (e) => e.getBoundingClientRect().top > 420 && e.getBoundingClientRect().top < window.innerHeight,
+      );
+      return el && [el.dataset.eventId, el.getBoundingClientRect().top + window.scrollY, window.scrollY];
+    });
+    await page.mouse.wheel(0, -200);
+    await page.waitForTimeout(350);
+    if (!mark) continue;
+    const by = await page.evaluate(
+      (id) => document.querySelector(`[data-event-id="${id}"]`)?.getBoundingClientRect().top,
+      mark[0],
+    );
+    if (by != null) moved.push(Math.round(by - (mark[1] - mark[2])));
+  }
+  assert.ok(moved.length >= 8, `${moved.length} read`);
+  assert.ok(
+    moved.every((m) => m > 100 && m < 300),
+    moved.join(" "),
+  );
+  await ctx.close();
+});
+
+test(
+  "with the timeline synced, a scroll by the page's own bar is not undone as members are drawn",
+  { skip },
+  async () => {
+    const { ctx, page, until, step } = await open({ at: 1000, count: 1200, sync: true, uneven: true });
+    await until((r) => r.at === 1000 && r.seen);
+    await step(-1);
+    await until((r) => r.at === 999 && r.seen);
+    await page.waitForTimeout(600);
+    // The bar moves the page with no wheel, touch or key, and the group draws members before the next frame.
+    const { by, off } = await page.evaluate(async () => {
+      const find = () => document.querySelector(`[data-event-id="${window.t.id(995)}"]`);
+      const was = find().getBoundingClientRect().top;
+      let by = 0;
+      window.addEventListener("scroll", () => document.dispatchEvent(new CustomEvent("group-list")));
+      for (let i = 0; i < 3; i++) {
+        window.scrollBy({ top: 150, behavior: "instant" });
+        by += 150;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      await new Promise((r) => setTimeout(r, 600));
+      return { by, off: was - find().getBoundingClientRect().top };
+    });
+    assert.ok(Math.abs(off - by) <= 3, `scrolled ${by}, moved ${off}`);
+    await ctx.close();
+  },
+);
+
+test("with the timeline synced, a step up from the history's foot is to the next member", { skip }, async () => {
+  const { ctx, step, show, until } = await open({ count: 300, foot: true, sync: true });
+  assert.ok((await show()).drawn <= DRAWN);
+  await step("oldest");
+  assert.equal((await until((r) => r.at === 1 && r.seen)).at, 1);
+  await step(1);
+  assert.equal((await until((r) => r.at === 2)).at, 2);
   await ctx.close();
 });
 

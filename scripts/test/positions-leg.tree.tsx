@@ -14,6 +14,7 @@ import CompoundPositionView from "@/app/(app)/ethereum/compound-v3/[market]/[wal
 import PwnLoanView from "@/app/(app)/ethereum/pwn/[wallet]/position-view";
 import { PositionsLegSlot } from "@/components/shared/positions-leg-slot";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { NO_PLACE } from "@/lib/aave-v3/family-place";
 import type { AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
 
 function Contexts({ path, params, children }: { path: string; params: object; children: ReactNode }) {
@@ -44,11 +45,7 @@ export function AaveV3Tree({
         wallet={wallet}
         market={market}
         initialPosition={null}
-        initialEvents={events}
-        initialCutoffBlock={null}
-        initialOpening={null}
-        initialGrouped={null}
-        initialPositionsFailed
+        seed={{ ...NO_PLACE, events, cutoffBlock: null, opening: null, grouped: null, positionsFailed: true }}
       />
     </Contexts>
   );

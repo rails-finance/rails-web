@@ -14,6 +14,7 @@ import type { FlowSeriesSource } from "@/components/shared/lifetime-flows-scrubb
 import type { FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { type LendingPageServed, LendingPositionPage } from "@/components/shared/position-page/lending-position-page";
+import { AfterHistory, BeforeUnread, type CardWaits } from "@/components/protocol/aave-family/card-waits";
 import { AaveFamilyEmodeSwitchCard } from "@/components/protocol/aave-v3/aave-family-emode-switch-card";
 import { AaveV3CtEventCard } from "@/components/protocol/aave-v3/aave-v3-ct-event-card";
 import { MARKET_NAME, type AaveV3MarketKey } from "@/lib/aave-v3/asset-catalog";
@@ -26,10 +27,11 @@ import { AAVE_V3_FOLDER_REGISTER, AAVE_V3_TIMELINE_RUNS } from "@/lib/aave-v3/ti
 
 type AaveV3Event = ComponentProps<typeof AaveV3CtEventCard>["event"];
 
-export interface AaveV3PositionPageProps extends LendingPageServed {
+export interface AaveV3PositionPageProps extends LendingPageServed, CardWaits {
   wallet: string;
   market: AaveV3MarketKey;
-  events: BaseActivityEvent[];
+  /** The rows the timeline holds. */
+  listed: BaseActivityEvent[];
   neighbours: ReturnType<typeof aaveV3Neighbours<AaveV3Event>>;
   /** The blocks holding several of the owner's transactions. */
   sharedBlocks: ReadonlySet<number>;
@@ -46,7 +48,11 @@ export interface AaveV3PositionPageProps extends LendingPageServed {
 export function AaveV3PositionPage({
   wallet,
   market,
-  events,
+  listed,
+  history,
+  counted,
+  noted,
+  readBefore,
   neighbours,
   sharedBlocks,
   pool,
@@ -59,8 +65,8 @@ export function AaveV3PositionPage({
   ...page
 }: AaveV3PositionPageProps) {
   const over = useCallback(
-    (only: ReadonlySet<string>) => aaveV3FlowMarks(events.filter((e) => only.has(e.id))),
-    [events],
+    (only: ReadonlySet<string>) => aaveV3FlowMarks(listed.filter((e) => only.has(e.id))),
+    [listed],
   );
   return (
     <LendingPositionPage
@@ -98,6 +104,7 @@ export function AaveV3PositionPage({
         if (!isAaveV3Event(event)) return null;
         const shared = sharedBlocks.has(event.blockNumber);
         const sw = event.context.data.emodeSwitch;
+        const near = neighbours.get(event.id);
         return sw ? (
           <AaveFamilyEmodeSwitchCard
             event={event}
@@ -110,15 +117,20 @@ export function AaveV3PositionPage({
             market={shared ? undefined : `chain:${market}`}
           />
         ) : (
-          <AaveV3CtEventCard
-            event={event as AaveV3Event}
-            eventNumber={meta.eventNumber}
-            isLast={meta.isLast}
-            market={market}
-            siblings={neighbours.get(event.id)?.siblings}
-            previous={neighbours.get(event.id)?.previous}
-            sharedBlock={shared}
-          />
+          <AfterHistory id={event.id} history={history} counted={counted} noted={noted}>
+            <AaveV3CtEventCard
+              event={event as AaveV3Event}
+              eventNumber={meta.eventNumber}
+              isLast={meta.isLast}
+              market={market}
+              siblings={near?.siblings}
+              previous={near?.previous}
+              beforeUnread={
+                near?.before ? <BeforeUnread id={event.id} read={readBefore(near.before + 1)} /> : undefined
+              }
+              sharedBlock={shared}
+            />
+          </AfterHistory>
         );
       }}
     />

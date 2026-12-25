@@ -42,9 +42,10 @@ export interface EventCardModel {
   /** The summed |valueUsd| of the shown flows, formatted like the position
    *  card's stats — omitted when none of the shown flows carry a price. */
   usd?: string;
-  at: Date;
+  /** Absent, with the block, where the event was not read in time. */
+  at?: Date;
   txHash: string;
-  blockNumber: number;
+  blockNumber?: number;
 }
 
 /** "2 Sep 2026 09:15 UTC" — day-month-year so it reads the same regardless of
@@ -150,7 +151,9 @@ export async function renderEventCard(model: EventCardModel): Promise<ImageRespo
           there is nothing for a stamp to disclose staleness about. */}
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between" }}>
         <span style={{ display: "flex", fontSize: 22, color: MUTED, whiteSpace: "nowrap" }}>
-          {formatEventStamp(model.at)} · block {model.blockNumber.toLocaleString("en-US")}
+          {model.at && model.blockNumber != null
+            ? `${formatEventStamp(model.at)} · block ${model.blockNumber.toLocaleString("en-US")}`
+            : null}
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
           <span style={{ display: "flex", fontSize: 22, color: MUTED }}>{txSnippet}</span>

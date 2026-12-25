@@ -119,17 +119,23 @@ export async function withEventPlace<T extends { events: BaseActivityEvent[] | n
   eventId: string,
   hop: SsrHop | null,
   round: (hop: SsrHop) => Promise<TimelinePlaceResult | "too long" | "failed" | null>,
+  is?: (e: BaseActivityEvent) => boolean,
 ) {
   // Newest rows that did not arrive say nothing about the event.
-  if (!hop || !tail.events || tail.events.some((e) => e.id === eventId))
-    return { ...tail, event: eventIn(tail.events, eventId), eventFailed: false };
+  if (!hop || !tail.events || eventIn(tail.events, eventId, is))
+    return { ...tail, event: eventIn(tail.events, eventId, is), eventFailed: false };
   const got = await round(hop);
   const place = typeof got === "string" ? null : got;
-  return { ...tail, place, event: eventIn(place?.events, eventId), eventFailed: got === "failed" };
+  return { ...tail, place, event: eventIn(place?.events, eventId, is), eventFailed: got === "failed" };
 }
 
-/** The event, and the rows it was found among. */
-export function eventIn(events: BaseActivityEvent[] | null | undefined, id: string) {
-  const event = events?.find((e) => e.id === id);
+/** The event, and the rows it was found among. `is`: another way an event
+ *  answers to the id. */
+export function eventIn(
+  events: BaseActivityEvent[] | null | undefined,
+  id: string,
+  is: (e: BaseActivityEvent) => boolean = () => false,
+) {
+  const event = events?.find((e) => e.id === id) ?? events?.find(is);
   return event && events ? { event, events } : null;
 }

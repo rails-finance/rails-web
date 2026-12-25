@@ -20,7 +20,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { digitsOf, digitsSum, figureReceipt, negated } from "@/lib/shared/figure-receipt";
 import { priceOperand, unitsHeld } from "@/lib/shared/price-operand";
 import { formatDate, formatDayMonth, formatDuration } from "@/lib/date";
-import type { MapleSinceLastEvent } from "@/lib/maple/row-times";
+import { waitedGroups, type MapleSinceLastEvent, type MapleSinceLastWait } from "@/lib/maple/row-times";
 import { positionCurrentValueProv } from "@/lib/maple/event-provenance";
 
 const thenProv = (s: MapleSinceLastEvent): Provenance => ({
@@ -68,15 +68,18 @@ const Amount = ({ value, symbol, signed = false }: { value: number; symbol: stri
 
 export function MapleSinceLastEventRow({
   lines,
+  waits,
   now,
 }: {
   lines: MapleSinceLastEvent[];
+  /** The pools whose figure waits for a large group to be opened. */
+  waits: MapleSinceLastWait[];
   /** Unix seconds the page counts the stretch to; null until the browser's clock
    *  has arrived (hooks/useMountedNow), when the length is left out. */
   now: number | null;
 }) {
-  if (lines.length === 0) return null;
-  const multi = lines.length > 1;
+  if (lines.length === 0) return waits.length > 0 ? <WaitingRow waits={waits} /> : null;
+  const multi = lines.length + waits.length > 1;
   const newest = Math.max(...lines.map((l) => l.lastAt));
   const period = `since ${formatDayMonth(newest)}${now == null ? "" : `, ${formatDuration(newest, now)}`}`;
   // The figure is live: the claim is read at the head block, and the pool's
@@ -97,6 +100,9 @@ export function MapleSinceLastEventRow({
                 <Amount value={s.interest} symbol={s.assetSymbol} signed />
               </span>
             </Prov>
+          ))}
+          {waits.map((w) => (
+            <Waiting key={w.pool} symbol={w.assetSymbol} />
           ))}
           <span className="ml-auto text-xs text-rb-500">
             interest {period} · {live}
@@ -127,11 +133,54 @@ export function MapleSinceLastEventRow({
             </div>
           </div>
         ))}
+        {waits.map((w) => (
+          <p key={w.pool}>{waitText(w)}</p>
+        ))}
         <p className="text-[11px] leading-snug text-rb-400">
           No event has moved the shares since, so this is the pool&rsquo;s rate rising on them; nothing is paid out.
           Each row below states the interest since the pool&rsquo;s previous row, and with this line they add up to the
           interest on the card.
         </p>
+      </div>
+    </NoteRowShell>
+  );
+}
+
+/** A figure not worked out yet. */
+const Waiting = ({ symbol }: { symbol: string }) => (
+  <span className="text-sm text-rb-500" data-maple-waits="since-last">
+    &mdash; {symbol}
+  </span>
+);
+
+const waitText = (w: MapleSinceLastWait) =>
+  `The ${w.assetSymbol} interest is worked out once ${waitedGroups(w.folders)} in the timeline ${w.folders.length === 1 ? "is" : "are"} opened: it needs the claim just after the last event, which is in there.`;
+
+/** The row where no pool's figure is known yet. */
+function WaitingRow({ waits }: { waits: MapleSinceLastWait[] }) {
+  const folders = [...new Set(waits.flatMap((w) => w.folders))];
+  const since = `interest since ${formatDayMonth(Math.max(...waits.map((w) => w.lastAt)))}`;
+  return (
+    <NoteRowShell
+      icon="live-window"
+      label={`Since the last event: ${since}, not worked out yet`}
+      marker={{ attr: "data-live-window", value: "maple-since-last-event" }}
+      header={
+        <>
+          <span className="text-sm text-foreground">Since the last event</span>
+          {waits.map((w) => (
+            <Waiting key={w.pool} symbol={w.assetSymbol} />
+          ))}
+          <span className="ml-auto text-xs text-rb-500">
+            {since} &middot; worked out once {waitedGroups(folders)} {folders.length === 1 ? "is" : "are"} opened
+          </span>
+        </>
+      }
+    >
+      <div className="px-5 pb-3 pt-1 text-xs space-y-2">
+        {waits.map((w) => (
+          <p key={w.pool}>{waitText(w)}</p>
+        ))}
       </div>
     </NoteRowShell>
   );

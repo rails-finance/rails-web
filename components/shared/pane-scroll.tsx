@@ -18,6 +18,8 @@ import type { PlacedTimeline } from "@/hooks/usePlacedTimeline";
 import {
   drawMember,
   endsList,
+  GROUP_LIST_EVENT,
+  GROUP_WAIT_MS,
   groupPart,
   groupWaits,
   headOf,
@@ -147,6 +149,8 @@ export function usePaneScroll<R>({
     let aimed = 0;
     let offset = 0;
     let line = 0;
+    // An open group drew other members since the rows were measured.
+    let stale = false;
     let at: HTMLElement | null = null;
     // The rows over each card, back to the card before it: a note stands
     // between two cards and holds no place.
@@ -170,12 +174,19 @@ export function usePaneScroll<R>({
     // event of it for when its card is gone, the scroll that puts it at the
     // line, and whether that scroll is still running.
     // `group`: its group's lowest number, where the list has yet to draw it.
-    let stay: { card: string; event: string; y: number | null; moving: boolean; group?: number | null } | null =
-      left.current && {
-        ...left.current,
-        y: null,
-        moving: false,
-      };
+    // `until`: how long the page goes on to it.
+    let stay: {
+      card: string;
+      event: string;
+      y: number | null;
+      moving: boolean;
+      group?: number | null;
+      until?: number;
+    } | null = left.current && {
+      ...left.current,
+      y: null,
+      moving: false,
+    };
     left.current = null;
     let stopped = 0;
     let stopping = 0;
@@ -207,6 +218,8 @@ export function usePaneScroll<R>({
     const keep: { day: number | null; until: number } = { day: null, until: 0 };
 
     const measure = () => {
+      stale = false;
+      const to = aim == null ? undefined : cards[aim];
       const strip = document.querySelector<HTMLElement>("[data-pane-strip]");
       const dock = document.querySelector<HTMLElement>("[data-pane-dock]");
       if (!strip || !dock) return;
@@ -238,6 +251,8 @@ export function usePaneScroll<R>({
           });
         });
       }
+      // The row a step goes to can stand further on in the rows drawn now.
+      if (to && cards[aim!] !== to) aim = cards.includes(to) ? cards.indexOf(to) : null;
       let from = 0;
       const all = list ? [...list.querySelectorAll<HTMLElement>(".spine-row")] : [];
       over = cards.map((c) => {
@@ -331,6 +346,7 @@ export function usePaneScroll<R>({
     const read = () => {
       frame = 0;
       flags();
+      if (stale) measure();
       if (!map || lead === "drag" || peek > 0 || strayed()) return;
       const got = paneAt(map, window.scrollY + offset);
       pane.setGlide(got && got.day < map.today ? got.day : null, "scroll");
@@ -359,7 +375,8 @@ export function usePaneScroll<R>({
       });
     };
     /** Once the scroll to the row has ended: a page that moves on is given
-     *  another turn. */
+     *  another turn, and one that stopped short of the row, where rows were
+     *  drawn on its way, goes on to it. */
     const stop = (was: number | null) => {
       window.clearTimeout(stopped);
       cancelAnimationFrame(stopping);
@@ -368,15 +385,35 @@ export function usePaneScroll<R>({
         stopping = requestAnimationFrame(() => {
           if (!stay?.moving) return;
           if (window.scrollY !== was) return stop(window.scrollY);
+          if (short()) return stop(null);
           stay.moving = false;
           later();
         });
       }, STOP_MS);
     };
+    /** Sends the page on to the row it goes to, where it stands short of it.
+     *  With a button held (a drag of the page's scrollbar) it does not. */
+    const short = (): boolean => {
+      if (!stay || down || performance.now() > (stay.until ?? 0)) return false;
+      measure();
+      const j = stayCard();
+      if (!map || j < 0) return false;
+      stay.y = map.rows[j].y - offset;
+      const end = document.documentElement.scrollHeight - window.innerHeight;
+      if (Math.abs(window.scrollY - Math.max(0, Math.min(end, stay.y))) <= 2) return false;
+      goTo(map.rows[j].y, true);
+      return true;
+    };
     const stayAt = (i: number) => {
       if (!map || !cards[i]) return;
       const card = cards[i].dataset.paneCard ?? "";
-      stay = { card, event: events[i]?.[0] ?? card, y: map.rows[i].y - offset, moving: true };
+      stay = {
+        card,
+        event: events[i]?.[0] ?? card,
+        y: map.rows[i].y - offset,
+        moving: true,
+        until: performance.now() + GROUP_WAIT_MS,
+      };
       goTo(map.rows[i].y, true);
       stop(null);
     };
@@ -448,6 +485,7 @@ export function usePaneScroll<R>({
       });
     };
     pane.seek = (day, how) => {
+      if (stale) measure();
       if (!map) return;
       waits.drop();
       ahead = null;
@@ -476,6 +514,7 @@ export function usePaneScroll<R>({
       if (!held) release();
     };
     pane.seekCard = (id) => {
+      if (stale) measure();
       const i = cards.findIndex((c) => c.dataset.paneCard === id);
       if (!map || i < 0) return;
       waits.drop();
@@ -517,6 +556,7 @@ export function usePaneScroll<R>({
       });
     };
     pane.step = (dir) => {
+      if (stale) measure();
       if (!map) return;
       const peeked = peek > 0 && at ? cards.indexOf(at) : -1;
       peek = 0;
@@ -724,6 +764,9 @@ export function usePaneScroll<R>({
         if (!held) release();
         return;
       }
+      // The reader's own scroll (a drag of the scrollbar, find in page) lets the
+      // row go before a group draws members, which would bring the page back.
+      strayed();
       later();
     };
     const take = (e: Event) => {
@@ -797,6 +840,14 @@ export function usePaneScroll<R>({
       release();
     };
 
+    // An open group draws the members near the window as the page moves.
+    const onGroup = () => {
+      stale = true;
+      if (stay) remeasure.current();
+      else later();
+    };
+    document.addEventListener(GROUP_LIST_EVENT, onGroup);
+
     remeasure.current();
     const ro = new ResizeObserver(() => remeasure.current());
     for (const sel of ["[data-pane-list]", "[data-event-pane]", "[data-pane-strip]", "body"]) {
@@ -837,6 +888,7 @@ export function usePaneScroll<R>({
       window.clearTimeout(aimed);
       window.clearTimeout(stopped);
       ro.disconnect();
+      document.removeEventListener(GROUP_LIST_EVENT, onGroup);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("wheel", onHand);

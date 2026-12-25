@@ -25,6 +25,10 @@ const FOUND_CACHE_CONTROL = "public, max-age=31536000, immutable";
 // the fallback PNG itself must not be cached long either.
 const FALLBACK_CACHE_CONTROL = "public, max-age=0, s-maxage=300, stale-while-revalidate=600";
 
+/** How long an image with an `unread` card waits for its event: the services
+ *  that fetch a link's image give up soon after. */
+const READ_LIMIT_MS = 5_000;
+
 const PUBLIC_DIR = path.join(process.cwd(), "public");
 
 async function staticFallback(session: SessionProtocol): Promise<Response> {
@@ -36,6 +40,31 @@ async function staticFallback(session: SessionProtocol): Promise<Response> {
   });
 }
 
+/** `load`'s answer, or "late" once the limit has passed. */
+async function withinLimit<T>(load: () => Promise<T>, ms: number): Promise<T | "late"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"late">((resolve) => {
+    timer = setTimeout(() => resolve("late"), ms);
+  });
+  try {
+    return await Promise.race([load(), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * The card a link's id fills alone: the account and transaction, with no
+ * action or figure. A swap's id holds one leg's action, so the card says
+ * "<protocol> event". Null where the id holds no transaction hash.
+ */
+export function eventCardFromId(id: string, ctx: { session: SessionProtocol; subject: string }): EventCardModel | null {
+  const txHash = id.split(":").find((part) => /^0x[0-9a-f]{64}$/i.test(part));
+  if (!txHash) return null;
+  const label = protocolForSession(ctx.session)?.label ?? "Rails";
+  return { ...ctx, actionLabel: `${label} event`, flows: [], txHash };
+}
+
 /**
  * `load` is a family's own bridge from its page loader's tail to the event
  * card model (decode the id, find the event in the served window, map it with
@@ -43,16 +72,22 @@ async function staticFallback(session: SessionProtocol): Promise<Response> {
  * and ends at making sure nothing that bridge does can surface as a broken
  * image, and at drawing the line between "found, so cache forever" and
  * "not found (yet, or ever), so cache briefly" in exactly one place.
+ *
+ * `unread` is the card drawn where the event is not read within READ_LIMIT_MS.
+ * It is cached briefly, so a later fetch can draw the figures.
  */
 export async function eventImage(opts: {
   session: SessionProtocol;
   load: () => Promise<EventCardModel | null>;
+  unread?: EventCardModel | null;
+  limitMs?: number;
 }): Promise<Response> {
   try {
-    const model = await opts.load();
+    const read = opts.unread ? await withinLimit(opts.load, opts.limitMs ?? READ_LIMIT_MS) : await opts.load();
+    const model = read === "late" ? opts.unread : read;
     if (!model) return staticFallback(opts.session);
     const image = await renderEventCard(model);
-    image.headers.set("Cache-Control", FOUND_CACHE_CONTROL);
+    image.headers.set("Cache-Control", read === "late" ? FALLBACK_CACHE_CONTROL : FOUND_CACHE_CONTROL);
     return image;
   } catch (err) {
     console.error(`share-image: failed to render the ${opts.session} event card; serving the static roster card`, err);
