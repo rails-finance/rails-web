@@ -38,6 +38,7 @@ import {
   sameToken,
 } from "@/lib/aave-v4/utils/position-calculation";
 import { borrowRatesByDebt } from "@/lib/aave-v4/borrow-rate";
+import { hubSuffix } from "@/lib/aave-v4/hub-rows";
 import { assetClass } from "@/lib/aave-v4/asset-class";
 import { AT_LINE_HF } from "@/lib/aave-v4/format";
 import { SINGLE_COLLATERAL_SHARE } from "@/lib/aave-family/liquidation-read";
@@ -233,6 +234,8 @@ export interface AaveSpokeCardInfo {
   latestBorrowRate: number | null;
   /** The debt asset `latestBorrowRate` belongs to. */
   latestBorrowRateSymbol: string | null;
+  /** " (Core hub)" where that asset is owed on another hub too, at a rate of its own. */
+  latestBorrowRateAt?: string;
   /** Every reserve this position has ever borrowed, with how much of it was
    *  repaid by the owner and how much liquidators repaid, in tokens. Read
    *  beside `borrowingSymbols` (the debt held now) to say when the debt mix
@@ -1074,12 +1077,14 @@ export function buildSpokeCards(
     // (effectiveBorrowAPR prefers allDebts[].borrowAPR, falls back to inferred).
     let spokeBorrowRate: number | null = null;
     let spokeBorrowRateSymbol: string | null = null;
+    let spokeBorrowRateAt = "";
     for (const e of [...g.events].reverse()) {
       if (!isAaveV4Event(e)) continue;
       const top = borrowRatesByDebt(e.context.data)[0];
       if (top) {
         spokeBorrowRate = parseFloat(top.apr) * 100;
         spokeBorrowRateSymbol = top.symbol;
+        spokeBorrowRateAt = hubSuffix(e.context.data.allDebts ?? [], top);
         break;
       }
     }
@@ -1197,6 +1202,7 @@ export function buildSpokeCards(
       borrowingSymbols,
       latestBorrowRate: spokeBorrowRate,
       latestBorrowRateSymbol: spokeBorrowRateSymbol,
+      ...(spokeBorrowRateAt ? { latestBorrowRateAt: spokeBorrowRateAt } : {}),
       suppliedSymbolsEver: g.result.reserves.filter((r) => r.supplied > 0).map((r) => r.symbol),
       debtReserveHistory,
       healthFactor: factorUnread ? null : calcResult.healthFactor,
@@ -1364,20 +1370,22 @@ export function liquidationBufferFrom(
 }
 
 /** The debt's yearly interest in the debt's token at the latest borrow APY (the
- *  rate compounded over a year), when the position owes one asset and the rate
- *  is that asset's. */
+ *  rate compounded over a year), when the position owes one asset on one hub and
+ *  the rate is that asset's. */
 export function yearlyDebtCost(spoke: AaveSpokeCardInfo): { amount: number; symbol: string } | null {
   const debts = (spoke.debtLegs ?? []).filter((d) => d.amount > 0);
-  if (debts.length !== 1 || spoke.latestBorrowRate == null) return null;
+  if (debts.length !== 1 || spoke.latestBorrowRate == null || spoke.latestBorrowRateAt) return null;
   const d = debts[0];
   if (spoke.latestBorrowRateSymbol && spoke.latestBorrowRateSymbol !== d.symbol) return null;
   return { amount: d.amount * v4Apy(spoke.latestBorrowRate / 100), symbol: d.symbol };
 }
 
 /** "USDC " before "borrow APY" when the position has borrowed more than one
- *  asset, so the rate says whose it is; "" otherwise. */
+ *  asset, so the rate says whose it is, and "USDC (Core hub) " where it owes the
+ *  asset on two hubs; "" otherwise. */
 export function rateSymbolLabel(spoke: AaveSpokeCardInfo): string {
-  return spoke.debtReserveHistory.length > 1 && spoke.latestBorrowRateSymbol
-    ? `${aaveV4DisplaySymbol(spoke.latestBorrowRateSymbol)} `
+  const at = spoke.latestBorrowRateAt ?? "";
+  return (spoke.debtReserveHistory.length > 1 || at) && spoke.latestBorrowRateSymbol
+    ? `${aaveV4DisplaySymbol(spoke.latestBorrowRateSymbol)}${at} `
     : "";
 }

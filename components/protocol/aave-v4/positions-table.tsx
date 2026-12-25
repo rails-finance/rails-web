@@ -16,8 +16,15 @@ const side = (raw: "supplyBalanceRaw" | "debtBalanceRaw") => {
   const on = (r: AaveV4SpokePositionRow): (AaveV4SpokeReserveSummary & { amount: number })[] =>
     r.reserves.map((x) => ({ ...x, amount: scaleChainBalance(x[raw], x.decimals) })).filter((x) => x.amount > 0);
   return {
-    held: (r: AaveV4SpokePositionRow): HeldAsset[] =>
-      on(r).map(({ symbol, address, amount }) => ({ symbol, address, amount })),
+    // A token held on two hubs is one asset, both balances added.
+    held: (r: AaveV4SpokePositionRow): HeldAsset[] => {
+      const by = new Map<string, HeldAsset & { amount: number }>();
+      for (const { symbol, address, amount } of on(r)) {
+        const had = by.get(symbol);
+        by.set(symbol, { symbol, address: had?.address ?? address, amount: (had?.amount ?? 0) + amount });
+      }
+      return [...by.values()];
+    },
     value: {
       of: (r: AaveV4SpokePositionRow): number | null =>
         on(r).reduce<number | null>(

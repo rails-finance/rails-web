@@ -9,7 +9,8 @@ import { fetchAaveV4Hubs, type AaveV4HubsResponse } from "@/lib/api/fetch-aave-v
 let hubs: Promise<AaveV4HubsResponse | null> | null = null;
 
 /** Each asset's collateral factor on a spoke (by display name), as a fraction.
- *  Empty until the read lands, and on a failed read. */
+ *  Empty until the read lands, and on a failed read. A token whose hubs set
+ *  different factors has none here: its name alone does not say which. */
 export function useSpokeCollateralFactors(spokeName: string | undefined): Map<string, number> {
   const [out, setOut] = useState<Map<string, number>>(() => new Map());
   useEffect(() => {
@@ -25,8 +26,11 @@ export function useSpokeCollateralFactors(spokeName: string | undefined): Map<st
       if (!live || !v) return;
       const m = new Map<string, number>();
       for (const l of v.lines) {
-        if (l.spokeName === spokeName && l.lt != null && l.lt > 0 && !m.has(l.symbol)) m.set(l.symbol, l.lt);
+        if (l.spokeName !== spokeName || l.lt == null || l.lt <= 0) continue;
+        const had = m.get(l.symbol);
+        m.set(l.symbol, had == null || had === l.lt ? l.lt : NaN);
       }
+      for (const [symbol, lt] of m) if (Number.isNaN(lt)) m.delete(symbol);
       setOut(m);
     });
     return () => {

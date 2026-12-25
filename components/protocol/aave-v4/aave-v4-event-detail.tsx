@@ -15,6 +15,7 @@ import { StatSubline } from "@/components/shared/state-transition";
 import { hfLabelV4, fmtV4Amount } from "@/lib/aave-v4/format";
 import { PositionRow } from "@/components/shared/position-row";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
+import { movedRow, rowName } from "@/lib/aave-v4/hub-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { borrowRatesByDebt } from "@/lib/aave-v4/borrow-rate";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -78,19 +79,32 @@ function pricePillTitle(symbol: string, source: AaveV4PriceSource, block?: numbe
 /** A single held-debt asset's borrow APY — `4.35% [icon] USDC`. Mirrors the
  *  Debt card's `PositionRow` grammar so a multi-debt position reads its rates
  *  the same way it reads its balances: one labelled row per asset. */
-function BorrowRateRow({ symbol, apr, coord }: { symbol: string; apr: string; coord: EventProvDetail }) {
+function BorrowRateRow({
+  symbol,
+  name,
+  apr,
+  coord,
+}: {
+  symbol: string;
+  name: string;
+  apr: string;
+  coord: EventProvDetail;
+}) {
   const { showTickerLabels } = useTimelineDisplay();
   return (
     <span className="inline-flex items-center gap-1.5 text-sm">
       <span className="font-semibold">
         <Prov
-          info={heldDebtRateProv({ ...coord, asset: symbol }, parseFloat(apr))}
+          info={heldDebtRateProv(
+            { ...coord, asset: name === aaveV4DisplaySymbol(symbol) ? symbol : name },
+            parseFloat(apr),
+          )}
           icon={<TokenChipIcon symbol={symbol} size={16} />}
         >
           {(v4Apy(parseFloat(apr)) * 100).toFixed(2)}%
         </Prov>
       </span>
-      {showTickerLabels && <span className="text-xs">{aaveV4DisplaySymbol(symbol)}</span>}
+      {showTickerLabels && <span className="text-xs">{name}</span>}
     </span>
   );
 }
@@ -126,6 +140,7 @@ export interface AaveV4EventDetailProps {
  *  shared PositionRow; this adapter supplies V4's receipts. */
 function V4PositionRow({
   symbol,
+  name,
   amount,
   before,
   isChanged,
@@ -138,6 +153,8 @@ function V4PositionRow({
   interest,
 }: {
   symbol: string;
+  /** The token, with its hub where the side holds it on more than one. */
+  name: string;
   amount: string;
   before?: string;
   isChanged: boolean;
@@ -169,11 +186,11 @@ function V4PositionRow({
   // is Prov-wrapped (deltaProv) like them.
   const afterN = parseFloat(amount) || 0;
   const afterUsd = priceUsd != null && afterN > 0 ? afterN * priceUsd : undefined;
-  const detail = { ...coord, asset: symbol };
+  const detail = { ...coord, asset: name === aaveV4DisplaySymbol(symbol) ? symbol : name };
   const row = (
     <PositionRow
       symbol={symbol}
-      ticker={aaveV4DisplaySymbol(symbol)}
+      ticker={name}
       amount={amount}
       before={before}
       isChanged={isChanged}
@@ -277,17 +294,6 @@ export function useAaveV4Cells({
     received && (received.eventType === "supply" || received.eventType === "withdraw") ? received : undefined;
   const recDebt =
     received && (received.eventType === "borrow" || received.eventType === "repay") ? received : undefined;
-  /** The leg that moved `sym` on a side, if any. */
-  const legOn = (sym: string, side: "supply" | "debt"): AaveV4Context | undefined => {
-    if (side === "supply") {
-      if (isLiq) return sym === ctx.collateralSymbol ? ctx : undefined;
-      if (isSupplySide && sym === token) return ctx;
-      return recSupply?.reserveSymbol === sym ? recSupply : undefined;
-    }
-    if ((isDebtSide || isLiq) && sym === token) return ctx;
-    return recDebt?.reserveSymbol === sym ? recDebt : undefined;
-  };
-
   const supplyBeforeVal = parseFloat(ctx.supplyBefore ?? "0");
   const supplyAfterVal = parseFloat(ctx.supplyAfter ?? "0");
   const debtBeforeVal = parseFloat(ctx.debtBefore ?? "0");
@@ -297,46 +303,42 @@ export function useAaveV4Cells({
   const baseSupplies = ctx.allSupplies?.length
     ? ctx.allSupplies
     : (isSupplySide || isLiq) && hasOldSupply
-      ? [{ symbol: isLiq ? (ctx.collateralSymbol ?? token) : token, amount: ctx.supplyAfter ?? "0" }]
+      ? [
+          {
+            symbol: isLiq ? (ctx.collateralSymbol ?? token) : token,
+            hub: isLiq ? undefined : ctx.hub,
+            amount: ctx.supplyAfter ?? "0",
+          },
+        ]
       : [];
   const baseDebts = ctx.allDebts?.length
     ? ctx.allDebts
     : (isDebtSide || isLiq) && hasOldDebt
-      ? [{ symbol: token, amount: ctx.debtAfter ?? "0" }]
+      ? [{ symbol: token, hub: ctx.hub, amount: ctx.debtAfter ?? "0" }]
       : [];
 
-  const supplyChangeSym = isLiq ? ctx.collateralSymbol : token;
-  const supplyZeroOut =
-    (isSupplySide || isLiq) &&
-    supplyChangeSym &&
-    supplyAfterVal <= 0.0001 &&
-    supplyBeforeVal > 0.0001 &&
-    !baseSupplies.some((s) => s.symbol === supplyChangeSym);
-  const supplies0 = supplyZeroOut
-    ? [...baseSupplies, { symbol: supplyChangeSym!, amount: ctx.supplyAfter ?? "0" }]
-    : baseSupplies;
-  // A received leg that emptied its reserve keeps its row at zero.
-  const emptied = (c: AaveV4Context | undefined, before?: string, after?: string) =>
-    c?.reserveSymbol != null && parseFloat(after ?? "0") <= 0.0001 && parseFloat(before ?? "0") > 0.0001;
-  const supplies =
-    recSupply &&
-    emptied(recSupply, recSupply.supplyBefore, recSupply.supplyAfter) &&
-    !supplies0.some((r) => r.symbol === recSupply.reserveSymbol)
-      ? [...supplies0, { symbol: recSupply.reserveSymbol!, amount: recSupply.supplyAfter ?? "0" }]
-      : supplies0;
-
-  const debtZeroOut =
-    (isDebtSide || isLiq) &&
-    debtAfterVal <= 0.0001 &&
-    debtBeforeVal > 0.0001 &&
-    !baseDebts.some((d) => d.symbol === token);
-  const debts0 = debtZeroOut ? [...baseDebts, { symbol: token, amount: ctx.debtAfter ?? "0" }] : baseDebts;
-  const debts =
-    recDebt &&
-    emptied(recDebt, recDebt.debtBefore, recDebt.debtAfter) &&
-    !debts0.some((r) => r.symbol === recDebt.reserveSymbol)
-      ? [...debts0, { symbol: recDebt.reserveSymbol!, amount: recDebt.debtAfter ?? "0" }]
-      : debts0;
+  // Each side's rows by token and hub (lib/aave-v4/hub-rows.ts): the reserves
+  // the event moved, and one it emptied kept at zero.
+  const sideRows = (base: AaveV4SnapshotItem[], side: "supply" | "debt") => {
+    const rows = [...base];
+    const legAt = new Map<number, AaveV4Context>();
+    const own = isLiq || (side === "supply" ? isSupplySide : isDebtSide) ? ctx : undefined;
+    for (const c of [own, side === "supply" ? recSupply : recDebt]) {
+      if (!c) continue;
+      const seized = c === ctx && isLiq && side === "supply";
+      const symbol = seized ? ctx.collateralSymbol : c.reserveSymbol;
+      const [before, after] = side === "supply" ? [c.supplyBefore, c.supplyAfter] : [c.debtBefore, c.debtAfter];
+      if (!symbol) continue;
+      const hub = seized ? undefined : c.hub;
+      const i = movedRow(rows, { symbol, hub, after }, new Set(legAt.keys()));
+      if (i >= 0) legAt.set(i, c);
+      else if (parseFloat(after ?? "0") <= 0.0001 && parseFloat(before ?? "0") > 0.0001)
+        legAt.set(rows.push({ symbol, hub, amount: after ?? "0" }) - 1, c);
+    }
+    return { rows, legAt };
+  };
+  const { rows: supplies, legAt: supplyLegs } = sideRows(baseSupplies, "supply");
+  const { rows: debts, legAt: debtLegs } = sideRows(baseDebts, "debt");
   const hasSupplies = supplies.length > 0;
   const hasDebts = debts.length > 0;
 
@@ -419,12 +421,12 @@ export function useAaveV4Cells({
       label: "Collateral",
       changed: isSupplySide || isLiq || recSupply != null,
       value: {
-        lines: supplies.map((s) => {
+        lines: supplies.map((s, i) => {
           // The changed asset is the supply side's primary asset for
           // supply/withdraw, or the collateral asset for liquidations, or a
           // swap's received supply.
-          const leg = legOn(s.symbol, "supply") ?? ctx;
-          const isThisChanged = legOn(s.symbol, "supply") != null;
+          const leg = supplyLegs.get(i) ?? ctx;
+          const isThisChanged = supplyLegs.has(i);
           // Prefer the per-row price (server enriches every snapshot item with
           // its historic USD price). Fall back to the event's primary price on
           // the changed row so older clients / payloads without per-row prices
@@ -434,8 +436,9 @@ export function useAaveV4Cells({
             (!isThisChanged ? undefined : isLiq ? onChain(ctx.collateralPrice)?.usd : onChain(leg.price)?.usd);
           return (
             <V4PositionRow
-              key={s.symbol}
+              key={`${s.symbol}-${i}`}
               symbol={s.symbol}
+              name={rowName(supplies, s)}
               amount={s.amount}
               before={isThisChanged ? leg.supplyBefore : undefined}
               isChanged={isThisChanged}
@@ -468,16 +471,17 @@ export function useAaveV4Cells({
       label: "Debt",
       changed: isDebtSide || isLiq || recDebt != null,
       value: {
-        lines: debts.map((d) => {
-          const leg = legOn(d.symbol, "debt") ?? ctx;
-          const isThisChanged = legOn(d.symbol, "debt") != null;
+        lines: debts.map((d, i) => {
+          const leg = debtLegs.get(i) ?? ctx;
+          const isThisChanged = debtLegs.has(i);
           const priceUsd =
             onChain(d.price)?.usd ??
             (!isThisChanged ? undefined : isLiq ? onChain(ctx.debtPrice)?.usd : onChain(leg.price)?.usd);
           return (
             <V4PositionRow
-              key={d.symbol}
+              key={`${d.symbol}-${i}`}
               symbol={d.symbol}
+              name={rowName(debts, d)}
               amount={d.amount}
               before={isThisChanged ? leg.debtBefore : undefined}
               isChanged={isThisChanged}
@@ -591,7 +595,7 @@ export function useAaveV4Cells({
   // silently switch between them event to event (see borrowRatesByDebt).
   const debtRates = borrowRatesByDebt(ctx);
   if (debtRates.length > 0) {
-    const thisRate = debtRates.find((r) => r.symbol === ctx.reserveSymbol);
+    const thisRate = debtRates.find((r) => r.own);
     const pctOf = (apr: number) => (apr * 100).toFixed(2);
     cells.push({
       kind: "stat",
@@ -601,7 +605,15 @@ export function useAaveV4Cells({
       // the one the previous event on the spoke recorded.
       changed: thisRate != null && previousRate != null && pctOf(parseFloat(thisRate.apr)) !== pctOf(previousRate),
       value: {
-        lines: debtRates.map((r) => <BorrowRateRow key={r.symbol} symbol={r.symbol} apr={r.apr} coord={coord} />),
+        lines: debtRates.map((r) => (
+          <BorrowRateRow
+            key={`${r.symbol}-${r.hub ?? ""}`}
+            symbol={r.symbol}
+            name={rowName(debts, r)}
+            apr={r.apr}
+            coord={coord}
+          />
+        )),
       },
     });
   }

@@ -232,7 +232,9 @@ function openHeadlines(args: AaveV4SpokeMarkdownArgs): string[] {
     out.push(`- **Borrowing:** ${card.borrowingSymbols.join(", ")}`);
   }
   if (card.latestBorrowRate != null) {
-    out.push(`- **Borrow APY:** ${num(v4Apy(card.latestBorrowRate / 100) * 100, 2)}% on current debt`);
+    out.push(
+      `- **Borrow APY:** ${num(v4Apy(card.latestBorrowRate / 100) * 100, 2)}% on ${card.latestBorrowRateAt ? `the ${card.latestBorrowRateSymbol}${card.latestBorrowRateAt} debt` : "current debt"}`,
+    );
   }
   if (sidesDrawn && card.borrowingPowerUsd > 0) {
     out.push(

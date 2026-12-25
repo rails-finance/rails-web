@@ -38,7 +38,7 @@ import {
 } from "@/lib/aave-v4/spoke-cards";
 import { resolvePrice, type PriceEntry } from "@/lib/aave/prices";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
-import { borrowRatesByDebt } from "@/lib/aave-v4/borrow-rate";
+import { borrowRatesByDebt, rateKey } from "@/lib/aave-v4/borrow-rate";
 import type { PriceStripAsset } from "@/components/shared/price-strip";
 import { summariseExternalActors } from "@/lib/shared/external-actor";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
@@ -426,11 +426,12 @@ export function useAaveV4SpokePosition({
     const last = new Map<string, number>();
     for (const e of spokeScopedEvents) {
       if (!isAaveV4Event(e)) continue;
-      const sym = e.context.data.reserveSymbol;
-      if (sym && last.has(sym)) out.set(e.id, last.get(sym)!);
+      const { reserveSymbol: symbol, hub } = e.context.data;
+      const then = symbol ? last.get(rateKey({ symbol, hub })) : undefined;
+      if (then != null) out.set(e.id, then);
       for (const r of borrowRatesByDebt(e.context.data)) {
         const apr = parseFloat(r.apr);
-        if (Number.isFinite(apr)) last.set(r.symbol, apr);
+        if (Number.isFinite(apr)) last.set(rateKey(r), apr);
       }
     }
     return out;
