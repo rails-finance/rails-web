@@ -48,9 +48,17 @@ export function hasPaneTab(tab: PaneTab, parts: PaneParts): boolean {
   return (tab !== "chart" && tab !== "activity") || parts.chart !== "none";
 }
 
-/** The tab that shows: the one asked for, or Figures, which every position has. */
-export function shownPaneTab(asked: PaneTab, parts: PaneParts): PaneTab {
-  return hasPaneTab(asked, parts) ? asked : "figures";
+/** The tab that shows: the one asked for, or Figures, which every position has.
+ *  With none asked for, Chart, where the life is drawn in it, being read or can
+ *  be read again. A life of one day has the price alone there. */
+export function shownPaneTab(asked: PaneTab | null, parts: PaneParts): PaneTab {
+  if (asked) return hasPaneTab(asked, parts) ? asked : "figures";
+  const { chart, flows } = parts;
+  const opens =
+    typeof chart === "string"
+      ? chart === "drawn" && flows === "drawn"
+      : chart.again != null || chart.why === FLOWS_PARTS.reading.chart.why;
+  return opens ? "chart" : "figures";
 }
 
 /** Why the tab stands empty, or null. */

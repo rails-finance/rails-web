@@ -106,10 +106,10 @@ interface PaneState {
   place: "side" | "sheet";
   /** The sheet is raised. */
   open: boolean;
-  /** The tab that shows, and the one last asked for: a tab the position does
-   *  not have gives way to its first. */
+  /** The tab that shows, and the one last asked for: null until the reader or
+   *  the link asks, and the pane stands on Chart where the position has one. */
   tab: PaneTab;
-  asked: PaneTab;
+  asked: PaneTab | null;
   /** The card whose body the pane draws, set once the scroll rests, and its
    *  transaction (null for a group, which holds several). */
   card: string | null;
@@ -210,8 +210,9 @@ function createPane(still = false): EventPane {
   let state: PaneState = {
     place: "side",
     open: false,
-    tab: "figures",
-    asked: "figures",
+    // The picture of the page shows the event's figures.
+    tab: still ? "figures" : "chart",
+    asked: still ? "figures" : null,
     card: null,
     tx: null,
     today: false,
@@ -230,7 +231,7 @@ function createPane(still = false): EventPane {
     figureTab: "overview",
     figureHeld: null,
     sheetCol: "usd",
-    eventSeen: true,
+    eventSeen: still,
     synced: false,
     scrubbing: false,
     joined: false,
@@ -326,16 +327,16 @@ function useFigureParts(pane: EventPane | null, parts: readonly FigurePart[] | u
     });
     let written = "";
     const write = () => {
-      const { tab, figureTab } = pane.get();
+      const { tab, asked, figureTab } = pane.get();
       // The link has the tab that stands; the visit keeps the one asked for.
       const stands = openFigureTab(pane.get());
       // The pane is set as the page scrolls too.
-      const now = `${tab} ${figureTab} ${stands}`;
+      const now = `${tab} ${asked} ${figureTab} ${stands}`;
       if (written === now) return;
       written = now;
       holdFigureTab(figureTab);
       const { pathname, search, hash } = window.location;
-      const next = figureTabSearch(search, tab === "figures" ? stands : null);
+      const next = figureTabSearch(search, tab === "figures" && asked === tab ? stands : null);
       // The query is written again only where the tab in it changed.
       if (linkedFigureTab(search, parts) !== linkedFigureTab(next, parts))
         window.history.replaceState(window.history.state, "", `${pathname}${next}${hash}`);
@@ -411,8 +412,8 @@ export function PaneStrip({ children }: { children: ReactNode }) {
 }
 
 const TABS: { key: PaneTab; label: string }[] = [
-  { key: "figures", label: "Figures" },
   { key: "chart", label: "Chart" },
+  { key: "figures", label: "Figures" },
   { key: "activity", label: "Activity" },
   { key: "map", label: "Map" },
 ];
