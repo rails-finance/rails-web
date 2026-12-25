@@ -316,6 +316,9 @@ export interface TimelineEventsState {
    *  them; null where it states none, or the page narrows by something the
    *  backend does not. */
   daysOfMatches: ReadonlySet<number> | null;
+  /** Something the page alone narrows by is on: a read by place takes the
+   *  types, the assets and the dates. */
+  pageNarrows: boolean;
   /** The filters as a group's header answers them. */
   folderAxes: FolderFilterAxes;
   /** The filters as a read of the whole history takes them; null with none on,
@@ -1398,7 +1401,9 @@ export function useTimelineEvents(
     reach: !gapped || !isFiltered ? null : reachOf(placed, placeKey),
     matchesWhole: gapped
       ? overLife && !pageNarrows && placed!.held >= placed!.total
-      : win.state === "whole" && olderCount === 0 && !olderCountIsFloor,
+      : // A list read by place with no gap left is the whole history, whatever cut it opened on.
+        placed != null || (win.state === "whole" && olderCount === 0 && !olderCountIsFloor),
+    pageNarrows,
     daysOfMatches: gapped && overLife && !pageNarrows ? placed!.days : null,
     folderAxes,
     placeFilter,

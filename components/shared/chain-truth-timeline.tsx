@@ -3074,13 +3074,16 @@ function ChainTruthTimelineBody({
                   (tl.displayedRows ?? []).some(
                     (r) => r.kind === "folder" && folders.stateOf(r.folder.responseId)?.status === "pending",
                   ),
-                scrolls: tl.reach === "life" && !!placed?.gaps.length && !refused,
+                scrolls: tl.reach === "life" && !tl.pageNarrows && !!placed?.gaps.length && !refused,
+                // A control the page shows: a gap's, or the searched line's.
                 press: refused
                   ? null
                   : tl.reach === "loaded" && placed?.gaps.length
                     ? "more"
-                    : loadOlder
-                      ? "older"
+                    : searched && loadOlder
+                      ? loadOlder.state === "failed"
+                        ? "failed"
+                        : "older"
                       : null,
                 groups: tl.matchesWhole,
               })
