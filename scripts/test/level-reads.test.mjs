@@ -11,6 +11,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 const { healthView } = await import("../../lib/shared/flows-health.ts");
+const { llamalendPriceView } = await import("../../lib/llamalend/flows-health.ts");
 
 const browser = await launch();
 const js = browser ? await bundle("level-reads.dom.tsx") : null;
@@ -119,4 +120,35 @@ test("past a missed read, today is the card's health factor, and its level only 
   const today = (o) => view([read(0)], [miss(3)], { liveHf: 3.2, ...o });
   assert.deepEqual(today({}), { health: [0, 1, 2, 9], level: [0, 1, 2] });
   assert.deepEqual(today({ liveLevels: { eth: 625 } }), { health: [0, 1, 2, 9], level: [0, 1, 2, 9] });
+});
+
+test("LlamaLend: a missed read leaves the band and the health without the days it covers", () => {
+  const rows = [0, 3, 6].map((d) => ({
+    ts: (D + d) * 86_400 + 9,
+    block: 100 + d,
+    kind: "borrow",
+    self: true,
+    debtAfter: 5n,
+    n1: 1n,
+    n2: 4n,
+  }));
+  const band = { hasLoan: true, pUp: 2000, pDown: 1800, health: 0.4, basePriceRaw: 2_000n * 10n ** 18n };
+  const reads = new Map([100, 106].map((block) => [block, { block, ...band }]));
+  const drawn = (missed) => {
+    const v = llamalendPriceView(rows, reads, {
+      now: (D + 8) * 86_400,
+      open: true,
+      A: 100,
+      live: null,
+      collSymbol: "WETH",
+      debtSymbol: "crvUSD",
+      cap: 60,
+      missed,
+    });
+    return [v.band, v.health].map((x) => x.points.map((p) => p[0] - D));
+  };
+  const gap = [0, 1, 2, 6, 7, 8];
+  assert.deepEqual(drawn(new Set([103])), [gap, gap]);
+  // A day past the latest ones asked for is worked from its ticks, as before.
+  assert.deepEqual(drawn(new Set())[0], [0, 1, 2, 3, 4, 5, 6, 7, 8]);
 });

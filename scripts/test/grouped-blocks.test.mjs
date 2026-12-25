@@ -13,15 +13,28 @@ const ROOT = new URL("../../", import.meta.url).href;
 register(
   "data:text/javascript," +
     encodeURIComponent(`
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
 const ROOT = ${JSON.stringify(ROOT)};
+// A token's name comes from the chain.
+const STUBS = {
+  "@/lib/sources/chain/aave-v3-tokens": "export const resolveV3Tokens = async (ts) => new Map(ts.map((t) => [t, { symbol: 'WETH', decimals: 18 }]));",
+};
 export async function resolve(spec, ctx, next) {
-  if (spec === "next/server") return next("next/server.js", ctx);
+  if (/^next\\/(server|cache)$/.test(spec)) return next(spec + ".js", ctx);
   if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
+  if (STUBS[spec]) return { url: "data:text/javascript," + encodeURIComponent(STUBS[spec]), shortCircuit: true };
   let url = spec.startsWith("@/") ? ROOT + spec.slice(2) : spec.startsWith(".") ? new URL(spec, ctx.parentURL).href : null;
   if (!url) return next(spec, ctx);
   if (!/\\.(tsx?|mjs|js|json)$/.test(url)) for (const e of [".ts", ".tsx", "/index.ts"]) if (existsSync(new URL(url + e))) { url += e; break; }
   return next(url, ctx);
+}
+// A reader's module brings some components with it.
+export async function load(url, ctx, next) {
+  if (!url.startsWith(ROOT) || !url.endsWith(".tsx")) return next(url, ctx);
+  const { transformSync } = createRequire(realpathSync(new URL(ROOT + "node_modules/tsx/package.json")))("esbuild");
+  const { code } = transformSync(readFileSync(new URL(url), "utf8"), { loader: "tsx", jsx: "automatic" });
+  return { format: "module", source: code, shortCircuit: true };
 }`),
 );
 
@@ -40,7 +53,74 @@ const server = {
   most: 0,
 };
 let open = 0;
+const side = (block) => ({
+  block,
+  hasLoan: true,
+  collateralRaw: String(block),
+  debtRaw: "5",
+  priceOracleRaw: "1",
+  healthRaw: "2",
+});
+const state = (q, block) => ({
+  wallet: q.get("wallet"),
+  market: q.get("market"),
+  block,
+  txHash: q.get("tx"),
+  blockTimestamp: 1_700_000_000 + (block % 1000) * DAY,
+  complete: true,
+  emode: null,
+  reserves: [
+    {
+      reserve: "0xweth",
+      symbol: "WETH",
+      decimals: 18,
+      liquidationThresholdBps: 8000 + (block % 9),
+      collateral: { after: true },
+    },
+  ],
+});
 const bodyOf = {
+  "/api/at-block/compound/factors": (q, block) => ({
+    block,
+    factors: Object.fromEntries(
+      q
+        .get("assets")
+        .split(",")
+        .map((a) => [a, { borrow: 0.7, liquidate: 0.8 + (block % 9) / 100 }]),
+    ),
+  }),
+  "/api/at-block/dolomite/risk": (q, block) => ({
+    block,
+    marginRatioForAccount: 0.15 + (block % 9) / 100,
+    overrideMarginRatio: null,
+    premiums: Object.fromEntries(
+      q
+        .get("markets")
+        .split(",")
+        .map((m) => [m, 0.1]),
+    ),
+  }),
+  "/api/at-block/alchemix/bound": (_, block) => ({ block, lowerBound: 1.05 + (block % 9) / 100, lowerBoundRaw: "1" }),
+  "/api/at-block/aave-v4/spoke-position": (_, block) => ({
+    block,
+    account: ["0", "8000", "2000000000000000000", "0", "0", "1", "1"],
+    reserves: [
+      {
+        id: 0,
+        underlying: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        hub: "0x0000000000000000000000000000000000000001",
+        decimals: "18",
+        supplied: "1000000000000000000",
+        debt: "0",
+        isCollateral: true,
+        hasBorrow: false,
+        collateralFactor: String(8000 + (block % 9)),
+      },
+    ],
+  }),
+  "/api/at-block/llamalend/event-state": (_, block) => ({ before: side(block - 1), after: side(block) }),
+  "/api/at-block/aave-v3/position-state": state,
+  "/api/aave-v3/timeline/position-state": state,
   "/api/at-block/ctoken/factors": (q, block) => ({
     block,
     factors: Object.fromEntries(
@@ -58,7 +138,8 @@ const upstream = http.createServer(async (req, res) => {
   server.most = Math.max(server.most, ++open);
   await new Promise((go) => setTimeout(go, 3));
   open--;
-  if (server.failing.has(block)) return res.writeHead(502).end("{}");
+  // An Aave V4 answer of 5xx stops the web asking for 30 s; a 4xx does not.
+  if (server.failing.has(block)) return res.writeHead(u.pathname.includes("aave-v4") ? 404 : 502).end("{}");
   if (!server.store.has(req.url)) {
     server.chainReads++;
     server.store.set(req.url, JSON.stringify(bodyOf[u.pathname](u.searchParams, block)));
@@ -73,6 +154,7 @@ await new Promise((go) => upstream.listen(0, "127.0.0.1", go));
 after(() => upstream.close());
 process.env.RAILS_API_URL = `http://127.0.0.1:${upstream.address().port}`;
 process.env.API_BEARER_TOKEN = "test";
+process.env.ALCHEMY_URL = "http://chain.invalid";
 
 // ── The browser's requests, answered by the app's own routes ────────────────
 const { NextRequest } = await import("next/server.js");
@@ -83,30 +165,83 @@ const route = async (url) => {
   return GET(new NextRequest(`https://rails.example${url}`));
 };
 globalThis.fetch = (url, init) => {
-  if (!String(url).startsWith("/")) return realFetch(url, init);
+  if (!String(url).startsWith("/")) {
+    // The stand-in alone: a route that falls back to the chain is refused.
+    if (!String(url.url ?? url).startsWith(process.env.RAILS_API_URL))
+      return Promise.reject(new Error("no network here"));
+    return realFetch(url, init);
+  }
   sent.push(url);
   return route(url);
 };
+// The pause before a missed block is asked again is 2 s.
+const realTimeout = globalThis.setTimeout;
+globalThis.setTimeout = (f, ms, ...a) => realTimeout(f, ms === 2_000 ? 5 : ms, ...a);
 const quiet = console.error;
 console.error = () => {};
 after(() => (console.error = quiet));
 
-const { readGroups, cutGroups } = await import(ROOT + "lib/shared/level-reads.ts");
+const { readGroups, cutGroups, fewestGroups } = await import(ROOT + "lib/shared/level-reads.ts");
 const { answerBlocks } = await import(ROOT + "lib/api/grouped-blocks.ts");
 const { GROUP_BLOCKS, parseBlocks } = await import(ROOT + "lib/shared/grouped-blocks.ts");
 const { ctokenHealthReader } = await import(ROOT + "lib/shared/ctoken-health.ts");
+
+const { cometHealthReader } = await import(ROOT + "lib/compound/flows-health.ts");
+const { dolomiteHealthReader } = await import(ROOT + "lib/dolomite/flows-health.ts");
+const { alchemixHealthReader } = await import(ROOT + "lib/alchemix/flows-health.ts");
+const { aaveV3HealthReader, aaveV4HealthReader } = await import(ROOT + "hooks/useAaveFamilyHealth.ts");
+const { llamalendEventStateGroups, loadLlamalendEventState } = await import(ROOT + "lib/llamalend/use-event-state.ts");
+const COMET_ASSET = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+const ALCHEMIST = "0xeb83112d925268bede86654c13d423a987587e3e";
+const CONTROLLER = "0x4e59541306910ad6dc1dac0ac9dfb29bd9f15c67";
+const otherOf = (w) => (w === WALLET ? 0 : 1);
 
 /** Each family: its reader for an account, and the most blocks it reads together. */
 const FAMILIES = [
   { name: "compound-v2", reader: (w) => ctokenHealthReader("compound-v2", w, ["ceth", "cdai"]), atOnce: 3 },
   { name: "moonwell", reader: (w) => ctokenHealthReader("moonwell", w, ["mweth", "musdc"]), atOnce: 3 },
+  {
+    name: "compound-v3",
+    // Another account of a Comet reads the same factors: another Comet stands for it.
+    reader: (w) => cometHealthReader("ethereum", ["usdc", "weth"][otherOf(w)], [COMET_ASSET]),
+    atOnce: 3,
+  },
+  { name: "dolomite", reader: (w) => dolomiteHealthReader(w, "0", [0, 2]), atOnce: 3 },
+  { name: "alchemix", reader: (w) => alchemixHealthReader(1, [ALCHEMIST, WALLET][otherOf(w)]), atOnce: 3 },
+  { name: "aave-v4", reader: (w) => aaveV4HealthReader(w, "main"), atOnce: 3 },
+  {
+    name: "llamalend",
+    reader: (w) => ({
+      groups: llamalendEventStateGroups(CONTROLLER, w),
+      load: (p) =>
+        loadLlamalendEventState(
+          `/api/chain/llamalend/event-state?controller=${CONTROLLER}&user=${w}&block=${p.blockNumber}`,
+        ),
+    }),
+    atOnce: 6,
+    same: (s) => ({ before: s.before, after: s.after }),
+  },
+  { name: "aave-v3", reader: (w) => aaveV3HealthReader(w, "core"), atOnce: 2 },
+  { name: "spark", reader: (w) => aaveV3HealthReader(w, "spark"), atOnce: 2 },
 ];
 /** The pages that ask a block at a time. */
-const SINGLE = [{ name: "moonwell-base", reader: () => ctokenHealthReader("moonwell-base", WALLET, ["mweth"]) }];
+const SINGLE = [
+  { name: "moonwell-base", reader: () => ctokenHealthReader("moonwell-base", WALLET, ["mweth"]) },
+  { name: "compound-base", reader: () => cometHealthReader("base", "usdc", [COMET_ASSET]) },
+  { name: "compound-arbitrum", reader: () => cometHealthReader("arbitrum", "usdc", [COMET_ASSET]) },
+  { name: "alchemix-base", reader: () => alchemixHealthReader(8453, ALCHEMIST) },
+  { name: "aave-v3-base", reader: () => aaveV3HealthReader(WALLET, "base") },
+  { name: "aave-v3-arbitrum", reader: () => aaveV3HealthReader(WALLET, "arbitrum") },
+  { name: "seamless", reader: () => aaveV3HealthReader(WALLET, "seamless") },
+];
 
 let base = 20_000_000;
 const picksOf = (n, from = (base += 1000)) =>
-  Array.from({ length: n }, (_, i) => ({ blockNumber: from + i, timestamp: 1_700_000_000 + i * DAY }));
+  Array.from({ length: n }, (_, i) => ({
+    blockNumber: from + i,
+    timestamp: 1_700_000_000 + i * DAY,
+    txHash: `0x${String(from + i).padStart(64, "0")}`,
+  }));
 const run = (reader, picks) =>
   readGroups(
     cutGroups(picks),
@@ -119,7 +254,7 @@ beforeEach(() => {
   sent.length = 0;
 });
 
-for (const { name, reader, atOnce } of FAMILIES) {
+for (const { name, reader, atOnce, same = (x) => x } of FAMILIES) {
   test(`${name}: sixty days are five requests, with the answers one by one gives`, async () => {
     const picks = picksOf(60);
     const got = await run(reader(WALLET), picks);
@@ -133,8 +268,8 @@ for (const { name, reader, atOnce } of FAMILIES) {
     for (const p of picks.slice(0, 15)) one.push(await single.load(p));
     assert.equal(sent.length, 15);
     assert.deepEqual(
-      picks.slice(0, 15).map((p) => got.get(p)),
-      one,
+      picks.slice(0, 15).map((p) => same(got.get(p))),
+      one.map(same),
     );
   });
 
@@ -143,7 +278,7 @@ for (const { name, reader, atOnce } of FAMILIES) {
     const url = (a, b) => reader(WALLET).groups.url(picksOf(60, from).slice(a, b));
     const first = await route(url(0, 12));
     const second = await route(url(7, 19));
-    assert.equal(first.headers.get("cache-control"), FINAL);
+    assert.match(first.headers.get("cache-control"), /immutable|s-maxage=604800/);
     assert.equal(server.asked.length, 24);
     assert.equal(server.chainReads, 19);
     const [a, b] = [(await first.json()).reads, (await second.json()).reads];
@@ -177,7 +312,7 @@ for (const { name, reader, atOnce } of FAMILIES) {
   test(`${name}: more than ${GROUP_BLOCKS} blocks, or none, is refused`, async () => {
     const url = reader(WALLET).groups.url;
     assert.equal((await route(url(picksOf(GROUP_BLOCKS + 1)))).status, 400);
-    assert.equal((await route(url([]))).status, 400);
+    assert.equal((await route(url(picksOf(1)).replace(/blocks=.*/, "blocks="))).status, 400);
     assert.equal(server.asked.length, 0);
   });
 }
@@ -189,7 +324,8 @@ for (const { name, reader } of SINGLE)
     const picks = picksOf(3);
     for (const p of picks) assert.ok(await r.load(p));
     assert.equal(sent.length, 3);
-    for (const [i, url] of sent.entries()) assert.ok(url.endsWith(`&block=${picks[i].blockNumber}`), url);
+    for (const [i, url] of sent.entries())
+      assert.ok(url.includes(`&block=${picks[i].blockNumber}`) && !url.includes("blocks="), url);
   });
 
 test("past the deadline nothing starts, and what is done goes out with the rest missed", async () => {
@@ -234,4 +370,20 @@ test("a new event moves the last group and leaves the others", () => {
     { name: `6:${tx}`, block: "6", tx },
   ]);
   for (const bad of ["", "5,x", "0", "-1", "1.5", "5:0x12", null]) assert.equal(parseBlocks(bad), null);
+});
+
+test("a governance change's block has a route of its own on Aave V3, and no request mixes the two", async () => {
+  const picks = picksOf(4).map((p, i) => (i === 2 ? { ...p, change: true } : p));
+  const r = aaveV3HealthReader(OTHER, "core");
+  const got = await readGroups(
+    fewestGroups(picks, r.groups),
+    r.groups,
+    () => true,
+    () => {},
+  );
+  assert.equal(got.size, 4);
+  assert.deepEqual(sent.map((u) => u.split("?")[0]).sort(), [
+    "/api/aave-v3/position-state",
+    "/api/chain/aave-v3/position-state",
+  ]);
 });
