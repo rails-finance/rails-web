@@ -45,6 +45,27 @@ async function read(family, how) {
   const tags = page.locator("[data-value-readout]");
   await tags.first().waitFor({ state: "visible", timeout: 20_000 });
   const shown = await tags.allTextContents();
+  // Each side's tag: its middle, from the value pane's top (0) to its foot (1).
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('[data-flow-scale-labels="value"] > div')].every(
+      (e) => e.style.visibility !== "hidden",
+    ),
+  );
+  const { heights, dots } = await page.evaluate(() => {
+    const pane = document.querySelector('[data-flow-scale-labels="value"]').getBoundingClientRect().top;
+    const at = (e) => e.getBoundingClientRect();
+    return {
+      dots: window.t.dots(),
+      heights: Object.fromEntries(
+        [...document.querySelectorAll("[data-flow-scale-label]")]
+          .filter((e) => ["collateral", "debt"].includes(e.dataset.flowScaleLabel))
+          .map((e) => [
+            e.dataset.flowScaleLabel,
+            getComputedStyle(e).visibility === "hidden" ? null : (at(e).top + at(e).height / 2 - pane) / 96,
+          ]),
+      ),
+    };
+  });
   said.push(await page.evaluate(() => window.t.text()));
   const receipts = await page.evaluate(() => window.t.receipts());
   await tab("Figures");
@@ -56,8 +77,20 @@ async function read(family, how) {
   assert.deepEqual(errors, []);
   assert.ok(receipts.length > 10, `${receipts.length} receipts`);
   assert.ok(markdown.length > 500, `${markdown.length} characters of Markdown`);
-  return { tags: shown, receipts, markdown, all: [...said, ...receipts, markdown] };
+  return { tags: shown, heights, dots, receipts, markdown, all: [...said, ...receipts, markdown] };
 }
+const HUE = { collateral: "#3b82f6", debt: "#4ade80" };
+/** A side with no figure draws no dot, and its tag stands at its last one:
+ *  about level with `near`, the same page's tag where the read answered (an
+ *  older last figure sits a little apart from today's). */
+const placed = (p, near) => {
+  for (const [i, side] of ["collateral", "debt"].entries()) {
+    const none = p.tags[i].endsWith("—");
+    assert.equal(p.dots.includes(HUE[side]), !none, `${side} reads "${p.tags[i]}"; dots ${p.dots}`);
+    const off = Math.abs(p.heights[side] - near.heights[side]);
+    assert.ok(off < 0.12, `${side}'s tag is ${off.toFixed(2)} of the pane from its last figure`);
+  }
+};
 const noNaN = (all) => {
   for (const t of all)
     assert.equal(/NaN|Infinity/.exec(t)?.index ?? null, null, t.match(/.{0,60}(NaN|Infinity).{0,60}/)?.[0]);
@@ -66,12 +99,19 @@ const noNaN = (all) => {
 test("Morpho, its live read refused: the collateral has no figure, and its receipt says why", opts, async () => {
   const p = await read("morpho", "refused");
   noNaN(p.all);
+  placed(p, await read("morpho", "read"));
   assert.match(p.tags[0], /^Collateral —$/);
   assert.match(p.tags[1], /^Debt 15K USDC$/);
   assert.ok(
     p.receipts.some((r) => /No USDC figure: wstETH's current price was not read\./.test(r)),
     "no receipt says the current price was not read",
   );
+});
+
+test("a side with no figure on its line: no dot, its tag at the pane's top", opts, async () => {
+  const { ctx, page } = await openPage(browser, { html: shell(css), js, viewport: { width: 800, height: 400 } });
+  assert.deepEqual(await page.evaluate(() => window.t.mark()), { heights: [0, 40, 40], drawn: ["shown"] });
+  await ctx.close();
 });
 
 for (const [family, how] of [
@@ -86,7 +126,11 @@ for (const [family, how] of [
     async () => {
       const p = await read(family, how);
       noNaN(p.all);
-      if (how === "balance") assert.match(p.tags[0], /—$/);
-      else assert.ok(p.tags.length > 0);
+      placed(p, how === "read" ? p : await read(family, "read"));
+      const none = { "compound-v2 refused": [true, true], "compound-v2 balance": [true, false] }[`${family} ${how}`];
+      assert.deepEqual(
+        p.tags.map((t) => t.endsWith("—")),
+        none ?? [false, false],
+      );
     },
   );

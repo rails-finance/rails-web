@@ -12,6 +12,7 @@ import {
 import MorphoPositionView from "@/app/(app)/ethereum/morpho/[positionId]/position-view";
 import CompoundV2PositionView from "@/app/(app)/ethereum/compound-v2/[wallet]/position-view";
 import SparkPositionDetail from "@/app/(app)/ethereum/spark/[wallet]/position-view";
+import { ScrubberMark } from "@/components/shared/lifetime-flows-lw";
 import { PageFixtureProvider } from "@/components/shared/page-fixture";
 import { PositionCardStripProvider, useProtocolRowWords } from "@/components/shared/position-card-strip";
 import { ReceiptRegistry } from "@/components/shared/provenance";
@@ -33,6 +34,19 @@ proto.emit = function () {
 /** As JSON, a figure that is not a number reading NaN where JSON writes null. */
 const text = (x: unknown) =>
   JSON.stringify(x, (_, v) => (typeof v === "number" && !Number.isFinite(v) ? String(v) : v));
+/** Each cursor dot drawn, its pane and colour: the one shape filled at that radius. */
+const dots: { canvas: HTMLCanvasElement; color: string }[] = [];
+const paint = CanvasRenderingContext2D.prototype as Any;
+const { arc, fill } = paint;
+paint.arc = function (x: number, y: number, r: number, ...rest: Any[]) {
+  this.dotAsked = r === 3.5;
+  return arc.call(this, x, y, r, ...rest);
+};
+paint.fill = function (...a: Any[]) {
+  if (this.dotAsked) dots.push({ canvas: this.canvas, color: this.fillStyle });
+  this.dotAsked = false;
+  return fill.apply(this, a);
+};
 const copied: string[] = [];
 Object.defineProperty(navigator, "clipboard", {
   value: { writeText: async (s: string) => void copied.push(s) },
@@ -131,6 +145,49 @@ const Menu = () => h("div", { id: "menu", className: "relative z-50" }, useProto
   receipts: () =>
     [...registries].flatMap((r) => r.getEntries().map(({ info, value, display }) => text({ info, value, display }))),
   copied: () => copied,
+  /** A mark over a side with no figure at all, one placed at its last figure
+   *  and one with a figure: their heights, and the dots drawn. */
+  mark() {
+    const drawn: string[] = [];
+    let heights: (number | null)[] = [];
+    const context = {
+      fillRect() {},
+      beginPath() {},
+      arc() {},
+      stroke() {},
+      fill() {
+        drawn.push((this as Any).fillStyle);
+      },
+    };
+    const mark = new ScrubberMark({
+      grid: { start: 0, step: 86_400, count: 3, t1: 3 * 86_400 },
+      ts: 86_400,
+      colors: { fg: "", bg: "", after: "", ground: "", shade: "" },
+    } as Any);
+    mark.attached({
+      requestUpdate() {},
+      chart: { timeScale: () => ({ logicalToCoordinate: (l: number) => l * 10 }) },
+    } as Any);
+    const series = { priceToCoordinate: () => 40 } as Any;
+    mark.dots = [
+      { series, value: null, color: "none", bare: true },
+      { series, value: 5, color: "last", bare: true },
+      { series, value: 5, color: "shown" },
+    ];
+    mark.onDots = (ys) => void (heights = ys);
+    const target = { useMediaCoordinateSpace: (f: Any) => f({ context, mediaSize: { width: 100, height: 96 } }) };
+    mark
+      .paneViews()[1]
+      .renderer()!
+      .draw(target as Any);
+    return { heights, drawn };
+  },
+  /** The colours of the dots drawn in the value pane, the first of the chart. */
+  dots: () => {
+    const top = document.querySelector('[data-flow-scale-labels="value"]')!.getBoundingClientRect().top;
+    const here = dots.filter((d) => Math.abs(d.canvas.getBoundingClientRect().top - top) < 4);
+    return [...new Set(here.map((d) => d.color))];
+  },
   /** The page's text, seen and hidden, with what a screen reader hears. */
   text: () =>
     [

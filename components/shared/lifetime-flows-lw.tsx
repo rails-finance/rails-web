@@ -63,7 +63,13 @@ import type {
 } from "lightweight-charts";
 import { lwTickLabel, useLwColors, useLwLib, type LwColors } from "@/components/shared/lw-chart-kit";
 import { OldPriceTip, oldLineTip } from "@/components/shared/flow-old-price";
-import type { FlowsLwApi, FlowsLwAxis, FlowsLwLink, FlowsLwView } from "@/components/shared/lifetime-flows-lw-axis";
+import type {
+  FlowsLwApi,
+  FlowsLwAxis,
+  FlowsLwDots,
+  FlowsLwLink,
+  FlowsLwView,
+} from "@/components/shared/lifetime-flows-lw-axis";
 import { flowsBounds } from "@/lib/shared/flows-combined";
 import type { LineScale, PriceScale } from "@/components/shared/lifetime-flows-combined";
 import {
@@ -201,6 +207,11 @@ function sideVerts(model: FlowModel, scale: LineScale, k: Side, today: number): 
   return out;
 }
 
+/** A side's last figure on its line by a day's close, or null. */
+function lastFigure(scale: LineScale, k: Side, day: number): number | null {
+  return scale.points.findLast((p) => p.to <= day && p[k] != null)?.[k] ?? null;
+}
+
 /** The price line's solid and dotted pieces as one line of vertices, each
  *  segment's kind kept, a break between pieces that do not touch; lone days
  *  apart. */
@@ -264,9 +275,18 @@ export interface MarkState {
   colors: LwColors<"fg" | "bg" | "after" | "ground" | "shade"> | null;
 }
 /** A dot is placed through its series, or through `via` on the same scale
- *  where that one holds no point (a series with none has no coordinates). */
-type Dot = { series: ISeriesApi<SeriesType>; via?: ISeriesApi<SeriesType>[]; value: number; color: string };
+ *  where that one holds no point (a series with none has no coordinates).
+ *  `bare`: the side has no figure there, so no dot is drawn and `value` is
+ *  its last one, which places the "—" label; with none, the pane's top. */
+type Dot = {
+  series: ISeriesApi<SeriesType>;
+  via?: ISeriesApi<SeriesType>[];
+  value: number | null;
+  color: string;
+  bare?: boolean;
+};
 const dotY = (d: Dot): number | null => {
+  if (d.value == null) return 0;
   for (const s of [d.series, ...(d.via ?? [])]) {
     const y = s.priceToCoordinate(d.value);
     if (y != null) return y;
@@ -346,7 +366,7 @@ export class ScrubberMark implements ISeriesPrimitive<Time> {
       c.fillStyle = colors.fg;
       c.fillRect(Math.round(x) - 0.5, 0, 1, mediaSize.height);
       for (const d of this.dots) {
-        const y = dotY(d);
+        const y = d.bare ? null : dotY(d);
         if (y == null) continue;
         c.beginPath();
         c.arc(x, y, 3.5, 0, Math.PI * 2);
@@ -513,7 +533,7 @@ export interface LifetimeFlowsLwProps {
   cursorDay: number;
   dim: boolean;
   /** The cursor's figures, where its dots sit. */
-  at: { collateral: number; debt: number; price: number | null; level: number | null; warn?: number | null };
+  at: Omit<FlowsLwDots, "warn"> & { warn?: number | null };
   /** Where the bars' window opens after the first event (absolute day). */
   windowFrom: number | null;
   /** The charts are shown (the panel expanded): the chart is made the first time. */
@@ -710,7 +730,12 @@ export function LifetimeFlowsLw({
     const cs = colors;
     if (marks.current && cs) {
       marks.current.value.forEach((m, i) => {
-        m.dots = valuePanes[i].map((k) => ({ series: s[`area-${k}`], value: v[k], color: cs[k] }));
+        const areas = valuePanes[i].map((k) => s[`area-${k}`]);
+        m.dots = valuePanes[i].map((k, j) => ({
+          series: areas[j],
+          color: cs[k],
+          ...(v[k] == null ? { value: lastFigure(scale, k, day), via: areas, bare: true } : { value: v[k] }),
+        }));
       });
       if (marks.current.price && priced)
         marks.current.price.dots = [
