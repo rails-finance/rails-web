@@ -84,7 +84,7 @@ const moveOf = (t: LidoLendToken) => (raw: bigint, info: Provenance) => {
 
 const taken = (r: LidoLendTimelineRow) => r.src === "liquidation" || r.src === "settle";
 
-function collateralSide({ row, m, coords, label, log }: Args): SheetSide {
+function collateralSide({ row, m, coords, label, log }: Args, read: LidoLendAtBlock | null): SheetSide {
   const amount = amountOf(m.collateral);
   const sym = m.collateral.symbol;
   const after = big(row.coll_after) ?? ZERO;
@@ -125,7 +125,7 @@ function collateralSide({ row, m, coords, label, log }: Args): SheetSide {
             },
           ]
         : [],
-    total: NO_USD,
+    total: after > ZERO && read?.status === "miss" ? { none: W.noPrice } : NO_USD,
     totalAmount: amount(after, collateralAfterProv(sym, coords)),
     totalTip: W.tipCollTotal,
   };
@@ -450,7 +450,7 @@ export function lidoLendSheet(a: Args, read: LidoLendAtBlock | null): EventSheet
       const id = borrow ? "supplied" : undefined;
       return {
         sides: [
-          ...(borrow ? [collateralSide(borrow), debtSide(borrow)] : []),
+          ...(borrow ? [collateralSide(borrow, null), debtSide(borrow)] : []),
           ...(held.lend ? [suppliedSide(at(held.lend), id)] : []),
           ...(held.vault ? [vaultSide(at(held.vault), held.lend || borrow ? "vault" : undefined)] : []),
         ],
@@ -461,7 +461,7 @@ export function lidoLendSheet(a: Args, read: LidoLendAtBlock | null): EventSheet
   }
   return sheetOnRead(() =>
     row.side === "borrow"
-      ? { sides: [collateralSide(a), debtSide(a)], panels: riskPanels(a, read) }
+      ? { sides: [collateralSide(a, read), debtSide(a)], panels: riskPanels(a, read) }
       : { sides: [row.side === "lend" ? suppliedSide(a) : vaultSide(a)], panels: [] },
   );
 }

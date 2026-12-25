@@ -556,7 +556,7 @@ test("open-in-bands: what the AMM sold since the last event is on its line at th
   assert.equal(t.live.pending?.length, 1);
   const p = t.live.pending![0];
   assert.equal(p.bucket, gap < 0 ? LL.softSold : LL.boughtBack);
-  assert.ok(near(p.usd, Math.abs(gap) * f.live!.price * rp.grain));
+  assert.ok(near(p.usd!, Math.abs(gap) * f.live!.price * rp.grain));
 });
 
 test("the borrowed token need not be crvUSD: a tBTC market is drawn in tBTC", () => {
@@ -595,7 +595,7 @@ test("a row with no after-image takes the archive's read at its block, which the
   assert.ok(last.coll < 0.01, `${last.coll} WETH after it`);
   // Since, the AMM bought back about 0.0001 WETH: under a dollar.
   assert.ok(
-    (t.live.pending ?? []).every((x) => x.bucket === LL.boughtBack && x.usd < rp.grain),
+    (t.live.pending ?? []).every((x) => x.bucket === LL.boughtBack && x.usd! < rp.grain),
     "dust since",
   );
 });
@@ -783,7 +783,7 @@ test("partial-last, stored: today's crvUSD in the bands is on the collateral at 
   const last = rp.replayed[rp.replayed.length - 1];
   const gap = s.live!.converted! - last.conv;
   const p = (t.live.pending ?? []).find((x) => x.bucket === (gap > 0 ? LL.softReceived : LL.softSpent));
-  if (Math.abs(gap) > 1e-6) assert.ok(p && near(p.usd, Math.abs(gap) * G), `pending ${gap}`);
+  if (Math.abs(gap) > 1e-6) assert.ok(p && near(p.usd!, Math.abs(gap) * G), `pending ${gap}`);
 });
 
 // A read whose event names no block names none (ui-jobs 743).

@@ -561,6 +561,12 @@ function SidePanel({
               data-sheet-col="phone"
             >
               <AmountCell r={totalAmount} />
+              {/* The dollars were asked for: why the amount stands in their place. */}
+              {col === "usd" && "none" in s.total && s.total.none && (
+                <span className="ml-auto block max-w-28 whitespace-normal text-xs font-normal text-rb-500">
+                  {s.total.none}
+                </span>
+              )}
             </span>
           )}
         </div>
