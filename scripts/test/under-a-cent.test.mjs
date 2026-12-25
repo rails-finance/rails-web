@@ -272,3 +272,35 @@ test("a day's health takes no price over 7 days old", async () => {
     [0, 1, 2, 3, 4, 5, 6, 7, 14, 15, 16, 17, 18, 19, 20],
   );
 });
+
+test("a day's health leaves the asset out against a debt of a dollar or more, and its receipt names it", async () => {
+  const { healthView } = await import("../../lib/shared/flows-health.ts");
+  const usdc = "0xusdc";
+  const on = (usdg, debt, { side = "collateral", unit, eth = 1 } = {}) => {
+    const wire = served(usdg, { side, extra: [["debt", usdc, debt]] });
+    wire.assets[usdc] = { symbol: "USDC", decimals: 6 };
+    wire.days[0][4][0][2] = eth;
+    const t = flowSeriesTimeline(wire, AAVE_V3_FLOW_BUCKETS, null, undefined, "Summed.");
+    t.dailyPrices[usdc] = [[D, 1, 1]];
+    const reads = [{ day: D, block: 1, lt: { [WETH]: 0.8, [USDG]: 0.7, [usdc]: 0 } }];
+    return healthView(unit ? { ...t, unit } : t, reads, {}).health;
+  };
+  const point = (h, day = D + 10) => h.points.find((p) => p[0] === day)?.[1];
+  const days = (h) => h.points.map((p) => p[0] - D);
+  const small = on(0.000001, 1000);
+  assert.deepEqual(days(small), [...Array(21).keys()]);
+  assert.ok(Math.abs(point(small) - (2010 * 0.8) / 1000) < 1e-9, "WETH's part alone");
+  const named = (day) => small.inputs(day).filter((i) => i.label === "USDG left out");
+  assert.deepEqual(
+    named(D + 10).map((i) => [i.value, i.note]),
+    [["0.000001", "no recent price, and worth under a cent at its last one"]],
+  );
+  assert.deepEqual(named(D + 5), [], "a day it has a price");
+  const gap = [...Array(8).keys(), 14, 15, 16, 17, 18, 19, 20];
+  assert.deepEqual(days(on(0.02, 1000)), gap, "worth two cents");
+  assert.deepEqual(days(on(0.000001, 1000, { side: "debt" })), gap, "a debt");
+  assert.deepEqual(days(on(0.000001, 1000, { unit: { symbol: "WETH", scale: 0 } })), gap, "in a token's units");
+  // Against a dollar, a whole WETH is past the health factor's cap.
+  assert.equal(days(on(0.000001, 1, { eth: 0.001 })).length, 21);
+  assert.deepEqual(days(on(0.000001, 0.99, { eth: 0.001 })), gap, "a debt under a dollar");
+});

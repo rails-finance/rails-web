@@ -18,8 +18,11 @@
 //   factor: 0 where its supply backs no debt. Days before the first read take
 //   that read's factors and draw by the sparse rule (every segment dotted). A
 //   day with no debt, or with a held asset unpriced or absent from the read,
-//   has no point. On an open position today's point is the card's health
-//   factor.
+//   has no point; but collateral with no price that is worth under a cent
+//   (`smallWithout`, near-price.ts) is left out where the day's debt is worth
+//   WITHOUT_DEBT_MIN or more, and the receipt names it. That can only lower the
+//   figure, and against a smaller debt it could show. On an open position
+//   today's point is the card's health factor.
 //   A read that was missed (`missed`) leaves its stretch without a point, from
 //   its day to the next read's, and from the first day where it is the
 //   earliest: the read before it is never carried over it. Today's point there
@@ -48,12 +51,17 @@
 import { grownBalance, type FlowSide, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { ProvInput } from "@/components/shared/provenance";
 import type { DayObs, PriceLevel, PriceMarks, PricePoint, PriceSeries } from "@/lib/shared/price-series";
+import { smallWithout } from "@/lib/shared/near-price";
+import { smallAmountText } from "@/lib/shared/flows-sum";
 import { amountText, priceText, shownPrice } from "@/lib/shared/shown-usd";
 import { numberText } from "@/lib/utils/format";
 
 const DAY_S = 86_400;
 /** The cards read a health factor at or above this as ∞. */
 const HF_CAP = 100;
+/** The least a day's debt is worth, in dollars, for its health to leave out
+ *  collateral worth under a cent. */
+const WITHOUT_DEBT_MIN = 1;
 /** A level further than this factor from the day's price is not drawn. */
 const LEVEL_REACH = 10;
 
@@ -266,6 +274,20 @@ function obsAt(obs: readonly DayObs[] | undefined, day: number): number | null {
   return o && o[1] > 0 ? o[1] : null;
 }
 
+/** Collateral a day's figure leaves out: its symbol and its balance. */
+interface LeftOut {
+  symbol: string;
+  amount: number;
+}
+
+const leftOutRows = (xs: readonly LeftOut[] = []): ProvInput[] =>
+  xs.map((x) => ({
+    label: `${x.symbol} left out`,
+    value: smallAmountText(x.amount),
+    kind: "derived",
+    note: "no recent price, and worth under a cent at its last one",
+  }));
+
 /** A day's price as a receipt row prints it, in the timeline's unit. */
 interface DayPrice {
   isOne: (v: number) => boolean;
@@ -292,7 +314,7 @@ export const factorValue = (v: number) => numberText(v, { maximumFractionDigits:
 /** What a day's health factor or ratio is worked from: the balances, the prices
  *  and, on a health factor, each asset's factor. */
 function dayInputs(
-  d: { lines: readonly HealthLine[]; line?: number } | undefined,
+  d: { lines: readonly HealthLine[]; line?: number; without?: readonly LeftOut[] } | undefined,
   price: DayPrice,
   names: RatioInputs | undefined,
   factor: string | null,
@@ -300,6 +322,7 @@ function dayInputs(
   if (!d) return null;
   return [
     ...balanceRows(d.lines, price, names),
+    ...leftOutRows(d.without),
     ...d.lines
       .filter((l) => l.coll > 0 || !price.isOne(l.price))
       .map(
@@ -376,6 +399,10 @@ export function healthView(
   const today = t.today ?? last;
   const end = open ? Math.max(last, today) : last;
   held.clear();
+  const symbols = new Map(days.flatMap((d) => d.balances.map((b) => [b.asset, b.symbol] as const)));
+  const inDollars = !t.unit && !t.sideUnits;
+  const lastPrice = (asset: string, day: number) =>
+    t.dailyPrices?.[asset]?.findLast(([d, p]) => d <= day && p > 0)?.[1];
 
   const ratio = src.ratio;
   const hfPoints: PricePoint[] = [];
@@ -386,7 +413,7 @@ export function healthView(
   const warnLevels = new Map<string, PricePoint[]>();
   // What each day's point is worked from, for its receipt; none on the live
   // point, which is the card's figure.
-  const atDay = new Map<number, { lines: HealthLine[]; line?: number; warn?: number }>();
+  const atDay = new Map<number, { lines: HealthLine[]; line?: number; warn?: number; without?: LeftOut[] }>();
   const push = (to: Map<string, PricePoint[]>, asset: string, p: PricePoint) => {
     const run = to.get(asset);
     if (run) run.push(p);
@@ -420,12 +447,17 @@ export function healthView(
     if (unread && !live) continue;
     // Each asset's balance on each side at the day's close, and its price.
     const lines = new Map<string, { coll: number; debt: number; price: number }>();
+    const without: { asset: string; amount: number }[] = [];
     let priced = true;
     for (const h of held.values()) {
       if (!(h.amount > 0)) continue;
       const amount = grownBalance(t.indexes, h.asset, h.side, h.amount, h.day, h.index, day).amount;
       const price = (live ? t.todayPrices?.[h.asset] : undefined) ?? obsAt(t.dailyPrices[h.asset], day);
       if (price == null) {
+        if (inDollars && h.side === "collateral") {
+          without.push({ asset: h.asset, amount });
+          continue;
+        }
         priced = false;
         break;
       }
@@ -435,6 +467,11 @@ export function healthView(
       lines.set(h.asset, line);
     }
     if (!priced) continue;
+    if (without.length > 0) {
+      const owed = [...lines.values()].reduce((sum, l) => sum + l.debt * l.price, 0);
+      const small = smallWithout(without.map((x) => ({ amount: x.amount, last: lastPrice(x.asset, day) })));
+      if (!small || owed < WITHOUT_DEBT_MIN) continue;
+    }
     let w = 0;
     let debt = 0;
     let known = true;
@@ -456,7 +493,15 @@ export function healthView(
     // grows, so it has no cap: its card prints a dust debt's 0.0%.
     if (!(hf > 0) || (hf >= HF_CAP && ratio?.liquidates !== "above")) continue;
     const block = live ? null : read.block;
-    if (!live) atDay.set(day, { lines: dayLines, line: read.line, warn: read.warn });
+    if (!live)
+      atDay.set(day, {
+        lines: dayLines,
+        line: read.line,
+        warn: read.warn,
+        ...(without.length > 0
+          ? { without: without.map((x) => ({ symbol: symbols.get(x.asset) ?? x.asset, amount: x.amount })) }
+          : {}),
+      });
     let warnShare: number | null = null;
     if (ratio) {
       const line = live ? (o.liveLine ?? (unread ? undefined : read.line)) : read.line;
@@ -544,6 +589,7 @@ export function healthView(
         return d && line != null
           ? [
               ...balanceRows(d.lines, price, names, asset),
+              ...leftOutRows(d.without),
               { label: names[at] ?? at, value: factorValue(line), kind: "chain", pclass: "state" },
             ]
           : null;
