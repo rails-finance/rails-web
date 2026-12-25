@@ -58,8 +58,8 @@ const PROV_EXEMPT =
 
 const FIGURES = [
   { id: "collateral-ratio", label: ratioLabel("cdp"), debt: true },
-  { id: "stability-fee", label: "Stability fee" },
-  { id: "room-to-borrow", label: "Room to borrow" },
+  { id: "stability-fee", label: "Stability fee", unpriced: true },
+  { id: "room-to-borrow", label: "Room to borrow", debt: true },
   { id: "liquidates-at", label: "Liquidates at", debt: true },
 ];
 

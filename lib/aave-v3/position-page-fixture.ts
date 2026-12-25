@@ -13,13 +13,15 @@ import type { AaveV3TimelineResponse } from "../api/fetch-aave-v3-timeline";
 import type { AaveV3FlowSeries } from "../api/fetch-aave-v3-flow-series";
 import type { AaveV3PositionChainResponse } from "../api/fetch-aave-v3-position";
 
-/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each). */
+/** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts opens each):
+ *  `emptied` is the sample where the Pool finds neither side. */
 export const AAVE_V3_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "closed",
   "reopened-open",
   "reopened-closed",
   "liquidated-last",
+  "emptied",
 ]);
 
 /** The rail-map fixture beside each page fixture: its account's answer

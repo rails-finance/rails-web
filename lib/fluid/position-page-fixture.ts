@@ -19,7 +19,8 @@ import type { FluidTimelineResponse } from "../api/fetch-fluid-timeline";
  *  repaid, funded again and absorbed; `past` is the sample at a price that
  *  puts it past its threshold; `supply-only` never borrowed; `shares` owed DEX
  *  pool shares, was liquidated 119 times and then absorbed; `unpriced`
- *  is the sample with two events' prices taken out. */
+ *  is the sample with two events' prices taken out; `no-price` is the
+ *  sample where the vault's oracle gives no price. */
 export const FLUID_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "sample",
   "past",
@@ -27,6 +28,7 @@ export const FLUID_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set([
   "supply-only",
   "shares",
   "unpriced",
+  "no-price",
 ]);
 
 /** The fixture file `name` names, or null. */

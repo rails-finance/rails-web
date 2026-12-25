@@ -29,6 +29,8 @@ import { familyFirstViewWords } from "@/lib/liquity/family-first-view-words";
 import { familyLife } from "@/lib/liquity/family-life";
 import type { LiquityFlowEvent } from "@/lib/shared/liquity-flows";
 import { fmtLtv, liquityFamilyTerms, LTV_LABEL } from "@/lib/liquity/ltv";
+import { branchShutdownState } from "@/lib/liquity-fork/shutdown";
+import { recordedShutdown } from "@/lib/shared/liquity-family-shutdown";
 import { LIQUITY_FORK_CARD_CONFIGS } from "@/lib/shared/liquity-fork-card-config";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 
@@ -133,11 +135,15 @@ export function LiquityForkFirstView({
         limit: mcrPct == null ? null : terms.ltv ? fmtLtv(10000 / mcrPct, 2) : `${mcrPct}%`,
         limitInfo: branchMcrProvOf(protocol, v.collateralType) ?? undefined,
       }}
+      shutDown={
+        (shutdown !== undefined ? shutdown : branchShutdownState(recordedShutdown(protocol, v.collateralType), null)) !=
+        null
+      }
       figures={[
         { id: "collateral-ratio", label: terms.ltv ? LTV_LABEL : terms.ratio },
         { id: "interest-rate", label: "Interest rate" },
         { id: "liquidates-at", label: terms.liquidationPrice },
-        { id: "costs", label: "Costs per year" },
+        { id: "costs", label: "Costs per year", unpriced: true },
       ]}
       ending={v.status === "open" ? null : v.status}
       peaks={{ coll: v.peakCollateral, debt: v.peakDebt }}

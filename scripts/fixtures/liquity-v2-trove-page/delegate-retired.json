@@ -1,0 +1,58 @@
+{
+  "_note": "SYNTHETIC: sample2 with its rate set by a delegate no longer maintained; the events do not show the join.",
+  "base": "sample2",
+  "collateralType": "WETH",
+  "troveId": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+  "troves": {
+    "success": true,
+    "data": [
+      {
+        "id": "3699940815114150029457769178789936292520336494685621842487556598418101648892",
+        "owner": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "lastOwner": "0x6d718a725bd39357cdb3d6bf6b36e1347d952877",
+        "ownerEns": null,
+        "status": "open",
+        "isZombie": false,
+        "collateralType": "WETH",
+        "assetType": "BOLD",
+        "protocolId": "liquity-v2",
+        "debt": {
+          "current": 26853.03,
+          "currentRaw": "26853029370271045346875",
+          "peak": 26872.45,
+          "peakRaw": "26872453156394797246208"
+        },
+        "collateral": {
+          "amount": 25.76,
+          "amountRaw": "25758889520190104709",
+          "valueUsd": 37589.174710127816,
+          "symbol": "WETH",
+          "peakAmount": 25.76,
+          "peakAmountRaw": "25758889520190104709"
+        },
+        "metrics": {
+          "collateralRatio": 139.98113282422705,
+          "interestRate": 0.51
+        },
+        "activity": {
+          "createdAt": 1795127267,
+          "lastActivityAt": 1797062999,
+          "lifetimeDays": 22,
+          "transactionCount": "14",
+          "redemptionCount": 0
+        },
+        "batch": {
+          "isMember": true,
+          "manager": "0xe507e4d0763851a6287238aadd243948d18ab60a",
+          "interestRate": 0.51,
+          "managementFee": 0
+        }
+      }
+    ],
+    "pagination": {
+      "total": 1,
+      "page": 1,
+      "limit": 100
+    }
+  }
+}

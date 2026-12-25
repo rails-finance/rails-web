@@ -54,7 +54,7 @@ const FIGURES = [
 export function AaveV3FirstView({
   card,
   market,
-  chain,
+  chain: served,
   ...rest
 }: {
   /** What the position card takes; the overview reads its slots. */
@@ -64,6 +64,8 @@ export function AaveV3FirstView({
   chain: AaveV3PositionChainResponse | null;
 } & Pick<AaveFamilyFirstViewProps, "life" | "openedAt" | "liquidations" | "priceAssets" | "menu" | "map">) {
   const slots = useAaveV3CardSlots(card);
+  // A read whose calls failed carries zeros.
+  const chain = served && !served.chainStale ? served : null;
   // The Pool the read hit, as the card's room-to-borrow receipt names it.
   const marketPool = useV3Pool();
   const pool = chain
@@ -79,13 +81,15 @@ export function AaveV3FirstView({
       noun={NOUN}
       protocol={{ icon: "aave-v3", name: PROTOCOL }}
       chain={chain}
+      reader="The Pool"
       unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       {...(pool
         ? {
             limitInfo: accountDataProv(AAVE_FAMILY_LIMIT, "currentLiquidationThreshold", pool, card.v.readBy),
           }
         : {})}
-      figures={FIGURES}
+      // An average over several debts weighs them by price.
+      figures={FIGURES.map((f) => (f.id === "borrow-rate" && card.v.borrows.length < 2 ? { ...f, unpriced: true } : f))}
       noCollateral={!card.v.chainHfStale && noCollateralLeft(chain)}
       liquidated={card.v.status === "liquidated"}
       liquidationCount={card.v.liquidationCount}

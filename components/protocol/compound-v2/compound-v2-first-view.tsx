@@ -22,7 +22,12 @@ import {
   type CompoundV2PositionView,
 } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import { compoundV2LiveAnswer, type CompoundV2LiveRead } from "@/components/protocol/compound-v2/compound-v2-risk-slot";
-import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
+import {
+  FirstViewWithReceipts,
+  liquidationNote,
+  NO_FIGURE_WHY,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
 import {
   ctokenUnpriced,
   ctokenClosedFigures,
@@ -173,6 +178,10 @@ export function CompoundV2FirstView({ v, live, captions, flows, priceAssets, men
             : null,
           unpriced,
           unread,
+          // Its debts are the read's, save one the read finds repaid.
+          reader: "Compound V2",
+          why: () =>
+            cv != null && !unread && !(chain!.collateralCapacityUsd! > 0) ? NO_FIGURE_WHY.nothingCounts : undefined,
           limitInfo,
           figures: FIGURES,
           // The debt at which the account can be liquidated, in dollars.

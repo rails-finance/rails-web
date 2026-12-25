@@ -353,8 +353,6 @@ page_words:
 position_words:
   unread: |-
     The account was not read from the Pool. Reload to try again.
-  no_debt_read: |-
-    The Pool reads no debt at block {block}; the balances shown predate the account's latest events.
   no_debt: |-
     This account owes nothing, so it has no health factor and cannot be liquidated.
   # How a closed account's balances left, where no withdrawal took them.

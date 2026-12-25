@@ -168,6 +168,13 @@ const POOL_NO_COLLATERAL = {
   ltv: 0,
   reserves: [{ symbol: "DAI", address: DAI, isCollateral: false, supplyBalanceRaw: "0", debtBalanceRaw: "6860000" }],
 };
+const POOL_DUST_LEFT = {
+  ...POOL_NO_COLLATERAL,
+  reserves: [
+    ...POOL_NO_COLLATERAL.reserves,
+    { symbol: "WETH", address: WETH, isCollateral: true, supplyBalanceRaw: "1", debtBalanceRaw: "0" },
+  ],
+};
 // The Pool holds collateral the index's rows do not list yet.
 const POOL_AHEAD = {
   reserves: [
@@ -176,10 +183,17 @@ const POOL_AHEAD = {
   ],
 };
 const POOL_NO_DEBT = { totalDebtUsd: 0, healthFactor: null };
-const aaveOpen = (o, chain = sparkChain) =>
+const aaveOpen = (o, chain = sparkChain, notCollateral = undefined) =>
   draw(
     h(AaveV3FirstView, {
-      card: { receipts: true, v: sparkView({ market: "core", ...o }), chain, surface: "detail", exports: null },
+      card: {
+        receipts: true,
+        v: sparkView({ market: "core", ...o }),
+        chain,
+        notCollateral,
+        surface: "detail",
+        exports: null,
+      },
       market: "core",
       chain,
       life: null,
@@ -1638,6 +1652,7 @@ process.stdout.write(
       healthFactor: null,
     }),
     compoundRepaid: compound(compoundView(), compoundLive({ borrow: 0, collateral: [{ units: 1, price: 0 }] })),
+    morphoSeized: morpho(morphoView(), { ...morphoLive, collateral: 0, healthFactor: 0 }),
     morphoRepaid: morpho(morphoView(), { ...morphoLive, currentDebt: 0, ltv: null, healthFactor: null, healthy: null }),
     makerUnpriced: maker(makerView({ priceUsd: null, collateralUsd: null })),
     morphoUnpriced: morpho(morphoView(), { ...morphoLive, ltv: null, healthFactor: null, collateralValue: 0 }),
@@ -1955,7 +1970,19 @@ process.stdout.write(
     aaveUnpricedNoDebt: aaveOpen({ ...SEVERAL_UNPRICED, borrows: [] }, { ...sparkChain, ...POOL_NO_DEBT }),
     aaveUnpricedDebt: aaveOpen({ priceByAddress: { [WETH]: 3000 } }, { ...sparkChain, totalDebtUsd: 0 }),
     aaveRepaid: aaveOpen({}, { ...sparkChain, ...POOL_NO_DEBT }),
-    aaveEmptied: aaveOpen({}, { ...sparkChain, ...POOL_NO_DEBT, totalCollateralUsd: 0 }),
+    // The Pool counts nothing behind the debt and still lists a supply row: the
+    // events' collateral stands, or the supply shown is not collateral.
+    ...Object.fromEntries(
+      [
+        ["aaveSeized", undefined],
+        ["aaveUnbacked", new Set([WETH.toLowerCase()])],
+      ].map(([name, notCollateral]) => [
+        name,
+        aaveOpen({ healthFactor: 0 }, { ...sparkChain, ...POOL_DUST_LEFT }, notCollateral),
+      ]),
+    ),
+    aaveEmptied: aaveOpen({ healthFactor: null }, { ...sparkChain, ...POOL_NO_DEBT, totalCollateralUsd: 0 }),
+    sparkEmptied: spark(sparkView({ healthFactor: null }), { ...sparkChain, ...POOL_NO_DEBT, totalCollateralUsd: 0 }),
     sparkUnpricedNoDebt: spark(sparkView({ ...SEVERAL_UNPRICED, borrows: [] }), { ...sparkChain, ...POOL_NO_DEBT }),
     sparkSeveral: spark(
       sparkView({

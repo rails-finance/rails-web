@@ -225,7 +225,8 @@ export function LlamalendPositionNotice({
         },
       ]
     : !loan
-      ? [{ id: "no-loan", node: "The live read found no debt here, so it has no health or bands to state." }]
+      ? // The overview says the read finds no debt, under the balances.
+        []
       : [
           ...(loan.healthFull == null
             ? [

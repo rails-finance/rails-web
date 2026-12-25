@@ -367,24 +367,25 @@ export function fluidCardSlots({
     (r): r is PositionPanelRow => r != null,
   );
   const right: PositionPanelRow[] = [];
+  // The rate needs no price from the vault's oracle.
+  if (live != null && !live.isEmpty && live.borrow > 0 && live.borrowRatePct != null) {
+    right.push({
+      id: "borrow-rate",
+      label: "Borrow rate",
+      tip: "The vault's current borrow rate, annual, read from the vault on chain at the latest block. It floats with how heavily the vault is used.",
+      value: (
+        <Prov info={liveBorrowRateProv(live.vault, pairText, serverReadOf(live))}>
+          {live.borrowRatePct.toFixed(2)}%
+        </Prov>
+      ),
+    });
+  }
   if (riskLive) {
     // Headroom to the borrow gate, in the debt leg's unit (token or shares;
     // dimensionally sound either way: price is debt-leg per col-leg).
     const headroom = fluidRoom(riskLive);
     const colSym = riskLive.supplySymbol ?? poolShareLabel(riskLive.supplyPoolPair) ?? "DEX shares";
     const debtSym = riskLive.borrowSymbol ?? poolShareLabel(riskLive.borrowPoolPair) ?? "DEX shares";
-    if (riskLive.borrowRatePct != null) {
-      right.push({
-        id: "borrow-rate",
-        label: "Borrow rate",
-        tip: "The vault's current borrow rate, annual, read from the vault on chain at the latest block. It floats with how heavily the vault is used.",
-        value: (
-          <Prov info={liveBorrowRateProv(riskLive.vault, pairText, serverReadOf(riskLive))}>
-            {riskLive.borrowRatePct.toFixed(2)}%
-          </Prov>
-        ),
-      });
-    }
     right.push({
       id: "borrow-room",
       label: "Room to borrow",

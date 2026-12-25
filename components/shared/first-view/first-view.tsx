@@ -425,9 +425,16 @@ export function FirstViewSummary({ slots, following }: { slots: FirstViewSlots; 
     );
   return (
     <>
-      This {unit} on {heading.protocol.label}
+      {slots.past ? "At the last event we hold, this" : "This"} {unit} on {heading.protocol.label}
       {heading.market ? ` (${heading.market.label})` : ""}
-      {held.length > 0 ? <> holds {listed(held)}.</> : "."}
+      {held.length > 0 ? (
+        <>
+          {slots.past ? " held " : " holds "}
+          {listed(held)}.
+        </>
+      ) : (
+        "."
+      )}
       {said.length > 0 && <> {listed(said)}.</>}
     </>
   );
@@ -450,7 +457,7 @@ function FirstViewHistorySummary({ history }: { history: FirstViewHistory }) {
 }
 
 export function FirstView({ slots }: { slots: FirstViewSlots }) {
-  const { heading, glance, outcome, headlines, summary, history, note, figures, foot, map } = slots;
+  const { heading, glance, outcome, headlines, notice, summary, history, note, figures, foot, map } = slots;
   // The position's hue for the events list's spine, read here: inside the
   // plain sections the identity is null.
   const identity = usePositionCardIdentity();
@@ -474,8 +481,15 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
             (Miles, 14 and 18 Dec 2026); then the info bar. */}
             <div className="space-y-10">
               <div className={FIRST_VIEW.headlines} data-first-view-headlines="">
-                <div className={FIRST_VIEW.headlinePair}>
-                  <Headlines headlines={headlines} />
+                <div className="min-w-0">
+                  <div className={FIRST_VIEW.headlinePair}>
+                    <Headlines headlines={headlines} />
+                  </div>
+                  {notice && (
+                    <div className={FIRST_VIEW.notice} data-first-view-notice="" data-anatomy="Z1.4">
+                      {notice}
+                    </div>
+                  )}
                 </div>
                 {(outcome || glance) && (
                   <div className={FIRST_VIEW.glanceCell}>

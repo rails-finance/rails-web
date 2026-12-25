@@ -27,6 +27,7 @@ import {
   lifeUnread,
   liquidationNote,
   openForFigure,
+  NO_FIGURE_WHY,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import {
@@ -66,7 +67,7 @@ const PROV_EXEMPT =
 // the account is at or past it.
 const FIGURES = [
   { id: "borrowing-limit-used", label: "Borrowing capacity used", debt: true },
-  { id: ["borrow-apr", "supply-apr"], label: "APR" },
+  { id: ["borrow-apr", "supply-apr"], label: "APR", unpriced: true },
   { id: "room-to-borrow", label: "Room to borrow", debt: true },
   { id: ["liquidates-on-drop", "absorbed-at"], label: "Liquidates on a drop of", debt: true },
 ];
@@ -296,6 +297,16 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
       menu,
     },
     glance: glanceOf(chain),
+    live: chain && {
+      reader: "The Comet",
+      block: chain.blockNumber,
+      ...(side === "borrow" ? { holds: chain.collateral.some((c) => BigInt(c.balanceRaw) > BigInt(0)) } : {}),
+      owes: BigInt(chain.borrowBalanceRaw) > BigInt(0),
+    },
+    why: (id) =>
+      chain && id !== "borrow-apr" && id !== "supply-apr" && chain.basePrice > 0 && !(chain.borrowCapacity > 0)
+        ? NO_FIGURE_WHY.nothingCounts
+        : undefined,
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
     // The liquidation point and the share of it reached open under the borrow

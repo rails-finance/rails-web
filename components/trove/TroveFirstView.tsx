@@ -19,6 +19,9 @@ import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import type { LatestPriceAsset, PricesAt } from "@/components/shared/latest-prices";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { FirstView, FirstViewSummary } from "@/components/shared/first-view/first-view";
+import { DelegateDeprecationNotice } from "@/components/protocol/liquity-family/delegate-deprecation";
+import { NO_FIGURE_WHY } from "@/components/shared/first-view/card-extras";
+import { getBatchManagerByAddress, getBatchManagerDeprecation } from "@/lib/services/batch-manager-service";
 import { unavailableWords } from "@/components/shared/position-card-panel";
 import { FirstViewMapRow, type FirstViewMapWords } from "@/components/shared/first-view/map-row";
 import {
@@ -219,6 +222,10 @@ export function TroveFirstView({
   // Each figure's value as written; the summary says it with an echo of
   // its receipt.
   const ltvText = ltv != null ? pct(ltv) : "—";
+  // A redemption can take an open Trove's whole debt: nothing to weigh, cost
+  // or liquidate.
+  const noDebt = open && debt <= 0 ? { value: NO_FIGURE_WHY.noDebt, unavailable: true as const } : null;
+  const deprecation = open ? getBatchManagerDeprecation(trove.batch.manager) : null;
   const rateText = open ? pct(rate) : "—";
 
   const slots: FirstViewSlots = {
@@ -309,12 +316,22 @@ export function TroveFirstView({
         usd: debtUsd != null ? <Prov info={debtUsdProv(debtSymbol, debtUsd, fp.debt)}>{usdCents(debtUsd)}</Prov> : null,
       },
     ],
+    ...(deprecation
+      ? {
+          notice: (
+            <DelegateDeprecationNotice
+              protocol="liquity-v2"
+              batch={{ managerName: getBatchManagerByAddress(trove.batch.manager)?.name ?? null, deprecation }}
+            />
+          ),
+        }
+      : {}),
     figures: [
       {
         label: troveWords("first_view_ltv"),
         ...(priceless && debt > 0 && coll > 0
           ? { value: priceless, unavailable: true as const }
-          : {
+          : (noDebt ?? {
               value: ltv != null ? <Prov info={fp.cr}>{ltvText}</Prov> : ltvText,
               said:
                 ltv != null ? (
@@ -324,7 +341,7 @@ export function TroveFirstView({
                 ) : (
                   ltvText
                 ),
-            }),
+            })),
         tip: maxLtv ? troveWords("first_view_tip_ltv", { max_ltv: maxLtv }) : troveWords("first_view_tip_ltv_unknown"),
       },
       {
@@ -355,7 +372,7 @@ export function TroveFirstView({
           ) : (
             "—"
           ),
-        ...(liqPrice != null && priceless ? { unavailable: true as const } : {}),
+        ...(liqPrice != null && priceless ? { unavailable: true as const } : noDebt),
         tip:
           liqPrice != null && price != null
             ? troveWords("first_view_tip_drop_priced", {
@@ -379,6 +396,7 @@ export function TroveFirstView({
           ) : (
             "—"
           ),
+        ...noDebt,
         tip: troveWords(fee > 0 ? "first_view_tip_yearly_fee" : "first_view_tip_yearly"),
       },
     ],

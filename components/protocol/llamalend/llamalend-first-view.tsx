@@ -61,8 +61,8 @@ const PROV_EXEMPT =
 const NAME = "the LlamaLend overview's summary";
 const FIGURES: CardFigure[] = [
   { id: "health", label: "Health" },
-  { id: "band-state", label: "Band state" },
-  { id: "bands", label: "Bands" },
+  { id: "band-state", label: "Band state", unpriced: true },
+  { id: "bands", label: "Bands", unpriced: true },
   { id: "converted", label: "Converted" },
 ];
 
@@ -316,6 +316,11 @@ export function LlamalendFirstView({
       menu,
     },
     glance: glanceOf(chain, v.borrowedSymbol),
+    // A read that found no loan carries no figure.
+    live:
+      read && !read.chainStale && !read.hasLoan && v.debt > 0
+        ? { reader: "The Controller", block: read.blockNumber, owes: false }
+        : null,
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     noDebt: false,
     figures: FIGURES,

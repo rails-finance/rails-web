@@ -22,11 +22,17 @@ import {
 } from "@/components/protocol/dolomite/dolomite-position-card";
 import {
   dolomiteHasRisk,
+  dolomitePastLine,
   dolomiteLiveAnswer,
   type DolomiteLiveRead,
 } from "@/components/protocol/dolomite/dolomite-risk-slot";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
-import { FirstViewWithReceipts, liquidationNote, type CardFigure } from "@/components/shared/first-view/card-extras";
+import {
+  FirstViewWithReceipts,
+  liquidationNote,
+  NO_FIGURE_WHY,
+  type CardFigure,
+} from "@/components/shared/first-view/card-extras";
 import {
   ctokenClosedFigures,
   ctokenLifeRead,
@@ -169,6 +175,8 @@ export function DolomiteFirstView({ v, live, captions, flows, priceAssets, menu 
               }
             : undefined,
           figures: FIGURES,
+          why: (id) =>
+            id === "liquidates-on-drop" && chain && dolomitePastLine(chain) ? NO_FIGURE_WHY.pastLine : undefined,
           // The debt at which the account can be liquidated, in dollars.
           besides: { debt: ["liquidation-debt"] },
           closedHeadlines: PEAKS,

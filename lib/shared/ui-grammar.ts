@@ -539,6 +539,9 @@ export const FIRST_VIEW = {
   /** The headlines' columns: two equal halves of the summary's width,
    *  so the second starts at the summary's midpoint (Miles, 18 Dec 2026). */
   headlinePair: "grid max-w-3xl grid-cols-2 items-start [&>*]:pr-6",
+  /** The line on the balances, directly under them: the notes' size, in the
+   *  page's ink. */
+  notice: "mt-4 max-w-3xl text-sm text-foreground/90 [&>div]:mb-0 [&>div]:text-sm",
   /** The glance's cell: under the headlines below lg, the right column from lg. */
   glanceCell: "min-w-0",
   /** The glance's bars: the summary's width below lg (Miles, 18 Dec

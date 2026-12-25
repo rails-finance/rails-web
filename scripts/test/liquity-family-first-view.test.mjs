@@ -35,7 +35,9 @@ test("each fork's overview carries its own hook and draws no map row", () => {
   assert.match(got.basedollarUnread.html, /data-basedollar-first-view=""/);
   assert.match(got.v1Open.html, /data-liquity-v1-first-view=""/);
   const { carried: _, ...drawn } = got;
-  for (const s of Object.values(drawn)) assert.doesNotMatch(s.html, /data-first-view-map/);
+  // Liquity V2 has a map row.
+  for (const [k, s] of Object.entries(drawn))
+    if (!k.startsWith("v2")) assert.doesNotMatch(s.html, /data-first-view-map/, k);
 });
 
 test("an open Trove read live: the card's amounts lead and four figures follow", () => {
@@ -60,12 +62,15 @@ test("each deployment states its ratio its docs' way", () => {
   lacks("v1Open", "branch");
 });
 
-test("a figure the page has not read keeps its place with a dash", () => {
+test("a figure with no value keeps its place and says why", () => {
   // No live read: no costs row in the card's panel.
-  has("basedollarUnread", "Costs per year —");
-  // A shut-down Ebisu branch accrues no interest: no costs row either.
-  has("ebisuShut", "Costs per year —");
-  has("v1Open", "Collateral ratio — Room to borrow — Liquidates at — Debt in front —");
+  has("basedollarUnread", "Costs per year not read");
+  // A shut-down Ebisu branch accrues no interest and liquidates no one.
+  has("ebisuShut", "Liquidation price branch shut down Costs per year branch shut down");
+  has("v1Open", "Collateral ratio not read Room to borrow not read Liquidates at not read Debt in front not read");
+  // A Trove redeemed to no debt.
+  has("asymmetryNoDebt", "Costs per year no debt");
+  lacks("asymmetryNoDebt", "—");
 });
 
 test("a fork's figures hold a bar while its live read is out, and none once it has ended", () => {
@@ -94,7 +99,7 @@ test("a fork's figures hold a bar while its live read is out, and none once it h
   assert.match(got.asymmetryNoDebt.html, /bg-blue-500" data-glance-track/);
   assert.doesNotMatch(got.asymmetryNoDebt.html, /data-first-view-eyeball-unavailable/);
   has("asymmetryFailedUnpriced", "3.2K USDaf of debt. Its interest rate is 5 % .");
-  has("asymmetryFailedUnpriced", "Costs per year —");
+  has("asymmetryFailedUnpriced", "Costs per year not read");
   // A shut-down branch has no costs to wait for.
   assert.equal(bars("ebisuWaiting"), 0);
 });
@@ -234,8 +239,8 @@ test("a live Liquity V1 Trove's summary names both assets and holds no block ele
 
 test("a Liquity V1 or fork Trove whose live read failed leaves no figure waiting", () => {
   for (const label of ["Collateral ratio", "Room to borrow", "Liquidates at", "Debt in front"])
-    has("v1Unread", `${label} —`);
-  has("asymmetryUnread", "Costs per year —");
+    has("v1Unread", `${label} not read`);
+  has("asymmetryUnread", "Costs per year not read");
   for (const k of ["v1Unread", "asymmetryUnread"])
     assert.doesNotMatch(got[k].html, /data-skel-bar|data-card-pending/, k);
 });
@@ -276,4 +281,13 @@ test("A fork's glance tip lists its limit only where the branch's MCR has a reco
   // Ebisu's LBTC branch records no log that set its MCR.
   has("ebisuWaiting", "Minimum Collateral Ratio (MCR), 135%: there the Trove can be liquidated.");
   lacks("ebisuWaiting", "(MCR) 135%.");
+});
+
+test("Liquity V2: a delegate no longer maintained is said under the balances of an open Trove", () => {
+  assert.match(got.v2Deprecated.html, /data-first-view-notice=""/);
+  has("v2Deprecated", "The ARM delegate is no longer maintained");
+  assert.doesNotMatch(got.v2Closed.html, /data-first-view-notice/);
+  // A Trove redeemed to no debt says why it has no figures.
+  has("v2NoDebt", "no debt");
+  assert.doesNotMatch(got.v2NoDebt.html, /data-first-view-notice|>—</);
 });
