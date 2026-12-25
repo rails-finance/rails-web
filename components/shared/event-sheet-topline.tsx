@@ -58,7 +58,7 @@ function SideHeadline({ s }: { s: SheetSide }) {
   const markOf = useFlowMark();
   const usd = "none" in s.total ? null : s.total;
   const none = "none" in s.total ? s.total.none : "";
-  const held = s.totalAmount || usd ? [] : (s.assets ?? []).filter((r) => r.amount);
+  const held = s.totalAmount || usd || s.movedOnly ? [] : (s.assets ?? []).filter((r) => r.amount);
   if (held.length > 0)
     return (
       <div data-topline-headline={s.id ?? s.side}>

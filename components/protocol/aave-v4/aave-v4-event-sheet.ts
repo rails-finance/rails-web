@@ -39,6 +39,7 @@ import { UNPRICED_DUST_TOKENS } from "@/lib/aave-v4/unpriced";
 import { fmtV4Amount, hfLabelV4, HF_CAP } from "@/lib/aave-v4/format";
 import { hubSuffix, movedRow, pairRows, rowName, UNCLEAR } from "@/lib/aave-v4/hub-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
+import { NO_OWNER_WHY, OTHER_POSITION_WHY } from "@/lib/aave-v4/other-owner";
 import { hfOf, premiumAt, type HealthFactorAround } from "@/lib/aave-v4/use-health-factor-around";
 import {
   chainBalanceProv,
@@ -569,6 +570,15 @@ function sheetSide({
     };
   });
 
+  // A reserve emptied on another account's position keeps its balance of 0,
+  // which no total states.
+  if (ctx.otherPosition)
+    for (const m of gone) {
+      const h: Holding = { symbol: m.symbol, hub: m.hub, amount: m.after };
+      const name = rowName(named, h);
+      assets.push({ key: `asset-${name}`, label: name, amount: amountAfter(h, m), tip: TIPS.asset(name, side) });
+    }
+
   const total = sumOf(ctx, after, `The ${side} after this event, in USD`, coord.blockNumber);
   // Where the spoke's snapshot shows one asset held after the event, or none
   // after it emptied the one it moved, the total states its amount (decision
@@ -591,12 +601,13 @@ function sheetSide({
       assets,
       ...(side === "debt" ? { repaid, repaidTip: TIPS.repaid } : {}),
       total: !snapped
-        ? { none: WORDS.unread }
+        ? { none: ctx.otherPosition ? NO_FIGURE : WORDS.unread }
         : total.missing.length === 0
           ? cellOf(total.cell)
           : { none: WORDS.no_price(total.missing) },
       totalAmount: sole && amountAfter(sole, after.length === 1 ? moveAt.get(0) : (moved ?? undefined)),
-      totalTip: TIPS.total(side),
+      movedOnly: ctx.otherPosition,
+      totalTip: ctx.otherPosition ? OTHER_POSITION_WHY : TIPS.total(side),
     },
   };
 }
@@ -652,6 +663,7 @@ export function aaveV4Sheet({
   address,
   hf,
   repaid,
+  note,
 }: {
   ctx: AaveV4Context;
   /** The previous event on this spoke, whose snapshot the carry layer reads. */
@@ -666,9 +678,19 @@ export function aaveV4Sheet({
   hf: HealthFactorAround;
   /** The assets the position once owed on this spoke and owes none of after the event. */
   repaid?: string[];
+  /** The sentence under the panels. */
+  note?: EventSheet["note"];
 }): EventSheet | undefined {
   if (ctx.eventType === "collateral_toggle") return undefined;
-  const noRead = hf.status === "loading" ? SHEET_PENDING : { none: WORDS.no_read };
+  // What another account's position holds is not known here, nor whose it is
+  // where the event names no owner: a figure that needs either is not stated.
+  const other = ctx.otherPosition ? { none: NO_FIGURE, why: OTHER_POSITION_WHY } : null;
+  const noRead =
+    ctx.otherPosition && !ctx.owner
+      ? { none: NO_FIGURE, why: NO_OWNER_WHY }
+      : hf.status === "loading"
+        ? SHEET_PENDING
+        : { none: WORDS.no_read };
 
   return sheetOnRead(() => {
     const coll = sheetSide({ ctx, prev, prevBlock, side: "collateral", coord, label, address, hf });
@@ -699,22 +721,24 @@ export function aaveV4Sheet({
         label: WORDS.fall,
         tip: TIPS.fall,
         value:
-          drop != null
-            ? {
-                text: fallText(drop / 100),
-                info: {
-                  kind: "chain-derived",
-                  summary:
-                    "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this event.",
-                  formula: "1 − 1 ÷ health factor",
-                  inputs: [{ label: "health factor", value: allDigits(h!), kind: "chain", pclass: "state" }],
-                },
-              }
-            : !read
-              ? noRead
-              : {
-                  none: sameAsset ? WORDS.one_asset : h == null ? WORDS.no_debt : h < 1 ? WORDS.liquidatable : "—",
-                },
+          other && drop != null
+            ? other
+            : drop != null
+              ? {
+                  text: fallText(drop / 100),
+                  info: {
+                    kind: "chain-derived",
+                    summary:
+                      "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this event.",
+                    formula: "1 − 1 ÷ health factor",
+                    inputs: [{ label: "health factor", value: allDigits(h!), kind: "chain", pclass: "state" }],
+                  },
+                }
+              : !read
+                ? noRead
+                : {
+                    none: sameAsset ? WORDS.one_asset : h == null ? WORDS.no_debt : h < 1 ? WORDS.liquidatable : "—",
+                  },
       },
     ];
 
@@ -749,7 +773,7 @@ export function aaveV4Sheet({
                   inputs: ltvInputs(ctx),
                 },
               }
-            : { none: "—" },
+            : (other ?? { none: "—" }),
         change:
           ltv != null && ltvPrev != null
             ? {
@@ -804,9 +828,11 @@ export function aaveV4Sheet({
                       ],
                     },
             }
-          : read
-            ? { none: WORDS.unread }
-            : noRead,
+          : other
+            ? other
+            : read
+              ? { none: WORDS.unread }
+              : noRead,
       },
     ];
     const params: SheetStat[] = [
@@ -834,9 +860,10 @@ export function aaveV4Sheet({
     return {
       sides: [coll.side, debt.side],
       panels: [
-        { panel: "risk", rows: risk, caption: drop != null ? WORDS.fall_caption : undefined },
+        { panel: "risk", rows: risk, caption: drop != null && !other ? WORDS.fall_caption : undefined },
         { panel: "limits", rows: limits, breakdown: params },
       ],
+      note,
     };
   });
 }

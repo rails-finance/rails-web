@@ -26,6 +26,7 @@ import { useAaveV4Cells } from "./aave-v4-event-detail";
 import { AaveV4EventExplainer, AaveV4PageSentence, aaveV4LearnMoreContent } from "./aave-v4-event-explainer";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { aaveV4EventProse, aaveV4OtherOwner, type AaveV4Event } from "@/lib/aave-v4/event-prose";
+import { aaveV4PositionOwner } from "@/lib/aave-v4/other-owner";
 import { aaveV4CowView, aaveV4StatedRefund } from "@/lib/aave-v4/swaps";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { CowSurplusLines } from "@/components/protocol/cow/cow-surplus-lines";
@@ -202,15 +203,10 @@ export function AaveV4EventCard({
   const readsForGroup = useContext(SheetLastContext) === event.id;
   const { active, onOpen } = useCardActive(`aave-v4:${event.id}`);
   const fixture = usePageFixture() != null;
+  const positionOwner = aaveV4PositionOwner(ctx, event.wallet);
   const prefetch = () => {
-    if (isCollateralToggle || fixture) return;
-    prefetchHealthFactorAround(
-      ctx.spokeAddress,
-      ctx.owner ?? event.wallet,
-      event.blockNumber,
-      ctx.reserveSymbol,
-      ctx.reserveId,
-    );
+    if (isCollateralToggle || fixture || !positionOwner) return;
+    prefetchHealthFactorAround(ctx.spokeAddress, positionOwner, event.blockNumber, ctx.reserveSymbol, ctx.reserveId);
   };
   // T2: the snapshot as a balance sheet (ui-jobs 330), a collateral toggle as
   // its cell, the prices at this block and the gas in the price row (309).

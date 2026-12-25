@@ -21,6 +21,7 @@
 //     supply/debt pair from mv_aave_v4_positions.
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { aaveV4WithoutOthersLists } from "@/lib/aave-v4/other-owner";
 import { settleFetchMark } from "@/lib/perf/settle-marks";
 
 export type AaveV4ServedStatus = "open" | "closed" | "liquidated";
@@ -126,7 +127,7 @@ export async function fetchAaveV4Timeline({
     const { applyDevCowToV4 } = await import("@/lib/cow/dev-surplus-fixture");
     json = applyDevCowToV4(json);
   }
-  return json;
+  return { ...json, events: aaveV4WithoutOthersLists(json.events ?? [], wallet) };
 }
 
 export async function fetchAaveV4Positions({
