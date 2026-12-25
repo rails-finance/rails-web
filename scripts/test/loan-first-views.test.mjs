@@ -355,3 +355,18 @@ test("the glance: whole with nothing owed, blank and named where a side has no p
 test("Lido Lend's glance tip lists the market's LLTV", () => {
   has("lidoOpen", "LLTV 98%.");
 });
+
+test("a side with nothing in it says so in words, and one not known says that instead", () => {
+  has("llOwesOnly", "owes 17.0K crvUSD, with no collateral.");
+  has("llUnstated", "holds an unstated amount of collateral and 17.0K crvUSD of debt.");
+  has("llNoLoanAgreed", "holds 7.42 WETH of collateral and owes nothing.");
+  has("llLoanUntold", "holds 7.42 WETH of collateral. Its debt was not read.");
+  has("lidoDebtUnstated", "holds 115.90 wstETH of collateral. Its debt was not read.");
+  for (const name of ["llLoanUntold", "lidoDebtUnstated"]) lacks(name, "owes nothing");
+  has("llDebtFailed", "holds 7.42 WETH of collateral. Its debt was not read.");
+  has("fxOwesOnly", "owes 2.2K fxUSD, with no collateral.");
+  has("fxUnstated", "owes 2.2K fxUSD. Its collateral was not read.");
+  has("fxNoDebt", "of collateral and owes nothing.");
+  has("lidoOwesOnly", "owes 105.00 WETH, with no collateral.");
+  has("lidoEnded", "of collateral and owes nothing.");
+});

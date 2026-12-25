@@ -123,6 +123,8 @@ function above(is: (p: NonNullable<Fiber["memoizedProps"]>) => boolean, from = "
   /** Set, the next page read fails. */
   fail: false,
   id: (k: number) => member(k).id,
+  /** The day of the last event of a kind outside the group. */
+  dayOf: (action: string) => Math.floor(old.findLast((e) => e.actionType === action)!.timestamp / 86_400),
   /** Member `k`'s day. */
   day: (k: number) => Math.floor(member(k).timestamp / 86_400),
   /** The first and last of a list of members, by number, all in one second. */

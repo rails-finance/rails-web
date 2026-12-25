@@ -72,7 +72,7 @@ import { compoundV2LifetimeWithOpening, computeCompoundV2CardCaptions } from "@/
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
 import { useCompoundV2Stretches, useNumberedEvents } from "@/hooks/useCompoundV2Stretches";
 import type { CompoundV2Days, CompoundV2Life } from "@/lib/compound-v2/flow-days";
-import { compoundV2TotalsBalances, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
+import { compoundV2PeakLines, compoundV2TotalsStories } from "@/lib/compound-v2/flow-totals";
 import { useCompoundV2Flows, type CompoundV2FixturePrices } from "@/hooks/useCompoundV2Flows";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -365,8 +365,8 @@ export default function CompoundV2PositionView({
         ...(liveView.status === "open"
           ? {}
           : {
-              peakSupplies: withBalancePeaks(liveView.peakSupplies, compoundV2TotalsBalances(served), "supply"),
-              peakBorrows: withBalancePeaks(liveView.peakBorrows, compoundV2TotalsBalances(served), "debt"),
+              peakSupplies: compoundV2PeakLines(served, liveView.peakSupplies, "supply"),
+              peakBorrows: compoundV2PeakLines(served, liveView.peakBorrows, "debt"),
             }),
       };
     if (!whole) return counted;

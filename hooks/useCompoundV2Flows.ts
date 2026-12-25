@@ -64,6 +64,7 @@ import {
   compoundV2TotalsData,
   compoundV2TotalsFacts,
   compoundV2TotalsLife,
+  compoundV2LastPeaks,
   compoundV2TotalsPeaks,
   type CompoundV2Totals,
 } from "@/lib/compound-v2/flow-totals";
@@ -175,6 +176,8 @@ export interface CompoundV2Told {
   totals: FlowsTotalsData | null;
   /** A closed account's best day per side; undefined: from the timeline. */
   peaks?: Record<FlowSide, SidePeakResult> | null;
+  /** They and the card's are since the account was last opened. */
+  lastPeaks?: boolean;
   /** The server's answer. */
   served: CompoundV2Totals | null;
   asked: boolean;
@@ -617,6 +620,7 @@ export function useCompoundV2Flows(p: CompoundV2FlowsInput): {
           words: ctokenFlowWords(VOCAB, borrower),
         }),
       peaks: got && compoundV2TotalsPeaks(got),
+      lastPeaks: got != null && compoundV2LastPeaks(got) != null,
       served: got,
       asked: totals.asked,
       ask: totals.ask,

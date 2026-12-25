@@ -288,6 +288,7 @@ export function TroveFirstView({
             {formatHeadlineAmount(coll, collSymbol)} {collSymbol}
           </Prov>
         ),
+        none: coll <= 0,
         assets: <TokenChipIcon symbol={collSymbol} size={28} filterable={false} />,
         usd:
           collUsd != null ? (
@@ -313,6 +314,7 @@ export function TroveFirstView({
             {formatHeadlineAmount(debt, debtSymbol)} {debtSymbol}
           </Prov>
         ),
+        none: debt <= 0,
         assets: <TokenChipIcon symbol={debtSymbol} size={28} filterable={false} />,
         usd: debtUsd != null ? <Prov info={debtUsdProv(debtSymbol, debtUsd, fp.debt)}>{usdCents(debtUsd)}</Prov> : null,
       },

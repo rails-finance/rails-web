@@ -217,7 +217,7 @@ test("Aave V3 and SparkLend: a debt with no collateral left says so, by the live
     }
     for (const s of ["BareUnread", "BareStale", "AheadSafe", "AheadPast"]) lacks(`${state}${s}`, "no collateral left");
     has(`${state}BareUnread`, "not read");
-    assert.match(got[`${state}BareUnread`].text, / holds [\d. ]*6\.86 DAI of debt\./);
+    assert.match(got[`${state}BareUnread`].text, / owes [\d. ]*6\.86 DAI ?\. Its collateral was not read\./);
     has(`${state}AheadPast`, "liquidatable now");
     // Under None the dropdown keeps the supply that is not collateral, and
     // none of the index's collateral or its total.
@@ -671,7 +671,7 @@ test("The shared overview: a read still out draws the card's bar, a failed one i
   has("waits", "Borrow rate rate unavailable");
   has("waits", "Liquidates on a drop of —");
   // The summary names what has come and leaves out what waits.
-  has("waits", "This account on S holds 12,000 of debt. Its LTV is 40.0%.");
+  has("waits", "This account on S owes 12,000. Its LTV is 40.0%.");
   lacks("waits", "— of collateral");
   // A row beside a headline's assets carries its wait into the dropdown.
   assert.deepEqual(got.waits.besides, [["fee", true]]);
@@ -742,21 +742,38 @@ test("Compound V2: the supplies and the debt lead, the glance marks the collater
   );
   has("v2Failed", "(a replica of its walk). not read");
   // A lender: one headline, no glance, no risk figures.
-  has("v2Lender", "This position on Compound V2 holds $35.0K of supplied assets.");
+  has("v2Lender", "This position on Compound V2 holds $35.0K of supplied assets and owes nothing.");
   assert.doesNotMatch(got.v2Lender.html, /data-first-view-eyeball=/);
   assert.doesNotMatch(got.v2Lender.html, /data-first-view-figure=/);
 });
 
-test("Compound V2: a closed account states its last life; one that reopened names no whole-history peak", () => {
+test("Compound V2: a closed account states its last life; one that reopened says its peaks are the whole history's", () => {
   // closed-repaid-transfers: 10 days in June 2021, then 17 Sep 2021 to 20 Mar
   // 2022; the figures are the last life's (the whole history's interest is
   // $4.9K paid and $866.40 earned).
-  // Two lives: the index's peaks are the whole history's, so neither the
-  // headlines nor the summary state them.
+  // Two lives: the index's peaks are the whole history's, and their labels
+  // say so; the summary names none.
   has("v2Closed", "This account on Compound V2 was closed on 20 Mar 2022, after it last started again from nothing.");
   lacks("v2Closed", "At its peak");
-  lacks("v2Closed", "Peak supplied");
-  assert.doesNotMatch(got.v2Closed.html, /data-first-view-headline=/);
+  has("v2Closed", "Peak supplied, all time");
+  has("v2Closed", "opened again, so this is the highest over its whole history. 714.07");
+  has("v2Closed", "714.07 ETH");
+  has("v2Closed", "Peak debt, all time");
+  has("v2Closed", "100,000 DAI");
+  // The api withholds a pass-through account's peaks: the place says why.
+  // With the last life's peaks, neither label nor receipt speaks of the history.
+  has("v2ClosedLast", "Peak supplied");
+  lacks("v2ClosedLast", "all time");
+  has("v2ClosedLast", "so this is the highest since the position was last opened. 714.07");
+  lacks("v2ClosedLast", "whole history");
+  has(
+    "v2ClosedLast",
+    "This account on Compound V2 was closed on 20 Mar 2022. Since it was last opened, on 17 Sep 2021,",
+  );
+  has("v2ClosedLast", "it supplied at most 714.07 ETH and owed at most 100.0K DAI");
+  has("v2Withheld", "Peak supplied. Not shown: this account mostly supplies and withdraws within one transaction");
+  has("v2Withheld", "This account on Compound V2 was closed on 21 Jan 2026.");
+  lacks("v2Withheld", "At its peak");
   has("v2Closed", "to the event that emptied it. 6 months");
   has("v2Closed", "$4.8K");
   has("v2Closed", "$714.51");
@@ -765,7 +782,7 @@ test("Compound V2: a closed account states its last life; one that reopened name
   // liquidated-protocol-share: the liquidation left dust debt and 29.77 DAI,
   // so it reads open with no debt, and the note says how the borrowing ended.
   assert.doesNotMatch(got.v2Survivor.html, /data-first-view-outcome/);
-  has("v2Survivor", "of supplied assets.");
+  has("v2Survivor", "of supplied assets and owes nothing.");
   lacks("v2Survivor", "of debt");
   assert.match(
     got.v2Survivor.html,
@@ -828,12 +845,12 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
   has("mwFailed", "added up. not read");
   // eth-liquidated-closed: liquidated 24 Jul 2026; the cbBTC left is under a cent.
   // Sixteen lives, each ended when the account emptied, the last from 3 Jul
-  // 2026: the index's peaks are the whole history's, so the summary names none.
+  // 2026: the index's peaks are the whole history's, and their labels say so.
   has(
     "mwLiquidated",
     "This account on Moonwell was liquidated on 24 Jul 2026, after it last started again from nothing.",
   );
-  lacks("mwLiquidated", "Peak supplied");
+  has("mwLiquidated", "Peak supplied, all time");
   has("mwLiquidated", "to the event that emptied it. 21 days");
   // Its liquidation's debt leg and seized supply are two rows of one transaction.
   assert.equal(got.mwCount.text, "1");
@@ -858,9 +875,10 @@ test("Compound V3: the history read tells whether a closed account reopened", ()
   // Still being read: the peaks, the summary and the figures wait.
   assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
   lacks("compoundClosedReading", "At its peak");
-  // weth-repaid emptied and started again: no whole-history peak.
+  // weth-repaid emptied and started again: its peaks are the whole history's.
   has("compoundReopened", "was closed on 1 Oct 2026, after it last started again from nothing.");
-  lacks("compoundReopened", "Peak collateral");
+  has("compoundReopened", "Peak collateral, all time");
+  has("compoundReopened", "Peak debt, all time");
   lacks("compoundReopened", "At its peak");
   // usdt-unlogged keeps a balance after its absorb: the index's word stands,
   // with no note leaning on a life that never ended.
@@ -1087,7 +1105,8 @@ test("Dolomite: a closed account states its last life", () => {
   for (const k of ["dlReopened_liquidated", "dlReopened_closed"]) {
     has(k, "after it last started again from nothing.");
     has(k, "It was liquidated on 10 Oct 2025, before it last started from nothing.");
-    for (const w of ["Outcome Liquidated", "Collateral seized", "Peak collateral", "At its peak"]) lacks(k, w);
+    for (const w of ["Outcome Liquidated", "Collateral seized", "At its peak"]) lacks(k, w);
+    has(k, "Peak collateral, all time");
   }
   // A last life no event ended: the index's word, and no note.
   has("dlUnended", "Outcome Liquidated 10 Oct 2025");
@@ -1167,7 +1186,8 @@ test("Aave V4: a closed position states its last life", () => {
   has("v4Taken", "$950.00");
   has("v4Reopened", "Outcome Closed 21 Apr 2026");
   has("v4Reopened", "It was liquidated on 6 Jan 2026, before it last started from nothing.");
-  for (const w of ["At its peak", "Peak", "Collateral seized"]) lacks("v4Reopened", w);
+  for (const w of ["At its peak", "Collateral seized"]) lacks("v4Reopened", w);
+  has("v4Reopened", "Peak collateral, all time");
   has("v4Unended", "so no event emptied it. —");
 });
 
@@ -1344,4 +1364,91 @@ test("with a debt only the read finds, the figures resting on the debt are the r
     assert.ok(got[name].html.includes('data-first-view-headline="debt"'), name);
   // An average the page has no price for says so.
   assert.match(got.aaveUnlistedSecond.text, /Average borrow rate [^$]*price unavailable|Borrow rate price unavailable/);
+});
+
+/** The summary's words; the parts read only by a screen reader left out. */
+const summaryOf = (html) =>
+  (html.match(/data-first-view-summary=""[^>]*>(.*?)<\/p>/s)?.[1] ?? "")
+    .replace(/<span class="sr-only".*?<\/span>/g, "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .replace(/ (?=[.,])/g, "");
+
+test("a side with nothing in it says so in words, and one not read says that instead", () => {
+  const said = {
+    // Nothing supplied.
+    v2OwesOnly: "This position on Compound V2 owes 12.0K DAI, with nothing supplied.",
+    mwOwesOnly: "This position on Moonwell owes $4.2K, with nothing supplied.",
+    dlOwesOnly: /^This account on Dolomite owes 2\.0K.*, with nothing supplied\./,
+    v4OwesOnly: /^This position on Aave V4 \(Main spoke\) owes 1\.0K.*, with no collateral\./,
+    compoundOwesOnly: "This account on Compound V3 (USDC) owes 12.0K USDC, with no collateral.",
+    morphoOwesOnly: "This position on Morpho Blue (wstETH / WETH) owes 18.20 WETH, with no collateral.",
+    makerOwesOnly: /^This vault on Maker \(ETH-A\) owes 9\.9K.*, with no collateral\./,
+    v4OwesOnlyPrices: /owes 1\.0K.*, with no collateral\./,
+    // A supply that backs nothing is still supplied.
+    v4SuppliedNotBacking: /supplies 1\.00.* and owes nothing\.$/,
+    // The supply not read.
+    v2OwesOnlyFailed: "This position on Compound V2 owes 12.0K DAI. Its supplied assets were not read.",
+    mwOwesOnlyFailed: "This position on Moonwell owes $4.2K. Its supplied assets were not read.",
+    dlOwesOnlyFailed: /^This account on Dolomite owes 2\.0K.*\. Its supplied assets were not read\./,
+    v4UnsuppliedFailed: /owes 1\.0K.*\. Its collateral was not read\.$/,
+    compoundOwesOnlyFailed: "This account on Compound V3 (USDC) owes 12.0K USDC. Its collateral was not read.",
+    morphoOwesOnlyFailed: "This position on Morpho Blue (wstETH / WETH) owes 18.20 WETH. Its collateral was not read.",
+    sparkBareUnread: /owes 6\.86.*\. Its collateral was not read\./,
+    aaveBareUnread: /owes 6\.86.*\. Its collateral was not read\./,
+    // Nothing owed.
+    v2Lender: "This position on Compound V2 holds $35.0K of supplied assets and owes nothing.",
+    mwUnpricedNoDebt: "This position on Moonwell holds $5.8K of supplied assets and owes nothing.",
+    dlLender: /of supplied assets and owes nothing\.$/,
+    v4Supplier: /supplies .* and owes nothing\.$/,
+    morphoNoDebt: /of collateral and owes nothing\./,
+    makerNoDebt: /of collateral and owes nothing\./,
+    compoundUnpricedNoDebt: /of collateral and owes nothing\./,
+    aaveUnpricedNoDebt: /of collateral and owes nothing\./,
+    sparkNoDebt: /of collateral and owes nothing\./,
+    // The debt not read, one amount not read, and neither side holding.
+    v2DebtUnread: "This position on Compound V2 holds $35.0K of supplied assets. Its debt was not read.",
+    v2LegUnread: "This position on Compound V2 owes 12.0K DAI. Its supplied ETH was not read.",
+    v2Neither: "This position on Compound V2 holds nothing and owes nothing.",
+    // Supplied, and none of it collateral.
+    aaveUnbacked: /supplies 10\.00.* and owes 12\.0K/,
+  };
+  for (const [name, words] of Object.entries(said)) {
+    const summary = summaryOf(got[name].html);
+    if (typeof words === "string") assert.ok(summary.startsWith(words), `${name}: ${summary}`);
+    else assert.match(summary, words, name);
+    assert.ok(!summary.includes("—"), `${name}: ${summary}`);
+  }
+});
+
+test("an account with no state recorded is not said to hold or owe nothing, or to be open", () => {
+  for (const name of ["aaveNoState", "mwNoState"]) {
+    assert.match(summaryOf(got[name].html), /has balances that were not read\./, name);
+    assert.doesNotMatch(got[name].text, /None|nothing/, name);
+  }
+});
+
+test("an empty side's headline says None, and one not known never does", () => {
+  const headOf = (name) =>
+    got[name].html
+      .split('data-first-view-headline="collateral"')[1]
+      .split("data-first-view-")[0]
+      .replace(/<[^>]+>/g, " ");
+  for (const p of ["v2", "mw", "dl", "v4", "compound", "morpho", "maker"])
+    assert.match(headOf(`${p}OwesOnly`), /None\s/, p);
+  for (const name of [
+    "v2OwesOnlyFailed",
+    "mwOwesOnlyFailed",
+    "dlOwesOnlyFailed",
+    "v4AllFailed",
+    "morphoOwesOnlyFailed",
+  ])
+    assert.doesNotMatch(headOf(name), /None\s/, name);
+});
+
+test("the summary does not say nothing is there where the read finds something the events do not show", () => {
+  for (const name of ["aaveUnlisted", "aaveUnlistedInRows", "aaveUnlistedLater", "aaveUnlistedUntold", "sparkUnlisted"])
+    assert.doesNotMatch(summaryOf(got[name].html), /nothing|not read/, name);
+  for (const name of ["aaveAheadSafe", "sparkAheadSafe", "aaveAheadPast"])
+    assert.doesNotMatch(summaryOf(got[name].html), /no collateral|not read/, name);
 });

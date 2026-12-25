@@ -263,6 +263,8 @@ function explanationParts({
             , plus {takeFee.toLocaleString("en-US", { maximumFractionDigits: takeFee < 0.01 ? 6 : 2 })} {mytSymbol} for
             the market&rsquo;s {(feeBps / 100).toLocaleString("en-US")}% redemption fee
           </>
+        ) : feeBps == null ? (
+          <>, plus the market&rsquo;s redemption fee, whose rate was not read</>
         ) : null}
         .
       </>

@@ -240,6 +240,7 @@ export function FrankencoinFirstView({
   const parent = v.isClone ? (cloneParent ?? v.original ?? null) : null;
   const slots = cardFirstViewSlots({
     card: overviewCard(card, v, running, count, chainPending && !chain),
+    empty: [...(v.collateral != null && v.collateral <= 0 ? ["collateral"] : []), ...(v.minted <= 0 ? ["debt"] : [])],
     hook: "frankencoin-first-view",
     noun: POSITION_NOUN.frankencoin,
     heading: {

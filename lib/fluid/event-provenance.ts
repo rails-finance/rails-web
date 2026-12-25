@@ -178,7 +178,7 @@ export interface FluidMove {
 }
 
 const tokenValue = (amount: string | null | undefined, sym: string): string =>
-  amount == null ? "—" : `${formatExactDecimal(amount)} ${sym}`;
+  amount == null || !/^-?\d+(\.\d*)?$/.test(amount) ? "—" : `${formatExactDecimal(amount)} ${sym}`;
 
 /** A leg's balance BEFORE this event = after − this event's own delta. */
 const beforeProv = (

@@ -103,6 +103,15 @@ test("the cToken account cells and sheet: waiting, answered, failed", () => {
   }
 });
 
+test("Compound V2: a sheet that owes nothing says so, and says the rest is not shown for past events", () => {
+  const unread = "Not shown for past events";
+  const rest = { borrowable: unread, "collateral-factor-DAI": unread };
+  assert.deepEqual(got.ctoken.figures, [
+    { "collateral-can-fall": "No debt", "limit-used": "No debt", ...rest },
+    { "collateral-can-fall": unread, "limit-used": unread, ...rest },
+  ]);
+});
+
 test("Compound V3: a failed read leaves the event's own figures, and — for collateral the event does not state", () => {
   const { reading, answered, failed } = got.compound;
   assert.equal(count(reading.html, PENDING), 2);

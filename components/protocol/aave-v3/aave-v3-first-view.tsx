@@ -8,6 +8,7 @@ import type { FirstViewMapWords } from "@/components/shared/first-view/map-row";
 import {
   AaveFamilyFirstView,
   aaveFamilyUnpriced,
+  emptySides,
   type AaveFamilyFirstViewProps,
 } from "@/components/protocol/aave-family/aave-family-first-view";
 import { useAaveV3CardSlots } from "@/components/protocol/aave-v3/aave-v3-position-card";
@@ -84,6 +85,7 @@ export function AaveV3FirstView({
   return (
     <AaveFamilyFirstView
       card={slots}
+      empty={emptySides(card.v)}
       words={aaveFamilyFirstViewWords(PROTOCOL, MARKET_NAME[market] ?? market)}
       hook="aave-v3-first-view"
       noun={NOUN}

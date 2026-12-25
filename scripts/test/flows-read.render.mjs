@@ -228,6 +228,43 @@ const ctoken = (focus, states, eventId = "mint") =>
     (el) => h(CTokenLedgerContext.Provider, { value: { states, brand: "Compound" } }, el),
   );
 
+/** What the last row's sheet says of Risk and Limits. */
+const riskFigures = (rows) => {
+  const replay = ctokenFlowReplay(rows, cOpts);
+  const { id, kind, side } = { side: rows.length > 1 ? "debt" : "supply", ...rows.at(-1) };
+  let out;
+  const Card = () => {
+    const sheet = useCompoundV2Sheet({
+      ctx: { eventType: kind === "supply" ? "mint" : kind, market: "dai", marketSymbol: "DAI", side },
+      eventId: id,
+      label: "Event",
+    });
+    out = Object.fromEntries(
+      sheet.panels.flatMap((p) => [...p.rows, ...(p.breakdown ?? [])]).map((r) => [r.key, r.value.none]),
+    );
+    return null;
+  };
+  draw(
+    { read: "done", timeline: ctokenFlowTimeline(rows, cOpts), events: ctokenFocusEvents(replay) },
+    h(CTokenLedgerContext.Provider, { value: { states: ctokenEventStates(replay), brand: "Compound" } }, h(Card)),
+  );
+  return out;
+};
+const owed = {
+  ...mint,
+  id: "borrow",
+  ts: T0 + 60,
+  block: 101,
+  tx: "0xborrow",
+  kind: "borrow",
+  supplyBefore: null,
+  supplyAfter: null,
+  debtBefore: 0,
+  debtAfter: 100,
+  exchangeRate: null,
+  amount: 100,
+};
+
 // ── Compound V3: a borrow, which states the base and no collateral, and a
 // collateral supply, which states the asset it moved, and a base supply ──
 const { CompoundFlowReplayContext } = await import("@/components/protocol/compound/compound-ledger");
@@ -335,6 +372,7 @@ process.stdout.write(
       failed: ctoken({ read: "failed" }, null),
       withheld: ctoken({ read: "withheld" }, null),
       missing: ctoken(cAnswered, cStates, "other"),
+      figures: [riskFigures([mint]), riskFigures([mint, owed])],
     },
     compound: {
       reading: compound({ read: "reading" }, null),
