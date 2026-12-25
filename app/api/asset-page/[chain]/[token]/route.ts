@@ -8,7 +8,7 @@
 // It serves the app's own links; the retired /assets URLs are not forwarded.
 
 import { NextRequest, NextResponse } from "next/server";
-import { fetchAssetExplorerServer } from "@/lib/api/fetch-asset-explorer-server";
+import { fetchAssetCardsServer } from "@/lib/api/fetch-asset-explorer-server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { chainOfSlug } from "@/lib/shared/asset-roster";
 import { FROM_PARAM, parseVia, safeFrom, VIA_PARAM } from "@/lib/shared/asset-via";
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const chain = chainOfSlug(slug) ?? (Number(slug) || null);
   const t = token.toLowerCase();
   if (chain == null || !/^0x[0-9a-f]{40}$/.test(t)) return NextResponse.redirect(back, 307);
-  const data = await fetchAssetExplorerServer(readerIpFromRequest(request)).catch(() => null);
+  const data = await fetchAssetCardsServer(readerIpFromRequest(request)).catch(() => null);
   // A failed read is no answer about the token: say so, with the way back.
   if (!data) return unread(back);
   const card = data?.cards.find((c) => c.chains.some((x) => x.chain === chain && x.token === t));
