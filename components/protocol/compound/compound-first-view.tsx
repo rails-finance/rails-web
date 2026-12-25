@@ -7,7 +7,7 @@
 // closed account's lifetime figures come from the page's Lifetime flows
 // (`compoundLife`).
 
-import { useUnreadAtShow } from "@/components/shared/position-page/page-shown";
+import { UNREAD_FLOWS, useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import { figureReceipt } from "@/lib/shared/figure-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
 import { cvCollateralFactorProv } from "@/lib/compound/markets-provenance";
@@ -271,9 +271,6 @@ export interface CompoundFirstViewProps {
   history?: LoadedHistory;
 }
 
-/** The history as a page shown without it has it. */
-const NO_FLOWS: CompoundFirstViewProps["flows"] = { read: "failed", replay: null };
-
 export function CompoundFirstView({
   v: served,
   live,
@@ -286,7 +283,7 @@ export function CompoundFirstView({
     loaded.read === "reading" && (served.status !== "open" || served.everLiquidated),
     true,
   );
-  const flows = kept ? NO_FLOWS : loaded;
+  const flows = kept ? UNREAD_FLOWS : loaded;
   const last = useMemo(
     () => (served.status === "open" ? null : compoundLastPeaks(flows, served.peak, served.base.decimals)),
     [flows, served],

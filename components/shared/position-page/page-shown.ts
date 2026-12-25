@@ -21,3 +21,6 @@ export function useUnreadAtShow<T>(reading: boolean, now: T): { kept: T | null; 
   }
   return { kept: kept && kept.value, release: useCallback(() => setKept(null), []) };
 }
+
+/** The flows as a page shown without them has them. */
+export const UNREAD_FLOWS = { read: "failed" as const, timeline: null, replay: null };

@@ -49,7 +49,7 @@ import {
   ctokenLifeProv,
   type CTokenFlows,
 } from "@/lib/shared/ctoken-life";
-import { useUnreadAtShow } from "@/components/shared/position-page/page-shown";
+import { UNREAD_FLOWS, useUnreadAtShow } from "@/components/shared/position-page/page-shown";
 import type { CompoundV2Told } from "@/hooks/useCompoundV2Flows";
 import type { ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
@@ -93,9 +93,6 @@ export interface CompoundV2FirstViewProps {
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
 }
-
-/** The history as a page shown without it has it. */
-const NO_FLOWS: CTokenFlows & ClosedPeakFlows = { read: "failed", timeline: null, replay: null };
 
 const PEAKS = ["peak-collateral", "peak-debt"] as const;
 
@@ -220,7 +217,7 @@ export function CompoundV2FirstView({
     () => (kept ? { ...kept.told, read: kept.told.read === "reading" ? "failed" : kept.told.read } : landed),
     [kept, landed],
   );
-  const flows = kept ? NO_FLOWS : loaded;
+  const flows = kept ? UNREAD_FLOWS : loaded;
   const served = useMemo(
     () =>
       kept
