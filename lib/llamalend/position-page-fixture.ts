@@ -16,8 +16,9 @@ import type { LlamalendChainResponse } from "../api/fetch-llamalend-position";
 
 /** The names `?fixture=` may take (scripts/verify/verify-fixture-no-live-reads.ts
  *  opens each): `sample` is inside its bands on a second loan, the first
- *  ended by a liquidation; `closed` was repaid. */
-export const LLAMALEND_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed"]);
+ *  ended by a liquidation; `closed` was repaid; `unpriced` is the sample with
+ *  no oracle price at one event, nor within 7 days of it. */
+export const LLAMALEND_PAGE_FIXTURE_NAMES: ReadonlySet<string> = new Set(["sample", "closed", "unpriced"]);
 
 /** The fixture file `name` names, or null. */
 export function llamalendPageFixturePath(

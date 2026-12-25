@@ -492,7 +492,7 @@ test("the state card between events states the chart's grown debt", () => {
   assert.ok(checked > 10, `${checked} state cards`);
 });
 
-test("prices: every row at its block's read; a row not read takes the nearest read price", () => {
+test("prices: every row at its block's read; a row not read takes the nearest within 7 days, else none", () => {
   for (const name of NAMES) {
     const f = fx(name);
     const rp = llamalendFlowReplay(rows(f), opts(f));
@@ -511,20 +511,24 @@ test("prices: every row at its block's read; a row not read takes the nearest re
   assert.ok(read > 0 && read < rp.replayed.length);
   for (const r of rp.replayed) {
     if (r.priceFrom === "row") continue;
-    assert.equal(r.priceFrom, "nearest", "a closed position: never today's");
     // The nearest read row in time.
     const best = rp.replayed
       .filter((x) => x.priceFrom === "row")
       .reduce((a, x) => (Math.abs(x.ev.ts - r.ev.ts) < Math.abs(a.ev.ts - r.ev.ts) ? x : a));
+    const days = Math.abs(Math.floor(best.ev.ts / 86_400) - Math.floor(r.ev.ts / 86_400));
+    if (days > 7) {
+      assert.equal(r.price, null, `${r.ev.id}: none within 7 days`);
+      continue;
+    }
     assert.equal(r.price, best.price, `${r.ev.id}`);
   }
-  // No price read at all: every row takes today's read; with no live read
-  // either there is no timeline.
+  // No price read at all: the collateral has no figure, never today's price.
   const open = fx("open-interest");
-  const bare = llamalendFlowReplay(llamalendFlowEvents(open.events, null), opts(open));
-  assert.ok(bare.replayed.every((r) => r.priceFrom === "today" && r.price === open.live!.price));
-  const closed = fx("closed-repaid");
-  assert.equal(llamalendFlowTimeline(llamalendFlowEvents(closed.events, null), { ...opts(closed), live: null }), null);
+  const bareRows = llamalendFlowEvents(open.events, null);
+  const bare = llamalendFlowReplay(bareRows, opts(open));
+  assert.ok(bare.replayed.every((r) => r.priceFrom === "none" && r.price === null));
+  const t = llamalendFlowTimeline(bareRows, opts(open))!;
+  assert.ok(near(t.live.collateralUsd, (open.live!.coll + 0) * open.live!.price * bare.grain), "today at today's read");
 });
 
 test("between events the collateral keeps its latest event's price; today's is the live read", () => {
@@ -746,7 +750,7 @@ test("the borrowed token in the bands: the AMM's sales and buy-backs on the coll
   // collateral sold at the row's price: the AMM traded at band prices
   // between.
   for (const r of rp.replayed) {
-    const sold = leg(r, LL.softSold, false) * r.price;
+    const sold = leg(r, LL.softSold, false) * r.price!;
     const got = leg(r, LL.softReceived, true);
     if (sold > 0 && got > 0 && leg(r, LL.softSpent, true) === 0 && leg(r, LL.boughtBack, false) === 0)
       assert.ok(Math.abs(got / sold - 1) < 0.05, `${r.ev.id}: received ${got} for ${sold}`);
