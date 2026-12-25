@@ -44,7 +44,7 @@ import {
   flowRemainderProv,
   flowSegmentProv,
 } from "@/lib/shared/flows-timeline-provenance";
-import { apportionDollars, NO_FIGURE, sideSumRows, sumBasis, wholeUsd } from "@/lib/shared/flows-sum";
+import { apportionDollars, NO_FIGURE, sideSumRows, smallAmountText, sumBasis, wholeUsd } from "@/lib/shared/flows-sum";
 import { roundAway } from "@/lib/shared/shown-usd";
 import { barShare, shownValue } from "@/lib/shared/flows-timeline";
 import type {
@@ -631,7 +631,7 @@ function SideSumTable({
                   {(h.amount != null || h.unread) && (
                     <TokenChipIcon symbol={h.symbol} address={markOf(h.symbol).address ?? undefined} size={14} />
                   )}
-                  {h.symbol}
+                  {h.without ? `${smallAmountText(h.amount ?? 0)} ${h.symbol}` : h.symbol}
                 </span>
               </td>
               <td className="whitespace-nowrap py-0.5 text-right">

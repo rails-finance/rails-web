@@ -45,6 +45,9 @@ interface Peak {
       store: 0 | 1,
       grown: [recorded: number, day: number, anchor: number, index: number] | null,
     ][];
+    /** Collateral worth under a cent with no price that stands: the figure is
+     *  without it (`smallWithout`, near-price.ts). */
+    without?: [market: string, balance: number][];
   } | null;
   /** Markets held at some close with no price by then. */
   unpriced: string[];
@@ -197,6 +200,19 @@ export function compoundV2TotalsPeaks(t: CompoundV2Totals): Record<FlowSide, Sid
               }
             : {}),
         })),
+        ...(peak.without
+          ? {
+              without: peak.without.map(([market, amount]) => ({
+                side,
+                symbol: symbolOf(market),
+                asset: market,
+                amount,
+                usd: 0,
+                unpriced: true as const,
+                without: true as const,
+              })),
+            }
+          : {}),
       },
       unpriced: unpriced.map(symbolOf),
       unmatched: [],

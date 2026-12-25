@@ -28,6 +28,7 @@ import {
   type FlowSegment,
   type FlowSide,
   type FlowUnit,
+  type SmallHeld,
 } from "@/lib/shared/flows-timeline";
 import type { Provenance } from "@/components/shared/provenance";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
@@ -109,6 +110,10 @@ export interface FlowMoment {
   sides: Record<FlowSide, MomentSide>;
 }
 
+/** The collateral a side's figure stands without (`FlowModel.heldWithout`). */
+export const momentWithout = (s: MomentSide): SmallHeld[] =>
+  s.assets.flatMap(({ row }) => (row.without ? [row as SmallHeld] : []));
+
 /** A $1-face asset's figure as its dollar cell and total take it: its tokens, the dollars, or in a token unit
  *  (FlowUnit) its row's grains, so the formatter scales them once (rails-ops ui-jobs 1055). */
 export const momentFaceUnits = (a: MomentAsset, unit: FlowUnit | undefined): number => (unit ? a.row.usd : a.tokens);
@@ -126,6 +131,7 @@ export function momentHeldProv(
   const unit = unitOf(model, side);
   const basis = moment.sides[side].face ? (model.words.heldBasis?.[side] ?? model.words.basis?.[side]) : undefined;
   const held = side === "collateral" ? "Held" : "Owed";
+  const without = asset ? [] : momentWithout(moment.sides[side]);
   const value = asset ? momentFaceUnits(asset, unit) : moment.sides[side].held;
   const seg: FlowSegment = {
     key: `${side}-held`,
@@ -134,6 +140,7 @@ export function momentHeldProv(
     width: value,
     value,
     ...(basis ? { basis } : {}),
+    ...(without.length ? { without } : {}),
   };
   return flowSegmentProv(seg, side, when, false, model.daily, unit);
 }
@@ -160,7 +167,7 @@ export function flowMoment(model: FlowModel, events: FocusEvent[], endTs: number
   if (last && Math.floor(last.ts / DAY_S) !== lastDay) last = null;
   const face = new Set(model.words.moment?.face ?? []);
   const tokensOnly = new Set(model.words.moment?.tokensOnly ?? []);
-  const held = model.heldAt[stop] ?? [];
+  const held = [...(model.heldAt[stop] ?? []), ...(model.heldWithout.get(stop) ?? [])];
   const valued = model.valued[stop] ?? { collateral: 0, debt: 0 };
   const sideOf = (side: FlowSide): MomentSide => {
     const isFace = face.has(side);
@@ -203,7 +210,7 @@ export function flowMoment(model: FlowModel, events: FocusEvent[], endTs: number
     return {
       assets,
       face: isFace,
-      priced: bare || assets.every((a) => isFace || a.usd != null),
+      priced: bare || assets.every((a) => isFace || a.usd != null || a.row.without),
       held: valued[side],
     };
   };

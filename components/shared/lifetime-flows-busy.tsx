@@ -61,6 +61,7 @@ import {
   oldPriceAt,
   partialAt,
   spokenUsd,
+  holdsAtEnd,
   stateAt,
   unitOf,
   type FlowModel,
@@ -185,7 +186,7 @@ export function BusyFlows({ model }: BusyFlowsProps) {
   const s = stateAt(model, stop);
   const assets = useMemo(() => assetsAt(model, stop), [model, stop]);
   const hasDebt = model.buckets.some((b) => b.side === "debt");
-  const closed = !(model.heldAt[model.heldAt.length - 1] ?? []).some((h) => h.unread || (h.amount ?? 0) > 0);
+  const closed = !holdsAtEnd(model);
   const closeDay = dayStamp(dayStart(model, model.lastDay));
   const atClose = s.isLive && closed;
   const dateText = atClose

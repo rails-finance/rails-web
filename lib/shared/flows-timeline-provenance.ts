@@ -14,6 +14,8 @@ import {
   leftOutWords,
   listWords,
   noHeldWords,
+  smallAmountText,
+  withoutWords,
   noPriceWords,
   noUnitFigure,
   segLeftOut,
@@ -425,6 +427,25 @@ export function flowSegmentProv(
   /** The face the surface prints the figure as, given its cents ("$51K"). */
   shownAs?: (usd: number) => string,
 ): Provenance {
+  const p = segmentProv(s, side, when, isLive, daily, unit, shownAs);
+  if (s.without?.length) p.summary += withoutSentence(s.without);
+  return p;
+}
+
+export const withoutSentence = (xs: NonNullable<FlowSegment["without"]>): string => {
+  const words = withoutWords(xs);
+  return ` ${words[0].toUpperCase()}${words.slice(1)}.`;
+};
+
+function segmentProv(
+  s: FlowSegment,
+  side: FlowSide,
+  when: string,
+  isLive: boolean,
+  daily: boolean,
+  unit?: FlowUnit,
+  shownAs?: (usd: number) => string,
+): Provenance {
   const held = side === "collateral" ? "held" : "owed";
   if (unit && s.unpriced?.length)
     return {
@@ -558,6 +579,12 @@ export function flowRemainderProv(
 /** What was held or owed when the bars' window opens: the first line of a
  *  windowed side's sum; no figure, and why, where an asset held then has no price. */
 export function flowOpeningProv(seg: FlowSegment, side: FlowSide, unit?: FlowUnit): Provenance {
+  const p = openingProv(seg, side, unit);
+  if (seg.without?.length) p.summary += withoutSentence(seg.without);
+  return p;
+}
+
+function openingProv(seg: FlowSegment, side: FlowSide, unit?: FlowUnit): Provenance {
   const { label, unpriced, unread } = seg;
   const held = side === "collateral" ? "held" : "owed";
   if (unpriced?.length)
@@ -582,6 +609,12 @@ export function flowOpeningProv(seg: FlowSegment, side: FlowSide, unit?: FlowUni
   };
 }
 
+/** The "—" of collateral its side's figure stands without. */
+export const withoutProv = (h: FlowAssetHeld, when: string, isLive = false): Provenance => ({
+  kind: "derived",
+  summary: `${h.symbol} ${isLive ? "now" : `at ${when}`}. No dollar figure: ${smallAmountText(h.amount ?? 0)} ${h.symbol} has no recent price, and is worth under a cent at its last one.`,
+});
+
 /** One asset's part of a segment in the panel: a flow's running total in that
  *  asset, or what is held or owed of it at the date. */
 export function flowAssetProv(
@@ -594,6 +627,8 @@ export function flowAssetProv(
   /** The side's token on a unit model: its figures carry no dollar rows. */
   unit?: FlowUnit,
 ): Provenance {
+  const without = s.without?.find((w) => w.symbol === symbol);
+  if (without) return withoutProv(without, when, isLive);
   if (unit && s.unpriced?.includes(symbol))
     return {
       kind: "derived",
