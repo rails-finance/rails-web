@@ -2,6 +2,7 @@
 // the wallet strips and /wallet. Every price is a Comet's getPrice at its read's block; the WETH
 // Comet quotes in ETH, so its price composes with WETH in dollars.
 
+import { formatDate } from "@/lib/date";
 import { priceText } from "@/lib/shared/shown-usd";
 
 const at = (block: number | null | undefined) => (block != null ? ` at block ${block.toLocaleString("en-US")}` : "");
@@ -20,6 +21,9 @@ export function cometFlowPriceNote(o: {
   eventBlock: number;
   /** An ETH-quoted Comet's two factors, each shown in the note. */
   factor?: { price: number; ethUsd: number } | null;
+  /** Another block's price, where the event's was asked for: why, and the UTC
+   *  day of the price (`close`: the stored one at its end). */
+  near?: { why: "none" | "unread"; symbol: string; day: number; close?: true };
 }): string {
   const read = o.factor
     ? cometComposedPriceNote({
@@ -29,14 +33,20 @@ export function cometFlowPriceNote(o: {
         wethFrom: "the Comet's WETH feed at the same block",
       })
     : `${o.comet}'s getPrice, in dollars`;
+  if (o.near) {
+    const { why, symbol, day, close } = o.near;
+    const on = formatDate(day * 86_400);
+    const missing = cometMissing(o.comet, symbol, why);
+    return `${missing.replace(/^the /, "The ")}: ${read}, price at block ${o.priceBlock.toLocaleString("en-US")}${close ? `, the close of ${on}` : ` on ${on}, the nearest read`}; this event is at block ${o.eventBlock.toLocaleString("en-US")}`;
+  }
   return o.priceBlock === o.eventBlock
     ? `${read}${at(o.eventBlock)}`
     : `${read}, price at block ${o.priceBlock.toLocaleString("en-US")}, the nearest read; this event is at block ${o.eventBlock.toLocaleString("en-US")}`;
 }
 
-/** Where a side has no dollar figure: the assets with no price at the block. */
-export const cometNoDollarLine = (assets: readonly string[]): string =>
-  `no dollar figure: ${assets.length > 1 ? `${assets.slice(0, -1).join(", ")} and ${assets[assets.length - 1]} have` : `${assets[0] ?? "an asset"} has`} no price at this block`;
+/** Why an event has no price at its block, the page having asked. */
+export const cometMissing = (comet: string, symbol: string, why: "none" | "unread"): string =>
+  why === "none" ? `${comet} gave no ${symbol} price at this block` : `the ${symbol} price at this block was not read`;
 
 /** An absorb's collateral leg: the dollars its AbsorbCollateral log states. */
 export const cometAbsorbValueNote = (block: number): string =>

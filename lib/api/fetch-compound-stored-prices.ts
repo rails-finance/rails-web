@@ -1,9 +1,8 @@
 // The oracle prices rails-server stores for every Compound event block
 // (mig 372; rails-ops reference/compound-prices-at-block.md), read through
 // this deployment's proxies. Null where the read failed (the route not
-// deployed yet, a backend error): Compound V3's page then reads every price from
-// the archive, Compound V2's the viewed event's alone. What the answer lists as
-// missing is read from the archive.
+// deployed yet, a backend error): the page then asks the archive for the viewed
+// event's alone. What the answer lists as missing is read from the archive.
 
 import type { StoredCometBlock } from "@/lib/compound/at-block-prices";
 import type { StoredV2Answer } from "@/lib/compound-v2/at-block-prices";

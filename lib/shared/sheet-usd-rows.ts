@@ -101,6 +101,10 @@ export const noFigureCell = (what: string, symbols: string[]): UsdCell => ({
   usd: null,
 });
 
+/** Why a side has no dollar total: its assets with no price. */
+export const noTotalWords = (what: string, balances: readonly PricedAmount[]): string =>
+  amountsUsd(what, balances, { amountNote: "", via: "" }).info?.summary ?? "";
+
 /** The amounts at their prices, summed: one row per market, the figure the
  *  sum of the shown products. No figure where a market has no price. */
 export function amountsUsd(
