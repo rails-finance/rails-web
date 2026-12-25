@@ -26,6 +26,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
+import type { LevelReads } from "@/lib/shared/level-reads";
 import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
 import type { FlowChange } from "@/lib/shared/flows-changes";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
@@ -570,6 +571,8 @@ export interface FlowTimeline {
   priceMarks?: Record<string, PriceMarks>;
   /** The liquidation prices were read and none could be worked out. */
   noLevels?: true;
+  /** How far the liquidation prices' reads are, where they are asked in groups. */
+  levelReads?: LevelReads;
   /** The position's health factor per day against its line at 1, the price
    *  view's default where the family has it (ruling 7; Aave V3 Ethereum). */
   health?: PriceSeries;

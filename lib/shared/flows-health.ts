@@ -20,6 +20,10 @@
 //   day with no debt, or with a held asset unpriced or absent from the read,
 //   has no point. On an open position today's point is the card's health
 //   factor.
+//   A read that was missed (`missed`) leaves its stretch without a point, from
+//   its day to the next read's, and from the first day where it is the
+//   earliest: the read before it is never carried over it. Today's point there
+//   is the card's own figures alone.
 // - The health view's line is 1: the position is liquidatable below it.
 // - An asset's level is the family's rule (`HealthSource.levels`); by
 //   default the price at which the health factor reaches 1 with every other
@@ -70,6 +74,12 @@ export interface FactorRead {
   /** A ratio view's second line at this read, short of `line` (f(x)'s
    *  rebalance ratio, `HealthSource.ratio.warn`). */
   warn?: number;
+}
+
+/** A read that did not answer: the day and block of what was asked. */
+export interface MissedRead {
+  day: number;
+  block: number;
 }
 
 /** One asset's line on a day: its balances at the day's close, its price
@@ -248,6 +258,8 @@ export function healthView(
     /** A ratio view's line today, the card's (its minimum ratio or threshold). */
     liveLine?: number | null;
     source?: HealthSource;
+    /** The reads that did not answer, ascending by block. */
+    missed?: readonly MissedRead[];
   },
 ): { health: PriceSeries; marks: Record<string, PriceMarks> } | null {
   if (reads.length === 0 || t.days.length === 0 || !t.dailyPrices) return null;
@@ -287,8 +299,10 @@ export function healthView(
     if (run) run.push(p);
     else to.set(asset, [p]);
   };
+  const missed = o.missed ?? [];
   let di = 0;
   let ri = 0;
+  let mi = -1;
   for (let day = first; day <= end; day++) {
     let eventDay = false;
     while (di < days.length && days[di].day <= day) {
@@ -304,8 +318,13 @@ export function healthView(
         });
     }
     while (ri + 1 < reads.length && reads[ri + 1].day <= day) ri++;
+    while (mi + 1 < missed.length && missed[mi + 1].day <= day) mi++;
     const read = reads[ri];
     const live = open && day === today && o.liveHf != null && o.liveHf > 0;
+    // The day's factors stand on a read that was missed.
+    const unread =
+      read.day <= day ? (missed[mi]?.block ?? 0) > read.block : (missed[0]?.block ?? Infinity) < read.block;
+    if (unread && !live) continue;
     // Each asset's balance on each side at the day's close, and its price.
     const lines = new Map<string, { coll: number; debt: number; price: number }>();
     let priced = true;
@@ -346,11 +365,11 @@ export function healthView(
     const block = live ? null : read.block;
     let warnShare: number | null = null;
     if (ratio) {
-      const line = live ? (o.liveLine ?? read.line) : read.line;
+      const line = live ? (o.liveLine ?? (unread ? undefined : read.line)) : read.line;
       if (line == null || !(line > 0)) continue;
       hfPoints.push([day, ratio.liquidates === "below" ? hf * line : line / hf, block]);
       linePoints.push([day, line, block]);
-      const warn = read.warn;
+      const warn = unread ? undefined : read.warn;
       if (ratio.warn && warn != null && warn > 0) {
         warnPoints.push([day, warn, block]);
         // The price at which the ratio meets the second line, as a share of
@@ -365,7 +384,9 @@ export function healthView(
     const dayLevels =
       live && o.liveLevels
         ? new Map(dayLines.flatMap((l) => (o.liveLevels![l.asset] > 0 ? [[l.asset, o.liveLevels![l.asset]]] : [])))
-        : levelsOf(dayLines, hf);
+        : unread
+          ? new Map<string, number>()
+          : levelsOf(dayLines, hf);
     for (const [asset, level] of dayLevels) {
       const price = lines.get(asset)!.price;
       if (!(level > price / LEVEL_REACH && level < price * LEVEL_REACH)) continue;

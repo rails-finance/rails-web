@@ -34,6 +34,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
+  useSyncExternalStore,
 } from "react";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
@@ -66,7 +67,13 @@ import {
   useFlowHues,
 } from "@/components/shared/lifetime-flows-tip";
 import { useFlowFocus, useFlowFocusState } from "@/components/shared/flow-focus-context";
-import { FlowsLevelsAskContext, type FlowsLevelsAsk } from "@/components/shared/flows-charts-shown";
+import {
+  FlowsLevelReadsContext,
+  FlowsLevelsAskContext,
+  type FlowsLevelsAsk,
+} from "@/components/shared/flows-charts-shown";
+import { TryAgain } from "@/components/shared/try-again";
+import { levelReadsAtRest } from "@/lib/shared/level-reads";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatPrice, pricePieces, levelAt, priceReadout, type FlowPriceSeries } from "@/lib/shared/flows-price";
 import { viewWord } from "@/lib/utils/format";
@@ -1865,10 +1872,42 @@ function LevelScaleLabel({ s, day, isLive }: { s: FlowPriceSeries; day: number; 
 const LEVEL_BUTTON =
   "focus-ring relative inline-flex min-h-6 cursor-pointer items-center gap-1.5 rounded-sm px-1 hover:text-foreground pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-['']";
 
+const noReads = () => () => {};
+
+/** How far the liquidation prices' reads are, where the page asks them in
+ *  groups (lib/shared/level-reads.ts). */
+function useLevelReads() {
+  const reads = useContext(FlowsLevelReadsContext);
+  const state = useSyncExternalStore(reads?.subscribe ?? noReads, reads?.get ?? levelReadsAtRest, levelReadsAtRest);
+  return { ...state, again: () => reads?.again() };
+}
+
+const readingWords = ({ done, days }: { done: number; days: number }) =>
+  `Reading ${done} of ${days} ${days === 1 ? "day" : "days"}`;
+
+/** The days the line has a gap for, and the button that asks for them again. */
+function MissedLevels() {
+  const { reading, missed, again } = useLevelReads();
+  if (!missed) return null;
+  return (
+    <span className="inline-flex min-h-6 items-center" data-flow-level-missed={missed.days}>
+      {reading ? (
+        <span role="status">{readingWords(reading)}</span>
+      ) : (
+        <TryAgain ask={again} inLine>
+          {missed.days} of {missed.of} {missed.of === 1 ? "day" : "days"} not read.
+        </TryAgain>
+      )}
+    </span>
+  );
+}
+
 /** The button that starts the liquidation prices' reads, and beside it the
- *  words that they wait for it. It goes when they answer, and hands the focus it held to what stands in its place. */
+ *  words that they wait for it, then how far they are. It goes when they
+ *  answer, and hands the focus it held to what stands in its place. */
 function LevelAsk({ word, levels, onAsk }: { word: string; levels: FlowsLevelsAsk; onAsk: () => void }) {
   const ref = useRef<HTMLButtonElement>(null);
+  const { reading } = useLevelReads();
   useLayoutEffect(() => {
     const el = ref.current;
     const charts = el?.closest("[data-pane-charts]");
@@ -1902,7 +1941,7 @@ function LevelAsk({ word, levels, onAsk }: { word: string; levels: FlowsLevelsAs
         </span>
       </button>
       <span role="status" data-flow-level-waits="">
-        {levels.asked ? "Loading…" : "Not loaded until you ask"}
+        {!levels.asked ? "Not loaded until you ask" : reading ? readingWords(reading) : "Loading…"}
       </span>
     </span>
   );
@@ -1912,16 +1951,19 @@ function LevelAsk({ word, levels, onAsk }: { word: string; levels: FlowsLevelsAs
  *  head: the reads give the health factor's line, the one the chart can draw. */
 function PricelessLevelAsk() {
   const levels = useContext(FlowsLevelsAskContext);
+  const { missed } = useLevelReads();
   if (!levels) return null;
   const word = levels.word ?? "Liquidation line";
   return (
     <div className="flex flex-wrap items-center gap-x-4 pt-2 text-xs text-rb-500" data-price-lines="">
-      {levels.settled ? (
+      {!levels.settled ? (
+        <LevelAsk word={word} levels={levels} onAsk={levels.ask} />
+      ) : missed ? (
+        <MissedLevels />
+      ) : (
         <span tabIndex={-1} data-flow-level-none="">
           No {word.toLowerCase()} to show
         </span>
-      ) : (
-        <LevelAsk word={word} levels={levels} onAsk={levels.ask} />
       )}
     </div>
   );
@@ -1949,6 +1991,7 @@ export function PriceLinesHeading({
 }) {
   const s = selected;
   const levels = useContext(FlowsLevelsAskContext);
+  const { missed } = useLevelReads();
   // The line at a health factor of 1 is no price.
   const word = s.level?.label ?? (s.health ? "Liquidation line" : (levels?.word ?? "Liquidation price"));
   const levelless = levels != null && !s.level && !s.band && s.side === "collateral";
@@ -2003,7 +2046,8 @@ export function PriceLinesHeading({
           }}
         />
       )}
-      {levelless && levels.settled && (
+      {levels?.settled && <MissedLevels />}
+      {levelless && levels.settled && !missed && (
         <span tabIndex={-1} data-flow-level-none="">
           No {word.toLowerCase()} to show
         </span>

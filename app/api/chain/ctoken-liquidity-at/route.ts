@@ -4,6 +4,7 @@ import type { CTokenLiquidityAt, CTokenProtocol } from "@/lib/api/fetch-ctoken-l
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
+import { answerBlocks } from "@/lib/api/grouped-blocks";
 
 // Why a Compound V2, Moonwell or Moonwell Base account could be liquidated:
 // the Comptroller's getAccountLiquidity at the block before the liquidation and
@@ -17,6 +18,8 @@ import { proxyCacheControl } from "@/lib/api/proxy-cache";
 //   ?membership= /api/at-block/ctoken/membership
 //   ?factors=    /api/at-block/ctoken/factors; `tokens` names each key's
 //                cToken or mToken from the catalog
+//
+// `blocks=` in place of `block=` asks for up to 12 (lib/api/grouped-blocks.ts).
 //
 // The backend's Cache-Control is forwarded: a year at a finalized block,
 // seconds above it. A read the backend cannot answer is null, as before.
@@ -44,7 +47,14 @@ async function fromServer<T>(
   return { body: (await response.json()) as T, cache: proxyCacheControl(response) };
 }
 
+/** The blocks of a group read together. */
+const AT_ONCE = 3;
+
 export async function GET(request: NextRequest) {
+  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+}
+
+async function atBlock(request: NextRequest) {
   const q = request.nextUrl.searchParams;
   const protocol = q.get("protocol") as CTokenProtocol | null;
   const wallet = q.get("wallet") ?? "";

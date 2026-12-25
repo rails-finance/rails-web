@@ -38,6 +38,17 @@ async function attempt<T>(url: string, accept: (body: unknown) => T | null): Pro
   }
 }
 
+/** The answer the tab holds for `url`, or null. */
+export const heldRead = <T>(url: string): T | null => (settled.get(url) as T | undefined) ?? null;
+
+/** Hold `body` as the answer at `url`, where `accept` takes it: a group's
+ *  answer names several (lib/shared/level-reads.ts). */
+export function keepRead<T>(url: string, body: unknown, accept: (body: unknown) => T | null): T | null {
+  const r = accept(body);
+  if (r != null) settled.set(url, r);
+  return r;
+}
+
 /** The answer at `url` that `accept` takes (null: refused), or null where
  *  both attempts missed. */
 export function healthRead<T>(url: string, accept: (body: unknown) => T | null): Promise<T | null> {
