@@ -4,7 +4,8 @@
 // On a saved position of each family with a Risk place, and on the saved
 // positions with a gap in their prices, at 1280: the place holds a chart with
 // a line on at least two days, with today's figure on its scale or why there is
-// none in its heading, or a sentence that says why there is no line. A place with neither is a failure.
+// none in its heading, or a sentence that says why there is no line. A place with neither is a failure,
+// and so is a family whose Risk place has gone.
 //
 // Every page is a fixture, so nothing is read live.
 //
@@ -104,10 +105,10 @@ try {
         await page.waitForTimeout(1_000);
         const got = await page.evaluate(readPlace);
         const drawn = got?.chart && (got.days > 1 || got.grain === "event") && (got.label || got.none);
-        const said = !got?.chart && (got?.words || got?.text);
+        const said = !got?.chart && /no line to draw/.test(got?.words ?? "");
         check(
           !!(drawn || said),
-          `${at}: ${drawn ? `a line over ${got.days} days, ${got.label || got.none}` : said ? `in words, "${said}"` : `neither a line nor a reason: ${JSON.stringify(got)}`}`,
+          `${at}: ${drawn ? `a line over ${got.days} days, ${got.label || got.none}` : said ? `in words, "${got.words}"` : `neither a line nor a reason: ${JSON.stringify(got)}`}`,
         );
       } catch (e) {
         check(false, `${at}: ${e.message.split("\n")[0]}`);
@@ -119,5 +120,9 @@ try {
   await browser.close();
 }
 const failed = results.filter((ok) => !ok).length;
-console.log(`\n${results.length - failed}/${results.length} passed`);
-process.exit(failed || results.length === 0 ? 1 : 0);
+if (results.length === 0) {
+  console.log(`INCOMPLETE no family matches ONLY=${ONLY.join()}`);
+  process.exit(2);
+}
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+process.exit(failed ? 1 : 0);

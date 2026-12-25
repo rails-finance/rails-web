@@ -44,12 +44,22 @@ test("a page that names nothing asks for the liquidation price", () => {
 test("a series with fewer than two days to draw gives its figure and the reason in words", () => {
   assert.match(
     got.inWords,
-    /Today's debt to collateral ratio is 45\.3%, the only day with one\. On earlier days sUSDe has no recent price, so there is no line to draw\./,
+    /Today's debt to collateral ratio is 45\.3%, the only day with a figure, so there is no line to draw\. No figure on 4 of the other days: sUSDe has no recent price\./,
   );
   assert.match(
     got.closedDay,
-    /On \d+ \w+ '\d+ the WETH price was .*, the only day with one\. There is no line to draw\./,
+    /On \d+ \w+ '\d+ the WETH price was .*, the only day with a figure, so there is no line to draw\.$/,
   );
-  assert.match(got.noDay, /No day has a figure for the debt to collateral ratio, so there is no line to draw\./);
+  assert.match(
+    got.noDay,
+    /No day has a figure for the debt to collateral ratio, so there is no line to draw\. No figure on any day: sUSDe has no recent price\./,
+  );
+  assert.match(got.unread, /No figure on any other day: not read yet\./);
   assert.equal(got.twoDays, null);
+});
+
+test("beside the words the day's liquidation line or band stands, or that it has none", () => {
+  assert.match(got.levelled, /Liquidation line: 92\.0%\.$/);
+  assert.match(got.levelless, /Liquidation line: —, none to show for today\.$/);
+  assert.match(got.bandWords, /Band: 1,900.* → 1,700.*\.$/);
 });

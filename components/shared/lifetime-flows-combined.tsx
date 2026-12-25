@@ -86,7 +86,15 @@ import {
   type LineLess,
 } from "@/lib/shared/flows-price";
 import { viewWord } from "@/lib/utils/format";
-import { bandAt, levelBasis, levelReceiptText, type PriceAt, type PricePoint } from "@/lib/shared/price-series";
+import {
+  bandAt,
+  levelBasis,
+  levelReceiptText,
+  type BandPoint,
+  type PriceAt,
+  type PriceBand,
+  type PricePoint,
+} from "@/lib/shared/price-series";
 import { CTRL_GHOST, CTRL_OFF, CTRL_ON, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
@@ -946,8 +954,8 @@ export function CombinedFlows({
   }, [prices, startDay, today]);
   // Beside a pane a price with no line to draw is said in words.
   const alone = useMemo(
-    () => (split && priced ? lineLess(priced, priceScales.get(priced.key)!.pieces, startDay) : null),
-    [split, priced, priceScales, startDay],
+    () => (split && priced ? lineLess(priced, priceScales.get(priced.key)!.pieces, startDay, today) : null),
+    [split, priced, priceScales, startDay, today],
   );
   // Beside a pane the charts' figures are labels on their scales: every
   // text they can read, for the scale's width.
@@ -1571,7 +1579,7 @@ export function CombinedFlows({
                   </div>
                 )
               ) : priced && alone ? (
-                <div className="text-sm" data-pane-charts="" data-risk-price="">
+                <div className="text-sm" data-pane-charts="">
                   <PriceInWords
                     series={prices}
                     selected={priced}
@@ -1998,6 +2006,19 @@ function PriceHeading({
 }
 
 /** The liquidation level's receipt at the cursor's day. */
+function bandProvOf(band: PriceBand, bv: BandPoint, dayWord: string): Provenance {
+  const estimated = bv[3] != null && band.estimated?.includes(bv[0]) === true;
+  const here = bv[3] == null ? band.here.live : estimated && band.here.estimated ? band.here.estimated : band.here.read;
+  return {
+    ...(estimated ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "state" as const }),
+    summary: `${band.summary}. ${here
+      .replace("{block}", bv[3]?.toLocaleString("en-US") ?? "")
+      .replace("{day}", dayWord)}`,
+    formula: band.formula,
+    ...(bv[3] != null ? { source: { block: bv[3] } } : {}),
+  };
+}
+
 function levelProvOf(s: FlowPriceSeries, lv: PricePoint, dayWord: string): Provenance {
   return {
     kind: "derived",
@@ -2299,8 +2320,14 @@ export function PriceInWords({
   const isLive = day != null && day === today;
   const dayWord = isLive ? "today" : dayStamp((day ?? 0) * 86_400);
   const lv = day == null ? null : levelAt(s, day);
+  const bv = day == null || !s.band ? null : bandAt(s.band, day);
+  const limit = s.level ?? s.band;
+  const limitWord = limit?.label ?? (s.health ? "Liquidation line" : "Liquidation price");
+  const whyDays =
+    why &&
+    (day == null ? "any day" : why.every ? "any other day" : `${why.days.toLocaleString("en-US")} of the other days`);
   return (
-    <div data-price-in-words="">
+    <div data-price-in-words="" data-anatomy="F19.13">
       <PriceLinesHeading
         series={series}
         selected={s}
@@ -2323,18 +2350,27 @@ export function PriceInWords({
             >
               {s.print ? s.print(r.point[1]) : formatPrice(r.point[1], s.unitLabel, s.digits)}
             </Prov>
-            , the only day with one. {why ? `On earlier days ${why}, so there` : "There"} is no line to draw.
+            , the only day with a figure, so there is no line to draw.
           </>
         ) : (
           `No day has a figure for the ${what}, so there is no line to draw.`
         )}
+        {why && ` No figure on ${whyDays}: ${why.text}.`}
       </p>
-      {s.level && lv && (
+      {limit && day != null && (
         <p className="pt-1 leading-relaxed" data-liq-readout="">
-          {s.level.label ?? (s.health ? "Liquidation line" : "Liquidation price")}:{" "}
-          <Prov info={levelProvOf(s, lv, dayWord)} value={String(lv[1])}>
-            {scaleText(s, lv[1])}
-          </Prov>
+          {limitWord}:{" "}
+          {lv ? (
+            <Prov info={levelProvOf(s, lv, dayWord)} value={String(lv[1])}>
+              {scaleText(s, lv[1])}
+            </Prov>
+          ) : bv && s.band ? (
+            <Prov info={bandProvOf(s.band, bv, dayWord)} value={`${bv[1]}–${bv[2]}`}>
+              {scaleText(s, bv[1])} → {scaleText(s, bv[2])}
+            </Prov>
+          ) : (
+            `—, none to show for ${dayWord}`
+          )}
           {"."}
         </p>
       )}
@@ -2376,23 +2412,7 @@ function PriceFigures({
   const bv = s.band ? bandAt(s.band, day) : null;
   // Where the day's price stands against the band: inside it, or under it.
   const bandPlace = bv && r ? (r.point[1] < bv[2] ? "below" : r.point[1] <= bv[1] ? "inside" : null) : null;
-  const bandEst = bv != null && bv[3] != null && s.band?.estimated?.includes(bv[0]) === true;
-  const bandProv: Provenance | null =
-    bv && s.band
-      ? {
-          ...(bandEst ? { kind: "derived" as const } : { kind: "chain" as const, pclass: "state" as const }),
-          summary: `${s.band.summary}. ${(bv[3] == null
-            ? s.band.here.live
-            : bandEst && s.band.here.estimated
-              ? s.band.here.estimated
-              : s.band.here.read
-          )
-            .replace("{block}", bv[3]?.toLocaleString("en-US") ?? "")
-            .replace("{day}", dayWord)}`,
-          formula: s.band.formula,
-          ...(bv[3] != null ? { source: { block: bv[3] } } : {}),
-        }
-      : null;
+  const bandProv = bv && s.band ? bandProvOf(s.band, bv, dayWord) : null;
   const levelProv = lv ? levelProvOf(s, lv, dayWord) : null;
   const warnProv: Provenance | null =
     wv && s.warn
