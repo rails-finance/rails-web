@@ -2105,7 +2105,7 @@ function LevelAsk({ word, levels, onAsk }: { word: string; levels: FlowsLevelsAs
           Show {word.toLowerCase()}
         </span>
       </button>
-      <span role="status" data-flow-level-waits="">
+      <span role="status" className={levels.asked ? undefined : "max-sm:sr-only"} data-flow-level-waits="">
         {!levels.asked ? "Not loaded until you ask" : reading ? readingWords(reading) : "Loading…"}
       </span>
     </span>

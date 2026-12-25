@@ -1334,7 +1334,11 @@ export function LifetimeFlowsLw({
     if (!c) return;
     const panes = c.panes();
     paneHs.forEach((h, i) => panes[i]?.setStretchFactor(h));
-    if (hasPrice) c.priceScale("right", pricePane).applyOptions({ scaleMargins: { top: 0.08, bottom: 0.06 } });
+    if (hasPrice)
+      c.priceScale("right", pricePane).applyOptions({
+        entireTextOnly: true,
+        scaleMargins: { top: 0.08, bottom: 0.06 },
+      });
     sendAxis();
     // `paneKey` stands for the heights.
     // eslint-disable-next-line react-hooks/exhaustive-deps
