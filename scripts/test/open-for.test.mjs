@@ -33,5 +33,12 @@ test("Open for: the receipt gives the dates the life opened and ended", () => {
       ["emptied", "17 Nov 2025"],
     ],
   });
-  assert.deepEqual(none, { label: "Open for", value: "—", tip: "?" });
+  const notEnded = "The events listed here do not show the position ending, so this figure is not shown.";
+  assert.deepEqual(
+    none.map((f) => [f.value, f.tip]),
+    [
+      ["—", "?"],
+      ["—", notEnded],
+    ],
+  );
 });

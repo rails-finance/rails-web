@@ -81,25 +81,28 @@ export function spanWords(seconds: number): string {
   return `${(days / 365.25).toFixed(1)} years`;
 }
 
-/** A closed position's "Open for": the life (`to` null while open) its page
- *  tells; "—" with `unread` while the page has not read its whole history. */
+const NOT_ENDED = "The events listed here do not show the position ending, so this figure is not shown.";
+
+/** A closed position's "Open for": the life its page tells; "—" with `unread`
+ *  where the page has not read its whole history, and with NOT_ENDED where no
+ *  event ended the life (`to` null). */
 export function openForFigure(
   life: { from: number; to: number | null } | null,
   words: { label: string; tip: string; unread: string },
 ): FirstViewFigure {
-  if (!life) return { label: words.label, value: "—", tip: words.unread };
-  const to = life.to ?? life.from;
+  if (life?.to == null) return { label: words.label, value: "—", tip: life ? NOT_ENDED : words.unread };
+  const { from, to } = life;
   const info: Provenance = {
     kind: "derived",
     via: "from the dates of two of the position's events",
     summary: `Open for. ${words.tip}`,
     formula: "emptied − opened",
     inputs: [
-      { label: "opened", value: formatDate(life.from), kind: "derived", note: "the date of the event that opened it" },
+      { label: "opened", value: formatDate(from), kind: "derived", note: "the date of the event that opened it" },
       { label: "emptied", value: formatDate(to), kind: "derived", note: "the date of the event that emptied it" },
     ],
   };
-  return { label: words.label, value: <Prov info={info}>{spanWords(to - life.from)}</Prov>, tip: words.tip };
+  return { label: words.label, value: <Prov info={info}>{spanWords(to - from)}</Prov>, tip: words.tip };
 }
 
 const firstToLastProv: Provenance = {
