@@ -343,25 +343,23 @@ function pastPrices(events: readonly MorphoFlowEvent[], closes?: readonly Morpho
 }
 
 /** The per-row replay. `lltv` sizes a bad-debt liquidation's repaid part. A row
- *  with no price takes the nearest of the rows' and `closes` within 7 days;
- *  with `anyAge`, the last priced row's however old, else the first's. */
+ *  with no price takes the nearest of the rows' and `closes` within 7 days,
+ *  else none. */
 export function replayMorpho(
   events: MorphoFlowEvent[],
   lltv: number,
-  o: { closes?: readonly MorphoClosePrice[]; anyAge?: boolean } = {},
+  o: { closes?: readonly MorphoClosePrice[] } = {},
 ): MorphoReplayed[] {
   const lif = morphoLif(lltv);
-  const past = o.anyAge ? [] : pastPrices(events, o.closes);
-  let lastPrice = events.find((e) => e.price != null)?.price ?? 0;
+  const past = pastPrices(events, o.closes);
   let coll = 0;
   let debt = 0;
   let supply = 0;
   const out: MorphoReplayed[] = [];
   for (const ev of events) {
     const own = ev.price != null && ev.price > 0;
-    if (own) lastPrice = ev.price as number;
-    const near = own || o.anyAge ? undefined : nearestRead(past, ev.ts).read;
-    const price = own ? (ev.price as number) : o.anyAge ? lastPrice : (near?.price ?? null);
+    const near = own ? undefined : nearestRead(past, ev.ts).read;
+    const price = own ? (ev.price as number) : (near?.price ?? null);
     const legs: { bucket: string; amount: number }[] = [];
     const add = (bucket: string, amount: number) => {
       if (Math.abs(amount) > DUST) legs.push({ bucket, amount });
@@ -480,11 +478,11 @@ export interface MorphoFlowOptions {
    *  the store has the market's oracle; unset, each day is priced at the block
    *  of its last event. */
   closes?: MorphoCloses | null;
-  /** A row with no price takes the last one however old (Lido Lend, which
-   *  prices few of its days). */
-  anyAge?: boolean;
+  /** The page reads the oracle on few of the days with events (Lido Lend): a
+   *  day with no price was not read. */
+  fewDays?: boolean;
   /** No past row's price stands for today's, and one carried between events is
-   *  old after `NEAR_DAYS` (Ethereum). */
+   *  old after `NEAR_DAYS` (Morpho on Ethereum, Lido Lend). */
   nearOnly?: boolean;
 }
 
@@ -503,7 +501,7 @@ export interface MorphoFlowReplay {
 }
 
 export function morphoFlowReplay(events: MorphoFlowEvent[], o: MorphoFlowOptions): MorphoFlowReplay {
-  const replayed = replayMorpho(events, o.lltv, { closes: o.closes?.prices, anyAge: o.anyAge });
+  const replayed = replayMorpho(events, o.lltv, { closes: o.closes?.prices });
   const roles = morphoRoles(replayed);
   const borrowRate: number[] = [];
   const supplyRate: number[] = [];
@@ -550,11 +548,11 @@ const SUPPLY = "supply";
 const DEBT = "debt";
 
 /** Why a row's price is not its day's: the day it is from, or that it has none. */
-const unpricedWhy = (symbol: string, r: MorphoReplayed): string => {
+const unpricedWhy = (symbol: string, r: MorphoReplayed, fewDays = false): string => {
   const day = formatDate(Math.floor(r.ev.ts / DAY_S) * DAY_S);
   return r.near != null
-    ? `The ${symbol} moved on ${day} is priced at the oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: that day has none.`
-    : `The ${symbol} moved on ${day} has no figure: the oracle has no price within ${NEAR_DAYS} days of it.`;
+    ? `The ${symbol} moved on ${day} is priced at the oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: ${fewDays ? "the oracle was not read on that day" : "that day has none"}.`
+    : `The ${symbol} moved on ${day} has no figure: the oracle ${fewDays ? "was not read" : "has no price"} within ${NEAR_DAYS} days of it.`;
 };
 
 /** A collateral leg at its row's price; with none it has no figure. */
@@ -588,9 +586,7 @@ function flowRows(rp: MorphoFlowReplay, o: MorphoFlowOptions): FlowEvent[] {
         ? [
             {
               side: "collateral" as const,
-              why: o.anyAge
-                ? `${o.collSymbol} priced at the oracle's last read before this row: the oracle is not read on this row's day.`
-                : unpricedWhy(o.collSymbol, r),
+              why: unpricedWhy(o.collSymbol, r, o.fewDays),
               held: true,
             },
           ]
@@ -762,24 +758,19 @@ export function morphoFlowTimeline(events: MorphoFlowEvent[], o: MorphoFlowOptio
   // A day with none of its own takes the nearest within 7 days, else it is a
   // gap: with the store every day, without it the days with events.
   const stands: PriceStands = [];
-  if (o.anyAge) {
-    // Days before the first priced row take its price, as their flows do.
-    if (![...collObs.keys()].some((d) => d <= firstDay) && replayed[0].price) observe(firstDay, replayed[0].price * G);
-  } else {
-    const lastEventDay = Math.floor(last.ev.ts / DAY_S);
-    const days = closes
-      ? Array.from({ length: (open ? today : lastEventDay) - firstDay + 1 }, (_, i) => firstDay + i)
-      : [...new Set(replayed.map((r) => Math.floor(r.ev.ts / DAY_S)))];
-    for (const d of days) {
-      if (collObs.has(d) || (d === today && livePrice != null)) continue;
-      const near = nearestRead(past, Math.min((d + 1) * DAY_S - 1, o.now)).read;
-      observe(d, near ? near.price * G : Number.NaN, near?.block);
-      stands.push([d, near?.day ?? null]);
-    }
-    if (pricedNow == null && open && !collObs.has(today)) {
-      observe(today, Number.NaN);
-      stands.push([today, null]);
-    }
+  const lastEventDay = Math.floor(last.ev.ts / DAY_S);
+  const priceDays = closes
+    ? Array.from({ length: (open ? today : lastEventDay) - firstDay + 1 }, (_, i) => firstDay + i)
+    : [...new Set(replayed.map((r) => Math.floor(r.ev.ts / DAY_S)))];
+  for (const d of priceDays) {
+    if (collObs.has(d) || (d === today && livePrice != null)) continue;
+    const near = nearestRead(past, Math.min((d + 1) * DAY_S - 1, o.now)).read;
+    observe(d, near ? near.price * G : Number.NaN, near?.block);
+    stands.push([d, near?.day ?? null]);
+  }
+  if (pricedNow == null && open && !collObs.has(today)) {
+    observe(today, Number.NaN);
+    stands.push([today, null]);
   }
   if (livePrice != null && open) observe(today, livePrice * G);
   // The debt's and the supply's price each day: a grain a token, grown at the

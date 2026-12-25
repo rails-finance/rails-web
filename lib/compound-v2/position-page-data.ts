@@ -69,7 +69,7 @@ async function readDays(wallet: string, hop: SsrHop): Promise<CompoundV2Days | n
 
 /** The page's opening rows by place, with the account's days beside them. */
 async function readOpeningPlace(wallet: string, hop: SsrHop): Promise<PlacedTail | "too long" | null> {
-  const [place, days] = await Promise.all([places.readOpening(wallet, hop), readDays(wallet, hop)]);
+  const [place, days] = await Promise.all([places.readOpening({ wallet }, hop), readDays(wallet, hop)]);
   if (!place || place === "too long") return place;
   // Rows that reach the first event are the history: the page replays them.
   return { ...place, days: place.firstAt == null ? null : days };
@@ -146,7 +146,7 @@ async function readTail(
 /** The rows round an event: one read a request, whoever asks. */
 const readRound = cache(async (wallet: string, eventId: string) => {
   const hop = await boxOnlyHop();
-  return hop ? places.readRoundEvent(wallet, hop, eventId) : null;
+  return hop ? places.readRoundEvent({ wallet }, hop, eventId) : null;
 });
 
 /** What an event's page opens on: the rows round the event, with what its

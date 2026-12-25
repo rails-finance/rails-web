@@ -59,10 +59,10 @@ const answered = (from, blocks) => async () => ({
 });
 
 test("older events that no block divides from the rows leave the older read to open the page", async () => {
-  assert.equal(await loader(answered(41, [900, 900, 900])).readOpening("0xaa", HOP), null);
-  const cut = await loader(answered(41, [900, 900, 901])).readOpening("0xaa", HOP);
+  assert.equal(await loader(answered(41, [900, 900, 900])).readOpening({ wallet: "0xaa" }, HOP), null);
+  const cut = await loader(answered(41, [900, 900, 901])).readOpening({ wallet: "0xaa" }, HOP);
   assert.equal(cut.cutoffBlock, 901);
-  const whole = await loader(answered(1, [900, 900, 900])).readOpening("0xaa", HOP);
+  const whole = await loader(answered(1, [900, 900, 900])).readOpening({ wallet: "0xaa" }, HOP);
   assert.equal(whole.cutoffBlock, null, "rows that reach the first event need no cut");
   assert.equal(whole.events.length, 3);
 });
@@ -70,7 +70,7 @@ test("older events that no block divides from the rows leave the older read to o
 test("a place read with no answer in time leaves the older read half the page's budget", async (t) => {
   t.mock.method(console, "error", () => {});
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const got = loader(() => new Promise(() => {})).readOpening("0xaa", HOP);
+  const got = loader(() => new Promise(() => {})).readOpening({ wallet: "0xaa" }, HOP);
   t.mock.timers.tick(OPENING_READ_MS);
   assert.equal(await got, null);
   assert.ok(OPENING_READ_MS <= 4000);

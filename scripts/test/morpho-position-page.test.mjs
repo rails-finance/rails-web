@@ -1,6 +1,7 @@
 /* The Ethereum Morpho position page: what its strip marks under a filter, a
  * closed position's lives (lib/morpho/flows.ts), and its fixtures
  * (lib/morpho/position-page-fixture.ts). */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -298,4 +299,22 @@ test("the market read's wait ends on a stale answer, on none and on a failure, a
     });
     assert.deepEqual(got, ["settled"], name);
   }
+});
+
+// The replay is shared with Lido Lend (lib/lido-lend/flows.ts): a change made
+// for one must leave the other's figures as they were.
+test("the samples' lifetime flows are the figures they were", () => {
+  const digest = (name) => {
+    const { timeline, prices, position, chain } = load(name);
+    const o = { ...opts, lltv: position?.lltv ?? opts.lltv, now: chain?.timestamp ?? opts.now };
+    const flows = morphoFlowEvents(timeline.events, 1, new Map(prices ?? []));
+    const drawn = [true, false].map((nearOnly) => morphoFlowTimeline(flows, { ...o, nearOnly }));
+    return createHash("sha256").update(JSON.stringify(drawn)).digest("hex").slice(0, 12);
+  };
+  assert.deepEqual(Object.fromEntries(["sample", "closed", "repaid", "supply"].map((n) => [n, digest(n)])), {
+    sample: "343b3289aa7d",
+    closed: "9da85c1a568a",
+    repaid: "d875f1a14169",
+    supply: "95cb9b4f84ce",
+  });
 });

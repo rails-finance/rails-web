@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { LlamalendFlowFacts } from "@/lib/llamalend/flows";
 import { llamalendConverted } from "@/lib/llamalend/held-usd";
+import { NEAR_DAYS } from "@/lib/shared/near-price";
 import { formatNumber } from "@/lib/utils/format";
 import type { LlamalendFactoryKind } from "@/lib/llamalend/asset-catalog";
 import { ExplainBullet, ExplainGroup, ExplainMore } from "@/components/shared/explain-groups";
@@ -24,7 +25,7 @@ const count = (k: number, one: string, many: string) => (k === 1 ? one : `${k.to
 
 export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: LlamalendFlowsNoteProps): ReactNode {
   const p = facts?.pricing;
-  const priced = p ? p.row + p.nearest + p.today : 0;
+  const priced = p ? p.row + p.nearest + p.none : 0;
   const soft = facts ? facts.softSold + facts.boughtBack : 0;
   return (
     <div data-llamalend-flows-note="" data-anatomy="F14">
@@ -139,9 +140,12 @@ export function LlamalendFlowsNote({ facts, collSymbol, debtSymbol, factory }: L
         {facts && facts.readRows + facts.unstatedRows > 0 && <p>{unstatedSentence(facts)}</p>}
         {p && priced > 0 && p.row < priced && (
           <p>
-            {count(p.row, "One event takes", "events take")} the oracle price at its block; the{" "}
-            {count(p.nearest + p.today, "other takes", "others take")} the nearest price read
-            {p.today > 0 ? ", or the latest block's" : ""}. A price more than 30 days old is stated as such.
+            {p.row > 0 && `${count(p.row, "One event takes", "events take")} the oracle price at its block. `}
+            {p.nearest > 0 &&
+              `${count(p.nearest, "One event takes", "events take")} the nearest price read within ${NEAR_DAYS} days. `}
+            {p.none > 0 &&
+              `The ${collSymbol} at ${count(p.none, "one event", "events")} has no figure, with no price read within ${NEAR_DAYS} days. `}
+            Between events, a price more than {NEAR_DAYS} days old is stated as such.
           </p>
         )}
       </ExplainMore>
