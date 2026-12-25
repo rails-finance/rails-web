@@ -192,7 +192,8 @@ for (const id of ["27", "166"]) {
   const p = await open(`${BASE}/sepolia/polaris/usdp/${id}`, 3000);
   // A note is drawn beside its row, so the list is drawn whole before the
   // notes on it are read.
-  await drawWholeList(p);
+  const list = await drawWholeList(p);
+  check(`3. usdp/${id}: the list is drawn whole`, list.complete, `${list.drawn} of ${list.loaded}`);
   const ids = await p
     .locator("[data-market-note]")
     .evaluateAll((els) => els.map((e) => e.getAttribute("data-market-note")));

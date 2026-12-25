@@ -4,8 +4,10 @@
 
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { FlowAssetHeld, FlowLeg, FlowSegment, FlowSide, FlowUnit, MarketMove } from "@/lib/shared/flows-timeline";
-import { FACE_WORDS as FACE, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
-import { listWords, noHeldWords, noPriceWords, noUnitFigure } from "@/lib/shared/flows-sum";
+import { FACE_WORDS as FACE, holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
+import type { AssetBalance } from "@/lib/shared/flow-focus";
+import { pricedApart } from "@/lib/shared/market-balances";
+import { leftOutOf, leftOutWords, listWords, noHeldWords, noPriceWords, noUnitFigure } from "@/lib/shared/flows-sum";
 import { amountText, centsOf, faceAmount, factorText, shownUsd } from "@/lib/shared/shown-usd";
 import { formatUsdValue } from "@/lib/utils/format";
 
@@ -26,9 +28,10 @@ function legLabels(legs: readonly FlowLeg[]): string[] {
   const seen = new Map<string, number>();
   return legs.map((l) => {
     const at = blockWords(l.block);
+    const token = `${l.symbol ?? "Token"}${l.market ? ` in ${l.market}` : ""}`;
     const base = l.sumOf
-      ? `${l.symbol ?? "Token"} ${l.sumOf.which}`
-      : `${l.symbol ?? "Token"} ${at ? `at ${at}` : "at a block this read does not name"}`;
+      ? `${token} ${l.sumOf.which}`
+      : `${token} ${at ? `at ${at}` : "at a block this read does not name"}`;
     const n = (seen.get(base) ?? 0) + 1;
     seen.set(base, n);
     return n > 1 ? `${base} (${n})` : base;
@@ -93,7 +96,26 @@ function lazyProv(base: Omit<Provenance, "inputs" | "key">, key: string, build: 
 }
 
 /** A line's legs as receipt rows, and their sum. */
-function legRows(legs: readonly FlowLeg[], what: string): ProvInput[] {
+function legRows(all: readonly FlowLeg[], what: string): ProvInput[] {
+  // A leg with no dollars is named after the sum it is left out of.
+  const out = all.filter((l) => l.leftOut && l.usd == null);
+  if (out.length > 0) {
+    const labels = legLabels(out);
+    const counted = all.filter((l) => !out.includes(l));
+    return [
+      ...(counted.length > 0 ? legRows(counted, what) : []),
+      ...out.map(
+        (l, i): ProvInput => ({
+          label: `${labels[i]}, left out`,
+          value: `${amountText(l.amount ?? 0)} ${l.symbol ?? ""}`.trim(),
+          kind: "chain",
+          pclass: "indexed",
+          note: l.priceNote,
+        }),
+      ),
+    ];
+  }
+  const legs = all;
   const labels = legLabels(legs);
   const priced = legs.filter((l) => !l.stated);
   const statedRows = statedLegRows(legs, labels);
@@ -154,12 +176,14 @@ export function legsProv(
   }
   const key = legsKey(legs);
   const what = `${label} ${when}`;
+  const out = leftOutWords(leftOutOf(legs));
+  const left = out ? ` ${out}.` : "";
   if (legs.some((l) => l.sumOf))
     return lazyProv(
       {
         kind: "chain-derived",
         pclass: "oracle",
-        summary: `${what}. It adds up each asset's totals. A total names how many events are in it, each counted at its amount times the price at its block. ${FACE}`,
+        summary: `${what}. It adds up each asset's totals. A total names how many events are in it, each counted at its amount times the price at its block.${left} ${FACE}`,
         via: "the position's events · each at its price at its block · added up by the server",
         formula: "Σ totals",
       },
@@ -170,7 +194,7 @@ export function legsProv(
     {
       kind: "chain-derived",
       pclass: "oracle",
-      summary: `${what}: ${legs.length > 1 ? "each token's amount times its price, summed" : "the amount times the price"}, each price at the block its row names. ${FACE}`,
+      summary: `${what}. ${legs.length > 1 ? "Each token's amount times its price, summed" : "The amount times the price"}, each price at the block its row names.${left} ${FACE}`,
       via: "the position's events · each leg × its price at its block · summed",
       formula: legs.length > 1 ? "Σ amount × price" : "amount × price",
     },
@@ -301,26 +325,39 @@ export function heldDayProv(
   }).prov;
 }
 
+interface HeldAsset {
+  symbol: string;
+  amount: number;
+  price: number;
+  block: number | null;
+  priceNote?: string;
+  markets?: AssetBalance["markets"];
+}
+
+/** A held asset's amount and price: a line for each market where two hold it at
+ *  two prices. */
+export function heldLegs(h: HeldAsset, unsaid: string): UsdLeg[] {
+  const leg = (x: { amount: number; price: number | null; priceNote?: string }): UsdLeg => ({
+    token: h.symbol,
+    amount: x.amount,
+    amountNote: "the balance once the event's transaction had run",
+    price: x.price as number,
+    priceNote: x.priceNote ?? unsaid,
+  });
+  const apart = pricedApart(h);
+  return apart
+    ? apart.filter((m) => m.amount > 0).map((m) => ({ ...leg(m), label: `${h.symbol} in ${m.market}` }))
+    : [leg(h)];
+}
+
 /** What a side holds or owes as one asset's amount times its price, as
  *  shown, the price at its block. */
-export function heldUsdProv(
-  label: string,
-  when: string,
-  h: { symbol: string; amount: number; price: number; block: number | null; priceNote?: string },
-): Provenance {
+export function heldUsdProv(label: string, when: string, h: HeldAsset): Provenance {
   return holderUsdReceipt({
     what: `${label} ${when}`,
-    legs: [
-      {
-        token: h.symbol,
-        amount: h.amount,
-        amountNote: "the balance once the event's transaction had run",
-        price: h.price,
-        priceNote:
-          h.priceNote ?? (blockWords(h.block) ? `the price at ${blockWords(h.block)}` : "the latest block's price"),
-      },
-    ],
+    legs: heldLegs(h, blockWords(h.block) ? `the price at ${blockWords(h.block)}` : "the latest block's price"),
     block: h.block,
+    blocksPerRow: pricedApart(h) != null,
     via: "the position's balance × the price at the block",
     caveat: FACE,
   }).prov;

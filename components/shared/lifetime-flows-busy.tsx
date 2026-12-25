@@ -37,7 +37,7 @@ import {
   useFlowUnit,
 } from "@/components/shared/lifetime-flows-tip";
 import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
-import { NO_FIGURE } from "@/lib/shared/flows-sum";
+import { leftOutOf, leftOutWords, NO_FIGURE, TURNOVER_LEFT_OUT } from "@/lib/shared/flows-sum";
 import { CTRL_GHOST, CTRL_OFF } from "@/lib/shared/ui-grammar";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import {
@@ -278,6 +278,9 @@ export type FlowsTotalsData = {
    *  (`FlowWords.throughput`, `throughputFormula`). */
   priced: string;
   formula: string;
+  /** The events a figure leaves out for want of a price (`leftOutWords`). */
+  depositedLeft?: string;
+  borrowedLeft?: string;
 };
 
 export function flowsTotals(model: FlowModel, since: string | null): FlowsTotalsData {
@@ -287,6 +290,15 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
   const gaps = model.rows.at(-1)?.unpriced ?? {};
   const gapIn = (side: FlowSide) =>
     model.buckets.some((b) => b.side === side && b.dir === "in" && (gaps[b.key]?.length ?? 0) > 0);
+  // The events with no price a side's inflows leave out, and where all of them
+  // are, the "—" says so alone.
+  const left = (side: FlowSide) => {
+    const keys = new Set(model.buckets.filter((b) => b.side === side && b.dir === "in").map((b) => b.key));
+    if (!model.rows.at(-1)?.left?.some((k) => keys.has(k))) return "";
+    return leftOutWords(leftOutOf(model.rows.flatMap((r) => r.legs.filter((l) => keys.has(l.bucket)))));
+  };
+  const collLeft = left("collateral");
+  const debtLeft = left("debt");
   return {
     deposited: gapIn("collateral") ? NO_FIGURE : formatFlowUsd(t.deposited, unitOf(model, "collateral")),
     borrowed: !hasDebt
@@ -298,10 +310,13 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
           : null,
     txs: t.txs,
     unit: t.unit,
-    turnover: model.unit && gapIn("collateral") ? null : t.turnover,
+    turnover: collLeft || (model.unit && gapIn("collateral")) ? null : t.turnover,
+    ...(collLeft ? { turnoverWhy: TURNOVER_LEFT_OUT } : {}),
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
     formula: model.words.throughputFormula ?? "Σ amount × price at block",
+    ...(collLeft && !gapIn("collateral") ? { depositedLeft: collLeft } : {}),
+    ...(debtLeft && !gapIn("debt") ? { borrowedLeft: debtLeft } : {}),
   };
 }
 
@@ -318,7 +333,9 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
       <ExplainBullet data-flow-throughput="" data-anatomy="F11">
         <>
           Deposited {fig(t.deposited, "Deposited")}
-          {t.borrowed && <>, borrowed {fig(t.borrowed, "Borrowed")}</>},{" "}
+          {t.depositedLeft && ` (${t.depositedLeft})`}
+          {t.borrowed && <>, borrowed {fig(t.borrowed, "Borrowed")}</>}
+          {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`},{" "}
           <span className="whitespace-nowrap">
             <span className="font-medium tabular-nums" data-prov-exempt="">
               {count(t.txs)}

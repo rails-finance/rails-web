@@ -587,7 +587,10 @@ function SideSumTable({
             <tr key={l.key} data-flow-sum-line={l.kind}>
               <td className="w-3 py-0.5 pr-0.5 text-right align-middle text-rb-500">{l.sign}</td>
               <td className="w-4 py-0.5 align-middle">{sw(l.kind === "rest" ? null : l.seg)}</td>
-              <td className="py-0.5 pr-2 text-rb-500">{l.label}</td>
+              <td className="py-0.5 pr-2 text-rb-500">
+                {l.label}
+                {l.leftOut && <span className="block text-[11px] leading-snug">{l.leftOut}</span>}
+              </td>
               <td className="whitespace-nowrap py-0.5 text-right">
                 <Prov info={provFor(l.kind, l.seg)}>{l.amount}</Prov>
               </td>

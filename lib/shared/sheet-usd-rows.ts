@@ -11,6 +11,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { FACE_WORDS, holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, shownUsd } from "@/lib/shared/shown-usd";
 import { listWords, NO_FIGURE, noPriceWords } from "@/lib/shared/flows-sum";
+import { pricedApart } from "@/lib/shared/market-balances";
 import { oldPriceLine, STALE_FLOOR_USD, type FlowSide, type OldPriceNote } from "@/lib/shared/flows-timeline";
 import type { AssetBalance } from "@/lib/shared/flow-focus";
 import { formatUsdValue, numberText } from "@/lib/utils/format";
@@ -36,10 +37,14 @@ export interface PricedAmount {
   price: number | null;
   block?: number | null;
   priceNote?: string;
+  /** With no price: why (`AssetBalance`). */
+  noPrice?: AssetBalance["noPrice"];
   /** A $1 face the protocol defines (crvUSD), not a read. */
   face?: boolean;
   /** A balance the event left alone, grown to its block (`AssetBalance`). */
   grown?: true;
+  /** The amount by market, where the asset is held in more than one. */
+  markets?: readonly (Omit<PricedAmount, "symbol" | "markets"> & { market: string })[];
 }
 
 /** What `grownNote` says of a side's balance. */
@@ -115,16 +120,54 @@ export function amountsUsd(
       usd: null,
     };
   const live = xs.filter((x) => Math.abs(x.amount) > 1e-12);
-  const unpriced = live.filter((x) => x.price == null || !(x.price > 0)).map((x) => x.symbol);
-  if (unpriced.length) return noFigureCell(what, unpriced);
+  const unpriced = live.filter((x) => x.price == null || !(x.price > 0));
+  const why = unpriced[0]?.noPrice;
+  if (unpriced.some((x) => typeof x.noPrice === "object")) {
+    const far = unpriced.map((x) =>
+      typeof x.noPrice === "object"
+        ? `the nearest ${x.symbol} price is ${x.noPrice.far}, more than 7 days from this event`
+        : x.noPrice === "none"
+          ? `the oracle gave no ${x.symbol} price near this event`
+          : `the ${x.symbol} price near this event was not read`,
+    );
+    return {
+      text: NO_FIGURE,
+      info: { kind: "derived", summary: `${what}. No dollar figure: ${[...new Set(far)].join("; ")}.` },
+      usd: null,
+    };
+  }
+  if (why && unpriced.every((x) => x.noPrice === why)) {
+    const names = [...new Set(unpriced.map((x) => x.symbol))];
+    const prices = `${listWords(names)} ${names.length > 1 ? "prices" : "price"}`;
+    const reason =
+      why === "none"
+        ? `the oracle gave no ${prices} near this event`
+        : `the ${prices} near this event ${names.length > 1 ? "were" : "was"} not read`;
+    return { text: NO_FIGURE, info: { kind: "derived", summary: `${what}. No dollar figure: ${reason}.` }, usd: null };
+  }
+  if (unpriced.length)
+    return noFigureCell(
+      what,
+      unpriced.map((x) => x.symbol),
+    );
+  // Two markets at two prices: a line each, by the market's name.
+  const lines = live.flatMap((x): (PricedAmount & { label?: string })[] => {
+    const apart = pricedApart(x);
+    return apart
+      ? apart
+          .filter((m) => Math.abs(m.amount) > 1e-12)
+          .map(({ market, ...m }) => ({ ...m, symbol: x.symbol, label: `${x.symbol} in ${market}` }))
+      : [x];
+  });
   if (live.length === 0) return { text: "$0", info: { kind: "derived", summary: `${what}. Nothing held.` }, usd: 0 };
   // One sign across the legs: the receipt states magnitudes, the cell the sign.
-  const sign = live.every((x) => x.amount <= 0) ? -1 : 1;
-  const mixed = live.some((x) => Math.sign(x.amount) !== sign && x.amount !== 0);
+  const sign = lines.every((x) => x.amount <= 0) ? -1 : 1;
+  const mixed = lines.some((x) => Math.sign(x.amount) !== sign && x.amount !== 0);
   const { prov, usd } = holderUsdReceipt({
     what,
-    legs: live.map((x) => ({
+    legs: lines.map((x) => ({
       token: x.symbol,
+      ...(x.label ? { label: x.label } : {}),
       amount: mixed ? x.amount : Math.abs(x.amount),
       amountNote: (x.grown && o.grownNote) || o.amountNote,
       price: x.price as number,
@@ -132,7 +175,7 @@ export function amountsUsd(
       ...(x.face ? { face: true } : {}),
     })),
     blocksPerRow: true,
-    byValue: live.length > 1,
+    byValue: lines.length > 1,
     via: o.via,
     caveat: FACE_WORDS,
     shownAs: (u) => (o.signed ? sheetUsd(mixed ? u : sign * u, true) : sheetUsd(mixed ? u : sign * u)),

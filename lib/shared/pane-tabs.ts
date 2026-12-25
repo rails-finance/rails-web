@@ -42,10 +42,12 @@ export const FLOWS_PARTS = {
 /** A failed read that the chart's tab can make again; `unread` what was not
  *  read ("the collateral's prices were"). */
 export function withRetry(parts: PaneParts, again: () => void, unread = HISTORY_WAS): PaneParts {
-  const { chart } = parts;
-  return typeof chart === "string"
-    ? parts
-    : { ...parts, chart: { why: `No chart is drawn, because ${unread} not read.`, again } };
+  const { chart, flows } = parts;
+  if (typeof chart === "string") return parts;
+  return {
+    chart: { why: `No chart is drawn, because ${unread} not read.`, again },
+    flows: typeof flows === "string" ? flows : { why: `No flows are drawn, because ${unread} not read.` },
+  };
 }
 
 /** Whether the position has the tab. The activity series runs on the chart's

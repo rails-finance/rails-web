@@ -12,6 +12,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { accountLifeRows, type AccountLife, type AccountLifeRows } from "@/lib/aave-family/account-lives";
 import { CT, type CTokenFlowReplay } from "@/lib/shared/ctoken-flows";
+import type { LeftOut } from "@/lib/shared/flows-sum";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 
 /** Under a cent, a balance is dust. */
@@ -36,6 +37,8 @@ export interface CTokenLife extends AccountLife {
   paid: CTokenTotal;
   earned: CTokenTotal;
   seized: CTokenTotal;
+  /** The totals that leave out events with no price. */
+  leftOut?: Partial<Record<"paid" | "earned" | "seized", LeftOut>>;
   /** Liquidations within the life, one per transaction. */
   liquidations: number;
 }
@@ -61,22 +64,37 @@ export function ctokenLives(replay: CTokenFlowReplay): AccountLifeRows[] {
 }
 
 /** What the life's rows paid, earned and lost to liquidations, by the family's
- *  bucket keys. */
+ *  bucket keys. A row with no price is left out and counted where it names its
+ *  asset (`leftOut`); any other leaves its total unpriced. */
 export function lifeTotals(
-  rows: readonly { price: number; legs: readonly { bucket: string; amount: number }[] }[],
+  rows: readonly {
+    price: number;
+    legs: readonly { bucket: string; amount: number }[];
+    leftOut?: string;
+  }[],
   keys: { paid: string; earned: string; seized: string },
-): { paid: CTokenTotal; earned: CTokenTotal; seized: CTokenTotal } {
-  const total = (bucket: string): CTokenTotal => {
+): Pick<CTokenLife, "paid" | "earned" | "seized" | "leftOut"> {
+  const leftOut: NonNullable<CTokenLife["leftOut"]> = {};
+  const total = (key: "paid" | "earned" | "seized"): CTokenTotal => {
+    const bucket = keys[key];
     let sum = 0;
+    let counted = false;
+    const left: LeftOut = [];
     for (const r of rows)
       for (const l of r.legs) {
         if (l.bucket !== bucket) continue;
-        if (!(r.price > 0)) return "unpriced";
-        sum += l.amount * r.price;
+        if (r.price > 0) {
+          sum += l.amount * r.price;
+          counted = true;
+        } else if (r.leftOut) left.push({ symbol: r.leftOut, events: 1 });
+        else return "unpriced";
       }
+    if (left.length > 0 && !counted) return "unpriced";
+    if (left.length > 0) leftOut[key] = left;
     return sum;
   };
-  return { paid: total(keys.paid), earned: total(keys.earned), seized: total(keys.seized) };
+  const totals = { paid: total("paid"), earned: total("earned"), seized: total("seized") };
+  return { ...totals, ...(Object.keys(leftOut).length > 0 ? { leftOut } : {}) };
 }
 
 /** Whether the account's borrowing ended in a liquidation; false until the
@@ -105,7 +123,10 @@ export function ctokenLife(flows: CTokenFlows): CTokenLife | null {
     to: last.to,
     reopened: lives.length > 1,
     borrowed: rows.some((r) => r.ev.debtAfter != null),
-    ...lifeTotals(rows, { paid: CT.accrued, earned: CT.earned, seized: CT.seized }),
+    ...lifeTotals(
+      rows.map((r) => (r.price > 0 ? r : { ...r, leftOut: r.ev.symbol })),
+      { paid: CT.accrued, earned: CT.earned, seized: CT.seized },
+    ),
     // A liquidation's debt leg and its seized supply are two rows of one
     // transaction. A row with no hash (a recorded fixture's) goes by its
     // block, where two liquidations would count as one.

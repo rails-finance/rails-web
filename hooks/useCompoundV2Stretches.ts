@@ -5,16 +5,20 @@
 // server says the account stood before them (lib/compound-v2/flow-stretch.ts),
 // with no read of the history. One read serves the events next to it.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { FlowFocusValue } from "@/components/shared/flow-focus-context";
 import type { CTokenLedgerData } from "@/components/shared/ctoken-event-ledger";
 import type { useCompoundV2Flows } from "@/hooks/useCompoundV2Flows";
+import { fetchCompoundV2EventPrices } from "@/lib/api/fetch-compound-v2-event-prices";
 import { fetchCompoundV2State } from "@/lib/api/fetch-compound-v2-state";
 import type { FolderPageResult } from "@/lib/api/fetch-timeline-folder";
 import {
   compoundV2Opening,
+  compoundV2PriceDays,
+  compoundV2PricedRows,
   compoundV2StretchPrices,
   compoundV2StretchRows,
+  compoundV2UnpricedPairs,
   eventsRound,
   type CompoundV2State,
 } from "@/lib/compound-v2/flow-stretch";
@@ -48,6 +52,9 @@ const StretchesContext = createContext<CompoundV2Stretches | null>(null);
 export const CompoundV2StretchesProvider = StretchesContext.Provider;
 export const useCompoundV2StretchesHere = () => useContext(StretchesContext);
 
+/** How long a price read at an event's block may hold its figures. */
+const PRICE_MS = 8_000;
+
 interface Stretch {
   state: CompoundV2State;
   rows: CTokenFlowRow[];
@@ -68,7 +75,8 @@ export function useNumberedEvents(
   );
   const known = list?.known;
   const numbers = list?.placed.numbers;
-  useEffect(() => {
+  // Ahead of a card's effect, which reads the events round it.
+  useLayoutEffect(() => {
     for (const e of known ?? []) {
       const n = numbers?.get(e.id);
       if (n != null) add(e, n);
@@ -86,11 +94,15 @@ export function useNumberedEvents(
 export function useCompoundV2Stretches({
   wallet,
   on,
+  readsPrices,
   held,
   flows,
 }: {
   wallet: string;
   on: boolean;
+  /** Reads the price at the event's block where the server holds none, which
+   *  can go to the archive: the event page's, one event at a time. */
+  readsPrices: boolean;
   held: ReturnType<typeof useNumberedEvents>["held"];
   flows: Flows;
 }): CompoundV2Stretches | null {
@@ -107,9 +119,10 @@ export function useCompoundV2Stretches({
       const { id } = event;
       const was = got.current.get(id);
       if (was && was !== "failed") return;
-      askDaily();
       const n = held.byId.get(id);
       const round = n == null ? [event] : eventsRound(held.byNumber, n);
+      // The event page shows one event; a position page's reader opens many.
+      askDaily(readsPrices ? compoundV2PriceDays(round) : undefined);
       const mark = (events: readonly BaseActivityEvent[], to: Stretch | "reading" | "failed") => {
         for (const e of events) {
           const had = got.current.get(e.id);
@@ -123,7 +136,15 @@ export function useCompoundV2Stretches({
         if (!state) return null;
         const rows = compoundV2StretchRows(events, state);
         if (!rows) throw new Error("the stretch holds other events than the page's");
-        return { state, rows };
+        const pairs = readsPrices ? compoundV2UnpricedPairs(rows, event.txHash) : [];
+        if (pairs.length === 0) return { state, rows };
+        const got = await fetchCompoundV2EventPrices(pairs, new Set(pairs), AbortSignal.timeout(PRICE_MS)).catch(
+          (err) => {
+            console.warn("The price at an event's block was not read:", err);
+            return { prices: new Map<string, number>(), none: new Set<string>() };
+          },
+        );
+        return { state, rows: compoundV2PricedRows(rows, new Set(pairs), got) };
       };
       load(round)
         .then((stretch) => {
@@ -136,7 +157,7 @@ export function useCompoundV2Stretches({
           mark(round, "failed");
         });
     },
-    [wallet, held, askDaily, ask],
+    [wallet, held, askDaily, ask, readsPrices],
   );
 
   const { opts, settled, borrower } = basis;
@@ -156,7 +177,7 @@ export function useCompoundV2Stretches({
           events: ctokenFocusEvents(replay),
           read: "done",
         },
-        ledger: { states: ctokenEventStates(replay, o), brand: "Compound", pricesAt: compoundV2StretchPrices(s.rows) },
+        ledger: { states: ctokenEventStates(replay), brand: "Compound", pricesAt: compoundV2StretchPrices(s.rows) },
       };
       made.set(s, account);
       return account;

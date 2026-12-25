@@ -97,6 +97,17 @@ export function storedV2Prices(answer: StoredV2Answer): Map<string, number> {
   return out;
 }
 
+/** The stored pairs with no price: the oracle was asked for each and gave none,
+ *  or, in the ETH years, none for USDC. */
+export function storedV2None(answer: StoredV2Answer): string[] {
+  const prices = storedV2Prices(answer);
+  return Object.entries(answer.prices).flatMap(([pair, { raw }]) => {
+    if (prices.has(pair)) return [];
+    const none = raw == null || BigInt(raw) === BigInt(0) || answer.usdc[pair.split(":")[0]] !== undefined;
+    return none ? [pair] : [];
+  });
+}
+
 // ── The daily price store's Compound V2 series ───────────────────────────────
 
 /** The daily store's series key for a market (rails-ops

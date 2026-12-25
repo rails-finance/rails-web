@@ -73,28 +73,38 @@ export async function drawnRows(page) {
  *  list's scroll then chooses the event the pane shows. The stored choice is
  *  put back, so the context's next page opens as it would have. */
 async function leaveNearRows(page) {
-  if ((await page.locator("[data-timeline-rows-near]").count()) === 0) return;
+  if ((await page.locator("[data-timeline-rows-near]").count()) === 0) return true;
   const item = page.locator("button:visible", { hasText: "Sync timeline" }).first();
-  if ((await item.count()) === 0) {
-    await page.locator('button[title="Choose what the timeline shows"]:visible').first().click();
-    await item.waitFor({ timeout: 5000 });
-  }
   const KEY = "timeline-display-v3";
   const stored = await page.evaluate((k) => localStorage.getItem(k), KEY);
-  await item.click();
-  await page.keyboard.press("Escape");
-  await page.evaluate(([k, v]) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)), [KEY, stored]);
-  await page.locator("[data-timeline-rows-near]").waitFor({ state: "detached", timeout: 5000 });
+  try {
+    if ((await item.count()) === 0) {
+      await page.locator('button[title="Choose what the timeline shows"]:visible').first().click({ timeout: 5000 });
+      await item.waitFor({ timeout: 5000 });
+    }
+    await item.click({ timeout: 5000 });
+    await page.keyboard.press("Escape");
+    await page.locator("[data-timeline-rows-near]").waitFor({ state: "detached", timeout: 5000 });
+    return true;
+  } catch (err) {
+    console.warn(`The list still draws only the rows near the window: ${String(err?.message ?? err).split("\n")[0]}`);
+    return false;
+  } finally {
+    await page.evaluate(
+      ([k, v]) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v)),
+      [KEY, stored],
+    );
+  }
 }
 
 /** Draw the whole loaded list, then say so. `{ complete, drawn, loaded,
- *  presses }` — `complete` false means the cap was hit or the markers never
- *  agreed, and a census taken on it counts a window. */
+ *  presses }` — `complete` false means the cap was hit, the markers never
+ *  agreed or the list would not leave its rows near the window, and a census taken on it counts a window. */
 export async function drawWholeList(page, opts) {
-  await leaveNearRows(page);
-  const presses = await exhaustPaging(page, opts);
+  const near = !(await leaveNearRows(page));
+  const presses = near ? 0 : await exhaustPaging(page, opts);
   const { drawn, loaded } = await drawnRows(page);
-  return { complete: presses >= 0 && drawn != null && drawn >= loaded, drawn, loaded, presses };
+  return { complete: !near && presses >= 0 && drawn != null && drawn >= loaded, drawn, loaded, presses };
 }
 
 /** Wait for the count line to state the position's lifetime figures. Returns

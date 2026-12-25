@@ -91,6 +91,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { SPINE_DISC } from "@/lib/shared/spine-metrics";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { TryAgain } from "@/components/shared/try-again";
 
 /** The Explanation of an event naming a token whose decimals did not load: its
  *  prose states amounts, so it waits for the chain in full. */
@@ -613,6 +614,7 @@ function EventCardView(props: EventCardProps) {
   // stand open with no toggle. The boundary card's open is controlled.
   const page = useContext(EventPageContext);
   const pageMode = page != null;
+  const unreadFlows = useFlowFocus()?.unread;
   // The full breakdown (ui-jobs 330): always on at an event's page, the event
   // page's card or the card a family's event URL pins on its position page;
   // elsewhere the switch above each opened sheet.
@@ -914,6 +916,11 @@ function EventCardView(props: EventCardProps) {
         <h2 className={`px-5 pb-1 pt-4 ${PAGE_SECTION_HEADING}`} data-event-page-figures="">
           {EVENT_PAGE_WORDS.figures}
         </h2>
+      )}
+      {pageMode && unreadFlows && (
+        <p className="px-5 pb-3 pt-1 text-sm text-rb-500" data-event-page-unread="">
+          <TryAgain ask={unreadFlows.again}>{unreadFlows.why}</TryAgain>
+        </p>
       )}
       {detail}
       {hasPriceRow(price) && (
