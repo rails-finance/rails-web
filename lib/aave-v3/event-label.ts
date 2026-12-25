@@ -6,7 +6,7 @@ import { AAVE_V3_SWAP_LABELS } from "@/lib/aave-v3/swap-kinds";
 import { MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { getProtocolContract, type ProtocolContract } from "@/lib/shared/known-infrastructure";
 
-const LABELS: Record<string, string> = {
+export const LABELS: Record<string, string> = {
   supply: "Supply",
   withdraw: "Withdraw",
   borrow: "Borrow",

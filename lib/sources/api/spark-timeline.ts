@@ -124,7 +124,7 @@ function priceOf(usd: string | null, source: string | null): { usd: number; sour
   return Number.isFinite(n) && n > 0 ? { usd: n, source } : undefined;
 }
 
-const LABELS: Record<SparkEventType, string> = {
+export const LABELS: Record<SparkEventType, string> = {
   supply: "Supply",
   withdraw: "Withdraw",
   borrow: "Borrow",

@@ -57,7 +57,7 @@ function useNoteRates(rows: AaveFamilyNoteRows | null, route: string, market: st
 }
 
 export function useAaveFamilyNotes<E extends BaseActivityEvent>({
-  read: { events, partial, seedEvents, seedStart, later, told, history },
+  read: { events, cutoffBlock, partial, seedEvents, seedStart, later, told, history },
   earlier,
   chainId,
   route,
@@ -68,7 +68,10 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
   open,
   fixture,
 }: {
-  read: Pick<AaveFamilyHistory<E>, "events" | "partial" | "seedEvents" | "seedStart" | "later" | "told" | "history">;
+  read: Pick<
+    AaveFamilyHistory<E>,
+    "events" | "cutoffBlock" | "partial" | "seedEvents" | "seedStart" | "later" | "told" | "history"
+  >;
   /** What the account held before the opening rows. */
   earlier: AaveFamilyEarlier | null;
   chainId: ChainId;
@@ -146,5 +149,10 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
     (!chainSettled ||
       (chain != null && chain.reserves.length > 0 && (ratesPending || (!newest && history.read !== "failed"))));
 
-  return { notes, liveNotes, liveNotesPending };
+  // The rates of older rows land after the rows do.
+  const olderNoted = partial && told != null && (ratedOlder != null || !earlier);
+  const from = olderNoted ? told : partial ? null : { events, cutoffBlock };
+  const notesFrom = from && from.cutoffBlock == null ? null : ((from?.events ?? newestEvents)?.[0]?.timestamp ?? null);
+
+  return { notes, notesFrom, liveNotes, liveNotesPending };
 }

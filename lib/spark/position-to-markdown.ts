@@ -65,6 +65,9 @@ export interface SparkPositionMarkdownArgs {
    *  timeline table; listed alongside the historical notes in the "Market
    *  notes" section only. */
   liveNotes?: MarketNote[];
+  /** The date of the earliest event the notes cover, in unix seconds, where
+   *  they leave out older ones. */
+  notesFrom?: number | null;
   /** The market's PoolConfigurator log, as the position chart's markers read
    *  it, for the "Protocol changes" section; absent where the market has none. */
   configLog?: ChangeLogRead<AaveConfigLogAnswer>;
@@ -144,7 +147,7 @@ export function sparkPositionToMarkdown(args: SparkPositionMarkdownArgs): string
     [...view.supplies, ...view.borrows, ...view.peakSupplies, ...view.peakBorrows],
     markdownFirstTimestamp(events, args.history),
   );
-  const notesLine = marketNotesLine(allNotes);
+  const notesLine = marketNotesLine(allNotes, args.notesFrom);
   if (notesLine) lines.push(notesLine);
   lines.push("");
 
@@ -338,12 +341,13 @@ function timelineTable(
 
 /** One line stating that notes exist, and where to read them. Null when this
  *  position has none. */
-function marketNotesLine(notes: MarketNote[]): string | null {
+function marketNotesLine(notes: MarketNote[], from: number | null | undefined): string | null {
   if (notes.length === 0) return null;
-  if (notes.length === 1) return `- **Market notes:** 1 — ${marketNoteHeadline(notes[0])} (see below)`;
+  const covers = from == null ? "" : `. They cover the events from ${formatDate(from)} on`;
+  if (notes.length === 1) return `- **Market notes:** 1 — ${marketNoteHeadline(notes[0])} (see below)${covers}`;
   return (
     `- **Market notes:** ${notes.length} — stretches where one reserve's own supply or borrow APY moved between ` +
-    `two of this position's own touches, and the live readings since its newest one (see below)`
+    `two of this position's own touches, and the live readings since its newest one (see below)${covers}`
   );
 }
 

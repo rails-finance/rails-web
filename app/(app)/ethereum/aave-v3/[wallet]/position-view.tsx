@@ -28,25 +28,22 @@ import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { aaveV3CardNotCollateral } from "@/lib/aave-v3/collateral-split";
-import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PositionLoading } from "@/components/shared/position-page/position-wait";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import type { FolderMembersReader } from "@/lib/shared/folder-members";
 import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import { fetchAaveV3Positions, type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
 import { fetchAaveV3Timeline } from "@/lib/api/fetch-aave-v3-timeline";
 import { useLivePosition } from "@/hooks/useLivePosition";
+import { useAaveFamilyHistory } from "@/hooks/useAaveFamilyHistory";
+import { useAaveFamilyNotes } from "@/hooks/useAaveFamilyNotes";
+import type { AaveFamilySeed } from "@/lib/aave-v3/family-place";
+import { EmodeReadLine } from "@/components/protocol/aave-v3/emode-read-line";
+import { TryAgain } from "@/components/shared/try-again";
 import { useLevelsAsked, usePriceLevels } from "@/hooks/usePriceLevels";
 import { levelsRead } from "@/lib/shared/health-read-gate";
-import { useOpeningBalance } from "@/hooks/useOpeningBalance";
-import { usePositionTail } from "@/hooks/usePositionTail";
-import {
-  lifetimeFiguresKnown,
-  TIMELINE_WINDOW_ROWS,
-  type TimelineOpeningBalance,
-} from "@/lib/shared/timeline-opening-balance";
+import { lifetimeFiguresKnown, TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import {
   fetchAaveV3Position,
   fetchAaveV3OraclePrices,
@@ -57,8 +54,7 @@ import { V3PoolProvider } from "@/lib/aave-v3/pool-context";
 import { useParams } from "next/navigation";
 
 import { IndexNotice } from "@/components/shared/index-notice";
-import { fetchAaveV3GroupedTimeline, type AaveV3GroupedTimelineResponse } from "@/lib/api/fetch-aave-v3-timeline";
-import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
+import { fetchAaveV3GroupedTimeline } from "@/lib/api/fetch-aave-v3-timeline";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import {
   aaveV3Lives,
@@ -81,18 +77,7 @@ import { fetchAaveV3FlowSeries, type AaveV3FlowSeries } from "@/lib/api/fetch-aa
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
 import { usePageFixture } from "@/components/shared/page-fixture";
 
-import {
-  emodeSwitchEvents,
-  fetchAccountSwitches,
-  switchesInWindow,
-  withEmodeRows,
-  withEmodeServedRows,
-  type AaveFamilyAccountSwitches,
-} from "@/lib/aave-v3/account-switches";
-import { blocksSharedByTransactions } from "@/lib/aave-v3/position-state";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import { readChainHead } from "@/hooks/useChainHead";
-import { aaveV3Neighbours } from "@/lib/aave-v3/event-neighbours";
 import { viewFromSummary, type AaveV3PositionView } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import { aaveV3Exports } from "@/components/protocol/aave-v3/aave-v3-export-menu";
 import {
@@ -108,16 +93,7 @@ import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
-import {
-  aaveFamilyHoldings,
-  aaveFamilyRateRequests,
-  aaveFamilyRateStepNotesFor,
-  liveAaveFamilyRateStepNotes,
-  stableRateReserves,
-  type AaveFamilyNoteOptions,
-} from "@/lib/aave-v3/market-notes";
-import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fetch-aave-family-reserve-rates";
-import type { MarketNote } from "@/lib/shared/market-note";
+import type { AaveFamilyNoteOptions } from "@/lib/aave-v3/market-notes";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
 import { AaveV3PositionPage } from "@/components/protocol/aave-v3/position-page";
 import { AaveV3FirstView } from "@/components/protocol/aave-v3/aave-v3-first-view";
@@ -145,21 +121,8 @@ interface AaveV3PositionDetailProps {
    *  component then fetches. A wallet the index has never seen is NOT a miss:
    *  it seeds with a null position and an empty history, which is the answer. */
   initialPosition: AaveV3PositionRow | null;
-  initialEvents: BaseActivityEvent[] | null;
-  initialCutoffBlock: number | null;
-  initialOpening: TimelineOpeningBalance | null;
-  /** The grouped answer WHOLE, when `?folders=1` asked for one — its row plan
-   *  is what puts the folders back between the ungrouped events, and its
-   *  folders carry the arithmetic the page's whole-history reductions read.
-   *  Null on an ordinary load, where `initialEvents` IS the history. */
-  initialGrouped: AaveV3GroupedTimelineResponse | null;
-  /** The server's positions read failed beside a timeline that answered
-   *  (`PositionTail.positionsFailed`): the timeline is seeded and the mount
-   *  reads the positions leg alone. */
-  initialPositionsFailed?: boolean;
-  /** Per lane: the net its events moved beside the chain balance (decision
-   *  0033), from the server read; null on an SSR miss or an older api. */
-  initialLaneInterest?: AaveLaneInterest[] | null;
+  /** The same read's history. */
+  seed: AaveFamilySeed;
   /** A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs
    *  998), resolved on the server; null where the query names none. */
   boxFilter?: AaveBoxFilter | null;
@@ -180,12 +143,7 @@ export default function AaveV3PositionDetail({
   wallet,
   market,
   initialPosition,
-  initialEvents,
-  initialCutoffBlock,
-  initialOpening,
-  initialGrouped,
-  initialPositionsFailed = false,
-  initialLaneInterest,
+  seed,
   boxFilter = null,
   boxAsked = false,
   fixtureChain,
@@ -210,111 +168,33 @@ export default function AaveV3PositionDetail({
     fixture: fixtureChain,
     read: () => fetchAaveV3Position({ wallet, market }),
   });
-  // Standing display framing (risk view + ratio) — a global preference, so the
-  // reader's choice on one position carries to the next.
-
-  const { events, cutoffBlock, laneInterest, groupedTail, loading, positionsLeg, tailFailed, retryTail } =
-    usePositionTail({
-      name: "aave-v3",
-      position: wallet || null,
-      seeded: {
-        events: initialEvents,
-        cutoffBlock: initialCutoffBlock,
-        grouped: initialGrouped,
-        laneInterest: initialLaneInterest,
-        positionsFailed: initialPositionsFailed,
-      },
-      positions: () => fetchAaveV3Positions({ wallet, market, limit: 1 }),
-      onPositions: (got) => setView(got.rows[0] ? viewFromSummary(got.rows[0]) : null),
-      flat: () => fetchAaveV3Timeline({ wallet, market, recent: TIMELINE_WINDOW_ROWS }),
-      // One map line's filter reads the events, as the server's half does.
-      grouped: boxAsked ? null : () => fetchAaveV3GroupedTimeline({ wallet, market }),
-    });
-
-  const { opening, window: historyWindow } = useOpeningBalance({
-    cutoffBlock,
-    initial: initialOpening,
-    path: "/api/aave-v3/timeline/summary",
-    params: { wallet, market },
+  const lifeKey = useMemo(() => ({ wallet, market }), [wallet, market]);
+  const read = useAaveFamilyHistory({
+    family: "aave-v3",
+    chainId: MAINNET_CHAIN_ID,
+    wallet,
+    lifeKey,
+    switchesRoute: `/api/chain/aave-v3/account-switches?market=${market}`,
+    isEvent: isAaveV3Event,
+    seed,
+    onEventPage,
+    fixture,
+    boxAsked,
+    positions: () => fetchAaveV3Positions({ wallet, market, limit: 1 }),
+    onPositions: (got) => setView(got.rows[0] ? viewFromSummary(got.rows[0]) : null),
+    readNewest: () => fetchAaveV3Timeline({ wallet, market, recent: TIMELINE_WINDOW_ROWS }),
+    readHistory: () => fetchAaveV3GroupedTimeline({ wallet, market }),
   });
-
-  // Memoized: this feeds effect dependency arrays (the oracle-price merge
-  // below) — a fresh array identity every render would cancel the in-flight
-  // fetch whenever anything else (e.g. the chain read) re-rendered the page.
-  const aaveEvents = useMemo(() => events.filter(isAaveV3Event), [events]);
-  // The account's e-mode changes in this market, from its Pool's logs: each
-  // is a timeline row of its own; nothing else on the page counts it.
-  const [switches, setSwitches] = useState<AaveFamilyAccountSwitches | null>(null);
-  useEffect(() => {
-    const ac = new AbortController();
-    setSwitches(null);
-    if (fixture) return;
-    fetchAccountSwitches(`/api/chain/aave-v3/account-switches?market=${market}`, wallet, ac.signal)
-      .then(setSwitches)
-      .catch(() => {
-        // The rows and the card read as they did without them.
-      });
-    return () => ac.abort();
-  }, [wallet, market, fixture]);
-  // The e-mode rows the timeline draws among the served ones: those inside the
-  // loaded window (on a grouped answer, from its oldest row on).
-  const emodeRows = useMemo(() => {
-    if (!switches) return [];
-    let floor = cutoffBlock;
-    if (groupedTail && floor != null) {
-      const blocks = [
-        ...aaveEvents.map((e) => e.blockNumber),
-        ...groupedTail.rowPlan.flatMap((r) => (r.kind === "folder" ? [r.folder.firstBlock] : [])),
-      ];
-      if (blocks.length > 0) floor = Math.min(...blocks);
-    }
-    return emodeSwitchEvents(wallet, switchesInWindow(switches.emode, floor), "aave-v3", MAINNET_CHAIN_ID).filter(
-      isAaveV3Event,
-    );
-  }, [switches, groupedTail, aaveEvents, wallet, cutoffBlock]);
-  // Every change of the life, for a month read to draw those in its span.
-  const allEmodeRows = useMemo(
-    () =>
-      switches ? emodeSwitchEvents(wallet, switches.emode, "aave-v3", MAINNET_CHAIN_ID).filter(isAaveV3Event) : [],
-    [switches, wallet],
-  );
-  const timelineEvents = useMemo(() => withEmodeRows(aaveEvents, emodeRows), [aaveEvents, emodeRows]);
-  // Folder members the page has read, by folder (the reader opens a folder, or
-  // a shared link lands inside one).
-  const [memberEvents, setMemberEvents] = useState<Record<string, BaseActivityEvent[]>>({});
-  // Each card's same-transaction rows and the transaction before it (the
-  // liquidation fee's pairing, the health factor's move between events, the
-  // sheet's carry layer), over the listed rows and the folder members read.
-  const neighbours = useMemo(() => {
-    const seen = new Set(timelineEvents.map((e) => e.id));
-    const members = Object.values(memberEvents)
-      .flat()
-      .filter((e) => isAaveV3Event(e) && !seen.has(e.id));
-    return aaveV3Neighbours([...timelineEvents, ...members] as AaveV3Event[]);
-  }, [timelineEvents, memberEvents]);
-  // A card in a block holding another of the owner's transactions shows
-  // balances only, with no health factor; an e-mode row there is not read.
-  const sharedBlocks = useMemo(() => blocksSharedByTransactions(timelineEvents), [timelineEvents]);
-
-  // The served list as ROWS. `aaveEvents` holds the grouped answer's own events
-  // when one is in hand — the read above put them there — so the plan and the
-  // events it interleaves always come from the same answer, and two partitions
-  // can never meet on one page.
-  const servedRows = useMemo(
-    () =>
-      groupedTail ? withEmodeServedRows(interleaveRowPlan(groupedTail.rowPlan, aaveEvents), emodeRows) : undefined,
-    [groupedTail, aaveEvents, emodeRows],
-  );
-  /** The folders the index served, whole and UNFILTERED — the third contributor
-   *  to the page's partition, and what every whole-history reduction below adds
-   *  to `opening + events`. The page's type/asset filters narrow what is DRAWN,
-   *  not what the position did, so they have no business here. (The activity
-   *  map is the one reduction that follows the filters, and it gets its own
-   *  `tl.folderDays` for exactly that reason.) */
-  const servedFolders = useMemo(
-    () => (servedRows ? servedRows.flatMap((row) => (row.kind === "folder" ? [row.folder] : [])) : null),
-    [servedRows],
-  );
+  const { events: aaveEvents, timelineEvents, servedRows, servedFolders, opening, historyWindow } = read;
+  const { switches, allEmodeRows, list, partial, history, told, counted, wholeHistory, laneInterest } = read;
+  // Each liquidation's date, loaded or inside a served folder, else the newest
+  // by the index: the last is a liquidated card's Outcome date. Read from the
+  // opening rows, so the words never change when more are read.
+  const lastLiquidationAt = view?.lastLiquidationAt;
+  const liquidations = useMemo(() => {
+    const dates = liquidationDates(aaveEvents, servedFolders);
+    return dates.length === 0 && lastLiquidationAt ? [{ at: lastLiquidationAt }] : dates;
+  }, [aaveEvents, servedFolders, lastLiquidationAt]);
   // The CSV is the export whose purpose IS the rows, so on a windowed page it
   // fetches the whole history at click time rather than handing over the window
   // under a whole-history filename. The same narrowing the page applies to its
@@ -384,7 +264,7 @@ export default function AaveV3PositionDetail({
     // touched below the cut still gets its oracle price — otherwise the tower's
     // strict per-total guard would gate the whole ECONOMICS panel on a wallet
     // whose oldest reserves are all in the opening balance.
-    const missing = unpricedAaveV3FlowAddresses(view, aaveEvents, precomputedLifetime);
+    const missing = unpricedAaveV3FlowAddresses(view, aaveEvents, precomputedLifetime).sort();
     if (missing.length === 0) return;
     // One read per set of reserves: the route's lifetime can name reserves the
     // page's rows did not.
@@ -426,10 +306,7 @@ export default function AaveV3PositionDetail({
   // page's whole-history record; the timeline alone swaps to a segment.
   // The Lifetime flows panel filters this timeline, and each card states the
   // lifetime sum as of its event (components/shared/flow-focus-context.tsx).
-  const focusEvents = useMemo(
-    () => aaveV3FocusEvents(aaveEvents, view?.priceByAddress),
-    [aaveEvents, view?.priceByAddress],
-  );
+  const focusEvents = useMemo(() => aaveV3FocusEvents(counted, view?.priceByAddress), [counted, view?.priceByAddress]);
   const focusRoot = useFlowFocusRoot(focusEvents);
   // A one map line's filter (ui-jobs 998): the other rows hide after
   // numbering, as on Liquity V2's Trove page.
@@ -440,95 +317,29 @@ export default function AaveV3PositionDetail({
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: timelineEvents,
     extraRows: allEmodeRows,
-    groupedTail,
+    groupedTail: read.groupedTail,
     servedRows,
     servedFolders,
     opening,
     historyWindow,
     isEvent: isAaveV3Event,
+    list,
     readGrouped: (span, signal) => fetchAaveV3GroupedTimeline({ wallet, market, span, signal }),
     readFlat: (span) => fetchAaveV3Timeline({ wallet, market, span }),
     folderPath: "/api/aave-v3/timeline/folder",
-    folderParams: { wallet, market },
+    folderParams: list ? { ...lifeKey, life: "1" } : lifeKey,
     storageKey: `aave-v3-${market}-${wallet}`,
     protocolKey: "aave-v3",
   });
-  const readMembers = useCallback<FolderMembersReader>(
-    async (ask) => {
-      const res = await readFolderMembers(ask);
-      const { folder } = res;
-      if (folder) setMemberEvents((m) => ({ ...m, [folder.responseId]: res.events }));
-      return res;
-    },
-    [readFolderMembers],
-  );
+  const { keepMembers } = read;
+  const readMembers = useMemo(() => keepMembers(readFolderMembers), [keepMembers, readFolderMembers]);
   /** The preload's own total, for the export: `tl.totalCount` counts the
    *  segment once one is loaded. */
   const preloadTotal = lifetimeFiguresKnown(historyWindow)
-    ? (opening?.totalEvents ?? 0) + (groupedTail?.eventsServed ?? aaveEvents.length)
+    ? (opening?.totalEvents ?? 0) + (read.groupedTail?.eventsServed ?? aaveEvents.length)
     : null;
 
-  // ── Market notes: the reserve's own rate across this position's own
-  //    stretches ───────────────────────────────────────────────────────────
-  // One note per (reserve, side): a V3-family account is one
-  // cross-collateralised account holding several reserves at once, and each
-  // reserve carries a supply rate it earns and a variable borrow rate it pays
-  // (lib/aave-v3/market-notes.ts). Unlike the other rate-step homes the rate
-  // is on neither of the position's rows, so the coordinates the page needs
-  // are asked of the index in one POST — and the notes are computed over the
-  // rows THIS PAGE SERVES, so a stretch that brackets the window's own cut is
-  // simply not stated rather than drawn across a gap.
-  const rateRequests = useMemo(
-    () => aaveFamilyRateRequests(aaveFamilyHoldings(aaveEvents), stableRateReserves(aaveEvents)),
-    [aaveEvents],
-  );
-  const [reserveRates, setReserveRates] = useState<ReserveRateLookup | null>(null);
-  const [ratesPending, setRatesPending] = useState(false);
-  const [head, setHead] = useState<{ blockNumber: number; blockTimestamp: number } | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setReserveRates(null);
-    if (fixture || rateRequests.length === 0) {
-      setRatesPending(false);
-      return;
-    }
-    setRatesPending(true);
-    const ac = new AbortController();
-    // Fail-open: a null answer leaves the timeline exactly as it was before
-    // notes existed — the rates are an addition to the page, never a gate.
-    loadAaveFamilyReserveRates({
-      route: "/api/aave-v3/reserve-rates",
-      market,
-      requests: rateRequests,
-      signal: ac.signal,
-    }).then((r) => {
-      if (cancelled) return;
-      setReserveRates(r);
-      setRatesPending(false);
-    });
-    return () => {
-      cancelled = true;
-      ac.abort();
-    };
-  }, [market, rateRequests, fixture]);
-
-  // The head's own timestamp, so a live note can state how long the stretch
-  // has run rather than leaving its elapsed cell blank. The overlay states the
-  // block it read at but not that block's time.
-  useEffect(() => {
-    if (fixture) return;
-    let cancelled = false;
-    // Shared with the recency stamp's read (hooks/useChainHead.ts); a failed
-    // read leaves the elapsed cell out.
-    readChainHead(MAINNET_CHAIN_ID).then((d) => {
-      if (!cancelled && d?.blockTimestamp) setHead(d);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [fixture]);
-
+  // ── Rate notes ──────────────────────────────────────────────────────────
   const noteOptions = useMemo<AaveFamilyNoteOptions>(
     () => ({
       protocol: "aave-v3",
@@ -542,33 +353,18 @@ export default function AaveV3PositionDetail({
     [market, chain],
   );
 
-  // The reserve rate steps, once the rates land.
-  const notes = useMemo<MarketNote[]>(
-    () =>
-      reserveRates
-        ? aaveFamilyRateStepNotesFor(aaveEvents, reserveRates, noteOptions).sort((a, b) => a.to.block - b.to.block)
-        : [],
-    [aaveEvents, reserveRates, noteOptions],
-  );
-
-  const liveNotes = useMemo<MarketNote[]>(
-    () =>
-      reserveRates && chain && !chain.chainStale
-        ? liveAaveFamilyRateStepNotes(
-            aaveEvents,
-            reserveRates,
-            { blockNumber: chain.blockNumber, timestamp: head?.blockTimestamp, reserves: chain.reserves },
-            noteOptions,
-          )
-        : [],
-    [aaveEvents, reserveRates, chain, head, noteOptions],
-  );
-
-  // Pending only while something still in flight could yield a live note: the
-  // overlay, which alone says what the account holds NOW, or the rates behind
-  // the earlier end. An overlay that has answered with nothing is an answer.
-  const liveNotesPending =
-    view?.status === "open" && (!chainSettled || (chain != null && chain.reserves.length > 0 && ratesPending));
+  const { notes, notesFrom, liveNotes, liveNotesPending } = useAaveFamilyNotes({
+    read,
+    earlier: seed.earlier,
+    chainId: MAINNET_CHAIN_ID,
+    route: "/api/aave-v3/reserve-rates",
+    market,
+    noteOptions,
+    chain,
+    chainSettled,
+    open: view?.status === "open",
+    fixture,
+  });
 
   // Once the live Pool read lands, the card renders ITS health factor — the
   // HF headline, the liquidation footnote (both pure functions of HF), the
@@ -653,7 +449,15 @@ export default function AaveV3PositionDetail({
   // lands. Computed once: the card and the LLM export share the object so they
   // agree number-for-number.
   const captions = statedView
-    ? computeAaveV3CardCaptions(statedView, lifetimeEvents, chain, precomputedLifetime, aaveEvents, servedFolders)
+    ? computeAaveV3CardCaptions(
+        statedView,
+        lifetimeEvents,
+        chain,
+        precomputedLifetime,
+        told?.events ?? [],
+        told?.folders,
+        seed.sinceZero,
+      )
     : null;
 
   // The supplies that back no borrowing, which the card states apart
@@ -679,12 +483,24 @@ export default function AaveV3PositionDetail({
   // The price chart's health view (ui-jobs 328, ruling 15); its reads wait
   // until the reader asks for the liquidation prices
   // (lib/shared/health-read-gate.ts).
-  const asking = useLevelsAsked();
+  const levelsAsked = useLevelsAsked();
+  const { retry: readHistory, read: historyRead } = history;
+  const asking = useMemo(
+    () => ({
+      // A press after the history's read failed makes it again.
+      asked: levelsAsked.asked && !(partial && historyRead === "failed"),
+      ask: () => {
+        levelsAsked.ask();
+        if (partial) readHistory();
+      },
+    }),
+    [levelsAsked, partial, historyRead, readHistory],
+  );
   const flowTimeline = useAaveFamilyHealth(flowSeriesTimeline, {
     wallet,
     market,
     source: AAVE_V3_HEALTH_SOURCE,
-    events: aaveEvents,
+    events: told?.events ?? null,
     liveHf: liveView?.status === "open" ? (liveView.healthFactor ?? null) : null,
     emode: switches?.emode ?? null,
     chartsShown: asking.asked,
@@ -704,18 +520,14 @@ export default function AaveV3PositionDetail({
   // How a closed account's last life went, where the page holds its every
   // event, else its first event's date where the page knows it.
   const lives = useMemo(
-    () =>
-      historyWindow.state === "whole" && (servedFolders?.length ?? 0) === 0 && statesChainBalances(aaveEvents)
-        ? aaveV3Lives(aaveEvents)
-        : null,
-    [historyWindow.state, servedFolders, aaveEvents],
+    () => (wholeHistory && !partial && statesChainBalances(aaveEvents) ? aaveV3Lives(aaveEvents) : null),
+    [wholeHistory, partial, aaveEvents],
   );
   const life = useMemo(() => aaveFamilyLastLife(lives, aaveEvents), [lives, aaveEvents]);
   const openedAt = useMemo(
     () => accountOpenedAt(historyWindow, aaveEvents, servedFolders),
     [historyWindow, aaveEvents, servedFolders],
   );
-  const liquidations = useMemo(() => liquidationDates(aaveEvents, servedFolders), [aaveEvents, servedFolders]);
   // The account as its last life has it, for the overview, the menu's status
   // and the exports. The card's count counts transactions; its tip gives the events too.
   const cardView = useMemo(
@@ -774,8 +586,11 @@ export default function AaveV3PositionDetail({
         events: aaveEvents,
         notes,
         liveNotes,
+        notesFrom,
         csvFilename: `aave-v3-${market}-${wallet.slice(0, 10)}-activity.csv`,
-        fetchAllEvents: historyWindow.state === "whole" ? undefined : fetchAllHistory,
+        // A folder's members are not in the page's events, so a grouped page
+        // reads the whole history for the CSV as a windowed one does.
+        fetchAllEvents: historyWindow.state === "whole" && !servedFolders?.length ? undefined : fetchAllHistory,
         queued: {
           protocol: "aave-v3",
           params: { wallet, market },
@@ -863,7 +678,7 @@ export default function AaveV3PositionDetail({
     />
   );
 
-  if (loading)
+  if (read.loading)
     return (
       <div className="py-8 space-y-6">
         {topRow}
@@ -892,11 +707,15 @@ export default function AaveV3PositionDetail({
         wallet={wallet}
         market={market}
         heading={topRow}
-        overview={overview ?? <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />}
+        overview={overview ?? <PositionsLegSlot status={read.positionsLeg} onRetry={read.retryTail} />}
         onEventPage={onEventPage}
-        events={aaveEvents}
-        neighbours={neighbours}
-        sharedBlocks={sharedBlocks}
+        listed={read.known ?? aaveEvents}
+        history={partial ? history : null}
+        counted={read.countedIds}
+        noted={read.seedIds}
+        readBefore={read.readBefore}
+        neighbours={read.neighbours}
+        sharedBlocks={read.sharedBlocks}
         pool={poolIdentity}
         tower={towerData}
         flowTimeline={flowTimeline}
@@ -910,8 +729,10 @@ export default function AaveV3PositionDetail({
         liveNotes={liveNotes}
         liveNotesPending={liveNotesPending}
         segments={segments}
+        placed={list?.placed}
+        tooLong={seed.tooLong}
         readFolderMembers={readMembers}
-        emptyLabel={tailFailed ? <IndexNotice className="" onRetry={retryTail} /> : undefined}
+        emptyLabel={read.tailFailed ? <IndexNotice className="" onRetry={read.retryTail} /> : undefined}
         notice={
           lineFilter.clear && boxFilter ? (
             <RailRouteFilterNotice
@@ -923,7 +744,18 @@ export default function AaveV3PositionDetail({
               anatomy="L13·aave-family"
               onClear={lineFilter.clear}
             />
+          ) : partial && historyRead === "failed" ? (
+            <p className="text-sm text-rb-500" data-history-unread="">
+              <TryAgain ask={readHistory}>
+                The older events were not read, so some rate notes and figures are left out.
+              </TryAgain>
+            </p>
           ) : undefined
+        }
+        countNote={
+          read.switchesFailed && (
+            <EmodeReadLine read={read.switchesRead} rows={allEmodeRows.length} ask={read.retrySwitches} />
+          )
         }
       />
     </V3PoolProvider>
