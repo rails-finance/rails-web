@@ -13,6 +13,7 @@ export const resolve = (specifier, context, next) =>
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 const { dayFlows, flowBars, gapAssets, markGroups } = await import("../../lib/shared/flow-bars.ts");
+const { dayMarks, daysInWords, markWords } = await import("../../lib/shared/flow-marks.ts");
 
 const side = (collateral = 0, debt = 0) => ({ collateral, debt });
 
@@ -83,21 +84,68 @@ test("days that would touch are added up, and days apart are not", () => {
   assert.deepEqual([tight.bars.length, tight.most, tight.bars[0].from, tight.bars[0].to], [1, 3, 0, 2]);
 });
 
-test("marks that would overlap are one, drawn as the strongest of them", () => {
+test("the strongest marks that fit are drawn, and each other one is the nearest's", () => {
   const rank = (m) => m.rank;
   const marks = [
     { day: 9, rank: 1 },
     { day: 0, rank: 2 },
     { day: 2, rank: 4 },
     { day: 4, rank: 3 },
+    { day: 5, rank: 4 },
   ];
   const groups = markGroups(marks, (d) => d * 4, rank);
   assert.deepEqual(
-    groups.map((g) => [g.x, g.as.day, g.all.length]),
+    groups.map((g) => [g.x, g.as.day, g.all.map((m) => m.day)]),
     [
-      [0, 2, 3],
-      [36, 9, 1],
+      [8, 2, [0, 2]],
+      [20, 5, [4, 5]],
+      [36, 9, [9]],
     ],
   );
-  assert.equal(markGroups(marks, (d) => d * 40, rank).length, 4);
+  assert.equal(markGroups(marks, (d) => d * 40, rank).length, 5);
+});
+
+test("days in words name a month and a year once, and a run by its ends", () => {
+  const day = (iso) => Date.parse(iso) / 86_400_000;
+  const from = (iso, n) => Array.from({ length: n }, (_, i) => day(iso) + i);
+  assert.equal(daysInWords([day("2026-12-11")]), "11 Dec '26");
+  assert.equal(daysInWords(from("2026-12-11", 7)), "11 to 17 Dec '26");
+  assert.equal(daysInWords([...from("2026-12-11", 4), ...from("2026-12-16", 2)]), "11 to 14, 16 and 17 Dec '26");
+  assert.equal(daysInWords([day("2026-11-28"), ...from("2026-11-30", 3)]), "28 and 30 Nov to 2 Dec '26");
+  assert.equal(daysInWords([day("2025-12-30"), day("2026-01-02")]), "30 Dec '25 and 2 Jan '26");
+});
+
+test("a mark's words count its events by kind, or its days where a row holds no events", () => {
+  const buckets = [
+    { key: "add", event: "Deposit", side: "collateral", dir: "in" },
+    { key: "seized", event: "Liquidated", side: "collateral", dir: "out", tone: "liquidation" },
+    { key: "redeemed", event: "Redemption", side: "collateral", dir: "out", tone: "redemption" },
+  ];
+  const act = (tick, bucket, byOther) => ({ tick, legs: bucket ? [{ bucket }] : [], byOther });
+  const said = (rows) => {
+    return markWords(rows.map((r, i) => ({ day: 20_433 + r.day, kinds: dayMarks(r, rows[i - 1]?.cum, buckets) })));
+  };
+  assert.deepEqual(
+    said([
+      { day: 0, tick: "redemption", cum: {}, acts: [act("redemption", "redeemed"), act("redemption", "redeemed")] },
+      // A rate change on a day that draws a redemption is still named.
+      { day: 1, tick: "redemption", cum: {}, acts: [act("rate-owner"), act("redemption", "redeemed")] },
+      { day: 2, tick: "collateral", cum: {}, acts: [act("collateral", "add")] },
+      { day: 3, tick: "collateral", cum: {}, acts: [act("collateral", "add", true)], byOther: true },
+      { day: 4, tick: "liquidation", cum: {}, acts: [act("liquidation", "seized")] },
+    ]),
+    [
+      "1 liquidation, 15 Dec '25",
+      "3 redemptions, 11 and 12 Dec '25",
+      "1 rate change, 12 Dec '25",
+      "1 event by another account, 14 Dec '25",
+    ],
+  );
+  assert.deepEqual(
+    said([
+      { day: 0, tick: "liquidation", cum: { seized: 5, redeemed: 2 }, rates: ["rate-owner"] },
+      { day: 1, tick: "liquidation", cum: { seized: 9, redeemed: 2 } },
+    ]),
+    ["Liquidation on 2 days, 11 and 12 Dec '25", "Redemption, 11 Dec '25", "Rate change, 11 Dec '25"],
+  );
 });

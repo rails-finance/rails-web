@@ -108,6 +108,7 @@ import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
 import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
 import { dayFlows, flowBars, gapAssets, markGroups, VALUE_H, type DayFlow } from "@/lib/shared/flow-bars";
 import { BIN_PX, binShare, crowded, railBins, sum } from "@/lib/shared/rail-bins";
+import { markWords } from "@/lib/shared/flow-marks";
 import { changesByDay, changeWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { ChangeValues } from "@/components/shared/protocol-change-row";
 import {
@@ -298,6 +299,32 @@ export function FlowPip({
   );
 }
 
+/** What a press on or beside a chart keeps for itself: links, buttons, fields
+ *  and text to read. A mark on the bars is a button that scrubs. */
+const PRESS_OWN =
+  "a, button:not([data-flow-change-button]), input, select, textarea, p, [role=tooltip], [data-flow-price-tip], [data-price-heading], [data-flow-scale-label]";
+
+/** Keeps a drag from selecting the page's text, which Safari starts from
+ *  unselectable ground too. A selection made before is let go, as a press on
+ *  the page does. False where the press belongs to what it landed on. */
+function holdSelection(e: { target: EventTarget | null; button: number; preventDefault: () => void }): boolean {
+  if (e.button !== 0 || (e.target as Element | null)?.closest?.(PRESS_OWN)) return false;
+  e.preventDefault();
+  window.getSelection()?.removeAllRanges();
+  return true;
+}
+
+/** The same for the card a chart stands in, whose edge a press can catch. */
+function useHeldCard(slot: HTMLElement | null | undefined) {
+  useEffect(() => {
+    const card = slot?.closest<HTMLElement>("[data-swipe-card]");
+    if (!card) return;
+    const down = (e: globalThis.MouseEvent) => void holdSelection(e);
+    card.addEventListener("mousedown", down);
+    return () => card.removeEventListener("mousedown", down);
+  }, [slot]);
+}
+
 /** A protocol change's tip: the width of the cursor's boxes, and the height
  *  past which its list scrolls. */
 const CHANGE_TIP_W = PAIR_W;
@@ -333,7 +360,8 @@ function ChangeMarker({
   faded,
   rail,
   icon,
-  lead,
+  lead = [],
+  onHold,
   onDay,
 }: {
   days: ChangeDay[];
@@ -343,8 +371,10 @@ function ChangeMarker({
   /** Drawn in the diamond's place, where the marker stands for the account's
    *  marks too, and what they are, first in the tip. */
   icon?: ReactNode;
-  lead?: string;
-  /** A press goes to its day too. */
+  lead?: string[];
+  /** The strip takes a press on the marker, and goes to its day. */
+  onHold?: () => void;
+  /** Goes to its day, on a press from the keyboard. */
   onDay?: () => void;
   /** On the upright rail: how far down it, the rail's height, and the side of
    *  the list it stands on. */
@@ -368,22 +398,45 @@ function ChangeMarker({
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [held]);
+  // A drag from the marker leaves it.
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (!pressed) return;
+    let from: number | null = null;
+    const move = (e: globalThis.PointerEvent) => {
+      from ??= e.clientX;
+      if (Math.abs(e.clientX - from) < 5) return;
+      setPinned(false);
+      setHover(false);
+      setPressed(false);
+    };
+    const up = () => setPressed(false);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [pressed]);
   const tipW = Math.min(CHANGE_TIP_W, w);
   const tipLeft = Math.max(-left, Math.min(w - left - tipW, -tipW / 2));
   const dateOf = (day: number) => dayStamp(day * 86_400);
-  const label = [
-    ...(lead ? [lead] : []),
-    ...days.map((d) => `${d.changes.map(changeWords).join("; ")}, ${dateOf(d.day)}`),
-  ].join(". ");
+  const label = [...lead, ...days.map((d) => `${d.changes.map(changeWords).join("; ")}, ${dateOf(d.day)}`)].join(". ");
   return (
     <span
       ref={wrapRef}
       className="absolute top-0 z-[5]"
       style={rail ? { top: rail.y - 7, ...(rail.side === "left" ? { right: 4 } : { left: 4 }) } : { left }}
-      data-flow-change={days[0].day}
-      data-flow-change-days={days.map((d) => d.day).join(",")}
-      data-flow-change-blocks={[...new Set(days.flatMap((d) => d.changes.map((c) => c.block)))].join(",")}
-      data-flow-change-x={left.toFixed(1)}
+      {...(days.length > 0
+        ? {
+            "data-flow-change": days[0].day,
+            "data-flow-change-days": days.map((d) => d.day).join(","),
+            "data-flow-change-blocks": [...new Set(days.flatMap((d) => d.changes.map((c) => c.block)))].join(","),
+            "data-flow-change-x": left.toFixed(1),
+          }
+        : {})}
       data-anatomy="F4.2"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setHover(false)}
@@ -405,9 +458,17 @@ function ChangeMarker({
         aria-label={label}
         aria-expanded={open}
         aria-describedby={open ? tipId : undefined}
-        // The row scrubs on a press; a press on the marker opens its tip instead.
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => {
+        // The row scrubs on a press; a press on the marker opens its tip, and on
+        // the bars goes to its day, from where a drag scrubs on.
+        onPointerDown={(e) => {
+          if (!onHold) return e.stopPropagation();
+          if (e.button !== 0) return;
+          onHold();
+          setPinned(true);
+          setPressed(true);
+        }}
+        onClick={(e) => {
+          if (onHold && e.detail > 0) return;
           setPinned((v) => !v);
           onDay?.();
         }}
@@ -433,7 +494,12 @@ function ChangeMarker({
           }}
           data-flow-change-tip=""
         >
-          {lead && <span className="mb-1 block">{lead}</span>}
+          {lead.map((words) => (
+            <span key={words} className="block [&+&]:mt-1" data-flow-mark-words="">
+              {words}
+            </span>
+          ))}
+          {lead.length > 0 && days.length > 0 && <span className="block h-1" />}
           {days.map((d) => (
             <span key={d.day} className="block [&+&]:mt-1" data-flow-change-day={d.day}>
               {d.changes.map((c, i) => (
@@ -660,6 +726,7 @@ export function CombinedFlows({
   // In the sheet the bars come first, so the chart under them keeps its height.
   const sheet = useEventPaneState((s) => s.place === "sheet");
   const valueHeight = useBarsInView(joined && !sheet ? paneSlot : null);
+  useHeldCard(split ? paneSlot : null);
   const riskAsked = useEventPaneState((s) => s.riskAsked);
   const riskSlot = useEventPaneState((s) => s.slots.risk);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
@@ -1151,7 +1218,14 @@ export function CombinedFlows({
     title: "How to read the bars and charts",
     details: [
       { bold: "The bars", text: barsHelp.intro },
-      ...(joined ? [{ bold: "Each day's bars", text: `${DAY_BARS_WORDS}. Days close together share a bar.` }] : []),
+      ...(joined
+        ? [
+            {
+              bold: "Each day's bars",
+              text: `${DAY_BARS_WORDS}. Days close together share a bar. A mark can stand for several events: hover over it or press it for all of them.`,
+            },
+          ]
+        : []),
       ...(stackHelp.details ?? []),
     ],
   };
@@ -1528,7 +1602,7 @@ export function CombinedFlows({
             activityNode &&
             paneTab === "activity" &&
             createPortal(
-              <div className="text-sm" data-pane-activity="">
+              <div className="text-sm" data-pane-activity="" onMouseDown={holdSelection}>
                 <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre />
                 {activityNode}
               </div>,
@@ -1791,6 +1865,13 @@ function StripSlider({
             "data-anatomy": priceOnly ? "F19" : "F4 F19",
           })}
       className={`relative mt-0.5 ${grabbing ? "cursor-grabbing" : "cursor-crosshair"} touch-none select-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-rb-400`}
+      onMouseDown={(e) => {
+        if (!holdSelection(e)) return;
+        // The press no longer moves the focus, so the arrow keys are given it.
+        const el = e.currentTarget;
+        const slider = mirror ? el.closest("[data-pane-charts]")?.querySelector<HTMLElement>("[data-flow-strip]") : el;
+        slider?.focus({ preventScroll: true });
+      }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -2826,7 +2907,7 @@ function RiskPriceChart({
   useEffect(() => pane?.onGlide(() => drawRef.current()), [pane]);
   const values = valuesAt(cursorDay);
   return (
-    <div className="text-sm" data-pane-charts="" data-risk-price="">
+    <div className="text-sm" data-pane-charts="" data-risk-price="" onMouseDown={holdSelection}>
       <div className="flex min-h-8 items-center justify-between gap-3">
         <LwRanges axis={axis} api={api} span={span} cursorDay={cursorDay} centre />
         <span className="ml-auto">
@@ -2985,8 +3066,8 @@ const isMark = (t: FlowModel["ticks"][number]) => tickRank(t.tick) > 1 || t.byOt
 
 type LineMark = { day: number; tick?: FlowModel["ticks"][number]; change?: ChangeDay };
 
-/** A mark's shape, a little larger than on the strip, and how many it stands for. */
-function MarkShape({ tick, n, opacity }: { tick: FlowTick | null; n: number; opacity: number }) {
+/** A mark's shape, a little larger than on the strip. */
+function MarkShape({ tick, opacity }: { tick: FlowTick | null; opacity: number }) {
   const warns = tick === "liquidation" || tick === "redemption" || tick === "caution";
   return (
     <span className="relative flex" style={{ opacity }} data-flow-mark={tick ?? "change"}>
@@ -2999,18 +3080,14 @@ function MarkShape({ tick, n, opacity }: { tick: FlowTick | null; n: number; opa
       ) : (
         <ExternalDiamond size={10} />
       )}
-      {n > 1 && (
-        <span className="absolute left-full top-1/2 -translate-y-1/2 pl-0.5 text-[10px] font-semibold leading-none tabular-nums text-foreground">
-          {n}
-        </span>
-      )}
     </span>
   );
 }
 
 /** The marks under the bars, on the bars' days: the account's and the
- *  protocol's changes. Marks that would overlap are one with a count, drawn as
- *  the strongest of them. A press goes to its day. */
+ *  protocol's changes. Where they would overlap the strongest are drawn. Hover,
+ *  focus or a press names each kind a mark stands for, how many and their days;
+ *  a press goes to the mark's day. */
 function MarkLine({
   ticks,
   changeDays,
@@ -3033,45 +3110,27 @@ function MarkLine({
     ...ticks.map((t) => ({ day: startDay + t.day, tick: t })),
     ...changeDays.map((c) => ({ day: c.day, change: c })),
   ];
-  const groups = markGroups(marks, x, (m) => (m.tick ? tickRank(m.tick.tick) : 0));
+  const groups = markGroups(
+    marks,
+    (d) => pipX(x(d), w),
+    (m) => (m.tick ? tickRank(m.tick.tick) : 0),
+  );
   return (
     <div className="absolute inset-x-0" style={{ top: BARS_H, height: MARK_LINE_H }} data-flow-mark-line="">
-      {groups.map(({ x: at, as, all }) => {
-        const left = pipX(at, w);
-        const opacity = day != null && all[0].day > day ? 0.45 : 1;
-        const shape = <MarkShape tick={as.tick?.tick ?? null} n={all.length} opacity={opacity} />;
-        const own = all
-          .flatMap((m) => (m.tick ? [m.tick] : []))
-          .sort((a, b) => tickRank(b.tick) - tickRank(a.tick) || a.day - b.day);
-        const words = own.map((t) => `${dayStamp((startDay + t.day) * 86_400)}: ${t.kinds.join(", ")}`);
-        const said = [...words.slice(0, 6), ...(words.length > 6 ? [`and ${words.length - 6} more days`] : [])].join(
-          "; ",
-        );
-        const changes = all.flatMap((m) => (m.change ? [m.change] : []));
-        return changes.length > 0 ? (
-          <span key={all[0].day} className="absolute inset-x-0 top-1">
-            <ChangeMarker
-              days={changes}
-              left={left}
-              w={w}
-              faded={false}
-              icon={shape}
-              lead={said || undefined}
-              onDay={() => onDay(as.day, false)}
-            />
-          </span>
-        ) : (
-          <span
-            key={all[0].day}
-            className="absolute inset-y-0 flex w-3.5 -translate-x-1/2 items-center justify-center"
-            style={{ left }}
-            title={said}
-            onPointerDown={(e) => e.button === 0 && onDay(as.day, true)}
-          >
-            {shape}
-          </span>
-        );
-      })}
+      {groups.map(({ x: left, as, all }) => (
+        <span key={all[0].day} className="absolute inset-x-0 top-1">
+          <ChangeMarker
+            days={all.flatMap((m) => (m.change ? [m.change] : []))}
+            left={left}
+            w={w}
+            faded={false}
+            icon={<MarkShape tick={as.tick?.tick ?? null} opacity={day != null && all[0].day > day ? 0.45 : 1} />}
+            lead={markWords(all.flatMap((m) => (m.tick ? [{ day: m.day, kinds: m.tick.marks ?? [] }] : [])))}
+            onHold={() => onDay(as.day, true)}
+            onDay={() => onDay(as.day, false)}
+          />
+        </span>
+      ))}
     </div>
   );
 }
@@ -3528,6 +3587,7 @@ function PipRow({
           // The life's first and last UTC day, for the verifiers.
           data-flow-life={`${startDay}-${today}`}
           data-anatomy="F4.1"
+          onMouseDown={holdSelection}
           onPointerDown={(e) => {
             if (e.pointerType === "mouse" && e.button !== 0) return;
             dragging.current = true;

@@ -23,28 +23,33 @@ export interface FlowBarAt extends DayFlow {
   to: number;
 }
 
-/** A mark's width with the room beside it, and what a count adds. */
-const MARK_GAP = 14;
-const COUNT_GAP = 7;
+/** A mark's width with a little room beside it. */
+const MARK_GAP = 12;
 
-/** Marks that would overlap stand as one, at the first one's place: `rank` says
- *  which of them it is drawn as, the later on a tie. */
+/** The marks to draw: the strongest first (`rank`), each where it clears those
+ *  already drawn. One that does not fit is in the `all` of the nearest drawn
+ *  mark, whose words name it. */
 export function markGroups<T extends { day: number }>(
   marks: readonly T[],
   x: (day: number) => number,
   rank: (m: T) => number,
 ): { x: number; as: T; all: T[] }[] {
   const out: { x: number; as: T; all: T[] }[] = [];
-  for (const m of [...marks].sort((a, b) => a.day - b.day)) {
+  const left: T[] = [];
+  const near = (at: number) =>
+    out.reduce<(typeof out)[number] | null>(
+      (best, g) => (best && Math.abs(best.x - at) <= Math.abs(g.x - at) ? best : g),
+      null,
+    );
+  for (const m of [...marks].sort((a, b) => rank(b) - rank(a) || a.day - b.day)) {
     const at = x(m.day);
-    const last = out.at(-1);
-    const n = last?.all.length ?? 0;
-    if (last && at - last.x < MARK_GAP + (n > 1 ? COUNT_GAP * String(n).length : 0)) {
-      last.all.push(m);
-      if (rank(m) >= rank(last.as)) last.as = m;
-    } else out.push({ x: at, as: m, all: [m] });
+    const by = near(at);
+    if (by && Math.abs(by.x - at) < MARK_GAP) left.push(m);
+    else out.push({ x: at, as: m, all: [m] });
   }
-  return out;
+  for (const m of left) near(x(m.day))?.all.push(m);
+  for (const g of out) g.all.sort((a, b) => a.day - b.day);
+  return out.sort((a, b) => a.x - b.x);
 }
 
 const none = (): DayFlow => ({ into: { collateral: 0, debt: 0 }, out: { collateral: 0, debt: 0 } });
