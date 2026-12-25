@@ -61,7 +61,7 @@ import {
   type FxCoords,
 } from "@/lib/fx/event-provenance";
 import { FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
-import { fxKeptExact, fxMoved, fxUnpaidExact } from "@/lib/fx/exact-figures";
+import { fxKeptExact, fxMoved, fxRepaidExact, fxUnpaidExact } from "@/lib/fx/exact-figures";
 import { formatExact, formatExactDecimal, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
 import { FX_MOVED_LABEL, fxDebtMove, type FxBefore } from "@/lib/fx/event-before";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
@@ -144,7 +144,7 @@ function readStat(
             beforeProv,
             change: `${a >= b ? "+" : "−"}${(Math.abs(a - b) * 100).toFixed(1)} pts`,
             changeExact: `${a >= b ? "+" : "−"}${formatExact(Math.abs(a - b) * 100)}`,
-            changeProv: rowChangeProv("ratio", symbol, coords),
+            changeProv: rowChangeProv("ratio", symbol, coords, { before: b * 100, after: a * 100 }),
             shownAsIs: true,
           }
         : undefined;
@@ -162,7 +162,7 @@ function readStat(
         ? reconstructTransition({
             after: exactOf(after),
             change: fxMoved(exactOf(after), exactOf(before)),
-            changeProv: rowChangeProv(side, symbol, coords),
+            changeProv: rowChangeProv(side, symbol, coords, { before: exactOf(before), after: exactOf(after) }),
             beforeProv,
           })
         : undefined,
@@ -215,11 +215,14 @@ export function useFxOpened({
     s ? { ...s, key, ...(inputs ? { inputs } : {}) } : null;
 
   // "= 1.748 stETH at 1.192 stETH per wstETH" beside a wstETH amount.
-  const stethSub = (tokenAmount: number, what: string) =>
+  const stethSub = (tokenAmount: number, amount: string, what: string) =>
     rate != null && tokenSym !== normalizedSymbol ? (
       <>
         ={" "}
-        <Prov info={stethEquivalentProv(what, coords)} value={formatExact(tokenAmount * rate)}>
+        <Prov
+          info={stethEquivalentProv(what, coords, { wsteth: amount, rate })}
+          value={formatExact(tokenAmount * rate)}
+        >
           {formatNumber(tokenAmount * rate)}
         </Prov>{" "}
         {normalizedSymbol} at{" "}
@@ -289,7 +292,7 @@ export function useFxOpened({
 
   if (ctx.eventType === "liquidation") {
     const sent = Number(ctx.liqColls ?? "0") || 0;
-    const steth = stethSub(sent, "Collateral to the liquidator");
+    const steth = stethSub(sent, ctx.liqColls ?? "0", "Collateral to the liquidator");
     notes.push(
       <NoteLine key="sent" label="Collateral to the liquidator">
         <Prov info={liqCollsProv(tokenSym, coords)} value={fmt(ctx.liqColls)}>
@@ -305,7 +308,14 @@ export function useFxOpened({
         const share = fxKeptExact(kept, before, after, ctx, tokenSym === normalizedSymbol);
         notes.push(
           <NoteLine key="kept" label="Kept by the protocol">
-            <Prov info={protocolShareProv(normalizedSymbol, coords, share.exact)} value={share.value}>
+            <Prov
+              info={protocolShareProv(normalizedSymbol, coords, share.exact, {
+                before: before.collsExact,
+                after: after.collsExact,
+                sent: tokenSym === normalizedSymbol ? (ctx.liqColls ?? "0") : sentNorm,
+              })}
+              value={share.value}
+            >
               {formatTinyNonZero(kept)} {normalizedSymbol}
             </Prov>
             {state?.expenseRatio != null && (
@@ -339,7 +349,10 @@ export function useFxOpened({
     if (ctx.emptiesPosition && debtBefore != null && debtBefore - repaid > 1e-9)
       notes.push(
         <NoteLine key="unpaid" label="Debt left unpaid · spread over other positions">
-          <Prov info={unpaidDebtProv(coords)} value={fxUnpaidExact(before, ctx) ?? String(debtBefore - repaid)}>
+          <Prov
+            info={unpaidDebtProv(coords, { before: before?.debtsExact ?? ctx.debtBefore, repaid: fxRepaidExact(ctx) })}
+            value={fxUnpaidExact(before, ctx) ?? String(debtBefore - repaid)}
+          >
             {formatNumber(debtBefore - repaid)} fxUSD
           </Prov>
         </NoteLine>,
@@ -396,13 +409,22 @@ export function useFxOpened({
           )
         : null;
     const moved =
-      ctx.eventType === "operate" && coll !== 0 ? stethSub(Math.abs(coll), `The ${tokenSym} moved`) : undefined;
+      ctx.eventType === "operate" && coll !== 0
+        ? stethSub(Math.abs(coll), (ctx.collDelta ?? "0").replace(/^-/, ""), `The ${tokenSym} moved`)
+        : undefined;
     const collSub =
       funding != null && funding > 0 && (tokenSym === normalizedSymbol || rate != null) ? (
         <>
           {moved ? <>{moved}; </> : null}
           includes{" "}
-          <Prov info={inTxFundingProv(normalizedSymbol, coords)} value={formatExact(funding)}>
+          <Prov
+            info={inTxFundingProv(normalizedSymbol, coords, {
+              before: before?.collsExact,
+              after: after?.collsExact,
+              moved: fxCollMoved(ctx) * (tokenSym !== normalizedSymbol ? (rate ?? 1) : 1),
+            })}
+            value={formatExact(funding)}
+          >
             {fxFundingText(funding)}
           </Prov>{" "}
           {normalizedSymbol} of funding booked at the start of this transaction
@@ -425,11 +447,17 @@ export function useFxOpened({
               after: collExact,
               change: fxMoved(collExact, before?.collsExact ?? ctx.collBefore),
               changeProv: before
-                ? rowChangeProv("coll", normalizedSymbol, coords)
-                : chainChangeProv("coll", normalizedSymbol, coords),
+                ? rowChangeProv("coll", normalizedSymbol, coords, {
+                    before: before?.collsExact ?? ctx.collBefore,
+                    after: collExact,
+                  })
+                : chainChangeProv("coll", normalizedSymbol, coords, {
+                    before: ctx.collBefore,
+                    after: collExact,
+                  }),
               beforeProv: before
                 ? rowStateProv("coll", "before", normalizedSymbol, coords)
-                : chainBeforeProv("coll", normalizedSymbol, coords, true),
+                : chainBeforeProv("coll", normalizedSymbol, coords, null),
             })
           : undefined,
       sub: collSub,
@@ -455,13 +483,24 @@ export function useFxOpened({
               after: debtExact,
               change: fxMoved(debtExact, before?.debtsExact ?? ctx.debtBefore),
               changeProv: before
-                ? rowChangeProv("debt", normalizedSymbol, coords)
+                ? rowChangeProv("debt", normalizedSymbol, coords, {
+                    before: before?.debtsExact ?? ctx.debtBefore,
+                    after: debtExact,
+                  })
                 : ctx.eventType === "liquidation"
-                  ? chainChangeProv("debt", normalizedSymbol, coords)
+                  ? chainChangeProv("debt", normalizedSymbol, coords, {
+                      before: ctx.debtBefore,
+                      after: debtExact,
+                    })
                   : debtDeltaProv(coords),
               beforeProv: before
                 ? rowStateProv("debt", "before", normalizedSymbol, coords)
-                : chainBeforeProv("debt", normalizedSymbol, coords, ctx.eventType === "liquidation"),
+                : chainBeforeProv(
+                    "debt",
+                    normalizedSymbol,
+                    coords,
+                    ctx.eventType === "liquidation" ? null : { after: ctx.debtAfter, change: ctx.debtDelta },
+                  ),
             })
           : undefined,
       ...(debtMove
@@ -510,7 +549,10 @@ export function useFxOpened({
       transition: reconstructTransition({
         after: ctx.impliedDebtAfter,
         change: ctx.debtDelta,
-        changeProv: ctx.eventType === "liquidation" ? liqDebtTotalProv(coords) : debtDeltaProv(coords),
+        changeProv:
+          ctx.eventType === "liquidation"
+            ? liqDebtTotalProv(coords, { fxusd: ctx.liqFxusdDebts, stable: ctx.liqStableDebts })
+            : debtDeltaProv(coords),
         beforeProv: impliedDebtBeforeProv(coords),
       }),
     });

@@ -138,13 +138,14 @@ for (const f of FILE) {
 }
 
 const line = (read, since = "loan") => text(h(FxPoolMovedLine, { read, symbol: "stETH", since }));
-const moved = { collateral: 0.728, cleared: 1713.04, added: 5.75 };
+const terms = { collateral: [], cleared: [], added: [] };
+const moved = { collateral: 0.728, cleared: 1713.04, added: 5.75, terms };
 const lines = {
   all: line({ moved }),
   last: line({ moved }, "last-loan"),
   whole: line({ moved: { ...moved, added: 0 } }, "whole"),
-  one: line({ moved: { collateral: 0.728, cleared: 0, added: 0 } }),
-  none: line({ moved: { collateral: 0, cleared: 0, added: 0 } }),
+  one: line({ moved: { collateral: 0.728, cleared: 0, added: 0, terms } }),
+  none: line({ moved: { collateral: 0, cleared: 0, added: 0, terms } }),
   failed: line("failed"),
   mismatch: line("mismatch"),
   unsettled: line("unsettled"),

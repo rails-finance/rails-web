@@ -21,6 +21,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import type { MoonwellDeploymentIdentity, MoonwellMarketIdentity } from "./deployment-context";
+import { pricedLegs } from "@/lib/shared/leg-rows";
 import { avgBorrowRateProv, borrowRateProv } from "./event-provenance";
 import { moonwellLiveDebtProv } from "./position-provenance";
 
@@ -85,17 +86,17 @@ export function makeSweptMoonwellIdentity(id: SweptMoonwellIdentityArgs): Moonwe
               via: `${sweepVia} · Σ ±amount across Mint/Redeem logs`,
             },
       debt: (r, m): Provenance => moonwellLiveDebtProv(r.symbol, m.mSymbol, m.mtoken, lane),
-      usd: (what): Provenance => ({
+      usd: (what, legs): Provenance => ({
         kind: "chain-derived",
         pclass: "oracle",
         summary: `${what} valued in USD from the Comptroller's own on-chain oracle — the balance read at the card's block multiplied by the same price the Comptroller reads for its liquidity and liquidation math (\`getUnderlyingPrice\`).`,
         contract: id.comptroller,
         via: `GET ${id.positionRoute} · chain balance × Comptroller oracle getUnderlyingPrice`,
-        formula: "balance × oracle price",
-        inputs: [
-          { label: "balance", kind: "chain", pclass: "state", note: "read at the card's block" },
-          { label: "oracle price", kind: "chain", pclass: "oracle", note: "oracle getUnderlyingPrice" },
-        ],
+        ...pricedLegs(legs, {
+          amount: "read at the card's block",
+          price: "oracle getUnderlyingPrice",
+          amountClass: "state",
+        }),
       }),
       // The rate receipts name no deployment: the mToken's own per-timestamp
       // rate, annualized, wherever the market is deployed.
@@ -172,22 +173,17 @@ export function makeListedMoonwellIdentity(id: ListedMoonwellIdentityArgs): Moon
         contract: mtokenContract(m),
         via: `${custody} · mToken borrowBalanceStored at the row's block`,
       }),
-      usd: (what): Provenance => ({
+      usd: (what, legs): Provenance => ({
         kind: "chain-derived",
         pclass: "oracle",
         summary: `${what} valued in USD from the Comptroller's own on-chain oracle at the block the row names — the balance read there multiplied by the price the Comptroller reads for its liquidity and liquidation math (\`getUnderlyingPrice\`), read by the same sweep at the same block; not an off-chain market feed.`,
         contract: id.comptroller,
         via: `${custody} · chain balance × Comptroller oracle getUnderlyingPrice at the row's block`,
-        formula: "balance × oracle price",
-        inputs: [
-          { label: "balance", kind: "chain", pclass: "state", note: "read at the row's block" },
-          {
-            label: "oracle price",
-            kind: "chain",
-            pclass: "oracle",
-            note: "oracle getUnderlyingPrice at the row's block",
-          },
-        ],
+        ...pricedLegs(legs, {
+          amount: "read at the row's block",
+          price: "oracle getUnderlyingPrice at the row's block",
+          amountClass: "state",
+        }),
       }),
       peakSupply: (symbol) => notRecorded(`The highest ${symbol} supply this wallet ever recorded`),
       peakDebt: (symbol) => notRecorded(`The highest ${symbol} debt this wallet ever recorded`),

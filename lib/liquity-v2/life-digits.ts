@@ -13,6 +13,8 @@ export interface TroveLifeDigits {
   redeemed?: DecimalSum;
   redeemedColl?: DecimalSum;
   liquidated?: DecimalSum;
+  /** The collateral the liquidations took, the surplus included. */
+  taken?: DecimalSum;
   seized?: DecimalSum;
   surplus?: DecimalSum;
 }
@@ -42,6 +44,7 @@ export function troveLifeDigits(events: readonly { context: { data: LiquityConte
     redeemed: debt(redemptions),
     redeemedColl: coll(redemptions),
     liquidated: debt(liquidations),
+    taken,
     seized: (taken && surplus && addDecimal(taken, negated(surplus.digits)!, surplus.approx)) ?? undefined,
     surplus: surplus ?? undefined,
   };

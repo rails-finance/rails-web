@@ -129,7 +129,7 @@ export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelC
         <span className="font-semibold text-tone-caution">Converting now</span>
       ) : (
         <>
-          <Prov info={stampServerRead(llamalendBandDistanceProv(chain.amm), serverReadOf(chain))}>
+          <Prov info={stampServerRead(llamalendBandDistanceProv(chain), serverReadOf(chain))}>
             <PanelFigure>{priceFallText(price, pUp)}</PanelFigure>
           </Prov>{" "}
           from soft-liquidation
@@ -143,7 +143,7 @@ export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelC
             <>
               {" "}
               The collateral&apos;s oracle price is{" "}
-              <Prov info={stampServerRead(llamalendHealthProv(chain.amm), serverReadOf(chain))}>
+              <Prov info={stampServerRead(llamalendHealthProv(chain), serverReadOf(chain))}>
                 {chain.health.toFixed(3)}×
               </Prov>{" "}
               the price where this position&apos;s band begins: 1.0 at the band&apos;s top, below 1.0 inside or beneath
@@ -162,12 +162,7 @@ export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelC
             <PanelFigure>{chain.bands}</PanelFigure> band{chain.bands === 1 ? "" : "s"}
           </Prov>
           :{" "}
-          <Prov
-            info={stampServerRead(
-              llamalendBandEdgeProv("pUp", chain.borrowedSymbol, chain.borrowedIsCrvusd, chain.amm),
-              serverReadOf(chain),
-            )}
-          >
+          <Prov info={stampServerRead(llamalendBandEdgeProv("pUp", chain), serverReadOf(chain))}>
             <PanelFigure>
               <span title={chain.pUpRaw != null ? `${formatUnitsExact(chain.pUpRaw, 18)} (exact, 1e18)` : undefined}>
                 {p(pUp)}
@@ -176,12 +171,7 @@ export function llamalendRiskRows(chain: LlamalendChainResponse): PositionPanelC
           </Prov>{" "}
           →{" "}
           <TokenFigure symbol={chain.borrowedSymbol}>
-            <Prov
-              info={stampServerRead(
-                llamalendBandEdgeProv("pDown", chain.borrowedSymbol, chain.borrowedIsCrvusd, chain.amm),
-                serverReadOf(chain),
-              )}
-            >
+            <Prov info={stampServerRead(llamalendBandEdgeProv("pDown", chain), serverReadOf(chain))}>
               <span
                 title={chain.pDownRaw != null ? `${formatUnitsExact(chain.pDownRaw, 18)} (exact, 1e18)` : undefined}
               >

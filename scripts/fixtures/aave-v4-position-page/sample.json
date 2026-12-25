@@ -130,7 +130,9 @@
               "supplyBefore": "0",
               "supplyAfter": "23999999999999999999",
               "supplySharesBefore": "0",
-              "supplySharesAfter": "23748575243634813269"
+              "supplySharesAfter": "23748575243634813269",
+              "hubAddedAssets": "1010586940639000000003312",
+              "hubAddedShares": "1000000000000000000000000"
             }
           }
         }
@@ -269,7 +271,9 @@
               "supplyBefore": "0",
               "supplyAfter": "5999999999",
               "supplySharesBefore": "0",
-              "supplySharesAfter": "5922850121"
+              "supplySharesAfter": "5922850121",
+              "hubAddedAssets": "1013025802936741238547567",
+              "hubAddedShares": "1000000000000000000000000"
             }
           }
         }
@@ -426,6 +430,8 @@
               "supplyAfter": "19460346520462918878",
               "supplySharesBefore": "23748575243634813269",
               "supplySharesAfter": "19184261347833023932",
+              "hubAddedAssets": "1014391232877000000006029",
+              "hubAddedShares": "1000000000000000000000000",
               "debtBefore": "30331317311",
               "debtAfter": "21331317310",
               "drawnSharesBefore": "29652301937",
@@ -597,7 +603,9 @@
               "supplyBefore": "19494318722922759533",
               "supplyAfter": "14494318722922759534",
               "supplySharesBefore": "19184261347833023932",
-              "supplySharesAfter": "14263786408312605821"
+              "supplySharesAfter": "14263786408312605821",
+              "hubAddedAssets": "1016162070015000000025640",
+              "hubAddedShares": "1000000000000000000000000"
             },
             "swap": {
               "kind": "collateral_swap",
@@ -700,7 +708,9 @@
                       "supplyBefore": "0",
                       "supplyAfter": "4019999999999999999",
                       "supplySharesBefore": "0",
-                      "supplySharesAfter": "3979591026770338349"
+                      "supplySharesAfter": "3979591026770338349",
+                      "hubAddedAssets": "1010154051749999999894374",
+                      "hubAddedShares": "1000000000000000000000000"
                     }
                   }
                 }
@@ -790,7 +800,9 @@
               "supplyBefore": "14520434695447891624",
               "supplyAfter": "13020434695447891624",
               "supplySharesBefore": "14263786408312605821",
-              "supplySharesAfter": "12790298867393711451"
+              "supplySharesAfter": "12790298867393711451",
+              "hubAddedAssets": "1017992998478000000016380",
+              "hubAddedShares": "1000000000000000000000000"
             }
           }
         }

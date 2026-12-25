@@ -6,6 +6,7 @@
 // Lifetime flows panel replays the rows separately (lib/llamalend/flows.ts).
 
 import type { LlamalendPositionView } from "@/components/protocol/llamalend/llamalend-position-card";
+import type { LlamalendSoftParts } from "@/lib/llamalend/event-provenance";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isLlamalendEvent } from "@/lib/shared/types/event-shape";
 import { scaleBaseUnits, type TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
@@ -149,6 +150,8 @@ export interface LlamalendSoftLiq {
   /** The figures are the latest loan's, or the whole position's where the page
    *  does not hold the history that tells its loans apart. */
   over: "loan" | "position";
+  /** What the stated figure is worked from; null where neither is stated. */
+  parts: LlamalendSoftParts | null;
 }
 
 /** The two figures from the latest loan's rows; without them (a windowed
@@ -159,7 +162,7 @@ export function llamalendSoftLiq(
   windowed: { events: BaseActivityEvent[]; opening: TimelineOpeningBalance | null },
 ): LlamalendSoftLiq {
   const over = loan ? "loan" : "position";
-  if (!view) return { lost: null, sold: null, over };
+  if (!view) return { lost: null, sold: null, over, parts: null };
   // The view's count takes every loan's liquidations; the loan's own are in
   // its rows, which the figures read.
   const of = loan ? { ...view, liquidationCount: 0 } : view;
@@ -169,5 +172,15 @@ export function llamalendSoftLiq(
         collateral: view.collateralDecimals,
         borrowed: view.borrowedDecimals,
       });
-  return { lost: llamalendLostToSoftLiq(of, lifetime), sold: llamalendSoldInBands(of, lifetime), over };
+  const lost = llamalendLostToSoftLiq(of, lifetime);
+  const sold = llamalendSoldInBands(of, lifetime);
+  const stated = (lost != null || sold != null) && lifetime && view.collateral != null;
+  return {
+    lost,
+    sold,
+    over,
+    parts: stated
+      ? { deposited: lifetime.collateralAdded, withdrawn: lifetime.collateralWithdrawn, held: view.collateral! }
+      : null,
+  };
 }

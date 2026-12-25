@@ -8,7 +8,6 @@
 //
 // Client-safe; relative imports only, so the unit tests read it.
 
-import type { Provenance } from "../../components/shared/provenance";
 import type { MorphoFlowEvent } from "../morpho/flows";
 import { endedInLiquidation } from "../shared/ended-borrowing";
 import { integerDigits } from "../shared/figure-receipt";
@@ -83,7 +82,11 @@ export interface LidoLendSideLife {
   /** Lend and vault: the wstETH settlements paid. */
   paidInCollateral: number;
   /** The same figures in every digit. */
-  digits: Record<"interestPaid" | "taken" | "cleared" | "paidInCollateral", DecimalSum>;
+  digits: Record<"interestPaid" | "taken" | "cleared" | "paidInCollateral" | "debtCleared" | "borrowed", DecimalSum>;
+  /** Lend and vault: `netOut`'s two sums. */
+  moved: { out: number; in: number } | null;
+  /** When the rows each figure adds up happened. */
+  times: Record<"events" | "debt" | "supply" | "taken" | "settled", number[]>;
 }
 
 const top = (ns: (number | null)[], partial: boolean): number | null => {
@@ -129,6 +132,7 @@ export function lidoLendSideLife(
   const values = flows.map((e) =>
     e.supplyBefore == null || e.supplyAfter == null ? null : e.supplyBefore - e.supplyAfter,
   );
+  const when = (over: typeof own) => over.map((f) => f.ts);
   return {
     from: found.from,
     to: found.to,
@@ -195,6 +199,25 @@ export function lidoLendSideLife(
       taken: integerDigits(takenColl, C),
       cleared: integerDigits(clearedDebt, L),
       paidInCollateral: integerDigits(paidIn, C),
+      debtCleared: integerDigits(sum((r) => (debt(r) > ZERO ? debt(r) : ZERO)) - bad, L),
+      borrowed: integerDigits(
+        sum((r) => (debt(r) < ZERO ? -debt(r) : ZERO)),
+        L,
+      ),
+    },
+    moved:
+      side === "borrow" || values.some((n) => n == null)
+        ? null
+        : {
+            out: values.reduce<number>((t, n) => t + Math.max(0, n as number), 0),
+            in: values.reduce<number>((t, n) => t + Math.max(0, -(n as number)), 0),
+          },
+    times: {
+      events: when(own),
+      debt: when(own.filter((f) => debt(f.row) !== ZERO)),
+      supply: flows.flatMap((e, i) => (values[i] ? [e.ts] : [])),
+      taken: when(own.filter((f) => liqs.includes(f) || settles.includes(f))),
+      settled: when(settles),
     },
   };
 }
@@ -204,50 +227,3 @@ export function lidoLendBorrowLiquidations(rows: readonly LidoLendFlowRow[]): La
   const all = rows.filter((f) => f.row.src === "liquidation");
   return all.length ? { liquidations: all.length, last: all[all.length - 1].ts || null } : null;
 }
-
-const prov = (summary: string, formula: string): Provenance => ({
-  kind: "derived",
-  via: "from the events since the position last opened",
-  summary,
-  formula,
-});
-
-/** The overview's figures' receipts. */
-export const LIDO_LIFE_PROV = {
-  peakCollateral: prov(
-    "Peak collateral. The highest wstETH the position held just before or after an event: active, activating and dust together.",
-    "max(collateral before or after each event)",
-  ),
-  peakDebt: prov(
-    "Peak debt. The highest WETH the position owed just before or after an event, interest included: its borrow shares at the market's totals then.",
-    "max(debt before or after each event)",
-  ),
-  peakSupplied: prov(
-    "Peak supply. The highest WETH the position's supply was worth just before or after an event: its supply shares at the market's totals then.",
-    "max(supply before or after each event)",
-  ),
-  peakVault: prov(
-    "Peak in the vault. The highest WETH the account's vault shares were worth just before or after an event, at the vault's rate then.",
-    "max(shares × rate before or after each event)",
-  ),
-  interestPaid: prov(
-    "Interest paid. What repayments, settlements and liquidations cleared beyond what was borrowed.",
-    "Σ debt cleared − Σ borrowed",
-  ),
-  interestEarned: prov(
-    "Interest earned. The WETH taken out and the supply's worth now, less the WETH put in. A settlement counts at the debt it cancelled.",
-    "Σ taken out + supply now − Σ put in",
-  ),
-  taken: prov(
-    "Collateral taken. The wstETH liquidators and settling lenders took from the position.",
-    "Σ seizedAssets of its Liquidate and Settle logs",
-  ),
-  cleared: prov(
-    "Debt cleared. The debt liquidators repaid and settling lenders cancelled.",
-    "Σ repaidAssets of its Liquidate logs + Σ borrowAssetsCanceled of its Settle logs",
-  ),
-  paidInCollateral: prov(
-    "Paid in wstETH. The collateral settlements paid out for this supply.",
-    "Σ seizedAssets of its Settle logs, or collateralSeized of its vault exits",
-  ),
-} satisfies Record<string, Provenance>;

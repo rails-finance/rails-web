@@ -36,7 +36,10 @@
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import { DIFFERENCE_NOTE, formatExactDecimal } from "@/lib/utils/format";
+import { priceOperand } from "@/lib/shared/price-operand";
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
+import { DIFFERENCE_NOTE, formatExact, formatExactDecimal } from "@/lib/utils/format";
+import type { FxRebalanceCost } from "./rebalance-cost";
 import { FX_POOLS, type FxPoolKey } from "./asset-catalog";
 
 /** The position's AaveFundingPool, with its address (lib/fx/asset-catalog.ts). */
@@ -49,6 +52,31 @@ const fundingPool = (pool: FxPoolKey | undefined) =>
 // receipt renderer drops it; provenance-receipts-grammar §3). Summaries state
 // what a value means on chain, never which store delivered it.
 const FX_VIA = "captured AaveFundingPool events (fx_*)";
+
+/** An amount as a decimal string; a number where the page works it out. */
+type FxAmount = string | number | null | undefined;
+
+/** A figure's two reads. */
+export interface FxReadPair {
+  before: FxAmount;
+  after: FxAmount;
+}
+
+const held = (amount: FxAmount, unit: string): string =>
+  amount == null || amount === ""
+    ? "—"
+    : `${typeof amount === "number" ? formatExact(amount) : formatExactDecimal(amount)}${unit === "%" ? "%" : ` ${unit}`}`;
+
+const pairRows = (reads: FxReadPair, unit: string): ProvInput[] => [
+  { label: "after", value: held(reads.after, unit), kind: "chain", pclass: "state", note: "read at the block" },
+  {
+    label: "before",
+    value: held(reads.before, unit),
+    kind: "chain",
+    pclass: "state",
+    note: "read at the block before",
+  },
+];
 
 export interface FxCoords {
   txHash?: string;
@@ -179,7 +207,10 @@ export const liqDebtRepaidProv = (which: "fxusd" | "stable", coords: FxCoords, r
 
 /** The liquidation's total debt delta = fxUSDDebts + stableDebts — two emitted
  *  fields of the SAME log, one addition. */
-export const liqDebtTotalProv = (coords: FxCoords): Provenance => ({
+export const liqDebtTotalProv = (
+  coords: FxCoords,
+  legs: { fxusd: string | null | undefined; stable: string | null | undefined },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
   verify: txVerify(coords),
@@ -188,8 +219,20 @@ export const liqDebtTotalProv = (coords: FxCoords): Provenance => ({
   via: "fxUSDDebts + stableDebts (same log)",
   formula: "fxUSD leg + stable leg",
   inputs: eventInputs(coords, [
-    { label: "fxUSD leg", kind: "chain", pclass: "emitted", note: "the log's own fxUSDDebts" },
-    { label: "stable leg", kind: "chain", pclass: "emitted", note: "the log's own stableDebts" },
+    {
+      label: "fxUSD leg",
+      value: held(legs.fxusd, "fxUSD"),
+      kind: "chain",
+      pclass: "emitted",
+      note: "the log's own fxUSDDebts",
+    },
+    {
+      label: "stable leg",
+      value: held(legs.stable ?? "0", "USDC"),
+      kind: "chain",
+      pclass: "emitted",
+      note: "the log's own stableDebts",
+    },
   ]),
 });
 
@@ -247,14 +290,28 @@ export const settledDebtProv = (
 /** Settled debt ratio — the pool's own getPositionDebtRatio view. */
 export const settledDebtRatioProv = (
   pool: FxPoolKey | undefined,
-  atBlockNum?: number | null,
-  basis?: SettledBasis,
+  atBlockNum: number | null | undefined,
+  basis: SettledBasis | undefined,
+  /** What the event basis divides; `anchor` in fxUSD. */
+  of: { debts?: number | null; colls?: number | null; sym: string; anchor?: number | null },
 ): Provenance =>
   basis === "event"
     ? {
         kind: "derived",
         summary: `The position's LTV${atBlockNum != null ? ` at block ${atBlockNum}` : ""}. The debt divided by the collateral's value at the oracle's ANCHOR price, both amounts from the pool's \`getPosition\` at the position's newest event and the price read at its block. The pool's own ratio is the same division.`,
         formula: "rawDebts ÷ (rawColls × anchor price)",
+        inputs: (
+          [
+            ["rawDebts", of.debts, "fxUSD"],
+            ["rawColls", of.colls, of.sym],
+            ["anchor price", of.anchor, "fxUSD"],
+          ] as const
+        ).map(([label, v, unit]) => ({
+          label,
+          value: v != null ? `${formatExact(v)} ${unit}` : "—",
+          kind: "chain",
+          pclass: label === "anchor price" ? "oracle" : "state",
+        })),
         contract: fundingPool(pool),
         via: "pool getPosition and the oracle's anchor price (eth_call)",
       }
@@ -355,31 +412,59 @@ export const chainAfterProv = (side: "coll" | "debt", sym: string, coords: FxCoo
 });
 
 /** The position just before this event: the read at block − 1 on a
- *  liquidation; on an operate the after less the event's own delta. */
-export const chainBeforeProv = (side: "coll" | "debt", sym: string, coords: FxCoords, read: boolean): Provenance => ({
-  kind: "chain-derived",
+ *  liquidation; on an operate the debt after less the event's own delta,
+ *  `worked`. */
+export const chainBeforeProv = (
+  side: "coll" | "debt",
+  sym: string,
+  coords: FxCoords,
+  worked: { after: string | null | undefined; change: string | null | undefined } | null,
+): Provenance => ({
+  kind: worked ? "chain-derived" : "chain",
   pclass: "state",
-  summary: read
+  summary: !worked
     ? `${side === "coll" ? `Collateral (${sym}, rate-normalized)` : "fxUSD debt"} the position held just BEFORE this event — getPosition read at the block before${coords.blockNumber != null ? ` (${coords.blockNumber - 1})` : ""}.`
     : "fxUSD debt the position held just BEFORE this event — the getPosition debt after it less the event's own debt delta. The pool's stored reads at both blocks match this to within share rounding.",
   contract: poolContract(coords),
-  via: read ? "archive eth_call · getPosition at block − 1" : "getPosition rawDebts after − Operate deltaDebts",
-  formula: "after − change",
-  inputs: eventInputs(coords, [
-    { label: "after", kind: "chain", pclass: "state", note: "getPosition at the event block" },
-    { label: "change", kind: "chain-derived", pclass: "state", note: "after − before" },
-  ]),
+  via: worked ? "getPosition rawDebts after − Operate deltaDebts" : "archive eth_call · getPosition at block − 1",
+  ...(worked ? { formula: "after − change" } : {}),
+  inputs: eventInputs(
+    coords,
+    worked
+      ? [
+          {
+            label: "after",
+            value: held(worked.after, "fxUSD"),
+            kind: "chain",
+            pclass: "state",
+            note: "getPosition at the event block",
+          },
+          {
+            label: "change",
+            value: held(worked.change, "fxUSD"),
+            kind: "chain",
+            pclass: "emitted",
+            note: "Operate's deltaDebts",
+          },
+        ]
+      : [],
+  ),
 });
 
 /** A liquidation's change to the position: getPosition after less before. */
-export const chainChangeProv = (side: "coll" | "debt", sym: string, coords: FxCoords): Provenance => ({
+export const chainChangeProv = (
+  side: "coll" | "debt",
+  sym: string,
+  coords: FxCoords,
+  reads: FxReadPair,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `${side === "coll" ? `Collateral (${sym}, rate-normalized)` : "fxUSD debt"} this liquidation moved — getPosition at the block less getPosition at the block before. It can differ from the log's own figures where the pool wrote off a share of bad debt in the same block.`,
   contract: poolContract(coords),
   via: "getPosition at the block − getPosition at block − 1",
   formula: "after − before",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, pairRows(reads, side === "coll" ? sym : "fxUSD")),
 });
 
 /** What the pool moved on the debt between the event before and this one:
@@ -428,51 +513,74 @@ export const fxFundingRateProv = (pool: FxPoolKey, block: number): Provenance =>
 });
 
 /** A year of it on this position. */
-export const fxFundingYearProv = (pool: FxPoolKey, block: number): Provenance => ({
+export const fxFundingYearProv = (
+  pool: FxPoolKey,
+  block: number,
+  now: { colls: number; rate: number; sym: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: "Funding over a year. What the rate now would take from the collateral the position holds now.",
   contract: fundingPool(pool),
   via: `the position's collateral × getLongPoolFundingRatio(pool) at block ${block}`,
   formula: "collateral × yearly funding rate",
+  inputs: [
+    { label: "collateral", value: `${formatExact(now.colls)} ${now.sym}`, kind: "chain", pclass: "state" },
+    { label: "yearly funding rate", value: `${formatExact(now.rate * 100)}%`, kind: "chain", pclass: "state" },
+  ],
 });
 
 // ── what rebalances cost (lib/fx/rebalance-cost.ts) ──────────────────────────
 
-/** The figures' receipts, over every rebalance of the position. */
-export const fxRebalanceCostProv = (pool: FxPoolKey) => {
-  const of = (summary: string, via: string, formula: string): Provenance => ({
+/** The figures' receipts, over every rebalance of the position. A difference
+ *  is written larger side first, as the page states its size. */
+export const fxRebalanceCostProv = (pool: FxPoolKey, cost: FxRebalanceCost) => {
+  const { taken, cleared, bounty, times } = cost;
+  const of = (summary: string, via: string, formula: string, sums: ProvInput[] = []): Provenance => ({
     kind: "chain-derived",
     pclass: "state",
     summary,
     contract: fundingPool(pool),
     via,
     formula,
+    inputs: [...sums, ...sumRowsOf(times, { of: "rebalances" })],
     verify: { kind: "recompute", text: "Read the pool and its oracle at each rebalance's block and the block before" },
   });
   const position = "getPosition at the block before each rebalance and at its block";
   const price = "the oracle's min price at the block before";
+  const total = (label: string, n: number): ProvInput => ({
+    label,
+    value: `${formatExact(n)} fxUSD`,
+    kind: "chain-derived",
+    pclass: "state",
+    step: true,
+  });
+  const TAKEN = "Σ (collateral taken × min price)";
+  const CLEARED = "Σ debt cleared";
+  const BOUNTY = "Σ (debt cleared × bounty)";
   return {
     taken: of(
       "Collateral taken. What rebalances took from the position, each valued at the oracle's min price at the block before it.",
       `${position} × ${price}`,
-      "Σ (collateral taken × min price)",
+      TAKEN,
     ),
-    cleared: of("Debt cleared. The fxUSD of debt rebalances repaid for the position.", position, "Σ debt cleared"),
+    cleared: of("Debt cleared. The fxUSD of debt rebalances repaid for the position.", position, CLEARED),
     over: of(
       "Collateral against debt. The value rebalances took and the debt they cleared, one less the other.",
       `${position} × ${price}`,
-      "Σ (collateral taken × min price) − Σ debt cleared",
+      taken >= cleared ? `${TAKEN} − ${CLEARED}` : `${CLEARED} − ${TAKEN}`,
+      [total("value taken", taken), total("debt cleared", cleared)],
     ),
     bounty: of(
       "The pool's bounty. The share of the repaid debt the pool pays a keeper in collateral, at the block before each rebalance.",
       `${position} × getRebalanceRatios' bonus at the block before ÷ 1e9`,
-      "Σ (debt cleared × bounty)",
+      BOUNTY,
     ),
     rest: of(
       "The rest. The value taken over the debt cleared, less the bounty.",
       `${position} × ${price}, less the bounty`,
-      "Σ (collateral taken × min price) − Σ debt cleared − Σ (debt cleared × bounty)",
+      taken - cleared >= bounty ? `${TAKEN} − ${CLEARED} − ${BOUNTY}` : `${CLEARED} + ${BOUNTY} − ${TAKEN}`,
+      [total("value taken", taken), total("debt cleared", cleared), total("bounty", bounty)],
     ),
   };
 };
@@ -509,7 +617,12 @@ export const rowStateProv = (
 };
 
 /** A change across a row: the read at the block less the read at block − 1. */
-export const rowChangeProv = (side: "coll" | "debt" | "ratio", sym: string, coords: FxCoords): Provenance => ({
+export const rowChangeProv = (
+  side: "coll" | "debt" | "ratio",
+  sym: string,
+  coords: FxCoords,
+  reads: FxReadPair,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: rowReadVerify(coords.blockNumber),
@@ -517,7 +630,7 @@ export const rowChangeProv = (side: "coll" | "debt" | "ratio", sym: string, coor
   contract: poolContract(coords),
   via: "read at the block − read at block − 1",
   formula: "after − before",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, pairRows(reads, side === "coll" ? sym : side === "debt" ? "fxUSD" : "%")),
 });
 
 /** wstETH → stETH at a block: wstETH.stEthPerToken. */
@@ -535,37 +648,66 @@ export const wstethRateProv = (coords: FxCoords): Provenance => ({
 });
 
 /** A token amount restated in the pool's stETH-equivalent unit. */
-export const stethEquivalentProv = (what: string, coords: FxCoords): Provenance => ({
+export const stethEquivalentProv = (
+  what: string,
+  coords: FxCoords,
+  of: { wsteth: FxAmount; rate: number },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `${what} in stETH — the wstETH amount times stEthPerToken at this block, the conversion the pool applies to every wstETH amount. ${DIFFERENCE_NOTE}`,
   contract: { name: "wstETH", address: "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0" },
   via: "wstETH amount × stEthPerToken",
   formula: "wstETH × rate",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    { label: "wstETH", value: held(of.wsteth, "wstETH"), kind: "chain", pclass: "emitted" },
+    {
+      label: "rate",
+      kind: "chain",
+      pclass: "oracle",
+      ...priceOperand(of.rate, null, { unit: "stETH per wstETH" }),
+    },
+  ]),
 });
 
 /** What the protocol kept of a seizure: the position's collateral change less
  *  what reached the keeper. */
-export const protocolShareProv = (sym: string, coords: FxCoords, exact: boolean): Provenance => ({
+export const protocolShareProv = (
+  sym: string,
+  coords: FxCoords,
+  exact: boolean,
+  of: FxReadPair & { sent: FxAmount },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `The protocol's share of the bounty — the collateral the position lost (getPosition at block − 1 less at the block) minus what reached the keeper, both in ${sym}. The manager keeps getLiquidationExpenseRatio of the bounty.${exact ? "" : ` ${DIFFERENCE_NOTE}`}`,
   contract: poolContract(coords),
   via: "collateral lost − collateral sent to the keeper",
   formula: "(before − after) − sent",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    ...pairRows(of, sym),
+    { label: "sent", value: held(of.sent, sym), kind: "chain", pclass: "emitted", note: "what reached the keeper" },
+  ]),
 });
 
 /** fxUSD debt a liquidation left unpaid, spread over every other position. */
-export const unpaidDebtProv = (coords: FxCoords): Provenance => ({
+export const unpaidDebtProv = (coords: FxCoords, of: { before: FxAmount; repaid: FxAmount }): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `Debt the collateral did not cover — the position's debt just before (getPosition at block − 1) less the debt the liquidator repaid. The pool removed it from the position and raised its debt index, so every remaining position owes a share of it.`,
   contract: poolContract(coords),
   via: "debt before − fxUSD repaid − stable repaid",
   formula: "before − repaid",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    { label: "before", value: held(of.before, "fxUSD"), kind: "chain", pclass: "state" },
+    {
+      label: "repaid",
+      value: held(of.repaid, "fxUSD"),
+      kind: "chain",
+      pclass: "emitted",
+      note: "fxUSDDebts + stableDebts",
+    },
+  ]),
 });
 
 /** The fee schedule the manager applied to this transaction's caller. */
@@ -597,21 +739,34 @@ export const debtEquationProv = (leg: "borrow" | "repay", coords: FxCoords): Pro
       : "The debt falls by the amount repaid (BasePool.operate); PoolManager._handleRepay burns the amount plus the fee, the repay ratio times the amount, from the caller and mints the fee to the close revenue pool.",
   contract: poolContract(coords),
   via: leg === "borrow" ? "borrow − fee = fxUSD minted to the caller" : "repaid + fee = fxUSD burned from the caller",
-  formula: leg === "borrow" ? "amount × (1 − borrow ratio)" : "amount × (1 + repay ratio)",
   inputs: eventInputs(coords),
 });
 
 /** Funding the pool booked into the collateral index at the start of a
- *  transaction: the row's collateral change less what the transaction moved. */
-export const inTxFundingProv = (sym: string, coords: FxCoords): Provenance => ({
+ *  transaction: the row's collateral before it and what the transaction moved, less the after. */
+export const inTxFundingProv = (
+  sym: string,
+  coords: FxCoords,
+  /** `moved`: the row's collateral move in `sym`, signed. */
+  of: FxReadPair & { moved: number },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: rowReadVerify(coords.blockNumber),
-  summary: `Collateral (${sym}) the pool took as funding at the start of this transaction — getPosition at the block less the same read at the block before, less what the transaction deposited or withdrew (converted to ${sym} at the block's rate). getPosition at the block before uses the collateral index as it was last written; the first call into the pool in a later block (AaveFundingPool._updateCollAndDebtIndex) writes the funding accrued since, and it lands in this row. ${DIFFERENCE_NOTE}`,
+  summary: `Collateral (${sym}) the pool took as funding at the start of this transaction — getPosition at the block before, plus what the transaction deposited or less what it withdrew, less the same read at the block (converted to ${sym} at the block's rate). getPosition at the block before uses the collateral index as it was last written; the first call into the pool in a later block (AaveFundingPool._updateCollAndDebtIndex) writes the funding accrued since, and it lands in this row. ${DIFFERENCE_NOTE}`,
   contract: poolContract(coords),
-  via: "(read at block − read at block − 1) − the row's collateral moved",
-  formula: "after − before − moved",
-  inputs: eventInputs(coords),
+  via: "read at block − 1 + the row's collateral moved − read at block",
+  formula: "before + moved − after",
+  inputs: eventInputs(coords, [
+    ...pairRows(of, sym),
+    {
+      label: "moved",
+      value: `${formatExact(of.moved)} ${sym}`,
+      kind: "chain-derived",
+      pclass: "emitted",
+      note: "what the transaction deposited (+) or withdrew (−)",
+    },
+  ]),
 });
 
 // ── the card's thresholds, trigger price and rebalance split ─────────────────
@@ -653,33 +808,73 @@ export const oracleLegAtProv = (
   via: "pool.priceOracle() · getPrice() (archive eth_call at the settled block)",
 });
 
+/** A position's balances, for a receipt's rows. */
+export interface FxHeld {
+  debts: number;
+  colls: number;
+  sym: string;
+}
+
+const heldRows = ({ debts, colls, sym }: FxHeld): ProvInput[] => [
+  { label: "debts", value: `${formatExact(debts)} fxUSD`, kind: "chain", pclass: "state" },
+  { label: "colls", value: `${formatExact(colls)} ${sym}`, kind: "chain", pclass: "state" },
+];
+const lineRow = (line: number): ProvInput => ({
+  label: "line",
+  value: `${formatExact(line * 100)}%`,
+  kind: "chain",
+  pclass: "state",
+});
+const legRow = (label: "min" | "anchor", price: number): ProvInput => ({
+  label,
+  kind: "chain",
+  pclass: "oracle",
+  ...priceOperand(price, null, { before: "$", note: `the oracle's ${label} price` }),
+});
+
 /** The debt ratio at the min price: debts ÷ (colls × min). */
-export const minRatioProv = (pool: FxPoolKey | undefined, block: number): Provenance => ({
+export const minRatioProv = (pool: FxPoolKey | undefined, block: number, of: FxHeld & { min: number }): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
   summary: `The LTV judged at the oracle's min price — the settled debt divided by the settled collateral times the min price, all at block ${block}. The pool's lines (85.5% for borrowing, 88% rebalance, 95% liquidation) compare against this figure.`,
   contract: fundingPool(pool),
   via: "debts ÷ (colls × min price)",
   formula: "debts ÷ (colls × min)",
+  inputs: [...heldRows(of), legRow("min", of.min)],
 });
 
-/** The min price at which the position reaches a line. */
-export const minTriggerPriceProv = (pool: FxPoolKey | undefined, line: string, sym: string): Provenance => ({
+/** The min price at which the position reaches a line; with `from`, the min
+ *  price now, the fall to it. */
+export const minTriggerPriceProv = (
+  pool: FxPoolKey | undefined,
+  line: string,
+  of: FxHeld & { line: number; from?: number },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  summary: `The min price at which this position reaches ${line} — the debt divided by (the collateral times ${line}), in USD per ${sym}, and the fall from today's min price. It holds collateral and debt where they are now; funding keeps taking collateral, which raises this price slowly.`,
+  summary: `The min price at which this position reaches ${line} — the debt divided by (the collateral times ${line}), in USD per ${of.sym}, and the fall from today's min price. It holds collateral and debt where they are now; funding keeps taking collateral, which raises this price slowly.`,
   contract: fundingPool(pool),
   via: "debts ÷ (colls × line)",
-  formula: "debts ÷ (colls × line)",
+  formula: of.from != null ? "1 − debts ÷ (colls × line) ÷ min" : "debts ÷ (colls × line)",
+  inputs: [...heldRows(of), lineRow(of.line), ...(of.from != null ? [legRow("min", of.from)] : [])],
 });
 
 /** The anchor price at which the position's debt ratio reaches a line, with
  *  collateral and debt held where they are. */
-export const triggerPriceProv = (pool: FxPoolKey | undefined, line: string, sym: string): Provenance => ({
+export const triggerPriceProv = (
+  pool: FxPoolKey | undefined,
+  line: string,
+  of: { anchor: number; ratio: number; line: number; sym: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "oracle",
-  summary: `Price at which this position reaches ${line} — the anchor price times the LTV divided by ${line}, in USD per ${sym}. It holds collateral and debt where they are now; funding keeps taking collateral, which raises the ratio slowly.`,
+  summary: `Price at which this position reaches ${line} — the anchor price times the LTV divided by ${line}, in USD per ${of.sym}. It holds collateral and debt where they are now; funding keeps taking collateral, which raises the ratio slowly.`,
   contract: fundingPool(pool),
   via: "anchor price × LTV ÷ line",
   formula: "anchor × ratio ÷ line",
+  inputs: [
+    legRow("anchor", of.anchor),
+    { label: "ratio", value: `${formatExact(of.ratio * 100)}%`, kind: "chain", pclass: "state", note: "the LTV" },
+    lineRow(of.line),
+  ],
 });

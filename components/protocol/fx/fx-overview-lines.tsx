@@ -13,7 +13,7 @@ import { FX_FIRST_VIEW as W } from "@/lib/fx/first-view-words";
 import type { FxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxFundingRateProv, fxFundingYearProv } from "@/lib/fx/event-provenance";
 import type { currentHolder } from "@/lib/fx/holders";
-import { FX_POOL_MOVED_PROV as P, type FxPoolMoved } from "@/lib/fx/pool-moved";
+import { fxPoolMovedProv, type FxPoolMoved } from "@/lib/fx/pool-moved";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import { formatExact } from "@/lib/utils/format";
@@ -62,6 +62,7 @@ export function FxPoolMovedLine({
       </p>
     );
   const { collateral, cleared, added } = read.moved;
+  const info = (side: "collateral" | "cleared" | "added", sym: string) => fxPoolMovedProv(side, read.moved, sym);
   const figure = (n: number, sym: string, info: Provenance) => (
     <Prov {...figureReceipt(info, n)} symbol={sym}>
       {formatHeadlineAmount(n, sym)} {sym}
@@ -69,10 +70,14 @@ export function FxPoolMovedLine({
   );
   const moves: ReactNode[] = [
     ...(collateral > COLL_DUST
-      ? [fillNodes(W.poolTook, { taken: figure(collateral, symbol, P.collateral) }, NAME)]
+      ? [fillNodes(W.poolTook, { taken: figure(collateral, symbol, info("collateral", symbol)) }, NAME)]
       : []),
-    ...(cleared > DEBT_DUST ? [fillNodes(W.poolCleared, { cleared: figure(cleared, "fxUSD", P.cleared) }, NAME)] : []),
-    ...(added > DEBT_DUST ? [fillNodes(W.poolAdded, { added: figure(added, "fxUSD", P.added) }, NAME)] : []),
+    ...(cleared > DEBT_DUST
+      ? [fillNodes(W.poolCleared, { cleared: figure(cleared, "fxUSD", info("cleared", "fxUSD")) }, NAME)]
+      : []),
+    ...(added > DEBT_DUST
+      ? [fillNodes(W.poolAdded, { added: figure(added, "fxUSD", info("added", "fxUSD")) }, NAME)]
+      : []),
   ];
   if (moves.length === 0) return null;
   const list = moves.map((m, i) => (
@@ -116,7 +121,10 @@ export function FxFundingLine({
             </Prov>
           ),
           amount: (
-            <Prov {...figureReceipt(fxFundingYearProv(pool, block), colls * rate)} symbol={symbol}>
+            <Prov
+              {...figureReceipt(fxFundingYearProv(pool, block, { colls, rate, sym: symbol }), colls * rate)}
+              symbol={symbol}
+            >
               {formatHeadlineAmount(colls * rate, symbol)} {symbol}
             </Prov>
           ),

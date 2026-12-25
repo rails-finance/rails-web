@@ -52,7 +52,7 @@ import {
   type FluidCoords,
 } from "@/lib/fluid/event-provenance";
 import { vaultConfigProv } from "@/lib/fluid/live-provenance";
-import { formatNumber } from "@/lib/utils/format";
+import { formatExact, formatNumber } from "@/lib/utils/format";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import type { AssetFlow } from "@/lib/shared/types/event-shape";
 import type { ServerRead } from "@/lib/shared/server-head-read";
@@ -199,11 +199,17 @@ const pct2 = (f: number) => `${(f * 100).toFixed(2)}%`;
 const pts = (f: number) => `${(f * 100).toFixed(2)} pts`;
 
 /** What a figure became since the previous event: after less after then. */
-const sinceProv = (what: string): Provenance => ({
+const sinceProv = (what: string, after: string, before: string): Provenance => ({
   kind: "derived",
   summary: `${what} since the previous event. The figure once this event had run, less the figure once the previous event on this page had run.`,
   formula: "after − after the previous event",
+  inputs: [
+    { label: "after this event", value: after, kind: "derived", step: true },
+    { label: "after the previous event", value: before, kind: "derived", step: true },
+  ],
 });
+
+const pctExact = (f: number) => `${formatExact(f * 100)}%`;
 
 /** The position ratio at one row's after-state and price. */
 const ratioOf = (col: number | null, debt: number | null, price: number | null): number | null =>
@@ -264,6 +270,8 @@ function sheetSide(args: {
   const signed = (n: number) => `${n < 0 ? "−" : "+"}${fig(Math.abs(n))}`;
 
   // The event's move and the before figure, with the cells' receipts.
+  const move = { after: afterStr, change: side === "collateral" ? ctx.colDelta : ctx.debtDelta };
+  const beforeProv = (side === "collateral" ? colBeforeProv : debtBeforeProv)(sym, coords, move, chain);
   let t: ChainTruthTransition | undefined;
   let change: number | null = null;
   let before: number | null = null;
@@ -283,7 +291,7 @@ function sheetSide(args: {
         side === "collateral"
           ? colDeltaProv(sym, coords, ctx.raw?.colAmt)
           : debtDeltaProv(sym, coords, ctx.raw?.debtAmt),
-      beforeProv: side === "collateral" ? colBeforeProv(sym, coords, chain) : debtBeforeProv(sym, coords, chain),
+      beforeProv,
       opening,
     });
     const d = num(delta);
@@ -376,9 +384,7 @@ function sheetSide(args: {
             text: fig(before),
             symbol: sym,
             address,
-            info:
-              t?.beforeProv ??
-              (side === "collateral" ? colBeforeProv(sym, coords, chain) : debtBeforeProv(sym, coords, chain)),
+            info: t?.beforeProv ?? beforeProv,
             value: t?.beforeExact,
           },
           tip: liq ? TIPS.liqBefore(side, sym) : TIPS.before(side, sym),
@@ -484,7 +490,11 @@ export function fluidSheet({
         ratio != null && prevRatio != null
           ? {
               text: changeText(ratio - prevRatio, pts),
-              info: sinceProv("The debt to collateral ratio's change, in percentage points"),
+              info: sinceProv(
+                "The debt to collateral ratio's change, in percentage points",
+                pctExact(ratio),
+                pctExact(prevRatio),
+              ),
             }
           : null,
     };
@@ -530,7 +540,7 @@ export function fluidSheet({
         fall != null && fallPrev != null
           ? {
               text: changeText(fall - fallPrev, (x) => `${(x * 100).toFixed(0)} pts`),
-              info: sinceProv("The fall's change, in percentage points"),
+              info: sinceProv("The fall's change, in percentage points", pctExact(fall), pctExact(fallPrev)),
             }
           : null,
     };
@@ -591,7 +601,11 @@ export function fluidSheet({
         room != null && roomPrev != null
           ? {
               text: changeText(room - roomPrev, (x) => `${formatNumber(x)} ${debtSym}`),
-              info: sinceProv("Still borrowable's change"),
+              info: sinceProv(
+                "Still borrowable's change",
+                `${formatExact(room)} ${debtSym}`,
+                `${formatExact(roomPrev)} ${debtSym}`,
+              ),
             }
           : null,
     };

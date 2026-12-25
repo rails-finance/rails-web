@@ -8,6 +8,7 @@
 // Client-safe.
 
 import { digitsAbs, digitsOf, digitsSum } from "@/lib/shared/figure-receipt";
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import type { DecimalSum } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import { fluidLegHolds, type FluidEvent } from "@/lib/fluid/explainer-clauses";
@@ -39,6 +40,8 @@ export interface FluidLife {
   kept: number;
   /** The same figures in every digit the rows hold. */
   digits: Partial<Record<"interest" | "seized" | "cleared", DecimalSum>>;
+  /** When the events each sum adds ran, for its receipt. */
+  times: { interest: number[]; liquidated: number[] };
 }
 
 export interface FluidLifeRead {
@@ -84,7 +87,8 @@ export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: bool
   const seized = sum((d) => (isLiquidation(d) ? -num(d.colDelta) : 0));
   const cleared = sum((d) => (isLiquidation(d) ? -num(d.debtDelta) : 0));
   const took = (of: (d: Data) => string | undefined) => digitsAbs(digitsSum(taken.map((e) => of(e.context.data))));
-  const built = ds.slice(1).flatMap((d) => (num(d.debtInterestSincePrevious) > 0 ? [d.debtInterestSincePrevious] : []));
+  const grew = mine.slice(1).filter((e) => num(e.context.data.debtInterestSincePrevious) > 0);
+  const built = grew.map((e) => e.context.data.debtInterestSincePrevious);
   return {
     life: {
       from: last.from,
@@ -110,38 +114,42 @@ export function fluidLifeOf(events: readonly FluidEvent[], historyComplete: bool
           took((d) => d.debtDelta),
         ),
       },
+      times: { interest: grew.map((e) => e.timestamp), liquidated: taken.map((e) => e.timestamp) },
     },
     earlier: last.earlier,
   };
 }
 
-const prov = (summary: string, formula: string): Provenance => ({
+const prov = (summary: string, basis: Pick<Provenance, "formula" | "rule" | "inputs">): Provenance => ({
   kind: "derived",
   via: "from the vault's settled balances at the events of the position's latest life",
   summary,
-  formula,
+  ...basis,
 });
+/** A sum over the life's events, given when each ran. */
+const sum = (summary: string, formula: string) => (times: readonly number[]) =>
+  prov(summary, { formula, inputs: sumRowsOf(times) });
 
 /** The overview's figures' receipts. */
 export const FLUID_LIFE_PROV = {
   peakCollateral: prov(
     "Peak collateral. The highest collateral the vault settled for the position just before or after an event, interest included.",
-    "max(collateral before or after each event)",
+    { rule: "the highest collateral before or after any event" },
   ),
   peakDebt: prov(
     "Peak debt. The highest debt the vault settled for the position just before or after an event, interest included.",
-    "max(debt before or after each event)",
+    { rule: "the highest debt before or after any event" },
   ),
-  interest: prov(
+  interest: sum(
     "Interest paid. What the debt grew by between the position's events, with no event of its own.",
     "Σ (debt before one event − debt after the event before)",
   ),
-  seized: prov(
+  seized: sum(
     "Collateral seized. The collateral the vault's liquidations took from the position.",
     "Σ (collateral before − after) over its liquidations",
   ),
-  cleared: prov(
+  cleared: sum(
     "Debt cleared. The debt the vault's liquidations removed from the position.",
     "Σ (debt before − after) over its liquidations",
   ),
-} satisfies Record<string, Provenance>;
+} satisfies Record<string, Provenance | ((times: readonly number[]) => Provenance)>;

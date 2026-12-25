@@ -7,11 +7,22 @@
 
 import type { RedemptionNet } from "@/lib/alchemix/redemption-net";
 
+/** When each redemption a total counts ran, by the events' own times. */
+export const countedTimes = (
+  total: Pick<RedemptionNetTotal, "blocks">,
+  events: readonly { blockNumber: number; timestamp: number }[],
+): number[] => {
+  const at = new Map(events.map((e) => [e.blockNumber, e.timestamp]));
+  return total.blocks.flatMap((b) => at.get(b) ?? []);
+};
+
 /** The position's redemptions summed. `net` is null unless every redemption
  *  with a cleared-and-taken pair has a stated net: a sum that skips one would
  *  look complete and not be. */
 export interface RedemptionNetTotal {
   counted: number;
+  /** The blocks of the redemptions counted. */
+  blocks: number[];
   missingPrice: number;
   netRaw: string | null;
   /** The redemption fee summed, where every summed net carries one. `bps` is
@@ -22,6 +33,7 @@ export interface RedemptionNetTotal {
 
 export function sumRedemptionNets(nets: (RedemptionNet | null)[]): RedemptionNetTotal {
   let counted = 0;
+  const blocks: number[] = [];
   let missingPrice = 0;
   let total = BigInt(0);
   let feeShares = BigInt(0);
@@ -36,6 +48,7 @@ export function sumRedemptionNets(nets: (RedemptionNet | null)[]): RedemptionNet
       continue;
     }
     counted++;
+    blocks.push(n.atBlock);
     total += BigInt(n.netRaw);
     if (n.fee && n.restRaw != null) {
       rates.add(n.fee.bps);
@@ -51,6 +64,7 @@ export function sumRedemptionNets(nets: (RedemptionNet | null)[]): RedemptionNet
   const bps = rates.size === 1 ? [...rates][0] : null;
   return {
     counted,
+    blocks,
     missingPrice,
     netRaw: whole ? total.toString() : null,
     fee: withFee ? { bps, sharesRaw: feeShares.toString(), valueRaw: feeValue.toString() } : null,

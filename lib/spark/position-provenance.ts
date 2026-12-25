@@ -4,6 +4,7 @@
 // scripts/verify-spark-fork-deltas.mjs). SparkLend has one deployment, on
 // Ethereum, so every receipt names that Pool.
 
+import { weightedRates, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { serverReadVia } from "@/lib/aave-v3/position-provenance";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
@@ -74,7 +75,7 @@ export function borrowApyProv(symbol: string | undefined, apr: number | null | u
 }
 
 /** The debt-weighted average borrow APY across the borrowed reserves. */
-export function avgBorrowApyProv(): Provenance {
+export function avgBorrowApyProv(legs: readonly WeightedLeg[]): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -83,15 +84,9 @@ export function avgBorrowApyProv(): Provenance {
       "Average borrow APY across the borrowed reserves. Each reserve's currentVariableBorrowRate from Pool.getReserveData at the latest block, compounded every second over a 365-day year, then weighted by its oracle-valued debt (chain debt balance × IAaveOracle price).",
     contract: POOL_CONTRACT,
     via: "GET /api/chain/spark/position · getReserveData @ head · Σ APY × debt USD ÷ Σ debt USD",
-    formula: `Σ (APY × debt USD) ÷ Σ debt USD, APY = ${APY_FORMULA}`,
-    inputs: [
-      {
-        label: "rates",
-        kind: "chain",
-        pclass: "state",
-        note: "currentVariableBorrowRate ÷ 10^27 per borrowed reserve",
-      },
-      { label: "debt USD", kind: "chain-derived", note: "chain debt balance × IAaveOracle getAssetPrice" },
-    ],
+    ...weightedRates(legs, "APY", {
+      rate: `${APY_FORMULA}, rate = currentVariableBorrowRate ÷ 10^27`,
+      usd: "chain debt balance × IAaveOracle getAssetPrice",
+    }),
   };
 }

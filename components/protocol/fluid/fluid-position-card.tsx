@@ -177,7 +177,11 @@ function sigmaRow(
   const showGap = Number.isFinite(gap) && gap > 0 && formatNumber(gap) !== "0";
   const net = figureReceipt(positionSigmaProv(side, sym), n, digitsSum([sigma]));
   // Both balances are strings, so their difference is in full.
-  const grown = figureReceipt(accruedInterestProv(side, sym), gap, digitsOf(gap, digitsSum([held, negated(sigma)])));
+  const grown = figureReceipt(
+    accruedInterestProv(side, sym, { settled: held, events: sigma }),
+    gap,
+    digitsOf(gap, digitsSum([held, negated(sigma)])),
+  );
   const sigmaFig = (
     <TokenFigure symbol={sym} address={fluidLegAddress(sym)} figure={`${net.value} ${sym}`}>
       <Prov {...net}>
@@ -351,7 +355,7 @@ export function fluidCardSlots({
       labelTip:
         "Debt divided by collateral at the vault oracle's liquidate price, the figure Fluid's liquidation engine compares with the vault's risk lines.",
       value: (
-        <Prov info={fluidRatioProv(colName, debtName, riskLive.vault, pairText, serverReadOf(riskLive))}>
+        <Prov info={fluidRatioProv(colName, debtName, riskLive, pairText, serverReadOf(riskLive))}>
           {pct(riskLive.ratio!)}
         </Prov>
       ),
@@ -401,7 +405,7 @@ export function fluidCardSlots({
                 >
                   <Prov
                     {...figureReceipt(
-                      fluidRoomProv(colSym, debtSym, riskLive.vault, pairText, serverReadOf(riskLive)),
+                      fluidRoomProv(colSym, debtSym, riskLive, pairText, serverReadOf(riskLive)),
                       headroom,
                     )}
                   >

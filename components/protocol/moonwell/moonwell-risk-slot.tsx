@@ -15,6 +15,8 @@
 //
 // The verdict in words is the Explanation's.
 
+import { usdRow } from "@/lib/shared/leg-rows";
+import { enteredSupplyRows } from "@/lib/comptroller/entered-supply-rows";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { Prov } from "@/components/shared/provenance";
 import type { PositionCardHead, PositionPanelRow } from "@/components/shared/position-card";
@@ -40,6 +42,10 @@ function CreditShareValue({ share, chain }: { share: number; chain: MoonwellChai
       info={moonwellCapacityProv(
         "Credit remaining",
         "(credit limit − debt value) ÷ credit limit",
+        [
+          usdRow("credit limit", chain.collateralCapacityUsd, "Σ entered supply × price × collateral factor", true),
+          usdRow("debt value", chain.debtValueUsd, "Σ borrow × oracle price", true),
+        ],
         lane,
         serverReadOf(chain),
       )}
@@ -56,6 +62,7 @@ function LimitValue({ chain }: { chain: MoonwellChainResponse }) {
       info={moonwellCapacityProv(
         "Credit limit",
         "Σ entered supply × price × collateral factor",
+        enteredSupplyRows(chain.markets),
         lane,
         serverReadOf(chain),
       )}

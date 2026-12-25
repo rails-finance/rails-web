@@ -300,7 +300,7 @@ export function useAaveV3HeadSpec({
         symbol: ctx.reserveSymbol,
         address: soleFlowAddress(flows, ctx.reserveSymbol),
         prov: isTransfer
-          ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords)
+          ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords, ctx)
           : assetsDeltaProv(ctx.reserveSymbol, side, coords, ctx.raw?.amount, ctx.origin?.amount),
         // The fee row's spine draws the badged token with no amount, so the
         // header keeps it.

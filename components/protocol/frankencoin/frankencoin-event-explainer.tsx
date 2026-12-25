@@ -15,6 +15,7 @@ import { formatExact } from "@/lib/utils/format";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
 import {
   changeProv,
+  moveOf,
   challengeFigureProv,
   challengeReceiptProv,
   forcedSaleProv,
@@ -84,14 +85,14 @@ function echoFor(
   switch (key) {
     case "collateral":
       return {
-        info: changeProv("collateral", sym, coords),
+        info: changeProv("collateral", sym, coords, moveOf(ctx, "collateral")),
         value: chainTruthDeltaValue(n("coll_change"), true, movedExact(ctx.collateral, ctx.collateralBefore)),
         symbol: sym,
       };
     case "minted": {
       const amount = values.minted != null ? n("minted") : n("repaid");
       return {
-        info: changeProv("minted", sym, coords),
+        info: changeProv("minted", sym, coords, moveOf(ctx, "minted")),
         value: chainTruthDeltaValue(amount, true, movedExact(ctx.minted, ctx.mintedBefore)),
         symbol: "ZCHF",
       };

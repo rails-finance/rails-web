@@ -155,7 +155,7 @@ export function useAlchemixTimelineRuns(
             // and never as a zero: the header states how much of the run the
             // total covers.
             let totalRaw = BigInt(0);
-            let stated = 0;
+            const statedAt: number[] = [];
             let takenRaw = BigInt(0);
             let takenStated = 0;
             let symbol = "";
@@ -164,7 +164,7 @@ export function useAlchemixTimelineRuns(
               symbol ||= e.context.data.syntheticSymbol;
               const cleared = e.context.data.debtClearedFromReadings;
               if (cleared?.status !== "stated" || cleared.amountRaw == null) continue;
-              stated++;
+              statedAt.push(e.timestamp);
               totalRaw += BigInt(cleared.amountRaw);
               const taken = collateralTakenRaw(e, before.get(e.blockNumber) ?? null);
               if (taken != null) {
@@ -177,11 +177,18 @@ export function useAlchemixTimelineRuns(
             // a debt figure has a collateral one too, so the two span the
             // same redemptions.
             const taken =
-              takenStated === stated && stated > 0
+              takenStated === statedAt.length && takenStated > 0
                 ? {
                     value: Number(takenRaw) / WAD,
                     exact: formatUnitsExact(takenRaw.toString(), 18),
-                    prov: takenRunProv(mytSymbol, takenRaw.toString(), events.length, stated, rangeOf(events), coords),
+                    prov: takenRunProv(
+                      mytSymbol,
+                      takenRaw.toString(),
+                      events.length,
+                      statedAt,
+                      rangeOf(events),
+                      coords,
+                    ),
                   }
                 : null;
             const range = rangeOf(events);
@@ -191,11 +198,11 @@ export function useAlchemixTimelineRuns(
                 count={events.length}
                 totalCleared={Number(totalRaw) / WAD}
                 totalClearedExact={formatUnitsExact(raw, 18)}
-                statedCount={stated}
+                statedCount={statedAt.length}
                 syntheticSymbol={symbol}
                 mytSymbol={mytSymbol}
                 taken={taken}
-                prov={clearedRunProv(symbol, raw, events.length, stated, range, coords)}
+                prov={clearedRunProv(symbol, raw, events.length, statedAt, range, coords)}
                 firstTimestamp={events[0].timestamp}
                 lastTimestamp={events[events.length - 1].timestamp}
                 isLast={folder.isLast}

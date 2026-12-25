@@ -13,7 +13,8 @@ export interface TroveHistoryEvent {
  *  lib/liquity/economics.ts). */
 export type TroveHistoryEcon = DebtLedger;
 
-/** A fact and whether it has anything to say. */
+/** A fact and whether it has anything to say. `times` are the unix seconds of
+ *  the events it counts. */
 type Told<T> = T & { present: boolean };
 
 export interface TroveHistory<E> {
@@ -23,19 +24,20 @@ export interface TroveHistory<E> {
    *  open Trove's amounts today. */
   peak: Told<{ coll: number; debt: number }>;
   /** The index's count, and the debt the redemptions cleared. */
-  redeemed: Told<{ count: number; debtCleared: number }>;
+  redeemed: Told<{ count: number; debtCleared: number; times: number[] }>;
   /** The interest, delegate fees and upfront fees the Trove has been
    *  charged: what left its debt or is still in it, less what it borrowed. */
   interest: Told<{ amount: number }>;
   /** The owner's rate changes. */
-  rateChanges: Told<{ count: number }>;
+  rateChanges: Told<{ count: number; times: number[] }>;
   /** The times it joined a delegate's batch, its opening inside one
    *  included. */
-  delegateJoins: Told<{ count: number }>;
+  delegateJoins: Told<{ count: number; times: number[] }>;
 }
 
 const OPENINGS = new Set(["openTrove", "openTroveAndJoinBatch"]);
 const RATE_CHANGES = new Set(["adjustTroveInterestRate"]);
+const REDEMPTIONS = new Set(["redeemCollateral"]);
 const DELEGATE_JOINS = new Set(["setInterestBatchManager", "openTroveAndJoinBatch"]);
 
 /** The least amount the page's two-decimal amounts print as more than 0. */
@@ -70,22 +72,23 @@ export function troveHistory<E extends TroveHistoryEvent>(input: {
       event = e;
   if (!event) return null;
   const after = event.context.data.stateAfter!;
-  const count = (ops: Set<string>) => events.filter((e) => ops.has(e.context.data.operation)).length;
+  const timesOf = (ops: Set<string>) => events.filter((e) => ops.has(e.context.data.operation)).map((e) => e.timestamp);
   const interest = interestByDifference(econ, debtNow) + econ.costs.totalUpfrontFees;
   const isPeak = (at: { coll: number; debt: number }) =>
     printsSame(peak.coll, at.coll) && printsSame(peak.debt, at.debt);
-  const rateChanges = count(RATE_CHANGES);
-  const delegateJoins = count(DELEGATE_JOINS);
+  const rateChanges = timesOf(RATE_CHANGES);
+  const delegateJoins = timesOf(DELEGATE_JOINS);
   return {
     opened: { event, at: event.timestamp, coll: after.coll, debt: after.debt },
     peak: { ...peak, present: !(isPeak(after) || (now != null && isPeak(now))) },
     redeemed: {
       count: redemptionCount,
       debtCleared: econ.redemption?.totalDebtCleared ?? 0,
+      times: timesOf(REDEMPTIONS),
       present: redemptionCount > 0,
     },
     interest: { amount: interest, present: interest >= PRINTS },
-    rateChanges: { count: rateChanges, present: rateChanges > 0 },
-    delegateJoins: { count: delegateJoins, present: delegateJoins > 0 },
+    rateChanges: { count: rateChanges.length, times: rateChanges, present: rateChanges.length > 0 },
+    delegateJoins: { count: delegateJoins.length, times: delegateJoins, present: delegateJoins.length > 0 },
   };
 }

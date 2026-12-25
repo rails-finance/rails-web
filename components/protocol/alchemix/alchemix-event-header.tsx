@@ -64,6 +64,7 @@ import {
   closeFromReadingProv,
   collateralTakenFromReadingsProv,
   debtClearedFromReadingsProv,
+  readingPairOf,
   emittedAmountProv,
   resolvedAtCaptureProv,
   selfLiquidationRestProv,
@@ -200,7 +201,7 @@ function legSpec(
           label: "Paid the rest",
           axisVerb: true,
           noSpineCounterpart: true,
-          prov: selfLiquidationRestProv(mytSymbol, split.restRaw.toString(), coords),
+          prov: selfLiquidationRestProv(mytSymbol, split, coords),
         });
       } else {
         deltas.push({
@@ -334,6 +335,7 @@ function legSpec(
             cleared.fromBlock ?? 0,
             cleared.atBlock ?? 0,
             coords,
+            readingPairOf("debtRaw", cleared, before, ctx.stateAtBlockFromReading),
           ),
         });
         if (taken != null && taken !== "0") {
@@ -350,6 +352,7 @@ function legSpec(
               cleared.fromBlock ?? 0,
               cleared.atBlock ?? 0,
               coords,
+              readingPairOf("collateralRaw", cleared, before, ctx.stateAtBlockFromReading),
             ),
           });
         }

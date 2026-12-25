@@ -20,6 +20,7 @@
 // detail page's live Comptroller read — the listing card still asserts no
 // health column (the listing snapshot carries none).
 
+import type { PricedLeg } from "@/lib/shared/leg-rows";
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { positionName } from "@/lib/shared/position-name";
@@ -127,6 +128,17 @@ const supplyLineUsd = (v: MoonwellPositionView) => (r: MoonwellPositionView["sup
 const borrowLineUsd = (v: MoonwellPositionView) => (r: MoonwellPositionView["borrows"][number]) =>
   lineUsd(v, r.address, r.amount);
 
+/** A side's markets as its dollar receipt lists them. */
+const pricedOf = (v: MoonwellPositionView, lines: { symbol: string; address: string; amount: number }[]): PricedLeg[] =>
+  lines
+    .filter((l) => l.amount > 0)
+    .map((l) => ({ symbol: l.symbol, amount: l.amount, price: v.priceByAddress?.[l.address.toLowerCase()] ?? 0 }));
+const pricedSupplies = (v: MoonwellPositionView, rows: readonly MoonwellSupplyAmount[]) =>
+  pricedOf(
+    v,
+    rows.map((r) => ({ symbol: r.symbol, address: r.address, amount: supplyAmount(r) })),
+  );
+
 /** Total USD across one side, with the STRICT guard: null the moment any
  *  contributing market is unpriced, so a partial total is never asserted (it
  *  degrades to no headline). */
@@ -211,18 +223,20 @@ function PeakLines({
 function UsdFigure({
   usd,
   what,
+  legs,
   form,
   marketBy,
 }: {
   usd: number;
   what: string;
+  legs: readonly PricedLeg[];
   form: "compact" | "cents" | "whole";
   /** The market read the oracle price came from. */
   marketBy?: ServerRead;
 }) {
   const dep = useMoonwellDeployment();
   const figure = (
-    <Prov info={stampServerRead(dep.card.usd(what), marketBy)}>
+    <Prov info={stampServerRead(dep.card.usd(what, legs), marketBy)}>
       {form === "cents" ? formatUsdValue(usd) : form === "compact" ? formatCompactUsd(usd) : formatUsd(usd)}
     </Prov>
   );
@@ -268,7 +282,12 @@ function BorrowRateValue({
 }) {
   const dep = useMoonwellDeployment();
   return (
-    <Prov info={stampServerRead(rate.avg ? dep.card.avgBorrowRate() : dep.card.borrowRate(rate.symbol), marketBy)}>
+    <Prov
+      info={stampServerRead(
+        rate.avg ? dep.card.avgBorrowRate(rate.legs ?? []) : dep.card.borrowRate(rate.symbol),
+        marketBy,
+      )}
+    >
       {rate.pct.toFixed(2)}%
     </Prov>
   );
@@ -456,7 +475,13 @@ export function useMoonwellCardSlots({
         label: SUPPLIED,
         value:
           v.supplies.length === 0 ? null : supplyUsd != null ? (
-            <UsdFigure usd={supplyUsd} what={SUPPLIED_RECEIPT} form="compact" marketBy={marketBy} />
+            <UsdFigure
+              usd={supplyUsd}
+              what={SUPPLIED_RECEIPT}
+              legs={pricedSupplies(v, v.supplies)}
+              form="compact"
+              marketBy={marketBy}
+            />
           ) : (
             <AmountStack>
               {supplyDust.lines.map((r) => (
@@ -478,7 +503,10 @@ export function useMoonwellCardSlots({
           ) : undefined,
         total:
           supplyUsd != null
-            ? { usd: supplyUsd, info: stampServerRead(dep.card.usd(SUPPLIED_RECEIPT), marketBy) }
+            ? {
+                usd: supplyUsd,
+                info: stampServerRead(dep.card.usd(SUPPLIED_RECEIPT, pricedSupplies(v, v.supplies)), marketBy),
+              }
             : undefined,
       },
       {
@@ -486,7 +514,7 @@ export function useMoonwellCardSlots({
         label: CARD_VOCAB.debt,
         value:
           v.borrows.length === 0 ? null : debtUsd != null ? (
-            <UsdFigure usd={debtUsd} what="Borrowed" form="compact" marketBy={marketBy} />
+            <UsdFigure usd={debtUsd} what="Borrowed" legs={pricedOf(v, v.borrows)} form="compact" marketBy={marketBy} />
           ) : (
             <AmountStack>
               {debtDust.lines.map((r) => (
@@ -506,7 +534,9 @@ export function useMoonwellCardSlots({
             <InlineAssetCluster assets={borrowsShown.map((r) => ({ symbol: r.symbol, address: r.address }))} />
           ) : undefined,
         total:
-          debtUsd != null ? { usd: debtUsd, info: stampServerRead(dep.card.usd("Borrowed"), marketBy) } : undefined,
+          debtUsd != null
+            ? { usd: debtUsd, info: stampServerRead(dep.card.usd("Borrowed", pricedOf(v, v.borrows)), marketBy) }
+            : undefined,
       },
     ];
     // One market on a side: its amount with its icon, the dollars beneath
@@ -530,7 +560,13 @@ export function useMoonwellCardSlots({
         usd:
           supplyUsd != null ? (
             <span className="font-bold text-green-400">
-              <UsdFigure usd={supplyUsd} what={SUPPLIED_RECEIPT} form="cents" marketBy={marketBy} />
+              <UsdFigure
+                usd={supplyUsd}
+                what={SUPPLIED_RECEIPT}
+                legs={pricedSupplies(v, v.supplies)}
+                form="cents"
+                marketBy={marketBy}
+              />
             </span>
           ) : null,
       };
@@ -553,7 +589,7 @@ export function useMoonwellCardSlots({
         usd:
           debtUsd != null ? (
             <span className="font-bold text-green-400">
-              <UsdFigure usd={debtUsd} what="Borrowed" form="cents" marketBy={marketBy} />
+              <UsdFigure usd={debtUsd} what="Borrowed" legs={pricedOf(v, v.borrows)} form="cents" marketBy={marketBy} />
             </span>
           ) : null,
       };
@@ -597,10 +633,10 @@ export function useMoonwellCardSlots({
   // Each side's markets open under its headline (the chevron by the icons);
   // the panel keeps the additive values and the supplies that are not
   // collateral.
-  const usdCell = (usd: number | null, what: string) =>
+  const usdCell = (usd: number | null, what: string, legs: readonly PricedLeg[]) =>
     usd != null ? (
       <span className="text-foreground">
-        <UsdFigure usd={usd} what={what} form="whole" marketBy={marketBy} />
+        <UsdFigure usd={usd} what={what} legs={legs} form="whole" marketBy={marketBy} />
       </span>
     ) : undefined;
   // A side of supplies as a breakdown: each line's amount and dollars, the
@@ -626,7 +662,7 @@ export function useMoonwellCardSlots({
             </ExactSpan>
           </Prov>
         ),
-        usdText: usdCell(usd, `${r.symbol} supplied`),
+        usdText: usdCell(usd, `${r.symbol} supplied`, pricedSupplies(v, [r])),
       };
     }),
     dust: control ?? undefined,
@@ -637,7 +673,10 @@ export function useMoonwellCardSlots({
   // each line under the total.
   const notCollTotal =
     otherUsd != null
-      ? { usd: otherUsd, info: stampServerRead(dep.card.usd("Supplied, not collateral"), marketBy) }
+      ? {
+          usd: otherUsd,
+          info: stampServerRead(dep.card.usd("Supplied, not collateral", pricedSupplies(v, vo.supplies)), marketBy),
+        }
       : null;
   const othersByValue = [...vo.supplies].sort((a, b) => (supplyLineUsd(v)(b) ?? -1) - (supplyLineUsd(v)(a) ?? -1));
   const notCollRow: PositionPanelRow | null =
@@ -649,7 +688,13 @@ export function useMoonwellCardSlots({
             label: "Supplied, not collateral",
             tip: NOT_COLLATERAL_TIP,
             value: (
-              <UsdFigure usd={notCollTotal.usd} what="Supplied, not collateral" form="compact" marketBy={marketBy} />
+              <UsdFigure
+                usd={notCollTotal.usd}
+                what="Supplied, not collateral"
+                legs={pricedSupplies(v, vo.supplies)}
+                form="compact"
+                marketBy={marketBy}
+              />
             ),
             breakdown: {
               assets: splitDust(vo.supplies, supplyLineUsd(v)).shown.map((r) => ({
@@ -678,6 +723,7 @@ export function useMoonwellCardSlots({
                     <UsdFigure
                       usd={notCollTotal.usd}
                       what="Supplied, not collateral"
+                      legs={pricedSupplies(v, vo.supplies)}
                       form="compact"
                       marketBy={marketBy}
                     />
@@ -720,7 +766,7 @@ export function useMoonwellCardSlots({
             </ExactSpan>
           </Prov>
         ),
-        usdText: usdCell(usd, `${r.symbol} borrowed`),
+        usdText: usdCell(usd, `${r.symbol} borrowed`, pricedOf(v, [r])),
       };
     }),
     dust: debtDust.control ?? undefined,

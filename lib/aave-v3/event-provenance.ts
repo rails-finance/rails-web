@@ -22,6 +22,8 @@
 // would count it twice. The card's balances come from a different lane (the
 // scaled-delta reduction, decisions 0008/0011) and say so.
 
+import { allDigits } from "@/lib/shared/leg-rows";
+import { laneBalanceRows, laneInterestRows, transferRows, type LaneRow } from "@/lib/aave-family/lane-rows";
 import { interestRows } from "@/lib/shared/interest-rows";
 import { aaveFamilyTermsOfPool } from "@/lib/aave-family/terms";
 import type { CaptureSource } from "@/lib/shared/capture-source";
@@ -265,25 +267,33 @@ export const writtenOffDebtProv = (
   inputs: eventInputs(coords),
 });
 
-/** The underlying moved by an aToken transfer between two accounts — the
+/** `row` lists the balances either side of the transfer, as its row stores them.
+ *
+ *  The underlying moved by an aToken transfer between two accounts — the
  *  BalanceTransfer log's scaled value × the liquidity index the SAME log
  *  emitted (the underlying worth of the aTokens at that moment). Both leaves
  *  are params of one log; the multiplication is ours, hence chain-derived.
  *  A position move, not a supply/withdraw — custody changes hands and the
  *  value never leaves the Pool. */
-export const transferDeltaProv = (sym: string, dir: "in" | "out", coords: V3Coords): Provenance => ({
-  kind: "chain-derived",
-  pclass: "emitted",
-  verify: txVerify(coords),
-  summary: `The ${sym} this transfer moved ${dir === "in" ? "into" : "out of"} the position — the aToken's transfer log carries a scaled figure and the reserve's liquidity index at that moment; the two multiplied, rounded down, are the ${sym} the aTokens stood for. The position changed hands between two accounts: no supply, no withdrawal, and the value never left the Pool.`,
-  contract: poolOf(coords),
-  via: `${captureVia(coords)} · BalanceTransfer log · value × index`,
-  formula: "scaled value × index at transfer",
-  inputs: eventInputs(coords, [
-    { label: "value", kind: "chain", pclass: "emitted", note: "BalanceTransfer `value` (scaled units)" },
-    { label: "index", kind: "chain", pclass: "emitted", note: "BalanceTransfer `index` (liquidity index, ray)" },
-  ]),
-});
+export const transferDeltaProv = (sym: string, dir: "in" | "out", coords: V3Coords, row?: LaneRow): Provenance => {
+  const balances = row && transferRows(row, dir);
+  return {
+    kind: "chain-derived",
+    pclass: "emitted",
+    verify: txVerify(coords),
+    summary: `The ${sym} this transfer moved ${dir === "in" ? "into" : "out of"} the position — the aToken's transfer log carries a scaled figure and the reserve's liquidity index at that moment; the two multiplied, rounded down, are the ${sym} the aTokens stood for. The position changed hands between two accounts: no supply, no withdrawal, and the value never left the Pool.`,
+    contract: poolOf(coords),
+    via: `${captureVia(coords)} · BalanceTransfer log · value × index`,
+    formula: balances?.formula ?? "scaled value × index at transfer",
+    inputs: eventInputs(
+      coords,
+      balances?.inputs ?? [
+        { label: "value", kind: "chain", pclass: "emitted", note: "BalanceTransfer `value` (scaled units)" },
+        { label: "index", kind: "chain", pclass: "emitted", note: "BalanceTransfer `index` (liquidity index, ray)" },
+      ],
+    ),
+  };
+};
 
 /** The OTHER account in an aToken transfer — the sender on an _in (the log's
  *  `from`), the recipient on an _out (the log's `to`). A counterparty of the
@@ -1573,10 +1583,14 @@ export const rowChainBalanceProv = (
   side: "supply" | "debt",
   when: "before" | "after",
   coords: V3Coords,
-  v: { raw?: string | null; scaled?: string | null; index?: string | null } = {},
+  v: { raw?: string | null } & Pick<
+    Parameters<typeof laneBalanceRows>[0],
+    "scaled" | "index" | "other" | "change" | "stated"
+  > = {},
 ): Provenance => {
   const token = side === "supply" ? `a${sym}` : `the variable debt token of ${sym}`;
   const index = side === "supply" ? "liquidity index" : "variable borrow index";
+  const working = laneBalanceRows({ ...v, when, indexWord: index });
   return {
     kind: "chain-derived",
     pclass: "indexed",
@@ -1585,31 +1599,21 @@ export const rowChainBalanceProv = (
     }, interest included: the position's scaled balance on this reserve (the scaled amounts of its Supply, Withdraw, Borrow, Repay, BalanceTransfer and LiquidationCall logs, summed in log order) times the reserve's ${index} at this transaction, which its ReserveDataUpdated log states. It equals balanceOf at that point.`,
     contract: poolOf(coords),
     via: `${captureVia(coords)} · scaled × ${index} ÷ 1e27${
-      v.scaled && v.index && when === "after" ? ` = ${v.scaled} × ${v.index} ÷ 1e27` : ""
+      v.scaled && v.index ? ` = ${v.scaled} × ${v.index} ÷ 1e27` : ""
     }${v.raw ? ` = ${v.raw}` : ""}`,
-    formula: "scaled balance × index ÷ 1e27",
-    inputs: eventInputs(coords, [
-      {
-        label: "scaled balance",
-        kind: "chain",
-        pclass: "indexed",
-        value: when === "after" ? (v.scaled ?? undefined) : undefined,
-        note: "Σ the scaled amounts of the position's logs on this reserve",
-      },
-      {
-        label: index,
-        kind: "chain",
-        pclass: "emitted",
-        value: v.index ?? undefined,
-        note: "ReserveDataUpdated at or before this transaction, accrued to its block",
-      },
-    ]),
+    formula: working.formula,
+    inputs: eventInputs(coords, working.inputs),
   };
 };
 
 /** Interest a row's lane accrued between the transaction that last moved it
  *  and this event. */
-export const rowInterestProv = (sym: string, side: "supply" | "debt", coords: V3Coords): Provenance => ({
+export const rowInterestProv = (
+  sym: string,
+  side: "supply" | "debt",
+  coords: V3Coords,
+  lane: Parameters<typeof laneInterestRows>[0],
+): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   summary: `${side === "supply" ? "Supply" : "Borrow"} interest on ${sym} since this balance last moved — the scaled balance held since the last transaction that moved it, valued at this transaction's ${
@@ -1618,7 +1622,7 @@ export const rowInterestProv = (sym: string, side: "supply" | "debt", coords: V3
   contract: poolOf(coords),
   via: `${captureVia(coords)} · scaled × (index now − index then) ÷ 1e27`,
   formula: "scaled × index now ÷ 1e27 − scaled × index then ÷ 1e27",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, laneInterestRows(lane)),
 });
 
 /** Interest one balance accrued between the previous event on the timeline and
@@ -1704,5 +1708,20 @@ export const sideChangeProv = (
   contract: poolOf(coords),
   via: `$${vals.after.toFixed(2)} − $${vals.before.toFixed(2)} = $${(vals.after - vals.before).toFixed(2)}`,
   formula: "after − before",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    {
+      label: "after",
+      value: `$${allDigits(vals.after)}`,
+      kind: "chain-derived",
+      pclass: "oracle",
+      note: "once this transaction had run",
+    },
+    {
+      label: "before",
+      value: `$${allDigits(vals.before)}`,
+      kind: "chain-derived",
+      pclass: "oracle",
+      note: "just before this transaction",
+    },
+  ]),
 });

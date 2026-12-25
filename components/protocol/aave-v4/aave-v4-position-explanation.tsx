@@ -39,7 +39,7 @@ import {
   healthFactorProv,
   liqRatioProv,
   LIQ_PRICE_PROV,
-  LIQ_DROP_PROV,
+  liqDropProv,
   COLL_USD_PROV,
   SUPPLY_USD_PROV,
   DEBT_USD_PROV,
@@ -170,7 +170,7 @@ function openBullets(
   } else if (buf.dropPct != null && !buf.liquidatable) {
     const drop = (
       <H>
-        <Prov info={LIQ_DROP_PROV}>{fallText(buf.dropPct / 100)}</Prov>
+        <Prov info={liqDropProv(spoke.healthFactor)}>{fallText(buf.dropPct / 100)}</Prov>
       </H>
     );
     if (single?.against) {

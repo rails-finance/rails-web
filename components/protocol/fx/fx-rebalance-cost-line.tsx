@@ -23,7 +23,7 @@ export function FxRebalanceCostLine({ cost, pool }: { cost: FxRebalanceCost; poo
   const over = taken - cleared;
   const rest = over - bounty;
   const named = ratio != null ? `${(ratio * 100).toFixed(2).replace(/\.?0+$/, "")}% bounty` : "bounty";
-  const P = fxRebalanceCostProv(pool);
+  const P = fxRebalanceCostProv(pool, cost);
   // Within half a basis point of the debt, the two agree but for rounding.
   const agree = Math.abs(rest) < Math.max(0.01, cleared * 5e-5);
   return (

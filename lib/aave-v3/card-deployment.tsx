@@ -36,6 +36,7 @@ import {
 } from "./event-provenance";
 import { aaveV3UsdReceipt, aaveV3LiqPriceReceipt, type AaveV3UsdRows } from "./usd-receipt";
 import { aaveV3IndexBalanceNote } from "./price-notes";
+import { allDigits } from "@/lib/shared/leg-rows";
 
 export interface AaveV3CardDeployment {
   /** The session the wallet pill filters and bookmarks under. */
@@ -56,7 +57,7 @@ export interface AaveV3CardDeployment {
   usd: (what: string, side: Side, rows: AaveV3UsdRows, market?: string) => UsdReceipt | null;
   liqPrice: (read: LiqRead, market?: string) => { prov: Provenance; liqPrice: number };
   /** "Liquidates on a drop of": 1 − 1 ÷ the health factor the Pool reports. */
-  liqDrop: (market?: string) => Provenance;
+  liqDrop: (hf: number, market?: string) => Provenance;
   /** A closed account's "peak" figures — where the maximum came
    *  from on this lane (the index's replay on Ethereum; the live sweep's
    *  principal replay on a Base lender). */
@@ -144,8 +145,8 @@ export const ETHEREUM_CARD_DEPLOYMENT: AaveV3CardDeployment = {
     amountNote: (side, sym) => aaveV3IndexBalanceNote(sym, side),
     via: "indexed balance × IAaveOracle getAssetPrice",
   }),
-  liqDrop: (market) =>
-    liqDropProv({ name: "Aave V3 Pool", address: (market && POOL_BY_MARKET[market]) || AAVE_V3_POOL }),
+  liqDrop: (hf, market) =>
+    liqDropProv(hf, { name: "Aave V3 Pool", address: (market && POOL_BY_MARKET[market]) || AAVE_V3_POOL }),
   peakSupply: aaveV3PeakSupplyProv,
   peakDebt: aaveV3PeakBorrowProv,
 };
@@ -169,7 +170,7 @@ export function useAaveV3CardDeployment(): AaveV3CardDeployment {
 const at = (block?: number): string => (block != null ? ` at block ${block.toLocaleString("en-US")}` : "");
 /** The drop the whole collateral can take before liquidation: a function of
  *  the Pool's health factor alone, so its one input is that read. */
-const liqDropProv = (pool: { name: string; address: string }): Provenance => ({
+const liqDropProv = (hf: number, pool: { name: string; address: string }): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary:
@@ -177,7 +178,15 @@ const liqDropProv = (pool: { name: string; address: string }): Provenance => ({
   contract: pool,
   via: "1 − 1 ÷ Pool getUserAccountData health factor",
   formula: "1 − 1 ÷ health factor",
-  inputs: [{ label: "health factor", kind: "chain", pclass: "state", note: "Pool getUserAccountData" }],
+  inputs: [
+    {
+      label: "health factor",
+      value: allDigits(hf),
+      kind: "chain",
+      pclass: "state",
+      note: "Pool getUserAccountData",
+    },
+  ],
 });
 
 /** A Base or Arbitrum lender's balance row: the reserve token's balanceOf at
@@ -238,7 +247,7 @@ export function makeSweptCardDeployment(id: {
     }),
     // A listing card carries no interest caption.
     interestCaption: undefined,
-    liqDrop: () => liqDropProv(pool),
+    liqDrop: (hf) => liqDropProv(hf, pool),
   };
 }
 
@@ -324,6 +333,6 @@ export function makeLivePoolCardDeployment(id: {
       amountNote: balanceOfNote,
       via: `${route} · balanceOf × IAaveOracle getAssetPrice, both at the card's block`,
     }),
-    liqDrop: () => liqDropProv(pool),
+    liqDrop: (hf) => liqDropProv(hf, pool),
   };
 }

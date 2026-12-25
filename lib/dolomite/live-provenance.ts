@@ -19,7 +19,8 @@
 // Both of this explorer's lanes are `state`-class — unusual on this roster —
 // and the verify texts say so.
 
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import { allDigits, usdRow } from "@/lib/shared/leg-rows";
+import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { DOLOMITE_ADDRESSES } from "./asset-catalog";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 
@@ -49,9 +50,22 @@ export function dolomiteRequirementProv(readBy?: ServerRead | null): Provenance 
   );
 }
 
+interface AdjustedValues {
+  adjSupplyValueUsd: number;
+  adjBorrowValueUsd: number;
+}
+
+const lineRow = (line: number): ProvInput => ({
+  label: "liquidation line",
+  value: allDigits(line),
+  kind: "chain",
+  pclass: "state",
+  note: "1 + getMarginRatioForAccount @ head",
+});
+
 /** collateralization = adjustedSupply ÷ adjustedBorrow — one division over
  *  the core's own two getters. */
-export function dolomiteCollateralizationProv(readBy?: ServerRead | null): Provenance {
+export function dolomiteCollateralizationProv(c: AdjustedValues, readBy?: ServerRead | null): Provenance {
   return stampServerRead(
     {
       kind: "chain-derived",
@@ -66,8 +80,8 @@ export function dolomiteCollateralizationProv(readBy?: ServerRead | null): Prove
       via: `${LANE_VIA} · adjusted supply ÷ adjusted borrow (both getAdjustedAccountValues legs)`,
       formula: "adjusted supply ÷ adjusted borrow",
       inputs: [
-        { label: "adjusted supply", kind: "chain", pclass: "state", note: "getAdjustedAccountValues @ head" },
-        { label: "adjusted borrow", kind: "chain", pclass: "state", note: "getAdjustedAccountValues @ head" },
+        usdRow("adjusted supply", c.adjSupplyValueUsd, "getAdjustedAccountValues @ head"),
+        usdRow("adjusted borrow", c.adjBorrowValueUsd, "getAdjustedAccountValues @ head"),
       ],
     },
     readBy,
@@ -76,7 +90,10 @@ export function dolomiteCollateralizationProv(readBy?: ServerRead | null): Prove
 
 /** The adjusted debt at which the account reaches its line: adjusted supply ÷
  *  line, over the same two core reads. */
-export function dolomiteDebtLineProv(readBy?: ServerRead | null): Provenance {
+export function dolomiteDebtLineProv(
+  c: { adjSupplyValueUsd: number; line: number },
+  readBy?: ServerRead | null,
+): Provenance {
   return stampServerRead(
     {
       kind: "chain-derived",
@@ -90,10 +107,7 @@ export function dolomiteDebtLineProv(readBy?: ServerRead | null): Provenance {
       contract: MARGIN,
       via: `${LANE_VIA} · adjusted supply ÷ (1 + getMarginRatioForAccount)`,
       formula: "adjusted supply ÷ line",
-      inputs: [
-        { label: "adjusted supply", kind: "chain", pclass: "state", note: "getAdjustedAccountValues @ head" },
-        { label: "liquidation line", kind: "chain", pclass: "state", note: "getMarginRatioForAccount @ head" },
-      ],
+      inputs: [usdRow("adjusted supply", c.adjSupplyValueUsd, "getAdjustedAccountValues @ head"), lineRow(c.line)],
     },
     readBy,
   );
@@ -101,7 +115,10 @@ export function dolomiteDebtLineProv(readBy?: ServerRead | null): Provenance {
 
 /** The fall to the line: 1 − line ÷ collateralisation, over the two core
  *  reads above. */
-export function dolomiteDropProv(readBy?: ServerRead | null): Provenance {
+export function dolomiteDropProv(
+  c: { collateralisation: number; line: number },
+  readBy?: ServerRead | null,
+): Provenance {
   return stampServerRead(
     {
       kind: "chain-derived",
@@ -116,8 +133,15 @@ export function dolomiteDropProv(readBy?: ServerRead | null): Provenance {
       via: `${LANE_VIA} · 1 − (1 + getMarginRatioForAccount) ÷ (adjusted supply ÷ adjusted borrow)`,
       formula: "1 − line ÷ collateralisation",
       inputs: [
-        { label: "collateralisation", kind: "chain", pclass: "state", note: "getAdjustedAccountValues @ head" },
-        { label: "liquidation line", kind: "chain", pclass: "state", note: "getMarginRatioForAccount @ head" },
+        {
+          label: "collateralisation",
+          value: allDigits(c.collateralisation),
+          kind: "chain-derived",
+          pclass: "state",
+          note: "adjusted supply ÷ adjusted borrow",
+          step: true,
+        },
+        lineRow(c.line),
       ],
     },
     readBy,

@@ -19,7 +19,9 @@
 //   • ORACLE — price_oracle(): the AMM's own price of the collateral in the
 //     BORROWED token. USD language only where that token IS crvUSD (~$1).
 
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { LlamalendChainResponse } from "@/lib/api/fetch-llamalend-position";
+import { formatExact, formatUnitsExact } from "@/lib/utils/format";
 
 const LANE_VIA = "GET /api/chain/llamalend/position";
 
@@ -64,15 +66,46 @@ export function llamalendConvertedProv(
   };
 }
 
+/** The live read's figures the band receipts list. */
+export type LlamalendBandRead = Pick<
+  LlamalendChainResponse,
+  | "amm"
+  | "borrowedSymbol"
+  | "borrowedIsCrvusd"
+  | "A"
+  | "basePriceRaw"
+  | "n1"
+  | "n2"
+  | "pUp"
+  | "pUpRaw"
+  | "priceOracle"
+  | "priceOracleRaw"
+>;
+
+/** A 1e18 price in the borrowed token: the read's digits, else the double's. */
+const priceValue = (raw: string | null, price: number | null, sym: string): string =>
+  raw != null ? `${formatUnitsExact(raw, 18)} ${sym}` : price != null ? `${formatExact(price)} ${sym}` : "—";
+
+const priceOracleRow = (r: LlamalendBandRead): ProvInput => ({
+  label: "price_oracle",
+  value: priceValue(r.priceOracleRaw, r.priceOracle, r.borrowedSymbol),
+  kind: "chain",
+  pclass: "oracle",
+  note: "the AMM's own price @ head",
+});
+const pUpRow = (r: LlamalendBandRead): ProvInput => ({
+  label: "pUp",
+  value: priceValue(r.pUpRaw, r.pUp, r.borrowedSymbol),
+  kind: "chain-derived",
+  pclass: "state",
+  note: "exact band math over A, base_price, n1",
+});
+
 /** A band edge — pUp (onset) or pDown (fully liquidated). Chain-derived over
  *  state inputs; graded `state` EXPLICITLY. */
-export function llamalendBandEdgeProv(
-  edge: "pUp" | "pDown",
-  borrowedSymbol: string,
-  isCrvusd: boolean,
-  amm?: string,
-): Provenance {
-  const unit = isCrvusd ? `${borrowedSymbol} (~$1)` : borrowedSymbol;
+export function llamalendBandEdgeProv(edge: "pUp" | "pDown", r: LlamalendBandRead): Provenance {
+  const unit = r.borrowedIsCrvusd ? `${r.borrowedSymbol} (~$1)` : r.borrowedSymbol;
+  const tick = edge === "pUp" ? r.n1 : r.n2;
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -83,15 +116,27 @@ export function llamalendBandEdgeProv(
       edge === "pUp"
         ? `The price where SOFT-liquidation begins for this position — base_price · ((A−1)/A)^n1, the top of its band, in ${unit} per collateral token. At this price health reads exactly 1.0; below it the AMM starts converting collateral. Derived from three same-block state reads (A, get_base_price, n1) by the deployed integer formula — chain-derived over state, not an oracle figure.`
         : `The price where this position is FULLY converted — base_price · ((A−1)/A)^(n2+1), the bottom of its band, in ${unit} per collateral token. Below it nothing remains as collateral (everything is the borrowed token). Hard liquidation depends on health, not on this price. Derived from three same-block state reads by the deployed integer formula.`,
-    contract: ammOf(amm),
+    contract: ammOf(r.amm),
     via: `${LANE_VIA} · exact ln_int/expWad port over A + get_base_price + ticks (≡ ${
       edge === "pUp" ? "p_oracle_up(n1)" : "p_oracle_down(n2)"
     })`,
     formula: edge === "pUp" ? "base_price · ((A−1)/A)^n1" : "base_price · ((A−1)/A)^(n2+1)",
     inputs: [
-      { label: "A", kind: "chain", pclass: "state", note: "AMM.A() — immutable amplification" },
-      { label: "base_price", kind: "chain", pclass: "state", note: "AMM.get_base_price() @ head" },
-      { label: edge === "pUp" ? "n1" : "n2", kind: "chain", pclass: "state", note: "read_user_tick_numbers @ head" },
+      { label: "A", value: String(r.A), kind: "chain", pclass: "state", note: "AMM.A() — immutable amplification" },
+      {
+        label: "base_price",
+        value: priceValue(r.basePriceRaw, null, r.borrowedSymbol),
+        kind: "chain",
+        pclass: "state",
+        note: "AMM.get_base_price() @ head",
+      },
+      {
+        label: edge === "pUp" ? "n1" : "n2",
+        value: tick != null ? String(tick) : "—",
+        kind: "chain",
+        pclass: "state",
+        note: "read_user_tick_numbers @ head",
+      },
     ],
   };
 }
@@ -118,7 +163,7 @@ export function llamalendOraclePriceProv(
 }
 
 /** health = price_oracle ÷ pUp — a ratio of two same-unit prices. */
-export function llamalendHealthProv(amm?: string): Provenance {
+export function llamalendHealthProv(r: LlamalendBandRead): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -127,19 +172,16 @@ export function llamalendHealthProv(amm?: string): Provenance {
     ),
     summary:
       "How far the price stands above the soft-liquidation onset — the collateral price over this position's band top, price_oracle ÷ pUp: two prices in the same unit at the same block. Exactly 1.0 at the band's top; below 1.0 the price is inside or beneath the bands. Whether the AMM holds converted collateral is the Converted figure. The division is client arithmetic over two chain reads, graded state because every input is.",
-    contract: ammOf(amm),
+    contract: ammOf(r.amm),
     via: `${LANE_VIA} · price_oracle ÷ derived pUp (same block)`,
     formula: "price_oracle ÷ pUp",
-    inputs: [
-      { label: "price_oracle", kind: "chain", pclass: "oracle", note: "the AMM's own price @ head" },
-      { label: "pUp", kind: "chain-derived", pclass: "state", note: "exact band math over A, base_price, n1" },
-    ],
+    inputs: [priceOracleRow(r), pUpRow(r)],
   };
 }
 
 /** The fall left before soft-liquidation begins: (price_oracle − pUp) ÷
  *  price_oracle, from the same two same-block reads as the band ratio. */
-export function llamalendBandDistanceProv(amm?: string): Provenance {
+export function llamalendBandDistanceProv(r: LlamalendBandRead): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -148,13 +190,10 @@ export function llamalendBandDistanceProv(amm?: string): Provenance {
     ),
     summary:
       "Fall to soft-liquidation — how far the collateral's oracle price can fall before it reaches this position's top band and the AMM begins converting collateral: 1 − pUp ÷ price_oracle, two prices in the same unit at the same block, rounded to a whole percent.",
-    contract: ammOf(amm),
+    contract: ammOf(r.amm),
     via: `${LANE_VIA} · 1 − derived pUp ÷ price_oracle (same block)`,
     formula: "1 − pUp ÷ price_oracle",
-    inputs: [
-      { label: "price_oracle", kind: "chain", pclass: "oracle", note: "the AMM's own price @ head" },
-      { label: "pUp", kind: "chain-derived", pclass: "state", note: "exact band math over A, base_price, n1" },
-    ],
+    inputs: [priceOracleRow(r), pUpRow(r)],
   };
 }
 
@@ -175,6 +214,7 @@ export function llamalendHealthFullProv(controller?: string, raw?: string | null
 export function llamalendSeizableProv(
   collateralSymbol: string,
   borrowedSymbol: string,
+  held: { collateral: number; converted: number; priceOracle: number },
   controller?: string,
 ): Provenance {
   return {
@@ -186,8 +226,19 @@ export function llamalendSeizableProv(
     contract: controllerOf(controller),
     via: `${LANE_VIA} · user_state · price_oracle @ head`,
     inputs: [
-      { label: "user_state collateral and converted legs", kind: "chain", pclass: "state" },
-      { label: "price_oracle", kind: "chain", pclass: "oracle" },
+      {
+        label: "collateral",
+        value: `${formatExact(held.collateral)} ${collateralSymbol}`,
+        kind: "chain",
+        pclass: "state",
+      },
+      {
+        label: "price_oracle",
+        value: `${formatExact(held.priceOracle)} ${borrowedSymbol}`,
+        kind: "chain",
+        pclass: "oracle",
+      },
+      { label: "converted", value: `${formatExact(held.converted)} ${borrowedSymbol}`, kind: "chain", pclass: "state" },
     ],
   };
 }

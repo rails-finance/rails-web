@@ -20,6 +20,7 @@
 // Values replay the captured margin-core events (dolomite_*). The `contract`
 // is always the one core — every market lives inside it.
 
+import { pricedLegs, weightedRates, type PricedLeg, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { DOLOMITE_ADDRESSES } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -586,7 +587,7 @@ export const positionIndexUnreadProv = (sym: string, side: "supply" | "debt"): P
 });
 
 /** Oracle USD for a card/tower total — balance × getMarketPrice. `oracle`. */
-export const dolomiteUsdProv = (what: string, readBy?: ServerRead | null): Provenance =>
+export const dolomiteUsdProv = (what: string, legs: readonly PricedLeg[], readBy?: ServerRead | null): Provenance =>
   stampServerRead(
     {
       kind: "chain-derived",
@@ -594,11 +595,11 @@ export const dolomiteUsdProv = (what: string, readBy?: ServerRead | null): Prove
       summary: `${what} valued in USD from Dolomite's own on-chain oracle — the balance multiplied by the same \`getMarketPrice\` the core's risk engine values accounts with (scale 1e(36 − decimals)). All 21 feeds are live (anti-pin proven: USDC's price is not exactly 1e30); one nuance — wsrUSD reuses srUSD's price to the wei, a shared-oracle alias, live but not independent.`,
       contract: MARGIN,
       via: "chain balance × getMarketPrice (eth_call at head)",
-      formula: "balance × oracle price",
-      inputs: [
-        { label: "balance", kind: "chain", pclass: "state", note: "par × current index" },
-        { label: "oracle price", kind: "chain", pclass: "oracle", note: "getMarketPrice — the risk engine's own read" },
-      ],
+      ...pricedLegs(legs, {
+        amount: "par × current index",
+        price: "getMarketPrice, the risk engine's read",
+        amountClass: "state",
+      }),
     },
     readBy,
   );
@@ -623,7 +624,7 @@ export const borrowRateProv = (sym?: string, readBy?: ServerRead | null): Proven
   );
 
 /** Debt-USD-weighted average borrow rate across several borrowed markets. */
-export const avgBorrowRateProv = (readBy?: ServerRead | null): Provenance =>
+export const avgBorrowRateProv = (legs: readonly WeightedLeg[], readBy?: ServerRead | null): Provenance =>
   stampServerRead(
     {
       kind: "chain-derived",
@@ -632,11 +633,7 @@ export const avgBorrowRateProv = (readBy?: ServerRead | null): Provenance =>
         "Debt-weighted average of the markets' current borrow rates — averaged across the markets this account borrows: each market's getMarketInterestRate (per second, annualized by simple multiplication) weighted by that debt's USD value at the core's own getMarketPrice. All legs are chain reads at head.",
       contract: MARGIN,
       via: "Σ (rate × debt USD) ÷ Σ debt USD, per borrowed market",
-      formula: "Σ (rate × weight) ÷ Σ weight",
-      inputs: [
-        { label: "rate", kind: "chain", pclass: "state", note: "getMarketInterestRate per market, annualized" },
-        { label: "weight", kind: "chain-derived", pclass: "oracle", note: "debt × getMarketPrice" },
-      ],
+      ...weightedRates(legs, "rate", { rate: "getMarketInterestRate, annualized", usd: "debt × getMarketPrice" }),
     },
     readBy,
   );

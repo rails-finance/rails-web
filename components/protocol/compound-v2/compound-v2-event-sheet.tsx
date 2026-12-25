@@ -20,6 +20,8 @@
 // cToken balance, a liquidation's seized cTokens) leave the body; the
 // liquidation breakdown under the sheet keeps the seized cTokens.
 
+import { amountRow } from "@/lib/shared/leg-rows";
+import { sumRows } from "@/lib/shared/sum-receipt";
 import type { Provenance } from "@/components/shared/provenance";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import {
@@ -99,10 +101,11 @@ const TIPS: Record<
 };
 
 /** A market's balance change across the transaction. */
-const changeProv = (side: FlowSide, sym: string): Provenance => ({
+const changeProv = (side: FlowSide, sym: string, b: AssetBalance): Provenance => ({
   kind: "chain-derived",
   summary: `${sym} ${side === "collateral" ? "supply" : "debt"} change at this event. The balance once the transaction had run less the balance just before it, as the market's rows state them.`,
   formula: "after − before",
+  inputs: [amountRow("after", b.amount, sym), amountRow("before", b.before, sym)],
 });
 
 /** What one of the transaction's lines moved, where it moved the market both ways. */
@@ -114,6 +117,7 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
       : `The market's ${side === "collateral" ? "supply" : "debt"} after its event less before it, as its row states it.`
   }`,
   formula: "Σ (after − before)",
+  inputs: sumRows({ events: n }),
 });
 
 /** A market's balance once the transaction had run. */
@@ -122,10 +126,11 @@ const balanceProv = (side: FlowSide, sym: string): Provenance => ({
   summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event. The market's ${side === "collateral" ? "supply (the cToken balance × the exchange rate at the block)" : "debt (the emitted accountBorrows)"} as the row states it.`,
 });
 
-const interestProv = (side: FlowSide, sym: string): Provenance => ({
+const interestProv = (side: FlowSide, sym: string, before: number, last: number): Provenance => ({
   kind: "chain-derived",
   summary: `${sym} interest since the last event. The ${side === "collateral" ? "supply" : "debt"} just before this transaction less the ${side === "collateral" ? "supply" : "debt"} once the previous transaction had run, as the market's rows state them; a market neither transaction touched is grown along its index, interpolated between the rows that state it. ${DIFFERENCE_NOTE}`,
   formula: "before this event − after the last event",
+  inputs: [amountRow("before this event", before, sym), amountRow("after the last event", last, sym)],
 });
 
 /** The exact change the event's row states, where the transaction moved
@@ -238,7 +243,7 @@ function sheetSide(
         text: `${c < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(c))}`,
         symbol: b.symbol,
         address: addr(b.symbol),
-        info: exact?.info ?? changeProv(side, b.symbol),
+        info: exact?.info ?? changeProv(side, b.symbol, b),
         value: exact?.value,
       },
       usd: cellOf(
@@ -283,7 +288,7 @@ function sheetSide(
           text: `${i < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(i))}`,
           symbol: b.symbol,
           address: addr(b.symbol),
-          info: interestProv(side, b.symbol),
+          info: interestProv(side, b.symbol, b.before, p.amount),
           ...differenceValue(i, b.before),
         },
         usd: cellOf(

@@ -25,6 +25,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import {
   beforeProv,
   changeProv,
+  moveOf,
   challengeReceiptProv,
   collateralAfterProv,
   liqPriceAfterProv,
@@ -136,7 +137,7 @@ export function frankencoinSheet({
               text: signed(dColl, fmtFcColl(dColl)),
               symbol: sym,
               address: collAddress,
-              info: changeProv("collateral", sym, coords),
+              info: changeProv("collateral", sym, coords, moveOf(ctx, "collateral")),
               // The head's figure, from the same decimal strings.
               value: chainTruthDeltaValue(dColl, false, movedExact(ctx.collateral, ctx.collateralBefore)),
             },
@@ -184,7 +185,7 @@ export function frankencoinSheet({
               text: signed(dDebt, fmtZchf(dDebt)),
               symbol: "ZCHF",
               address: zchfAddress,
-              info: changeProv("minted", sym, coords),
+              info: changeProv("minted", sym, coords, moveOf(ctx, "minted")),
               value: chainTruthDeltaValue(dDebt, false, movedExact(ctx.minted, ctx.mintedBefore)),
             },
             tip: FRANKENCOIN_WORDS.tip_debt_event,
@@ -246,7 +247,7 @@ export function frankencoinSheet({
           !closed && liq != null && liqBefore != null && liqBefore > 0
             ? {
                 text: changeText(liq - liqBefore, zchfPrice),
-                info: changeProv("price", sym, coords),
+                info: changeProv("price", sym, coords, moveOf(ctx, "price")),
                 // The cell transition's change, from the same two decimal strings.
                 value: chainTruthDeltaValue(liq - liqBefore, false, movedExact(ctx.liqPrice, ctx.liqPriceBefore)),
               }

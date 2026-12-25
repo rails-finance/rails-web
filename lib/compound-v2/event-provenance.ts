@@ -22,6 +22,7 @@
 // per-market cToken (passed in as `coords.ctoken`) — each market is its own
 // contract.
 
+import { weightedRates, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import {
@@ -772,19 +773,13 @@ export const borrowRateProv = (
 };
 
 /** Debt-USD-weighted average borrow APY across several borrowed markets. */
-export const avgBorrowRateProv = (): Provenance => ({
+export const avgBorrowRateProv = (legs: readonly WeightedLeg[]): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `Debt-weighted average of the markets' current borrow APYs — averaged across the markets this position borrows: each market's borrowRatePerBlock as an APY by Compound's docs' formula (${COMPOUND_V2_APY_FORMULA}), weighted by that debt's USD value at Compound's oracle price. All legs are chain reads at head.`,
   via: "Σ (APY × debt USD) ÷ Σ debt USD, per borrowed market",
-  formula: "Σ (APY × weight) ÷ Σ weight",
-  inputs: [
-    {
-      label: "APY",
-      kind: "chain-derived",
-      pclass: "state",
-      note: "borrowRatePerBlock per market, by the docs' formula",
-    },
-    { label: "weight", kind: "chain-derived", pclass: "oracle", note: "debt × oracle getUnderlyingPrice" },
-  ],
+  ...weightedRates(legs, "APY", {
+    rate: "borrowRatePerBlock, by the docs' formula",
+    usd: "debt × oracle getUnderlyingPrice",
+  }),
 });

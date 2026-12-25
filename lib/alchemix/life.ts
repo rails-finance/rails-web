@@ -7,10 +7,12 @@
 //
 // Client-safe.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { accountLifeRows } from "@/lib/aave-family/account-lives";
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
+import type { SelfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
 import { digitsOf, digitsSum, negated } from "@/lib/shared/figure-receipt";
-import type { DecimalSum } from "@/lib/utils/format";
+import { formatUnitsExact, type DecimalSum } from "@/lib/utils/format";
 import { AX, type AlchemixFlowEvent, type AlchemixFlowReplay } from "@/lib/alchemix/flows";
 import { latestLife, type LatestLife } from "@/lib/shared/latest-life";
 
@@ -43,6 +45,8 @@ export interface AlchemixLife {
   ending: AlchemixEnding | null;
   /** The summed figures in every digit, where the rows hold them. */
   digits: Partial<Record<"minted" | "paid" | "redeemed" | "liquidated", DecimalSum>>;
+  /** When the events each sum adds ran, in unix seconds. */
+  times: Record<"minted" | "paid" | "redeemed" | "redeemedShares" | "liquidated", number[]>;
 }
 
 export interface AlchemixLifeRead {
@@ -142,6 +146,8 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
     );
   const PAID = [AX.burned, AX.repaid, AX.forcedDebt, AX.closedDebt];
   const LIQUIDATED = [AX.liquidatedDebt, AX.forcedDebt];
+  const timesOf = (of: typeof rows, ...keys: string[]) =>
+    of.filter((r) => r.legs.some((l) => keys.includes(l.bucket))).map((r) => r.ev.ts);
   const minted = sumOf(rows, AX.minted);
   const paid = sumOf(own, ...PAID);
   const redeemed = sumOf(rows, AX.redeemedDebt);
@@ -161,6 +167,13 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
       redeemedShares: unstated(true, "collateral") ? null : sumOf(rows, AX.redeemedColl),
       liquidated: theirs.some((r) => r.ev.unstated.some((u) => u.side === "debt")) ? null : liquidated,
       liquidations: within.filter((b) => b.liquidated).map((b) => b.timestamp),
+      times: {
+        minted: timesOf(rows, AX.minted),
+        paid: timesOf(own, ...PAID),
+        redeemed: timesOf(rows, AX.redeemedDebt),
+        redeemedShares: timesOf(rows, AX.redeemedColl),
+        liquidated: within.filter((b) => b.liquidated).map((b) => b.timestamp),
+      },
       ending: last.to == null ? null : endingOf(within[within.length - 1]),
       digits: {
         minted: digits(minted, rows, [AX.minted]),
@@ -178,43 +191,67 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
   };
 }
 
-const prov = (summary: string, formula: string): Provenance => ({
+const prov = (summary: string, basis: Pick<Provenance, "formula" | "rule" | "inputs">): Provenance => ({
   kind: "derived",
   via: "from the position's events and the readings at their blocks, since it was last opened",
   summary,
-  formula,
+  ...basis,
+});
+/** A sum over the life's events, given when each ran. */
+const sum =
+  (summary: string, formula: string, of?: string) =>
+  (times: readonly number[]): Provenance =>
+    prov(summary, { formula, inputs: sumRowsOf(times, of ? { of } : {}) });
+const shares = (label: string, raw: bigint | null, sym: string, step?: true): ProvInput => ({
+  label,
+  value: raw == null ? "—" : `${formatUnitsExact(raw.toString(), 18)} ${sym}`,
+  kind: step ? "derived" : "chain",
+  ...(step ? { step } : {}),
 });
 
 /** The receipts of the figures a life states. */
 export const ALCHEMIX_LIFE_PROV = {
   peakDeposit: prov(
     "Peak deposit. The highest worth of the position's vault shares at a reading: the shares getCDP states, at the share price read with them.",
-    "max(shares × share price)",
+    { rule: "the highest shares × share price at any reading" },
   ),
-  peakDebt: prov("Peak debt. The highest debt getCDP states at a reading on the timeline.", "max(debt)"),
-  minted: prov("Minted. The amounts of the position's Mint events.", "Σ each Mint event's amount"),
-  paid: prov(
+  peakDebt: prov("Peak debt. The highest debt getCDP states at a reading on the timeline.", {
+    rule: "the highest debt at any reading",
+  }),
+  minted: sum("Minted. The amounts of the position's Mint events.", "Σ each Mint event's amount"),
+  paid: sum(
     "Paid off by the owner. The debt cleared by burns, by repayments in vault shares and by a close with the collateral.",
     "Σ debt cleared by Burn, Repay and SelfLiquidated events",
   ),
-  redeemed: prov(
+  redeemed: sum(
     "Cleared by redemptions. The debt before each redemption on the timeline less the debt after it, two getCDP readings.",
     "Σ (debt before − debt after) over the redemptions",
+    "redemptions",
   ),
-  liquidated: prov(
+  liquidated: sum(
     "Cleared by liquidation. The debt before each liquidation less the debt after it, two getCDP readings.",
     "Σ (debt before − debt after) over the liquidations",
+    "liquidations",
   ),
-  redeemedShares: prov(
+  redeemedShares: sum(
     "Taken by redemptions. The vault shares before each redemption on the timeline less the shares after it, two getCDP readings.",
     "Σ (shares before − shares after) over the redemptions",
+    "redemptions",
   ),
-  closePaid: prov(
-    "Paid at the close. The vault shares the close used to pay the debt, its fee included.",
-    "the SelfLiquidated event's shares + the ForceRepay event's fee",
-  ),
-  closeReturned: prov(
-    "Returned at the close. The vault shares the position held at the reading before the close, less those that paid the debt.",
-    "shares before the close − shares paid",
-  ),
-} satisfies Record<string, Provenance>;
+  closePaid: (s: Pick<SelfLiquidationSplit, "totalRaw" | "feeRaw">, sym: string) =>
+    prov("Paid at the close. The vault shares the close used to pay the debt, its fee included.", {
+      formula: "SelfLiquidated's shares + ForceRepay's fee",
+      inputs: [shares("SelfLiquidated's shares", s.totalRaw, sym), shares("ForceRepay's fee", s.feeRaw, sym)],
+    }),
+  closeReturned: (s: Pick<SelfLiquidationSplit, "totalRaw" | "feeRaw" | "beforeRaw">, sym: string) =>
+    prov(
+      "Returned at the close. The vault shares the position held at the reading before the close, less those that paid the debt.",
+      {
+        formula: "shares before the close − shares paid",
+        inputs: [
+          shares("shares before the close", s.beforeRaw, sym),
+          shares("shares paid", s.totalRaw + s.feeRaw, sym, true),
+        ],
+      },
+    ),
+};

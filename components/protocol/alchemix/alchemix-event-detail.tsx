@@ -56,6 +56,7 @@ import {
   selfLiquidationRestProv,
   collateralTakenFromReadingsProv,
   debtClearedFromReadingsProv,
+  readingPairOf,
   emittedAmountProv,
   redemptionFeeProv,
   redemptionNetProv,
@@ -163,7 +164,7 @@ function legStats(
           label: "Vault shares that paid the rest of the debt",
           value: rawExact(split.restRaw),
           symbol: mytSymbol,
-          prov: selfLiquidationRestProv(mytSymbol, split.restRaw.toString(), coords),
+          prov: selfLiquidationRestProv(mytSymbol, split, coords),
         });
       } else {
         stat("Vault shares that paid the debt", "amount_liquidated", mytSymbol);
@@ -214,6 +215,7 @@ function legStats(
             cleared.fromBlock ?? 0,
             cleared.atBlock ?? 0,
             coords,
+            readingPairOf("debtRaw", cleared, before, ctx.stateAtBlockFromReading),
           ),
         });
         const taken = collateralTakenRaw(leg, before);
@@ -228,6 +230,7 @@ function legStats(
               cleared.fromBlock ?? 0,
               cleared.atBlock ?? 0,
               coords,
+              readingPairOf("collateralRaw", cleared, before, ctx.stateAtBlockFromReading),
             ),
           });
         }

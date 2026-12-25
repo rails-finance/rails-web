@@ -305,7 +305,7 @@ export const absorbSeizedUsdProv = (
 ): Provenance => ({
   kind: legs.length > 1 ? "chain-derived" : "chain",
   pclass: "emitted",
-  formula: legs.length > 1 ? "Σ usdValue across the liquidation's AbsorbCollateral logs" : undefined,
+  formula: legs.length > 1 ? "Σ usdValue" : undefined,
   verify: txVerify(coords),
   summary:
     legs.length > 1
@@ -316,10 +316,10 @@ export const absorbSeizedUsdProv = (
   inputs: eventInputs(
     coords,
     legs.map((l) => ({
-      label: `${l.symbol} seized`,
-      value: `${l.amount} ${l.symbol} · $${l.usdValue}`,
+      label: `${l.symbol} usdValue`,
+      value: `$${l.usdValue}`,
       kind: "chain" as const,
-      note: "collateralAbsorbed · usdValue",
+      note: `AbsorbCollateral, for ${l.amount} ${l.symbol} seized`,
     })),
   ),
 });
@@ -705,7 +705,11 @@ export const absorbDebtClearedProv = (
 });
 
 /** The credit past the debt: basePaidOut − debt cleared, left as a lent balance. */
-export const absorbCreditProv = (sym: string, coords: CompoundCoords, vals: { paidOut: string }): Provenance => ({
+export const absorbCreditProv = (
+  sym: string,
+  coords: CompoundCoords,
+  vals: { paidOut: string; cleared: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "emitted",
   formula: "basePaidOut − debt cleared",
@@ -713,7 +717,16 @@ export const absorbCreditProv = (sym: string, coords: CompoundCoords, vals: { pa
   summary: `Left over, credited to this address (${sym}) — what the protocol paid out for the seized collateral was larger than the debt${atBlock(coords)}, and the difference stays with the account as a supplied balance that earns interest and can be withdrawn.`,
   contract: cometContract(coords),
   via: `${captureVia(coords)} · AbsorbDebt log · basePaidOut − debt cleared`,
-  inputs: eventInputs(coords, [{ label: "basePaidOut", value: vals.paidOut, kind: "chain", note: "AbsorbDebt" }]),
+  inputs: eventInputs(coords, [
+    { label: "basePaidOut", value: vals.paidOut, kind: "chain", note: "AbsorbDebt" },
+    {
+      label: "debt cleared",
+      value: vals.cleared,
+      kind: "chain-derived",
+      note: "the part of basePaidOut that took the balance up to zero",
+      step: true,
+    },
+  ]),
 });
 
 /** The total credited, in dollars: the AbsorbDebt event's usdValue. */

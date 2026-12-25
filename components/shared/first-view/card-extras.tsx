@@ -16,9 +16,16 @@ import {
   type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
 import { FirstView } from "@/components/shared/first-view/first-view";
-import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import {
+  Prov,
+  ProvReceiptsScope,
+  useReceiptRegistry,
+  type ProvInput,
+  type Provenance,
+} from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
+import { pricedAtText } from "@/lib/shared/against-holding";
 
 /** A figure the overview states: the card's head or panel row by its id,
  *  or the first of several the card draws one of ("liquidates-at" or
@@ -81,32 +88,53 @@ export function spanWords(seconds: number): string {
   return `${(days / 365.25).toFixed(1)} years`;
 }
 
-const openForProv: Provenance = {
-  kind: "derived",
-  via: "added up across the position's events",
-  summary:
-    "Open for. The time from each opening of the position to the event that left it holding nothing, added up over its lives.",
-  formula: "Σ (emptied − opened)",
+type Life = { from: number; to: number | null };
+
+const dateRow = (label: string, at: number | null): ProvInput => ({
+  label,
+  value: at != null ? pricedAtText(at) : "—",
+  kind: "chain",
+  pclass: "indexed",
+});
+
+/** The figure is `spanWords`: whole days up to 90, then months of 30.44 days
+ *  up to 24, then years of 365.25. */
+const SPAN_NOTE = "Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.";
+
+const openForProv = (lives: readonly Life[]): Provenance => {
+  const one = lives.length === 1;
+  return {
+    kind: "derived",
+    via: one ? "from the dates of the position's opening and end" : "added up across the position's events",
+    summary: one
+      ? `Open for. The time from the position's opening to the event that left it holding nothing. ${SPAN_NOTE}`
+      : `Open for. The time from each opening of the position to the event that left it holding nothing, added up over its lives. ${SPAN_NOTE}`,
+    formula: one ? "emptied − opened" : "Σ (emptied − opened)",
+    inputs: lives.flatMap((l, i) => {
+      const nth = one ? "" : ` (life ${i + 1})`;
+      return [dateRow(`opened${nth}`, l.from), dateRow(`emptied${nth}`, l.to)];
+    }),
+  };
 };
 
 /** A closed position's "Open for": its lives (`to` null while open) added
  *  up; "—" with `unread` while the page has not read its whole history. */
 export function openForFigure(
-  lives: readonly { from: number; to: number | null }[] | null,
+  lives: readonly Life[] | null,
   words: { label: string; tip: string; unread: string },
 ): FirstViewFigure {
   if (!lives) return { label: words.label, value: "—", tip: words.unread };
   const open = lives.reduce((t, l) => t + Math.max(0, (l.to ?? l.from) - l.from), 0);
-  return { label: words.label, value: <Prov info={openForProv}>{spanWords(open)}</Prov>, tip: words.tip };
+  return { label: words.label, value: <Prov info={openForProv(lives)}>{spanWords(open)}</Prov>, tip: words.tip };
 }
 
-const firstToLastProv: Provenance = {
+const firstToLastProv = (span: { from: number; to: number }): Provenance => ({
   kind: "derived",
   via: "from the dates of the position's first and last events",
-  summary:
-    "First to last event. The time from the position's first event to its last. Any time it stood empty in between is included.",
+  summary: `First to last event. The time from the position's first event to its last. Any time it stood empty in between is included. ${SPAN_NOTE}`,
   formula: "last event − first event",
-};
+  inputs: [dateRow("first event", span.from), dateRow("last event", span.to)],
+});
 
 /** The first event to the last, where a closed position's lives are not known. */
 export function firstToLastFigure(
@@ -115,7 +143,7 @@ export function firstToLastFigure(
 ): FirstViewFigure {
   return {
     label: words.label,
-    value: <Prov info={firstToLastProv}>{spanWords(span.to - span.from)}</Prov>,
+    value: <Prov info={firstToLastProv(span)}>{spanWords(span.to - span.from)}</Prov>,
     tip: words.tip,
   };
 }

@@ -39,7 +39,7 @@ import { troveHistory, type TroveHistory } from "@/lib/liquity-v2/trove-history"
 import { formatDate } from "@/lib/date";
 import type { AgainstHolding } from "@/lib/shared/against-holding";
 import { AgainstHoldingLine, useAgainstHolding } from "@/components/shared/against-holding-line";
-import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import {
   debtUsdProv,
   liquityTroveFaceProv,
@@ -49,6 +49,7 @@ import {
   troveYearlyCostProv,
 } from "@/lib/liquity/trove-card-provenance";
 import {
+  type InterestTerms,
   debtLiquidatedProv,
   troveCollSeizedProv,
   troveDelegateJoinsProv,
@@ -59,8 +60,8 @@ import {
   troveOpenForProv,
   troveRateChangesProv,
   troveRedemptionCountProv,
-  troveRedemptionDebtProv,
-  troveRedemptionsProv,
+  troveRedemptionDebtProvFor,
+  troveRedemptionsProvFor,
 } from "@/lib/liquity/economics-provenance";
 import { collChangeProv, debtChangeProv, liquidationSurplusProv, rateAfterProv } from "@/lib/liquity/event-provenance";
 import { liveFromTroveState, viewFromTroveSummary } from "@/lib/liquity/trove-card-view";
@@ -426,7 +427,9 @@ export function TroveFirstView({
         collSymbol,
         debtSymbol,
         open,
-        digits: econ?.digits ?? {},
+        digits: econ!.digits,
+        terms: interestTerms(econ!),
+        debtNow: debt,
       }),
       close: (
         <>
@@ -477,6 +480,14 @@ const times = (n: number) =>
     { count: n },
   );
 
+/** What the lifetime interest is worked from (`interestByDifference`). */
+const interestTerms = (econ: NonNullable<Econ>): InterestTerms => ({
+  repaid: econ.position.totalRepaid,
+  redeemed: econ.redemption?.totalDebtCleared ?? 0,
+  liquidated: econ.liquidation?.totalDebtCleared ?? 0,
+  borrowed: econ.position.totalBorrowed,
+});
+
 /** The Trove's history as the summary's facts, each figure with its
  *  receipt: an echo where the figure stands beside the summary too. */
 function historyFacts(
@@ -486,7 +497,16 @@ function historyFacts(
     debtSymbol,
     open,
     digits,
-  }: { collSymbol: string; debtSymbol: string; open: boolean; digits: TroveLifeDigits },
+    terms,
+    debtNow,
+  }: {
+    collSymbol: string;
+    debtSymbol: string;
+    open: boolean;
+    digits: TroveLifeDigits;
+    terms: InterestTerms;
+    debtNow: number;
+  },
 ): FirstViewHistoryFact[] {
   const redeemedDebt = h.redeemed.debtCleared;
   const ctx = isLiquityMinimal(h.opened.event) ? h.opened.event.context.data : null;
@@ -495,19 +515,19 @@ function historyFacts(
   const debtOpen = ctx ? debtChangeProv(ctx, coords) : undefined;
   // The amounts as the headlines and today's values state them.
   const sum = (v: number, symbol: string) => `${formatHeadlineAmount(v, symbol)} ${symbol}`;
-  const timesNode = (n: number, info: typeof troveRateChangesProv) => (
+  const timesNode = (n: number, info: Provenance) => (
     <Prov info={info} value={String(n)}>
       {times(n)}
     </Prov>
   );
-  const rateTimes = timesNode(h.rateChanges.count, troveRateChangesProv);
-  const joinTimes = timesNode(h.delegateJoins.count, troveDelegateJoinsProv);
+  const rateTimes = timesNode(h.rateChanges.count, troveRateChangesProv(h.rateChanges.times));
+  const joinTimes = timesNode(h.delegateJoins.count, troveDelegateJoinsProv(h.delegateJoins.times));
   const interestNode = open ? (
-    <Prov {...figureReceipt(troveInterestToDateProv, h.interest.amount)} symbol={debtSymbol}>
+    <Prov {...figureReceipt(troveInterestToDateProv(terms, debtNow), h.interest.amount)} symbol={debtSymbol}>
       {sum(h.interest.amount, debtSymbol)}
     </Prov>
   ) : (
-    <Prov {...figureReceipt(troveInterestPaidProv, h.interest.amount)} symbol={debtSymbol} echo>
+    <Prov {...figureReceipt(troveInterestPaidProv(terms), h.interest.amount)} symbol={debtSymbol} echo>
       {sum(h.interest.amount, debtSymbol)}
     </Prov>
   );
@@ -555,9 +575,12 @@ function historyFacts(
       kind: "redeemed",
       present: h.redeemed.present,
       said: troveNodes("first_view_history_redeemed", {
-        times: timesNode(h.redeemed.count, troveRedemptionCountProv),
+        times: timesNode(h.redeemed.count, troveRedemptionCountProv(h.redeemed.count, h.redeemed.times)),
         debt_cleared: (
-          <Prov {...figureReceipt(troveRedemptionDebtProv, redeemedDebt, digits.redeemed)} symbol={debtSymbol}>
+          <Prov
+            {...figureReceipt(troveRedemptionDebtProvFor(debtSymbol, h.redeemed.times), redeemedDebt, digits.redeemed)}
+            symbol={debtSymbol}
+          >
             {sum(redeemedDebt, debtSymbol)}
           </Prov>
         ),
@@ -623,6 +646,10 @@ function closedSlots({
   const rateP = last ? rateAfterProv(last.ctx, { txHash: last.txHash, blockNumber: last.blockNumber }) : undefined;
   const redemptions = trove.activity.redemptionCount;
   const digits = econ?.digits ?? {};
+  const timesOf = (operation: string) =>
+    whole
+      ? events.filter((e) => isLiquityMinimal(e) && e.context.data.operation === operation).map((e) => e.timestamp)
+      : [];
   const cleared = econ?.redemption?.totalDebtCleared ?? null;
   const seized = econ?.liquidation?.totalCollateralSeized ?? null;
   const liquidatedDebt = econ?.liquidation?.totalDebtCleared ?? 0;
@@ -637,12 +664,15 @@ function closedSlots({
   );
   const liquidation = econ?.liquidation;
   const liqDebt = liquidation && (
-    <Prov {...figureReceipt(debtLiquidatedProv, liquidatedDebt, digits.liquidated)} symbol={debtSymbol}>
+    <Prov
+      {...figureReceipt(debtLiquidatedProv(timesOf("liquidate")), liquidatedDebt, digits.liquidated)}
+      symbol={debtSymbol}
+    >
       {formatHeadlineAmount(liquidatedDebt, debtSymbol)} {debtSymbol}
     </Prov>
   );
   const liqSeized = seized != null && (
-    <Prov {...figureReceipt(troveCollSeizedProv, seized, digits.seized)} symbol={collSymbol} echo>
+    <Prov {...figureReceipt(troveCollSeizedProv(digits), seized, digits.seized)} symbol={collSymbol} echo>
       {formatHeadlineAmount(seized, collSymbol)} {collSymbol}
     </Prov>
   );
@@ -741,7 +771,7 @@ function closedSlots({
             label: troveWords("first_view_seized"),
             value:
               seized != null ? (
-                <Prov {...figureReceipt(troveCollSeizedProv, seized, digits.seized)} symbol={collSymbol}>
+                <Prov {...figureReceipt(troveCollSeizedProv(digits), seized, digits.seized)} symbol={collSymbol}>
                   {amount(seized)} {collSymbol}
                 </Prov>
               ) : (
@@ -757,15 +787,18 @@ function closedSlots({
             label: troveWords("first_view_redemptions"),
             value:
               redemptions === 0 ? (
-                <Prov info={troveRedemptionCountProv} value="0">
+                <Prov info={troveRedemptionCountProv(0, [])} value="0">
                   {troveWords("first_view_redemptions_none")}
                 </Prov>
               ) : cleared != null ? (
-                <Prov info={troveRedemptionsProv}>
+                <Prov info={troveRedemptionsProvFor(debtSymbol, timesOf("redeemCollateral"))}>
                   {redemptions} · {amount(cleared)} {debtSymbol}
                 </Prov>
               ) : (
-                <Prov info={troveRedemptionCountProv} value={String(redemptions)}>
+                <Prov
+                  info={troveRedemptionCountProv(redemptions, timesOf("redeemCollateral"))}
+                  value={String(redemptions)}
+                >
                   {redemptions}
                 </Prov>
               ),
@@ -775,7 +808,7 @@ function closedSlots({
         label: troveWords("first_view_interest_paid"),
         value:
           interest != null ? (
-            <Prov {...figureReceipt(troveInterestPaidProv, interest)} symbol={debtSymbol}>
+            <Prov {...figureReceipt(troveInterestPaidProv(interestTerms(econ!)), interest)} symbol={debtSymbol}>
               {amount(interest)} {debtSymbol}
             </Prov>
           ) : (

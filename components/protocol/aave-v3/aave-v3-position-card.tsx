@@ -877,7 +877,7 @@ export function useAaveV3CardSlots({
           <Prov
             info={
               rate.avg
-                ? avgBorrowRateProv(ratePool)
+                ? avgBorrowRateProv(ratePool, rate.legs ?? [])
                 : reserveDataProv("Variable borrow APR", "currentVariableBorrowRate", rate.symbol, ratePool)
             }
           >
@@ -959,7 +959,7 @@ export function useAaveV3CardSlots({
               id: "liquidation-drop",
               label: "Liquidates on a drop of",
               tip: "How far the dollar value of all the collateral can fall, the debt standing still, before the health factor reaches 1 and the position can be liquidated: 1 − 1 ÷ health factor.",
-              value: <Prov info={dep.liqDrop(v.market)}>{fallText(liq.dropPct / 100)}</Prov>,
+              value: <Prov info={dep.liqDrop(v.healthFactor as number, v.market)}>{fallText(liq.dropPct / 100)}</Prov>,
             }
           : null;
 

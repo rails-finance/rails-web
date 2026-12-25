@@ -97,7 +97,7 @@ export function settledTransition(
     beforeProv: liqSettledProv(side, "before", sym, coords),
     change: `${sign}${formatCompact(Math.abs(impact.value))}`,
     changeExact: `${sign}${formatExactDecimal(magnitude)}`,
-    changeProv: liqImpactProv(side, sym, coords),
+    changeProv: liqImpactProv(side, sym, coords, { before, after }),
   };
 }
 
@@ -131,7 +131,6 @@ function buildFluidLiqForensics(ctx: FluidContext, coords: FluidCoords): Liquida
   const seizedValue = seizedAmt * price.debtPerCol;
   const inDebt = (n: number) => `${formatNumber(n)} ${debtSym}`;
   const exactCol = formatExactDecimal(seized.exact);
-  const exactDebt = formatExactDecimal(cleared.exact);
 
   // An absorb has no liquidator and hands out no bonus — the vault takes the
   // position on itself past its liquidationMaxLimit. So the gap is a margin on
@@ -152,7 +151,7 @@ function buildFluidLiqForensics(ctx: FluidContext, coords: FluidCoords): Liquida
     cleared: {
       symbol: debtSym,
       usd: clearedAmt,
-      usdProv: liqClearedValueProv(debtSym, coords, { amount: exactDebt }),
+      usdProv: liqClearedValueProv(debtSym, coords, { before: ctx.liqBorrowBefore, after: ctx.liqBorrowAfter }),
     },
     premium: seizedValue / clearedAmt - 1,
     premiumProv: liqPremiumProv(debtSym, coords, {
@@ -279,7 +278,7 @@ export function useFluidCells({
           after: ctx.colAfter,
           change: ctx.colDelta,
           changeProv: colDeltaProv(supplySym, coords, ctx.raw?.colAmt),
-          beforeProv: colBeforeProv(supplySym, coords, chain),
+          beforeProv: colBeforeProv(supplySym, coords, { after: ctx.colAfter, change: ctx.colDelta }, chain),
           opening,
         }),
         ...interest("collateral", supplySym),
@@ -298,7 +297,7 @@ export function useFluidCells({
           after: ctx.debtAfter,
           change: ctx.debtDelta,
           changeProv: debtDeltaProv(borrowSym, coords, ctx.raw?.debtAmt),
-          beforeProv: debtBeforeProv(borrowSym, coords, chain),
+          beforeProv: debtBeforeProv(borrowSym, coords, { after: ctx.debtAfter, change: ctx.debtDelta }, chain),
           opening,
         }),
         ...interest("debt", borrowSym),

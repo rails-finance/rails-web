@@ -13,10 +13,11 @@
 // health factor weighs the collateral by as the liquidation threshold. A
 // collateral toggle moves no balance and keeps its cell.
 
+import { allDigits } from "@/lib/shared/leg-rows";
 import { NO_FIGURE } from "@/lib/shared/flows-sum";
 import { fallText } from "@/lib/shared/price-fall";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import {
   SHEET_PENDING,
   SHEET_WORDS,
@@ -32,7 +33,7 @@ import type { AaveV4Context, AaveV4PriceSource } from "@/lib/shared/types/protoc
 import type { AaveV4SnapshotItem } from "@/lib/shared/types/event-shape";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import { amountsUsd, cellOf, marketMoveUsd, type PricedAmount } from "@/lib/shared/sheet-usd-rows";
-import { priceText } from "@/lib/shared/shown-usd";
+import { amountText, priceText } from "@/lib/shared/shown-usd";
 import { aaveV4PriceNote } from "@/lib/aave-v4/price-notes";
 import { UNPRICED_DUST_TOKENS } from "@/lib/aave-v4/unpriced";
 import { fmtV4Amount, hfLabelV4, HF_CAP } from "@/lib/aave-v4/format";
@@ -268,7 +269,7 @@ function sheetSide({
           text: `${n < 0 ? "−" : ""}${fmtV4Amount(abs)}`,
           symbol: moved.symbol,
           address: moved.src === ctx ? address : undefined,
-          info: deltaProv({ ...coord, asset: sym }),
+          info: deltaProv({ ...coord, asset: sym }, moved),
           value: `${n < 0 ? "−" : "+"}${abs}`,
         },
         usd: cellOf(
@@ -528,6 +529,35 @@ function ltvOf(ctx: AaveV4Context): number | null {
   return (d.usd / c.usd) * 100;
 }
 
+/** The balances and prices `ltvOf` adds up, a token's price stated once. */
+function ltvInputs(ctx: AaveV4Context): ProvInput[] {
+  const rows: ProvInput[] = [];
+  if (holdingsOf(ctx, "debt").length === 0)
+    rows.push({ label: "debt", value: "$0", kind: "chain-derived", pclass: "state", note: "none is owed" });
+  for (const side of ["debt", "supply"] as const)
+    for (const h of holdingsOf(ctx, side)) {
+      const p = priceOf(ctx, h);
+      if (!p) continue;
+      const sym = aaveV4DisplaySymbol(h.symbol);
+      rows.push({
+        label: `${sym} ${side === "debt" ? "debt" : "supplied"}`,
+        value: `${amountText(Number(h.amount))} ${sym}`,
+        kind: "chain-derived",
+        pclass: "state",
+        note: "the balance in the spoke's snapshot",
+      });
+      if (!rows.some((r) => r.label === `${sym} price`))
+        rows.push({
+          label: `${sym} price`,
+          value: priceText(p.usd),
+          kind: "chain",
+          pclass: "oracle",
+          note: "at this block",
+        });
+    }
+  return rows;
+}
+
 /** The sheet for an Aave V4 event. `undefined` for a collateral toggle (its
  *  cell stands). The figures the spoke's read around the block gives stand
  *  pending until it lands. */
@@ -595,7 +625,7 @@ export function aaveV4Sheet({
                   summary:
                     "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this event.",
                   formula: "1 − 1 ÷ health factor",
-                  inputs: [{ label: "health factor", value: hfText, kind: "chain", pclass: "state" }],
+                  inputs: [{ label: "health factor", value: allDigits(h!), kind: "chain", pclass: "state" }],
                 },
               }
             : !read
@@ -634,6 +664,7 @@ export function aaveV4Sheet({
                     "Loan to value after this event. The debt's dollar value divided by the supplied assets' dollar value, each from the spoke's snapshot at the prices at this block.",
                   via: "debt USD ÷ supplied USD",
                   formula: "Σ(debt × price) ÷ Σ(supplied × price)",
+                  inputs: ltvInputs(ctx),
                 },
               }
             : { none: "—" },
@@ -659,27 +690,32 @@ export function aaveV4Sheet({
                       kind: "derived",
                       summary:
                         "Remaining borrowing power. What the position can borrow before its health factor reaches 1: the debt in dollars times the health factor less one, the health factor from the spoke at the end of this event's block.",
-                      formula: "debt USD × (health factor − 1)",
+                      formula: "debt × (health factor − 1)",
                       inputs: [
-                        { label: "debt", value: sheetUsd(debt.usd ?? 0), kind: "chain-derived", pclass: "oracle" },
-                        { label: "health factor", value: hfText, kind: "chain", pclass: "state" },
+                        {
+                          label: "debt",
+                          value: `$${allDigits(debt.usd ?? 0)}`,
+                          kind: "chain-derived",
+                          pclass: "oracle",
+                        },
+                        { label: "health factor", value: allDigits(h!), kind: "chain", pclass: "state" },
                       ],
                     }
                   : {
                       kind: "derived",
                       summary:
                         "Remaining borrowing power. With no debt, the collateral in dollars times the collateral factor the spoke weighs it by, from getUserAccountData at the end of this event's block.",
-                      formula: "collateral USD × collateral factor",
+                      formula: "collateral × collateral factor",
                       inputs: [
                         {
                           label: "collateral",
-                          value: sheetUsd(coll.usd ?? 0),
+                          value: `$${allDigits(coll.usd ?? 0)}`,
                           kind: "chain-derived",
                           pclass: "oracle",
                         },
                         {
                           label: "collateral factor",
-                          value: `${((cf ?? 0) * 100).toFixed(2)}%`,
+                          value: `${allDigits((cf ?? 0) * 100)}%`,
                           kind: "chain",
                           pclass: "state",
                         },

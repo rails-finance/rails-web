@@ -83,7 +83,10 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
                 <>
                   <TokenFigure symbol={DEBT_SYMBOL} figure={`${fmtLusd(chain.debtInFront)} ${DEBT_SYMBOL}`}>
                     <Prov
-                      {...figureReceipt(stampServerRead(debtInFrontProv(), serverReadOf(chain)), chain.debtInFront)}
+                      {...figureReceipt(
+                        stampServerRead(debtInFrontProv(chain.trovesAhead), serverReadOf(chain)),
+                        chain.debtInFront,
+                      )}
                     >
                       <AmountText value={chain.debtInFront} format="compact" />
                     </Prov>
@@ -92,7 +95,12 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
                     <>
                       {" "}
                       ·{" "}
-                      <Prov info={stampServerRead(queueShareProv(), serverReadOf(chain))}>
+                      <Prov
+                        info={stampServerRead(
+                          queueShareProv({ debtInFront: chain.debtInFront, queueTotal: chain.queueDebtTotal! }),
+                          serverReadOf(chain),
+                        )}
+                      >
                         <PanelFigure>{pct(share)}</PanelFigure>
                       </Prov>{" "}
                       of the queue
@@ -110,7 +118,7 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
               label: "Troves in front",
               tip: "How many Troves are ahead of this one in line for redemption, counted from the same sweep of the protocol's sorted Trove list.",
               value: (
-                <Prov info={stampServerRead(trovesAheadProv(), serverReadOf(chain))}>
+                <Prov info={stampServerRead(trovesAheadProv(chain.trovesAhead), serverReadOf(chain))}>
                   {chain.trovesAhead.toLocaleString("en-US")}
                 </Prov>
               ),
@@ -152,7 +160,20 @@ export function liquityV1Panel(chain: LiquityV1PositionChainResponse): PositionP
         label: "Room to borrow",
         tip: `The LUSD this Trove could still owe before its ratio falls to the ${activeLabel} minimum${chain.recoveryMode ? " that Recovery Mode applies" : ""}, from its collateral at the PriceFeed price at the latest block.`,
         value: (
-          <Prov {...figureReceipt(stampServerRead(borrowHeadroomProv(activeLabel), serverReadOf(chain)), headroomLusd)}>
+          <Prov
+            {...figureReceipt(
+              stampServerRead(
+                borrowHeadroomProv(activeLabel, {
+                  coll: chain.coll,
+                  price: chain.price,
+                  debt: chain.debt,
+                  stale: chain.priceStale ?? false,
+                }),
+                serverReadOf(chain),
+              ),
+              headroomLusd,
+            )}
+          >
             <AmountText value={headroomLusd} format="compact" /> {DEBT_SYMBOL}
           </Prov>
         ),

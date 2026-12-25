@@ -36,7 +36,7 @@ import {
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
 import { fmtPositionAmount } from "@/components/shared/position-row";
-import { formatUnitsExact, numberText } from "@/lib/utils/format";
+import { formatExact, formatUnitsExact, numberText } from "@/lib/utils/format";
 import type { AlchemixStateAtBlockFromReading } from "@/lib/shared/types/event-shape";
 import type { AlchemistEvent } from "@/lib/alchemix/explainer-clauses";
 import {
@@ -133,10 +133,14 @@ const pts = (a: number) => `${a.toFixed(2)} pts`;
 const fallShown = (n: number) => (n < 10 ? `${n.toFixed(1)}%` : fallText(n / 100));
 
 /** What a figure became since the previous event: after less after then. */
-const sinceProv = (what: string): Provenance => ({
+const sinceProv = (what: string, after: string, before: string): Provenance => ({
   kind: "derived",
   summary: `${what} since the previous event. The figure at this event's reading, less the figure at the previous event's reading.`,
   formula: "after − after the previous event",
+  inputs: [
+    { label: "after this event", value: after, kind: "derived", step: true },
+    { label: "after the previous event", value: before, kind: "derived", step: true },
+  ],
 });
 
 /** A figure that needs a reading at the event before, where the last event that
@@ -333,7 +337,10 @@ export function alchemixSheet({
           amount: {
             text: signedAmount(dColl),
             symbol: mytSymbol,
-            info: readingChangeProv("Collateral", mytSymbol, before.blockNumber, atBlock, coords),
+            info: readingChangeProv("Collateral", mytSymbol, before.blockNumber, atBlock, coords, {
+              before: `${formatUnitsExact(before.collateralRaw, DECIMALS)} ${mytSymbol}`,
+              after: `${formatUnitsExact(collAfter.toString(), DECIMALS)} ${mytSymbol}`,
+            }),
             value: signedExact(dColl),
           },
           tip:
@@ -349,7 +356,10 @@ export function alchemixSheet({
             text: signedAmount(dDebt),
             symbol: sym,
             address: syntheticAddress,
-            info: readingChangeProv("Debt", sym, before.blockNumber, atBlock, coords),
+            info: readingChangeProv("Debt", sym, before.blockNumber, atBlock, coords, {
+              before: `${formatUnitsExact(before.debtRaw, DECIMALS)} ${sym}`,
+              after: `${formatUnitsExact(debtAfter.toString(), DECIMALS)} ${sym}`,
+            }),
             value: signedExact(dDebt),
           },
           usd: face
@@ -662,7 +672,14 @@ export function alchemixSheet({
           ltv != null && ratioProv ? { text: ltvPrint(ltv), value: ltvPrint(ltv), info: ratioProv } : { none: noneWhy },
         change:
           ltv != null && ltvPrev != null
-            ? { text: changeText((ltv - ltvPrev) * 100, pts), info: sinceProv("LTV change, in percentage points") }
+            ? {
+                text: changeText((ltv - ltvPrev) * 100, pts),
+                info: sinceProv(
+                  "LTV change, in percentage points",
+                  `${formatExact(ltv * 100)}%`,
+                  `${formatExact(ltvPrev * 100)}%`,
+                ),
+              }
             : null,
       },
       {
@@ -689,7 +706,14 @@ export function alchemixSheet({
                 : { none: WORDS.liquidatable },
         change:
           fall != null && fall > 0 && fallPrev != null && fallPrev > 0
-            ? { text: changeText(fall - fallPrev, pts), info: sinceProv("The fall's change, in percentage points") }
+            ? {
+                text: changeText(fall - fallPrev, pts),
+                info: sinceProv(
+                  "The fall's change, in percentage points",
+                  `${formatExact(fall)}%`,
+                  `${formatExact(fallPrev)}%`,
+                ),
+              }
             : null,
       },
     ];
@@ -751,7 +775,11 @@ export function alchemixSheet({
           room != null && roomPrev != null
             ? {
                 text: changeText(room - roomPrev, (x) => `${fmtPositionAmount(x)} ${sym}`),
-                info: sinceProv("Still borrowable change"),
+                info: sinceProv(
+                  "Still borrowable change",
+                  `${formatExact(room)} ${sym}`,
+                  `${formatExact(roomPrev)} ${sym}`,
+                ),
               }
             : null,
       },

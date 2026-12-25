@@ -35,7 +35,27 @@ test("the debt's dollars at face trace every operand, for every Liquity family's
 });
 
 test("the Lifetime flows receipts trace their operands", () => {
-  const all = Object.entries(E).flatMap(([k, v]) => (typeof v === "function" ? [[k, v("WETH")]] : [[k, v]]));
+  // A receipt that lists what its figure adds up takes it from the caller.
+  const times = [1_700_000_000, 1_710_000_000];
+  const terms = { repaid: 1, redeemed: 2, liquidated: 0, borrowed: 2.5 };
+  const args = {
+    debtLiquidatedProv: [times],
+    collClaimableProv: [times],
+    troveBorrowingFeesProv: [times],
+    troveInterestPaidProv: [terms],
+    troveInterestToDateProv: [terms, 1],
+    troveRateChangesProv: [times],
+    troveDelegateJoinsProv: [times],
+    troveCollSeizedProv: [{ taken: { digits: "3" }, surplus: { digits: "1" } }],
+    troveRedemptionsProvFor: ["BOLD", times],
+    troveRedemptionCountProv: [2, times],
+    troveRedemptionDebtProvFor: ["BOLD", times],
+    troveInterestReplayedProv: [true, times],
+    troveLiquidatedDebtProvFor: ["BOLD", "-3"],
+  };
+  const all = Object.entries(E).flatMap(([k, v]) =>
+    typeof v === "function" ? [[k, v(...(args[k] ?? ["WETH"]))]] : [[k, v]],
+  );
   assert.ok(all.length > 10);
   for (const [k, p] of all) assert.deepEqual(untraced(p), [], k);
   for (const side of ["collateral", "debt"]) {

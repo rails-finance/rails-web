@@ -39,8 +39,11 @@ export interface FamilyLife {
   total: number;
   /** An earlier life came before this one. */
   reopened: boolean;
-  /** The figures in every digit, where the rows hold them. */
-  digits: Partial<Record<"redeemed" | "cleared" | "seized" | "surplus" | "fees", DecimalSum>>;
+  /** The figures in every digit, where the rows hold them. `taken` is the
+   *  collateral a liquidation took, its surplus included. */
+  digits: Partial<Record<"redeemed" | "cleared" | "taken" | "seized" | "surplus" | "fees", DecimalSum>>;
+  /** The unix seconds of the events each figure counts or adds. */
+  times: Record<"redeemed" | "interest" | "fees" | "rateChanges" | "delegateJoins", number[]>;
 }
 
 const DUST = 1e-9;
@@ -68,20 +71,25 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
   let interest = 0;
   let fees = 0;
   let unsplit = false;
-  let redeemedCount = 0;
   let redeemedDebt: number | null = 0;
   let liquidated = null as FamilyLife["liquidated"];
   let lastRate = null as FamilyLife["lastRate"];
-  let rateChanges = 0;
-  let delegateJoins = 0;
   // Each figure's terms in every digit; one that is not known leaves its sum
   // with none.
   const exact: Record<keyof FamilyLife["digits"], (string | undefined)[]> = {
     redeemed: [],
     cleared: [],
+    taken: [],
     seized: [],
     surplus: [],
     fees: [],
+  };
+  const times: FamilyLife["times"] = {
+    redeemed: [],
+    interest: life.map((r) => r.ev.ts),
+    fees: [],
+    rateChanges: [],
+    delegateJoins: [],
   };
   let prevColl = start > 0 ? replayed[start - 1].ev.exact?.collAfter : "0";
   let prevDebt = start > 0 ? replayed[start - 1].ev.debtAfter : 0;
@@ -89,24 +97,27 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     const e = r.ev;
     interest += leg(r, LQ.interest) + leg(r, LQ.batchFee);
     fees += leg(r, LQ.upfront);
+    if (leg(r, LQ.upfront) > 0) times.fees.push(e.ts);
     exact.fees.push(e.exact?.upfrontFee);
     // The replay counts a debt move with no operation row as interest, the
     // opening's included.
     if (e.debtOp == null && Math.abs(e.debtAfter - prevDebt) > DUST) unsplit = true;
     prevDebt = e.debtAfter;
     if (e.rate > 0) lastRate = { rate: e.rate, event: e };
-    if (e.rateBy === "owner") rateChanges += 1;
-    if (e.joinsBatch) delegateJoins += 1;
+    if (e.rateBy === "owner") times.rateChanges.push(e.ts);
+    if (e.joinsBatch) times.delegateJoins.push(e.ts);
     const cleared = e.debtOp != null ? Math.max(0, -e.debtOp) : null;
     if (e.kind === "redemption") {
-      redeemedCount += 1;
+      times.redeemed.push(e.ts);
       exact.redeemed.push(negated(e.exact?.debtOp));
       redeemedDebt = redeemedDebt != null && cleared != null ? redeemedDebt + cleared : null;
     } else if (e.kind === "liquidation") {
       const was = liquidated;
       exact.cleared.push(negated(e.exact?.debtOp));
       exact.surplus.push(e.exact?.surplus);
-      exact.seized.push(prevColl, e.exact?.collFromRedist, negated(e.exact?.collAfter), negated(e.exact?.surplus));
+      const taken = [prevColl, e.exact?.collFromRedist, negated(e.exact?.collAfter)];
+      exact.taken.push(...taken);
+      exact.seized.push(...taken, negated(e.exact?.surplus));
       liquidated = {
         event: e,
         debtCleared:
@@ -124,13 +135,13 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     opened: { event: opened, coll: opened.collAfter, debt: opened.debtAfter },
     emptied: emptied ? replayed[end].ev : null,
     last: life[life.length - 1].ev,
-    redeemed: { count: redeemedCount, debtCleared: redeemedDebt },
+    redeemed: { count: times.redeemed.length, debtCleared: redeemedDebt },
     liquidated,
     // A replay below zero is a split the rows do not add up to.
     interest: unsplit || interest < -DUST ? null : Math.max(0, interest),
     fees: (o.feesUnread ?? 0) > 0 ? null : fees,
-    rateChanges,
-    delegateJoins,
+    rateChanges: times.rateChanges.length,
+    delegateJoins: times.delegateJoins.length,
     lastRate,
     events: life.length,
     total: replayed.length,
@@ -138,9 +149,11 @@ export function familyLife(events: readonly LiquityFlowEvent[], o: FamilyLifeOpt
     digits: {
       redeemed: digits(redeemedDebt, exact.redeemed),
       cleared: digits(liquidated?.debtCleared, exact.cleared),
+      taken: liquidated ? digitsSum(exact.taken) : undefined,
       seized: digits(liquidated?.collSeized, exact.seized),
       surplus: digits(liquidated?.surplus, exact.surplus),
       fees: digits(fees, exact.fees),
     },
+    times,
   };
 }

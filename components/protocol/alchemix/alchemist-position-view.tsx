@@ -79,7 +79,7 @@ import {
   collateralTakenRaw,
 } from "@/lib/alchemix/readings-before";
 import { redemptionNet, shareFallToLiquidation } from "@/lib/alchemix/redemption-net";
-import { sumRedemptionNets } from "@/lib/alchemix/redemption-net-sum";
+import { countedTimes, sumRedemptionNets } from "@/lib/alchemix/redemption-net-sum";
 import {
   AlchemixPositionExplanation,
   hasAlchemixPositionExplanation,
@@ -302,8 +302,7 @@ export function AlchemistPositionView(props: AlchemistPositionProps) {
                 prov:
                   redemptionNetTotal.netRaw != null
                     ? redemptionNetTotalProv(
-                        redemptionNetTotal.netRaw,
-                        redemptionNetTotal.counted,
+                        countedTimes(redemptionNetTotal, alchemistEvents),
                         underlyingUnit.symbol,
                         coords,
                         redemptionNetTotal.fee,

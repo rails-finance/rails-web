@@ -6,8 +6,9 @@
 //
 // Client-safe.
 
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import { integerDigits } from "@/lib/shared/figure-receipt";
-import type { DecimalSum } from "@/lib/utils/format";
+import { formatUnitsExact, type DecimalSum } from "@/lib/utils/format";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   llamalendEndsLoan,
@@ -43,6 +44,11 @@ export interface LlamalendLife {
   owner: LlamalendLoan;
   /** The same figures in every digit. */
   digits: Partial<Record<"interest" | "seized" | "convertedTaken" | "cleared", DecimalSum>>;
+  /** When the loan's rows that moved its debt ran, and its liquidations, in
+   *  unix seconds. */
+  times: { debt: number[]; taken: number[] };
+  /** The debt the loan's rows borrowed and cleared, in every digit. */
+  debtSums: { borrowed: string; cleared: string };
 }
 
 export interface LlamalendLifeRead {
@@ -118,35 +124,51 @@ export function llamalendLifeOf(
         convertedTaken: integerDigits(convertedTaken, debtDecimals),
         cleared: integerDigits(cleared, debtDecimals),
       },
+      times: {
+        debt: rows.filter((r) => r.debtDelta !== ZERO).map((r) => r.ts),
+        taken: taken.map((r) => r.ts),
+      },
+      debtSums: {
+        borrowed: formatUnitsExact(sum((r) => (r.debtDelta > ZERO ? r.debtDelta : ZERO)).toString(), debtDecimals),
+        cleared: formatUnitsExact(sum((r) => (r.debtDelta < ZERO ? -r.debtDelta : ZERO)).toString(), debtDecimals),
+      },
     },
     before: last.before,
   };
 }
 
-const prov = (summary: string, formula: string): Provenance => ({
+const prov = (summary: string, basis: Pick<Provenance, "formula" | "rule" | "inputs">): Provenance => ({
   kind: "derived",
   via: "from the events of the position's latest loan",
   summary,
-  formula,
+  ...basis,
 });
+/** A sum over the loan's liquidations, given when each ran. */
+const overLiquidations = (summary: string, formula: string) => (times: readonly number[]) =>
+  prov(summary, { formula, inputs: sumRowsOf(times, { of: "liquidations" }) });
 
 /** The overview's figures' receipts. */
 export const LLAMALEND_LIFE_PROV = {
   peakCollateral: prov(
     "Peak collateral. The highest collateral the Controller's events state for the loan, just before or after an event.",
-    "max(collateral before or after each event)",
+    { rule: "the highest collateral before or after any event" },
   ),
   peakDebt: prov(
     "Peak debt. The highest debt the Controller's events state for the loan, just before or after an event, interest included.",
-    "max(debt before or after each event)",
+    { rule: "the highest debt before or after any event" },
   ),
-  interest: prov(
-    "Interest paid. What repayments and liquidations cleared beyond what was borrowed, over the loan.",
-    "Σ debt cleared − Σ borrowed",
-  ),
-  seized: prov(
+  interest: ({ times, debtSums }: Pick<LlamalendLife, "times" | "debtSums">, sym: string) =>
+    prov("Interest paid. What repayments and liquidations cleared beyond what was borrowed, over the loan.", {
+      formula: "Σ debt cleared − Σ borrowed",
+      inputs: [
+        { label: "debt cleared", value: `${debtSums.cleared} ${sym}`, kind: "derived", step: true },
+        { label: "borrowed", value: `${debtSums.borrowed} ${sym}`, kind: "derived", step: true },
+        ...sumRowsOf(times.debt),
+      ],
+    }),
+  seized: overLiquidations(
     "Collateral seized. What liquidators took from the position's bands: the collateral token, and the borrowed token the AMM had converted it to.",
     "Σ each Liquidate event's collateral_received and stablecoin_received",
   ),
-  cleared: prov("Debt cleared. The debt liquidators repaid.", "Σ each Liquidate event's debt"),
-} satisfies Record<string, Provenance>;
+  cleared: overLiquidations("Debt cleared. The debt liquidators repaid.", "Σ each Liquidate event's debt"),
+};

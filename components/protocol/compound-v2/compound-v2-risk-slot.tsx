@@ -13,6 +13,8 @@
 //
 // The verdict in words is the account's notice (compound-v2-account-notice.tsx).
 
+import { usdRow } from "@/lib/shared/leg-rows";
+import { enteredSupplyRows } from "@/lib/comptroller/entered-supply-rows";
 import { priceFallText } from "@/lib/shared/price-fall";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { Prov } from "@/components/shared/provenance";
@@ -42,6 +44,11 @@ export const compoundV2LiveAnswer = (live: CompoundV2LiveRead | undefined): Comp
 const ROOM_TIP =
   "The room left to borrow: how many more dollars the account can borrow before the liquidation line, as the Comptroller's getAccountLiquidity states it at the latest block.";
 
+const capacityRows = (debt: number, capacity: number) => [
+  usdRow("debt value", debt, "Σ borrow × oracle price", true),
+  usdRow("CF-weighted capacity", capacity, "Σ entered supply × price × collateral factor", true),
+];
+
 const DROP_TIP =
   "How far the collateral can fall in value, with the debt held, before the account reaches the liquidation line. Client arithmetic over the Comptroller's reads (a replica of its walk).";
 
@@ -68,7 +75,8 @@ export function compoundV2RiskHead(live: CompoundV2LiveRead, hasDebt: boolean): 
       <Prov
         info={compoundV2CapacityProv(
           "Debt share of the capacity line",
-          "debt value ÷ CF-weighted capacity (replica)",
+          "debt value ÷ CF-weighted capacity",
+          capacityRows(chain.debtValueUsd, chain.collateralCapacityUsd),
           serverReadOf(chain),
         )}
       >
@@ -122,7 +130,8 @@ export function compoundV2LineRows(
             <Prov
               info={compoundV2CapacityProv(
                 "Liquidation line",
-                "Σ entered supply × price × collateral factor (replica)",
+                "Σ entered supply × price × collateral factor",
+                enteredSupplyRows(chain.markets),
                 serverReadOf(chain),
               )}
             >
@@ -158,7 +167,8 @@ export function compoundV2LineRows(
                         ? comptrollerVerdictProv("Past the line", serverReadOf(chain))
                         : compoundV2CapacityProv(
                             "Drop to liquidation",
-                            "1 − debt value ÷ CF-weighted capacity (replica)",
+                            "1 − debt value ÷ CF-weighted capacity",
+                            capacityRows(debt ?? 0, capacity ?? 0),
                             serverReadOf(chain),
                           )
                     }

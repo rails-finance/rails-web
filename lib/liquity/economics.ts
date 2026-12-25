@@ -448,7 +448,7 @@ export function computeLiquityEconomics(
       : [];
   const collClaimable: TowerLine[] =
     claimableSurplus > DUST && !opts.surplusClaimed
-      ? [line("coll-claimable", collateralSymbol, claimableSurplus, collClaimableProv, "Claimable")]
+      ? [line("coll-claimable", collateralSymbol, claimableSurplus, collClaimableProv(), "Claimable")]
       : [];
   if (claimableSurplus > DUST && opts.surplusClaimed) {
     collExited.push(line("coll-claimed", collateralSymbol, claimableSurplus, collClaimedProv, "Surplus claimed"));
@@ -478,7 +478,7 @@ export function computeLiquityEconomics(
   ];
   const debtLiquidated: TowerLine[] =
     (liquidation?.totalDebtCleared ?? 0) > DUST
-      ? [line("debt-liquidated", stableSymbol, liquidation!.totalDebtCleared, debtLiquidatedProv)]
+      ? [line("debt-liquidated", stableSymbol, liquidation!.totalDebtCleared, debtLiquidatedProv())]
       : [];
   const debtCosts: TowerLine[] = [
     ...(economics.costs.totalUpfrontFees > DUST

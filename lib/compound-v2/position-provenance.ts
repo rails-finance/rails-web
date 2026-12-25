@@ -27,7 +27,7 @@
 // means the market is DISABLED as collateral, not parameterised at 0%.
 
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { COMPOUND_V2_ADDRESSES, COMPOUND_V2_MARKET_BY_KEY } from "./asset-catalog";
 import { ctokenCollateralFactorProv } from "@/lib/shared/ctoken-collateral-factor-provenance";
 
@@ -165,7 +165,12 @@ export function compoundV2CollateralFactorProv(sym: string, market: string, read
  *  Every input a chain read at the same head; the sum MIRRORS the
  *  Comptroller's hypothetical-liquidity walk but is client arithmetic — a
  *  replica, with the verdict read beside it. */
-export function compoundV2CapacityProv(what: string, formula: string, readBy?: ServerRead | null): Provenance {
+export function compoundV2CapacityProv(
+  what: string,
+  formula: string,
+  inputs: ProvInput[],
+  readBy?: ServerRead | null,
+): Provenance {
   return stampServerRead(
     {
       kind: "chain-derived",
@@ -175,11 +180,7 @@ export function compoundV2CapacityProv(what: string, formula: string, readBy?: S
       contract: COMPTROLLER,
       via: `${LANE_VIA} · derived aggregate (replica)`,
       formula,
-      inputs: [
-        { label: "supplies", kind: "chain", pclass: "state", note: "balanceOf × exchangeRateStored @ head" },
-        { label: "oracle prices", kind: "chain", pclass: "oracle", note: "getUnderlyingPrice @ head" },
-        { label: "collateral factors", kind: "chain", pclass: "state", note: "Comptroller.markets @ head" },
-      ],
+      inputs,
     },
     readBy,
   );

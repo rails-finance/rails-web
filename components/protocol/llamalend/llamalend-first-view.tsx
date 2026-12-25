@@ -170,7 +170,7 @@ function bandSentence(chain: LlamalendChainResponse | null): ReactNode {
     W.above,
     {
       fall: (
-        <Prov info={stampServerRead(llamalendBandDistanceProv(chain.amm), serverReadOf(chain))}>
+        <Prov info={stampServerRead(llamalendBandDistanceProv(chain), serverReadOf(chain))}>
           {priceFallText(price, pUp)}
         </Prov>
       ),
@@ -203,7 +203,7 @@ function closedFigures(
       ? dash(W.paid)
       : {
           label: W.paid,
-          value: amount(life.interest, v.borrowedSymbol, P.interest, life.digits.interest),
+          value: amount(life.interest, v.borrowedSymbol, P.interest(life, v.borrowedSymbol), life.digits.interest),
           tip: W.paidTip,
         },
     ...(life.liquidations.length > 0
@@ -216,14 +216,14 @@ function closedFigures(
                 : taken.map((t, i) => (
                     <Fragment key={t.sym}>
                       {i > 0 && ", "}
-                      {amount(t.n, t.sym, P.seized, t.digits)}
+                      {amount(t.n, t.sym, P.seized(life.times.taken), t.digits)}
                     </Fragment>
                   )),
             tip: W.seizedTip,
           },
           {
             label: W.cleared,
-            value: amount(life.cleared, v.borrowedSymbol, P.cleared, life.digits.cleared),
+            value: amount(life.cleared, v.borrowedSymbol, P.cleared(life.times.taken), life.digits.cleared),
             tip: W.clearedTip,
           },
         ]

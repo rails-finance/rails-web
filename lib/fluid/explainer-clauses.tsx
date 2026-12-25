@@ -842,7 +842,7 @@ function valuedSentence(
   const clearedFig = (
     <Fig
       echo
-      info={liqClearedValueProv(debtSym, coords, { amount: formatExactDecimal(cleared.exact) })}
+      info={liqClearedValueProv(debtSym, coords, { before: ctx.liqBorrowBefore, after: ctx.liqBorrowAfter })}
       value={inDebt(clearedAmt)}
       symbol={debtSym}
     >

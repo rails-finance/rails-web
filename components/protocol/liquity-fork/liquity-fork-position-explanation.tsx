@@ -338,7 +338,7 @@ export function LiquityForkPositionExplanation({
       terms.ltv ? (
         <span key="icr">
           LTV{" "}
-          <Prov info={vocab.contractIcrProv(sym)}>
+          <Prov info={vocab.contractIcrProv(sym, chain.icr * 100)}>
             <H>{(100 / chain.icr).toFixed(1)}%</H>
           </Prov>
           , against the branch&rsquo;s <H>{fmtLtv(100 / chain.mcr, 2)}</H> Max LTV. Above it, anyone can liquidate the
@@ -347,7 +347,7 @@ export function LiquityForkPositionExplanation({
       ) : (
         <span key="icr">
           {terms.ratio}{" "}
-          <Prov info={vocab.contractIcrProv(sym)}>
+          <Prov info={vocab.contractIcrProv(sym, chain.icr * 100)}>
             <H>{(chain.icr * 100).toFixed(1)}%</H>
           </Prov>
           , against the branch&rsquo;s <H>{(chain.mcr * 100).toFixed(0)}%</H> {terms.limitText}. Below it, anyone can
@@ -359,7 +359,9 @@ export function LiquityForkPositionExplanation({
       bullets.push(
         <span key="drop">
           {chain.symbol} can fall <H>{fall}</H> (to{" "}
-          <Prov info={vocab.liqPriceProv(sym)}>
+          <Prov
+            info={vocab.liqPriceProv(sym, { debt: chain.entireDebt, coll: chain.entireColl, mcrPct: chain.mcr * 100 })}
+          >
             <H>{formatLiquidationPrice(chain.liqPriceUsd)}</H>
           </Prov>
           ) before liquidation begins.

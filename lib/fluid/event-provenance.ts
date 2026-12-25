@@ -23,6 +23,7 @@
 
 import { interestRows } from "@/lib/shared/interest-rows";
 import { priceOperand } from "@/lib/shared/price-operand";
+import { formatExactDecimal } from "@/lib/utils/format";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { FLUID_ADDRESSES } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -168,8 +169,27 @@ export const debtAfterProv = (sym: string, coords: FluidCoords, raw?: string | n
         inputs: eventInputs(coords),
       };
 
+/** What a leg held after the event and what the event moved on it, as decimal
+ *  strings: the figures its before is worked from. A leg the event left alone
+ *  has no change. */
+export interface FluidMove {
+  after: string | null | undefined;
+  change: string | null | undefined;
+}
+
+const tokenValue = (amount: string | null | undefined, sym: string): string =>
+  amount == null ? "—" : `${formatExactDecimal(amount)} ${sym}`;
+
 /** A leg's balance BEFORE this event = after − this event's own delta. */
-const beforeProv = (side: "collateral" | "debt", sym: string, coords: FluidCoords, chain: boolean): Provenance => {
+const beforeProv = (
+  side: "collateral" | "debt",
+  sym: string,
+  coords: FluidCoords,
+  move: FluidMove,
+  chain: boolean,
+): Provenance => {
+  const after = tokenValue(move.after, sym);
+  const change = tokenValue(move.change ?? "0", sym);
   const field = side === "collateral" ? "colAmt_" : "debtAmt_";
   return chain
     ? {
@@ -182,11 +202,18 @@ const beforeProv = (side: "collateral" | "debt", sym: string, coords: FluidCoord
         inputs: eventInputs(coords, [
           {
             label: "after",
+            value: after,
             kind: "chain",
             pclass: "state",
             note: `${sym} ${side} after this event, read at the block`,
           },
-          { label: "change", kind: "chain", pclass: "emitted", note: `this event's own ${field} (signed)` },
+          {
+            label: "change",
+            value: change,
+            kind: "chain",
+            pclass: "emitted",
+            note: `this event's own ${field} (signed)`,
+          },
         ]),
       }
     : {
@@ -197,17 +224,29 @@ const beforeProv = (side: "collateral" | "debt", sym: string, coords: FluidCoord
         via: `Σ-lane ${side} after − ${field}`,
         formula: "after − change",
         inputs: eventInputs(coords, [
-          { label: "after", kind: "derived", pclass: "indexed", note: `Σ-lane ${sym} ${side} after this event` },
-          { label: "change", kind: "chain", pclass: "emitted", note: `this event's own ${field} (signed)` },
+          {
+            label: "after",
+            value: after,
+            kind: "derived",
+            pclass: "indexed",
+            note: `Σ-lane ${sym} ${side} after this event`,
+          },
+          {
+            label: "change",
+            value: change,
+            kind: "chain",
+            pclass: "emitted",
+            note: `this event's own ${field} (signed)`,
+          },
         ]),
       };
 };
 
-export const colBeforeProv = (sym: string, coords: FluidCoords, chain = false): Provenance =>
-  beforeProv("collateral", sym, coords, chain);
+export const colBeforeProv = (sym: string, coords: FluidCoords, move: FluidMove, chain = false): Provenance =>
+  beforeProv("collateral", sym, coords, move, chain);
 
-export const debtBeforeProv = (sym: string, coords: FluidCoords, chain = false): Provenance =>
-  beforeProv("debt", sym, coords, chain);
+export const debtBeforeProv = (sym: string, coords: FluidCoords, move: FluidMove, chain = false): Provenance =>
+  beforeProv("debt", sym, coords, move, chain);
 
 /** Interest a leg accrued between the position's previous row and this one. */
 export const interestSincePreviousProv = (
@@ -261,9 +300,29 @@ export const liqSettledProv = (
   };
 };
 
+/** A leg's two settled reads around a liquidation, as decimal strings. */
+export interface FluidSettledPair {
+  before: string | null | undefined;
+  after: string | null | undefined;
+}
+
+const settledRows = (side: "collateral" | "debt", sym: string, reads: FluidSettledPair): ProvInput[] =>
+  (["before", "after"] as const).map((when) => ({
+    label: when,
+    value: tokenValue(reads[when], sym),
+    kind: "chain",
+    pclass: "state",
+    note: `settled ${side} at ${when === "before" ? "B−1" : "B"}`,
+  }));
+
 /** The liquidation's per-position impact on one leg — the difference of the
  *  two settled boundary reads (before − after). */
-export const liqImpactProv = (side: "collateral" | "debt", sym: string, coords: FluidCoords): Provenance => ({
+export const liqImpactProv = (
+  side: "collateral" | "debt",
+  sym: string,
+  coords: FluidCoords,
+  reads: FluidSettledPair,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: {
@@ -274,10 +333,7 @@ export const liqImpactProv = (side: "collateral" | "debt", sym: string, coords: 
   contract: vaultContract(coords),
   via: `vault fetchLatestPosition at B−1 − the same read at B — LogLiquidate carries no position id`,
   formula: "before − after",
-  inputs: eventInputs(coords, [
-    { label: "before", kind: "chain", pclass: "state", note: `settled ${side} at B−1` },
-    { label: "after", kind: "chain", pclass: "state", note: `settled ${side} at B` },
-  ]),
+  inputs: eventInputs(coords, settledRows(side, sym, reads)),
 });
 
 /** The row's fully-liquidated flag — the settled after-read landing at zero. */
@@ -386,7 +442,7 @@ export const liqSeizedValueProv = (
 });
 
 /** The cleared-debt leg — the settled debt impact, already in debt units. */
-export const liqClearedValueProv = (debtSym: string, coords: FluidCoords, vals: { amount: string }): Provenance => ({
+export const liqClearedValueProv = (debtSym: string, coords: FluidCoords, reads: FluidSettledPair): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   formula: "before − after",
@@ -397,15 +453,7 @@ export const liqClearedValueProv = (debtSym: string, coords: FluidCoords, vals: 
   summary: `The ${debtSym} debt this liquidation cleared for this position — the vault's own settled debt read at the block before minus the same read at the liquidation block. Already in the vault's debt token: no price is applied to this leg. Unlike a protocol whose liquidation log states the repayment, Fluid's LogLiquidate sweeps tick ranges and names no position, so this is the contract's settlement math read as a view — exact, and inclusive of any residual written off as the branch closed.`,
   contract: vaultContract(coords),
   via: `vault fetchLatestPosition at B−1 − the same read at B — LogLiquidate carries no position id`,
-  inputs: eventInputs(coords, [
-    {
-      label: "cleared",
-      value: `${vals.amount} ${debtSym}`,
-      kind: "chain",
-      pclass: "state",
-      note: "settled impact, B−1 → B",
-    },
-  ]),
+  inputs: eventInputs(coords, settledRows("debt", debtSym, reads)),
 });
 
 /** The realized premium — seized value ÷ cleared − 1, debt-token terms. */
@@ -535,13 +583,22 @@ export const positionSigmaProv = (side: "supply" | "borrow", sym: string): Prove
  *  beneath it. The replay carries every operate and liquidation amount and no
  *  interest, so the gap between the two lanes is the interest the leg accrued
  *  over the position's life. */
-export const accruedInterestProv = (side: "supply" | "borrow", sym: string): Provenance => ({
+export const accruedInterestProv = (
+  side: "supply" | "borrow",
+  sym: string,
+  /** The settled figure and the events' sum, as decimal strings. */
+  held: { settled: string | null | undefined; events: string },
+): Provenance => ({
   kind: "derived",
   pclass: "indexed",
   formula: "settled figure − sum of events",
   summary: `${side === "supply" ? "Interest the collateral earned" : "Interest the debt accrued"} over the position's life — the settled ${sym} figure above less the sum of the position's deposits, ${side === "supply" ? "withdrawals and seized collateral" : "borrows, repays and cleared debt"}. No event moves this amount; the vault's exchange price adds it between events.`,
   contract: RESOLVER_CONTRACT,
   via: `settled ${side} (resolver) − Σ ${side === "supply" ? "colAmt_" : "debtAmt_"} across LogOperate logs + liquidation attributions`,
+  inputs: [
+    { label: "settled figure", value: tokenValue(held.settled, sym), kind: "chain", pclass: "state" },
+    { label: "sum of events", value: tokenValue(held.events, sym), kind: "derived", pclass: "indexed" },
+  ],
 });
 
 /** Closed-card peak figure. On the "chain" basis: the highest settled
