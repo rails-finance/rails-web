@@ -133,10 +133,11 @@ test("the same days are the same answer", () => {
 
 test("the line waits only while an answer is on its way, else says how the matches load", () => {
   const words = (o) => allDaysWords({ reading: false, scrolls: false, press: null, groups: false, ...o });
-  assert.equal(words({ reading: true, scrolls: true, press: "older" }), "All days shown until every match is loaded");
+  assert.equal(words({ reading: true, scrolls: true, press: "older" }), "All days shown until every match is loaded.");
   assert.equal(words({ scrolls: true }), "All days shown. Scroll to load more matches.");
   assert.equal(words({ press: "more" }), "All days shown. Load more events to find every match.");
   assert.equal(words({ press: "older" }), "All days shown. Load the older events to find every match.");
-  assert.equal(words({ groups: true }), "All days shown. Open the groups to load their matches.");
+  assert.equal(words({ press: "failed" }), "All days shown. The older events did not load.");
+  assert.equal(words({ groups: true }), "All days shown. Load every event in the groups to find every match.");
   assert.equal(words({}), "All days shown. This page does not hold every match.");
 });
