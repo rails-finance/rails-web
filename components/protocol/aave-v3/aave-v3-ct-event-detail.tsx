@@ -31,7 +31,8 @@
 import { useLanesBefore } from "./use-lanes-before";
 import { assetsMovedTo, focusIndexOf } from "@/lib/shared/flow-focus";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
 import type { AaveV3Context } from "@/lib/shared/types/protocols/aave-v3";
 import type { AaveV3SwapDetail, AaveV3SwapLegAction, AaveV3SwapPoolEvent } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
@@ -228,6 +229,7 @@ export function useAaveV3EventBody({
   balancesOnly = false,
 }: AaveV3CtEventDetailProps): AaveV3EventBody {
   const focus = useFlowFocus();
+  const unlisted = useContext(UnlistedDebtContext);
   const lanesBefore = useLanesBefore(eventId, ctx);
   const coords: V3Coords = {
     txHash,
@@ -861,6 +863,7 @@ export function useAaveV3EventBody({
       }
     }
     sheet = aaveFamilySheet({
+      unlisted,
       state: ready,
       prev: prevReady,
       coords: stateCoords,

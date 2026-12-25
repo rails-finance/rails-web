@@ -27,6 +27,7 @@ import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
 import {
   debtUnseen,
+  restsOnUnseen,
   SHEET_WORDS,
   type EventSheet,
   type SheetRow,
@@ -481,7 +482,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
     const againstDebt = owes
       ? unread
       : unseen
-        ? { none: "—", why: COMPOUND_WORDS.sheet_debt_unseen }
+        ? restsOnUnseen(COMPOUND_WORDS.sheet_debt_unseen)
         : { none: COMPOUND_WORDS.sheet_no_debt };
     const posts = collHoldings.some((h) => h.after > DUST);
     const risk: SheetStat[] = [

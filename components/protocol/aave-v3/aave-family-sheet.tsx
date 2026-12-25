@@ -26,6 +26,8 @@ import {
   type SheetRow,
   type SheetSide,
   type SheetStat,
+  debtUnseen,
+  restsOnUnseen,
 } from "@/components/shared/event-sheet";
 import { changeText } from "@/components/shared/change-swap-value";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
@@ -81,6 +83,7 @@ const WORDS = {
   fall: "Collateral can fall",
   fall_caption: "Before liquidation, if the debt’s value holds.",
   no_debt: "No debt",
+  debt_unseen: "The account now owes a debt its events do not show. What it owed after this event is not known.",
   liquidatable: "Below 1",
   one_asset: "One asset on both sides",
   both_sides: "Collateral also borrowed",
@@ -600,6 +603,7 @@ export function aaveFamilySheet({
   focus,
   eventId,
   own,
+  unlisted = false,
 }: {
   state: AaveV3PositionState;
   prev: AaveV3PositionState | undefined;
@@ -626,12 +630,20 @@ export function aaveFamilySheet({
   /** What the event moved, as its row states it: the receipt of its line where
    *  the transaction moved a reserve both ways. */
   own?: readonly AaveOwnMove[];
+  /** The live read finds a debt the account's events do not show
+   *  (components/shared/unlisted-debt-context.ts). */
+  unlisted?: boolean;
 }): EventSheet {
+  // Balances summed from the events miss that debt; a read of the chain at the
+  // block (SparkLend's, and every market's off Ethereum) has it.
+  const unseen =
+    unlisted && state.sources.balances === "scaled-deltas" && !state.reserves.some((r) => big(r.debt.after) > ZERO);
+  const onDebt = (value: SheetStat["value"]) => (unseen ? restsOnUnseen(WORDS.debt_unseen) : value);
   const fresh = !!prev && prev.txHash.toLowerCase() !== state.txHash.toLowerCase();
   const prevCoords: V3Coords = { ...coords, txHash: prev?.txHash, blockNumber: prev?.block };
   const events = (focus && eventId != null && txEventsOf(focus.events, eventId)?.events) || [];
-  const sides = (["collateral", "debt"] as const).map((side) =>
-    sheetSide(
+  const sides = (["collateral", "debt"] as const).map((side) => ({
+    ...sheetSide(
       state,
       prev,
       coords,
@@ -647,7 +659,8 @@ export function aaveFamilySheet({
       own,
       balancesOnly === true,
     ),
-  );
+    ...(unseen && side === "debt" ? debtUnseen(WORDS.debt_unseen) : {}),
+  }));
   // The Pool is read before and after the transaction.
   const tx = state.txHash.toLowerCase();
 
@@ -662,9 +675,14 @@ export function aaveFamilySheet({
       panels: [
         {
           panel: "risk",
-          rows: [{ key: "health-factor", label: WORDS.health, tip: TIPS.health, value: { none: WORDS.unread } }],
+          rows: [
+            { key: "health-factor", label: WORDS.health, tip: TIPS.health, value: onDebt({ none: WORDS.unread }) },
+          ],
         },
-        { panel: "limits", rows: [{ key: "ltv", label: WORDS.ltv, tip: TIPS.ltv, value: { none: WORDS.unread } }] },
+        {
+          panel: "limits",
+          rows: [{ key: "ltv", label: WORDS.ltv, tip: TIPS.ltv, value: onDebt({ none: WORDS.unread }) }],
+        },
       ],
     };
   const a = acc.after;
@@ -704,7 +722,7 @@ export function aaveFamilySheet({
       key: "health-factor",
       label: WORDS.health,
       tip: TIPS.health,
-      value: { text: hfFig.text, info: hfFig.prov, value: hfFig.value },
+      value: onDebt({ text: hfFig.text, info: hfFig.prov, value: hfFig.value }),
       change:
         hf != null && hfPrev != null && hf < 100 && hfPrev < 100
           ? { text: changeText(hf - hfPrev, (x) => x.toFixed(2)), info: sinceProv("Health factor change") }
@@ -714,7 +732,7 @@ export function aaveFamilySheet({
       key: "collateral-can-fall",
       label: WORDS.fall,
       tip: TIPS.fall,
-      value:
+      value: onDebt(
         drop != null
           ? { text: fallText(drop / 100), info: dropProv }
           : {
@@ -728,6 +746,7 @@ export function aaveFamilySheet({
                       ? WORDS.both_sides
                       : "—",
             },
+      ),
       change:
         drop != null && dropPrev != null
           ? {
@@ -749,7 +768,7 @@ export function aaveFamilySheet({
       key: "ltv",
       label: WORDS.ltv,
       tip: TIPS.ltv,
-      value:
+      value: onDebt(
         ltv != null
           ? {
               text: `${ltv.toFixed(2)}%`,
@@ -760,8 +779,9 @@ export function aaveFamilySheet({
               }),
             }
           : { none: "—" },
+      ),
       change:
-        ltv != null && ltvPrev != null
+        !unseen && ltv != null && ltvPrev != null
           ? { text: changeText(ltv - ltvPrev, pts), info: sinceProv("LTV change, in percentage points") }
           : null,
     },
@@ -769,20 +789,22 @@ export function aaveFamilySheet({
       key: "borrowable",
       label: WORDS.borrowable,
       tip: TIPS.borrowable,
-      value: hasCollateral
-        ? {
-            text: room === ZERO ? "$0" : fmtPositionUsd(roomUsd),
-            value: roomUsd.toFixed(2),
-            info: borrowableProv(coords, {
-              ltvBps: a.ltvBps,
-              collateralUsd: baseToUsd(a.totalCollateralBase),
-              debtUsd: baseToUsd(a.totalDebtBase),
-              resultUsd: roomUsd,
-            }),
-          }
-        : { none: "None" },
+      value: onDebt(
+        hasCollateral
+          ? {
+              text: room === ZERO ? "$0" : fmtPositionUsd(roomUsd),
+              value: roomUsd.toFixed(2),
+              info: borrowableProv(coords, {
+                ltvBps: a.ltvBps,
+                collateralUsd: baseToUsd(a.totalCollateralBase),
+                debtUsd: baseToUsd(a.totalDebtBase),
+                resultUsd: roomUsd,
+              }),
+            }
+          : { none: "None" },
+      ),
       change:
-        hasCollateral && roomPrev != null
+        !unseen && hasCollateral && roomPrev != null
           ? {
               text: changeText(roomUsd - roomPrev, (x) => sheetUsd(x)),
               value: signedCents(centsOf(roomUsd - roomPrev)),

@@ -30,3 +30,29 @@ test("with a debt the events miss, the figures against debt read — and open th
 test("an event that leaves a debt the events show reads as it did", () => {
   assert.equal(got.owingUnlisted, got.owing);
 });
+
+const unseen = (sheet, keys, noun) => {
+  const why = `The ${noun} now owes a debt its events do not show. What it owed after this event is not known.`;
+  assert.deepEqual([sheet.debt, sheet.amount, sheet.tip], [{ none: "—" }, null, why]);
+  for (const k of keys) assert.deepEqual(sheet[k], { none: "—", why, change: null }, k);
+};
+
+test("Aave V3: the debt, health and limits read — where the events miss a debt", () => {
+  const { repaid, unlisted, chain, chainListed, owing, owingUnlisted } = got.aave;
+  const keys = ["health-factor", "collateral-can-fall", "ltv", "borrowable"];
+  assert.deepEqual([repaid.debt.text, repaid["collateral-can-fall"].none, repaid.ltv.text], ["$0", "No debt", "0.00%"]);
+  unseen(unlisted, keys, "account");
+  assert.deepEqual(chain, chainListed, "a read of the chain at the block, as SparkLend's are, has every debt");
+  assert.equal(chain["collateral-can-fall"].none, "No debt");
+  assert.deepEqual(owingUnlisted, owing, "an event that leaves a debt reads as it did");
+});
+
+test("Morpho: the debt, its LTV and the room to borrow read — where the events miss the debt", () => {
+  const { repaid, unlisted, loading, owing, owingUnlisted } = got.morpho;
+  const keys = ["ltv", "collateral-can-fall", "borrowable"];
+  assert.deepEqual([repaid.ltv.none, repaid["collateral-can-fall"].none], ["No debt", "No debt"]);
+  unseen(unlisted, keys, "position");
+  unseen(loading, keys, "position");
+  assert.deepEqual(unlisted.rate, repaid.rate, "the market's rate stands");
+  assert.deepEqual(owingUnlisted, owing);
+});

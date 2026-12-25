@@ -27,6 +27,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import {
   debtUnseen,
+  restsOnUnseen,
   SHEET_WORDS,
   type EventSheet,
   type SheetRow,
@@ -491,7 +492,7 @@ export function useCompoundV2Sheet({
     // Risk and Limits: the Comptroller at the event's block, which the page
     // does not read.
     const unread = { none: W.sheet_unread };
-    const againstDebt = owes ? unread : unseen ? { none: "—", why: W.sheet_debt_unseen } : { none: W.sheet_no_debt };
+    const againstDebt = owes ? unread : unseen ? restsOnUnseen(W.sheet_debt_unseen) : { none: W.sheet_no_debt };
     // Compound's docs name no ratio for the account: no health factor row (ui-jobs 631).
     const risk: SheetStat[] = [
       { key: "collateral-can-fall", label: W.sheet_fall, tip: W.tip_fall, value: againstDebt },
