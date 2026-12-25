@@ -29,6 +29,28 @@ export function answersOf(url, body) {
   return block != null && body != null ? [[block, body]] : [];
 }
 
+/** The block names a level read's request asks for: its `blocks=` group, or
+ *  its one `block=`. */
+export function askedOf(url) {
+  const u = new URL(url, "http://x");
+  const group = u.searchParams.get("blocks");
+  if (group != null) return [...new Set(group.split(",").filter(Boolean))];
+  const block = u.searchParams.get("block");
+  return block != null ? [block] : [];
+}
+
+/** Why a page's capture is not whole, or null: the button's reads never
+ *  landed, the health view never showed, a block asked for was not answered,
+ *  or nothing was read where the page has a level to read. A capture that is
+ *  not whole is not written: a replay would pass on fewer reads. */
+export function unfinished({ levels, health, asked, answered, reads }) {
+  if (levels === "timeout") return "the liquidation button's reads did not land within 120 s";
+  if (!health) return "the health view never showed";
+  if (answered < asked) return `${asked - answered} of the ${asked} blocks asked for were not answered`;
+  if (reads === 0 && levels !== "none") return `no level read (the button said "${levels}")`;
+  return null;
+}
+
 /** The read's route and query without the block or blocks it names: the same
  *  for every read of one page. */
 export function readPathOf(url) {

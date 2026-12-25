@@ -16,7 +16,7 @@
 import { chromium } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CHART, answersOf, pressLevels } from "./lib/level-reads.mjs";
+import { CHART, answersOf, askedOf, pressLevels, unfinished } from "./lib/level-reads.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3046";
 const pos = (name, market, wallet) => ({ name, market, wallet });
@@ -101,6 +101,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     : { capturedAt: new Date().toISOString().slice(0, 10), logs: {}, positions: [] };
   if (only) out.positions = out.positions.filter((x) => !only.has(x.name) && POSITIONS.some((p) => p.name === x.name));
   const browser = await chromium.launch();
+  const short = [];
   for (const p of probe ?? POSITIONS.filter((x) => !only || only.has(x.name))) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
     await ctx.addInitScript(() => {
@@ -111,14 +112,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const page = await ctx.newPage();
     const reads = {};
     let switches = null;
+    const asked = new Set();
+    const answered = new Set();
     page.on("response", async (r) => {
       const u = new URL(r.url());
       // One block (`block=`) or a group of up to 12 (`blocks=`), each named
       // `<block>:<tx>`.
       if (READ_PATHS.has(u.pathname) && r.ok()) {
         try {
-          for (const [, s] of answersOf(r.url(), await r.json()))
+          for (const name of askedOf(r.url())) asked.add(name);
+          for (const [name, s] of answersOf(r.url(), await r.json())) {
             reads[`${s.block}:${s.txHash}`] = { route: u.pathname, ...cut(s) };
+            answered.add(name);
+          }
         } catch {}
       }
       if (u.pathname.endsWith("/account-switches") && r.ok()) {
@@ -136,13 +142,16 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     // Beside a pane the levels are read once the liquidation button is
     // pressed, in groups of up to 12 blocks (TO-DO-ui-jobs 1161).
     const levels = await pressLevels(page);
-    await page
+    const health = await page
       .waitForFunction(
         () => document.querySelector("[data-price-picker]")?.getAttribute("aria-label")?.includes("Health factor"),
         null,
         { timeout: 180000 },
       )
-      .catch(() => {});
+      .then(
+        () => true,
+        () => false,
+      );
     // The change reads land after the picks' view.
     await page.waitForTimeout(Number(process.env.SETTLE_MS ?? 15000));
     const drawn = await page.evaluate(
@@ -158,6 +167,19 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }),
       CHART,
     );
+    const why = unfinished({
+      levels,
+      health,
+      asked: asked.size,
+      answered: answered.size,
+      reads: Object.keys(reads).length,
+    });
+    if (why) {
+      short.push(`${p.name}: ${why}`);
+      console.log(p.name, `NOT WHOLE — ${why}`);
+      await ctx.close();
+      continue;
+    }
     out.positions.push({
       ...p,
       path: pathOf(p),
@@ -191,6 +213,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await ctx.close();
   }
   await browser.close();
+  if (short.length) {
+    for (const s of short) console.log(`  ${s}`);
+    console.log(`INCOMPLETE — ${short.length} position(s) not captured whole, so the fixture is not written`);
+    process.exit(2);
+  }
   if (probe) process.exit(0);
   out.positions.sort(
     (a, b) => POSITIONS.findIndex((p) => p.name === a.name) - POSITIONS.findIndex((p) => p.name === b.name),

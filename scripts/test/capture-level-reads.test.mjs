@@ -3,7 +3,7 @@
 // 12 with a missed block, and the read's path without its blocks.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { answersOf, readPathOf } from "../verify/lib/level-reads.mjs";
+import { answersOf, askedOf, readPathOf, unfinished } from "../verify/lib/level-reads.mjs";
 
 test("a block named alone is its answer", () => {
   assert.deepEqual(answersOf("/api/chain/compound/factors-at-block?market=usdc&block=17000000", { lt: 1 }), [
@@ -37,4 +37,21 @@ test("the read's path drops its block, blocks and tx", () => {
     readPathOf("/api/chain/compound/factors-at-block?market=usdc&block=5&tx=0x1"),
     "/api/chain/compound/factors-at-block?market=usdc",
   );
+});
+
+test("the blocks a request asks for", () => {
+  assert.deepEqual(askedOf("/api/x?blocks=1,2,2,3:0xab"), ["1", "2", "3:0xab"]);
+  assert.deepEqual(askedOf("/api/x?block=7"), ["7"]);
+  assert.deepEqual(askedOf("/api/x?wallet=0x1"), []);
+});
+
+test("a capture that is not whole says why", () => {
+  const whole = { levels: "on", health: true, asked: 12, answered: 12, reads: 12 };
+  assert.equal(unfinished(whole), null);
+  assert.equal(unfinished({ ...whole, levels: "absent" }), null);
+  assert.equal(unfinished({ ...whole, levels: "none", asked: 0, answered: 0, reads: 0 }), null);
+  assert.match(unfinished({ ...whole, levels: "timeout" }), /did not land/);
+  assert.match(unfinished({ ...whole, health: false }), /health view/);
+  assert.match(unfinished({ ...whole, answered: 10 }), /2 of the 12 blocks/);
+  assert.match(unfinished({ ...whole, levels: "absent", asked: 0, answered: 0, reads: 0 }), /no level read/);
 });
