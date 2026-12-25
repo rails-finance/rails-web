@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
 import { usePageRead } from "@/hooks/usePageRead";
 import { fetchParsed, pageRead } from "@/lib/shared/page-read";
+import type { AaveV4PremiumAt } from "@/lib/aave-v4/position-provenance";
 import { healthFactorFromWad } from "@/lib/aave-family/health";
 
 /** One end of an event's health-factor read: the spoke's figure at the end of a
@@ -33,6 +34,8 @@ export type HealthFactorAround =
       /** The premium debt on the event's reserve either side of the block, in
        *  token units, when the read was asked for it and found it. */
       premiumDebt?: { before: string; after: string };
+      /** The spoke's id of the reserve those two are of. */
+      reserveId?: number;
     };
 
 type Loaded = {
@@ -40,6 +43,7 @@ type Loaded = {
   after: HealthFactorRead;
   collateral?: { before: boolean; after: boolean };
   premiumDebt?: { before: string; after: string };
+  reserveId?: number;
 };
 
 // One request per (spoke, wallet, block): the opened card's grid and its
@@ -48,7 +52,13 @@ const reads = pageRead<Loaded>(
   fetchParsed((body) => {
     const d = body as Partial<Loaded>;
     return d.before && d.after
-      ? { before: d.before, after: d.after, collateral: d.collateral, premiumDebt: d.premiumDebt }
+      ? {
+          before: d.before,
+          after: d.after,
+          collateral: d.collateral,
+          premiumDebt: d.premiumDebt,
+          reserveId: d.reserveId,
+        }
       : null;
   }),
 );
@@ -90,15 +100,25 @@ export function useHealthFactorAround(
 
 export const hfOf = (wad: string | null): number | null => (wad == null ? null : healthFactorFromWad(BigInt(wad)));
 
+/** Whether the read's reserve is the event's. The read finds it by its token,
+ *  which a spoke can list once per hub, so the ids decide. */
+export const readsReserve = (hf: HealthFactorAround, reserveId: number | undefined): boolean =>
+  hf.status === "ok" && hf.reserveId != null && hf.reserveId === reserveId;
+
 /** The position's premium at one end of the read, for a debt receipt: its risk
- *  premium and, where the reserve was found, its premium debt there. Undefined
- *  until the read lands or where an older answer lacks the premium. */
+ *  premium and, where the read is of the receipt's reserve, its premium debt
+ *  there. Undefined until the read lands or where an older answer lacks the
+ *  premium. */
 export function premiumAt(
   hf: HealthFactorAround,
   end: "before" | "after",
-): { block: number; riskPremiumBps: number; premiumDebt: string | null } | undefined {
+  reserveId: number | undefined,
+): AaveV4PremiumAt | undefined {
   if (hf.status !== "ok") return undefined;
   const bps = hf[end].riskPremiumBps;
   if (bps == null) return undefined;
-  return { block: hf[end].block, riskPremiumBps: bps, premiumDebt: hf.premiumDebt?.[end] ?? null };
+  const at = { block: hf[end].block, riskPremiumBps: bps };
+  return readsReserve(hf, reserveId) && hf.premiumDebt
+    ? { ...at, premiumDebt: hf.premiumDebt[end] }
+    : { ...at, premiumDebt: null };
 }

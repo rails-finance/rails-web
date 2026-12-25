@@ -146,9 +146,11 @@ export function spokeToMarkdown(args: AaveV4SpokeMarkdownArgs): string {
   const peak = (r: AaveV4UsdResult | null) =>
     r == null ? "none" : r.prov == null ? aaveV4NoFigureLine(r) : usd(r.usd);
   lines.push(
-    `- **Peak supply:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, card.peakSupply, card.peakSupplyUnpriced))}`,
+    `- **Peak supply:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, card.peakSupply, card.peakSupplyUnpriced, card.peakSupplyWithheld))}`,
   );
-  lines.push(`- **Peak debt:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, card.peakDebt, card.peakDebtUnpriced))}`);
+  lines.push(
+    `- **Peak debt:** ${peak(aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, card.peakDebt, card.peakDebtUnpriced, card.peakDebtWithheld))}`,
+  );
   const opened = args.events[0]?.timestamp;
   const last = args.events[args.events.length - 1]?.timestamp;
   if (opened) lines.push(`- **Opened:** ${fmtUtc(opened)}`);

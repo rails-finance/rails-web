@@ -38,7 +38,8 @@ import {
   sameToken,
 } from "@/lib/aave-v4/utils/position-calculation";
 import { borrowRatesByDebt } from "@/lib/aave-v4/borrow-rate";
-import { hubSuffix } from "@/lib/aave-v4/hub-rows";
+import { hubSuffix, TRACE } from "@/lib/aave-v4/hub-rows";
+import { RunningBalances, type RunningReserve } from "@/lib/aave-v4/running-balances";
 import { assetClass } from "@/lib/aave-v4/asset-class";
 import { AT_LINE_HF } from "@/lib/aave-v4/format";
 import { SINGLE_COLLATERAL_SHARE } from "@/lib/aave-family/liquidation-read";
@@ -70,6 +71,9 @@ export interface ReserveStats {
   liquidationCount: number;
   eventCount: number;
   collateralEnabled?: boolean;
+  /** The token is supplied on two hubs whose last switches differ: the events
+   *  do not say whether it is collateral, and `collateralEnabled` is unset. */
+  collateralUnclear?: true;
   debtSeries: DebtPoint[];
   peakDebt: number;
   peakDebtTimestamp: number;
@@ -145,6 +149,9 @@ export interface AaveEconomicsResult {
    *  each out: the peak draws no figure and names them. */
   peakSupplyUnpriced?: string[];
   peakDebtUnpriced?: string[];
+  /** Set where the side's peak has no figure for another reason. */
+  peakSupplyWithheld?: AaveV4PeakWithheld;
+  peakDebtWithheld?: AaveV4PeakWithheld;
 }
 
 /** A peak as its receipt reads it: the block it stood at, and each reserve's
@@ -155,6 +162,15 @@ export interface AaveV4Peak {
   /** Instants the walk skipped for an unpriced holding: the figure is then a
    *  lower bound. */
   skipped?: boolean;
+}
+
+/** Why a side's peak has no figure, though its prices were read: an event's
+ *  balances were not stated and its amounts leave the interest out
+ *  (`unsettled`, naming the tokens), or the rows are a window of the
+ *  position's (`partial`). */
+export interface AaveV4PeakWithheld {
+  state: "unsettled" | "partial";
+  symbols: string[];
 }
 
 /** An event's stored price, where it is the oracle's on-chain read (server
@@ -210,6 +226,9 @@ export interface AaveSpokeCardInfo {
   peakDebt?: AaveV4Peak;
   peakSupplyUnpriced?: string[];
   peakDebtUnpriced?: string[];
+  /** Set where the side's peak has no figure for another reason. */
+  peakSupplyWithheld?: AaveV4PeakWithheld;
+  peakDebtWithheld?: AaveV4PeakWithheld;
   collRatio: number | null;
   /** By the chain read, else its shares, else the index (lib/aave-v4/holds.ts). */
   isClosed: boolean;
@@ -299,9 +318,15 @@ export interface AaveSpokeCardInfo {
   /** Its latest life; null where the page holds a window of the history or an
    *  event states no shares (lib/aave-v4/latest-life.ts). */
   lastLife: AaveV4LatestLife | null;
-  /** The four peak fields over the last life alone, where the position is closed
+  /** The peak fields over the last life alone, where the position is closed
    *  and had emptied before; absent where an asset of that life has no price. */
-  lastLifePeaks?: Pick<AaveSpokeCardInfo, "peakSupply" | "peakDebt" | "peakSupplyUnpriced" | "peakDebtUnpriced">;
+  lastLifePeaks?: Pick<
+    AaveSpokeCardInfo,
+    "peakSupply" | "peakDebt" | "peakSupplyUnpriced" | "peakDebtUnpriced" | "peakSupplyWithheld" | "peakDebtWithheld"
+  >;
+  /** A supply's token stands on two hubs whose last switches differ, by the
+   *  events alone: which supplies are collateral is not known. */
+  collateralUnclear?: true;
   /** True when the life's FINAL event is a liquidation — the position's own
    *  transactions never resumed after the seizure. Distinguishes the closed
    *  explanation's two liquidated tellings ("ended in liquidation" vs "ran
@@ -606,6 +631,15 @@ function markUnpriced(stats: ReserveStats, flow: NonNullable<ReserveStats["unpri
   if (!flows.includes(flow)) flows.push(flow);
 }
 
+/** A side's balances per token, its reserves added together. */
+function perToken(rows: readonly RunningReserve[]): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const r of rows) out.set(r.symbol, (out.get(r.symbol) ?? 0) + r.amount);
+  return out;
+}
+
+const reserveKey = (id: number | undefined, hub: string | undefined): string => (id != null ? `#${id}` : (hub ?? ""));
+
 export function calculateAaveEconomics(
   events: BaseActivityEvent[],
   eventIndexMap?: Map<string, number>,
@@ -631,8 +665,16 @@ export function calculateAaveEconomics(
   const reserveMap = new Map<string, ReserveStats>();
   let totalGasCostEth: number | null = 0;
 
-  const runningDebt = new Map<string, number>();
-  const runningSupply = new Map<string, number>();
+  const running = new RunningBalances();
+  const blockCount = new Map<number, number>();
+  for (const e of sorted) blockCount.set(e.blockNumber, (blockCount.get(e.blockNumber) ?? 0) + 1);
+  // Each reserve's last collateral switch, by token and reserve.
+  const switches = new Map<string, Map<string, boolean>>();
+  const switched = (ctx: AaveV4Context, on: boolean) => {
+    const of = switches.get(ctx.reserveSymbol ?? "?") ?? new Map<string, boolean>();
+    of.set(reserveKey(ctx.reserveId, ctx.hub), on);
+    switches.set(ctx.reserveSymbol ?? "?", of);
+  };
   // Per-symbol price at that reserve's most-recent event ("price-at-the-time").
   // Populated from the historic price plumbed on each event's context
   // (ctx.price / ctx.collateralPrice / ctx.debtPrice, sourced from the MV's
@@ -647,6 +689,8 @@ export function calculateAaveEconomics(
   // The reserves an instant was passed over for, having no on-chain price yet.
   const peakSupplyUnpriced = new Set<string>();
   const peakDebtUnpriced = new Set<string>();
+  // The tokens an instant's balance was not settled for.
+  const unsettled = { supply: new Set<string>(), debt: new Set<string>() };
   // Portfolio-wide high-water marks: the largest the SUMMED running balances
   // (priced at the time — see reservePrice) ever reached at a single moment.
   // Tracked across the whole timeline rather than per-reserve so two assets that
@@ -702,17 +746,13 @@ export function calculateAaveEconomics(
         liquidatedCollateralUsd: 0,
       };
       reserveMap.set(symbol, stats);
-      runningDebt.set(symbol, 0);
-      runningSupply.set(symbol, 0);
     }
     stats.eventCount++;
 
     switch (ctx.eventType) {
       case "supply": {
         stats.supplied += amount;
-        const supply = (runningSupply.get(symbol) ?? 0) + amount;
-        runningSupply.set(symbol, supply);
-        if (supply > stats.peakSupply) stats.peakSupply = supply;
+        if (ctx.alsoToggledCollateral) switched(ctx, true);
         if (amount > 0)
           stats.flowEvents.push({
             timestamp: event.timestamp,
@@ -728,7 +768,6 @@ export function calculateAaveEconomics(
         stats.withdrawn += amount;
         if (priceNow > 0) addFlow(stats, "withdrawn", amount, ctx.price!);
         else if (amount > 0) markUnpriced(stats, "withdrawn");
-        runningSupply.set(symbol, Math.max(0, (runningSupply.get(symbol) ?? 0) - amount));
         if (amount > 0)
           stats.flowEvents.push({
             timestamp: event.timestamp,
@@ -742,7 +781,6 @@ export function calculateAaveEconomics(
       }
       case "borrow":
         stats.borrowed += amount;
-        runningDebt.set(symbol, (runningDebt.get(symbol) ?? 0) + amount);
         if (amount > 0)
           stats.flowEvents.push({
             timestamp: event.timestamp,
@@ -757,7 +795,6 @@ export function calculateAaveEconomics(
         stats.repaid += amount;
         if (priceNow > 0) addFlow(stats, "repaid", amount, ctx.price!);
         else if (amount > 0) markUnpriced(stats, "repaid");
-        runningDebt.set(symbol, (runningDebt.get(symbol) ?? 0) - amount);
         if (amount > 0)
           stats.flowEvents.push({
             timestamp: event.timestamp,
@@ -789,7 +826,6 @@ export function calculateAaveEconomics(
         if (debtPx != null && debtCovered > 0) addFlow(stats, "liquidatedDebt", debtCovered, ctx.debtPrice!);
         else if (debtCovered > 0) markUnpriced(stats, "liquidatedDebt");
         stats.liquidationCount++;
-        runningDebt.set(symbol, (runningDebt.get(symbol) ?? 0) - debtCovered);
         if (debtCovered > 0)
           stats.flowEvents.push({
             timestamp: event.timestamp,
@@ -829,8 +865,6 @@ export function calculateAaveEconomics(
                 liquidatedCollateralUsd: 0,
               };
               reserveMap.set(collSym, cs);
-              runningDebt.set(collSym, 0);
-              runningSupply.set(collSym, 0);
             }
             collStats = cs;
           }
@@ -843,7 +877,6 @@ export function calculateAaveEconomics(
           if (collPx != null && collSeized > 0)
             addFlow(collStats, "liquidatedCollateral", collSeized, ctx.collateralPrice!);
           else if (collSeized > 0) markUnpriced(collStats, "liquidatedCollateral");
-          runningSupply.set(collStats.symbol, Math.max(0, (runningSupply.get(collStats.symbol) ?? 0) - collSeized));
           collStats.flowEvents.push({
             timestamp: event.timestamp,
             amount: collSeized,
@@ -857,18 +890,9 @@ export function calculateAaveEconomics(
       }
       default:
         if (ctx.eventType === "collateral_toggle") {
-          stats.collateralEnabled = !!ctx.enabled;
+          switched(ctx, !!ctx.enabled);
         }
         break;
-    }
-
-    if (ctx.eventType === "borrow" || ctx.eventType === "repay" || ctx.eventType === "liquidation") {
-      const debt = Math.max(0, runningDebt.get(symbol) ?? 0);
-      stats.debtSeries.push({ timestamp: event.timestamp, debt, eventIndex: eventSeq });
-      if (debt > stats.peakDebt) {
-        stats.peakDebt = debt;
-        stats.peakDebtTimestamp = event.timestamp;
-      }
     }
 
     // Portfolio-wide high-water marks. Recompute the priced sum across all
@@ -880,11 +904,16 @@ export function calculateAaveEconomics(
     // Each instant is the sum of its shown products (lib/shared/shown-usd.ts),
     // and an instant holding a reserve with no on-chain price yet is no
     // candidate: a peak is never a partial sum (ui-jobs 743).
-    const instant = (running: Map<string, number>, unpriced: Set<string>): (AaveV4Peak & { usd: number }) | null => {
+    // No instant with an unsettled balance is a candidate either.
+    const instant = (side: "supply" | "debt", unpriced: Set<string>): (AaveV4Peak & { usd: number }) | null => {
+      const open = running[side].filter((r) => !r.settled);
+      if (open.length > 0) {
+        for (const r of open) unsettled[side].add(r.symbol);
+        return null;
+      }
       const legs: AaveV4Peak["legs"] = [];
       let usd = 0;
-      for (const [sym, bal] of running) {
-        const amount = Math.max(0, bal);
+      for (const [sym, amount] of perToken(running[side])) {
         if (amount <= 0) continue;
         const price = reservePrice.get(sym);
         if (price == null) {
@@ -899,16 +928,55 @@ export function calculateAaveEconomics(
       }
       return { block: event.blockNumber, legs, usd: Math.round(usd * 100) / 100 };
     };
-    const sNow = instant(runningSupply, peakSupplyUnpriced);
-    if (sNow && sNow.usd > peakSupplyUsd) {
-      peakSupplyUsd = sNow.usd;
-      peakSupply = { block: sNow.block, legs: sNow.legs };
-    }
-    const dNow = instant(runningDebt, peakDebtUnpriced);
-    if (dNow && dNow.usd > peakDebtUsd) {
-      peakDebtUsd = dNow.usd;
-      peakDebt = { block: dNow.block, legs: dNow.legs };
-    }
+    running.apply(ctx, blockCount.get(event.blockNumber) === 1, () => {
+      for (const [sym, amount] of perToken(running.supply)) {
+        const of = reserveMap.get(sym);
+        if (of && amount > of.peakSupply) of.peakSupply = amount;
+      }
+      for (const [sym, amount] of perToken(running.debt)) {
+        const of = reserveMap.get(sym);
+        if (of && amount > of.peakDebt) Object.assign(of, { peakDebt: amount, peakDebtTimestamp: event.timestamp });
+      }
+      const sNow = instant("supply", peakSupplyUnpriced);
+      if (sNow && sNow.usd > peakSupplyUsd) {
+        peakSupplyUsd = sNow.usd;
+        peakSupply = { block: sNow.block, legs: sNow.legs };
+      }
+      const dNow = instant("debt", peakDebtUnpriced);
+      if (dNow && dNow.usd > peakDebtUsd) {
+        peakDebtUsd = dNow.usd;
+        peakDebt = { block: dNow.block, legs: dNow.legs };
+      }
+    });
+    if (ctx.eventType === "borrow" || ctx.eventType === "repay" || ctx.eventType === "liquidation")
+      stats.debtSeries.push({
+        timestamp: event.timestamp,
+        debt: perToken(running.debt).get(symbol) ?? 0,
+        eventIndex: eventSeq,
+      });
+  }
+
+  for (const [symbol, of] of switches) {
+    const stats = reserveMap.get(symbol);
+    if (!stats) continue;
+    // The reserves still supplied; one with no switch seen is not collateral.
+    const held = running.supply.filter((r) => r.symbol === symbol && r.amount > TRACE);
+    const on = held.length > 0 ? held.map((r) => of.get(reserveKey(r.id, r.hub)) ?? false) : [[...of.values()].at(-1)!];
+    if (on.every((x) => x === on[0])) stats.collateralEnabled = on[0];
+    else stats.collateralUnclear = true;
+  }
+
+  // A peak an unsettled instant may have passed has no figure.
+  const noPeak = (side: "supply" | "debt") => unsettled[side].size > 0;
+  if (noPeak("supply")) {
+    peakSupply = undefined;
+    peakSupplyUsd = 0;
+    peakSupplyUnpriced.clear();
+  }
+  if (noPeak("debt")) {
+    peakDebt = undefined;
+    peakDebtUsd = 0;
+    peakDebtUnpriced.clear();
   }
 
   return {
@@ -927,6 +995,10 @@ export function calculateAaveEconomics(
     // Named only where no instant survived: the peak then has no figure.
     peakSupplyUnpriced: peakSupply ? [] : [...peakSupplyUnpriced],
     peakDebtUnpriced: peakDebt ? [] : [...peakDebtUnpriced],
+    ...(noPeak("supply")
+      ? { peakSupplyWithheld: { state: "unsettled" as const, symbols: [...unsettled.supply] } }
+      : {}),
+    ...(noPeak("debt") ? { peakDebtWithheld: { state: "unsettled" as const, symbols: [...unsettled.debt] } } : {}),
   };
 }
 
@@ -1064,8 +1136,10 @@ export function buildSpokeCards(
     // Portfolio-wide single-instant high-water marks (computed in
     // calculateAaveEconomics over the running balances) — NOT a sum of per-asset
     // peaks, which would overstate by combining peaks from different moments.
-    const peakSupplyUsd = g.result.peakSupplyUsd;
-    const peakDebtUsd = g.result.peakDebtUsd;
+    // A window of the rows does not reach every instant, so it has no peak.
+    const partial: AaveV4PeakWithheld | undefined = whole ? undefined : { state: "partial", symbols: [] };
+    const peakSupplyUsd = partial ? 0 : g.result.peakSupplyUsd;
+    const peakDebtUsd = partial ? 0 : g.result.peakDebtUsd;
     const liveSupplying = heldSymbols(g.result.reserves, (r) => Math.max(0, r.supplied - r.withdrawn), prices);
     const liveBorrowing = heldSymbols(g.result.reserves, (r) => Math.max(0, r.borrowed - r.repaid), prices);
     const supplyingSymbols =
@@ -1187,10 +1261,13 @@ export function buildSpokeCards(
       totalDebtUsd: g.totalDebtUsd,
       peakSupplyUsd,
       peakDebtUsd,
-      peakSupply: g.result.peakSupply,
-      peakDebt: g.result.peakDebt,
+      peakSupply: partial ? undefined : g.result.peakSupply,
+      peakDebt: partial ? undefined : g.result.peakDebt,
       peakSupplyUnpriced: g.result.peakSupplyUnpriced,
       peakDebtUnpriced: g.result.peakDebtUnpriced,
+      peakSupplyWithheld: partial ?? g.result.peakSupplyWithheld,
+      peakDebtWithheld: partial ?? g.result.peakDebtWithheld,
+      ...(g.result.reserves.some((r) => r.collateralUnclear) ? { collateralUnclear: true as const } : {}),
       collRatio: g.collRatio,
       isClosed: state?.holds === false,
       owes: state?.owes ?? g.totalDebtUsd > 0,
@@ -1224,6 +1301,8 @@ export function buildSpokeCards(
               peakDebt: since.peakDebt,
               peakSupplyUnpriced: undefined,
               peakDebtUnpriced: undefined,
+              peakSupplyWithheld: undefined,
+              peakDebtWithheld: undefined,
             },
           }
         : {}),

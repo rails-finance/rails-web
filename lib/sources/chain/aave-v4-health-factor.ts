@@ -59,6 +59,9 @@ export interface AaveV4HealthFactorResponse {
    *  block N, in token units (getUserDebt's second figure). Absent where
    *  `collateral` is. */
   premiumDebt?: { before: string; after: string };
+  /** The spoke's id of the reserve the two are of: the first that lists the
+   *  asset, which a spoke can list once per hub. */
+  reserveId?: number;
 }
 
 /** From rails-server's at-block store first (lib/sources/api/aave-v4-at-block.ts),
@@ -119,7 +122,9 @@ export async function readHealthFactorAroundFromChain(
     return found;
   };
   // The reserve's collateral flag and premium debt either side of the block.
-  const readReserve = async (): Promise<Pick<AaveV4HealthFactorResponse, "collateral" | "premiumDebt"> | undefined> => {
+  const readReserve = async (): Promise<
+    Pick<AaveV4HealthFactorResponse, "reserveId" | "collateral" | "premiumDebt"> | undefined
+  > => {
     const reserve = await findReserve();
     if (reserve == null) return undefined;
     const id = BigInt(reserve.id);
@@ -141,7 +146,7 @@ export async function readHealthFactorAroundFromChain(
         }) as Promise<readonly [bigint, bigint]>,
       ]);
     const [[sb, db], [sa, da]] = await Promise.all([at(block - 1), at(block)]);
-    return settleHealthFactorReserve(reserve.decimals, { status: sb, debt: db }, { status: sa, debt: da });
+    return settleHealthFactorReserve(reserve.id, reserve.decimals, { status: sb, debt: db }, { status: sa, debt: da });
   };
   const [before, after, reserve] = await Promise.all([
     read(block - 1),

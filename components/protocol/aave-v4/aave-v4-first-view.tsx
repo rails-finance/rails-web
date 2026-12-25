@@ -205,10 +205,13 @@ export function AaveV4FirstView({
   const debt = aaveV4SpokeSideUsd(spoke, "debt");
   const weighed = collateral?.prov != null && debt?.prov != null;
   const unseen = !chain && owes && spoke.supplyingSymbols.length === 0 && spoke.totalSupplyUsd <= 0;
+  // Whether its supplies are collateral is the read's to say too, where the
+  // events leave one token on on one hub and off on another.
+  const unsaid = unseen || (!chain && owes && spoke.collateralUnclear === true);
   const slots = aaveFamilyFirstViewSlots({
     card: card.outcome
       ? { ...card, outcome: { ...card.outcome, dates: [{ at: endedAt }] } }
-      : onLiveRead(card, live !== null && !chain ? "failed" : live, prices, unseen),
+      : onLiveRead(card, live !== null && !chain ? "failed" : live, prices, unsaid),
     empty: [
       // Which supplies are collateral is the read's to say.
       ...(chain && spoke.supplyBreakdown.collateralSymbols.length === 0 ? ["collateral"] : []),
@@ -237,8 +240,8 @@ export function AaveV4FirstView({
     peakUnpriced:
       headUnpriced(card, PEAKS) ||
       [
-        aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply, spoke.peakSupplyUnpriced),
-        aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt, spoke.peakDebtUnpriced),
+        aaveV4PeakState(AAVE_V4_PEAK_WHAT.supply, spoke.peakSupply, spoke.peakSupplyUnpriced, spoke.peakSupplyWithheld),
+        aaveV4PeakState(AAVE_V4_PEAK_WHAT.debt, spoke.peakDebt, spoke.peakDebtUnpriced, spoke.peakDebtWithheld),
       ].some((s) => s != null && s.prov == null),
     closedFigures: ctokenClosedFigures(r, borrowedEver, W, AAVE_V4_LIFE_PROV),
     borrowedAtPeak: last ? spoke.lastLife?.borrowed === true : borrowedEver,
@@ -278,7 +281,7 @@ export function AaveV4FirstView({
   };
   const [supplied] = said.headlines;
   const debtSaid = said.headlines.find((h) => h.hook === "debt" && !h.pending);
-  const summary = unseen ? (
+  const summary = unsaid ? (
     debtSaid && (
       <>
         {fillNodes(W.owesOnly, { debt: debtSaid.said ?? debtSaid.value }, NAME)}

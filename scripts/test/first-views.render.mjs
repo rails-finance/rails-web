@@ -1286,6 +1286,8 @@ const v4Liq = (day, [weth, usdc]) =>
     liquidatedCollateralAmount: "0.5",
     debtToCover: "900",
     amount: "900",
+    supplyAfter: String(weth),
+    debtAfter: String(usdc),
     collateralPrice: v4At(1900),
     debtPrice: v4At(1),
     debtInterestSincePrevious: "3",
@@ -1308,6 +1310,22 @@ const v4Taken = (d) => [
   v4Coll(d + 20, "withdraw", 0.5, [0, 0]),
 ];
 const v4Open = [v4Coll(0, "supply", 1, [1, 0]), v4Debt(1, "borrow", 1000, [1, 1000], { borrowAPR: "0.05" })];
+const v4Switch = (day, hub, enabled) =>
+  v4Ev(day, "collateral_toggle", {
+    reserveSymbol: "WETH",
+    reserveId: hub === "core" ? 0 : 5,
+    hub,
+    enabled,
+    ...v4Snap(2, 1000),
+  });
+// WETH on two hubs, on as collateral on one.
+const v4Split = (primeOn) => [
+  v4Coll(0, "supply", 1, [1, 0], { hub: "core" }),
+  v4Coll(1, "supply", 1, [1, 0], { hub: "prime", reserveId: 5 }),
+  v4Switch(2, "core", true),
+  v4Switch(3, "prime", primeOn),
+  v4Debt(4, "borrow", 1000, [2, 1000]),
+];
 const V4_PRICES = {
   "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": { symbol: "WETH", usd: 2000, source: "iaave-oracle" },
   "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": { symbol: "USDC", usd: 1, source: "iaave-oracle" },
@@ -1454,6 +1472,16 @@ process.stdout.write(
       v4Chain(0.5, 0),
     ),
     v4Repaid: v4(v4Repaid(0), v4Chain(0, 0)),
+    // The hub was not read at the repayment: its amount leaves interest out.
+    v4Unsettled: v4(
+      v4Repaid(0).map((e, i) =>
+        i === 2 ? { ...e, context: { ...e.context, data: { ...e.context.data, balanceBasis: undefined } } } : e,
+      ),
+      v4Chain(0, 0),
+    ),
+    v4SplitOut: v4(v4Split(false), null),
+    v4SplitFailed: v4(v4Split(false), "failed"),
+    v4BothOn: v4(v4Split(true), "failed"),
     // Its collateral came as shares from a liquidation: no event supplied it.
     v4Unsupplied: v4([v4Debt(1, "borrow", 1000, [0, 1000])], null),
     v4UnsuppliedFailed: v4([v4Debt(1, "borrow", 1000, [0, 1000])], "failed"),

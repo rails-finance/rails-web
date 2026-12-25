@@ -1205,6 +1205,20 @@ test("Aave V4: a price never decides whether the position is open or owes", () =
   has("v4SurvivorRepaid", "It was last liquidated on 6 Jan 2026.");
 });
 
+test("Aave V4: a peak the events do not settle stands as a dash with its reason", () => {
+  has("v4Unsettled", "Peak collateral $2.0K");
+  has("v4Unsettled", "The index has not read the hub at one of the USDC events");
+  has("v4Unsettled", "so this figure is not shown. — Outcome Closed 11 Jan 2026");
+  lacks("v4Unsettled", "At its peak");
+});
+
+test("Aave V4: with a token on as collateral on one hub alone, the live read says what is collateral", () => {
+  has("v4SplitFailed", "Collateral not read");
+  has("v4SplitFailed", "Its collateral was not read.");
+  for (const k of ["v4SplitOut", "v4SplitFailed"]) for (const w of ["not collateral", "WETH"]) lacks(k, w);
+  has("v4BothOn", "2 WETH");
+});
+
 test("Aave V4: a closed position states its last life", () => {
   has("v4Repaid", "was closed on 11 Jan 2026. At its peak it supplied $2.0K and owed $1.0K");
   has("v4Repaid", "to the event that emptied it. 10 days");

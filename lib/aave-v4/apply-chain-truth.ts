@@ -274,6 +274,7 @@ export function patchSpokeCardWithChain(
 
   return {
     ...card,
+    collateralUnclear: undefined,
     factorUnread: factorUnread || undefined,
     debtHubs: debtHubsOf(
       chain.reserves.map((r) => ({ hub: r.hub, hasDebt: scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0 })),

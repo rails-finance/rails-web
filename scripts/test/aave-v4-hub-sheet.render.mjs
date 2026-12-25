@@ -161,6 +161,27 @@ const factors = [
   ),
 ];
 
+// The premium read is of the first reserve that lists the token.
+const { premiumAt, readsReserve } = await import("../../lib/aave-v4/use-health-factor-around.ts");
+const { chainBalanceProv } = await import("../../lib/aave-v4/position-provenance.ts");
+const premiumOf = (hf, reserveId) =>
+  chainBalanceProv("Balance", { asset: "USDC" }, "debt", {}, premiumAt(hf, "after", reserveId)).summary;
+const read = (reserveId, riskPremiumBps = 250) => ({
+  status: "ok",
+  before: { block: 1, wad: null, riskPremiumBps },
+  after: { block: 2, wad: null, riskPremiumBps },
+  premiumDebt: { before: "1", after: "12.5" },
+  collateral: { before: true, after: true },
+  ...(reserveId == null ? {} : { reserveId }),
+});
+const premium = {
+  own: premiumOf(read(7), 7),
+  other: premiumOf(read(7), 27),
+  otherAtZero: premiumOf(read(7, 0), 27),
+  older: premiumOf(read(undefined), 7),
+  flag: [readsReserve(read(7), 7), readsReserve(read(7), 27), readsReserve(read(undefined), undefined)],
+};
+
 const page = load("two-hubs");
 const card = aaveV4SpokeShareCardModel({ chain: page.chain, events: page.timeline.events }, page.wallet, {
   spokeName: page.timeline.events[0].context.data.spokeName,
@@ -170,4 +191,4 @@ const listed = AAVE_V4_POSITIONS_TABLE.sides.map((s) =>
   s.held({ reserves: page.chain.reserves }).map((h) => [h.symbol, h.amount]),
 );
 
-console.log(JSON.stringify({ pages, liquidated, nameless, factors, rates, card: card?.stats, listed }));
+console.log(JSON.stringify({ pages, liquidated, nameless, factors, premium, rates, card: card?.stats, listed }));

@@ -46,8 +46,9 @@ export interface AaveV4UsdRow {
 export type AaveV4UsdResult =
   | { prov: Provenance; usd: number; missing: [] }
   /** No figure: `missing` names the assets with no on-chain price; `state`
-   *  says the oracle read is still loading or did not answer. */
-  | { prov: null; usd: null; missing: string[]; state?: "pending" | "failed" };
+   *  says the oracle read is still loading or did not answer, or why a peak
+   *  has none (`AaveV4PeakWithheld`). */
+  | { prov: null; usd: null; missing: string[]; state?: "pending" | "failed" | "unsettled" | "partial" };
 
 /** The figure and its receipt; where a held row has no on-chain price, no
  *  figure and the assets to name. Null with nothing held. */
@@ -150,13 +151,15 @@ function peakReceipt(
 }
 
 /** A peak as the card draws it: the receipt's figure, or no figure and the
- *  reserves no instant could be priced without; null where the side never
+ *  reserves no instant could be priced or settled without; null where the side never
  *  held anything (ui-jobs 743). */
 export function aaveV4PeakState(
   what: string,
   peak: Parameters<typeof aaveV4PeakReceipt>[1] | undefined,
   unpriced: readonly string[] | undefined,
+  withheld?: { state: "unsettled" | "partial"; symbols: readonly string[] },
 ): AaveV4UsdResult | null {
+  if (withheld) return { prov: null, usd: null, missing: [...withheld.symbols], state: withheld.state };
   if (peak) return aaveV4PeakReceipt(what, peak);
   return unpriced && unpriced.length > 0 ? { prov: null, usd: null, missing: [...unpriced] } : null;
 }
