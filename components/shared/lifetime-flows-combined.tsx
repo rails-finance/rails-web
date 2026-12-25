@@ -2172,7 +2172,7 @@ export function PriceLinesHeading({
   const none = priceReadout(s, day, gapDays)
     ? null
     : s.health
-      ? `No ${viewWord(s.asset.symbol)}`
+      ? noHealthWords(s, day)
       : s.unread && day <= s.unread.through
         ? s.unread.text
         : "No price recorded";
@@ -2232,6 +2232,12 @@ export function PriceLinesHeading({
       )}
     </div>
   );
+}
+
+/** "No health factor", with the reason where the series knows it. */
+function noHealthWords(s: FlowPriceSeries, day: number): string {
+  const why = s.noneWhy?.(day);
+  return `No ${viewWord(s.asset.symbol)}${why ? `: ${why}` : ""}`;
 }
 
 /** The tip's figures at the cursor's day: the asset and its price, and the
@@ -2321,11 +2327,7 @@ function PriceFigures({
         </span>
       ) : (
         <span data-price-readout="" data-price-none={s.unread && day <= s.unread.through ? "unread" : ""}>
-          {s.health
-            ? `No ${viewWord(s.asset.symbol)}`
-            : s.unread && day <= s.unread.through
-              ? s.unread.text
-              : "No price recorded"}
+          {s.health ? noHealthWords(s, day) : s.unread && day <= s.unread.through ? s.unread.text : "No price recorded"}
         </span>
       )}
       {showLevel && lv && levelProv && (
