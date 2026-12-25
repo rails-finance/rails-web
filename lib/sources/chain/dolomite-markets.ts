@@ -125,6 +125,8 @@ export interface DolomiteMarketRow {
   /** Borrow APR (%): getMarketInterestRate (per second, 1e18) × seconds/year.
    *  The protocol's own rate at head — the index accrues on read. */
   borrowAprPct: number | null;
+  /** getMarketInterestRate, a raw 1e18 integer. */
+  borrowRatePerSecond?: string | null;
   /** Supply APR (%): borrow × utilisation × earningsRate — Dolomite's own
    *  formula, every input the core's. */
   supplyAprPct: number | null;
@@ -329,6 +331,7 @@ export async function loadDolomiteMarkets(): Promise<DolomiteMarketsResponse> {
           liquidationSpread != null && spreadPremium != null ? liquidationSpread * (1 + spreadPremium) : null,
         borrowAprPct,
         supplyAprPct,
+        borrowRatePerSecond: rateRaw?.value.toString() ?? null,
         isClosing,
         priceAliasOf: null, // filled below from raw price equality
       });

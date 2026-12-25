@@ -232,6 +232,7 @@ export async function loadDolomitePositionFromChain(
         marginPremium: premium,
         borrowAprPct,
         supplyAprPct,
+        utilisation,
         isClosing: ok<boolean>(second[base + 5]),
       };
     });
@@ -259,6 +260,7 @@ export async function loadDolomitePositionFromChain(
       },
       marginRatio,
       liquidationSpread,
+      earningsRate,
       override,
       marginRatioForAccount,
       requiredCollateralization: marginRatioForAccount != null ? 1 + marginRatioForAccount : null,

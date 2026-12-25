@@ -85,6 +85,8 @@ export interface CompoundMarketChainResponse {
   utilization: number;
   supplyApr: number;
   borrowApr: number;
+  /** The Comet's per-second rates behind the two, raw 1e18 integers. */
+  ratePerSecond?: { supply: string; borrow: string };
   /** Minimum base borrow, in base tokens. */
   baseBorrowMin: number;
   /** True when the chain RPC read failed and we returned an empty stub. */

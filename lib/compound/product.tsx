@@ -196,6 +196,7 @@ function ctxOf(data: CompoundV3MarketsResponse, chain: CometChainKey, m: Compoun
       comet: m.comet,
       baseSymbol: m.baseSymbol,
       quoteUnit: m.quoteUnit,
+      ratePerSecond: m.ratePerSecond,
     },
   };
 }

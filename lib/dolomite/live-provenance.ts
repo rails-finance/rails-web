@@ -22,6 +22,7 @@
 import { allDigits, usdRow } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { DOLOMITE_ADDRESSES } from "./asset-catalog";
+import { supplyRateRows, type SupplyRateTerms } from "./supply-rate-rows";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 
 const LANE_VIA = "GET /api/chain/dolomite/position";
@@ -208,7 +209,12 @@ export function dolomiteMarginPremiumProv(symbol: string, marketId: number, read
 }
 
 /** One market's supply rate: Dolomite's formula over core reads. */
-export function dolomiteSupplyRateProv(symbol: string, marketId: number, readBy?: ServerRead | null): Provenance {
+export function dolomiteSupplyRateProv(
+  symbol: string,
+  marketId: number,
+  terms: SupplyRateTerms,
+  readBy?: ServerRead | null,
+): Provenance {
   return stampServerRead(
     {
       kind: "chain-derived",
@@ -221,16 +227,7 @@ export function dolomiteSupplyRateProv(symbol: string, marketId: number, readBy?
       contract: MARGIN,
       via: `${LANE_VIA} · borrow APR × utilisation × getEarningsRate @ head`,
       formula: "borrow APR × utilisation × earnings rate",
-      inputs: [
-        {
-          label: "borrow APR",
-          kind: "chain-derived",
-          pclass: "state",
-          note: "getMarketInterestRate × seconds/year @ head",
-        },
-        { label: "utilisation", kind: "chain-derived", pclass: "state", note: "borrowed ÷ supplied @ head" },
-        { label: "earnings rate", kind: "chain", pclass: "state", note: "getEarningsRate @ head" },
-      ],
+      inputs: supplyRateRows(terms),
     },
     readBy,
   );

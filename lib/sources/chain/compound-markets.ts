@@ -164,6 +164,8 @@ export interface CompoundV3MarketRow {
    *  rate at the current utilization × seconds per year. */
   supplyApr: number;
   borrowApr: number;
+  /** The Comet's per-second rates behind the two, raw 1e18 integers. */
+  ratePerSecond?: { supply: string; borrow: string };
 
   /** The market's reserve line in base units — SIGNED, can run negative. */
   reservesBase: number;
@@ -405,6 +407,7 @@ async function readMarkets(client: PublicClient, deployment: CometDeployment): P
       borrowKink: Number(p1[b + 4] as bigint) / FACTOR,
       supplyApr: (Number(p2[off2[i]] as bigint) * SECONDS_PER_YEAR) / FACTOR,
       borrowApr: (Number(p2[off2[i] + 1] as bigint) * SECONDS_PER_YEAR) / FACTOR,
+      ratePerSecond: { supply: String(p2[off2[i]]), borrow: String(p2[off2[i] + 1]) },
 
       reservesBase: Number(p1[b + 5] as bigint) / baseScale,
       targetReservesBase: Number(p1[b + 6] as bigint) / baseScale,
