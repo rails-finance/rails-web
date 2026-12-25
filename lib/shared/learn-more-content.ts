@@ -74,12 +74,14 @@ const listWords = (xs: string[]) =>
 
 /** What is on screen under the events heading: the events row alone, or the
  *  value line and the price chart over it (`charts`), or the price chart
- *  alone (`events` null). */
+ *  alone (`events` null). `underBars`: beside a pane the days' amounts are
+ *  bars, told apart from these parts, and the marks stand under them. */
 export function lifetimeFlowsStackContent(opts: {
   events: FlowEventsHelp | null;
+  underBars?: boolean;
   charts: { value: boolean; price: FlowPriceHelp | null; unit?: string; line?: string; activity?: string } | null;
 }): LearnMoreContent {
-  const { events, charts } = opts;
+  const { events, charts, underBars } = opts;
   const details: { bold: string; text: string }[] = [];
   if (charts?.value)
     details.push({
@@ -120,14 +122,18 @@ export function lifetimeFlowsStackContent(opts: {
       events.ownerRate && "a ring is the owner changing it",
     ].filter((m): m is string => !!m);
     const sentence = (t: string) => `${t[0].toUpperCase()}${t.slice(1)}.`;
-    details.push({
-      bold: "The events",
-      text: [
-        `a mark per day with events: ${listWords(hues)}${events.both ? "; half and half where both moved" : ""}.`,
-        "Above the middle, into the position; below, out of it.",
-        ...(marks.length ? [sentence(listWords(marks))] : []),
-      ].join(" "),
-    });
+    if (underBars) {
+      if (marks.length)
+        details.push({ bold: "The marks", text: `under the bars, on their days: ${listWords(marks)}.` });
+    } else
+      details.push({
+        bold: "The events",
+        text: [
+          `a mark per day with events: ${listWords(hues)}${events.both ? "; half and half where both moved" : ""}.`,
+          "Above the middle, into the position; below, out of it.",
+          ...(marks.length ? [sentence(listWords(marks))] : []),
+        ].join(" "),
+      });
     if (events.changesUnavailable)
       details.push({
         bold: "Protocol changes",
@@ -136,12 +142,14 @@ export function lifetimeFlowsStackContent(opts: {
     else if (events.changes?.length)
       details.push({
         bold: "The pink diamonds",
-        text: `along the top of the events row, a change the protocol made for every position on the day it took effect: ${listWords(events.changes.map(lowerFirst))}. Point at, focus or tap one for the value before and after, with its receipt. Each day's changes also have a row in the history below${events.noted?.length ? ", except a change a rate note there states" : ""}.`,
+        text: `${underBars ? "among the marks" : "along the top of the events row"}, a change the protocol made for every position on the day it took effect: ${listWords(events.changes.map(lowerFirst))}. Point at, focus or tap one for the value before and after, with its receipt. Each day's changes also have a row in the history below${events.noted?.length ? ", except a change a rate note there states" : ""}.`,
       });
   }
   details.push({
     bold: "The cursor",
-    text: `press and drag ${charts ? "a chart or the events" : "the events"} to move it; the date${events ? " under the events" : ""} shows its day, its arrows step between days with events.`,
+    text: underBars
+      ? "press and drag the chart or the bars to move it. The date over the charts is its day, and the arrows beside it step between days with events."
+      : `press and drag ${charts ? "a chart or the events" : "the events"} to move it; the date${events ? " under the events" : ""} shows its day, its arrows step between days with events.`,
   });
   return {
     title:
@@ -151,7 +159,9 @@ export function lifetimeFlowsStackContent(opts: {
           ? "How to read the events"
           : "How to read the price chart",
     intro: charts
-      ? `The ${events ? "charts and the events" : "chart"} share one time axis, oldest at the left, and one cursor.`
+      ? events
+        ? `The charts and the ${underBars ? "bars" : "events"} share one time axis, oldest at the left, and one cursor.`
+        : "The time axis has the oldest day at the left."
       : "The position's life, oldest at the left.",
     detailsHeading: "The parts:",
     details,

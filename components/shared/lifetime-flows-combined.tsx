@@ -1191,9 +1191,10 @@ export function CombinedFlows({
   const eventsOnlyHelp = lifetimeFlowsStackContent({ events: marks, charts: null });
   const stackHelp = lifetimeFlowsStackContent({
     events: marks,
+    underBars: joined,
     charts: {
       value: true,
-      price: priceBrief,
+      price: inRisk ? null : priceBrief,
       unit: lineUnitWords(model),
       line: valueLineWords(model),
       ...(model.activity && !split ? { activity: model.activity.help } : {}),

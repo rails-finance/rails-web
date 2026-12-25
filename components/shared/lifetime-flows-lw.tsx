@@ -715,7 +715,8 @@ export function LifetimeFlowsLw({
       view.current = target;
       const g = gridRef.current;
       const c = chart.current;
-      if (g && c && !needsRegrid(g, target, b, plotW(), MIN_STEP))
+      // A grid set and not drawn yet is another window's: this one sets its own.
+      if (g && c && !regrid.current && !needsRegrid(g, target, b, plotW(), MIN_STEP))
         c.timeScale().setVisibleLogicalRange({
           from: (target.from - g.start) / g.step,
           to: (target.to - g.start) / g.step - 1,
