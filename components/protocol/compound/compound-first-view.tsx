@@ -228,6 +228,35 @@ export function CompoundHeadingMenuRows({
   return <FirstViewMenuRows {...rest} id={null} status={status} />;
 }
 
+/** The debt the live read finds that the account's events do not show. An
+ *  account whose events leave a balance behind has it in them. */
+export function unlistedOf(
+  v: CompoundPositionView,
+  live: CompoundLiveRead,
+  history: LoadedHistory | undefined,
+  life: ReturnType<typeof compoundLifeOf>,
+) {
+  const chain = compoundLiveAnswer(live);
+  return chain && !(v.status !== "open" && life != null && life.to == null)
+    ? unlistedDebts(
+        [
+          {
+            key: "base",
+            symbol: v.base.symbol,
+            amount: scaleCompoundChainBalance(chain.borrowBalanceRaw || "0", chain.baseDecimals),
+            raw: chain.borrowBalanceRaw || "0",
+            decimals: chain.baseDecimals,
+            priceUsd: chain.quoteUnit === "USD" ? chain.basePrice : null,
+          },
+        ],
+        v.status === "open" && v.side === "borrow" ? ["base"] : [],
+        history,
+        chain.blockNumber,
+        (d) => [["base", d.baseAfter == null ? null : -Number(d.baseAfter)]],
+      )
+    : [];
+}
+
 export interface CompoundFirstViewProps {
   /** The page's account view, its balance the live read's where it landed. */
   v: CompoundPositionView;
@@ -316,26 +345,8 @@ export function CompoundFirstView({
     ...(tips[h.hook] ? { tip: tips[h.hook] } : {}),
   });
   // An open account's headline is the read's debt already; the events may still
-  // not show it. An account whose events leave a balance behind has it in them.
-  const unlisted =
-    chain && !(v.status !== "open" && life != null && life.to == null)
-      ? unlistedDebts(
-          [
-            {
-              key: "base",
-              symbol: v.base.symbol,
-              amount: scaleCompoundChainBalance(chain.borrowBalanceRaw || "0", chain.baseDecimals),
-              raw: chain.borrowBalanceRaw || "0",
-              decimals: chain.baseDecimals,
-              priceUsd: chain.quoteUnit === "USD" ? chain.basePrice : null,
-            },
-          ],
-          v.status === "open" && v.side === "borrow" ? ["base"] : [],
-          history,
-          chain.blockNumber,
-          (d) => [["base", d.baseAfter == null ? null : -Number(d.baseAfter)]],
-        )
-      : [];
+  // not show it.
+  const unlisted = unlistedOf(v, live, history, life);
   const slots = cardFirstViewSlots({
     card,
     hook: "compound-first-view",

@@ -254,6 +254,8 @@ words:
     Not read on this page
   sheet_no_debt: |-
     No borrow balance
+  sheet_debt_unseen: |-
+    The account owes a debt now that its events do not show. What it owed after this event is not known.
   sheet_no_collateral: |-
     No collateral
   sheet_no_price: |-

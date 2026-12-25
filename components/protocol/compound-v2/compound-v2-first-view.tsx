@@ -141,7 +141,7 @@ export function CompoundV2HeadingMenuRows({
 }
 
 /** The debts the live read finds in markets the account's events show none in. */
-function unlistedOf(v: CompoundV2PositionView, live: CompoundV2LiveRead, history: LoadedHistory | undefined) {
+export function unlistedOf(v: CompoundV2PositionView, live: CompoundV2LiveRead, history: LoadedHistory | undefined) {
   const chain = compoundV2LiveAnswer(live);
   if (!chain) return [];
   return unlistedDebts(
