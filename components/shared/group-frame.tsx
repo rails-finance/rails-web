@@ -172,14 +172,14 @@ function WindowedMembers({ id, members, lead }: { id?: string; members: ReactNod
   }, [windowed]);
   const keyAt = (n: ReactNode) => (isValidElement(n) ? n.key : null);
   const ends = `${list.length} ${keyAt(list[0])} ${keyAt(list[list.length - 1])}`;
-  const live = useRef({ list, windowed });
-  live.current = { list, windowed };
+  const live = useRef({ list, windowed, drawn });
+  live.current = { list, windowed, drawn };
   const tell = useCallback(() => box.current?.dispatchEvent(new CustomEvent(GROUP_LIST_EVENT, { bubbles: true })), []);
   useEffect(() => {
     if (!box.current) return;
     return registerGroupList(box.current, {
       draw: (i) => handle.current?.draw(i),
-      isDrawn: (i) => !live.current.windowed || handle.current?.isDrawn(i) === true,
+      isDrawn: (i) => (live.current.windowed ? handle.current?.isDrawn(i) === true : i < live.current.drawn),
       times: () => live.current.list.map((n) => asMember(n)?.at ?? null),
     });
   }, []);

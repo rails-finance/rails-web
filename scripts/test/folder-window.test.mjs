@@ -538,6 +538,34 @@ test("with the timeline synced, a reader's row stays where members come in above
   await ctx.close();
 });
 
+test(
+  "with the timeline synced, a scroll by the page's own bar is not undone as members are drawn",
+  { skip },
+  async () => {
+    const { ctx, page, until, step } = await open({ at: 1000, count: 1200, sync: true, uneven: true });
+    await until((r) => r.at === 1000 && r.seen);
+    await step(-1);
+    await until((r) => r.at === 999 && r.seen);
+    await page.waitForTimeout(600);
+    // The bar moves the page with no wheel, touch or key, and the group draws members before the next frame.
+    const { by, off } = await page.evaluate(async () => {
+      const find = () => document.querySelector(`[data-event-id="${window.t.id(995)}"]`);
+      const was = find().getBoundingClientRect().top;
+      let by = 0;
+      window.addEventListener("scroll", () => document.dispatchEvent(new CustomEvent("group-list")));
+      for (let i = 0; i < 3; i++) {
+        window.scrollBy({ top: 150, behavior: "instant" });
+        by += 150;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      await new Promise((r) => setTimeout(r, 600));
+      return { by, off: was - find().getBoundingClientRect().top };
+    });
+    assert.ok(Math.abs(off - by) <= 3, `scrolled ${by}, moved ${off}`);
+    await ctx.close();
+  },
+);
+
 test("with the timeline synced, a step up from the history's foot is to the next member", { skip }, async () => {
   const { ctx, step, show, until } = await open({ count: 300, foot: true, sync: true });
   assert.ok((await show()).drawn <= DRAWN);

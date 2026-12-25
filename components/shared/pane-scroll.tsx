@@ -764,6 +764,9 @@ export function usePaneScroll<R>({
         if (!held) release();
         return;
       }
+      // The reader's own scroll (a drag of the scrollbar, find in page) lets the
+      // row go before a group draws members, which would bring the page back.
+      strayed();
       later();
     };
     const take = (e: Event) => {
