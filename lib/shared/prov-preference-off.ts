@@ -43,7 +43,6 @@ export const PROV_PREFERENCE_OFF: Readonly<Record<string, string>> = {
   "/ethereum/liquity-v1/staking/[wallet]/event/[eventId]": HELD,
   "/ethereum/liquity-v2/map": MAPS_HELD,
   "/ethereum/liquity-v2/map/[address]": MAPS_HELD,
-  "/ethereum/liquity-v2/redeemer/[address]": UNSWEPT,
   "/ethereum/morpho/map/[address]": MAPS_HELD,
   "/ethereum/spark/map/[address]": MAPS_HELD,
   "/ethereum/vaults/sbold": UNSWEPT,

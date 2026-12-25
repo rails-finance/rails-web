@@ -234,6 +234,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/liquity-v2/assets/[token]",
   "/ethereum/liquity-v2/branches",
   "/ethereum/liquity-v2/info",
+  "/ethereum/liquity-v2/redeemer/[address]",
   "/ethereum/liquity-v2/stability-pool",
   "/ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]",
   "/ethereum/liquity-v2/stability-pool/[collateralType]/[wallet]/event/[eventId]",

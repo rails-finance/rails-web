@@ -103,6 +103,7 @@ const PAGES = {
   "ipor-vaults": "/ethereum/ipor-fusion/vaults?fixture=sample",
   "ipor-vault": "/ethereum/ipor-fusion/vaults/0xc825779c89120eeef746c51130b362478e181d39?fixture=sample",
   "ipor-vault-remainder": "/ethereum/ipor-fusion/vaults/0x0f123fa8ee886ebdb9dcd28daa642e77bd6448c5?fixture=sample",
+  "liquity-v2-redeemer": `/ethereum/liquity-v2/redeemer/${held("liquity-v2-redeemer", "sample").address}?fixture=sample`,
   "cow-event": cowTrade(13796830, 38),
   "cow-event-no-fee": cowTrade(16807176, 31),
   "cow-swaps": "/ethereum/aave-v3/cow-swaps?figure=surplus&fixture=sample",

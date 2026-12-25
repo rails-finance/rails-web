@@ -23,12 +23,15 @@ import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { big, exactUnits } from "@/lib/liquity-v2/sp-math";
 import { liquityV2RedeemerHref } from "@/lib/liquity-v2/redeemer-routes";
-import { redeemerSumProv } from "@/lib/liquity-v2/redeemer-provenance";
-import type { LiquityV2RedeemerResponse } from "@/lib/sources/api/liquity-v2-redeemer";
+import { redeemerSumProv, type RedeemerSpan } from "@/lib/liquity-v2/redeemer-provenance";
+import type { LiquityV2RedeemerBranch, LiquityV2RedeemerResponse } from "@/lib/sources/api/liquity-v2-redeemer";
 import { RawFigure, tokenIcon } from "./sp-parts";
 import { positionLink } from "@/lib/shared/position-link";
 
 const BOLD = "BOLD";
+
+/** Each branch's first and last redemption, unix seconds. */
+export type BranchDates = Partial<Record<LiquityV2RedeemerBranch, { first: number; last: number }>>;
 
 function RedeemerMenuRows({ address }: { address: string }) {
   const [copied, setCopied] = useState<string | null>(null);
@@ -62,10 +65,16 @@ function branchStats(
   branches: LiquityV2RedeemerResponse["totals"]["branches"],
   c: "WETH" | "wstETH" | "rETH",
   served: string | null,
+  dates: BranchDates | null,
 ): { bold: PositionPanelRow; coll: PositionPanelRow } | null {
   const b = branches.find((x) => x.collateral_type === c);
   if (!b) return null;
   const branch = LIQUITY_V2_BRANCHES[c.toLowerCase()];
+  const span: RedeemerSpan = {
+    operations: b.operations,
+    first: { block: b.first_block, at: dates?.[c]?.first ?? null },
+    last: { block: b.last_block, at: dates?.[c]?.last ?? null },
+  };
   const bold = big(b.bold_raw);
   const coll = big(b.coll_raw);
   return {
@@ -74,7 +83,7 @@ function branchStats(
       label: `BOLD redeemed on ${c}`,
       asset: { symbol: BOLD, address: TOKEN_ADDRESSES.BOLD, figure: `${exactUnits(bold)} ${BOLD}` },
       value: (
-        <Prov info={redeemerSumProv("branchBold", served, c)}>
+        <Prov info={redeemerSumProv("branchBold", served, span, { branch: c })}>
           <RawFigure raw={bold} symbol={BOLD} />
         </Prov>
       ),
@@ -84,7 +93,7 @@ function branchStats(
       label: `${c} paid out of Troves`,
       asset: { symbol: c, address: branch.collateralAddr, figure: `${exactUnits(coll)} ${c}` },
       value: (
-        <Prov info={redeemerSumProv("branchColl", served, c)}>
+        <Prov info={redeemerSumProv("branchColl", served, span, { branch: c })}>
           <RawFigure raw={coll} symbol={c} />
         </Prov>
       ),
@@ -94,24 +103,35 @@ function branchStats(
 
 export function liquityV2RedeemerSlots({
   data,
+  firstAt,
   lastAt,
+  branchDates,
   explanation,
 }: {
   data: LiquityV2RedeemerResponse;
+  /** The oldest row's timestamp; null until it is read. */
+  firstAt: number | null;
   /** The newest row's timestamp. */
   lastAt: number | null;
+  /** Each branch's first and last redemption; null until every row is read. */
+  branchDates: BranchDates | null;
   explanation: ReactNode;
 }): PositionCardSlots {
   const t = data.totals;
   const served = data.served_thru_block;
   const boldAddr = TOKEN_ADDRESSES.BOLD;
   const total = big(t.bold_raw);
+  const span: RedeemerSpan = {
+    operations: t.operations,
+    first: { block: t.first_block, at: firstAt },
+    last: { block: t.last_block, at: lastAt },
+  };
   const heads: PositionCardHead[] = [
     {
       id: "bold",
       label: "BOLD redeemed",
       value: (
-        <Prov info={redeemerSumProv("bold", served)}>
+        <Prov info={redeemerSumProv("bold", served, span)}>
           <RawFigure raw={total} symbol={BOLD} />
         </Prov>
       ),
@@ -122,7 +142,7 @@ export function liquityV2RedeemerSlots({
       label: "Troves hit",
       tier: "measure",
       value: (
-        <Prov info={redeemerSumProv("troves", served)} value={String(t.troves_hit)}>
+        <Prov info={redeemerSumProv("troves", served, span, { result: t.troves_hit })} value={String(t.troves_hit)}>
           {t.troves_hit.toLocaleString("en-US")}
         </Prov>
       ),
@@ -132,7 +152,10 @@ export function liquityV2RedeemerSlots({
       label: "Transactions",
       tier: "measure",
       value: (
-        <Prov info={redeemerSumProv("transactions", served)} value={String(t.transactions)}>
+        <Prov
+          info={redeemerSumProv("transactions", served, span, { result: t.transactions })}
+          value={String(t.transactions)}
+        >
           {t.transactions.toLocaleString("en-US")}
         </Prov>
       ),
@@ -141,9 +164,9 @@ export function liquityV2RedeemerSlots({
 
   // One pair of stats per branch, three branches at most: six, the cap.
   const pairs = [
-    branchStats(t.branches, "WETH", served),
-    branchStats(t.branches, "wstETH", served),
-    branchStats(t.branches, "rETH", served),
+    branchStats(t.branches, "WETH", served, branchDates),
+    branchStats(t.branches, "wstETH", served, branchDates),
+    branchStats(t.branches, "rETH", served, branchDates),
   ];
   const left = pairs.flatMap((p) => (p ? [p.bold] : []));
   const right = pairs.flatMap((p) => (p ? [p.coll] : []));

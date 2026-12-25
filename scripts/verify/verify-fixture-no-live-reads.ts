@@ -257,7 +257,7 @@ const listed: FixturePage[] = [
     return positionPages("llamalend", "llamalend-position-page", n, `/ethereum/llamalend/${controller}`, "user");
   }),
   ...[...LIDO_HISTORY_FIXTURE_NAMES].flatMap(lidoPages),
-  // The Aave swap listings are not here: they read their sample through /api/.
+  // The Aave swap listings and the Liquity V2 redeemer are not here: they read their sample through /api/.
   ...[...COW_PAGE_FIXTURE_NAMES].flatMap(cowPages),
   ...[...IPOR_FUSION_PAGE_FIXTURE_NAMES].flatMap(iporPages),
   // The rail map shape page: every shape, then each opened.
