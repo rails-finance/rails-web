@@ -65,7 +65,7 @@ import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
 import { SkySavingsEventCard } from "@/components/protocol/sky-savings/sky-savings-event-card";
 import { PwnEventCard } from "@/components/protocol/pwn/pwn-event-card";
 import { LidoTransferCard } from "@/components/protocol/lido/lido-transfer-card";
-import { transferKinds, type LidoHistoryRow } from "@/lib/lido/history";
+import { transferKinds, type LidoHistoryRead } from "@/lib/lido/history";
 import lidoSample from "../fixtures/lido-history/sample.json";
 import { LlamalendEventCard } from "@/components/protocol/llamalend/llamalend-event-card";
 import { PendleEventCard } from "@/components/protocol/pendle/pendle-event-card";
@@ -1546,8 +1546,7 @@ CARDS["pwn-extended"] = () =>
     }),
   } as never);
 
-const lidoRows = (lidoSample as unknown as { history: { rows: LidoHistoryRow[]; owner: string; checkpoint: number } })
-  .history;
+const lidoRows = (lidoSample as unknown as { history: LidoHistoryRead }).history;
 const lidoKinds = transferKinds(lidoRows.rows);
 // One row of each kind the sample holds.
 lidoRows.rows.forEach((row, i) => {
@@ -2311,6 +2310,8 @@ function sheetSiteOf(el: HTMLElement | null): string | null {
         echo: !!e.echo,
         // The log field or read the figure comes from: two labels over one value and one source are one figure.
         via: e.info.via ?? null,
+        // The whole receipt, for a word no receipt may hold (JSON turns NaN into null).
+        info: JSON.parse(JSON.stringify(e.info, (_, v) => (typeof v === "number" && Number.isNaN(v) ? "NaN" : v))),
         // The receipt's input rows, for a figure worked from amounts it states there (a valued leg's amount).
         inputs: (e.info.inputs ?? []).map((i) => ({ label: i.label, value: i.value ?? null, kind: i.kind })),
       })),

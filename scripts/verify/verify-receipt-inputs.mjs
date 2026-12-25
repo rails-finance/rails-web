@@ -8,6 +8,8 @@
 // is an event past the first ROWS on a page. A figure with no receipt scope has
 // no receipt to open, and is not read.
 //
+// No receipt drawn on a page, with or without a formula, holds "[object", "undefined" or "NaN".
+//
 // An input counts as listed where it states a value, and a receipt that lists
 // none is short of every one. A receipt that states a rule in the formula's place
 // falls short where it lists an input with no value.
@@ -34,6 +36,7 @@ import {
   selectRow,
   PANE_ROW,
 } from "./lib/event-pane.mjs";
+import { brokenTexts } from "../lib/broken-text.mjs";
 import { GROUP_PILL } from "./lib/group-rows.mjs";
 
 const { untracedInputs } = await tsImport("../../lib/shared/prov-untraced.ts", import.meta.url);
@@ -116,6 +119,25 @@ const drawn = (page) =>
       return [];
     }),
   );
+/** Every receipt drawn now, whole, and the figure it stands on. */
+const receipts = (page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("[data-prov-covered]")].flatMap((el) => {
+      const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$"));
+      for (let f = key && el[key], i = 0; f && i < 12; f = f.return, i++) {
+        const info = f.memoizedProps?.info;
+        if (info?.kind && typeof info === "object")
+          return [
+            {
+              figure: el.textContent.trim(),
+              // JSON turns NaN into null.
+              ...JSON.parse(JSON.stringify(info, (_, v) => (Number.isNaN(v) ? "NaN" : v))),
+            },
+          ];
+      }
+      return [];
+    }),
+  );
 /** Wait for the pane to draw the event the list has selected, and for its receipts to stop
  *  arriving: a read taken sooner misses some and says nothing about them. */
 async function settled(page) {
@@ -171,8 +193,10 @@ for (const name of names) {
   const page = await context.newPage();
   const seen = new Map();
   const none = new Set();
+  const broken = new Set();
   const read = async () => {
     await settled(page);
+    for (const r of await receipts(page)) for (const s of brokenTexts(r)) broken.add(s);
     for (const r of await drawn(page)) {
       if (r.none) none.add(r.summary);
       else seen.set(`${r.formula ?? r.rule}|${r.summary}`, r);
@@ -240,6 +264,7 @@ for (const name of names) {
   console.log(
     `${name}: ${seen.size} receipts with a formula or a rule over inputs, ${short.size} of them short of an input, ${none.size} "—" figures with no formula`,
   );
+  for (const s of broken) fail(`${name}: a receipt's ${s}`);
   if (none.has("")) fail(`${name}: a "—" figure has neither a formula nor a reason`);
   if (process.env.PRINT) for (const s of none) console.log(`  — ${s}`);
   if (!seen.size) fail(`${name}: no receipt with a formula or a rule over inputs was drawn`);

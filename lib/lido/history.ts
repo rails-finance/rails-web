@@ -38,12 +38,20 @@ export interface LidoHistoryRow {
   postTotalShares?: string | null;
 }
 
+/** The index's checkpoint as the routes send it (rails-server
+ *  services/lido-index.ts, Checkpoint): the last block the index holds, when it
+ *  got there, and how old that was at the answer. */
+export interface LidoIndexCheckpoint {
+  block: number;
+  updatedAt: string;
+  ageSeconds: number;
+}
+
 /** GET /api/lido/history, a 200. */
 export interface LidoHistoryRead {
   chainId: number;
   owner: string;
-  /** The index's checkpoint block. */
-  checkpoint: number;
+  checkpoint: LidoIndexCheckpoint;
   /** The newest first, at most 500. */
   rows: LidoHistoryRow[];
   /** More rows exist past the cap. */
@@ -62,7 +70,7 @@ export type LidoHistoryAnswer =
 export interface LidoHistoryEventRead {
   chainId: number;
   owner: string;
-  checkpoint: number;
+  checkpoint: LidoIndexCheckpoint;
   row: LidoHistoryRow;
 }
 

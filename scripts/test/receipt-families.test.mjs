@@ -14,6 +14,7 @@
 // its exact value, so a site that stops registering, or registers a rounded figure, fails.
 // A non-zero dollar figure on the sheet keys on its cents (or its exact value): two figures whose whole dollars
 // agree are two receipts (ui-jobs 1047).
+// No receipt holds "[object", "undefined" or "NaN" in any of its texts.
 // A label that names different figures by design is exempt only through ALLOW, two labels over one source only
 // through ALLOW_LABELS, each with its reason.
 // Skipped without a launchable Chromium, a failure with REQUIRE_BROWSER=1. Run: npm test
@@ -22,6 +23,7 @@ import assert from "node:assert/strict";
 import { eventScopedValue, receiptKeysAmong } from "../../lib/shared/receipt-key.ts";
 import { formatExact } from "../../lib/utils/format.ts";
 import { collectFamilyCard } from "./receipt-families.collect.mjs";
+import { brokenTexts } from "../lib/broken-text.mjs";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
@@ -462,6 +464,22 @@ test("the splitter flags a float tail, a rounded face and a symbol, and passes o
   assert.deepEqual(splitsOf("t", [e("1000"), e("1000.000000001")], true), []);
   assert.deepEqual(splitsOf("t", [e("1,000"), e("1,000.000000001")], true), []);
   assert.deepEqual(splitsOf("t", [e("1.5K"), e("1500")], true), []);
+});
+
+test("a printed object, missing field or NaN is found in any text of a receipt, and a plain one passes", () => {
+  assert.deepEqual(brokenTexts({ via: "through block [object Object]", summary: "Amount" }), [
+    "via: through block [object Object]",
+  ]);
+  assert.equal(
+    brokenTexts({
+      inputs: [
+        { label: "a", value: "undefined WETH" },
+        { label: "b", value: NaN },
+      ],
+    }).length,
+    2,
+  );
+  assert.deepEqual(brokenTexts({ value: "1.5", summary: "NaNo and objects", href: null, verify: undefined }), []);
 });
 
 test("a float's noise is read only on a figure of 15 or more significant digits", () => {
@@ -1136,6 +1154,9 @@ test("every family's card registers one key per figure, on its event page and as
       }
       t.diagnostic(`${card}: ${r.entries.length} entries under ${new Set(r.entries.map((e) => e.label)).size} labels`);
       for (const s of splitsOf(family, r.entries, r.eventScoped)) failures.push(`${card}: ${s}`);
+      for (const e of r.entries)
+        for (const s of brokenTexts({ value: e.value, display: e.display, ...e.info }))
+          failures.push(`${card}: ${e.label}: ${s}`);
       const { list, none } = repeatsFor(card);
       if (!list.length && !none)
         failures.push(`${card}: names no repeated figure (REPEATS) and no reason (NO_REPEATS)`);
