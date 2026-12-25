@@ -81,7 +81,7 @@ export function AaveV3FirstView({
       noun={NOUN}
       protocol={{ icon: "aave-v3", name: PROTOCOL }}
       chain={chain}
-      reader="The Pool"
+      reader={positionWords("first_view_reader")}
       unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       {...(pool
         ? {

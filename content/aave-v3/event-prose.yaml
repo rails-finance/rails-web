@@ -566,6 +566,8 @@ position_words:
     Room to borrow
   first_view_liquidates_at: |-
     Liquidates at
+  first_view_reader: |-
+    The Pool
   first_view_map_tip: |-
     A map of this account's activity: from the wallet into the {market} market's Pool and back.
   first_view_full_map: |-
