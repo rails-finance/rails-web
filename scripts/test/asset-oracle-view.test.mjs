@@ -727,3 +727,19 @@ test("only an answer at a block is shared from the cache", async () => {
   assert.equal(cachedPricesNow(storedPricesNow(1, [line], null, null)), false);
   assert.equal(cachedPricesNow({ block: 26483745 }), true);
 });
+
+test("the header's change: a failed read of the stored prices says so, a token with none draws nothing", () => {
+  const unread = view.headChange("unread", "WETH");
+  assert.equal(unread.change, null);
+  assert.equal(unread.changeDays, 30);
+  assert.match(unread.changeInfo.summary, /The stored prices were not read\.$/);
+  const none = { oracle: null, price: null, day: null, asOf: null, change: null };
+  assert.equal(view.headChange(none, "WETH").changeInfo, null);
+  assert.equal(view.headChange(null, "WETH").changeInfo, null);
+  const row = { oracle: "ETH / USD", price: 110, day: 100, asOf: null, change: 0.1, changeFrom: [71, 100] };
+  assert.deepEqual(view.headChange(row, "WETH"), {
+    change: 0.1,
+    changeInfo: view.changeProv(row, "WETH"),
+    changeDays: 29,
+  });
+});

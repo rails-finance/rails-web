@@ -67,8 +67,9 @@ export async function buildAssetPrices(
   const from = today - ROW_DAYS - 10;
   // Per shown chain, each drawn series and the oracle its line reads. A paused
   // chain is left out, as the api no longer serves it; a failed daily read on a
-  // shown chain fails the build on purpose, so the page says the assets were
-  // not read rather than that no price is stored.
+  // shown chain fails the build on purpose, so the Assets list says the assets
+  // were not read, and an asset page's change that the stored prices were not,
+  // rather than that no price is stored.
   const oracles = new Map<number, Map<string, string>>();
   for (const p of priced)
     for (const c of p.page.chains)

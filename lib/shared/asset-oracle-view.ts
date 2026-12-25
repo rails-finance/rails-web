@@ -526,6 +526,29 @@ export function changeProv(
 export const changeDays = (row: Pick<ChainPrice, "day" | "changeFrom">): number =>
   row.day != null && row.changeFrom ? row.day - row.changeFrom[0] : ROW_DAYS;
 
+/** The header's 30-day change, its receipt and its days, from the token's row:
+ *  "unread" where the read of its stored prices failed, which draws "—" with
+ *  that reason; null where the list holds no row, which draws nothing. */
+export function headChange(
+  row: Parameters<typeof changeProv>[0] | null | "unread",
+  symbol: string,
+): { change: number | null; changeInfo: Provenance | null; changeDays: number } {
+  if (row === "unread")
+    return {
+      change: null,
+      changeInfo: {
+        kind: "derived",
+        summary: `${ROW_DAYS}-day change — not worked out. The stored prices were not read.`,
+      },
+      changeDays: ROW_DAYS,
+    };
+  return {
+    change: row?.change ?? null,
+    changeInfo: row ? changeProv(row, symbol) : null,
+    changeDays: changeDays(row ?? { day: null }),
+  };
+}
+
 /** A gap's receipt: the line's price over the page line's, less one, at the one block. */
 export function gapProv(
   row: Pick<OracleRow, "name">,
