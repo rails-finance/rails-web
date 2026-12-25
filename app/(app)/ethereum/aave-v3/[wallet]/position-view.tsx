@@ -353,7 +353,7 @@ export default function AaveV3PositionDetail({
     [market, chain],
   );
 
-  const { notes, liveNotes, liveNotesPending } = useAaveFamilyNotes({
+  const { notes, notesFrom, liveNotes, liveNotesPending } = useAaveFamilyNotes({
     read,
     earlier: seed.earlier,
     chainId: MAINNET_CHAIN_ID,
@@ -586,6 +586,7 @@ export default function AaveV3PositionDetail({
         events: aaveEvents,
         notes,
         liveNotes,
+        notesFrom,
         csvFilename: `aave-v3-${market}-${wallet.slice(0, 10)}-activity.csv`,
         // A folder's members are not in the page's events, so a grouped page
         // reads the whole history for the CSV as a windowed one does.
