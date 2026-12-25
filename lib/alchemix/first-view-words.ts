@@ -57,6 +57,9 @@ export const ALCHEMIX_FIRST_VIEW = {
   },
   peaks: " The most it held was {coll} and the most it owed was {debt}.",
   peakColl: " The most it held was {coll}.",
+  /** The same two where a day had no share price. */
+  peaksPart: " The most it held was {coll}, over the days with a price, and the most it owed was {debt}.",
+  peakCollPart: " The most it held was {coll}, over the days with a price.",
   peakDebtAlone: " The most it owed was {debt}.",
   peakDeposit: "Peak deposit",
   peakDepositTip: (under: string) => `The most the deposit was worth in ${under} at any reading on the timeline.`,

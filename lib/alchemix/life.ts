@@ -7,6 +7,7 @@
 //
 // Client-safe.
 
+import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { accountLifeRows } from "@/lib/aave-family/account-lives";
 import { sumRowsOf } from "@/lib/shared/sum-receipt";
@@ -26,9 +27,12 @@ export interface AlchemixLife {
   to: number | null;
   /** When the life before it ended; null where it is the first. */
   reopenedAfter: number | null;
-  /** The highest readings: the deposit in the underlying (null where no
-   *  reading has a share price), the debt in the synthetic. */
+  /** The highest readings: the deposit in the underlying, over the days with a
+   *  share price near them (null where there is none), the debt in the
+   *  synthetic. */
   peakDeposit: number | null;
+  /** The days with a reading that held shares and no share price near it. */
+  depositDaysLeftOut: number;
   peakDebt: number;
   /** The reading each peak stands at. */
   peakAt: Record<"deposit" | "debt", PeakReading>;
@@ -87,27 +91,48 @@ interface BlockRow {
 const legSum = (legs: readonly { bucket: string; amount: number }[], keys: readonly string[]) =>
   legs.reduce((s, l) => (keys.includes(l.bucket) ? s + l.amount : s), 0);
 
+const dayOf = (ts: number) => Math.floor(ts / 86_400);
+
 const isLiquidation = (e: AlchemixFlowEvent) => e.kind === "liquidated";
 
 function byBlock(rows: readonly AlchemixFlowEvent[]): BlockRow[] {
   const out: BlockRow[] = [];
-  let [shares, debt, priceBlock] = [0, 0, 0];
-  let price: number | null = null;
+  let [shares, debt] = [0, 0];
   let debtExact: string | undefined = "0";
   for (const r of rows) {
     if (r.reading) {
       shares = r.reading.shares;
       debt = r.reading.debt;
       debtExact = r.reading.debtExact;
-      if (r.reading.sharePrice != null) [price, priceBlock] = [r.reading.sharePrice, r.block];
     }
-    const at = { holds: shares > DUST || debt > DUST, shares, debt, debtExact, price, priceBlock };
+    const own = r.reading?.sharePrice ?? null;
+    const priced = own != null ? { price: own, priceBlock: r.block } : {};
+    const at = { holds: shares > DUST || debt > DUST, shares, debt, debtExact, ...priced };
     const last = out.at(-1);
     if (last?.block === r.block) {
       last.rows.push(r);
       Object.assign(last, at, { liquidated: last.liquidated || isLiquidation(r) });
-    } else out.push({ block: r.block, timestamp: r.ts, liquidated: isLiquidation(r), batchDebt: 0, rows: [r], ...at });
+    } else
+      out.push({
+        block: r.block,
+        timestamp: r.ts,
+        liquidated: isLiquidation(r),
+        batchDebt: 0,
+        rows: [r],
+        price: null,
+        priceBlock: r.block,
+        ...at,
+      });
   }
+  // A block with no share price takes the nearest one read within 7 days, and none past that.
+  const reads = out.flatMap((b) =>
+    b.price != null ? [{ at: b.timestamp, day: dayOf(b.timestamp), price: b.price, block: b.block }] : [],
+  );
+  for (const b of out)
+    if (b.price == null) {
+      const near = nearestRead(reads, b.timestamp).read;
+      if (near) [b.price, b.priceBlock] = [near.price, near.block];
+    }
   // A redemption or a batch liquidation names no position in its log. A block
   // that emptied this one with no event of its own is the redemption's, unless
   // a batch liquidation stands in it or since the reading before. That log
@@ -185,6 +210,9 @@ export function alchemixLifeOf(replay: AlchemixFlowReplay | null, open: boolean)
       from: last.from,
       to: last.to,
       reopenedAfter: lives.length > 1 ? lives[lives.length - 2].to : null,
+      depositDaysLeftOut: new Set(
+        within.flatMap((b) => (b.price == null && b.shares > DUST ? [dayOf(b.timestamp)] : [])),
+      ).size,
       peakDeposit: within.some((b) => b.price != null) ? deposit.shares * (deposit.price ?? 0) : null,
       peakDebt: debt.debt,
       peakAt: { deposit: reading(deposit), debt: reading(debt) },
@@ -246,14 +274,24 @@ const atReading = (label: string, value: string, block: number): ProvInput => ({
 
 /** The receipts of the figures a life states. */
 export const ALCHEMIX_LIFE_PROV = {
-  peakDeposit: (at: PeakReading, myt: string, under: string) =>
+  peakDeposit: (at: PeakReading, myt: string, under: string, daysLeftOut: number) =>
     prov(
-      "Peak deposit. The highest worth of the position's vault shares at a reading: the shares getCDP states, at the share price read with them.",
+      `Peak deposit. The highest worth of the position's vault shares at a reading${daysLeftOut > 0 ? ", over the days with a share price" : ""}: the shares getCDP states, at the share price ${at.priceBlock === at.block ? "read with them" : `nearest them within ${NEAR_DAYS} days`}.`,
       {
         formula: "shares × share price",
         inputs: [
           atReading("shares", `${formatExact(at.shares)} ${myt}`, at.block),
           atReading("share price", `${formatExact(at.price ?? 0)} ${under}`, at.priceBlock),
+          ...(daysLeftOut > 0
+            ? [
+                {
+                  label: "days left out",
+                  value: daysLeftOut.toLocaleString("en-US"),
+                  kind: "derived" as const,
+                  note: `days with a reading and no share price within ${NEAR_DAYS} days`,
+                },
+              ]
+            : []),
         ],
       },
     ),
@@ -270,9 +308,12 @@ export const ALCHEMIX_LIFE_PROV = {
       ],
     }),
   /** Beside the peak deposit's "—". */
-  noPeakDeposit: prov("Peak deposit. No figure: no reading of this position carries a share price.", {
-    rule: "shares × share price, at the highest reading",
-  }),
+  noPeakDeposit: prov(
+    `Peak deposit. No figure: no reading of this position has a share price within ${NEAR_DAYS} days of it.`,
+    {
+      rule: "shares × share price, at the highest reading",
+    },
+  ),
   minted: sum("Minted. The amounts of the position's Mint events.", "Σ each Mint event's amount"),
   paid: sum(
     "Paid off by the owner. The debt cleared by burns, by repayments in vault shares and by a close with the collateral.",

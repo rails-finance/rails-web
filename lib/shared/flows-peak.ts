@@ -23,6 +23,9 @@ export interface SidePeakResult {
   peak: SidePeak | null;
   /** Assets that left a day with no dollar figure, where any did. */
   unpriced: string[];
+  /** How many such days there were; absent where the server found the peak and
+   *  does not say. */
+  daysLeftOut?: number;
   /** Held rows of the side that `keep` matched none of, by symbol: a key the
    *  card and the timeline spell differently shows here, as do assets the
    *  card leaves out on purpose. */
@@ -81,8 +84,8 @@ export function sidePeaks(
 ): Record<FlowSide, SidePeakResult> {
   const sides: FlowSide[] = ["collateral", "debt"];
   const out: Record<FlowSide, SidePeakResult> = {
-    collateral: { peak: null, unpriced: [], unmatched: [], stated: false },
-    debt: { peak: null, unpriced: [], unmatched: [], stated: false },
+    collateral: { peak: null, unpriced: [], daysLeftOut: 0, unmatched: [], stated: false },
+    debt: { peak: null, unpriced: [], daysLeftOut: 0, unmatched: [], stated: false },
   };
   // A stated balance counts where `keep` takes its asset: one the card
   // leaves out on purpose is no evidence for the side.
@@ -96,6 +99,7 @@ export function sidePeaks(
   for (let stop = 0; stop < heldAt.length; stop++) {
     const rows: Record<FlowSide, FlowAssetHeld[]> = { collateral: [], debt: [] };
     let none: Record<FlowSide, boolean> = { collateral: false, debt: false };
+    const unpricedDay = new Set<FlowSide>();
     for (const r of heldAt[stop]) {
       if (r.unread) none = { ...none, [r.side]: true };
       if (!((r.amount ?? 0) > 0)) continue;
@@ -108,8 +112,10 @@ export function sidePeaks(
       if (r.priced?.price == null) {
         none = { ...none, [r.side]: true };
         unpriced[r.side].add(r.symbol);
+        unpricedDay.add(r.side);
       }
     }
+    for (const side of unpricedDay) out[side].daysLeftOut = (out[side].daysLeftOut ?? 0) + 1;
     for (const side of sides) {
       if (rows[side].length === 0 || none[side]) continue;
       const usd = rows[side].reduce((s, r) => cents(s + r.usd), 0);
