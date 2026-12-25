@@ -424,7 +424,9 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
   return (
     <FirstViewWithReceipts
       slots={
-        drawn?.outcome ? { ...drawn, headlines: roomForAllTime(slots!.headlines.map(worded), drawn.headlines) } : drawn
+        drawn?.outcome
+          ? { ...drawn, summaryRoom: true, headlines: roomForAllTime(slots!.headlines.map(worded), drawn.headlines) }
+          : drawn
       }
     />
   );

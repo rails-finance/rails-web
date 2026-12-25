@@ -201,5 +201,5 @@ export function ctokenOverviewSlots(
       : {}),
     ...notes,
   };
-  return { ...ended, headlines: roomForAllTime(slots.headlines, ended.headlines) };
+  return { ...ended, summaryRoom: true, headlines: roomForAllTime(slots.headlines, ended.headlines) };
 }

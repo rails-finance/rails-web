@@ -521,7 +521,10 @@ export function FirstView({ slots }: { slots: FirstViewSlots }) {
               </div>
               <div className={`grid grid-cols-1 gap-x-12 gap-y-8 ${FIRST_VIEW.split}`}>
                 <div className="max-w-3xl">
-                  <p className="text-[15px] leading-7 text-rb-500" data-first-view-summary="">
+                  <p
+                    className={`text-[15px] leading-7 text-rb-500 ${slots.summaryRoom ? "min-h-28 min-[360px]:min-h-21 sm:min-h-14" : ""}`}
+                    data-first-view-summary=""
+                  >
                     {history ? (
                       <FirstViewHistorySummary history={history} />
                     ) : (

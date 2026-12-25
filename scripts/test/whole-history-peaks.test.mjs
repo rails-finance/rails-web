@@ -37,7 +37,10 @@ test("each peak's label and receipt says it is the whole history's; a side never
       const rows = await page.evaluate(() =>
         ["reading", "reopened", "once"].map((id) => {
           const row = document.querySelector(`#${id} [data-first-view-headlines] > div > div`);
-          return [...row.children].map((x) => [x.firstElementChild, x].map((y) => y.getBoundingClientRect().height));
+          const summary = document.querySelector(`#${id} [data-first-view-summary]`);
+          return [...[...row.children].flatMap((x) => [x.firstElementChild, x]), summary].map(
+            (y) => y.getBoundingClientRect().height,
+          );
         }),
       );
       const [reading, ...landed] = rows;
