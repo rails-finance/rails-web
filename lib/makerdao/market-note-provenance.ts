@@ -28,7 +28,7 @@
 // it here. The route is named in each receipt's `via` and leaf note, so a
 // reader can see the path without the kind overstating or understating it.
 
-import type { Provenance } from "@/components/shared/provenance";
+import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import type { MarketNotePoint, RateSetLog, RateStepNote } from "@/lib/shared/market-note";
 import { makerRateEndLabel } from "@/lib/shared/market-note";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
@@ -423,6 +423,12 @@ export const makerRateStepInterestProv = (note: RateStepNote, part: "debt" | "be
   const sym = interest?.symbol ?? note.marketSymbol;
   const rate = part === "after" ? note.to.value : note.from.value;
   const derived = part !== "debt";
+  const parts: ProvInput[] = interest?.debtOf
+    ? [
+        { label: "artAfter", value: interest.debtOf.art, kind: "chain", pclass: "indexed", note: "normalized debt" },
+        { label: "rateAtBlock", value: interest.debtOf.rate, kind: "chain", pclass: "indexed", note: "ray" },
+      ]
+    : [];
   const onToday = note.live === true && interest != null && interest.atBlock === note.to.block;
   if (onToday) {
     const summary =
@@ -439,7 +445,7 @@ export const makerRateStepInterestProv = (note: RateStepNote, part: "debt" | "be
       inputs: [
         { label: "debt now", value: String(interest!.debt), kind: "chain-derived", pclass: "state" },
         ...(part === "debt"
-          ? []
+          ? parts.map((p) => ({ ...p, label: p.label === "artAfter" ? "art" : "rate", pclass: "state" as const }))
           : [
               {
                 label: `rate ${part}`,
@@ -488,7 +494,7 @@ export const makerRateStepInterestProv = (note: RateStepNote, part: "debt" | "be
         note: `this vault's own artAfter × rateAtBlock ÷ 1e27 at block ${note.from.block}`,
       },
       ...(part === "debt"
-        ? []
+        ? parts
         : [
             {
               label: `rate ${part}`,

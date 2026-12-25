@@ -39,6 +39,7 @@ import {
   debtAfterProv,
   debtBeforeProv,
   debtChangeProv,
+  debtLastProv,
   interestSincePreviousProv,
   liqClearedValueProv,
   liqPriceUsedProv,
@@ -151,22 +152,6 @@ const lltvAtBlockProv = (coords: MorphoCoords, lltv: number): Provenance => ({
   ],
 });
 
-/** The debt once the previous event had run: before this one less the
- *  interest between. */
-const debtLastProv = (sym: string, coords: MorphoCoords): Provenance => ({
-  kind: "chain-derived",
-  pclass: "indexed",
-  summary: `${sym} owed at the last event. What the position owed once its previous event had run: the debt just before this event less the interest accrued between the two, which is the previous row's debt after.`,
-  formula: "debt before − interest since the previous event",
-  inputs: [
-    { label: "debt before", kind: "chain-derived", pclass: "indexed", note: `${sym} owed just before this event` },
-    { label: "interest", kind: "chain-derived", pclass: "indexed", note: "accrued since the previous event" },
-    ...(coords.blockNumber != null
-      ? [{ label: "block", value: String(coords.blockNumber), kind: "chain" as const, note: "event block" }]
-      : []),
-  ],
-});
-
 /** The supply once the previous event had run: before this one less the
  *  move between. */
 const supplyLastProv = (sym: string): Provenance => ({
@@ -240,7 +225,7 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
               text: fmtMorphoAmount(collBefore),
               symbol: collSym,
               address: collAddr,
-              info: collateralBeforeProv(collSym, coords),
+              info: collateralBeforeProv(collSym, coords, { after: ctx.collateralAfter, change: ctx.assetsDelta }),
               value: collBefore,
             },
             tip: fillText(MORPHO_WORDS.tip_coll_before, { symbol: collSym }),
@@ -467,14 +452,14 @@ function owedSide(
     carry.push({
       key: "last",
       label: SHEET_WORDS.last,
-      amount: amount(fmtMorphoAmount(last), debtLastProv(sym, coords), last),
+      amount: amount(fmtMorphoAmount(last), debtLastProv(sym, coords, ctx), last),
       tip: fillText(MORPHO_WORDS.tip_debt_last, { symbol: sym }),
     });
     if (interest)
       carry.push({
         key: "interest",
         label: SHEET_WORDS.interest,
-        amount: amount(signed(num(interest)), interestSincePreviousProv(sym, coords), exact(interest)),
+        amount: amount(signed(num(interest)), interestSincePreviousProv(sym, coords, ctx), exact(interest)),
         tip: MORPHO_WORDS.tip_debt_interest,
       });
   }
@@ -487,7 +472,7 @@ function owedSide(
         ? {
             key: "before",
             label: SHEET_WORDS.before,
-            amount: amount(fmtMorphoAmount(before), debtBeforeProv(sym, coords), before),
+            amount: amount(fmtMorphoAmount(before), debtBeforeProv(sym, coords, ctx), before),
             tip: fillText(MORPHO_WORDS.tip_debt_before, { symbol: sym }),
           }
         : undefined,
@@ -669,7 +654,10 @@ export function morphoGroupLanes(
       label,
       change: collChange,
       changeProv: assetsDeltaProv(collSym, "collateral", coords, ctx.eventType),
-      before: { value: subDecimal(ctx.collateralAfter, collChange), prov: collateralBeforeProv(collSym, coords) },
+      before: {
+        value: subDecimal(ctx.collateralAfter, collChange),
+        prov: collateralBeforeProv(collSym, coords, { after: ctx.collateralAfter, change: collChange }),
+      },
       after: { value: ctx.collateralAfter, prov: collateralAfterProv(collSym, coords) },
       fmt: fmtMorphoAmount,
     },
@@ -680,7 +668,7 @@ export function morphoGroupLanes(
       label,
       change: debtChange,
       changeProv: debtChangeProv(loanSym, coords),
-      before: { value: ctx.debtBefore, prov: debtBeforeProv(loanSym, coords) },
+      before: { value: ctx.debtBefore, prov: debtBeforeProv(loanSym, coords, ctx) },
       after: { value: ctx.debtAfter, prov: debtAfterProv(loanSym, coords) },
       fmt: fmtMorphoAmount,
     },

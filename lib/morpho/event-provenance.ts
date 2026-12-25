@@ -9,7 +9,8 @@
 //
 // Values replay the captured morpho_* events.
 
-import { DIFFERENCE_NOTE, formatExact } from "@/lib/utils/format";
+import { decimalSub, DIFFERENCE_NOTE, formatExact, formatExactDecimal } from "@/lib/utils/format";
+import type { MorphoContext } from "@/lib/shared/types/event-shape";
 import type { CaptureSource } from "@/lib/shared/capture-source";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -194,8 +195,25 @@ export const debtAfterProv = (sym: string, coords: MorphoCoords): Provenance => 
   inputs: eventInputs(coords),
 });
 
+/** The debt fields of a row its debt receipts are worked from. */
+export type MorphoDebtRow = Pick<MorphoContext, "debtBefore" | "debtAfter" | "debtChange" | "interestSincePrevious">;
+
+const owedRow = (label: string, value: string | null | undefined, sym: string, note?: string): ProvInput => ({
+  label,
+  value: value != null ? `${formatExactDecimal(value)} ${sym}` : undefined,
+  kind: "chain-derived",
+  pclass: "indexed",
+  ...(note ? { note } : {}),
+});
+
+/** What the position owed once its previous event had run. */
+export const debtLastOf = (row: MorphoDebtRow): string | null =>
+  row.debtBefore != null && row.interestSincePrevious != null
+    ? decimalSub(row.debtBefore, row.interestSincePrevious)
+    : (row.debtBefore ?? null);
+
 /** Debt owed BEFORE this event, on the same basis. */
-export const debtBeforeProv = (sym: string, coords: MorphoCoords): Provenance => ({
+export const debtBeforeProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   summary: `${sym} the position owed just before this event. It includes the interest accrued since the previous row.`,
@@ -203,13 +221,21 @@ export const debtBeforeProv = (sym: string, coords: MorphoCoords): Provenance =>
   via: "borrow shares before × market totals before this event",
   formula: "after − change",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain-derived", pclass: "indexed", note: `${sym} owed after this event` },
-    {
-      label: "change",
-      kind: "chain-derived",
-      pclass: "indexed",
-      note: "the debt this event added or cleared (signed)",
-    },
+    owedRow("after", row.debtAfter, sym, "owed after this event"),
+    owedRow("change", row.debtChange, sym, "the debt this event added or cleared (signed)"),
+  ]),
+});
+
+/** The debt once the previous event had run: before this one less the
+ *  interest between. */
+export const debtLastProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  summary: `${sym} owed at the last event. What the position owed once its previous event had run: the debt just before this event less the interest accrued between the two, which is the previous row's debt after.`,
+  formula: "debt before − interest since the previous event",
+  inputs: eventInputs(coords, [
+    owedRow("debt before", row.debtBefore, sym, "owed just before this event"),
+    owedRow("interest since the previous event", row.interestSincePrevious ?? "0", sym),
   ]),
 });
 
@@ -225,14 +251,17 @@ export const debtChangeProv = (sym: string, coords: MorphoCoords): Provenance =>
 });
 
 /** Interest accrued between the previous row and this one. */
-export const interestSincePreviousProv = (sym: string, coords: MorphoCoords): Provenance => ({
+export const interestSincePreviousProv = (sym: string, coords: MorphoCoords, row: MorphoDebtRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
   summary: `${sym} of interest the debt accrued since the position's previous event, up to this one${atBlock(coords)}. The debt just before this event less the debt just after the previous one. The shares did not move between them, so this is the shares × the rise in the market's totalBorrowAssets ÷ totalBorrowShares.`,
   contract: blueOf(coords),
   via: "debt before this event − debt after the previous event",
-  formula: "shares × (ratio now − ratio at the previous row)",
-  inputs: eventInputs(coords),
+  formula: "debt before this event − debt after the previous event",
+  inputs: eventInputs(coords, [
+    owedRow("debt before this event", row.debtBefore, sym),
+    owedRow("debt after the previous event", debtLastOf(row), sym),
+  ]),
 });
 
 /** Net supplied PRINCIPAL after, on the LENDER side = Σ (supply − withdraw)
@@ -321,18 +350,32 @@ export const supplyGapSincePreviousProv = (sym: string, coords: MorphoCoords): P
  *  over two on-chain figures (the replayed after and the logged assets delta), so
  *  chain-derived — it shows in the chain-state view alongside the after it pairs
  *  with. Exact (collateral doesn't accrue). */
-export const collateralBeforeProv = (sym: string, coords: MorphoCoords): Provenance => ({
+export const collateralBeforeProv = (
+  sym: string,
+  coords: MorphoCoords,
+  row: { after?: string; change: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `Collateral (${sym}) the position held before this event — the after-balance minus the amount this event moved (after − change), reconstructed in the browser from the replayed after and the logged delta. Collateral doesn't accrue, so this is exact.`,
   contract: blueOf(coords),
   via: "collateral after − this event's amount",
   formula: "after − change",
-  // Operand rows: the driver (reconstructTransition) fills the values it
-  // actually subtracted; the vocabulary owns the labels + grain.
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain", pclass: "state", note: `replayed ${sym} collateral after this event` },
-    { label: "change", kind: "chain", pclass: "emitted", note: "the amount this event moved (signed)" },
+    {
+      label: "after",
+      value: row.after,
+      kind: "chain",
+      pclass: "state",
+      note: `replayed ${sym} collateral after this event`,
+    },
+    {
+      label: "change",
+      value: row.change,
+      kind: "chain",
+      pclass: "emitted",
+      note: "the amount this event moved (signed)",
+    },
   ]),
 });
 

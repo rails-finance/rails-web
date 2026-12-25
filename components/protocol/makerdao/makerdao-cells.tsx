@@ -15,7 +15,7 @@ import { priceDigits } from "@/lib/shared/price-operand";
 import type { ReactNode } from "react";
 import { collAmount, debtDigits, usdPrice } from "@/lib/makerdao/price-format";
 import type { MakerDAOContext } from "@/lib/shared/types/event-shape";
-import { Prov, type Provenance } from "@/components/shared/provenance";
+import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
 import { chainTruthDeltaValue, reconstructTransition } from "@/components/shared/chain-truth-event";
 import {
   EventNotes,
@@ -45,7 +45,7 @@ import {
   ownerBeforeProv,
   type MakerCoords,
 } from "@/lib/makerdao/event-provenance";
-import { formatExactDecimal, formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
+import { decimalSub, formatExactDecimal, formatNumber, formatUsdValue, numberText } from "@/lib/utils/format";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { useMakerVaultHistory, type MakerOwnerRef, type MakerOwnershipStep } from "@/lib/makerdao/vault-history";
 import { useFlowFocus, useFlowModelPending } from "@/components/shared/flow-focus-context";
@@ -198,7 +198,7 @@ function useMakerStats(
           after: ctx.inkAfter,
           change: ctx.dink,
           changeProv: dinkProv(collSym, coords),
-          beforeProv: inkBeforeProv(collSym, coords),
+          beforeProv: inkBeforeProv(collSym, coords, ctx),
         }),
       ),
       changed: dink !== 0,
@@ -242,12 +242,12 @@ function useMakerStats(
       label: "Debt",
       value: fmtAfter(ctx.debtAfter),
       symbol: debtSym,
-      prov: debtAfterProv(debtSym, coords),
+      prov: debtAfterProv(debtSym, coords, ctx),
       transition: reconstructTransition({
         after: ctx.debtAfter,
         change: ctx.debtChange,
-        changeProv: debtChangeProv(debtSym, coords),
-        beforeProv: debtBeforeProv(debtSym, coords),
+        changeProv: debtChangeProv(debtSym, coords, ctx),
+        beforeProv: debtBeforeProv(debtSym, coords, ctx),
       }),
       changed: Number(ctx.dart) !== 0,
       ...(debtSub ? { sub: <>{debtSub}</> } : {}),
@@ -256,7 +256,7 @@ function useMakerStats(
         ? {
             interestSincePrevious: {
               value: ctx.interestSincePrevious,
-              prov: interestSincePreviousProv(debtSym, coords),
+              prov: interestSincePreviousProv(debtSym, coords, ctx),
               label: "Stability fee since previous event",
               labelTip:
                 "Fee added to the debt since the previous event. Maker adds it only when someone updates the collateral type's rate (a call to Jug.drip), so it lands in lumps: a row can carry fee that built up before the previous event, and the second row of one transaction can carry a little.",
@@ -340,7 +340,14 @@ export function useMakerOpened(
             {room != null ? (
               <>
                 {" · can borrow "}
-                <Prov info={roomAtBlockProv(coords)} value={fmtDai(room)}>
+                <Prov
+                  info={roomAtBlockProv(coords, {
+                    collateralUsd: formatUsdValue(ratios.collUsdAfter),
+                    mat: fmtMat(mat),
+                    debt: `${fmtDai(ratios.debtAfter)} ${debtSym}`,
+                  })}
+                  value={fmtDai(room)}
+                >
                   <span>{fmtDai(room)}</span>
                 </Prov>{" "}
                 {debtSym} more
@@ -432,11 +439,23 @@ function MakerAuctionNotes({
       : null;
   const ratio = seizedUsd != null && cleared != null && cleared > 0 ? seizedUsd.usd / cleared : null;
   const vals = { clip: a?.clip, auctionId: a?.auctionId };
+  const operand = (label: string, value: string, note?: string): ProvInput => ({
+    label,
+    value,
+    kind: "chain",
+    ...(note ? { note } : {}),
+  });
   const lines: ReactNode[] = [];
   if (ratio != null)
     lines.push(
       <NoteLine key="ratio" label="Collateral ratio at seizure">
-        <Prov info={auctionProv("ratio", coords)} value={fmtRatio(ratio)}>
+        <Prov
+          info={auctionProv("ratio", coords, {}, [
+            operand("collateral value", formatUsdValue(seizedUsd!.usd), "ink × price at the block"),
+            operand("debt", `${fmtDai(cleared!)} ${debtSym}`, "cleared by the liquidation: dart × rate"),
+          ])}
+          value={fmtRatio(ratio)}
+        >
           {fmtRatio(ratio)}
         </Prov>
         {mat != null && (
@@ -472,13 +491,25 @@ function MakerAuctionNotes({
     const penalty = Number(a.penaltyDai);
     lines.push(
       <NoteLine key="tab" label="Auction had to raise">
-        <Prov info={auctionProv("tab", coords, { ...vals, value: a.tabDai })} value={fmtDai(tab)}>
+        <Prov
+          info={auctionProv("tab", coords, { ...vals, value: a.tabDai }, [
+            operand("due", a.dueDai, "Dog Bark · due"),
+            operand("chop", String(a.chop), "tab ÷ due, the penalty factor"),
+          ])}
+          value={fmtDai(tab)}
+        >
           {fmtDai(tab)} {debtSym}
         </Prov>
         <span className="font-normal text-rb-500">
           {" "}
           ({fmtDai(due)} debt +{" "}
-          <Prov info={auctionProv("penalty", coords, { ...vals, value: a.penaltyDai })} value={fmtDai(penalty)}>
+          <Prov
+            info={auctionProv("penalty", coords, { ...vals, value: a.penaltyDai }, [
+              operand("tab", a.tabDai, "Clipper Kick · tab"),
+              operand("due", a.dueDai, "Dog Bark · due"),
+            ])}
+            value={fmtDai(penalty)}
+          >
             {fmtDai(penalty)}
           </Prov>{" "}
           penalty, {Math.round((a.chop - 1) * 100)}%)
@@ -490,13 +521,27 @@ function MakerAuctionNotes({
       const raised = Number(a.raisedDai);
       lines.push(
         <NoteLine key="sold" label="Sold">
-          <Prov info={auctionProv("sold", coords, { ...vals, value: a.soldInk })} value={formatNumber(sold)}>
+          <Prov
+            info={auctionProv("sold", coords, { ...vals, value: a.soldInk }, [
+              operand("lot", a.lot, "Clipper Kick · lot"),
+              operand("lot left", decimalSub(a.lot, a.soldInk) ?? a.leftoverInk, "after the closing Take"),
+            ])}
+            value={formatNumber(sold)}
+          >
             {formatNumber(sold)} {collSym}
           </Prov>
           <span className="font-normal text-rb-500">
             {" "}
             for{" "}
-            <Prov info={auctionProv("raised", coords, { ...vals, value: a.raisedDai })} value={fmtDai(raised)}>
+            <Prov
+              info={auctionProv(
+                "raised",
+                coords,
+                { ...vals, value: a.raisedDai },
+                a.takes.map((t) => operand("owe", t.oweDai, `Take at block ${t.block.toLocaleString("en-US")}`)),
+              )}
+              value={fmtDai(raised)}
+            >
               {fmtDai(raised)}
             </Prov>{" "}
             {debtSym}
