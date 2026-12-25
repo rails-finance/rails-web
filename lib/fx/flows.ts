@@ -36,7 +36,9 @@
 // Prices. An operate or a liquidation is valued at the price its
 // PositionSnapshot carried (the oracle price the pool applied to the row); a
 // rebalance, a redemption or a pool-wide liquidation at the oracle's min leg
-// at the block before it, the price it was judged and paid at. f(x) is not in
+// at the block before it, the price it was judged and paid at. A row with
+// neither takes the nearest such price within 7 days (lib/shared/near-price.ts),
+// else its collateral has no figure. f(x) is not in
 // the daily price store, so between events the collateral keeps its latest
 // event's price, and today's is the live anchor price (the card's). Nothing is
 // grown between events: the pool's funding and other positions' bad debt move
@@ -45,7 +47,7 @@
 // Pure: tested offline in scripts/verify/verify-fx-flows.ts.
 
 import { fxExternalActor } from "@/lib/fx/external-actor";
-import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
+import type { FlowBucket, FlowDayRow, FlowEvent, FlowLeg, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
@@ -53,6 +55,9 @@ import { isFxEvent } from "@/lib/shared/types/event-shape";
 import type { FxStateAt } from "@/lib/sources/chain/fx-event-state";
 import { fxCollMoved } from "@/lib/fx/in-tx-funding";
 import { FX_PRICE_HELP } from "@/lib/fx/flows-health";
+import { NEAR_DAYS, nearestRead } from "@/lib/shared/near-price";
+import type { PriceStands } from "@/lib/shared/price-series";
+import { formatDate } from "@/lib/date";
 
 const DAY_S = 86_400;
 const WAD = 1e18;
@@ -343,9 +348,9 @@ function groupByBlock(rows: FxFlowRow[]): Map<number, FxFlowRow[]> {
 }
 
 /** Where a row's collateral price came from: its PositionSnapshot, the
- *  min leg read at the block before it, the nearest priced row, or today's
- *  live read. */
-export type FxPriceFrom = "row" | "block" | "nearest" | "today";
+ *  min leg read at the block before it, the nearest priced row's within 7
+ *  days, or nowhere. */
+export type FxPriceFrom = "row" | "block" | "nearest" | "none";
 
 export interface FxReplayed {
   row: FxFlowRow;
@@ -355,9 +360,12 @@ export interface FxReplayed {
   /** Balances after the row. */
   coll: number;
   debt: number;
-  /** fxUSD per normalized unit, and where it came from. */
-  price: number;
+  /** fxUSD per normalized unit, null with none within 7 days, and where it
+   *  came from. */
+  price: number | null;
   priceFrom: FxPriceFrom;
+  /** The UTC day a `nearest` price is from. */
+  near?: number;
   /** A debt fall between two of the position's rows with no row of its own:
    *  booked to Cleared by rebalances (the only act that lowers it). */
   unrecorded?: boolean;
@@ -374,13 +382,20 @@ export type FxReplayResult =
 /** How far a residual may sit from zero and still be the pool's rounding. */
 const tol = (scale: number) => Math.max(1e-12, Math.abs(scale) * 1e-9);
 
+/** The rows' own prices and those read at their blocks, oldest first. */
+const pastPrices = (replayed: readonly FxReplayed[]) =>
+  replayed.flatMap((r) =>
+    r.price != null && r.priceFrom !== "nearest"
+      ? [{ at: r.row.ts, day: Math.floor(r.row.ts / DAY_S), price: r.price }]
+      : [],
+  );
+
 /** The per-row replay. `normalizes`: the pool's token is not its normalized
- *  unit (wstETH → stETH at the block's rate); `livePrice` is the nearest price
- *  for rows nearer today than any priced row. */
+ *  unit (wstETH → stETH at the block's rate). */
 export function replayFx(
   rows: FxFlowRow[],
   reads: Record<string, FxStateAt>,
-  o: { normalizes: boolean; livePrice: number | null; now: number },
+  o: { normalizes: boolean },
 ): FxReplayResult {
   const missing: number[] = [];
   const mismatch: number[] = [];
@@ -512,8 +527,8 @@ export function replayFx(
         legs: ls,
         coll: c,
         debt: d,
-        price: 0,
-        priceFrom: "row",
+        price: null,
+        priceFrom: "none",
         ...(unrecorded && i === 0 ? { unrecorded: true } : {}),
       });
     });
@@ -522,32 +537,20 @@ export function replayFx(
       const r = out[i].row;
       const own = r.price;
       const judged = num(at(block - 1)?.minPrice) ?? num(at(block)?.anchorPrice);
-      if (own != null) out[i].price = own;
-      else if (judged != null && judged > 0) {
-        out[i].price = judged / WAD;
-        out[i].priceFrom = "block";
-      } else out[i].price = NaN;
+      if (own != null) Object.assign(out[i], { price: own, priceFrom: "row" });
+      else if (judged != null && judged > 0) Object.assign(out[i], { price: judged / WAD, priceFrom: "block" });
     }
     prevC = Ca;
     prevD = Da;
   }
   if (missing.length > 0) return { ok: false, reason: "reads", blocks: missing };
   if (mismatch.length > 0) return { ok: false, reason: "mismatch", blocks: mismatch };
-  // Rows with no price take the nearest priced moment.
-  const priced = out.filter((r) => Number.isFinite(r.price) && r.price > 0);
+  // A row with no price takes the nearest within 7 days, else none.
+  const past = pastPrices(out);
   for (const r of out) {
-    if (Number.isFinite(r.price) && r.price > 0) continue;
-    let best: { dt: number; price: number; from: FxPriceFrom } | null = null;
-    for (const p of priced) {
-      const dt = Math.abs(p.row.ts - r.row.ts);
-      if (!best || dt < best.dt) best = { dt, price: p.price, from: "nearest" };
-    }
-    if (o.livePrice != null && o.livePrice > 0) {
-      const dt = Math.abs(o.now - r.row.ts);
-      if (!best || dt < best.dt) best = { dt, price: o.livePrice, from: "today" };
-    }
-    r.price = best?.price ?? 0;
-    r.priceFrom = best?.from ?? "nearest";
+    if (r.price != null) continue;
+    const { read } = nearestRead(past, r.row.ts);
+    if (read) Object.assign(r, { price: read.price, priceFrom: "nearest", near: read.day });
   }
   return { ok: true, replayed: out };
 }
@@ -619,10 +622,10 @@ export function fxFlowReplay(replayed: FxReplayed[]): FxFlowReplay {
   for (const r of replayed) {
     for (const l of r.legs) {
       if (FX_OUT_KEYS.has(l.bucket)) continue;
-      if (FX_COLL_KEYS.has(l.bucket)) inColl += l.amount * r.price;
+      if (FX_COLL_KEYS.has(l.bucket)) inColl += l.amount * (r.price ?? 0);
       else inDebt += l.amount;
     }
-    peak = Math.max(peak, inColl, inDebt, r.coll * r.price, r.debt);
+    peak = Math.max(peak, inColl, inDebt, r.coll * (r.price ?? 0), r.debt);
   }
   const scale = unitScaleFor(peak);
   return { replayed, borrower, grain: 10 ** scale, scale };
@@ -635,9 +638,20 @@ const DEBT_SYMBOL = "fxUSD";
 const filledBuckets = (replayed: readonly FxReplayed[]): FlowBucket[] =>
   fxFlowBuckets(new Set(replayed.flatMap((r) => r.legs.map((l) => l.bucket))));
 
+/** Why a row's price is not its block's: the day it is from, or that it has none. */
+const unpricedWhy = (symbol: string, r: FxReplayed): string =>
+  r.near != null
+    ? `${symbol} priced at the pool oracle's price of ${formatDate(r.near * DAY_S)}, the nearest: the one at this event's block was not read.`
+    : `${symbol} at this event has no figure: the pool oracle's price at its block was not read, nor one within ${NEAR_DAYS} days of it.`;
+
+/** A collateral leg at its row's price; with none it has no figure. */
+const collLeg = (r: FxReplayed, l: { bucket: string; amount: number }, symbol: string, G: number): FlowLeg =>
+  r.price != null
+    ? { bucket: l.bucket, usd: l.amount * r.price * G, symbol }
+    : { bucket: l.bucket, usd: null, price: null, amount: l.amount, symbol };
+
 /** The rows as the panel's events, in fxUSD at `G` to the unit. */
 function fxDayEvents(replayed: readonly FxReplayed[], collSymbol: string, G: number): FlowEvent[] {
-  const cp = (r: FxReplayed) => r.price * G;
   return replayed.map((r) => {
     const moved = { coll: false, debt: false };
     for (const l of r.legs) {
@@ -646,10 +660,10 @@ function fxDayEvents(replayed: readonly FxReplayed[], collSymbol: string, G: num
       else moved.debt = true;
     }
     const k = r.row.kind;
-    // A row with no price on it or read at its block takes the nearest priced
-    // moment: its collateral figures that day rest on it.
+    // A row with no price on it or read at its block: its collateral figures
+    // that day rest on the nearest one, or are not stated.
     const unpriced =
-      (r.priceFrom === "nearest" || r.priceFrom === "today") &&
+      (r.priceFrom === "nearest" || r.priceFrom === "none") &&
       (r.coll > 0 || r.legs.some((l) => FX_COLL_KEYS.has(l.bucket)));
     return {
       ...(unpriced
@@ -657,7 +671,7 @@ function fxDayEvents(replayed: readonly FxReplayed[], collSymbol: string, G: num
             unsure: [
               {
                 side: "collateral" as const,
-                why: `${collSymbol} priced at the ${r.priceFrom === "today" ? "latest block's price" : "nearest read"}: no price is recorded or read at this block.`,
+                why: unpricedWhy(collSymbol, r),
                 held: true,
               },
             ],
@@ -680,7 +694,7 @@ function fxDayEvents(replayed: readonly FxReplayed[], collSymbol: string, G: num
                   : "collateral",
       legs: r.legs.map((l) =>
         FX_COLL_KEYS.has(l.bucket)
-          ? { bucket: l.bucket, usd: l.amount * cp(r), symbol: collSymbol }
+          ? collLeg(r, l, collSymbol, G)
           : { bucket: l.bucket, usd: l.amount * G, symbol: DEBT_SYMBOL },
       ),
       tx: r.row.tx,
@@ -690,10 +704,8 @@ function fxDayEvents(replayed: readonly FxReplayed[], collSymbol: string, G: num
         { asset: COLL, symbol: collSymbol, side: "collateral", amount: Math.max(0, r.coll) },
         { asset: DEBT, symbol: DEBT_SYMBOL, side: "debt", amount: Math.max(0, r.debt) },
       ],
-      // Every row states the price its collateral flows were valued at, so a
-      // card and the bars agree on its day.
       prices: [
-        { asset: COLL, usd: cp(r) },
+        ...(r.price != null && r.priceFrom !== "nearest" ? [{ asset: COLL, usd: r.price * G }] : []),
         { asset: DEBT, usd: G },
       ],
     };
@@ -719,12 +731,10 @@ export function fxFlowMarks(rp: FxFlowReplay, only: ReadonlySet<string>, collSym
 }
 
 /** The position's rows as the Lifetime flows panel's timeline, in fxUSD. Null
- *  with no rows, or where no row and no live read prices the collateral. */
+ *  with no rows. */
 export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline | null {
   const { replayed, grain: G, scale } = rp;
   if (replayed.length === 0) return null;
-  if (!replayed.some((r) => r.price > 0)) return null;
-  const cp = (r: FxReplayed) => r.price * G;
   const buckets = filledBuckets(replayed);
   const flowEvents = fxDayEvents(replayed, o.collSymbol, G);
   const days: FlowDayRow[] = daysFromEvents(
@@ -740,12 +750,25 @@ export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline
   // Now: the pool's settled read where the page has one, else the last row's.
   const nowColl = open ? (o.live?.coll ?? last.coll) : 0;
   const nowDebt = open ? (o.live?.debt ?? last.debt) : 0;
-  const priceNow = (livePrice ?? last.price) * G;
+  // With no live price, the nearest row's within 7 days of now.
+  const past = pastPrices(replayed);
+  const nearNow = livePrice == null && open ? (nearestRead(past, o.now).read ?? null) : null;
+  const pricedNow = livePrice ?? nearNow?.price ?? null;
+  const priceNow = (pricedNow ?? 0) * G;
 
-  // The collateral's price: each event day the price its flows took, carried
-  // over the days between, and today's.
+  // The collateral's price: each event day's last one, carried over the days
+  // between, and today's. An event day with none takes the nearest within 7
+  // days, else it is a gap.
   const collObs = new Map<number, number>();
-  for (const r of replayed) collObs.set(Math.floor(r.row.ts / DAY_S), cp(r));
+  const stands: PriceStands = [];
+  for (const p of past) collObs.set(p.day, p.price * G);
+  const eventDays = replayed.map((r) => Math.floor(r.row.ts / DAY_S));
+  for (const d of new Set(open && pricedNow == null ? [...eventDays, today] : eventDays)) {
+    if (collObs.has(d) || (d === today && livePrice != null)) continue;
+    const near = nearestRead(past, Math.min((d + 1) * DAY_S - 1, o.now)).read;
+    collObs.set(d, near ? near.price * G : Number.NaN);
+    stands.push([d, near?.day ?? null]);
+  }
   if (livePrice != null && open) collObs.set(today, livePrice * G);
   const firstDay = Math.floor(replayed[0].row.ts / DAY_S);
   const unitObs: [number, number][] = [];
@@ -754,7 +777,13 @@ export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline
   const assets: NonNullable<FlowTimeline["live"]["assets"]> = [];
   if (open) {
     if (nowColl > 0)
-      assets.push({ side: "collateral", symbol: o.collSymbol, amount: nowColl, usd: nowColl * priceNow });
+      assets.push({
+        side: "collateral",
+        symbol: o.collSymbol,
+        amount: nowColl,
+        usd: nowColl * priceNow,
+        ...(pricedNow == null ? { unpriced: true as const } : {}),
+      });
     if (nowDebt > 0) assets.push({ side: "debt", symbol: DEBT_SYMBOL, amount: nowDebt, usd: nowDebt * G });
   }
   return {
@@ -765,10 +794,22 @@ export function fxFlowTimeline(rp: FxFlowReplay, o: FxFlowOptions): FlowTimeline
       collateralUsd: open ? nowColl * priceNow : 0,
       debtUsd: open ? nowDebt * G : 0,
       assets,
+      ...(nearNow && nowColl > 0
+        ? {
+            unsure: [
+              {
+                side: "collateral" as const,
+                why: `${o.collSymbol} is valued at the pool oracle's price of ${formatDate(nearNow.day * DAY_S)}: its current price was not read.`,
+              },
+            ],
+          }
+        : {}),
     },
-    todayPrices: { [COLL]: priceNow, [DEBT]: G },
+    todayPrices: { ...(pricedNow != null ? { [COLL]: priceNow } : {}), [DEBT]: G },
     dailyPrices: { [COLL]: [...collObs].sort((a, b) => a[0] - b[0]), [DEBT]: unitObs },
+    ...(stands.length > 0 ? { priceStands: { [COLL]: stands } } : {}),
     seriesCarry: true,
+    oldAfter: NEAR_DAYS,
     priceSource: "the price each event was valued at",
     priceMarks: { [COLL]: { help: FX_PRICE_HELP } },
     carriedWhy: {
@@ -793,7 +834,7 @@ export function fxFlowWords(collSymbol: string): NonNullable<FlowTimeline["words
       debt: "what the pool moved on the debt since the position's last event: other positions' bad debt added, or a rebalance not yet on the timeline",
     },
     basis: {
-      collateral: `Every figure is in fxUSD, the pool's debt token; each ${collSymbol} flow is converted at the pool oracle's price the flow was made at.`,
+      collateral: `Every figure is in fxUSD, the pool's debt token; each ${collSymbol} flow is converted at the pool oracle's price the flow was made at, or where that was not read at the nearest one within ${NEAR_DAYS} days.`,
       debt: "Every figure is in fxUSD, the pool's debt token.",
     },
     heldBasis: {
@@ -816,7 +857,6 @@ export function fxFlowWords(collSymbol: string): NonNullable<FlowTimeline["words
  *  row's price, less the transaction's acts. */
 export function fxFocusEvents(rp: FxFlowReplay, collSymbol: string): FocusEvent[] {
   const { replayed, grain: G } = rp;
-  const cp = (r: FxReplayed) => r.price * G;
   const byTx = new Map<string, FxReplayed[]>();
   for (const r of replayed) {
     const k = r.row.tx ?? r.row.id;
@@ -838,7 +878,7 @@ export function fxFocusEvents(rp: FxFlowReplay, collSymbol: string): FocusEvent[
       }
     const collHeld = Math.max(0, lastOf.coll);
     const debtHeld = Math.max(0, lastOf.debt);
-    const collPrice = cp(lastOf);
+    const collPrice = (lastOf.price ?? Number.NaN) * G;
     return {
       id: r.row.id,
       ts: r.row.ts,
@@ -846,10 +886,8 @@ export function fxFocusEvents(rp: FxFlowReplay, collSymbol: string): FocusEvent[
       legs: r.legs.map((l) =>
         FX_COLL_KEYS.has(l.bucket)
           ? {
-              bucket: l.bucket,
-              usd: l.amount * cp(r),
+              ...collLeg(r, l, collSymbol, G),
               amount: l.amount,
-              symbol: collSymbol,
               ...(ACCRUAL_KEYS.has(l.bucket) ? { accrual: true } : {}),
             }
           : {
@@ -880,10 +918,10 @@ export function fxFocusEvents(rp: FxFlowReplay, collSymbol: string): FocusEvent[
   });
 }
 
-/** How the collateral flows were priced: at their row, at the block's
- *  min leg (a pool-moved row), at the nearest priced row, or today's. */
+/** How the collateral flows were priced: at their row, at the block's min leg
+ *  (a pool-moved row), at the nearest priced row's within 7 days, or not. */
 export function fxPricing(rp: FxFlowReplay): Record<FxPriceFrom, number> {
-  const out: Record<FxPriceFrom, number> = { row: 0, block: 0, nearest: 0, today: 0 };
+  const out: Record<FxPriceFrom, number> = { row: 0, block: 0, nearest: 0, none: 0 };
   for (const r of rp.replayed) {
     if (!r.legs.some((l) => FX_COLL_KEYS.has(l.bucket))) continue;
     out[r.priceFrom]++;
