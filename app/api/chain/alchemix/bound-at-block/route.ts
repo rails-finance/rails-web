@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { answerBlocks } from "@/lib/api/grouped-blocks";
-import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
-import { readerIpFromRequest } from "@/lib/api/reader-ip";
+import { answerBlocks, readAtBlock, type AtBlockRead } from "@/lib/api/grouped-blocks";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
 import { BASE_CHAIN_ID, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 
@@ -29,25 +27,28 @@ export const maxDuration = 30;
 const AT_ONCE = 3;
 
 export async function GET(request: NextRequest) {
-  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+  return (await answerBlocks(request, AT_ONCE, atBlock, { whole: readOf })) ?? atBlock(request);
+}
+
+/** The Alchemist's read, null where the request names none. */
+function readOf(q: URLSearchParams): AtBlockRead | null {
+  const chain = Number(q.get("chain"));
+  const alchemist = (q.get("alchemist") ?? "").toLowerCase();
+  if (!CHAINS.includes(chain) || !ADDRESS.test(alchemist)) return null;
+  return { path: "alchemix/bound", params: new URLSearchParams({ chain: String(chain), alchemist }) };
 }
 
 async function atBlock(request: NextRequest) {
-  const q = request.nextUrl.searchParams;
-  const chain = Number(q.get("chain"));
-  const alchemist = (q.get("alchemist") ?? "").toLowerCase();
-  const block = Number(q.get("block"));
-  if (!CHAINS.includes(chain) || !ADDRESS.test(alchemist) || !Number.isInteger(block) || block < 1)
+  const read = readOf(request.nextUrl.searchParams);
+  const block = Number(request.nextUrl.searchParams.get("block"));
+  if (!read || !Number.isInteger(block) || block < 1)
     return NextResponse.json({ error: "chain, alchemist and block are required" }, { status: 400 });
   if (!RAILS_API_URL) {
     console.error("RAILS_API_URL environment variable is not set");
     return NextResponse.json({ error: "Server configuration error" }, { status: 500 });
   }
   try {
-    const response = await fetch(
-      `${RAILS_API_URL}/api/at-block/alchemix/bound?chain=${chain}&alchemist=${alchemist}&block=${block}`,
-      createAuthFetchOptions(undefined, readerIpFromRequest(request)),
-    );
+    const response = await readAtBlock(request, read, block);
     if (!response.ok) {
       console.error(`Backend API error: ${response.status} ${response.statusText}`);
       return NextResponse.json({ error: "Failed to read the lower bound at that block" }, { status: 502 });
