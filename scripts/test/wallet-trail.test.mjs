@@ -41,7 +41,7 @@ async function capture(page, name) {
       continue;
     }
     await page.locator(sel).click();
-    await page.waitForSelector("[role=menu]");
+    await page.waitForSelector(key === "positionsMenu" ? "[role=menu] [data-wallet-positions-menu]" : "[role=menu]");
     out[key] = stable(await page.locator("[role=menu]").evaluate((e) => e.outerHTML));
     await page.keyboard.press("Escape");
     await page.waitForSelector("[role=menu]", { state: "detached" });
@@ -94,6 +94,7 @@ async function trailText(page, name) {
     await page.locator(sel).click();
     await page.waitForSelector("[role=menu]");
     if (key === "positionsMenu") {
+      await page.waitForSelector('[data-wallet-positions-line="reading"]', { state: "detached" });
       // The address menu always opens; its protocols' rows only where the
       // summary lists positions.
       const group = page.locator("[role=menu] [data-wallet-positions-menu]");
@@ -306,4 +307,123 @@ test("every page with an event route names its position to the heading", () => {
     missing.filter((f) => !f.includes("/polaris/") && f !== "components/shared/detail-back-row.tsx"),
     [],
   );
+});
+
+/** The summary requests a page has made. */
+function summaryReads(page) {
+  const seen = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/summary")) seen.push(r.url());
+  });
+  return seen;
+}
+
+test("a position page reads the wallet's positions when the reader reaches for the address menu, once", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  const TRIGGER = "[data-wallet-address-trigger]";
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    const json = { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY };
+    const reach = {
+      "the mouse over it": (page) => page.locator(TRIGGER).hover(),
+      "the keyboard on it": (page) => page.locator(TRIGGER).focus(),
+      "a press": (page) => page.locator(TRIGGER).click(),
+    };
+    for (const [how, act] of Object.entries(reach)) {
+      const { page, ctx } = await openPage(browser, { html, js, json });
+      const reads = summaryReads(page);
+      await page.evaluate(() => window.probe.render("aave"));
+      await page.waitForSelector("[data-wallet-trail-position]");
+      await page.waitForTimeout(200);
+      assert.equal(reads.length, 0, "nothing is read as the page opens");
+      const header = () => page.locator("[data-heading-row]").innerText();
+      const before = await header();
+      await act(page);
+      await page.waitForTimeout(100);
+      assert.equal(reads.length, 1, how);
+      assert.equal((await page.locator("[role=menu]").count()) > 0, how === "a press");
+      if (how !== "a press") {
+        assert.equal(await header(), before, "the header stays as it was drawn");
+        await page.locator(TRIGGER).click();
+      }
+      await page.waitForSelector("[role=menu] [data-wallet-protocol-row]");
+      await page.keyboard.press("Escape");
+      await page.waitForSelector("[role=menu]", { state: "detached" });
+      assert.equal(await header(), before);
+      await page.locator(TRIGGER).click();
+      await page.waitForSelector("[role=menu] [data-wallet-protocol-row]");
+      assert.equal(reads.length, 1, "opened again: no second read");
+      await ctx.close();
+    }
+    // A finger that scrolls past asks nothing; a tap does.
+    const { page, ctx } = await openPage(browser, { html, js, json, hasTouch: true });
+    const reads = summaryReads(page);
+    await page.evaluate(() => window.probe.render("aave"));
+    await page.locator(TRIGGER).dispatchEvent("pointerover", { pointerType: "touch" });
+    await page.waitForTimeout(100);
+    assert.equal(reads.length, 0);
+    await page.locator(TRIGGER).tap();
+    await page.waitForSelector("[role=menu] [data-wallet-protocol-row]");
+    assert.equal(reads.length, 1);
+    await ctx.close();
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the address menu says it is reading, that nothing else is there, or that the read failed", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  const { BARE_SUMMARY, BARE_WALLET } = await import("./wallet-trail.cases.ts");
+  const line = (page) => page.locator("[role=menu] [data-wallet-positions-line]");
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    const summary = `/api/chain/wallet/${TRAIL_WALLET}/summary`;
+    const json = { [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY };
+    const { page } = await openPage(browser, { html, js, json });
+    // Held open until the test lets the first answer go.
+    let release;
+    const held = new Promise((r) => (release = r));
+    await page.route(`**${summary}`, async (r) => {
+      await held;
+      await r.fallback();
+    });
+    await page.evaluate(() => window.probe.render("aave"));
+    await page.locator("[data-wallet-address-trigger]").click();
+    assert.match(await line(page).innerText(), /Reading the wallet’s positions…/);
+    release();
+    await page.waitForSelector('[data-wallet-positions-line="unread"]');
+    assert.match(await line(page).innerText(), /The positions could not be read\./);
+    json[summary] = TRAIL_SUMMARY;
+    await line(page).getByRole("button", { name: "Try again" }).click();
+    await page.waitForSelector("[role=menu] [data-wallet-protocol-row]");
+    await page.evaluate(() => window.probe.render("aave-bare"));
+    await page.locator("[data-wallet-address-trigger]").click();
+    await page.waitForSelector('[data-wallet-positions-line="none"]');
+    assert.match(await line(page).innerText(), /No other positions\./);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("an address drawn as a link, and an event page that names its position, read no positions", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    const { page } = await openPage(browser, { html, js, json: {} });
+    const reads = summaryReads(page);
+    for (const name of ["pill", "event-aave", "event-reading"]) {
+      await page.evaluate((n) => window.probe.render(n), name);
+      await page.waitForSelector("[data-position-wallet-row]");
+      await page.waitForTimeout(150);
+      assert.equal(reads.length, 0, name);
+    }
+    await page.evaluate(() => window.probe.render("event-summary"));
+    await page.waitForTimeout(150);
+    assert.equal(reads.length, 1, "a page that names none reads the summary for it");
+  } finally {
+    await browser.close();
+  }
 });

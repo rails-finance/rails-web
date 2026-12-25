@@ -369,7 +369,7 @@ export interface PositionOwner {
   /** The position, as an event page's heading names it and links back to it
    *  ("Core"; position-heading.tsx): `"reading"` while the page reads its
    *  market, null where the page has no position to name. Omitted, the name
-   *  is the wallet summary's, which is read on opening. */
+   *  is the wallet summary's, which the page then reads as it opens. */
   position?: HeadingPosition;
 }
 
@@ -430,6 +430,7 @@ export function PositionWalletHeading({
         compact
         items={owner.menuItems}
         extraRows={h.positionsRows ?? undefined}
+        onReach={h.t.ask}
       />
     ) : (
       <WalletPill

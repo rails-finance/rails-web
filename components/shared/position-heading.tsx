@@ -17,7 +17,8 @@
 // The words come from the position card strip's store: a first view's
 // (`usePublishProtocolRowWords`), else the first detail card's name and
 // mark, else the route's roster entry. The positions come from the
-// wallet summary read (`useWalletTrail`), made once per page.
+// wallet summary read (`useWalletTrail`), made when the reader reaches for
+// the address menu, so nothing on the page waits for it.
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -38,12 +39,32 @@ import { positionPathOf, subjectQueryOf } from "@/lib/shared/event-page-href";
 import { protocolEntryOf, summaryCrumb } from "@/lib/wallet/position-protocol";
 import { positionCrumb, positionName, positionSegments } from "@/lib/shared/position-name";
 import { chainMeta } from "@/lib/shared/chains";
+import { usePageFixture } from "@/components/shared/page-fixture";
+import { TryAgain } from "@/components/shared/try-again";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
 /** The wallet's protocols as address-menu rows (H13.2), headed and ruled
- *  off from the address's rows. */
+ *  off from the address's rows; one line of words until they are read, and
+ *  where there are none. */
 function PositionsSection({ t, close }: { t: WalletTrail; close: () => void }) {
-  if (!t.menu) return null;
+  if (!t.menu)
+    return (
+      <section data-anatomy="H13.2" data-wallet-positions-line={!t.settled ? "reading" : t.unread ? "unread" : "none"}>
+        <div className={HEADING_PROTOCOL.menuRule} role="separator" />
+        <div className={HEADING_PROTOCOL.menuSection} aria-hidden="true">
+          {HEADING_PROTOCOL.menuSectionWord}
+        </div>
+        <div className={HEADING_PROTOCOL.menuLine}>
+          {!t.settled ? (
+            <span role="status">Reading the wallet’s positions…</span>
+          ) : t.unread ? (
+            <TryAgain ask={t.askAgain}>The positions could not be read.</TryAgain>
+          ) : (
+            <span role="status">No other positions.</span>
+          )}
+        </div>
+      </section>
+    );
   return (
     <div
       role="group"
@@ -120,7 +141,10 @@ export function usePositionHeading({
   const words = useProtocolRowWords();
   const card = usePositionCardName();
   const cardMenu = usePositionCardMenu();
-  const t = useWalletTrail({ wallet: wallet ?? "", page, searchedName, trail });
+  // An event page that hands no position takes its heading from the summary.
+  const fromSummary = page === "event" && position === undefined;
+  const fixture = usePageFixture() != null;
+  const t = useWalletTrail({ wallet: wallet ?? "", page, searchedName, trail, onAsk: !fromSummary });
   const entry = protocolForPathname(pathname);
   const row = t.crumb?.row ?? null;
 
@@ -168,7 +192,7 @@ export function usePositionHeading({
           : null
         : t.mapIsPage && t.map
           ? { kind: "map", text: t.map.title }
-          : page === "position" && !t.crumb?.current && pieces.length > 0
+          : page === "position" && pieces.length > 0
             ? {
                 kind: "position",
                 text: pieces.map((s, i) => (
@@ -198,9 +222,9 @@ export function usePositionHeading({
       titleReserve &&
       title === null &&
       !!wallet &&
-      (page === "event" ? position === "reading" : page === "position" && !t.crumb?.current && !(t.mapIsPage && t.map)),
+      (page === "event" ? position === "reading" : page === "position" && !(t.mapIsPage && t.map)),
     /** The wallet's other protocols, for the address menu. */
-    positionsRows: t.menu ? (close: () => void) => <PositionsSection t={t} close={close} /> : null,
+    positionsRows: fixture ? null : (close: () => void) => <PositionsSection t={t} close={close} />,
   };
 }
 

@@ -137,6 +137,7 @@ export function WalletMenu({
   view = true,
   items,
   extraRows,
+  onReach,
 }: {
   wallet: string;
   ensName: string | null;
@@ -158,6 +159,9 @@ export function WalletMenu({
   /** Rows after the address's in the compact menu: the wallet's other
    *  protocols (H13.2). */
   extraRows?: (close: () => void) => ReactNode;
+  /** The reader points at the compact menu's trigger with a mouse, focuses
+   *  it or presses it: what the rows need is read from here. */
+  onReach?: () => void;
   /** The Wallet dashboard row; false on the wallet view. */
   view?: boolean;
   /** The explorer's rows, after the dashboard (H13.6). */
@@ -311,10 +315,16 @@ export function WalletMenu({
       <div ref={ref} className="relative flex min-w-0 items-center" data-wallet-menu="" data-anatomy="C7">
         <button
           type="button"
+          onPointerEnter={(e) => {
+            // A finger enters as it scrolls past.
+            if (e.pointerType === "mouse") onReach?.();
+          }}
+          onFocus={onReach}
           onClick={(e) => {
             // Inside a value the armed inspector can pick, the press belongs
             // to the trace (decision 0062 point 4).
             if (e.currentTarget.closest(PICKABLE_SELECTOR)) return;
+            onReach?.();
             setOpen((v) => !v);
           }}
           aria-expanded={open}

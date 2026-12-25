@@ -167,6 +167,19 @@ export const WALLET_TRAIL_CASES = {
     owner: { wallet: BARE_WALLET, pending: false },
     polaris: true,
   },
+  "aave-bare": {
+    session: "aave-v3",
+    pathname: `/ethereum/aave-v3/${BARE_WALLET}`,
+    owner: { wallet: BARE_WALLET },
+    card: { market: "Core", noun: "Position", id: BARE_WALLET },
+  },
+  // The address as a link to its listing: no menu.
+  pill: {
+    session: "liquity-v1",
+    pathname: `/ethereum/liquity-v1/staking/${TRAIL_WALLET}`,
+    owner: { wallet: TRAIL_WALLET, href: `/ethereum/liquity-v1/staking?q=${TRAIL_WALLET}` },
+    card: { market: "Staking", noun: "LQTY stake", id: TRAIL_WALLET },
+  },
   // Event pages: the heading names the position from what the page read.
   "event-trove": {
     session: "liquity-v2",
