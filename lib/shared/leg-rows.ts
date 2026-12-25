@@ -32,6 +32,11 @@ export const usdRow = (label: string, usd: number, note: string, step?: boolean)
   ...(step ? { step: true as const } : {}),
 });
 
+/** The balances either side of an event, which its change is the difference of. */
+export function changeRows(of: { after: string; before: string }, symbol: string): ProvInput[] {
+  return [amountRow("after", of.after, symbol), amountRow("before", of.before, symbol)];
+}
+
 export interface PricedLeg {
   symbol: string;
   /** The balance's decimal string where the caller holds one. */

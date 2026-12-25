@@ -308,7 +308,8 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     if (!model.rows.at(-1)?.left?.some((k) => keys.has(k))) return "";
     return leftOutWords(leftOutOf(model.rows.flatMap((r) => r.legs.filter((l) => keys.has(l.bucket)))));
   };
-  // How many events the inflows add up, and the first and last of them.
+  // How many events the inflows add up, and the first and last of them; the
+  // days they came in on where the rows carry no legs (`FlowDayRow.legs`).
   const span = (side: FlowSide): SumSpan | undefined => {
     const keys = new Set(model.buckets.filter((b) => b.side === side && b.dir === "in").map((b) => b.key));
     const out: SumSpan = { events: 0, first: null, last: null, leftOut: left(side) || undefined };
@@ -321,7 +322,13 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
         out.first = Math.min(out.first ?? ts, ts);
         out.last = Math.max(out.last ?? ts, ts);
       }
-    return out.events > 0 ? out : undefined;
+    const into = (cum: Record<string, number>) => [...keys].reduce((s, k) => s + (cum[k] ?? 0), 0);
+    const days = model.rows.filter((r, i) => into(r.cum) > (i > 0 ? into(model.rows[i - 1].cum) : 0));
+    if (out.events > 0 && days.every((r) => r.legs.some((l) => keys.has(l.bucket)))) return out;
+    const at = (r?: { day: number }) => (r ? model.start / 1000 + r.day * 86_400 : null);
+    return days.length > 0
+      ? { of: "days", events: days.length, first: at(days[0]), last: at(days.at(-1)), leftOut: out.leftOut }
+      : undefined;
   };
   const collLeft = left("collateral");
   const debtLeft = left("debt");

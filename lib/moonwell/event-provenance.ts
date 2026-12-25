@@ -29,7 +29,7 @@
 // until followed. Absent coords mean Ethereum and the index, so every existing
 // receipt renders the string it rendered before the seam existed.
 
-import { pricedLegs, weightedRates, type PricedLeg, type WeightedLeg } from "@/lib/shared/leg-rows";
+import { changeRows, pricedLegs, weightedRates, type PricedLeg, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import type { CaptureSource } from "@/lib/shared/capture-source";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -296,7 +296,12 @@ export const supplyBeforeProv = (sym: string, mSym: string, coords: MoonwellCoor
 });
 
 /** The change this event made to the supply balance, at one rate. */
-export const supplyChangeProv = (sym: string, mSym: string, coords: MoonwellCoords): Provenance => ({
+export const supplyChangeProv = (
+  sym: string,
+  mSym: string,
+  coords: MoonwellCoords,
+  of: { after: string; before: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
@@ -304,7 +309,7 @@ export const supplyChangeProv = (sym: string, mSym: string, coords: MoonwellCoor
   contract: mtokenContract(coords),
   via: `(${mSym} after − ${mSym} before) × exchangeRateStored at the block`,
   formula: "after − before",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, changeRows(of, sym)),
 });
 
 /** Interest the supply balance earned between the previous supply row and

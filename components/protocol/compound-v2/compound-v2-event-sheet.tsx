@@ -149,7 +149,10 @@ function rowChange(
   let info: Provenance | null = null;
   if (side === "collateral" && ctx.side === "supply" && ctx.supplyAfter != null && ctx.supplyBefore != null) {
     exact = decimalSub(ctx.supplyAfter, ctx.supplyBefore);
-    info = supplyChangeProv(ctx.marketSymbol, cSym, coords);
+    info = supplyChangeProv(ctx.marketSymbol, cSym, coords, {
+      after: ctx.supplyAfter,
+      before: ctx.supplyBefore,
+    });
   } else if (side === "debt" && ctx.assetsDelta != null) {
     if (ctx.eventType === "borrow" || ctx.eventType === "repay") {
       exact = ctx.assetsDelta;

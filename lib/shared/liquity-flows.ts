@@ -564,6 +564,8 @@ export function liquityLiqLevel(
     mcrAt?: (ts: number) => number;
     /** The branch's shutdown: the level stops there, with no live point. */
     shutdownAt?: number | null;
+    /** The level's formula names the MCR; else the Max LTV worked from it. */
+    byMcr?: boolean;
   },
 ): Pick<PriceLevel, "points" | "end" | "inputs"> | null {
   const shutAt = o.shutdownAt != null && o.shutdownAt < o.now ? o.shutdownAt : null;
@@ -597,6 +599,17 @@ export function liquityLiqLevel(
         pclass: "state",
         note: "the branch's minimum collateral ratio",
       },
+      ...(o.byMcr || !mcr
+        ? []
+        : [
+            {
+              label: "Max LTV",
+              value: fmtLtv(100 / mcr, 2),
+              kind: "derived" as const,
+              step: true as const,
+              note: "1 ÷ MCR",
+            },
+          ]),
     ];
   };
   const eventInputs = ({ e }: (typeof steps)[number], t: number) =>
@@ -941,6 +954,7 @@ function liquityPriceMarks(
     now: o.now,
     live: o.live,
     shutdownAt: o.shutdownAt,
+    byMcr: fork != null && !liquityFamilyTerms(fork.name).ltv,
     ...(fork ? { mcrAt: (ts: number) => forkMcrAt(fork, { timestamp: ts }) } : {}),
   });
   // The how-to-read says where a level cut short by the shutdown ends.

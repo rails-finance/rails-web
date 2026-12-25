@@ -20,7 +20,7 @@
 // Values replay the captured margin-core events (dolomite_*). The `contract`
 // is always the one core — every market lives inside it.
 
-import { pricedLegs, weightedRates, type PricedLeg, type WeightedLeg } from "@/lib/shared/leg-rows";
+import { amountRow, pricedLegs, weightedRates, type PricedLeg, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { DOLOMITE_ADDRESSES } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -153,7 +153,11 @@ export const parBeforeProv = (sym: string, coords: DolomiteCoords, raw?: string 
 /** The PAR-axis change of this event — newPar − the previous newPar: a
  *  difference of two emitted absolutes. ⚠️ NOT the leg's deltaWei: par is the
  *  scaled balance, and the two axes differ by the market's index factor. */
-export const parDeltaProv = (sym: string, coords: DolomiteCoords): Provenance => ({
+export const parDeltaProv = (
+  sym: string,
+  coords: DolomiteCoords,
+  of: { after: string; before: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
@@ -162,8 +166,13 @@ export const parDeltaProv = (sym: string, coords: DolomiteCoords): Provenance =>
   via: "newPar − previous newPar (two emitted absolutes)",
   formula: "after − before",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain", pclass: "state", note: "this event's emitted newPar" },
-    { label: "before", kind: "chain", pclass: "state", note: "the previous event's emitted newPar" },
+    { ...amountRow("after", of.after, sym), kind: "chain", pclass: "state", note: "this event's emitted newPar" },
+    {
+      ...amountRow("before", of.before, sym),
+      kind: "chain",
+      pclass: "state",
+      note: "the previous event's emitted newPar",
+    },
   ]),
 });
 
@@ -187,7 +196,11 @@ export const balanceAfterProv = (sym: string, coords: DolomiteCoords): Provenanc
 });
 
 /** Token balance BEFORE this event = par before × the same block's index. */
-export const balanceBeforeProv = (sym: string, coords: DolomiteCoords): Provenance => ({
+export const balanceBeforeProv = (
+  sym: string,
+  coords: DolomiteCoords,
+  of: { after: string; change: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `${sym} this account held just BEFORE this event — the previous event's emitted \`newPar\` times this block's index. It includes the interest accrued since the previous row.`,
@@ -195,13 +208,27 @@ export const balanceBeforeProv = (sym: string, coords: DolomiteCoords): Provenan
   via: "previous newPar × LogIndexUpdate index at this block",
   formula: "after − change",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain-derived", pclass: "state", note: "par after × index at this block" },
-    { label: "change", kind: "chain-derived", pclass: "state", note: "(par after − par before) × index" },
+    {
+      ...amountRow("after", of.after, sym),
+      kind: "chain-derived",
+      pclass: "state",
+      note: "par after × index at this block",
+    },
+    {
+      ...amountRow("change", of.change, sym),
+      kind: "chain-derived",
+      pclass: "state",
+      note: "(par after − par before) × index",
+    },
   ]),
 });
 
 /** The change this event made to the token balance, at one index. */
-export const balanceChangeProv = (sym: string, coords: DolomiteCoords): Provenance => ({
+export const balanceChangeProv = (
+  sym: string,
+  coords: DolomiteCoords,
+  of: { after: string; before: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
@@ -210,8 +237,8 @@ export const balanceChangeProv = (sym: string, coords: DolomiteCoords): Provenan
   via: "(newPar − previous newPar) × index at the block",
   formula: "after − before",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain-derived", pclass: "state", note: "par after × index" },
-    { label: "before", kind: "chain-derived", pclass: "state", note: "par before × index" },
+    { ...amountRow("after", of.after, sym), kind: "chain-derived", pclass: "state", note: "par after × index" },
+    { ...amountRow("before", of.before, sym), kind: "chain-derived", pclass: "state", note: "par before × index" },
   ]),
 });
 

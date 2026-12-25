@@ -99,7 +99,10 @@ function supplyStat(ctx: CompoundV2Context, cSym: string, coords: CompoundV2Coor
       beforeProv: supplyBeforeProv(ctx.marketSymbol, cSym, coords),
       change: `${sign}${formatCompact(Math.abs(changeN))}`,
       changeExact: `${sign}${formatExact(Math.abs(changeN))}`,
-      changeProv: supplyChangeProv(ctx.marketSymbol, cSym, coords),
+      changeProv: supplyChangeProv(ctx.marketSymbol, cSym, coords, {
+        after: ctx.supplyAfter,
+        before: ctx.supplyBefore,
+      }),
     };
   }
   return {

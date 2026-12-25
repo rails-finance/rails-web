@@ -22,7 +22,7 @@
 // per-market cToken (passed in as `coords.ctoken`) — each market is its own
 // contract.
 
-import { weightedRates, type WeightedLeg } from "@/lib/shared/leg-rows";
+import { changeRows, weightedRates, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import {
@@ -538,7 +538,12 @@ export const supplyBeforeProv = (sym: string, cSym: string, coords: CompoundV2Co
 });
 
 /** The change this event made to the supply balance, at one rate. */
-export const supplyChangeProv = (sym: string, cSym: string, coords: CompoundV2Coords): Provenance => ({
+export const supplyChangeProv = (
+  sym: string,
+  cSym: string,
+  coords: CompoundV2Coords,
+  of: { after: string; before: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
@@ -546,7 +551,7 @@ export const supplyChangeProv = (sym: string, cSym: string, coords: CompoundV2Co
   contract: ctokenContract(coords),
   via: `(${cSym} after − ${cSym} before) × exchangeRateStored at the block`,
   formula: "after − before",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, changeRows(of, sym)),
 });
 
 /** Interest the supply balance earned between the previous supply row and

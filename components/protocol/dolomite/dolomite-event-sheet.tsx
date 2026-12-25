@@ -170,7 +170,13 @@ function legChange(
   const n = Number(exact);
   if (!Number.isFinite(n) || Math.abs(n - change) > Math.max(1e-6, Math.abs(change) * 1e-6)) return null;
   return {
-    info: balanceChangeProv(sym, { ...coords, marketId: c.marketId }),
+    info: balanceChangeProv(
+      sym,
+      { ...coords, marketId: c.marketId },
+      side === "debt"
+        ? { after: mag(c.balanceAfter), before: mag(c.balanceBefore) }
+        : { after: c.balanceAfter, before: c.balanceBefore },
+    ),
     value: `${n < 0 ? "−" : "+"}${formatExactDecimal(mag(exact))}`,
   };
 }
