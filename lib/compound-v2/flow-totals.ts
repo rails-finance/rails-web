@@ -111,6 +111,7 @@ const IN: Record<FlowSide, ReadonlySet<Line>> = {
 
 export function compoundV2TotalsLife(t: CompoundV2Totals): CTokenLife | null {
   const { life, lifeDates } = t;
+  // The server leaves out a figure with no priced events, so one it leaves out has 0.
   const span = (key: "paid" | "earned" | "seized") => {
     const [first, last, events] = lifeDates?.[key] ?? [];
     return { events: events ?? 0, first, last };

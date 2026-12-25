@@ -109,9 +109,21 @@ test("MakerDAO's price lists spot, par and mat where the read holds them and the
       const product =
         raw(p, "Vat.ilks(ilk).spot") * raw(p, "Spotter.par") * raw(p, "Spotter.ilks(ilk).mat") * BigInt(1e6);
       assert.equal(Number(product / RAY ** BigInt(3)) / 1e6, at.priceUsd);
+      assert.match(p.summary, /divided by RAY and rounded down/);
     }
   }
   const at = Object.values(ilkAt)[0];
+  // The price in every digit is each product rounded down, a digit off the unrounded one.
+  const last = {
+    spotRaw: "2106387310344827586206896551725",
+    parRaw: RAY.toString(),
+    matRaw: "1450000000000000000000000000",
+  };
+  const priced = (priceExact) => Maker.eventPriceProv("ETH", { blockNumber: 1, ilkAt: last, priceExact }, 3054.2616);
+  assert.equal(priced("3054.261600000000000000000000001").inputs[0].label, "Vat.ilks(ilk).spot");
+  const off = priced("3054.261600000000000000000000002");
+  assert.equal(off.inputs[0].label, "ETH price");
+  assert.doesNotMatch(off.summary, /rounded down/);
   const without = Maker.eventPriceProv("ETH", { blockNumber: at.block }, at.priceUsd);
   assert.equal(without.inputs[0].label, "ETH price");
   // Another price than the three give, or a null mat, lists the price alone.
