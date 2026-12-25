@@ -189,7 +189,7 @@ function loanSide(
                 coords.previous && s.side === "debt"
                   ? {
                       ...debtProv(sym, { ...coords, txHash: undefined, blockNumber: coords.previous.block }, {}),
-                      summary: `${sym} owed at the last event: that row's debt after it, its borrow shares at the market's totals then.`,
+                      summary: `${sym} owed at the last event. That row's debt after it, its borrow shares at the market's totals then.`,
                       formula: undefined,
                       inputs: [lastRow()],
                     }

@@ -210,7 +210,7 @@ export const debtBeforeProv = (symbol: string, coords: MakerCoords, row: MakerDe
 export const debtLastProv = (symbol: string, coords: MakerCoords, row: MakerDebtRow): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `${symbol} the vault owed once its previous event had run: the normalized debt (art) it held between the two events times the ilk's rate accumulator at the previous event's block.`,
+  summary: `${symbol} the vault owed once its previous event had run. The normalized debt (art) it held between the two events times the ilk's rate accumulator at the previous event's block.`,
   contract: VAT,
   via: "urn.art before × rate at the previous row",
   formula: "floor(art before × previous rate ÷ 10^27)",
