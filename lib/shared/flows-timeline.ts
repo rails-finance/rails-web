@@ -982,9 +982,6 @@ function niceStepBelow(x: number): number {
   return f * p;
 }
 
-/** The axis for a peak bar length: gridlines at a round step, the end a
- *  little past the peak (on a fifth of that step) so the longest bar never
- *  touches the edge. */
 /** What each side's bar draws as held at the close of a day: nothing where an
  *  asset held has no price. The bars' scale is the most they draw, so a day
  *  with no figure does not set it. */
@@ -1007,6 +1004,9 @@ export const drawnLive = (m: Pick<FlowModel, "live" | "liveHeld">): Record<FlowS
   debt: liveGap(m, "debt") ? 0 : m.live.debtUsd,
 });
 
+/** The axis for a peak bar length: gridlines at a round step, the end a
+ *  little past the peak (on a fifth of that step) so the longest bar never
+ *  touches the edge. */
 export function axisFor(peak: number): { max: number; ticks: number[] } {
   if (!(peak > 0)) return { max: 1, ticks: [0] };
   const step = niceStepBelow(peak / 3);

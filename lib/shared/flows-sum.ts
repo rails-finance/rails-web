@@ -373,14 +373,14 @@ export function heldCents(held: FlowSegment, unit?: FlowUnit): number | null {
   );
 }
 
-/** What is held or owed, spoken; where it has no figure, why. */
-export function spokenHeld(st: FlowSideState, unit?: FlowUnit): string {
+/** What is held or owed, spoken after its name; where it has no figure, why. */
+export function spokenHeld(st: FlowSideState, word: string, unit?: FlowUnit): string {
   const held = st.bar[0];
-  if (!held?.unpriced?.length) return spokenUsd(st.now, unit);
+  if (!held?.unpriced?.length) return `${word}: ${spokenUsd(st.now, unit)}`;
   const why = unit
     ? noUnitFigure(held.unpriced, unit, held.notRead)
     : `No dollar figure: ${noHeldWords(held.unpriced, held.unread)}.`;
-  return `${why[0].toLowerCase()}${why.slice(1, -1)}`;
+  return `${word} has ${why[0].toLowerCase()}${why.slice(1, -1)}`;
 }
 
 /** A bar's label: what is held or owed, of what came in, what left, and every
@@ -401,7 +401,7 @@ export function spokenSide(
     side === "collateral"
       ? `${usd(st.out)} has left`
       : `${usd(st.out - liquidated)} repaid${liquidated > 0 ? `, ${usd(liquidated)} liquidated` : ""}`;
-  const now = `${spokenHeld(st, unit)}${gone ? "" : side === "collateral" ? ` ${heldWord.toLowerCase()}` : " owed"}`;
+  const now = `${spokenHeld(st, word, unit)}${gone ? "" : side === "collateral" ? ` ${heldWord.toLowerCase()}` : " owed"}`;
   const of = gone || short ? "" : `, of ${usd(st.total)} ${side === "collateral" ? "that came in" : "owed in all"}`;
   const named = st.bar
     .filter((s) => s.width > 0)
@@ -409,7 +409,7 @@ export function spokenSide(
       const note = st.near ? leftOutOn(s).leftOut : undefined;
       return `${s.label} ${usd(s.value)}${note ? ` (${note})` : ""}`;
     });
-  return `${word}: ${now}${of}${short ? "" : `; ${left}`}.${named.length > 0 ? ` Segments: ${named.join(", ")}.` : ""}`;
+  return `${now}${of}${short ? "" : `; ${left}`}.${named.length > 0 ? ` Segments: ${named.join(", ")}.` : ""}`;
 }
 
 /** "WETH", "WETH and USDC", "WETH, USDC and DAI". */

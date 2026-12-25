@@ -566,7 +566,7 @@ export function Rescaled({
             <div className={`relative ${slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}`}>
               <div
                 role="img"
-                aria-label={`${word}: ${spokenHeld(st, u)}.`}
+                aria-label={`${spokenHeld(st, word, u)}.`}
                 className="absolute inset-0 overflow-hidden rounded-md bg-sunken"
               >
                 {axis.ticks.slice(1).map((t) => (
@@ -591,9 +591,7 @@ export function Rescaled({
                 type="button"
                 className={`absolute inset-0 block cursor-pointer rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground ${!tip && open?.side === side ? "outline outline-2 -outline-offset-2 outline-foreground" : ""}`}
                 aria-label={
-                  tip
-                    ? `${st.bar[0].label}: ${spokenHeld(st, u)}`
-                    : `${word}: ${spokenHeld(st, u)}. Open how its flows add up.`
+                  tip ? spokenHeld(st, st.bar[0].label, u) : `${spokenHeld(st, word, u)}. Open how its flows add up.`
                 }
                 aria-expanded={open?.side === side}
                 aria-haspopup="dialog"
@@ -602,7 +600,7 @@ export function Rescaled({
               />
               {open?.side === side && (
                 <FlowPanelShell
-                  label={`${word}: ${spokenHeld(st, u)}`}
+                  label={spokenHeld(st, word, u)}
                   anchor={() => document.querySelector<HTMLElement>(`[data-flow-seg="${side}-busy"]`)}
                   onClose={() => setOpen(null)}
                   focusOnOpen={open.keyboard}

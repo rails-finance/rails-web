@@ -197,10 +197,10 @@ test("a balance with a part missing is no figure anywhere", () => {
   assert.equal(held.bar[0].width, 0, "the held bar is empty");
   assert.equal(barShare(held, held.bar[0]), null, "and no share of the bar");
   assert.equal(barShare(stateAt(m, 5).collateral, stateAt(m, 5).collateral.bar[0]), 100);
-  assert.equal(spokenHeld(held), "no dollar figure: FEI has no price at this block");
+  assert.equal(spokenHeld(held, "Collateral"), "Collateral has no dollar figure: FEI has no price at this block");
   assert.equal(
     spokenSide(held, "collateral", "Collateral"),
-    "Collateral: no dollar figure: FEI has no price at this block; 0 dollars has left.",
+    "Collateral has no dollar figure: FEI has no price at this block; 0 dollars has left.",
   );
   // What the position held when a window opens, on such a day and before it.
   const opens = (from, at) => {

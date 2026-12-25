@@ -107,7 +107,7 @@ for (const [name, t] of TIMELINES)
         if (st.bar[0].unpriced?.length) {
           gone++;
           assert.equal(st.bar[0].width, 0);
-          assert.match(says, /^W: no dollar figure: .+ no price at this block; /);
+          assert.match(says, /^W has no dollar figure: .+ no price at this block; /);
           assert.doesNotMatch(says, /came in|owed in all|no figure/);
           continue;
         }
