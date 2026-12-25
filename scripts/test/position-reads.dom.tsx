@@ -1,7 +1,7 @@
 // The browser entry position-reads.test.mjs bundles: `useFlowsHealth` with a
 // reader that records what it is asked, the opened MakerDAO card's own
 // transaction, and the BOLD price's refresh.
-import { createElement as h } from "react";
+import { createElement as h, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { useFlowsHealth, type HealthReader } from "@/hooks/useFlowsHealth";
@@ -67,6 +67,17 @@ function MatParts({ flows }: { flows: boolean }) {
   return h("i", { id: "mat" }, JSON.stringify(blocks));
 }
 
+/** The page's spans and the flows' one, before and after the live block is known. */
+function MatLive({ to }: { to: number }) {
+  const spans = useMakerMatChanges("ETH-A", INNER, `100-${to}`);
+  const life = useMakerMatChanges(
+    "ETH-A",
+    useMemo(() => [{ from: 100, to }], [to]),
+  ).get(`100-${to}`);
+  const blocks = INNER.map((s) => spans.get(`${s.from}-${s.to}`)?.changes.map((c) => c.block) ?? null);
+  return h("i", { id: "mat" }, JSON.stringify({ life: life?.changes.map((c) => c.block) ?? null, blocks }));
+}
+
 let root: ReturnType<typeof createRoot> | null = null;
 (window as unknown as { t: unknown }).t = {
   health(chartsShown?: boolean, more: { bare?: boolean; chartsByPanel?: boolean } = {}) {
@@ -93,6 +104,10 @@ let root: ReturnType<typeof createRoot> | null = null;
   matParts(flows: boolean) {
     root ??= createRoot(document.getElementById("root")!);
     root.render(h(MatParts, { flows }));
+  },
+  matLive(to: number) {
+    root ??= createRoot(document.getElementById("root")!);
+    root.render(h(MatLive, { to }));
   },
   makerTx(types: string[] | null) {
     const rows = types?.map((eventType) => ({ context: { data: { eventType } } }));
