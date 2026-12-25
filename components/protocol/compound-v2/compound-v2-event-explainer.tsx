@@ -10,6 +10,7 @@
 import type { CompoundV2Context } from "@/lib/shared/types/event-shape";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
+import { useUnseenDebt } from "@/components/shared/unlisted-debt-context";
 import { ProseSentenceText, type ProseEcho } from "@/components/shared/prose-sentence-text";
 import { COMPOUND_V2_MARKET_BY_KEY, compoundV2SeizeShareOf } from "@/lib/compound-v2/asset-catalog";
 import {
@@ -145,6 +146,7 @@ export function CompoundV2EventExplainer({ ctx, event, externalBy, siblings }: C
     self: event,
     externalBy,
     blockNumber: event.blockNumber,
+    unlisted: useUnseenDebt(),
   });
   const coords = compoundV2EchoCoords(ctx, event);
   const legs = seizeLegs({ siblings: siblings ?? [event], self: event });

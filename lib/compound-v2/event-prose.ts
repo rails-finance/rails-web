@@ -11,6 +11,7 @@
 // on the card; the sentence says what they mean.
 
 import type { BaseActivityEvent, CompoundV2Context } from "@/lib/shared/types/event-shape";
+import type { UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import { isCompoundV2Deprecated } from "@/lib/compound-v2/deprecated-markets";
 import { COMPOUND_V2_MARKET_BY_KEY, compoundV2SeizeForm } from "@/lib/compound-v2/asset-catalog";
@@ -32,9 +33,15 @@ export interface CompoundV2ProseInput {
   externalBy?: string;
   /** The block the event is in: whether a market was deprecated then. */
   blockNumber?: number;
+  /** The debts the live read finds that the account's events do not show. */
+  unlisted?: UnseenDebt | null;
 }
 
 const EPS = 1e-9;
+
+/** The sentence that rests on the market's debts before this event. What the
+ *  event's log states of its debt is kept. */
+const EARLIER_DEBT: ReadonlySet<string> = new Set(["borrow.first"]);
 
 /** What is left after the event, from its after-fields. */
 function resultingState(ctx: CompoundV2Context) {
@@ -118,6 +125,7 @@ export function compoundV2EventProse(input: CompoundV2ProseInput): CompoundV2Eve
   const variant = sel.variant;
   const run = PROSE.start(PROSE.template(sel.id));
   const { t, values, sp } = run;
+  if (input.unlisted?.has({ key: ctx.market, symbol: ctx.marketSymbol })) sp.withhold(EARLIER_DEBT, input.unlisted.why);
   const v = values;
   const rs = resultingState(ctx);
 

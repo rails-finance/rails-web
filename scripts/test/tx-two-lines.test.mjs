@@ -179,18 +179,21 @@ test("a family whose sheets name no transaction keeps its group card", () => {
         assets: [
           {
             key: "e0-event",
+            moved: true,
             label: "#1 Supply",
             amount: { text: "200", symbol: "DAI" },
             usd: { text: "$200", cents: 200 },
           },
           {
             key: "e1-event",
+            moved: true,
             label: "#2 <b>Withdraw</b>",
             amount: { text: "−50", symbol: "DAI" },
             usd: { text: "−$50", cents: -50 },
           },
           {
             key: "e2-event",
+            moved: true,
             label: "#3 <b>Withdraw</b>",
             amount: { text: "−30", symbol: "DAI" },
             usd: { text: "−$30", cents: -30 },

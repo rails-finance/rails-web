@@ -84,7 +84,7 @@ test("Compound V3: a row that states the base balance keeps its figures", () => 
 });
 
 test("a group's balances in the asset the events miss read —, and another asset's stay", () => {
-  const { listed, unlisted, stated, mixed } = got.group;
+  const { listed, unlisted, aave, market } = got.group;
   assert.deepEqual(listed.after, { DAI: "0", USDC: "0", GHO: "10" });
   assert.deepEqual([unlisted.total, unlisted.after], ["—", { DAI: "—", USDC: "0", GHO: "10" }]);
   assert.deepEqual(unlisted.before, { ...listed.before, DAI: "—" });
@@ -93,10 +93,22 @@ test("a group's balances in the asset the events miss read —, and another asse
   assert.deepEqual(unlisted.rows, { ...listed.rows, "interest-DAI": "—" });
   assert.notEqual(listed.rows["interest-DAI"], undefined);
   assert.notEqual(listed.rows["interest-GHO"], undefined);
-  assert.deepEqual(mixed, unlisted, "one balance summed from the events is enough");
-  assert.deepEqual(stated, listed, "balances read from the chain at each block have every debt");
+  assert.deepEqual([aave.total, aave.first, aave.after], ["—", "—", { DAI: "—" }], "an Aave V3 group");
+  assert.deepEqual(aave.legs, ["−43", "−7"]);
+  assert.deepEqual(
+    [market.text, market.info.summary],
+    ["—", `Market move across these events. No total: ${whyIn("DAI")}`],
+  );
   // The missing asset at 0 and at 3; another asset; one read at the block; a supply.
   assert.deepEqual(got.ends, [null, "0", null, "0", "0"]);
+});
+
+test("a group's Overview lists the debts after it, and none of its events' moves", () => {
+  const [listed, unlisted] = got.group.overview;
+  assert.match(listed, /10/);
+  assert.match(unlisted, /10.*—/);
+  assert.doesNotMatch(unlisted, /−|more under/);
+  assert.equal(unlisted.match(/—/g).length, 1, "the total's");
 });
 
 test("Morpho: a position that lends and borrows reads — in its cells", () => {
@@ -124,8 +136,11 @@ test("the Explanation says nothing of the whole debt, and gives the reason once"
   assert.deepEqual(now("morphoRepaid"), ["Repaid 10 USDC of the position's debt.", loan]);
   assert.deepEqual(now("morphoClosed"), ["Withdrew 1 WETH of collateral from the position.", loan]);
   assert.deepEqual(now("morphoFirst"), ["Borrowed 10 USDC against the position's WETH collateral.", loan]);
-  // An event that said nothing of the whole debt reads as it did.
-  for (const k of ["aaveSafe", "morphoSupply"]) assert.deepEqual(now(k), was(k), k);
+  assert.equal(was("v2First")[1], "This is the account's first USDC debt.");
+  assert.deepEqual(now("v2First"), [was("v2First")[0], whyIn("USDC")]);
+  // An event that said nothing of the whole debt reads as it did, and so does
+  // one whose log states the debt.
+  for (const k of ["aaveSafe", "morphoSupply", "v2Other", "v2Cleared"]) assert.deepEqual(now(k), was(k), k);
 });
 
 test("a group's Explanation gives the reason in place of what the debt went from and to", () => {
