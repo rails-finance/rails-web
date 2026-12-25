@@ -20,27 +20,6 @@
     "live debt ÷ collateral value",
     "shares × (ratio now − ratio at the previous row)"
   ],
-  "lido-lend": [
-    "# − debt ÷ (collateral × LLTV) ÷ oracle price",
-    "after − before",
-    "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))",
-    "collateral after − the event's amount",
-    "collateral × price ÷ #e#",
-    "collateral − activating − dust",
-    "debt ÷ (collateral × LLTV)",
-    "debt ÷ (collateral × price ÷ #e#)",
-    "shares × market assets ÷ market shares"
-  ],
-  "lido-lend-vault": [
-    "shares × (vault supply in the market + #) ÷ (vault share supply + #)"
-  ],
-  "lido-lend-closed": [
-    "after − before",
-    "ceil(shares × (totalBorrowAssets + #) ÷ (totalBorrowShares + #^#))",
-    "collateral after − the event's amount",
-    "collateral − activating − dust",
-    "shares × market assets ÷ market shares"
-  ],
   "makerdao": [
     "((base + duty) ÷ RAY) ^ # − #",
     "Vat.ilks(ilk).spot × Spotter.par × Spotter.ilks(ilk).mat ÷ RAY³",

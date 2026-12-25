@@ -244,9 +244,10 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
                             m,
                             { marketId: m.id, account: d.account, blockNumber: d.totalsBlock ?? undefined },
                             {
-                              shares: d.vault.shares.text,
+                              shares: d.vault.shares.raw,
                               vaultTotalShares: d.vault.vaultTotalShares,
                               vaultCoreShares: d.vault.vaultCoreShares,
+                              totals: d.totals ?? null,
                             },
                           ),
                           d.vault.value.n,

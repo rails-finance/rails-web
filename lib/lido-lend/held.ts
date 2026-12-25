@@ -11,11 +11,34 @@ const ZERO = BigInt(0);
 const SIDES = ["borrow", "lend", "vault"] as const;
 const isSide = (s: LidoLendTimelineRow["side"]): s is LidoLendPositionSide => s !== "market" && s !== "account";
 
+/** The market's totals on `at`'s log, which moves no balance: the same before
+ *  and after. */
+const totalsOf = (at: LidoLendTimelineRow) => ({
+  tsa_before: at.tsa_after,
+  tss_before: at.tss_after,
+  tba_before: at.tba_after,
+  tbs_before: at.tbs_after,
+  tsa_after: at.tsa_after,
+  tss_after: at.tss_after,
+  tba_after: at.tba_after,
+  tbs_after: at.tbs_after,
+});
+
 /** `row`'s side as it stood after `last`, valued at the totals `at` states;
  *  null where it held nothing. A figure `at` carries no totals for is null, and
  *  so is the vault's rate, which no market or guardian log states. */
 function standing(last: LidoLendTimelineRow, at: LidoLendTimelineRow): LidoLendTimelineRow | null {
-  const still = { ...last, coll: "0", borr: "0", bsh: "0", supply: "0", ssh: "0", vsh: "0", vassets: "0" };
+  const still = {
+    ...last,
+    coll: "0",
+    borr: "0",
+    bsh: "0",
+    supply: "0",
+    ssh: "0",
+    vsh: "0",
+    vassets: "0",
+    ...totalsOf(at),
+  };
   if (last.side === "vault")
     return (big(last.vsh_after) ?? ZERO) > ZERO
       ? { ...still, tsa_tx_end: null, tss_tx_end: null, vault_supply_tx_end: null, vault_core_shares_tx_end: null }
