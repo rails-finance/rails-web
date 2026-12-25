@@ -30,7 +30,7 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { matchDays } = await import("../../lib/shared/match-days.ts");
+const { matchDays, sameDays, wholeGroup } = await import("../../lib/shared/match-days.ts");
 const { folderMatchCount } = await import("../../lib/shared/timeline-folder-filter.ts");
 
 const DAY = 86_400;
@@ -106,4 +106,27 @@ test("a filter that matches nothing leaves no day, which is known", () => {
     passes: () => false,
   });
   assert.equal(found.size, 0);
+});
+
+test("a group read in part, or since regrouped, is not whole", () => {
+  const events = [at(10), at(11, "transfer")];
+  const read = (o) => wholeGroup({ status: "ready", events, ...o });
+  assert.equal(read({}), events);
+  assert.equal(read({ pages: { older: null, newer: null } }), events);
+  assert.equal(read({ pages: { older: "c", newer: null } }), undefined);
+  assert.equal(read({ pages: { older: null, newer: "c" } }), undefined);
+  assert.equal(read({ stale: true }), undefined);
+  assert.equal(wholeGroup({ status: "pending" }), undefined);
+  // With one page read, a header that knows the days still states them.
+  const cells = [cell("supply", 10, 2), cell("transfer", 11, 1), cell("transfer", 12, 1)];
+  const part = read({ pages: { older: "c", newer: null } });
+  assert.equal(days(group(), noTransfers, { read: part }), null);
+  assert.deepEqual(days(group({ cells }), noTransfers, { read: part }), [3, 10]);
+});
+
+test("the same days are the same answer", () => {
+  assert.ok(sameDays(new Set([1, 2]), new Set([2, 1])));
+  assert.ok(sameDays("unread", "unread"));
+  assert.ok(!sameDays(new Set([1, 2]), new Set([1, 3])));
+  assert.ok(!sameDays(new Set(), null));
 });

@@ -72,9 +72,9 @@ test("every line with no event name says whether it is a movement or interest", 
       readFileSync(new URL(`../../lib/${f}`, import.meta.url), "utf8"),
     ),
   );
-  // Neither draws the bars: Base keeps the old view, and Polaris is frozen.
+  // Polaris is frozen, and draws no bars.
   assert.deepEqual(
-    bare.filter((f) => !/^(polaris|aave-v3-base)\//.test(f)),
+    bare.filter((f) => !/^polaris\//.test(f)),
     [],
   );
 });
@@ -83,7 +83,10 @@ test("days that would touch are added up, and days apart are not", () => {
   const flows = new Map([0, 1, 2].map((d) => [d, { into: side(1), out: side() }]));
   assert.equal(flowBars([0, 1, 2], flows, (d) => d * 20).length, 3);
   const tight = flowBars([0, 1, 2], flows, (d) => d);
-  assert.deepEqual([tight.length, barMost(tight, BOTH), tight[0].from, tight[0].to, tight[0].days], [1, 3, 0, 2, 3]);
+  assert.deepEqual(
+    [tight.length, barMost(tight, BOTH), tight[0].from, tight[0].to, tight[0].days],
+    [1, 3, 0, 2, [0, 1, 2]],
+  );
 });
 
 test("the strongest marks that fit are drawn, and each other one is the nearest's", () => {
