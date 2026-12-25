@@ -99,7 +99,7 @@ function echoFor(key: AaveV3EchoKey, ctx: AaveV3Context, coords: V3Coords): Pros
     }
     case "transfer":
       return {
-        info: transferDeltaProv(sym, ctx.eventType === "transfer_in" ? "in" : "out", coords),
+        info: transferDeltaProv(sym, ctx.eventType === "transfer_in" ? "in" : "out", coords, ctx),
         value: signedDeltaValue(ctx),
         symbol: sym,
       };

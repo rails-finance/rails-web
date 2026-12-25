@@ -117,12 +117,16 @@ const lineText = (r: number): string => `${Number((r * 100).toFixed(2))}%`;
 const signedNum = (n: number): string => (n < 0 ? `−${formatNumber(Math.abs(n))}` : formatNumber(n));
 
 /** fxUSD valued at its face. */
-const faceProv = (what: string, coords: FxCoords): Provenance => ({
+const faceProv = (what: string, coords: FxCoords, amount: string): Provenance => ({
   kind: "derived",
   summary: `${what} in dollars. The fxUSD amount counted at $1, one fxUSD as one dollar. The dollar figure is not a market quote.`,
   formula: "fxUSD × $1",
-  inputs:
-    coords.blockNumber != null ? [{ label: "block", value: String(coords.blockNumber), kind: "chain" }] : undefined,
+  inputs: [
+    { label: "fxUSD", value: `${amount} fxUSD`, kind: "chain", pclass: "state" },
+    ...(coords.blockNumber != null
+      ? [{ label: "block", value: String(coords.blockNumber), kind: "chain" as const }]
+      : []),
+  ],
 });
 
 /** A collateral amount at an oracle leg at a block: the amount × the price
@@ -256,6 +260,8 @@ export function useFxSheet({
     collBefore: opened ? "0" : (before?.collsExact ?? ctx.collBefore ?? ""),
     debtBefore: opened ? "0" : (before?.debtsExact ?? ctx.debtBefore ?? ""),
   };
+  const collReads = { before: exact.collBefore, after: exact.collAfter };
+  const debtReads = { before: exact.debtBefore, after: exact.debtAfter };
   const read = after != null && (opened || before != null);
   // The anchor leg where this block's read stores it (rebalance and
   // liquidation rows read the prices); else the min leg, the only one stored.
@@ -352,8 +358,8 @@ export function useFxSheet({
         symbol: normalizedSymbol,
         address: collAddress,
         info: read
-          ? rowChangeProv("coll", normalizedSymbol, coords)
-          : chainChangeProv("coll", normalizedSymbol, coords),
+          ? rowChangeProv("coll", normalizedSymbol, coords, collReads)
+          : chainChangeProv("coll", normalizedSymbol, coords, collReads),
         value: formatExactFromString(decimalSub(exact.collAfter, exact.collBefore), collMove),
       },
       usd: usdCell(collUsdAt(pool, "Collateral this event moved, in USD", collMove, price, blockNumber, leg), collMove),
@@ -414,6 +420,20 @@ export function useFxSheet({
             summary: `Collateral moved by the pool (${normalizedSymbol}). Funding since the previous event; the collateral just before this event less the collateral after the previous one.`,
             formula: "collateral before − collateral at the previous event",
             contract: fxPoolContract(coords, pool),
+            inputs: [
+              {
+                label: "collateral before",
+                value: `${formatExactFromString(exact.collBefore, collBefore)} ${normalizedSymbol}`,
+                kind: "chain",
+                pclass: "state",
+              },
+              {
+                label: "collateral at the previous event",
+                value: `${formatExactDecimal(from!.collExact!)} ${normalizedSymbol}`,
+                kind: "chain",
+                pclass: "state",
+              },
+            ],
           },
           value: formatExactFromString(decimalSub(exact.collBefore, from!.collExact!), movedColl),
         },
@@ -527,7 +547,7 @@ export function useFxSheet({
               address: collAddress,
               info: read
                 ? rowStateProv("coll", "before", normalizedSymbol, coords)
-                : chainBeforeProv("coll", normalizedSymbol, coords, false),
+                : chainBeforeProv("coll", normalizedSymbol, coords, null),
               value: formatExactFromString(exact.collBefore, collBefore),
             },
             // Held with no price: "—", as the carry rows draw it.
@@ -567,11 +587,18 @@ export function useFxSheet({
         symbol: FXUSD_META.symbol,
         address: FXUSD_META.address,
         info: read
-          ? rowChangeProv("debt", normalizedSymbol, coords)
-          : chainChangeProv("debt", normalizedSymbol, coords),
+          ? rowChangeProv("debt", normalizedSymbol, coords, debtReads)
+          : chainChangeProv("debt", normalizedSymbol, coords, debtReads),
         value: formatExactFromString(decimalSub(exact.debtAfter, exact.debtBefore), debtMove),
       },
-      usd: { ...faceParts(debtMove), info: faceProv("The debt this event moved", coords) },
+      usd: {
+        ...faceParts(debtMove),
+        info: faceProv(
+          "The debt this event moved",
+          coords,
+          formatExactFromString(decimalSub(exact.debtAfter, exact.debtBefore), debtMove),
+        ),
+      },
       tip: debtTip,
     });
   const debtCarry: SheetSide["carry"] = [];
@@ -596,7 +623,10 @@ export function useFxSheet({
         info: debtLastProv(from!.debtExact!, coords, pool, prevBlock),
         value: formatExactDecimal(from!.debtExact!),
       },
-      usd: { ...faceParts(prevDebt), info: faceProv("The debt at the previous event", coords) },
+      usd: {
+        ...faceParts(prevDebt),
+        info: faceProv("The debt at the previous event", coords, formatExactDecimal(from!.debtExact!)),
+      },
       tip: TIPS.debtLast,
     });
     if (since != null)
@@ -610,7 +640,10 @@ export function useFxSheet({
           info: debtMovedProv(drift!.cause, from!.debtExact!, exact.debtBefore, prevBlock, coords),
           value: formatExactDecimal(drift!.exact),
         },
-        usd: { ...faceParts(since), info: faceProv("The debt the pool moved", coords) },
+        usd: {
+          ...faceParts(since),
+          info: faceProv("The debt the pool moved", coords, formatExactDecimal(drift!.exact)),
+        },
         tip: DEBT_MOVE_TIPS[drift!.key],
       });
   }
@@ -629,10 +662,13 @@ export function useFxSheet({
               address: FXUSD_META.address,
               info: read
                 ? rowStateProv("debt", "before", normalizedSymbol, coords)
-                : chainBeforeProv("debt", normalizedSymbol, coords, false),
+                : chainBeforeProv("debt", normalizedSymbol, coords, null),
               value: formatExactFromString(exact.debtBefore, debtBefore),
             },
-            usd: { ...faceParts(debtBefore), info: faceProv("The debt before this event", coords) },
+            usd: {
+              ...faceParts(debtBefore),
+              info: faceProv("The debt before this event", coords, formatExactFromString(exact.debtBefore, debtBefore)),
+            },
             tip: TIPS.debtBefore,
           }
         : undefined,
@@ -640,7 +676,7 @@ export function useFxSheet({
     total: {
       text: debtAfter > 0 ? faceParts(debtAfter).text : "$0",
       cents: faceParts(debtAfter).cents,
-      info: faceProv("The debt after this event", coords),
+      info: faceProv("The debt after this event", coords, formatExactFromString(exact.debtAfter, debtAfter)),
     },
     totalAmount: {
       text: formatNumber(debtAfter),
@@ -702,7 +738,12 @@ export function useFxSheet({
             : tickPrice != null
               ? {
                   text: priceText(tickPrice),
-                  info: minTriggerPriceProv(pool, `the pool's rebalance line, ${lineText(rebLine!)}`, normalizedSymbol),
+                  info: minTriggerPriceProv(pool, `the pool's rebalance line, ${lineText(rebLine!)}`, {
+                    debts: debtAfter,
+                    colls: collAfter,
+                    sym: normalizedSymbol,
+                    line: rebLine!,
+                  }),
                   value: formatExact(tickPrice),
                 }
               : { none: UNREAD },
@@ -715,6 +756,15 @@ export function useFxSheet({
                 summary:
                   "Price to the tick's change since the previous event. The price after this event less the price on the previous event's collateral and debt, both against the pool's rebalance line at this block.",
                 formula: "price now − price at the previous event",
+                inputs: [
+                  { label: "price now", value: `$${formatExact(tickPrice)}`, kind: "derived", step: true },
+                  {
+                    label: "price at the previous event",
+                    value: `$${formatExact(prevTick)}`,
+                    kind: "derived",
+                    step: true,
+                  },
+                ],
               },
             }
           : null,

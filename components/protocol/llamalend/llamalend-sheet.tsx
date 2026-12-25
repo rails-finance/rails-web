@@ -401,7 +401,10 @@ export function llamalendSheet({
           `${collMove < 0 ? "−" : ""}${fmtColl(Math.abs(collMove))}`,
           emitted
             ? collateralDeltaProv(c, ctx.eventType, coords, ctx.raw?.collateralDelta)
-            : stateChangeProv(`${c} collateral`, coords),
+            : stateChangeProv(`${c} collateral`, coords, {
+                before: `${exactAbs(collBeforeExact, collBefore)} ${c}`,
+                after: `${exactAbs(collAfterExact, collAfter)} ${c}`,
+              }),
           `${collMove < 0 ? "−" : "+"}${exactAbs(emitted ? ctx.collateralDelta : decimalSub(collAfterExact, collBeforeExact), collMove)}`,
         ),
         usd: usdMarket && p != null ? cellOf(usdOf(`The ${c} this transaction moved`, [collAt(collMove)])) : undefined,
@@ -417,7 +420,12 @@ export function llamalendSheet({
         label: WORDS.converted(b),
         amount: borAmt(
           signedText(convMove, formatNumber(Math.abs(convMove))).replace(/^\+/, ""),
-          convTaken > 0 ? liquidationConvertedProv(b, coords, ctx) : stateChangeProv(`${b} converted`, coords),
+          convTaken > 0
+            ? liquidationConvertedProv(b, coords, ctx)
+            : stateChangeProv(`${b} converted`, coords, {
+                before: `${exactOf(convBefore)} ${b}`,
+                after: `${exactOf(convAfter)} ${b}`,
+              }),
           `${convMove < 0 ? "−" : "+"}${exactOf(Math.abs(convMove))}`,
         ),
         usd: usdMarket ? cellOf(usdOf(`The converted ${b} this transaction moved`, [crv(convMove)])) : undefined,
@@ -448,6 +456,20 @@ export function llamalendSheet({
             pclass: "state",
             summary: `${c} the AMM sold from the position's bands since the ${formatDayMonth(previousStated.timestamp)} event. The collateral that row's UserState stated, less Controller.user_state(user)[0] at ${before != null ? `block ${before}` : "the block before"}.`,
             formula: "last stated − collateral at block − 1",
+            inputs: [
+              {
+                label: "last stated",
+                value: `${exactOf(previousStated.collateral)} ${c}`,
+                kind: "chain",
+                pclass: "state",
+              },
+              {
+                label: "collateral at block − 1",
+                value: `${exactAbs(collBeforeExact, collBefore)} ${c}`,
+                kind: "chain",
+                pclass: "state",
+              },
+            ],
           }),
           tip: TIPS.sold(c),
         });
@@ -601,6 +623,20 @@ export function llamalendSheet({
               pclass: "state",
               summary: `Interest on the ${b} debt since the ${formatDayMonth(lastDebt.timestamp)} event. Controller.user_state(user)[2] at ${before != null ? `block ${before}` : "the block before"}, less the debt that row stated.`,
               formula: "debt at block − 1 − debt at the last event",
+              inputs: [
+                {
+                  label: "debt at block − 1",
+                  value: `${exactAbs(debtBeforeExact, debtBefore)} ${b}`,
+                  kind: "chain",
+                  pclass: "state",
+                },
+                {
+                  label: "debt at the last event",
+                  value: `${exactOf(lastDebt.amount)} ${b}`,
+                  kind: "chain",
+                  pclass: "state",
+                },
+              ],
             },
             exactOf(interest),
           ),
@@ -649,7 +685,10 @@ export function llamalendSheet({
         tone: hA != null && hA < 0 ? "text-red-600 dark:text-red-400" : undefined,
         change:
           hA != null && hB != null
-            ? { text: changeText(hA - hB, healthPts), info: stateChangeProv("health", coords) }
+            ? {
+                text: changeText(hA - hB, healthPts),
+                info: stateChangeProv("health", coords, { before: `${hB * 100}%`, after: `${hA * 100}%` }),
+              }
             : null,
       },
       {
@@ -674,7 +713,10 @@ export function llamalendSheet({
           pUp != null && pUpBefore != null
             ? {
                 text: changeText(pUp - pUpBefore, (x) => `${fmtBandPrice(x)} ${b}`),
-                info: stateChangeProv("the price at the top of the first band", coords),
+                info: stateChangeProv("the price at the top of the first band", coords, {
+                  before: `${formatUnitsExact(state.before.pUpRaw, 18)} ${b}`,
+                  after: `${formatUnitsExact(state.after.pUpRaw, 18)} ${b}`,
+                }),
               }
             : null,
       },
@@ -781,7 +823,7 @@ export function llamalendSheet({
           bandsMoved && n1 != null
             ? {
                 text: changeText(n1 - (f.n1Before ?? 0), (x) => `${x} ${x === 1 ? "tick" : "ticks"}`),
-                info: stateChangeProv("the band ticks", coords),
+                info: stateChangeProv("the band ticks", coords, { before: String(f.n1Before), after: String(n1) }),
               }
             : null,
       },
@@ -820,7 +862,10 @@ export function llamalendSheet({
           dA != null && dB != null && Math.abs(dA - dB) > DUST
             ? {
                 text: changeText(dA - dB, (x) => `${(x * 100).toFixed(2)} pts`),
-                info: stateChangeProv("the liquidation discount", coords),
+                info: stateChangeProv("the liquidation discount", coords, {
+                  before: `${exactOf(dB * 100)}%`,
+                  after: `${exactOf(dA * 100)}%`,
+                }),
               }
             : null,
       },

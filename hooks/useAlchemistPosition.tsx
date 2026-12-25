@@ -410,6 +410,7 @@ export function useAlchemistPosition({
               live.collateral.underlying.symbol ?? "the asset underneath",
               live.collateral.underlying.raw,
               live.collateral.underlying.decimals,
+              { raw: live.collateral.raw, symbol: mytSymbol },
               live.asOfBlock,
               live.collateral.underlying.sharePriceRaw,
               live.collateral.underlying.sharePriceAsOfBlock,

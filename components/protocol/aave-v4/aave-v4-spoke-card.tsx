@@ -63,7 +63,7 @@ import {
   blendedLtProv,
   factorUnreadProv,
   borrowRateProv,
-  LIQ_DROP_PROV,
+  liqDropProv,
   LIQ_PRICE_PROV,
   liqRatioProv,
   PEAK_COLL_PROV,
@@ -306,7 +306,7 @@ function liquidationRow(spoke: AaveSpokeCardInfo): PositionPanelRow | null {
     id: "liquidation-drop",
     label: "Liquidates on a drop of",
     tip: "How far the dollar value of all the collateral can fall, the debt standing still, before the health factor reaches 1, below which the position can be liquidated: 1 − 1 ÷ health factor.",
-    value: <Prov info={LIQ_DROP_PROV}>{fallText(buf.dropPct / 100)}</Prov>,
+    value: <Prov info={liqDropProv(spoke.healthFactor)}>{fallText(buf.dropPct / 100)}</Prov>,
   };
 }
 

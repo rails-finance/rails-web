@@ -119,7 +119,7 @@ export function sparkHeadSpec({
         symbol: ctx.reserveSymbol,
         address: soleFlowAddress(flows, ctx.reserveSymbol),
         prov: isTransfer
-          ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords)
+          ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords, ctx)
           : assetsDeltaProv(ctx.reserveSymbol, ctx.side, coords),
       });
   }

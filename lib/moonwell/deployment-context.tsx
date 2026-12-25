@@ -26,6 +26,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { useCaptureSource } from "@/lib/shared/capture-source";
 import { useChainId } from "@/lib/shared/chain-context";
 import type { SessionProtocol } from "@/lib/shared/sessions";
+import type { PricedLeg, WeightedLeg } from "@/lib/shared/leg-rows";
 import type { MoonwellBorrowAmount, MoonwellSupplyAmount } from "@/lib/sources/api/moonwell-positions";
 import { MOONWELL_ADDRESSES, MOONWELL_MARKET_BY_KEY } from "./asset-catalog";
 import {
@@ -49,9 +50,10 @@ import { MOONWELL_ETHEREUM_LANE, moonwellLiveDebtProv } from "./position-provena
 export interface MoonwellCardReceipts {
   supply: (r: MoonwellSupplyAmount, market: MoonwellMarketIdentity) => Provenance;
   debt: (r: MoonwellBorrowAmount, market: MoonwellMarketIdentity) => Provenance;
-  usd: (what: string) => Provenance;
+  /** `legs`: each market's balance and price, which the figure adds up. */
+  usd: (what: string, legs: readonly PricedLeg[]) => Provenance;
   borrowRate: (symbol?: string) => Provenance;
-  avgBorrowRate: () => Provenance;
+  avgBorrowRate: (legs: readonly WeightedLeg[]) => Provenance;
   peakSupply: (symbol: string) => Provenance;
   peakDebt: (symbol: string) => Provenance;
 }

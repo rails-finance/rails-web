@@ -354,7 +354,7 @@ export function transferProv(
         kind: "chain-derived",
         pclass: "emitted",
         summary: `Worth in ETH — this transfer's shares at the last oracle report at or before block ${n(row.block)}.`,
-        formula: "shares × postTotalPooledEther ÷ postTotalShares, from the last oracle report",
+        formula: "shares × postTotalPooledEther ÷ postTotalShares",
         inputs: [
           row.shares != null ? logged("shares", row.shares) : transfer,
           derived("worth in ETH (wei)", row.eth ?? ""),

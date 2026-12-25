@@ -20,6 +20,7 @@
 // Values replay the captured margin-core events (dolomite_*). The `contract`
 // is always the one core — every market lives inside it.
 
+import { amountRow, pricedLegs, weightedRates, type PricedLeg, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { DOLOMITE_ADDRESSES } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -152,7 +153,11 @@ export const parBeforeProv = (sym: string, coords: DolomiteCoords, raw?: string 
 /** The PAR-axis change of this event — newPar − the previous newPar: a
  *  difference of two emitted absolutes. ⚠️ NOT the leg's deltaWei: par is the
  *  scaled balance, and the two axes differ by the market's index factor. */
-export const parDeltaProv = (sym: string, coords: DolomiteCoords): Provenance => ({
+export const parDeltaProv = (
+  sym: string,
+  coords: DolomiteCoords,
+  of: { after: string; before: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
@@ -161,8 +166,13 @@ export const parDeltaProv = (sym: string, coords: DolomiteCoords): Provenance =>
   via: "newPar − previous newPar (two emitted absolutes)",
   formula: "after − before",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain", pclass: "state", note: "this event's emitted newPar" },
-    { label: "before", kind: "chain", pclass: "state", note: "the previous event's emitted newPar" },
+    { ...amountRow("after", of.after, sym), kind: "chain", pclass: "state", note: "this event's emitted newPar" },
+    {
+      ...amountRow("before", of.before, sym),
+      kind: "chain",
+      pclass: "state",
+      note: "the previous event's emitted newPar",
+    },
   ]),
 });
 
@@ -186,7 +196,11 @@ export const balanceAfterProv = (sym: string, coords: DolomiteCoords): Provenanc
 });
 
 /** Token balance BEFORE this event = par before × the same block's index. */
-export const balanceBeforeProv = (sym: string, coords: DolomiteCoords): Provenance => ({
+export const balanceBeforeProv = (
+  sym: string,
+  coords: DolomiteCoords,
+  of: { after: string; change: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `${sym} this account held just BEFORE this event — the previous event's emitted \`newPar\` times this block's index. It includes the interest accrued since the previous row.`,
@@ -194,13 +208,27 @@ export const balanceBeforeProv = (sym: string, coords: DolomiteCoords): Provenan
   via: "previous newPar × LogIndexUpdate index at this block",
   formula: "after − change",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain-derived", pclass: "state", note: "par after × index at this block" },
-    { label: "change", kind: "chain-derived", pclass: "state", note: "(par after − par before) × index" },
+    {
+      ...amountRow("after", of.after, sym),
+      kind: "chain-derived",
+      pclass: "state",
+      note: "par after × index at this block",
+    },
+    {
+      ...amountRow("change", of.change, sym),
+      kind: "chain-derived",
+      pclass: "state",
+      note: "(par after − par before) × index",
+    },
   ]),
 });
 
 /** The change this event made to the token balance, at one index. */
-export const balanceChangeProv = (sym: string, coords: DolomiteCoords): Provenance => ({
+export const balanceChangeProv = (
+  sym: string,
+  coords: DolomiteCoords,
+  of: { after: string; before: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
@@ -209,8 +237,8 @@ export const balanceChangeProv = (sym: string, coords: DolomiteCoords): Provenan
   via: "(newPar − previous newPar) × index at the block",
   formula: "after − before",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain-derived", pclass: "state", note: "par after × index" },
-    { label: "before", kind: "chain-derived", pclass: "state", note: "par before × index" },
+    { ...amountRow("after", of.after, sym), kind: "chain-derived", pclass: "state", note: "par after × index" },
+    { ...amountRow("before", of.before, sym), kind: "chain-derived", pclass: "state", note: "par before × index" },
   ]),
 });
 
@@ -586,7 +614,7 @@ export const positionIndexUnreadProv = (sym: string, side: "supply" | "debt"): P
 });
 
 /** Oracle USD for a card/tower total — balance × getMarketPrice. `oracle`. */
-export const dolomiteUsdProv = (what: string, readBy?: ServerRead | null): Provenance =>
+export const dolomiteUsdProv = (what: string, legs: readonly PricedLeg[], readBy?: ServerRead | null): Provenance =>
   stampServerRead(
     {
       kind: "chain-derived",
@@ -594,11 +622,11 @@ export const dolomiteUsdProv = (what: string, readBy?: ServerRead | null): Prove
       summary: `${what} valued in USD from Dolomite's own on-chain oracle — the balance multiplied by the same \`getMarketPrice\` the core's risk engine values accounts with (scale 1e(36 − decimals)). All 21 feeds are live (anti-pin proven: USDC's price is not exactly 1e30); one nuance — wsrUSD reuses srUSD's price to the wei, a shared-oracle alias, live but not independent.`,
       contract: MARGIN,
       via: "chain balance × getMarketPrice (eth_call at head)",
-      formula: "balance × oracle price",
-      inputs: [
-        { label: "balance", kind: "chain", pclass: "state", note: "par × current index" },
-        { label: "oracle price", kind: "chain", pclass: "oracle", note: "getMarketPrice — the risk engine's own read" },
-      ],
+      ...pricedLegs(legs, {
+        amount: "par × current index",
+        price: "getMarketPrice, the risk engine's read",
+        amountClass: "state",
+      }),
     },
     readBy,
   );
@@ -623,7 +651,7 @@ export const borrowRateProv = (sym?: string, readBy?: ServerRead | null): Proven
   );
 
 /** Debt-USD-weighted average borrow rate across several borrowed markets. */
-export const avgBorrowRateProv = (readBy?: ServerRead | null): Provenance =>
+export const avgBorrowRateProv = (legs: readonly WeightedLeg[], readBy?: ServerRead | null): Provenance =>
   stampServerRead(
     {
       kind: "chain-derived",
@@ -632,11 +660,7 @@ export const avgBorrowRateProv = (readBy?: ServerRead | null): Provenance =>
         "Debt-weighted average of the markets' current borrow rates — averaged across the markets this account borrows: each market's getMarketInterestRate (per second, annualized by simple multiplication) weighted by that debt's USD value at the core's own getMarketPrice. All legs are chain reads at head.",
       contract: MARGIN,
       via: "Σ (rate × debt USD) ÷ Σ debt USD, per borrowed market",
-      formula: "Σ (rate × weight) ÷ Σ weight",
-      inputs: [
-        { label: "rate", kind: "chain", pclass: "state", note: "getMarketInterestRate per market, annualized" },
-        { label: "weight", kind: "chain-derived", pclass: "oracle", note: "debt × getMarketPrice" },
-      ],
+      ...weightedRates(legs, "rate", { rate: "getMarketInterestRate, annualized", usd: "debt × getMarketPrice" }),
     },
     readBy,
   );

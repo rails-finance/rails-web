@@ -261,7 +261,10 @@ export function CompoundAbsorbBreakdown({
         </StatCard>
         <StatCard label="Left over, credited to this address">
           <Prov
-            info={absorbCreditProv(sym, coords, { paidOut: formatExactDecimal(split.paidOut) })}
+            info={absorbCreditProv(sym, coords, {
+              paidOut: formatExactDecimal(split.paidOut),
+              cleared: formatExactDecimal(split.cleared),
+            })}
             value={split.credit}
             symbol={sym}
           >

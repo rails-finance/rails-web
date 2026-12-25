@@ -23,7 +23,7 @@
 // market — an un-entered supply backs nothing (verified live).
 
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { MOONWELL_ADDRESSES } from "./asset-catalog";
 import { ctokenCollateralFactorProv } from "@/lib/shared/ctoken-collateral-factor-provenance";
 
@@ -129,6 +129,7 @@ export function moonwellCollateralFactorProv(sym: string, lane?: MoonwellLane, r
 export function moonwellCapacityProv(
   what: string,
   formula: string,
+  inputs: ProvInput[],
   lane?: MoonwellLane,
   readBy?: ServerRead | null,
 ): Provenance {
@@ -141,11 +142,7 @@ export function moonwellCapacityProv(
       contract: comptrollerOf(lane),
       via: `${laneVia(lane)} · derived aggregate`,
       formula,
-      inputs: [
-        { label: "supplies", kind: "chain", pclass: "state", note: "balanceOf × exchangeRateStored @ head" },
-        { label: "oracle prices", kind: "chain", pclass: "oracle", note: "getUnderlyingPrice @ head" },
-        { label: "collateral factors", kind: "chain", pclass: "state", note: "Comptroller.markets @ head" },
-      ],
+      inputs,
     },
     readBy,
   );

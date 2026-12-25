@@ -224,7 +224,7 @@ export function useLlamalendOpened({
     after: number | null,
     beforeRaw: string | null,
     fmt: (n: number) => string,
-    amount?: { afterStr: string; decimals: number },
+    amount?: { afterStr: string; decimals: number; symbol: string },
   ): ChainTruthTransition | undefined => {
     if (before == null || after == null || !moved(after, before, 1)) return undefined;
     const d = after - before;
@@ -238,7 +238,16 @@ export function useLlamalendOpened({
       changeExact: amount
         ? `${sign}${exactAbs(beforeStr != null ? decimalSub(amount.afterStr, beforeStr) : null, d)}`
         : `${sign}${Math.abs(d)}`,
-      changeProv: stateChangeProv(figure, coords),
+      changeProv: stateChangeProv(
+        figure,
+        coords,
+        amount
+          ? {
+              before: `${exactAbs(beforeStr, before)} ${amount.symbol}`,
+              after: `${exactAbs(amount.afterStr, after)} ${amount.symbol}`,
+            }
+          : { before: `${before * 100}%`, after: `${after * 100}%` },
+      ),
       shownAsIs: true,
     };
   };
@@ -270,7 +279,7 @@ export function useLlamalendOpened({
           Number(collAfterStr),
           state?.before.collateralRaw ?? null,
           fmtColl,
-          { afterStr: collAfterStr, decimals: ctx.collateralDecimals },
+          { afterStr: collAfterStr, decimals: ctx.collateralDecimals, symbol: cSym },
         )
       : undefined;
     const sold = f ? soldSincePrevious(previousStated, f) : null;
@@ -319,7 +328,7 @@ export function useLlamalendOpened({
           Number(debtAfterStr),
           state?.before.debtRaw ?? null,
           formatNumber,
-          { afterStr: debtAfterStr, decimals: ctx.borrowedDecimals },
+          { afterStr: debtAfterStr, decimals: ctx.borrowedDecimals, symbol: bSym },
         )
       : undefined;
     stats.push({
@@ -377,7 +386,7 @@ export function useLlamalendOpened({
         ),
         change: "loan closed",
         changeExact: "loan closed",
-        changeProv: stateChangeProv("health", coords),
+        changeProv: stateChangeProv("health", coords, { before: `${f.healthBefore * 100}%`, after: "no loan" }),
         shownAsIs: true,
       },
     });
@@ -431,7 +440,7 @@ export function useLlamalendOpened({
               beforeProv: stateAtBlockProv("Band ticks", "AMM.read_user_tick_numbers(user)", block - 1, coords),
               change: `${Number(n1) - (f.n1Before ?? 0) > 0 ? "+" : "−"}${Math.abs(Number(n1) - (f.n1Before ?? 0))}`,
               changeExact: String(Number(n1) - (f.n1Before ?? 0)),
-              changeProv: stateChangeProv("the band ticks", coords),
+              changeProv: stateChangeProv("the band ticks", coords, { before: String(f.n1Before), after: n1 }),
               shownAsIs: true,
             }
           : undefined,

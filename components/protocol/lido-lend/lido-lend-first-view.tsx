@@ -46,12 +46,8 @@ import {
 import { LIDO_LEND_FIRST_VIEW as W } from "@/lib/lido-lend/first-view-words";
 import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
-import {
-  LIDO_LIFE_PROV,
-  lidoLendBorrowLiquidations,
-  lidoLendSideLife,
-  type LidoLendSideLife,
-} from "@/lib/lido-lend/life";
+import { lidoLendBorrowLiquidations, lidoLendSideLife, type LidoLendSideLife } from "@/lib/lido-lend/life";
+import { LIDO_LIFE_PROV } from "@/lib/lido-lend/life-provenance";
 import { LIDO_DUST_SHARES, lidoLendLiveSummary } from "@/lib/lido-lend/live-view";
 import { headFigureProv, headRateProv, headRows, marketLltvProv } from "@/lib/lido-lend/provenance";
 import type { LidoLendPositionSummary, LidoLendStatus } from "@/lib/lido-lend/rows";
@@ -187,13 +183,15 @@ function overviewCard(
       heads:
         side === "borrow"
           ? [
-              peak(CARD_VOCAB.peakCollateral, life?.peakCollateral, C, P.peakCollateral, "peak-first"),
+              peak(CARD_VOCAB.peakCollateral, life?.peakCollateral, C, P.peakCollateral(life), "peak-first"),
               // A position that never borrowed has no debt side.
-              ...(life?.peakDebt === 0 ? [] : [peak(CARD_VOCAB.peakDebt, life?.peakDebt, L, P.peakDebt, "peak-debt")]),
+              ...(life?.peakDebt === 0
+                ? []
+                : [peak(CARD_VOCAB.peakDebt, life?.peakDebt, L, P.peakDebt(life), "peak-debt")]),
             ]
           : side === "lend"
-            ? [peak(CARD_VOCAB.peakSupplied, life?.peakSupplied, L, P.peakSupplied, "peak-first")]
-            : [peak(W.peakVault, life?.peakSupplied, L, P.peakVault, "peak-first")],
+            ? [peak(CARD_VOCAB.peakSupplied, life?.peakSupplied, L, P.peakSupplied(life), "peak-first")]
+            : [peak(W.peakVault, life?.peakSupplied, L, P.peakVault(life), "peak-first")],
     };
   }
   if (side !== "borrow" || live !== null) return card;
@@ -238,7 +236,11 @@ function supplyFigures(
       : {
           label: W.earned,
           tip: W.earnedTip,
-          value: amount(Math.max(0, earned), m.loan.symbol, LIDO_LIFE_PROV.interestEarned),
+          value: amount(
+            Math.max(0, earned),
+            m.loan.symbol,
+            LIDO_LIFE_PROV.interestEarned(life, supplyNow ?? undefined),
+          ),
         },
   ];
 }
@@ -301,11 +303,11 @@ function closedFigures(
       ? [
           ...(life?.peakDebt === 0
             ? []
-            : [figure(W.paid, W.paidTip, life?.interestPaid, L, P.interestPaid, life?.digits.interestPaid)]),
+            : [figure(W.paid, W.paidTip, life?.interestPaid, L, P.interestPaid(life), life?.digits.interestPaid)]),
           ...(taken
             ? [
-                figure(W.taken, W.takenTip, life?.taken.collateral, C, P.taken, life?.digits.taken),
-                figure(W.cleared, W.clearedTip, life?.taken.debt, L, P.cleared, life?.digits.cleared),
+                figure(W.taken, W.takenTip, life?.taken.collateral, C, P.taken(life), life?.digits.taken),
+                figure(W.cleared, W.clearedTip, life?.taken.debt, L, P.cleared(life), life?.digits.cleared),
               ]
             : []),
         ]
@@ -315,7 +317,7 @@ function closedFigures(
             W.earnedEndedTip,
             life?.netOut == null ? null : Math.max(0, life.netOut),
             L,
-            P.interestEarned,
+            P.interestEarned(life),
           ),
           ...(taken
             ? [
@@ -324,7 +326,7 @@ function closedFigures(
                   W.paidInCollateralTip,
                   life?.paidInCollateral,
                   C,
-                  P.paidInCollateral,
+                  P.paidInCollateral(life),
                   life?.digits.paidInCollateral,
                 ),
               ]

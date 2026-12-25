@@ -45,20 +45,27 @@ import { leftOutWords, segLeftOut, wholeUsd } from "@/lib/shared/flows-sum";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { centsOf, roundAway, shownUsd } from "@/lib/shared/shown-usd";
 import { eventCum, type EventCum } from "@/lib/shared/flow-focus";
-import { dayCloseNote, ledgerAtPrice, ledgerDayStamp, type Ledger, type LedgerRow } from "@/lib/shared/event-ledger";
+import {
+  dayCloseNote,
+  ledgerAtPrice,
+  ledgerDayStamp,
+  signedTokens,
+  type Ledger,
+  type LedgerRow,
+} from "@/lib/shared/event-ledger";
 import type { FlowSegment, FlowSide } from "@/lib/shared/flows-timeline";
 import {
   flowAssetProv,
-  flowInterestUsdProv,
   flowRemainderProv,
   flowSegmentProv,
   flowTokenProv,
   heldLegs,
   heldUsdProv,
-  ledgerAssetUsdProv,
+  heldBeforeProv,
   ledgerPartProv,
   legsProv,
   marketMoveProv,
+  type RowOperands,
   servedLineProv,
 } from "@/lib/shared/flows-timeline-provenance";
 
@@ -382,7 +389,9 @@ function useUsdFigures(usd: ClosedUsdFigures | undefined): (ClosedUsdFigures & {
   const at = usd.at;
   if (!at || today == null || at.after == null) return { ...usd, off: offPar(at?.price, at?.symbol) };
   const fig = (amount: number, when: string) => (
-    <Prov info={todayUsdProv(`${at.symbol} ${when}`, at.symbol)}>{wholeUsd(amount * today)}</Prov>
+    <Prov info={todayUsdProv(`${at.symbol} ${when}`, at.symbol, [{ symbol: at.symbol, amount, price: today }])}>
+      {wholeUsd(amount * today)}
+    </Prov>
   );
   const beforeShown = usd.before != null && at.before != null;
   return {
@@ -589,6 +598,20 @@ export interface LedgerProvs {
   totalUsd?: Provenance;
 }
 
+/** The tokens a ledger's total states, or what they were before the event's rows. */
+function heldTokens(l: Ledger, when: "after" | "before"): number {
+  const moved =
+    when === "before" ? l.rows.reduce((m, r) => m + (r.role === "event" ? (r.tokens?.units ?? 0) : 0), 0) : 0;
+  return ((l.tokens?.units ?? 0) - moved) / 10 ** (l.decimals ?? 0);
+}
+
+/** What the event's transaction moved, as printed: the total less the balance before it. */
+const movedText = (l: Ledger): string => {
+  const { units = 0, before } = l.tokens ?? {};
+  const decimals = l.decimals ?? 0;
+  return signedTokens(units - Math.round(Number((before ?? "0").replace(/,/g, "")) * 10 ** decimals), decimals);
+};
+
 /** One ledger's rows, a rule and its total line, as cells of a LedgerGrid. */
 function LedgerRows({
   ledger: given,
@@ -629,16 +652,28 @@ function LedgerRows({
   if (ledger.held && ledger.symbol && ledger === given)
     totalUsdProv = heldUsdProv(name, at, { symbol: ledger.symbol, ...ledger.held });
   if (ledger !== given && ledger.symbol) {
-    totalUsdProv = todayUsdProv(`${name}, ${ledger.symbol} held,`, ledger.symbol);
-    totalUsdBeforeProv = todayUsdProv(`${name}, ${ledger.symbol} held before the event,`, ledger.symbol);
+    const { symbol } = ledger;
+    const legs = (amount: number) => [{ symbol, amount, price: today as number }];
+    totalUsdProv = todayUsdProv(`${name}, ${symbol} held,`, symbol, legs(heldTokens(ledger, "after")));
+    totalUsdBeforeProv = todayUsdProv(
+      `${name}, ${symbol} held before the event,`,
+      symbol,
+      legs(heldTokens(ledger, "before")),
+    );
   }
   const { two, hideTok, hideUsd } = cols;
   const unit = ledger.symbol ?? "USD";
+  // What a row's receipt lists: its events' count and dates, or its operands.
+  const operandsOf = (r: LedgerRow, usd = false): RowOperands => ({
+    ...(r.span ? { span: () => r.span!(r.role === "before", usd) } : {}),
+    ...(r.of ? { of: r.of } : {}),
+    ...(r.moved ? { moved: r.moved } : {}),
+  });
   const tokenProv = (r: LedgerRow): Provenance =>
     provs?.token?.(r) ??
     (r.role === "before" || r.role === "event"
-      ? ledgerPartProv(r.label, unit, at, r.role)
-      : flowTokenProv(r.label, unit, at, r.role === "interest" ? "interest" : "line"));
+      ? ledgerPartProv(r.label, unit, at, r.role, operandsOf(r))
+      : flowTokenProv(r.label, unit, at, r.role === "interest" ? "interest" : "line", operandsOf(r)));
   const usdProv = (r: LedgerRow): Provenance => {
     // A row in cents states its legs, or Market move's two figures
     // (lib/shared/flows-timeline-provenance.ts, ui-jobs 743).
@@ -653,16 +688,15 @@ function LedgerRows({
     return ledgerUsdProv(r);
   };
   const ledgerUsdProv = (r: LedgerRow): Provenance => {
-    if (r.role === "market") return flowRemainderProv(r.label, side, at, "the change in the price since each flow");
-    if (r.role === "interest") return flowInterestUsdProv(r.label, at);
-    if (r.role === "before" || r.role === "event") return ledgerPartProv(r.label, "USD", at, r.role);
-    return flowSegmentProv(
-      r.seg ?? { key: r.line, label: r.label, fill: "in", width: 0, value: 0 },
-      side,
-      at,
-      false,
-      daily,
-    );
+    if (r.role === "market")
+      return flowRemainderProv(r.label, side, at, "the change in the price since each flow", undefined, {
+        held: ledger.usd?.dollars ?? 0,
+        lines: ledger.rows.flatMap((l) => (l !== r && l.usd ? [{ label: l.label, dollars: l.usd.dollars }] : [])),
+      });
+    if (r.role === "before" || r.role === "event")
+      return ledgerPartProv(r.label, "USD", at, r.role, operandsOf(r, true));
+    const seg: FlowSegment = r.seg ?? { key: r.line, label: r.label, fill: "in", width: 0, value: 0 };
+    return flowSegmentProv(r.span ? { ...seg, adds: () => r.span!(false, true) } : seg, side, at, false, daily);
   };
   const tone = (r: LedgerRow) => (r.role === "event" ? "font-semibold text-foreground" : "text-rb-500");
   const total = ledger.tokens;
@@ -746,7 +780,9 @@ function LedgerRows({
             <span className={`ml-auto whitespace-nowrap text-right ${hideTok}`}>
               {total?.before != null && (
                 <BeforeArrow>
-                  <Prov info={ledgerPartProv(name, unit, at, "held-before")}>{total.before}</Prov>
+                  <Prov info={heldBeforeProv(name, unit, at, { after: total.after, moved: movedText(ledger) })}>
+                    {total.before}
+                  </Prov>
                 </BeforeArrow>
               )}
               {total && (
@@ -926,6 +962,10 @@ export function AssetLedgers({
       totalUsdProv = sideHeldProv(SIDE_NAME[side], at, held);
   }
   if (usd && allToday) {
+    const legsOf = (when: "after" | "before") =>
+      priced
+        .map((a) => ({ symbol: a.symbol as string, amount: heldTokens(a, when), price: todayOf(a.symbol) as number }))
+        .filter((l) => l.amount > 0);
     // In cents where the assets are, summed before the one rounding.
     const inCents = repriced.every((l) => l?.usd?.cents != null);
     const cents = inCents ? centsOf(repriced.reduce((t, l) => t + (l?.usd?.cents ?? 0), 0)) : null;
@@ -943,8 +983,12 @@ export function AssetLedgers({
       dollars,
       ...(cents != null ? { cents } : {}),
     };
-    totalUsdProv = todayUsdProv(`${SIDE_NAME[side]}, the assets held,`, "each asset");
-    totalUsdBeforeProv = todayUsdProv(`${SIDE_NAME[side]}, the assets held before the event,`, "each asset");
+    totalUsdProv = todayUsdProv(`${SIDE_NAME[side]}, the assets held,`, "each asset", legsOf("after"));
+    totalUsdBeforeProv = todayUsdProv(
+      `${SIDE_NAME[side]}, the assets held before the event,`,
+      "each asset",
+      legsOf("before"),
+    );
   }
   return (
     <div data-ledger-assets={side}>
@@ -960,11 +1004,15 @@ export function AssetLedgers({
             at={at}
             totalUsdProv={a.symbol ? flowAssetProv(a.symbol, heldSeg(side), side, at, false) : undefined}
             usdProvOf={(r) =>
-              r.role === "market" || r.role === "interest"
-                ? ledgerAssetUsdProv(r.label, a.symbol ?? "", at, r.role)
-                : r.role === "flow" && r.seg
-                  ? flowAssetProv(a.symbol ?? "", r.seg, side, at, false)
-                  : undefined
+              r.role === "flow" && r.seg
+                ? flowAssetProv(
+                    a.symbol ?? "",
+                    r.span ? { ...r.seg, adds: () => r.span!(false, true) } : r.seg,
+                    side,
+                    at,
+                    false,
+                  )
+                : undefined
             }
             provs={provsFor?.(a)}
           />

@@ -17,7 +17,7 @@ import { ALCHEMIX_LIFE_PROV as P, type AlchemixLifeRead } from "@/lib/alchemix/l
 import { lineProtocolFeeStep, v2PositionPath, type AlchemixDeployment } from "@/lib/alchemix/lines";
 import { alchemixV2PositionName } from "@/lib/alchemix/naming";
 import { redemptionNet } from "@/lib/alchemix/redemption-net";
-import { sumRedemptionNets } from "@/lib/alchemix/redemption-net-sum";
+import { countedTimes, sumRedemptionNets } from "@/lib/alchemix/redemption-net-sum";
 import { selfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
 import { earlierTimes } from "@/lib/shared/latest-life";
@@ -58,7 +58,7 @@ function netOf(events: AlchemistEvent[], s: State, deployment: AlchemixDeploymen
   const u = s.underlyingUnit.symbol;
   return (
     <Prov
-      info={redemptionNetTotalProv(total.netRaw, total.counted, u, { ...s.coords, chainId }, total.fee)}
+      info={redemptionNetTotalProv(countedTimes(total, events), u, { ...s.coords, chainId }, total.fee)}
       value={String(n)}
       symbol={u}
     >
@@ -103,8 +103,8 @@ export function alchemixNote({
         node: fillNodes(
           returned > 0 ? W.closedReturned : W.closedWith,
           {
-            paid: receipted(Number(split.totalRaw + split.feeRaw) / WAD, mytSymbol, P.closePaid),
-            returned: receipted(returned, mytSymbol, P.closeReturned),
+            paid: receipted(Number(split.totalRaw + split.feeRaw) / WAD, mytSymbol, P.closePaid(split, mytSymbol)),
+            returned: receipted(returned, mytSymbol, P.closeReturned(split, mytSymbol)),
           },
           NAME,
         ),
@@ -117,8 +117,8 @@ export function alchemixNote({
         node: fillNodes(
           ended ? (net ? W.netEnded : W.tookEnded) : net ? W.net : W.took,
           {
-            amount: receipted(life.redeemed, sym, P.redeemed),
-            taken: receipted(life.redeemedShares, mytSymbol, P.redeemedShares),
+            amount: receipted(life.redeemed, sym, P.redeemed(life.times.redeemed)),
+            taken: receipted(life.redeemedShares, mytSymbol, P.redeemedShares(life.times.redeemedShares)),
             net,
           },
           NAME,

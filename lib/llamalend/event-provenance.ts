@@ -23,7 +23,7 @@
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
-import { formatNumber } from "@/lib/utils/format";
+import { formatExact, formatNumber } from "@/lib/utils/format";
 import { convertedAgainstDebt } from "./event-figures";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 
@@ -403,14 +403,22 @@ export const stateAtBlockProv = (
 });
 
 /** A figure's change across the event: after − before, both at-block reads. */
-export const stateChangeProv = (figure: string, coords: LlamalendCoords): Provenance => ({
+export const stateChangeProv = (
+  figure: string,
+  coords: LlamalendCoords,
+  /** The two reads as they print, unit included. */
+  reads: { before: string; after: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `Change in ${figure} across this event — the read at this event's block less the read at the block before.`,
   formula: "after − before",
   contract: controllerOf(coords),
   via: `${EVENT_STATE_VIA} · two reads (block − 1, block)`,
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, [
+    { label: "after", value: reads.after, kind: "chain", pclass: "state", note: "read at this event's block" },
+    { label: "before", value: reads.before, kind: "chain", pclass: "state", note: "read at the block before" },
+  ]),
 });
 
 /** The already-converted borrowed token a hard liquidation took (the
@@ -443,10 +451,23 @@ export const liquidationConvertedProv = (
 
 const SOFT_SCOPE = { loan: "this loan", position: "all of this position's loans" } as const;
 
+/** The collateral a soft-liquidation figure is worked from. */
+export interface LlamalendSoftParts {
+  deposited: number;
+  withdrawn: number;
+  held: number;
+}
+
 /** What the AMM's trades in the bands leave of the latest loan's collateral,
  *  or, on a page without the history that tells its loans apart, of the
  *  position's: deposited − withdrawn − held now. */
-const softLiqProv = (summary: string, over: keyof typeof SOFT_SCOPE, controller?: string): Provenance => ({
+const softLiqProv = (
+  summary: string,
+  sym: string,
+  over: keyof typeof SOFT_SCOPE,
+  parts: LlamalendSoftParts,
+  controller?: string,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `${summary} Everything deposited over ${SOFT_SCOPE[over]}, less everything withdrawn, less what the position holds now. Nothing was liquidated in that time.`,
@@ -456,33 +477,55 @@ const softLiqProv = (summary: string, over: keyof typeof SOFT_SCOPE, controller?
   inputs: [
     {
       label: "deposited",
+      value: `${formatExact(parts.deposited)} ${sym}`,
       kind: "chain",
       pclass: "emitted",
       note: `Σ collateral added in the events of ${SOFT_SCOPE[over]}`,
     },
     {
       label: "withdrawn",
+      value: `${formatExact(parts.withdrawn)} ${sym}`,
       kind: "chain",
       pclass: "emitted",
       note: `Σ collateral removed in the events of ${SOFT_SCOPE[over]}`,
     },
-    { label: "held now", kind: "chain", pclass: "state", note: "user_state(user)[0] @ head" },
+    {
+      label: "held now",
+      value: `${formatExact(parts.held)} ${sym}`,
+      kind: "chain",
+      pclass: "state",
+      note: "user_state(user)[0] @ head",
+    },
   ],
 });
 
 /** Collateral the AMM sold and did not buy back, with nothing converted now. */
-export const llamalendLostProv = (sym: string, over: "loan" | "position", controller?: string): Provenance =>
+export const llamalendLostProv = (
+  sym: string,
+  over: "loan" | "position",
+  parts: LlamalendSoftParts,
+  controller?: string,
+): Provenance =>
   softLiqProv(
     `Lost to soft liquidation. ${sym} the AMM sold while the price was in the bands and did not buy back; it holds nothing converted now.`,
+    sym,
     over,
+    parts,
     controller,
   );
 
 /** Collateral the AMM has sold net of buy-backs, the converted balance being
  *  what it holds for it. */
-export const llamalendSoldProv = (sym: string, over: "loan" | "position", controller?: string): Provenance =>
+export const llamalendSoldProv = (
+  sym: string,
+  over: "loan" | "position",
+  parts: LlamalendSoftParts,
+  controller?: string,
+): Provenance =>
   softLiqProv(
     `Sold by the AMM, net. ${sym} the AMM has sold and not bought back; the converted balance is what it holds for it.`,
+    sym,
     over,
+    parts,
     controller,
   );

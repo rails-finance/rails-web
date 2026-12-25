@@ -19,6 +19,8 @@
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import { LIQUITY_V1_ADDRESSES } from "./asset-catalog";
 import { amountText, priceText } from "@/lib/shared/holder-usd-receipt";
+import { sumRows } from "@/lib/shared/sum-receipt";
+import { formatExact } from "@/lib/utils/format";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 
 const TROVE_MANAGER: Provenance["contract"] = {
@@ -243,7 +245,10 @@ export function liquidationPriceProv(ops?: {
 /** LUSD the Trove could still draw before its ratio hits the active minimum
  *  (110%, or 150% while the system is in recovery mode) — the ratio equation
  *  rearranged for debt, every input a chain read at the same block. */
-export function borrowHeadroomProv(threshold: string): Provenance {
+export function borrowHeadroomProv(
+  threshold: string,
+  vals: { coll: number; price: number; debt: number; stale?: boolean },
+): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -251,11 +256,29 @@ export function borrowHeadroomProv(threshold: string): Provenance {
     summary: `Borrowing headroom — the additional LUSD this Trove could owe before its collateral ratio falls to the ${threshold} minimum, from the ratio equation rearranged for debt. Every input is a chain read at the same block (entire collateral, the PriceFeed price, the ratio constant). A ceiling, not an offer — the one-time borrowing fee adds to any new draw.`,
     contract: TROVE_MANAGER,
     via: `${CHAIN_VIA} · derived from getEntireDebtAndColl + PriceFeed @ head`,
-    formula: `entire collateral × price ÷ ${threshold} − entire debt`,
+    formula: `max(0, entire collateral × price ÷ ${threshold} − entire debt)`,
     inputs: [
-      { label: "entire collateral", kind: "chain", pclass: "state", note: "getEntireDebtAndColl @ head" },
-      { label: "price", kind: "chain", pclass: "oracle", note: "PriceFeed.fetchPrice @ head" },
-      { label: "entire debt", kind: "chain", pclass: "state", note: "getEntireDebtAndColl @ head" },
+      {
+        label: "entire collateral",
+        value: `${formatExact(vals.coll)} ETH`,
+        kind: "chain",
+        pclass: "state",
+        note: "getEntireDebtAndColl @ head",
+      },
+      {
+        label: "price",
+        value: `$${formatExact(vals.price)}`,
+        kind: "chain",
+        pclass: "oracle",
+        note: vals.stale ? "PriceFeed.lastGoodPrice @ head" : "PriceFeed.fetchPrice @ head",
+      },
+      {
+        label: "entire debt",
+        value: `${formatExact(vals.debt)} LUSD`,
+        kind: "chain",
+        pclass: "state",
+        note: "getEntireDebtAndColl @ head",
+      },
     ],
   };
 }
@@ -274,7 +297,7 @@ export function totalRatioProv(): Provenance {
 }
 
 /** The runway fraction — debt in front restated against the whole queue. */
-export function queueShareProv(): Provenance {
+export function queueShareProv(vals: { debtInFront: number; queueTotal: number }): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -283,16 +306,29 @@ export function queueShareProv(): Provenance {
       "Share of the redemption queue in front of this Trove — debt in front ÷ the total recorded debt across the protocol's own SortedTroves list, both summed from the same MultiTroveGetter sweep at the same block. This is the redemption runway's fill: redemptions repay from the front of the queue (lowest collateral ratio first), so a larger share is a longer runway before they reach this Trove.",
     contract: MULTI_TROVE_GETTER,
     via: `${CHAIN_VIA} · MultiTroveGetter sweep of SortedTroves @ head · derived ratio`,
-    formula: "debt in front ÷ Σ debt of all listed troves",
+    formula: "debt in front ÷ queue total",
     inputs: [
-      { label: "debt in front", kind: "chain-derived", pclass: "state", note: "Σ debt below this Trove" },
-      { label: "queue total", kind: "chain-derived", pclass: "state", note: "Σ debt of the whole list" },
+      {
+        label: "debt in front",
+        value: `${formatExact(vals.debtInFront)} LUSD`,
+        kind: "chain-derived",
+        pclass: "state",
+        note: "Σ debt below this Trove",
+      },
+      {
+        label: "queue total",
+        value: `${formatExact(vals.queueTotal)} LUSD`,
+        kind: "chain-derived",
+        pclass: "state",
+        note: "Σ debt of the whole list",
+      },
     ],
   };
 }
 
-/** The LUSD owed by the Troves a redemption reaches before this one. */
-export function debtInFrontProv(): Provenance {
+/** The LUSD owed by the Troves a redemption reaches before this one; `troves`,
+ *  how many the sum adds. */
+export function debtInFrontProv(troves: number | null): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -302,11 +338,12 @@ export function debtInFrontProv(): Provenance {
     contract: MULTI_TROVE_GETTER,
     via: `${CHAIN_VIA} · MultiTroveGetter sweep of SortedTroves @ head · Σ recorded debt below this Trove · ÷10^18`,
     formula: "Σ recorded debt of the Troves with a lower collateral ratio",
+    ...(troves != null ? { inputs: sumRows({ events: troves, of: "Troves", within: "one read of the list" }) } : {}),
   };
 }
 
 /** How many Troves a redemption reaches before this one. */
-export function trovesAheadProv(): Provenance {
+export function trovesAheadProv(troves: number): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -315,7 +352,8 @@ export function trovesAheadProv(): Provenance {
       "Troves in front of this one in the redemption queue — the count of Troves below it in the protocol's SortedTroves list (lowest collateral ratio first), from the same MultiTroveGetter sweep at the latest block.",
     contract: MULTI_TROVE_GETTER,
     via: `${CHAIN_VIA} · MultiTroveGetter sweep of SortedTroves @ head · count below this Trove`,
-    formula: "count of Troves with a lower collateral ratio",
+    formula: "count(Troves with a lower collateral ratio)",
+    inputs: sumRows({ events: troves, of: "Troves", within: "one read of the list" }),
   };
 }
 

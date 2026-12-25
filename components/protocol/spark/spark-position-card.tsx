@@ -15,6 +15,7 @@
 // carries no health factor (rails-ops decision 0018): the position page's
 // Pool.getUserAccountData read is the only health factor the card shows.
 
+import type { PricedLeg } from "@/lib/shared/leg-rows";
 import { fallText } from "@/lib/shared/price-fall";
 import { RevealTip, TitleTip } from "@/components/shared/reveal-tip";
 import type { ReactNode } from "react";
@@ -169,6 +170,16 @@ function reserveUsd(v: SparkPositionView, address: string, amount: number): numb
   const p = v.priceByAddress?.[address.toLowerCase()];
   return typeof p === "number" && p > 0 ? amount * p : null;
 }
+
+/** The balances and prices a dollar figure over `reserves` multiplies. */
+const pricedReserves = (v: SparkPositionView, reserves: readonly SparkReserveAmount[]): PricedLeg[] =>
+  reserves
+    .filter((r) => !noAmount(r) && r.amount > 0)
+    .map((r) => ({
+      symbol: r.symbol,
+      amount: formatUnitsExact(r.amountRaw, r.decimals),
+      price: v.priceByAddress?.[r.address.toLowerCase()] ?? 0,
+    }));
 
 /** Total USD across a set of reserves, null the moment any contributing
  *  reserve is unpriced, so a partial total is never asserted. */
@@ -565,7 +576,9 @@ export function useSparkCardSlots({
           ),
           usd:
             usd != null ? (
-              <Prov info={sparkUsdProvOnchain(id === "collateral" ? "Collateral" : "Borrowed")}>
+              <Prov
+                info={sparkUsdProvOnchain(id === "collateral" ? "Collateral" : "Borrowed", pricedReserves(v, reserves))}
+              >
                 <span className="font-bold text-green-400">{formatUsdValue(usd)}</span>
               </Prov>
             ) : null,
@@ -577,13 +590,20 @@ export function useSparkCardSlots({
         assets:
           reserves.length > 0 ? <InlineAssetCluster assets={loadedMarks(splitDust(ranked, usdOf).shown)} /> : undefined,
         total:
-          usd != null ? { usd, info: sparkUsdProvOnchain(id === "collateral" ? "Collateral" : "Borrowed") } : undefined,
+          usd != null
+            ? {
+                usd,
+                info: sparkUsdProvOnchain(id === "collateral" ? "Collateral" : "Borrowed", pricedReserves(v, reserves)),
+              }
+            : undefined,
         // One oracle-USD figure leads each side; where a reserve is unpriced the
         // token amounts are the headline, so a partial total is never asserted.
         value:
           reserves.length === 0 ? null : usd != null ? (
             <TitleTip title={formatUsdValue(usd)}>
-              <Prov info={sparkUsdProvOnchain(id === "collateral" ? "Collateral" : "Borrowed")}>
+              <Prov
+                info={sparkUsdProvOnchain(id === "collateral" ? "Collateral" : "Borrowed", pricedReserves(v, reserves))}
+              >
                 {formatCompactUsd(usd)}
               </Prov>
             </TitleTip>
@@ -677,7 +697,12 @@ export function useSparkCardSlots({
         amount: <ReserveAmountText r={r} side={s} atBlock={v.atBlock} />,
         usdText:
           usd != null ? (
-            <Prov info={sparkUsdProvOnchain(`${r.symbol} ${s === "supply" ? "supplied" : "borrowed"}`)}>
+            <Prov
+              info={sparkUsdProvOnchain(
+                `${r.symbol} ${s === "supply" ? "supplied" : "borrowed"}`,
+                pricedReserves(v, [r]),
+              )}
+            >
               {formatUsd(usd)}
             </Prov>
           ) : undefined,
@@ -700,7 +725,10 @@ export function useSparkCardSlots({
   } else if (otherSupplies.length > 1 && otherUsd != null) {
     // Many assets, priced: the total and the icons open the breakdown, as the
     // headline's multi-asset side does.
-    const total = { usd: otherUsd, info: sparkUsdProvOnchain("Supplied, not collateral") };
+    const total = {
+      usd: otherUsd,
+      info: sparkUsdProvOnchain("Supplied, not collateral", pricedReserves(v, otherSupplies)),
+    };
     left.push({
       id: "not-collateral",
       label: "Supplied, not collateral",
@@ -730,7 +758,7 @@ export function useSparkCardSlots({
       value: (
         <span className="flex flex-col gap-0.5" data-spark-not-collateral="">
           {otherUsd != null && (
-            <Prov info={sparkUsdProvOnchain("Supplied, not collateral")}>
+            <Prov info={sparkUsdProvOnchain("Supplied, not collateral", pricedReserves(v, otherSupplies))}>
               <PanelFigure>{formatCompactUsd(otherUsd)}</PanelFigure>
             </Prov>
           )}
@@ -755,7 +783,7 @@ export function useSparkCardSlots({
         <Prov
           info={
             rate.avg
-              ? avgBorrowApyProv()
+              ? avgBorrowApyProv(rate.legs ?? [])
               : borrowApyProv(
                   rate.symbol,
                   chain?.reserves.find((r) => r.hasBorrow && r.symbol === rate.symbol)?.borrowApr ?? null,
@@ -809,7 +837,9 @@ export function useSparkCardSlots({
         value: (
           <span className="inline-flex items-center gap-1">
             <TokenChipIcon symbol={read.single.symbol} size={14} filterable={false} />
-            <Prov info={sparkLiqPriceProv(read.single.symbol)}>{fmtLiqPrice(read.single.liqPrice)}</Prov>
+            <Prov info={sparkLiqPriceProv(read.single.symbol, read.single.price, v.healthFactor as number)}>
+              {fmtLiqPrice(read.single.liqPrice)}
+            </Prov>
           </span>
         ),
         tip: `The ${read.single.symbol} price at which the health factor reaches 1, with the debt held as it is.`,
@@ -818,7 +848,7 @@ export function useSparkCardSlots({
       right.push({
         id: "liquidates-on-drop",
         label: "Liquidates on a drop of",
-        value: <Prov info={sparkLiqDropProv()}>{fallText(read.dropPct / 100)}</Prov>,
+        value: <Prov info={sparkLiqDropProv(v.healthFactor as number)}>{fallText(read.dropPct / 100)}</Prov>,
         tip: "How far the collateral's value at SparkLend's oracle prices can fall before the health factor reaches 1.",
       });
     } else if (v.healthFactor != null && owed.length > 0) {

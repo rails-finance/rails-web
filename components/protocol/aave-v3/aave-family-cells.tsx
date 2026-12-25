@@ -60,7 +60,6 @@ import {
   focusEventOf,
 } from "@/lib/shared/flow-focus";
 import { assetLedgers, dollarLedger, tokenLedger } from "@/lib/shared/event-ledger";
-import { ledgerPartProv } from "@/lib/shared/flows-timeline-provenance";
 import {
   accountRatioProv,
   accountTotalProv,
@@ -148,11 +147,16 @@ export function sideFacts(state: AaveV3PositionState, side: FlowSide) {
   // What every supplied balance was worth before the transaction, where the
   // sum's total adds them.
   let heldBefore: number | null = offSupply ? 0 : before;
+  const partsBefore: { symbol: string; usd: number }[] = [];
   if (offSupply)
     for (const r of state.reserves) {
       if (big(r.supply.before) <= ZERO) continue;
       if (r.priceBase == null || r.decimals == null) heldBefore = null;
-      else if (heldBefore != null) heldBefore += rawToUsd(r.supply.before, r.priceBase, r.decimals);
+      else if (heldBefore != null) {
+        const usd = rawToUsd(r.supply.before, r.priceBase, r.decimals);
+        partsBefore.push({ symbol: reserveSymbol(r), usd });
+        heldBefore += usd;
+      }
     }
   return {
     before,
@@ -162,6 +166,7 @@ export function sideFacts(state: AaveV3PositionState, side: FlowSide) {
     held,
     heldBefore,
     parts,
+    partsBefore,
   };
 }
 type SideFacts = ReturnType<typeof sideFacts>;
@@ -213,7 +218,7 @@ function sideTotals(
         });
   const beforeProv =
     facts.offSupply || !state.account
-      ? ledgerPartProv(SIDE_NAME[side], "USD", at, "held-before")
+      ? heldAtEventProv(coords, { parts: facts.partsBefore, total: facts.heldBefore ?? 0 }, "before")
       : accountTotalProv(what, "before", coords, {
           base: side === "collateral" ? state.account.before.totalCollateralBase : state.account.before.totalDebtBase,
           poolRevision: state.sources.poolRevision,
@@ -281,6 +286,14 @@ function SideDollars({
     }
     return priced > 0 ? t : null;
   };
+  // Each reserve's balance and today's price, for the receipts.
+  const legsAt = (when: "before" | "after") =>
+    rows.flatMap((r) => {
+      const symbol = reserveSymbol(r);
+      const amount = Number(humanOf((side === "supply" ? r.supply : r.debt)[when], r.decimals!));
+      const price = todayOf(symbol);
+      return amount > 0 && price != null ? [{ symbol, amount, price }] : [];
+    });
   const what = (when: string) => `${side === "supply" ? "Collateral" : "Debt"} ${when} the event`;
   const todayAfter = total("after");
   let shown: Figure | null = event;
@@ -289,22 +302,34 @@ function SideDollars({
       shown = {
         text: fmtPositionUsd(todayAfter),
         value: todayAfter.toFixed(2),
-        prov: todayUsdProv(what("after"), "each reserve"),
+        prov: todayUsdProv(what("after"), "each reserve", legsAt("after")),
       };
     else {
       const b = total("before");
       if (b == null) shown = null;
       else if (which === "before")
-        shown = { text: fmtPositionUsd(b), value: b.toFixed(2), prov: todayUsdProv(what("before"), "each reserve") };
+        shown = {
+          text: fmtPositionUsd(b),
+          value: b.toFixed(2),
+          prov: todayUsdProv(what("before"), "each reserve", legsAt("before")),
+        };
       else {
         const d = todayAfter - b;
         shown = {
           text: `${d < 0 ? "−" : "+"}${fmtPositionUsd(Math.abs(d))}`,
           value: `${d < 0 ? "−" : "+"}${d.toFixed(2)}`,
-          prov: todayUsdProv(
-            `${side === "supply" ? "Collateral" : "Debt"}\u2019s change over the event,`,
-            "each reserve",
-          ),
+          prov: {
+            ...todayUsdProv(
+              `${side === "supply" ? "Collateral" : "Debt"}\u2019s change over the event,`,
+              "each reserve",
+              [],
+            ),
+            formula: "after − before",
+            inputs: [
+              { label: "after", value: formatUsdValue(todayAfter), kind: "chain-derived", pclass: "oracle" },
+              { label: "before", value: formatUsdValue(b), kind: "chain-derived", pclass: "oracle" },
+            ],
+          },
         };
       }
     }

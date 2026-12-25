@@ -23,7 +23,8 @@ const { position, chain } = JSON.parse(
   readFileSync(new URL("../fixtures/llamalend-position-page/sample.json", import.meta.url), "utf8"),
 );
 const h = React.createElement;
-const none = { lost: null, sold: null, over: "loan" };
+const parts = { deposited: 22, withdrawn: 0, held: 17.5 };
+const none = { lost: null, sold: null, over: "loan", parts };
 const sold = { ...none, sold: 4.5 };
 const clean = (html) => html.replace(/<!-- -->/g, "");
 // Clear of the line at 5%.
@@ -98,7 +99,7 @@ process.stdout.write(
     stillConverted: render({ ...above, converted: 10_600, collateral: 17.5 }, sold),
     lostDust: render({ ...above, converted: 1e-15 }, { ...none, lost: 0.8 }),
     lost: render(above, { ...none, lost: 0.8 }),
-    lostWindowed: render(above, { lost: 0.8, sold: null, over: "position" }),
+    lostWindowed: render(above, { lost: 0.8, sold: null, over: "position", parts }),
     stillConvertedWindowed: render({ ...above, converted: 10_600, collateral: 17.5 }, { ...sold, over: "position" }),
     insideWindowed: render(safe, { ...sold, over: "position" }),
     noteMint: note("crvusd"),

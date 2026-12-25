@@ -17,6 +17,7 @@ export const entrySig = (e: Omit<ProvReceiptEntry, "order" | "el">) =>
     e.info.pclass ?? "",
     e.info.summary,
     e.info.formula ?? "",
+    e.info.rule ?? "",
     e.info.via ?? "",
     e.info.scaling?.raw ?? "",
     // A receipt with a key builds its rows when it opens: the key stands for them.

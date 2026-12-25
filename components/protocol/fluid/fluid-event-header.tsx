@@ -106,7 +106,10 @@ export function useFluidHeadSpec({
         address: supplyAddr,
         label: "Seized",
         tone: "caution",
-        prov: liqImpactProv("collateral", supplySym, coords),
+        prov: liqImpactProv("collateral", supplySym, coords, {
+          before: ctx.liqSupplyBefore ?? "0",
+          after: ctx.liqSupplyAfter ?? "0",
+        }),
       });
     if (cleared && cleared.value > 0)
       deltas.push({
@@ -116,7 +119,10 @@ export function useFluidHeadSpec({
         address: borrowAddr,
         label: "Cleared",
         tone: "caution",
-        prov: liqImpactProv("debt", borrowSym, coords),
+        prov: liqImpactProv("debt", borrowSym, coords, {
+          before: ctx.liqBorrowBefore ?? "0",
+          after: ctx.liqBorrowAfter ?? "0",
+        }),
       });
   } else if (ctx.eventType !== "mint" && ctx.eventType !== "transfer") {
     // Operate: one delta per moved leg — a composite carries both.

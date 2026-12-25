@@ -185,11 +185,12 @@ test("what the AMM sold is the latest loan's, though a liquidation ended the one
   assert.equal(loan.before.liquidations, 1);
   const windowed = { events, opening: null };
   // 20 + 2 deposited in the loan, 17.5 held.
+  const parts = { deposited: 22, withdrawn: 0, held: 17.5 };
   const soft = llamalendSoftLiq(position, loan.rows, windowed);
-  assert.deepEqual(soft, { lost: null, sold: 4.5, over: "loan" });
+  assert.deepEqual(soft, { lost: null, sold: 4.5, over: "loan", parts });
   // Nothing converted now: the same gap is a loss.
   const back = llamalendSoftLiq({ ...position, converted: 0 }, loan.rows, windowed);
-  assert.deepEqual(back, { lost: 4.5, sold: null, over: "loan" });
+  assert.deepEqual(back, { lost: 4.5, sold: null, over: "loan", parts });
 });
 
 test("a loan a liquidator took part of states neither figure", () => {
@@ -205,6 +206,7 @@ test("a loan a liquidator took part of states neither figure", () => {
     lost: null,
     sold: null,
     over: "loan",
+    parts: null,
   });
 });
 
@@ -214,6 +216,7 @@ test("without the whole history the figures wait for the opening balance, and th
     lost: null,
     sold: null,
     over: "position",
+    parts: null,
   });
   const opening = {
     flows: [{ legs: { collateralAdded: "22000000000000000000", collateralWithdrawn: "0", collateralTaken: "0" } }],

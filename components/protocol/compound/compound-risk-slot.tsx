@@ -24,7 +24,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { TokenFigure } from "@/components/shared/token-figure";
 import type { PositionCardHead, PositionPanelRow } from "@/components/shared/position-card";
 import { capacityShare } from "@/lib/shared/capacity-share";
-import { capacityProv, contractVerdictProv } from "@/lib/compound/position-provenance";
+import { capacityProv, collateralTerms, contractVerdictProv, quoteTerm } from "@/lib/compound/position-provenance";
 import { cvRateProv } from "@/lib/compound/markets-provenance";
 import type { CompoundCoords } from "@/lib/compound/event-provenance";
 import type { CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
@@ -109,7 +109,14 @@ export function compoundRiskSlots(
             {...figureReceipt(
               capacityProv(
                 "Available to borrow",
-                "(Σ collateral × price × borrow factor − debt value) ÷ base price",
+                chain.borrowCapacity < chain.debtValue
+                  ? "max(0, (Σ collateral × price × borrow factor − debt value) ÷ base price)"
+                  : "(Σ collateral × price × borrow factor − debt value) ÷ base price",
+                [
+                  ...collateralTerms(chain, "borrow factor"),
+                  quoteTerm(chain, "debt value"),
+                  quoteTerm(chain, "base price"),
+                ],
                 coords,
                 readBy,
               ),
@@ -137,7 +144,13 @@ export function compoundRiskSlots(
           >
             <Prov
               {...figureReceipt(
-                capacityProv("Liquidation point", "Σ collateral × price × Liquidation CF ÷ base price", coords, readBy),
+                capacityProv(
+                  "Liquidation point",
+                  "Σ collateral × price × Liquidation CF ÷ base price",
+                  [...collateralTerms(chain, "Liquidation CF"), quoteTerm(chain, "base price")],
+                  coords,
+                  readBy,
+                ),
                 toBase(chain, chain.liquidationCapacity),
                 digits.liquidationPoint,
               )}
@@ -159,6 +172,7 @@ export function compoundRiskSlots(
             info={capacityProv(
               "Borrow balance share of the liquidation point",
               "debt value ÷ liquidation capacity",
+              [quoteTerm(chain, "debt value"), quoteTerm(chain, "liquidation capacity")],
               coords,
               readBy,
             )}
@@ -179,7 +193,13 @@ export function compoundRiskSlots(
       tip: DROP_TIP,
       value: (
         <Prov
-          info={capacityProv("Drop to the liquidation point", "1 − debt value ÷ liquidation capacity", coords, readBy)}
+          info={capacityProv(
+            "Drop to the liquidation point",
+            "1 − debt value ÷ liquidation capacity",
+            [quoteTerm(chain, "debt value"), quoteTerm(chain, "liquidation capacity")],
+            coords,
+            readBy,
+          )}
         >
           {fall}
         </Prov>
@@ -190,7 +210,13 @@ export function compoundRiskSlots(
       ...base,
       value: (
         <Prov
-          info={capacityProv("Share of the borrowing capacity used", "debt value ÷ borrow capacity", coords, readBy)}
+          info={capacityProv(
+            "Share of the borrowing capacity used",
+            "debt value ÷ borrow capacity",
+            [quoteTerm(chain, "debt value"), quoteTerm(chain, "borrow capacity")],
+            coords,
+            readBy,
+          )}
         >
           {used.text}
         </Prov>

@@ -117,6 +117,10 @@ export interface Provenance {
   contract?: { name: string; address?: string };
   via?: string;
   formula?: string;
+  /** A sentence in the formula's place, where the value is no working of the
+   *  inputs ("above the LLTV the position can be liquidated"): drawn without an
+   *  equals sign, and the untraced-input audit does not read it. */
+  rule?: string;
   inputs?: ProvInput[];
   /** A receipt whose rows are built when it opens (a line of many legs,
    *  ui-jobs 743): this stands for the rows in the registry's signature, so
@@ -491,7 +495,7 @@ export const CLASS_CSS: Record<ProvClass, string> = {
  *  the kind map. */
 export function classifyValue(info: Provenance): { vcls: ProvClass; isComputed: boolean; leaves: ProvInput[] } {
   const leaves = (info.inputs ?? []).filter((i) => !["block", "tx"].includes(i.label.toLowerCase()));
-  const isComputed = Boolean(info.formula && leaves.length > 0);
+  const isComputed = Boolean((info.formula || info.rule) && leaves.length > 0);
   const weakest = weakestClass(leaves);
   const vcls = info.pclass ?? (isComputed && weakest ? weakest : resolveClass(info.kind));
   return { vcls, isComputed, leaves };
@@ -874,9 +878,10 @@ export function ProvReceipt({
         )}
       </div>
 
-      {(info.formula || shownLeaves.length > 0 || hasSource) && (
+      {(info.formula || info.rule || shownLeaves.length > 0 || hasSource) && (
         <div className="prov-eq">
           {info.formula && <div className="prov-formula">= {info.formula}</div>}
+          {info.rule && <div className="prov-formula">{info.rule}</div>}
           {untraced.length > 0 && process.env.NODE_ENV !== "production" && (
             <p className="prov-audit">
               <TriangleAlert aria-hidden />

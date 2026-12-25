@@ -48,7 +48,7 @@ import { AssetAmount } from "@/components/shared/asset-amount";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { Icon } from "@/components/icons/icon";
-import { formatUnitsExact } from "@/lib/utils/format";
+import { formatExact, formatUnitsExact } from "@/lib/utils/format";
 import { Prov } from "@/components/shared/provenance";
 import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { latestAbsoluteProv, peakAbsoluteProv, lifetimeFlowProv } from "@/lib/frankencoin/event-provenance";
@@ -110,6 +110,8 @@ export interface FrankencoinPositionView {
   annualInterestPPM: number | null;
   /** The reserve share held against the debt, ZCHF — chain lane only. */
   reserveHeld?: number | null;
+  /** The reserve share of each mint, parts per million, the same read. */
+  reserveContributionPPM?: number | null;
 }
 
 /** How a terminal position ended, from its timeline: the forced sale that
@@ -153,7 +155,7 @@ const derivedProv = (
   v: FrankencoinPositionView,
   summary: string,
   formula: string,
-  inputs: { label: string; note: string }[],
+  inputs: { label: string; value: string; note: string }[],
 ): Provenance =>
   stampServerRead(
     {
@@ -163,7 +165,13 @@ const derivedProv = (
       contract: { name: "Frankencoin Position", address: v.position },
       via: `${v.basis === "chain" ? "GET /api/chain/frankencoin/position" : "the latest MintingUpdate"} · ${formula}`,
       formula,
-      inputs: inputs.map((i) => ({ label: i.label, kind: "chain" as const, pclass: "state" as const, note: i.note })),
+      inputs: inputs.map((i) => ({
+        label: i.label,
+        value: i.value,
+        kind: "chain" as const,
+        pclass: "state" as const,
+        note: i.note,
+      })),
     },
     v.basis === "chain" ? v.readBy : undefined,
   );
@@ -558,9 +566,21 @@ export function useFrankencoinCardSlots({
               "Headroom — the ZCHF more debt the collateral backs at the owner-declared liquidation price: the collateral times that price, less the minted debt.",
               "collateral × price − minted",
               [
-                { label: "collateral", note: `the ${sym} the position holds (collateral().balanceOf(position))` },
-                { label: "price", note: "the owner-declared liquidation price (price())" },
-                { label: "minted", note: "the ZCHF minted against it (minted())" },
+                {
+                  label: "collateral",
+                  value: `${formatExact(v.collateral)} ${sym}`,
+                  note: `the ${sym} the position holds (collateral().balanceOf(position))`,
+                },
+                {
+                  label: "price",
+                  value: `${formatExact(v.liqPrice)} ZCHF/${sym}`,
+                  note: "the owner-declared liquidation price (price())",
+                },
+                {
+                  label: "minted",
+                  value: `${formatExact(v.minted)} ZCHF`,
+                  note: "the ZCHF minted against it (minted())",
+                },
               ],
             )}
           >
@@ -614,9 +634,10 @@ export function useFrankencoinCardSlots({
               "Repays in full — the ZCHF that repays the debt: the minted debt less the reserve share held back at minting (minted × reserveContribution() ÷ 1,000,000), which repaying returns.",
               "minted − minted × reserveContribution ÷ 1e6",
               [
-                { label: "minted", note: "the ZCHF minted (minted())" },
+                { label: "minted", value: `${formatExact(v.minted)} ZCHF`, note: "the ZCHF minted (minted())" },
                 {
                   label: "reserveContribution",
+                  value: v.reserveContributionPPM == null ? "—" : `${v.reserveContributionPPM} ppm`,
                   note: "the reserve share of each mint, parts per million (reserveContribution())",
                 },
               ],
@@ -714,6 +735,7 @@ export function viewFromChain(c: FrankencoinChainResponse): FrankencoinPositionV
     readBy: serverReadOf(c),
     annualInterestPPM: c.annualInterestPPM,
     reserveHeld: c.reserveHeld,
+    reserveContributionPPM: c.reserveContributionPPM,
   };
 }
 

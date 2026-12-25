@@ -19,6 +19,7 @@ import { ALCHEMIX_FIRST_VIEW } from "@/lib/alchemix/first-view-words";
 import { feePercent, protocolFeeNow } from "@/lib/alchemix/protocol-fee";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { fillNodes } from "@/lib/shared/event-prose/nodes";
+import { formatUnitsExact } from "@/lib/utils/format";
 import type { AlchemixLiveState } from "@/types/api/alchemix";
 
 // check:prov reads this.
@@ -106,6 +107,27 @@ export function AlchemixTerms({
                   via: "from the reading's earmarked debt and share price",
                   summary: `Cost of the earmarked debt. The ${mytSymbol} it would take to clear it at the reading's share price, the redemption fee included.`,
                   formula: "earmarked debt ÷ share price × (1 + fee)",
+                  inputs: [
+                    {
+                      label: "earmarked debt",
+                      value: `${formatUnitsExact(earmarked.raw, 18)} ${sym}`,
+                      kind: "chain",
+                      pclass: "state",
+                    },
+                    {
+                      label: "share price",
+                      value: u?.sharePriceRaw ? `${formatUnitsExact(u.sharePriceRaw, u.decimals)} ${under}` : "—",
+                      kind: "chain",
+                      pclass: "state",
+                    },
+                    {
+                      label: "fee",
+                      value: feePercent(fee?.bps),
+                      kind: "chain",
+                      pclass: "state",
+                      ...(fee ? { note: `protocolFee: ${fee.bps} basis points` } : {}),
+                    },
+                  ],
                   source: { block: live.asOfBlock },
                 })
               : costUnread

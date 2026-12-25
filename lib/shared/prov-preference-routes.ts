@@ -201,6 +201,8 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/lido",
   "/ethereum/lido/[wallet]",
   "/ethereum/lido/info",
+  "/ethereum/lido-lend/[positionId]",
+  "/ethereum/lido-lend/[positionId]/event/[eventId]",
   "/ethereum/liquity-v1",
   "/ethereum/liquity-v1/[wallet]",
   "/ethereum/liquity-v1/[wallet]/event/[eventId]",

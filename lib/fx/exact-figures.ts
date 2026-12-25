@@ -4,7 +4,7 @@
 //
 // Client-safe.
 
-import { decimalSub, differenceValue } from "@/lib/utils/format";
+import { decimalAdd, decimalSub, differenceValue } from "@/lib/utils/format";
 import type { FxContext } from "@/lib/shared/types/event-shape";
 import type { FxSide } from "@/lib/fx/use-event-state";
 
@@ -21,6 +21,10 @@ export const fxMoved = (after: string | null | undefined, before: string | null 
 /** The debt a liquidation left unpaid: the debt just before it, less both repayments. */
 export const fxUnpaidExact = (before: FxSide | null, ctx: FxContext): string | null =>
   fxLess(before?.debtsExact ?? ctx.debtBefore, ctx.liqFxusdDebts ?? "0", ctx.liqStableDebts ?? "0");
+
+/** The debt a liquidation's log repaid, its two legs together. */
+export const fxRepaidExact = (ctx: FxContext): string | null =>
+  decimalAdd(ctx.liqFxusdDebts ?? "0", ctx.liqStableDebts ?? "0");
 
 /** The protocol's share of a liquidation, `kept` in the pool's unit: exact
  *  where the pool holds the token sent. */

@@ -643,8 +643,7 @@ export function frankencoinDeclaredLine(
     points,
     here: {
       live: `Liquidation price — declared by the position's owner, in ZCHF per ${c}: the position's price() at the latest block, the card's figure. A challenge auction tests it.`,
-      read: `Liquidation price on {day} — declared by the position's owner, in ZCHF per ${c}, as the MintingUpdate at block {block} states it. It holds until the owner moves it.`,
-      formula: `price ÷ 10^(36 − ${c} decimals)`,
+      read: `Liquidation price on {day} — declared by the position's owner, in ZCHF per ${c}, as the MintingUpdate at block {block} states it, scaled by 10^(36 − the collateral's decimals). It holds until the owner moves it.`,
     },
     help: `the liquidation price the position's owner declared, in ZCHF per ${c}, as each MintingUpdate states it, stepping where the owner moved it, and today the card's. It is the owner's declaration, tested by challenge auctions: Frankencoin runs no oracle, so no market price is drawn.`,
   };

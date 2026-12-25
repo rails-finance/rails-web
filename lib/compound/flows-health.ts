@@ -19,7 +19,13 @@
 //
 // Pure.
 
-import { BASKET_LEVEL_FORMULA, type FactorRead, type HealthLine, type HealthSource } from "@/lib/shared/flows-health";
+import {
+  BASKET_LEVEL_RULE,
+  factorValue,
+  type FactorRead,
+  type HealthLine,
+  type HealthSource,
+} from "@/lib/shared/flows-health";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { collAsset, DEBT_ASSET, SUPPLY_ASSET } from "@/lib/compound/flows";
 import type { CompoundDeploymentKey } from "@/lib/compound/deployments";
@@ -99,7 +105,7 @@ export function cometHealthSource(chain: number, changed = false): HealthSource 
     held: "the liquidation collateral factors the Comet held at the end of block {block}",
     live: "the card's read of the Comet now: debt ÷ liquidation capacity, in base tokens",
     levels: {
-      formula: BASKET_LEVEL_FORMULA,
+      rule: BASKET_LEVEL_RULE,
       label: "Liquidation point",
       summary:
         "Liquidation point, Rails's name; Compound's docs name no such level. The asset's price at which the borrow balance reaches 100% of the liquidation point, with every other balance and price as they stood on the day and the liquidation collateral factors the Comet held at the day's last read.",
@@ -112,9 +118,21 @@ export function cometHealthSource(chain: number, changed = false): HealthSource 
     ratio: {
       label: "Liquidation point reached",
       liquidates: "above",
-      formula: "debt value ÷ (Σ collateral × price × Liquidation CF)",
+      formula: "debt × price ÷ (Σ collateral × price × Liquidation CF)",
+      inputs: {
+        price: "price",
+        factors: (lines) =>
+          lines
+            .filter((l) => l.coll > 0)
+            .map((l) => ({
+              label: `${l.asset} Liquidation CF`,
+              value: factorValue(l.lt),
+              kind: "chain",
+              pclass: "state",
+            })),
+      },
       line: {
-        formula: "past 100% the account is liquidatable",
+        rule: "past 100% the account is liquidatable",
         summary:
           "Liquidation point, Rails's name; Compound's docs name no such level. At 100% the borrow balance equals each collateral's value times its Liquidation CF, added up; past it the account is liquidatable and anyone may call absorb on it.",
       },

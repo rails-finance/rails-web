@@ -18,7 +18,10 @@
 // cWETHv3 — never assumed USD.
 
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import { type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
+import { formatUnitsExact } from "@/lib/utils/format";
+import { allDigits, amountRow } from "@/lib/shared/leg-rows";
 import type { CompoundCoords } from "@/lib/compound/event-provenance";
 
 const LANE_VIA = "GET /api/chain/compound/position";
@@ -55,12 +58,66 @@ export function contractVerdictProv(
   );
 }
 
+/** A value in the market's quote unit, at every digit held. */
+const quoted = (v: number, unit: string) => (unit === "USD" ? `$${allDigits(v)}` : `${allDigits(v)} ${unit}`);
+
+/** Each held collateral's balance, price and factor. */
+export const collateralTerms = (
+  c: CompoundMarketChainResponse,
+  factor: "borrow factor" | "Liquidation CF",
+): ProvInput[] =>
+  c.collateral.flatMap((a): ProvInput[] => [
+    {
+      ...amountRow(`${a.symbol} collateral`, formatUnitsExact(a.balanceRaw, a.decimals), a.symbol),
+      kind: "chain",
+      pclass: "state",
+      note: "collateralBalanceOf @ head",
+    },
+    {
+      label: `${a.symbol} price`,
+      value: quoted(a.price, c.quoteUnit),
+      kind: "chain",
+      pclass: "oracle",
+      note: "getPrice @ head",
+    },
+    {
+      label: `${a.symbol} ${factor}`,
+      value: allDigits(factor === "borrow factor" ? a.borrowCollateralFactor : a.liquidateCollateralFactor),
+      kind: "chain",
+      pclass: "state",
+      note: "getAssetInfo @ head",
+    },
+  ]);
+
+/** A figure of the account in the market's quote unit, or the base's price. */
+export function quoteTerm(
+  c: CompoundMarketChainResponse,
+  label: "debt value" | "borrow capacity" | "liquidation capacity" | "base price",
+): ProvInput {
+  if (label === "base price")
+    return {
+      label,
+      value: quoted(c.basePrice, c.quoteUnit),
+      kind: "chain",
+      pclass: "oracle",
+      note: "getPrice @ head",
+    };
+  const [v, note] =
+    label === "debt value"
+      ? [c.debtValue, "borrowBalanceOf × the base price"]
+      : label === "borrow capacity"
+        ? [c.borrowCapacity, "Σ collateral × price × Borrow CF"]
+        : [c.liquidationCapacity, "Σ collateral × price × Liquidation CF"];
+  return { label, value: quoted(v, c.quoteUnit), kind: "chain-derived", pclass: "state", note, step: true };
+}
+
 /** A capacity aggregate — Σ collateral × oracle price × factor across the held
  *  assets. Every input is a Comet read at the same head, and the sum mirrors the
  *  contract's own account math (verified against its verdicts), so chain-derived. */
 export function capacityProv(
   what: string,
   formula: string,
+  inputs: ProvInput[],
   coords?: CompoundCoords,
   readBy?: ServerRead | null,
 ): Provenance {
@@ -73,11 +130,7 @@ export function capacityProv(
       contract: cometContract(coords),
       via: `${LANE_VIA} · derived aggregate`,
       formula,
-      inputs: [
-        { label: "collateral balances", kind: "chain", pclass: "state", note: "collateralBalanceOf @ head" },
-        { label: "oracle prices", kind: "chain", pclass: "oracle", note: "getPrice @ head" },
-        { label: "collateral factors", kind: "chain", pclass: "state", note: "getAssetInfo @ head" },
-      ],
+      inputs,
     },
     readBy,
   );

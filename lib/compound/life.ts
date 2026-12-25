@@ -4,6 +4,7 @@
 // seized and cleared. An account that emptied can fill again; the life is
 // the last.
 
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import { formatUnits } from "viem";
 import type { CompoundPositionView } from "@/components/protocol/compound/compound-position-card";
 import { digitsSum } from "@/lib/shared/figure-receipt";
@@ -29,7 +30,7 @@ export interface CompoundLife {
   paid: number | null;
   /** What the life's absorptions seized, per collateral token, and the debt
    *  they cleared, in the base. */
-  seized: { token: string; symbol: string; amount: number; digits?: DecimalSum }[];
+  seized: { token: string; symbol: string; amount: number; digits?: DecimalSum; times: number[] }[];
   cleared: number;
   absorbs: number;
   /** Unix seconds of the last of them; null with none. */
@@ -41,10 +42,18 @@ export interface CompoundLife {
   reopened: boolean;
   /** The base figures in every digit. */
   digits: Partial<Record<"earned" | "paid" | "cleared", DecimalSum>>;
+  /** Unix seconds of the rows each base figure adds up. */
+  times: Record<"earned" | "paid" | "cleared", number[]>;
 }
 
 const sum = (rows: readonly CompoundReplayed[], bucket: string) =>
   rows.reduce((t, r) => t + r.legs.filter((l) => l.bucket === bucket).reduce((a, l) => a + l.amount, 0), 0);
+
+/** The times of the rows with a leg in a bucket. */
+const times = (rows: readonly CompoundReplayed[], bucket: string, token?: string) =>
+  rows
+    .filter((r) => r.legs.some((l) => l.bucket === bucket && (token == null || l.token === token)))
+    .map((r) => r.ev.ts);
 
 /** A bucket's legs in every digit; undefined where one's are not known. */
 const digits = (rows: readonly CompoundReplayed[], bucket: string, token?: string) =>
@@ -78,7 +87,11 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
     borrowed: life.some((r) => r.base < -dust),
     earned: stated ? sum(life, CV3.earned) : null,
     paid: stated ? sum(life, CV3.accrued) : null,
-    seized: [...seized.values()].map((s) => ({ ...s, digits: digits(life, CV3.seized, s.token) })),
+    seized: [...seized.values()].map((s) => ({
+      ...s,
+      digits: digits(life, CV3.seized, s.token),
+      times: times(life, CV3.seized, s.token),
+    })),
     cleared: sum(life, CV3.cleared),
     absorbs: absorbs.length,
     absorbedAt: absorbs.at(-1)?.ev.ts ?? null,
@@ -89,29 +102,38 @@ export function compoundLife(replay: CompoundFlowReplay): CompoundLife | null {
       paid: digits(life, CV3.accrued),
       cleared: digits(life, CV3.cleared),
     },
+    times: {
+      earned: times(life, CV3.earned),
+      paid: times(life, CV3.accrued),
+      cleared: times(life, CV3.cleared),
+    },
   };
 }
 
-// The overview's lifetime figures' receipts.
-const replayProv = (summary: string, formula: string): Provenance => ({
-  kind: "derived",
-  via: "added up across the account's Lifetime flows replay",
-  summary,
-  formula,
-});
-export const PAID_PROV = replayProv(
+// The overview's lifetime figures' receipts, each over the times of the rows
+// it adds up.
+const replayProv =
+  (summary: string, formula: string) =>
+  (at: readonly number[]): Provenance => ({
+    kind: "derived",
+    via: "added up across the account's Lifetime flows replay",
+    summary,
+    formula,
+    inputs: sumRowsOf(at),
+  });
+export const paidProv = replayProv(
   "Interest paid. What the borrow balance grew by between the account's rows beyond what they moved: each row's interest, the previous principal at the row's borrow index less the previous balance.",
   "Σ interest on the borrow balance between rows",
 );
-export const EARNED_PROV = replayProv(
+export const earnedProv = replayProv(
   "Interest earned. What the supplied balance grew by between the account's rows beyond what they moved: each row's interest, the previous principal at the row's supply index less the previous balance.",
   "Σ interest on the supplied balance between rows",
 );
-export const SEIZED_PROV = replayProv(
+export const seizedProv = replayProv(
   "Collateral seized. The collateral the account's absorptions (AbsorbCollateral) took, added up per asset.",
   "Σ AbsorbCollateral amounts",
 );
-export const CLEARED_PROV = replayProv(
+export const clearedProv = replayProv(
   "Debt cleared. The borrow balance the account's absorptions (AbsorbDebt) cleared, added up.",
   "Σ AbsorbDebt base moves up to zero",
 );

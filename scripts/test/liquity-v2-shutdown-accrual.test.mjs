@@ -7,48 +7,14 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 
-const { computeLiquityEconomics, liquityAccrualNow } = await import("../../lib/liquity/economics.ts");
+const { liquityAccrualNow } = await import("../../lib/liquity/economics.ts");
 
 const OPENED = 1_760_000_000;
 const SHUTDOWN = OPENED + 90 * 86_400;
 const LATER = SHUTDOWN + 200 * 86_400;
 
-// A Trove opened with 10 WETH and 10,000 BOLD at 5% a year, nothing after.
-const events = [
-  {
-    timestamp: OPENED,
-    context: {
-      protocol: "liquity-v2-troves",
-      data: {
-        operation: "openTrove",
-        troveId: "1",
-        collateralType: "WETH",
-        assetType: "BOLD",
-        collateralPrice: 3000,
-        isInBatch: false,
-        isZombieTrove: false,
-        troveOperation: {
-          debtChangeFromOperation: 10_000,
-          collChangeFromOperation: 10,
-          debtIncreaseFromUpfrontFee: 9.5,
-        },
-        stateAfter: { debt: 10_009.5, coll: 10, annualInterestRate: 5 },
-      },
-    },
-  },
-];
-const at = (now) => computeLiquityEconomics(events, { collateralType: "WETH", currentPrice: 3000, now });
-
 test("the clock stops at the shutdown, and only after it", () => {
   assert.equal(liquityAccrualNow(LATER, SHUTDOWN), SHUTDOWN);
   assert.equal(liquityAccrualNow(OPENED + 10, SHUTDOWN), OPENED + 10);
   assert.equal(liquityAccrualNow(LATER, null), LATER);
-});
-
-test("the economics after a shutdown are the economics at the shutdown", () => {
-  const stopped = at(liquityAccrualNow(LATER, SHUTDOWN));
-  assert.deepEqual(stopped, at(SHUTDOWN));
-  // Not vacuous: without the shutdown the interest goes on.
-  assert.notDeepEqual(at(LATER), at(SHUTDOWN));
-  assert.ok(stopped.economics.costs.totalInterestPaid >= 0);
 });

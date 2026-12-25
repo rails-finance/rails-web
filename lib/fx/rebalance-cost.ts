@@ -17,6 +17,8 @@ export interface FxRebalanceCost {
   bounty: number;
   /** The ratio, where every rebalance had the same one. */
   ratio: number | null;
+  /** When each rebalance counted ran, in unix seconds. */
+  times: number[];
 }
 
 /** Over the whole history. Null where no rebalance moved the position, where a
@@ -28,6 +30,7 @@ export function fxRebalanceCost(
   reads: Record<string, FxStateAt>,
 ): FxRebalanceCost | null {
   const out = { taken: 0, cleared: 0, bounty: 0 };
+  const times: number[] = [];
   const ratios = new Set<number>();
   const blocks = new Map<number, Set<FxFlowKind>>();
   for (const { row } of replayed)
@@ -45,9 +48,10 @@ export function fxRebalanceCost(
     if (r.unrecorded || !(price > 0) || before?.rebalanceBonus == null) return null;
     const ratio = Number(before.rebalanceBonus) / 1e9;
     ratios.add(ratio);
+    times.push(r.row.ts);
     out.taken += taken * price;
     out.cleared += cleared;
     out.bounty += cleared * ratio;
   }
-  return ratios.size === 0 ? null : { ...out, ratio: ratios.size === 1 ? [...ratios][0] : null };
+  return ratios.size === 0 ? null : { ...out, ratio: ratios.size === 1 ? [...ratios][0] : null, times };
 }

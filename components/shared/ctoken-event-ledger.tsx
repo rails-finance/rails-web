@@ -16,6 +16,9 @@
 // `CTokenLedgerContext`. Until the flows model lands the cells stand as
 // placeholder rows.
 
+import type { AssetBalance } from "@/lib/shared/flow-focus";
+import { lazyProv, sideBalancesProv } from "@/lib/shared/flows-timeline-provenance";
+import { changeRows } from "@/lib/shared/leg-rows";
 import { onePrice } from "@/lib/shared/market-balances";
 import { createContext, useContext, useMemo } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -88,13 +91,18 @@ function heldProv(
   before: boolean,
   receipt = "cToken",
   words?: CTokenLedgerData["words"],
+  balances: readonly AssetBalance[] = [],
 ): Provenance {
   const what = side === "collateral" ? "held" : "owed";
-  return {
-    kind: "chain-derived",
-    summary: `${side === "collateral" ? "Collateral" : "Debt"} ${before ? "before" : "after"} ${at}. What the account ${what} ${before ? "just before the transaction ran" : "once the transaction had run"}, in USD: each market's ${words ? words.held[side] : side === "collateral" ? `supply (${receipt}s × the exchange rate)` : "debt (accountBorrows)"} as its rows recorded it, a market the transaction left alone grown by its interest since its last event, each at ${brand}'s oracle price of its latest priced event.`,
-    formula: "Σ balance × price",
-  };
+  return lazyProv(
+    {
+      kind: "chain-derived",
+      summary: `${side === "collateral" ? "Collateral" : "Debt"} ${before ? "before" : "after"} ${at}. What the account ${what} ${before ? "just before the transaction ran" : "once the transaction had run"}, in USD: each market's ${words ? words.held[side] : side === "collateral" ? `supply (${receipt}s × the exchange rate)` : "debt (accountBorrows)"} as its rows recorded it, a market the transaction left alone grown by its interest since its last event, each at ${brand}'s oracle price of its latest priced event.`,
+      formula: balances.length > 1 ? "Σ amount × price" : "amount × price",
+    },
+    `${side}:${at}:${before}:${balances.map((b) => (before ? b.before : b.amount)).join()}`,
+    () => sideBalancesProv("", at, balances, before ? "before" : "after").inputs ?? [],
+  );
 }
 
 const REPLAY_VIA = "the page's replay of the account's rows · each market's amount × its price at its block";
@@ -165,8 +173,8 @@ function SideLedger({
     const b = sum.balances.find((x) => x.symbol === sym);
     return usdShown(b?.price != null ? b.amount * b.price : null);
   };
-  const totalProv = heldProv(side, at, brand, false, receipt, words);
-  const totalBeforeProv = heldProv(side, at, brand, true, receipt, words);
+  const totalProv = heldProv(side, at, brand, false, receipt, words, state.balances[side]);
+  const totalBeforeProv = heldProv(side, at, brand, true, receipt, words, state.balances[side]);
   const single = assetTokenSum(sum);
   if (single) {
     const dollars = held == null ? null : eventSideSumByAsset(model, sum, cum, held);
@@ -295,6 +303,7 @@ function sideFigures(
                 kind: "chain-derived",
                 summary: `${a.symbol} ${side === "collateral" ? "supply" : "debt"} change at ${at}. The balance after the transaction less the balance before it.`,
                 formula: "after − before",
+                inputs: changeRows({ after: String(a.amount), before: String(a.before) }, a.symbol),
               },
             }
           : undefined,
@@ -306,9 +315,9 @@ function sideFigures(
           ? {
               before:
                 changed && before != null ? (
-                  <Prov info={heldProv(side, at, brand, true, receipt, words)}>{usdText(before)}</Prov>
+                  <Prov info={heldProv(side, at, brand, true, receipt, words, assets)}>{usdText(before)}</Prov>
                 ) : null,
-              after: <Prov info={heldProv(side, at, brand, false, receipt, words)}>{usdText(held)}</Prov>,
+              after: <Prov info={heldProv(side, at, brand, false, receipt, words, assets)}>{usdText(held)}</Prov>,
               ...usdAt({ price: onePrice(a), symbol: a.symbol, before: a.before, after: a.amount }),
             }
           : undefined,
@@ -327,9 +336,9 @@ function sideFigures(
         : {
             before:
               moved && before != null && Math.round(before) !== Math.round(held)
-                ? { text: usdText(before), info: heldProv(side, at, brand, true, receipt, words) }
+                ? { text: usdText(before), info: heldProv(side, at, brand, true, receipt, words, assets) }
                 : undefined,
-            after: { text: usdText(held), info: heldProv(side, at, brand, false, receipt, words) },
+            after: { text: usdText(held), info: heldProv(side, at, brand, false, receipt, words, assets) },
           }),
     },
   };

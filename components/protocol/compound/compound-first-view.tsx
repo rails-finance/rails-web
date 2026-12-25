@@ -48,13 +48,13 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { scaleCompoundChainBalance, type CompoundMarketChainResponse } from "@/lib/api/fetch-compound-position";
 import { COMPOUND_FIRST_VIEW as W } from "@/lib/compound/first-view-words";
 import {
-  CLEARED_PROV,
+  clearedProv,
   compoundEndedInAbsorb,
   compoundLastPeaks,
   compoundLifeOf,
-  EARNED_PROV,
-  PAID_PROV,
-  SEIZED_PROV,
+  earnedProv,
+  paidProv,
+  seizedProv,
   type CompoundLife,
   type CompoundLifeFlows,
 } from "@/lib/compound/life";
@@ -183,8 +183,12 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
     life.to == null
       ? dash(W.openFor, W.dustLeft)
       : openForFigure({ from: life.from, to: life.to }, { label: W.openFor, tip: W.openForTip, unread: W.unread }),
-    ...(life.borrowed ? [interest(W.paid, life.paid, PAID_PROV, W.paidTip(sym), life.digits.paid)] : []),
-    ...(life.lent ? [interest(W.earned, life.earned, EARNED_PROV, W.earnedTip(sym), life.digits.earned)] : []),
+    ...(life.borrowed
+      ? [interest(W.paid, life.paid, paidProv(life.times.paid), W.paidTip(sym), life.digits.paid)]
+      : []),
+    ...(life.lent
+      ? [interest(W.earned, life.earned, earnedProv(life.times.earned), W.earnedTip(sym), life.digits.earned)]
+      : []),
     ...(life.absorbs > 0
       ? [
           {
@@ -195,12 +199,16 @@ function closedFigures(v: CompoundPositionView, life: CompoundLife | null, readi
                 : life.seized.map((s, i) => (
                     <Fragment key={s.token}>
                       {i > 0 && ", "}
-                      {amount(s.amount, s.symbol, SEIZED_PROV, s.digits)}
+                      {amount(s.amount, s.symbol, seizedProv(s.times), s.digits)}
                     </Fragment>
                   )),
             tip: W.seizedTip,
           },
-          { label: W.cleared, value: amount(life.cleared, sym, CLEARED_PROV, life.digits.cleared), tip: W.clearedTip },
+          {
+            label: W.cleared,
+            value: amount(life.cleared, sym, clearedProv(life.times.cleared), life.digits.cleared),
+            tip: W.clearedTip,
+          },
         ]
       : []),
   ];

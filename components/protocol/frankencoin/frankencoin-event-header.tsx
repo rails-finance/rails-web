@@ -23,6 +23,7 @@ import { PartyChip, type ChainTruthDelta, type ChainTruthRowSpec } from "@/compo
 import { frankencoinT1Kind, frankencoinT1Party } from "@/lib/frankencoin/head-words";
 import {
   changeProv,
+  moveOf,
   challengeFigureProv,
   deniedProv,
   ownershipProv,
@@ -117,7 +118,7 @@ export function useFrankencoinHeadSpec({
           address: collAddr,
           label: collVerb(1),
           axisVerb: true,
-          prov: changeProv("collateral", sym, coords),
+          prov: changeProv("collateral", sym, coords, moveOf(ctx, "collateral")),
         });
       if (num(ctx.minted) > 0)
         deltas.push({
@@ -127,7 +128,7 @@ export function useFrankencoinHeadSpec({
           address: zchfAddr,
           label: debtVerb(1),
           axisVerb: true,
-          prov: changeProv("minted", sym, coords),
+          prov: changeProv("minted", sym, coords, moveOf(ctx, "minted")),
         });
       break;
     case "mint":
@@ -140,7 +141,7 @@ export function useFrankencoinHeadSpec({
           address: zchfAddr,
           label: debtVerb(dMint),
           axisVerb: true,
-          prov: changeProv("minted", sym, coords),
+          prov: changeProv("minted", sym, coords, moveOf(ctx, "minted")),
         });
       break;
     case "add_collateral":
@@ -153,7 +154,7 @@ export function useFrankencoinHeadSpec({
           address: collAddr,
           label: collVerb(dColl),
           axisVerb: true,
-          prov: changeProv("collateral", sym, coords),
+          prov: changeProv("collateral", sym, coords, moveOf(ctx, "collateral")),
         });
       break;
     case "adjust":
@@ -166,7 +167,7 @@ export function useFrankencoinHeadSpec({
           address: collAddr,
           label: collVerb(dColl),
           axisVerb: true,
-          prov: changeProv("collateral", sym, coords),
+          prov: changeProv("collateral", sym, coords, moveOf(ctx, "collateral")),
         });
       if (dMint != null && dMint !== 0)
         deltas.push({
@@ -176,7 +177,7 @@ export function useFrankencoinHeadSpec({
           address: zchfAddr,
           label: debtVerb(dMint),
           axisVerb: true,
-          prov: changeProv("minted", sym, coords),
+          prov: changeProv("minted", sym, coords, moveOf(ctx, "minted")),
         });
       break;
     case "close":
@@ -187,7 +188,7 @@ export function useFrankencoinHeadSpec({
           raw: dCollRaw,
           symbol: sym,
           address: collAddr,
-          prov: changeProv("collateral", sym, coords),
+          prov: changeProv("collateral", sym, coords, moveOf(ctx, "collateral")),
         });
       if (dMint != null && dMint !== 0)
         deltas.push({
@@ -195,7 +196,7 @@ export function useFrankencoinHeadSpec({
           raw: dMintRaw,
           symbol: "ZCHF",
           address: zchfAddr,
-          prov: changeProv("minted", sym, coords),
+          prov: changeProv("minted", sym, coords, moveOf(ctx, "minted")),
         });
       break;
     case "auction_settlement":
@@ -212,7 +213,7 @@ export function useFrankencoinHeadSpec({
           label: "Collateral",
           tone: "caution",
           noSpineCounterpart: true,
-          prov: changeProv("collateral", sym, coords),
+          prov: changeProv("collateral", sym, coords, moveOf(ctx, "collateral")),
         });
       if (dMint != null && dMint !== 0)
         deltas.push({
@@ -223,7 +224,7 @@ export function useFrankencoinHeadSpec({
           label: "Debt cleared",
           tone: "caution",
           noSpineCounterpart: true,
-          prov: changeProv("minted", sym, coords),
+          prov: changeProv("minted", sym, coords, moveOf(ctx, "minted")),
         });
       break;
     case "adjust_price":

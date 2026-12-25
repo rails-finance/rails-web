@@ -82,9 +82,9 @@ function echoFor(
     case "amount":
       return { info: assetsDeltaProv(sym, ctx.side, coords), value: delta, symbol: sym };
     case "amount_in":
-      return { info: transferDeltaProv(sym, "in", coords), value: delta, symbol: sym };
+      return { info: transferDeltaProv(sym, "in", coords, ctx), value: delta, symbol: sym };
     case "amount_out":
-      return { info: transferDeltaProv(sym, "out", coords), value: delta, symbol: sym };
+      return { info: transferDeltaProv(sym, "out", coords, ctx), value: delta, symbol: sym };
     case "seized":
       return { info: seizedCollateralProv(collSym, coords), value: delta, symbol: collSym };
     case "cleared":

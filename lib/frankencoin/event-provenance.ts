@@ -23,6 +23,9 @@
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { FRANKENCOIN_ADDRESSES, hubAddress, type FrankencoinHubVersion } from "./asset-catalog";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import type { FrankencoinContext } from "@/lib/shared/types/event-shape";
+import { formatExact } from "@/lib/utils/format";
+import { groupExact } from "./figures";
 
 // Custody, not origin — the via line's leading segment only.
 const FRANKENCOIN_VIA = "captured MintingHub + Position events (frankencoin_*)";
@@ -196,12 +199,34 @@ export const beforeProv = (
         ]),
       };
 
+/** The two absolutes a change is the difference of, as the row states them. */
+export interface FrankencoinMove {
+  after?: string | null;
+  before?: string | null;
+}
+
+/** A row's move on one axis. The first MintingUpdate's collateral and debt
+ *  start at zero. */
+export const moveOf = (ctx: FrankencoinContext, what: "minted" | "collateral" | "price"): FrankencoinMove => {
+  const [after, before] =
+    what === "minted"
+      ? [ctx.minted, ctx.mintedBefore]
+      : what === "collateral"
+        ? [ctx.collateral, ctx.collateralBefore]
+        : [ctx.liqPrice, ctx.liqPriceBefore];
+  return { after, before: before ?? (what !== "price" && (ctx.firstState || ctx.isOpen) ? "0" : null) };
+};
+
+const moveText = (v: string | null | undefined): string =>
+  v == null || v === "" ? "—" : /^\d+(\.\d+)?$/.test(v) ? groupExact(v) : formatExact(Number(v));
+
 /** A per-event change — this MintingUpdate's absolute minus the previous one:
  *  a difference of two emitted absolutes. */
 export const changeProv = (
   what: "minted" | "collateral" | "price",
   sym: string,
   coords: FrankencoinCoords,
+  move: FrankencoinMove,
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
@@ -211,8 +236,20 @@ export const changeProv = (
   via: `${what} − previous ${what} (two emitted absolutes)`,
   formula: "after − before",
   inputs: eventInputs(coords, [
-    { label: "after", kind: "chain", pclass: "state", note: "this MintingUpdate's emitted absolute" },
-    { label: "before", kind: "chain", pclass: "state", note: "the previous MintingUpdate's emitted absolute" },
+    {
+      label: "after",
+      value: moveText(move.after),
+      kind: "chain",
+      pclass: "state",
+      note: "this MintingUpdate's emitted absolute",
+    },
+    {
+      label: "before",
+      value: moveText(move.before),
+      kind: "chain",
+      pclass: "state",
+      note: "the previous MintingUpdate's emitted absolute",
+    },
   ]),
 });
 

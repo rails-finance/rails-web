@@ -86,8 +86,15 @@ function linesOf(v: FxPositionView, reads: FxCardReads) {
   return { px, rebalance: at(terms.rebalanceRatio), liquidate: at(terms.liquidateRatio) };
 }
 
-const lineProv = (v: FxPositionView, line: number) =>
-  minTriggerPriceProv(v.pool, `${(line * 100).toFixed(1).replace(/\.0$/, "")}%`, v.normalizedSymbol);
+/** The receipt of the price at a line; with `from`, of the fall to it. */
+const lineProv = (v: FxPositionView, line: number, from?: number) =>
+  minTriggerPriceProv(v.pool, `${(line * 100).toFixed(1).replace(/\.0$/, "")}%`, {
+    debts: v.settled.debts ?? 0,
+    colls: v.settled.colls ?? 0,
+    sym: v.normalizedSymbol,
+    line,
+    from,
+  });
 
 /** The card as the overview reads it: a closed position's heads are its latest
  *  loan's peaks; an open one's line prices are bars while a read is out, and
@@ -202,7 +209,7 @@ function linesSentence(v: FxPositionView, reads: FxCardReads): ReactNode {
   if (lines.liquidate.fall <= 0) return W.pastLiquidate;
   if (lines.rebalance.fall <= 0) return W.pastRebalance;
   const fall = (l: { line: number; fall: number }) => (
-    <Prov info={lineProv(v, l.line)}>{(l.fall * 100).toFixed(1)}%</Prov>
+    <Prov info={lineProv(v, l.line, lines.px.min)}>{(l.fall * 100).toFixed(1)}%</Prov>
   );
   return fillNodes(W.lines, { rebalance: fall(lines.rebalance), liquidate: fall(lines.liquidate) }, NAME);
 }
@@ -232,11 +239,11 @@ function closedFigures(
       tip: life.reopened ? W.openForLastTip : W.openForTip,
       unread: W.unread,
     }),
-    read(W.funding, W.fundingTip, (t) => amount(t.funding, sym, P.funding)),
+    read(W.funding, W.fundingTip, (t) => amount(t.funding, sym, P.funding(t.times.funding))),
     ...(life.liquidations > 0
       ? [
-          read(W.seized, W.seizedTip, (t) => amount(t.seized, sym, P.seized)),
-          read(W.cleared, W.clearedTip, (t) => amount(t.cleared, DEBT, P.cleared)),
+          read(W.seized, W.seizedTip, (t) => amount(t.seized, sym, P.seized(t.times.seized))),
+          read(W.cleared, W.clearedTip, (t) => amount(t.cleared, DEBT, P.cleared(t.times.cleared))),
         ]
       : []),
   ];

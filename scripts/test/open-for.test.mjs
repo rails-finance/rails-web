@@ -27,10 +27,11 @@ test("Open for: the receipt gives the dates the life opened and ended", () => {
   assert.deepEqual(out, {
     said: "22 months",
     tip: "From the event that last opened it to the one that emptied it.",
-    summary: "Open for. From the event that last opened it to the one that emptied it.",
+    summary:
+      "Open for. From the event that last opened it to the one that emptied it. Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.",
     inputs: [
-      ["opened", "24 Jan 2024"],
-      ["emptied", "17 Nov 2025"],
+      ["opened", "24 Jan 2024, 00:00 UTC"],
+      ["emptied", "17 Nov 2025, 00:00 UTC"],
     ],
   });
   const notEnded = "The events listed here do not show the position ending, so this figure is not shown.";

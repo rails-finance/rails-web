@@ -156,7 +156,8 @@ const life = (name, open = false) => fluidLifeOf(events(name), true, open);
 process.stdout.write(
   JSON.stringify({
     marketTip: FLUID_FIRST_VIEW.marketTip("ETH / GHO"),
-    roomFormula: fluidRoomProv("WBTC", "USDC", "0x" + "b".repeat(40)).formula,
+    roomFormula: fluidRoomProv("WBTC", "USDC", { ...chain(fixture("open-interest")), vault: "0x" + "b".repeat(40) })
+      .formula,
     open: draw("liquidated-open"),
     never: draw("open-interest"),
     past: draw("open-interest", { c: { price: (liveOf("open-interest").debt / liveOf("open-interest").coll) * 1.05 } }),

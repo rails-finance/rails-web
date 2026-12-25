@@ -550,7 +550,8 @@ export function alchemixShareLine(points: PricePoint[], o: AlchemixFlowOptions):
     here: {
       live: `Share price — the ${u} one ${sh} is worth at the page's block {block}: the vault's convertToAssets read with the card's reading, the card's share price.`,
       read: `Share price on {day} — the ${u} one ${sh} was worth at block {block}, read with the getCDP reading there. A day with no reading keeps the last one's.`,
-      formula: `convertToAssets(1 ${sh}) at the block`,
+      // A rule: the vault's answer, read as it is.
+      rule: `convertToAssets of one ${sh}, read at the block`,
     },
     help: `at each reading on this position's timeline (the position's events and the market's redemptions): the ${u} one ${sh} is worth, the vault's convertToAssets, and today the card's share price. No daily share price is recorded for the vault, so a day with no reading keeps the last one's, drawn dotted.`,
   };

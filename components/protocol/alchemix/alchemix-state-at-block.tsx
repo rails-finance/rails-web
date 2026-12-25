@@ -197,7 +197,10 @@ export function useAlchemixReadingCells({
       beforeProv: stateAtBlockFromReadingProv(label, symbol, beforeRaw, before.blockNumber, 0, coords, DECIMALS),
       change: `${sign}${gridFigure(abs)}`,
       changeExact: `${sign}${formatUnitsExact(abs, DECIMALS)}`,
-      changeProv: readingChangeProv(label, symbol, before.blockNumber, atBlock, coords),
+      changeProv: readingChangeProv(label, symbol, before.blockNumber, atBlock, coords, {
+        before: `${formatUnitsExact(beforeRaw, DECIMALS)} ${symbol}`,
+        after: `${formatUnitsExact(raw, DECIMALS)} ${symbol}`,
+      }),
     };
     return t;
   };
@@ -276,7 +279,10 @@ export function useAlchemixReadingCells({
                     ),
                     change,
                     changeExact: `${pts >= 0 ? "+" : "−"}${Math.abs(pts)}`,
-                    changeProv: readingChangeProv("LTV", "%", before.blockNumber, atBlock, coords),
+                    changeProv: readingChangeProv("LTV", "%", before.blockNumber, atBlock, coords, {
+                      before: `${ltvBefore * 100}%`,
+                      after: `${ltvAfter * 100}%`,
+                    }),
                   } satisfies ChainTruthTransition;
                 })()
               : undefined,

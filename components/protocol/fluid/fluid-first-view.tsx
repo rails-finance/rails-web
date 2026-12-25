@@ -111,11 +111,11 @@ const fallOf = (r: FluidRiskRead) => 1 - r.liqPriceDebtPerCol / r.oraclePriceLiq
 /** The figures the overview draws beside the card's ratio and borrow rate. */
 function riskFigures(v: FluidPositionView, r: FluidRiskRead): FirstViewFigure[] {
   const [coll, debt] = [fluidLegName(v, "supply", r), fluidLegName(v, "borrow", r)];
-  const info = fluidLiqPriceProv(coll, debt, r.vault, fluidPairText(v, r), serverReadOf(r));
+  const info = fluidLiqPriceProv(coll, debt, r, fluidPairText(v, r), serverReadOf(r));
   const fall = fallOf(r);
   const drop = `−${(fall * 100).toFixed(1)}%`;
   const shares = r.isSmartCol || r.isSmartDebt;
-  const roomInfo = fluidRoomProv(coll, debt, r.vault, fluidPairText(v, r), serverReadOf(r));
+  const roomInfo = fluidRoomProv(coll, debt, r, fluidPairText(v, r), serverReadOf(r));
   const room = fluidRoom(r);
   return [
     {
@@ -246,14 +246,22 @@ function closedFigures(
             ? dash(W.interest, W.balancesUnread)
             : {
                 label: W.interest,
-                value: amount(life.interest, debt, P.interest, life.digits.interest),
+                value: amount(life.interest, debt, P.interest(life.times.interest), life.digits.interest),
                 tip: W.interestTip,
               },
         ]),
     ...(life.liquidations > 0
       ? [
-          { label: W.seized, value: amount(life.seized, coll, P.seized, life.digits.seized), tip: W.seizedTip },
-          { label: W.cleared, value: amount(life.cleared, debt, P.cleared, life.digits.cleared), tip: W.clearedTip },
+          {
+            label: W.seized,
+            value: amount(life.seized, coll, P.seized(life.times.liquidated), life.digits.seized),
+            tip: W.seizedTip,
+          },
+          {
+            label: W.cleared,
+            value: amount(life.cleared, debt, P.cleared(life.times.liquidated), life.digits.cleared),
+            tip: W.clearedTip,
+          },
         ]
       : []),
   ];

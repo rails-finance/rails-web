@@ -4,6 +4,7 @@
 // Ethereum and per lender on Base), so a receipt never names another chain's
 // or another market's Pool.
 
+import { weightedRates, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import { AAVE_V3_MARKETS } from "@/lib/aave-v3/asset-catalog";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
@@ -102,7 +103,7 @@ export function reserveDataProv(what: string, field: string, asset: string | und
  *  the card's one-figure debt caption when the position borrows several
  *  reserves at once. Every leg on-chain: each rate is Pool.getReserveData @
  *  head; the weights are the chain debt balances valued at Aave's own oracle. */
-export function avgBorrowRateProv(pool: V3PoolLane): Provenance {
+export function avgBorrowRateProv(pool: V3PoolLane, legs: readonly WeightedLeg[]): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -112,11 +113,10 @@ export function avgBorrowRateProv(pool: V3PoolLane): Provenance {
       RAY_SENTENCE,
     contract: poolContractFor(pool),
     via: `GET ${laneRoute(pool)} · getReserveData @ head · Σ rate × debt USD ÷ Σ debt USD`,
-    formula: "Σ (rate × debt USD) ÷ Σ debt USD",
-    inputs: [
-      { label: "rates", kind: "chain", pclass: "state", note: "currentVariableBorrowRate per borrowed reserve" },
-      { label: "debt USD", kind: "chain-derived", note: "chain debt balance × IAaveOracle getAssetPrice" },
-    ],
+    ...weightedRates(legs, "rate", {
+      rate: "currentVariableBorrowRate, a year",
+      usd: "chain debt balance × IAaveOracle getAssetPrice",
+    }),
   };
 }
 

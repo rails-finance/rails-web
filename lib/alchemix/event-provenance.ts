@@ -30,11 +30,13 @@
 // not have been read at the same block — both blocks are on the wire and both
 // are in the receipt.
 
+import type { AlchemixReading } from "@/lib/alchemix/readings";
 import type { RedemptionNet } from "@/lib/alchemix/redemption-net";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { formatUnitsExact, numberText } from "@/lib/utils/format";
 import { ltvExact, ltvOfCollateralization } from "@/lib/alchemix/ltv";
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
 
 /** Where the figures on this page were captured from, in custody terms. */
 const ALCHEMIX_VIA = "captured Alchemist + position NFT logs (alchemix_v3_*)";
@@ -205,6 +207,28 @@ function notReadAtCaptureProv(figure: string, debt: boolean, coords: AlchemixCoo
 // `state`, because both operands are contract slots read at a block — the
 // nearest a figure can stand to chain state while still being arithmetic.
 
+/** One side of a getCDP reading either side of a redemption, in 18-decimal
+ *  units; null where the page holds no reading at that block. */
+export interface ReadingPair {
+  before: string | null;
+  after: string | null;
+}
+
+/** The pair `cleared` spans, on one side: the reading before the redemption
+ *  only where it is the one at `fromBlock`. */
+export const readingPairOf = (
+  side: "debtRaw" | "collateralRaw",
+  cleared: { fromBlock?: number | null; atBlock?: number | null },
+  before: AlchemixReading | null,
+  at: { blockNumber?: number | null; debtRaw?: string | null; collateralRaw?: string | null } | null | undefined,
+): ReadingPair => ({
+  before: before && before.blockNumber === cleared.fromBlock ? before[side] : null,
+  after: at && at.blockNumber === cleared.atBlock ? (at[side] ?? null) : null,
+});
+
+const readingValue = (raw: string | null, unit: string): string =>
+  raw == null ? "—" : `${formatUnitsExact(raw, 18)} ${unit}`;
+
 /** The debt one redemption cleared for this position, from the two readings it
  *  sits between. */
 export function debtClearedFromReadingsProv(
@@ -213,6 +237,7 @@ export function debtClearedFromReadingsProv(
   fromBlock: number,
   atBlock: number,
   coords: AlchemixCoords,
+  readings: ReadingPair,
 ): Provenance {
   return {
     kind: "chain-derived",
@@ -227,8 +252,18 @@ export function debtClearedFromReadingsProv(
     },
     source: { block: atBlock },
     inputs: coordInputs(coords, [
-      { label: "debt read before", value: `block ${fromBlock}`, kind: "chain" },
-      { label: "debt read at the redemption", value: `block ${atBlock}`, kind: "chain" },
+      {
+        label: `debt at block ${fromBlock}`,
+        value: readingValue(readings.before, symbol),
+        kind: "chain",
+        note: "the reading before the redemption",
+      },
+      {
+        label: `debt at block ${atBlock}`,
+        value: readingValue(readings.after, symbol),
+        kind: "chain",
+        note: "the reading at the redemption",
+      },
       {
         label: "what the log gives",
         value: "one market-wide amount, no position named",
@@ -243,14 +278,15 @@ export function debtClearedFromReadingsProv(
 /** The total a RUN of redemptions cleared for this position — the sum of each
  *  member's own difference. Summing is sound because a cleared amount is a flow
  *  between two blocks; nothing else on this protocol's timeline may be summed
- *  across a run, and an earmarked figure never may. `stated` counts the members
- *  whose figure could be read, and is short of `count` on a run the total does
- *  not cover whole. */
+ *  across a run, and an earmarked figure never may. `statedAt` lists the
+ *  members whose figure could be read, and is short of `count` on a run the
+ *  total does not cover whole. */
 export function clearedRunProv(
   symbol: string,
   raw: string,
   count: number,
-  stated: number,
+  /** When each redemption whose figure could be read ran, in unix seconds. */
+  statedAt: readonly number[],
   range: string,
   coords: AlchemixCoords,
 ): Provenance {
@@ -260,16 +296,14 @@ export function clearedRunProv(
     summary: `${symbol} this run cleared here — the sum of what each redemption in it cleared for this position`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) either side of each redemption in the run`,
-    formula: `Σ (debt before − debt at) over ${stated} redemption${stated === 1 ? "" : "s"}`,
+    formula: `Σ (debt before − debt at) over ${statedAt.length} redemption${statedAt.length === 1 ? "" : "s"}`,
     verify: { kind: "rollup", text: "It rolls up the redemptions in this run; each carries a receipt." },
     inputs: coordInputs(coords, [
       { label: "redemptions in the run", value: `${count}, ${range}`, kind: "chain" },
-      {
-        label: "of those, read",
-        value: String(stated),
-        kind: "chain",
-        note: stated === count ? "every one" : "the total covers these and stops there",
-      },
+      ...sumRowsOf(statedAt, {
+        of: "redemptions",
+        ...(statedAt.length < count ? { leftOut: `${count - statedAt.length} with no reading` } : {}),
+      }),
     ]),
     scaling: { raw, from: "call", places: 18, why: `${symbol} carries 18 decimals` },
   };
@@ -285,6 +319,7 @@ export function collateralTakenFromReadingsProv(
   fromBlock: number,
   atBlock: number,
   coords: AlchemixCoords,
+  readings: ReadingPair,
 ): Provenance {
   return {
     kind: "chain-derived",
@@ -299,8 +334,18 @@ export function collateralTakenFromReadingsProv(
     },
     source: { block: atBlock },
     inputs: coordInputs(coords, [
-      { label: "collateral read before", value: `block ${fromBlock}`, kind: "chain" },
-      { label: "collateral read at the redemption", value: `block ${atBlock}`, kind: "chain" },
+      {
+        label: `collateral at block ${fromBlock}`,
+        value: readingValue(readings.before, symbol),
+        kind: "chain",
+        note: "the reading before the redemption",
+      },
+      {
+        label: `collateral at block ${atBlock}`,
+        value: readingValue(readings.after, symbol),
+        kind: "chain",
+        note: "the reading at the redemption",
+      },
       {
         label: "where it went",
         value: "the market's Transmuter",
@@ -318,7 +363,8 @@ export function takenRunProv(
   symbol: string,
   raw: string,
   count: number,
-  stated: number,
+  /** When each redemption whose figure could be read ran, in unix seconds. */
+  statedAt: readonly number[],
   range: string,
   coords: AlchemixCoords,
 ): Provenance {
@@ -328,16 +374,14 @@ export function takenRunProv(
     summary: `${symbol} this run took from this position's collateral — the sum over each redemption in it`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) either side of each redemption in the run`,
-    formula: `Σ (collateral before − collateral at) over ${stated} redemption${stated === 1 ? "" : "s"}`,
+    formula: `Σ (collateral before − collateral at) over ${statedAt.length} redemption${statedAt.length === 1 ? "" : "s"}`,
     verify: { kind: "rollup", text: "It rolls up the redemptions in this run; each carries a receipt." },
     inputs: coordInputs(coords, [
       { label: "redemptions in the run", value: `${count}, ${range}`, kind: "chain" },
-      {
-        label: "of those, read",
-        value: String(stated),
-        kind: "chain",
-        note: stated === count ? "every one" : "the total covers these and stops there",
-      },
+      ...sumRowsOf(statedAt, {
+        of: "redemptions",
+        ...(statedAt.length < count ? { leftOut: `${count - statedAt.length} with no reading` } : {}),
+      }),
     ]),
     scaling: { raw, from: "call", places: 18, why: `${symbol} carries 18 decimals` },
   };
@@ -352,6 +396,8 @@ export function readingChangeProv(
   fromBlock: number,
   atBlock: number,
   coords: AlchemixCoords,
+  /** The two readings as they print, unit included. */
+  readings: { before: string; after: string },
 ): Provenance {
   return {
     kind: "chain-derived",
@@ -366,8 +412,13 @@ export function readingChangeProv(
     },
     source: { block: atBlock },
     inputs: coordInputs(coords, [
-      { label: `${label.toLowerCase()} before`, value: "", kind: "chain", note: `read at block ${fromBlock}` },
-      { label: `${label.toLowerCase()} after`, value: "", kind: "chain", note: `read at block ${atBlock}` },
+      {
+        label: `${label.toLowerCase()} before`,
+        value: readings.before,
+        kind: "chain",
+        note: `read at block ${fromBlock}`,
+      },
+      { label: `${label.toLowerCase()} after`, value: readings.after, kind: "chain", note: `read at block ${atBlock}` },
     ]),
   };
 }
@@ -546,6 +597,7 @@ export function underlyingProv(
   symbol: string,
   raw: string,
   decimals: number,
+  shares: { raw: string; symbol: string },
   sharesBlock: number | null,
   sharePriceRaw: string,
   sharePriceBlock: number | null,
@@ -556,21 +608,22 @@ export function underlyingProv(
     pclass: "state",
     summary: `${symbol} behind the vault shares — the share count taken to the asset the vault holds`,
     contract: { name: "Metavault (MYT)" },
-    formula: "shares × convertToAssets(1e18) ÷ 1e18",
-    via: `share price ${sharePriceRaw}${sharePriceBlock != null ? ` at block ${sharePriceBlock}` : ""}`,
+    formula: "shares × share price",
+    via: `convertToAssets(1e18) = ${sharePriceRaw}${sharePriceBlock != null ? ` at block ${sharePriceBlock}` : ""}`,
     verify: { kind: "recompute", text: "Recompute it from the share count and the share price" },
     source: { block: sharesBlock ?? undefined },
     inputs: coordInputs(coords, [
       {
         label: "shares",
-        value: sharesBlock != null ? `counted at block ${sharesBlock}` : "no block stated",
+        value: readingValue(shares.raw, shares.symbol),
         kind: "chain",
+        note: sharesBlock != null ? `counted at block ${sharesBlock}` : "no block stated",
       },
       {
         label: "share price",
-        value: sharePriceBlock != null ? `read at block ${sharePriceBlock}` : "no block stated",
+        value: `${formatUnitsExact(sharePriceRaw, decimals)} ${symbol}`,
         kind: "chain",
-        note: "the two blocks need not be the same, so both are stated",
+        note: sharePriceBlock != null ? `read at block ${sharePriceBlock}` : "no block stated",
       },
     ]),
     scaling: { raw, from: "call", places: decimals, why: `${symbol} carries ${decimals} decimals` },
@@ -580,17 +633,26 @@ export function underlyingProv(
 /** The shares a self-liquidation used on the debt left after its force repay:
  *  `SelfLiquidated.amount` states both parts, so the earmarked part the same
  *  transaction's `ForceRepay` states is taken off (lib/alchemix/self-liquidation.ts). */
-export function selfLiquidationRestProv(symbol: string, raw: string, coords: AlchemixCoords): Provenance {
+export function selfLiquidationRestProv(
+  symbol: string,
+  split: { totalRaw: bigint; setAsideRaw: bigint; restRaw: bigint },
+  coords: AlchemixCoords,
+): Provenance {
+  const raw = split.restRaw.toString();
   return {
     kind: "chain-derived",
     pclass: "emitted",
     summary: `${symbol} that paid the rest of the debt — the close's amount less the earmarked part its force repay states`,
     contract: alchemistContract(coords),
     via: `${ALCHEMIX_VIA} · SelfLiquidated.amount − ForceRepay.creditToYield`,
-    formula: "SelfLiquidated.amount − ForceRepay.creditToYield, both in this transaction",
+    formula: "SelfLiquidated.amount − ForceRepay.creditToYield",
     verify: txVerify(coords),
     source: { block: coords.blockNumber, txHash: coords.txHash },
-    inputs: coordInputs(coords, [{ label: "where it went", value: "the market's Transmuter", kind: "chain" }]),
+    inputs: coordInputs(coords, [
+      { label: "SelfLiquidated.amount", value: readingValue(split.totalRaw.toString(), symbol), kind: "chain" },
+      { label: "ForceRepay.creditToYield", value: readingValue(split.setAsideRaw.toString(), symbol), kind: "chain" },
+      { label: "where it went", value: "the market's Transmuter", kind: "chain" },
+    ]),
     scaling: { raw, from: "log", places: 18, why: `${symbol} carries 18 decimals` },
   };
 }
@@ -841,8 +903,8 @@ export function redemptionFeeProv(
 
 /** The position's redemptions' nets summed. */
 export function redemptionNetTotalProv(
-  netRaw: string,
-  counted: number,
+  /** When each redemption summed ran, in unix seconds. */
+  times: readonly number[],
   underlyingSymbol: string,
   coords: AlchemixCoords,
   fee: { bps: number | null; valueRaw: string } | null = null,
@@ -853,9 +915,21 @@ export function redemptionNetTotalProv(
     summary: `Net for this position across its redemptions, in ${underlyingSymbol} — the sum of each redemption's net`,
     contract: alchemistContract(coords),
     via: `getCDP(${coords.tokenId}) either side of each redemption, and the share price at each redemption's block`,
-    formula: `Σ (debt cleared × 1 − shares taken × share price) over ${counted} redemption${counted === 1 ? "" : "s"} = ${fmtUnits(netRaw, 18)} ${underlyingSymbol}${fee && fee.valueRaw !== "0" ? `, of which the ${fee.bps != null ? `${fee.bps / 100}% ` : ""}redemption fee${fee.bps == null ? " at each redemption's rate" : ""} is −${fmtUnits(fee.valueRaw, 18)} ${underlyingSymbol}` : ""}`,
+    formula: "Σ (debt cleared × 1 − shares taken × share price)",
     verify: { kind: "rollup", text: "It rolls up the redemptions on the timeline; each carries a receipt." },
-    inputs: coordInputs(coords, [{ label: "redemptions summed", value: String(counted), kind: "chain" }]),
+    inputs: coordInputs(coords, [
+      ...sumRowsOf(times, { of: "redemptions" }),
+      ...(fee && fee.valueRaw !== "0"
+        ? [
+            {
+              label: "of which the redemption fee",
+              value: `−${formatUnitsExact(fee.valueRaw, 18)} ${underlyingSymbol}`,
+              kind: "chain-derived" as const,
+              note: fee.bps != null ? `${fee.bps / 100}%` : "at each redemption's rate",
+            },
+          ]
+        : []),
+    ]),
   };
 }
 

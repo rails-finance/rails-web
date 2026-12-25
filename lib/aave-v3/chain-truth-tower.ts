@@ -23,6 +23,7 @@
 // reserve is unpriced, the tower degrades to the token-only gated list (a
 // strict per-total guard) rather than assert a partial USD total.
 
+import type { WeightedLeg } from "@/lib/shared/leg-rows";
 import { unreadTokensIn } from "@/lib/shared/decimals-unread";
 import type { UnreadToken } from "@/lib/shared/types/event-shape";
 import type { AaveV3PositionView } from "@/components/protocol/aave-v3/aave-v3-position-card";
@@ -630,8 +631,9 @@ export interface AaveV3CardCaptions {
   supplyInterestSince?: number | null;
   debtInterestSince?: number | null;
   /** Current variable borrow APR (%). `avg` when debt-USD-weighted across
-   *  several borrowed reserves; `symbol` names the reserve when single. */
-  borrowRate: { pct: number; avg: boolean; symbol?: string } | null;
+   *  several borrowed reserves, `legs` each one's; `symbol` names the reserve
+   *  when single. */
+  borrowRate: { pct: number; avg: boolean; symbol?: string; legs?: WeightedLeg[] } | null;
   /** The market Pool the rate read hit — provenance plumbing. */
   pool?: string;
 }
@@ -786,6 +788,7 @@ export function computeAaveV3CardCaptions(
     } else if (borrowed.length > 1 && borrowed.every((r) => r.borrowApr != null)) {
       let wSum = 0;
       let rSum = 0;
+      const legs: WeightedLeg[] = [];
       for (const r of borrowed) {
         const w = usdOf(r.address, scaleV3ChainBalance(r.debtBalanceRaw, r.decimals));
         if (w == null || w <= 0) {
@@ -794,8 +797,9 @@ export function computeAaveV3CardCaptions(
         }
         wSum += w;
         rSum += (r.borrowApr as number) * w;
+        legs.push({ symbol: r.symbol, pct: (r.borrowApr as number) * 100, usd: w });
       }
-      if (wSum > 0) borrowRate = { pct: (rSum / wSum) * 100, avg: true };
+      if (wSum > 0) borrowRate = { pct: (rSum / wSum) * 100, avg: true, legs };
     }
   }
 

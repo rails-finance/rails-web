@@ -55,8 +55,8 @@ const softFigure = (chain: LlamalendChainResponse, n: number, info: Provenance) 
     {fmtColl(n)} {chain.collateralSymbol}
   </Figure>
 );
-const soldFigure = (chain: LlamalendChainResponse, n: number, over: LlamalendSoftLiq["over"]) =>
-  softFigure(chain, n, llamalendSoldProv(chain.collateralSymbol, over, chain.controller));
+const soldFigure = (chain: LlamalendChainResponse, n: number, { over, parts }: LlamalendSoftLiq) =>
+  softFigure(chain, n, llamalendSoldProv(chain.collateralSymbol, over, parts!, chain.controller));
 
 /** Health below 0: who may act, on what, and what taking all of it returns. */
 function liquidatable(chain: LlamalendChainResponse, view: LlamalendPositionView): NoticeSentence[] {
@@ -82,7 +82,17 @@ function liquidatable(chain: LlamalendChainResponse, view: LlamalendPositionView
           <AmountText value={chain.debt} /> {owed}
         </Figure>{" "}
         and return{" "}
-        <Figure chain={chain} info={llamalendSeizableProv(coll, owed, chain.controller)} value={returned} symbol={owed}>
+        <Figure
+          chain={chain}
+          info={llamalendSeizableProv(
+            coll,
+            owed,
+            { collateral: held, converted, priceOracle: chain.priceOracle },
+            chain.controller,
+          )}
+          value={returned}
+          symbol={owed}
+        >
           <AmountText value={returned} /> {owed}
         </Figure>
         {held > 0 ? `, with the ${coll} at the oracle price` : ""}. The contract obliges no one to liquidate at a loss.
@@ -127,11 +137,11 @@ function converting(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): Noti
             id: "sold",
             node:
               soft.over === "loan" ? (
-                <>The AMM has sold {soldFigure(chain, soft.sold, "loan")} from this loan and not bought it back.</>
+                <>The AMM has sold {soldFigure(chain, soft.sold, soft)} from this loan and not bought it back.</>
               ) : (
                 <>
-                  Over this position&rsquo;s loans the AMM has sold {soldFigure(chain, soft.sold, "position")} and not
-                  bought it back.
+                  Over this position&rsquo;s loans the AMM has sold {soldFigure(chain, soft.sold, soft)} and not bought
+                  it back.
                 </>
               ),
           },
@@ -167,7 +177,7 @@ function earlier(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): NoticeS
             {soft.sold != null && (
               <>
                 {" "}
-                for {soldFigure(chain, soft.sold, soft.over)} it sold
+                for {soldFigure(chain, soft.sold, soft)} it sold
                 {soft.over === "loan" ? " from this loan" : " over this position\u2019s loans"} and has not bought back
               </>
             )}
@@ -183,8 +193,12 @@ function earlier(chain: LlamalendChainResponse, soft: LlamalendSoftLiq): NoticeS
       node: (
         <>
           This {soft.over} has lost{" "}
-          {softFigure(chain, soft.lost, llamalendLostProv(chain.collateralSymbol, soft.over, chain.controller))} to soft
-          liquidation: the AMM sold it while the price was inside the bands and did not buy it back.
+          {softFigure(
+            chain,
+            soft.lost,
+            llamalendLostProv(chain.collateralSymbol, soft.over, soft.parts!, chain.controller),
+          )}{" "}
+          to soft liquidation: the AMM sold it while the price was inside the bands and did not buy it back.
         </>
       ),
     },

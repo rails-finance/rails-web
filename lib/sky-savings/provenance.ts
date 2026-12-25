@@ -6,6 +6,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import type { SkySavingsEventType } from "@/lib/shared/types/event-shape";
 import { explorerUrl } from "@/lib/shared/chains";
+import { RAY, jugRpow } from "@/lib/makerdao/drip";
 import { LITE_PSM, SKY_CHAIN_ID, SUSDS, USDS_PSM_WRAPPER } from "@/lib/sky-savings/constants";
 import type { SkyAsOf, SkyDrip } from "@/lib/sky-savings/types";
 
@@ -161,6 +162,8 @@ export const chiProv = (asOf: SkyAsOf): Provenance => {
           { label: "t, this block's time", value: String(timestamp), note: utc(timestamp), kind: "chain" },
           {
             label: "rpow",
+            value: jugRpow(BigInt(asOf.ssr), BigInt(timestamp - drip.rho), RAY).toString(),
+            step: true,
             note: `ssr to the power t − rho (${n(timestamp - drip.rho)} seconds), at 27 decimals, rounded half up`,
             kind: "chain-derived",
           },

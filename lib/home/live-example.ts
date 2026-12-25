@@ -22,7 +22,7 @@ export const LIVE_EXAMPLE_TROVE_ID = "102247037494986730506041632222868001124387
 export const LIVE_EXAMPLE_TROVE_PATH = `/ethereum/liquity-v2/trove/${LIVE_EXAMPLE_COLLATERAL}/${LIVE_EXAMPLE_TROVE_ID}`;
 
 /** Projection of a timeline event carrying ONLY the fields the Lifetime flows
- *  Explanation (`computeLiquityEconomics`) and the
+ *  Explanation (`calculateEconomicsFromEvents`) and the
  *  interest-between-events calculation read — the full event is ~3.7KB (stateBefore, blockGrouping, flows, …) and
  *  the hero ships all ~150 of them in the page payload (as positional rows,
  *  live-example-wire.ts), so the projection is

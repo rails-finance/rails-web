@@ -11,6 +11,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import { FXF, type FxReplayed } from "@/lib/fx/flows";
 import { fxLastLoan, fxLoans, type FxLastLoan } from "@/lib/fx/loans";
 import { fxLiquidationMoved } from "@/lib/fx/row-figures";
+import { sumRowsOf } from "@/lib/shared/sum-receipt";
 import { endedInLiquidation } from "@/lib/shared/ended-borrowing";
 import type { BaseActivityEvent, FxContext } from "@/lib/shared/types/event-shape";
 import type { FxPositionStatus } from "@/lib/sources/api/fx-positions";
@@ -108,6 +109,8 @@ export interface FxLifeTaken {
   seized: number;
   /** fxUSD of debt they cleared, repaid or written off. */
   cleared: number;
+  /** When the events each figure adds ran, in unix seconds. */
+  times: { funding: number[]; seized: number[]; cleared: number[] };
 }
 
 /** From the flows replay's rows; null where one of the loan's is not there. */
@@ -123,47 +126,52 @@ export function fxLifeTaken(events: readonly FxEvent[], replayed: readonly FxRep
   if (rows.length !== ids.size) return null;
   const sum = (...buckets: string[]) =>
     rows.reduce((t, r) => t + r.legs.reduce((s, l) => s + (buckets.includes(l.bucket) ? l.amount : 0), 0), 0);
+  const at = (buckets: readonly string[]) =>
+    rows.filter((r) => r.legs.some((l) => buckets.includes(l.bucket))).map((r) => r.row.ts);
+  const seized = [FXF.collSeized, FXF.collPoolLiq];
+  const cleared = [FXF.debtLiquidated, FXF.unpaid, FXF.debtPoolLiq];
   return {
     funding: sum(FXF.funding),
-    seized: sum(FXF.collSeized, FXF.collPoolLiq),
-    cleared: sum(FXF.debtLiquidated, FXF.unpaid, FXF.debtPoolLiq),
+    seized: sum(...seized),
+    cleared: sum(...cleared),
+    times: { funding: at([FXF.funding]), seized: at(seized), cleared: at(cleared) },
   };
 }
 
-const prov = (via: string, summary: string, formula: string): Provenance => ({
-  kind: "derived",
-  via,
-  summary,
-  formula,
-});
+const peak = (summary: string, rule: string): Provenance => ({ kind: "derived", via: ROWS, summary, rule });
+/** A sum over the loan's events, given when each ran. */
+const sum =
+  (summary: string, formula: string) =>
+  (times: readonly number[]): Provenance => ({
+    kind: "derived",
+    via: READS,
+    summary,
+    formula,
+    inputs: sumRowsOf(times),
+  });
 const ROWS = "from the pool's getPosition at the events of the position's latest loan";
 const READS = "from the pool's getPosition before and after each event of the position's latest loan";
 
 /** The overview's figures' receipts. */
 export const FX_LIFE_PROV = {
-  peakCollateral: prov(
-    ROWS,
+  peakCollateral: peak(
     "Peak collateral. The highest collateral the pool states at the loan's events, just before or after one.",
-    "max(rawColls before or after each event)",
+    "the highest rawColls before or after any event",
   ),
-  peakDebt: prov(
-    ROWS,
+  peakDebt: peak(
     "Peak debt. The highest debt the pool states at the loan's events, just before or after one.",
-    "max(rawDebts before or after each event)",
+    "the highest rawDebts before or after any event",
   ),
-  funding: prov(
-    READS,
+  funding: sum(
     "Funding paid. The collateral the pool charged as funding over the loan: what left it between events and inside the position's transactions, beyond what the owner moved and what rebalances, redemptions and liquidations took.",
-    "Σ (rawColls after one event − rawColls before the next) + funding booked inside its transactions",
+    "Σ (funding since the event before + funding inside the event's transaction)",
   ),
-  seized: prov(
-    READS,
+  seized: sum(
     "Collateral seized. The collateral the loan's liquidations took from the position.",
     "Σ (rawColls before − after) over its liquidations",
   ),
-  cleared: prov(
-    READS,
+  cleared: sum(
     "Debt cleared. The debt the loan's liquidations removed: what liquidators repaid, and what the pool wrote off.",
     "Σ (rawDebts before − after) over its liquidations",
   ),
-} satisfies Record<string, Provenance>;
+} satisfies Record<string, Provenance | ((times: readonly number[]) => Provenance)>;

@@ -14,6 +14,7 @@
 // borrowed; the weighted max LTV, the liquidation threshold and the eMode
 // category as parameters.
 
+import { allDigits } from "@/lib/shared/leg-rows";
 import { fallText } from "@/lib/shared/price-fall";
 import { isBelowOne } from "@/lib/aave-family/health";
 import { aaveFamilyTermsOfPool, type AaveFamilyTerms } from "@/lib/aave-family/terms";
@@ -688,7 +689,14 @@ export function aaveFamilySheet({
     summary:
       "Collateral can fall. How far the collateral's total value can fall, the debt's value held, before the health factor reaches 1 and the position can be liquidated; one less one over the health factor after this transaction.",
     formula: "1 − 1 ÷ health factor",
-    inputs: [{ label: "health factor", value: hfFig.text, kind: "chain-derived", pclass: "state" }],
+    inputs: [
+      {
+        label: "health factor",
+        value: hf != null ? allDigits(hf) : hfFig.text,
+        kind: "chain-derived",
+        pclass: "state",
+      },
+    ],
   };
 
   const risk: SheetStat[] = [

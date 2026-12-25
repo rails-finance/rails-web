@@ -585,18 +585,22 @@ test("a Fluid liquidation's valued legs state Seized and Cleared as the head doe
     await page.evaluate(() => window.probe.arm());
     const r = await collectFamilyCard(page, "fluid-liquidation|page");
     assert.equal(r.error, undefined);
-    // Each valued leg's amount row, from every receipt that states one: 1000.1 − 999.9 and 5678.3 − 5678.1.
+    // The seized leg's amount and the two reads the cleared one is worked from, in every receipt that states one:
+    // 1000.1 − 999.9 and 5678.3 − 5678.1.
     const rows = (label, name) =>
       r.entries
         .filter((e) => label.test(e.label))
         .flatMap((e) => e.inputs.filter((i) => i.label === name).map((i) => `${e.label} = ${i.value}`));
     const seized = rows(/^What the seized collateral was worth/, "seized");
-    const cleared = rows(/^The USDC debt this liquidation cleared/, "cleared");
+    const CLEARED = /^The USDC debt this liquidation cleared/;
+    const [clearedBefore, clearedAfter] = [rows(CLEARED, "before"), rows(CLEARED, "after")];
     // The forensics and the explanation's valued sentence each register the leg.
     assert.ok(seized.length >= 2, `seized rows: ${seized.join(" | ")}`);
-    assert.ok(cleared.length >= 2, `cleared rows: ${cleared.join(" | ")}`);
+    assert.ok(clearedBefore.length >= 2, `cleared rows: ${clearedBefore.join(" | ")}`);
+    assert.equal(clearedAfter.length, clearedBefore.length);
     for (const s of seized) assert.match(s, / = 0\.2 WETH$/);
-    for (const s of cleared) assert.match(s, / = 0\.2 USDC$/);
+    for (const s of clearedBefore) assert.match(s, / = 5,678\.3 USDC$/);
+    for (const s of clearedAfter) assert.match(s, / = 5,678\.1 USDC$/);
   } finally {
     await browser.close();
   }
@@ -978,7 +982,13 @@ test("Liquity V2's and the forks' sheets state each dollar figure under a dollar
     }
     assert.deepEqual(failures, [], `\n${failures.join("\n")}`);
     assert.deepEqual([...derived].sort(), [
+      "asymmetry",
+      "asymmetry-liquidation",
+      "asymmetry-today",
+      "basedollar",
       "basedollar-operation",
+      "basedollar-redemption",
+      "ebisu",
       "liquity-v2",
       "liquity-v2-carry",
       "liquity-v2-close-redist",

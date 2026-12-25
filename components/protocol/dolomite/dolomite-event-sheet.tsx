@@ -18,6 +18,8 @@
 // event's block, which the page does not read: their rows stand with their
 // labels and tips, unread.
 
+import { amountRow } from "@/lib/shared/leg-rows";
+import { sumRows } from "@/lib/shared/sum-receipt";
 import { useContext } from "react";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { Provenance } from "@/components/shared/provenance";
@@ -110,10 +112,11 @@ const TIPS = {
 
 /** A market's balance change across the transaction, where no single leg
  *  states it. */
-const changeProv = (side: FlowSide, sym: string): Provenance => ({
+const changeProv = (side: FlowSide, sym: string, b: AssetBalance): Provenance => ({
   kind: "chain-derived",
   summary: `${sym} ${side === "collateral" ? "supply" : "debt"} change at this event. The balance once the transaction had run less the balance just before it, as the market's rows state them.`,
   formula: "after − before",
+  inputs: [amountRow("after", b.amount, sym), amountRow("before", b.before, sym)],
 });
 
 /** What one of the transaction's lines moved, where it moved the market both ways. */
@@ -125,6 +128,7 @@ const lineProv = (side: FlowSide, sym: string, word: string, n: number): Provena
       : `The market's ${side === "collateral" ? "supply" : "debt"} after its event less before it, as its row states it.`
   }`,
   formula: "Σ (after − before)",
+  inputs: sumRows({ events: n, within: "one transaction" }),
 });
 
 /** A market's balance once the transaction had run. */
@@ -133,10 +137,11 @@ const balanceProv = (side: FlowSide, sym: string): Provenance => ({
   summary: `${sym} ${side === "collateral" ? "supplied" : "owed"} after this event. The market's balance ${side === "collateral" ? "above zero (the par × the supply index at the block)" : "below zero (the par × the borrow index at the block)"} as the row states it.`,
 });
 
-const interestProv = (side: FlowSide, sym: string): Provenance => ({
+const interestProv = (side: FlowSide, sym: string, before: number, last: number): Provenance => ({
   kind: "chain-derived",
   summary: `${sym} interest since the last event. The ${side === "collateral" ? "supply" : "debt"} just before this transaction less the ${side === "collateral" ? "supply" : "debt"} once the previous transaction had run, as the market's rows state them; a market neither transaction touched is grown along its index. ${DIFFERENCE_NOTE}`,
   formula: "before this event − after the last event",
+  inputs: [amountRow("before this event", before, sym), amountRow("after the last event", last, sym)],
 });
 
 const mag = (v: string) => v.replace(/^-/, "");
@@ -165,7 +170,13 @@ function legChange(
   const n = Number(exact);
   if (!Number.isFinite(n) || Math.abs(n - change) > Math.max(1e-6, Math.abs(change) * 1e-6)) return null;
   return {
-    info: balanceChangeProv(sym, { ...coords, marketId: c.marketId }),
+    info: balanceChangeProv(
+      sym,
+      { ...coords, marketId: c.marketId },
+      side === "debt"
+        ? { after: mag(c.balanceAfter), before: mag(c.balanceBefore) }
+        : { after: c.balanceAfter, before: c.balanceBefore },
+    ),
     value: `${n < 0 ? "−" : "+"}${formatExactDecimal(mag(exact))}`,
   };
 }
@@ -252,7 +263,7 @@ function sheetSide(
         text: `${c < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(c))}`,
         symbol: b.symbol,
         address: addr(b.symbol),
-        info: exact?.info ?? changeProv(side, b.symbol),
+        info: exact?.info ?? changeProv(side, b.symbol, b),
         value: exact?.value,
       },
       usd: cellOf(
@@ -300,7 +311,7 @@ function sheetSide(
           text: `${i < 0 ? "−" : ""}${fmtPositionAmount(Math.abs(i))}`,
           symbol: b.symbol,
           address: addr(b.symbol),
-          info: interestProv(side, b.symbol),
+          info: interestProv(side, b.symbol, b.before, p.amount),
           ...differenceValue(i, b.before),
         },
         usd: cellOf(

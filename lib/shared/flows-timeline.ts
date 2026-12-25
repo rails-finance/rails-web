@@ -26,6 +26,7 @@
 // close ÷ the index at that event, the chain's balance that day. Without them
 // it stays as the event recorded it.
 
+import type { LineSpan } from "@/lib/shared/sum-receipt";
 import type { LevelReads } from "@/lib/shared/level-reads";
 import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
 import type { LeftOut } from "@/lib/shared/flows-sum";
@@ -115,8 +116,9 @@ export interface FlowLeg {
    *  leg, another day's close): a Market move compares values on one basis
    *  only. Unset is the family's one basis. */
   basis?: string;
-  /** Unix seconds of the leg's event (set by the day rows). */
+  /** Unix seconds of the leg's event, and its id (set by the day rows). */
   ts?: number;
+  event?: string;
   /** A Liquity Trove's interest since its last event, not the event's act. */
   accrual?: boolean;
   /** The leg's dollars are a figure the chain states (a Comet absorb's
@@ -452,6 +454,9 @@ const RATE_WORD = { "rate-delegate": "Rate set by the delegate", "rate-owner": "
 
 /** One active UTC day: the position after the day's last event. */
 export interface FlowDayRow {
+  /** The day's events whose legs carry no parts, by `bucket` and by
+   *  `bucket|symbol`: their count and dates, for the lines' receipts. */
+  plain?: Record<string, { events: number; first: number; last: number }>;
   /** UTC day number (unix seconds / 86400). */
   day: number;
   /** Events on or before this day. */
@@ -752,6 +757,7 @@ interface FlowRow {
   cells: { bucket: string; symbol: string; usd: number }[];
   /** The day's legs that carry their parts (`FlowDayRow.legs`). */
   legs: FlowLeg[];
+  plain?: FlowDayRow["plain"];
   /** Through this row: the lines with legs, and each line's unpriced assets. */
   withLegs: string[];
   unpriced: Record<string, string[]>;
@@ -907,6 +913,14 @@ export interface FlowSegment {
   notRead?: true;
   /** On the held segment, those of `unpriced` whose balance today was not read. */
   unread?: string[];
+  /** On a line whose legs carry no parts: how many events it adds, and the
+   *  first and last of them (not enumerable). */
+  adds?: (symbol?: string) => LineSpan;
+  /** On the held segment of a side in a token's units: its assets, each at its
+   *  value in the unit (not enumerable). */
+  unitRows?: FlowAssetHeld[];
+  /** On the balancing item: the bar's length, and the sources beside it. */
+  of?: { whole: number; beside: number };
   /** A line of a served series: the sentence its receipt states in place
    *  of the legs (`FlowWords.served`). */
   served?: string;
@@ -1054,6 +1068,7 @@ export function daysFromEvents(
     cells: Set<string>;
     unsure: Map<string, FlowUnsure>;
     legs: FlowLeg[];
+    plain: NonNullable<FlowDayRow["plain"]>;
     /** The most the collateral was worth after one of the day's events; null
      *  once an event leaves a held collateral asset without a price. */
     high: number | null;
@@ -1094,6 +1109,7 @@ export function daysFromEvents(
       })),
       ...(cur.unsure.size ? { unsure: [...cur.unsure.values()] } : {}),
       legs: cur.legs,
+      ...(Object.keys(cur.plain).length ? { plain: cur.plain } : {}),
       ...(cur.high != null ? { collateralHigh: cur.high } : {}),
       acts: cur.acts,
     });
@@ -1113,6 +1129,7 @@ export function daysFromEvents(
       cells: new Set(),
       unsure: new Map(),
       legs: [],
+      plain: {},
       high: 0,
       acts: [],
     };
@@ -1127,16 +1144,21 @@ export function daysFromEvents(
       }
     }
     for (const p of ev.prices) if (p.usd > 0) cur.prices.set(p.asset, { usd: p.usd, ts: ev.ts, block: ev.block });
+    // The lines the event moves with a leg that carries no parts, its legs that do apart.
+    const plain = new Map<string, number>();
     for (const leg of ev.legs) {
       if (!(leg.bucket in cum)) continue;
       const parts = hasParts(leg);
       if (parts) {
-        cur.legs.push({ ...leg, ts: ev.ts });
+        cur.legs.push({ ...leg, ts: ev.ts, event: ev.id });
         // An unpriced leg adds nothing: its line draws no figure (`bucketLegs`).
         if (leg.usd == null) continue;
       }
       const usd = leg.usd;
       if (usd == null || !Number.isFinite(usd)) continue;
+      if (!parts)
+        for (const k of [leg.bucket, `${leg.bucket}|${leg.symbol ?? ""}`])
+          plain.set(k, Math.max(plain.get(k) ?? 1, leg.sumOf?.events ?? 1));
       // A leg with its parts adds its cents, so the line is their sum.
       cum[leg.bucket] = parts ? addCents(cum[leg.bucket], usd) : cum[leg.bucket] + usd;
       if (leg.symbol) {
@@ -1144,6 +1166,10 @@ export function daysFromEvents(
         cumAsset[cell] = parts ? addCents(cumAsset[cell] ?? 0, usd) : (cumAsset[cell] ?? 0) + usd;
         cur.cells.add(cell);
       }
+    }
+    for (const [k, events] of plain) {
+      const had = cur.plain[k];
+      cur.plain[k] = { events: (had?.events ?? 0) + events, first: had?.first ?? ev.ts, last: ev.ts };
     }
     for (const b of ev.balances) cur.balances.set(`${b.side}:${b.asset}`, b);
     for (const p of ev.prices) if (p.usd > 0) runPrice.set(p.asset, p.usd);
@@ -1255,6 +1281,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     cum: { ...d.cum },
     cells: d.cumAsset ?? [],
     legs: d.legs ?? [],
+    ...(d.plain ? { plain: d.plain } : {}),
     withLegs: [],
     unpriced: {},
     ...(d.leftOut ? { leftOut: d.leftOut } : {}),
@@ -1954,6 +1981,72 @@ const partsOf = (
   return parts?.left?.includes(key) ? { ...line, leftOut: true } : line;
 };
 
+/** The events a leg adds to its line's dollars, and those it leaves out for
+ *  want of a price. */
+export function legEvents(l: Pick<FlowLeg, "usd" | "sumOf" | "leftOut">): { added: number; out: number } {
+  const events = l.sumOf?.events ?? 1;
+  const out = l.leftOut ?? (l.usd == null ? events : 0);
+  return { added: events - out, out };
+}
+
+/** The events a line's dollars add through row `i`, or one asset's on it, each
+ *  counted once, and those left out for want of a price; no count where the
+ *  rows hold a figure and not its events. `to` stops at an event, or before
+ *  it. */
+export function lineSpan(
+  m: Pick<FlowModel, "rows">,
+  i: number,
+  key: string,
+  symbol?: string,
+  to?: { ts: number; id: string; before: boolean },
+): LineSpan {
+  let events = 0;
+  let first = Infinity;
+  let last = -Infinity;
+  const out: NonNullable<LineSpan["out"]> = [];
+  const add = (n: number, from: number, to: number) => {
+    events += n;
+    first = Math.min(first, from);
+    last = Math.max(last, to);
+  };
+  const seen = new Set<string>();
+  for (let k = 0; k <= i && k < m.rows.length; k++) {
+    const row = m.rows[k];
+    for (const l of row.legs) {
+      if (l.bucket !== key || (symbol != null && l.symbol !== symbol) || l.ts == null) continue;
+      if (to && (l.ts > to.ts || (to.before && l.event === to.id))) continue;
+      const n = legEvents(l);
+      if (n.out > 0) out.push({ symbol: l.symbol ?? "", events: n.out });
+      const id = l.sumOf ? undefined : l.event;
+      if (n.added <= 0 || (id != null && seen.has(id))) continue;
+      if (id != null) seen.add(id);
+      add(n.added, l.ts, l.ts);
+    }
+    const plain = row.plain?.[symbol == null ? key : `${key}|${symbol}`];
+    // A day's part-less events are one count: a day the event stands in has no split.
+    if (plain && to && plain.last >= to.ts && (to.before || plain.last > to.ts)) return { events: null };
+    if (plain) add(plain.events, plain.first, plain.last);
+  }
+  const left = out.length > 0 ? { out } : {};
+  if (events > 0) return { events, first, last, ...left };
+  return { events: m.rows[Math.min(i, m.rows.length - 1)]?.cum[key] ? null : 0, ...left };
+}
+
+/** What a stop's receipts read that its state does not carry, set on the
+ *  segments not enumerable, as `withLegs` does. */
+function withOperands(st: FlowSideState, m: FlowModel, i: number, unitRows?: FlowAssetHeld[]): FlowSideState {
+  for (const x of [...st.bar, ...st.sources])
+    if ((x.fill === "in" || x.fill === "out") && !x.key.endsWith("-opening"))
+      Object.defineProperty(x, "adds", {
+        value: (symbol?: string) => lineSpan(m, i, x.key, symbol),
+        enumerable: false,
+        configurable: true,
+      });
+  if (unitRows?.length)
+    Object.defineProperty(st.bar[0], "unitRows", { value: unitRows, enumerable: false, configurable: true });
+  return st;
+}
+
 /** Each line's legs on its segment, read when asked: not enumerable, so a
  *  stop's state stays small and copies of it do not carry them. */
 function withLegs(segs: FlowSegment[], parts: PartsSource | undefined): void {
@@ -2060,6 +2153,19 @@ function sideState(
   );
   withLegs(bar, parts);
   withLegs(sources, parts);
+  // The opening's assets, for its receipt.
+  const opening = sources.find((x) => x.key === `${side}-opening`);
+  if (opening && m.opening) {
+    const rows = m.opening.held.filter((h) => h.side === side);
+    Object.defineProperty(opening, "heldRows", { value: rows, enumerable: false, configurable: true });
+  }
+  const estimate = sources.find((x) => x.fill === "estimate");
+  if (estimate)
+    Object.defineProperty(estimate, "of", {
+      value: { whole: total, beside: sources.reduce((a, x) => a + (x === estimate ? 0 : x.value), 0) },
+      enumerable: false,
+      configurable: true,
+    });
   // The held figure's rows, read when its receipt opens.
   if (held) {
     const rows = held.rows.filter((r) => r.side === side);
@@ -2137,6 +2243,8 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
       unread: here.filter((h) => h.side === side && h.unread).map((h) => h.symbol),
     };
   };
+  const unitRows = (side: FlowSide) =>
+    unitOf(m, side) ? (isLive ? m.liveHeld : (m.heldAt[vi] ?? [])).filter((h) => h.side === side) : undefined;
   const collNow = isLive ? m.live.collateralUsd : (v?.collateral ?? 0);
   const debtNow = isLive ? m.live.debtUsd : (v?.debt ?? 0);
   return {
@@ -2144,16 +2252,21 @@ export function stateAt(m: FlowModel, stop: number): FlowState {
     isLive,
     count: row?.events ?? 0,
     txs: m.totalTxs == null ? null : (row?.txs ?? 0),
-    collateral: sideState(
+    collateral: withOperands(
+      sideState(
+        m,
+        "collateral",
+        cum,
+        collNow,
+        isLive ? (m.live.collateralInterestUsd ?? null) : null,
+        parts,
+        heldOn("collateral"),
+      ),
       m,
-      "collateral",
-      cum,
-      collNow,
-      isLive ? (m.live.collateralInterestUsd ?? null) : null,
-      parts,
-      heldOn("collateral"),
+      i,
+      unitRows("collateral"),
     ),
-    debt: sideState(m, "debt", cum, debtNow, null, parts, heldOn("debt")),
+    debt: withOperands(sideState(m, "debt", cum, debtNow, null, parts, heldOn("debt")), m, i, unitRows("debt")),
     stale: isLive ? [] : (m.stale.get(stop) ?? []),
   };
 }

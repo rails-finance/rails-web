@@ -40,6 +40,8 @@ export interface SelfLiquidationSplit {
   /** Collateral swept back to the holder's chosen address. Null without a
    *  reading before the close on the timeline. */
   returnedRaw: bigint | null;
+  /** The collateral at the reading before the close. Null without one. */
+  beforeRaw: bigint | null;
   /** The debt the close paid off, earmarked part included: the reading before
    *  it, since the close leaves none. Null without that reading. */
   debtBeforeRaw: bigint | null;
@@ -82,6 +84,7 @@ export function selfLiquidationSplit(
     feeRaw,
     restRaw,
     returnedRaw,
+    beforeRaw: before?.collateralRaw != null ? big(before.collateralRaw) : null,
     debtBeforeRaw: before?.debtRaw != null ? big(before.debtRaw) : null,
     beforeBlock: before?.blockNumber ?? null,
   };

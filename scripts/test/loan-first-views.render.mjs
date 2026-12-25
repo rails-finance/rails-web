@@ -546,7 +546,7 @@ const states = {
       [
         settledCollateralProv("wsteth", "stETH", 5, b),
         settledDebtProv("wsteth", 5, b),
-        settledDebtRatioProv("wsteth", 5, b),
+        settledDebtRatioProv("wsteth", 5, b, { sym: "wstETH" }),
       ].map((p) => ({
         kind: p.kind,
         sweep: p.summary.includes("settled sweep"),

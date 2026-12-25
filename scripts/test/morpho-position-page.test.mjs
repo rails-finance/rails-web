@@ -309,7 +309,9 @@ test("the samples' lifetime flows are the figures they were", () => {
     const o = { ...opts, lltv: position?.lltv ?? opts.lltv, now: chain?.timestamp ?? opts.now };
     const flows = morphoFlowEvents(timeline.events, 1, new Map(prices ?? []));
     const drawn = [true, false].map((nearOnly) => morphoFlowTimeline(flows, { ...o, nearOnly }));
-    return createHash("sha256").update(JSON.stringify(drawn)).digest("hex").slice(0, 12);
+    // The events' counts and dates (`plain`) are the receipts', and no figure.
+    const figures = JSON.stringify(drawn, (key, value) => (key === "plain" ? undefined : value));
+    return createHash("sha256").update(figures).digest("hex").slice(0, 12);
   };
   assert.deepEqual(Object.fromEntries(["sample", "closed", "repaid", "supply"].map((n) => [n, digest(n)])), {
     sample: "343b3289aa7d",

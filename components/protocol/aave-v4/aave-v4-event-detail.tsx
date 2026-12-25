@@ -199,7 +199,7 @@ function V4PositionRow({
             )
           : snapshotProv("Balance before this event", { ...detail, raw: rawBefore }, side)
       }
-      deltaProv={deltaProv(detail)}
+      deltaProv={deltaProv(detail, { before: before ?? "0", after: amount })}
       usd={afterUsd != null ? { value: afterUsd, prov: SNAPSHOT_USD_PROV } : undefined}
       formatAmount={fmtV4Amount}
     />

@@ -157,8 +157,8 @@ export function alchemixHealthSource(chain: number, underlyingSymbol: string, my
     factor: "1 ÷ lower bound",
     levels: {
       of: alchemixLevels,
-      formula: "debt × lower bound ÷ shares",
-      summary: `Liquidation level — the share price, in ${u}, at which the position's LTV reaches the liquidation threshold: the debt times the Alchemist's lower bound, divided by the ${mytSymbol} held. The lower bound is the one in force at the day's last event.`,
+      formula: "debt ÷ (shares × liquidation threshold)",
+      summary: `Liquidation level — the share price, in ${u}, at which the position's LTV reaches the liquidation threshold: the debt divided by the ${mytSymbol} held times the liquidation threshold. The threshold is 1 ÷ the Alchemist's lower bound in force at the day's last event.`,
       here: {
         live: "Here at the card's reading now: its share price, less the fall its “Drop to liquidation” names.",
         read: "Here at the shares and the debt of the reading in force at the end of {day}, against the lower bound read at block {block}.",
@@ -167,9 +167,15 @@ export function alchemixHealthSource(chain: number, underlyingSymbol: string, my
     ratio: {
       label: "LTV",
       liquidates: "above",
-      formula: `debt ÷ (${mytSymbol} × share price), each unit of debt counted as one ${u}`,
+      formula: "debt ÷ (shares × share price)",
+      inputs: {
+        price: "share price",
+        line: "liquidation threshold",
+        sides: { collateral: "shares", debt: "debt" },
+        name: (asset) => (asset === ALCHEMIX_MYT_KEY ? mytSymbol : ""),
+      },
       line: {
-        formula: "at or above the liquidation threshold anyone may liquidate the position",
+        rule: "at or above the liquidation threshold anyone may liquidate the position",
         summary:
           "Liquidation threshold — 1 ÷ the Alchemist's collateralizationLowerBound in force at the day's last event, read at that block and held to the next. At or above it anyone may liquidate the position.",
       },

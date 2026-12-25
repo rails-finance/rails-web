@@ -97,7 +97,8 @@ function redeemedRow(life: AlchemixLife | null, sym: string, now: number): Posit
   const value =
     life?.redeemed == null ? null : (
       <>
-        {receipted(life.redeemed, sym, P.redeemed, life.digits.redeemed)} in {spanWords(now - life.from)}
+        {receipted(life.redeemed, sym, P.redeemed(life.times.redeemed), life.digits.redeemed)} in{" "}
+        {spanWords(now - life.from)}
       </>
     );
   return { id: "redeemed", label: W.redeemed, value, tip: value ? W.redeemedTip : life ? W.redeemedUnread : W.unread };
@@ -122,19 +123,40 @@ function overviewCard(
   if (card.surface !== "detail" || card.outcome) return card;
   const { life, sym, under } = o;
   if (o.ended) {
-    const peak = (id: string, label: string, tip: string, n: number | undefined, s: string, info: Provenance) => ({
+    const peak = (
+      id: string,
+      label: string,
+      tip: string,
+      n: number | undefined,
+      s: string,
+      info: Provenance | undefined,
+    ) => ({
       id,
       label,
       labelTip: tip,
-      value: n == null ? null : receiptedBare(n, s, info),
+      value: n == null || !info ? null : receiptedBare(n, s, info),
       assets: n == null ? undefined : alchemixChip(s),
     });
     return {
       ...card,
       status: { word: W.word[o.ended], tone: o.ended === "liquidated" ? "danger" : "muted" },
       heads: [
-        peak("peak-deposit", W.peakDeposit, W.peakDepositTip(under), life?.peakDeposit, under, P.peakDeposit),
-        peak("peak-debt", W.peakDebt, W.peakDebtTip, life?.peakDebt, sym, P.peakDebt),
+        peak(
+          "peak-deposit",
+          W.peakDeposit,
+          W.peakDepositTip(under),
+          life?.peakDeposit,
+          under,
+          life ? P.peakDeposit(life.peakAt.deposit, o.myt, under) : undefined,
+        ),
+        peak(
+          "peak-debt",
+          W.peakDebt,
+          W.peakDebtTip,
+          life?.peakDebt,
+          sym,
+          life ? P.peakDebt(life.peakAt.debt, sym) : undefined,
+        ),
       ],
       panel: undefined,
       outcome: { word: W.word[o.ended], tip: W.outcomeTip[o.ended] },
@@ -215,12 +237,12 @@ function endedFigures(life: AlchemixLife | null, sym: string): FirstViewFigure[]
       tip: life?.reopenedAfter != null ? W.openForLastTip : W.openForTip,
       unread: W.unread,
     }),
-    row(W.minted, W.mintedTip, life?.minted, P.minted, life?.digits.minted),
-    row(W.paid, W.paidTip, life?.paid, P.paid, life?.digits.paid),
+    row(W.minted, W.mintedTip, life?.minted, P.minted(life?.times.minted ?? []), life?.digits.minted),
+    row(W.paid, W.paidTip, life?.paid, P.paid(life?.times.paid ?? []), life?.digits.paid),
     // The note tells the redemptions of a position that was liquidated.
     life?.liquidations.length
-      ? row(W.liquidated, W.liquidatedTip, life.liquidated, P.liquidated, life.digits.liquidated)
-      : row(W.redeemed, W.redeemedTip, life?.redeemed, P.redeemed, life?.digits.redeemed),
+      ? row(W.liquidated, W.liquidatedTip, life.liquidated, P.liquidated(life.times.liquidated), life.digits.liquidated)
+      : row(W.redeemed, W.redeemedTip, life?.redeemed, P.redeemed(life?.times.redeemed ?? []), life?.digits.redeemed),
   ];
 }
 
@@ -369,7 +391,7 @@ function openSummary({
         ) : (
           "—"
         ),
-      amount: receipted(redeemed, sym, P.redeemed, life?.digits.redeemed),
+      amount: receipted(redeemed, sym, P.redeemed(life?.times.redeemed ?? []), life?.digits.redeemed),
       span: life ? spanWords(now - life.from) : "—",
     },
     NAME,

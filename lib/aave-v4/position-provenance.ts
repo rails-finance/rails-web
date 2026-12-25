@@ -34,10 +34,12 @@
 // figure says "Aave's oracle", never "Chainlink", and a figure priced off
 // chain says it came from a market feed.
 
+import { allDigits } from "@/lib/shared/leg-rows";
 import { interestRows } from "@/lib/shared/interest-rows";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { hubLabel } from "@/components/protocol/aave-v4/aave-v4-spoke-constants";
 import { factorText } from "@/lib/shared/format-compact";
+import { formatExactDecimal } from "@/lib/utils/format";
 import { amountText, priceText } from "@/lib/shared/shown-usd";
 import { APY_FORMULA, COMPOUNDED, rateFraction, v4Apy } from "@/lib/aave-v4/rates";
 import type { Provenance, ProvInput, ProvScaling, ProvVerify } from "@/components/shared/provenance";
@@ -345,7 +347,7 @@ export function chainBalanceProv(
     summary,
     contract: { name: "Aave V4 hub" },
     via,
-    formula: side === "supply" ? "shares × addedAssets ÷ addedShares" : "drawn shares × drawn index",
+    formula: side === "supply" ? "shares × (addedAssets + 10^6) ÷ (addedShares + 10^6)" : "drawn shares × drawn index",
     inputs: [
       ...(side === "supply"
         ? [
@@ -391,7 +393,7 @@ export function interestSincePreviousProv(
  *  units. Arithmetic over the two replayed balances, so chain-derived like
  *  them (matches the V3 vocabulary). `detail` scopes it to the reserve + event
  *  coordinates. The before/after balances themselves carry snapshotProv. */
-export function deltaProv(detail?: EventProvDetail): Provenance {
+export function deltaProv(detail: EventProvDetail | undefined, balance: { before: string; after: string }): Provenance {
   const asset = detail?.asset ? ` (${detail.asset})` : "";
   return {
     kind: "chain-derived",
@@ -404,12 +406,14 @@ export function deltaProv(detail?: EventProvDetail): Provenance {
     inputs: [
       {
         label: "balance before",
+        value: formatExactDecimal(balance.before),
         kind: "chain-derived",
         pclass: "indexed",
         note: "the position's balance just before this event",
       },
       {
         label: "balance after",
+        value: formatExactDecimal(balance.after),
         kind: "chain-derived",
         pclass: "indexed",
         note: "the position's balance just after this event",
@@ -640,15 +644,20 @@ export const LIQ_BONUS_PROV: Provenance = {
   via: `${SPOKE_POSITION_VIA} · each reserve's maximum liquidation bonus − 1`,
 };
 
-export const LIQ_DROP_PROV = calcProv("The drop to liquidation", {
-  formula: "price → liquidation price · 1 − 1 ÷ health factor",
+export const liqDropProv = (hf: number | null | undefined): Provenance => ({
+  kind: "derived",
+  summary:
+    "The drop to liquidation. How far the dollar value of all the collateral can fall, the debt standing still, before the health factor reaches 1 and the position can be liquidated.",
+  via: "1 − 1 ÷ health factor",
+  formula: "1 − 1 ÷ health factor",
   inputs: [
     {
-      label: "liquidation price",
-      kind: "derived",
-      note: "calculated — price gap for a single collateral asset; the health-factor form covers a basket",
+      label: "health factor",
+      ...(hf != null ? { value: allDigits(hf) } : {}),
+      kind: "chain",
+      pclass: "state",
+      note: "the spoke's getUserAccountData",
     },
-    { label: "health factor", kind: "chain", pclass: "state", note: "spoke getUserAccountData" },
   ],
 });
 

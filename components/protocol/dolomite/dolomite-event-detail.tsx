@@ -465,13 +465,19 @@ export function useDolomiteCells({
             ? decimalSub(mag(afterRaw), mag(beforeRaw))
             : decimalSub(afterRaw, beforeRaw)
           : null;
+      const ends = {
+        after: owed && afterRaw != null ? mag(afterRaw) : (afterRaw ?? String(afterN)),
+        before: beforeStr ?? String(b),
+      };
       transition = {
         before: formatCompact(b),
         beforeExact: beforeStr != null && /^-?\d/.test(beforeStr) ? formatExactDecimal(beforeStr) : formatExact(b),
-        beforeProv: onChain ? balanceBeforeProv(sym, coords) : parBeforeProv(sym, coords, ctx.raw?.parBefore),
+        beforeProv: onChain
+          ? balanceBeforeProv(sym, coords, { after: ends.after, change: changeStr ?? String(changeN) })
+          : parBeforeProv(sym, coords, ctx.raw?.parBefore),
         change: `${sign}${formatCompact(Math.abs(changeN))}`,
         changeExact: `${sign}${changeStr != null ? formatExactDecimal(mag(changeStr)) : formatExact(Math.abs(changeN))}`,
-        changeProv: onChain ? balanceChangeProv(sym, coords) : parDeltaProv(sym, coords),
+        changeProv: onChain ? balanceChangeProv(sym, coords, ends) : parDeltaProv(sym, coords, ends),
       };
     }
   }

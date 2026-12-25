@@ -59,7 +59,7 @@ import { CARD_VOCAB } from "@/lib/shared/card-vocab";
 import { troveCardTips } from "@/lib/liquity/trove-card-tips";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { unavailableWords, type PositionPanelRow } from "@/components/shared/position-card-panel";
-import { formatExactFromString, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
+import { formatExact, formatExactFromString, formatUnitsExact, formatUsdValue } from "@/lib/utils/format";
 import { getTokenAddress } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
@@ -229,6 +229,7 @@ function listingCrProv(
   symbol: string,
   stale: boolean,
   t: LiquityFamilyTerms,
+  vals: Pick<LiquityFaceProvContext, "coll" | "debt" | "priceUsd">,
 ): Provenance {
   const priceNote = stale
     ? " (lastGoodPrice: the live fetch failed, so it may lag)"
@@ -238,9 +239,27 @@ function listingCrProv(
     address: deps.resolveBranch(symbol)?.priceFeed ?? deps.defaultPriceFeed,
   };
   const inputs: ProvInput[] = [
-    { label: "collateral", kind: "chain", pclass: "emitted", note: "latest emitted coll" },
-    { label: "oracle price", kind: "chain", pclass: "oracle", note: "PriceFeed.fetchPrice (simulated)" },
-    { label: "debt", kind: "chain", pclass: "emitted", note: "latest emitted debt" },
+    {
+      label: "collateral",
+      value: `${formatExact(vals.coll)} ${symbol}`,
+      kind: "chain",
+      pclass: "emitted",
+      note: "latest emitted coll",
+    },
+    {
+      label: "oracle price",
+      value: vals.priceUsd != null ? `$${formatExact(vals.priceUsd)}` : "—",
+      kind: "chain",
+      pclass: "oracle",
+      note: "PriceFeed.fetchPrice (simulated)",
+    },
+    {
+      label: "debt",
+      value: `${formatExact(vals.debt)} ${cfg.debtSymbol}`,
+      kind: "chain",
+      pclass: "emitted",
+      note: "latest emitted debt",
+    },
   ];
   // The docs state a Trove's risk as LTV (decision 0065): the inverse of the
   // contract's getCurrentICR.
@@ -299,8 +318,8 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
           debt: vocab.troveStateProv("Debt", "entire debt", ct, sc.debt),
           rate: vocab.liveRateProv(ct, v.isBatched, sc.rate),
           collUsd: vocab.forkUsdProv("Collateral", ct, priceVals(ctx)),
-          cr: vocab.contractIcrProv(ct),
-          liq: vocab.liqPriceProv(ct),
+          cr: vocab.contractIcrProv(ct, live.icrPct),
+          liq: vocab.liqPriceProv(ct, { debt: ctx.debt, coll: ctx.coll, mcrPct }),
         };
       }
       const coords: LiquityForkCoords = {
@@ -314,7 +333,7 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
         debt: deps.positionDebtProv(coords),
         rate: deps.positionRateProv(coords),
         collUsd: vocab.forkUsdProv("Collateral", ct, priceVals(ctx)),
-        cr: listingCrProv(cfg, deps, ct, v.priceStale ?? false, terms),
+        cr: listingCrProv(cfg, deps, ct, v.priceStale ?? false, terms, ctx),
         liq: terms.ltv
           ? {
               kind: "derived",
@@ -324,7 +343,13 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
                 "Trove's own replayed debt and collateral against the branch's MCR constant.",
               formula: LTV_LIQUIDATION_PRICE_FORMULA,
               inputs: [
-                { label: "debt", kind: "chain", pclass: "emitted", note: "latest emitted debt" },
+                {
+                  label: "debt",
+                  value: `${formatExact(ctx.debt)} ${cfg.debtSymbol}`,
+                  kind: "chain",
+                  pclass: "emitted",
+                  note: "latest emitted debt",
+                },
                 {
                   label: "Max LTV",
                   value: mcrPct ? fmtLtv(10000 / mcrPct, 2) : "—",
@@ -332,7 +357,13 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
                   note: "1 ÷ MCR",
                 },
                 { label: "MCR", value: `${mcrPct ?? "—"}%`, kind: "chain", pclass: "indexed", note: "branch constant" },
-                { label: "collateral", kind: "chain", pclass: "emitted", note: "latest emitted coll" },
+                {
+                  label: "collateral",
+                  value: `${formatExact(ctx.coll)} ${ct}`,
+                  kind: "chain",
+                  pclass: "emitted",
+                  note: "latest emitted coll",
+                },
               ],
             }
           : {
@@ -343,9 +374,21 @@ function makeForkCardOps(protocol: ForkProtocol, deps: ForkCardDeps): LiquityFam
                 "Trove's own replayed debt and collateral against the branch's MCR constant.",
               formula: "debt × MCR ÷ collateral",
               inputs: [
-                { label: "debt", kind: "chain", pclass: "emitted", note: "latest emitted debt" },
+                {
+                  label: "debt",
+                  value: `${formatExact(ctx.debt)} ${cfg.debtSymbol}`,
+                  kind: "chain",
+                  pclass: "emitted",
+                  note: "latest emitted debt",
+                },
                 { label: "MCR", value: `${mcrPct ?? "—"}%`, kind: "chain", pclass: "indexed", note: "branch constant" },
-                { label: "collateral", kind: "chain", pclass: "emitted", note: "latest emitted coll" },
+                {
+                  label: "collateral",
+                  value: `${formatExact(ctx.coll)} ${ct}`,
+                  kind: "chain",
+                  pclass: "emitted",
+                  note: "latest emitted coll",
+                },
               ],
             },
       };

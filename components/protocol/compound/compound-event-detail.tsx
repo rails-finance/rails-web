@@ -32,6 +32,7 @@ import {
 } from "@/components/protocol/compound/compound-absorb-breakdown";
 import { compoundAmount, compoundBaseBefore, impliedYearlyRate, isBaseDust } from "@/lib/compound/row-facts";
 import { compoundSideBalances, replayedIndex } from "@/lib/compound/flows";
+import { amountRow } from "@/lib/shared/leg-rows";
 import { decimalSub } from "@/lib/utils/format";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -233,6 +234,7 @@ export function useCompoundCells({
           kind: "chain-derived",
           summary: `${baseSym} ${owed ? "owed" : "lent"} change at ${at}. The ${owed ? "amount owed" : "balance lent"} after less the one before: the base crossed zero, so the move splits between the two cells.`,
           formula: "after − before",
+          inputs: [amountRow("after", after, baseSym), amountRow("before", before, baseSym)],
         },
         shownAsIs: true,
       };

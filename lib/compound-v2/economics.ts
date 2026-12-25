@@ -17,6 +17,7 @@
 // interest-attribution gates and the caption simply doesn't render — never a
 // fabricated split.
 
+import type { WeightedLeg } from "@/lib/shared/leg-rows";
 import type { CompoundV2PositionView } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isCompoundV2Event } from "@/lib/shared/types/event-shape";
@@ -198,6 +199,8 @@ export interface CompoundV2CardCaptions {
   borrowRate: {
     pct: number;
     avg: boolean;
+    /** Each market the average weighs. */
+    legs?: WeightedLeg[];
     symbol?: string;
     perBlockRaw?: string | null;
     modelBlocksPerYear?: number | null;
@@ -294,6 +297,7 @@ export function computeCompoundV2CardCaptions(
   } else if (borrowed.length > 1 && borrowed.every((b) => rateOf(b.market) != null)) {
     let wSum = 0;
     let rSum = 0;
+    const legs: WeightedLeg[] = [];
     for (const b of borrowed) {
       const w = b.unread ? null : usdOf(b.market, b.amount);
       if (w == null || w <= 0) {
@@ -301,9 +305,10 @@ export function computeCompoundV2CardCaptions(
         break;
       }
       wSum += w;
+      legs.push({ symbol: b.symbol, pct: (rateOf(b.market) as number) * 100, usd: w });
       rSum += (rateOf(b.market) as number) * w;
     }
-    if (wSum > 0) borrowRate = { pct: (rSum / wSum) * 100, avg: true };
+    if (wSum > 0) borrowRate = { pct: (rSum / wSum) * 100, avg: true, legs };
   }
 
   return {

@@ -2,13 +2,14 @@
 // The account's lifetime flows are the Lifetime flows panel's
 // (lib/dolomite/flows.ts).
 
+import type { WeightedLeg } from "@/lib/shared/leg-rows";
 import type { DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
 
 /** Position-card stat captions. null = the caption simply doesn't render. */
 export interface DolomiteCardCaptions {
   /** Current borrow APR (%). `avg` when debt-USD-weighted across several
    *  borrowed markets; `symbol` names the market when single. */
-  borrowRate: { pct: number; avg: boolean; symbol?: string } | null;
+  borrowRate: { pct: number; avg: boolean; symbol?: string; legs?: WeightedLeg[] } | null;
 }
 
 export function computeDolomiteCardCaptions(view: DolomitePositionView): DolomiteCardCaptions {
@@ -26,6 +27,7 @@ export function computeDolomiteCardCaptions(view: DolomitePositionView): Dolomit
   } else if (borrowed.length > 1 && borrowed.every((b) => rateOf(b.marketId) != null)) {
     let wSum = 0;
     let rSum = 0;
+    const legs: WeightedLeg[] = [];
     for (const b of borrowed) {
       const w = b.indexUnread ? null : usdOf(b.marketId, b.current ?? b.par);
       if (w == null || w <= 0) {
@@ -33,9 +35,10 @@ export function computeDolomiteCardCaptions(view: DolomitePositionView): Dolomit
         break;
       }
       wSum += w;
+      legs.push({ symbol: b.symbol, pct: rateOf(b.marketId) as number, usd: w });
       rSum += (rateOf(b.marketId) as number) * w;
     }
-    if (wSum > 0) borrowRate = { pct: rSum / wSum, avg: true };
+    if (wSum > 0) borrowRate = { pct: rSum / wSum, avg: true, legs };
   }
 
   return { borrowRate };

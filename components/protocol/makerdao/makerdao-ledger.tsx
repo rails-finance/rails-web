@@ -65,6 +65,16 @@ function MakerLedger({ side, eventId, eventTs }: { side: FlowSide; eventId: stri
           ...(rows.total.cents != null ? { cents: rows.total.cents } : {}),
         }
       : null,
+    ...(rows && f.held > 0
+      ? {
+          held: {
+            amount: f.held,
+            price: side === "debt" ? 1 : f.after / f.held,
+            block: null,
+            priceNote: side === "debt" ? `1 ${f.symbol} is counted as $1` : "the price at the event's block",
+          },
+        }
+      : {}),
   });
   const at = `this event (${dayStamp(eventTs)})`;
   const held: FlowSegment = {

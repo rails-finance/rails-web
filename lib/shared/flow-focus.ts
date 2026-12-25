@@ -10,6 +10,7 @@
 // store at the foot is the one piece of state the panel, the timeline and the
 // cards share (components/shared/flow-focus-context.tsx).
 
+import type { LineSpan } from "@/lib/shared/sum-receipt";
 import { interestApart } from "@/lib/shared/market-balances";
 import {
   apportionSigned,
@@ -24,7 +25,9 @@ import {
   addCents,
   bucketLegs,
   DAY_MS,
+  flowLeg,
   hasParts,
+  legEvents,
   isGap,
   symbolsOf,
   servedParts,
@@ -330,6 +333,37 @@ const legPrice = (l: FlowLeg): { price: number; block?: number | null; priceNote
     ? { price: l.price, block: l.block, priceNote: l.priceNote }
     : { price: (l.usd as number) / (l.amount as number) });
 
+/** The events a line adds through event `last`, or those less the event `card`:
+ *  `at` the indexes of the events with a leg on it. */
+const spanOf =
+  (at: number[], events: FocusEvent[], last: number, card: number, key: string, symbol?: string) =>
+  (earlier: boolean, usd = false): LineSpan => {
+    const out: LineSpan = { events: 0 };
+    const unpriced: NonNullable<LineSpan["out"]> = [];
+    let n = 0;
+    for (const i of at.slice(0, countTo(at, last))) {
+      if (earlier && i === card) continue;
+      const own = events[i].legs.filter((l) => l.bucket === key && (symbol == null || l.symbol === symbol));
+      if (usd)
+        for (const l of own) {
+          const { out: gone } = legEvents(l);
+          if (gone > 0) unpriced.push({ symbol: l.symbol ?? "", events: gone });
+        }
+      // A dollar sum adds the events with a price; a token sum adds them all.
+      const added = Math.max(0, ...own.map((l) => (usd ? legEvents(l).added : (l.sumOf?.events ?? 1))));
+      if (added === 0) continue;
+      n += added;
+      out.first ??= events[i].ts;
+      out.last = events[i].ts;
+    }
+    return { ...out, events: n, ...(unpriced.length > 0 ? { out: unpriced } : {}) };
+  };
+
+/** `span` on a line, not enumerable: a sum's figures compare without it. */
+function withSpan<T extends object>(o: T, span: TokenSumLine["span"]): T & Pick<TokenSumLine, "span"> {
+  return span ? Object.defineProperty(o, "span", { value: span, enumerable: false }) : o;
+}
+
 /** A line's legs through event `last`, each with its event's time. */
 function legsTo(x: LegSteps, events: FocusEvent[], last: number): FlowLeg[] {
   x.timed ??= x.legs.map((l, i) => ({ ...l, ts: events[x.at[i]].ts }));
@@ -513,6 +547,9 @@ export interface TokenSumLine {
   hl: boolean;
   /** On this event's line, what it stood at just before the event. */
   before: string | null;
+  /** The events the line adds, or those before this one (`earlier`): read when
+   *  a receipt opens. Not on an interest line, which adds none. */
+  span?: (earlier: boolean, usd?: boolean) => LineSpan;
 }
 
 export interface TokenSum {
@@ -611,16 +648,21 @@ export function eventTokenSum(
   ordered.forEach((b, i) => {
     if (parts[i] === 0) return;
     const hl = cum.buckets.has(b.key);
-    lines.push({
-      key: b.key,
-      label: b.label,
-      kind: b.dir,
-      units: parts[i],
-      sign: (lines.length === 0 && parts[i] > 0 ? "" : parts[i] < 0 ? "−" : "+") as SumSign,
-      amount: fmtTokens(parts[i] / scale, decimals),
-      hl,
-      before: hl ? fmtTokens(before[b.key], decimals) : null,
-    });
+    lines.push(
+      withSpan(
+        {
+          key: b.key,
+          label: b.label,
+          kind: b.dir,
+          units: parts[i],
+          sign: (lines.length === 0 && parts[i] > 0 ? "" : parts[i] < 0 ? "−" : "+") as SumSign,
+          amount: fmtTokens(parts[i] / scale, decimals),
+          hl,
+          before: hl ? fmtTokens(before[b.key], decimals) : null,
+        },
+        spanOf((run.get(b.key) as Steps<number>).at, events, last, at, b.key),
+      ),
+    );
   });
   const move = cum.exact ? ev.sides[side].amount : 0;
   const moved = Math.round(move * scale) !== 0;
@@ -688,7 +730,7 @@ export interface AssetSumLine {
   kind: "in" | "out" | "interest";
   /** Per asset, in tokens: a flow's running total (unsigned), or the
    *  interest (signed). */
-  parts: { symbol: string; amount: number }[];
+  parts: { symbol: string; amount: number; span?: TokenSumLine["span"] }[];
   hl: boolean;
 }
 
@@ -806,7 +848,12 @@ export function eventAssetSum(
   for (const b of order) {
     const parts = symbols
       .filter((s) => Math.abs(after[b.key][s] ?? 0) > 1e-12)
-      .map((s) => ({ symbol: s, amount: after[b.key][s] }));
+      .map((s) =>
+        withSpan(
+          { symbol: s, amount: after[b.key][s] },
+          spanOf(run.buckets.get(b.key)?.assets.get(s)?.amount.at ?? [], events, last, at, b.key, s),
+        ),
+      );
     if (parts.length > 0) lines.push({ key: b.key, label: b.label, kind: b.dir, parts, hl: cum.buckets.has(b.key) });
   }
   const flowsOf = (s: string) =>
@@ -879,6 +926,21 @@ export function assetSumDecimals(sum: AssetSum): number | null {
 export const interestParts = (p: AssetSum["interest"][number]): readonly Omit<MarketAmount, "market">[] =>
   p.markets ?? [p];
 
+/** An asset's interest as legs: its amount as the balance less the flows, at
+ *  the balance read's price; a leg a market where two hold it at two prices. */
+export const interestLegs = (side: FlowSide, i: AssetSum["interest"][number]): FlowLeg[] =>
+  (i.markets ?? [{ ...i, market: null }]).map((x) => {
+    const note = x.priceNote ?? "the price the side's balance read carries";
+    return flowLeg({
+      bucket: interestLine(side).key,
+      symbol: i.symbol,
+      amount: Math.abs(x.amount),
+      price: x.price,
+      block: x.block ?? null,
+      priceNote: x.market ? `${x.market}: ${note}` : note,
+    });
+  });
+
 /** A signed amount's shown product: the sign kept, the product of the
  *  magnitudes as shown. */
 export const signedShownUsd = (amount: number, price: number): number =>
@@ -911,16 +973,21 @@ export function assetTokenSumFor(sum: AssetSum, symbol: string): TokenSum {
   const lines: TokenSumLine[] = [];
   mine.forEach((l, i) => {
     if (parts[i] === 0) return;
-    lines.push({
-      key: l.key,
-      label: l.label,
-      kind: l.kind,
-      units: parts[i],
-      sign: (lines.length === 0 && parts[i] > 0 ? "" : parts[i] < 0 ? "−" : "+") as SumSign,
-      amount: fmtTokens(parts[i] / scale, decimals),
-      hl: l.hl,
-      before: l.hl ? fmtTokens(sum.before[l.key]?.[symbol] ?? 0, decimals) : null,
-    });
+    lines.push(
+      withSpan(
+        {
+          key: l.key,
+          label: l.label,
+          kind: l.kind,
+          units: parts[i],
+          sign: (lines.length === 0 && parts[i] > 0 ? "" : parts[i] < 0 ? "−" : "+") as SumSign,
+          amount: fmtTokens(parts[i] / scale, decimals),
+          hl: l.hl,
+          before: l.hl ? fmtTokens(sum.before[l.key]?.[symbol] ?? 0, decimals) : null,
+        },
+        l.parts.find((p) => p.symbol === symbol)?.span,
+      ),
+    );
   });
   const move = held - Math.max(0, bal?.before ?? 0);
   const moved = Math.round(move * scale) !== 0;
@@ -982,11 +1049,15 @@ export function eventSideSumByAsset(
   const dollars = inCents ? roundAway(sum.interestUsd) : Math.round(sum.interestUsd);
   const flows = rows.lines.filter((l) => l.kind !== "rest");
   const rest = rows.lines.find((l) => l.kind === "rest");
+  const legs = il.parts.flatMap((p) => {
+    const of = sum.interest.find((x) => x.symbol === p.symbol);
+    return of ? interestLegs(sum.side, of) : [];
+  });
   const interest: EventSumLine = {
     key: il.key,
     label: il.label,
     kind: "in",
-    seg: { key: il.key, label: il.label, fill: "estimate", width: 0, value: sum.interestUsd },
+    seg: { key: il.key, label: il.label, fill: "estimate", width: 0, value: sum.interestUsd, legs },
     dollars,
     sign: dollars < 0 ? "−" : "+",
     amount: wholeUsd(dollars, unitOf(model, sum.side)),

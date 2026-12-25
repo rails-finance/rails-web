@@ -25,6 +25,7 @@
 // USD keys by MARKET ID (Dolomite's own key — symbols collide on this
 // roster), priced by the core's own getMarketPrice.
 
+import type { PricedLeg } from "@/lib/shared/leg-rows";
 import { mainAssetFigure, useClosedPeaks, withPeaks, type ClosedPeakFlows } from "@/components/shared/closed-peak";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { listingTagId, positionName } from "@/lib/shared/position-name";
@@ -120,6 +121,12 @@ function lineUsd(v: DolomitePositionView, marketId: number, amount: number): num
   const p = v.priceByMarket?.[String(marketId)];
   return typeof p === "number" && p > 0 ? amount * p : null;
 }
+
+/** A side's markets as its dollar receipt lists them. */
+const pricedOf = (v: DolomitePositionView, lines: readonly DolomiteBalanceAmount[]): PricedLeg[] =>
+  lines
+    .filter((l) => !legUnread(l) && legAmount(l) > 0)
+    .map((l) => ({ symbol: l.symbol, amount: legAmount(l), price: v.priceByMarket?.[String(l.marketId)] ?? 0 }));
 
 /** A line's oracle USD for the dust rule (components/shared/dust-reserves);
  *  null (held) where unpriced or its amount was not read. */
@@ -398,11 +405,14 @@ export function useDolomiteCardSlots({
         label: CARD_VOCAB.collateral,
         value:
           collUsd != null ? (
-            <UsdFigure usd={collUsd} info={dolomiteUsdProv("Collateral", v.marketReadBy)} />
+            <UsdFigure usd={collUsd} info={dolomiteUsdProv("Collateral", pricedOf(v, v.supplies), v.marketReadBy)} />
           ) : v.supplies.length > 0 ? (
             <LegLines lines={supplyLines.lines} side="supply" />
           ) : null,
-        total: collUsd != null ? { usd: collUsd, info: dolomiteUsdProv("Collateral", v.marketReadBy) } : undefined,
+        total:
+          collUsd != null
+            ? { usd: collUsd, info: dolomiteUsdProv("Collateral", pricedOf(v, v.supplies), v.marketReadBy) }
+            : undefined,
         assets:
           v.supplies.length > 0 ? (
             <InlineAssetCluster assets={loadedMarks(suppliesShown.map(withAddress))} />
@@ -413,11 +423,14 @@ export function useDolomiteCardSlots({
         label: CARD_VOCAB.debt,
         value:
           debtUsd != null ? (
-            <UsdFigure usd={debtUsd} info={dolomiteUsdProv("Borrowed", v.marketReadBy)} />
+            <UsdFigure usd={debtUsd} info={dolomiteUsdProv("Borrowed", pricedOf(v, v.borrows), v.marketReadBy)} />
           ) : v.borrows.length > 0 ? (
             <LegLines lines={borrowLines.lines} side="debt" />
           ) : null,
-        total: debtUsd != null ? { usd: debtUsd, info: dolomiteUsdProv("Borrowed", v.marketReadBy) } : undefined,
+        total:
+          debtUsd != null
+            ? { usd: debtUsd, info: dolomiteUsdProv("Borrowed", pricedOf(v, v.borrows), v.marketReadBy) }
+            : undefined,
         assets:
           v.borrows.length > 0 ? <InlineAssetCluster assets={loadedMarks(borrowsShown.map(withAddress))} /> : undefined,
       },
@@ -433,7 +446,9 @@ export function useDolomiteCardSlots({
         assets: undefined,
         usd:
           usd != null ? (
-            <Prov info={dolomiteUsdProv(side === "supply" ? "Collateral" : "Borrowed", v.marketReadBy)}>
+            <Prov
+              info={dolomiteUsdProv(side === "supply" ? "Collateral" : "Borrowed", pricedOf(v, [r]), v.marketReadBy)}
+            >
               <span className="font-bold text-green-400">{formatUsdValue(usd)}</span>
             </Prov>
           ) : null,
@@ -504,7 +519,11 @@ export function useDolomiteCardSlots({
                 label: rate.avg ? "Average borrow rate" : "Borrow rate",
                 value: (
                   <Prov
-                    info={rate.avg ? avgBorrowRateProv(v.marketReadBy) : borrowRateProv(rate.symbol, v.marketReadBy)}
+                    info={
+                      rate.avg
+                        ? avgBorrowRateProv(rate.legs ?? [], v.marketReadBy)
+                        : borrowRateProv(rate.symbol, v.marketReadBy)
+                    }
                   >
                     {rate.pct.toFixed(2)}%
                   </Prov>
@@ -562,7 +581,13 @@ function marketBreakdown(
         ),
         usdText:
           usd != null ? (
-            <Prov info={dolomiteUsdProv(`${r.symbol} ${side === "supply" ? "supplied" : "borrowed"}`, v.marketReadBy)}>
+            <Prov
+              info={dolomiteUsdProv(
+                `${r.symbol} ${side === "supply" ? "supplied" : "borrowed"}`,
+                pricedOf(v, [r]),
+                v.marketReadBy,
+              )}
+            >
               {formatUsdValue(usd)}
             </Prov>
           ) : undefined,

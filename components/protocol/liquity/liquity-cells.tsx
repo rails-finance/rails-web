@@ -9,9 +9,11 @@ import { liquityV2PriceNote } from "@/lib/liquity-v2/price-notes";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import { amountText, priceText, shownUsd } from "@/lib/shared/holder-usd-receipt";
 import { collSheetUsd } from "@/lib/liquity/sheet-usd";
-import { DIFFERENCE_NOTE, differenceValue, formatUsdValue, numberText } from "@/lib/utils/format";
+import { DIFFERENCE_NOTE, differenceValue, formatExact, formatUsdValue, numberText } from "@/lib/utils/format";
 import type { LiquityContext } from "@/lib/shared/types/protocols/liquity";
 import { accrualNoun } from "@/lib/liquity/accrual";
+import { approximateReceipt } from "@/lib/shared/figure-receipt";
+import { exactDebtChange } from "@/lib/liquity/utils/interest-calculator";
 import { fillText, liquityL1Label, wordsAround, type LiquityEventProse } from "@/lib/liquity/event-prose";
 import { L1_WORDS, L2_WORDS, troveWords } from "@/lib/liquity/event-templates";
 import { LinkedAddress } from "@/components/shared/linked-address";
@@ -19,7 +21,7 @@ import { formatRatio, useLiquityRatioColorClass } from "@/lib/shared/ratio-forma
 import type { RatioMode } from "@/lib/shared/preferences";
 import { fmtLtv, mcrInput, maxLtvInput, LTV_LIQUIDATION_PRICE_FORMULA } from "@/lib/liquity/ltv";
 import { fmtDebt, fmtColl, fmtUsdWhole, fmtAccrued, fmtRateNum } from "@/lib/liquity/figure-format";
-import { Prov, type Provenance, type ProvVerify } from "@/components/shared/provenance";
+import { Prov, type ProvInput, type Provenance, type ProvVerify } from "@/components/shared/provenance";
 import { usdAt } from "@/components/shared/event-ledger";
 import { usdShown } from "@/lib/shared/usd-display";
 import { faceRows, faceUsdProv } from "@/lib/shared/flows-timeline-provenance";
@@ -464,31 +466,81 @@ export function useLiquityCells({
       { label: "debt", value: `${toLocaleStringHelper(beforeDebt)} ${debtSym}`, kind: "chain", note: "before" },
     ],
   };
-  const accrualProv: Provenance =
+  // The terms the accrual and the event's move are each the rest of.
+  const bold = (n: number) => `${formatExact(n)} ${debtSym}`;
+  const debtTerm = {
+    after: { label: "debt after", value: bold(l2.debt.after), kind: "chain" as const },
+    fee: { label: "upfront fee", value: bold(l2.debt.upfrontFee), kind: "chain" as const },
+    redist: {
+      label: "redistributed debt",
+      value: bold(redistributed),
+      kind: "chain" as const,
+      note: "TroveOperation · _debtIncreaseFromRedist",
+    },
+  };
+  const accrualRows: ProvInput[] = [
+    debtTerm.after,
+    { label: "debt before", value: bold(beforeDebt), kind: "chain", note: "the previous event's" },
+    {
+      label: "operation",
+      value: bold(exactDebtChange(ctx)),
+      kind: "chain",
+      note: "TroveOperation · _debtChangeFromOperation",
+    },
+    debtTerm.fee,
+    debtTerm.redist,
+    ...(accrual.batched && accrual.split
+      ? [
+          {
+            label: "interest",
+            value: bold(accrual.interest),
+            kind: "derived" as const,
+            step: true as const,
+            note: "the rate's part",
+          },
+          {
+            label: "management fee",
+            value: bold(accrual.fee),
+            kind: "derived" as const,
+            step: true as const,
+            note: "the batch fee's part",
+          },
+        ]
+      : []),
+  ];
+  const accrualInfo: Provenance =
     accrual.source === "ledger"
       ? {
           kind: "derived",
           summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. What the debt accrued, as the debt ledger states it: the rest of the debt's move once the operation, any upfront fee and any redistributed debt are taken out${accrual.batched ? ", split by the batch's rate and fee" : ""}.`,
           formula: "debt after − debt before − operation − upfront fee − redistributed debt",
-          inputs: [
-            { label: "interest", value: `${fmtAccrued(accrual.interest)} ${debtSym}`, kind: "chain" },
-            ...(accrual.fee > 0
-              ? [{ label: "management fee", value: `${fmtAccrued(accrual.fee)} ${debtSym}`, kind: "chain" as const }]
-              : []),
-          ],
+          inputs: accrualRows,
         }
       : accrual.source === "logs"
         ? {
             kind: "derived",
-            summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. What the debt accrued: the rest of the debt's move once the operation, any upfront fee and any redistributed debt are taken out.`,
+            summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. What the debt accrued: the rest of the debt's move once the operation, any upfront fee and any redistributed debt are taken out${accrual.batched && accrual.split ? ", split by the batch's rate and fee" : ""}.`,
             formula: "debt after − debt before − operation − upfront fee − redistributed debt",
-            inputs: eventInputs(coords),
+            inputs: eventInputs(coords, accrualRows),
           }
         : {
             kind: "derived",
             summary: `${accrual.batched ? "Interest and batch management fee" : "Interest"} since the previous event. Worked from the recorded debt and rate: Liquity accrues it simply, per second, over a 365-day year.`,
             formula: "recorded debt × (rate + fee) × seconds ÷ 31,536,000",
+            inputs: [
+              ["recorded debt", accrual.worked && bold(accrual.worked.debt), "the previous event's"],
+              ["rate", accrual.worked && `${formatExact(accrual.worked.rate)}%`, "a year, from the previous event"],
+              ["fee", accrual.worked && `${formatExact(accrual.worked.fee)}%`, "the batch's management fee a year"],
+              ["seconds", accrual.worked?.seconds.toLocaleString("en-US"), "since the previous event"],
+            ].map(([label, value, note]) => ({
+              label: label as string,
+              value: value ?? "—",
+              kind: "chain" as const,
+              note: value ? note : "the previous event is not loaded",
+            })),
           };
+  // Its balances are worked in floating point.
+  const accrualProv = approximateReceipt(accrualInfo);
   const batchFeeProv: Provenance | undefined = batchFee
     ? batchFee.source === "log"
       ? {
@@ -749,6 +801,10 @@ export function useLiquityCells({
     summary: `${L2_WORDS.ltv} change at this event, in percentage points. The LTV after minus the LTV before.`,
     via: "after − before",
     formula: "LTV after − LTV before",
+    inputs: [
+      { label: "LTV after", value: `${formatExact(afterDisp)}%`, kind: "derived", step: true },
+      { label: "LTV before", value: `${formatExact(beforeDisp)}%`, kind: "derived", step: true },
+    ],
   };
   const ratio: EventCellSpec = {
     kind: "stat",
@@ -805,6 +861,26 @@ export function useLiquityCells({
       kind: "derived",
       summary: `Debt (${debtSym}) this event moved. The debt after less the debt before this event, any upfront fee and any redistributed debt.`,
       formula: "debt after − debt before this event − upfront fee − redistributed debt",
+      inputs: [
+        debtTerm.after,
+        {
+          label: "debt before this event",
+          value: bold(beforeDebt + accrual.total),
+          kind: "derived",
+          step: true,
+          note: `the previous event's debt + the ${accrualNoun(accrual)} since`,
+        },
+        debtTerm.fee,
+        debtTerm.redist,
+      ],
+    };
+    const debtRedistProv: Provenance = {
+      kind: "chain",
+      pclass: "emitted",
+      verify: txVerify,
+      summary: `Debt (${debtSym}) redistributed to this Trove. The debt of liquidated Troves in the branch that this event added to the Trove.`,
+      contract: tmContract,
+      via: "TroveOperation · _debtIncreaseFromRedist",
     };
     const debtBeforeEventProv: Provenance = {
       kind: "derived",
@@ -1075,7 +1151,7 @@ export function useLiquityCells({
       debtRows.push({
         key: "redistribution",
         label: L2_WORDS.sheet_redistribution,
-        amount: { text: debtFig(redistDebt), symbol: debtSym, info: debtMoveProv },
+        amount: { text: debtFig(redistDebt), symbol: debtSym, info: debtRedistProv, value: formatExact(redistDebt) },
         usd: {
           ...faceParts(redistDebt),
           info: faceUsdOf(`Debt (${debtSym}) redistributed to this Trove`, redistDebt, {

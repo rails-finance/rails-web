@@ -20,6 +20,7 @@
 // the account owes nothing or posts nothing. The borrow rate is the read the
 // rate note (or the absorb breakdown) makes at the block before the event.
 
+import { amountRow } from "@/lib/shared/leg-rows";
 import { balanceRows } from "@/lib/shared/interest-rows";
 import { replayedIndex } from "@/lib/compound/flows";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
@@ -232,9 +233,12 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
 
     const addressOf = (t: string) => (t.startsWith("0x") ? t : undefined);
 
+    /** The base owed is its balance below zero: none where it is lent. */
+    const owedOf = (formula: string, balance: number) => (balance > 0 ? `max(0, ${formula})` : formula);
+
     /** The base owed at the previous event or just before this one, in tokens:
      *  the replay's balance at that row. */
-    const baseOwedProv = (when: "previous" | "before", amount: number): Provenance => ({
+    const baseOwedProv = (when: "previous" | "before"): Provenance => ({
       kind: "chain-derived",
       pclass: "indexed",
       summary:
@@ -243,18 +247,14 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
           : `${baseSym} owed just before this event. The base balance once the previous event had run plus the interest charged since, from the position's replay of its rows.`,
       formula:
         when === "previous"
-          ? "−base balance at the previous row"
-          : "−(base balance after this event − this event's move)",
+          ? owedOf("−base balance at the previous row", lastBase)
+          : owedOf("−(base balance after this event − this event's move)", preBase),
       contract: cometContract(coords),
       via: "the position's replay of its rows (lib/compound/flows.ts)",
-      inputs: [
-        {
-          label: `${baseSym} owed`,
-          value: `${compoundAmount(amount)} ${baseSym}`,
-          kind: "chain-derived",
-          pclass: "indexed",
-        },
-      ],
+      inputs:
+        when === "previous"
+          ? [amountRow("base balance at the previous row", lastBase, baseSym)]
+          : [amountRow("base balance after this event", r.base, baseSym), amountRow("this event's move", act, baseSym)],
     });
 
     function sheetSide(side: FlowSide): SheetSide {
@@ -303,6 +303,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
                     kind: "chain-derived",
                     summary: `${h.symbol} ${side === "debt" ? "owed" : h.base ? "lent" : "posted"} change at this event. The balance once the event had run less the balance just before it, from the position's replay of its rows.`,
                     formula: "after − before",
+                    inputs: [amountRow("after", h.after, h.symbol), amountRow("before", h.before, h.symbol)],
                     contract: cometContract(coords),
                   },
               value: logged ? (exact!.startsWith("-") ? `−${exact!.slice(1)}` : `+${exact}`) : undefined,
@@ -344,7 +345,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
                 text: compoundAmount(single.last),
                 symbol: baseSym,
                 address: addressOf(base),
-                info: baseOwedProv("previous", single.last),
+                info: baseOwedProv("previous"),
               }
             : undefined,
           usd: cellOf(lastCell),
@@ -408,7 +409,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
                 text: compoundAmount(single.before),
                 symbol: baseSym,
                 address: addressOf(base),
-                info: baseOwedProv("before", single.before),
+                info: baseOwedProv("before"),
               }
             : undefined,
           usd: cellOf(beforeCell),
@@ -451,7 +452,12 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
                   kind: "chain-derived",
                   pclass: "indexed",
                   summary: `${sole.symbol} ${side === "debt" ? "owed" : sole.base ? "lent" : "posted"} once this event had run. The balance the position's replay of its rows holds at this row.`,
-                  formula: side === "debt" ? "−base balance at this row" : "balance at this row",
+                  formula: side === "debt" ? owedOf("−base balance at this row", r.base) : "balance at this row",
+                  inputs: [
+                    side === "debt"
+                      ? amountRow("base balance at this row", r.base, sole.symbol)
+                      : amountRow("balance at this row", soleAmount, sole.symbol),
+                  ],
                   contract: cometContract(coords),
                   via: "the position's replay of its rows (lib/compound/flows.ts)",
                 },

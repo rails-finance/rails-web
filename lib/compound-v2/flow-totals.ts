@@ -269,6 +269,11 @@ export function compoundV2TotalsData(
   const beside = (side: FlowSide) => (gap(side) ? "" : left(side));
   const deposited = usd("collateral");
   const borrowed = usd("debt");
+  // The answer counts the events of each line and carries no dates.
+  const span = (side: FlowSide) => ({
+    events: into(side).reduce((n, l) => n + l[4] - l[5], 0),
+    leftOut: left(side) || undefined,
+  });
   const unpriced = o.now?.unpriced ?? [];
   const noHigh = t.highLeftOut?.days ? t.highLeftOut.assets.map(symbolOf) : [];
   const unknown = noHigh.length > 0 && t.collateralHigh == null;
@@ -296,6 +301,8 @@ export function compoundV2TotalsData(
     since: null,
     priced: o.words.throughput ?? "each at the oracle price at its block",
     formula: o.words.throughputFormula ?? "Σ amount × price at block",
+    depositedSpan: span("collateral"),
+    borrowedSpan: span("debt"),
     ...(beside("collateral") ? { depositedLeft: beside("collateral") } : {}),
     ...(o.borrower && beside("debt") ? { borrowedLeft: beside("debt") } : {}),
   };

@@ -40,7 +40,8 @@ import { BASEDOLLAR_PRICE_GRADES } from "@/lib/basedollar/price-feeds";
 import { EBISU_PRICE_GRADES } from "@/lib/ebisu/price-feeds";
 import { ASYMMETRY_PRICE_GRADES } from "@/lib/asymmetry/price-feeds";
 import { LIQUITY_V2_BRANCHES, DEBT_SYMBOL as LIQUITY_V2_DEBT } from "@/lib/liquity/asset-catalog";
-import { LTV_LIQUIDATION_PRICE_FORMULA, liquityFamilyTerms } from "@/lib/liquity/ltv";
+import { formatExact } from "@/lib/utils/format";
+import { fmtLtv, LTV_LIQUIDATION_PRICE_FORMULA, liquityFamilyTerms } from "@/lib/liquity/ltv";
 
 /** One input a branch PriceFeed reads (fork playbook §6 grading). */
 export interface LiquityForkPriceLeg {
@@ -167,10 +168,12 @@ export interface LiquityForkLiveVocab {
    *  entire-figure sentence (redistribution gains, accrued interest) reads as
    *  nonsense on a RATE, and a batch member's rate is the manager's choice. */
   liveRateProv: (branchSymbol: string, isBatched: boolean, scaling?: ProvScaling) => Provenance;
-  contractIcrProv: (branchSymbol: string) => Provenance;
+  /** `icrPct`: getCurrentICR in percent, the row the LTV is worked from. */
+  contractIcrProv: (branchSymbol: string, icrPct: number | null) => Provenance;
   forkPriceProv: (branchSymbol: string, stale: boolean) => Provenance;
   constantProv: (what: string, name: string, branchSymbol: string) => Provenance;
-  liqPriceProv: (branchSymbol: string) => Provenance;
+  /** `vals`: the Trove's entire amounts and the branch's MCR in percent. */
+  liqPriceProv: (branchSymbol: string, vals: { debt: number; coll: number; mcrPct?: number }) => Provenance;
   tcrProv: (branchSymbol: string) => Provenance;
   debtInFrontProv: (branchSymbol: string) => Provenance;
   trovesAheadProv: (branchSymbol: string) => Provenance;
@@ -291,7 +294,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       via: `${LANE_VIA} · TroveManager.getLatestTroveData(): annual interest rate`,
       scaling,
     }),
-    contractIcrProv: (sym) =>
+    contractIcrProv: (sym, icrPct) =>
       terms.ltv
         ? {
             kind: "chain-derived",
@@ -301,7 +304,15 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
             contract: tmContract(sym),
             via: `${LANE_VIA} · 1 ÷ TroveManager.getCurrentICR @ head`,
             formula: "1 ÷ ICR",
-            inputs: [{ label: "ICR", kind: "chain", pclass: "state", note: "TroveManager.getCurrentICR @ head" }],
+            inputs: [
+              {
+                label: "ICR",
+                value: icrPct != null ? `${formatExact(icrPct)}%` : "—",
+                kind: "chain",
+                pclass: "state",
+                note: "TroveManager.getCurrentICR @ head",
+              },
+            ],
           }
         : {
             kind: "chain",
@@ -338,7 +349,7 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       contract: tmContract(sym),
       via: `${LANE_VIA} · ${cfg.constantsSource} · ${name}`,
     }),
-    liqPriceProv: (sym) => ({
+    liqPriceProv: (sym, { debt, coll, mcrPct }) => ({
       kind: "chain-derived",
       pclass: "state",
       verify: recompute("TroveManager", "getLatestTroveData"),
@@ -349,14 +360,38 @@ function makeVocab(cfg: ForkLiveConfig): LiquityForkLiveVocab {
       via: `${LANE_VIA} · derived ratio`,
       formula: terms.ltv ? LTV_LIQUIDATION_PRICE_FORMULA : "entire debt × MCR ÷ entire collateral",
       inputs: [
-        { label: "entire debt", kind: "chain", pclass: "state", note: "getLatestTroveData() at the latest block" },
         {
-          label: "entire collateral",
+          label: "entire debt",
+          value: `${formatExact(debt)} ${cfg.stablecoin}`,
           kind: "chain",
           pclass: "state",
           note: "getLatestTroveData() at the latest block",
         },
-        { label: "MCR", kind: "chain", pclass: "state", note: cfg.constantsSource },
+        {
+          label: "entire collateral",
+          value: `${formatExact(coll)} ${sym}`,
+          kind: "chain",
+          pclass: "state",
+          note: "getLatestTroveData() at the latest block",
+        },
+        ...(terms.ltv
+          ? [
+              {
+                label: "Max LTV",
+                value: mcrPct ? fmtLtv(10000 / mcrPct, 2) : "—",
+                kind: "derived" as const,
+                step: true as const,
+                note: "1 ÷ MCR",
+              },
+            ]
+          : []),
+        {
+          label: "MCR",
+          value: mcrPct ? `${formatExact(mcrPct)}%` : "—",
+          kind: "chain",
+          pclass: "state",
+          note: cfg.constantsSource,
+        },
       ],
     }),
     tcrProv: (sym) => ({

@@ -146,7 +146,14 @@ function ratioRows(
             label: "Rebalances at",
             value: (
               <>
-                <Prov info={minTriggerPriceProv(v.pool, pctLine(terms.rebalanceRatio), sym)}>
+                <Prov
+                  info={minTriggerPriceProv(v.pool, pctLine(terms.rebalanceRatio), {
+                    debts,
+                    colls,
+                    sym,
+                    line: terms.rebalanceRatio,
+                  })}
+                >
                   <PanelFigure>{formatLiquidationPrice(rb)}</PanelFigure>
                 </Prov>{" "}
                 min price ({fall(rb, px.min)})
@@ -159,7 +166,14 @@ function ratioRows(
             label: "Liquidates at",
             value: (
               <>
-                <Prov info={minTriggerPriceProv(v.pool, pctLine(terms.liquidateRatio), sym)}>
+                <Prov
+                  info={minTriggerPriceProv(v.pool, pctLine(terms.liquidateRatio), {
+                    debts,
+                    colls,
+                    sym,
+                    line: terms.liquidateRatio,
+                  })}
+                >
                   <PanelFigure>{formatLiquidationPrice(lq)}</PanelFigure>
                 </Prov>{" "}
                 min price ({fall(lq, px.min)})
@@ -178,7 +192,14 @@ function ratioRows(
         label: "Rebalances at",
         value: (
           <>
-            <Prov info={triggerPriceProv(v.pool, pctLine(terms.rebalanceRatio), sym)}>
+            <Prov
+              info={triggerPriceProv(v.pool, pctLine(terms.rebalanceRatio), {
+                anchor,
+                ratio: debtRatio,
+                line: terms.rebalanceRatio,
+                sym,
+              })}
+            >
               <PanelFigure>{formatLiquidationPrice(at)}</PanelFigure>
             </Prov>{" "}
             anchor price ({fall(at, anchor)})
@@ -370,7 +391,18 @@ export function fxCardSlots(
                 <Prov info={oracleLegAtProv(v.pool, "min", v.normalizedSymbol, px.block)}>
                   {formatLiquidationPrice(px.min)}
                 </Prov>
-                , where the ratio is <Prov info={minRatioProv(v.pool, px.block)}>{(minRatio * 100).toFixed(1)}%</Prov>.
+                , where the ratio is{" "}
+                <Prov
+                  info={minRatioProv(v.pool, px.block, {
+                    debts: v.settled.debts ?? 0,
+                    colls: v.settled.colls ?? 0,
+                    sym: v.normalizedSymbol,
+                    min: px.min,
+                  })}
+                >
+                  {(minRatio * 100).toFixed(1)}%
+                </Prov>
+                .
               </>
             )}
           </>
@@ -379,7 +411,14 @@ export function fxCardSlots(
         // risk figure.
         value:
           v.settled.debtRatio != null ? (
-            <Prov info={settledDebtRatioProv(v.pool, v.settled.block, v.settled.basis)}>
+            <Prov
+              info={settledDebtRatioProv(v.pool, v.settled.block, v.settled.basis, {
+                debts: v.settled.debts,
+                colls: v.settled.colls,
+                sym: v.normalizedSymbol,
+                anchor: px?.anchor,
+              })}
+            >
               {(v.settled.debtRatio * 100).toFixed(1)}%
             </Prov>
           ) : null,

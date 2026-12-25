@@ -83,6 +83,7 @@ import {
 import type { AaveV3EventBody } from "@/components/protocol/aave-v3/aave-v3-ct-event-detail";
 import { findReserve, legHeld } from "@/lib/aave-v3/position-state";
 import { useSparkEventState } from "./use-spark-event-state";
+import { useLanesBefore } from "@/components/protocol/aave-v3/use-lanes-before";
 
 export interface SparkEventDetailProps {
   ctx: SparkContext;
@@ -234,12 +235,19 @@ export function useSparkEventBody({
   // A row the index valued at the chain balance (decision 0033) carries its
   // own receipts and the interest since the lane's previous move.
   const chain = ctx.balanceBasis === "chain";
+  const lanesBefore = useLanesBefore(eventId, ctx);
+  // The event's own change on a side, which stands between its two balances.
+  const changeOf = (side: "supply" | "debt") =>
+    ctx.eventType === "liquidation" && side === "debt" ? ctx.debtDelta : ctx.assetsDelta;
   const afterProv = (sym: string, side: "supply" | "debt"): Provenance =>
     chain
       ? rowChainBalanceProv(sym, side, "after", coords, {
           raw: side === "supply" ? ctx.raw?.supplyAfter : ctx.raw?.debtAfter,
           scaled: side === "supply" ? ctx.raw?.supplyScaledAfter : ctx.raw?.debtScaledAfter,
           index: side === "supply" ? ctx.raw?.supplyIndex : ctx.raw?.debtIndex,
+          stated: side === "supply" ? ctx.supplyAfter : ctx.debtAfter,
+          other: side === "supply" ? ctx.supplyBefore : ctx.debtBefore,
+          change: changeOf(side),
         })
       : side === "supply"
         ? supplyAfterProv(sym, coords, ctx.raw?.supplyAfter)
@@ -248,7 +256,11 @@ export function useSparkEventBody({
     chain
       ? rowChainBalanceProv(sym, side, "before", coords, {
           raw: side === "supply" ? ctx.raw?.supplyBefore : ctx.raw?.debtBefore,
+          scaled: lanesBefore[side]?.scaled,
           index: side === "supply" ? ctx.raw?.supplyIndex : ctx.raw?.debtIndex,
+          stated: side === "supply" ? ctx.supplyBefore : ctx.debtBefore,
+          other: side === "supply" ? ctx.supplyAfter : ctx.debtAfter,
+          change: changeOf(side),
         })
       : side === "supply"
         ? supplyBeforeProv(sym, coords)
@@ -256,7 +268,13 @@ export function useSparkEventBody({
   const interestOf = (sym: string, side: "supply" | "debt"): ChainTruthStat["interestSincePrevious"] => {
     const v = side === "supply" ? ctx.supplyInterestSincePrevious : ctx.debtInterestSincePrevious;
     return v && Math.abs(Number(v)) >= INTEREST_FLOOR
-      ? { value: v, prov: rowInterestProv(sym, side, coords) }
+      ? {
+          value: v,
+          prov: rowInterestProv(sym, side, coords, {
+            before: lanesBefore[side],
+            index: side === "supply" ? ctx.raw?.supplyIndex : ctx.raw?.debtIndex,
+          }),
+        }
       : undefined;
   };
 
@@ -329,7 +347,7 @@ export function useSparkEventBody({
           after: ctx.supplyAfter,
           change: ctx.assetsDelta,
           changeProv: isTransfer
-            ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords)
+            ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords, ctx)
             : assetsDeltaProv(ctx.reserveSymbol, "supply", coords, ctx.raw?.amount, ctx.origin?.amount),
           beforeProv: beforeProv(ctx.reserveSymbol, "supply"),
           opening: opensLane(ctx.supplyBefore),
@@ -512,7 +530,7 @@ export function useSparkEventBody({
             reserveAddress,
             ctx.assetsDelta,
             isTransferRow
-              ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords)
+              ? transferDeltaProv(ctx.reserveSymbol, ctx.eventType === "transfer_in" ? "in" : "out", coords, ctx)
               : assetsDeltaProv(
                   ctx.reserveSymbol,
                   ctx.side === "supply" ? "supply" : "debt",

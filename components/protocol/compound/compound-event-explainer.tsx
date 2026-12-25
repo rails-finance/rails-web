@@ -119,7 +119,10 @@ export function compoundEchoFor(
     case "credit":
       return split
         ? {
-            info: absorbCreditProv(sym, coords, { paidOut: formatExactDecimal(split.paidOut) }),
+            info: absorbCreditProv(sym, coords, {
+              paidOut: formatExactDecimal(split.paidOut),
+              cleared: formatExactDecimal(split.cleared),
+            }),
             value: split.credit,
             symbol: sym,
           }

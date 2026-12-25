@@ -234,11 +234,12 @@ export function liquityForkSheet({
     // The collateral move's receipt, as the header and the explanation build it: the act's own field where a
     // redistribution shares the touch, else the after and the before the chain logged.
     const collDeltaProv = provs.collDeltaProv(coords, forkCollMoveOps(ctx), ctx.origin?.coll);
-    const debtMoveProv: Provenance = {
+    const debtMoveUsdProv = (moved: number, redistributed = false): Provenance => ({
       kind: "derived",
-      summary: `Debt (${debtSym}) this event moved, in US dollars. The debt at its $1 face.`,
-      formula: `${debtSym} × $1`,
-    };
+      summary: `Debt (${debtSym}) ${redistributed ? "redistributed to this Trove" : "this event moved"}, in US dollars. The debt at its $1 face.`,
+      formula: `${debtSym} moved × $1`,
+      inputs: faceRows(debtSym, moved, { label: `${debtSym} moved`, kind: "derived" }),
+    });
 
     // ── Collateral ──
     const collRows: SheetRow[] = [];
@@ -350,7 +351,7 @@ export function liquityForkSheet({
           info: provs.debtDeltaProv(coords, forkDebtMoveOps(ctx), ctx.origin?.debt),
           value: exactAbs(forkDebtMoveExact(ctx), opDebt),
         },
-        usd: { ...faceParts(opDebt), info: debtMoveProv },
+        usd: { ...faceParts(opDebt), info: debtMoveUsdProv(opDebt) },
         tip: TIP.debtEvent,
       });
     if (upfrontFee >= FORK_DEBT_DUST_FLOAT)
@@ -383,10 +384,11 @@ export function liquityForkSheet({
           text: forkAmount(redistDebt),
           symbol: debtSym,
           address: debtAddr,
-          info: provs.redistProv?.(coords, { leg: "debt", amount: redist!.debtText }) ?? debtMoveProv,
+          info:
+            provs.redistProv?.(coords, { leg: "debt", amount: redist!.debtText }) ?? debtMoveUsdProv(redistDebt, true),
           value: exactAbs(redist!.debtText),
         },
-        usd: { ...faceParts(redistDebt), info: debtMoveProv },
+        usd: { ...faceParts(redistDebt), info: debtMoveUsdProv(redistDebt, true) },
         tip: TIP.debtRedist,
       });
 

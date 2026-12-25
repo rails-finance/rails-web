@@ -28,6 +28,7 @@
 // the card token-only. The interest since the previous event is a sub-line of
 // the side it accrued on; the rates behind it stay in the explanation.
 
+import { useLanesBefore } from "./use-lanes-before";
 import { assetsMovedTo, focusIndexOf } from "@/lib/shared/flow-focus";
 import { sheetOnRead } from "@/components/shared/sheet-on-read";
 import type { ReactNode } from "react";
@@ -227,6 +228,7 @@ export function useAaveV3EventBody({
   balancesOnly = false,
 }: AaveV3CtEventDetailProps): AaveV3EventBody {
   const focus = useFlowFocus();
+  const lanesBefore = useLanesBefore(eventId, ctx);
   const coords: V3Coords = {
     txHash,
     blockNumber,
@@ -296,11 +298,22 @@ export function useAaveV3EventBody({
     return a.chain?.interest
       ? {
           value: a.chain.interest,
-          prov: rowInterestProv(a.symbol, a.side, coords),
+          prov: rowInterestProv(a.symbol, a.side, coords, { before: lanesBefore[a.side], index: a.chain.index }),
           label: `${a.side === "debt" ? "Interest charged" : "Interest earned"} since this balance last moved`,
         }
       : undefined;
   };
+
+  // A fee's row states no balance before: its balances are the liquidation's.
+  const beforeOf = (a: Axis) => (feeOf ? undefined : a.side === "supply" ? ctx.supplyBefore : ctx.debtBefore);
+  const beforeValues = (a: Axis, chain: NonNullable<Axis["chain"]>) => ({
+    raw: chain.rawBefore,
+    scaled: feeOf ? undefined : lanesBefore[a.side]?.scaled,
+    index: chain.index,
+    stated: beforeOf(a),
+    other: a.principalAfter,
+    change: a.change,
+  });
 
   /** The row's own balance, before → after (the chain's where the index valued it). */
   const rowStat = (a: Axis): ChainTruthStat => ({
@@ -314,6 +327,9 @@ export function useAaveV3EventBody({
           raw: a.principalRawAfter,
           scaled: a.chain.scaled,
           index: a.chain.index,
+          stated: a.principalAfter,
+          other: beforeOf(a),
+          change: a.change,
         })
       : a.side === "supply"
         ? supplyAfterProv(a.symbol, coords, a.principalRawAfter)
@@ -326,7 +342,7 @@ export function useAaveV3EventBody({
       change: a.change,
       changeProv: a.changeProv,
       beforeProv: a.chain
-        ? rowChainBalanceProv(a.symbol, a.side, "before", coords, { raw: a.chain.rawBefore, index: a.chain.index })
+        ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain))
         : a.side === "supply"
           ? supplyBeforeProv(a.symbol, coords)
           : debtBeforeProv(a.symbol, coords),
@@ -656,7 +672,7 @@ export function useAaveV3EventBody({
         side: "supply",
         change: signedAmountRaw(ctx) ?? null,
         changeProv: isTransfer
-          ? transferDeltaProv(sym, ctx.eventType === "transfer_in" ? "in" : "out", coords)
+          ? transferDeltaProv(sym, ctx.eventType === "transfer_in" ? "in" : "out", coords, ctx)
           : assetsDeltaProv(sym, "supply", coords, ctx.raw?.amount, ctx.origin?.amount),
         principalAfter: feeAxis ? feeAxis.principalAfter : ctx.supplyAfter,
         principalRawAfter: feeAxis ? feeAxis.principalRawAfter : ctx.raw?.supplyAfter,
@@ -900,10 +916,7 @@ export function useAaveV3EventBody({
             after: feeOf ? undefined : a.principalAfter,
             chain: !!a.chain,
             beforeProv: a.chain
-              ? rowChainBalanceProv(a.symbol, a.side, "before", coords, {
-                  raw: a.chain.rawBefore,
-                  index: a.chain.index,
-                })
+              ? rowChainBalanceProv(a.symbol, a.side, "before", coords, beforeValues(a, a.chain))
               : a.side === "supply"
                 ? supplyBeforeProv(a.symbol, coords)
                 : debtBeforeProv(a.symbol, coords),
@@ -912,6 +925,9 @@ export function useAaveV3EventBody({
                   raw: a.principalRawAfter,
                   scaled: a.chain.scaled,
                   index: a.chain.index,
+                  stated: a.principalAfter,
+                  other: beforeOf(a),
+                  change: a.change,
                 })
               : a.side === "supply"
                 ? supplyAfterProv(a.symbol, coords, a.principalRawAfter)

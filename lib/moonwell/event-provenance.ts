@@ -29,6 +29,7 @@
 // until followed. Absent coords mean Ethereum and the index, so every existing
 // receipt renders the string it rendered before the seam existed.
 
+import { changeRows, pricedLegs, weightedRates, type PricedLeg, type WeightedLeg } from "@/lib/shared/leg-rows";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import type { CaptureSource } from "@/lib/shared/capture-source";
 import { explorerUrl, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
@@ -295,7 +296,12 @@ export const supplyBeforeProv = (sym: string, mSym: string, coords: MoonwellCoor
 });
 
 /** The change this event made to the supply balance, at one rate. */
-export const supplyChangeProv = (sym: string, mSym: string, coords: MoonwellCoords): Provenance => ({
+export const supplyChangeProv = (
+  sym: string,
+  mSym: string,
+  coords: MoonwellCoords,
+  of: { after: string; before: string },
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: txVerify(coords),
@@ -303,7 +309,7 @@ export const supplyChangeProv = (sym: string, mSym: string, coords: MoonwellCoor
   contract: mtokenContract(coords),
   via: `(${mSym} after − ${mSym} before) × exchangeRateStored at the block`,
   formula: "after − before",
-  inputs: eventInputs(coords),
+  inputs: eventInputs(coords, changeRows(of, sym)),
 });
 
 /** Interest the supply balance earned between the previous supply row and
@@ -440,18 +446,14 @@ const MOONWELL_ORACLE = { name: "Moonwell Chainlink Oracle", address: MOONWELL_A
  *  replayed token balance and Moonwell's own oracle price (getUnderlyingPrice,
  *  the SAME price the Comptroller reads for liquidity and liquidation math) —
  *  so the product is chain-derived, not an off-chain market feed. */
-export const moonwellUsdProvOnchain = (what: string): Provenance => ({
+export const moonwellUsdProvOnchain = (what: string, legs: readonly PricedLeg[]): Provenance => ({
   kind: "chain-derived",
   // Both legs on-chain; the oracle price is the furthest class, so it leads.
   pclass: "oracle",
   summary: `${what} valued in USD from Moonwell's own on-chain oracle — the replayed token balance multiplied by the same Chainlink-wrapper price the Comptroller reads for liquidity and liquidation math (\`getUnderlyingPrice\`).`,
   contract: MOONWELL_ORACLE,
   via: "chain balance × on-chain oracle price",
-  formula: "balance × oracle price",
-  inputs: [
-    { label: "balance", kind: "chain", note: "replayed position balance" },
-    { label: "oracle price", kind: "chain", pclass: "oracle", note: "oracle getUnderlyingPrice" },
-  ],
+  ...pricedLegs(legs, { amount: "replayed position balance", price: "oracle getUnderlyingPrice" }),
 });
 
 /** The live per-second borrow rate on one market as an APY, compounded every
@@ -471,23 +473,17 @@ export const borrowRateProv = (sym?: string): Provenance => ({
 });
 
 /** Debt-USD-weighted average borrow APY across several borrowed markets. */
-export const avgBorrowRateProv = (): Provenance => ({
+export const avgBorrowRateProv = (legs: readonly WeightedLeg[]): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary:
     "Debt-weighted average of the markets' current borrow APYs — averaged across the markets this position borrows: each market's borrowRatePerTimestamp compounded every second of a 365-day year, weighted by that debt's USD value at Moonwell's own oracle price. All legs are chain reads at head.",
   contract: { name: "mToken", address: "" },
   via: "Σ (APY × debt USD) ÷ Σ debt USD, per borrowed market",
-  formula: "Σ (APY × weight) ÷ Σ weight",
-  inputs: [
-    {
-      label: "APY",
-      kind: "chain-derived",
-      pclass: "state",
-      note: "borrowRatePerTimestamp per market, compounded every second",
-    },
-    { label: "weight", kind: "chain-derived", pclass: "oracle", note: "debt × oracle getUnderlyingPrice" },
-  ],
+  ...weightedRates(legs, "APY", {
+    rate: "borrowRatePerTimestamp, compounded every second",
+    usd: "debt × oracle getUnderlyingPrice",
+  }),
 });
 
 // ── oracle at block (mig 195) ────────────────────────────────────────────────

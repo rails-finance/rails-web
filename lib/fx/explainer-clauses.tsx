@@ -72,7 +72,7 @@ import { fxRowFees, fxFeePct, fxScheduleFull, fxLiquidationMoved } from "@/lib/f
 import { fxCollMoved, fxFundingText, fxRowFunding } from "@/lib/fx/in-tx-funding";
 import { FX_ADDRESSES, FX_POOLS, isFxPoolKey } from "@/lib/fx/asset-catalog";
 import { fxExternalActor } from "@/lib/fx/external-actor";
-import { fxKeptExact, fxUnpaidExact } from "@/lib/fx/exact-figures";
+import { fxKeptExact, fxRepaidExact, fxUnpaidExact } from "@/lib/fx/exact-figures";
 import { exactAbs, formatExact, formatNumber, formatTinyNonZero } from "@/lib/utils/format";
 import { priceText } from "@/lib/shared/shown-usd";
 
@@ -260,7 +260,7 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
               The {fmtAmt(String(amount))} {sym} {verb} is{" "}
               <Prov
                 echo
-                info={stethEquivalentProv(`The ${sym} moved`, coords)}
+                info={stethEquivalentProv(`The ${sym} moved`, coords, { wsteth: Math.abs(amount), rate })}
                 value={formatExact(Math.abs(amount) * rate)}
               >
                 {formatNumber(Math.abs(amount) * rate)} {normSym}
@@ -418,7 +418,15 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
     return clause(
       <>
         Funding of{" "}
-        <Prov echo info={inTxFundingProv(normSym, coords)} value={String(taken)}>
+        <Prov
+          echo
+          info={inTxFundingProv(normSym, coords, {
+            before: before?.collsExact,
+            after: after?.collsExact,
+            moved: fxCollMoved(ctx) * (converts ? rate! : 1),
+          })}
+          value={String(taken)}
+        >
           {fxFundingText(taken)} {normSym}
         </Prov>
         , accrued since the pool was last called, came off the position at the start of this transaction, so the
@@ -758,7 +766,10 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
               (
               <Prov
                 echo
-                info={stethEquivalentProv("Collateral to the liquidator", coords)}
+                info={stethEquivalentProv("Collateral to the liquidator", coords, {
+                  wsteth: ctx.liqColls ?? "0",
+                  rate: rate!,
+                })}
                 value={formatExact(sentNorm)}
               >
                 {formatNumber(sentNorm)} {normSym}
@@ -779,7 +790,14 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
           ? clause(
               <>
                 The protocol kept{" "}
-                <Fig info={protocolShareProv(normSym, coords, share.exact)} value={share.value}>
+                <Fig
+                  info={protocolShareProv(normSym, coords, share.exact, {
+                    before: before!.collsExact,
+                    after: after!.collsExact,
+                    sent: sym === normSym ? (ctx.liqColls ?? "0") : sentNorm!,
+                  })}
+                  value={share.value}
+                >
                   {formatTinyNonZero(kept)} {normSym}
                 </Fig>
                 {read.expenseRatio != null ? (
@@ -797,7 +815,13 @@ function fxEventSlotsBase(ctx: FxContext, coords: FxCoords, read: FxRowRead): Ev
           ? clause(
               <>
                 The collateral did not cover the last{" "}
-                <Fig info={unpaidDebtProv(coords)} value={fxUnpaidExact(before, ctx) ?? String(unpaid)}>
+                <Fig
+                  info={unpaidDebtProv(coords, {
+                    before: before?.debtsExact ?? ctx.debtBefore,
+                    repaid: fxRepaidExact(ctx),
+                  })}
+                  value={fxUnpaidExact(before, ctx) ?? String(unpaid)}
+                >
                   {formatNumber(unpaid)} fxUSD
                 </Fig>{" "}
                 of debt; the pool removed it from the position and added it to every other position&rsquo;s debt.

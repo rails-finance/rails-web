@@ -9,6 +9,7 @@
 // row's `live` flag names the basis). Wallet↔wallet mToken transfers emit no
 // Mint/Redeem and are outside the underlying sums.
 
+import type { WeightedLeg } from "@/lib/shared/leg-rows";
 import type { MoonwellPositionView } from "@/components/protocol/moonwell/moonwell-position-card";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMoonwellEvent } from "@/lib/shared/types/event-shape";
@@ -203,7 +204,7 @@ export interface MoonwellCardCaptions {
   debtInterestUsd: number | null;
   /** Current variable borrow APY (%). `avg` when debt-USD-weighted across
    *  several borrowed markets; `symbol` names the market when single. */
-  borrowRate: { pct: number; avg: boolean; symbol?: string } | null;
+  borrowRate: { pct: number; avg: boolean; symbol?: string; legs?: WeightedLeg[] } | null;
 }
 
 /** USD of accrued interest included in one side's figure — per live market,
@@ -287,6 +288,7 @@ export function computeMoonwellCardCaptions(
   } else if (borrowed.length > 1 && borrowed.every((b) => rateOf(b.market) != null)) {
     let wSum = 0;
     let rSum = 0;
+    const legs: WeightedLeg[] = [];
     for (const b of borrowed) {
       const w = usdOf(b.address, b.amount);
       if (w == null || w <= 0) {
@@ -294,9 +296,10 @@ export function computeMoonwellCardCaptions(
         break;
       }
       wSum += w;
+      legs.push({ symbol: b.symbol, pct: (rateOf(b.market) as number) * 100, usd: w });
       rSum += (rateOf(b.market) as number) * w;
     }
-    if (wSum > 0) borrowRate = { pct: (rSum / wSum) * 100, avg: true };
+    if (wSum > 0) borrowRate = { pct: (rSum / wSum) * 100, avg: true, legs };
   }
 
   return {

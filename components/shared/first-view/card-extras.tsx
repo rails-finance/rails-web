@@ -20,9 +20,17 @@ import {
 import { liveDiffers, type LiveSides } from "@/components/shared/first-view/live-differs";
 import { unavailableWords } from "@/components/shared/position-card-panel";
 import { FirstView } from "@/components/shared/first-view/first-view";
-import { Prov, ProvNote, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
+import {
+  Prov,
+  ProvNote,
+  ProvReceiptsScope,
+  useReceiptRegistry,
+  type ProvInput,
+  type Provenance,
+} from "@/components/shared/provenance";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { formatDate } from "@/lib/date";
+import { pricedAtText } from "@/lib/shared/against-holding";
 
 /** A figure the overview states: the card's head or panel row by its id,
  *  or the first of several the card draws one of ("liquidates-at" or
@@ -127,6 +135,18 @@ export function spanWords(seconds: number): string {
   return `${(days / 365.25).toFixed(1)} years`;
 }
 
+const dateRow = (label: string, at: number, note?: string): ProvInput => ({
+  label,
+  value: pricedAtText(at),
+  kind: "chain",
+  pclass: "indexed",
+  ...(note ? { note } : {}),
+});
+
+/** The figure is `spanWords`: whole days up to 90, then months of 30.44 days
+ *  up to 24, then years of 365.25. */
+const SPAN_NOTE = "Whole days up to 90, months of 30.44 days up to two years, then years of 365.25 days.";
+
 const NOT_ENDED = "The events listed here do not show the position ending, so this figure is not shown.";
 
 /** A closed position's "Open for": the life its page tells; "—" with `unread`
@@ -141,23 +161,23 @@ export function openForFigure(
   const info: Provenance = {
     kind: "derived",
     via: "from the dates of two of the position's events",
-    summary: `Open for. ${words.tip}`,
+    summary: `Open for. ${words.tip} ${SPAN_NOTE}`,
     formula: "emptied − opened",
     inputs: [
-      { label: "opened", value: formatDate(from), kind: "derived", note: "the date of the event that opened it" },
-      { label: "emptied", value: formatDate(to), kind: "derived", note: "the date of the event that emptied it" },
+      dateRow("opened", from, "the date of the event that opened it"),
+      dateRow("emptied", to, "the date of the event that emptied it"),
     ],
   };
   return { label: words.label, value: <Prov info={info}>{spanWords(to - from)}</Prov>, tip: words.tip };
 }
 
-const firstToLastProv: Provenance = {
+const firstToLastProv = (span: { from: number; to: number }): Provenance => ({
   kind: "derived",
   via: "from the dates of the position's first and last events",
-  summary:
-    "First to last event. The time from the position's first event to its last. Any time it stood empty in between is included.",
+  summary: `First to last event. The time from the position's first event to its last. Any time it stood empty in between is included. ${SPAN_NOTE}`,
   formula: "last event − first event",
-};
+  inputs: [dateRow("first event", span.from), dateRow("last event", span.to)],
+});
 
 /** The first event to the last, where a closed position's lives are not known. */
 export function firstToLastFigure(
@@ -166,7 +186,7 @@ export function firstToLastFigure(
 ): FirstViewFigure {
   return {
     label: words.label,
-    value: <Prov info={firstToLastProv}>{spanWords(span.to - span.from)}</Prov>,
+    value: <Prov info={firstToLastProv(span)}>{spanWords(span.to - span.from)}</Prov>,
     tip: words.tip,
   };
 }

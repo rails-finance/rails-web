@@ -20,7 +20,10 @@
 // The decode, the 1e(27 + debtDec − colDec) price scale and the ratio
 // identity are proven on-chain by scripts/verify-fluid-chain.mjs.
 
-import type { Provenance, ProvVerify } from "@/components/shared/provenance";
+import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
+import { priceOperand } from "@/lib/shared/price-operand";
+import { formatExact, formatExactDecimal, shiftDecimal } from "@/lib/utils/format";
 import { FLUID_ADDRESSES } from "./asset-catalog";
 import { stampServerRead, type ServerRead } from "@/lib/shared/server-head-read";
 
@@ -58,56 +61,107 @@ const vaultConfigProv_ = (what: string, field: string, vault: string, pair?: str
   via: `${LANE_VIA} · VaultResolver.positionByNftId @ head · configs.${field}`,
 });
 
+/** The live read's figures the risk receipts list. */
+export type FluidRiskFigures = Pick<
+  FluidPositionChainResponse,
+  | "vault"
+  | "supplyExact"
+  | "borrowExact"
+  | "supplyDecimals"
+  | "borrowDecimals"
+  | "collateralFactor"
+  | "liquidationThreshold"
+  | "oraclePriceOperateRaw"
+  | "oraclePriceLiquidateRaw"
+  | "oraclePriceDebtPerCol"
+  | "oraclePriceLiquidateDebtPerCol"
+>;
+
+const legRow = (leg: "borrow" | "supply", r: FluidRiskFigures, sym: string): ProvInput => ({
+  label: leg,
+  value: `${formatExactDecimal(leg === "borrow" ? r.borrowExact : r.supplyExact)} ${sym}`,
+  kind: "chain",
+  pclass: "state",
+  note: `settled ${leg === "borrow" ? "debt" : "collateral"} @ head`,
+});
+
+/** One of the vault oracle's two prices, from its raw where that is the figure
+ *  the page works with. */
+const oracleRow = (which: "Operate" | "Liquidate", r: FluidRiskFigures, debtSym: string): ProvInput => {
+  const [price, raw] =
+    which === "Operate"
+      ? [r.oraclePriceDebtPerCol, r.oraclePriceOperateRaw]
+      : [r.oraclePriceLiquidateDebtPerCol, r.oraclePriceLiquidateRaw];
+  const places = 27 + r.borrowDecimals - r.supplyDecimals;
+  const note = `configs.oraclePrice${which}`;
+  return {
+    label: "oracle price",
+    kind: "chain",
+    pclass: "oracle",
+    ...(price == null
+      ? { value: "—", note }
+      : priceOperand(price, places >= 0 ? shiftDecimal(raw, places) : null, { unit: debtSym, note })),
+  };
+};
+
+const limitRow = (
+  label: string,
+  field: "collateralFactor" | "liquidationThreshold",
+  r: FluidRiskFigures,
+): ProvInput => ({
+  label,
+  value: `${formatExact(r[field] * 100)}%`,
+  kind: "chain",
+  pclass: "state",
+  note: `configs.${field}`,
+});
+
 /** The position's ratio in the engine's own space. */
-const fluidRatioProv_ = (colSym: string, debtSym: string, vault: string, pair?: string): Provenance => ({
+const fluidRatioProv_ = (colSym: string, debtSym: string, r: FluidRiskFigures, pair?: string): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: recompute(
     "Recompute borrow ÷ (supply × oracle liquidate-price) from the same positionByNftId call — scripts/verify-fluid-chain.mjs proves the identity",
   ),
   summary: `The position's ratio — settled ${debtSym} debt ÷ (settled ${colSym} collateral × the vault oracle's liquidate price), every input from ONE resolver read at the same block. This is the exact quantity Fluid's liquidation engine compares with the vault's liquidation threshold. A borrow is checked against the collateral factor at the oracle's operate price.`,
-  contract: vaultContract(vault, pair),
+  contract: vaultContract(r.vault, pair),
   via: `${LANE_VIA} · derived ratio`,
   formula: "borrow ÷ (supply × oracle price)",
-  inputs: [
-    { label: "borrow", kind: "chain", pclass: "state", note: "settled debt @ head" },
-    { label: "supply", kind: "chain", pclass: "state", note: "settled collateral @ head" },
-    { label: "oracle price", kind: "chain", pclass: "oracle", note: "configs.oraclePriceLiquidate" },
-  ],
+  inputs: [legRow("borrow", r, debtSym), legRow("supply", r, colSym), oracleRow("Liquidate", r, debtSym)],
 });
 
 /** Liquidation price — the debt-per-col price at which the ratio hits the
  *  vault's liquidation threshold. */
-const fluidLiqPriceProv_ = (colSym: string, debtSym: string, vault: string, pair?: string): Provenance => ({
+const fluidLiqPriceProv_ = (colSym: string, debtSym: string, r: FluidRiskFigures, pair?: string): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: recompute("Recompute borrow ÷ (supply × liquidationThreshold) from the same positionByNftId call"),
   summary: `Liquidation price — the ${colSym} price (in ${debtSym}, the vault's own price space) at which this position's ratio hits the vault's liquidation threshold: borrow ÷ (supply × threshold), every input from one resolver read at the same block (the liquidation equation rearranged for price).`,
-  contract: vaultContract(vault, pair),
+  contract: vaultContract(r.vault, pair),
   via: `${LANE_VIA} · derived ratio`,
   formula: "borrow ÷ (supply × liquidation threshold)",
   inputs: [
-    { label: "borrow", kind: "chain", pclass: "state", note: "settled debt @ head" },
-    { label: "supply", kind: "chain", pclass: "state", note: "settled collateral @ head" },
-    { label: "liquidation threshold", kind: "chain", pclass: "state", note: "configs.liquidationThreshold" },
+    legRow("borrow", r, debtSym),
+    legRow("supply", r, colSym),
+    limitRow("liquidation threshold", "liquidationThreshold", r),
   ],
 });
 
-const fluidRoomProv_ = (colSym: string, debtSym: string, vault: string, pair?: string): Provenance => ({
+const fluidRoomProv_ = (colSym: string, debtSym: string, r: FluidRiskFigures, pair?: string): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   verify: recompute(
     "Recompute supply × oraclePriceOperate × collateralFactor − borrow from the same positionByNftId call",
   ),
   summary: `Room to borrow, in ${debtSym}. The ${colSym} collateral at the price the vault's oracle gives for a borrow, times the vault's collateral factor, less the debt, and 0 where the debt is past that. Every input comes from one resolver read at the same block.`,
-  contract: vaultContract(vault, pair),
+  contract: vaultContract(r.vault, pair),
   via: `${LANE_VIA} · derived amount`,
-  formula: "supply × oracle price × collateral factor − borrow",
+  formula: "max(0, supply × oracle price × collateral factor − borrow)",
   inputs: [
-    { label: "supply", kind: "chain", pclass: "state", note: "settled collateral @ head" },
-    { label: "oracle price", kind: "chain", pclass: "oracle", note: "configs.oraclePriceOperate" },
-    { label: "collateral factor", kind: "chain", pclass: "state", note: "configs.collateralFactor" },
-    { label: "borrow", kind: "chain", pclass: "state", note: "settled debt @ head" },
+    legRow("supply", r, colSym),
+    oracleRow("Operate", r, debtSym),
+    limitRow("collateral factor", "collateralFactor", r),
+    legRow("borrow", r, debtSym),
   ],
 });
 
@@ -143,23 +197,23 @@ export const vaultConfigProv = (
 export const fluidRatioProv = (
   colSym: string,
   debtSym: string,
-  vault: string,
+  r: FluidRiskFigures,
   pair?: string,
   readBy?: ServerRead | null,
-): Provenance => stampServerRead(fluidRatioProv_(colSym, debtSym, vault, pair), readBy);
+): Provenance => stampServerRead(fluidRatioProv_(colSym, debtSym, r, pair), readBy);
 export const fluidLiqPriceProv = (
   colSym: string,
   debtSym: string,
-  vault: string,
+  r: FluidRiskFigures,
   pair?: string,
   readBy?: ServerRead | null,
-): Provenance => stampServerRead(fluidLiqPriceProv_(colSym, debtSym, vault, pair), readBy);
+): Provenance => stampServerRead(fluidLiqPriceProv_(colSym, debtSym, r, pair), readBy);
 export const fluidRoomProv = (
   colSym: string,
   debtSym: string,
-  vault: string,
+  r: FluidRiskFigures,
   pair?: string,
   readBy?: ServerRead | null,
-): Provenance => stampServerRead(fluidRoomProv_(colSym, debtSym, vault, pair), readBy);
+): Provenance => stampServerRead(fluidRoomProv_(colSym, debtSym, r, pair), readBy);
 export const liveBorrowRateProv = (vault: string, pair?: string, readBy?: ServerRead | null): Provenance =>
   stampServerRead(liveBorrowRateProv_(vault, pair), readBy);

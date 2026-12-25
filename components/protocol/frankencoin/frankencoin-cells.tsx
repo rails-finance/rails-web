@@ -143,7 +143,7 @@ function transitionOf(
     beforeProv: beforeProv(what, sym, coords, rawBefore, readBefore && what !== "minted"),
     change: `${sign}${f(changeN)}`,
     changeExact: `${sign}${formatExactFromString(exactChange?.replace(/^-/, ""), Math.abs(changeN))}`,
-    changeProv: changeProv(what, sym, coords),
+    changeProv: changeProv(what, sym, coords, { after, before }),
     shownAsIs: true,
   };
 }

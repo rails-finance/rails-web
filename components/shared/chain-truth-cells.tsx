@@ -118,7 +118,10 @@ function UsdChip({
   const off = offPar(atToday ? today : amount > 0 ? usd.value / amount : null, symbol);
   return (
     <OffParFigure off={off}>
-      <Prov info={atToday ? todayUsdProv(`${symbol} held`, symbol) : usd.prov} value={formatUsdValue(value)}>
+      <Prov
+        info={atToday ? todayUsdProv(`${symbol} held`, symbol, [{ symbol, amount, price: today }]) : usd.prov}
+        value={formatUsdValue(value)}
+      >
         <ValuePill changed={changed}>
           <span className={off?.band ? OFF_PAR_BAND : undefined}>{fmtUsdChip(value)}</span>
         </ValuePill>

@@ -24,6 +24,7 @@ import {
 import { Pause, Play } from "lucide-react";
 import { EventSteps } from "@/components/shared/event-steps";
 import { Prov, type Provenance } from "@/components/shared/provenance";
+import { sumRows, type SumSpan } from "@/lib/shared/sum-receipt";
 import { InlineAssetCluster } from "@/components/shared/inline-asset-cluster";
 import {
   FlowCursorContext,
@@ -257,10 +258,17 @@ export function BusyFlows({ model }: BusyFlowsProps) {
 
 // ── The lifetime's totals, as the Explanation's bullets ─────────────────────
 
-const throughputProv = (what: string, figure: string, priced: string, formula: string): Provenance => ({
+const throughputProv = (
+  what: string,
+  figure: string,
+  priced: string,
+  formula: string,
+  span: SumSpan | undefined,
+): Provenance => ({
   kind: "chain-derived",
   summary: `${what} over the position's life. Every such flow its events record, ${priced}, added up (${figure}).`,
   formula,
+  ...(span ? { inputs: sumRows(span) } : {}),
 });
 
 /** What the scrubber reports for the panel's Totals: the throughput over the
@@ -285,6 +293,9 @@ export type FlowsTotalsData = {
   /** The events a figure leaves out for want of a price (`leftOutWords`). */
   depositedLeft?: string;
   borrowedLeft?: string;
+  /** The events each figure adds up, for its receipt. */
+  depositedSpan?: SumSpan;
+  borrowedSpan?: SumSpan;
 };
 
 export function flowsTotals(model: FlowModel, since: string | null): FlowsTotalsData {
@@ -302,6 +313,33 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     const by = model.rows.at(-1)?.leftBy;
     if (by) return leftOutWords([...keys].flatMap((k) => by[k] ?? []));
     return leftOutWords(leftOutOf(model.rows.flatMap((r) => r.legs.filter((l) => keys.has(l.bucket)))));
+  };
+  // How many events the inflows add up, each once whatever its legs (a borrow's
+  // debt, interest and fee), and the first and last of them; the
+  // days they came in on where the rows carry no legs (`FlowDayRow.legs`).
+  const span = (side: FlowSide): SumSpan | undefined => {
+    const keys = new Set(model.buckets.filter((b) => b.side === side && b.dir === "in").map((b) => b.key));
+    const out: SumSpan & { events: number } = { events: 0, first: null, last: null, leftOut: left(side) || undefined };
+    const counted = new Set<string>();
+    for (const r of model.rows)
+      for (const l of r.legs) {
+        const n = (l.sumOf?.events ?? 1) - (l.leftOut ?? 0);
+        if (!keys.has(l.bucket) || n <= 0) continue;
+        // A leg that stands for several events of one asset counts them all.
+        const id = l.sumOf ? undefined : l.event;
+        if (id == null || !counted.has(id)) out.events += n;
+        if (id != null) counted.add(id);
+        const ts = l.ts ?? (model.start + r.day * 86_400_000) / 1000;
+        out.first = Math.min(out.first ?? ts, ts);
+        out.last = Math.max(out.last ?? ts, ts);
+      }
+    const into = (cum: Record<string, number>) => [...keys].reduce((s, k) => s + (cum[k] ?? 0), 0);
+    const days = model.rows.filter((r, i) => into(r.cum) > (i > 0 ? into(model.rows[i - 1].cum) : 0));
+    if (out.events > 0 && days.every((r) => r.legs.some((l) => keys.has(l.bucket)))) return out;
+    const at = (r?: { day: number }) => (r ? model.start / 1000 + r.day * 86_400 : null);
+    return days.length > 0
+      ? { of: "days", events: days.length, first: at(days[0]), last: at(days.at(-1)), leftOut: out.leftOut }
+      : undefined;
   };
   const collLeft = left("collateral");
   const debtLeft = left("debt");
@@ -328,6 +366,8 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
     since,
     priced: model.words.throughput ?? "each at the oracle price at its block",
     formula: model.words.throughputFormula ?? "Σ amount × price at block",
+    depositedSpan: span("collateral"),
+    borrowedSpan: span("debt"),
     ...(collLeft && !gapIn("collateral") ? { depositedLeft: collLeft } : {}),
     ...(debtLeft && !gapIn("debt") ? { borrowedLeft: debtLeft } : {}),
   };
@@ -336,8 +376,8 @@ export function flowsTotals(model: FlowModel, since: string | null): FlowsTotals
 /** The Totals bullets: "Deposited $2.5M, borrowed $2.3M, 92 transactions",
  *  "Turned over about 4 times", "over the days with a price" where some have none. */
 export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
-  const fig = (v: string, what: string) => (
-    <Prov info={throughputProv(what, v, t.priced, t.formula)}>
+  const fig = (v: string, what: string, span: SumSpan | undefined) => (
+    <Prov info={throughputProv(what, v, t.priced, t.formula, span)}>
       <span className="font-medium tabular-nums">{v}</span>
     </Prov>
   );
@@ -345,9 +385,9 @@ export function FlowsTotalsBullets({ t }: { t: FlowsTotalsData }) {
     <>
       <ExplainBullet data-flow-throughput="" data-anatomy="F11">
         <>
-          Deposited {fig(t.deposited, "Deposited")}
+          Deposited {fig(t.deposited, "Deposited", t.depositedSpan)}
           {t.depositedLeft && ` (${t.depositedLeft})`}
-          {t.borrowed && <>, borrowed {fig(t.borrowed, "Borrowed")}</>}
+          {t.borrowed && <>, borrowed {fig(t.borrowed, "Borrowed", t.borrowedSpan)}</>}
           {t.borrowed && t.borrowedLeft && ` (${t.borrowedLeft})`},{" "}
           <span className="whitespace-nowrap">
             <span className="font-medium tabular-nums" data-prov-exempt="">

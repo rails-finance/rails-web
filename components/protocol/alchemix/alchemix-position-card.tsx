@@ -239,6 +239,7 @@ export function alchemixListingSlots(
                 u.symbol ?? "underlying",
                 u.raw,
                 u.decimals,
+                { raw: collSettled.raw, symbol: collSettled.mytSymbol ?? "shares" },
                 collSettled.asOfBlock,
                 u.sharePriceRaw,
                 u.sharePriceAsOfBlock,

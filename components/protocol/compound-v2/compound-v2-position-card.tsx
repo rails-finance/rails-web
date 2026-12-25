@@ -749,7 +749,7 @@ export function useCompoundV2CardSlots({
             <Prov
               info={stampServerRead(
                 rate.avg
-                  ? avgBorrowRateProv()
+                  ? avgBorrowRateProv(rate.legs ?? [])
                   : borrowRateProv(rate.symbol, {
                       ...rate,
                       ctoken: ctokenOf(v.borrows.find((b) => b.symbol === rate.symbol)?.market ?? ""),
