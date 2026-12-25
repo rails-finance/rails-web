@@ -89,8 +89,11 @@ export interface Unread<P> {
 }
 export const noneUnread = <P>(): Unread<P> => ({ refused: new Set(), unusable: new Set() });
 
-async function ask(url: string): Promise<GroupedAnswer | null> {
+async function ask(url: string, stop?: AbortSignal): Promise<GroupedAnswer | null> {
+  if (stop?.aborted) return null;
   const ac = new AbortController();
+  const end = () => ac.abort();
+  stop?.addEventListener("abort", end);
   const timer = setTimeout(() => ac.abort(), READ_TIMEOUT_MS);
   try {
     const res = await fetch(url, { signal: ac.signal });
@@ -99,6 +102,21 @@ async function ask(url: string): Promise<GroupedAnswer | null> {
     return null;
   } finally {
     clearTimeout(timer);
+    stop?.removeEventListener("abort", end);
+  }
+}
+
+/** `p`, or null as soon as `stop` is aborted: a request still waiting in a
+ *  family's queue then holds no turn. */
+async function until<T>(p: Promise<T>, stop?: AbortSignal): Promise<T | null> {
+  if (!stop) return p;
+  if (stop.aborted) return null;
+  let end = () => {};
+  const stopped = new Promise<null>((go) => stop.addEventListener("abort", (end = () => go(null))));
+  try {
+    return await Promise.race([p, stopped]);
+  } finally {
+    stop.removeEventListener("abort", end);
   }
 }
 
@@ -108,13 +126,14 @@ const inTurn = (job: () => Promise<void>): Promise<void> => (turn = turn.then(jo
 
 /** Every pick's answer, a missed one absent; `live` false stops before the next
  *  group. `progress` is told the picks answered so far, and `unread` takes those
- *  answered to no use. */
+ *  answered to no use. `stop` ends the request under way and gives up its turn. */
 export async function readGroups<P, R>(
   groups: readonly (readonly P[])[],
   f: GroupedReads<P, R>,
   live: () => boolean,
   progress: (done: ReadonlyMap<P, R>) => void,
   unread: Unread<P> = noneUnread(),
+  stop?: AbortSignal,
 ): Promise<Map<P, R>> {
   const got = new Map<P, R>();
   const all = groups.flat();
@@ -132,8 +151,8 @@ export async function readGroups<P, R>(
         takeHeld(g);
         const need = g.filter((p) => !got.has(p));
         if (need.length === 0 || !live()) return;
-        const job = () => ask(f.url(need));
-        const answer = await (f.slot ? f.slot(job) : job());
+        const job = () => ask(f.url(need), stop);
+        const answer = await until(f.slot ? f.slot(job) : job(), stop);
         for (const p of need) {
           const name = f.name(p);
           const body = answer?.reads?.[name];
@@ -149,7 +168,7 @@ export async function readGroups<P, R>(
   await pass(groups);
   const missed = all.filter((p) => !got.has(p) && !unread.refused.has(p));
   if (missed.length > 0 && live()) {
-    await new Promise((go) => setTimeout(go, RETRY_AFTER_MS));
+    await until(new Promise((go) => setTimeout(go, RETRY_AFTER_MS)), stop);
     await pass(fewestGroups(missed, f));
   }
   return got;

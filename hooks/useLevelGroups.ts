@@ -47,6 +47,14 @@ export function useLevelGroups<P extends { blockNumber: number; timestamp: numbe
     told.again = again;
   }, [told, again]);
   const asks = f != null;
+  // A request under way ends with the page, or with other reads asked for in its
+  // place. A pick joining these reads lets it finish.
+  const stop = useRef<AbortController | null>(null);
+  useEffect(() => {
+    const ac = new AbortController();
+    stop.current = ac;
+    return () => ac.abort();
+  }, [asks, stands, round]);
   useEffect(() => {
     if (!f) return;
     const cut = groups();
@@ -68,6 +76,7 @@ export function useLevelGroups<P extends { blockNumber: number; timestamp: numbe
           if (live) told.set({ reading: { done: days - daysOf(asked.filter((p) => !done.has(p))), days } });
         },
         unread,
+        stop.current?.signal,
       );
       if (!live) return;
       for (const p of unread.refused) final.add(f.name(p));

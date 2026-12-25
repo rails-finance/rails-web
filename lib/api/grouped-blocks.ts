@@ -3,14 +3,16 @@
 // reference/lifetime-price-chart.md, "The liquidation price's reads").
 //
 // RULES.
-// - Each block is asked of rails-server by itself, whose store is keyed by
-//   block: one it holds is not read from the chain again in another group.
+// - Each block is the route's own read of it, from rails-server's store, which is
+//   keyed by block: one it holds is not read from the chain again in another
+//   group. Aave V4's route reads the chain where the store does not answer in
+//   time; LlamaLend's does so only for `start=1`, which no group asks for.
 // - A block that fails answers null and the others keep theirs. One the route
 //   refuses for good (400, 404) is named in `refused` too.
 // - No block is started after STOP_STARTING_MS, and the answer leaves by
 //   ANSWER_BY_MS with what is done, the rest null: the browser gives up at 25 s
 //   (lib/shared/level-reads.ts). The code assumes the function may run that long.
-// - An answer with a null in it is not cached. A whole one takes the shortest
+// - An answer with a null in it, or an incomplete state, is not cached. A whole one takes the shortest
 //   life its blocks' answers name, and none where one of them names none.
 //
 // SERVER-ONLY.
@@ -46,6 +48,7 @@ export async function answerBlocks(
   const bodies = new Map<string, unknown>();
   const caches: (string | null)[] = [];
   const refused: string[] = [];
+  let settled = true;
   let left = false;
   let next = 0;
   const worker = async () => {
@@ -58,10 +61,12 @@ export async function answerBlocks(
       try {
         const res = await one(new NextRequest(url, { headers: request.headers }));
         if (!left && (res.status === 400 || res.status === 404)) refused.push(name);
-        const body = res.ok ? ((await res.json()) as { chainStale?: boolean } | null) : null;
+        const body = res.ok ? ((await res.json()) as { chainStale?: boolean; complete?: boolean } | null) : null;
         // `chainStale` is a route's 200 for a read that failed.
         if (body == null || body.chainStale || left) continue;
         bodies.set(name, body);
+        // An Aave V3 family's state whose settings or prices are not in yet.
+        if (body.complete === false) settled = false;
         caches.push(res.headers.get("cache-control"));
       } catch (error) {
         console.error(`Grouped read, block ${name}:`, error);
@@ -87,6 +92,7 @@ export async function answerBlocks(
       headers: { "Cache-Control": "no-store" },
     });
   const named = caches.filter((c): c is string => !!c);
+  if (!settled) return Response.json(answer, { headers: { "Cache-Control": "no-store" } });
   if (named.length < caches.length) return Response.json(answer);
   const cache = named.reduce((a, b) => (lifeOf(b) < lifeOf(a) ? b : a));
   return Response.json(answer, { headers: { "Cache-Control": cache } });

@@ -49,7 +49,7 @@ const server = {
   chainReads: 0,
   asked: [],
   failing: new Set(),
-  refusing: new Map(),
+  instead: new Map(),
   live: new Set(),
   most: 0,
 };
@@ -139,7 +139,7 @@ const upstream = http.createServer(async (req, res) => {
   server.most = Math.max(server.most, ++open);
   await new Promise((go) => setTimeout(go, 3));
   open--;
-  const no = server.refusing.get(block);
+  const no = server.instead.get(block);
   if (no) return res.writeHead(no.status, { "content-type": "application/json" }).end(JSON.stringify(no.body));
   // An Aave V4 answer of 5xx stops the web asking for 30 s; a 4xx does not.
   if (server.failing.has(block)) return res.writeHead(u.pathname.includes("aave-v4") ? 404 : 502).end("{}");
@@ -258,7 +258,7 @@ beforeEach(() => {
     chainReads: 0,
     asked: [],
     failing: new Set(),
-    refusing: new Map(),
+    instead: new Map(),
     live: new Set(),
     most: 0,
   });
@@ -406,8 +406,8 @@ for (const [name, market] of [
   test(`${name}: a block with no such event is refused for good; one not settled yet is not`, async () => {
     const picks = picksOf(3);
     const [gone, early] = picks.map((p) => p.blockNumber);
-    server.refusing.set(gone, { status: 404, body: { code: "event_not_found" } });
-    server.refusing.set(early, { status: 409, body: { code: "not_settled" } });
+    server.instead.set(gone, { status: 404, body: { code: "event_not_found" } });
+    server.instead.set(early, { status: 409, body: { code: "not_settled" } });
     const { groups } = aaveV3HealthReader(WALLET, market);
     const answer = await route(groups.url(picks));
     assert.equal(answer.headers.get("cache-control"), "no-store");
@@ -429,3 +429,43 @@ for (const [name, market] of [
     assert.deepEqual([...unread.refused], [picks[0]]);
     assert.equal(sent.length, 1);
   });
+
+test("an Aave V3 state still incomplete goes out, and its group is not cached", async () => {
+  const picks = picksOf(3);
+  const q = new URLSearchParams({ wallet: WALLET, market: "core" });
+  const body = { ...state(q, picks[1].blockNumber), complete: false };
+  server.instead.set(picks[1].blockNumber, { status: 200, body });
+  const { groups } = aaveV3HealthReader(WALLET, "core");
+  const answer = await route(groups.url(picks));
+  assert.equal(answer.status, 200);
+  assert.equal(answer.headers.get("cache-control"), "no-store");
+  const unread = noneUnread();
+  const got = await readGroups(
+    cutGroups(picks),
+    groups,
+    () => true,
+    () => {},
+    unread,
+  );
+  assert.equal(got.size, 2);
+  assert.deepEqual([...unread.unusable], [picks[1]]);
+});
+
+test("a stopped read gives up its turn while its request waits in the family's queue", async () => {
+  const picks = picksOf(2);
+  const { groups } = FAMILIES[0].reader(WALLET);
+  const stop = new AbortController();
+  const waits = { ...groups, slot: () => new Promise(() => {}) };
+  const first = readGroups(
+    [picks],
+    waits,
+    () => !stop.signal.aborted,
+    () => {},
+    noneUnread(),
+    stop.signal,
+  );
+  const second = run({ groups }, picks);
+  stop.abort();
+  assert.equal((await first).size, 0);
+  assert.equal((await second).size, 2);
+});

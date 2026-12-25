@@ -42,9 +42,16 @@ const refused = new Set<number>();
 const unusable = new Set<number>();
 const urls: string[] = [];
 let answers: (() => void)[] = [];
-window.fetch = (async (url: string) => {
+let ended = 0;
+window.fetch = (async (url: string, init?: RequestInit) => {
   urls.push(url);
-  await new Promise<void>((go) => answers.push(go));
+  await new Promise<void>((go, no) => {
+    answers.push(go);
+    init?.signal?.addEventListener("abort", () => {
+      ended++;
+      no(new Error("aborted"));
+    });
+  });
   const blocks = new URL(url, "http://x").searchParams.get("blocks")!.split(",").map(Number);
   const reads = Object.fromEntries(
     blocks.map((b) => [
@@ -57,9 +64,13 @@ window.fetch = (async (url: string) => {
 
 let drawn: FlowTimeline | null = null;
 let renders = 0;
-function Page() {
+let root: ReturnType<typeof createRoot> | null = null;
+function Page({ wallet }: { wallet: string }) {
   const asking = useLevelsAsked();
-  const reader = useMemo<HealthReader | null>(() => ctokenHealthReader("compound-v2", "0xA1", ["eth", "dai"]), []);
+  const reader = useMemo<HealthReader | null>(
+    () => ctokenHealthReader("compound-v2", wallet, ["eth", "dai"]),
+    [wallet],
+  );
   const t = useFlowsHealth(timeline, { reader, source, events, liveHf: null, chartsShown: asking.asked });
   if (t !== drawn) renders++;
   drawn = t;
@@ -89,8 +100,13 @@ function Page() {
     for (const b of blocks) failing.add(b);
     for (const b of never) refused.add(b);
     for (const b of odd) unusable.add(b);
-    flushSync(() => createRoot(document.getElementById("root")!).render(h("section", null, h(Page))));
+    root = createRoot(document.getElementById("root")!);
+    flushSync(() => root!.render(h("section", null, h(Page, { key: "a", wallet: "0xA1" }))));
   },
+  /** The page of another wallet in this one's place. */
+  another: () => flushSync(() => root!.render(h("section", null, h(Page, { key: "b", wallet: "0xB2" })))),
+  /** Requests ended before their answer. */
+  ended: () => ended,
   mend: () => failing.clear(),
   /** Let the request that waits be answered. */
   answer() {

@@ -123,6 +123,19 @@ test("a call that fails again keeps the button", opts, async () => {
   assert.equal(await button.count(), 1);
 });
 
+test("a page left while it reads ends its request, and the next page's goes out at once", opts, async () => {
+  const { page, get } = await open([]);
+  const press = () => page.locator('[data-flow-level-toggle="ask"]').click();
+  await press();
+  await page.waitForFunction(() => window.t.urls().length === 1);
+  await get("another");
+  assert.equal(await get("ended"), 1);
+  await press();
+  // The first request's answer never comes.
+  await page.waitForFunction(() => window.t.urls().length === 2, null, { timeout: 2_000 });
+  assert.equal(await get("ended"), 1);
+});
+
 // ── The gap's days ──────────────────────────────────────────────────────────
 const D = 20_000;
 const read = (day, lt = 0.8) => ({ day: D + day, block: 100 + day, lt: { eth: lt, dai: 0 } });
