@@ -483,13 +483,18 @@ test(
   },
 );
 
-test("with the timeline synced, a reader's row stays where members come in above it", { skip }, async () => {
+/** With the timeline synced, a step from the row under the group waits for
+ *  members, and the reader's wheel drops it. `still`: the reader's system asks
+ *  for less motion, so the browser's snapping does not hold the row. */
+async function scrolledOn({ still = false, soon = false } = {}) {
   const o = await open({ paged: true, count: 900, sync: true, uneven: true });
-  const { ctx, page, hang, release, show, step, under, until } = o;
+  const { page, hang, show, step, under, until } = o;
+  if (still) await page.emulateMedia({ reducedMotion: "reduce" });
   await show();
   await under();
   await until((r) => r.at === "row");
-  await page.waitForTimeout(500);
+  // A wheel soon after a scroll the page made does not turn the snapping on.
+  if (!soon) await page.waitForTimeout(500);
   await hang(true);
   const { asked } = await o.read();
   await step(1);
@@ -506,35 +511,76 @@ test("with the timeline synced, a reader's row stays where members come in above
       );
       return Math.round(c.getBoundingClientRect().top);
     });
-  const was = await row();
-  await release();
-  await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
-  await page.waitForTimeout(800);
-  const now = await row();
-  assert.ok(Math.abs(now - was) <= 2, `${was} then ${now}`);
-  // Up through the group, no row moves but by the wheel.
-  const moved = [];
-  for (let i = 0; i < 12; i++) {
-    const mark = await page.evaluate(() => {
-      const el = [...document.querySelectorAll("[data-group-members] > [data-event-id]")].find(
-        (e) => e.getBoundingClientRect().top > 420 && e.getBoundingClientRect().top < window.innerHeight,
+  return { ...o, row };
+}
+
+for (const [how, was] of [
+  ["", {}],
+  [" once the reader scrolls soon after a step", { soon: true }],
+  [" with nothing snapping", { still: true }],
+])
+  test(`with the timeline synced, a reader's row stays where members come in above it${how}`, { skip }, async () => {
+    const { ctx, page, release, row } = await scrolledOn(was);
+    const at = await row();
+    await release();
+    await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+    await page.waitForTimeout(800);
+    const now = await row();
+    assert.ok(Math.abs(now - at) <= 2, `${at} then ${now}`);
+    // Up through the group, no row moves but by the wheel.
+    const moved = [];
+    for (let i = 0; i < 12; i++) {
+      const mark = await page.evaluate(() => {
+        const el = [...document.querySelectorAll("[data-group-members] > [data-event-id]")].find(
+          (e) => e.getBoundingClientRect().top > 420 && e.getBoundingClientRect().top < window.innerHeight,
+        );
+        return el && [el.dataset.eventId, el.getBoundingClientRect().top + window.scrollY, window.scrollY];
+      });
+      await page.mouse.wheel(0, -200);
+      await page.waitForTimeout(350);
+      if (!mark) continue;
+      const by = await page.evaluate(
+        (id) => document.querySelector(`[data-event-id="${id}"]`)?.getBoundingClientRect().top,
+        mark[0],
       );
-      return el && [el.dataset.eventId, el.getBoundingClientRect().top + window.scrollY, window.scrollY];
-    });
-    await page.mouse.wheel(0, -200);
-    await page.waitForTimeout(350);
-    if (!mark) continue;
-    const by = await page.evaluate(
-      (id) => document.querySelector(`[data-event-id="${id}"]`)?.getBoundingClientRect().top,
-      mark[0],
+      if (by != null) moved.push(Math.round(by - (mark[1] - mark[2])));
+    }
+    assert.ok(moved.length >= 8, `${moved.length} read`);
+    assert.ok(
+      moved.every((m) => m > 100 && m < 300),
+      moved.join(" "),
     );
-    if (by != null) moved.push(Math.round(by - (mark[1] - mark[2])));
+    await ctx.close();
+  });
+
+test("members the reader presses for open where the press was", { skip }, async () => {
+  const { ctx, page, show } = await open({ paged: true, count: 900 });
+  await show();
+  const top = () =>
+    page.evaluate(() => {
+      const last = [...document.querySelectorAll("[data-group-members] > [data-event-id]")].find(
+        (e) => parseInt(e.dataset.eventId.split(":")[2], 16) === 401,
+      );
+      return last && Math.round(last.getBoundingClientRect().top);
+    });
+  const button = page.locator('[data-group-page-side="older"] button');
+  for (let i = 0; i < 5; i++) {
+    await button.evaluate((b) => window.scrollBy(0, b.getBoundingClientRect().top - 400));
+    await page.waitForTimeout(200);
   }
-  assert.ok(moved.length >= 8, `${moved.length} read`);
-  assert.ok(
-    moved.every((m) => m > 100 && m < 300),
-    moved.join(" "),
-  );
+  // The row under the button is the one chosen, both in view.
+  await page.evaluate(() => {
+    const group = document.querySelector("[data-flow-folder]");
+    [...document.querySelectorAll("[data-pane-card]")]
+      .find((c) => !group.contains(c) && group.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)
+      .setAttribute("data-pane-at", "");
+  });
+  const was = await top();
+  assert.ok(was > 200 && was < 400, `the last member held at ${was}`);
+  await button.click();
+  await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+  await page.waitForTimeout(400);
+  assert.ok(Math.abs((await top()) - was) <= 2, `${was} then ${await top()}`);
   await ctx.close();
 });
 
