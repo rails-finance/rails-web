@@ -290,6 +290,8 @@ const iporFeeNotTakenProv_ = (
 const TOTAL_AGAINST_SUM = {
   equal: "This vault's totalAssets() is that sum.",
   "less-fee": "This vault's totalAssets() is that sum less the management fee not yet taken.",
+  "less-fee-differs":
+    "This vault's totalAssets() is that sum less the management fee not yet taken and the amount not in a row.",
   differs: "This vault's totalAssets() differs from the rows by the amount not in a row.",
   unread: "This vault's totalAssets() did not answer at this block.",
 } as const;

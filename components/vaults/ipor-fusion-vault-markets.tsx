@@ -209,7 +209,7 @@ export function IporFusionMarketsTile({
     ...(rewardsUnread ? ["the rewards claim manager"] : []),
   ];
   const extra: VaultAssetRow[] = [];
-  let against: "equal" | "less-fee" | "differs" | "unread" = y.totalAssets ? "equal" : "unread";
+  let against: "equal" | "less-fee" | "less-fee-differs" | "differs" | "unread" = y.totalAssets ? "equal" : "unread";
   let denominator = book;
   if (book != null && y.totalAssets) {
     const total = BigInt(y.totalAssets.raw);
@@ -237,7 +237,7 @@ export function IporFusionMarketsTile({
     }
     const remainder = total - (book - fee);
     if (remainder !== ZERO) {
-      against = "differs";
+      against = fee > ZERO ? "less-fee-differs" : "differs";
       const abs = amount(remainder < ZERO ? -remainder : remainder);
       if (remainder > ZERO) denominator = book + remainder;
       extra.push({

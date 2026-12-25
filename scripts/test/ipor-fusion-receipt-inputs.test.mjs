@@ -27,6 +27,10 @@ test("a row's share lists its amount and the rows' sum", () => {
   whole(info);
   assert.equal(((num(info, "this row") / num(info, "the rows' sum")) * 100).toPrecision(4), "55.42");
   assert.match(info.summary, /less the management fee not yet taken/);
+  assert.match(
+    P.iporShareProv(C, { ...f, total: "less-fee-differs" }).summary,
+    /not yet taken and the amount not in a row/,
+  );
   assert.match(P.iporShareProv(C, { ...f, total: "differs" }).summary, /differs from the rows/);
   assert.match(P.iporShareProv(C, { ...f, total: "unread" }).summary, /did not answer/);
   const empty = P.iporShareProv(C, { ...f, amount: "0", book: "0", total: "equal" });
@@ -75,7 +79,12 @@ test("the vaults counts come back from their rows", () => {
   const s = vaultRosterShownProv(12, 40, ["Asset: USDC"]);
   assert.equal(num(s, "vaults holding") - num(s, "left out"), 12);
   assert.doesNotMatch(s.summary, /registry/, "the preset's words stay with the preset");
-  assert.match(vaultRosterShownProv(12, 40, [`Endorsed ${PRESET_NOTE}`]).summary, /registry/);
+  const under = (preset) => vaultRosterShownProv(12, 40, [`${preset} ${PRESET_NOTE}`]).summary;
+  assert.match(under("Endorsed"), /registry/);
+  assert.doesNotMatch(under("Endorsed"), /census/);
+  assert.match(under("10+ holders"), /census/);
+  assert.doesNotMatch(under("10+ holders"), /registry/);
+  assert.match(under("10+ holders or Yearn endorsed"), /census block\. Endorsement is/);
 });
 
 test("no receipt names a server variable", () => {
