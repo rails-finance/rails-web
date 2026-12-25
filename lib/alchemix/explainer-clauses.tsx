@@ -42,7 +42,7 @@
 // than the card draws) and `alchemixBetweenReadingsClauses` (what earmarked debt
 // and the share price did between the reading before and this block).
 
-import { feeCharged } from "@/lib/alchemix/protocol-fee";
+import { feeCharged, feePercent } from "@/lib/alchemix/protocol-fee";
 import { repayOverOffered, repayTakenRaw } from "@/lib/alchemix/repay-credit";
 import type {
   AlchemixStateAtBlockFromReading,
@@ -349,7 +349,16 @@ export function alchemixEventClauses(
       }
       // A fee of "0" (a market at 0 bps) states nothing, as force_repay does.
       const collateralFee = ctx.resolvedAtCapture?.collateralFee;
-      if (collateralFee != null && feeCharged(collateralFee)) {
+      if (collateralFee == null) {
+        out.push(
+          clause(
+            <>
+              A repay is charged a redemption fee on the earmarked debt it clears. This one&rsquo;s was not read, so no
+              figure is given.
+            </>,
+          ),
+        );
+      } else if (feeCharged(collateralFee)) {
         out.push(
           clause(
             protocolFeeBps != null ? (
@@ -656,8 +665,16 @@ export function alchemixEventClauses(
                   charges on every redemption on top of the shares the Transmuter gets and pays to Alchemix&rsquo;s
                   protocol fee receiver. The rest went to the Transmuter, which pays its stakers in them.
                 </>
-              ) : (
+              ) : protocolFeeBps === 0 ? (
                 <>Those {myt} went to the Transmuter, which pays its stakers in them.</>
+              ) : (
+                <>
+                  Those {myt} went to the Transmuter, which pays its stakers in them, less the market&rsquo;s{" "}
+                  {protocolFeeBps == null
+                    ? "redemption fee, whose rate was not read"
+                    : `${feePercent(protocolFeeBps)} redemption fee`}
+                  .
+                </>
               ),
             ),
           );
@@ -703,7 +720,13 @@ export function alchemixEventClauses(
               <>
                 Here it cleared {shown(cleared.amountRaw, sym)} of earmarked debt, measured from this position&rsquo;s
                 readings either side of it, and took {myt} from the collateral for it
-                {protocolFeeBps ? <>, including the market&rsquo;s redemption fee.</> : <>.</>}
+                {protocolFeeBps === 0 ? (
+                  <>.</>
+                ) : protocolFeeBps == null ? (
+                  <>, including the market&rsquo;s redemption fee, whose rate was not read.</>
+                ) : (
+                  <>, including the market&rsquo;s redemption fee.</>
+                )}
               </>,
             ),
           );
