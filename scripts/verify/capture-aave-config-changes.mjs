@@ -10,9 +10,13 @@
 //   BASE=http://localhost:3046 node scripts/verify/capture-aave-config-changes.mjs
 //   ONLY=spark-0xc277,…  re-captures those and keeps the rest of the file.
 //   PROBE=spark:0xc277…,core:0xfb93…  prints what those pages draw and writes nothing.
+//
+// Each page's liquidation button is pressed (beside a pane the levels wait for
+// it), and a read naming up to 12 blocks (`blocks=`) is kept a block at a time.
 import { chromium } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHART, answersOf, pressLevels } from "./lib/level-reads.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3046";
 const pos = (name, market, wallet) => ({ name, market, wallet });
@@ -109,10 +113,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     let switches = null;
     page.on("response", async (r) => {
       const u = new URL(r.url());
+      // One block (`block=`) or a group of up to 12 (`blocks=`), each named
+      // `<block>:<tx>`.
       if (READ_PATHS.has(u.pathname) && r.ok()) {
         try {
-          const s = await r.json();
-          reads[`${s.block}:${s.txHash}`] = { route: u.pathname, ...cut(s) };
+          for (const [, s] of answersOf(r.url(), await r.json()))
+            reads[`${s.block}:${s.txHash}`] = { route: u.pathname, ...cut(s) };
         } catch {}
       }
       if (u.pathname.endsWith("/account-switches") && r.ok()) {
@@ -127,29 +133,31 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
     });
     await page.goto(BASE + pathOf(p), { waitUntil: "domcontentloaded", timeout: 240000 });
+    // Beside a pane the levels are read once the liquidation button is
+    // pressed, in groups of up to 12 blocks (TO-DO-ui-jobs 1161).
+    const levels = await pressLevels(page);
     await page
       .waitForFunction(
-        () =>
-          document
-            .querySelector("[data-price-heading] [data-price-picker]")
-            ?.getAttribute("aria-label")
-            ?.includes("Health factor"),
+        () => document.querySelector("[data-price-picker]")?.getAttribute("aria-label")?.includes("Health factor"),
         null,
         { timeout: 180000 },
       )
       .catch(() => {});
     // The change reads land after the picks' view.
     await page.waitForTimeout(Number(process.env.SETTLE_MS ?? 15000));
-    const drawn = await page.evaluate(() => ({
-      life: (document.querySelector("[data-flows-combined] [data-flow-pips]")?.getAttribute("data-flow-life") ?? "")
-        .split("-")
-        .map(Number),
-      markers: [...document.querySelectorAll("[data-flows-combined] [data-flow-change]")].map((m) => ({
-        days: (m.getAttribute("data-flow-change-days") ?? "").split(",").map(Number),
-        blocks: (m.getAttribute("data-flow-change-blocks") ?? "").split(",").filter(Boolean).map(Number),
-        label: m.querySelector("button")?.getAttribute("aria-label") ?? "",
-      })),
-    }));
+    const drawn = await page.evaluate(
+      (CHART) => ({
+        life: (document.querySelector(`${CHART} [data-flow-pips]`)?.getAttribute("data-flow-life") ?? "")
+          .split("-")
+          .map(Number),
+        markers: [...document.querySelectorAll(`${CHART} [data-flow-change]`)].map((m) => ({
+          days: (m.getAttribute("data-flow-change-days") ?? "").split(",").map(Number),
+          blocks: (m.getAttribute("data-flow-change-blocks") ?? "").split(",").filter(Boolean).map(Number),
+          label: m.querySelector("button")?.getAttribute("aria-label") ?? "",
+        })),
+      }),
+      CHART,
+    );
     out.positions.push({
       ...p,
       path: pathOf(p),
@@ -157,7 +165,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       reads: Object.values(reads).sort((a, b) => a.block - b.block),
       ...drawn,
     });
-    console.log(p.name, Object.keys(reads).length, "reads", drawn.markers.length, "markers", drawn.life.join("-"));
+    console.log(
+      p.name,
+      `button ${levels}`,
+      Object.keys(reads).length,
+      "reads",
+      drawn.markers.length,
+      "markers",
+      drawn.life.join("-"),
+    );
     for (const m of drawn.markers) console.log("   ", m.blocks.join(","), m.label.slice(0, 160));
     if (probe)
       for (const r of Object.values(reads).sort((a, b) => a.block - b.block))

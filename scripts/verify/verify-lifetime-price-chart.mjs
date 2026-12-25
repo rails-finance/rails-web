@@ -1284,7 +1284,9 @@ const only = process.env.FIXTURES ? new RegExp(process.env.FIXTURES) : null;
 /** The pages whose liquidation button was pressed, and the two /api counts. */
 const pressed = new WeakSet();
 const OPEN_API_MAX = 30;
-const PRESS_API_MAX = 60;
+/** With the reads in groups of up to 12 blocks (TO-DO-ui-jobs 1161), a press
+ *  sends about 5 requests; a fall back to a block at a time would pass 60. */
+const PRESS_API_MAX = 10;
 
 const DAY = 86_400;
 /** A day in the panel's words ("26 Oct '26") as a UTC day number. */
@@ -5008,7 +5010,7 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     const page = await ctx.newPage();
     // The page's /api calls, counted apart before and after the liquidation
     // button is pressed: opening stays within OPEN_API_MAX, and a press may
-    // start up to PRESS_API_MAX more (HEALTH_READS_MAX block reads).
+    // start up to PRESS_API_MAX more (its HEALTH_READS_MAX blocks, 12 a request).
     const apiCalls = { open: 0, press: 0 };
     // Every press of the button while it asks is marked, whichever check
     // makes it: the page reports the click before its reads start.

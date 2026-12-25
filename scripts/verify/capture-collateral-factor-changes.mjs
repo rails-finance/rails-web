@@ -9,10 +9,14 @@
 //   BASE=http://localhost:3043 node scripts/verify/capture-collateral-factor-changes.mjs
 //   ONLY=cv3-arb-0x6ed2,…  re-captures those and keeps the rest of the file.
 //
+// Each page's liquidation button is pressed (beside a pane the levels wait for
+// it), and a read naming up to 12 blocks (`blocks=`) is kept a block at a time.
+//
 // Needs a dev server with the RPC env set; reads block times through it.
 import { chromium } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHART, answersOf, pressLevels, readPathOf } from "./lib/level-reads.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3043";
 export const POSITIONS = [
@@ -154,12 +158,12 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       const isRead =
         u.pathname === "/api/chain/compound/factors-at-block" ||
         (u.pathname === "/api/chain/ctoken-liquidity-at" && u.searchParams.get("factors"));
+      // One block (`block=`) or a group of up to 12 (`blocks=`), each block's
+      // answer kept as the route gave it for that block.
       if (isRead && r.ok()) {
-        const block = u.searchParams.get("block");
-        u.searchParams.delete("block");
-        readUrl = u.pathname + u.search;
+        readUrl = readPathOf(r.url());
         try {
-          reads[block] = await r.json();
+          for (const [block, answer] of answersOf(r.url(), await r.json())) reads[block] = answer;
         } catch {}
       }
       if (
@@ -173,27 +177,29 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
     });
     await page.goto(BASE + pathOf(p), { waitUntil: "domcontentloaded", timeout: 240000 });
+    // Beside a pane the levels are read once the liquidation button is
+    // pressed, in groups of up to 12 blocks (TO-DO-ui-jobs 1161).
+    const levels = await pressLevels(page);
     await page
       .waitForFunction(
-        () =>
-          document
-            .querySelector("[data-price-heading] [data-price-picker]")
-            ?.getAttribute("aria-label")
-            ?.includes("Health factor"),
+        () => document.querySelector("[data-price-picker]")?.getAttribute("aria-label")?.includes("Health factor"),
         null,
         { timeout: 180000 },
       )
       .catch(() => {});
     await page.waitForTimeout(6000);
-    const drawn = await page.evaluate(() => ({
-      life: (document.querySelector("[data-flows-combined] [data-flow-pips]")?.getAttribute("data-flow-life") ?? "")
-        .split("-")
-        .map(Number),
-      markers: [...document.querySelectorAll("[data-flows-combined] [data-flow-change]")].map((m) => ({
-        days: (m.getAttribute("data-flow-change-days") ?? "").split(",").map(Number),
-        label: m.querySelector("button")?.getAttribute("aria-label") ?? "",
-      })),
-    }));
+    const drawn = await page.evaluate(
+      (CHART) => ({
+        life: (document.querySelector(`${CHART} [data-flow-pips]`)?.getAttribute("data-flow-life") ?? "")
+          .split("-")
+          .map(Number),
+        markers: [...document.querySelectorAll(`${CHART} [data-flow-change]`)].map((m) => ({
+          days: (m.getAttribute("data-flow-change-days") ?? "").split(",").map(Number),
+          label: m.querySelector("button")?.getAttribute("aria-label") ?? "",
+        })),
+      }),
+      CHART,
+    );
     // Each read block's time, through the dev server's chain reads.
     const blocks = Object.keys(reads)
       .map(Number)
@@ -212,7 +218,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       reads: blocks.map((b) => ({ block: b, ts: times[b], answer: reads[String(b)] })),
       ...drawn,
     });
-    console.log(p.name, blocks.length, "reads", drawn.markers.length, "markers", drawn.life.join("-"));
+    console.log(
+      p.name,
+      `button ${levels}`,
+      blocks.length,
+      "reads",
+      drawn.markers.length,
+      "markers",
+      drawn.life.join("-"),
+    );
     await ctx.close();
   }
   await browser.close();
