@@ -312,6 +312,9 @@ export interface TimelineEventsState {
   /** The rows held are every one the filters leave of the whole history. Its
    *  groups can still hold matches whose days are not read. */
   matchesWhole: boolean;
+  /** Something the page alone narrows by is on: a read by place takes the
+   *  types, the assets and the dates. */
+  pageNarrows: boolean;
   /** The filters as a group's header answers them. */
   folderAxes: FolderFilterAxes;
   /** The filters as a read of the whole history takes them; null with none on,
@@ -908,9 +911,9 @@ export function useTimelineEvents(
     [passesAxes, dateRange],
   );
 
-  const isFiltered =
-    actionHiddenSet.size > 0 ||
-    hiddenAssetSet.size > 0 ||
+  // What the page alone narrows by: a read by place takes the types, the assets
+  // and the dates (`placeFilter`).
+  const pageNarrows =
     hiddenCounterpartySet.size > 0 ||
     hiddenVersionSet.size > 0 ||
     // A stale ?hidePlaces= on a timeline with no Place axis has no pill to
@@ -918,8 +921,8 @@ export function useTimelineEvents(
     (hiddenPlaceSet.size > 0 && sortedEvents.some((e) => getEventPlaceKeys(e).length > 0)) ||
     // Rows the page hides by id (a map filter); absent on every other page.
     (hideIds?.size ?? 0) > 0 ||
-    dateRange !== null ||
     sizeView != null;
+  const isFiltered = actionHiddenSet.size > 0 || hiddenAssetSet.size > 0 || dateRange !== null || pageNarrows;
 
   // A list with gaps is read again under a filter, over the whole history
   // (hooks/usePlacedTimeline.ts); its groups then carry their matches.
@@ -1392,8 +1395,10 @@ export function useTimelineEvents(
     gapped,
     reach: !gapped || !isFiltered ? null : reachOf(placed, placeKey),
     matchesWhole: gapped
-      ? overLife && placed!.held >= placed!.total
-      : win.state === "whole" && olderCount === 0 && !olderCountIsFloor,
+      ? overLife && !pageNarrows && placed!.held >= placed!.total
+      : // A list read by place with no gap left is the whole history, whatever cut it opened on.
+        placed != null || (win.state === "whole" && olderCount === 0 && !olderCountIsFloor),
+    pageNarrows,
     folderAxes,
     placeFilter,
     filterKey: JSON.stringify([

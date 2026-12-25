@@ -540,5 +540,25 @@ test("the sheet and the card draw no dollars but alUSD's debt at its $1 face", a
   const listed = JSON.stringify(list);
   assert.ok(!listed.includes("$"), `the price list carries no "$": ${listed}`);
   assert.ok(!list.some((a) => a.symbol === "USDC"), "no price row for the underlying");
+  // With the vault's answer in hand the share price is that answer, and both
+  // rows carry a receipt.
+  const read = alchemixPriceAssets(
+    {
+      formatted: 2.5,
+      underlying: {
+        symbol: "USDC",
+        formatted: 2.505862,
+        decimals: 6,
+        sharePriceRaw: "1002345",
+        sharePriceAsOfBlock: 23_000_000,
+      },
+    } as never,
+    "mvUSDC",
+    "alUSD",
+    { coords: { chainId: 1, lineKey: "eth-alusd", tokenId: "1" }, mytAddress: null },
+  );
+  assert.equal(read[0].price, 1.002345);
+  assert.equal(read[0].info?.source?.block, 23_000_000);
+  assert.equal(read[1].info?.kind, "derived");
   assert.ok(!alchemixPriceReason("USDC", "mvUSDC", "alUSD").includes("$"), "the reason claims no dollar value");
 });

@@ -34,7 +34,8 @@
 //   p. the strip under the pane's cards reads Chart, Figures, Redemptions (on a
 //      Trove; then Map, where maps are drawn), each a tab controlling the one
 //      card in view; Figures has its second row, Overview, Collateral, Debt,
-//      Risk and limits. Under Overview the event's sheet stands with its
+//      Risk and limits, less a side the event's sheet states nothing of
+//      (`figureTabs`). Under Overview the event's sheet stands with its
 //      breakdown off and its explanation under it, Learn more inside; under
 //      each part the sheet stands with its breakdown on and the explanation
 //      hidden; on Chart the chart is in view and Figures is not. The pane
@@ -62,13 +63,16 @@ const SUBJECTS = [
   },
 ];
 /** The positions whose events open in the pane, each with its tabs: `map`
- *  where one more may follow, once the position's map is read. */
+ *  where one more may follow, once the position's map is read. `figureTabs`:
+ *  the second row under Figures (lib/shared/figure-tabs.ts), Overview and a tab
+ *  for each part the event's sheet states something of. */
 const PANE_SUBJECTS = [
   {
     name: "Liquity V2 Trove …870154",
     path: "/ethereum/liquity-v2/trove/WETH/102247037494986730506041632222868001124387697185626929998095238518734059870154",
     id: "0x6b124d875bcd9a5ba55e9cc18a91268b8239444d057192d65b7e8f97cb1cf506_157",
     tabs: ["Chart", "Figures", "Redemptions"],
+    figureTabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
     map: true,
   },
   {
@@ -76,22 +80,24 @@ const PANE_SUBJECTS = [
     path: "/ethereum/ebisu/WBTC/75911241408635389930317354588378809432274724767733080584082611717827843647638",
     id: "0x8496531fb5d25fc73d0d2df3695176b44d86f057871e9b89a5de224f16590a18-0",
     tabs: ["Chart", "Figures", "Redemptions"],
+    figureTabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   {
     name: "Aave V3 0xc593…5948",
     path: "/ethereum/aave-v3/0xc593352eefa7c45863525a3194870929fd6f5948",
     id: "borrow:0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2:0xfe55122b7ee1b28604cf49aff91b97e4e09c34168149c2227ef466bd02bafaff:4",
     tabs: ["Chart", "Figures"],
+    figureTabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
   {
     name: "SparkLend 0x0298…ad71",
     path: "/ethereum/spark/0x0298d28efed13158bb33dc0e7e0b9f7e8fa9ad71",
     id: "borrow:0x37f8b34cebe4ede79eadad59b3984bdca265aa0bd518f11393059869df6fbaca:99",
     tabs: ["Chart", "Figures"],
+    figureTabs: ["Overview", "Collateral", "Debt", "Risk and limits"],
   },
 ];
-/** The second row under Figures (lib/shared/figure-tabs.ts), the same on each. */
-const FIGURE_TABS = ["Overview", "Collateral", "Debt", "Risk and limits"];
+const PART_OF = { Collateral: "collateral", Debt: "debt", "Risk and limits": "risk" };
 /** Learn more: T4, or the "?" a family passes into the footer
  *  (verify-anatomy-codes.mjs reads it the same way). */
 const LEARN_MORE = '[data-anatomy~="T4"], button[aria-label^="Learn more"]';
@@ -478,6 +484,15 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
           sheetShown: sheets.some(shown),
           breakdown: sheets[0]?.getAttribute("data-sheet-breakdown") ?? null,
           topline: pane.querySelectorAll("[data-sheet-topline]").length,
+          // The sides whose headline has a figure other than zero, by tab; a
+          // symbol's digits (1INCH) are no figure.
+          stated: ["Collateral", "Debt"].filter((t) => {
+            const side = body("figures")
+              ?.querySelector(`[data-topline-headline="${t.toLowerCase()}"]`)
+              ?.cloneNode(true);
+            side?.querySelectorAll("[data-reveal-tip], [data-prov-hidden]").forEach((e) => e.remove());
+            return /[1-9]/.test((side?.textContent ?? "").replace(/\w*[A-Za-z]{2,}\w*/g, " "));
+          }),
           chart: !!chart && shown(chart),
           switches: document.querySelectorAll(
             "[data-event-pane] [data-sheet-switch], [data-pane-head] [data-sheet-switch]",
@@ -507,9 +522,14 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     .catch(() => {});
   const over = await readPane(s.id).catch(() => null);
   const second = await figureTabWords(page);
+  const want = s.figureTabs;
   check(
-    `p. ${s.name} @${width}: the pane's tabs read ${TABS.join(", ")}, Figures chosen, and under it ${FIGURE_TABS.join(", ")}`,
-    !!over && tabsOk(over, "figures") && over.figure === "overview" && second?.join() === FIGURE_TABS.join(),
+    `p. ${s.name} @${width}: the pane's tabs read ${TABS.join(", ")}, Figures chosen, and under it ${want.join(", ")}, with a headline for each side`,
+    !!over &&
+      tabsOk(over, "figures") &&
+      over.figure === "overview" &&
+      second?.join() === want.join() &&
+      over.stated.join() === want.filter((t) => t === "Collateral" || t === "Debt").join(),
     JSON.stringify(over && { tabs: over.tabs.map((t) => t.text), open: over.open, named: over.named, second }),
   );
   check(
@@ -525,7 +545,7 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
       over.switches === 0,
     said(over),
   );
-  for (const part of ["collateral", "debt", "risk"]) {
+  for (const part of want.slice(1).map((t) => PART_OF[t])) {
     const pressed = await openFigureTab(page, part);
     const r = await readPane(s.id).catch(() => null);
     check(
@@ -562,9 +582,16 @@ for (const [s, width] of PANE_SUBJECTS.flatMap((s) => [1280, 390].map((w) => [s,
     .waitFor({ state: "attached", timeout: 60000 })
     .catch(() => {});
   const next = await readPane(other ?? "").catch(() => null);
+  const nextTabs = await figureTabWords(page);
   check(
-    `q. ${s.name} @${width}: another event selected keeps Figures and its Debt tab, and shows its own sheet`,
-    moved && !!next && next.open === "figures" && next.figure === "debt" && next.sheet && next.sheets === 1,
+    `q. ${s.name} @${width}: another event selected keeps Figures and its Debt tab, or Overview where it has neither the tab nor a debt headline, and shows its own sheet`,
+    moved &&
+      !!next &&
+      next.open === "figures" &&
+      (next.figure === "debt" ||
+        (next.figure === "overview" && !nextTabs?.includes("Debt") && !next.stated.includes("Debt"))) &&
+      next.sheet &&
+      next.sheets === 1,
     said(next),
   );
   check(`p. ${s.name} @${width}: no page error`, errors.length === 0, errors.join("; "));

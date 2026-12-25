@@ -162,7 +162,7 @@ import { MemberRevealContext, MemberRow, WholeRunContext } from "@/components/sh
 import type { DisplayedTimelineRow, TimelineAxesView, TimelineEventsState } from "@/hooks/useTimelineEvents";
 import { FolderMembersProvider, useFolderMembers, type FolderMembersReader } from "@/lib/shared/folder-members";
 import { filteredEventCount } from "@/lib/shared/timeline-folder-filter";
-import { matchDays, sameDays, wholeGroup } from "@/lib/shared/match-days";
+import { allDaysWords, matchDays, sameDays, wholeGroup } from "@/lib/shared/match-days";
 import { FilterPillChip, PILL_NEUTRAL, PILL_SET_TONE } from "@/components/shared/filter-bar/filter-pill";
 import {
   folderAggregates,
@@ -3066,7 +3066,26 @@ function ChainTruthTimelineBody({
         countNote={
           countNote ??
           (scrubbed && found === "unread" && tl.reach !== "failed"
-            ? "All days shown until every match is loaded"
+            ? allDaysWords({
+                reading:
+                  tl.reach === "reading" ||
+                  loadOlder?.state === "loading" ||
+                  (tl.displayedRows ?? []).some(
+                    (r) => r.kind === "folder" && folders.stateOf(r.folder.responseId)?.status === "pending",
+                  ),
+                scrolls: tl.reach === "life" && !tl.pageNarrows && !!placed?.gaps.length && !refused,
+                // A control the page shows: a gap's, or the searched line's.
+                press: refused
+                  ? null
+                  : tl.reach === "loaded" && placed?.gaps.length
+                    ? "more"
+                    : searched && loadOlder
+                      ? loadOlder.state === "failed"
+                        ? "failed"
+                        : "older"
+                      : null,
+                groups: tl.matchesWhole,
+              })
             : undefined)
         }
         still={still}

@@ -58,3 +58,24 @@ export function matchDays(p: {
   }
   return days;
 }
+
+/** Why every day stands at full strength under a filter, and what the reader
+ *  can do about it. */
+export function allDaysWords(p: {
+  /** The filter's answer, a group's events or the older ones are on their way. */
+  reading: boolean;
+  /** Matches not held load as the reader scrolls. */
+  scrolls: boolean;
+  /** Events not held load at a press: those in a gap, or the older ones, whose
+   *  read can have failed. */
+  press: "more" | "older" | "failed" | null;
+  /** The list holds every event, and a group's matches have no known day. */
+  groups: boolean;
+}): string {
+  if (p.reading) return "All days shown until every match is loaded.";
+  if (p.scrolls) return "All days shown. Scroll to load more matches.";
+  if (p.press === "failed") return "All days shown. The older events did not load.";
+  if (p.press) return `All days shown. Load ${p.press === "more" ? "more" : "the older"} events to find every match.`;
+  if (p.groups) return "All days shown. Load every event in the groups to find every match.";
+  return "All days shown. This page does not hold every match.";
+}

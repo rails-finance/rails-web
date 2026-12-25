@@ -402,9 +402,10 @@ export function useAlchemistPosition({
   });
 
   const priceView = live?.collateral ?? position.figures.collateral ?? null;
+  const mytAddress = live?.collateral.mytAddress ?? null;
   const priceAssets = useMemo<LatestPriceAsset[]>(
-    () => alchemixPriceAssets(priceView, mytSymbol, sym),
-    [priceView, mytSymbol, sym],
+    () => alchemixPriceAssets(priceView, mytSymbol, sym, { coords, mytAddress }),
+    [priceView, mytSymbol, sym, coords, mytAddress],
   );
   const priceReason = alchemixPriceReason(priceView?.underlying?.symbol ?? null, mytSymbol, sym);
 
