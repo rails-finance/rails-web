@@ -292,7 +292,7 @@ function closedFigures(
   ) => (n == null ? { label, value: "—", tip: missing } : { label, value: amount(n, sym, info, digits), tip });
   const taken = life ? life.liquidations.length + life.settlements.length > 0 : status !== "closed";
   return [
-    openForFigure(life && [life], {
+    openForFigure(life, {
       label: W.openFor,
       tip: life?.reopened ? W.openForLastTip : W.openForTip,
       unread: missing,

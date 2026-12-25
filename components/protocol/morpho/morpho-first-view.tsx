@@ -377,7 +377,7 @@ export function MorphoFirstView({
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },
     figures: FIGURES,
     closedFigures: [
-      openForFigure(life?.to != null ? [life] : null, {
+      openForFigure(life?.to != null ? life : null, {
         label: W.openFor,
         tip: reopened ? W.openForLastTip : W.openForTip,
         unread: W.unread,

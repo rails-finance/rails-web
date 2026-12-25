@@ -285,19 +285,13 @@ export function aaveV3FlowTimeline(
   };
 }
 
-/** A price of 1 for every asset the legs name: what reads no value counts a
- *  leg whether it is priced or not. */
-export function unitPrices(legs: readonly FlowEventLeg[]): Record<string, number> {
-  const one: Record<string, number> = {};
-  for (const l of legs) if (l.address) one[l.address.toLowerCase()] = 1;
-  return one;
-}
+/** The legs at a price of 1 each: what reads no value counts a leg whether it
+ *  is priced or not. */
+export const unitPriced = (legs: FlowEventLeg[]): FlowEventLeg[] => legs.map((l) => ({ ...l, price: 1 }));
 
 /** The events with every leg counted, priced or not: for what reads no value. */
-function aaveV3UnvaluedEvents(events: BaseActivityEvent[]): FlowEvent[] {
-  const legs = events.filter(isAaveV3Event).flatMap((e) => aaveV3FlowLegs(e, new Set()));
-  return aaveV3FlowEvents(events, unitPrices(legs))?.events ?? [];
-}
+const aaveV3UnvaluedEvents = (events: BaseActivityEvent[]): FlowEvent[] =>
+  aaveV3FlowEvents(events, undefined, (ev, liqTxs) => unitPriced(aaveV3FlowLegs(ev, liqTxs)))?.events ?? [];
 
 /** The days these events fall on and the side each moved: the strip's marks
  *  under a filter. Its values are not read. */
@@ -339,13 +333,14 @@ export function aaveV3Lives(events: BaseActivityEvent[]): AccountLife[] {
 export function aaveV3FlowEvents(
   events: BaseActivityEvent[],
   todayPrices: Record<string, number> | undefined,
+  legsOf: typeof aaveV3FlowLegs = aaveV3FlowLegs,
 ): { events: FlowEvent[]; used: Set<string> } | null {
   const ordered = inChainOrder(events.filter(isAaveV3Event));
   if (ordered.length === 0) return null;
   const liqTxs = aaveV3LiquidationTxs(ordered);
   return flowEventsFromLegs(
     ordered,
-    (ev) => aaveV3FlowLegs(ev, liqTxs),
+    (ev) => legsOf(ev, liqTxs),
     (ev) => {
       const ctx = ev.context.data;
       // The balances the row states after it: a liquidation's supply figures

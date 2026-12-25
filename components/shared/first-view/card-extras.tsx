@@ -126,23 +126,28 @@ export function spanWords(seconds: number): string {
   return `${(days / 365.25).toFixed(1)} years`;
 }
 
-const openForProv: Provenance = {
-  kind: "derived",
-  via: "added up across the position's events",
-  summary:
-    "Open for. The time from each opening of the position to the event that left it holding nothing, added up over its lives.",
-  formula: "Σ (emptied − opened)",
-};
+const NOT_ENDED = "The events listed here do not show the position ending, so this figure is not shown.";
 
-/** A closed position's "Open for": its lives (`to` null while open) added
- *  up; "—" with `unread` while the page has not read its whole history. */
+/** A closed position's "Open for": the life its page tells; "—" with `unread`
+ *  where the page has not read its whole history, and with NOT_ENDED where no
+ *  event ended the life (`to` null). */
 export function openForFigure(
-  lives: readonly { from: number; to: number | null }[] | null,
+  life: { from: number; to: number | null } | null,
   words: { label: string; tip: string; unread: string },
 ): FirstViewFigure {
-  if (!lives) return { label: words.label, value: "—", tip: words.unread };
-  const open = lives.reduce((t, l) => t + Math.max(0, (l.to ?? l.from) - l.from), 0);
-  return { label: words.label, value: <Prov info={openForProv}>{spanWords(open)}</Prov>, tip: words.tip };
+  if (life?.to == null) return { label: words.label, value: "—", tip: life ? NOT_ENDED : words.unread };
+  const { from, to } = life;
+  const info: Provenance = {
+    kind: "derived",
+    via: "from the dates of two of the position's events",
+    summary: `Open for. ${words.tip}`,
+    formula: "emptied − opened",
+    inputs: [
+      { label: "opened", value: formatDate(from), kind: "derived", note: "the date of the event that opened it" },
+      { label: "emptied", value: formatDate(to), kind: "derived", note: "the date of the event that emptied it" },
+    ],
+  };
+  return { label: words.label, value: <Prov info={info}>{spanWords(to - from)}</Prov>, tip: words.tip };
 }
 
 const firstToLastProv: Provenance = {

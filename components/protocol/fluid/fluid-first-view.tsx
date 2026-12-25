@@ -233,7 +233,7 @@ function closedFigures(
   const P = FLUID_LIFE_PROV;
   const [coll, debt] = [fluidLegName(v, "supply", chain), fluidLegName(v, "borrow", chain)];
   return [
-    openForFigure([{ from: life.from, to: life.to }], {
+    openForFigure(life, {
       label: W.openFor,
       tip: life.reopened ? W.openForLastTip : W.openForTip,
       unread: W.unread,

@@ -27,17 +27,17 @@ export interface AaveFamilyLife {
   /** The transaction that emptied it was a liquidation's. */
   endedByLiquidation: boolean;
   /** The highest stated balance of each reserve within the life, by `peakKey`. */
-  peaks: ReadonlyMap<string, StatedBalance>;
+  peaks: Readonly<Record<string, StatedBalance>>;
 }
 
 /** A balance as its event states it: `amount` a decimal, which a small one
  *  writes with an exponent ("3e-7"), `raw` the chain's integer. */
-interface StatedBalance {
+export interface StatedBalance {
   amount: string;
   raw: string | undefined;
 }
 
-const peakKey = (side: Side, address: string) => `${side}:${address.toLowerCase()}`;
+export const peakKey = (side: Side, address: string) => `${side}:${address.toLowerCase()}`;
 
 /** What both families' event rows say of the balances after them. */
 interface FamilyContext {
@@ -85,15 +85,17 @@ export const statesChainBalances = (events: readonly BaseActivityEvent[]): boole
   events.every((e) => contextOf(e).balanceBasis === "chain" || statedAfter(e).length === 0);
 
 /** Whether the account's latest life holds a liquidation; null where its lives
- *  are not known. `events` is the whole history. */
+ *  are not known. `events` is the whole history, and `life` its last life as
+ *  the page has it. */
 export function lastLifeLiquidated(
   lives: readonly AccountLife[] | null,
   events: readonly BaseActivityEvent[],
+  life: AaveFamilyLife | null,
 ): boolean | null {
-  const life = lives?.[lives.length - 1];
-  if (!life) return null;
+  const last = lives?.[lives.length - 1];
+  if (!last) return life && life.liquidatedAt != null;
   return events.some(
-    (e) => isLiquidation(e) && e.timestamp >= life.from && (life.to == null || e.timestamp <= life.to),
+    (e) => isLiquidation(e) && e.timestamp >= last.from && (last.to == null || e.timestamp <= last.to),
   );
 }
 
@@ -108,10 +110,10 @@ export function aaveFamilyLastLife(
   const to = life.to;
   const within = events.filter((e) => e.timestamp >= life.from && e.timestamp <= to);
   const seized = within.filter(isLiquidation);
-  const peaks = new Map<string, StatedBalance>();
+  const peaks: Record<string, StatedBalance> = {};
   for (const e of within)
     for (const [key, held] of statedAfter(e))
-      if (Number(held.amount) > Number(peaks.get(key)?.amount ?? 0)) peaks.set(key, held);
+      if (Number(held.amount) > Number(peaks[key]?.amount ?? 0)) peaks[key] = held;
   return {
     from: life.from,
     to,
@@ -156,11 +158,11 @@ function rawOf({ amount, raw }: StatedBalance, decimals: number): string {
 function peaksWithin<R extends PeakReserve>(
   reserves: readonly R[],
   side: Side,
-  peaks: ReadonlyMap<string, StatedBalance>,
+  peaks: Readonly<Record<string, StatedBalance>>,
 ): R[] {
   return reserves.flatMap((r) => {
     if (r.decimalsUnread) return [r];
-    const held = peaks.get(peakKey(side, r.address));
+    const held: StatedBalance | undefined = peaks[peakKey(side, r.address)];
     return held == null ? [] : [{ ...r, amount: Number(held.amount), amountRaw: rawOf(held, r.decimals) }];
   });
 }
