@@ -57,8 +57,14 @@ const page = await context.newPage();
 /** Every row, top to bottom: id and whether it is a redemption. Beside a pane
  *  a long list draws only the rows near the window, so the whole list is drawn
  *  for the read and Sync timeline goes back off for the steps. */
+let drewWhole = false;
 const rowsOf = async () => {
-  const whole = await drawWholeList(page).catch(() => ({ synced: false }));
+  const whole = await drawWholeList(page).catch((e) => ({
+    synced: false,
+    complete: false,
+    error: e.message.split("\n")[0],
+  }));
+  drewWhole = whole.complete === true;
   const rows = await page.$$eval("[data-spine-list] [data-event-id]", (els) =>
     els.map((e) => ({
       id: e.getAttribute("data-event-id"),
@@ -96,6 +102,8 @@ if (!trove) {
   notChecked("every part", `none of the ${TROVES.length} Trove(s) tried draws two redemptions beside a pane`);
 } else {
   console.log(`· ${trove}: ${rows.length} rows, ${rows.filter((r) => r.redemption).length} redemptions`);
+  // The steps below count against every row: a part would pass on fewer.
+  check("the Trove's list draws whole for the row count", drewWhole);
   // The page opens on the row for today. The first step back is the newest
   // event: a read there, if it is a redemption, is set aside.
   await stepBack();

@@ -136,9 +136,16 @@ const eventId = (r) => `${r.tx_hash.startsWith("0x") ? r.tx_hash : `0x${r.tx_has
 async function drawnRows(page) {
   // Beside a pane a long list draws only the rows near the window: the whole
   // list is drawn for the read, and Sync goes back off for the selects after.
-  const whole = await drawWholeList(page).catch(() => ({ synced: false }));
+  const whole = await drawWholeList(page).catch((e) => ({
+    synced: false,
+    complete: false,
+    error: e.message.split("\n")[0],
+  }));
   const rows = await readRows(page);
   await restoreNearRows(page, whole.synced).catch(() => {});
+  // A part of the rows would pass the checks on them: the run stops instead.
+  if (whole.complete !== true)
+    throw new Error(`drawnRows: the list did not draw whole (${whole.error ?? `${whole.drawn} of ${whole.loaded}`})`);
   return rows;
 }
 function readRows(page) {

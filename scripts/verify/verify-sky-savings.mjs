@@ -528,7 +528,17 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
   // selected. A rate change's row is no event of the holder's. Beside a pane a
   // long list draws only the rows near the window, so it is drawn whole for
   // the ids, and Sync goes back off for the selects that follow.
-  const whole = await drawWholeList(p2).catch(() => ({ synced: false }));
+  // A list not drawn whole gives a part of the ids: the checks on them fail.
+  const whole = await drawWholeList(p2).catch((e) => ({
+    synced: false,
+    complete: false,
+    error: e.message.split("\n")[0],
+  }));
+  check(
+    "mixed page: the list draws whole for the ids",
+    whole.complete === true,
+    whole.error ?? `${whole.drawn} of ${whole.loaded} rows`,
+  );
   const ids = await p2.evaluate(
     (ROW) =>
       [...document.querySelectorAll("[data-event-id]")]
@@ -548,7 +558,7 @@ check("rate history lists every change", rows === String(rates.data.ssr.length),
     }
     check(
       `mixed page: the pane draws every event's ${tab}`,
-      ids.length > 0 && said[tab].length === ids.length,
+      whole.complete === true && ids.length > 0 && said[tab].length === ids.length,
       `${said[tab].length} of ${ids.length}`,
     );
   }

@@ -111,7 +111,10 @@ const READS_MAX = FULL || FIXTURES.length > 0 ? Infinity : 40;
 const DAY = Math.floor(Date.now() / 86_400_000);
 const nameHash = (name) => [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 const leftOut = new Set();
-const sampled = (name) => name === "Liquity V2" || (nameHash(name) + DAY) % 5 === 0;
+// Liquity V2, the reference, and Ebisu, whose listing check 3c stands
+// (overnight-session, 24 Dec 2026), run every day.
+const ALWAYS = new Set(["Liquity V2", "Ebisu"]);
+const sampled = (name) => ALWAYS.has(name) || (nameHash(name) + DAY) % 5 === 0;
 const wants = (name) => {
   if (FIXTURES.length > 0) return FIXTURES.some((f) => name.toLowerCase().includes(f));
   if (FULL || sampled(name)) return true;
