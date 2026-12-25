@@ -20,7 +20,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ error: "address must be 0x followed by 40 hex characters" }, { status: 400 });
   if (redeemerFixture(request.nextUrl.searchParams.get("fixture"))) {
     const saved = await redeemerDaysFixture(address);
-    return saved ? NextResponse.json(saved) : NextResponse.json({ error: "not found" }, { status: 404 });
+    return saved
+      ? NextResponse.json({ ...saved, fixture: true })
+      : NextResponse.json({ error: "not found" }, { status: 404 });
   }
   const base = process.env.RAILS_API_URL;
   if (!base) {

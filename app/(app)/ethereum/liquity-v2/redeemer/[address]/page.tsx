@@ -44,10 +44,11 @@ export default async function LiquityV2RedeemerPage({ params, searchParams }: Pr
   const { address: raw } = await params;
   const address = normalizeRedeemer(raw);
   if (!address) notFound();
-  if (address !== raw) redirect(liquityV2RedeemerHref(address));
   const { fixture: asked } = await searchParams;
   const name = Array.isArray(asked) ? asked[0] : asked;
   const fixture = name && railFixturesAllowed(process.env) ? name : null;
+  if (address !== raw)
+    redirect(`${liquityV2RedeemerHref(address)}${fixture ? `?fixture=${encodeURIComponent(fixture)}` : ""}`);
   const initial = fixture
     ? redeemerFixture(fixture)
       ? await redeemerRowsFixture(address)

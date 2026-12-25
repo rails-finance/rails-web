@@ -29,7 +29,7 @@ test("a sum lists how many rows it adds, the first and last date, and the newest
     "redemption rows added": "14",
     first: "12 Aug 2025",
     last: "25 Oct 2025",
-    "Rows through block": "23,652,800",
+    "rows through block": "23,652,800",
   });
 });
 

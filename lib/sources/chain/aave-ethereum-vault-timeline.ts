@@ -148,6 +148,7 @@
 // array on the server before the slice is taken, so no aggregate on the page is
 // a window's arithmetic.
 
+import { laneWords } from "@/lib/shared/logs-lane";
 import { decodeAbiParameters, parseAbi, parseAbiItem, toEventSelector, type PublicClient } from "viem";
 import { chainLogsClient, isRateLimited, servingLogsRpcEnv } from "./rpc";
 import {
@@ -627,7 +628,7 @@ export async function loadAaveEthereumVaultTimelineWithTail(
       logsOut: (tail ? tail.logsOut : 0) + outLogs.length,
       refetched,
       refetchDiffered,
-      lane,
+      lane: laneWords(lane),
       fromBlock: 0,
       toBlock: opts.blockNumber,
       cutBalance: tail ? tail.cutBalance : null,

@@ -128,6 +128,7 @@
 // block the HOLDER chose by transacting, and no field here holds a difference
 // between two of them.
 
+import { laneWords } from "@/lib/shared/logs-lane";
 import {
   createPublicClient,
   decodeAbiParameters,
@@ -458,7 +459,7 @@ export async function loadMorphoBaseVaultTimelineWithTail(
   // so a missing lane is stated only where a sweep needs it.
   if (!logs && chainId === BASE_CHAIN_ID)
     return {
-      timeline: { ...base_, unread: `${lane} is not set on this deployment` },
+      timeline: { ...base_, unread: `the ${laneWords(lane)} is not set on this deployment` },
       store: null,
       allEvents: [],
       continueBuild: null,
@@ -470,7 +471,7 @@ export async function loadMorphoBaseVaultTimelineWithTail(
     /** One `eth_getLogs`, over an explicit range on the backfill lane. */
     const sweepRange = (topics: (string | null)[], from: number, to: bigint | number): Promise<RawLog[]> =>
       !logs
-        ? Promise.reject(new Error(`${lane} is not set on this deployment`))
+        ? Promise.reject(new Error(`the ${laneWords(lane)} is not set on this deployment`))
         : (logs.request({
             method: "eth_getLogs",
             params: [{ address, topics, fromBlock: hexBlock(from), toBlock: hexBlock(to) }],
@@ -661,7 +662,7 @@ export async function loadMorphoBaseVaultTimelineWithTail(
       logsOut: (tail ? tail.logsOut : 0) + logsOut,
       refetched,
       refetchDiffered,
-      lane,
+      lane: laneWords(lane),
       fromBlock: opts.fromBlock,
       toBlock: opts.blockNumber,
       cutBalance: tail ? tail.cutBalance : null,

@@ -116,7 +116,7 @@ export function redeemerSumProv(
           ]),
       end("first", span.first),
       ...(span.operations > 1 ? [end("last", span.last)] : []),
-      ...(servedThru ? [row("Rows through block", n(Number(servedThru)))] : []),
+      ...(servedThru ? [row("rows through block", n(Number(servedThru)))] : []),
     ],
   };
 }

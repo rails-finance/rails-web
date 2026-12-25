@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   if (!DAY_RE.test(from) || !DAY_RE.test(to))
     return NextResponse.json({ error: "from and to must be UTC day numbers" }, { status: 400 });
   if (redeemerFixture(request.nextUrl.searchParams.get("fixture")))
-    return NextResponse.json(await boldDailyFixture(Number(from), Number(to)));
+    return NextResponse.json({ ...(await boldDailyFixture(Number(from), Number(to))), fixture: true });
   const base = process.env.RAILS_API_URL;
   if (!base) {
     console.error("RAILS_API_URL environment variable is not set");
