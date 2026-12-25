@@ -1287,6 +1287,33 @@ const OPEN_API_MAX = 30;
 /** With the reads in groups of up to 12 blocks (TO-DO-ui-jobs 1161), a press
  *  sends about 5 requests; a fall back to a block at a time would pass 60. */
 const PRESS_API_MAX = 10;
+/** The answers a 1280 view read at a block, by fixture, for its 390 view's
+ *  press: `<route and query without the block>|<block>[:<tx>]` → answer. */
+const savedReads = {};
+const blockRead = (u) => u.searchParams.get("block") != null || u.searchParams.get("blocks") != null;
+const readPath = (u) => {
+  const q = new URL(u);
+  for (const k of ["block", "blocks", "tx"]) q.searchParams.delete(k);
+  q.searchParams.sort();
+  return q.pathname + q.search;
+};
+/** A read's names: each block of its `blocks=` group, or its one `block=`
+ *  (with `:<tx>` where it names a transaction). */
+const blockNames = (u) => {
+  const group = u.searchParams.get("blocks");
+  const tx = u.searchParams.get("tx");
+  const one = u.searchParams.get("block") + (tx ? `:${tx}` : "");
+  return (group != null ? [...new Set(group.split(",").filter(Boolean))] : [one]).map((b) => `${readPath(u)}|${b}`);
+};
+/** `[name, answer]` for each block a response answers; missed blocks left out. */
+const blockAnswers = (u, body) => {
+  if (u.searchParams.get("blocks") == null) return body == null ? [] : [[blockNames(u)[0], body]];
+  const reads = body && typeof body === "object" ? body.reads : null;
+  if (!reads || typeof reads !== "object") return [];
+  return Object.entries(reads)
+    .filter(([, a]) => a != null)
+    .map(([b, a]) => [`${readPath(u)}|${b}`, a]);
+};
 
 const DAY = 86_400;
 /** A day in the panel's words ("26 Oct '26") as a UTC day number. */
@@ -5028,6 +5055,43 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     page.on("request", (r) => {
       if (new URL(r.url()).pathname.startsWith("/api/")) apiCalls[pressed.has(page) ? "press" : "open"]++;
     });
+    // Reads at a block (`block=` or `blocks=`): the 1280 view keeps every
+    // answer, and at 390 a press is answered from them, so the chain is read
+    // once a fixture (manager, 25 Dec 2026). The 390 view's opening reads go
+    // to the page as before; a press's block with no saved answer is answered
+    // null and named in the check below.
+    const saved = (savedReads[pg.id] ??= new Map());
+    const replay = { served: 0, missing: [] };
+    if (width >= 640) {
+      page.on("response", async (r) => {
+        const u = new URL(r.url());
+        if (!u.pathname.startsWith("/api/") || !r.ok() || !blockRead(u)) return;
+        try {
+          for (const [name, answer] of blockAnswers(u, await r.json())) saved.set(name, answer);
+        } catch {}
+      });
+    } else {
+      await page.route(
+        (url) => url.pathname.startsWith("/api/") && blockRead(url),
+        async (route) => {
+          const u = new URL(route.request().url());
+          const names = blockNames(u);
+          const got = names.map((n) => [n, saved.get(n) ?? null]);
+          // An opening read the 1280 view did not make goes to the page. A
+          // press is marked by the click, so a read whose answers are all
+          // saved is served from them whichever side of the mark it falls.
+          if (!pressed.has(page) && got.some(([, a]) => a == null)) return route.continue();
+          replay.served += got.filter(([, a]) => a != null).length;
+          replay.missing.push(...got.filter(([, a]) => a == null).map(([n]) => n));
+          const body = u.searchParams.get("blocks") != null ? { reads: Object.fromEntries(got) } : got[0][1];
+          await route.fulfill({
+            status: body == null ? 404 : 200,
+            contentType: "application/json",
+            body: JSON.stringify(body),
+          });
+        },
+      );
+    }
     const errors = [];
     helpLowersSheet = 0;
     page.on("pageerror", (e) => errors.push(e.message));
@@ -5391,6 +5455,12 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
         `${tag}: the liquidation button's press starts at most ${PRESS_API_MAX} more`,
         apiCalls.press <= PRESS_API_MAX,
         `${apiCalls.press}`,
+      );
+    if (pressed.has(page) && width < 640)
+      check(
+        `${tag}: the press is answered from the 1280 view's reads, none from the chain`,
+        replay.missing.length === 0,
+        `${replay.served} answered; no saved answer for ${replay.missing.slice(0, 6).join(", ") || "none"}`,
       );
     await ctx.close();
   }
