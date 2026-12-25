@@ -6,6 +6,7 @@
 // panel; LifetimeFlowsPanel calls it with its view toggle's state.
 
 import { createContext } from "react";
+import type { LevelReads } from "@/lib/shared/level-reads";
 
 /** The liquidation prices of a page whose charts open with it: they cost a
  *  read per event day, so the page reads them once the reader asks. */
@@ -19,5 +20,8 @@ export interface FlowsLevelsAsk {
   word?: string;
 }
 export const FlowsLevelsAskContext = createContext<FlowsLevelsAsk | null>(null);
+
+/** How far those reads are, from the timeline the chart draws. */
+export const FlowsLevelReadsContext = createContext<LevelReads | null>(null);
 
 export const FlowsChartsShownContext = createContext<((shown: boolean) => void) | null>(null);

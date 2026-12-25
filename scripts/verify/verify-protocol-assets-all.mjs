@@ -49,8 +49,21 @@ function rosterWithAssets() {
   return out;
 }
 
+// A sample by default, so a pass against a deployment does not spend its read
+// budget here (the whole file took 80 hostFetch reads on 24 Dec 2026): about a
+// third of the explorers, a different share each UTC day, and as many of their
+// "In <protocol>" links as READS_MAX leaves room for. FULL=1 reads them all.
+// What the sample left out is printed with the verdict.
+const FULL = process.env.FULL === "1";
+const READS_MAX = FULL ? Infinity : 40;
+let reads = 0;
+const read = (url, init) => {
+  reads += 1;
+  return hostFetch(url, init);
+};
+const lists = new Map();
 const get = async (p) => {
-  const r = await hostFetch(`${BASE}${p}`, { redirect: "manual" });
+  const r = await read(`${BASE}${p}`, { redirect: "manual" });
   return { status: r.status, html: r.status === 200 ? await r.text() : "" };
 };
 const attrs = (html, re) => [...html.matchAll(re)].map((m) => m[1]);
@@ -68,13 +81,23 @@ check(
   `${roster.length} read of ${assetPages}`,
 );
 // Explorers on a paused chain (PAUSED_CHAINS) serve the paused page; skip them.
-const explorers = roster.filter((e) => shownRoute(e.href));
+const shown = roster.filter((e) => shownRoute(e.href));
+const DAY = Math.floor(Date.now() / 86_400_000);
+// By the explorer's id, so a roster change does not move the others' days.
+const idHash = (id) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const hashed = shown.filter((e) => (idHash(e.id) + DAY) % 3 === 0);
+const explorers = FULL ? shown : hashed.length ? hashed : [shown[DAY % shown.length]];
+if (explorers.length < shown.length)
+  console.log(
+    `SAMPLED: ${explorers.length} of ${shown.length} explorers today (${explorers.map((e) => e.id).join(", ")}); FULL=1 reads them all`,
+  );
 const paused = roster.filter((e) => !shownRoute(e.href)).map((e) => e.id);
 if (paused.length)
   console.log(pausedReason(`skipped ${paused.length} of ${roster.length} explorers (${paused.join(", ")})`));
 
 for (const e of explorers) {
   const list = await get(`${e.href}/assets`);
+  lists.set(e.href, list);
   const lines = attrs(list.html, /data-asset-line="\d+:(0x[0-9a-f]{40})"/g);
   check(
     `${e.id} a. ${e.href}/assets lists its assets`,
@@ -129,7 +152,7 @@ const readApi = async (p) => {
   if (!apiText.has(p))
     apiText.set(
       p,
-      hostFetch(`${BASE}${p}`)
+      read(`${BASE}${p}`)
         .then((r) => (r.ok ? r.text() : ""))
         .then((t) => t.toLowerCase()),
     );
@@ -137,12 +160,23 @@ const readApi = async (p) => {
 };
 const marketLinks = [];
 for (const e of explorers) {
-  const list = await get(`${e.href}/assets`);
+  const list = lists.get(e.href) ?? (await get(`${e.href}/assets`));
   const hrefs = [...new Set(attrs(list.html, /data-asset-market="([^"]+)"/g).map((h) => h.replace(/&amp;/g, "&")))];
   for (const h of hrefs) marketLinks.push({ id: e.id, href: h });
 }
 const bad = [];
-const queue = [...marketLinks];
+// The links the reads left room for (one is kept for the closing 404), spread
+// over the list; each Aave-family market's read is shared by its reserves.
+const room = Math.max(0, READS_MAX - reads - 1);
+const step = FULL || marketLinks.length <= room ? 1 : marketLinks.length / room;
+const queue = FULL
+  ? [...marketLinks]
+  : Array.from({ length: Math.min(room, marketLinks.length) }, (_, k) => marketLinks[Math.floor(k * step)]);
+const queued = queue.length;
+if (queued < marketLinks.length)
+  console.log(
+    `SAMPLED: ${queued} of ${marketLinks.length} "In <protocol>" links read; ${marketLinks.length - queued} left unread`,
+  );
 await Promise.all(
   Array.from({ length: 4 }, async () => {
     while (queue.length) {
@@ -154,7 +188,7 @@ await Promise.all(
         if (!text.includes(reserve[1])) bad.push(`${id} ${href}: not a reserve of ${api ?? "an unknown market"}`);
         continue;
       }
-      const r = await hostFetch(`${BASE}${href}`, { redirect: "follow" });
+      const r = await read(`${BASE}${href}`, { redirect: "follow" });
       const html = r.ok ? await r.text() : "";
       if (r.status !== 200) bad.push(`${id} ${href}: ${r.status}`);
       else if (/data-reserve-missing=""/.test(html)) bad.push(`${id} ${href}: the market's missing state`);
@@ -167,13 +201,24 @@ await Promise.all(
   }),
 );
 check(
-  `the "In <protocol>" links: ${marketLinks.length} distinct, each a page that names its market, reserve, branch or listing`,
-  marketLinks.length > 100 && bad.length === 0,
+  `the "In <protocol>" links: ${queued} of ${marketLinks.length} distinct read, each a page that names its market, reserve, branch or listing`,
+  (FULL ? marketLinks.length > 100 : queued > 0) && bad.length === 0,
   bad.slice(0, 8).join(" | ") + (bad.length > 8 ? ` | +${bad.length - 8} more` : ""),
 );
 
 const none = await get("/ethereum/uniswap-v3/assets");
 check("an explorer without Assets has no such page", none.status === 404, `${none.status}`);
 
-console.log(failures === 0 ? "\nALL PASS" : `\n${failures} FAILED`);
-process.exit(failures === 0 ? 0 : 1);
+console.log(`${reads} hostFetch read(s)${FULL ? "" : ` of the sample's ${READS_MAX}`}`);
+// Each link queued costs one read at most (an Aave market's is shared by its
+// reserves), so the sample stays inside its reads; a run past them is not one.
+if (failures > 0) {
+  console.log(`\n${failures} FAILED`);
+  process.exit(1);
+}
+if (!FULL && reads > READS_MAX) {
+  console.log(`\nINCOMPLETE — the sample read ${reads}, past its ${READS_MAX}`);
+  process.exit(2);
+}
+console.log("\nALL PASS");
+process.exit(0);

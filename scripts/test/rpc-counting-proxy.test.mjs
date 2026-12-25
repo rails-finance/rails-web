@@ -28,6 +28,18 @@ before(async () => {
     req.on("data", (c) => (b += c));
     req.on("end", () => {
       const body = JSON.parse(b);
+      if (Array.isArray(body)) {
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(
+          JSON.stringify(
+            body.map((c) =>
+              c.method === "x_rpcerror"
+                ? { jsonrpc: "2.0", id: c.id, error: { code: -32000, message: "batch item refused" } }
+                : { jsonrpc: "2.0", id: c.id, result: "0x1" },
+            ),
+          ),
+        );
+      }
       if (body.method === "x_refuse") {
         res.writeHead(429, { "content-type": "application/json" });
         return res.end('{"error":"Monthly capacity limit exceeded"}');
@@ -81,16 +93,32 @@ const call = (method) =>
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params: [] }),
   });
 
-test("a 429, a JSON-RPC error in a 200 and a timeout are each counted, with the host and no key", async () => {
+test("a 429, a JSON-RPC error in a 200 and a timeout are each counted by method, with the host and no key", async () => {
   assert.equal((await call("x_refuse")).status, 429);
   assert.equal((await call("x_rpcerror")).status, 200);
   assert.equal((await call("x_rpcerror")).status, 200);
   assert.equal((await call("x_hang")).status, 502);
   const count = await (await fetch(`http://127.0.0.1:${port}/__count`)).json();
   const o = count.lanesCount.upstream.outcomes;
-  assert.equal(o["429"], 1);
-  assert.equal(o[`200/-32602 "${LONG.slice(0, 80)}…"`], 2);
-  assert.equal(o.timeout, 1);
+  assert.equal(o["x_refuse 429"], 1);
+  assert.equal(o[`x_rpcerror 200/-32602 "${LONG.slice(0, 80)}…"`], 2);
+  assert.equal(o["x_hang timeout"], 1);
   assert.equal(count.hosts.upstream, `127.0.0.1:${stubPort}`);
   assert.ok(!JSON.stringify(count).includes("secret-key-abc123"), "the key never appears in the count");
+});
+
+test("a batch's errors are counted against the calls that made them", async () => {
+  const res = await fetch(`http://127.0.0.1:${port}/upstream`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify([
+      { jsonrpc: "2.0", id: 7, method: "x_ok", params: [] },
+      { jsonrpc: "2.0", id: 8, method: "x_rpcerror", params: ["b"] },
+    ]),
+  });
+  assert.equal(res.status, 200);
+  const count = await (await fetch(`http://127.0.0.1:${port}/__count`)).json();
+  const o = count.lanesCount.upstream.outcomes;
+  assert.equal(o['x_rpcerror 200/-32000 "batch item refused"'], 1);
+  assert.ok(!Object.keys(o).some((k) => k.startsWith("x_ok ")), "the call that succeeded has no outcome");
 });

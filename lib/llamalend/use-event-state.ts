@@ -9,12 +9,16 @@
 
 import { useEffect, useState } from "react";
 import { usePageFixture } from "@/components/shared/page-fixture";
+import { blockName } from "@/lib/shared/grouped-blocks";
+import type { GroupedReads } from "@/lib/shared/level-reads";
 import type { LlamalendEventState } from "@/lib/sources/chain/llamalend-event-state";
 import type { LlamalendContext } from "@/lib/shared/types/event-shape";
 
 export type { LlamalendEventState };
 
 const cache = new Map<string, Promise<LlamalendEventState | null>>();
+/** The same answers once they are in. */
+const held = new Map<string, LlamalendEventState>();
 
 const isState = (d: unknown): d is LlamalendEventState =>
   d != null && typeof d === "object" && "before" in d && "after" in d;
@@ -32,10 +36,33 @@ export function loadLlamalendEventState(url: string): Promise<LlamalendEventStat
       .catch(() => null);
     p.then((v) => {
       if (v == null) cache.delete(url);
+      else held.set(url, v);
     });
     cache.set(url, p);
   }
   return p;
+}
+
+/** One position's reads several blocks a request, held where the cards hold
+ *  theirs. */
+export function llamalendEventStateGroups<P extends { blockNumber: number }>(
+  controller: string,
+  user: string,
+): GroupedReads<P, LlamalendEventState> {
+  const base = `/api/chain/llamalend/event-state?controller=${controller.toLowerCase()}&user=${user.toLowerCase()}`;
+  const one = (p: P) => `${base}&block=${p.blockNumber}`;
+  const name = (p: P) => blockName(p.blockNumber);
+  return {
+    url: (picks) => `${base}&blocks=${picks.map(name).join(",")}`,
+    name,
+    held: (p) => held.get(one(p)) ?? null,
+    keep: (p, body) => {
+      if (!isState(body)) return null;
+      held.set(one(p), body);
+      cache.set(one(p), Promise.resolve(body));
+      return body;
+    },
+  };
 }
 
 /** The read for an open card: up to three attempts. */

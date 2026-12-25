@@ -30,6 +30,10 @@ import type { FlowChange } from "@/lib/shared/flows-changes";
 import type { PricePoint, PriceSeries } from "@/lib/shared/price-series";
 import { ALCHEMIX_DEBT_KEY, ALCHEMIX_MYT_KEY } from "@/lib/alchemix/flows";
 import { ltvPrint } from "@/lib/alchemix/ltv";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import type { HealthPick, HealthReader } from "@/hooks/useFlowsHealth";
+import { healthRead } from "@/lib/shared/health-reads";
+import { groupsByBlock } from "@/lib/shared/level-reads";
 
 const DAY_S = 86_400;
 
@@ -58,6 +62,22 @@ export function alchemixBoundRead(a: AlchemixBoundAt, timestamp: number): Factor
     block: a.block,
     lt: { [ALCHEMIX_MYT_KEY]: 1 / a.lowerBound, [ALCHEMIX_DEBT_KEY]: 0 },
     line: 1 / a.lowerBound,
+  };
+}
+
+const acceptBound = (b: unknown) => (isAlchemixBoundAt(b) ? b : null);
+
+/** The reader for one Alchemist's bound. */
+export function alchemixHealthReader(chain: number, alchemist: string): HealthReader {
+  const path = "/api/chain/alchemix/bound-at-block";
+  const query = `chain=${chain}&alchemist=${alchemist}`;
+  const read = (a: AlchemixBoundAt, e: HealthPick) => alchemixBoundRead(a, e.timestamp);
+  return {
+    key: `alchemix:${query}`,
+    load: (e) =>
+      healthRead(`${path}?${query}&block=${e.blockNumber}`, acceptBound).then((a) => (a ? read(a, e) : null)),
+    // Base asks a block at a time.
+    ...(chain === MAINNET_CHAIN_ID ? { groups: groupsByBlock({ path, query, accept: acceptBound, read }) } : {}),
   };
 }
 

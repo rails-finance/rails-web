@@ -17,7 +17,6 @@ import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/comp
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { useFlowsHealth, type HealthPick, type HealthReader } from "@/hooks/useFlowsHealth";
-import { healthRead } from "@/lib/shared/health-reads";
 import { withChanges } from "@/lib/shared/flows-changes";
 import {
   ALCHEMIX_MYT_KEY,
@@ -38,7 +37,7 @@ import {
   alchemixHealthFinish,
   alchemixHealthSource,
   alchemixLiqSharePrice,
-  isAlchemixBoundAt,
+  alchemixHealthReader,
 } from "@/lib/alchemix/flows-health";
 
 const NO_EVENTS: never[] = [];
@@ -136,15 +135,10 @@ export function useAlchemixFlows(p: AlchemixFlowsInput): {
   );
   const reader = useMemo<HealthReader | null>(() => {
     if (!alchemist) return null;
-    const qs = `chain=${p.chainId}&alchemist=${alchemist}`;
+    if (fixtureBound == null) return alchemixHealthReader(p.chainId, alchemist);
     return {
-      key: `alchemix:${qs}`,
-      load: async (e) =>
-        fixtureBound != null
-          ? alchemixBoundRead({ block: e.blockNumber, lowerBound: fixtureBound }, e.timestamp)
-          : healthRead(`/api/chain/alchemix/bound-at-block?${qs}&block=${e.blockNumber}`, (b) =>
-              isAlchemixBoundAt(b) ? b : null,
-            ).then((a) => (a ? alchemixBoundRead(a, e.timestamp) : null)),
+      key: `alchemix:${alchemist}:fixture`,
+      load: async (e) => alchemixBoundRead({ block: e.blockNumber, lowerBound: fixtureBound }, e.timestamp),
     };
   }, [alchemist, p.chainId, fixtureBound]);
   const healthSource = useMemo(

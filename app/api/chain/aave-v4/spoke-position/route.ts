@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { answerBlocks } from "@/lib/api/grouped-blocks";
 import { loadAaveV4SpokePositionFromChain } from "@/lib/sources/chain/aave-v4-position";
 import { publicErrorMessage } from "@/lib/api/public-error";
 
@@ -14,7 +15,17 @@ import { publicErrorMessage } from "@/lib/api/public-error";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// A group's answer is out by 20 s (lib/api/grouped-blocks.ts).
+export const maxDuration = 30;
+
+/** The blocks of a group (`blocks=`, lib/api/grouped-blocks.ts) read together. */
+const AT_ONCE = 3;
+
 export async function GET(request: NextRequest) {
+  return (await answerBlocks(request, AT_ONCE, atBlock)) ?? atBlock(request);
+}
+
+async function atBlock(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const wallet = sp.get("wallet");
   const spoke = sp.get("spoke");

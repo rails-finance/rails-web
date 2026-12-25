@@ -48,7 +48,7 @@
 //   BASE=http://localhost:3000 node scripts/verify/verify-swap-cards.mjs
 
 import { chromium } from "./lib/browser.mjs";
-import { PRESS_SHOW_MORE } from "../lib/timeline-draw.mjs";
+import { PRESS_SHOW_MORE, drawWholeList } from "../lib/timeline-draw.mjs";
 
 import { BASE } from "./lib/host.mjs";
 import { openFigureTab, openPaneTab, paneBody, selectRow } from "./lib/event-pane.mjs";
@@ -205,6 +205,12 @@ const rowDrawn = (page, tx) =>
 /** Page the list until the fixture's transaction is on it. Returns the presses
  *  it took, or −1 when the transaction never arrived. */
 async function drawUntilTx(page, tx) {
+  // Beside a pane a long list draws only the rows near the window; a row far
+  // from it carries no id until the whole list is drawn.
+  if (!(await rowDrawn(page, tx)) && (await page.locator("[data-timeline-rows-near]").count()) > 0) {
+    const whole = await drawWholeList(page);
+    if (await rowDrawn(page, tx)) return whole.presses;
+  }
   for (let presses = 0; presses <= PRESSES_MAX; presses++) {
     if (await rowDrawn(page, tx)) return presses;
     if (!(await page.evaluate(PRESS_SHOW_MORE))) {

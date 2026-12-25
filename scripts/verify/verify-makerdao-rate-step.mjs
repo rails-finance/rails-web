@@ -109,6 +109,7 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "./lib/browser.mjs";
 import { drawsPane, standsPane, ungroupBesidePane } from "./lib/event-pane.mjs";
 import { marketNoteCount, setMarketNotes, showNoteRows } from "./lib/market-notes.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 import { createPublicClient, http, parseAbi, stringToHex } from "viem";
 import { mainnet } from "viem/chains";
 
@@ -368,6 +369,8 @@ const ETH_A_PIN_SETS = 53;
 /** Stretches the old 1 pp rule yields that ended after the plan was written:
  *  §2c holds today's data to the plan's table plus these. */
 const PLAN_SINCE_28699 = [[26128923, 26247453, 10.25, 11.25, 1.0]];
+/** 16745's stretch since the plan: a 1 pp move, which the old rule states too. */
+const PLAN_SINCE_16745 = [[25791820, 26457691, 9.5, 10.5, 1.0]];
 /** The plan's own §1b tables (2026-09-06), under the 1 pp rule. §2c applies the
  *  old rule to today's data and requires these exactly, which is what shows the
  *  index has not drifted under the pins below. */
@@ -446,6 +449,14 @@ const STRETCHES_16745 = [
   [23105773, 24685938, 7.0, 8.0, 1.0],
   [25188237, 25225710, 8.0, 8.5, 0.5],
   [25547112, 25634095, 8.5, 9.5, 1.0],
+  // Re-pinned 24 Dec 2026 from the served timeline: the vault was touched at
+  // 26,457,691, after ETH-A went from 9.50% to 10.50% (118 events now, 114 on
+  // the last pin). The Jug reads ETH-A's duty 1000000002877801985002875644
+  // at 25,791,820 and 1000000003166074807451009595 at 26,457,691, base 0 at
+  // both: 9.50% and 10.50% a year (read 24 Dec 2026: Jug.ilks("ETH-A").duty
+  // and Jug.base() by eth_call at each block, Jug 0x19c0976f590D67707E62397C87829d896Dc0f1F1,
+  // through the Tenderly mainnet gateway).
+  [25791820, 26457691, 9.5, 10.5, 1.0],
 ];
 
 /**
@@ -488,7 +499,7 @@ const MERGED_16745 = [
     ordinalSpan: 4,
     owedNothing: true,
   },
-  { from: 23105773, to: 25634095, fromPct: 7.0, toPct: 9.5, dpp: 2.5, steps: 3, sets: 6, ordinalSpan: 6 },
+  { from: 23105773, to: 26457691, fromPct: 7.0, toPct: 10.5, dpp: 3.5, steps: 4, sets: 7, ordinalSpan: 7 },
 ];
 
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
@@ -572,7 +583,7 @@ async function open(context, url, wantNotes = 0) {
  * The timeline draws a WINDOW of rows (`TIMELINE_PAGE_ROWS` = 50, windowing
  * since web a4aa191b), and a note is drawn beside the row it anchors on — so
  * on a vault with more rows than the window, the notes over its older history
- * are not in the DOM at all until the window is grown. 16745 has 114 rows: at
+ * are not in the DOM at all until the window is grown. 16745 has 118 rows: at
  * rest the page holds back to block 21,066,218 and shows 3 of its 5 rate-step
  * rows, while the toolbar pill still counts 6. Nothing to do with the
  * collapse — the same window hid 5 of the 14 pre-collapse rows this file used
@@ -583,6 +594,9 @@ async function open(context, url, wantNotes = 0) {
  * truncated page fails rather than passing on a short count.
  */
 async function showAllRows(page) {
+  // Beside a pane a long list draws only the rows near the window
+  // (near-rows): the whole list is drawn first, then grown.
+  if (!(await drawWholeList(page)).complete) return false;
   const more = () => page.getByRole("button", { name: /^Show [\d,]+ more$/ }).first();
   for (let i = 0; i < 20; i += 1) {
     if (!(await more().count())) break;
@@ -750,7 +764,7 @@ check(
   `${r28699.steps.length} stretches: ${r28699.steps.map((n) => `${n.fromBlock}→${n.toBlock} ${n.deltaPp.toFixed(2)}`).join(", ")}`,
 );
 check(
-  "2a. vault 16745's 21 stretches match the pinned table exactly, likewise",
+  "2a. vault 16745's 22 stretches match the pinned table exactly, likewise",
   tableMatches(r16745.steps, STRETCHES_16745),
   `${r16745.steps.length} stretches: ${r16745.steps.map((n) => `${n.fromBlock}→${n.toBlock} ${n.deltaPp.toFixed(2)}`).join(", ")}`,
 );
@@ -764,9 +778,9 @@ const old16745 = computeNotes(tl16745.events, etha.sets, "ETH-A", {
   minPp: OLD_RATE_STEP_MIN_PP - OLD_RATE_TRUNCATION_SLACK_PP,
 });
 check(
-  "2c. the old 1 pp rule applied to today's data still yields the plan's 10 stretches on 28699 (and the one since) and 14 on 16745 — the rule moved, not the index",
+  "2c. the old 1 pp rule applied to today's data still yields the plan's 10 stretches on 28699 and 14 on 16745 (and the one since on each) — the rule moved, not the index",
   tableMatches(old28699.steps, [...PLAN_STRETCHES_28699, ...PLAN_SINCE_28699]) &&
-    tableMatches(old16745.steps, PLAN_STRETCHES_16745),
+    tableMatches(old16745.steps, [...PLAN_STRETCHES_16745, ...PLAN_SINCE_16745]),
   `28699 ${old28699.steps.length}, 16745 ${old16745.steps.length}`,
 );
 const underPoint = (r) => r.steps.filter((n) => Math.abs(n.deltaPp) < 1 - OLD_RATE_TRUNCATION_SLACK_PP);
@@ -783,7 +797,7 @@ check(
   showMerged(r28699.notes),
 );
 check(
-  "2e1. 16745's 21 stretches merge into the 10 pinned runs — the stretch the vault began owing nothing (22,556,727 → 23,105,751) stands alone beside a same-way neighbour",
+  "2e1. 16745's 22 stretches merge into the 10 pinned runs — the stretch the vault began owing nothing (22,556,727 → 23,105,751) stands alone beside a same-way neighbour",
   mergedMatches(r16745.notes, MERGED_16745) && r16745.notes.reduce((n, x) => n + x.steps, 0) === STRETCHES_16745.length,
   showMerged(r16745.notes),
 );
@@ -835,10 +849,10 @@ check(
 );
 const last16745 = r16745.steps[r16745.steps.length - 1];
 check(
-  "2b. 16745's newest stretch reads 8.50% → 9.50%, Δ 1.00 points — the confirmed figures",
+  "2b. 16745's newest stretch reads 9.50% → 10.50%, Δ 1.00 points",
   last16745 &&
-    near(last16745.rateA * 100, 8.5, 0.005) &&
-    near(last16745.rateB * 100, 9.5, 0.005) &&
+    near(last16745.rateA * 100, 9.5, 0.005) &&
+    near(last16745.rateB * 100, 10.5, 0.005) &&
     ppMagnitude(last16745.deltaPp) === "1.00 points",
   last16745
     ? `${(last16745.rateA * 100).toFixed(4)} → ${(last16745.rateB * 100).toFixed(4)}, ${ppMagnitude(last16745.deltaPp)}`
@@ -855,16 +869,16 @@ check(
     r16745.notes.some((n) => n.fromBlock === 22556727 && n.toBlock === 23105751 && n.steps === 1),
   nothing16745.map((n) => n.id).join(", ") || "none",
 );
-// The row arithmetic on 16745, asserted rather than reported: 114 events, of
-// which 4 `give` rows carry no economics and are not ends, leaving 110 that
-// can be; same-block rows are ONE moment, which collapses those 110 to 106;
-// and every one of the 106 falls at or after ETH-A's first set, so all 106 are
-// rated. A `give` slipping into the ends, or the same-block collapse silently
+// The row arithmetic on 16745, asserted rather than reported: 118 events, of
+// which 4 `give` rows carry no economics and are not ends, leaving 114 that
+// can be; same-block rows are ONE moment, which collapses those 114 to 110;
+// and every one of the 110 falls at or after ETH-A's first set, so all 110 are
+// rated (re-pinned 24 Dec 2026; 114 events on the last pin). A `give` slipping into the ends, or the same-block collapse silently
 // not happening, moves one of these three numbers.
 const gives16745 = tl16745.events.filter((e) => e.context?.data?.eventType === "give").length;
 check(
-  "2d. 16745's rows reduce as the rule says: 114 events − 4 gives = 110 candidate ends → 106 moments (same-block rows are one) → 106 rated",
-  tl16745.events.length === 114 && gives16745 === 4 && r16745.moments === 106 && r16745.rated.length === 106,
+  "2d. 16745's rows reduce as the rule says: 118 events − 4 gives = 114 candidate ends → 110 moments (same-block rows are one) → 110 rated",
+  tl16745.events.length === 118 && gives16745 === 4 && r16745.moments === 110 && r16745.rated.length === 110,
   `${tl16745.events.length} events, ${gives16745} gives, ${r16745.moments} moments, ${r16745.rated.length} rated`,
 );
 
@@ -1142,7 +1156,7 @@ await page.close();
 
 // ── 4. vault 16745 — the chain-confirmation demonstration ──────────────────
 
-// 114 rows against a 50-row window, so the window is grown before anything is
+// 118 rows against a 50-row window, so the window is grown before anything is
 // counted: at rest the page draws only the rate-step rows whose anchors fall
 // in the newest 50 rows, while the pill counts all of them. Note the order —
 // the wantNotes poll would spend its whole budget waiting for rows the window
@@ -1164,7 +1178,7 @@ const ids16745 = await page16745
   .evaluateAll((els) => els.map((e) => e.getAttribute("data-market-note")));
 const hist16745 = ids16745.filter((i) => !i.endsWith("-head"));
 check(
-  `4. 16745 shows ${MERGED_16745.length} historical rows — its 21 stretches merged — and ${flatLive16745 ? "no -head row (the fee is flat)" : "one -head row"}, once every row of its 114 is drawn`,
+  `4. 16745 shows ${MERGED_16745.length} historical rows — its ${STRETCHES_16745.length} stretches merged — and ${flatLive16745 ? "no -head row (the fee is flat)" : "one -head row"}, once every row of its ${tl16745.events.length} is drawn`,
   expanded16745 && hist16745.length === MERGED_16745.length && ids16745.length - hist16745.length === heads16745,
   `${hist16745.length} historical, ${ids16745.length - hist16745.length} live: ${hist16745.join(", ")}`,
 );
@@ -1269,6 +1283,6 @@ console.log(
     "  · Pages open with ?folders=0 (the flat answer, rails-ops decision 0021); on the default view the notes are\n" +
     "    drawn over the ungrouped events only.\n" +
     "  · A note is drawn beside the row it anchors on, so a vault with more rows than the 50-row window\n" +
-    "    (16745: 114) draws only some of its notes until the window is grown — §4 grows it first.",
+    "    (16745: 118) draws only some of its notes until the window is grown — §4 grows it first.",
 );
 process.exit(failures ? 1 : 0);

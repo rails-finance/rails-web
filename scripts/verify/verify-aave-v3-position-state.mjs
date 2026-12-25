@@ -44,6 +44,7 @@ import { receiptIn } from "./lib/prov-inspector.mjs";
 import { waitOnFigures } from "./lib/card-tabs.mjs";
 import { isSelected, openFigureTab, openPaneTab, paneBody, selectRow, showSheetColumn } from "./lib/event-pane.mjs";
 import { shownRoute, pausedReason } from "./lib/shown-chains.mjs";
+import { drawWholeList } from "../lib/timeline-draw.mjs";
 
 const ROUTE = "/api/aave-v3/position-state";
 
@@ -266,6 +267,9 @@ async function findRow(page, fx) {
     .first()
     // A wallet with thousands of events paints its count late on a cold route.
     .waitFor({ state: "visible", timeout: 240000 });
+  // Beside a pane a long list draws only the rows near the window; an older
+  // fixture's row is drawn once the whole list is.
+  await drawWholeList(page);
   // USD shows beside every priced amount, a pegged stablecoin's included
   // (the rule is verify-usd-display.ts).
   let found = null;
@@ -383,6 +387,19 @@ for (const fx of FIXTURES) {
   }
   const supplied = state.reserves.filter((r) => held(r.supply));
   const borrowed = state.reserves.filter((r) => held(r.debt));
+  // Owes nothing after the event, as the complete at-block read states it:
+  // the account's total debt is zero and no reserve is borrowed. Figures then
+  // stands no Debt tab (lib/shared/figure-tabs.ts, a tab only where the row
+  // has figures for it). A read that failed or is incomplete is not this.
+  // big() reads a missing figure as 0, so each figure must be there first.
+  const read = (v) =>
+    (typeof v === "string" || typeof v === "number" || typeof v === "bigint") && String(v).trim() !== "";
+  const owesNothing =
+    state.complete === true &&
+    state.account != null &&
+    read(state.account.after?.totalDebtBase) &&
+    big(state.account.after.totalDebtBase) === BigInt(0) &&
+    state.reserves.every((r) => read(r.debt?.after) && big(r.debt.after) === BigInt(0));
   if (fx.minSupplied)
     check(`${fx.label}: ≥${fx.minSupplied} reserves supplied`, supplied.length >= fx.minSupplied, `${supplied.length}`);
   if (fx.minBorrowed)
@@ -453,6 +470,18 @@ for (const fx of FIXTURES) {
     // it, §52), the moved ones with their change; one reserve is the total's.
     for (const side of ["supply", "debt"]) {
       const name = side === "supply" ? "Collateral" : "Debt";
+      if (side === "debt" && owesNothing) {
+        const lists = await page.locator('[data-event-pane] [role="tablist"][aria-label="Figures"]').count();
+        const tabs = await page
+          .locator('[data-event-pane] [role="tablist"][aria-label="Figures"] [data-card-tab="debt"]')
+          .count();
+        check(
+          `${fx.label}: the position owes nothing after the event (total debt read as 0), and Figures stands no Debt tab`,
+          lists > 0 && tabs === 0,
+          `${lists} Figures tab list(s), ${tabs} Debt tab(s)`,
+        );
+        continue;
+      }
       const tab = await openFigureTab(page, name.toLowerCase());
       check(
         `${fx.label}: the ${name} tab draws the ${name} side alone, with its breakdown`,
@@ -497,6 +526,17 @@ for (const fx of FIXTURES) {
         ["debt", "Debt", a.after.totalDebtBase],
       ]) {
         if (side === "supply" && offSupply) continue;
+        if (side === "debt" && owesNothing) {
+          // No Debt tab to read a total on: Overview states the zero.
+          await openFigureTab(page, "overview");
+          const headline = await text(sheet.locator('[data-topline-headline="debt"]').first()).catch(() => "");
+          check(
+            `${fx.label}: under Overview Debt reads $0, the debt read as zero`,
+            headline === "$0" || headline.endsWith(" $0"),
+            headline || "no headline",
+          );
+          continue;
+        }
         const want = usdOf(base);
         await openFigureTab(page, name.toLowerCase());
         await showSheetColumn(page, "usd");
