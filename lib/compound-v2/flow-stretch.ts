@@ -23,7 +23,7 @@ export interface CompoundV2State {
     supplyIndex: number | null,
     debt: number,
     debtIndex: number,
-    price: number,
+    price: number | null,
     priceBlock: number,
     supplyAt: number | null,
     debtAt: number | null,
@@ -32,19 +32,24 @@ export interface CompoundV2State {
   ][];
   /** Each line's running total; the dollars leave out the events with no
    *  price. */
-  lines: [line: string, market: string, tokens: number, usd: number, events: number, unpriced: number][];
+  lines: [line: string, market: string, tokens: number, usd: number | null, events: number, unpriced: number][];
+  /** The priced part of each null line. */
+  pricedLines?: [line: string, market: string, usd: number][];
   next: Record<string, { supply: Knot | null; debt: Knot | null }>;
-  /** One per event of the stretch, in order; a price of 0 is none. */
-  prices: [event: string, price: number, block: number, parts: EthParts][];
+  /** Each market's first price after the stretch, within 7 days of its last event. */
+  after?: Record<string, [price: number, block: number, at: number, parts: EthParts] | null>;
+  /** One per event of the stretch, in order; a price of 0, or null, is none. */
+  prices: [event: string, price: number | null, block: number, parts: EthParts][];
 }
 
 const factorOf = (parts: EthParts) => (parts ? { factor: { eth: parts[0], usdcEth: parts[1] } } : {});
-const readOf = (usd: number, block: number, parts: EthParts): CTokenRead | null =>
-  usd > 0 ? { usd, block, ...factorOf(parts) } : null;
+const readOf = (usd: number | null, block: number, parts: EthParts): CTokenRead | null =>
+  usd != null && usd > 0 ? { usd, block, ...factorOf(parts) } : null;
 const symbolOf = (market: string) => COMPOUND_V2_MARKET_BY_KEY[market]?.symbol ?? market.toUpperCase();
 
 /** The account before the stretch, of no events where it opens the life. */
 export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CTokenOpening {
+  const pricedPart = new Map(s.pricedLines?.map(([line, market, usd]) => [`${line}|${market}`, usd]));
   return {
     events: s.before,
     ts: Math.max(0, ...s.markets.map((m) => Math.max(m[7] ?? 0, m[8] ?? 0))),
@@ -69,11 +74,18 @@ export function compoundV2Opening(s: CompoundV2State, borrower: boolean): CToken
       market,
       symbol: symbolOf(market),
       amount,
-      usd: unpriced >= events ? null : usd,
+      usd: unpriced >= events ? null : (usd ?? pricedPart.get(`${line}|${market}`) ?? 0),
       events,
       ...(unpriced > 0 ? { leftOut: unpriced } : {}),
     })),
     next: s.next,
+    ...(s.after
+      ? {
+          after: Object.entries(s.after).flatMap(([market, a]) =>
+            a ? [{ market, usd: a[0], block: a[1], ts: a[2], ...factorOf(a[3]) }] : [],
+          ),
+        }
+      : {}),
   };
 }
 
@@ -88,7 +100,7 @@ export function compoundV2StretchRows(
   return compoundV2FlowRows(events, null).map((row) => {
     const [, price, block, parts] = at.get(row.id)!;
     // The server has no price for the market at any event of the life.
-    if (!(price > 0)) return { ...row, noPrice: "unread" as const };
+    if (price == null || !(price > 0)) return { ...row, noPrice: "unread" as const };
     if (block !== row.block) return { ...row, nearest: readOf(price, block, parts)! };
     return { ...row, price, ...(parts ? { ethFactor: { eth: parts[0], usdcEth: parts[1] } } : {}) };
   });

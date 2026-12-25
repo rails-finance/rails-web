@@ -28,6 +28,7 @@
 
 import type { LevelReads } from "@/lib/shared/level-reads";
 import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
+import type { LeftOut } from "@/lib/shared/flows-sum";
 import type { FlowChange } from "@/lib/shared/flows-changes";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
@@ -272,6 +273,9 @@ export interface FlowLive {
    *  and batch fee, from getLatestTroveData). With no price, `usd` is null and
    *  its bucket draws no figure there. */
   pending?: { bucket: string; symbol: string; usd: number | null }[];
+  /** The held assets whose last price is over 7 days old today: with no price of
+   *  today's, they have none. */
+  old?: string[];
   /** On a model in a token's units: why a figure of today's is not complete. */
   unsure?: { side: FlowSide; why: string; symbol?: string }[];
 }
@@ -479,6 +483,11 @@ export interface FlowDayRow {
    *  asset had one (`daysFromEvents`). Unset, the model takes the day's
    *  collateral inflow over its events as the least the day's high was. */
   collateralHigh?: number;
+  /** The held assets for want of whose price a server gives the day no high. */
+  noHigh?: string[];
+  /** The day's events with no price within 7 days, which `cum` leaves out, on rows
+   *  a server serves. */
+  leftOut?: { bucket: string; symbol: string; events: number }[];
   /** The day's events in order. Unset on rows a server
    *  serves. */
   acts?: FlowEvent[];
@@ -532,6 +541,8 @@ export interface FlowTimeline {
    *  draws the scrubber from them while it reads the rest. `open`: something
    *  is still held. */
   daysOnly?: { open: boolean };
+  /** The figures follow the api's 7-day rule (`near=1`). */
+  near?: true;
   /** Set where the figures are a token's (Morpho's loan token); absent, USD. */
   unit?: FlowUnit;
   /** Set where each side is in its own token and nothing prices one in the
@@ -746,10 +757,16 @@ interface FlowRow {
   unpriced: Record<string, string[]>;
   /** The lines with a leg left out of their dollars. */
   left?: string[];
+  /** The day's events a served row leaves out, and through this row by line. */
+  leftOut?: FlowDayRow["leftOut"];
+  leftBy?: Record<string, LeftOut>;
+  /** The assets behind a day with no high (`FlowDayRow.noHigh`). */
+  noHigh?: string[];
 }
 
 export interface FlowModel {
   daysOnly?: FlowTimeline["daysOnly"];
+  near?: true;
   /** The timeline's token axis, where it has one; absent, USD. */
   unit?: FlowUnit;
   /** Each side's token, where the sides have no common unit
@@ -802,7 +819,8 @@ export interface FlowModel {
   valued: { collateral: number; debt: number }[];
   /** The most the collateral was worth during each stop before the live one:
    *  the day row's `collateralHigh`, else the day's collateral inflow over its
-   *  events, and never under the stop's close. The busy rule's peak
+   *  events, and never under the stop's close; 0 on a day with none
+   *  (`FlowDayRow.noHigh`). The busy rule's peak
    *  (`lib/shared/flows-busy.ts`). */
   collateralHigh: number[];
   /** Held assets on an old price, per stop (only stops that have any). */
@@ -848,6 +866,8 @@ export interface FlowModel {
     collateral: number;
     debt: number;
     held: FlowAssetHeld[];
+    /** The assets held then with no price: their side states no figure. */
+    unpriced?: Record<FlowSide, string[]>;
     events: number;
     txs: number | null;
   };
@@ -880,6 +900,8 @@ export interface FlowSegment {
   unpriced?: string[];
   /** The line's dollars leave out events with no price. */
   leftOut?: true;
+  /** Which, on a served series' line, which has no legs to say it. */
+  leftOutBy?: LeftOut;
   /** On the live held segment in a token's units: `unpriced` are the assets
    *  whose current price was not read. */
   notRead?: true;
@@ -920,6 +942,8 @@ export interface FlowSideState {
   /** The line under the bar: exact inflows, then the balancing item. They
    *  add up to the bar's length. */
   sources: FlowSegment[];
+  /** The model's `near`. */
+  near?: true;
 }
 
 export interface FlowState {
@@ -957,6 +981,28 @@ function niceStepBelow(x: number): number {
   const f = m >= 5 ? 5 : m >= 2.5 ? 2.5 : m >= 2 ? 2 : 1;
   return f * p;
 }
+
+/** What each side's bar draws as held at the close of a day: nothing where an
+ *  asset held has no price. The bars' scale is the most they draw, so a day
+ *  with no figure does not set it. */
+export function drawnHeld(m: Pick<FlowModel, "valued" | "heldUnpriced">, stop: number): Record<FlowSide, number> {
+  const gap = m.heldUnpriced.get(stop);
+  const v = m.valued[stop];
+  return {
+    collateral: gap?.collateral.length ? 0 : (v?.collateral ?? 0),
+    debt: gap?.debt.length ? 0 : (v?.debt ?? 0),
+  };
+}
+
+/** Whether an asset held or owed on a side today has no price. */
+export const liveGap = (m: Pick<FlowModel, "liveHeld">, side: FlowSide): boolean =>
+  m.liveHeld.some((h) => h.side === side && h.unpriced);
+
+/** `drawnHeld` today. */
+export const drawnLive = (m: Pick<FlowModel, "live" | "liveHeld">): Record<FlowSide, number> => ({
+  collateral: liveGap(m, "collateral") ? 0 : m.live.collateralUsd,
+  debt: liveGap(m, "debt") ? 0 : m.live.debtUsd,
+});
 
 /** The axis for a peak bar length: gridlines at a round step, the end a
  *  little past the peak (on a fifth of that step) so the longest bar never
@@ -1156,6 +1202,7 @@ function markLegs(rows: FlowRow[]): void {
   // The lines with a leg left out, and those with dollars.
   const left = new Map<string, Set<string>>();
   const counted = new Set<string>();
+  const by: Record<string, LeftOut> = {};
   for (const r of rows) {
     for (const l of r.legs) {
       if (!hasParts(l)) continue;
@@ -1166,6 +1213,13 @@ function markLegs(rows: FlowRow[]): void {
     }
     r.withLegs = [...seen];
     r.unpriced = Object.fromEntries(Object.entries(gaps).map(([k, v]) => [k, [...v]]));
+    for (const { bucket, ...of } of r.leftOut ?? []) {
+      by[bucket] = [...(by[bucket] ?? []), of];
+      left.set(bucket, (left.get(bucket) ?? new Set()).add(of.symbol));
+    }
+    // A served line has dollars once its total does.
+    for (const k of Object.keys(by)) if (Math.abs(r.cum[k] ?? 0) >= 0.005) counted.add(k);
+    r.leftBy = Object.keys(by).length > 0 ? { ...by } : undefined;
     if (left.size === 0) continue;
     r.left = [...left.keys()];
     for (const [k, symbols] of left)
@@ -1203,6 +1257,8 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
     legs: d.legs ?? [],
     withLegs: [],
     unpriced: {},
+    ...(d.leftOut ? { leftOut: d.leftOut } : {}),
+    ...(d.noHigh ? { noHigh: d.noHigh } : {}),
   }));
   markLegs(rows);
   const lastDay = rows[rows.length - 1].day;
@@ -1477,6 +1533,10 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const collateralHigh = valued.map((v) => v.collateral);
   days.forEach((d, i) => {
     const stop = d.day - startDay;
+    if (d.noHigh) {
+      collateralHigh[stop] = 0;
+      return;
+    }
     const count = Math.max(1, d.events - (i > 0 ? days[i - 1].events : 0));
     const high = d.collateralHigh ?? (collIn(d.cum) - (i > 0 ? collIn(days[i - 1].cum) : 0)) / count;
     collateralHigh[stop] = Math.max(collateralHigh[stop], high);
@@ -1493,6 +1553,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
         inDollars,
         t.todayBlock,
         startDay + liveStop,
+        t.live.old,
       ),
     inDollars,
   );
@@ -1501,9 +1562,10 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   const liveStated = stated.stated;
   const liveUnsure = stated.unsure;
   const last = rows[rows.length - 1];
+  const liveDrawn = drawnLive({ live, liveHeld });
   const today = {
-    collateral: live.collateralUsd + outOf("collateral", last.cum),
-    debt: live.debtUsd + outOf("debt", last.cum),
+    collateral: liveDrawn.collateral + outOf("collateral", last.cum),
+    debt: liveDrawn.debt + outOf("debt", last.cum),
   };
   let peak = Math.max(today.collateral, today.debt);
   const sidePeak = { collateral: today.collateral, debt: today.debt };
@@ -1511,8 +1573,9 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   for (let stop = 0; stop < liveStop; stop++) {
     while (ri + 1 < rows.length && rows[ri + 1].day <= stop) ri++;
     const c = rows[ri].cum;
-    const coll = valued[stop].collateral + outOf("collateral", c);
-    const owed = valued[stop].debt + outOf("debt", c);
+    const drawn = drawnHeld({ valued, heldUnpriced }, stop);
+    const coll = drawn.collateral + outOf("collateral", c);
+    const owed = drawn.debt + outOf("debt", c);
     peak = Math.max(peak, coll, owed);
     sidePeak.collateral = Math.max(sidePeak.collateral, coll);
     sidePeak.debt = Math.max(sidePeak.debt, owed);
@@ -1521,6 +1584,7 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
   // strip clamps to the bar, so the axis follows the bars alone.
   return {
     ...(t.daysOnly ? { daysOnly: t.daysOnly } : {}),
+    ...(t.near ? { near: true as const } : {}),
     ...(t.unit ? { unit: t.unit } : {}),
     ...(t.sideUnits
       ? {
@@ -1599,6 +1663,7 @@ function liveHeldFromBalances(
   inDollars: boolean,
   todayBlock: number | null | undefined,
   todayDay: number,
+  old: readonly string[] = [],
 ): FlowAssetHeld[] {
   const out: FlowAssetHeld[] = [];
   for (const [key, h] of held) {
@@ -1610,12 +1675,12 @@ function liveHeldFromBalances(
     const usd = priced ? h.amount * p : (prev?.usd ?? 0);
     // No price today and none carried from the last stop: the asset has no
     // figure, and the line breaks at the live point (ui-jobs 743).
-    const none = inDollars && !priced && (prev == null || prev.unpriced);
+    const none = inDollars && !priced && (prev == null || prev.unpriced || old.includes(asset));
     // The price row: today's, at its read's block where it names one; else
     // the last stop's price, carried and named with its block, not complete.
     const row = priced
       ? livePriced(p, todayBlock, todayDay * 86_400)
-      : prev?.priced?.price != null && !prev.priced.face && !prev.unpriced
+      : !none && prev?.priced?.price != null && !prev.priced.face && !prev.unpriced
         ? { ...prev.priced, carried: true as const }
         : undefined;
     out.push({
@@ -1808,7 +1873,17 @@ export interface BucketLegs {
   unpriced: Record<string, string[]>;
   /** The lines with a leg left out of their dollars. */
   left?: string[];
+  /** Which events those are, by line, where no leg says it. */
+  leftBy?: Record<string, LeftOut>;
 }
+
+/** What a served row says of its lines, which have no legs. */
+export const servedParts = (row: Pick<FlowRow, "unpriced" | "left" | "leftBy">): BucketLegs => ({
+  legs: {},
+  unpriced: row.unpriced,
+  ...(row.left ? { left: row.left } : {}),
+  ...(row.leftBy ? { leftBy: row.leftBy } : {}),
+});
 
 export function bucketLegs(legs: Iterable<FlowLeg>): BucketLegs {
   const out: BucketLegs = { legs: {}, unpriced: {} };
@@ -1839,6 +1914,7 @@ export interface PartsSource {
   legs: (key: string) => FlowLeg[];
   unpriced: Record<string, string[]>;
   left?: string[];
+  leftBy?: Record<string, LeftOut>;
 }
 
 /** A BucketLegs as a parts source. */
@@ -1847,12 +1923,14 @@ export const partsFrom = (b: BucketLegs): PartsSource => ({
   legs: (k) => b.legs[k] ?? [],
   unpriced: b.unpriced,
   ...(b.left ? { left: b.left } : {}),
+  ...(b.leftBy ? { leftBy: b.leftBy } : {}),
 });
 
 /** The model's legs through row `i`, read only when a receipt asks. */
 function rowParts(m: FlowModel, i: number): PartsSource | undefined {
-  if (!m.hasLegs || i < 0) return undefined;
+  if (i < 0) return undefined;
   const row = m.rows[i];
+  if (!m.hasLegs) return row.leftBy && partsFrom(servedParts(row));
   let built: BucketLegs | null = null;
   const has = new Set(row.withLegs);
   return {
@@ -1868,11 +1946,12 @@ const partsOf = (
   parts: PartsSource | undefined,
   key: string,
   served?: string,
-): Pick<FlowSegment, "unpriced" | "served" | "leftOut"> => {
-  if (served) return { served };
+): Pick<FlowSegment, "unpriced" | "served" | "leftOut" | "leftOutBy"> => {
+  const by = parts?.leftBy?.[key];
+  const line = { ...(served ? { served } : {}), ...(by ? { leftOutBy: by } : {}) };
   const unpriced = parts?.unpriced[key];
-  if (unpriced?.length) return { unpriced };
-  return parts?.left?.includes(key) ? { leftOut: true } : {};
+  if (unpriced?.length) return { ...line, unpriced };
+  return parts?.left?.includes(key) ? { ...line, leftOut: true } : line;
 };
 
 /** Each line's legs on its segment, read when asked: not enumerable, so a
@@ -1910,7 +1989,8 @@ function sideState(
       key: `${side}-held`,
       label: side === "collateral" ? (m.words.held ?? "Still supplied") : "Still owed",
       fill: "held",
-      width: heldNow,
+      // An asset held with no price: the track stays empty beside the "—".
+      width: held?.unpriced.length ? 0 : heldNow,
       value: heldNow,
       ...(m.words.heldBasis?.[side] ? { basis: m.words.heldBasis[side] } : {}),
       ...(m.words.priceBasis?.[side] ? { priceBasis: m.words.priceBasis[side] } : {}),
@@ -1945,6 +2025,8 @@ function sideState(
       ...partsOf(parts, b.key, served),
     };
   });
+  const openUnpriced = m.opening?.unpriced?.[side] ?? [];
+  const openUnread = (m.opening?.held ?? []).filter((h) => h.side === side && h.unread).map((h) => h.symbol);
   if (m.opening) {
     const v = side === "collateral" ? m.opening.collateral : m.opening.debt;
     exact.unshift({
@@ -1952,8 +2034,10 @@ function sideState(
       label: `Held on ${longDay(m.opening.ts)}`,
       fill: "in",
       hatch: "rings",
-      width: v,
+      width: openUnpriced.length ? 0 : v,
       value: v,
+      ...(openUnpriced.length ? { unpriced: openUnpriced } : {}),
+      ...(openUnread.length ? { unread: openUnread } : {}),
     });
   }
   const rest = total - exact.reduce((s, x) => s + x.value, 0);
@@ -1972,7 +2056,7 @@ function sideState(
       }
     : { key: `${side}-market`, label: named ?? "Market move and interest", value: rest, signed: true, ...words };
   const sources = sourcesFor(exact, total, balancing).map((x) =>
-    x.unpriced?.length || (anyGap && x.fill === "estimate") ? { ...x, width: 0 } : x,
+    x.unpriced?.length || ((anyGap || openUnpriced.length > 0) && x.fill === "estimate") ? { ...x, width: 0 } : x,
   );
   withLegs(bar, parts);
   withLegs(sources, parts);
@@ -1981,12 +2065,24 @@ function sideState(
     const rows = held.rows.filter((r) => r.side === side);
     Object.defineProperty(bar[0], "heldRows", { get: () => rows, enumerable: false, configurable: true });
   }
-  return { now: heldNow, total, out, bar, sources };
+  return { now: heldNow, total, out, bar, sources, ...(m.near ? { near: true as const } : {}) };
 }
 
 /** What a side's headline prints: what is held or owed, or not a number
  *  where an asset held has no price (ui-jobs 743); the bar keeps `now`. */
 export const shownNow = (st: FlowSideState): number => (st.bar[0]?.unpriced?.length ? Number.NaN : st.now);
+
+/** What a segment prints: its value, or not a number where an asset in it has no price. */
+export const shownValue = (seg: FlowSegment): number => (seg.unpriced?.length ? Number.NaN : seg.value);
+
+/** Whether a side's outflows leave out an event with no price, by the 7-day rule. */
+export const outsShort = (st: FlowSideState): boolean =>
+  st.near === true && st.bar.some((s) => s.fill === "out" && (s.unpriced?.length || s.leftOut || s.leftOutBy));
+
+/** A segment's share of its side's bar, in percent. None under the 7-day rule
+ *  where the bar is short of an amount with no price. */
+export const barShare = (st: FlowSideState, seg: FlowSegment): number | null =>
+  !(st.total > 0) || outsShort(st) || (st.near && st.bar[0]?.unpriced?.length) ? null : (seg.value / st.total) * 100;
 
 /** One side's bar and sources for a set of running totals and what is held
  *  or owed, as `stateAt` builds each stop's: the event card's lifetime sum
@@ -2179,9 +2275,10 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
   const liveStop = m.liveStop - from;
   const valued = m.valued.slice(from);
   const last = rows[rows.length - 1];
+  const liveDrawn = drawnLive(m);
   const today = {
-    collateral: m.live.collateralUsd + outOf("collateral", last.cum),
-    debt: m.live.debtUsd + outOf("debt", last.cum),
+    collateral: liveDrawn.collateral + outOf("collateral", last.cum),
+    debt: liveDrawn.debt + outOf("debt", last.cum),
   };
   let peak = Math.max(today.collateral, today.debt);
   const sidePeak = { collateral: today.collateral, debt: today.debt };
@@ -2189,8 +2286,9 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
   for (let stop = 0; stop < liveStop; stop++) {
     while (ri + 1 < rows.length && rows[ri + 1].day <= stop) ri++;
     const c = rows[ri].day <= stop ? rows[ri].cum : {};
-    const coll = valued[stop].collateral + outOf("collateral", c);
-    const owed = valued[stop].debt + outOf("debt", c);
+    const drawn = drawnHeld(m, stop + from);
+    const coll = drawn.collateral + outOf("collateral", c);
+    const owed = drawn.debt + outOf("debt", c);
     peak = Math.max(peak, coll, owed);
     sidePeak.collateral = Math.max(sidePeak.collateral, coll);
     sidePeak.debt = Math.max(sidePeak.debt, owed);
@@ -2222,6 +2320,7 @@ export function windowModel(m: FlowModel, from: number): FlowModel {
       collateral: before?.collateral ?? 0,
       debt: before?.debt ?? 0,
       held: m.heldAt[from - 1] ?? [],
+      ...(m.heldUnpriced.has(from - 1) ? { unpriced: m.heldUnpriced.get(from - 1) } : {}),
       events: baseRow?.events ?? 0,
       txs: baseRow?.txs ?? null,
     },

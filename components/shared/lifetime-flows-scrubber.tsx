@@ -43,6 +43,7 @@ import { EventSteps } from "@/components/shared/event-steps";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { OldPriceLabel } from "@/components/shared/flow-old-price";
 import { useFlowFocus } from "@/components/shared/flow-focus-context";
+import { spokenSide } from "@/lib/shared/flows-sum";
 import {
   fillStyle,
   FlowCursorContext,
@@ -83,7 +84,8 @@ import {
   type FlowTimeline,
   windowModel,
   lineUnitWords,
-  shownNow,
+  liveGap,
+  shownValue,
 } from "@/lib/shared/flows-timeline";
 import { isBusy } from "@/lib/shared/flows-busy";
 import {
@@ -363,7 +365,7 @@ function Strip({
                 type="button"
                 className={`block h-full w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground ${!focus && (on || isOpen) ? "outline outline-2 -outline-offset-2 outline-foreground" : ""}`}
                 style={{ borderRadius: boxes[i].radius }}
-                aria-label={`${s.label}: ${spokenUsd(s.value, unit)}`}
+                aria-label={`${s.label}: ${spokenUsd(shownValue(s), unit)}`}
                 aria-expanded={isOpen}
                 aria-haspopup="dialog"
                 data-flow-seg={s.key}
@@ -389,7 +391,7 @@ function Strip({
       )}
       {openSeg && open && (
         <FlowPanelShell
-          label={`${openSeg.label}: ${spokenUsd(openSeg.value, unit)}`}
+          label={`${openSeg.label}: ${spokenUsd(shownValue(openSeg), unit)}`}
           anchor={() => trackRef.current?.querySelector<HTMLElement>(`[data-flow-seg="${openSeg.key}"]`) ?? null}
           onClose={() => onOpen(null)}
           focusOnOpen={open.keyboard}
@@ -437,19 +439,9 @@ function SideBlock({
   const hues = useFlowHues();
   const coll = side === "collateral";
   const word = coll ? model.labels.collateral : model.labels.debt;
-  const outs = st.bar.filter((s) => s.fill === "out");
-  const liquidated = outs.filter((s) => s.tone === "liquidation").reduce((a, s) => a + s.value, 0);
-  const repaid = st.out - liquidated;
   const u = unitOf(model, side);
   const axis = sideAxis(model, side);
-  const spoken = coll
-    ? `${word}: ${spokenUsd(shownNow(st), u)} ${(model.words.held ?? "Still supplied").toLowerCase()}, of ${spokenUsd(st.total, u)} that came in; ${spokenUsd(st.out, u)} has left.`
-    : `${word}: ${spokenUsd(shownNow(st), u)} owed, of ${spokenUsd(st.total, u)} owed in all; ${spokenUsd(repaid, u)} repaid` +
-      (liquidated > 0 ? `, ${spokenUsd(liquidated, u)} liquidated.` : ".");
-  // The strip's label names every segment it draws, so the bar reads without
-  // the Key.
-  const named = st.bar.filter((s) => s.width > 0).map((s) => `${s.label} ${spokenUsd(s.value, u)}`);
-  const label = named.length > 0 ? `${spoken} Segments: ${named.join(", ")}.` : spoken;
+  const label = spokenSide(st, side, word, model.words.held, u);
   // Each segment's assets: held from the stop's balances, flows from the
   // day rows' per-asset totals.
   const sideHeld = assets.held.filter((h) => h.side === side);
@@ -475,7 +467,7 @@ function SideBlock({
         max={axis.max}
         ticks={axis.ticks}
         height={slim ? SLIM_BAR : heads ? "h-8" : "h-10 sm:h-11"}
-        today={atLive ? null : coll ? model.today.collateral : model.today.debt}
+        today={atLive || liveGap(model, side) ? null : coll ? model.today.collateral : model.today.debt}
         active={active}
         onHover={onHover}
         open={open}

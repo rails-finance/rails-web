@@ -237,7 +237,7 @@ export async function readCompoundV2Days(wallet: string, hop: SsrHop): Promise<P
 /** `/api/compound-v2/timeline/state`: the account before a stretch of its
  *  events. The answer's code is kept: an unknown event is a 404 too. */
 export async function readCompoundV2State(sp: URLSearchParams, hop: SsrHop): Promise<ProxyAnswer<unknown>> {
-  const qs = new URLSearchParams();
+  const qs = new URLSearchParams({ near: "1" });
   for (const k of ["wallet", "first", "last"]) {
     const v = sp.get(k);
     if (!v) return proxyFail(400, { error: `${k} is required` });
@@ -266,7 +266,7 @@ export async function readCompoundV2FlowsPart(sp: URLSearchParams, hop: SsrHop):
   if (!wallet) return proxyFail(400, { error: "wallet is required" });
   if (!part || !FLOWS_PARTS.has(part)) return proxyFail(400, { error: "part is not one this route serves" });
   const response = await fetch(
-    `${hop.baseUrl}/api/compound-v2/flows/daily?${new URLSearchParams({ wallet, part }).toString()}`,
+    `${hop.baseUrl}/api/compound-v2/flows/daily?${new URLSearchParams({ wallet, part, near: "1" }).toString()}`,
     { headers: hop.headers },
   );
   if (!response.ok)
