@@ -72,7 +72,7 @@ const amount = (n: number, sym: string, info: Provenance, digits?: DecimalSum) =
 );
 const unread = (label: string, tip: string = W.unread): FirstViewFigure => ({ label, value: "—", tip });
 const openFor = (life: MakerLife | null) =>
-  openForFigure(life ? [{ from: life.from, to: life.to }] : null, {
+  openForFigure(life, {
     label: W.openFor,
     tip: W.openForTip,
     unread: W.unread,

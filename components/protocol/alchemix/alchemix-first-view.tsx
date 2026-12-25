@@ -210,7 +210,7 @@ function endedFigures(life: AlchemixLife | null, sym: string): FirstViewFigure[]
       ? { label, value: "—", tip: life ? W.unstated : W.unread }
       : { label, tip, value: receipted(n, sym, info, digits) };
   return [
-    openForFigure(life ? [life] : null, {
+    openForFigure(life, {
       label: W.openFor,
       tip: life?.reopenedAfter != null ? W.openForLastTip : W.openForTip,
       unread: W.unread,

@@ -164,7 +164,7 @@ function endedFigures(
     // the time it was open.
     ...(how === "denied" || how === "expired"
       ? []
-      : [openForFigure(span ? [span] : null, { label: W.openFor, tip: W.openForTip, unread: W.unread })]),
+      : [openForFigure(span, { label: W.openFor, tip: W.openForTip, unread: W.unread })]),
     ...(how === "denied"
       ? []
       : debt

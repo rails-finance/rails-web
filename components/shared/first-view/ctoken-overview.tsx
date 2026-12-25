@@ -137,7 +137,7 @@ export function ctokenClosedFigures(
     // No event emptied the account: a market keeps a cent or more.
     life.to == null
       ? { label: W.openFor, value: "—", tip: W.dustLeft }
-      : openForFigure([{ from: life.from, to: life.to }], { label: W.openFor, tip: W.openForTip, unread: W.unread }),
+      : openForFigure({ from: life.from, to: life.to }, { label: W.openFor, tip: W.openForTip, unread: W.unread }),
     ...(life.borrowed ? [figure(W.paid, W.paidTip, life.paid, prov.paid, "paid")] : []),
     figure(W.earned, W.earnedTip, life.earned, prov.earned, "earned"),
     ...(life.liquidations > 0 ? [figure(W.seized, W.seizedTip, life.seized, prov.seized, "seized")] : []),
