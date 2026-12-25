@@ -37,12 +37,12 @@ const unseen = (sheet, keys, noun) => {
   for (const k of keys) assert.deepEqual(sheet[k], { none: "—", why, change: null }, k);
 };
 
-test("Aave V3 and SparkLend: the debt, health and limits read — where the events miss a debt", () => {
+test("Aave V3: the debt, health and limits read — where the events miss a debt", () => {
   const { repaid, unlisted, chain, chainListed, owing, owingUnlisted } = got.aave;
   const keys = ["health-factor", "collateral-can-fall", "ltv", "borrowable"];
   assert.deepEqual([repaid.debt.text, repaid["collateral-can-fall"].none, repaid.ltv.text], ["$0", "No debt", "0.00%"]);
   unseen(unlisted, keys, "account");
-  assert.deepEqual(chain, chainListed, "a read of the chain at the block has every debt");
+  assert.deepEqual(chain, chainListed, "a read of the chain at the block, as SparkLend's are, has every debt");
   assert.equal(chain["collateral-can-fall"].none, "No debt");
   assert.deepEqual(owingUnlisted, owing, "an event that leaves a debt reads as it did");
 });

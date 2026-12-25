@@ -635,7 +635,7 @@ export function aaveFamilySheet({
   unlisted?: boolean;
 }): EventSheet {
   // Balances summed from the events miss that debt; a read of the chain at the
-  // block has it.
+  // block (SparkLend's, and every market's off Ethereum) has it.
   const unseen =
     unlisted && state.sources.balances === "scaled-deltas" && !state.reserves.some((r) => big(r.debt.after) > ZERO);
   const onDebt = (value: SheetStat["value"]) => (unseen ? restsOnUnseen(WORDS.debt_unseen) : value);

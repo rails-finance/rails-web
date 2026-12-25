@@ -1,4 +1,4 @@
-// Prints the Compound V2, Aave-family and Morpho sheets of an event that
+// Prints the Compound V2, Aave V3 and Morpho sheets of an event that
 // leaves no debt the events show, on an account whose live read finds one and
 // on one whose does not (unlisted-debt-sheet.test.mjs).
 import { readFileSync } from "node:fs";
@@ -56,8 +56,8 @@ const draw = (e, unlisted) =>
     ),
   );
 
-// The Aave family's sheet (Aave V3, SparkLend) around a repayment, from the
-// position read's two sources of balances.
+// The Aave family's sheet around a repayment, from the position read's two
+// sources of balances: the events, and the chain at the block.
 const { aaveFamilySheet } = await import("@/components/protocol/aave-v3/aave-family-sheet");
 const none = (sheet) => ({
   debt: sheet.sides.find((s) => s.side === "debt").total,
