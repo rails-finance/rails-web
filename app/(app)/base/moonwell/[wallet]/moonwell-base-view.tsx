@@ -486,7 +486,7 @@ export default function MoonwellBaseView({ wallet, initialPosition, initialCover
                 closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
                 session="moonwell-base"
                 wallet={wallet}
-                owner={{ wallet, chain: 8453 }}
+                owner={{ wallet, chain: 8453, position: {} }}
                 assets={stripAssets}
                 closed={view != null && view.status !== "open"}
                 // The card's ⋮ carries the menu; an event page draws no Tools.

@@ -253,7 +253,11 @@ export default function DepositView({
               closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               session="liquity-v1"
               wallet={depositor}
-              owner={{ wallet: depositor, href: `${LIQUITY_V1_SP_PATH}?q=${depositor}` }}
+              owner={{
+                wallet: depositor,
+                href: `${LIQUITY_V1_SP_PATH}?q=${depositor}`,
+                position: { market: "Stability Pool", noun: "Deposit" },
+              }}
               fallbackHref={LIQUITY_V1_SP_PATH}
               assets={stripAssets}
               closed={!open}

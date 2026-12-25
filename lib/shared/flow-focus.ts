@@ -25,6 +25,7 @@ import {
   addCents,
   bucketLegs,
   DAY_MS,
+  type FlowBucket,
   flowLeg,
   hasParts,
   lineEvents,
@@ -159,8 +160,6 @@ interface ModelSums {
   /** Tokens per bucket. */
   tokens: Map<string, Steps<number>> | null;
   sides: Partial<Record<FlowSide, SideSums>>;
-  /** Per side, each asset's first event with a flow. */
-  firstMoved: Partial<Record<FlowSide, Map<string, number>>>;
   /** The day rows' legs that carry their parts, per bucket, by row; and
    *  each bucket's unpriced assets, by the row that first names them. */
   rowParts: Map<
@@ -196,7 +195,7 @@ function sumsOf(model: FlowModel, events: FocusEvent[]): ModelSums {
   if (!by) MODEL_SUMS.set(events, (by = new WeakMap()));
   let x = by.get(model);
   if (!x) {
-    x = { rowOf: new Map(), days: new Map(), tokens: null, sides: {}, firstMoved: {}, rowParts: null };
+    x = { rowOf: new Map(), days: new Map(), tokens: null, sides: {}, rowParts: null };
     for (let i = model.rows.length - 1; i >= 0; i--) x.rowOf.set(model.rows[i].day, i);
     by.set(model, x);
   }
@@ -312,18 +311,32 @@ export function txEventsOf(
   return { first, last, events: events.slice(first, last + 1), prev: events[first - 1] ?? null };
 }
 
+/** Per events and flow kinds, each asset's first event with a flow, by side. */
+const FIRST_MOVED = new WeakMap<
+  FocusEvent[],
+  WeakMap<readonly FlowBucket[], Partial<Record<FlowSide, Map<string, number>>>>
+>();
+
 /** The assets a side's flows had moved through event `last`, in order of
  *  first flow; interest alone is no flow. */
-export function assetsMovedTo(model: FlowModel, events: FocusEvent[], side: FlowSide, last: number): string[] {
-  const sums = sumsOf(model, events);
-  let first = sums.firstMoved[side];
+export function assetsMovedTo(
+  { buckets }: { buckets: readonly FlowBucket[] },
+  events: FocusEvent[],
+  side: FlowSide,
+  last: number,
+): string[] {
+  let by = FIRST_MOVED.get(events);
+  if (!by) FIRST_MOVED.set(events, (by = new WeakMap()));
+  let sides = by.get(buckets);
+  if (!sides) by.set(buckets, (sides = {}));
+  let first = sides[side];
   if (!first) {
-    const keys = new Set(model.buckets.filter((b) => b.side === side).map((b) => b.key));
+    const keys = new Set(buckets.filter((b) => b.side === side).map((b) => b.key));
     first = new Map<string, number>();
     for (let i = 0; i < events.length; i++)
       for (const l of events[i].legs)
         if (l.symbol && !l.accrual && keys.has(l.bucket) && !first.has(l.symbol)) first.set(l.symbol, i);
-    sums.firstMoved[side] = first;
+    sides[side] = first;
   }
   return [...first].filter(([, i]) => i <= last).map(([s]) => s);
 }

@@ -523,7 +523,7 @@ export function aaveFamilyRateStepNotesFor(
 /** What the chain overlay says the account holds now, and at which block. */
 export interface AaveFamilyLiveRead {
   blockNumber: number;
-  /** The head's own timestamp (`/api/head`), where the page has it. */
+  /** The block's time, or the head's (`/api/head`) where the read named none. */
   timestamp?: number;
   reserves: readonly AaveV3ChainReserve[];
 }

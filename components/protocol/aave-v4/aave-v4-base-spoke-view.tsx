@@ -207,6 +207,7 @@ export default function AaveV4BaseSpokeView(props: AaveV4SpokePositionInput) {
             wallet,
             chain: deployment.chainId,
             trail: aaveV4Trail(wallet, deployment.key),
+            position: { market: spokeName },
           }}
           assets={stripAssets}
           closed={positionClosed}

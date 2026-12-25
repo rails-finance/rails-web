@@ -288,7 +288,12 @@ export default function MakerVaultDetailView({
     () => [...matStepsBase.values()].map((m) => ({ from: m.fromBlock, to: m.toBlock })),
     [matStepsBase],
   );
-  const matChanges = useMakerMatChanges(ilk, matSpans);
+  // The span the flows ask for: the first row's block to the live read's, or
+  // the last row's.
+  const firstBlock = initialSummary?.activity.firstBlock;
+  const lastRow = sortedMaker[sortedMaker.length - 1]?.blockNumber ?? 0;
+  const lifeSpan = firstBlock ? `${firstBlock}-${Math.max(chainState?.atBlock ?? 0, lastRow)}` : undefined;
+  const matChanges = useMakerMatChanges(ilk, matSpans, lifeSpan);
   const matSteps = useMemo(() => {
     const out = new Map<string, MakerMatStep>();
     for (const [id, m] of matStepsBase) {
@@ -581,10 +586,18 @@ export default function MakerVaultDetailView({
       : [];
   const closed = view != null && view.status !== "open";
   const owner = cardView?.owner ?? null;
+  const noun = POSITION_NOUN.makerdao;
+  const id = cardView ? (cardView.cdpId ?? cardView.urn) : vault;
+  const named = { market: cardView?.ilk, noun, id };
   const topRow = (
     <DetailTopRow
       session="makerdao"
-      owner={{ wallet: owner, pending: loading || !chainSettled, searchedName: searchedNameFor(searched, owner) }}
+      owner={{
+        wallet: owner,
+        pending: loading || !chainSettled,
+        searchedName: searchedNameFor(searched, owner),
+        position: named,
+      }}
       assets={priceAssets}
       closed={closed}
       closing={closing}
@@ -601,9 +614,6 @@ export default function MakerVaultDetailView({
       </div>
     );
 
-  const noun = POSITION_NOUN.makerdao;
-  const id = cardView ? (cardView.cdpId ?? cardView.urn) : vault;
-  const named = { market: cardView?.ilk, noun, id };
   const identityText = () => positionTitle("MakerDAO", named);
   const name = positionName(named).text;
   const overview = cardView ? (

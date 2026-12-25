@@ -34,7 +34,7 @@ import { useMorphoBaseWalletReads } from "@/lib/morpho-base/use-wallet-reads";
 import type { MorphoWalletChainResponse } from "@/lib/api/fetch-morpho-wallet";
 import type { MorphoPageDeployment } from "@/lib/morpho/page-deployment";
 import { morphoLiveReceipts } from "@/components/protocol/morpho/morpho-wallet-page";
-import { shortMarketId } from "@/lib/morpho/asset-catalog";
+import { marketLabel, shortMarketId } from "@/lib/morpho/asset-catalog";
 import { morphoListedViewFromLive, morphoViewFromSweep } from "@/lib/morpho/swept-position-view";
 import { morphoHasCollateralRaw, morphoHasDebt } from "@/lib/morpho/position-legs";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
@@ -274,6 +274,8 @@ export function MorphoMarketPositionView({
     });
   }, [closed, pos, exportEvents, market, d.chainId, captureSource]);
 
+  const named =
+    pos?.marketLabel ?? (live ? marketLabel(live.loanSymbol, live.collateralSymbol, live.lltv === 0) : null);
   return (
     // Every event card's custody line names whichever source answered — the
     // index once it vouches for the whole life, the live sweep until then.
@@ -282,7 +284,12 @@ export function MorphoMarketPositionView({
         <DetailTopRow
           session={d.session}
           wallet={wallet}
-          owner={{ wallet, chain: d.chainId, vault: vaultOwner }}
+          owner={{
+            wallet,
+            chain: d.chainId,
+            vault: vaultOwner,
+            position: named ? { market: named } : loading ? "reading" : {},
+          }}
           assets={stripAssets}
           priceReason={ORACLE_USD_REASON[d.session]}
           closed={closed}

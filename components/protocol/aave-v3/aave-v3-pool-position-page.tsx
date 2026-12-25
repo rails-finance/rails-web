@@ -701,7 +701,7 @@ export function AaveV3PoolPositionView({
               closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               session={d.session}
               wallet={wallet}
-              owner={{ wallet, chain: d.chainId }}
+              owner={{ wallet, chain: d.chainId, position: {} }}
               assets={stripAssets}
               closed={view != null && view.status !== "open"}
               // The card's ⋮ carries the menu; an event page draws no Tools.

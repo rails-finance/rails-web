@@ -21,7 +21,7 @@ const STUBS = {
   "@/lib/sources/chain/aave-v3-tokens": "export const resolveV3Tokens = async (ts) => new Map(ts.map((t) => [t, { symbol: 'WETH', decimals: 18 }]));",
 };
 export async function resolve(spec, ctx, next) {
-  if (/^next\\/(server|cache)$/.test(spec)) return next(spec + ".js", ctx);
+  if (/^next\\/(server|cache|navigation)$/.test(spec)) return next(spec + ".js", ctx);
   if (spec === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
   if (STUBS[spec]) return { url: "data:text/javascript," + encodeURIComponent(STUBS[spec]), shortCircuit: true };
   let url = spec.startsWith("@/") ? ROOT + spec.slice(2) : spec.startsWith(".") ? new URL(spec, ctx.parentURL).href : null;

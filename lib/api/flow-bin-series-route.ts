@@ -10,8 +10,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { proxyCacheControl } from "@/lib/api/proxy-cache";
 import { routeBoxHop } from "@/lib/shared/proxy-answer";
-import type { FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
-import { binInputFromWire, binSeries, type SeriesBin } from "@/lib/shared/flows-series";
+import { binDayRows, type FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
+import type { SeriesBin } from "@/lib/shared/flows-series";
 
 export async function serveFlowBinSeries(
   request: NextRequest,
@@ -42,12 +42,11 @@ export async function serveFlowBinSeries(
     }
     const daily = (await response.json()) as FlowSeries;
     const upstreamMs = Date.now() - t0;
-    const series = binSeries(binInputFromWire(daily), bin);
     return NextResponse.json(
       {
         wallet: daily.wallet,
         market: daily.market,
-        ...(series ?? { bin, first: null, today: daily.today, window: null, points: [], gaps: [] }),
+        ...binDayRows(daily, bin),
         stats: { ms: Date.now() - t0, upstreamMs, activeDays: daily.days.length },
       },
       { headers: proxyCacheControl(response) },

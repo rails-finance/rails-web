@@ -392,7 +392,12 @@ export default async function YearnVaultHoldingPage({ params }: Props) {
               fallbackHref={yearnVaultHref(address)}
               assets={shareAssets}
               priceReason={ORACLE_USD_REASON["yearn"]}
-              owner={{ wallet: lookup.address, filterProtocol: null, bookmark: false }}
+              owner={{
+                wallet: lookup.address,
+                filterProtocol: null,
+                bookmark: false,
+                position: { market: data.vault.symbol, noun: "Holding" },
+              }}
               // The card's ⋮ carries the menu; an event page draws no Tools.
               tools={false}
             />

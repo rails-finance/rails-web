@@ -251,7 +251,11 @@ export default function StakeView({
               closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               session="liquity-v1"
               wallet={staker}
-              owner={{ wallet: staker, href: `${LIQUITY_V1_STAKING_PATH}?q=${staker}` }}
+              owner={{
+                wallet: staker,
+                href: `${LIQUITY_V1_STAKING_PATH}?q=${staker}`,
+                position: { market: "Staking", noun: "LQTY stake" },
+              }}
               fallbackHref={LIQUITY_V1_STAKING_PATH}
               assets={stripAssets}
               closed={!open}

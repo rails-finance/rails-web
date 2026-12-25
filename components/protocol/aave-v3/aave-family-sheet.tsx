@@ -627,7 +627,7 @@ export function aaveFamilySheet({
   balancesOnly?: boolean;
   /** The page's flow lines and the event's id in them: which way each of the
    *  transaction's events moved a reserve. Without them a reserve has its net. */
-  focus?: Pick<FlowFocusValue, "model" | "events"> | null;
+  focus?: Pick<FlowFocusValue, "model" | "events" | "kinds" | "unheldFrom"> | null;
   eventId?: string;
   /** What the event moved, as its row states it: the receipt of its line where
    *  the transaction moved a reserve both ways. */
@@ -654,13 +654,15 @@ export function aaveFamilySheet({
       eventTs,
       side === "debt" ? repaid : gone,
       order?.[side],
-      txMoves(focus?.model?.buckets ?? [], events, side),
+      txMoves(focus?.kinds ?? focus?.model?.buckets ?? [], events, side),
       eventId,
       own,
       balancesOnly === true,
       unseen != null && side === "debt",
     );
-    return unseen && side === "debt" ? debtUnseen(drawn, unseen) : drawn;
+    const short = drawn.repaid?.length && focus?.unheldFrom != null && eventTs != null && focus.unheldFrom <= eventTs;
+    const stated = short ? { ...drawn, repaidShort: true } : drawn;
+    return unseen && side === "debt" ? debtUnseen(stated, unseen) : stated;
   });
   // The Pool is read before and after the transaction.
   const tx = state.txHash.toLowerCase();

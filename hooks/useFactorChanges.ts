@@ -6,6 +6,7 @@
 // each change on a market the account used, from the life's first day to its
 // close or today.
 
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { useEffect, useMemo, useState } from "react";
 import { fetchChangeLog, type ChangeLogRead } from "@/lib/shared/change-log-read";
 import type { FlowTimeline } from "@/lib/shared/flows-timeline";
@@ -22,7 +23,10 @@ import type { CompoundDeploymentKey } from "@/lib/compound/deployments";
 const NONE: FactorChange[] = [];
 const logs = new Map<string, Promise<ChangeLogRead<unknown>>>();
 
-function useLog<T>(url: string | null): ChangeLogRead<T> {
+/** The log, which marks the chart alone: an event page reads none. */
+function useLog<T>(asked: string | null): ChangeLogRead<T> {
+  const onEventPage = useOnEventPage();
+  const url = onEventPage ? null : asked;
   const [got, setGot] = useState<{ url: string; read: ChangeLogRead<T> } | null>(null);
   useEffect(() => {
     if (!url) return;

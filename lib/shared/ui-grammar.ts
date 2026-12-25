@@ -401,6 +401,8 @@ export const HEADING_PROTOCOL = {
   /** The wallet's protocols in the address menu (H13.2): its heading, and
    *  the rule before it. */
   menuSection: `${OVERLAY_SUBHEADING} px-4 pb-1 pt-2`,
+  /** The section's one line of words, a row's height. */
+  menuLine: "flex min-h-9 items-center px-4 py-1.5 text-sm text-rb-500 pointer-coarse:min-h-11",
   menuRule: "mx-3 my-1 border-t border-rb-300 dark:border-rb-700",
   menuSectionWord: "Positions",
 } as const;

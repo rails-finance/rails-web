@@ -75,6 +75,7 @@ import { positionName, positionTitle } from "@/lib/shared/position-name";
 import { sparkExports } from "@/components/protocol/spark/spark-export-menu";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { sparkFlowSeriesTimeline, sparkFocusEvents } from "@/lib/spark/flows-timeline";
+import { AAVE_V3_FLOW_BUCKETS } from "@/lib/aave-v3/flows-timeline";
 import { useFlowFocusRoot, useFlowFocusValue } from "@/components/shared/flow-focus-context";
 import { useAaveFamilyHealth, useExportConfigLog } from "@/hooks/useAaveFamilyHealth";
 import type { AaveHealthSource } from "@/lib/aave-v3/flows-health";
@@ -176,7 +177,8 @@ export default function SparkPositionDetail({
     readHistory: () => fetchSparkGroupedTimeline(wallet),
   });
   const { events: sparkEvents, timelineEvents, servedRows, servedFolders, opening, historyWindow } = read;
-  const { switches, allEmodeRows, list, partial, history, told, counted, wholeHistory, laneInterest } = read;
+  const { switches, allEmodeRows, list, partial, history, told, counted, unheldFrom, wholeHistory, laneInterest } =
+    read;
   // Each liquidation's date, loaded or inside a served folder, else the newest
   // by the index: the last is a liquidated card's Outcome date. Read from the
   // opening rows, so the words never change when more are read.
@@ -219,11 +221,12 @@ export default function SparkPositionDetail({
   // Lifetime flows over time (rails-ops reference/lifetime-flows-scrubber.md):
   // the date scrubber. Its day rows and daily prices come from the index for
   // the whole history, so a windowed or folder-served page draws it too. A
-  // failed read says so in the panel.
+  // failed read says so in the panel. An event page has no panel, and its card
+  // reads the events alone.
   const [flowSeriesFailed, setFlowSeriesFailed] = useState(false);
   const [flowSeries, setFlowSeries] = useState<FlowSeries | null>(fixtureFlows ?? null);
   useEffect(() => {
-    if (fixture) return;
+    if (fixture || onEventPage) return;
     const ctl = new AbortController();
     setFlowSeries(null);
     setFlowSeriesFailed(false);
@@ -235,7 +238,7 @@ export default function SparkPositionDetail({
         setFlowSeriesFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet, fixture]);
+  }, [wallet, fixture, onEventPage]);
   // The ledger's flows: the route's whole-history sums once they land, which
   // count folder members and rows before a window's cut as the bars do; until
   // then the page's rows with the opening balance and the folders' sums.
@@ -452,16 +455,17 @@ export default function SparkPositionDetail({
     chartsShown: asking.asked,
   });
   const levels = usePriceLevels(asking, fixture || levelsRead({ timeline: flowTimeline }));
-  const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
+  const flowValue = useFlowFocusValue(focusRoot, flowTimeline, onEventPage ? "done" : undefined);
+  const flowFocus = useMemo(() => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom }), [flowValue, unheldFrom]);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
     () => ({
-      read: (flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
+      read: (flowSeries || fixture || onEventPage ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
       timeline: flowTimeline,
       model: flowFocus.model,
     }),
-    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
+    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture, onEventPage],
   );
   // The supplies that back no borrowing, which the card lists apart: open, the
   // live read's collateral switch and threshold (the e-mode category's where
@@ -552,7 +556,7 @@ export default function SparkPositionDetail({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="spark"
       wallet={wallet}
-      owner={{ wallet, trail: sparkTrail(wallet) }}
+      owner={{ wallet, trail: sparkTrail(wallet), position: {} }}
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}

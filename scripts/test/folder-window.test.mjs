@@ -591,7 +591,7 @@ for (const [how, was, event] of [
   });
 
 test("a filter taken off brings the chosen day's row into view after the reader scrolled", { skip }, async () => {
-  const { ctx, page } = await open({ count: 900 });
+  const { ctx, page, until } = await open({ count: 900 });
   const filter = () => page.evaluate(() => window.t.filter("withdraw"));
   // The one event of its day, hidden, then its day chosen.
   const day = await page.evaluate(() => window.t.dayOf("withdraw"));
@@ -603,14 +603,12 @@ test("a filter taken off brings the chosen day's row into view after the reader 
   await page.mouse.wheel(0, 4000);
   await page.waitForTimeout(500);
   await filter();
-  await page.waitForTimeout(1200);
-  const got = await page.evaluate(() => {
-    const at = document.querySelector("[data-pane-at]");
-    const { top, bottom } = at.getBoundingClientRect();
-    return { id: at.closest("[data-event-id]").dataset.eventId, seen: top >= 0 && bottom <= window.innerHeight };
-  });
-  assert.match(got.id, /^withdraw/);
+  const got = await until((r) => r.at === "row" && r.seen);
   assert.ok(got.seen);
+  assert.match(
+    await page.evaluate(() => document.querySelector("[data-pane-at]").closest("[data-event-id]").dataset.eventId),
+    /^withdraw/,
+  );
   await ctx.close();
 });
 

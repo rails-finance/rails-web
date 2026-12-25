@@ -272,12 +272,14 @@ export default function LlamalendPositionView({
   const identityText = () => positionTitle("LlamaLend", named);
   const name = positionName(named).text;
   const historyComplete = historyWindow.state === "whole";
+  // Named by its address alone where neither read gave the market.
+  const reading = !liveView && (loading || positionsLeg === "pending" || !chainSettled);
   const topRow = (
     <DetailTopRow
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="llamalend"
       wallet={user}
-      owner={{ wallet: user }}
+      owner={{ wallet: user, position: reading ? "reading" : named }}
       assets={stripAssets}
       closed={liveView != null && liveView.status !== "open"}
       tools={false}

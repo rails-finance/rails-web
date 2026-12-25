@@ -167,4 +167,56 @@ export const WALLET_TRAIL_CASES = {
     owner: { wallet: BARE_WALLET, pending: false },
     polaris: true,
   },
+  "aave-bare": {
+    session: "aave-v3",
+    pathname: `/ethereum/aave-v3/${BARE_WALLET}`,
+    owner: { wallet: BARE_WALLET },
+    card: { market: "Core", noun: "Position", id: BARE_WALLET },
+  },
+  // The address as a link to its listing: no menu.
+  pill: {
+    session: "liquity-v1",
+    pathname: `/ethereum/liquity-v1/staking/${TRAIL_WALLET}`,
+    owner: { wallet: TRAIL_WALLET, href: `/ethereum/liquity-v1/staking?q=${TRAIL_WALLET}` },
+    card: { market: "Staking", noun: "LQTY stake", id: TRAIL_WALLET },
+  },
+  // Event pages: the heading names the position from what the page read.
+  "event-trove": {
+    session: "liquity-v2",
+    pathname: `/ethereum/liquity-v2/trove/weth/${TROVE}/event/0xabc-1`,
+    eventId: "0xabc-1",
+    owner: { wallet: TRAIL_WALLET, position: { market: "WETH", id: TROVE } },
+  },
+  "event-aave": {
+    session: "aave-v3",
+    pathname: `/ethereum/aave-v3/${TRAIL_WALLET}/event/supply%3A0xabc%3A1`,
+    search: "market=prime&order=asc",
+    eventId: "supply:0xabc:1",
+    owner: { wallet: TRAIL_WALLET, position: { market: "Prime" } },
+  },
+  "event-one-market": {
+    session: "spark",
+    pathname: `/ethereum/spark/${TRAIL_WALLET}/event/a`,
+    eventId: "a",
+    owner: { wallet: TRAIL_WALLET, position: {} },
+  },
+  "event-vault": {
+    session: "yearn",
+    pathname: `/ethereum/yearn/vaults/0x1/${TRAIL_WALLET}/event/a`,
+    eventId: "a",
+    owner: { wallet: TRAIL_WALLET, position: { market: "yvUSDC", noun: "Holding" } },
+  },
+  "event-reading": {
+    session: "llamalend",
+    pathname: `/ethereum/llamalend/0x1/${TRAIL_WALLET}/event/a`,
+    eventId: "a",
+    owner: { wallet: TRAIL_WALLET, position: "reading" },
+  },
+  // A page that names no position: the wallet summary's name, once read.
+  "event-summary": {
+    session: "liquity-v2",
+    pathname: `/ethereum/liquity-v2/trove/weth/${TROVE}/event/0xabc-1`,
+    eventId: "0xabc-1",
+    owner: { wallet: TRAIL_WALLET },
+  },
 } as const;

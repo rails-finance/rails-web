@@ -980,6 +980,7 @@ export function CompoundWalletView({
               owner={{
                 wallet,
                 chain: d.deployment.chainId,
+                position: { market: d.deployment.markets.find((m) => m.key === onlyMarket)?.label },
                 ...(d.railMap ? { trail: compoundV3Trail(wallet, d.railMap) } : {}),
               }}
               assets={stripAssets}

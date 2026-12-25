@@ -42,7 +42,12 @@ import { MenuWalletTools, WalletMenu, type WalletMenuItem } from "@/components/s
 import { HolderLabelTag } from "@/components/shared/holder-label";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
 import { HeaderBand } from "@/components/shared/header-band";
-import { PositionTitle, ProtocolName, usePositionHeading } from "@/components/shared/position-heading";
+import {
+  PositionTitle,
+  ProtocolName,
+  usePositionHeading,
+  type HeadingPosition,
+} from "@/components/shared/position-heading";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
@@ -361,6 +366,11 @@ export interface PositionOwner {
   /** The family's inputs to the position heading: its positions where the
    *  summary does not count its chain, and its protocol's map (ui-jobs 944). */
   trail?: TrailInput;
+  /** The position, as an event page's heading names it and links back to it
+   *  ("Core"; position-heading.tsx): `"reading"` while the page reads its
+   *  market, null where the page has no position to name. Omitted, the name
+   *  is the wallet summary's, which the page then reads as it opens. */
+  position?: HeadingPosition;
 }
 
 export function PositionWalletHeading({
@@ -407,6 +417,8 @@ export function PositionWalletHeading({
     searchedName: owner.searchedName,
     trail: owner.trail,
     titleReserve: owner.titleReserve,
+    position: owner.position,
+    session,
   });
   const pill = owner.wallet ? (
     plain ? (
@@ -418,6 +430,7 @@ export function PositionWalletHeading({
         compact
         items={owner.menuItems}
         extraRows={h.positionsRows ?? undefined}
+        onReach={h.t.ask}
       />
     ) : (
       <WalletPill

@@ -391,7 +391,7 @@ export default function CompoundPositionView({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="compound"
       wallet={wallet}
-      owner={{ wallet, trail: compoundV3Trail(wallet) }}
+      owner={{ wallet, trail: compoundV3Trail(wallet), position: named }}
       assets={stripAssets}
       pricesSubject={COMPOUND_V3_TERMS.position.one}
       closed={closed ?? false}

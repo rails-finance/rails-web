@@ -59,6 +59,7 @@ import { IndexNotice } from "@/components/shared/index-notice";
 import { fetchAaveV3GroupedTimeline } from "@/lib/api/fetch-aave-v3-timeline";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import {
+  AAVE_V3_FLOW_BUCKETS,
   aaveV3Lives,
   aaveV3FlowSeriesTimeline,
   aaveV3FocusEvents,
@@ -188,7 +189,8 @@ export default function AaveV3PositionDetail({
     readHistory: () => fetchAaveV3GroupedTimeline({ wallet, market }),
   });
   const { events: aaveEvents, timelineEvents, servedRows, servedFolders, opening, historyWindow } = read;
-  const { switches, allEmodeRows, list, partial, history, told, counted, wholeHistory, laneInterest } = read;
+  const { switches, allEmodeRows, list, partial, history, told, counted, unheldFrom, wholeHistory, laneInterest } =
+    read;
   // Each liquidation's date, loaded or inside a served folder, else the newest
   // by the index: the last is a liquidated card's Outcome date. Read from the
   // opening rows, so the words never change when more are read.
@@ -230,12 +232,13 @@ export default function AaveV3PositionDetail({
   // Lifetime flows over time (rails-ops reference/lifetime-flows-scrubber.md):
   // the date scrubber. Its day rows and daily prices come from the index for
   // the whole history, so a windowed or folder-served page draws it too. A
-  // failed read says so in the panel.
+  // failed read says so in the panel. An event page has no panel, and its card
+  // reads the events alone.
   const [flowSeriesFailed, setFlowSeriesFailed] = useState(false);
   const [flowSeries, setFlowSeries] = useState<AaveV3FlowSeries | null>(fixtureFlows ?? null);
   useEffect(() => {
     const ctl = new AbortController();
-    if (fixture) return;
+    if (fixture || onEventPage) return;
     setFlowSeries(null);
     setFlowSeriesFailed(false);
     fetchAaveV3FlowSeries({ wallet, market, signal: ctl.signal })
@@ -246,7 +249,7 @@ export default function AaveV3PositionDetail({
         setFlowSeriesFailed(true);
       });
     return () => ctl.abort();
-  }, [wallet, market, fixture]);
+  }, [wallet, market, fixture, onEventPage]);
   // The ledger's flows: the route's whole-history sums once they land, which
   // count folder members and rows before a window's cut as the bars do; until
   // then the page's rows with the opening balance and the folders' sums.
@@ -508,16 +511,17 @@ export default function AaveV3PositionDetail({
     chartsShown: asking.asked,
   });
   const levels = usePriceLevels(asking, Boolean(fixture) || levelsRead({ timeline: flowTimeline }));
-  const flowFocus = useFlowFocusValue(focusRoot, flowTimeline);
+  const flowValue = useFlowFocusValue(focusRoot, flowTimeline, onEventPage ? "done" : undefined);
+  const flowFocus = useMemo(() => ({ ...flowValue, kinds: AAVE_V3_FLOW_BUCKETS, unheldFrom }), [flowValue, unheldFrom]);
   // A closed card's peak value per side reads the same day rows, through the
   // flow-focus value's model, so the page builds it once for both.
   const peakFlows = useMemo(
     () => ({
-      read: (flowSeries || fixture ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
+      read: (flowSeries || fixture || onEventPage ? "done" : flowSeriesFailed ? "failed" : "reading") as FlowsRead,
       timeline: flowTimeline,
       model: flowFocus.model,
     }),
-    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture],
+    [flowSeries, flowSeriesFailed, flowTimeline, flowFocus.model, fixture, onEventPage],
   );
   // How a closed account's last life went, where the page holds its every
   // event, else its first event's date where the page knows it.
@@ -622,7 +626,7 @@ export default function AaveV3PositionDetail({
       closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
       session="aave-v3"
       wallet={wallet}
-      owner={{ wallet, trail: aaveV3Trail(wallet) }}
+      owner={{ wallet, trail: aaveV3Trail(wallet), position: { market: marketName } }}
       assets={stripAssets}
       closed={closed ?? false}
       tools={false}

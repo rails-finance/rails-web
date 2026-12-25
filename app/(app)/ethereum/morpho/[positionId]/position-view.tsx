@@ -487,6 +487,11 @@ export default function MorphoPositionView({
 
   const owner = liveView?.owner ?? supplyOnly?.user;
   const closed = liveView != null && !supplyOnly && liveView.status !== "open";
+  const noun = POSITION_NOUN.morpho;
+  const { market: marketId, user } = splitMorphoPositionId(positionId);
+  const market =
+    liveView?.marketLabel ??
+    (supplyOnly ? marketLabel(supplyOnly.loanSymbol, supplyOnly.collateralSymbol, supplyOnly.lltv === 0) : undefined);
   const topRow = (
     <DetailTopRow
       session="morpho"
@@ -496,6 +501,7 @@ export default function MorphoPositionView({
         vault: liveView?.vaultOwner,
         // The protocol menu leads with the owner's Morpho map.
         trail: morphoTrail(owner),
+        position: { market, id: user },
       }}
       assets={stripAssets}
       priceReason={ORACLE_USD_REASON.morpho}
@@ -514,11 +520,6 @@ export default function MorphoPositionView({
       </div>
     );
 
-  const noun = POSITION_NOUN.morpho;
-  const { market: marketId, user } = splitMorphoPositionId(positionId);
-  const market =
-    liveView?.marketLabel ??
-    (supplyOnly ? marketLabel(supplyOnly.loanSymbol, supplyOnly.collateralSymbol, supplyOnly.lltv === 0) : undefined);
   const identityText = () => positionTitle("Morpho Blue", { market, noun, id: user });
   const name = positionName({ market, noun, id: user }).text;
   const menu = (

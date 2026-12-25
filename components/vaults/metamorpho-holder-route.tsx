@@ -516,6 +516,7 @@ export async function MetaMorphoHolderRoute({ chainId, params }: Props & { chain
                 chain: chainId,
                 ensName: lookup.ensName,
                 filterProtocol: null,
+                position: { market: data.vault.symbol, noun: "Holding" },
                 // The bookmark the card's wallet pill carried: the position page's
                 // card leaves the wallet to this row.
               }}

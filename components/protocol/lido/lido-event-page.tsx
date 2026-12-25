@@ -104,7 +104,7 @@ export async function LidoEventPage({
               fallbackHref={home}
               showStamp={false}
               priceReason={ORACLE_USD_REASON[session]}
-              owner={{ wallet: load.wallet, filterProtocol: null }}
+              owner={{ wallet: load.wallet, filterProtocol: null, position: {} }}
               tools={false}
             />
             {load.fixture && (

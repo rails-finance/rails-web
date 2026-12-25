@@ -11,7 +11,7 @@
 // beside it. An older server answers without either.
 
 import type { FlowEvent, FlowIndexes } from "@/lib/shared/flows-timeline";
-import type { FlowBinSeries, SeriesBin } from "@/lib/shared/flows-series";
+import { binInputFromWire, binSeries, type FlowBinSeries, type SeriesBin } from "@/lib/shared/flows-series";
 
 /** The priced part of a day's null figures: `cum` by [bucket index, USD],
  *  `cumAsset` by [bucket index, symbol, USD]; `high`, the addresses behind a null
@@ -101,7 +101,19 @@ export async function fetchFlowSeries(
   const qs = new URLSearchParams(params);
   const res = await fetch(`${path}?${qs.toString()}`, { signal });
   if (!res.ok) throw new Error(`fetchFlowSeries ${path} failed: ${res.status} ${res.statusText}`);
-  return (await res.json()) as FlowSeries;
+  const series = (await res.json()) as FlowSeries;
+  if (typeof window !== "undefined") dayRows = { key: readKey(path, params), series, at: Date.now() };
+  return series;
+}
+
+/** The day rows the page read last. */
+let dayRows: { key: string; series: FlowSeries; at: number } | null = null;
+
+/** One position's read, whatever the order of its parameters. */
+function readKey(path: string, params: Record<string, string>): string {
+  const qs = new URLSearchParams(params);
+  qs.sort();
+  return `${path}?${qs.toString()}`;
 }
 
 export function fetchAaveV3FlowSeries(p: {
@@ -118,7 +130,9 @@ export function fetchAaveV3FlowSeries(p: {
  *  that ask waits on a request in flight for the same URL, or takes an
  *  answer that settled under BIN_SERIES_KEEP_MS ago. A series runs to the
  *  latest indexed day, so an older answer is read again. A caller's abort
- *  drops only its own wait. A failed read is not kept. */
+ *  drops only its own wait. A failed read is not kept. Where the page read the
+ *  position's day rows under BIN_SERIES_KEEP_MS ago, they are binned here as
+ *  the route bins them, and nothing is asked. */
 export async function fetchFlowBinSeries(
   path: string,
   params: Record<string, string>,
@@ -127,6 +141,9 @@ export async function fetchFlowBinSeries(
 ): Promise<FlowBinSeries> {
   const url = `${path}?${new URLSearchParams({ ...params, bin }).toString()}`;
   if (typeof window === "undefined") return readFlowBinSeries(url, path, signal);
+  const days = dayRows;
+  if (days && Date.now() - days.at < BIN_SERIES_KEEP_MS && days.key === readKey(path.replace(/\/series$/, ""), params))
+    return binDayRows(days.series, bin);
   const kept = binSeriesRead.get(url);
   let shared = kept && (kept.settledAt == null || Date.now() - kept.settledAt < BIN_SERIES_KEEP_MS) ? kept.read : null;
   if (!shared) {
@@ -157,4 +174,11 @@ async function readFlowBinSeries(url: string, path: string, signal?: AbortSignal
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`fetchFlowBinSeries ${path} failed: ${res.status} ${res.statusText}`);
   return (await res.json()) as FlowBinSeries;
+}
+
+/** A position's day rows as its line: the series route's answer, with no
+ *  points where the rows hold no active day. */
+export function binDayRows(daily: FlowSeries, bin: SeriesBin): FlowBinSeries {
+  const none = { bin, first: null, today: daily.today, window: null, points: [], gaps: [] };
+  return binSeries(binInputFromWire(daily), bin) ?? (none as unknown as FlowBinSeries);
 }

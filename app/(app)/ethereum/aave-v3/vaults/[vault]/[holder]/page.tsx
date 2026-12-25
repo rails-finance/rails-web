@@ -520,6 +520,7 @@ export default async function AaveEthereumVaultPositionPage({ params }: Props) {
                 wallet: lookup.address,
                 ensName: lookup.ensName,
                 filterProtocol: null,
+                position: { market: data.vault.symbol, noun: "Holding" },
                 // The bookmark the card's wallet pill carried: the position page's
                 // card leaves the wallet to this row.
               }}

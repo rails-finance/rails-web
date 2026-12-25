@@ -12,6 +12,7 @@
 // nothing else is read. It also gives the page the value that ties the panel
 // to the timeline (components/shared/flow-focus-context.tsx).
 
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
@@ -183,8 +184,10 @@ export function useFxFlows(p: FxFlowsInput): {
   );
   // The pool's ratio setter logs (/api/chain/fx/ratio-log), one read per
   // page. A failed read leaves `ratioLog` null: the lines are the event
-  // reads' alone, and no marker draws.
-  const logPool = p.enabled && isFxPoolKey(pool) ? pool : null;
+  // reads' alone, and no marker draws. An event page draws neither, and reads
+  // none.
+  const onEventPage = useOnEventPage();
+  const logPool = p.enabled && !onEventPage && isFxPoolKey(pool) ? pool : null;
   const [ratioLogs, setRatioLogs] = useState<{ key: string; log: FxRatioLog | null; unavailable: boolean } | null>(
     null,
   );

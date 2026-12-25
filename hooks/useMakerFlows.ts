@@ -11,6 +11,7 @@
 // priced say so, with a button that reads it again. Nothing is read per row. It also gives the page the value that ties the panel to
 // the timeline (components/shared/flow-focus-context.tsx).
 
+import { useOnEventPage } from "@/hooks/useOnEventPage";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { MakerFlowPrices } from "@/lib/makerdao/flow-prices";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
@@ -218,8 +219,10 @@ export function useMakerFlows(p: MakerFlowsInput): {
   const dailySettled = want != null && daily?.key === wantKey;
 
   // The ilk's price feed log (/api/chain/makerdao/feed-log), one read per
-  // page. A failed read leaves `feedLog` null: no feed marker draws.
-  const feedIlk = rows && rows.length > 0 ? p.ilk : null;
+  // page. A failed read leaves `feedLog` null: no feed marker draws. An event
+  // page draws no marker, and reads none.
+  const onEventPage = useOnEventPage();
+  const feedIlk = !onEventPage && rows && rows.length > 0 ? p.ilk : null;
   const [feedLogs, setFeedLogs] = useState<{ key: string; log: MakerFeedLog | null; unavailable: boolean } | null>(
     null,
   );

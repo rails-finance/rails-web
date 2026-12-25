@@ -50,7 +50,7 @@ export default function CowTradeEventView({
         <DetailTopRow
           session="cow"
           wallet={wallet}
-          owner={{ wallet }}
+          owner={{ wallet, position: null }}
           assets={[]}
           pricesSubject={COW_TERMS.pricesSubject}
           tools={false}

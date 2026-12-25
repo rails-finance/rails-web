@@ -142,6 +142,38 @@ test("during the build, an api that does not answer throws and nothing goes to t
   }
 });
 
+test("callers at once ask the api for a token once between them, each getting all it asked for", async () => {
+  const [a, b, c] = [addr(0x5001), addr(0x5002), addr(0x5003)];
+  const row = (symbol) => ({ symbol, decimals: 6, name: symbol });
+  const asked = stubApi({ [a]: row("AAA"), [b]: row("BBB"), [c]: row("CCC") });
+  const [one, two, three] = await Promise.all([
+    resolveErc20Meta([a, b], 1),
+    resolveErc20Meta([a, b], 1),
+    resolveErc20Meta([b, c], 1),
+  ]);
+  assert.deepEqual(
+    asked.map((x) => x.addresses),
+    [[a, b], [c]],
+  );
+  assert.deepEqual([...one.keys()], [a, b]);
+  assert.deepEqual([...two.values()], [...one.values()]);
+  assert.deepEqual([three.get(b).symbol, three.get(c).symbol], ["BBB", "CCC"]);
+  // The same address on another chain is another token.
+  await Promise.all([resolveErc20Meta([addr(0x5004)], 1), resolveErc20Meta([addr(0x5004)], 8453)]);
+  assert.equal(asked.length, 4);
+});
+
+test("an ask that failed is not kept: the next caller asks again", async () => {
+  const a = addr(0x5101);
+  const first = stubApi({}, 503);
+  const both = await Promise.all([resolveErc20Meta([a], 1), resolveErc20Meta([a], 1)]);
+  assert.equal(first.length, 1);
+  assert.ok(both.every((m) => m.get(a).unresolved));
+  const again = stubApi({ [a]: { symbol: "AAA", decimals: 6, name: "A" } });
+  assert.equal((await resolveErc20Meta([a], 1)).get(a).symbol, "AAA");
+  assert.equal(again.length, 1);
+});
+
 // storedErc20Names (ui-jobs 1053): the search's asset names, the stored name (token_meta, or a name()
 // this process already read), never a chain read.
 test("storedErc20Names returns the api's names and reads no chain", async () => {

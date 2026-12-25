@@ -91,7 +91,7 @@ import { selfLiquidationSplit } from "@/lib/alchemix/self-liquidation";
 import { formatDate } from "@/lib/date";
 import { ALCHEMIX_LIFETIME_FLOWS } from "@/lib/alchemix/learn-more";
 import { eventsAloneDebtProv, lineLiquidationsProv, redemptionNetTotalProv } from "@/lib/alchemix/event-provenance";
-import { alchemixV2PositionName } from "@/lib/alchemix/naming";
+import { alchemixMarketWord, alchemixV2PositionName } from "@/lib/alchemix/naming";
 import { alchemixExplorer } from "@/lib/alchemix/explorer";
 import { formatCompactTitled } from "@/lib/shared/format-compact";
 
@@ -357,6 +357,7 @@ export function AlchemistPositionView(props: AlchemistPositionProps) {
             owner={{
               wallet: position.owner,
               chain: chainId,
+              position: { market: alchemixMarketWord(sym), id: tokenId },
               extra:
                 v2History && v2History.links.length > 0
                   ? v2History.links.map((l) => (

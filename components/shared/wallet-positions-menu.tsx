@@ -12,7 +12,7 @@
 // that protocol, with a dot for each status among its positions; the page's
 // protocol row is ticked. The wallet view hands it its own read's positions
 // (`positions`); a position page reads /api/chain/wallet/<address>/summary
-// after mount, so its render does not wait on it. Where the page's position
+// when the reader points at, focuses or opens the address menu (`ask`). Where the page's position
 // is the wallet's only one there is no menu.
 //
 // The protocol menu (H13.5) lists the protocol's positions across its
@@ -31,7 +31,7 @@
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { StatusDot } from "@/components/shared/status-dot";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -74,7 +74,7 @@ function readCounts(address: string): Promise<WalletCounts | null> {
       .catch(() => null);
     reads.set(address, read);
     void read.then((c) => {
-      if (!c || c.partial) reads.delete(address);
+      if (!c || c.partial || c.error) reads.delete(address);
     });
   }
   return read;
@@ -222,6 +222,7 @@ export function useWalletTrail({
   positions: given,
   onCrumb,
   trail,
+  onAsk = false,
 }: {
   wallet: string;
   page?: TrailPage;
@@ -230,6 +231,8 @@ export function useWalletTrail({
   positions?: WalletCountsPosition[];
   onCrumb?: (found: boolean) => void;
   trail?: TrailInput;
+  /** The summary is read once `ask` is called. */
+  onAsk?: boolean;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -241,6 +244,14 @@ export function useWalletTrail({
   const handed = given != null;
   // The summary read, by the address it answered for: null where it failed.
   const [fetched, setFetched] = useState<{ address: string; counts: WalletCounts | null } | null>(null);
+  // The address asked for, and how many times.
+  const [asked, setAsked] = useState<{ address: string; times: number } | null>(null);
+  const times = !onAsk ? 1 : asked?.address === address ? asked.times : 0;
+  const ask = useCallback(() => setAsked((a) => (a?.address === address ? a : { address, times: 1 })), [address]);
+  const askAgain = useCallback(() => {
+    setFetched(null);
+    setAsked((a) => ({ address, times: a?.address === address ? a.times + 1 : 1 }));
+  }, [address]);
   const crumbRef = useRef(onCrumb);
   crumbRef.current = onCrumb;
 
@@ -248,7 +259,7 @@ export function useWalletTrail({
   // trail, and no request.
   const fixture = usePageFixture() != null;
   useEffect(() => {
-    if (handed || !valid) return;
+    if (handed || !valid || times === 0) return;
     if (fixture) {
       setFetched({ address, counts: null });
       return;
@@ -260,7 +271,7 @@ export function useWalletTrail({
     return () => {
       live = false;
     };
-  }, [address, handed, valid, fixture]);
+  }, [address, handed, valid, fixture, times]);
 
   const read = fetched?.address === address ? fetched : null;
   const pick = trail?.positions;
@@ -321,6 +332,10 @@ export function useWalletTrail({
     page,
     keep,
     settled,
+    ask,
+    askAgain,
+    /** No answer, or a part of one that lists nothing else. */
+    unread: !handed && read != null && (!read.counts || (menu == null && read.counts.partial != null)),
     menu,
     crumb,
     map,

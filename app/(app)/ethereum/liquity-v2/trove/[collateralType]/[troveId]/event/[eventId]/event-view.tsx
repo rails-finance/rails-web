@@ -196,6 +196,7 @@ export default function EventView({
             wallet: owner,
             ensName: trove.ownerEns ?? null,
             prefix: owner && holder.last ? <LastHolderPrefix /> : undefined,
+            position: { market: collSymbol, id: troveId },
           }}
           assets={stripAssets}
           closed={!open}

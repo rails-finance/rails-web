@@ -398,10 +398,12 @@ export default function FluidPositionView({
     : null;
 
   const closed = view != null && view.status !== "open";
+  const noun = POSITION_NOUN.fluid;
+  const named = { market: view ? fluidPairText(view, chain) : undefined, noun, id: nftId };
   const topRow = (
     <DetailTopRow
       session="fluid"
-      owner={{ wallet: view?.owner, pending: loading || positionsLeg === "pending" }}
+      owner={{ wallet: view?.owner, pending: loading || positionsLeg === "pending", position: named }}
       assets={stripAssets}
       priceReason={ORACLE_USD_REASON.fluid}
       closed={closed}
@@ -428,8 +430,6 @@ export default function FluidPositionView({
       ),
     );
 
-  const noun = POSITION_NOUN.fluid;
-  const named = { market: view ? fluidPairText(view, chain) : undefined, noun, id: nftId };
   const identityText = () => positionTitle("Fluid", named);
   const name = positionName(named).text;
   const status: FluidStatusWord = !closed ? "open" : view && fluidEndedLiquidated(view, life) ? "liquidated" : "closed";

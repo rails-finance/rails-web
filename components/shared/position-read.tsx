@@ -6,8 +6,8 @@
 // (`PositionReadProvider`), so the stamp is in the served HTML; a family whose
 // live read in the browser replaces the figures reports that read
 // (`useReportPositionRead`) and the stamp follows it. A read that names its
-// block but not the block's time states the block alone until
-// `/api/chain/block-time` answers. No provider, no stamp:
+// block but not the block's time takes the server's for the same block, else
+// states the block alone until `/api/chain/block-time` answers. No provider, no stamp:
 // a page that does not know its block states none.
 //
 // The stamp stays quotable; the figures beside it carry `data-nosnippet`
@@ -16,7 +16,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useChainId } from "@/lib/shared/chain-context";
 import { explorerUrl } from "@/lib/shared/chains";
-import { positionReadWords, sameRead, type PositionRead } from "@/lib/shared/position-read";
+import { liveOver, positionReadWords, sameRead, type PositionRead } from "@/lib/shared/position-read";
 import { AimGate } from "@/components/shared/aim-gate";
 import { rowAssetKeys } from "@/lib/shared/focus-row-keys";
 import { usePageFixture } from "@/components/shared/page-fixture";
@@ -46,7 +46,7 @@ export function PositionReadProvider({
   const [live, setLive] = useState<PositionRead | null>(null);
   const [times, setTimes] = useState<ReadonlyMap<number, number>>(() => new Map());
   const [report] = useState(() => (r: PositionRead) => setLive((prev) => (sameRead(prev, r) ? prev : r)));
-  const shown = live ?? read;
+  const shown = liveOver(live, read);
   const untimed = shown && shown.at == null ? shown.block : null;
   // A fixture page reads nothing live (components/shared/page-fixture.tsx):
   // the stamp states the block alone.

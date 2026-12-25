@@ -156,6 +156,7 @@ export function LiquityForkPositionPage({ fork, seed }: { fork: LiquityForkPage;
           ) : undefined,
         wallet: holder,
         pending: t.loading,
+        position: { market: fork.branch(symbol)?.symbol ?? symbol, id: troveId },
       }}
       assets={assets}
       closed={closed}

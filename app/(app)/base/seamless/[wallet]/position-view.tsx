@@ -643,7 +643,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
               closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               session="seamless"
               wallet={wallet}
-              owner={{ wallet, chain: BASE_CHAIN_ID }}
+              owner={{ wallet, chain: BASE_CHAIN_ID, position: {} }}
               assets={stripAssets}
               closed={view != null && view.status !== "open"}
               // The card's ⋮ carries the menu; an event page draws no Tools.

@@ -13,7 +13,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useSync
 import { formatUtcDay, parseUtcDay } from "@/hooks/useTimelineEvents";
 import { useTimelineDisplay } from "@/components/shared/timeline-display-context";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
-import { flowModelOf, type FlowModel, type FlowTimeline } from "@/lib/shared/flows-timeline";
+import { flowModelOf, type FlowBucket, type FlowModel, type FlowTimeline } from "@/lib/shared/flows-timeline";
 import type { AssetMark } from "@/lib/shared/asset-mark";
 import { flowsPatch } from "@/lib/shared/timeline-dates";
 import { flowModelStanding, type FlowsRead } from "@/lib/shared/flows-read";
@@ -34,6 +34,13 @@ export interface FlowFocusValue {
   days?: FlowModel | null;
   /** The page's events as the flow lines read them, ascending. */
   events: FocusEvent[];
+  /** The family's kinds of flow, which say what `events` moved without the day
+   *  rows. Unset, a card takes them from `model`. */
+  kinds?: readonly FlowBucket[];
+  /** Unix seconds from which `events` misses some of the account's: 0 where
+   *  older ones are left out, a group's first event where the page holds it
+   *  closed. Null where it misses none; unset where the page does not say. */
+  unheldFrom?: number | null;
   /** Where the read behind `model` stands, which ends the cards' wait when it
    *  ends without a model (`flowModelStanding`). Unset, the cards wait until
    *  the model lands. */

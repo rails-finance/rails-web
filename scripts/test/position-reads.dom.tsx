@@ -59,6 +59,14 @@ function Mat({ inner }: { inner: boolean }) {
   return h("i", { id: "mat" }, JSON.stringify({ whole: whole != null, blocks }));
 }
 
+/** The page's own spans, asked for before the flows' life span. */
+function MatParts({ flows }: { flows: boolean }) {
+  const spans = useMakerMatChanges("ETH-A", INNER, "100-900");
+  useMakerMatChanges("ETH-A", flows ? WHOLE : NONE);
+  const blocks = INNER.map((s) => spans.get(`${s.from}-${s.to}`)?.changes.map((c) => c.block) ?? null);
+  return h("i", { id: "mat" }, JSON.stringify(blocks));
+}
+
 let root: ReturnType<typeof createRoot> | null = null;
 (window as unknown as { t: unknown }).t = {
   health(chartsShown?: boolean, more: { bare?: boolean; chartsByPanel?: boolean } = {}) {
@@ -81,6 +89,10 @@ let root: ReturnType<typeof createRoot> | null = null;
   mat(inner: boolean) {
     root ??= createRoot(document.getElementById("root")!);
     root.render(h(Mat, { inner }));
+  },
+  matParts(flows: boolean) {
+    root ??= createRoot(document.getElementById("root")!);
+    root.render(h(MatParts, { flows }));
   },
   makerTx(types: string[] | null) {
     const rows = types?.map((eventType) => ({ context: { data: { eventType } } }));

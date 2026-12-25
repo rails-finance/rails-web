@@ -64,7 +64,7 @@ export function AlchemixPositionView(props: AlchemistPositionProps) {
           closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
           session={deployment.session}
           wallet={position.owner}
-          owner={{ wallet: position.owner, chain: deployment.chainId }}
+          owner={{ wallet: position.owner, chain: deployment.chainId, position: named }}
           assets={state.priceAssets}
           priceReason={state.priceReason}
           closed={ended}

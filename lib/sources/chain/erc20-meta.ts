@@ -246,16 +246,32 @@ export async function resolveErc20Meta(
   }
   if (want.size === 0) return out;
 
-  const stored = await readStored([...want], chainId);
-  // A stored row is the chain's answer at a named block, so it is kept.
-  for (const [addr, meta] of stored?.metas ?? []) {
-    cache.set(cacheKey(chainId, addr), meta);
-    out.set(addr, meta);
+  // A token another caller is already asking the api for joins that ask, as the
+  // chain read below is joined.
+  const unasked = [...want].filter((addr) => !asking.has(cacheKey(chainId, addr)));
+  if (unasked.length) {
+    const p = readStored(unasked, chainId).then((stored) => {
+      // A stored row is the chain's answer at a named block, so it is kept.
+      for (const [addr, meta] of stored?.metas ?? []) cache.set(cacheKey(chainId, addr), meta);
+      return stored?.metas ?? new Map<string, Erc20Meta>();
+    });
+    for (const addr of unasked) asking.set(cacheKey(chainId, addr), p);
+    const done = () => {
+      for (const addr of unasked) asking.delete(cacheKey(chainId, addr));
+    };
+    void p.then(done, done);
   }
-  const todo = stored ? stored.missing : [...want];
+  const asks = [...new Set([...want].map((addr) => asking.get(cacheKey(chainId, addr))!))];
+  for (const metas of await Promise.all(asks))
+    for (const addr of want) {
+      const meta = metas.get(addr);
+      if (meta) out.set(addr, meta);
+    }
+  // What the api does not hold, and everything it did not answer for.
+  const todo = [...want].filter((addr) => !out.has(addr));
   if (process.env.RAILS_DEBUG_ERC20_META)
     console.info(
-      `erc20-meta chain ${chainId}: ${want.size} uncached, ${stored ? `${stored.metas.size} from the api` : "api not used"}, ${todo.length} to the chain`,
+      `erc20-meta chain ${chainId}: ${want.size} uncached, ${unasked.length} asked of the api here, ${todo.length} to the chain`,
     );
   if (todo.length === 0) return out;
 
@@ -280,6 +296,9 @@ export async function resolveErc20Meta(
     }
   return out;
 }
+
+/** Api asks in flight, per token: the promise of the ask that holds it. */
+const asking = new Map<string, Promise<Map<string, Erc20Meta>>>();
 
 /** Chain reads in flight, per token: the promise of the read that holds it. */
 const reading = new Map<string, Promise<Map<string, Erc20Meta>>>();
