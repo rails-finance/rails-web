@@ -272,7 +272,7 @@ export function CompoundV2FirstView({
           besides: { debt: ["liquidation-line"] },
           said: saidSides(v, card),
           closedHeadlines: PEAKS,
-          peakUnpriced: headUnpriced(card, PEAKS),
+          peakUnpriced: v.peakWithheld || headUnpriced(card, PEAKS),
           closedFigures: ctokenClosedFigures(r, v.peakBorrows.length > 0, W, ctokenLifeProv("Compound")),
           borrowedAtPeak: v.peakBorrows.length > 0,
           liquidated: r.liquidated,

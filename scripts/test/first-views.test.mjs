@@ -747,16 +747,23 @@ test("Compound V2: the supplies and the debt lead, the glance marks the collater
   assert.doesNotMatch(got.v2Lender.html, /data-first-view-figure=/);
 });
 
-test("Compound V2: a closed account states its last life; one that reopened names no whole-history peak", () => {
+test("Compound V2: a closed account states its last life; one that reopened says its peaks are the whole history's", () => {
   // closed-repaid-transfers: 10 days in June 2021, then 17 Sep 2021 to 20 Mar
   // 2022; the figures are the last life's (the whole history's interest is
   // $4.9K paid and $866.40 earned).
-  // Two lives: the index's peaks are the whole history's, so neither the
-  // headlines nor the summary state them.
+  // Two lives: the index's peaks are the whole history's, and their labels
+  // say so; the summary names none.
   has("v2Closed", "This account on Compound V2 was closed on 20 Mar 2022, after it last started again from nothing.");
   lacks("v2Closed", "At its peak");
-  lacks("v2Closed", "Peak supplied");
-  assert.doesNotMatch(got.v2Closed.html, /data-first-view-headline=/);
+  has("v2Closed", "Peak supplied, all time");
+  has("v2Closed", "opened again, so this is the highest over its whole history. 714.07");
+  has("v2Closed", "714.07 ETH");
+  has("v2Closed", "Peak debt, all time");
+  has("v2Closed", "100,000 DAI");
+  // The api withholds a pass-through account's peaks: the place says why.
+  has("v2Withheld", "Peak supplied. Not shown: this account mostly supplies and withdraws within one transaction");
+  has("v2Withheld", "This account on Compound V2 was closed on 21 Jan 2026.");
+  lacks("v2Withheld", "At its peak");
   has("v2Closed", "to the event that emptied it. 6 months");
   has("v2Closed", "$4.8K");
   has("v2Closed", "$714.51");
@@ -828,12 +835,12 @@ test("Moonwell: the credit figures follow the sides; a liquidated account states
   has("mwFailed", "added up. not read");
   // eth-liquidated-closed: liquidated 24 Jul 2026; the cbBTC left is under a cent.
   // Sixteen lives, each ended when the account emptied, the last from 3 Jul
-  // 2026: the index's peaks are the whole history's, so the summary names none.
+  // 2026: the index's peaks are the whole history's, and their labels say so.
   has(
     "mwLiquidated",
     "This account on Moonwell was liquidated on 24 Jul 2026, after it last started again from nothing.",
   );
-  lacks("mwLiquidated", "Peak supplied");
+  has("mwLiquidated", "Peak supplied, all time");
   has("mwLiquidated", "to the event that emptied it. 21 days");
   // Its liquidation's debt leg and seized supply are two rows of one transaction.
   assert.equal(got.mwCount.text, "1");
@@ -858,9 +865,10 @@ test("Compound V3: the history read tells whether a closed account reopened", ()
   // Still being read: the peaks, the summary and the figures wait.
   assert.equal((got.compoundClosedReading.html.match(/data-first-view-pending=""/g) ?? []).length, 5);
   lacks("compoundClosedReading", "At its peak");
-  // weth-repaid emptied and started again: no whole-history peak.
+  // weth-repaid emptied and started again: its peaks are the whole history's.
   has("compoundReopened", "was closed on 1 Oct 2026, after it last started again from nothing.");
-  lacks("compoundReopened", "Peak collateral");
+  has("compoundReopened", "Peak collateral, all time");
+  has("compoundReopened", "Peak debt, all time");
   lacks("compoundReopened", "At its peak");
   // usdt-unlogged keeps a balance after its absorb: the index's word stands,
   // with no note leaning on a life that never ended.
@@ -1087,7 +1095,8 @@ test("Dolomite: a closed account states its last life", () => {
   for (const k of ["dlReopened_liquidated", "dlReopened_closed"]) {
     has(k, "after it last started again from nothing.");
     has(k, "It was liquidated on 10 Oct 2025, before it last started from nothing.");
-    for (const w of ["Outcome Liquidated", "Collateral seized", "Peak collateral", "At its peak"]) lacks(k, w);
+    for (const w of ["Outcome Liquidated", "Collateral seized", "At its peak"]) lacks(k, w);
+    has(k, "Peak collateral, all time");
   }
   // A last life no event ended: the index's word, and no note.
   has("dlUnended", "Outcome Liquidated 10 Oct 2025");
@@ -1167,7 +1176,8 @@ test("Aave V4: a closed position states its last life", () => {
   has("v4Taken", "$950.00");
   has("v4Reopened", "Outcome Closed 21 Apr 2026");
   has("v4Reopened", "It was liquidated on 6 Jan 2026, before it last started from nothing.");
-  for (const w of ["At its peak", "Peak", "Collateral seized"]) lacks("v4Reopened", w);
+  for (const w of ["At its peak", "Collateral seized"]) lacks("v4Reopened", w);
+  has("v4Reopened", "Peak collateral, all time");
   has("v4Unended", "so no event emptied it. —");
 });
 

@@ -1807,6 +1807,11 @@ process.stdout.write(
       null,
       v2Flows("closed-repaid-transfers"),
     ),
+    v2Withheld: v2(v2Ended({ peakSupplies: [], peakBorrows: [], peakWithheld: true }), null, {
+      read: "done",
+      timeline: null,
+      replay: null,
+    }),
     // The same account with a liquidation in its first life (Jun 2021): the
     // note dates it, and the outcome is the last life's.
     v2ClosedLiqBefore: v2(

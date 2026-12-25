@@ -102,6 +102,9 @@ export interface CompoundV2PositionSummary {
   borrows: CompoundV2BorrowAmount[];
   peakSupplies: CompoundV2PeakAmount[];
   peakBorrows: CompoundV2PeakAmount[];
+  /** The server withheld a plumbing wallet's peaks: none is stated
+   *  (rails-ops decision 0024). */
+  peakWithheld?: true;
   supplyCount: number;
   borrowCount: number;
   liquidationCount: number;
@@ -159,6 +162,8 @@ export interface RawCompoundV2WalletRow {
   everLiquidated: boolean;
   markets: RawCompoundV2MarketRow[];
   peakMarkets?: RawCompoundV2PeakRow[];
+  /** Set where the server withheld a plumbing wallet's peaks. */
+  peakWithheld?: string | null;
   lastActivityAt: number;
   lastBlockNumber: number;
   lastTxHash: string | null;
@@ -292,6 +297,7 @@ export async function buildCompoundV2PositionRows(
       borrows,
       peakSupplies,
       peakBorrows,
+      ...(w.peakWithheld ? { peakWithheld: true as const } : {}),
       supplyCount: supplies.length,
       borrowCount: borrows.length,
       liquidationCount: w.liquidationCount,

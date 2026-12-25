@@ -28,6 +28,8 @@ import {
   liquidationNote,
   openForFigure,
   NO_FIGURE_WHY,
+  roomForAllTime,
+  wholeHistoryPeaks,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import {
@@ -36,6 +38,7 @@ import {
   type FirstViewFigure,
   type FirstViewGlance,
   type FirstViewHeadline,
+  type FirstViewSlots,
 } from "@/components/shared/first-view/slots";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -386,41 +389,42 @@ export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }
     slots?.outcome && v.status === "liquidated" && !liquidated && told != null
       ? { ...slots.outcome, word: "Closed", tone: "muted" as const }
       : slots?.outcome;
+  const drawn: FirstViewSlots | null = slots && {
+    ...slots,
+    headlines: slots.headlines.map(worded),
+    outcome,
+    // The peaks are the whole history's (the index's): one that emptied
+    // and filled again says so.
+    ...(slots.outcome && told?.reopened ? { headlines: wholeHistoryPeaks(slots.headlines.map(worded)) } : {}),
+    // Until the history is read, whether it reopened is not known; where
+    // the read ended without it, the peaks are "—" and the summary names none.
+    ...(slots.outcome && reading ? lifePending(slots) : {}),
+    ...(slots.outcome && unread
+      ? lifeUnread(
+          slots,
+          fillNodes(
+            liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
+            { market: v.marketLabel, ended: slots.outcome.date ?? "—" },
+            "the Compound V3 overview's summary",
+          ),
+          W.unread,
+        )
+      : {}),
+    ...(lending
+      ? {
+          summary: fillNodes(
+            W.lending,
+            { market: v.marketLabel, supplied: lending.said ?? lending.value },
+            "the Compound V3 overview's lending summary",
+          ),
+        }
+      : {}),
+    ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
+  };
   return (
     <FirstViewWithReceipts
       slots={
-        slots && {
-          ...slots,
-          headlines: slots.headlines.map(worded),
-          outcome,
-          // The peaks are the whole history's (the index's): an account that
-          // emptied and filled again names none.
-          ...(slots.outcome && told?.reopened ? { headlines: [] } : {}),
-          // Until the history is read, whether it reopened is not known; where
-          // the read ended without it, the peaks are "—" and the summary names none.
-          ...(slots.outcome && reading ? lifePending(slots) : {}),
-          ...(slots.outcome && unread
-            ? lifeUnread(
-                slots,
-                fillNodes(
-                  liquidated ? W.ended.liquidatedUnread : W.ended.closedUnread,
-                  { market: v.marketLabel, ended: slots.outcome.date ?? "—" },
-                  "the Compound V3 overview's summary",
-                ),
-                W.unread,
-              )
-            : {}),
-          ...(lending
-            ? {
-                summary: fillNodes(
-                  W.lending,
-                  { market: v.marketLabel, supplied: lending.said ?? lending.value },
-                  "the Compound V3 overview's lending summary",
-                ),
-              }
-            : {}),
-          ...(note ? { note: <p className="text-sm text-rb-500">{note}</p> } : {}),
-        }
+        drawn?.outcome ? { ...drawn, headlines: roomForAllTime(slots!.headlines.map(worded), drawn.headlines) } : drawn
       }
     />
   );

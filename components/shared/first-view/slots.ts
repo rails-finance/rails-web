@@ -118,6 +118,8 @@ export interface FirstViewHeadline {
   /** Words, or the card's tip as the card draws it (a figure with its receipt in it). */
   tip?: ReactNode;
   tipFigures?: FirstViewTipFigure[];
+  /** The longest words the label can become: its place keeps their height. */
+  labelRoom?: string;
   value: ReactNode;
   assets?: ReactNode;
   /** The USD line; absent or `null` draws none. */
@@ -130,6 +132,9 @@ export interface FirstViewHeadline {
   /** The amount waits on a read: a placeholder bar stands in its place
    *  until the read ends (the card's `PositionCardHead.pending`). */
   pending?: boolean;
+  /** The amount the bar stands for, where the page has one: its place keeps
+   *  that height. */
+  valueRoom?: ReactNode;
   /** The read ended without it: `value` says why, and the summary takes
    *  `said` alone. */
   unavailable?: true;
