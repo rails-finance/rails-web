@@ -19,10 +19,11 @@
 //
 // Reads: live, each page's market read is read once (4 /api reads, no more for
 // §2). SAVED=<file> answers every market read from the file instead, so no
-// market is read; scripts/verify/fixtures/aave-v3-market-core.json is a small
+// market is read (the page's other /api reads, such as block times, still go
+// out); scripts/verify/fixtures/aave-v3-market-core.json is a small
 // made-up market for that (no chain figures).
 //
-// Usage: BASE=http://localhost:3000 [SAVED=…] node scripts/verify/verify-market-totals.mjs
+// Usage: BASE=http://localhost:3000 [SAVED=…] [SHOT=core-head.png] node scripts/verify/verify-market-totals.mjs
 import { readFileSync } from "node:fs";
 import { chromium } from "./lib/browser.mjs";
 import { BASE } from "./lib/host.mjs";
@@ -79,7 +80,7 @@ const reservesOf = (body) =>
 
 // ── The page ────────────────────────────────────────────────────────────────
 /** A figure of the market's head by its label: the value as shown, the words
- *  under it, and its tip (opened by hovering the value). */
+ *  under it, and its tip (opened by a click on the value). */
 async function figure(page, label) {
   const cell = page
     .locator("dl > div")
@@ -89,18 +90,20 @@ async function figure(page, label) {
   const dd = cell.locator("dd").first();
   const value = ((await dd.innerText().catch(() => "")) ?? "").replace(/\s+/g, " ").trim();
   const without = (await dd.locator("[data-total-unpriced]").allTextContents()).map((t) => t.trim());
+  // A RevealTip opens on a click or a tap, never on hover; Escape shuts it.
   let tip = "";
   const reveal = dd.locator("[data-reveal-tip]").first();
   if ((await reveal.count()) > 0) {
-    await reveal.hover().catch(() => {});
+    await reveal.click().catch(() => {});
     tip = (
-      (await page
+      (await reveal
         .locator('[role="tooltip"]')
         .first()
         .innerText({ timeout: 3000 })
         .catch(() => "")) ?? ""
     ).replace(/\s+/g, " ");
-    await page.mouse.move(0, 0);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(150);
   }
   return { value, without, tip };
 }
@@ -230,7 +233,16 @@ for (const [name, path, api] of PAGES) {
   const reserves = reservesOf(body);
   if (!reserves) skip(`${name}: the totals against the market read`, "no market read with reserves");
   else {
-    if (name === "Aave V3 Core") core = body;
+    if (name === "Aave V3 Core") {
+      core = body;
+      // SHOT=<file.png>: the Core head as drawn, for a reader to look at.
+      if (process.env.SHOT)
+        await page
+          .locator('[data-anatomy~="R0"]')
+          .first()
+          .screenshot({ path: process.env.SHOT })
+          .catch((e) => console.log(`· no picture: ${e.message.split("\n")[0]}`));
+    }
     console.log(`· ${name}: ${reserves.length} reserves, left out ${JSON.stringify(leftOut(reserves))}`);
     await holdHead(page, name, reserves, { receipts: name === "Aave V3 Core" });
   }

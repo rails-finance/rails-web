@@ -5010,6 +5010,19 @@ for (const pg of selected.filter((p) => shownRoute(p.path))) {
     // button is pressed: opening stays within OPEN_API_MAX, and a press may
     // start up to PRESS_API_MAX more (HEALTH_READS_MAX block reads).
     const apiCalls = { open: 0, press: 0 };
+    // Every press of the button while it asks is marked, whichever check
+    // makes it: the page reports the click before its reads start.
+    await page.exposeBinding("__railsLevelPressed", () => pressed.add(page));
+    await page.addInitScript(() => {
+      document.addEventListener(
+        "click",
+        (e) => {
+          const t = e.target instanceof Element ? e.target.closest("[data-flow-level-toggle]") : null;
+          if (t?.getAttribute("data-flow-level-toggle") === "ask") window.__railsLevelPressed?.();
+        },
+        true,
+      );
+    });
     page.on("request", (r) => {
       if (new URL(r.url()).pathname.startsWith("/api/")) apiCalls[pressed.has(page) ? "press" : "open"]++;
     });

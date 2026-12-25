@@ -407,11 +407,13 @@ async function exactArm(heading, id) {
   // states the index's sums between its ends (`data-group-ends`,
   // group-ends.tsx): that is how it opens onto its members.
   const opened = await page
-    .waitForSelector("[data-group-frame] [data-event-id], [data-group-frame] [data-group-ends]", { timeout: 120000 })
+    .waitForSelector('[data-group-frame="open"] [data-event-id], [data-group-frame="open"] [data-group-ends]', {
+      timeout: 120000,
+    })
     .then(() =>
       page.evaluate(() => ({
-        members: document.querySelectorAll("[data-group-frame] [data-event-id]").length,
-        sums: document.querySelectorAll("[data-group-frame] [data-group-ends]").length,
+        members: document.querySelectorAll('[data-group-frame="open"] [data-event-id]').length,
+        sums: document.querySelectorAll('[data-group-frame="open"] [data-group-ends]').length,
       })),
     )
     .catch(() => ({ members: 0, sums: 0 }));
