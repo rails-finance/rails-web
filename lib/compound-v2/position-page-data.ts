@@ -161,7 +161,8 @@ export const loadCompoundV2EventTail = cache(async (wallet: string, grouped: boo
   const tail = await readTail(wallet, true, async (hop) => {
     const [place, days] = await Promise.all([readRound(wallet, eventId), readDays(wallet, hop)]);
     failed = place === "failed";
-    if (!place || typeof place === "string") return null;
+    if (place === "too long") return place;
+    if (!place || place === "failed") return null;
     return { ...place, cutoffBlock: null, days: null, life: days && compoundV2LifeOf(days) };
   });
   const event = eventIn(tail.events, eventId);

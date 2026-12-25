@@ -165,6 +165,15 @@ test("an older event's page reads the rows round it, in its market", async () =>
   assert.ok(asked.some(([p, q]) => p === PLACE && q.get("event") === id(100) && q.get("market") === "prime"));
 });
 
+test("an event's page knows the history is too long where the rows round it were refused", async () => {
+  const tooLong = () => [422, { code: "HISTORY_TOO_LONG" }];
+  const load = (n, eventId) => () => loadAaveV3EventTail(wallet(n), "core", true, eventId);
+  const { got } = await served({ placed: tooLong }, load(21, id(1)));
+  assert.deepEqual([got.place, got.tooLong, got.event, got.eventFailed], [null, true, null, false]);
+  const failed = await served({ placed: () => [500, {}] }, load(22, id(1)));
+  assert.deepEqual([failed.got.tooLong, failed.got.eventFailed], [false, true]);
+});
+
 test("a swap's second leg is found as the swap, in the newest rows and in older ones", async () => {
   const legs = (n) => {
     const answer = place(n - 1, n + 1, 400);

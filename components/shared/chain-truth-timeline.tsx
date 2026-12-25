@@ -268,6 +268,11 @@ function keepCentred(el: HTMLElement, reduced: boolean): void {
 }
 const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown"] as const;
 
+/** An event the page does not hold, where the history is too long to load: the
+ *  page cannot tell whether the event is this account's. */
+const TOO_LONG_NOT_LOADED =
+  "This account has too many events to load in full, and this event isn\u2019t among those loaded.";
+
 /** An event, pinned or landed on, that the page's read could not return. */
 function EventReadFailedNotice({ again }: { again?: () => void }) {
   return (
@@ -1230,6 +1235,7 @@ function ChainTruthTimelineBody({
   // the history (L11, ui-jobs 752 and 753).
   const searched = still ? null : timelineSearched(toolbarTl);
   const refused = !still && (tooLong || placed?.tooLong === true);
+  const notLoaded = refused ? TOO_LONG_NOT_LOADED : undefined;
 
   // The pill editors' draft count: the applied count's rule over an
   // unapplied view (ui-jobs 735), a floor while a folder it splits is unread.
@@ -2876,7 +2882,7 @@ function ChainTruthTimelineBody({
         ) : pinFailed || pinnedRead === "failed" ? (
           <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
         );
       // The event page: the card in page mode beside the shared column, its
       // neighbours the served rows numbered either side of it.
@@ -2945,7 +2951,7 @@ function ChainTruthTimelineBody({
         ) : pinFailed || pinnedRead === "failed" ? (
           <EventReadFailedNotice again={pinFailed ? () => setPinTries((n) => n + 1) : undefined} />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound ?? notLoaded} />
         )}
       </div>
     );
@@ -3112,7 +3118,7 @@ function ChainTruthTimelineBody({
             {notice}
             {/* A `?at=` landing whose id never turned up in `tl.sortedEvents` — the
           list otherwise renders exactly as it would have without `at`. */}
-            {landingNotFoundId && <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} />}
+            {landingNotFoundId && <EventNotFoundNotice id={landingNotFoundId} chainId={chainId} words={notLoaded} />}
             {landingFailedId && (
               <EventReadFailedNotice
                 again={() => {

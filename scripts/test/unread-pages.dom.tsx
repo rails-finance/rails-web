@@ -19,6 +19,8 @@ import { ReceiptRegistry } from "@/components/shared/provenance";
 import morpho from "../fixtures/morpho-position-page/sample.json";
 import compound from "../fixtures/compound-v2-position-page/sample.json";
 import spark from "../fixtures/spark-position-page/sample.json";
+import AaveV3PositionDetail from "@/app/(app)/ethereum/aave-v3/[wallet]/position-view";
+import aave from "../fixtures/aave-v3-position-page/sample.json";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -58,7 +60,26 @@ const seed = (x: Any) => ({
   initialOpening: null,
   initialGrouped: null,
 });
-const FAMILIES: Record<string, { sample: Any; key: string; page: (chain: Any) => ReactNode }> = {
+/** Whether the page knows the history is too long to load, and the event whose
+ *  page it is. */
+interface Long {
+  tooLong?: boolean;
+  eventId?: string;
+}
+const lendingSeed = (events: Any[], { tooLong }: Long) => ({
+  events,
+  cutoffBlock: null,
+  opening: null,
+  grouped: null,
+  positionsFailed: false,
+  place: null,
+  whole: null,
+  earlier: null,
+  sinceZero: null,
+  lastLife: null,
+  tooLong: tooLong ?? false,
+});
+const FAMILIES: Record<string, { sample: Any; key: string; page: (chain: Any, long: Long) => ReactNode }> = {
   morpho: {
     sample: morpho,
     key: "positionId",
@@ -74,8 +95,9 @@ const FAMILIES: Record<string, { sample: Any; key: string; page: (chain: Any) =>
   "compound-v2": {
     sample: compound,
     key: "wallet",
-    page: (chain) =>
+    page: (chain, { tooLong }) =>
       h(CompoundV2PositionView, {
+        tooLong,
         ...seed(compound),
         wallet: compound.wallet,
         initialPosition: compound.position,
@@ -86,25 +108,26 @@ const FAMILIES: Record<string, { sample: Any; key: string; page: (chain: Any) =>
   spark: {
     sample: spark,
     key: "wallet",
-    page: (chain) =>
+    page: (chain, long) =>
       h(SparkPositionDetail, {
-        seed: {
-          events: spark.timeline.events,
-          cutoffBlock: null,
-          opening: null,
-          grouped: null,
-          positionsFailed: false,
-          place: null,
-          whole: null,
-          earlier: null,
-          sinceZero: null,
-          lastLife: null,
-          tooLong: false,
-        },
+        seed: lendingSeed(spark.timeline.events, long),
         wallet: spark.wallet,
         initialPosition: spark.positions.data[0],
         fixtureChain: chain,
         fixtureFlows: spark.flows,
+      } as Any),
+  },
+  "aave-v3": {
+    sample: aave,
+    key: "wallet",
+    page: (chain, long) =>
+      h(AaveV3PositionDetail, {
+        seed: lendingSeed(aave.timeline.events, long),
+        wallet: aave.wallet,
+        market: aave.market as Any,
+        initialPosition: (aave as Any).positions.rows[0],
+        fixtureChain: chain,
+        fixtureFlows: aave.flows,
       } as Any),
   },
 };
@@ -115,7 +138,7 @@ const Menu = () => h("div", { id: "menu", className: "relative z-50" }, useProto
 (window as unknown as { t: unknown }).t = {
   /** The family's saved page; `chain`: "read", "refused", or Compound V2's
    *  answer with one supplied market's balance not read. */
-  mount(family: string, read: "read" | "refused" | "balance") {
+  mount(family: string, read: "read" | "refused" | "balance", long: Long = {}) {
     const { sample, key, page } = FAMILIES[family];
     const id = sample[key];
     const chain =
@@ -136,9 +159,9 @@ const Menu = () => h("div", { id: "menu", className: "relative z-50" }, useProto
             };
     const wrap = [
       [AppRouterContext, router],
-      [PathnameContext, `/ethereum/${family}/${id}`],
+      [PathnameContext, `/ethereum/${family}/${id}${long.eventId ? `/event/${long.eventId}` : ""}`],
       [SearchParamsContext, new URLSearchParams("fixture=sample")],
-      [PathParamsContext, { [key]: id }],
+      [PathParamsContext, { [key]: id, ...(long.eventId ? { eventId: long.eventId } : {}) }],
     ] as const;
     flushSync(() =>
       createRoot(document.getElementById("root")!).render(
@@ -147,7 +170,7 @@ const Menu = () => h("div", { id: "menu", className: "relative z-50" }, useProto
           h(PageFixtureProvider, {
             value: { name: "sample" },
             children: h(PositionCardStripProvider, {
-              children: [h(Menu, { key: 0 }), h("div", { key: 1 }, page(chain))],
+              children: [h(Menu, { key: 0 }), h("div", { key: 1 }, page(chain, long))],
             }),
           }),
         ),
