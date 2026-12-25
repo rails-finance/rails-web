@@ -27,6 +27,7 @@ import type {
   SparkEventType,
   SparkSnapshotItem,
 } from "@/lib/shared/types/event-shape";
+import { bigintOf } from "@/lib/shared/scale-raw";
 import { resolveErc20Meta, scaleRaw, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 
 import type { TimelineRowCeiling } from "@/lib/shared/timeline-row-ceiling";
@@ -139,15 +140,6 @@ const ZERO = BigInt(0);
 function hexFromBytea(v: Buffer | string): string {
   if (typeof v === "string") return v.startsWith("0x") ? v : `0x${v}`;
   return `0x${v.toString("hex")}`;
-}
-
-export function bigintOf(raw: string | null): bigint {
-  if (raw == null || raw === "") return ZERO;
-  try {
-    return BigInt(raw.split(".")[0]);
-  } catch {
-    return ZERO;
-  }
 }
 
 /** Exact raw → decimal string for a token's decimals (trims trailing zeros). */

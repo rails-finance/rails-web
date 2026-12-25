@@ -20,7 +20,7 @@ import {
   type AaveFamilyNoteRows,
 } from "@/lib/aave-v3/market-notes";
 import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fetch-aave-family-reserve-rates";
-import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import type { ChainId } from "@/lib/shared/chains";
 import type { MarketNote } from "@/lib/shared/market-note";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
@@ -59,6 +59,7 @@ function useNoteRates(rows: AaveFamilyNoteRows | null, route: string, market: st
 export function useAaveFamilyNotes<E extends BaseActivityEvent>({
   read: { events, partial, seedEvents, seedStart, later, told, history },
   earlier,
+  chainId,
   route,
   market,
   noteOptions,
@@ -70,6 +71,7 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
   read: Pick<AaveFamilyHistory<E>, "events" | "partial" | "seedEvents" | "seedStart" | "later" | "told" | "history">;
   /** What the account held before the opening rows. */
   earlier: AaveFamilyEarlier | null;
+  chainId: ChainId;
   /** The route of the reserves' rates, and the market it is asked for. */
   route: string;
   market?: string;
@@ -105,13 +107,13 @@ export function useAaveFamilyNotes<E extends BaseActivityEvent>({
     let cancelled = false;
     // Shared with the recency stamp's read (hooks/useChainHead.ts); a failed
     // read leaves the elapsed cell out.
-    readChainHead(MAINNET_CHAIN_ID).then((d) => {
+    readChainHead(chainId).then((d) => {
       if (!cancelled && d?.blockTimestamp) setHead(d);
     });
     return () => {
       cancelled = true;
     };
-  }, [fixture]);
+  }, [fixture, chainId]);
 
   // The reserve rate steps, once the rates land.
   const notes = useMemo<MarketNote[]>(

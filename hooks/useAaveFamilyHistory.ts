@@ -23,7 +23,7 @@ import type { AaveFamilyGrouped, AaveFamilySeed } from "@/lib/aave-v3/family-pla
 import { aaveV3Neighbours, placedNeighbours } from "@/lib/aave-v3/event-neighbours";
 import { blocksSharedByTransactions } from "@/lib/aave-v3/position-state";
 import { placeAnswerOf } from "@/lib/api/fetch-timeline-place";
-import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import type { ChainId } from "@/lib/shared/chains";
 import { inChainOrder } from "@/lib/shared/event-order";
 import type { FolderMembersReader } from "@/lib/shared/folder-members";
 import { interleaveRowPlan } from "@/lib/shared/timeline-folder";
@@ -32,6 +32,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 
 export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   family,
+  chainId,
   wallet,
   lifeKey,
   switchesRoute,
@@ -47,6 +48,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
 }: {
   /** The family, as its routes name it. */
   family: "spark" | "aave-v3";
+  chainId: ChainId;
   wallet: string;
   /** The query that names this history: its wallet, and its market where the
    *  family has several. */
@@ -121,8 +123,8 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   // Every change of the life, for a month read or a list read by place to
   // draw among its rows.
   const allEmodeRows = useMemo(
-    () => (switches ? emodeSwitchEvents(wallet, switches.emode, family, MAINNET_CHAIN_ID) : []),
-    [switches, wallet, family],
+    () => (switches ? emodeSwitchEvents(wallet, switches.emode, family, chainId) : []),
+    [switches, wallet, family, chainId],
   );
   const extra = useMemo(
     () => ({
@@ -172,7 +174,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   // Memoized: this feeds effect dependency arrays (the oracle-price merge
   // below) — a fresh array identity every render would cancel the in-flight
   // fetch whenever anything else (e.g. the chain read) re-rendered the page.
-  const familyEvents = useMemo(() => events.filter(isEvent), [events]);
+  const familyEvents = useMemo(() => events.filter(isEvent), [events, isEvent]);
   // The e-mode rows the timeline draws among the served ones: those inside the
   // loaded window (on a grouped answer, from its oldest row on).
   const emodeRows = useMemo(() => {
@@ -185,8 +187,8 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
       ];
       if (blocks.length > 0) floor = Math.min(...blocks);
     }
-    return emodeSwitchEvents(wallet, switchesInWindow(switches.emode, floor), family, MAINNET_CHAIN_ID);
-  }, [switches, groupedTail, familyEvents, wallet, family, cutoffBlock]);
+    return emodeSwitchEvents(wallet, switchesInWindow(switches.emode, floor), family, chainId);
+  }, [switches, groupedTail, familyEvents, wallet, family, chainId, cutoffBlock]);
   const timelineEvents = useMemo(() => withEmodeRows(familyEvents, emodeRows), [familyEvents, emodeRows]);
   // Each row's same-transaction rows (a liquidation and its fee transfer) and
   // the previous transaction, for the account read at blocks N−1 and N; a
@@ -195,7 +197,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
   const known = list?.known;
   const drawn = useMemo(
     () => (known ? withEmodeRows(known.filter(isEvent), allEmodeRows) : timelineEvents),
-    [known, allEmodeRows, timelineEvents],
+    [known, allEmodeRows, timelineEvents, isEvent],
   );
   // Folder members the page has read, by folder, with their numbers where the
   // list is read by place.
@@ -214,7 +216,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
     // An added row carries the older row's number.
     const counted = [...numbers].filter(([id]) => !extras?.has(id));
     return placedNeighbours(all, new Map([...inGroups, ...counted]));
-  }, [drawn, memberEvents, numbers, extras]);
+  }, [drawn, memberEvents, numbers, extras, isEvent]);
   const readBefore = (number: number) => {
     const missing = list?.unread.some((g) => g.lo <= number - 1 && number - 1 <= g.hi);
     if (!missing) return "group";
@@ -255,7 +257,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
       folders: later.rowPlan.flatMap((r) => (r.kind === "folder" ? [r.folder] : [])),
       cutoffBlock: later.cutoffBlock,
     };
-  }, [partial, later, familyEvents, servedFolders, cutoffBlock]);
+  }, [partial, later, familyEvents, servedFolders, cutoffBlock, isEvent]);
   // A card's running totals are the day row before its day and that day's own
   // events (lib/shared/flow-focus.ts `eventCum`), so a day the list holds whole
   // states them without the history.
@@ -264,7 +266,7 @@ export function useAaveFamilyHistory<P, E extends BaseActivityEvent>({
     const days = wholeDayEvents(list.known.filter(isEvent), list.unread);
     const have = new Set(told?.events.map((e) => e.id));
     return inChainOrder([...(told?.events ?? []), ...days.filter((e) => !have.has(e.id))]);
-  }, [partial, list, told, familyEvents]);
+  }, [partial, list, told, familyEvents, isEvent]);
   const countedIds = useMemo(() => new Set(counted.map((e) => e.id)), [counted]);
   // Asked for by the page where the answer did not say what stood before the
   // opening rows: their notes wait for it. More rows alone ask for nothing; an

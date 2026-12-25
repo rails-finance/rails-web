@@ -161,6 +161,7 @@ export default function SparkPositionDetail({
   const lifeKey = useMemo(() => ({ wallet }), [wallet]);
   const read = useAaveFamilyHistory({
     family: "spark",
+    chainId: MAINNET_CHAIN_ID,
     wallet,
     lifeKey,
     switchesRoute: "/api/chain/spark/account-switches",
@@ -339,6 +340,7 @@ export default function SparkPositionDetail({
   const { notes, liveNotes, liveNotesPending } = useAaveFamilyNotes({
     read,
     earlier: seed.earlier,
+    chainId: MAINNET_CHAIN_ID,
     route: "/api/spark/reserve-rates",
     noteOptions,
     chain,

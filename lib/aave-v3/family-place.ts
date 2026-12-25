@@ -12,8 +12,8 @@ import { TIMELINE_WINDOW_ROWS, type TimelineOpeningBalance } from "@/lib/shared/
 import { heldEvents } from "@/lib/shared/timeline-place";
 import type { OpeningPlace } from "@/lib/shared/timeline-place-load";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
-import { bigintOf } from "@/lib/sources/api/spark-timeline";
-import { scaleRaw, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
+import { bigintOf, scaleRaw } from "@/lib/shared/scale-raw";
+import type { Erc20Meta } from "@/lib/sources/chain/erc20-meta";
 export interface UpstreamLane {
   reserve: string;
   side: "supply" | "borrow";
