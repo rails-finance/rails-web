@@ -51,6 +51,8 @@ test("LlamaLend: a bar while the live read is out, and why where it failed", () 
     "The Controller reads no debt at block 24,400,000; the balances shown are from the last event we hold.",
   );
   lacks("llFailed", "the balances shown are");
+  // The events show no debt either: the two agree.
+  lacks("llNoLoanAgreed", "the balances shown are");
 });
 
 test("LlamaLend: a closed position states its latest loan", () => {

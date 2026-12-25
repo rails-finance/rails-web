@@ -318,7 +318,7 @@ export function LlamalendFirstView({
     glance: glanceOf(chain, v.borrowedSymbol),
     // A read that found no loan carries no figure.
     live:
-      read && !read.chainStale && !read.hasLoan
+      read && !read.chainStale && !read.hasLoan && v.debt > 0
         ? { reader: "The Controller", block: read.blockNumber, owes: false }
         : null,
     headlines: { open: ["collateral", "debt"], closed: ["peak-collateral", "peak-debt"] },

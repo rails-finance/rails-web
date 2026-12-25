@@ -186,7 +186,8 @@ export interface CardFirstViewSpec {
   /** What the live read says of the two sides, where the page's balances are
    *  its events'. Left out on a family whose balances are the read's. */
   live?: LiveSides | null;
-  /** Why a figure the read answered for has no value (`FigureWhys.why`). */
+  /** Why a figure the read answered for has no value (`FigureWhys.why`). A
+   *  family names each such case: one it does not name reads "not read". */
   why?: FigureWhys["why"];
   /** The position owes nothing, where the card states a zero debt; unset,
    *  a debt head with no value says so. */
@@ -217,7 +218,9 @@ export function cardFirstViewSlots(spec: CardFirstViewSpec): FirstViewSlots | nu
   const [collHead, debtHead] = spec.headlines.open;
   const noDebt = !ended && (spec.noDebt ?? !card.heads.some((h) => h.id === debtHead && h.value != null));
   const figures = noDebt ? spec.figures.filter((f) => !f.debt) : spec.figures;
-  const states = (id: string) => card.heads.some((h) => h.id === id && h.value != null && !h.unavailable);
+  // A head that says None states no balance for a read to disagree with.
+  const states = (id: string) =>
+    card.heads.some((h) => h.id === id && h.value != null && h.value !== "None" && !h.unavailable);
   const reading = card.heads.some((h) => h.pending);
   const differs =
     ended || reading ? null : liveDiffers(spec.live, { holds: states(collHead), owes: !noDebt && states(debtHead) });

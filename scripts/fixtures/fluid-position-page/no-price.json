@@ -1,6 +1,6 @@
 {
+  "_note": "SYNTHETIC: the sample with its vault oracle's price taken out of the live read; the rest is the sample's.",
   "nft": "1309",
-  "recordedAt": "2026-10-01",
   "composed": "The position row, and in the live read the vault's limits, its oracle's address, the raw figures and the tick, with its oracle's price taken out",
   "position": {
     "nftId": "1309",

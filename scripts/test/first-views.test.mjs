@@ -1250,3 +1250,12 @@ test("no live figure stands as a dash alone", () => {
     }
   }
 });
+
+test("Aave V3: a debt the Pool counts nothing behind says so, under the balances or in the figure", () => {
+  assert.match(got.aaveSeized.html, /data-first-view-notice=""[^>]*>The Pool reads no collateral at block/);
+  // A supply that backs nothing is no collateral to disagree over.
+  assert.doesNotMatch(got.aaveUnbacked.html, /data-first-view-notice/);
+  has("aaveUnbacked", "Room to borrow no collateral counts");
+  // The overview says None, and the read agrees.
+  assert.doesNotMatch(got.aaveBare.html, /data-first-view-notice/);
+});

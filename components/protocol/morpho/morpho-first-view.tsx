@@ -319,7 +319,8 @@ export function MorphoFirstView({
       reader: "Morpho",
       block: chain.blockNumber,
       holds: chain.collateral > 0,
-      owes: chain.currentDebt > 0,
+      // The balance shown can round to nothing: no debt to disagree over.
+      ...((v.currentDebt?.amount ?? v.borrowed) > 0 ? { owes: chain.currentDebt > 0 } : {}),
     },
     why: (id) =>
       !chain

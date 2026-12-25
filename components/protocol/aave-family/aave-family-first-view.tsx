@@ -15,6 +15,7 @@ import {
   liquidationNote,
   openForFigure,
   type CardFigure,
+  NO_FIGURE_WHY,
 } from "@/components/shared/first-view/card-extras";
 import { FirstViewMenuRows } from "@/components/shared/first-view/menu-rows";
 import {
@@ -218,7 +219,13 @@ export function aaveFamilyFirstViewSlots(p: AaveFamilyFirstViewProps | AaveFamil
       : null;
   const slots = cardFirstViewSlots({
     live,
-    why: p.why,
+    // A debt the read finds nothing behind has no room and no liquidation
+    // price. The rate stands on its own read.
+    why: (id) =>
+      p.why?.(id) ??
+      (id !== "borrow-rate" && chain && !p.unread && !p.unpriced?.held && coll === 0 && (debt ?? 0) > 0
+        ? NO_FIGURE_WHY.nothingCounts
+        : undefined),
     card: p.card,
     hook: p.hook,
     noun: p.noun,
