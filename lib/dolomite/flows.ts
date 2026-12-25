@@ -132,7 +132,15 @@ const BUCKETS: FlowBucket[] = [
   },
   // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md): the
   // event's words name none, since it moves on most events.
-  { key: DL.earned, label: "Interest earned", event: "", side: "collateral", dir: "in", hatch: "dashes" },
+  {
+    key: DL.earned,
+    label: "Interest earned",
+    event: "",
+    flow: "interest",
+    side: "collateral",
+    dir: "in",
+    hatch: "dashes",
+  },
   { key: DL.withdrawn, label: "Withdrawn", event: "Withdraw", side: "collateral", dir: "out" },
   { key: DL.sent, label: "Sent by transfer", event: "Sent", side: "collateral", dir: "out", hatch: "dots" },
   { key: DL.sold, label: "Sold in trades", event: "Trade", side: "collateral", dir: "out", hatch: "vertical" },
@@ -172,7 +180,7 @@ const BUCKETS: FlowBucket[] = [
     dir: "in",
     hatch: "horizontal",
   },
-  { key: DL.accrued, label: "Interest accrued", event: "", side: "debt", dir: "in", hatch: "dashes" },
+  { key: DL.accrued, label: "Interest accrued", event: "", flow: "interest", side: "debt", dir: "in", hatch: "dashes" },
   { key: DL.repaid, label: "Repaid", event: "Repay", side: "debt", dir: "out" },
   {
     key: DL.repaidTransfer,

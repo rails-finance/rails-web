@@ -103,7 +103,8 @@ import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { flowLinePoints, type FlowBinSeries } from "@/lib/shared/flows-series";
 import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
-import { dayFlows, flowBars, markGroups, VALUE_H, type DayFlow } from "@/lib/shared/flow-bars";
+import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
+import { dayFlows, flowBars, gapAssets, markGroups, VALUE_H, type DayFlow } from "@/lib/shared/flow-bars";
 import { BIN_PX, binShare, crowded, railBins, sum } from "@/lib/shared/rail-bins";
 import { changesByDay, changeWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { ChangeValues } from "@/components/shared/protocol-change-row";
@@ -2888,20 +2889,15 @@ const BAR_LONG = 58;
  *  under it, the collateral's next to the line. A bar's length goes by the
  *  square root of its amount, so a small one still shows; the scale says so. */
 function DayBars({
-  days,
-  flows,
-  x,
+  bars,
+  most,
   day,
   unit,
-}: {
-  days: number[];
-  flows: ReadonlyMap<number, DayFlow>;
-  x: (day: number) => number;
+}: ReturnType<typeof flowBars> & {
   /** The selected day; null at today. */
   day: number | null;
   unit: (v: number) => string;
 }) {
-  const { bars, most } = flowBars(days, flows, x);
   const mid = BARS_H / 2;
   const wide = Math.max(3, Math.min(7, ...bars.map((b, i) => (i ? b.x - bars[i - 1].x - 1 : 7))));
   return (
@@ -2933,6 +2929,25 @@ function DayBars({
           });
         })}
       </svg>
+      {/* A bar that leaves a movement out has a dash at its end. */}
+      {bars.flatMap((b) =>
+        (["into", "out"] as const).map((to) => {
+          if (!b.gaps?.[to].length) return null;
+          const n = b[to].collateral + b[to].debt;
+          const long = n > 0 ? Math.max(BIN_LEAST, BAR_LONG * binShare(n, most)) : 0;
+          return (
+            <span
+              key={`${b.from} ${to}`}
+              aria-hidden
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-[10px] font-semibold leading-none text-foreground"
+              style={{ left: b.x, top: mid + (to === "into" ? -1 : 1) * Math.min(long + 6, BAR_LONG + 4) }}
+              data-flow-bar-gap={to}
+            >
+              {NO_FIGURE}
+            </span>
+          );
+        }),
+      )}
       {most > 0 &&
         [-1, -0.5, 0, 0.5, 1].map((at) => (
           <span
@@ -3094,6 +3109,18 @@ function MarksStrip({
     : seen;
   const lined = flows != null && (changeDays.length > 0 || ticks.some(isMark));
   const tall = flows ? BARS_H + (lined ? MARK_LINE_H : 0) : MARKS_H;
+  const drawn = flows
+    ? flowBars(
+        seen.map((t) => t.day),
+        flows,
+        (d) => pipX(x(startDay + d), w),
+      )
+    : null;
+  // What the chosen bar leaves out, and why.
+  const at = day == null ? null : day - startDay;
+  const chosen = at == null ? undefined : drawn?.bars.find((b) => at >= b.from && at <= b.to);
+  const missing = chosen ? gapAssets(chosen).map((s) => s ?? "a token") : [];
+  const left = missing.length > 0 ? `Not in this bar: ${listWords(missing)}, with no price at the event's block` : null;
   // The day of the mark a press landed on, which the press then goes to.
   const marked = useRef<number | null>(null);
   const stopOf = (d: number) => {
@@ -3145,7 +3172,11 @@ function MarksStrip({
       data-flow-marks-strip={flows ? "bars" : ""}
       data-prov-exempt=""
     >
-      {flows && <p className="mb-1 text-xs text-rb-500">Added or repaid above, withdrawn or borrowed below</p>}
+      {flows && (
+        <p className="mb-1 text-xs text-rb-500" data-flow-bars-words={left ? "gap" : ""}>
+          {left ?? "Added or repaid above, withdrawn or borrowed below"}
+        </p>
+      )}
       {w > 0 && (
         <div style={{ width: w }}>
           <StripSlider
@@ -3181,15 +3212,7 @@ function MarksStrip({
                 data-anatomy="Z2.3"
                 data-strip-loupe={day == null ? "today" : "event"}
               />
-              {flows && (
-                <DayBars
-                  days={seen.map((t) => t.day)}
-                  flows={flows}
-                  x={(d) => pipX(x(startDay + d), w)}
-                  day={day == null ? null : day - startDay}
-                  unit={unit}
-                />
-              )}
+              {drawn && <DayBars {...drawn} day={at} unit={unit} />}
               {busy && <RailBins ticks={seen} h={w} seat={(d) => pipX(x(startDay + d), w)} lying />}
               {lined && (
                 <MarkLine

@@ -47,6 +47,11 @@ export interface FlowBucket {
   /** The timeline's name for the event that fills it ("Supply"), for the
    *  event pips' tips. */
   event?: string;
+  /** Whether the scrubber's bars count the line (lib/shared/flow-bars.ts): an
+   *  act that moved the position, or an amount that builds between events
+   *  (interest, a fee by time). Stated where `event` is empty; else a
+   *  movement. */
+  flow?: "movement" | "interest";
   side: FlowSide;
   dir: "in" | "out";
   /** Outflows: the hatch. Default "exit". */

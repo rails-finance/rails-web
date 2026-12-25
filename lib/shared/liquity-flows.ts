@@ -196,7 +196,7 @@ export function liquityFlowBuckets(surplusClaimed: boolean, family: LiquityFamil
     { key: LQ.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
     // Each inflow after Borrowed has its texture; interest is dashed
     // (standards/lexicon.md, lifetime bars' fills).
-    { key: LQ.interest, label: "Interest", event: "", side: "debt", dir: "in", hatch: "dashes" },
+    { key: LQ.interest, label: "Interest", event: "", flow: "interest", side: "debt", dir: "in", hatch: "dashes" },
     {
       key: LQ.upfront,
       label: "Upfront Borrowing Fees",
@@ -205,7 +205,15 @@ export function liquityFlowBuckets(surplusClaimed: boolean, family: LiquityFamil
       dir: "in",
       hatch: "checker",
     },
-    { key: LQ.batchFee, label: "Batch management fees", event: "", side: "debt", dir: "in", hatch: "dots" },
+    {
+      key: LQ.batchFee,
+      label: "Batch management fees",
+      event: "",
+      flow: "interest",
+      side: "debt",
+      dir: "in",
+      hatch: "dots",
+    },
     {
       key: LQ.redistDebt,
       label: "Redistributed debt",

@@ -131,6 +131,7 @@ export function llamalendFlowBuckets(): FlowBucket[] {
       key: LL.boughtBack,
       label: "Bought back in soft liquidation",
       event: "",
+      flow: "movement",
       side: "collateral",
       dir: "in",
       hatch: "checker",
@@ -142,6 +143,7 @@ export function llamalendFlowBuckets(): FlowBucket[] {
       key: LL.softReceived,
       label: "Received in soft liquidation",
       event: "",
+      flow: "movement",
       side: "collateral",
       dir: "in",
       hatch: "dashes",
@@ -154,6 +156,7 @@ export function llamalendFlowBuckets(): FlowBucket[] {
       key: LL.softSold,
       label: "Sold in soft liquidation",
       event: "",
+      flow: "movement",
       side: "collateral",
       dir: "out",
       hatch: "vertical",
@@ -164,6 +167,7 @@ export function llamalendFlowBuckets(): FlowBucket[] {
       key: LL.softSpent,
       label: "Spent in soft liquidation",
       event: "",
+      flow: "movement",
       side: "collateral",
       dir: "out",
       hatch: "horizontal",
@@ -182,7 +186,15 @@ export function llamalendFlowBuckets(): FlowBucket[] {
     { key: LL.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
     // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md): it
     // moves on most events, so no event's name is its own.
-    { key: LL.accrued, label: "Interest accrued", event: "", side: "debt", dir: "in", hatch: "dashes" },
+    {
+      key: LL.accrued,
+      label: "Interest accrued",
+      event: "",
+      flow: "interest",
+      side: "debt",
+      dir: "in",
+      hatch: "dashes",
+    },
     { key: LL.repaid, label: "Repaid", event: "Repay", side: "debt", dir: "out" },
     {
       key: LL.debtLiquidated,

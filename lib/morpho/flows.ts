@@ -146,7 +146,15 @@ export function morphoFlowBuckets(roles: MorphoRoles): FlowBucket[] {
       },
       // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md):
       // the event's own words name none, since it moves on most events.
-      { key: MO.earned, label: "Interest earned", event: "", side: "collateral", dir: "in", hatch: "dashes" },
+      {
+        key: MO.earned,
+        label: "Interest earned",
+        event: "",
+        flow: "interest",
+        side: "collateral",
+        dir: "in",
+        hatch: "dashes",
+      },
       {
         key: MO.withdrawn,
         label: roles.borrower ? "Supply withdrawn" : "Withdrawn",
@@ -159,6 +167,7 @@ export function morphoFlowBuckets(roles: MorphoRoles): FlowBucket[] {
         key: MO.supplyLoss,
         label: "Bad debt realized",
         event: "",
+        flow: "movement",
         side: "collateral",
         dir: "out",
         tone: "liquidation",
@@ -177,7 +186,15 @@ export function morphoFlowBuckets(roles: MorphoRoles): FlowBucket[] {
   if (roles.borrower)
     out.push(
       { key: MO.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
-      { key: MO.accrued, label: "Interest accrued", event: "", side: "debt", dir: "in", hatch: "dashes" },
+      {
+        key: MO.accrued,
+        label: "Interest accrued",
+        event: "",
+        flow: "interest",
+        side: "debt",
+        dir: "in",
+        hatch: "dashes",
+      },
       { key: MO.repaid, label: "Repaid", event: "Repay", side: "debt", dir: "out" },
       {
         key: MO.debtLiquidated,

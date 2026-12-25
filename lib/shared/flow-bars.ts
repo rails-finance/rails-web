@@ -2,7 +2,7 @@
 // USD, on the chart's date axis. Days that would touch are added up in short
 // stretches.
 
-import type { FlowModel, FlowSide } from "@/lib/shared/flows-timeline";
+import type { FlowBucket, FlowSide } from "@/lib/shared/flows-timeline";
 import { BIN_PX, sum } from "@/lib/shared/rail-bins";
 
 /** The balance chart's height over the bars, where the window has the room. */
@@ -12,6 +12,8 @@ type Sides = Record<FlowSide, number>;
 export interface DayFlow {
   into: Sides;
   out: Sides;
+  /** The assets that moved with no price, which the amounts leave out. */
+  gaps?: { into: (string | null)[]; out: (string | null)[] };
 }
 export interface FlowBarAt extends DayFlow {
   /** The bar's middle, px along the axis. */
@@ -47,24 +49,48 @@ export function markGroups<T extends { day: number }>(
 
 const none = (): DayFlow => ({ into: { collateral: 0, debt: 0 }, out: { collateral: 0, debt: 0 } });
 
+/** A day as the bars read it. A leg with no dollars has no price, and one that
+ *  stands for several events counts in `leftOut` those with none; a day that
+ *  carries no legs lists them in its `leftOut`. */
+interface BarDay {
+  day: number;
+  cum: Record<string, number>;
+  legs?: { bucket: string; symbol?: string; usd: number | null; amount?: number; leftOut?: number }[];
+  leftOut?: { bucket: string; symbol: string }[];
+}
+
 /** Each active day's movements by side, in the model's unit: a supply or a
- *  repayment in, a withdrawal or a borrow out. A line with no event name
- *  (interest) moved nothing. */
-export function dayFlows(m: Pick<FlowModel, "rows" | "buckets">): Map<number, DayFlow> {
+ *  repayment in, a withdrawal or a borrow out. A line that builds between
+ *  events (interest) moved nothing; one that fell counts the other way. */
+export function dayFlows(m: { rows: readonly BarDay[]; buckets: readonly FlowBucket[] }): Map<number, DayFlow> {
   const out = new Map<number, DayFlow>();
   let prev: Record<string, number> = {};
   for (const r of m.rows) {
     const f = none();
+    const unpriced = [
+      ...(r.legs ?? []).filter((l) => (l.usd == null && l.amount !== 0) || (l.leftOut ?? 0) > 0),
+      ...(r.leftOut ?? []),
+    ];
     for (const b of m.buckets) {
-      if (!(b.event ?? b.label)) continue;
-      const by = Math.max(0, (r.cum[b.key] ?? 0) - (prev[b.key] ?? 0));
-      if (by > 1e-9) f[(b.side === "collateral") === (b.dir === "in") ? "into" : "out"][b.side] += by;
+      if (b.flow === "interest") continue;
+      const by = (r.cum[b.key] ?? 0) - (prev[b.key] ?? 0);
+      const to = ((b.side === "collateral") === (b.dir === "in")) === by >= 0 ? "into" : "out";
+      if (Math.abs(by) > 1e-9) f[to][b.side] += Math.abs(by);
+      const at = (b.side === "collateral") === (b.dir === "in") ? "into" : "out";
+      for (const g of unpriced) if (g.bucket === b.key) (f.gaps ??= { into: [], out: [] })[at].push(g.symbol ?? null);
     }
     prev = r.cum;
     out.set(r.day, f);
   }
   return out;
 }
+
+/** Whether a bar leaves a movement out. */
+export const hasGap = (f: DayFlow): boolean => f.gaps != null && f.gaps.into.length + f.gaps.out.length > 0;
+
+/** The assets a bar leaves out, each once; null for one with no name. */
+export const gapAssets = (f: DayFlow): (string | null)[] =>
+  f.gaps ? [...new Set([...f.gaps.into, ...f.gaps.out])] : [];
 
 /** The bars to draw for `days`, left to right, and the most one holds one way. */
 export function flowBars(
@@ -77,12 +103,17 @@ export function flowBars(
   const by = new Map<number, FlowBarAt>();
   for (const { d, x: px } of at) {
     const f = flows.get(d);
-    if (!f || sum(f.into) + sum(f.out) <= 0) continue;
+    if (!f || (sum(f.into) + sum(f.out) <= 0 && !hasGap(f))) continue;
     const n = tight ? Math.floor(px / BIN_PX) : d;
     let bar = by.get(n);
     if (!bar) by.set(n, (bar = { x: tight ? (n + 0.5) * BIN_PX : px, from: d, to: d, ...none() }));
     bar.to = d;
     for (const to of ["into", "out"] as const) for (const s of ["collateral", "debt"] as const) bar[to][s] += f[to][s];
+    if (f.gaps) {
+      bar.gaps ??= { into: [], out: [] };
+      bar.gaps.into.push(...f.gaps.into);
+      bar.gaps.out.push(...f.gaps.out);
+    }
   }
   const bars = [...by.values()];
   return { bars, most: Math.max(0, ...bars.flatMap((b) => [sum(b.into), sum(b.out)])) };
