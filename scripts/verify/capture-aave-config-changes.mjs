@@ -10,9 +10,13 @@
 //   BASE=http://localhost:3046 node scripts/verify/capture-aave-config-changes.mjs
 //   ONLY=spark-0xc277,…  re-captures those and keeps the rest of the file.
 //   PROBE=spark:0xc277…,core:0xfb93…  prints what those pages draw and writes nothing.
+//
+// Each page's liquidation button is pressed (beside a pane the levels wait for
+// it), and a read naming up to 12 blocks (`blocks=`) is kept a block at a time.
 import { chromium } from "playwright";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { CHART, answersOf, askedOf, pressLevels, unfinished } from "./lib/level-reads.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3046";
 const pos = (name, market, wallet) => ({ name, market, wallet });
@@ -97,6 +101,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     : { capturedAt: new Date().toISOString().slice(0, 10), logs: {}, positions: [] };
   if (only) out.positions = out.positions.filter((x) => !only.has(x.name) && POSITIONS.some((p) => p.name === x.name));
   const browser = await chromium.launch();
+  const short = [];
   for (const p of probe ?? POSITIONS.filter((x) => !only || only.has(x.name))) {
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 1000 } });
     await ctx.addInitScript(() => {
@@ -107,12 +112,29 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const page = await ctx.newPage();
     const reads = {};
     let switches = null;
+    const asked = new Set();
+    const answered = new Set();
+    // Asked is counted as the request leaves, so one that fails or never
+    // answers stays asked and unanswered.
+    page.on("request", (q) => {
+      if (READ_PATHS.has(new URL(q.url()).pathname)) for (const name of askedOf(q.url())) asked.add(name);
+    });
     page.on("response", async (r) => {
       const u = new URL(r.url());
+      // One block (`block=`) or a group of up to 12 (`blocks=`), each named
+      // `<block>:<tx>`.
       if (READ_PATHS.has(u.pathname) && r.ok()) {
         try {
-          const s = await r.json();
-          reads[`${s.block}:${s.txHash}`] = { route: u.pathname, ...cut(s) };
+          const body = await r.json();
+          // A read naming no block (a transaction alone) is one state, kept as
+          // before and not counted against the blocks asked for.
+          if (askedOf(r.url()).length === 0) {
+            if (body?.block != null) reads[`${body.block}:${body.txHash}`] = { route: u.pathname, ...cut(body) };
+          } else
+            for (const [name, s] of answersOf(r.url(), body)) {
+              reads[`${s.block}:${s.txHash}`] = { route: u.pathname, ...cut(s) };
+              answered.add(name);
+            }
         } catch {}
       }
       if (u.pathname.endsWith("/account-switches") && r.ok()) {
@@ -127,29 +149,47 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       }
     });
     await page.goto(BASE + pathOf(p), { waitUntil: "domcontentloaded", timeout: 240000 });
-    await page
+    // Beside a pane the levels are read once the liquidation button is
+    // pressed, in groups of up to 12 blocks (TO-DO-ui-jobs 1161).
+    const levels = await pressLevels(page);
+    const health = await page
       .waitForFunction(
-        () =>
-          document
-            .querySelector("[data-price-heading] [data-price-picker]")
-            ?.getAttribute("aria-label")
-            ?.includes("Health factor"),
+        () => document.querySelector("[data-price-picker]")?.getAttribute("aria-label")?.includes("Health factor"),
         null,
         { timeout: 180000 },
       )
-      .catch(() => {});
+      .then(
+        () => true,
+        () => false,
+      );
     // The change reads land after the picks' view.
     await page.waitForTimeout(Number(process.env.SETTLE_MS ?? 15000));
-    const drawn = await page.evaluate(() => ({
-      life: (document.querySelector("[data-flows-combined] [data-flow-pips]")?.getAttribute("data-flow-life") ?? "")
-        .split("-")
-        .map(Number),
-      markers: [...document.querySelectorAll("[data-flows-combined] [data-flow-change]")].map((m) => ({
-        days: (m.getAttribute("data-flow-change-days") ?? "").split(",").map(Number),
-        blocks: (m.getAttribute("data-flow-change-blocks") ?? "").split(",").filter(Boolean).map(Number),
-        label: m.querySelector("button")?.getAttribute("aria-label") ?? "",
-      })),
-    }));
+    const drawn = await page.evaluate(
+      (CHART) => ({
+        life: (document.querySelector(`${CHART} [data-flow-pips]`)?.getAttribute("data-flow-life") ?? "")
+          .split("-")
+          .map(Number),
+        markers: [...document.querySelectorAll(`${CHART} [data-flow-change]`)].map((m) => ({
+          days: (m.getAttribute("data-flow-change-days") ?? "").split(",").map(Number),
+          blocks: (m.getAttribute("data-flow-change-blocks") ?? "").split(",").filter(Boolean).map(Number),
+          label: m.querySelector("button")?.getAttribute("aria-label") ?? "",
+        })),
+      }),
+      CHART,
+    );
+    const why = unfinished({
+      levels,
+      health,
+      asked: asked.size,
+      answered: answered.size,
+      reads: Object.keys(reads).length,
+    });
+    if (why) {
+      short.push(`${p.name}: ${why}`);
+      console.log(p.name, `NOT WHOLE — ${why}`);
+      await ctx.close();
+      continue;
+    }
     out.positions.push({
       ...p,
       path: pathOf(p),
@@ -157,7 +197,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       reads: Object.values(reads).sort((a, b) => a.block - b.block),
       ...drawn,
     });
-    console.log(p.name, Object.keys(reads).length, "reads", drawn.markers.length, "markers", drawn.life.join("-"));
+    console.log(
+      p.name,
+      `button ${levels}`,
+      Object.keys(reads).length,
+      "reads",
+      drawn.markers.length,
+      "markers",
+      drawn.life.join("-"),
+    );
     for (const m of drawn.markers) console.log("   ", m.blocks.join(","), m.label.slice(0, 160));
     if (probe)
       for (const r of Object.values(reads).sort((a, b) => a.block - b.block))
@@ -175,6 +223,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     await ctx.close();
   }
   await browser.close();
+  if (short.length) {
+    for (const s of short) console.log(`  ${s}`);
+    console.log(`INCOMPLETE — ${short.length} position(s) not captured whole, so the fixture is not written`);
+    process.exit(2);
+  }
   if (probe) process.exit(0);
   out.positions.sort(
     (a, b) => POSITIONS.findIndex((p) => p.name === a.name) - POSITIONS.findIndex((p) => p.name === b.name),
