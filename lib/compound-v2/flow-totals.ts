@@ -200,7 +200,7 @@ export function compoundV2TotalsPeaks(t: CompoundV2Totals): Record<FlowSide, Sid
               }
             : {}),
         })),
-        ...(peak.without
+        ...(peak.without?.length
           ? {
               without: peak.without.map(([market, amount]) => ({
                 side,

@@ -249,11 +249,10 @@ test("Compound V2's served peak names the collateral it is without", async () =>
   const t = { peaks: [], lastLifePeaks: null, peakValues: { collateral: { peak, unpriced: [] }, debt: none } };
   const [w] = compoundV2TotalsPeaks(t).collateral.peak.without;
   assert.deepEqual([w.symbol, w.amount, w.asset], ["USDC", 0.000001, "usdc"]);
+  // An older answer has none, and an empty list names nothing.
   const { without: _, ...older } = peak;
-  assert.equal(
-    "without" in
-      compoundV2TotalsPeaks({ ...t, peakValues: { collateral: { peak: older, unpriced: [] }, debt: none } }).collateral
-        .peak,
-    false,
-  );
+  for (const p of [older, { ...peak, without: [] }]) {
+    const peakValues = { collateral: { peak: p, unpriced: [] }, debt: none };
+    assert.equal("without" in compoundV2TotalsPeaks({ ...t, peakValues }).collateral.peak, false);
+  }
 });
