@@ -807,15 +807,15 @@ export function llamalendFlowTimeline(events: LlamalendFlowEvent[], o: Llamalend
   const priceNow = (pricedNow ?? 0) * G;
 
   // What the AMM sold or bought back since the last row, from the live read:
-  // added to its line at the live stop.
+  // added to its line at the live stop, with no figure where no price stands.
   const pending: NonNullable<FlowTimeline["live"]["pending"]> = [];
-  if (open && o.live?.coll != null && pricedNow != null) {
+  if (open && o.live?.coll != null) {
     const gap = o.live.coll - last.coll;
     if (Math.abs(gap) > tolOf(last.coll, last.ev.collDecimals))
       pending.push({
         bucket: gap < 0 ? LL.softSold : LL.boughtBack,
         symbol: o.collSymbol,
-        usd: Math.abs(gap) * priceNow,
+        usd: pricedNow != null ? Math.abs(gap) * priceNow : null,
       });
   }
   if (open && withConv && o.live?.converted != null) {

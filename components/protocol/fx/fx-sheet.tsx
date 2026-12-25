@@ -109,6 +109,7 @@ const TIPS = {
 };
 
 const UNREAD = "Not read on this page";
+const NO_PRICE = "No price read at this block";
 const DUST_COLL = 1e-6;
 const DUST_DEBT = 0.005;
 const pctText = (r: number): string => `${(r * 100).toFixed(1)}%`;
@@ -541,7 +542,7 @@ export function useFxSheet({
     total:
       collAfterUsd != null
         ? { text: collAfter > 0 ? sheetUsd(collAfterUsd) : "$0", cents: collAfterUsd, info: collAfterR!.prov }
-        : { none: UNREAD },
+        : { none: price == null && (kind === "operate" || kind === "liquidation") ? NO_PRICE : UNREAD },
     totalAmount: {
       text: formatNumber(collAfter),
       symbol: normalizedSymbol,

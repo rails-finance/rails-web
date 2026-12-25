@@ -468,6 +468,7 @@ export const LIDO_SHEET = {
   noDebt: "No debt",
   pastLine: "Past the LLTV",
   noRead: "Not read at this block",
+  noPrice: "No price read at this block",
   notLoaded: "Not loaded",
   noVaultRate: "No vault rate at this block",
   tipVaultHeld:

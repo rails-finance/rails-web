@@ -500,8 +500,6 @@ const ctoken = async (family, fixtures, rowsOf, useSheet, brand) => {
     // As the position page hands it down.
     const replay = replayFx(fxFlowRows(events), f.reads, {
       normalizes: sym(events[0]) !== FX_POOLS[data(events[0]).pool].tokenSymbol,
-      livePrice: null,
-      now: f.now,
     });
     const booked = fxBadDebtBlocks(replay.ok ? replay.replayed : null);
     const sheetOf = (e, before) =>
