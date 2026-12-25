@@ -39,7 +39,8 @@ import {
 import { resolvePrice, type PriceEntry } from "@/lib/aave/prices";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { borrowRatesByDebt, rateKey } from "@/lib/aave-v4/borrow-rate";
-import type { PriceStripAsset } from "@/components/shared/price-strip";
+import type { LatestPriceAsset } from "@/components/shared/latest-prices";
+import { barPriceProv } from "@/lib/aave-v4/position-provenance";
 import { summariseExternalActors } from "@/lib/shared/external-actor";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
@@ -47,7 +48,7 @@ import { useFlowFocusRoot } from "@/components/shared/flow-focus-context";
 import { aaveV4FocusEvents, isAaveV4PositionEvent } from "@/lib/aave-v4/flows-timeline";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { useAaveV4UiState } from "@/hooks/useAaveV4UiState";
-import { useAaveV4OracleRead, type OracleRead } from "@/lib/aave-v4/use-oracle-prices";
+import { oraclePriceSource, useAaveV4OracleRead, type OracleRead } from "@/lib/aave-v4/use-oracle-prices";
 import { aaveV4SharesMatch } from "@/lib/aave-v4/against-holding";
 import type { PricedAt } from "@/lib/shared/against-holding";
 import { computeOnchainUsd } from "@/lib/aave-v4/onchain-usd";
@@ -337,14 +338,23 @@ export function useAaveV4SpokePosition({
   // Assets relevant to the position in view — the union of what this spoke is
   // currently supplying and borrowing — for the top row's price dropdown. Only
   // priced symbols make the cut (resolvePrice → null for unknowns).
-  const stripAssets = useMemo<PriceStripAsset[]>(() => {
+  const stripAssets = useMemo<LatestPriceAsset[]>(() => {
     if (!activeCard) return [];
     const symbols = [...new Set([...activeCard.supplyingSymbols, ...activeCard.borrowingSymbols])];
     return symbols.flatMap((symbol) => {
       const price = resolvePrice(symbol, chainTruthPrices);
-      return price != null ? [{ symbol, address: priceKeyFor(symbol) ?? "", price }] : [];
+      if (price == null) return [];
+      const source = oraclePriceSource(symbol, oracleRead?.prices);
+      return [
+        {
+          symbol,
+          address: priceKeyFor(symbol) ?? "",
+          price,
+          ...(source ? { info: barPriceProv(symbol, source, oracleRead?.blockNumber) } : {}),
+        },
+      ];
     });
-  }, [activeCard, chainTruthPrices]);
+  }, [activeCard, chainTruthPrices, oracleRead]);
 
   const spokeScopedEvents = useMemo(() => {
     return sortedEvents.filter((e) => {

@@ -959,6 +959,13 @@ export function sharePriceProv(
   };
 }
 
+/** The synthetic at the value the protocol counts it at. */
+export const countedAtProv = (sym: string, underlyingSymbol: string): Provenance => ({
+  kind: "derived",
+  summary: `${sym} as Alchemix counts it — each ${sym} of debt is one ${underlyingSymbol}, the protocol's accounting value. Its market price can differ.`,
+  formula: `1 ${sym} = 1 ${underlyingSymbol}`,
+});
+
 /** The liquidation threshold as a receipt's step, worked from its getter. */
 export function thresholdRow(lowerBoundRaw: string): ProvInput {
   const threshold = ltvOfCollateralization(lowerBoundRaw);

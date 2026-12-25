@@ -688,6 +688,21 @@ export function isOnChainPriceSource(source: AaveV4PriceSource | null): boolean 
   );
 }
 
+/** What a price source is, in a receipt's words. */
+function priceSourceWords(source: AaveV4PriceSource): string {
+  return source === "chainlink"
+    ? "a Chainlink feed. Aave's oracle reads this asset through one, and no V4 spoke lists it"
+    : source === "chainlink-eth-derived"
+      ? "two Chainlink feeds multiplied together, the asset's price in ETH and ETH's in dollars, because no feed quotes it in dollars"
+      : source === "iaave-oracle"
+        ? "Aave's oracle, which is what the spoke values this asset at. It answers in dollars with eight decimal places"
+        : source === "pendle-twap"
+          ? "Pendle's on-chain TWAP oracle, priced against the asset the principal token redeems for"
+          : source === "stablecoin"
+            ? "a pin to $1, a source no Aave V4 row has carried since September 2026"
+            : "an approximation";
+}
+
 /** Provenance for an event-detail asset-price pill — the per-unit USD price the
  *  row states, tagged by its on-chain feed or off-chain pin, and — when the
  *  wire names the feed row's block — stated AT this event's block only when
@@ -708,23 +723,23 @@ export function pricePillProv(
       : priceBlock === eventBlock
         ? `at this event's block ${eventBlock.toLocaleString("en-US")}`
         : `from the feed's newest row at block ${priceBlock.toLocaleString("en-US")}, ${(eventBlock - priceBlock).toLocaleString("en-US")} blocks before this event (no row of the feed at the event's block)`;
-  const label =
-    source === "chainlink"
-      ? "a Chainlink feed. Aave's oracle reads this asset through one, and no V4 spoke lists it"
-      : source === "chainlink-eth-derived"
-        ? "two Chainlink feeds multiplied together, the asset's price in ETH and ETH's in dollars, because no feed quotes it in dollars"
-        : source === "iaave-oracle"
-          ? "Aave's oracle, which is what the spoke values this asset at. It answers in dollars with eight decimal places"
-          : source === "pendle-twap"
-            ? "Pendle's on-chain TWAP oracle, priced against the asset the principal token redeems for"
-            : source === "stablecoin"
-              ? "a pin to $1, a source no Aave V4 row has carried since September 2026"
-              : "an approximation";
   return {
     kind: onChain ? "chain" : "offchain",
     pclass: onChain ? "oracle" : "offchain",
-    summary: `${symbol} price ${atBlock} — from ${label}.`,
+    summary: `${symbol} price ${atBlock} — from ${priceSourceWords(source)}.`,
     via: priceBlock == null ? `price source · ${source}` : `price source · ${source} · block ${priceBlock}`,
+  };
+}
+
+/** A price in the page's info bar: the oracle read's, at its block. */
+export function barPriceProv(symbol: string, source: AaveV4PriceSource, block: number | null | undefined): Provenance {
+  const at = block != null ? `at block ${block.toLocaleString("en-US")}` : "at the page's latest read";
+  return {
+    kind: isOnChainPriceSource(source) ? "chain" : "offchain",
+    pclass: isOnChainPriceSource(source) ? "oracle" : "offchain",
+    summary: `${symbol} price ${at} — from ${priceSourceWords(source)}.`,
+    via: `price source · ${source}${block != null ? ` · block ${block}` : ""}`,
+    ...(block != null ? { source: { block } } : {}),
   };
 }
 

@@ -5,24 +5,47 @@
 
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { AlchemixCollateral } from "@/types/api/alchemix";
+import { countedAtProv, sharePriceProv, type AlchemixCoords } from "./event-provenance";
 
 export function alchemixPriceAssets(
   priceView: Pick<AlchemixCollateral, "formatted" | "underlying"> | null,
   mytSymbol: string,
   sym: string,
+  at?: { coords: AlchemixCoords; mytAddress: string | null },
 ): LatestPriceAsset[] {
   const u = priceView?.underlying;
+  // The vault's answer where the read carries it, with its receipt.
+  const read = at && u?.sharePriceRaw ? Number(u.sharePriceRaw) / 10 ** u.decimals : null;
   const out: LatestPriceAsset[] = [];
   if (u?.symbol && priceView && priceView.formatted > 0)
     out.push({
       symbol: mytSymbol,
-      price: u.formatted / priceView.formatted,
+      price: read ?? u.formatted / priceView.formatted,
       unit: u.symbol,
       label: `One ${mytSymbol} in ${u.symbol}`,
+      ...(at && read != null
+        ? {
+            info: sharePriceProv(
+              mytSymbol,
+              u.symbol,
+              u.sharePriceRaw,
+              u.decimals,
+              u.sharePriceAsOfBlock,
+              at.mytAddress,
+              at.coords,
+            ),
+          }
+        : {}),
     });
   out.push(
     u?.symbol
-      ? { symbol: sym, price: 1, unit: u.symbol, label: `One ${sym} as the protocol counts it, in ${u.symbol}` }
+      ? {
+          symbol: sym,
+          price: 1,
+          unit: u.symbol,
+          label: `One ${sym} as the protocol counts it, in ${u.symbol}`,
+          info: countedAtProv(sym, u.symbol),
+        }
       : { symbol: sym },
   );
   return out;
