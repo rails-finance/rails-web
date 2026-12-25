@@ -8,7 +8,7 @@ import type { SkySavingsEventType } from "@/lib/shared/types/event-shape";
 import { explorerUrl } from "@/lib/shared/chains";
 import { RAY, jugRpow } from "@/lib/makerdao/drip";
 import { LITE_PSM, SKY_CHAIN_ID, SUSDS, USDS_PSM_WRAPPER } from "@/lib/sky-savings/constants";
-import type { SkyAsOf, SkyDrip, SkyRateChange } from "@/lib/sky-savings/types";
+import type { SkyAsOf, SkyDrip, SkyRateChange, SkyRates } from "@/lib/sky-savings/types";
 
 const SUSDS_CONTRACT = { name: "sUSDS (Savings USDS)", address: SUSDS.address };
 const LEDGER = "Rails index · sky-savings ledger, sealed at the page's block";
@@ -175,37 +175,48 @@ export const chiProv = (asOf: SkyAsOf): Provenance => {
 
 /** The operands of a completed day's share price, for its receipt. `ssr` is the
  *  last change at or before the day's last Drip: a File('ssr') lands only in a
- *  block that also dripped. rails-server's answer states the result and that
- *  Drip's block, and neither the chi nor the time of the Drip: the page holds
- *  those where one of the position's events (`at`) is in that block. */
+ *  block that also dripped, and it starts at 10^27. Where rails-server's answer
+ *  leaves out the Drip's chi and time, the page holds them only if one of the
+ *  position's events (`event`) is in that block. */
 export function chiDayInputs(
-  c: { day: number; lastDripBlock: number; chiAtDayEnd: string },
-  changes: readonly Pick<SkyRateChange, "blockNumber" | "ssr">[],
-  at?: { chi: string; timestamp: number },
+  c: SkyRates["chiDaily"][number],
+  changes: readonly Pick<SkyRateChange, "blockNumber" | "ssr" | "previousAnnualRate">[],
+  event?: { chi: string; timestamp: number },
 ): ProvInput[] {
   const set = changes
     .filter((r) => r.blockNumber <= c.lastDripBlock)
     .reduce<(typeof changes)[number] | null>((a, r) => (a && a.blockNumber > r.blockNumber ? a : r), null);
+  // A list from the start opens with the change from the starting value, a rate of zero.
+  const first = changes.reduce<(typeof changes)[number] | null>(
+    (a, r) => (a && a.blockNumber <= r.blockNumber ? a : r),
+    null,
+  );
+  const unset = !set && first != null && Number(first.previousAnnualRate) === 0;
+  const ssr = set?.ssr ?? (unset ? RAY.toString() : null);
+  const served = c.chi != null && c.rho != null ? { chi: c.chi, timestamp: c.rho } : undefined;
+  const at = served ?? event;
   const end = (c.day + 1) * 86_400;
   const drip = `block ${n(c.lastDripBlock)}`;
-  const grown = set && at ? jugRpow(BigInt(set.ssr), BigInt(end - at.timestamp), RAY) : null;
+  const grown = ssr && at ? jugRpow(BigInt(ssr), BigInt(end - at.timestamp), RAY) : null;
   const apart = grown != null && at && (grown * BigInt(at.chi)) / RAY !== BigInt(c.chiAtDayEnd);
-  const lacks = [...(at ? [] : ["chi", "rho"]), ...(set ? [] : ["ssr"])];
+  const lacks = [...(at ? [] : ["chi", "rho"]), ...(ssr ? [] : ["ssr"])];
   return [
     {
       label: "chi at the day's last Drip (27 decimals)",
       value: at?.chi ?? "—",
       note: at
-        ? `at ${drip}, from this position's event there`
+        ? `${served ? "the Drip log" : "this position's event"} at ${drip}`
         : `the Drip log at ${drip} states it; rails-server's rates answer leaves it out`,
       kind: "chain",
     },
     {
       label: "ssr (per second, 27 decimals)",
-      value: set?.ssr ?? "—",
+      value: ssr ?? "—",
       note: set
         ? `set at block ${n(set.blockNumber)}, in force at ${drip}`
-        : `the page holds no Savings Rate change at or before ${drip}`,
+        : unset
+          ? "the starting value, before the first Savings Rate change"
+          : `the page holds no Savings Rate change at or before ${drip}`,
       kind: "chain",
     },
     { label: "day end", value: String(end), note: utc(end), kind: "chain-derived", definition: true },

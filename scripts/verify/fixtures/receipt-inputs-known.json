@@ -5,7 +5,6 @@
   "ebisu": [
     "The lower of ETH/USD × weETH/ETH and ETH/USD × weETH rate. The page reads the PriceFeed's answer alone."
   ],
-  "sky": ["chi × rpow(ssr, day end − rho) ÷ #^#"],
   "asset pages, a token's supply (no page here draws it)": ["supply at the start + Σ mints − Σ burns"],
   "polaris (frozen)": [
     "(rate after − rate before) × #",
