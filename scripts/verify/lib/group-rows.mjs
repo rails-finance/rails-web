@@ -46,9 +46,10 @@ export function groupNoun(label) {
 }
 
 /** An open group past `GROUP_MEMBER_BATCH` members (group-frame.tsx) draws the
- *  ones near the window, each other a stand-in (`data-row-stand`). With "Sync
- *  timeline" on it draws a batch at a time (decision 0039, rule 5): the next
- *  batch's button, under the drawn members, while more remain. */
+ *  ones near the window, each other a stand-in (`data-row-stand`). In a list
+ *  with no scroll of its own (a still pane) it draws a batch at a time
+ *  (decision 0039, rule 5): the next batch's button, under the drawn members,
+ *  while more remain. */
 export const GROUP_MORE = "[data-group-more] button";
 
 /** Lets the lists drawn as a print by `drawAllMembers` draw the rows near the

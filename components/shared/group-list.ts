@@ -35,7 +35,7 @@ export function registerGroupList(el: Element, list: GroupList): () => void {
 
 const LIST = "[data-group-members]";
 /** Members not drawn, or not read. */
-const STOP = `${LIST} > [data-row-stand], ${LIST} > [data-group-more], [data-group-page]`;
+const STOP = `${LIST} > [data-row-stand], [data-group-page]`;
 
 const isStop = (el: Element) => el.matches(STOP);
 /** A part of a group that could not be read, by its name. */
@@ -125,16 +125,6 @@ export async function passStop(stop: HTMLElement, dir: -1 | 1, drop: AbortSignal
     const n = Number(stop.getAttribute("data-row-stand-of") ?? 1);
     list?.draw(Number(first) + (dir === -1 ? 0 : n - 1));
     return (await changed(() => !stop.isConnected, drop)) ? null : false;
-  }
-  if (stop.hasAttribute("data-group-more")) {
-    const was = stop.parentElement?.getAttribute("data-group-members-drawn");
-    const { parentElement: list } = stop;
-    const held = list && lists.get(list);
-    // From under the group, the member next to the row is its last.
-    if (dir === 1 && held) held.draw(held.times().length - 1);
-    else stop.querySelector("button")?.click();
-    const more = () => !list?.isConnected || list.getAttribute("data-group-members-drawn") !== was;
-    return (await changed(more, drop)) ? null : false;
   }
   const name = partName(stop);
   const left = stop.dataset.groupPageLeft;
