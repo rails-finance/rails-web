@@ -36,7 +36,7 @@ interface EndRow {
   /** The token or market the row's state names. */
   asset?: string | null;
   atBlock?: boolean;
-  /** Why an end that read 0 states nothing. */
+  /** Why its ends state nothing. */
   why?: string;
 }
 
@@ -81,6 +81,7 @@ const fromCards = (first: CollectedCard | undefined, last: CollectedCard | undef
       address: l.address,
       side: l.side,
       asset: l.address,
+      atBlock: l.atBlock,
       before: null,
       after: null,
     };
@@ -91,14 +92,14 @@ const fromCards = (first: CollectedCard | undefined, last: CollectedCard | undef
   return [...rows.values()];
 };
 
-/** A debt the live read finds and the events do not show reads "—" at an end
- *  where they say 0. */
+/** A balance in an asset the live read finds a missing debt in reads "—" at
+ *  both ends, unless it was read from the chain at the block. */
 export const endsUnseen = (rows: EndRow[], unseen: UnseenDebt | null): EndRow[] =>
-  rows.map((r) => {
-    if (!unseen || r.side !== "debt" || r.atBlock || !unseen.has({ key: r.asset, symbol: r.symbol })) return r;
-    const known = (f: EndFigure | null) => (f && Number(f.value) === 0 ? null : f);
-    return { ...r, before: known(r.before), after: known(r.after), why: unseen.why };
-  });
+  rows.map((r) =>
+    unseen && r.side === "debt" && !r.atBlock && unseen.has({ key: r.asset, symbol: r.symbol })
+      ? { ...r, before: null, after: null, why: unseen.why }
+      : r,
+  );
 
 /** The cards of a group's first and last events, out of sight, for the
  *  balances they state. */

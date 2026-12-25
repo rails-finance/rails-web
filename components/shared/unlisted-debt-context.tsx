@@ -10,7 +10,8 @@ import { listWords } from "@/lib/shared/flows-sum";
 export interface UnseenDebt {
   why: string;
   /** Whether an asset is one of them: by the key its family's rows use (a token
-   *  or market) where both have one, else by symbol. */
+   *  or market) where both have one, and then by
+   *  nothing else (two markets can share a symbol), else by symbol. */
   has: (asset: { key?: string | null; symbol: string }) => boolean;
 }
 

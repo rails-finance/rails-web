@@ -487,7 +487,7 @@ export function useCompoundV2Sheet({
         moves(side),
         eventId,
       );
-      return side === "debt" && unseen ? debtUnseen(drawn, unseen.why) : drawn;
+      return side === "debt" && unseen ? debtUnseen(drawn, unseen) : drawn;
     });
     // Risk and Limits: the Comptroller at the event's block, which the page
     // does not read.

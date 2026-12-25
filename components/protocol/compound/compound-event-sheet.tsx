@@ -475,7 +475,7 @@ export function compoundEventSheet(input: CompoundSheetInput): EventSheet | unde
     const unseen = r.ev.units.after == null ? unlisted : null;
     const sides = (["collateral", "debt"] as const).map((side) => {
       const drawn = sheetSide(side);
-      return side === "debt" && unseen ? debtUnseen(drawn, unseen.why) : drawn;
+      return side === "debt" && unseen ? debtUnseen(drawn, unseen) : drawn;
     });
 
     // ── Risk and Limits ──

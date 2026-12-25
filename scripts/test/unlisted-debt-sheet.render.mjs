@@ -245,18 +245,20 @@ const debtLane = (symbol, address, before, after) => ({
   price: 1,
   fmt: String,
 });
-const lanes = mergeLaneSheet(
+const laneCards = (atBlock) =>
   [
-    { id: "a", timestamp: 1, lanes: [debtLane("DAI", "0xda1", 50, 0)] },
-    { id: "b", timestamp: 2, lanes: [debtLane("USDC", "0xa0b", 90, 0)] },
-    { id: "c", timestamp: 3, lanes: [debtLane("GHO", "0x40d", 70, 20)] },
-  ],
-  "Repays",
-);
+    ["a", debtLane("DAI", "0xda1", 50, 7)],
+    ["b", debtLane("USDC", "0xa0b", 90, 0)],
+    ["c", debtLane("GHO", "0x40d", 70, 20)],
+    ["d", debtLane("DAI", "0xda1", 7, 0)],
+  ].map(([id, lane], n) => ({ id, timestamp: n, lanes: [{ ...lane, atBlock }] }));
+const lanes = mergeLaneSheet(laneCards(false), "Repays");
 const groupDebt = (sheet) => {
   const d = sheet.sides.find((s) => s.side === "debt");
   return {
     total: d.total.none ?? d.total.text,
+    legs: d.assets.filter((r) => !r.key.startsWith("after-")).map((r) => r.amount.text),
+    before: Object.fromEntries(d.carry.map((r) => [r.label, r.amount.text])),
     after: Object.fromEntries(d.assets.filter((r) => r.key.startsWith("after-")).map((r) => [r.label, r.amount.text])),
   };
 };
@@ -345,7 +347,7 @@ const groupSheetOf = (unlisted) => {
   // What the debt was before the group.
   const before = { key: "before", label: "Before", amount: { text: "2,000", value: "2000", symbol: "USDC" } };
   const sides = drawn.sides.map((s) =>
-    s.side !== "debt" ? s : unlisted ? debtUnseen({ ...s, before }, unseenIn("DAI").why) : { ...s, before },
+    s.side !== "debt" ? s : unlisted ? debtUnseen({ ...s, before }, unseenIn("DAI")) : { ...s, before },
   );
   const sheet = { ...drawn, sides };
   return mergeGroupSheet(
@@ -360,6 +362,30 @@ const lines = (sheet) =>
       .replaceAll("&#x27;", "'"),
   );
 const groupSays = [lines(groupSheetOf(false)), lines(groupSheetOf(true))];
+
+// A position that both lends and borrows draws cells, not the sheet.
+const { useMorphoOpened } = await import("@/components/protocol/morpho/morpho-cells");
+const cellsOf = (unlisted) => {
+  let opened;
+  const ctx = {
+    ...repay(true).context.data,
+    marketId: "0x1",
+    collateralAfter: "1",
+    debtBefore: "20",
+    debtAfter: "10",
+    suppliedAfter: "5",
+    supplyBefore: "5",
+  };
+  const Cells = () => {
+    const debt = { kind: "stat", key: "debt", label: "Debt", changed: true, value: { after: { text: "10" } } };
+    opened = useMorphoOpened(ctx, { blockNumber: 1, chainId: 1 }, undefined, [debt], undefined, "Repay");
+    return null;
+  };
+  const debts = unlisted ? [{ symbol: ctx.loanSymbol }] : [];
+  renderToStaticMarkup(h(UnseenDebtProvider, { debts, noun: "position" }, h(Cells)));
+  const text = (c) => (typeof c.value.after.text === "string" ? c.value.after.text : "loading");
+  return { sheet: opened.sheet == null, cells: Object.fromEntries(opened.cells.map((c) => [c.key, text(c)])) };
+};
 
 console.log(
   JSON.stringify({
@@ -388,9 +414,14 @@ console.log(
       loan: repay(true).context.data.loanSymbol,
     },
     v3: { stated: v3(true), replayed: v3(false) },
-    group: { listed: groupDebt(lanes), unlisted: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"))) },
+    group: {
+      listed: groupDebt(lanes),
+      unlisted: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(false))),
+      atBlock: groupDebt(laneSheetUnseen(lanes, unseenIn("DAI"), laneCards(true))),
+    },
     ends,
     says,
     groupSays,
+    cells: [cellsOf(false), cellsOf(true)],
   }),
 );

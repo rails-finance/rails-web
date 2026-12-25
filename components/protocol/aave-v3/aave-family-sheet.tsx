@@ -636,7 +636,7 @@ export function aaveFamilySheet({
   unlisted?: UnseenDebt | null;
 }): EventSheet {
   // Balances summed from the events miss that debt; a read of the chain at the
-  // block (SparkLend's, and every market's off Ethereum) has it.
+  // block has it.
   const unseen = state.sources.balances === "scaled-deltas" ? unlisted : null;
   const onDebt = (value: SheetStat["value"]) => (unseen ? restsOnUnseen(unseen.why) : value);
   const fresh = !!prev && prev.txHash.toLowerCase() !== state.txHash.toLowerCase();
@@ -660,7 +660,7 @@ export function aaveFamilySheet({
       balancesOnly === true,
       unseen != null && side === "debt",
     );
-    return unseen && side === "debt" ? debtUnseen(drawn, unseen.why) : drawn;
+    return unseen && side === "debt" ? debtUnseen(drawn, unseen) : drawn;
   });
   // The Pool is read before and after the transaction.
   const tx = state.txHash.toLowerCase();
@@ -1028,6 +1028,7 @@ export function aaveGroupLanes(lanes: AaveRowLane[], label: string): GroupLane[]
       price,
       priceBlock: l.block ?? null,
       priceNote: rowPriceNote(l.symbol, l.priceField, l.block),
+      atBlock: l.chain,
       fmt: fmtPositionAmount,
     };
   });

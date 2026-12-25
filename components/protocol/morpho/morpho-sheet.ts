@@ -266,7 +266,7 @@ export function morphoSheet({
       ? owedSide(ctx, coords, label, loanAddr, debtMoved)
       : borrowedSide(ctx, coords, label, loanAddr, debtMoved);
   // A row's debt is its events' shares, which miss that one.
-  const debtSide = unlisted ? debtUnseen(drawnDebt, unlisted.why) : drawnDebt;
+  const debtSide = unlisted ? debtUnseen(drawnDebt, unlisted) : drawnDebt;
 
   // ── Risk and Limits ──
   const missing =

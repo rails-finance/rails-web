@@ -73,13 +73,13 @@ export class Speaker<E extends string = string> {
   }
   /** `links`: placeholders whose words open a page inside Rails. */
   say(id: string, emph?: Record<string, E | "bold">, links?: ProseLinks): void {
+    const s = this.sentenceOf(this.t, id);
     if (this.held?.ids.has(id)) {
       const { why, stated } = this.held;
       if (!stated) this.said.set(id, { sentence_id: id, text: why, uses: [], segs: [{ text: why }] });
       this.held.stated = true;
       return;
     }
-    const s = this.sentenceOf(this.t, id);
     const f = this.fill(s.text, this.env, emph, links);
     this.said.set(id, { sentence_id: id, text: f.text, uses: f.uses, segs: f.segs });
   }

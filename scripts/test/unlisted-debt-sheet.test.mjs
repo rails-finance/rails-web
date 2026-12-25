@@ -68,7 +68,7 @@ test("Morpho: the debt, its LTV and the room to borrow read — where the events
   }
   assert.deepEqual(unlisted.rate, repaid.rate, "the market's rate stands");
   unseen(owingUnlisted, keys, whyIn(loan, "position"));
-  assert.deepEqual([owingUnlisted.rows, owingUnlisted.owed], [owing.rows, [[loan, owing.amount]]]);
+  assert.deepEqual([owingUnlisted.rows, owingUnlisted.owed], [owing.rows, [[loan, "—"]]]);
   assert.equal(owingUnlisted.before, "—", "nor is the whole debt before it known");
 });
 
@@ -78,15 +78,27 @@ test("Compound V3: a row that states the base balance keeps its figures", () => 
   unseen(replayed[1], ["collateral-can-fall", "limit-used"], replayed[1].tip);
   assert.deepEqual(
     replayed[1].owed.map((x) => x[1]),
-    [replayed[0].amount],
+    ["—"],
+    "the base is the asset with the missing debt",
   );
 });
 
-test("a group's 0 after its last event reads — for the debt the events miss, and stays for another", () => {
-  assert.deepEqual(got.group.listed.after, { DAI: "0", USDC: "0", GHO: "20" });
-  assert.deepEqual(got.group.unlisted, { total: "—", after: { DAI: "—", USDC: "0", GHO: "20" } });
-  // The missing debt; another asset; a balance the events do show; one read at the block; a supply.
-  assert.deepEqual(got.ends, [null, "0", "3", "0", "0"]);
+test("a group's balances in the asset the events miss read —, and another asset's stay", () => {
+  const { listed, unlisted, atBlock } = got.group;
+  assert.deepEqual(listed.after, { DAI: "0", USDC: "0", GHO: "20" });
+  assert.deepEqual([unlisted.total, unlisted.after], ["—", { DAI: "—", USDC: "0", GHO: "20" }]);
+  assert.deepEqual(unlisted.before, { ...listed.before, DAI: "—" });
+  assert.deepEqual(unlisted.legs, listed.legs, "what each event moved is known");
+  assert.deepEqual(atBlock, listed, "balances read from the chain at each block have every debt");
+  // The missing asset at 0 and at 3; another asset; one read at the block; a supply.
+  assert.deepEqual(got.ends, [null, "0", null, "0", "0"]);
+});
+
+test("Morpho: a position that lends and borrows reads — in its cells", () => {
+  const [was, now] = got.cells;
+  assert.deepEqual([was.sheet, now.sheet], [true, true], "no sheet");
+  assert.deepEqual(was.cells, { debt: "10", health: "loading", ltv: "loading", rate: "loading" });
+  assert.deepEqual(now.cells, { debt: "—", health: "—", ltv: "—", rate: "loading" });
 });
 
 test("the Explanation says nothing of the whole debt, and gives the reason once", () => {

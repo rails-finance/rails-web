@@ -20,7 +20,7 @@
 import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Provenance } from "@/components/shared/provenance";
 import type { EventSheet, SheetFigure, SheetRow, SheetSide } from "@/components/shared/event-sheet";
-import { debtUnseen, SHEET_NO_USD, sheetUsd } from "@/components/shared/event-sheet";
+import { debtUnseen, SHEET_NO_USD, sheetUsd, unseenBalance } from "@/components/shared/event-sheet";
 import { useUnseenDebt, type UnseenDebt } from "@/components/shared/unlisted-debt-context";
 import type { EventCardPrice, EventPriceChip } from "@/components/shared/event-price-row";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
@@ -77,6 +77,8 @@ export interface GroupLane {
    *  743). */
   priceBlock?: number | null;
   priceNote?: string;
+  /** The balances are the chain's at the row's block. */
+  atBlock?: boolean;
   /** A token amount as the family prints it. */
   fmt: (v: number) => string;
 }
@@ -716,31 +718,19 @@ export function mergeLaneSheet(cards: CollectedCard[], label: string): EventShee
   };
 }
 
-/** A lane sheet where the live read finds a debt the rows do not show: its 0
- *  before or after the group is not known, nor the side's total. */
-export function laneSheetUnseen(sheet: EventSheet, unseen: UnseenDebt): EventSheet {
-  const dash = (r: SheetRow): SheetRow =>
-    r.amount &&
-    exactNumber(r.amount.value ?? "") === 0 &&
-    unseen.has({ key: r.amount.address, symbol: r.amount.symbol ?? "" })
-      ? {
-          ...r,
-          amount: {
-            symbol: r.amount.symbol,
-            address: r.amount.address,
-            text: NO_FIGURE,
-            info: { kind: "derived", summary: `${r.amount.symbol} owed. ${unseen.why}` },
-          },
-          usd: r.usd && { text: NO_FIGURE },
-          tip: unseen.why,
-        }
-      : r;
+/** A lane sheet where the live read finds a debt the rows do not show: a
+ *  balance in its asset is not known, nor the side's total. Balances every row
+ *  read from the chain at its block have that debt. */
+export function laneSheetUnseen(sheet: EventSheet, unseen: UnseenDebt, cards: CollectedCard[]): EventSheet {
+  if (cards.every((c) => c.lanes?.every((l) => l.side !== "debt" || l.atBlock))) return sheet;
   return {
     ...sheet,
     sides: sheet.sides.map((s) =>
       s.side !== "debt" || s.icons.length + s.rows.length + (s.assets?.length ?? 0) === 0
         ? s
-        : debtUnseen({ ...s, carry: s.carry.map(dash), assets: s.assets?.map(dash) }, unseen.why),
+        : debtUnseen({ ...s, carry: s.carry.map((r) => unseenBalance(r, unseen)) }, unseen, (r) =>
+            r.key.startsWith("after-"),
+          ),
     ),
   };
 }
@@ -836,7 +826,7 @@ export function GroupSheetCollector({
     const ordered = inOrder(cards.values());
     if (!merge && ordered.every((c) => c.lanes)) {
       const lanes = mergeLaneSheet(ordered, label);
-      const sheet = lanes && unseen ? laneSheetUnseen(lanes, unseen) : lanes;
+      const sheet = lanes && unseen ? laneSheetUnseen(lanes, unseen, ordered) : lanes;
       return sheet ? { sheet, price: mergeLanePrice(ordered) } : null;
     }
     const sheet = merge ? merge(ordered) : mergeGroupSheet(ordered, label);
