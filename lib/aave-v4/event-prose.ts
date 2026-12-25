@@ -135,6 +135,14 @@ const SWAP_L5: Record<NonNullable<AaveV4Context["swap"]>["kind"], AaveV4L5Key> =
   leverage: "leverage",
 };
 
+/** Whether a borrow leaves the position owing its asset to another hub too:
+ *  each hub's debt is a reserve of its own, and the row's debt before is that
+ *  reserve's alone. True where the row lists no debts, which leaves it unknown. */
+function owedElsewhere(ctx: AaveV4Context): boolean {
+  if (!ctx.allDebts) return true;
+  return ctx.allDebts.filter((d) => d.symbol === ctx.reserveSymbol && (num(d.amount) ?? 0) > EPS).length > 1;
+}
+
 function pick(ctx: AaveV4Context): { id: string; variant: string } {
   if (ctx.swap) return { id: "aave4.swap", variant: ctx.swap.kind };
   const debtBefore = num(ctx.debtBefore) ?? 0;
@@ -147,7 +155,7 @@ function pick(ctx: AaveV4Context): { id: string; variant: string } {
     case "borrow":
       return {
         id: "aave4.borrow",
-        variant: debtAfter != null && debtAfter > EPS && debtBefore <= EPS ? "first" : "default",
+        variant: debtAfter != null && debtAfter > EPS && debtBefore <= EPS && !owedElsewhere(ctx) ? "first" : "default",
       };
     case "repay": {
       const amount = num(ctx.amount) ?? 0;

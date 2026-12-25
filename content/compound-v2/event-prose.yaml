@@ -435,7 +435,7 @@ templates:
         when: |-
           first
         text: |-
-          This is the account's first {market_symbol} debt.
+          The account owed no {market_symbol} before this.
     order:
       - borrow.what
       - borrow.first
