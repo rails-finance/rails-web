@@ -232,7 +232,7 @@ function PageBody({
 /** Starts the charts' read after the page has shown, where they show. */
 function AskWhenShown({ ask }: { ask: () => void }) {
   const waiting = useContext(PageWaitingContext);
-  const seen = useEventPaneState((s) => (s.place === "side" || s.open) && s.tab === "chart");
+  const seen = useEventPaneState((s) => (s.place === "side" || s.open) && (s.tab === "chart" || s.riskAsked));
   useEffect(() => {
     if (waiting || !seen) return;
     // After the frame that shows the page.

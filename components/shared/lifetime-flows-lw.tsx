@@ -85,10 +85,10 @@ import {
 import { formatPrice, priceAxisLabels, type FlowPriceSeries } from "@/lib/shared/flows-price";
 import { drawnHeld, drawnLive, formatFlowToken, formatFlowUsd, type FlowModel } from "@/lib/shared/flows-timeline";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
+import { VALUE_H } from "@/lib/shared/flow-bars";
 
-/** The value pane, a side's pane where the sides have no common unit, and
- *  the price pane's line under its tip. */
-const VALUE_H = 96;
+/** A side's pane where the sides have no common unit, and the price pane's line
+ *  under its tip. */
 const SIDE_H = 72;
 const PRICE_LINE_H = 84;
 /** A value's label on the price scale: its height, and its padding and slack
@@ -547,6 +547,10 @@ export interface LifetimeFlowsLwProps {
   apiRef: React.MutableRefObject<FlowsLwApi | null>;
   /** The price tip, placed over the price pane. */
   tip: ReactNode;
+  /** The balance pane's height where both sides share it. */
+  valueHeight?: number;
+  /** The day's line runs on over the time axis, to what stands under it. */
+  stem?: boolean;
   /** The cursor's figures as labels on the scales, in place of a tip's: each
    *  side's on the value scale (`value`), the price's and the level's on the
    *  price scale. The scale is as wide as the widest of `texts`, so the plot
@@ -582,6 +586,8 @@ export function LifetimeFlowsLw({
   apiRef,
   tip,
   scaleLabels = null,
+  valueHeight = VALUE_H,
+  stem = true,
   onLink,
 }: LifetimeFlowsLwProps) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -604,7 +610,7 @@ export function LifetimeFlowsLw({
   const nV = valuePanes.length;
   const spacerPane = nV;
   const pricePane = nV + 1;
-  const valueH = valuePanes.map(() => (split ? SIDE_H : VALUE_H));
+  const valueH = valuePanes.map(() => (split ? SIDE_H : valueHeight));
   const sideUnits = split ? model.sideUnits : undefined;
   /** The top of value pane `i` in the box (each pane over a 1 px separator). */
   const sideTop = (i: number) => valueH.slice(0, i).reduce((a, b) => a + b + 1, 0);
@@ -1619,7 +1625,7 @@ export function LifetimeFlowsLw({
         </div>
       )}
       {/* The cursor line carried over the time axis to the stem under it. */}
-      {cx != null && cx >= 0 && cx <= pw && (
+      {stem && cx != null && cx >= 0 && cx <= pw && (
         <span
           aria-hidden
           className="pointer-events-none absolute w-px bg-foreground"

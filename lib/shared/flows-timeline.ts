@@ -31,6 +31,7 @@ import type { LevelReads } from "@/lib/shared/level-reads";
 import type { DayObs, PriceMarks, PriceSeries, PriceStands } from "@/lib/shared/price-series";
 import type { LeftOut } from "@/lib/shared/flows-sum";
 import type { FlowChange } from "@/lib/shared/flows-changes";
+import { dayMarks, tickRank, type MarkKind } from "@/lib/shared/flow-marks";
 import type { ProtocolActivity } from "@/lib/shared/flows-pace";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { centsOf, faceAmount, shownPrice, shownUsd } from "@/lib/shared/shown-usd";
@@ -50,6 +51,11 @@ export interface FlowBucket {
   /** The timeline's name for the event that fills it ("Supply"), for the
    *  event pips' tips. */
   event?: string;
+  /** Whether the scrubber's bars count the line (lib/shared/flow-bars.ts): an
+   *  act that moved the position, or an amount that builds between events
+   *  (interest, a fee by time). Stated where `event` is empty; else a
+   *  movement. */
+  flow?: "movement" | "interest";
   side: FlowSide;
   dir: "in" | "out";
   /** Outflows: the hatch. Default "exit". */
@@ -429,25 +435,7 @@ export type FlowTick =
   | "caution"
   | "rate-delegate"
   | "rate-owner";
-
-/** A tick's strength: a day with several events draws the strongest —
- *  liquidation, then a redemption or other caution event, then a rate change
- *  (a delegate's before the owner's), then a movement. */
-export function tickRank(t: FlowTick): number {
-  switch (t) {
-    case "liquidation":
-      return 4;
-    case "redemption":
-    case "caution":
-      return 3;
-    case "rate-delegate":
-      return 2.5;
-    case "rate-owner":
-      return 2;
-    default:
-      return 1;
-  }
-}
+export { tickRank };
 
 /** A rate change's words in the tick's tip. */
 const RATE_WORD = { "rate-delegate": "Rate set by the delegate", "rate-owner": "Rate change" } as const;
@@ -809,6 +797,8 @@ export interface FlowModel {
     moves?: { into: Record<FlowSide, number>; out: Record<FlowSide, number> };
     /** The day's movement was another account's act (`FlowDayRow.byOther`). */
     byOther?: true;
+    /** What the day's mark stands for (`flow-marks.ts`). */
+    marks?: MarkKind[];
   }[];
   repricings: Repricing[];
   /** The timeline's protocol changes (`FlowTimeline.changes`), by UTC day
@@ -1648,9 +1638,18 @@ export function buildFlowModel(t: FlowTimeline): FlowModel | null {
           if (d.moves.into[s] > 0) flow.into.push(s);
           if (d.moves.out[s] > 0) flow.out.push(s);
         }
+      const marks = dayMarks(d, prev?.cum, t.buckets);
       const moves = d.moves ?? movesOf(d, flow, d.events - (prev?.events ?? 0), t.buckets);
       return [
-        { day: d.day - startDay, tick: d.tick, kinds, flow, moves, ...(d.byOther ? { byOther: true as const } : {}) },
+        {
+          day: d.day - startDay,
+          tick: d.tick,
+          kinds,
+          flow,
+          moves,
+          ...(d.byOther ? { byOther: true as const } : {}),
+          ...(marks.length > 0 ? { marks } : {}),
+        },
       ];
     }),
     repricings,

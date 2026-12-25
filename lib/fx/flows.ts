@@ -120,7 +120,7 @@ const ALL_BUCKETS: FlowBucket[] = [
   // The pool's funding charge: the collateral the pool takes between events
   // and at the start of the position's own transactions, dashed as the part
   // no event of the position's names.
-  { key: FXF.funding, label: "Funding", event: "", side: "collateral", dir: "out", hatch: "dashes" },
+  { key: FXF.funding, label: "Funding", event: "", flow: "interest", side: "collateral", dir: "out", hatch: "dashes" },
   {
     key: FXF.collRebalanced,
     label: "Taken by rebalances",
@@ -168,6 +168,7 @@ const ALL_BUCKETS: FlowBucket[] = [
     key: FXF.badDebt,
     label: FX_BAD_DEBT_LABEL,
     event: "",
+    flow: "movement",
     side: "debt",
     dir: "in",
     hatch: "dashes",

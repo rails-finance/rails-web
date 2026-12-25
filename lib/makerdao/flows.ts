@@ -130,7 +130,7 @@ export function makerFlowBuckets(debtSymbol: string): FlowBucket[] {
     },
     { key: MK.generated, label: "Generated", event: `Generate ${debtSymbol}`, side: "debt", dir: "in" },
     // The fee moves on most rows, so no event's name is its own.
-    { key: MK.fee, label: "Stability fee", event: "", side: "debt", dir: "in", hatch: "dashes" },
+    { key: MK.fee, label: "Stability fee", event: "", flow: "interest", side: "debt", dir: "in", hatch: "dashes" },
     {
       key: MK.debtMovedIn,
       label: "Moved in from another vault",

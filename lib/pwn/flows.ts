@@ -87,7 +87,7 @@ export function pwnFlowBuckets(): FlowBucket[] {
     },
     { key: PWN.principal, label: "Principal", event: "Loan created", side: "debt", dir: "in" },
     // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md).
-    { key: PWN.interest, label: "Interest", event: "", side: "debt", dir: "in", hatch: "dashes" },
+    { key: PWN.interest, label: "Interest", event: "", flow: "interest", side: "debt", dir: "in", hatch: "dashes" },
     { key: PWN.repaid, label: "Repaid", event: "Repayment", side: "debt", dir: "out" },
     {
       key: PWN.cleared,

@@ -73,7 +73,15 @@ const ALL_BUCKETS: FlowBucket[] = [
   { key: MP.received, label: "Received by transfer", event: "Received", side: "collateral", dir: "in", hatch: "grid" },
   // Interest is dashed (rails-ops reference/lifetime-flows-scrubber.md): it
   // moves on most events, so it names none.
-  { key: MP.interest, label: "Interest earned", event: "", side: "collateral", dir: "in", hatch: "dashes" },
+  {
+    key: MP.interest,
+    label: "Interest earned",
+    event: "",
+    flow: "interest",
+    side: "collateral",
+    dir: "in",
+    hatch: "dashes",
+  },
   { key: MP.withdrawn, label: "Withdrawn", event: "Withdraw", side: "collateral", dir: "out", hatch: "reverse" },
   {
     key: MP.queue,
@@ -88,6 +96,7 @@ const ALL_BUCKETS: FlowBucket[] = [
     key: MP.rateFall,
     label: "Fall in the pool's rate",
     event: "",
+    flow: "movement",
     side: "collateral",
     dir: "out",
     tone: "liquidation",

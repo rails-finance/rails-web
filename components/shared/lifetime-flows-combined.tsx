@@ -37,9 +37,10 @@ import {
   useSyncExternalStore,
 } from "react";
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { beforeStart, placeWords } from "@/lib/shared/place-line";
-import { useEventPane, useEventPaneState } from "@/components/shared/event-pane";
+import { openFigureTab, useEventPane, useEventPaneState, type EventPane } from "@/components/shared/event-pane";
 import { EventSteps } from "@/components/shared/event-steps";
 import { PlaceLine } from "@/components/shared/pane-place-line";
 import { Activity, ChevronDown, Link2 } from "lucide-react";
@@ -56,6 +57,8 @@ import {
   FlowBarsHeadsContext,
   FlowBarsSlimContext,
   Headline,
+  SideIcons,
+  sideIconsWidth,
   Rescaled,
   useWidth,
 } from "@/components/shared/lifetime-flows-busy";
@@ -109,7 +112,10 @@ import { flowSegmentProv } from "@/lib/shared/flows-timeline-provenance";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { flowLinePoints, type FlowBinSeries } from "@/lib/shared/flows-series";
 import { CHANGES_UNAVAILABLE_NOTE } from "@/lib/shared/change-log-read";
+import { listWords, NO_FIGURE } from "@/lib/shared/flows-sum";
+import { dayFlows, flowBars, gapAssets, markGroups, VALUE_H, type DayFlow } from "@/lib/shared/flow-bars";
 import { BIN_PX, binShare, crowded, railBins, sum } from "@/lib/shared/rail-bins";
+import { markWords } from "@/lib/shared/flow-marks";
 import { changesByDay, changeWords, type FlowChange } from "@/lib/shared/flows-changes";
 import { ChangeValues } from "@/components/shared/protocol-change-row";
 import {
@@ -300,6 +306,32 @@ export function FlowPip({
   );
 }
 
+/** What a press on or beside a chart keeps for itself: links, buttons, fields
+ *  and text to read. A mark on the bars is a button that scrubs. */
+const PRESS_OWN =
+  "a, button:not([data-flow-change-button]), input, select, textarea, p, [role=tooltip], [data-flow-price-tip], [data-price-heading], [data-flow-scale-label]";
+
+/** Keeps a drag from selecting the page's text, which Safari starts from
+ *  unselectable ground too. A selection made before is let go, as a press on
+ *  the page does. False where the press belongs to what it landed on. */
+function holdSelection(e: { target: EventTarget | null; button: number; preventDefault: () => void }): boolean {
+  if (e.button !== 0 || (e.target as Element | null)?.closest?.(PRESS_OWN)) return false;
+  e.preventDefault();
+  window.getSelection()?.removeAllRanges();
+  return true;
+}
+
+/** The same for the card a chart stands in, whose edge a press can catch. */
+function useHeldCard(slot: HTMLElement | null | undefined) {
+  useEffect(() => {
+    const card = slot?.closest<HTMLElement>("[data-swipe-card]");
+    if (!card) return;
+    const down = (e: globalThis.MouseEvent) => void holdSelection(e);
+    card.addEventListener("mousedown", down);
+    return () => card.removeEventListener("mousedown", down);
+  }, [slot]);
+}
+
 /** A protocol change's tip: the width of the cursor's boxes, and the height
  *  past which its list scrolls. */
 const CHANGE_TIP_W = PAIR_W;
@@ -334,11 +366,23 @@ function ChangeMarker({
   w,
   faded,
   rail,
+  icon,
+  lead = [],
+  onHold,
+  onDay,
 }: {
   days: ChangeDay[];
   left: number;
   w: number;
   faded: boolean;
+  /** Drawn in the diamond's place, where the marker stands for the account's
+   *  marks too, and what they are, first in the tip. */
+  icon?: ReactNode;
+  lead?: string[];
+  /** The strip takes a press on the marker, and goes to its day. */
+  onHold?: () => void;
+  /** Goes to its day, on a press from the keyboard. */
+  onDay?: () => void;
   /** On the upright rail: how far down it, the rail's height, and the side of
    *  the list it stands on. */
   rail?: { y: number; h: number; side: "left" | "right" };
@@ -361,19 +405,45 @@ function ChangeMarker({
     document.addEventListener("pointerdown", away);
     return () => document.removeEventListener("pointerdown", away);
   }, [held]);
+  // A drag from the marker leaves it.
+  const [pressed, setPressed] = useState(false);
+  useEffect(() => {
+    if (!pressed) return;
+    let from: number | null = null;
+    const move = (e: globalThis.PointerEvent) => {
+      from ??= e.clientX;
+      if (Math.abs(e.clientX - from) < 5) return;
+      setPinned(false);
+      setHover(false);
+      setPressed(false);
+    };
+    const up = () => setPressed(false);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+    };
+  }, [pressed]);
   const tipW = Math.min(CHANGE_TIP_W, w);
   const tipLeft = Math.max(-left, Math.min(w - left - tipW, -tipW / 2));
   const dateOf = (day: number) => dayStamp(day * 86_400);
-  const label = days.map((d) => `${d.changes.map(changeWords).join("; ")}, ${dateOf(d.day)}`).join(". ");
+  const label = [...lead, ...days.map((d) => `${d.changes.map(changeWords).join("; ")}, ${dateOf(d.day)}`)].join(". ");
   return (
     <span
       ref={wrapRef}
       className="absolute top-0 z-[5]"
       style={rail ? { top: rail.y - 7, ...(rail.side === "left" ? { right: 4 } : { left: 4 }) } : { left }}
-      data-flow-change={days[0].day}
-      data-flow-change-days={days.map((d) => d.day).join(",")}
-      data-flow-change-blocks={[...new Set(days.flatMap((d) => d.changes.map((c) => c.block)))].join(",")}
-      data-flow-change-x={left.toFixed(1)}
+      {...(days.length > 0
+        ? {
+            "data-flow-change": days[0].day,
+            "data-flow-change-days": days.map((d) => d.day).join(","),
+            "data-flow-change-blocks": [...new Set(days.flatMap((d) => d.changes.map((c) => c.block)))].join(","),
+            "data-flow-change-x": left.toFixed(1),
+          }
+        : {})}
       data-anatomy="F4.2"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setHover(false)}
@@ -395,12 +465,23 @@ function ChangeMarker({
         aria-label={label}
         aria-expanded={open}
         aria-describedby={open ? tipId : undefined}
-        // The row scrubs on a press; a press on the marker opens its tip instead.
-        onPointerDown={(e) => e.stopPropagation()}
-        onClick={() => setPinned((v) => !v)}
+        // The row scrubs on a press; a press on the marker opens its tip, and on
+        // the bars goes to its day, from where a drag scrubs on.
+        onPointerDown={(e) => {
+          if (!onHold) return e.stopPropagation();
+          if (e.button !== 0) return;
+          onHold();
+          setPinned(true);
+          setPressed(true);
+        }}
+        onClick={(e) => {
+          if (onHold && e.detail > 0) return;
+          setPinned((v) => !v);
+          onDay?.();
+        }}
         data-flow-change-button=""
       >
-        <ExternalDiamond opacity={faded ? 0.35 : 1} />
+        {icon ?? <ExternalDiamond opacity={faded ? 0.35 : 1} />}
       </button>
       {open && (
         <span
@@ -420,6 +501,12 @@ function ChangeMarker({
           }}
           data-flow-change-tip=""
         >
+          {lead.map((words) => (
+            <span key={words} className="block [&+&]:mt-1" data-flow-mark-words="">
+              {words}
+            </span>
+          ))}
+          {lead.length > 0 && days.length > 0 && <span className="block h-1" />}
           {days.map((d) => (
             <span key={d.day} className="block [&+&]:mt-1" data-flow-change-day={d.day}>
               {d.changes.map((c, i) => (
@@ -638,6 +725,17 @@ export function CombinedFlows({
   const step = (i: number) => (split ? pane.seek(paneDay(i), "scroll") : go(i));
   const paneSlot = useEventPaneState((s) => s.slots.chart);
   const railSlot = useEventPaneState((s) => s.slots.rail);
+  const marksSlot = useEventPaneState((s) => s.slots.marks);
+  const trial = useJoinedBars(split && !noBars && !model.sideUnits);
+  const scrubbing = useScrubPress(split && !trial ? pane : null);
+  // While the page has the days alone there is nothing to draw bars from.
+  const joined = trial && !model.daysOnly;
+  // In the sheet the bars come first, so the chart under them keeps its height.
+  const sheet = useEventPaneState((s) => s.place === "sheet");
+  const valueHeight = useBarsInView(joined && !sheet ? paneSlot : null);
+  useHeldCard(split ? paneSlot : null);
+  const riskAsked = useEventPaneState((s) => s.riskAsked);
+  const riskSlot = useEventPaneState((s) => s.slots.risk);
   const activitySlot = useEventPaneState((s) => s.slots.activity);
   const atNewest = useEventPaneState((s) => s.newest);
   const stopped = useEventPaneState((s) => s.stopped);
@@ -862,7 +960,7 @@ export function CombinedFlows({
           const t = formatFlowUsd(p[side] ?? 0, unitOf(model, side));
           longest.set(t.length, t);
         }
-    if (!priced) return [...longest.values()];
+    if (!priced || joined) return [...longest.values()];
     const { pieces, level } = priceScales.get(priced.key)!;
     for (const v of [...pieces.solid.flat(), ...pieces.dotted.flat(), ...pieces.flat.flat(), ...level].map(
       (p) => p[1],
@@ -871,7 +969,7 @@ export function CombinedFlows({
       longest.set(t.length, t);
     }
     return [...longest.values()];
-  }, [split, priced, priceScales, noBars, lineScale, model]);
+  }, [split, priced, priceScales, noBars, lineScale, model, joined]);
   // While the charts are shown, the HTML under and over the chart (the events
   // row, the tips, the stems) takes the chart's axis, which zooms and pans;
   // hidden, or before the chart is drawn, the whole life's.
@@ -1065,29 +1163,40 @@ export function CombinedFlows({
       partial={partialOf(side)}
     />
   );
-  const heads = {
-    collateral: (
-      <div
-        className={`${split ? "mb-1" : "mb-1.5"} flex items-center justify-between gap-3`}
-        data-flow-headline-row="collateral"
-      >
-        {bareHeadline("collateral")}
-        {/* Over the pane's charts one "?" explains both. */}
-        {split ? oldPrice : <SectionHelp content={barsHelp} name="the bars" anatomy="F16" extra={flowsKey} />}
-      </div>
-    ),
-    ...(hasDebt
-      ? {
-          debt: (
-            <div className={split ? "mb-1 mt-2.5" : "mb-1.5 mt-4"} data-flow-headline-row="debt">
-              {bareHeadline("debt")}
-            </div>
-          ),
-        }
-      : {}),
-  };
+  const iconsWidth = useMemo(() => (split ? sideIconsWidth(model) : 0), [split, model]);
+  const icons = (side: "collateral" | "debt") => (
+    <SideIcons side={side} model={model} stop={cur.stop} assets={assets} partial={partialOf(side)} width={iconsWidth} />
+  );
+  const heads = split
+    ? { collateral: icons("collateral"), debt: icons("debt") }
+    : {
+        collateral: (
+          <div className="mb-1.5 flex items-center justify-between gap-3" data-flow-headline-row="collateral">
+            {bareHeadline("collateral")}
+            <SectionHelp content={barsHelp} name="the bars" anatomy="F16" extra={flowsKey} />
+          </div>
+        ),
+        ...(hasDebt
+          ? {
+              debt: (
+                <div className="mb-1.5 mt-4" data-flow-headline-row="debt">
+                  {bareHeadline("debt")}
+                </div>
+              ),
+            }
+          : {}),
+      };
   // The protocol's changes inside the life, a marker a day (ruling 10).
   const changeDays = useMemo(() => changesByDay(model.changes, startDay, today), [model.changes, startDay, today]);
+  // What both scrubbers draw: the upright one, and the one under the charts.
+  const scrubber: ScrubberMarks = {
+    ticks,
+    startDay,
+    today,
+    day: cur.live ? null : curDay,
+    changeDays,
+  };
+  const flows = useMemo(() => (joined ? dayFlows(model) : null), [joined, model]);
   const debtHue = hues.debt.name === "Violet" ? "Violet" : "Green";
   const marks = useMemo(() => eventsHelp(model, hasDebt, changeDays, debtHue), [model, hasDebt, changeDays, debtHue]);
   const priceBrief = priced
@@ -1114,7 +1223,18 @@ export function CombinedFlows({
   const paneHelp = {
     ...stackHelp,
     title: "How to read the bars and charts",
-    details: [{ bold: "The bars", text: barsHelp.intro }, ...(stackHelp.details ?? [])],
+    details: [
+      { bold: "The bars", text: barsHelp.intro },
+      ...(joined
+        ? [
+            {
+              bold: "Each day's bars",
+              text: `${DAY_BARS_WORDS}. Days close together share a bar. A mark can stand for several events: hover over it or press it for all of them.`,
+            },
+          ]
+        : []),
+      ...(stackHelp.details ?? []),
+    ],
   };
   const priceOnlyHelp = lifetimeFlowsStackContent({ events: null, charts: { value: false, price: priceBrief } });
   const aloneHelp = lifetimeFlowsStackContent({ events: marks, charts: { value: false, price: priceBrief } });
@@ -1185,7 +1305,9 @@ export function CombinedFlows({
       <div className={split && !priceOnly ? "flex min-h-8 items-center justify-between gap-3" : undefined}>
         <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre={split} />
         {split && !priceOnly && (
-          <span className="ml-auto">
+          <span className="ml-auto flex items-center gap-2">
+            {/* Over the pane's charts one "?" explains the bars too. */}
+            {oldPrice}
             <SectionHelp content={paneHelp} name="the bars and charts" anatomy="F7.1" extra={flowsKey} />
           </span>
         )}
@@ -1201,6 +1323,7 @@ export function CombinedFlows({
         valueText={valueText}
         onPick={go}
         freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
+        onPress={split ? scrubbing : undefined}
         ariaLabel={priced ? `${sliderLabel}, over the ${priced.asset.symbol} price` : sliderLabel}
         nearestAt={stopAtPx}
         edge={chartAxis ? chartAxis.plotW : null}
@@ -1211,8 +1334,10 @@ export function CombinedFlows({
           scale={lineScale}
           hasDebt={hasDebt}
           value={noBars ? null : model.sideUnits ? "split" : "one"}
-          priced={priced}
-          priceScale={priced ? priceScales.get(priced.key)! : null}
+          valueHeight={valueHeight}
+          stem={!joined}
+          priced={joined ? null : priced}
+          priceScale={priced && !joined ? priceScales.get(priced.key)! : null}
           startDay={startDay}
           today={today}
           span={span}
@@ -1247,7 +1372,7 @@ export function CombinedFlows({
               : null
           }
           tip={
-            split && priced ? (
+            joined ? null : split && priced ? (
               <PriceLinesHeading
                 series={prices}
                 selected={priced}
@@ -1298,6 +1423,7 @@ export function CombinedFlows({
           valueText={valueText}
           onPick={go}
           freeze={byDays && !split ? { frozen, onTap: tapStop } : null}
+          onPress={split ? scrubbing : undefined}
           ariaLabel={sliderLabel}
           nearestAt={stopAtPx}
           edge={chartAxis ? chartAxis.plotW : null}
@@ -1382,20 +1508,34 @@ export function CombinedFlows({
             !model.daysOnly &&
             paneSlot &&
             createPortal(
-              <div className="text-sm" data-pane-charts="">
+              <div className={joined && sheet ? "flex flex-col text-sm" : "text-sm"} data-pane-charts="">
                 {priceOnly && prices.length === 0 ? null : priceOnly ? (
                   <div className="flex justify-end">
                     <SectionHelp content={priceOnlyHelp} name="the price chart" anatomy="F19.7" />
                   </div>
                 ) : (
-                  <div className="mb-6" data-pane-flows="">
+                  <div className={joined ? "mb-3" : "mb-6"} data-pane-flows="">
                     <FlowBarsSlimContext.Provider value>
                       <Steady>{barsBlock}</Steady>
                     </FlowBarsSlimContext.Provider>
                   </div>
                 )}
                 {!(priceOnly && prices.length === 0) && chartsNode}
-                {prices.length === 0 && <PricelessLevelAsk />}
+                {joined && (
+                  <MarksStrip
+                    {...scrubber}
+                    stops={stepStops}
+                    span={span}
+                    axis={chartAxis}
+                    plotW={lwAxis?.plotW ?? null}
+                    valueText={valueText}
+                    onPress={scrubbing}
+                    onPick={go}
+                    flows={flows}
+                    unit={lineScale.axisLabel}
+                  />
+                )}
+                {prices.length === 0 && !joined && <PricelessLevelAsk />}
                 {model.changesUnavailable && !priceOnly && (
                   <p className="mt-2 text-xs text-rb-500" data-flow-changes-unavailable="">
                     {CHANGES_UNAVAILABLE_NOTE}
@@ -1407,25 +1547,69 @@ export function CombinedFlows({
           {split &&
             !priceOnly &&
             railSlot &&
+            createPortal(<LoupeRail {...scrubber} stops={stepStops} word={cursorWord} onPick={go} />, railSlot)}
+          {split &&
+            !priceOnly &&
+            marksSlot &&
+            !trial &&
             createPortal(
-              <LoupeRail
-                ticks={ticks}
-                startDay={startDay}
-                today={today}
-                stops={stepStops}
-                day={cur.live ? null : cursorDay}
-                word={cursorWord}
+              <MarksStrip
+                {...scrubber}
+                stops={stops}
+                span={span}
+                axis={chartAxis}
+                plotW={lwAxis?.plotW ?? null}
+                valueText={valueText}
+                onPress={scrubbing}
                 onPick={go}
-                changeDays={changeDays}
               />,
-              railSlot,
+              marksSlot,
+            )}
+          {trial &&
+            riskSlot &&
+            createPortal(
+              !joined ? (
+                !riskAsked && (
+                  <div className="text-sm" data-pane-charts="">
+                    <PricelessLevelAsk onAsk={() => pane?.set({ riskAsked: true })} />
+                  </div>
+                )
+              ) : priced ? (
+                <RiskPriceChart
+                  model={model}
+                  prices={prices}
+                  priced={priced}
+                  scale={priceScales.get(priced.key)!}
+                  lineScale={lineScale}
+                  hasDebt={hasDebt}
+                  startDay={startDay}
+                  today={today}
+                  span={span}
+                  cursorDay={cursorDay}
+                  dim={dim}
+                  isLive={cur.live && !closed}
+                  stops={stops}
+                  at={Math.min(at, last)}
+                  valueText={valueText}
+                  valuesAt={valuesAt}
+                  help={priceOnlyHelp}
+                  onAsset={setAssetKey}
+                  onPick={go}
+                  onPress={scrubbing}
+                />
+              ) : (
+                <div className="text-sm" data-pane-charts="">
+                  <PricelessLevelAsk />
+                </div>
+              ),
+              riskSlot,
             )}
           {split &&
             activitySlot &&
             activityNode &&
             paneTab === "activity" &&
             createPortal(
-              <div className="text-sm" data-pane-activity="">
+              <div className="text-sm" data-pane-activity="" onMouseDown={holdSelection}>
                 <LwRanges axis={chartAxis} api={lwApi} span={span} cursorDay={cursorDay} centre />
                 {activityNode}
               </div>,
@@ -1548,6 +1732,7 @@ function StripSlider({
   ariaLabel,
   valueText,
   onPick,
+  onPress,
   freeze,
   nearestAt,
   edge = null,
@@ -1560,6 +1745,8 @@ function StripSlider({
   ariaLabel: string;
   valueText: string;
   onPick: (i: number) => void;
+  /** Told as a press lands. */
+  onPress?: () => void;
   /** On a page that ties the panel to its timeline: a click or a tap (a press
    *  that does not drag) freezes the cursor. */
   freeze: { frozen: boolean; onTap: (i: number) => void } | null;
@@ -1623,6 +1810,7 @@ function StripSlider({
     pressX.current = e.clientX;
     dragged.current = false;
     e.currentTarget.setPointerCapture?.(e.pointerId);
+    onPress?.();
     if (!freeze) onPick(i);
   };
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
@@ -1690,6 +1878,13 @@ function StripSlider({
             "data-anatomy": priceOnly ? "F19" : "F4 F19",
           })}
       className={`relative mt-0.5 ${grabbing ? "cursor-grabbing" : "cursor-crosshair"} touch-none select-none rounded-md outline-none focus-visible:ring-2 focus-visible:ring-rb-400`}
+      onMouseDown={(e) => {
+        if (!holdSelection(e)) return;
+        // The press no longer moves the focus, so the arrow keys are given it.
+        const el = e.currentTarget;
+        const slider = mirror ? el.closest("[data-pane-charts]")?.querySelector<HTMLElement>("[data-flow-strip]") : el;
+        slider?.focus({ preventScroll: true });
+      }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
@@ -1958,15 +2153,22 @@ function LevelAsk({ word, levels, onAsk }: { word: string; levels: FlowsLevelsAs
 
 /** The same button where no asset has a price, so there is no price chart to
  *  head: the reads give the health factor's line, the one the chart can draw. */
-function PricelessLevelAsk() {
+function PricelessLevelAsk({ onAsk }: { onAsk?: () => void }) {
   const levels = useContext(FlowsLevelsAskContext);
   const { missed } = useLevelReads();
   if (!levels) return null;
-  const word = levels.word ?? "Liquidation line";
+  const word = levels.word ?? (onAsk ? "Liquidation price" : "Liquidation line");
   return (
     <div className="flex flex-wrap items-center gap-x-4 pt-2 text-xs text-rb-500" data-price-lines="">
       {!levels.settled ? (
-        <LevelAsk word={word} levels={levels} onAsk={levels.ask} />
+        <LevelAsk
+          word={word}
+          levels={levels}
+          onAsk={() => {
+            onAsk?.();
+            levels.ask();
+          }}
+        />
       ) : missed ? (
         <MissedLevels />
       ) : (
@@ -2523,13 +2725,27 @@ function Stem({ x, w }: { x: number; w: number }) {
 /** The loupe's height round one event; a run's adds the stretch it covers. */
 const LOUPE_H = 20;
 
+/** The strip's height under the charts. */
+const MARKS_H = 44;
 /** The longest bar each way from the line. */
 const BIN_LONG = 15;
 const BIN_LEAST = 2;
 
 /** The rail of a busy life: a bar each way for every short stretch, its length
  *  the movements in it, the collateral's next to the line. */
-function RailBins({ ticks, h, seat }: { ticks: FlowModel["ticks"]; h: number; seat: (day: number) => number }) {
+function RailBins({
+  ticks,
+  h,
+  seat,
+  lying = false,
+}: {
+  ticks: FlowModel["ticks"];
+  /** The line's length. */
+  h: number;
+  seat: (day: number) => number;
+  /** Along the strip, in over the line and out under it. */
+  lying?: boolean;
+}) {
   const paths = useMemo(() => {
     const { bins, most } = railBins(ticks, seat);
     const byHue: Record<FlowSide, string> = { collateral: "", debt: "" };
@@ -2543,20 +2759,632 @@ function RailBins({ ticks, h, seat }: { ticks: FlowModel["ticks"]; h: number; se
           const w = (long * b[to][s]) / n;
           if (w === 0) continue;
           const x = to === "into" ? 20 + from : 20 - from - w;
-          byHue[s] += `M${x.toFixed(1)} ${b.y}h${w.toFixed(1)}v${BIN_PX - 1}h${(-w).toFixed(1)}z`;
+          const y = to === "into" ? MARKS_H / 2 - from - w : MARKS_H / 2 + from;
+          byHue[s] += lying
+            ? `M${b.y} ${y.toFixed(1)}v${w.toFixed(1)}h${BIN_PX - 1}v${(-w).toFixed(1)}z`
+            : `M${x.toFixed(1)} ${b.y}h${w.toFixed(1)}v${BIN_PX - 1}h${(-w).toFixed(1)}z`;
           from += w;
         }
       }
     return byHue;
     // `seat` follows the height and the days, which `ticks` and `h` carry.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ticks, h]);
+  }, [ticks, h, lying]);
   return (
     <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-rail-bins="">
       {(["collateral", "debt"] as const).map((s) => (
         <path key={s} d={paths[s]} fill={FLOW_TICK[s]} opacity={0.85} />
       ))}
     </svg>
+  );
+}
+
+/** What a scrubber draws: the life's marks, and the day selected on it. */
+interface ScrubberMarks {
+  ticks: FlowModel["ticks"];
+  startDay: number;
+  today: number;
+  /** The cursor's day; null at today. */
+  day: number | null;
+  changeDays: ChangeDay[];
+}
+
+/** The list has come to rest once it has not moved for this long. */
+const REST_MS = 180;
+
+/** Says a press on the chart or the strip is under way (`scrubbing`), from the
+ *  press until the pointer is up and the list has come to rest. */
+function useScrubPress(pane: EventPane | null): () => void {
+  const stop = useRef<(() => void) | null>(null);
+  useEffect(() => () => stop.current?.(), [pane]);
+  return () => {
+    if (!pane) return;
+    stop.current?.();
+    let up = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const rest = () => {
+      if (!up) return;
+      if (timer != null) clearTimeout(timer);
+      timer = setTimeout(() => stop.current?.(), REST_MS);
+    };
+    const lift = () => {
+      up = true;
+      rest();
+    };
+    // A press on anything else (a step) ends it.
+    const next = () => up && stop.current?.();
+    const off = pane.onGlide(rest);
+    window.addEventListener("scroll", rest, { passive: true });
+    window.addEventListener("pointerup", lift);
+    window.addEventListener("pointercancel", lift);
+    window.addEventListener("pointerdown", next, true);
+    stop.current = () => {
+      if (timer != null) clearTimeout(timer);
+      off();
+      window.removeEventListener("scroll", rest);
+      window.removeEventListener("pointerup", lift);
+      window.removeEventListener("pointercancel", lift);
+      window.removeEventListener("pointerdown", next, true);
+      stop.current = null;
+      pane.set({ scrubbing: false });
+    };
+    pane.set({ scrubbing: true });
+  };
+}
+
+/** Room kept for the chart's scale before the chart is laid out. */
+const SCALE_ROOM = 56;
+
+/** The families the trial draws with the scrubber's bars in the Chart tab. */
+const JOINED = /^\/ethereum\/(liquity-v2\/trove|compound-v2)\//;
+
+/** Trial: the scrubber's bars stand in the Chart tab, and the price chart under
+ *  Risk and limits. */
+function useJoinedBars(can: boolean): boolean {
+  const pane = useEventPane();
+  const path = usePathname();
+  const parts = useEventPaneState((s) => s.figureParts?.includes("risk") ?? false);
+  const on = can && parts && JOINED.test(path);
+  useLayoutEffect(() => {
+    pane?.set({ joined: on });
+    return () => pane?.set({ joined: false });
+  }, [pane, on]);
+  return on;
+}
+
+/** The balance chart's height in the Chart tab: what the card has left over
+ *  the scrubber's bars, which end inside it in a short window. */
+const VALUE_MIN_H = 52;
+const VALUE_MAX_H = 320;
+
+function useBarsInView(slot: HTMLElement | null | undefined): number {
+  const [height, setHeight] = useState(VALUE_H);
+  const now = useRef(height);
+  now.current = height;
+  useLayoutEffect(() => {
+    const card = slot?.closest<HTMLElement>("[data-swipe-card]");
+    if (!slot || !card) return setHeight(VALUE_H);
+    const fit = () => {
+      if (!slot.querySelector("[data-flow-marks-strip]")?.clientHeight) return;
+      // A chosen bar's words come and go under the marks: they move nothing.
+      const words = slot.querySelector("[data-flow-bars-gap]")?.getBoundingClientRect().height ?? 0;
+      const end = slot.getBoundingClientRect().bottom - words - card.getBoundingClientRect().top + card.scrollTop;
+      const room = card.clientHeight - parseFloat(getComputedStyle(card).paddingBottom) - (end - now.current);
+      setHeight(Math.max(VALUE_MIN_H, Math.min(VALUE_MAX_H, Math.floor(room))));
+    };
+    const ro = new ResizeObserver(fit);
+    ro.observe(card);
+    ro.observe(slot);
+    return () => ro.disconnect();
+  }, [slot]);
+  return height;
+}
+
+/** The price and the liquidation price under Risk and limits, with a window of
+ *  their own; the cursor is the panel's. */
+function RiskPriceChart({
+  model,
+  prices,
+  priced,
+  scale,
+  lineScale,
+  hasDebt,
+  startDay,
+  today,
+  span,
+  cursorDay,
+  dim,
+  isLive,
+  stops,
+  at,
+  valueText,
+  valuesAt,
+  help,
+  onAsset,
+  onPick,
+  onPress,
+}: {
+  model: FlowModel;
+  prices: FlowPriceSeries[];
+  priced: FlowPriceSeries;
+  scale: PriceScale;
+  lineScale: LineScale;
+  hasDebt: boolean;
+  startDay: number;
+  today: number;
+  span: number;
+  cursorDay: number;
+  dim: boolean;
+  isLive: boolean;
+  stops: CombinedStop[];
+  at: number;
+  valueText: string;
+  valuesAt: (day: number) => FlowsLwDots;
+  help: LearnMoreContent;
+  onAsset: (key: string) => void;
+  onPick: (i: number) => void;
+  onPress: () => void;
+}) {
+  const pane = useEventPane();
+  const shown = useEventPaneState((s) => s.tab === "figures" && openFigureTab(s) === "risk");
+  const [axis, setAxis] = useState<FlowsLwAxis | null>(null);
+  const api = useRef<FlowsLwApi | null>(null);
+  const [levelOn, setLevelOn] = useState(true);
+  const texts = useMemo(() => {
+    const { pieces, level } = scale;
+    return [
+      ...new Set(
+        [...pieces.solid.flat(), ...pieces.dotted.flat(), ...pieces.flat.flat(), ...level].map((p) =>
+          scaleText(priced, p[1]),
+        ),
+      ),
+    ];
+  }, [scale, priced]);
+  const drawnDay = useRef<number | null>(null);
+  const draw = () => {
+    const g = pane?.glide().day ?? null;
+    const day = g ?? today;
+    if (!axis || !api.current) return;
+    const lo = Math.floor(day);
+    const a = valuesAt(lo);
+    const b = day > lo ? valuesAt(lo + 1) : a;
+    const mix = (p: number | null, q: number | null) => (p == null || q == null ? p : p + (q - p) * (day - lo));
+    // The window follows the day, and stays where the reader left it otherwise.
+    if (drawnDay.current !== day) api.current.reveal(Math.round(day));
+    drawnDay.current = day;
+    api.current.glide(day, g != null, {
+      collateral: 0,
+      debt: 0,
+      price: mix(a.price, b.price),
+      level: mix(a.level, b.level),
+      warn: mix(a.warn, b.warn),
+    });
+  };
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
+  useLayoutEffect(() => drawRef.current());
+  useEffect(() => drawRef.current());
+  useEffect(() => pane?.onGlide(() => drawRef.current()), [pane]);
+  const values = valuesAt(cursorDay);
+  return (
+    <div className="text-sm" data-pane-charts="" data-risk-price="" onMouseDown={holdSelection}>
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <LwRanges axis={axis} api={api} span={span} cursorDay={cursorDay} centre />
+        <span className="ml-auto">
+          <SectionHelp content={help} name="the price chart" anatomy="F19.7" />
+        </span>
+      </div>
+      <StripSlider
+        stops={stops}
+        at={at}
+        valueText={valueText}
+        ariaLabel={`Date, by day, over the ${priced.asset.symbol} price`}
+        onPick={onPick}
+        onPress={onPress}
+        freeze={null}
+        nearestAt={(px) => {
+          if (!axis) return null;
+          const stop = axis.dayAt(px) - startDay;
+          return stop <= 0 ? 0 : (stopForDay(stops, stop) ?? nearestStop(stops, stop));
+        }}
+        edge={axis?.plotW ?? null}
+        priceOnly
+      >
+        <LifetimeFlowsLw
+          model={model}
+          scale={lineScale}
+          hasDebt={hasDebt}
+          value={null}
+          stem={false}
+          priced={priced}
+          priceScale={scale}
+          startDay={startDay}
+          today={today}
+          span={span}
+          cursorDay={cursorDay}
+          dim={dim}
+          at={values}
+          windowFrom={null}
+          shown={shown}
+          onAxis={setAxis}
+          apiRef={api}
+          scaleLabels={{
+            value: {},
+            price: <PriceScaleLabel s={priced} day={cursorDay} gapDays={model.gapDays} isLive={isLive} />,
+            level: <LevelScaleLabel s={priced} day={cursorDay} isLive={isLive} />,
+            texts,
+            levelOn,
+          }}
+          tip={
+            <PriceLinesHeading
+              series={prices}
+              selected={priced}
+              onPick={onAsset}
+              day={cursorDay}
+              gapDays={model.gapDays}
+              levelOn={levelOn}
+              onLevel={() => setLevelOn((v) => !v)}
+            />
+          }
+        />
+      </StripSlider>
+    </div>
+  );
+}
+
+/** How to read the scrubber's bars. */
+const DAY_BARS_WORDS = "Added or repaid above the line, withdrawn or borrowed below it";
+
+/** The bars' height in the Chart tab, and the longest each way. */
+const BARS_H = 136;
+const BAR_LONG = 58;
+
+/** A day's movements, or a short stretch's, in USD: in over the line, out
+ *  under it, the collateral's next to the line. A bar's length goes by the
+ *  square root of its amount, so a small one still shows; the scale says so. */
+function DayBars({
+  bars,
+  most,
+  day,
+  unit,
+}: ReturnType<typeof flowBars> & {
+  /** The selected day; null at today. */
+  day: number | null;
+  unit: (v: number) => string;
+}) {
+  const mid = BARS_H / 2;
+  const wide = Math.max(3, Math.min(7, ...bars.map((b, i) => (i ? b.x - bars[i - 1].x - 1 : 7))));
+  return (
+    <>
+      <svg aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" data-flow-day-bars={bars.length}>
+        {bars.map((b) => {
+          const on = day != null && day >= b.from && day <= b.to;
+          return (["into", "out"] as const).map((to) => {
+            const n = b[to].collateral + b[to].debt;
+            const long = n > 0 ? Math.max(BIN_LEAST, BAR_LONG * binShare(n, most)) : 0;
+            let from = 1.5;
+            return (["collateral", "debt"] as const).map((s) => {
+              const h = n > 0 ? (long * b[to][s]) / n : 0;
+              const y = to === "into" ? mid - from - h : mid + from;
+              from += h;
+              return h > 0 ? (
+                <rect
+                  key={`${b.from} ${to} ${s}`}
+                  x={b.x - wide / 2}
+                  y={y}
+                  width={wide}
+                  height={h}
+                  fill={FLOW_TICK[s]}
+                  opacity={on ? 1 : day != null && b.from > day ? 0.35 : 0.8}
+                  data-flow-bar={`${to} ${s}`}
+                />
+              ) : null;
+            });
+          });
+        })}
+      </svg>
+      {/* A bar that leaves a movement out has a dash at its end. */}
+      {bars.flatMap((b) =>
+        (["into", "out"] as const).map((to) => {
+          if (!b.gaps?.[to].length) return null;
+          const n = b[to].collateral + b[to].debt;
+          const long = n > 0 ? Math.max(BIN_LEAST, BAR_LONG * binShare(n, most)) : 0;
+          return (
+            <span
+              key={`${b.from} ${to}`}
+              aria-hidden
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 text-[10px] font-semibold leading-none text-foreground"
+              style={{ left: b.x, top: mid + (to === "into" ? -1 : 1) * Math.min(long + 6, BAR_LONG + 4) }}
+              data-flow-bar-gap={to}
+            >
+              {NO_FIGURE}
+            </span>
+          );
+        }),
+      )}
+      {most > 0 &&
+        [-1, -0.5, 0, 0.5, 1].map((at) => (
+          <span
+            key={at}
+            aria-hidden
+            className="pointer-events-none absolute left-full -translate-y-1/2 pl-3 text-[10px] tabular-nums text-rb-500"
+            style={{ top: mid + at * BAR_LONG }}
+          >
+            {unit(at * at * most)}
+          </span>
+        ))}
+    </>
+  );
+}
+
+/** The line of marks under the bars. */
+const MARK_LINE_H = 22;
+
+/** An event that a bar does not say: a warning, a rate change, or another
+ *  account's act. */
+const isMark = (t: FlowModel["ticks"][number]) => tickRank(t.tick) > 1 || t.byOther === true;
+
+type LineMark = { day: number; tick?: FlowModel["ticks"][number]; change?: ChangeDay };
+
+/** A mark's shape, a little larger than on the strip. */
+function MarkShape({ tick, opacity }: { tick: FlowTick | null; opacity: number }) {
+  const warns = tick === "liquidation" || tick === "redemption" || tick === "caution";
+  return (
+    <span className="relative flex" style={{ opacity }} data-flow-mark={tick ?? "change"}>
+      {warns ? (
+        <svg width={11} height={11} viewBox="1.5 2.5 21 19" aria-hidden>
+          <path d={WARNING_TRIANGLE_PATH} fill={FLOW_TICK[tick]} />
+        </svg>
+      ) : tick === "rate-owner" ? (
+        <i className="size-[9px] rounded-full border-2" style={{ borderColor: FLOW_TICK[tick] }} />
+      ) : (
+        <ExternalDiamond size={10} />
+      )}
+    </span>
+  );
+}
+
+/** The marks under the bars, on the bars' days: the account's and the
+ *  protocol's changes. Where they would overlap the strongest are drawn. Hover,
+ *  focus or a press names each kind a mark stands for, how many and their days;
+ *  a press goes to the mark's day. */
+function MarkLine({
+  ticks,
+  changeDays,
+  startDay,
+  x,
+  w,
+  day,
+  onDay,
+}: {
+  ticks: FlowModel["ticks"];
+  changeDays: ChangeDay[];
+  startDay: number;
+  x: (day: number) => number;
+  w: number;
+  day: number | null;
+  /** A mark's day, and whether the scrubber takes the press and goes there. */
+  onDay: (day: number, held: boolean) => void;
+}) {
+  const marks: LineMark[] = [
+    ...ticks.map((t) => ({ day: startDay + t.day, tick: t })),
+    ...changeDays.map((c) => ({ day: c.day, change: c })),
+  ];
+  const groups = markGroups(
+    marks,
+    (d) => pipX(x(d), w),
+    (m) => (m.tick ? tickRank(m.tick.tick) : 0),
+  );
+  return (
+    <div className="absolute inset-x-0" style={{ top: BARS_H, height: MARK_LINE_H }} data-flow-mark-line="">
+      {groups.map(({ x: left, as, all }) => (
+        <span key={all[0].day} className="absolute inset-x-0 top-1">
+          <ChangeMarker
+            days={all.flatMap((m) => (m.change ? [m.change] : []))}
+            left={left}
+            w={w}
+            faded={false}
+            icon={<MarkShape tick={as.tick?.tick ?? null} opacity={day != null && all[0].day > day ? 0.45 : 1} />}
+            lead={markWords(all.flatMap((m) => (m.tick ? [{ day: m.day, kinds: m.tick.marks ?? [] }] : [])))}
+            onHold={() => onDay(as.day, true)}
+            onDay={() => onDay(as.day, false)}
+          />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** The life under the pane's cards, on every tab: the marks lie on the chart's
+ *  date axis and follow its range while a chart shows, else the whole life. A
+ *  press or a drag moves the day as one on the chart does. With `flows` it is
+ *  the Chart tab's bars, and a press goes to the nearest one. */
+function MarksStrip({
+  ticks,
+  startDay,
+  today,
+  day,
+  changeDays,
+  stops,
+  span,
+  axis,
+  plotW,
+  valueText,
+  onPress,
+  onPick,
+  flows = null,
+  unit = String,
+}: ScrubberMarks & {
+  stops: CombinedStop[];
+  span: number;
+  /** The chart's axis while it shows. */
+  axis: FlowsLwAxis | null;
+  /** Its plot's width, once it has been laid out. */
+  plotW: number | null;
+  valueText: string;
+  onPress: () => void;
+  onPick: (i: number) => void;
+  /** What moved each day, by its stop; the bars' scale in words. */
+  flows?: ReadonlyMap<number, DayFlow> | null;
+  unit?: (v: number) => string;
+}) {
+  const pane = useEventPane();
+  const [ref, room] = useWidth();
+  const w = Math.min(plotW ?? Infinity, Math.max(0, room - (plotW == null ? SCALE_ROOM : 0)));
+  const whole = useMemo(() => lifeAxis(w, startDay, span), [w, startDay, span]);
+  const x = (d: number) => (axis ? axis.xClose(d) : whole(Math.min(d, today)));
+  const inside = (d: number) => x(d) >= -0.5 && x(d) <= w + 0.5;
+  const seen = axis ? ticks.filter((t) => inside(startDay + t.day)) : ticks;
+  const busy = !flows && crowded(seen.length, w);
+  const marks = busy
+    ? seen.filter((t) => t.tick === "liquidation" || t.tick === "redemption" || t.tick === "caution")
+    : seen;
+  const lined = flows != null && (changeDays.length > 0 || ticks.some(isMark));
+  const tall = flows ? BARS_H + (lined ? MARK_LINE_H : 0) : MARKS_H;
+  const drawn = flows
+    ? flowBars(
+        seen.map((t) => t.day),
+        flows,
+        (d) => pipX(x(startDay + d), w),
+      )
+    : null;
+  // What the chosen bar leaves out, and why.
+  const at = day == null ? null : day - startDay;
+  const chosen = at == null ? undefined : drawn?.bars.find((b) => at >= b.from && at <= b.to);
+  const missing = chosen ? gapAssets(chosen).map((s) => s ?? "a token") : [];
+  const left = missing.length > 0 ? `Not in this bar: ${listWords(missing)}, with no price at the event's block` : null;
+  // The day of the mark a press landed on, which the press then goes to.
+  const marked = useRef<number | null>(null);
+  const stopOf = (d: number) => {
+    const stop = d - startDay;
+    return stop <= 0 ? 0 : (stopForDay(stops, stop) ?? nearestStop(stops, stop));
+  };
+  const nearestAt = (px: number): number | null => {
+    if (marked.current != null) {
+      const to = stopOf(marked.current);
+      marked.current = null;
+      return to;
+    }
+    if (flows) {
+      let best: number | null = null;
+      let near = Infinity;
+      stops.forEach((s, i) => {
+        if (!s.event && !s.live) return;
+        const d = Math.abs(x(s.live ? today : startDay + s.stop) - px);
+        if (d < near) [best, near] = [i, d];
+      });
+      return best;
+    }
+    if (!axis)
+      return nearestStopAt(
+        stops.map((s) => x(s.live ? today : startDay + s.stop)),
+        px,
+      );
+    return stopOf(axis.dayAt(px));
+  };
+  // The loupe runs with the list and the chart's line, a frame at a time.
+  const loupe = useRef<HTMLSpanElement>(null);
+  const draw = () => {
+    const el = loupe.current;
+    if (!el) return;
+    const g = pane?.glide().day ?? today;
+    const lo = Math.floor(g);
+    const at = x(lo) + (g > lo ? (x(lo + 1) - x(lo)) * (g - lo) : 0);
+    el.style.transform = `translateX(${(at - LOUPE_H / 2).toFixed(1)}px)`;
+    el.style.visibility = at < -1 || at > w + 1 ? "hidden" : "visible";
+  };
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
+  useLayoutEffect(() => drawRef.current());
+  useEffect(() => pane?.onGlide(() => drawRef.current()), [pane]);
+  return (
+    <div
+      ref={ref}
+      className={flows ? "max-md:order-first max-md:pb-4" : "pt-1.5"}
+      {...(flows ? { role: "group", "aria-label": `What moved each day. ${DAY_BARS_WORDS}.` } : {})}
+      data-flow-marks-strip={flows ? "bars" : ""}
+      data-prov-exempt=""
+    >
+      {w > 0 && (
+        <div style={{ width: w }}>
+          <StripSlider
+            stops={stops}
+            at={0}
+            valueText={valueText}
+            ariaLabel=""
+            onPress={onPress}
+            onPick={onPick}
+            freeze={null}
+            nearestAt={nearestAt}
+            edge={axis ? w : null}
+            priceOnly={false}
+            mirror
+          >
+            <div
+              className="relative"
+              style={{ height: tall }}
+              data-flow-pips=""
+              data-flow-life={`${startDay}-${today}`}
+              data-anatomy="F4.1"
+            >
+              <span
+                aria-hidden
+                className="absolute inset-x-0 h-px bg-foreground/20"
+                style={{ top: (flows ? BARS_H : MARKS_H) / 2 }}
+              />
+              <span
+                ref={loupe}
+                aria-hidden
+                className="pointer-events-none absolute inset-y-0.5 left-0 rounded-lg border-[1.5px] border-foreground/60 bg-background"
+                style={{ width: LOUPE_H }}
+                data-anatomy="Z2.3"
+                data-strip-loupe={day == null ? "today" : "event"}
+              />
+              {drawn && <DayBars {...drawn} day={at} unit={unit} />}
+              {busy && <RailBins ticks={seen} h={w} seat={(d) => pipX(x(startDay + d), w)} lying />}
+              {lined && (
+                <MarkLine
+                  ticks={seen.filter(isMark)}
+                  changeDays={axis ? changeDays.filter((d) => inside(d.day)) : changeDays}
+                  startDay={startDay}
+                  x={x}
+                  w={w}
+                  day={day}
+                  onDay={(d, held) => {
+                    if (held) marked.current = d;
+                    else onPick(stopOf(d));
+                  }}
+                />
+              )}
+              {!flows && (
+                <>
+                  <div aria-hidden>
+                    {visiblePips(marks, (d) => x(startDay + d)).map((t) => (
+                      <FlowPip
+                        key={t.day}
+                        tick={t.tick}
+                        flow={t.flow}
+                        byOther={t.byOther}
+                        left={pipX(x(startDay + t.day), w)}
+                        opacity={startDay + t.day === day ? 1 : 0.7}
+                      />
+                    ))}
+                  </div>
+                  {changeClusters(axis ? changeDays.filter((d) => inside(d.day)) : changeDays, x).map((m) => (
+                    <ChangeMarker key={m.days[0].day} days={m.days} left={m.x} w={w} faded={false} />
+                  ))}
+                </>
+              )}
+            </div>
+          </StripSlider>
+        </div>
+      )}
+      {left && (
+        <p className="text-xs text-rb-500" data-flow-bars-gap="">
+          {left}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -2575,16 +3403,10 @@ function LoupeRail({
   word,
   onPick,
   changeDays,
-}: {
-  ticks: FlowModel["ticks"];
-  startDay: number;
-  today: number;
+}: ScrubberMarks & {
   stops: CombinedStop[];
-  /** The cursor's day; null at today. */
-  day: number | null;
   word: string;
   onPick: (i: number) => void;
-  changeDays: ChangeDay[];
 }) {
   const at = useEventPaneState((s) => s.at);
   const tab = useEventPaneState((s) => s.tab);
@@ -2599,7 +3421,11 @@ function LoupeRail({
     setH(el.clientHeight);
     return () => ro.disconnect();
   }, []);
-  const [dragging, setDragging] = useState(false);
+  const [held, setDragging] = useState(false);
+  // Beside the pane it is a picture: the strip under the charts takes the press.
+  const scrubbing = useEventPaneState((s) => s.scrubbing);
+  const picture = side === "left";
+  const dragging = picture ? scrubbing : held;
   const axis = useMemo(() => lifeAxis(h, startDay, axisSpanDays(startDay, today)), [h, startDay, today]);
   const y = (d: number) => h - axis(Math.min(d, today));
   const seat = (d: number) => pipX(y(Math.max(startDay, d)), h);
@@ -2640,10 +3466,14 @@ function LoupeRail({
     <div
       ref={row}
       className="relative h-full w-10 cursor-pointer touch-none select-none active:cursor-grabbing"
-      data-flow-pips=""
-      // The life's first and last UTC day, for the verifiers.
-      data-flow-life={`${startDay}-${today}`}
-      data-anatomy="F4.1"
+      {...(picture
+        ? {}
+        : {
+            "data-flow-pips": "",
+            // The life's first and last UTC day, for the verifiers.
+            "data-flow-life": `${startDay}-${today}`,
+            "data-anatomy": "F4.1",
+          })}
       // Safari would select the page's text under a drag.
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => {
@@ -2817,6 +3647,7 @@ function PipRow({
           // The life's first and last UTC day, for the verifiers.
           data-flow-life={`${startDay}-${today}`}
           data-anatomy="F4.1"
+          onMouseDown={holdSelection}
           onPointerDown={(e) => {
             if (e.pointerType === "mouse" && e.button !== 0) return;
             dragging.current = true;

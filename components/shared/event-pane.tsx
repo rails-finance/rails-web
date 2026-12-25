@@ -73,6 +73,8 @@ export const TODAY_CARD = "today";
 export type PaneSlot =
   | "filters"
   | "rail"
+  | "marks"
+  | "risk"
   | "place"
   | "title"
   | "chart"
@@ -104,10 +106,10 @@ interface PaneState {
   place: "side" | "sheet";
   /** The sheet is raised. */
   open: boolean;
-  /** The tab that shows, and the one last asked for: a tab the position does
-   *  not have gives way to its first. */
+  /** The tab that shows, and the one last asked for: null until the reader or
+   *  the link asks, and the pane stands on Chart where the position has one. */
   tab: PaneTab;
-  asked: PaneTab;
+  asked: PaneTab | null;
   /** The card whose body the pane draws, set once the scroll rests, and its
    *  transaction (null for a group, which holds several). */
   card: string | null;
@@ -155,6 +157,14 @@ interface PaneState {
   sheetCol: SheetCol;
   /** The Figures card is in view, whole or part way through a swipe. */
   eventSeen: boolean;
+  /** A press on the chart or the strip under it is under way, or the list still
+   *  moves from one: the upright scrubber shows. */
+  scrubbing: boolean;
+  /** The scrubber's bars stand in the Chart tab, and the price chart under
+   *  Risk and limits, which every row then has. */
+  joined: boolean;
+  /** The price chart under Risk was asked for before the history was read. */
+  riskAsked: boolean;
   /** The list's scroll chooses the event shown (Display, "Sync timeline"). */
   synced: boolean;
   slots: Partial<Record<PaneSlot, HTMLElement | null>>;
@@ -200,8 +210,9 @@ function createPane(still = false): EventPane {
   let state: PaneState = {
     place: "side",
     open: false,
-    tab: "figures",
-    asked: "figures",
+    // The picture of the page shows the event's figures.
+    tab: still ? "figures" : "chart",
+    asked: still ? "figures" : null,
     card: null,
     tx: null,
     today: false,
@@ -220,8 +231,11 @@ function createPane(still = false): EventPane {
     figureTab: "overview",
     figureHeld: null,
     sheetCol: "usd",
-    eventSeen: true,
+    eventSeen: still,
     synced: false,
+    scrubbing: false,
+    joined: false,
+    riskAsked: false,
     stripOpen: false,
     figuresWhy: null,
     slots: {},
@@ -279,9 +293,15 @@ export function useEventPaneState<T>(select: (s: PaneState) => T): T {
   return useSyncExternalStore(pane.subscribe, read, read);
 }
 
+/** The parts the row has a tab for: its own figures', and Risk's chart. */
+const heldTabs = ({ figureHeld: held, joined }: PaneState): readonly FigurePart[] | null =>
+  held && joined && !held.includes("risk") ? [...held, "risk"] : held;
+
+/** The tab under Figures that stands open. */
+export const openFigureTab = (s: PaneState): FigureTab => shownFigureTab(s.figureTab, heldTabs(s));
+
 /** The open tab under Figures; null where the sheet is drawn whole. */
-export const useFigureTab = (): FigureTab | null =>
-  useEventPaneState((s) => (s.figureParts ? shownFigureTab(s.figureTab, s.figureHeld) : null));
+export const useFigureTab = (): FigureTab | null => useEventPaneState((s) => (s.figureParts ? openFigureTab(s) : null));
 
 /** Tells the pane which parts the row it draws has figures for, so it offers
  *  no tab with nothing under it. Null: not known yet, and the last row's stand. */
@@ -307,16 +327,16 @@ function useFigureParts(pane: EventPane | null, parts: readonly FigurePart[] | u
     });
     let written = "";
     const write = () => {
-      const { tab, figureTab, figureHeld } = pane.get();
+      const { tab, asked, figureTab } = pane.get();
       // The link has the tab that stands; the visit keeps the one asked for.
-      const stands = shownFigureTab(figureTab, figureHeld);
+      const stands = openFigureTab(pane.get());
       // The pane is set as the page scrolls too.
-      const now = `${tab} ${figureTab} ${stands}`;
+      const now = `${tab} ${asked} ${figureTab} ${stands}`;
       if (written === now) return;
       written = now;
       holdFigureTab(figureTab);
       const { pathname, search, hash } = window.location;
-      const next = figureTabSearch(search, tab === "figures" ? stands : null);
+      const next = figureTabSearch(search, tab === "figures" && asked === tab ? stands : null);
       // The query is written again only where the tab in it changed.
       if (linkedFigureTab(search, parts) !== linkedFigureTab(next, parts))
         window.history.replaceState(window.history.state, "", `${pathname}${next}${hash}`);
@@ -392,8 +412,8 @@ export function PaneStrip({ children }: { children: ReactNode }) {
 }
 
 const TABS: { key: PaneTab; label: string }[] = [
-  { key: "figures", label: "Figures" },
   { key: "chart", label: "Chart" },
+  { key: "figures", label: "Figures" },
   { key: "activity", label: "Activity" },
   { key: "map", label: "Map" },
 ];
@@ -439,6 +459,11 @@ export function PaneSplit({
   useLayoutEffect(() => {
     if (flows) pane?.set({ parts: flows });
   }, [pane, flows]);
+  const scrubbing = useEventPaneState((s) => s.scrubbing);
+  const chartTab = useEventPaneState((s) => hasPaneTab("chart", s.parts));
+  const charts = chartTab || activity != null;
+  // The scrubber is the Chart tab's bars, so no strip stands under the cards.
+  const bare = useEventPaneState((s) => s.joined);
   // The rail is sized by the window, which a picture of the page has none of.
   const railed = rail && pane?.still !== true;
   // The rail and the pane run on to the page's end, past the list and what
@@ -477,7 +502,8 @@ export function PaneSplit({
           ? "grid grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-start gap-x-6 lg:grid-cols-2 lg:gap-x-10"
           : undefined
       }
-      {...(pane && railed ? { "data-pane-railed": side ? "left" : "right" } : {})}
+      {...(pane && railed && (side || !bare) ? { "data-pane-railed": side ? "over" : "right" } : {})}
+      {...(bare ? { "data-pane-bare": "" } : {})}
     >
       {/* The pane stands before the list for the Tab key, which reaches the
           steps from the strip, and is drawn after it. */}
@@ -489,6 +515,7 @@ export function PaneSplit({
           {!pane.still && (
             <div data-pane-foot-rail="">
               <div data-pane-base="">
+                {railed && !bare && <Slot name="marks" pane={pane} />}
                 <PaneTabs pane={pane} map={map} activity={activity} />
                 <PaneFoot />
               </div>
@@ -498,9 +525,20 @@ export function PaneSplit({
       )}
       <div className="min-w-0" {...(pane ? { "data-pane-list": synced ? "sync" : "free" } : {})}>
         {children}
+        {/* TradingView's notice, a condition of the charts' licence: these
+            pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
+        {pane && !still && charts && (
+          <p className="mt-6 text-[11px] text-rb-500" data-lw-attribution="pane">
+            <LwNotice />
+          </p>
+        )}
       </div>
-      {pane && railed && (
-        <div data-pane-rail-column="">
+      {pane && railed && !bare && (
+        // Beside the pane it is a picture, drawn while a press moves the day.
+        <div
+          data-pane-rail-column={side && !scrubbing ? "away" : ""}
+          {...(side ? { "aria-hidden": true, inert: true } : {})}
+        >
           <div data-pane-rail="" data-anatomy="Z2.4">
             <Slot name="rail" pane={pane} />
           </div>
@@ -558,7 +596,10 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
   const figuresWhy = useEventPaneState((s) => s.figuresWhy);
   const before = useEventPaneState((s) => s.before);
   const figureParts = useEventPaneState((s) => s.figureParts);
-  const figureHeld = useEventPaneState((s) => s.figureHeld);
+  const rowHeld = useEventPaneState((s) => s.figureHeld);
+  const joined = useEventPaneState((s) => s.joined);
+  const riskAsked = useEventPaneState((s) => s.riskAsked);
+  const figureHeld = joined && rowHeld && !rowHeld.includes("risk") ? [...rowHeld, "risk" as const] : rowHeld;
   const figureTab = useFigureTab() ?? "overview";
   // A row with nothing but its overview draws no tabs.
   const held = figureTabsOf((figureParts ?? []).filter((p) => figureHeld?.includes(p) ?? true));
@@ -640,6 +681,8 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           />
         )}
         {why("figures")}
+        <Slot name="risk" pane={pane} hidden={!!before || figureTab !== "risk"} />
+        {joined && !before && figureTab === "risk" && riskAsked && why("chart")}
         <Slot
           name="figures"
           pane={pane}
@@ -654,9 +697,6 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
       <>
         <Slot name="chart" pane={pane} hidden={!charted} />
         {why("chart")}
-        {/* TradingView's notice, a condition of the charts' licence: these
-            pages draw no footer (ui-jobs 1140; lw-attribution.tsx). */}
-        {!why("chart") && <PaneLwNotice />}
       </>
     ),
     activity: activity && (
@@ -670,7 +710,6 @@ function Pane({ pane, map, activity }: { pane: EventPane; map?: ReactNode; activ
           </p>
         )}
         <Slot name="activity" pane={pane} hidden={!charted} />
-        {activity.read === "done" && <PaneLwNotice />}
       </>
     ),
     map: mapped && map,
@@ -743,15 +782,6 @@ export function PlaceCount({ className }: { className?: string }) {
 export function StandingSlot() {
   const pane = useEventPane();
   return pane && <Slot name="standing" pane={pane} />;
-}
-
-/** TradingView's notice under a chart the pane draws (H8.2's words). */
-function PaneLwNotice() {
-  return (
-    <p className="mt-3 text-[11px] text-rb-500" data-lw-attribution="pane">
-      <LwNotice />
-    </p>
-  );
 }
 
 /** The pane's foot, the same under every tab: the event's transaction and its
