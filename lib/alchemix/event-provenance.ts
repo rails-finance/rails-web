@@ -953,7 +953,7 @@ export function sharePriceProv(
       kind: "recompute",
       text: `Call convertToAssets(1e18) on the ${mytSymbol} vault${asOfBlock != null ? ` at block ${asOfBlock}` : ""}`,
     },
-    source: { block: asOfBlock ?? undefined },
+    ...(asOfBlock != null ? { source: { block: asOfBlock } } : {}),
     inputs: coordInputs(coords),
     scaling: { raw, from: "call", places: decimals, why: `${underlyingSymbol} carries ${decimals} decimals` },
   };
