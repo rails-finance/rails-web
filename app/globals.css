@@ -4037,7 +4037,7 @@ body:has([data-pane-sheet]):not(:has([data-page-wait])) [data-feedback-button] {
   .pane-row > .spine-cell :is([data-spine-node], [data-spine-legs]):has(.spine-grid) {
     align-items: flex-start !important;
   }
-  .pane-row > .spine-cell > div > .flex-1 {
+  .pane-row > .spine-cell > div:has(.spine-grid) > .flex-1 {
     align-self: stretch;
   }
   .pane-row > .spine-cell .spine-grid {
