@@ -158,6 +158,8 @@ test("a group of 5,050 states its balances and sums, and mounts no member for th
     await step(-1);
     const got = await until((r) => r.at === "group");
     assert.deepEqual([got.hidden, got.asked], [0, 0]);
+    // The pane opens on Chart, and draws the figures once Figures is in view.
+    await page.locator('[data-pane-head] [data-card-tab="figures"]').click();
     await page.waitForSelector("[data-group-ends]", { state: "attached" });
     const words = await page.evaluate(() => document.querySelector("[data-group-ends]").textContent);
     assert.match(words, /Before the first event\s*25.*Sums over 5,050 events.*After the last event\s*12\.5/s);
