@@ -4,7 +4,8 @@
 // pane, the strip and the charts show is the one chosen, by a press, a step or
 // the strip, and scrolling changes none of them. The row wears a border
 // (globals.css, `[data-pane-list="free"]`). The list moves only to bring a
-// chosen row into view. With "Sync timeline" on in
+// chosen row into view, and not for a step or a jump whose row comes after the
+// reader has scrolled. With "Sync timeline" on in
 // Display the scroll chooses instead (pane-scroll.tsx).
 
 import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
@@ -34,6 +35,8 @@ const REST_MS = 120;
 const MARGIN = 24;
 /** The page's rest that says a scroll to a row has ended. */
 const SETTLE_MS = 120;
+/** A scroll this soon after a wheel, a touch or a key is the reader's. */
+const HAND_MS = 300;
 
 /** A row, or a member of an open group. */
 interface Card {
@@ -124,6 +127,15 @@ export function usePaneSelect<R>({
     let going = false;
     // A filter hides the events of the chosen day: with it off, they are chosen.
     let hidden = false;
+    // The reader scrolled since they last asked for a row: one that comes late
+    // is chosen, and the page stays.
+    let away = false;
+    // When the reader's hand was last on a wheel, the screen or a key.
+    let hand = -Infinity;
+    const ask = () => {
+      away = false;
+      hand = -Infinity;
+    };
     // A link's event, kept in view until the reader moves the page.
     let landed = false;
     // A row's control is hiding rows: the row it leaves takes the focus.
@@ -248,7 +260,7 @@ export function usePaneSelect<R>({
     const reveal = (how: "smooth" | "instant" = "smooth", more = 2) => {
       goes = 0;
       const r = target();
-      if (!r) return;
+      if (!r || away) return;
       const { top, bottom } = view();
       if (r.top >= top && r.bottom <= bottom) return;
       const room = bottom - top;
@@ -390,7 +402,7 @@ export function usePaneSelect<R>({
         reveal();
       });
     };
-    pane.seek = (day, how) => {
+    const seek: typeof pane.seek = (day, how) => {
       landed = false;
       const mine = waits.next();
       grouped = false;
@@ -472,7 +484,12 @@ export function usePaneSelect<R>({
       };
       whenDrawn((a) => utcDay(a.bottom) <= day, reach);
     };
+    pane.seek = (day, how) => {
+      ask();
+      seek(day, how);
+    };
     pane.seekCard = (id) => {
+      ask();
       landed = false;
       waits.drop();
       choose(cards().find((c) => c.el.dataset.paneCard === id));
@@ -483,7 +500,7 @@ export function usePaneSelect<R>({
         reveal();
       });
     };
-    pane.step = (dir) => {
+    const step: typeof pane.step = (dir) => {
       landed = false;
       const mine = waits.next();
       // A part that failed and cannot be asked for again was shown: the step
@@ -495,7 +512,7 @@ export function usePaneSelect<R>({
         void passStop(stop, dir === 1 ? 1 : -1, mine).then((name) => {
           if (mine.aborted || name === false) return;
           if (name) showGap(name);
-          else pane.step(dir);
+          else step(dir);
         });
       const { placed, gapPast } = live.current;
       const first = placed?.tooLong ? undefined : placed?.gaps.find((g) => g.lo === 1);
@@ -507,7 +524,7 @@ export function usePaneSelect<R>({
         opened = name;
         const on = () => {
           going = true;
-          pane.step(dir);
+          step(dir);
           going = false;
         };
         waiting = on;
@@ -523,7 +540,7 @@ export function usePaneSelect<R>({
         opened = name;
         waiting = () => {
           going = true;
-          pane.step("oldest");
+          step("oldest");
           going = false;
         };
         void placed.readDay(first, utcDay(first.from ?? 0)).then((ok) => {
@@ -547,7 +564,7 @@ export function usePaneSelect<R>({
         );
       if (before != null) {
         // A day older than every event: the next one on is the oldest.
-        if (dir === 1 && !gapOf(before)) pane.step("oldest");
+        if (dir === 1 && !gapOf(before)) step("oldest");
         return;
       }
       if (chosen == null && at != null && at === todayRow()) {
@@ -578,7 +595,7 @@ export function usePaneSelect<R>({
           return readOn(gap, dir === -1 ? "newer" : "older");
         }
         if (next != null && next >= 0 && next < rows.length && !isDrawn(next)) {
-          waiting = () => pane.step(dir);
+          waiting = () => step(dir);
           return near.current.draw(next);
         }
       }
@@ -611,13 +628,19 @@ export function usePaneSelect<R>({
       };
       draw(Math.min(rows.length, drawn + 10));
     };
+    pane.step = (dir) => {
+      ask();
+      step(dir);
+    };
     pane.land = (id) => {
+      ask();
       waits.drop();
       choose(cards().findLast((c) => c.ids.includes(id)));
       landed = true;
       reveal("instant");
     };
     pane.keepRow = () => {
+      ask();
       hiding = true;
     };
 
@@ -638,14 +661,14 @@ export function usePaneSelect<R>({
       const then = waiting;
       waiting = null;
       if (then) return then();
-      if (before != null && ahead == null && live.current.placed && !gapOf(before)) return pane.seek(before, "scroll");
+      if (before != null && ahead == null && live.current.placed && !gapOf(before)) return seek(before, "scroll");
       if (ahead != null || before != null) return;
       const list = cards();
       if (chosen == null) return standToday();
       const day = pane.glide().day;
       if (hidden && day != null && !live.current.filtered && endsOf().includes(day)) {
         hidden = false;
-        return pane.seek(day, "scroll");
+        return seek(day, "scroll");
       }
       const i = indexIn(list);
       if (i >= 0) {
@@ -711,6 +734,7 @@ export function usePaneSelect<R>({
       if (up === raised) return;
       raised = up;
       if (!up) return spare();
+      ask();
       root.setAttribute("data-pane-room", "");
       // A pressed row brings itself into view.
       if (frame) return;
@@ -728,6 +752,8 @@ export function usePaneSelect<R>({
     };
     let docking = 0;
     const onScroll = () => {
+      // Under a drag the page's own scroll keeps the row in view.
+      if (!down && performance.now() - hand < HAND_MS) away = true;
       goOn();
       if (docking) return;
       docking = requestAnimationFrame(() => {
@@ -737,6 +763,7 @@ export function usePaneSelect<R>({
       });
     };
     const onHand = () => {
+      hand = performance.now();
       landed = false;
       goes = 0;
     };
@@ -750,10 +777,12 @@ export function usePaneSelect<R>({
         const day = ahead;
         ahead = null;
         owed = false;
-        return pane.seek(day, "scroll");
+        ask();
+        return seek(day, "scroll");
       }
       if (!owed) return;
       owed = false;
+      ask();
       reveal();
     };
 

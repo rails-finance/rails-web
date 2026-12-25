@@ -483,11 +483,11 @@ test(
   },
 );
 
-/** With the timeline synced, a step from the row under the group waits for
- *  members, and the reader's wheel drops it. `still`: the reader's system asks
+/** A step from the row under the group (`day`: a jump to that member's day)
+ *  waits for members, and the reader scrolls by `by` meanwhile. `still`: the reader's system asks
  *  for less motion, so the browser's snapping does not hold the row. */
-async function scrolledOn({ still = false, soon = false } = {}) {
-  const o = await open({ paged: true, count: 900, sync: true, uneven: true });
+async function scrolledOn({ still = false, soon = false, sync = true, uneven = true, by = 40, day } = {}) {
+  const o = await open({ paged: true, count: 900, sync, uneven });
   const { page, hang, show, step, under, until } = o;
   if (still) await page.emulateMedia({ reducedMotion: "reduce" });
   await show();
@@ -497,11 +497,11 @@ async function scrolledOn({ still = false, soon = false } = {}) {
   if (!soon) await page.waitForTimeout(500);
   await hang(true);
   const { asked } = await o.read();
-  await step(1);
+  if (day) await o.seek(day);
+  else await step(1);
   await until((r) => r.asked > asked);
-  // The reader moves on, which drops the step.
   await page.mouse.move(300, 600);
-  await page.mouse.wheel(0, 40);
+  await page.mouse.wheel(0, by);
   await page.waitForTimeout(800);
   const row = () =>
     page.evaluate(() => {
@@ -550,6 +550,41 @@ for (const [how, was] of [
       moved.every((m) => m > 100 && m < 300),
       moved.join(" "),
     );
+    await ctx.close();
+  });
+
+for (const [how, was, event] of [
+  ["a step", { by: 40 }, 1],
+  ["a step whose first row has left the window", { by: 700 }, 1],
+  ["a jump", { by: 40, day: 100 }, 100],
+])
+  test(`${how} that waited for members does not move a reader who scrolled`, { skip }, async () => {
+    const { ctx, page, release } = await scrolledOn({ sync: false, uneven: false, ...was });
+    // The chosen row where it is in the window, else the first there under the strip.
+    const mark = await page.evaluate(() => {
+      const seen = (c) => c && c.getBoundingClientRect().top > 60 && c.getBoundingClientRect().top < innerHeight;
+      const at = document.querySelector("[data-pane-at]");
+      const c = seen(at) ? at : [...document.querySelectorAll("[data-pane-card]")].find(seen);
+      return [c.dataset.paneCard, c.getBoundingClientRect().top];
+    });
+    await release();
+    await page.waitForFunction(() => document.querySelector("[data-group-page]") == null);
+    await page.waitForTimeout(800);
+    const now = await page.evaluate(
+      (id) => document.querySelector(`[data-pane-card="${CSS.escape(id)}"]`)?.getBoundingClientRect().top,
+      mark[0],
+    );
+    assert.ok(Math.abs(now - mark[1]) <= 2, `${mark[1]} then ${now}`);
+    // The pane shows the event asked for.
+    const at = await page.evaluate(() => window.t.pane().get().events);
+    const [want, days] = await page.evaluate(
+      ([k, ids]) => [
+        window.t.day(k),
+        ids.filter((id) => id.startsWith("transfer_out")).map((id) => window.t.day(parseInt(id.split(":")[2], 16))),
+      ],
+      [event, at],
+    );
+    assert.deepEqual(days, [want]);
     await ctx.close();
   });
 

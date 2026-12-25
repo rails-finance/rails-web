@@ -173,7 +173,7 @@ async function inTime<T>(read: (signal: AbortSignal) => Promise<T>): Promise<T> 
 function readersCard(): { el: Element; top: number } | null {
   for (const el of [
     ...document.querySelectorAll("[data-pane-at]"),
-    ...document.querySelectorAll("[data-row-at] [data-event-id]"),
+    ...document.querySelectorAll("[data-row-at][data-event-id], [data-row-at] [data-event-id]"),
   ]) {
     const { top, height } = el.getBoundingClientRect();
     if (height > 0 && top >= 0 && top < window.innerHeight) return { el, top };
