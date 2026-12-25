@@ -114,7 +114,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
       setPositionsLeg(positionsLegBefore(need.current));
       const got = await readTailLegs(need.current, {
         positions: () => fetchLiquityV1Positions({ wallet, limit: 100 }),
-        timeline: () => fetchLiquityV1Timeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
+        timeline: () => fetchLiquityV1Timeline(wallet, { recent: TIMELINE_WINDOW_ROWS, life: epochParam }),
       });
       if (cancelled) return;
       if (got.positions) {
@@ -130,7 +130,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
       let cleared = false;
       if (lifeScoped && (got.positions || got.timeline)) {
         try {
-          rows = await fetchLiquityV1Timeline(wallet);
+          rows = await fetchLiquityV1Timeline(wallet, { life: epochParam });
           seen.current.cut = rows.cutoffBlock ?? null;
         } catch (err) {
           got.failed.timeline = true;
@@ -161,7 +161,7 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
     return () => {
       cancelled = true;
     };
-  }, [wallet, tailTry]);
+  }, [wallet, epochParam, tailTry]);
 
   const { opening, window: historyWindow } = useOpeningBalance({
     cutoffBlock,
@@ -199,11 +199,11 @@ export function useLiquityV1Trove(seed: LiquityV1TroveSeed) {
   // The life's whole history, for the CSV of a page that holds a window.
   // `missing`: the rows the index's ceiling cut.
   const readAll = useCallback(async () => {
-    const res = await fetchLiquityV1Timeline(wallet);
+    const res = await fetchLiquityV1Timeline(wallet, { life: epochParam });
     const served = res.events ?? [];
     keepServedReads(wallet, served);
     return { events: served, missing: Math.max((res.rowCeiling?.total ?? served.length) - served.length, 0) };
-  }, [wallet]);
+  }, [wallet, epochParam]);
   const fetchAllHistory = useCallback(async () => {
     const { events: served, missing } = await readAll();
     return { events: ofLife(served), missing };

@@ -51,3 +51,7 @@ test("a close is priced from its row's read, and a redemption from its row", () 
 test("an incomplete read, or another transaction's, is asked for", () => {
   assert.deepEqual(got.partial, [got.hash[31], got.hash[32], got.hash[33]]);
 });
+
+test("a long life counts every row that brought its read, and asks for at most 250 others", () => {
+  assert.deepEqual(got.long, { read: 550, held: 300 });
+});
