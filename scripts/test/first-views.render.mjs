@@ -183,7 +183,7 @@ const POOL_AHEAD = {
   ],
 };
 const POOL_NO_DEBT = { totalDebtUsd: 0, healthFactor: null };
-const aaveOpen = (o, chain = sparkChain, notCollateral = undefined) =>
+const aaveOpen = (o, chain = sparkChain, notCollateral = undefined, history = undefined) =>
   draw(
     h(AaveV3FirstView, {
       card: {
@@ -196,6 +196,7 @@ const aaveOpen = (o, chain = sparkChain, notCollateral = undefined) =>
       },
       market: "core",
       chain,
+      history,
       life: null,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
@@ -689,12 +690,13 @@ const cv3Later = (replay, bases) => {
   return { ...replay, replayed: [...replayed, ...more] };
 };
 const cv3Ended = (o) => compoundView({ baseAmount: 0, collateral: [], current: null, status: "closed", ...o });
-const compound = (v, live, replay = null, read = replay ? "done" : "failed") =>
+const compound = (v, live, replay = null, read = replay ? "done" : "failed", history = undefined) =>
   draw(
     h(CompoundFirstView, {
       v,
       live,
       flows: { read, replay },
+      history,
       priceAssets: [{ symbol: "WETH", price: 3000 }],
       menu: null,
     }),
@@ -936,8 +938,18 @@ function v2Flows(name) {
 }
 const V2_UNREAD = { read: "reading", timeline: null, replay: null };
 const v2Ended = (o) => v2View({ supplies: [], borrows: [], status: "closed", ...o });
-const v2 = (v, live, flows = V2_UNREAD, captions = V2_RATE) =>
-  draw(h(CompoundV2FirstView, { v, live, captions, flows, priceAssets: [{ symbol: "ETH", price: 3000 }], menu: null }));
+const v2 = (v, live, flows = V2_UNREAD, captions = V2_RATE, history = undefined) =>
+  draw(
+    h(CompoundV2FirstView, {
+      v,
+      live,
+      captions,
+      flows,
+      history,
+      priceAssets: [{ symbol: "ETH", price: 3000 }],
+      menu: null,
+    }),
+  );
 
 // Moonwell on Ethereum: eth-open-interest's markets for the open account
 // (the credit totals are worked from its balances at an 80% factor), and
@@ -1016,17 +1028,57 @@ function mwFlows(name, to = Infinity) {
   return { read: "done", timeline: ctokenFlowTimeline(rows, o), replay: ctokenFlowReplay(rows, o) };
 }
 const MW_RATE = { supplyInterestUsd: null, debtInterestUsd: null, borrowRate: { pct: 6.2, avg: true } };
-const mw = (v, live, flows = V2_UNREAD) =>
+const mw = (v, live, flows = V2_UNREAD, history = undefined) =>
   draw(
     h(MoonwellFirstView, {
       v,
       live,
       captions: MW_RATE,
       flows,
+      history,
       priceAssets: [{ symbol: "WETH", price: 2693.39 }],
       menu: null,
     }),
   );
+// A loaded row, as far as the search for a debt reads one.
+const rowOf = (blockNumber, data) => ({
+  id: `r${blockNumber}`,
+  blockNumber,
+  timestamp: T0,
+  txHash: `0x${blockNumber}`,
+  context: { data },
+});
+const poolReserve = (symbol, address, decimals, debt) => ({
+  symbol,
+  address,
+  decimals,
+  supplyBalanceRaw: "0",
+  debtBalanceRaw: String(debt) + "0".repeat(decimals),
+});
+const owedChain = { ...sparkChain, reserves: [poolReserve("USDC", USDC, 6, 12000)] };
+const v2Owed = {
+  ...v2Chain,
+  markets: v2Chain.markets.map((m) => (m.market === "dai" ? { ...m, borrowBalanceRaw: "12000" + "0".repeat(18) } : m)),
+};
+const mwOwed = (market, symbol, decimals, owed, priceUsd, borrowApr) => ({
+  market,
+  symbol,
+  underlying: mwAt(market),
+  decimals,
+  supplyUnderlying: 0,
+  borrowUnderlying: owed,
+  borrowBalanceRaw: String(Math.round(owed * 10 ** decimals)),
+  priceUsd,
+  borrowApr,
+  supplyApr: 0.02,
+  entered: false,
+});
+const morphoOwed = {
+  ...morphoLive,
+  borrowSharesRaw: "18000000000000000000000000",
+  totalBorrowAssetsRaw: "18200000000000000000",
+  totalBorrowSharesRaw: "18000000000000000000000000",
+};
 const mwLiq = MW_FLOWS.find((x) => x.name === "eth-liquidated-closed");
 
 // Dolomite: the recorded accounts of scripts/verify/fixtures/dolomite-flows.json.
@@ -1635,6 +1687,88 @@ process.stdout.write(
       healthFactor: null,
       healthy: null,
     }),
+    // A debt the read finds that the events do not show, on each family.
+    aaveUnlisted: aaveOpen({ borrows: [] }, owedChain),
+    aaveUnlistedSecond: aaveOpen(
+      {},
+      { ...owedChain, reserves: [...owedChain.reserves, poolReserve("DAI", DAI, 18, 1)] },
+    ),
+    aaveUnlistedDust: aaveOpen({ borrows: [] }, { ...owedChain, totalDebtUsd: 0.004 }),
+    // Dust of one asset beside a debt that is not; and of one with no price.
+    aaveUnlistedDustBeside: aaveOpen(
+      {},
+      {
+        ...owedChain,
+        reserves: [poolReserve("DAI", DAI, 18, 12000), { ...poolReserve("USDC", USDC, 6, 0), debtBalanceRaw: "5000" }],
+      },
+    ),
+    aaveUnlistedWei: aaveOpen(
+      {},
+      {
+        ...owedChain,
+        reserves: [{ ...poolReserve("wstETH", WSTETH, 18, 0), debtBalanceRaw: "3" }],
+      },
+    ),
+    morphoUnlistedDust: morpho(morphoView(), { ...morphoOwed, borrowSharesRaw: "900000", currentDebt: 0.001 }, null, {
+      indexOwes: false,
+    }),
+    compoundUnlistedWei: compound(cv3Ended({}), {
+      ...compoundLive(),
+      quoteUnit: "ETH",
+      baseSymbol: "WETH",
+      baseDecimals: 18,
+      borrowBalanceRaw: "2",
+    }),
+    // A group that borrowed and does not say what it left owing.
+    aaveUnlistedUntold: aaveOpen({ borrows: [] }, owedChain, undefined, {
+      events: [],
+      folders: [{ lastBlock: 24_399_000, stateAfter: { [`supply:${WETH}`]: "1" }, legs: [{ verb: "Borrowed" }] }],
+    }),
+    aaveUnlistedInRows: aaveOpen({ borrows: [] }, owedChain, undefined, {
+      events: [rowOf(24_399_000, { reserve: USDC, debtAfter: "2000" })],
+    }),
+    aaveUnlistedRepaid: aaveOpen({ borrows: [] }, owedChain, undefined, {
+      events: [
+        rowOf(24_399_000, { reserve: USDC, debtAfter: "2000" }),
+        rowOf(24_399_500, { reserve: USDC, debtAfter: "0" }),
+      ],
+    }),
+    aaveUnlistedInGroup: aaveOpen({ borrows: [] }, owedChain, undefined, {
+      events: [],
+      folders: [{ lastBlock: 24_399_000, stateAfter: { [`debt:${USDC}`]: "2000000000" } }],
+    }),
+    aaveUnlistedLater: aaveOpen({ borrows: [] }, owedChain, undefined, {
+      events: [rowOf(24_400_001, { reserve: WETH, supplyAfter: "10" })],
+    }),
+    sparkUnlisted: spark(sparkView({ borrows: [] }), owedChain),
+    sparkUnlistedClosed: spark(
+      sparkView({ status: "closed", supplies: [], borrows: [], healthFactor: null }),
+      owedChain,
+      life(T0 - 86400 * 100, T0),
+    ),
+    v2Unlisted: v2(v2View({ borrows: [], peakBorrows: [] }), v2Owed),
+    v2UnlistedClosed: v2(v2Ended({ peakBorrows: [] }), v2Owed),
+    mwUnlisted: mw(mwView({ borrows: [], peakBorrows: [] }), {
+      ...mwChain,
+      markets: [mwOwed("usdc", "USDC", 6, 1179.459222, 1, 0.05)],
+    }),
+    compoundUnlisted: compound(cv3Ended({}), compoundLive()),
+    compoundUnlistedInRows: compound(cv3Ended({}), compoundLive(), null, "failed", {
+      events: [rowOf(24_399_000, { baseAfter: "-12000" })],
+    }),
+    compoundUnlistedInGroup: compound(cv3Ended({}), compoundLive(), null, "failed", {
+      events: [],
+      folders: [{ lastBlock: 24_399_000, stateAfter: { "base:usdc": "-12000000000" } }],
+    }),
+    morphoUnlisted: morpho(morphoView(), morphoOwed, null, { indexOwes: false }),
+    morphoUnlistedInRows: morpho(morphoView(), morphoOwed, null, {
+      indexOwes: false,
+      history: { events: [rowOf(24_399_000, { debtAfter: "18.2" })] },
+    }),
+    morphoUnlistedInGroup: morpho(morphoView(), morphoOwed, null, {
+      indexOwes: false,
+      history: { events: [], folders: [{ lastBlock: 24_399_000, stateAfter: { debt: "18200000000000000000" } }] },
+    }),
     morphoFailed: morpho(morphoView(), { ...morphoLive, chainStale: true }),
     // Repaid since the index's row, with an unpriced supply.
     v2Repaid: v2(v2View(), {
@@ -1658,7 +1792,12 @@ process.stdout.write(
     morphoUnpriced: morpho(morphoView(), { ...morphoLive, ltv: null, healthFactor: null, collateralValue: 0 }),
     v2Reading: v2(v2View(), null),
     v2Failed: v2(v2View(), "failed"),
-    v2Lender: v2(v2View({ borrows: [], peakBorrows: [] }), { ...v2Chain, debtValueUsd: 0, healthReplica: null }),
+    v2Lender: v2(v2View({ borrows: [], peakBorrows: [] }), {
+      ...v2Chain,
+      markets: v2Chain.markets.filter((m) => m.market !== "dai"),
+      debtValueUsd: 0,
+      healthReplica: null,
+    }),
     v2Closed: v2(
       v2Ended({
         peakSupplies: [v2Peak("eth", "ETH", 18, 714.07)],

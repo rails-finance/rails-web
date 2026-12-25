@@ -581,6 +581,7 @@ export default function SparkPositionDetail({
             outcomeAt={liquidations.at(-1)?.at}
             flows={{ ...peakFlows, from: cardView.peaksFrom }}
             life={life}
+            history={{ events: sparkEvents, folders: servedFolders }}
             liquidations={liquidations}
             openedAt={openedAt}
             ended={ended}

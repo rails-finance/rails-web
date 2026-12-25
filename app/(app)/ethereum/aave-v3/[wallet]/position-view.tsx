@@ -642,6 +642,7 @@ export default function AaveV3PositionDetail({
       }}
       market={market}
       chain={chain}
+      history={{ events: aaveEvents, folders: servedFolders }}
       life={life}
       liquidations={liquidations}
       openedAt={openedAt}

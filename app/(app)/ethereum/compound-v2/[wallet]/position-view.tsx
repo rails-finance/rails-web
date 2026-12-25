@@ -525,6 +525,7 @@ export default function CompoundV2PositionView({
             live={live}
             captions={captions ?? undefined}
             flows={flows}
+            history={{ events: v2Events, folders: servedFolders }}
             priceAssets={stripAssets}
             menu={
               <DetailMenu

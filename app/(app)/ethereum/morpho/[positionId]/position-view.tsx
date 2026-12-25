@@ -71,6 +71,7 @@ import {
 import { morphoLiveUnreadLine, morphoSupplyEventsLine } from "@/components/protocol/morpho/morpho-position-explanation";
 import { MorphoPositionPage } from "@/components/protocol/morpho/position-page";
 import { marketLabel } from "@/lib/morpho/asset-catalog";
+import { morphoHasDebt } from "@/lib/morpho/position-legs";
 import { morphoRisk, useMorphoFlows } from "@/hooks/useMorphoFlows";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { positionName, positionTitle } from "@/lib/shared/position-name";
@@ -321,7 +322,18 @@ export default function MorphoPositionView({
   // The live read finds a borrower the index has closed or not listed, or
   // nothing where the index has one open.
   const liveEmpty = morphoLiveEmpty({ status: view?.status ?? null, live: chain, newestBlock });
-  const indexBehind = liveEmpty || (drawn === "borrow" && view?.status !== "open" && view?.status !== "unread");
+  // The index's row owes; one that does not trails a read that finds a debt.
+  const indexOwes = view?.status === "open" && morphoHasDebt(view.borrowSharesRaw);
+  const debtUnlisted =
+    drawn === "borrow" &&
+    view?.status === "open" &&
+    !indexOwes &&
+    chain != null &&
+    !chain.chainStale &&
+    morphoHasDebt(chain.borrowSharesRaw) &&
+    (newestBlock == null || chain.blockNumber >= newestBlock);
+  const indexBehind =
+    liveEmpty || debtUnlisted || (drawn === "borrow" && view?.status !== "open" && view?.status !== "unread");
   // The position's stamp follows the singleton's read once its figures stand on it.
   const liveRead = useMemo(
     () =>
@@ -547,6 +559,8 @@ export default function MorphoPositionView({
       v={historyWindow.state === "whole" && liquidationCount > 0 ? { ...liveView, liquidationCount } : liveView}
       live={chain ?? (chainSettled ? undefined : null)}
       liveEmpty={liveEmpty}
+      indexOwes={indexOwes}
+      history={{ events: morphoEvents, folders: servedFolders }}
       past={past}
       externalActivity={externalActivityWithOpening}
       priceAssets={closed ? (closing?.assets ?? []) : stripAssets}

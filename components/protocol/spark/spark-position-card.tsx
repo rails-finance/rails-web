@@ -364,6 +364,9 @@ export interface SparkPositionCardProps {
   captions?: SparkCardCaptions;
   /** Detail: the live Pool read, for the room left to borrow. */
   chain?: SparkPositionChainResponse | null;
+  /** Reserves the Pool's read finds owed that `v` does not list
+   *  (lib/aave-family/unlisted-debt.ts): the liquidation counts them. */
+  unlisted?: readonly Omit<SparkReserveAmount, "balanceSource">[];
   /** Lowercased reserves the account supplies (or, closed, supplied) that back
    *  no borrowing: the card lists them apart from the collateral. Unset until
    *  the page has read the switches. */
@@ -390,6 +393,7 @@ export function useSparkCardSlots({
   surface,
   captions,
   chain,
+  unlisted = [],
   notCollateral,
   outcomeAt,
   flows,
@@ -784,7 +788,8 @@ export function useSparkCardSlots({
   // carrying ≥99.5% of the priced collateral anchors a liquidation price
   // (oracle price ÷ HF); otherwise the 1 − 1/HF drop of the whole collateral.
   if (!v.chainHfStale) {
-    const read = sparkLiquidationRead(v, notCollateral ?? null);
+    const owed = [...v.borrows, ...unlisted];
+    const read = sparkLiquidationRead({ ...v, borrows: owed }, notCollateral ?? null);
     if (read.sameAsset) {
       right.push({
         id: "liquidation",
@@ -816,7 +821,7 @@ export function useSparkCardSlots({
         value: <Prov info={sparkLiqDropProv()}>{fallText(read.dropPct / 100)}</Prov>,
         tip: "How far the collateral's value at SparkLend's oracle prices can fall before the health factor reaches 1.",
       });
-    } else if (v.healthFactor != null && v.borrows.length > 0) {
+    } else if (v.healthFactor != null && owed.length > 0) {
       const words = noFigureWords(v.healthFactor, read, notCollateral ?? null, bare);
       right.push({
         id: "liquidation",

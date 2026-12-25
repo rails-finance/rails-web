@@ -66,7 +66,7 @@ export function AssetAmount({
   const compact = signed ? withRealMinus(shown) : shown;
   const exactLine = groupDigits(`${full} ${exactUnit ?? symbol}`);
   return (
-    <span className="relative inline-flex items-center gap-2">
+    <span className="relative inline-flex items-center gap-2" data-asset-amount="">
       {/* data-prov-exact: the provenance inspector reads the exact figure from
           here when this cell is clicked, so its receipt can headline the compact
           form and anchor the trace to the full one (number only — the ticker

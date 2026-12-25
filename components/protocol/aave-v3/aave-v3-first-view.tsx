@@ -13,6 +13,7 @@ import {
 import { useAaveV3CardSlots } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
 import { AAVE_FAMILY_LIMIT, aaveFamilyFirstViewWords } from "@/lib/aave-family/first-view-words";
+import { aaveFamilyUnlistedDebts, poolDebtProv } from "@/lib/aave-family/unlisted-debt";
 import { noCollateralLeft } from "@/lib/aave-family/liquidation-read";
 import { MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { useV3Pool } from "@/lib/aave-v3/pool-context";
@@ -20,6 +21,8 @@ import { accountDataProv } from "@/lib/aave-v3/position-provenance";
 import { positionWords } from "@/lib/aave-v3/event-templates";
 import { ratioLabel } from "@/lib/shared/card-vocab";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
+import { serverReadOf } from "@/lib/shared/server-head-read";
+import type { LoadedHistory } from "@/lib/shared/unlisted-debt";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -55,6 +58,7 @@ export function AaveV3FirstView({
   card,
   market,
   chain: served,
+  history,
   ...rest
 }: {
   /** What the position card takes; the overview reads its slots. */
@@ -62,10 +66,14 @@ export function AaveV3FirstView({
   market: string;
   /** The live Pool read: the glance's sides and its threshold mark. */
   chain: AaveV3PositionChainResponse | null;
+  /** The page's loaded events, which a debt the read finds is looked for in. */
+  history?: LoadedHistory;
 } & Pick<AaveFamilyFirstViewProps, "life" | "openedAt" | "liquidations" | "priceAssets" | "menu" | "map">) {
-  const slots = useAaveV3CardSlots(card);
   // A read whose calls failed carries zeros.
   const chain = served && !served.chainStale ? served : null;
+  const unlisted = aaveFamilyUnlistedDebts(chain, card.v.borrows, history, card.v.priceByAddress);
+  const debts = card.v.borrows.length + unlisted.length;
+  const slots = useAaveV3CardSlots({ ...card, unlisted });
   // The Pool the read hit, as the card's room-to-borrow receipt names it.
   const marketPool = useV3Pool();
   const pool = chain
@@ -82,6 +90,11 @@ export function AaveV3FirstView({
       protocol={{ icon: "aave-v3", name: PROTOCOL }}
       chain={chain}
       reader={positionWords("first_view_reader")}
+      debts={debts}
+      unlisted={unlisted.map((debt) => ({
+        debt,
+        info: poolDebtProv(debt.symbol, "GET /api/chain/aave-v3/position", serverReadOf(chain)),
+      }))}
       unpriced={aaveFamilyUnpriced(card.v, card.notCollateral)}
       {...(pool
         ? {
@@ -89,7 +102,7 @@ export function AaveV3FirstView({
           }
         : {})}
       // An average over several debts weighs them by price.
-      figures={FIGURES.map((f) => (f.id === "borrow-rate" && card.v.borrows.length < 2 ? { ...f, unpriced: true } : f))}
+      figures={FIGURES.map((f) => (f.id === "borrow-rate" && debts < 2 ? { ...f, unpriced: true } : f))}
       noCollateral={!card.v.chainHfStale && noCollateralLeft(chain)}
       liquidated={card.v.status === "liquidated"}
       liquidationCount={card.v.liquidationCount}

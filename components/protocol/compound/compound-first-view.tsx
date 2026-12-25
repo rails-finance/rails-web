@@ -57,6 +57,8 @@ import { formatHeadlineAmount } from "@/lib/shared/format-compact";
 import { pickMainAsset } from "@/lib/shared/main-asset";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { formatExact } from "@/lib/utils/format";
+import { currentBaseProv } from "@/lib/compound/event-provenance";
+import { unlistedDebts, type LoadedHistory } from "@/lib/shared/unlisted-debt";
 
 // check:prov reads this.
 const PROV_EXEMPT =
@@ -230,9 +232,11 @@ export interface CompoundFirstViewProps {
   flows: CompoundLifeFlows;
   priceAssets: LatestPriceAsset[];
   menu: ReactNode;
+  /** The page's loaded events, which a debt the read finds is looked for in. */
+  history?: LoadedHistory;
 }
 
-export function CompoundFirstView({ v, live, flows, priceAssets, menu }: CompoundFirstViewProps) {
+export function CompoundFirstView({ v, live, flows, history, priceAssets, menu }: CompoundFirstViewProps) {
   const card = useCompoundCardSlots({ v, surface: "detail", live, exports: null });
   const life = useMemo(() => compoundLifeOf(flows), [flows]);
   const reading = flows.read === "reading" && life == null;
@@ -285,6 +289,27 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
     ...(said[h.hook] ? { said: said[h.hook] } : {}),
     ...(tips[h.hook] ? { tip: tips[h.hook] } : {}),
   });
+  // An open account's headline is the read's debt already; the events may still
+  // not show it. An account whose events leave a balance behind has it in them.
+  const unlisted =
+    chain && !(v.status !== "open" && life != null && life.to == null)
+      ? unlistedDebts(
+          [
+            {
+              key: "base",
+              symbol: v.base.symbol,
+              amount: scaleCompoundChainBalance(chain.borrowBalanceRaw || "0", chain.baseDecimals),
+              raw: chain.borrowBalanceRaw || "0",
+              decimals: chain.baseDecimals,
+              priceUsd: chain.quoteUnit === "USD" ? chain.basePrice : null,
+            },
+          ],
+          v.status === "open" && v.side === "borrow" ? ["base"] : [],
+          history,
+          chain.blockNumber,
+          (d) => [["base", d.baseAfter == null ? null : -Number(d.baseAfter)]],
+        )
+      : [];
   const slots = cardFirstViewSlots({
     card,
     hook: "compound-first-view",
@@ -302,6 +327,15 @@ export function CompoundFirstView({ v, live, flows, priceAssets, menu }: Compoun
       block: chain.blockNumber,
       ...(side === "borrow" ? { holds: chain.collateral.some((c) => BigInt(c.balanceRaw) > BigInt(0)) } : {}),
       owes: BigInt(chain.borrowBalanceRaw) > BigInt(0),
+      unlisted: unlisted.map((debt) => ({
+        debt,
+        info: currentBaseProv(
+          debt.symbol,
+          "borrow",
+          { comet: v.comet, marketLabel: v.marketLabel, asset: v.base.address },
+          chain.blockNumber,
+        ),
+      })),
     },
     why: (id) =>
       chain && id !== "borrow-apr" && id !== "supply-apr" && chain.basePrice > 0 && !(chain.borrowCapacity > 0)
