@@ -265,6 +265,8 @@ words:
     Oracle price
   sheet_no_debt: |-
     No debt
+  sheet_debt_unseen: |-
+    The position now owes a debt its events do not show. What it owed after this event is not known.
   sheet_past_line: |-
     Past the LLTV
   sheet_unread: |-

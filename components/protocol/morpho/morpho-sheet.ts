@@ -20,6 +20,8 @@ import type { AssetFlow, MorphoContext } from "@/lib/shared/types/event-shape";
 import type { Provenance } from "@/components/shared/provenance";
 import { chainTruthDeltaValue } from "@/components/shared/chain-truth-event";
 import {
+  debtUnseen,
+  restsOnUnseen,
   SHEET_NO_USD as NO_USD,
   SHEET_PENDING,
   SHEET_WORDS,
@@ -169,11 +171,22 @@ export interface MorphoSheetArgs {
   label: string;
   read: MorphoAtBlock;
   move: MorphoHealthMove | null;
+  /** The live read finds a debt the position's events do not show
+   *  (components/shared/unlisted-debt-context.ts). */
+  unlisted?: boolean;
 }
 
 /** The sheet of a Morpho Blue event; `undefined` where the cells stand (a
  *  position that lends and borrows), `null` while the market read is out. */
-export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoSheetArgs): EventSheet | undefined {
+export function morphoSheet({
+  ctx,
+  coords,
+  flows,
+  label,
+  read,
+  move,
+  unlisted,
+}: MorphoSheetArgs): EventSheet | undefined {
   const collSym = ctx.collateralSymbol;
   const loanSym = ctx.loanSymbol;
   const collAddr = soleFlowAddress(flows, collSym);
@@ -248,10 +261,15 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
 
   // ── Debt ──
   const debtMoved = ctx.eventType === "borrow" || ctx.eventType === "repay" || liq;
-  const debtSide =
-    ctx.debtAfter != null
+  const after = ctx.debtAfter ?? ctx.borrowedAfter;
+  // A row's debt is its events' shares, which miss that one.
+  const unseen = unlisted === true && after != null && num(after) <= DUST;
+  const debtSide: SheetSide = {
+    ...(ctx.debtAfter != null
       ? owedSide(ctx, coords, label, loanAddr, debtMoved)
-      : borrowedSide(ctx, coords, label, loanAddr, debtMoved);
+      : borrowedSide(ctx, coords, label, loanAddr, debtMoved)),
+    ...(unseen ? debtUnseen(MORPHO_WORDS.sheet_debt_unseen) : {}),
+  };
 
   // ── Risk and Limits ──
   const missing =
@@ -357,6 +375,9 @@ export function morphoSheet({ ctx, coords, flows, label, read, move }: MorphoShe
       value: missing,
     });
   }
+  if (unseen)
+    for (const stat of [...risk, ...limits])
+      Object.assign(stat, { value: restsOnUnseen(MORPHO_WORDS.sheet_debt_unseen), change: null });
   const apr = read.status === "ok" ? read.at.borrowApr : null;
   limits.push({
     key: "rate",

@@ -10,7 +10,8 @@
 // charter), and a liquidation's forensics under the grid. Each value traces
 // via <Prov>; the side this event didn't touch is muted.
 
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
 import type { AssetFlow, MorphoContext } from "@/lib/shared/types/event-shape";
 import {
   chainTruthDeltaValue,
@@ -362,6 +363,7 @@ export function useMorphoOpened(
   label: string,
 ): EventCardOpened {
   const read = useMorphoAtBlock(ctx.marketId, coords.blockNumber, coords.chainId ?? 1);
+  const unlisted = useContext(UnlistedDebtContext);
   const lender = ctx.eventType === "supply" || ctx.eventType === "withdraw";
   const debtSide = ctx.eventType === "borrow" || ctx.eventType === "repay";
   const anyDebt = Number(ctx.debtBefore ?? 0) > 1e-6 || Number(ctx.debtAfter ?? ctx.borrowedAfter ?? 0) > 1e-6;
@@ -479,7 +481,7 @@ export function useMorphoOpened(
   const forensics = ctx.eventType === "liquidation" ? buildMorphoLiqForensics(ctx, coords, flows, read) : undefined;
   return {
     cells: [...cells, ...riskCells],
-    sheet: morphoSheet({ ctx, coords, flows, label, read, move }),
+    sheet: morphoSheet({ ctx, coords, flows, label, read, move, unlisted }),
     // The forensics' price pill gives way to the price row's chip.
     notes: forensics ? (
       <LiquidationForensics {...forensics} pricePills={chip ? [] : forensics.pricePills} />

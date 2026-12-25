@@ -29,7 +29,8 @@
 import { assetsMovedTo, focusIndexOf } from "@/lib/shared/flow-focus";
 import { TokenAmountNotLoaded } from "@/components/shared/not-loaded";
 import type { SparkContext, SparkSnapshotItem } from "@/lib/shared/types/event-shape";
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
 import { reconstructTransition, type ChainTruthStat } from "@/components/shared/chain-truth-event";
 import type { EventCells, EventLedgerCellSpec } from "@/components/shared/event-cells";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -191,6 +192,7 @@ export function useSparkEventBody({
   active = true,
 }: SparkEventDetailProps): AaveV3EventBody {
   const focus = useFlowFocus();
+  const unlisted = useContext(UnlistedDebtContext);
   const coords: SparkCoords = { txHash, blockNumber };
   const read = useSparkEventState({
     ctx,
@@ -562,6 +564,7 @@ export function useSparkEventBody({
     // there, components/protocol/spark/position-page.tsx), so the sheet never
     // states one.
     sheet = aaveFamilySheet({
+      unlisted,
       state: ready,
       prev: read.prevRaw,
       coords: v3Coords,

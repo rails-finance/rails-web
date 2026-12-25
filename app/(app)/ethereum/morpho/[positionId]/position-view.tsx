@@ -12,6 +12,7 @@
 // The index follows a position's collateral and borrowing; a supply is read
 // from the live chain lane alone.
 
+import { UnlistedDebtContext } from "@/components/shared/unlisted-debt-context";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { useCallback, useMemo, useState } from "react";
@@ -65,6 +66,7 @@ import {
 } from "@/components/protocol/morpho/morpho-position-card";
 import {
   MorphoFirstView,
+  morphoUnlistedDebts,
   MorphoHeadingMenuRows,
   MorphoSupplyFirstView,
 } from "@/components/protocol/morpho/morpho-first-view";
@@ -547,6 +549,11 @@ export default function MorphoPositionView({
     liquidationCount: historyWindow.state === "whole" ? liquidationCount : undefined,
     life: flows.life,
   };
+  const loadedHistory = { events: morphoEvents, folders: servedFolders };
+  const unlisted =
+    !supplyOnly &&
+    liveView != null &&
+    morphoUnlistedDebts(liveView.loanSymbol, chain, indexOwes, loadedHistory).length > 0;
   const overview = supplyOnly ? (
     <MorphoSupplyFirstView
       chain={supplyOnly}
@@ -560,7 +567,7 @@ export default function MorphoPositionView({
       live={chain ?? (chainSettled ? undefined : null)}
       liveEmpty={liveEmpty}
       indexOwes={indexOwes}
-      history={{ events: morphoEvents, folders: servedFolders }}
+      history={loadedHistory}
       past={past}
       externalActivity={externalActivityWithOpening}
       priceAssets={closed ? (closing?.assets ?? []) : stripAssets}
@@ -571,35 +578,37 @@ export default function MorphoPositionView({
     <PositionsLegSlot status={positionsLeg} onRetry={retryTail} />
   );
   return (
-    <MorphoPositionPage
-      positionId={positionId}
-      market={
-        liveView && {
-          label: liveView.marketLabel,
-          loanSymbol: liveView.loanSymbol,
-          collateralSymbol: liveView.collateralSymbol,
+    <UnlistedDebtContext.Provider value={unlisted}>
+      <MorphoPositionPage
+        positionId={positionId}
+        market={
+          liveView && {
+            label: liveView.marketLabel,
+            loanSymbol: liveView.loanSymbol,
+            collateralSymbol: liveView.collateralSymbol,
+          }
         }
-      }
-      supplyOnly={supplyOnly != null}
-      heading={topRow}
-      overview={overview}
-      onEventPage={onEventPage}
-      events={morphoEvents}
-      folders={servedFolders}
-      flows={flows}
-      tl={tl}
-      closed={liveView ? closed : !supplyOnly}
-      segments={segments}
-      readFolderMembers={readFolderMembers}
-      emptyLabel={
-        tailFailed ? (
-          <IndexNotice className="" onRetry={retryTail} />
-        ) : supplyOnly && !view ? (
-          morphoSupplyEventsLine()
-        ) : !view && positionsLeg === "ready" && chainSettled && !chain ? (
-          morphoLiveUnreadLine()
-        ) : undefined
-      }
-    />
+        supplyOnly={supplyOnly != null}
+        heading={topRow}
+        overview={overview}
+        onEventPage={onEventPage}
+        events={morphoEvents}
+        folders={servedFolders}
+        flows={flows}
+        tl={tl}
+        closed={liveView ? closed : !supplyOnly}
+        segments={segments}
+        readFolderMembers={readFolderMembers}
+        emptyLabel={
+          tailFailed ? (
+            <IndexNotice className="" onRetry={retryTail} />
+          ) : supplyOnly && !view ? (
+            morphoSupplyEventsLine()
+          ) : !view && positionsLeg === "ready" && chainSettled && !chain ? (
+            morphoLiveUnreadLine()
+          ) : undefined
+        }
+      />
+    </UnlistedDebtContext.Provider>
   );
 }

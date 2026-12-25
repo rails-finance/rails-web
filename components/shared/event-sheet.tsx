@@ -255,6 +255,8 @@ export const debtUnseen = (why: string): Pick<SheetSide, "total" | "totalAmount"
   totalAmount: undefined,
   totalTip: why,
 });
+/** A figure that rests on that debt. */
+export const restsOnUnseen = (why: string) => ({ none: "—", why });
 
 // Dollars as the sheet prints them (lib/shared/sheet-usd-rows.ts).
 export { sheetUsd } from "@/lib/shared/sheet-usd-rows";
