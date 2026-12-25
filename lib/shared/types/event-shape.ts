@@ -958,7 +958,7 @@ export interface MorphoContext {
   debtAfter?: string;
   /** What `debtAfter` is worked from: the position's borrow shares and the
    *  market's two totals after this event, raw, and the loan token's decimals.
-   *  Absent on a grouped answer and from a backend that predates the totals. */
+   *  Absent from a backend that does not send the totals. */
   debtWorking?: { shares: string; totalBorrowAssets: string; totalBorrowShares: string; decimals: number };
   /** debtAfter − debtBefore, exact: the debt this event added or cleared. */
   debtChange?: string;

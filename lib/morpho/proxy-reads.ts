@@ -98,6 +98,7 @@ export async function readMorphoTimeline(
     qs.delete("recent");
     qs.set("group", "1");
     qs.set(SHAPE_RUNS_PARAM, "1");
+    qs.set("inputs", "1");
     const response = await fetch(`${base}?${qs.toString()}`, { headers: hop.headers });
     if (!response.ok) {
       console.error(`Backend API error: ${response.status} ${response.statusText}`);

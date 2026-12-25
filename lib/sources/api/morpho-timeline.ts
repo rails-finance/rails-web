@@ -58,8 +58,8 @@ export interface RawMorphoTimelineRow {
   debt_before?: string | null;
   debt_after?: string | null;
   interest_prev?: string | null;
-  /** The market's borrow totals after this row, raw. On a flat answer asked for
-   *  with `inputs=1`; absent from a grouped one and a route that predates them. */
+  /** The market's borrow totals after this row, raw, where asked for with
+   *  `inputs=1`; absent from a route that does not send them. */
   market_borrow_assets?: string | null;
   market_borrow_shares?: string | null;
   tx: string;

@@ -44,6 +44,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pos
       if (v) qs.set(k, v);
     }
     qs.set(SHAPE_RUNS_PARAM, "1");
+    qs.set("inputs", "1");
     const response = await fetch(
       `${RAILS_API_URL}/api/morpho/position/${encodeURIComponent(positionId)}/timeline/folder?${qs.toString()}`,
       createAuthFetchOptions(undefined, readerIp),
