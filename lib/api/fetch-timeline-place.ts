@@ -26,9 +26,9 @@ export interface TimelinePlaceResult {
         membersCut?: boolean;
       }
   )[];
-  /** Under a filter: the events that match, and how many are older than these
-   *  rows. */
-  matching?: { events: number; before: number };
+  /** Under a filter: the events that match, how many are older than these rows,
+   *  and the UTC days all of them fall on (absent from an older backend). */
+  matching?: { events: number; before: number; days?: number[] };
   /** Where the read asked: the whole history's events by type and assets. */
   counts?: PlaceCount[];
   /** The history's ends, null where the rows reach them. */
@@ -80,6 +80,7 @@ export function placeAnswerOf(got: TimelinePlaceResult): PlaceAnswer<BaseActivit
     tip: got.tip,
     totalEvents: got.totalEvents,
     ...(got.matching ? { matching: got.matching.events } : {}),
+    ...(got.matching?.days ? { days: got.matching.days } : {}),
     rows,
     firstAt: got.firstAt ?? (first?.kind === "event" ? first.event.timestamp : (first?.folder.firstAt ?? null)),
     lastAt: got.lastAt ?? (last?.kind === "event" ? last.event.timestamp : (last?.folder.lastAt ?? null)),
@@ -141,7 +142,8 @@ export async function fetchTimelinePlace(
   filter: PlaceFilter | null = null,
   signal?: AbortSignal,
 ): Promise<PlaceAnswer<BaseActivityEvent> | null> {
-  const got = await readPlaceWire(path, { ...params, ...filterParams(filter) }, ask, signal);
+  const asked = filter ? { ...params, ...filterParams(filter), days: "1" } : params;
+  const got = await readPlaceWire(path, asked, ask, signal);
   return got && placeAnswerOf(got);
 }
 
