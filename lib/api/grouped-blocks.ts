@@ -53,11 +53,13 @@ export async function answerBlocks(
   let next = 0;
   const worker = async () => {
     while (next < picks.length && !left && Date.now() - began < stopStartingMs) {
-      const { name, block, tx } = picks[next++];
+      const { name, block, tx, log, kind } = picks[next++];
       const url = new URL(request.url);
       url.searchParams.delete("blocks");
       url.searchParams.set("block", block);
       if (tx) url.searchParams.set("tx", tx);
+      if (log) url.searchParams.set("log", log);
+      if (kind) url.searchParams.set("kind", kind);
       try {
         const res = await one(new NextRequest(url, { headers: request.headers }));
         if (!left && (res.status === 400 || res.status === 404)) refused.push(name);

@@ -14,20 +14,30 @@ export interface GroupedAnswer {
   refused?: string[];
 }
 
-/** A pick's name in a request and its answer: its block, with its transaction
- *  where the family's read is of one (the Aave V3 family's). */
-export const blockName = (block: number, tx?: string): string => (tx ? `${block}:${tx.toLowerCase()}` : String(block));
+/** One row of a transaction, where the read is of the row: its log index and
+ *  its kind (Frankencoin's). */
+export interface BlockRow {
+  log: string;
+  kind: string;
+}
 
-const NAME = /^([1-9]\d{0,9})(?::(0x[0-9a-f]{64}))?$/;
+/** A pick's name in a request and its answer: its block, with its transaction
+ *  where the family's read is of one (the Aave V3 family's), and its row. */
+export const blockName = (block: number, tx?: string, row?: BlockRow): string =>
+  [block, ...(tx ? [tx.toLowerCase(), ...(row ? [row.log, row.kind] : [])] : [])].join(":");
+
+const NAME = /^([1-9]\d{0,9})(?::(0x[0-9a-f]{64})(?::(\d{1,6}):([a-z_]{1,40}))?)?$/;
 
 /** The picks a `blocks=` value names, in its order, each once; null where it
  *  names none, more than GROUP_BLOCKS, or something that is no pick. */
-export function parseBlocks(raw: string | null): { name: string; block: string; tx?: string }[] | null {
+export function parseBlocks(
+  raw: string | null,
+): ({ name: string; block: string; tx?: string } & Partial<BlockRow>)[] | null {
   const names = [...new Set((raw ?? "").split(",").filter(Boolean))];
   if (names.length === 0 || names.length > GROUP_BLOCKS) return null;
   const out = names.map((name) => {
     const m = NAME.exec(name);
-    return m && { name, block: m[1], ...(m[2] ? { tx: m[2] } : {}) };
+    return m && { name, block: m[1], ...(m[2] ? { tx: m[2] } : {}), ...(m[3] ? { log: m[3], kind: m[4] } : {}) };
   });
   return out.every((x) => x != null) ? out : null;
 }

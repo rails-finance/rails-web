@@ -30,9 +30,13 @@ const {
   frankencoinPhases,
   frankencoinSlices,
 } = await import(ROOT + "lib/frankencoin/challenges.ts");
-const { answerFrankencoinEventReads, frankencoinEventReadUrl, loadFrankencoinEventRead } = await import(
-  ROOT + "lib/frankencoin/use-event-read.ts"
-);
+const {
+  answerFrankencoinEventReads,
+  frankencoinEventReadUrl,
+  loadFrankencoinEventRead,
+  loadFrankencoinEventReads,
+  prefetchFrankencoinEventReads,
+} = await import(ROOT + "lib/frankencoin/use-event-read.ts");
 
 const DAY = 86_400;
 const file = (name) => path.join(REPO, "scripts/fixtures/frankencoin-position-page", `${name}.json`);
@@ -111,6 +115,44 @@ test("a fixture's receipt reads are answered from the file and never fetched", a
   const other = { ...e.context.data, position: `0x${"9".repeat(40)}` };
   await loadFrankencoinEventRead(frankencoinEventReadUrl(other, e.txHash, e.id));
   assert.equal(new Set(asked).size, 1);
+});
+
+test("a position's receipts are asked for twelve a request, once between the cards and the flows", async (t) => {
+  const position = `0x${"8".repeat(40)}`;
+  const mint = events.find((x) => x.actionType === "mint");
+  const read = { mintedOut: "1", burnedFromPayer: null };
+  const rows = Array.from({ length: 30 }, (_, i) => {
+    const txHash = `0x${String(i).padStart(64, "0")}`;
+    const data = { ...mint.context.data, position };
+    return {
+      ...mint,
+      id: `mint:${txHash.slice(2)}:${i}`,
+      txHash,
+      blockNumber: 100 + i,
+      context: { ...mint.context, data },
+    };
+  });
+  const asked = [];
+  t.mock.method(globalThis, "fetch", async (url) => {
+    const q = new URL(url, "http://x").searchParams;
+    const names = q.get("blocks")?.split(",") ?? null;
+    asked.push(names ?? [q.get("tx")]);
+    assert.equal(q.get("position"), position);
+    return Response.json(names ? { reads: Object.fromEntries(names.map((n) => [n, read])) } : read);
+  });
+  // The page asks for its newest 24, then the flows for all thirty.
+  prefetchFrankencoinEventReads(rows);
+  const got = await loadFrankencoinEventReads([...rows].reverse());
+  assert.equal(got.size, 30);
+  assert.ok([...got.values()].every((r) => r?.mintedOut === "1"));
+  assert.deepEqual(
+    asked.map((a) => a.length),
+    [12, 12, 6],
+  );
+  assert.equal(asked[0][0], `129:${rows[29].txHash}:29:mint`);
+  // A card opened afterwards asks for nothing.
+  await loadFrankencoinEventRead(frankencoinEventReadUrl(rows[0].context.data, rows[0].txHash, rows[0].id));
+  assert.equal(asked.length, 3);
 });
 
 test("each mint's receipt adds up to the debt it added", () => {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readFrankencoinEvent } from "@/lib/sources/chain/frankencoin-event";
+import { answerBlocks } from "@/lib/api/grouped-blocks";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 
 // One Frankencoin position event read from its receipt (lib/sources/chain/
@@ -10,15 +11,26 @@ import { readerIpFromRequest } from "@/lib/api/reader-ip";
 // logs from another position's in the same transaction), `?owner=` an
 // ownership row's new owner, `?first=` on an original's opening row the block
 // of the position's first ledger row (read one block earlier). A mined transaction's receipt never changes, so
-// the answer is cached hard. Node runtime.
+// the answer is cached hard. `?blocks=` names several rows of one position
+// (lib/api/grouped-blocks.ts). Node runtime.
 
 export const runtime = "nodejs";
+
+// A group's answer is out by 20 s (lib/api/grouped-blocks.ts).
+export const maxDuration = 30;
+
+/** The rows of a group read together. */
+const AT_ONCE = 6;
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const TX = /^0x[0-9a-fA-F]{64}$/;
 const KIND = /^[a-z_]{1,40}$/;
 
 export async function GET(request: NextRequest) {
+  return (await answerBlocks(request, AT_ONCE, atRow)) ?? atRow(request);
+}
+
+async function atRow(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const tx = sp.get("tx") ?? "";
   const position = sp.get("position") ?? "";

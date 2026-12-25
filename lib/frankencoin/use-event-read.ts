@@ -6,17 +6,21 @@
 // the reserve, who bought or bid in a challenge and where its ZCHF went, who
 // bought a forced sale and where its ZCHF went, and a new owner's kind. A
 // mined transaction never changes, so each answer is kept per page load and
-// shared by the card's grid and its explanation. The
-// page starts the reads as soon as the timeline lands, so an opened card
-// rarely waits; while one is in flight the card says so.
+// shared by the card's grid and its explanation. The page starts the reads as
+// soon as the timeline lands, several a request, so an opened card rarely
+// waits; while one is in flight the card says so.
 
 import { useEffect, useState } from "react";
+import { blockName } from "@/lib/shared/grouped-blocks";
+import { cutGroups, readGroups, type GroupedReads } from "@/lib/shared/level-reads";
 import type { FrankencoinEventRead } from "@/lib/sources/chain/frankencoin-event";
 import type { BaseActivityEvent, FrankencoinContext } from "@/lib/shared/types/event-shape";
 
 export type { FrankencoinEventRead };
 
 const cache = new Map<string, Promise<FrankencoinEventRead | null>>();
+/** The reads that are in, by the same URL. */
+const held = new Map<string, FrankencoinEventRead>();
 
 const isRead = (d: unknown): d is FrankencoinEventRead =>
   d != null && typeof d === "object" && "mintedOut" in d && "burnedFromPayer" in d;
@@ -69,15 +73,63 @@ function load(url: string): Promise<FrankencoinEventRead | null> {
     p = fetchRead(url);
     p.then((v) => {
       if (v == null) cache.delete(url);
+      else held.set(url, v);
     });
     cache.set(url, p);
   }
   return p;
 }
 
-/** One event's read by its URL, from the page's cache: the Lifetime flows
- *  replay splits every mint and repayment with the cards' own reads. */
+/** One event's read by its URL, from the page's cache. */
 export const loadFrankencoinEventRead = (url: string): Promise<FrankencoinEventRead | null> => load(url);
+
+interface RowPick {
+  id: string;
+  url: string;
+  /** Its name in a grouped request. */
+  name: string;
+}
+
+/** The reads of several rows of one position, GROUP_BLOCKS a request, by event
+ *  id: the Lifetime flows replay splits every mint and repayment with the
+ *  cards' reads. One that failed is null; a kind that reads nothing is absent. */
+export async function loadFrankencoinEventReads(
+  events: readonly BaseActivityEvent[],
+  live: () => boolean = () => true,
+): Promise<Map<string, FrankencoinEventRead | null>> {
+  const out = new Map<string, FrankencoinEventRead | null>();
+  const picks: RowPick[] = [];
+  const alone: { id: string; url: string }[] = [];
+  let position = "";
+  for (const e of events) {
+    if (e.context?.protocol !== "frankencoin") continue;
+    const ctx = e.context.data as FrankencoinContext;
+    const url = frankencoinEventReadUrl(ctx, e.txHash, e.id);
+    if (!url) continue;
+    position = ctx.position.toLowerCase();
+    const log = logIndexOf(e.id);
+    // A grouped name states no new owner.
+    if (fixtureRead(url) || log == null || ctx.eventType === "ownership_transferred") alone.push({ id: e.id, url });
+    else picks.push({ id: e.id, url, name: blockName(e.blockNumber, e.txHash, { log, kind: ctx.eventType }) });
+  }
+  const groups: GroupedReads<RowPick, FrankencoinEventRead> = {
+    url: (ps) => `/api/chain/frankencoin/event?position=${position}&blocks=${ps.map((p) => p.name).join(",")}`,
+    name: (p) => p.name,
+    held: (p) => held.get(p.url) ?? null,
+    keep: (p, body) => {
+      if (!isRead(body)) return null;
+      held.set(p.url, body);
+      cache.set(p.url, Promise.resolve(body));
+      return body;
+    },
+  };
+  const [got] = await Promise.all([
+    readGroups(cutGroups(picks), groups, live, () => {}),
+    ...alone.map(async (a) => void out.set(a.id, await load(a.url))),
+  ]);
+  for (const p of picks) out.set(p.id, got.get(p) ?? null);
+  return out;
+}
 
 /** The event kinds whose ZCHF moved through the owner's wallet: a mint, a
  *  repayment, a combined adjust and a close. */
@@ -147,16 +199,15 @@ export function useFrankencoinEventRead(
  *  the figures are in place when a card opens. At most `cap` of them, newest
  *  first. */
 export function prefetchFrankencoinEventReads(events: BaseActivityEvent[], cap = 24): void {
-  const urls: string[] = [];
-  for (let i = events.length - 1; i >= 0 && urls.length < cap; i--) {
+  const rows: BaseActivityEvent[] = [];
+  for (let i = events.length - 1; i >= 0 && rows.length < cap; i--) {
     const e = events[i];
     if (e.context?.protocol !== "frankencoin") continue;
     const ctx = e.context.data as FrankencoinContext;
     if (ctx.eventType === "ownership_transferred") continue;
-    const url = frankencoinEventReadUrl(ctx, e.txHash, e.id);
-    if (url) urls.push(url);
+    if (frankencoinEventReadUrl(ctx, e.txHash, e.id)) rows.push(e);
   }
-  urls.forEach((u) => void load(u));
+  void loadFrankencoinEventReads(rows);
 }
 
 /** The split of a mint or a repayment, from the receipt, in ZCHF. */
